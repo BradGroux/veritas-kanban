@@ -8,6 +8,7 @@
 import fs from 'fs/promises';
 import path from 'path';
 import matter from '../utils/frontmatter.js';
+import { readTaskReviewMarkdown, writeTaskMarkdown } from './task-review-markdown.js';
 import type { Task } from '@veritas-kanban/shared';
 import { createLogger } from '../lib/logger.js';
 import { getTasksBacklogDir } from '../utils/paths.js';
@@ -51,7 +52,7 @@ export class BacklogRepository {
       const task: Task = {
         id: frontmatter.id || '',
         title: frontmatter.title || '',
-        description: parsed.content.trim(),
+        ...readTaskReviewMarkdown(parsed.content, parsed.data),
         type: frontmatter.type || 'task',
         status: frontmatter.status || 'todo',
         priority: (frontmatter.priority as Task['priority']) || 'medium',
@@ -64,7 +65,6 @@ export class BacklogRepository {
         github: frontmatter.github,
         attempt: frontmatter.attempt,
         attempts: frontmatter.attempts,
-        reviewComments: frontmatter.reviewComments,
         reviewScores: frontmatter.reviewScores,
         review: frontmatter.review,
         subtasks: frontmatter.subtasks,
@@ -84,18 +84,6 @@ export class BacklogRepository {
       log.error({ err, filename }, 'Failed to parse backlog task file');
       return null;
     }
-  }
-
-  /**
-   * Convert task object to markdown file content
-   */
-  private taskToMarkdown(task: Task): string {
-    const { description, ...frontmatter } = task;
-    // Strip undefined values — YAML.dump can't serialize them
-    const clean = Object.fromEntries(
-      Object.entries(frontmatter).filter(([, v]) => v !== undefined)
-    );
-    return matter.stringify(description || '', clean);
   }
 
   /**
@@ -163,7 +151,7 @@ export class BacklogRepository {
   async create(task: Task): Promise<Task> {
     const filename = this.taskToFilename(task);
     const filepath = path.join(this.backlogDir, filename);
-    const content = this.taskToMarkdown(task);
+    const content = writeTaskMarkdown(task);
 
     await fs.writeFile(filepath, content, 'utf-8');
     log.debug({ taskId: task.id }, 'Created backlog task');
@@ -193,7 +181,7 @@ export class BacklogRepository {
     const newFilename = this.taskToFilename(updated);
     const newFilepath = path.join(this.backlogDir, newFilename);
 
-    const content = this.taskToMarkdown(updated);
+    const content = writeTaskMarkdown(updated);
 
     // If filename changed (due to title change), remove old file
     if (oldFilename !== newFilename) {

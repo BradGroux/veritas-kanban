@@ -1,12 +1,12 @@
 {
   "name": "@veritas-kanban/web",
-  "version": "6.3.0",
+  "version": "6.3.1",
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite",
+    "dev": "vite --config vite.config.ts",
     "build": "tsc -b && vite build",
-    "preview": "vite preview",
+    "preview": "vite preview --config vite.config.ts",
     "typecheck": "tsc --noEmit",
     "lint": "eslint src --ext .ts,.tsx",
     "test": "vitest run --testTimeout 15000 --maxWorkers=4",

@@ -7,6 +7,7 @@ Use this when breaking down an epic or goal into a sprint of tasks.
 ## Prompt
 
 ```
+Integration mode: planning/reporting only. The assigned worker or its Veritas adapter owns task lifecycle.
 I need to plan a sprint for: <GOAL>
 
 Project: <PROJECT>

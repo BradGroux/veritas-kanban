@@ -69,6 +69,21 @@ HTTP requests do not accept API keys in query strings. Use headers for HTTP and
 reserve the WebSocket `api_key` query fallback for clients that cannot send auth
 headers during the upgrade.
 
+### Initial owner setup
+
+Open the local desktop app or the server on its loopback address to initialize
+the owner. For a remote or reverse-proxied installation, configure
+`VERITAS_REMOTE_MODE=true` before exposing the server. An operator can initialize
+the owner through `POST /api/auth/setup` over HTTPS using the configured
+`VERITAS_ADMIN_KEY` in the `X-API-Key` header and the new password in the JSON
+body. Keep this installation credential on the operator side. Store the one-time
+recovery key from the response securely.
+
+Direct local password login, recovery and password changes use a loopback server
+in local mode. Remote clients use the configured identity, pairing or API-key
+flows. A Vite development or preview server bound to an external interface
+uses the remote access rules for both API and WebSocket traffic.
+
 ## Roles and Permissions
 
 > v5 planning note: the current role model is intentionally small. The planned

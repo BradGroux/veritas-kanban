@@ -869,6 +869,8 @@ provider runtime manifest proves every active filesystem capability, including
 descendant inheritance, run-scoped temporary storage, and cleanup. Coarse
 provider modes such as `workspace-write` remain advisory.
 
+**Native OpenClaw placement.** The native task spawn supplies the worktree path in the prompt. It does not pass a host `cwd` to the gateway. The launch plan records working directory and worktree as `provider-managed`. Filesystem capabilities are advisory for this adapter. For an existing attempt, use an identity with `agent:read` to request `GET /api/agents/:taskId/access?attemptId=<attempt-id>`. Inspect its current authority and source digests, the retained launch plan and `provider-runtime-manifest/v1` for the exact installed gateway/profile and filesystem capability evidence. A required filesystem policy blocks launch when that evidence cannot establish enforcement. Keep that policy for workloads requiring isolation. Treat a future gateway cwd option as a separate adapter qualification, including gateway/host path mapping and exact-version evidence.
+
 Workspace and home aliases cannot escape their canonical base. Nested mounts
 below an allowed root are denied unless explicitly granted or denied, and the
 mount topology is rechecked before activation. Provider-native local

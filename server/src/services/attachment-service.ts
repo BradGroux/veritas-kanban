@@ -6,16 +6,9 @@ import type { Attachment, AttachmentLimits } from '@veritas-kanban/shared';
 import { DEFAULT_ATTACHMENT_LIMITS, ALLOWED_MIME_TYPES } from '@veritas-kanban/shared';
 import { validateMimeType, getAllowedTypesDescription } from './mime-validation.js';
 import { createLogger } from '../lib/logger.js';
-const log = createLogger('attachment-service');
+import { getTasksAttachmentsDir, getStorageRoot } from '../utils/paths.js';
 
-// Default paths - resolve to project root (one level up from server/)
-const DEFAULT_PROJECT_ROOT = path.resolve(process.cwd(), '..');
-const DEFAULT_ATTACHMENTS_DIR = path.join(DEFAULT_PROJECT_ROOT, 'tasks', 'attachments');
-const DEFAULT_ARCHIVE_ATTACHMENTS_DIR = path.join(
-  DEFAULT_PROJECT_ROOT,
-  'tasks',
-  'archive-attachments'
-);
+const log = createLogger('attachment-service');
 
 export interface AttachmentServiceOptions {
   attachmentsDir?: string;
@@ -29,8 +22,9 @@ export class AttachmentService {
   private limits: AttachmentLimits;
 
   constructor(options: AttachmentServiceOptions = {}) {
-    this.attachmentsDir = options.attachmentsDir || DEFAULT_ATTACHMENTS_DIR;
-    this.archiveAttachmentsDir = options.archiveAttachmentsDir || DEFAULT_ARCHIVE_ATTACHMENTS_DIR;
+    this.attachmentsDir = options.attachmentsDir || getTasksAttachmentsDir();
+    this.archiveAttachmentsDir =
+      options.archiveAttachmentsDir || path.join(getStorageRoot(), 'tasks', 'archive-attachments');
     this.limits = options.limits || DEFAULT_ATTACHMENT_LIMITS;
   }
 

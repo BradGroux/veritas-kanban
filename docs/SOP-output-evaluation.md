@@ -198,6 +198,6 @@ curl -X DELETE http://localhost:3001/api/scoring/profiles/prof_abc123
 ## Related Docs
 
 - [FEATURES.md — Output Evaluation](./FEATURES.md#agent-output-evaluation--scoring-framework)
-- [API-REFERENCE.md — Scoring](./API-REFERENCE.md#output-evaluation--scoring-apisc)
+- [API-REFERENCE.md — Scoring](./API-REFERENCE.md#output-evaluation--scoring-apiscoring)
 - [SOP: Decision Audit Trail](./SOP-decision-audit-trail.md)
 - [SOP: Behavioral Drift Detection](./SOP-behavioral-drift-detection.md)

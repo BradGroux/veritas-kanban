@@ -614,12 +614,12 @@ policy details.
 **Notes**:
 
 - Workflow execution begins immediately (asynchronous)
-- Monitor progress via WebSocket or polling `/api/workflow-runs/:id`
+- Monitor progress via WebSocket or polling `/api/workflows/runs/:id`
 - Run state persisted to `.veritas-kanban/workflow-runs/{runId}/run.json`
 
 ---
 
-### GET /api/workflow-runs
+### GET /api/workflows/runs
 
 List workflow runs with optional filters.
 
@@ -633,16 +633,16 @@ List workflow runs with optional filters.
 
 ```bash
 # All runs
-curl http://localhost:3001/api/workflow-runs
+curl http://localhost:3001/api/workflows/runs
 
 # Runs for a specific workflow
-curl "http://localhost:3001/api/workflow-runs?workflowId=feature-dev"
+curl "http://localhost:3001/api/workflows/runs?workflowId=feature-dev"
 
 # Runs for a specific task
-curl "http://localhost:3001/api/workflow-runs?taskId=US-42"
+curl "http://localhost:3001/api/workflows/runs?taskId=US-42"
 
 # Failed runs only
-curl "http://localhost:3001/api/workflow-runs?status=failed"
+curl "http://localhost:3001/api/workflows/runs?status=failed"
 ```
 
 **Response**:
@@ -682,14 +682,14 @@ curl "http://localhost:3001/api/workflow-runs?status=failed"
 
 ---
 
-### GET /api/workflow-runs/:id
+### GET /api/workflows/runs/:id
 
 Get full details of a specific workflow run.
 
 **Request**:
 
 ```bash
-curl http://localhost:3001/api/workflow-runs/run_20260209_abc123
+curl http://localhost:3001/api/workflows/runs/run_20260209_abc123
 ```
 
 **Response**:
@@ -752,14 +752,14 @@ curl http://localhost:3001/api/workflow-runs/run_20260209_abc123
 
 ---
 
-### GET /api/workflow-runs/active
+### GET /api/workflows/runs/active
 
 Get currently running workflow runs only.
 
 **Request**:
 
 ```bash
-curl http://localhost:3001/api/workflow-runs/active
+curl http://localhost:3001/api/workflows/runs/active
 ```
 
 **Response**:
@@ -789,7 +789,7 @@ curl http://localhost:3001/api/workflow-runs/active
 
 ---
 
-### GET /api/workflow-runs/stats
+### GET /api/workflows/runs/stats
 
 Get aggregated workflow statistics for a given period.
 
@@ -800,7 +800,7 @@ Get aggregated workflow statistics for a given period.
 **Request**:
 
 ```bash
-curl "http://localhost:3001/api/workflow-runs/stats?period=7d"
+curl "http://localhost:3001/api/workflows/runs/stats?period=7d"
 ```
 
 **Response**:
@@ -852,14 +852,14 @@ curl "http://localhost:3001/api/workflow-runs/stats?period=7d"
 
 ---
 
-### POST /api/workflow-runs/:id/resume
+### POST /api/workflows/runs/:id/resume
 
 Resume a blocked workflow run (after human approval or escalation).
 
 **Request**:
 
 ```bash
-curl -X POST http://localhost:3001/api/workflow-runs/run_20260209_abc123/resume \
+curl -X POST http://localhost:3001/api/workflows/runs/run_20260209_abc123/resume \
   -H "Content-Type: application/json" \
   -d '{
     "context": {
@@ -907,14 +907,14 @@ curl -X POST http://localhost:3001/api/workflow-runs/run_20260209_abc123/resume 
 
 ## Gate Operations
 
-### POST /api/workflow-runs/:runId/steps/:stepId/approve
+### POST /api/workflows/runs/:runId/steps/:stepId/approve
 
 Approve a gate step (allows workflow to continue).
 
 **Request**:
 
 ```bash
-curl -X POST http://localhost:3001/api/workflow-runs/run_20260209_abc123/steps/quality-gate/approve
+curl -X POST http://localhost:3001/api/workflows/runs/run_20260209_abc123/steps/quality-gate/approve
 ```
 
 **Response**:
@@ -953,14 +953,14 @@ curl -X POST http://localhost:3001/api/workflow-runs/run_20260209_abc123/steps/q
 
 ---
 
-### POST /api/workflow-runs/:runId/steps/:stepId/reject
+### POST /api/workflows/runs/:runId/steps/:stepId/reject
 
 Reject a gate step (marks workflow as failed).
 
 **Request**:
 
 ```bash
-curl -X POST http://localhost:3001/api/workflow-runs/run_20260209_abc123/steps/quality-gate/reject
+curl -X POST http://localhost:3001/api/workflows/runs/run_20260209_abc123/steps/quality-gate/reject
 ```
 
 **Response**:
@@ -987,14 +987,14 @@ curl -X POST http://localhost:3001/api/workflow-runs/run_20260209_abc123/steps/q
 
 ---
 
-### GET /api/workflow-runs/:runId/steps/:stepId/status
+### GET /api/workflows/runs/:runId/steps/:stepId/status
 
 Get detailed status of a specific step (useful for parallel sub-steps).
 
 **Request**:
 
 ```bash
-curl http://localhost:3001/api/workflow-runs/run_20260209_abc123/steps/implement/status
+curl http://localhost:3001/api/workflows/runs/run_20260209_abc123/steps/implement/status
 ```
 
 **Response**:

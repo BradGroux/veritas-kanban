@@ -4,9 +4,20 @@ Use this as a checklist before marking any task done.
 
 ---
 
+## Managed worker
+
+```text
+Integration mode: Veritas-managed. Use the assigned attempt and worktree. Complete the task and return the result, verification and any blocker in your final response. The adapter records lifecycle transitions and telemetry.
+```
+
+## External worker
+
+The prompt below assumes an independently launched board worker. Use the CLI lifecycle once. For an agent that owns a registered provider attempt, use the [external attempt protocol](../docs/AGENTS-TEMPLATE.md#external-self-reporting-agents) in place of the CLI lifecycle.
+
 ## Prompt
 
 ````
+Integration mode: external board worker.
 Complete task <TASK-ID>: <TASK-TITLE>
 
 ## Pre-Completion Checklist

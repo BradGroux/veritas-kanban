@@ -1039,14 +1039,14 @@ steps:
 | `PUT`    | `/api/workflows/:id`                              | Update workflow              |
 | `DELETE` | `/api/workflows/:id`                              | Delete workflow              |
 | `POST`   | `/api/workflows/:id/runs`                         | Start workflow run           |
-| `GET`    | `/api/workflow-runs`                              | List runs (supports filters) |
-| `GET`    | `/api/workflow-runs/:id`                          | Get run details              |
-| `GET`    | `/api/workflow-runs/active`                       | Get active runs only         |
-| `GET`    | `/api/workflow-runs/stats`                        | Get aggregated stats         |
-| `POST`   | `/api/workflow-runs/:id/resume`                   | Resume blocked run           |
-| `POST`   | `/api/workflow-runs/:runId/steps/:stepId/approve` | Approve gate step            |
-| `POST`   | `/api/workflow-runs/:runId/steps/:stepId/reject`  | Reject gate step             |
-| `GET`    | `/api/workflow-runs/:runId/steps/:stepId/status`  | Get step status              |
+| `GET`    | `/api/workflows/runs`                              | List runs (supports filters) |
+| `GET`    | `/api/workflows/runs/:id`                          | Get run details              |
+| `GET`    | `/api/workflows/runs/active`                       | Get active runs only         |
+| `GET`    | `/api/workflows/runs/stats`                        | Get aggregated stats         |
+| `POST`   | `/api/workflows/runs/:id/resume`                   | Resume blocked run           |
+| `POST`   | `/api/workflows/runs/:runId/steps/:stepId/approve` | Approve gate step            |
+| `POST`   | `/api/workflows/runs/:runId/steps/:stepId/reject`  | Reject gate step             |
+| `GET`    | `/api/workflows/runs/:runId/steps/:stepId/status`  | Get step status              |
 | `GET`    | `/api/tool-policies`                              | List tool policies           |
 | `GET`    | `/api/tool-policies/:role`                        | Get policy for role          |
 | `POST`   | `/api/tool-policies`                              | Create custom policy         |
@@ -1159,7 +1159,7 @@ If the server crashes mid-workflow, runs can be recovered:
 
 3. **Resume manually** (if blocked):
    ```bash
-   curl -X POST http://localhost:3001/api/workflow-runs/run_XYZ/resume
+   curl -X POST http://localhost:3001/api/workflows/runs/run_XYZ/resume
    ```
 
 Automatic transient-failure recovery is persisted on the step as

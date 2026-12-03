@@ -2,7 +2,7 @@
 
 Complete feature reference for Veritas Kanban, including the v6 release surfaces. Every feature, every API endpoint, every configuration option.
 
-For a quick overview, see the [README](../README.md#-what-makes-veritas-kanban-different).
+For a quick overview, see the [README](../README.md#what-makes-vk-different).
 For candidate screenshots and GIFs captured from 6.3.0, see the
 [v6 Visual Tour](V6-VISUAL-TOUR.md). For troubleshooting, see
 [TROUBLESHOOTING.md](TROUBLESHOOTING.md).
@@ -33,9 +33,9 @@ For candidate screenshots and GIFs captured from 6.3.0, see the
 - [Agent Integration](#agent-integration)
 - [Run-scoped Tools](#run-scoped-tools-v6)
 - [Team Roster & Capability Routing](#team-roster--capability-routing)
-- [OpenAI Codex Integration](#openai-codex-integration-v5)
+- [OpenAI Codex Integration](#openai-codex-integration-v6)
 - [Claude Code Integration](#claude-code-integration-v6)
-- [Veritas Cutover & Hermes Support](#veritas-cutover--hermes-support)
+- [Veritas Cutover & Hermes Support](AGENT-PROVIDERS.md)
 - [Multi-Agent System](#multi-agent-system)
 - [Squad Chat](#squad-chat)
 - [Agent Registry & Dashboard](#agent-registry--dashboard)
@@ -1025,7 +1025,7 @@ Conditional blocking with human approval workflow.
 
 - Boolean expressions: `==`, `and`, `or` operators with variable access
 - Blocking behavior: run status changes to `blocked` if condition fails
-- Approval API: `POST /api/workflow-runs/:runId/steps/:stepId/approve` and `/reject`
+- Approval API: `POST /api/workflows/runs/:runId/steps/:stepId/approve` and `/reject`
 - Timeout support (planned)
 
 #### 4. Parallel Steps
@@ -1298,13 +1298,13 @@ Real-time monitoring for workflow execution.
 | `/api/workflows/:id`                           | PUT    | Update workflow (auto-increment version)          |
 | `/api/workflows/:id`                           | DELETE | Delete workflow                                   |
 | `/api/workflows/:id/runs`                      | POST   | Start a workflow run                              |
-| `/api/workflow-runs`                           | GET    | List runs (filterable by workflow, task, status)  |
-| `/api/workflow-runs/:id`                       | GET    | Get full run state                                |
-| `/api/workflow-runs/:id/resume`                | POST   | Resume a blocked run                              |
-| `/api/workflow-runs/:id/steps/:stepId/approve` | POST   | Approve a gate step                               |
-| `/api/workflow-runs/:id/steps/:stepId/reject`  | POST   | Reject a gate step                                |
-| `/api/workflow-runs/active`                    | GET    | List currently running workflows                  |
-| `/api/workflow-runs/stats?period=7d`           | GET    | Aggregated statistics (dashboard)                 |
+| `/api/workflows/runs`                           | GET    | List runs (filterable by workflow, task, status)  |
+| `/api/workflows/runs/:id`                       | GET    | Get full run state                                |
+| `/api/workflows/runs/:id/resume`                | POST   | Resume a blocked run                              |
+| `/api/workflows/runs/:id/steps/:stepId/approve` | POST   | Approve a gate step                               |
+| `/api/workflows/runs/:id/steps/:stepId/reject`  | POST   | Reject a gate step                                |
+| `/api/workflows/runs/active`                    | GET    | List currently running workflows                  |
+| `/api/workflows/runs/stats?period=7d`           | GET    | Aggregated statistics (dashboard)                 |
 | `/api/tool-policies`                           | GET    | List all tool policies                            |
 | `/api/tool-policies/:role`                     | GET    | Get policy for role                               |
 | `/api/tool-policies`                           | POST   | Create custom policy                              |
@@ -1446,7 +1446,7 @@ First-class deliverable objects attached to tasks with type and status tracking.
 | `/api/tasks/:id/deliverables`      | POST   | Add a deliverable to a task  |
 | `/api/tasks/:id/deliverables/:did` | PUT    | Update a deliverable         |
 | `/api/tasks/:id/deliverables/:did` | DELETE | Remove a deliverable         |
-| `/api/scheduled-deliverables`      | GET    | View scheduled deliverables  |
+| `/api/deliverables`      | GET    | View scheduled deliverables  |
 
 ---
 
@@ -2183,7 +2183,7 @@ RESTful API designed for both human and AI agent consumption.
 | `/api/v1/errors`                     | Error learning (record, search, stats)                        |
 | `/api/v1/docs`                       | Documentation freshness (list, staleness, verify)             |
 | `/api/v1/reports`                    | PDF report generation                                         |
-| `/api/v1/scheduled-deliverables`     | Scheduled deliverables view                                   |
+| `/api/v1/deliverables`     | Scheduled deliverables view                                   |
 | `/api/v1/shared-resources`           | Shared resources CRUD and mount/unmount                       |
 | `/api/v1/doc-freshness`              | Documentation freshness tracking                              |
 | `/api/v1/workflows`                  | Workflow CRUD and run management                              |

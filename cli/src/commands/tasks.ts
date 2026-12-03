@@ -13,7 +13,7 @@ export function registerTaskCommands(program: Command): void {
     .alias('ls')
     .description('List tasks')
     .option('-s, --status <status>', 'Filter by status')
-    .option('-t, --type <type>', 'Filter by type (code, research, content, automation)')
+    .option('-t, --type <type>', 'Filter by workspace task type')
     .option('-p, --project <project>', 'Filter by project')
     .option('-S, --sprint <sprint>', 'Filter by sprint')
     .option('-v, --verbose', 'Show more details')
@@ -93,7 +93,7 @@ export function registerTaskCommands(program: Command): void {
   program
     .command('create <title>')
     .description('Create a new task')
-    .option('-t, --type <type>', 'Task type (code, research, content, automation)', 'code')
+    .option('-t, --type <type>', 'Workspace task type', 'code')
     .option('-p, --project <project>', 'Project name')
     .option('-S, --sprint <sprint>', 'Sprint name or ID')
     .option('-d, --description <desc>', 'Task description')

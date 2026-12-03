@@ -9,9 +9,11 @@ _Veritas in actis — Truth in action._
 Start with a visual Kanban board. Add CLI, MCP, OpenClaw, Squad Chat webhooks, workflows, or governance only when you need that layer.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-6.3.0-blue.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-6.3.1-blue.svg)](CHANGELOG.md)
 [![TypeScript](https://img.shields.io/badge/TypeScript-6.0-blue.svg)](https://www.typescriptlang.org/)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
+
+The [6.3.1 release notes](docs/releases/v6.3.1.md) cover the maintenance candidate, including interrupted restore, archived attachments and review history.
 
 The [6.3.0 release notes](docs/releases/v6.3.0.md) cover the audit fixes and optional [ChatGPT identity sign-in](docs/guides/SIGN_IN_WITH_CHATGPT.md) and [OrcaRouter profile](docs/guides/ORCAROUTER.md). Both integrations require explicit configuration; live OrcaRouter compatibility remains unverified.
 
@@ -848,7 +850,7 @@ pnpm test:load:smoke # k6 API smoke test
 pnpm validate:release -- --source-only # Source preflight, not release acceptance
 ```
 
-Packaged macOS release validation also requires candidate-bound native evidence. See [desktop release verification](docs/DESKTOP-RELEASE.md#native-gate-before-macos-upload).
+Packaged macOS release validation also requires candidate-bound native evidence. See [desktop release verification](docs/DESKTOP-RELEASE.md#local-signed-capture-and-retention).
 
 ---
 

@@ -37,6 +37,9 @@ import { randomBytes } from 'node:crypto';
 // Synchronous helpers (used by security config, agent status persistence)
 // ---------------------------------------------------------------------------
 
+export function copyFileExclusiveSync(source: string, destination: string): void {
+  fs.copyFileSync(source, destination, fs.constants.COPYFILE_EXCL);
+}
 export const existsSync = fs.existsSync;
 export const readFileSync = fs.readFileSync;
 export const writeFileSync = fs.writeFileSync;

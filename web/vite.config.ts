@@ -2,6 +2,8 @@ import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import path from 'path';
+import type { IncomingMessage } from 'node:http';
+import type { ServerOptions } from 'vite';
 
 const viteAllowedHostsEnv = process.env.VITE_ALLOWED_HOSTS?.trim();
 const viteAllowedHosts =
@@ -16,11 +18,45 @@ const viteAllowedHosts =
 const apiProxyTarget = process.env.VITE_API_PROXY_TARGET || 'http://localhost:3001';
 const wsProxyTarget = process.env.VITE_WS_PROXY_TARGET || apiProxyTarget.replace(/^http/, 'ws');
 
+// Preserve browser authority for local dev. Explicitly mark requests passed through
+// an exposed dev/preview listener, including WebSocket upgrades and CLI --host.
+function markExposedProxy({ host, proxy }: Pick<ServerOptions, 'host' | 'proxy'>): void {
+  const localListener =
+    host === undefined ||
+    host === false ||
+    (typeof host === 'string' && ['localhost', '127.0.0.1', '::1'].includes(host));
+  for (const prefix of ['/api', '/ws']) {
+    const options = proxy?.[prefix];
+    if (typeof options === 'object') {
+      options.bypass = (req: IncomingMessage) => {
+        if (
+          !localListener ||
+          !['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress ?? '')
+        ) {
+          req.headers['x-forwarded-for'] = req.socket.remoteAddress || 'unknown';
+        }
+      };
+    }
+  }
+}
+
 export default defineConfig({
   // Support deployment under a sub-path (e.g., VITE_BASE_PATH=/kanban/)
   base: process.env.VITE_BASE_PATH || '/',
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  plugins: [react(), tailwindcss() as any],
+  plugins: [
+    react(),
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    tailwindcss() as any,
+    {
+      name: 'veritas-proxy-transport',
+      configureServer(server) {
+        markExposedProxy(server.config.server);
+      },
+      configurePreviewServer(server) {
+        markExposedProxy(server.config.preview);
+      },
+    },
+  ],
   resolve: {
     alias: {
       '@': path.resolve(import.meta.dirname, './src'),
@@ -73,17 +109,23 @@ export default defineConfig({
     },
   },
   server: {
+    // A browser qualification run must keep the same component tree throughout a gesture.
+    ...(process.env.VK_PLAYWRIGHT_ENVIRONMENT ? { hmr: false, watch: null } : {}),
     host: process.env.VITE_HOST || undefined,
     port: 3000,
     allowedHosts: viteAllowedHosts,
     proxy: {
       '/api': {
         target: apiProxyTarget,
-        changeOrigin: true,
+        changeOrigin: !['localhost', '127.0.0.1', '[::1]'].includes(
+          new URL(apiProxyTarget).hostname
+        ),
+        xfwd: !['localhost', '127.0.0.1', '[::1]'].includes(new URL(apiProxyTarget).hostname),
       },
       '/ws': {
         target: wsProxyTarget,
         ws: true,
+        xfwd: !['localhost', '127.0.0.1', '[::1]'].includes(new URL(wsProxyTarget).hostname),
       },
     },
   },

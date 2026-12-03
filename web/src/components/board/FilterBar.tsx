@@ -300,6 +300,7 @@ export function FilterBar({
         <div className="relative w-full sm:max-w-sm sm:flex-1">
           <TextInput
             id="task-search"
+            classNames={{ input: 'task-search-input' }}
             aria-label="Search tasks"
             placeholder="Search tasks..."
             value={filters.search}

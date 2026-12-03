@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { nonEmptyString } from './common.js';
 
 export const DriftMetricSchema = z.enum([
   'action_frequency',
@@ -19,8 +18,12 @@ export const DriftAlertsQuerySchema = z.object({
   acknowledged: z.coerce.boolean().optional(),
 });
 
+export const DriftAlertIdSchema = z
+  .string()
+  .regex(/^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*$/, 'Invalid drift alert ID');
+
 export const DriftAlertParamsSchema = z.object({
-  id: nonEmptyString,
+  id: DriftAlertIdSchema,
 });
 
 export const DriftBaselinesQuerySchema = z.object({

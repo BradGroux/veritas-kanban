@@ -1,6 +1,6 @@
 # MCP Server — Veritas Kanban
 
-> **42 tools · 9 categories · stdio transport · zero external dependencies**
+> **42 tools · 9 categories · stdio transport**
 
 The Veritas Kanban MCP server lets any [Model Context Protocol](https://modelcontextprotocol.io/) client — Claude Desktop, OpenClaw, Cursor, Cline, Codex, or your own tooling — manage tasks, sprints, projects, comments, agents, automation, notifications, and summaries through a single stdio process.
 
@@ -95,7 +95,7 @@ Don't use it when:
 - **Stdio transport only** — the MCP server is a child process of the client. No network ports opened.
 - **Stateless proxy** — every tool call translates to one or more HTTP requests to the VK server. The MCP process holds no state.
 - **Zod validation** — all tool inputs are validated with Zod schemas before hitting the API.
-- **@modelcontextprotocol/sdk v1.29.0** — uses the official TypeScript SDK.
+- **@modelcontextprotocol/sdk** — uses the official TypeScript SDK.
 
 ---
 
@@ -588,7 +588,7 @@ The reference check is **skipped entirely**. The sprint is deleted regardless of
 
 ---
 
-### Project Management (7 tools) <small>_New in v4.0_</small>
+### Project Management (7 tools)
 
 Full project lifecycle management from MCP — create, organize, and track projects without leaving your agent context.
 
@@ -660,7 +660,7 @@ Full project lifecycle management from MCP — create, organize, and track proje
 
 ---
 
-### Comment Management (3 tools) <small>_New in v4.0_</small>
+### Comment Management (3 tools)
 
 Comment tools for task discussion threads, enabling agents to participate in async review notes.
 Comment write tools return concise confirmations. Use `list_comments` when an assistant needs the full thread.
@@ -844,8 +844,8 @@ Configure telemetry retention in `server/.env`:
 
 | Component          | Version      | Notes                       |
 | ------------------ | ------------ | --------------------------- |
-| MCP server package | `6.1.3`      | Matches VK server version   |
-| MCP SDK            | `1.29.0`     | `@modelcontextprotocol/sdk` |
+| MCP server package | Workspace version | Released together with the VK server   |
+| MCP SDK            | See manifest | Runtime dependency alongside Zod and the shared workspace |
 | MCP protocol       | `2025-11-25` | Latest stable spec          |
 | Node.js            | `≥ 22.22.1`  | Matches the repo runtime    |
 | TypeScript         | `6.0+`       | Build dependency only       |
@@ -888,7 +888,7 @@ An exact ID takes precedence over suffix matches. A suffix is accepted only when
 
 ---
 
-_Last updated: 2026-08-30 · VK v6.1.3 · 42 tools / 9 categories_
+The [MCP package manifest](../../mcp/package.json) declares supported dependencies. Install the frozen workspace lockfile and build shared code before building MCP. Stdio needs no separate transport service.
 
 ### API deadlines and errors
 

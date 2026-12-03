@@ -20,8 +20,6 @@ pnpm desktop:package:mac:unsigned
 pnpm desktop:package:linux:unsigned
 pnpm desktop:package:windows:unsigned
 pnpm desktop:release:mac
-pnpm desktop:release:linux
-pnpm desktop:release:windows
 pnpm desktop:smoke:mac:local
 ```
 
@@ -31,11 +29,11 @@ metadata for PR validation. `desktop:package:linux:unsigned` creates preview
 x64 AppImage, deb, and rpm artifacts. `desktop:package:windows:unsigned`
 creates preview x64 NSIS installer and ZIP artifacts.
 
-`desktop:release:mac` expects Apple signing and notarization credentials and stages artifacts with publishing disabled. It does not upload a release or collect the full native/media evidence. Use the local capture command below for a retained release candidate. `desktop:release:linux` is
-reserved for post-GA Linux preview validation until checksum, provenance,
-install, and update policy requirements are promoted. `desktop:release:windows`
-expects a Windows code-signing certificate available to electron-builder before
-a supported Windows release is cut.
+`desktop:release:mac` expects Apple signing and notarization credentials and stages artifacts with publishing disabled. It does not upload a release or collect the full native/media evidence. Use the local capture command below for a retained release candidate.
+
+### External preview publication
+
+The separately named `desktop:release:linux` and `desktop:release:windows` commands invoke the configured GitHub publisher with `--publish always`. Running them with publishing credentials can upload release assets. Local preview verification uses the unsigned commands above. Linux and Windows lack an approved stable distribution path. Any future publication needs explicit authorization, target-host validation, signing policy, provenance, channel selection and destination readback.
 
 The package step builds the workspace, stages the production server runtime in
 `desktop/.desktop-release/server`, stages the built web app in

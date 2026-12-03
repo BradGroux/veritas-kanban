@@ -1,8 +1,9 @@
 import { constants } from 'node:fs';
 import { copyFile, lstat, mkdir, open, readdir, unlink } from 'node:fs/promises';
 import path from 'node:path';
-import type { ReviewComment, Task } from '@veritas-kanban/shared';
+import type { Task } from '@veritas-kanban/shared';
 import matter from '../utils/frontmatter.js';
+import { readTaskReviewMarkdown, writeTaskMarkdown } from './task-review-markdown.js';
 import { createLogger } from '../lib/logger.js';
 import { withFileLock } from '../services/file-lock.js';
 import type {
@@ -127,7 +128,7 @@ export class FileTaskRepository {
       await withFileLock(this.taskLockPath(task.id), async () => {
         const descriptor = this.describeActive(task);
         this.markWrite();
-        await atomicWriteFile(descriptor.path, this.taskToMarkdown(task), 'utf8');
+        await atomicWriteFile(descriptor.path, writeTaskMarkdown(task), 'utf8');
       });
     });
   }
@@ -155,7 +156,7 @@ export class FileTaskRepository {
 
           const destination = this.describeActive(updated);
           this.markWrite();
-          await atomicWriteFile(destination.path, this.taskToMarkdown(updated), 'utf8');
+          await atomicWriteFile(destination.path, writeTaskMarkdown(updated), 'utf8');
           if (currentFile !== destination.filename) {
             await this.unlinkOptional(this.containedFile(this.activeDir, currentFile));
           }
@@ -193,7 +194,7 @@ export class FileTaskRepository {
         if (!current) return false;
         const archivedTask = typeof archive === 'function' ? archive(current) : archive;
         if (archivedTask.id !== id) throw new Error('Archived task identity does not match');
-        const content = this.taskToMarkdown(archivedTask);
+        const content = writeTaskMarkdown(archivedTask);
         this.markWrite();
         await Promise.all(
           filenames.map(async (filename) => {
@@ -234,7 +235,7 @@ export class FileTaskRepository {
         if (restoredTask.id !== id) throw new Error('Restored task identity does not match');
         const destination = this.describeActive(restoredTask);
         this.markWrite();
-        await atomicWriteFile(destination.path, this.taskToMarkdown(restoredTask), 'utf8');
+        await atomicWriteFile(destination.path, writeTaskMarkdown(restoredTask), 'utf8');
         await unlink(this.containedFile(this.archiveDir, archivedFilename));
         return true;
       })
@@ -377,10 +378,10 @@ export class FileTaskRepository {
   private parseTaskFile(content: string, filename: string): Task | null {
     try {
       const { data, content: description } = matter(content);
-      let cleanDescription = description;
-      const reviewComments: Task['reviewComments'] = [];
-      const reviewSection = description.indexOf('## Review Comments');
-      if (reviewSection !== -1) cleanDescription = description.slice(0, reviewSection).trim();
+      const { description: cleanDescription, reviewComments } = readTaskReviewMarkdown(
+        description,
+        data
+      );
 
       const id = data.id || filename.split('-')[0];
       if (!TASK_ID_REGEX.test(id)) {
@@ -391,7 +392,7 @@ export class FileTaskRepository {
       return {
         id,
         title: data.title || 'Untitled',
-        description: cleanDescription.trim(),
+        description: cleanDescription,
         type: data.type || 'code',
         status: data.status || 'todo',
         priority: data.priority || 'medium',
@@ -445,35 +446,6 @@ export class FileTaskRepository {
       log.error({ err: error, filename }, 'Failed to parse task file');
       return null;
     }
-  }
-
-  private taskToMarkdown(task: Task): string {
-    const { description, reviewComments, ...rest } = task;
-    const content = matter.stringify(description || '', this.deepCleanUndefined(rest));
-    if (!reviewComments?.length) return content;
-    const comments = reviewComments
-      .map((comment: ReviewComment) => `- **${comment.file}:${comment.line}** - ${comment.content}`)
-      .join('\n');
-    return `${content}\n\n## Review Comments\n\n${comments}`;
-  }
-
-  private deepCleanUndefined(value: Record<string, unknown>): Record<string, unknown> {
-    const clean: Record<string, unknown> = {};
-    for (const [key, entry] of Object.entries(value)) {
-      if (entry === undefined) continue;
-      if (Array.isArray(entry)) {
-        clean[key] = entry.map((item) =>
-          item && typeof item === 'object' && !Array.isArray(item)
-            ? this.deepCleanUndefined(item as Record<string, unknown>)
-            : item
-        );
-      } else if (entry && typeof entry === 'object') {
-        clean[key] = this.deepCleanUndefined(entry as Record<string, unknown>);
-      } else {
-        clean[key] = entry;
-      }
-    }
-    return clean;
   }
 
   private describeActive(task: Task): TaskFileDescriptor {

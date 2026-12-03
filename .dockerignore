@@ -18,9 +18,15 @@ test-results
 .gitignore
 
 # Environment & secrets
-.env
-.env.*
-!.env.example
+**/.env
+**/.env.*
+!/.env.example
+!/server/.env.example
+!/web/.env.example
+!/demo/.env.example
+**/.veritas-kanban
+**/.veritas-kanban.*
+**/.veritas-restore-*
 
 # IDE & editor
 .vscode

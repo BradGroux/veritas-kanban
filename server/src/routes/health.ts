@@ -23,9 +23,15 @@ import {
   storageDependencyIdentity,
 } from '../services/dependency-circuit-runtime.js';
 import { getSqliteStorageDiagnostics } from '../storage/sqlite/database.js';
+import { operationalMetadataRepository } from '../storage/operational-metadata-repository.js';
 import type { WebSocketServer } from 'ws';
 import { getMemoryPressure } from '../utils/memory-pressure.js';
 import { getRuntimeDir } from '../utils/paths.js';
+
+const packageUrl = new URL('../../package.json', import.meta.url);
+function readServerVersion() {
+  return operationalMetadataRepository.readPackageVersion(packageUrl).catch(() => undefined);
+}
 
 const log = createLogger('health');
 const dependencyCircuitKeySchema = z.string().trim().min(1).max(2_000);
@@ -270,15 +276,7 @@ async function buildDeepHealthPayload() {
     // Ignore errors
   }
 
-  // Read version from package.json
-  let version = 'unknown';
-  try {
-    const pkgPath = path.resolve(process.cwd(), 'package.json');
-    const pkg = JSON.parse(await fs.readFile(pkgPath, 'utf-8'));
-    version = pkg.version || 'unknown';
-  } catch {
-    // Ignore
-  }
+  const version = (await readServerVersion()) ?? 'unknown';
 
   // Get WebSocket connection count from the injected reference
   const wsConnections = _wss?.clients?.size;
@@ -447,15 +445,7 @@ healthRouter.get('/', (_req, res) => {
  * frequently.
  */
 apiHealthRouter.get('/', readRateLimit, async (_req, res) => {
-  // Read version from package.json (best-effort)
-  let version = 'unknown';
-  try {
-    const pkgPath = path.resolve(process.cwd(), 'package.json');
-    const pkg = JSON.parse(await fs.readFile(pkgPath, 'utf-8'));
-    version = pkg.version || 'unknown';
-  } catch {
-    // Ignore
-  }
+  const version = (await readServerVersion()) ?? 'unknown';
 
   res.json({
     ok: true,

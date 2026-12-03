@@ -79,7 +79,7 @@ Run Veritas Kanban on your own machine for personal use.
 
 ```bash
 # Start the production server
-NODE_ENV=production node server/dist/index.js
+(cd server && NODE_ENV=production node dist/index.js)
 ```
 
 The app is now available at **http://localhost:3001**.
@@ -127,7 +127,7 @@ an API key with telemetry read access.
 By default the server listens on `127.0.0.1`. To accept connections from other devices, set `HOST=0.0.0.0`:
 
 ```bash
-HOST=0.0.0.0 NODE_ENV=production node server/dist/index.js
+(cd server && HOST=0.0.0.0 NODE_ENV=production node dist/index.js)
 ```
 
 Or add to `server/.env`:
@@ -187,7 +187,7 @@ Expose the app at `https://<your-machine>.ts.net/`:
 
 ```bash
 # Start Veritas Kanban
-NODE_ENV=production node server/dist/index.js
+(cd server && NODE_ENV=production node dist/index.js)
 
 # Expose via Tailscale Serve (proxies HTTPS → localhost:3001)
 tailscale serve https / http://localhost:3001
@@ -218,7 +218,7 @@ docker build --build-arg VITE_BASE_PATH=/kanban/ -t veritas-kanban .
 #### Step 2 — Start the server
 
 ```bash
-NODE_ENV=production node server/dist/index.js
+(cd server && NODE_ENV=production node dist/index.js)
 ```
 
 #### Step 3 — Configure Tailscale Serve
@@ -379,61 +379,7 @@ location /kanban/ws {
 
 Docker is the recommended approach for production deployments.
 
-Do not use the demo Compose files (`docker-compose-demo.yml` or `demo/docker-compose.demo.yml`) for production or shared-network deployments. They are local demo configs and may disable auth for convenience. Use the authenticated production compose example below and generate fresh secrets.
-
-### Quick start
-
-```bash
-# Clone and configure
-git clone https://github.com/BradGroux/veritas-kanban.git
-cd veritas-kanban
-cp server/.env.example server/.env
-# Edit server/.env — set VERITAS_ADMIN_KEY to a strong secret (≥ 32 chars)
-
-# Build and start
-docker compose up -d --build
-
-# Verify
-curl http://localhost:3001/health
-# → {"status":"ok","timestamp":"..."}
-```
-
-The app is available at **http://localhost:3001**. Data persists in a named Docker volume (`kanban-data`).
-
-### docker-compose.yml
-
-```yaml
-services:
-  veritas-kanban:
-    build:
-      context: .
-      dockerfile: Dockerfile
-    container_name: veritas-kanban
-    ports:
-      - '3001:3001'
-    environment:
-      - NODE_ENV=production
-      - PORT=3001
-      - DATA_DIR=/app/data
-      - VERITAS_ADMIN_KEY=your-secure-admin-key-here # ≥ 32 chars
-      - VERITAS_JWT_SECRET=your-jwt-secret-here # prevents session resets on restart
-      # - CORS_ORIGINS=https://kanban.example.com
-      # - TRUST_PROXY=1                               # if behind nginx/Caddy/Traefik
-      # - VERITAS_API_KEYS=agent1:key1:agent,readonly:key2:read-only
-    volumes:
-      - kanban-data:/app/data
-    restart: unless-stopped
-    healthcheck:
-      test: ['CMD', 'wget', '--no-verbose', '--tries=1', '--spider', 'http://localhost:3001/health']
-      interval: 30s
-      timeout: 5s
-      retries: 3
-      start_period: 10s
-
-volumes:
-  kanban-data:
-    driver: local
-```
+Follow the [production Docker quick start](../DEPLOYMENT.md#quick-start-docker) to create a protected environment file and start the explicitly selected production Compose project. It binds to loopback and preserves workspace data in a named volume. Configure the trusted HTTPS reverse proxy for remote access.
 
 ### Building with a sub-path
 
@@ -444,10 +390,10 @@ docker build --build-arg VITE_BASE_PATH=/kanban/ -t veritas-kanban .
 ### Common Docker commands
 
 ```bash
-docker compose up -d --build     # Build and start in background
-docker compose logs -f           # Follow logs
-docker compose down              # Stop and remove containers
-docker compose pull              # Pull latest image (if using a registry)
+docker compose --env-file server/.env -f compose.production.yaml up -d --build     # Build and start in background
+docker compose --env-file server/.env -f compose.production.yaml logs -f           # Follow logs
+docker compose --env-file server/.env -f compose.production.yaml down              # Stop and remove containers
+docker compose --env-file server/.env -f compose.production.yaml pull              # Pull latest image (if using a registry)
 
 # Inspect health status
 docker inspect --format='{{.State.Health.Status}}' veritas-kanban
@@ -472,7 +418,7 @@ This tree is illustrative, not exhaustive. Veritas also stores workflows,
 runtime evidence, telemetry, provider records, and other governed domains under
 the same canonical root. Back up the entire stopped-writer volume.
 
-**Without a named volume, data is lost on every `docker compose down`.** Always use a volume or bind mount.
+**Without a named volume, data is lost on every `docker compose --env-file server/.env -f compose.production.yaml down`.** Always use a volume or bind mount.
 
 For `VERITAS_STORAGE=sqlite`, persistence is not enough: the authoritative
 database must resolve to a verified durable local filesystem. Detected NFS,

@@ -78,7 +78,7 @@ export default defineConfig({
       },
     },
     {
-      command: `cd web && node_modules/.bin/vite --host 127.0.0.1 --port ${webPort} --strictPort`,
+      command: `cd web && node_modules/.bin/vite --config vite.config.ts --host 127.0.0.1 --port ${webPort} --strictPort`,
       url: `http://127.0.0.1:${webPort}`,
       reuseExistingServer: false,
       timeout: 30_000,

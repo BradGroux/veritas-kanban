@@ -6,6 +6,11 @@ A systematic approach to autonomous AI-driven feature development that transform
 >
 > 🤖 **For AI agents:** This guide contains the procedures you need to execute autonomous development workflows using VK's API.
 
+
+### Select the lifecycle owner
+
+A Veritas-managed run receives an existing attempt. Follow the [managed-run protocol](../AGENTS-TEMPLATE.md#shared-protocol-for-managed-harnesses), report the result and verification to the adapter, and omit manual start, timers, telemetry and terminal callbacks. The lifecycle examples below are for an independently launched, external worker. An external worker reporting a Veritas attempt must use the [external self-reporting protocol](../AGENTS-TEMPLATE.md#external-self-reporting-agents) and keep the same attempt and runtime identities through completion. A plain task status update edits the board only.
+
 ## Overview
 
 PRD-Driven Autonomous Development is a pattern for building software where an AI agent reads a product requirements document (PRD), breaks it into implementable user stories, autonomously codes each story with quality gates, commits the work, and iterates until all stories are complete. Each iteration runs in fresh context, with memory preserved through git history, progress files, and the PRD itself.
@@ -44,7 +49,7 @@ Veritas Kanban provides native infrastructure for every phase of autonomous deve
 Before setting up PRD-driven autonomous development:
 
 1. **VK server running** — `http://localhost:3001` (or your configured port)
-2. **API access** — API key configured (`VERITAS_API_KEY` or `VERITAS_ADMIN_KEY`)
+2. **API access** — API key configured (server-side `VERITAS_API_KEYS` with an appropriately scoped entry, client-side `VK_API_KEY`)
 3. **Git repository** — Your project is a git repository
 4. **Quality checks** — You have automated checks (tests, linters, typecheck)
 5. **OpenClaw integration** (optional) — For `sessions_spawn` sub-agent orchestration
@@ -168,8 +173,7 @@ VK_API: http://localhost:3001
 SQUAD_CHAT_ENDPOINT: POST /api/chat/squad
 
 When all subtasks complete:
-POST /api/tasks/{{task.id}}/complete
--d '{"summary":"Completed {{task.title}} — X stories, all tests passing"}'
+For a managed run, return the completion summary to the adapter. For an external board-only task, PATCH /api/tasks/{{task.id}} with {"status":"done"}.
 ```
 
 ### Step 4: Test the Workflow
@@ -390,7 +394,8 @@ EOF
 **Step 9: Mark subtask complete**
 
 ```bash
-POST http://localhost:3001/api/tasks/{TASK_ID}/subtasks/{CURRENT_STORY_ID}/complete
+PATCH http://localhost:3001/api/tasks/{TASK_ID}/subtasks/{CURRENT_STORY_ID}
+{"completed":true}
 
 # Announce completion
 POST http://localhost:3001/api/chat/squad
@@ -492,10 +497,8 @@ POST http://localhost:3001/api/telemetry/events
 **Step 6: Mark task complete**
 
 ```bash
-POST http://localhost:3001/api/tasks/{TASK_ID}/complete
-{
-  "summary": "Completed {{task.title}} — {{COMPLETED_COUNT}} stories, all tests passing"
-}
+PATCH http://localhost:3001/api/tasks/{TASK_ID}
+{"status":"done"}
 
 # Announce completion
 POST http://localhost:3001/api/chat/squad
@@ -880,7 +883,7 @@ Use interactive development to design and build the first iteration, then use PR
 
 **Check:**
 
-1. API endpoint format: `POST /api/tasks/{TASK_ID}/subtasks/{SUBTASK_ID}/complete`
+1. API endpoint format: `PATCH /api/tasks/{TASK_ID}/subtasks/{SUBTASK_ID}`
 2. Subtask ID is correct (check `GET /api/tasks/{TASK_ID}` response)
 3. Authorization header is present
 
@@ -943,12 +946,12 @@ Quick reference for agents executing PRD-driven workflows:
 | Endpoint                                        | Method | Purpose                         |
 | ----------------------------------------------- | ------ | ------------------------------- |
 | `/api/tasks/{id}`                               | GET    | Fetch task details and subtasks |
-| `/api/tasks/{id}/subtasks/{subtaskId}/complete` | POST   | Mark subtask complete           |
+| `/api/tasks/{id}/subtasks/{subtaskId}` | PATCH   | Mark subtask complete           |
 | `/api/tasks/{id}/time/start`                    | POST   | Start time tracking             |
 | `/api/tasks/{id}/time/stop`                     | POST   | Stop time tracking              |
 | `/api/tasks/{id}/review`                        | POST   | Submit review scores            |
 | `/api/tasks/{id}/comments`                      | POST   | Add closing comment             |
-| `/api/tasks/{id}/complete`                      | POST   | Mark task complete              |
+| `/api/tasks/{id}`                               | PATCH   | Set board task status to done   |
 | `/api/tasks/{id}`                               | PATCH  | Update task (e.g., set blocked) |
 | `/api/chat/squad`                               | POST   | Post to Squad Chat              |
 | `/api/telemetry/events`                         | POST   | Emit telemetry events           |

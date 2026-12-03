@@ -7,6 +7,7 @@ Use this for generating daily status reports.
 ## Prompt
 
 ````
+Integration mode: planning/reporting only. The assigned worker or its Veritas adapter owns task lifecycle.
 Generate a standup summary for <DATE>.
 
 ## Sections to Include

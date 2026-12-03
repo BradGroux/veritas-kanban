@@ -7,6 +7,7 @@ import {
   DesktopOnboardingPanel,
 } from '@/components/auth/DesktopOnboarding';
 import { PRODUCT_MODE_PENDING_STORAGE_KEY } from '@/lib/product-modes';
+import { AuthGuard } from '@/components/auth/AuthGuard';
 import { SetupScreen } from '@/components/auth/SetupScreen';
 import { AuthProvider } from '@/hooks/useAuth';
 
@@ -47,6 +48,32 @@ describe('desktop onboarding', () => {
     delete (window as Window & { veritasDesktop?: unknown }).veritasDesktop;
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
+  });
+
+  it('presents sign-in for the public remote status throughout first-run setup', async () => {
+    delete (window as Window & { veritasDesktop?: unknown }).veritasDesktop;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response(
+            JSON.stringify({
+              authEnabled: true,
+              authenticated: false,
+              needsSetup: false,
+              sessionExpiry: null,
+            })
+          )
+      )
+    );
+    renderWithProviders(
+      <AuthProvider>
+        <AuthGuard>Private board</AuthGuard>
+      </AuthProvider>
+    );
+    expect(await screen.findByText('Welcome Back')).toBeDefined();
+    expect(screen.queryByText('Secure Your Board')).toBeNull();
+    expect(screen.queryByText('Private board')).toBeNull();
   });
 
   it.each([false, true])(

@@ -1,4 +1,5 @@
 import crypto from 'crypto';
+import { isDirectLocalOwnerRequest } from '../utils/direct-loopback.js';
 import { Router, type NextFunction, type Request, type Response } from 'express';
 import {
   authenticate,
@@ -19,7 +20,7 @@ function isTrustedLocalhostBind(): boolean {
   return host === 'localhost' || host === '127.0.0.1' || host === '::1' || host === '[::1]';
 }
 
-function publicMetricsAllowed(): boolean {
+function publicMetricsAllowed(req: Request): boolean {
   if (envFlagEnabled('PROMETHEUS_METRICS_PUBLIC')) {
     return true;
   }
@@ -28,7 +29,11 @@ function publicMetricsAllowed(): boolean {
     return false;
   }
 
-  return process.env.NODE_ENV === 'development' && isTrustedLocalhostBind();
+  return (
+    process.env.NODE_ENV === 'development' &&
+    isTrustedLocalhostBind() &&
+    isDirectLocalOwnerRequest(req)
+  );
 }
 
 function constantTimeEquals(actual: string, expected: string): boolean {
@@ -52,7 +57,7 @@ function hasMetricsBearerToken(req: Request): boolean {
 }
 
 function protectPrometheusMetrics(req: Request, res: Response, next: NextFunction): void {
-  if (publicMetricsAllowed() || hasMetricsBearerToken(req)) {
+  if (publicMetricsAllowed(req) || hasMetricsBearerToken(req)) {
     next();
     return;
   }

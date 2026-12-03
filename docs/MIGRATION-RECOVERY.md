@@ -61,17 +61,17 @@ POST /api/v1/sqlite/migration/restore-backup
 
 Recommended sequence:
 
-1. Call restore with `dryRun: true` and confirm the target root and restored
-   file count.
-2. Stop the app or keep it in recovery mode.
-3. Restore with `replaceExisting: true`.
-4. Boot with `VERITAS_STORAGE=file`.
-5. Verify board, task detail, search, workflow, chat, and admin settings.
-6. Preserve the failed SQLite database and journal until the incident is closed.
+1. Stop other writers. Retain an independent copy of the backup, database and journal. Run the restore from an isolated recovery server.
+2. Rehearse into a separate empty target. Submit the same backup, target, journal and replacement setting for dry-run and restore. A dry-run with `replaceExisting: false` rejects an occupied target. Compare task, review, attachment and runtime records with the expected workspace.
+3. For an intentional in-place replacement, dry-run with `replaceExisting: true`, then repeat with `dryRun: false`. The restore verifies the staged trees and installed bytes. It keeps the nested backup and SQLite evidence, and moves displaced entries to `previous/` under the reported `recoveryDirectory`.
+4. If an operation stops during promotion, keep the workspace offline. Preserve all `.veritas-restore-*` directories and the original backup. Recheck the same backup and destination with a replacement dry-run, then retry with replacement enabled. An originally empty destination can now be partially populated. Displaced files from the first attempt remain in its own recovery directory.
+5. After successful readback, boot with `VERITAS_STORAGE=file`. Verify board, task detail, search, workflow, chat, settings and work product attachments before resuming writes. Retain the recovery directories until the incident is closed.
 
-The restore endpoint only restores `tasks/` and `.veritas-kanban/` from the
-pre-migration backup. It does not attempt destructive SQLite down migrations.
-Because file-backed Work Product bodies live below `.veritas-kanban/work-product-artifacts/`, they are restored with the runtime data and revalidated on the next authorized download.
+The restore covers the archived `tasks/` and `.veritas-kanban/` trees. New backups bind each recorded entry to a content digest. For older manifests, the restore checks recorded entries and verifies staged and installed contents against the available backup. Historical manifests cannot prove the original bytes of an already damaged file. The default backup under `.veritas-kanban/backups/` is supported; use a separate empty destination for unusual overlapping layouts. Only the matching migration journal receives a restored status.
+
+File-backed tasks now store review comments in Markdown frontmatter. Existing structured comments retain their IDs, timestamps and multiline text. For older section-only records, the reader reconstructs a stable identifier and uses the task timestamp because the original writer recorded only the file, line and comment text. If a section mixes findings with ambiguous prose, its bytes stay in the description. Retain the source Markdown when reviewing those records after migration. The original parser issue was identified by [Francois Altwies in PR #271](https://github.com/BradGroux/veritas-kanban/pull/271).
+
+A legacy file has no marker distinguishing an exact trailing review block from prose written in the same format. The reader interprets an unambiguous block of that shape as reviews. An entry with two possible file/line separators stays in the description as written. To mark an intentionally literal example before conversion, set `reviewComments: []` in the frontmatter of a disposable copy and compare the result with the original. Structured frontmatter takes precedence over the body. Preserve the stopped source backup throughout the rehearsal.
 
 SQLite portability export format 3 includes `work_product_artifacts` metadata and base64-wrapped BLOB content. Import decodes the wrapper and restores exact bytes; the focused portability test verifies post-import SHA-256 readback. Do not edit the encoded table JSON by hand.
 

@@ -3,6 +3,7 @@ import { WebSocket } from 'ws';
 import { IncomingMessage } from 'http';
 import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
+import { isDirectLocalOwnerRequest } from '../utils/direct-loopback.js';
 import { getSecurityConfig, getSessionVersion, getValidJwtSecrets } from '../config/security.js';
 import { createLogger } from '../lib/logger.js';
 import { validateScopedApiToken } from '../services/api-token-service.js';
@@ -290,96 +291,8 @@ export function getAuthConfig(): AuthConfig {
 
 // === Helper Functions ===
 
-function isLoopbackRequest(req: Request | IncomingMessage): boolean {
-  const trustProxy =
-    'app' in req &&
-    typeof (req as Request).app?.get === 'function' &&
-    (req as Request).app.get('trust proxy');
-  const forwarded = trustProxy
-    ? (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim()
-    : undefined;
-  let remoteAddr: string;
-
-  if ('socket' in req && req.socket) {
-    remoteAddr = forwarded || req.socket.remoteAddress || '';
-  } else if ('ip' in req) {
-    remoteAddr = forwarded || (req as Request).ip || '';
-  } else {
-    remoteAddr = forwarded || '';
-  }
-
-  return (
-    remoteAddr === '127.0.0.1' ||
-    remoteAddr === '::1' ||
-    remoteAddr === '::ffff:127.0.0.1' ||
-    remoteAddr === 'localhost'
-  );
-}
-
 function isLocalhostRequest(req: Request | IncomingMessage): boolean {
-  // In production, never allow localhost bypass regardless of config.
-  if (process.env.NODE_ENV === 'production') {
-    return false;
-  }
-
-  return isLoopbackRequest(req);
-}
-
-function firstHeaderValue(value: string | string[] | undefined): string | undefined {
-  return Array.isArray(value) ? value[0] : value;
-}
-
-function isLoopbackHostname(hostname: string): boolean {
-  const normalized = hostname.toLowerCase();
-  return (
-    normalized === 'localhost' ||
-    normalized === '127.0.0.1' ||
-    normalized === '::1' ||
-    normalized === '[::1]'
-  );
-}
-
-function isLoopbackHost(value: string | undefined): boolean {
-  if (!value) return false;
-
-  try {
-    const url = new URL(value.includes('://') ? value : `http://${value}`);
-    return isLoopbackHostname(url.hostname);
-  } catch {
-    return false;
-  }
-}
-
-function isLoopbackForwardedFor(value: string | undefined): boolean {
-  if (!value) return true;
-  const first = value.split(',')[0]?.trim();
-  if (!first) return false;
-  const normalized = first.replace(/^\[|\]$/g, '');
-  return isLoopbackHostname(normalized);
-}
-
-function isLocalOwnerPasswordSessionRequest(
-  req: Request | IncomingMessage,
-  isLocalhost: boolean
-): boolean {
-  if (!isLoopbackRequest(req)) return false;
-
-  const host = firstHeaderValue(req.headers.host);
-  if (!isLoopbackHost(host)) return false;
-
-  const origin = firstHeaderValue(req.headers.origin);
-  if (origin && !isLoopbackHost(origin)) return false;
-
-  const referer = firstHeaderValue(req.headers.referer);
-  if (referer && !isLoopbackHost(referer)) return false;
-
-  const forwardedHost = firstHeaderValue(req.headers['x-forwarded-host']);
-  if (forwardedHost && !isLoopbackHost(forwardedHost)) return false;
-
-  const forwardedFor = firstHeaderValue(req.headers['x-forwarded-for']);
-  if (!isLoopbackForwardedFor(forwardedFor)) return false;
-
-  return true;
+  return process.env.NODE_ENV !== 'production' && isDirectLocalOwnerRequest(req);
 }
 
 function extractApiKey(
@@ -608,10 +521,7 @@ export function authenticate(req: AuthenticatedRequest, res: Response, next: Nex
         req.auth = federated;
         return next();
       }
-      if (
-        jwtResult.payload?.sessionKind === 'openai-oidc' ||
-        !isLocalOwnerPasswordSessionRequest(req, isLocalhost)
-      ) {
+      if (jwtResult.payload?.sessionKind === 'openai-oidc' || !isDirectLocalOwnerRequest(req)) {
         blockedPasswordSession = true;
       } else {
         req.auth = buildLocalOwnerPasswordSessionContext(
@@ -927,10 +837,7 @@ export function authenticateWebSocket(req: IncomingMessage): WebSocketAuthResult
             },
           };
         }
-        if (
-          result.payload?.sessionKind === 'openai-oidc' ||
-          !isLocalOwnerPasswordSessionRequest(req, isLocalhost)
-        ) {
+        if (result.payload?.sessionKind === 'openai-oidc' || !isDirectLocalOwnerRequest(req)) {
           blockedPasswordSession = true;
         } else {
           return {

@@ -310,143 +310,215 @@ test.describe('Atomic board drag', () => {
       .toEqual({ status: 'todo', revision: 2, title: 'Atomic stale drag source updated' });
   });
 
-  test('moves two tasks consecutively when one detail cache trails the live board', async ({
-    page,
-  }) => {
-    const destination = await seedTestTask(page, {
-      title: 'Consecutive drag destination',
-      status: 'blocked',
-    });
-    const first = await seedTestTask(page, {
-      title: 'Consecutive drag first',
-      status: 'todo',
-    });
-    const second = await seedTestTask(page, {
-      title: 'Consecutive drag second',
-      status: 'todo',
-    });
-    const destinationId = destination.id as string;
-    const firstId = first.id as string;
-    const secondId = second.id as string;
-    taskIds.push(destinationId, firstId, secondId);
+  for (const viewport of [
+    { width: 1280, height: 720 },
+    { width: 1100, height: 800 },
+  ]) {
+    test.describe(`board at ${viewport.width}px`, () => {
+      test.use({ viewport });
+      test('moves two tasks consecutively when one detail cache trails the live board', async ({
+        page,
+      }) => {
+        const destination = await seedTestTask(page, {
+          title: 'Consecutive drag destination',
+          status: 'blocked',
+        });
+        const first = await seedTestTask(page, {
+          title: 'Consecutive drag first',
+          status: 'todo',
+        });
+        const second = await seedTestTask(page, {
+          title: 'Consecutive drag second',
+          status: 'todo',
+        });
+        const destinationId = destination.id as string;
+        const firstId = first.id as string;
+        const secondId = second.id as string;
+        taskIds.push(destinationId, firstId, secondId);
 
-    const moveHeaders: Array<{ taskId: string; revision: string | undefined }> = [];
-    page.on('request', (request) => {
-      const match = new URL(request.url()).pathname.match(/^\/api\/tasks\/([^/]+)\/move$/);
-      if (request.method() !== 'POST' || !match) return;
-      moveHeaders.push({ taskId: match[1], revision: request.headers()['if-match'] });
-    });
+        const moveHeaders: Array<{ taskId: string; revision: string | undefined }> = [];
+        page.on('request', (request) => {
+          const match = new URL(request.url()).pathname.match(/^\/api\/tasks\/([^/]+)\/move$/);
+          if (request.method() !== 'POST' || !match) return;
+          moveHeaders.push({ taskId: match[1], revision: request.headers()['if-match'] });
+        });
 
-    await page.goto('/');
-    await page.getByLabel('Search tasks').fill('Consecutive drag');
-    await page.getByLabel('Search tasks').blur();
-    const secondCard = page.locator(`[data-task-id="${secondId}"]`);
-    await secondCard.click();
-    const detail = page.locator('[role="dialog"]');
-    await expect(detail).toBeVisible();
-    const titleInput = detail.locator('input').first();
-    await expect(titleInput).toHaveValue('Consecutive drag second');
-    const titleSave = page.waitForResponse(
-      (response) =>
-        new URL(response.url()).pathname === `/api/tasks/${secondId}` &&
-        response.request().method() === 'PATCH'
-    );
-    await titleInput.fill('Consecutive drag second edited');
-    const titleResponse = await titleSave;
-    expect(titleResponse.ok()).toBe(true);
-    const edited = unwrapApiData<Task>(await titleResponse.json());
-    await detail.getByRole('button', { name: 'Close task workspace' }).click();
-    await expect(detail).not.toBeVisible();
+        await page.goto('/');
+        await page.getByLabel('Search tasks').fill('Consecutive drag');
+        await page.getByLabel('Search tasks').blur();
+        const secondCard = page.locator(`[data-task-id="${secondId}"]`);
+        await secondCard.click();
+        const detail = page.locator('[role="dialog"]');
+        await expect(detail).toBeVisible();
+        const titleInput = detail.locator('input').first();
+        await expect(titleInput).toHaveValue('Consecutive drag second');
+        const titleSave = page.waitForResponse(
+          (response) =>
+            new URL(response.url()).pathname === `/api/tasks/${secondId}` &&
+            response.request().method() === 'PATCH'
+        );
+        await titleInput.fill('Consecutive drag second edited');
+        const titleResponse = await titleSave;
+        expect(titleResponse.ok()).toBe(true);
+        const edited = unwrapApiData<Task>(await titleResponse.json());
+        await detail.getByRole('button', { name: 'Close task workspace' }).click();
+        await expect(detail).not.toBeVisible();
 
-    const externalResponse = await page.request.patch(`${API_BASE}/api/tasks/${secondId}`, {
-      headers: { 'If-Match': `"task:${secondId}:${edited.revision}"` },
-      data: { description: 'The live board has a newer revision than the inactive detail cache.' },
-    });
-    expect(externalResponse.ok()).toBe(true);
-    const externallyUpdated = unwrapApiData<Task>(await externalResponse.json());
-    await expect(secondCard).toContainText('The live board has a newer revision');
+        const externalResponse = await page.request.patch(`${API_BASE}/api/tasks/${secondId}`, {
+          headers: { 'If-Match': `"task:${secondId}:${edited.revision}"` },
+          data: {
+            description: 'The live board has a newer revision than the inactive detail cache.',
+          },
+        });
+        expect(externalResponse.ok()).toBe(true);
+        const externallyUpdated = unwrapApiData<Task>(await externalResponse.json());
+        await expect(secondCard).toContainText('The live board has a newer revision');
 
-    const blocked = page.getByRole('region', { name: 'Blocked' });
-    const destinationCard = page.locator(`[data-task-id="${destinationId}"]`);
-    const dragToDestination = async (taskId: string) => {
-      const moveResponse = page.waitForResponse(
-        (response) =>
-          new URL(response.url()).pathname === `/api/tasks/${taskId}/move` &&
-          response.request().method() === 'POST'
-      );
-      const source = page.locator(`[data-task-id="${taskId}"]`);
-      const sourceBox = await source.boundingBox();
-      const destinationBox = await destinationCard.boundingBox();
-      expect(sourceBox).not.toBeNull();
-      expect(destinationBox).not.toBeNull();
-      await page.mouse.move(sourceBox!.x + sourceBox!.width / 2, sourceBox!.y + 18);
-      await page.mouse.down();
-      await page.mouse.move(destinationBox!.x + destinationBox!.width / 2, destinationBox!.y + 18, {
-        steps: 8,
+        const blocked = page.getByRole('region', { name: 'Blocked' });
+        const destinationCard = page.locator(`[data-task-id="${destinationId}"]`);
+        const dragToDestination = async (taskId: string) => {
+          const moveResponse = page.waitForResponse(
+            (response) =>
+              new URL(response.url()).pathname === `/api/tasks/${taskId}/move` &&
+              response.request().method() === 'POST'
+          );
+          const source = page.locator(`[data-task-id="${taskId}"]`);
+          const sourceBox = await source.boundingBox();
+          const destinationBox = await destinationCard.boundingBox();
+          if (!sourceBox || !destinationBox)
+            throw new Error('Missing source or destination geometry');
+          const point = {
+            x: destinationBox.x + destinationBox.width / 2,
+            y: destinationBox.y + 18,
+          };
+          const geometry = await page.evaluate(
+            ({ x, y }) => ({
+              targetColumn: document
+                .elementFromPoint(x, y)
+                ?.closest('[data-column-status]')
+                ?.getAttribute('data-column-status'),
+              columns: Array.from(document.querySelectorAll('[data-column-status]'), (column) => ({
+                status: column.getAttribute('data-column-status'),
+                bounds: column.getBoundingClientRect().toJSON(),
+              })),
+            }),
+            point
+          );
+          await page.evaluate((id) => {
+            // Capture the projected column at release, before the drag-end handler clears it.
+            window.addEventListener(
+              'pointerup',
+              (event) => {
+                const projected = document.querySelector(
+                  `[data-column-status] [data-task-id="${id}"]`
+                );
+                const columnOf = (element: Element | null) =>
+                  element?.closest('[data-column-status]')?.getAttribute('data-column-status');
+                document.documentElement.dataset.dragRelease = JSON.stringify({
+                  x: event.clientX,
+                  y: event.clientY,
+                  hit: document
+                    .elementsFromPoint(event.clientX, event.clientY)
+                    .map(columnOf)
+                    .find(Boolean),
+                  projected: columnOf(projected),
+                });
+              },
+              { once: true, capture: true }
+            );
+          }, taskId);
+          await page.mouse.move(sourceBox.x + sourceBox.width / 2, sourceBox.y + 18);
+          await page.mouse.down();
+          await page.mouse.move(point.x, point.y, { steps: 8 });
+          await page.mouse.up();
+          const response = await moveResponse;
+          const release = JSON.parse(
+            (await page.locator('html').getAttribute('data-drag-release')) ?? 'null'
+          );
+          const requested = response.request().postDataJSON().destinationStatus;
+          const readback = await page.request.get(`${API_BASE}/api/tasks/${taskId}`);
+          const persisted = unwrapApiData<Task>(await readback.json()).status;
+          await test.info().attach('drag-' + taskId, {
+            contentType: 'application/json',
+            body: JSON.stringify({
+              intended: 'blocked',
+              point,
+              geometry,
+              release,
+              requested,
+              persisted,
+            }),
+          });
+          expect(response.ok()).toBe(true);
+          expect(geometry.targetColumn).toBe('blocked');
+          expect(release).toMatchObject({ hit: 'blocked', projected: 'blocked' });
+          expect(requested).toBe('blocked');
+          expect(persisted).toBe('blocked');
+          await expect(page.locator('[data-board-drag-overlay]')).toHaveCount(0);
+          await expect(blocked.locator(`[data-task-id="${taskId}"]`)).toBeVisible();
+        };
+
+        await dragToDestination(firstId);
+        await dragToDestination(secondId);
+
+        expect(moveHeaders).toEqual([
+          { taskId: firstId, revision: `"task:${firstId}:${first.revision}"` },
+          { taskId: secondId, revision: `"task:${secondId}:${externallyUpdated.revision}"` },
+        ]);
+        await expect(page.getByText('Move not saved')).toHaveCount(0);
       });
-      await page.mouse.up();
-      expect((await moveResponse).ok()).toBe(true);
-      await expect(page.locator('[data-board-drag-overlay]')).toHaveCount(0);
-      await expect(blocked.locator(`[data-task-id="${taskId}"]`)).toBeVisible();
-    };
 
-    await dragToDestination(firstId);
-    await dragToDestination(secondId);
+      test('routes a keyboard column move through the same move endpoint', async ({ page }) => {
+        const moving = await seedTestTask(page, {
+          title: 'Atomic keyboard source',
+          status: 'todo',
+        });
+        const movingId = moving.id as string;
+        taskIds.push(movingId);
+        const moveRequests: string[] = [];
+        page.on('request', (request) => {
+          if (
+            request.method() === 'POST' &&
+            new URL(request.url()).pathname === `/api/tasks/${movingId}/move`
+          ) {
+            moveRequests.push(request.url());
+          }
+        });
 
-    expect(moveHeaders).toEqual([
-      { taskId: firstId, revision: `"task:${firstId}:${first.revision}"` },
-      { taskId: secondId, revision: `"task:${secondId}:${externallyUpdated.revision}"` },
-    ]);
-    await expect(page.getByText('Move not saved')).toHaveCount(0);
-  });
+        await page.goto('/');
+        await page.getByLabel('Search tasks').fill('Atomic keyboard source');
+        await page.getByLabel('Search tasks').blur();
+        const movingCard = page.locator(`[data-task-id="${movingId}"]`);
+        await expect(movingCard).toBeVisible();
+        await expect(page.locator('[data-task-id]')).toHaveCount(1);
+        await page.keyboard.press('j');
+        await expect(movingCard).toHaveAttribute('data-selected', 'true');
+        await page.keyboard.press('3');
 
-  test('routes a keyboard column move through the same move endpoint', async ({ page }) => {
-    const moving = await seedTestTask(page, {
-      title: 'Atomic keyboard source',
-      status: 'todo',
+        await expect(
+          page.getByRole('region', { name: 'Blocked' }).locator(`[data-task-id="${movingId}"]`)
+        ).toBeVisible();
+        await expect
+          .poll(async () => {
+            const response = await page.request.get(`${API_BASE}/api/tasks/${movingId}`);
+            return unwrapApiData<Record<string, unknown>>(await response.json()).status;
+          })
+          .toBe('blocked');
+        expect(moveRequests).toHaveLength(1);
+        await expect(page.getByText(/Task Atomic keyboard source moved to Blocked/)).toHaveCount(1);
+      });
     });
-    const movingId = moving.id as string;
-    taskIds.push(movingId);
-    const moveRequests: string[] = [];
-    page.on('request', (request) => {
-      if (
-        request.method() === 'POST' &&
-        new URL(request.url()).pathname === `/api/tasks/${movingId}/move`
-      ) {
-        moveRequests.push(request.url());
-      }
-    });
-
-    await page.goto('/');
-    await page.getByLabel('Search tasks').fill('Atomic keyboard source');
-    await page.getByLabel('Search tasks').blur();
-    const movingCard = page.locator(`[data-task-id="${movingId}"]`);
-    await expect(movingCard).toBeVisible();
-    await expect(page.locator('[data-task-id]')).toHaveCount(1);
-    await page.keyboard.press('j');
-    await expect(movingCard).toHaveAttribute('data-selected', 'true');
-    await page.keyboard.press('3');
-
-    await expect(
-      page.getByRole('region', { name: 'Blocked' }).locator(`[data-task-id="${movingId}"]`)
-    ).toBeVisible();
-    await expect
-      .poll(async () => {
-        const response = await page.request.get(`${API_BASE}/api/tasks/${movingId}`);
-        return unwrapApiData<Record<string, unknown>>(await response.json()).status;
-      })
-      .toBe('blocked');
-    expect(moveRequests).toHaveLength(1);
-    await expect(page.getByText(/Task Atomic keyboard source moved to Blocked/)).toHaveCount(1);
-  });
-
+  }
   test('handles cancel, an empty column, and same-column ordering through real sensors', async ({
     page,
   }) => {
     // KeyboardSensor attaches its document listener after activation. Overlay
     // visibility alone does not establish that the next key can be received.
     await page.addInitScript(() => {
-      const listeners = new Set<EventListenerOrEventListenerObject>();
+      // PointerSensor removes its old listener on a delayed timer. The total can
+      // stay constant as KeyboardSensor adds its own listener.
+      const listeners = new Map<EventListenerOrEventListenerObject, number>();
+      let generation = 0;
       const add = document.addEventListener.bind(document);
       const remove = document.removeEventListener.bind(document);
       document.addEventListener = (
@@ -454,7 +526,7 @@ test.describe('Atomic board drag', () => {
         listener: EventListenerOrEventListenerObject,
         options?: boolean | AddEventListenerOptions
       ) => {
-        if (type === 'keydown') listeners.add(listener);
+        if (type === 'keydown' && !listeners.has(listener)) listeners.set(listener, ++generation);
         add(type, listener, options);
       };
       document.removeEventListener = (
@@ -465,8 +537,8 @@ test.describe('Atomic board drag', () => {
         if (type === 'keydown') listeners.delete(listener);
         remove(type, listener, options);
       };
-      Object.defineProperty(window, '__documentKeydownListenerCount', {
-        get: () => listeners.size,
+      Object.defineProperty(window, '__lastActiveKeydownRegistration', {
+        get: () => Math.max(0, ...listeners.values()),
       });
     });
     const moving = await seedTestTask(page, {
@@ -564,18 +636,18 @@ test.describe('Atomic board drag', () => {
     const secondCard = page.locator(`[data-task-id="${sourceWithinId}"]`);
     await expect(secondCard).toHaveAttribute('aria-roledescription', 'sortable');
     await secondCard.focus();
-    const keydownListenerCount = () =>
+    const lastActiveKeydownRegistration = () =>
       page.evaluate(
         () =>
-          (window as Window & { __documentKeydownListenerCount?: number })
-            .__documentKeydownListenerCount ?? 0
+          (window as Window & { __lastActiveKeydownRegistration?: number })
+            .__lastActiveKeydownRegistration ?? 0
       );
-    const listenersBeforePickup = await keydownListenerCount();
+    const registrationBeforePickup = await lastActiveKeydownRegistration();
     await page.keyboard.press('Space');
     await expect(
       page.locator(`[data-board-drag-overlay] [data-task-id="${sourceWithinId}"]`)
     ).toBeVisible();
-    await expect.poll(keydownListenerCount).toBeGreaterThan(listenersBeforePickup);
+    await expect.poll(lastActiveKeydownRegistration).toBeGreaterThan(registrationBeforePickup);
     await page.keyboard.press('ArrowUp');
     await expect
       .poll(() =>

@@ -552,7 +552,7 @@ router.post(
 );
 
 /**
- * GET /api/workflow-runs/active — Get currently running workflow runs
+ * GET /api/workflows/runs/active — Get currently running workflow runs
  * IMPORTANT: This route MUST come before /runs/:id to avoid path conflicts
  */
 router.get(
@@ -578,7 +578,7 @@ router.get(
 );
 
 /**
- * GET /api/workflow-runs/stats — Get aggregated workflow run statistics
+ * GET /api/workflows/runs/stats — Get aggregated workflow run statistics
  * IMPORTANT: This route MUST come before /runs/:id to avoid path conflicts
  */
 router.get(
@@ -602,7 +602,7 @@ router.get(
 );
 
 /**
- * GET /api/workflow-runs — List workflow runs (filtered by permissions)
+ * GET /api/workflows/runs — List workflow runs (filtered by permissions)
  * Returns metadata only for efficiency
  */
 router.get(
@@ -632,7 +632,7 @@ router.get(
 );
 
 /**
- * GET /api/workflow-runs/:id — Get a specific workflow run
+ * GET /api/workflows/runs/:id — Get a specific workflow run
  */
 router.get(
   '/runs/:id',
@@ -653,7 +653,7 @@ router.get(
 );
 
 /**
- * POST /api/workflow-runs/:id/resume — Resume a blocked workflow run
+ * POST /api/workflows/runs/:id/resume — Resume a blocked workflow run
  */
 router.post(
   '/runs/:id/resume',
@@ -708,7 +708,7 @@ router.post(
 );
 
 /**
- * POST /api/workflow-runs/:runId/steps/:stepId/approve — Approve a gate step
+ * POST /api/workflows/runs/:runId/steps/:stepId/approve — Approve a gate step
  * Phase 4: Gate approval endpoint — fixed for human-gate blocking (#778)
  */
 router.post(
@@ -759,7 +759,7 @@ router.post(
 );
 
 /**
- * POST /api/workflow-runs/:runId/steps/:stepId/reject — Reject a gate step
+ * POST /api/workflows/runs/:runId/steps/:stepId/reject — Reject a gate step
  * Phase 4: Gate rejection endpoint — fixed to persist state (#778)
  */
 router.post(
@@ -807,7 +807,7 @@ router.post(
 );
 
 /**
- * GET /api/workflow-runs/:runId/steps/:stepId/status — Get detailed step status
+ * GET /api/workflows/runs/:runId/steps/:stepId/status — Get detailed step status
  * Phase 4: Step status endpoint (useful for parallel sub-steps)
  */
 router.get(

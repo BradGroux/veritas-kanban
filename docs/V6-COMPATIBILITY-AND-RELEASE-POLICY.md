@@ -5,7 +5,7 @@ channels, and rollback limits. The machine-readable harness record at
 `GET /api/config/harness-compatibility` is authoritative for exact capability
 digests, fixture revisions, and the current host's live state.
 
-Documentation freshness: 2026-10-25 for the 6.3.0 candidate. The latest published stable release is 6.2.1; candidate preparation is not release acceptance.
+[Stable release 6.3.0](https://github.com/BradGroux/veritas-kanban/releases/tag/v6.3.0) was published October 25, 2026. The [final evidence packet](V6-RC-EVIDENCE-PACKET.md) identifies the accepted build, publication commit and downloaded artifacts.
 
 ## 6.3.0 Compatibility Boundaries
 

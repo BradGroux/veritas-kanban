@@ -1,5 +1,11 @@
 import { createElement, useEffect, useMemo, useRef } from 'react';
-import { useQuery, useMutation, useQueryClient, QueryClient } from '@tanstack/react-query';
+import {
+  useQuery,
+  useMutation,
+  mutationOptions,
+  useQueryClient,
+  QueryClient,
+} from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { useWebSocketStatus } from '@/contexts/WebSocketContext';
 import { toast } from '@/hooks/useToast';
@@ -260,10 +266,17 @@ export function useCreateTask() {
   });
 }
 
-export function useUpdateTask() {
-  const queryClient = useQueryClient();
+function taskEditScope(taskId: string | undefined, operation: string) {
+  if (!taskId) return {};
+  return {
+    scope: { id: 'task-edit:' + taskId },
+    mutationKey: ['task-edit', taskId, operation],
+  };
+}
 
-  return useMutation({
+function taskUpdateOptions(queryClient: QueryClient, taskId?: string) {
+  return mutationOptions({
+    ...taskEditScope(taskId, 'update'),
     mutationFn: ({
       id,
       input,
@@ -380,6 +393,23 @@ export function useUpdateTask() {
     // task:changed events and polling handle eventual consistency.
     // Status-specific metrics invalidation is handled above (GH-87).
   });
+}
+
+export function useUpdateTask(taskId?: string) {
+  return useMutation(taskUpdateOptions(useQueryClient(), taskId));
+}
+
+/** A detached editor can flush after its observer has switched to a different task. */
+export function saveTaskDraft(
+  queryClient: QueryClient,
+  id: string,
+  input: UpdateTaskInput,
+  isCurrent: () => boolean
+) {
+  const mutation = queryClient
+    .getMutationCache()
+    .build(queryClient, taskUpdateOptions(queryClient, id));
+  return mutation.execute({ id, input, isCurrent });
 }
 
 export function useMoveTask() {
@@ -712,10 +742,11 @@ export function useDeleteVerificationStep() {
   });
 }
 
-export function useAddComment() {
+export function useAddComment(taskId?: string) {
   const queryClient = useQueryClient();
 
   return useMutation({
+    ...taskEditScope(taskId, 'add-comment'),
     mutationFn: ({ taskId, author, text }: { taskId: string; author: string; text: string }) =>
       api.tasks.addComment(taskId, author, text, cachedTaskRevision(queryClient, taskId)),
     onSuccess: (task) => {
@@ -728,10 +759,11 @@ export function useAddComment() {
   });
 }
 
-export function useEditComment() {
+export function useEditComment(taskId?: string) {
   const queryClient = useQueryClient();
 
   return useMutation({
+    ...taskEditScope(taskId, 'edit-comment'),
     mutationFn: ({
       taskId,
       commentId,
@@ -751,10 +783,11 @@ export function useEditComment() {
   });
 }
 
-export function useDeleteComment() {
+export function useDeleteComment(taskId?: string) {
   const queryClient = useQueryClient();
 
   return useMutation({
+    ...taskEditScope(taskId, 'delete-comment'),
     mutationFn: ({ taskId, commentId }: { taskId: string; commentId: string }) =>
       api.tasks.deleteComment(taskId, commentId, cachedTaskRevision(queryClient, taskId)),
     onSuccess: (task) => {
