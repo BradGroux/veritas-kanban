@@ -13,6 +13,7 @@ This maintenance update improves workspace recovery, review history and attachme
 
 ### Fixed
 
+- Updated DOMPurify to 3.5.1 to address two advisories affecting web content sanitization.
 - Migration restore verifies backup contents before replacing files, preserves the original backup and displaced data, and supports retry after interruption. The migration journal records success after installed contents pass verification (#1796).
 - File-backed tasks preserve review comments across edits, restarts and SQLite migration. Earlier Markdown records use a compatible reader, with ambiguous text retained for inspection. [Francois Altwies reported the original parser gap](https://github.com/BradGroux/veritas-kanban/pull/271) (#1794).
 - Task review and comment writes use the same per-task queue. Conflicting edits from another writer still require review (#1783).
