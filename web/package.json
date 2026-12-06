@@ -26,7 +26,7 @@
     "@veritas-kanban/shared": "workspace:*",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
-    "dompurify": "^3.4.17",
+    "dompurify": "^3.5.0",
     "lucide-react": "^1.60.0",
     "nanoid": "^6.0.2",
     "react": "^19.3.1",
