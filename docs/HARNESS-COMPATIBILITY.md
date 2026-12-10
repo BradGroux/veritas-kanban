@@ -14,6 +14,8 @@ provider version/build, runtime-manifest digest, and failure class.
 
 ## Reviewed matrix
 
+The optional [Nodecode profile](guides/NODECODE.md) pins Codex CLI 0.162.1 (`https://api.nodecode.ai/v1`, explicit fixed model such as `nodecode-cyber-v1`) and appears as `nodecode-codex-cli` in the same authoritative API matrix. Its deterministic fixtures cover launch/credential boundaries, managed admission and an explicitly opted-in synthetic localhost Responses check with the pinned executable; synthetic fixtures remain separate from operator-run live API acceptance.
+
 The optional [OrcaRouter gateway profile](guides/ORCAROUTER.md) pins Codex CLI 0.155.1 and appears as `orcarouter-codex-cli` in the same authoritative API matrix. Its deterministic fixtures include launch/credential boundaries, managed admission and an explicitly opted-in synthetic localhost Responses check with the real executable. Live gateway acceptance remains unverified; the configured model is not evidence of actual upstream routing or billing cost. The existing harness rows below retain their earlier review dates.
 
 | Harness            | Profile                   | Tested build                                                                        | Transport              | Source availability    | Important limitation                                                                               |

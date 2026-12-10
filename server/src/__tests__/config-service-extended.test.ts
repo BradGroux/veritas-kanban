@@ -490,6 +490,26 @@ describe('ConfigService', () => {
   });
 
   describe('updateAgents', () => {
+    it('rejects raw Nodecode credentials and leaves the retained configuration unchanged', async () => {
+      const existing = await service.getConfig();
+      await service.saveConfig(existing);
+      const before = await fs.readFile(configFile, 'utf8');
+      await expect(
+        service.updateAgents([
+          {
+            type: 'nodecode-codex',
+            name: 'Nodecode',
+            provider: 'codex-cli',
+            command: 'codex',
+            model: 'nodecode-cyber-v1',
+            args: ['exec', '--api-key', 'synthetic-raw-value'],
+            enabled: true,
+          },
+        ])
+      ).rejects.toThrow('Nodecode owns its Codex arguments');
+      expect(await fs.readFile(configFile, 'utf8')).toBe(before);
+    });
+
     it('rejects raw gateway credentials and leaves the retained configuration unchanged', async () => {
       const existing = await service.getConfig();
       await service.saveConfig(existing);

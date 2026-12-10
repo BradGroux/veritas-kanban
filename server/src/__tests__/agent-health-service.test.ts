@@ -26,6 +26,32 @@ afterEach(() => {
 });
 
 describe('AgentHealthService provider version evidence', () => {
+  it('requires NODECODE_API_KEY without treating OpenAI login as Nodecode authentication', async () => {
+    const original = process.env.NODECODE_API_KEY;
+    const runCommand = vi
+      .fn<AgentHealthCommandRunner>()
+      .mockResolvedValue({ stdout: 'codex-cli 0.162.1\n', stderr: '' });
+    const nodecodeAgent: AgentConfig = {
+      ...baseAgent,
+      type: 'nodecode-codex',
+      provider: 'codex-cli',
+    };
+    try {
+      delete process.env.NODECODE_API_KEY;
+      expect(await new AgentHealthService(runCommand).checkAgent(nodecodeAgent)).toMatchObject({
+        authenticated: false,
+        healthy: false,
+      });
+      process.env.NODECODE_API_KEY = 'synthetic-nodecode-value';
+      const status = await new AgentHealthService(runCommand).checkAgent(nodecodeAgent);
+      expect(status.authenticated).toBe(true);
+      expect(JSON.stringify(status)).not.toContain('synthetic-nodecode-value');
+      expect(runCommand.mock.calls.some(([, args]) => args.includes('login'))).toBe(false);
+    } finally {
+      restoreEnv('NODECODE_API_KEY', original);
+    }
+  });
+
   it('requires the gateway environment key without treating OpenAI login as gateway authentication', async () => {
     const original = process.env.ORCAROUTER_API_KEY;
     const runCommand = vi

@@ -1,5 +1,12 @@
 import { createHash } from 'node:crypto';
 import {
+  buildNodecodeCodexArgs,
+  isNodecodeCodexAgent,
+  NODECODE_CODEX_PROFILE_ID,
+  NODECODE_CODEX_VERSION,
+  NODECODE_CREDENTIAL_ENV_KEY,
+} from '../utils/nodecode-codex.js';
+import {
   buildOrcaRouterCodexArgs,
   isOrcaRouterCodexAgent,
   ORCAROUTER_CODEX_PROFILE_ID,
@@ -103,6 +110,20 @@ interface RedactedCommand {
 }
 
 const DEFINITIONS: Record<string, ProfileDefinition> = {
+  'nodecode-codex': {
+    id: NODECODE_CODEX_PROFILE_ID,
+    displayName: 'Nodecode with Codex CLI',
+    adapterId: 'codex-cli',
+    transport: 'process-jsonl',
+    auth: { kind: 'environment', environmentKeys: [NODECODE_CREDENTIAL_ENV_KEY] },
+    credentialAllowlist: [NODECODE_CREDENTIAL_ENV_KEY],
+    environmentAllowlist: ['CODEX_HOME'],
+    testedVersions: [NODECODE_CODEX_VERSION],
+    documentationUrl: 'https://nodecode.ai/docs/cyber',
+    remediation: [
+      'Install Codex CLI 0.162.1, select an explicit model such as nodecode-cyber-v1 and configure NODECODE_API_KEY in the server environment.',
+    ],
+  },
   'orcarouter-codex': {
     id: ORCAROUTER_CODEX_PROFILE_ID,
     displayName: 'OrcaRouter with Codex CLI',
@@ -316,6 +337,14 @@ export function normalizeHarnessSupportProfile(agent: AgentConfig): HarnessSuppo
     redactedCommand.containsCredentialMaterial || redactedLaunchArgs.containsCredentialMaterial;
   let providerLaunchError: string | undefined;
   let normalizedProviderArgs = redactedLaunchArgs.args;
+  if (isNodecodeCodexAgent(agent) && !unsafeLaunchConfiguration) {
+    try {
+      normalizedProviderArgs = buildNodecodeCodexArgs(agent);
+    } catch (error) {
+      providerLaunchError =
+        error instanceof Error ? error.message : 'Nodecode configuration is invalid.';
+    }
+  }
   if (isOrcaRouterCodexAgent(agent) && !unsafeLaunchConfiguration) {
     try {
       normalizedProviderArgs = buildOrcaRouterCodexArgs(agent);
