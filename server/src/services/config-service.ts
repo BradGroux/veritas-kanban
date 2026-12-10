@@ -15,6 +15,7 @@ import { SqliteDatabase, type SqliteConnectionOptions } from '../storage/sqlite/
 import { SqliteSettingsRepository } from '../storage/sqlite/settings-repository.js';
 import { getRuntimeDir } from '../utils/paths.js';
 import { normalizeHarnessSupportProfile } from './harness-support-profile-registry.js';
+import { buildNodecodeCodexArgs, isNodecodeCodexAgent } from '../utils/nodecode-codex.js';
 import { buildOrcaRouterCodexArgs, isOrcaRouterCodexAgent } from '../utils/orcarouter-codex.js';
 import { BadRequestError } from '../middleware/error-handler.js';
 import { AgentBudgetPolicySchema } from '../schemas/agent-budget-schemas.js';
@@ -623,6 +624,16 @@ export class ConfigService {
 
   async updateAgents(agents: AgentConfig[]): Promise<AppConfig> {
     for (const agent of agents) {
+      if (isNodecodeCodexAgent(agent)) {
+        try {
+          buildNodecodeCodexArgs(agent);
+        } catch (error) {
+          throw new BadRequestError(
+            error instanceof Error ? error.message : 'Invalid Nodecode configuration.'
+          );
+        }
+        continue;
+      }
       if (!isOrcaRouterCodexAgent(agent)) continue;
       try {
         buildOrcaRouterCodexArgs(agent);

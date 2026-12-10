@@ -1,4 +1,5 @@
 import type { AgentConfig } from '@veritas-kanban/shared';
+import { isNodecodeCodexAgent, NODECODE_CREDENTIAL_ENV_KEY } from './nodecode-codex.js';
 import { isOrcaRouterCodexAgent, ORCAROUTER_CREDENTIAL_ENV_KEY } from './orcarouter-codex.js';
 
 const CODEX_ENV_ALLOWLIST = new Set([
@@ -49,8 +50,9 @@ export function buildSafeCodexEnv(
     for (const key of passthroughKeys) allowlist.add(key.toUpperCase());
   }
   const orcaRouter = isOrcaRouterCodexAgent(agent);
-  if (orcaRouter) {
-    allowlist.add(ORCAROUTER_CREDENTIAL_ENV_KEY);
+  const nodecode = isNodecodeCodexAgent(agent);
+  if (orcaRouter || nodecode) {
+    allowlist.add(orcaRouter ? ORCAROUTER_CREDENTIAL_ENV_KEY : NODECODE_CREDENTIAL_ENV_KEY);
     for (const key of [
       'CODEX_API_KEY',
       'OPENAI_API_KEY',
@@ -67,7 +69,9 @@ export function buildSafeCodexEnv(
     const value = source[key];
     if (
       typeof value === 'string' &&
-      (!isSensitiveCodexEnvKey(key) || (orcaRouter && key === ORCAROUTER_CREDENTIAL_ENV_KEY))
+      (!isSensitiveCodexEnvKey(key) ||
+        (orcaRouter && key === ORCAROUTER_CREDENTIAL_ENV_KEY) ||
+        (nodecode && key === NODECODE_CREDENTIAL_ENV_KEY))
     ) {
       env[key] = value;
     }

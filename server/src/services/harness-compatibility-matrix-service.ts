@@ -69,6 +69,54 @@ const REVIEWED_HARNESSES: ReviewedHarness[] = [
   {
     ...reviewedHarness(
       {
+        type: 'nodecode-codex',
+        name: 'Nodecode with Codex CLI',
+        command: 'codex',
+        args: ['exec'],
+        provider: 'codex-cli',
+        enabled: false,
+        model: 'nodecode-cyber-v1',
+      },
+      'open-source',
+      [
+        source(
+          'Pinned Codex configuration schema',
+          'https://raw.githubusercontent.com/openai/codex/rust-v0.162.1/codex-rs/core/config.schema.json',
+          'rust-v0.162.1'
+        ),
+        source('Nodecode Cyber v1 documentation', 'https://nodecode.ai/docs/cyber'),
+        fixture(
+          'Nodecode launch and credential boundaries',
+          'server/src/__tests__/nodecode-codex.test.ts'
+        ),
+        fixture(
+          'Pinned executable synthetic Responses compatibility',
+          'server/src/__tests__/nodecode-codex-compatibility.test.ts'
+        ),
+        fixture(
+          'Managed Nodecode admission and dispatch',
+          'server/src/__tests__/codex-provider-service.test.ts'
+        ),
+      ],
+      [
+        'Only Codex CLI 0.162.1 is pinned for this optional fixed-model Nodecode profile.',
+        'The CLI source is public; the external Nodecode API service was not independently audited by Veritas.',
+        'Synthetic localhost protocol fixtures are separate from operator-run live API acceptance.',
+        'Actual billing cost is unavailable unless reported through harness events.',
+        'No fallback chain is configured; interrupted streams are not automatically replayed.',
+      ],
+      {
+        authentication:
+          'Configure NODECODE_API_KEY in the server environment. Presence is a local readiness check, not live credential acceptance; OpenAI login is not used.',
+        configuration:
+          'Add the optional nodecode-codex agent with provider codex-cli, args exec and an explicit model such as nodecode-cyber-v1. The endpoint is fixed; existing defaults are preserved.',
+      }
+    ),
+    reviewedAt: '2026-12-10',
+  },
+  {
+    ...reviewedHarness(
+      {
         type: 'orcarouter-codex',
         name: 'OrcaRouter with Codex CLI',
         command: 'codex',
