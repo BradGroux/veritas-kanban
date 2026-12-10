@@ -37,7 +37,14 @@ overrides:
   'uuid@^8.3.0': 11.1.1
   # swagger-jsdoc 6.3.0 pins glob 11.1.0. Remove when its maintained release includes the fix.
   'swagger-jsdoc@6.3.0>glob': 14.0.6
-  # Keep the callable matcher and compiled-pattern API used by glob 7 and ASAR.
+  # Keep the consumers pinned while adapting ASAR and rimraf to glob's Promise API.
+  '@electron/asar@3.4.1>glob': 14.0.6
+  'archiver-utils@2.1.0>glob': 14.0.6
+  'archiver-utils@3.0.4>glob': 14.0.6
+  'rimraf@2.6.3>glob': 14.0.6
+  'app-builder-lib@26.15.3>unzipper': 0.12.5
+  'exceljs@4.4.0>unzipper': 0.12.5
+  # Keep the callable matcher and compiled-pattern API used by older consumers.
   'minimatch@^3': 3.1.5
   'minimatch@^5': 5.1.9
   'minimatch@>=7 <12': 11.0.10
@@ -50,4 +57,6 @@ overrides:
   'undici@>=7.0.0 <8.0.0': 7.30.1
 
 patchedDependencies:
+  '@electron/asar@3.4.1': patches/@electron__asar@3.4.1.patch
   node-gyp@12.4.0: patches/node-gyp@12.4.0.patch
+  rimraf@2.6.3: patches/rimraf@2.6.3.patch
