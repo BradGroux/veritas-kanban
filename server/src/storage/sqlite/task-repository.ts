@@ -8,11 +8,107 @@ interface TaskRow {
   task_json: string;
 }
 
+export interface SqliteTaskPageQuery {
+  offset: number;
+  limit: number;
+  statuses?: string[];
+  priorities?: string[];
+  types?: string[];
+  project?: string;
+  agent?: string;
+}
+
+export interface SqliteTaskPage {
+  tasks: Task[];
+  total: number;
+  lastModified: string | undefined;
+  pendingBoardMoves: Task[];
+}
+
+const ACTIVE_TASKS = "workspace_id = 'local' AND storage_state = 'active' AND deleted_at IS NULL";
+const TASK_ORDER = 'updated_at DESC, rowid ASC';
+const TASK_TIMESTAMP = "COALESCE(NULLIF(updated_at, ''), created_at)";
+
 export class SqliteTaskRepository implements TaskRepository {
   constructor(private readonly database: SqliteDatabase) {}
 
   async findAll(): Promise<Task[]> {
     return this.listByState('active');
+  }
+
+  findActivePage(query: SqliteTaskPageQuery): SqliteTaskPage {
+    const conditions = [ACTIVE_TASKS];
+    const values: string[] = [];
+    for (const [column, options] of [
+      ['status', query.statuses],
+      ['priority', query.priorities],
+      ['type', query.types],
+    ] as const) {
+      if (!options?.length) continue;
+      conditions.push(`${column} IN (${options.map(() => '?').join(', ')})`);
+      values.push(...options);
+    }
+    if (query.project) {
+      conditions.push('project = ?');
+      values.push(query.project);
+    }
+    if (query.agent) {
+      conditions.push("json_extract(task_json, '$.agent') = ?");
+      values.push(query.agent);
+    }
+    const where = conditions.join(' AND ');
+    const db = this.database.getConnection();
+
+    return this.transaction(() => {
+      const metadata = db
+        .prepare(
+          `SELECT COUNT(*) AS total,
+                  MAX(${TASK_TIMESTAMP}) AS newest,
+                  MIN(COALESCE(strftime('%Y-%m-%dT%H:%M:%fZ', ${TASK_TIMESTAMP}) = ${TASK_TIMESTAMP}, 0))
+                    AS canonical
+           FROM tasks WHERE ${where}`
+        )
+        .get(...values) as { total: number; newest: string | null; canonical: number | null };
+
+      let lastModified = metadata.newest ?? undefined;
+      if (metadata.canonical === 0) {
+        // Preserve Date comparison semantics for imported noncanonical timestamps.
+        const timestamps = db
+          .prepare(
+            `SELECT ${TASK_TIMESTAMP} AS stamp FROM tasks WHERE ${where} ORDER BY ${TASK_ORDER}`
+          )
+          .iterate(...values) as Iterable<{ stamp: string }>;
+        lastModified = undefined;
+        for (const { stamp } of timestamps) {
+          if (lastModified !== undefined && new Date(lastModified) > new Date(stamp)) continue;
+          lastModified = stamp;
+        }
+      }
+
+      const rows =
+        query.offset < metadata.total
+          ? (db
+              .prepare(
+                `SELECT task_json FROM tasks WHERE ${where} ORDER BY ${TASK_ORDER} LIMIT ? OFFSET ?`
+              )
+              .all(...values, query.limit, query.offset) as unknown as TaskRow[])
+          : [];
+      // A list read also repairs unfinished receipts outside the requested slice.
+      const pendingRows = db
+        .prepare(
+          `SELECT id, task_json FROM tasks WHERE ${ACTIVE_TASKS}
+           AND json_type(task_json, '$.lastBoardMove') = 'object'
+           AND COALESCE(json_extract(task_json, '$.lastBoardMove.auditCompletedAt'), '') = ''
+           ORDER BY ${TASK_ORDER}`
+        )
+        .all() as unknown as (TaskRow & { id: string })[];
+      const tasks = rows.map((row) => this.parseTask(row));
+      const tasksById = new Map(tasks.map((task) => [task.id, task]));
+      const pendingBoardMoves = pendingRows.map(
+        (row) => tasksById.get(row.id) ?? this.parseTask(row)
+      );
+      return { tasks, total: metadata.total, lastModified, pendingBoardMoves };
+    }, 'DEFERRED');
   }
 
   async findById(id: string): Promise<Task | null> {
@@ -461,12 +557,12 @@ export class SqliteTaskRepository implements TaskRepository {
       .join(' ');
   }
 
-  private transaction<T>(callback: () => T): T {
+  private transaction<T>(callback: () => T, kind: 'IMMEDIATE' | 'DEFERRED' = 'IMMEDIATE'): T {
     const db = this.database.getConnection();
     if (db.isTransaction) return callback();
 
     try {
-      db.exec('BEGIN IMMEDIATE;');
+      db.exec(`BEGIN ${kind};`);
       const result = callback();
       db.exec('COMMIT;');
       return result;

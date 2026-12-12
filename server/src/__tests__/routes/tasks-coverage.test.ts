@@ -18,6 +18,7 @@ const {
 } = vi.hoisted(() => ({
   mockTaskService: {
     listTasks: vi.fn(),
+    listTaskPage: vi.fn(),
     getTask: vi.fn(),
     createTask: vi.fn(),
     updateTask: vi.fn(),
@@ -116,6 +117,7 @@ vi.mock('../../middleware/cache-control.js', async () => {
 // Import after mocking
 import { taskRoutes } from '../../routes/tasks.js';
 import { errorHandler } from '../../middleware/error-handler.js';
+import { responseEnvelopeMiddleware } from '../../middleware/response-envelope.js';
 import { taskAccess } from '../../routes/v1/permissions.js';
 
 describe('Tasks Routes (actual module)', () => {
@@ -169,6 +171,77 @@ describe('Tasks Routes (actual module)', () => {
       expect(snapshot.body[200].boardSummary).toHaveProperty('readiness');
       const search = await request(app).get('/api/tasks?fields=id&search=needle');
       expect(search.body).toEqual([{ id: 'task_200' }]);
+    });
+
+    it('uses the bounded page, retains list metadata, and repairs an off-page move audit', async () => {
+      const visible = { id: 'task_visible_page', title: 'Page fixture', status: 'todo' };
+      const pending = {
+        id: 'task_hidden_pending',
+        title: 'Off-page audit fixture',
+        status: 'blocked',
+        lastBoardMove: {
+          operationId: '00000000-0000-4000-8000-000000000112',
+          sourceStatus: 'todo',
+          sourcePosition: null,
+          destinationStatus: 'blocked',
+          destinationIndex: 0,
+          completedAt: '2026-10-05T00:00:00.000Z',
+        },
+      };
+      mockTaskService.listTaskPage.mockReturnValueOnce({
+        tasks: [visible],
+        total: 5,
+        lastModified: '2026-10-04T00:00:00.000Z',
+        pendingBoardMoves: [pending],
+      });
+      const envelopedApp = express();
+      envelopedApp.use('/api/v1/tasks', responseEnvelopeMiddleware, taskRoutes);
+      envelopedApp.use(errorHandler);
+
+      const result = await request(envelopedApp).get('/api/v1/tasks').query({
+        page: 2,
+        limit: 1,
+        status: 'todo, in-progress',
+        fields: 'title',
+        agent: ' Test ',
+      });
+
+      expect(result.status).toBe(200);
+      expect(result.body.data).toEqual([{ id: visible.id, title: visible.title }]);
+      expect(result.body.meta.pagination).toEqual({ page: 2, limit: 1, total: 5, totalPages: 5 });
+      expect(result.headers['last-modified']).toBe('Sun, 04 Oct 2026 00:00:00 GMT');
+      expect(result.headers.link).toContain('rel="next"');
+      expect(result.headers.link).toContain('status=todo%2C+in-progress');
+      expect(mockTaskService.listTaskPage).toHaveBeenCalledExactlyOnceWith({
+        offset: 1,
+        limit: 1,
+        statuses: ['todo', 'in-progress'],
+        priorities: undefined,
+        types: undefined,
+        project: undefined,
+        agent: 'Test',
+        search: undefined,
+      });
+      expect(mockTaskService.listTasks).not.toHaveBeenCalled();
+      await vi.waitFor(() => {
+        expect(mockTaskService.reconcileBoardMoveTelemetry).toHaveBeenCalledWith(pending);
+        expect(mockActivityService.logActivityOnce).toHaveBeenCalledTimes(1);
+      });
+    });
+
+    it('keeps paginated Unicode substring search on the legacy query path', async () => {
+      mockTaskService.listTaskPage.mockReturnValueOnce(undefined);
+      mockTaskService.listTasks.mockResolvedValueOnce([
+        { id: 'task_title', title: 'ÉTAGE', description: '' },
+        { id: 'task_description', title: 'Second', description: 'Un étage' },
+        { id: 'task_no_match', title: 'Third', description: 'Etage without the accent' },
+      ]);
+      const result = await request(app)
+        .get('/api/tasks')
+        .query({ search: 'ÉTAGE', limit: 2, fields: 'id' });
+      expect(result.status).toBe(200);
+      expect(result.body).toEqual([{ id: 'task_title' }, { id: 'task_description' }]);
+      expect(mockTaskService.listTasks).toHaveBeenCalledOnce();
     });
 
     it('should list all tasks', async () => {

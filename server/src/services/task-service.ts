@@ -45,7 +45,11 @@ import {
 import { getWorkProductService } from './work-product-service.js';
 import { getTasksActiveDir, getTasksArchiveDir, getTasksBacklogDir } from '../utils/paths.js';
 import { SqliteDatabase, type SqliteConnectionOptions } from '../storage/sqlite/database.js';
-import { SqliteTaskRepository } from '../storage/sqlite/task-repository.js';
+import {
+  SqliteTaskRepository,
+  type SqliteTaskPage,
+  type SqliteTaskPageQuery,
+} from '../storage/sqlite/task-repository.js';
 import { FileTaskRepository } from '../storage/task-file-repository.js';
 import {
   buildTaskIdentityConflictDetails,
@@ -666,6 +670,12 @@ export class TaskService {
 
     await this.initCache();
     return this.cacheList();
+  }
+
+  listTaskPage(query: SqliteTaskPageQuery & { search?: string }): SqliteTaskPage | undefined {
+    // The legacy search is JavaScript's Unicode substring match, including whitespace.
+    if (query.search) return undefined;
+    return this.sqliteTasks?.findActivePage(query);
   }
 
   /**
