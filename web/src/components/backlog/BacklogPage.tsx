@@ -138,7 +138,7 @@ export function BacklogPage({ onBack }: BacklogPageProps) {
   };
 
   const handleDelete = async (taskId: string) => {
-    if (!confirm('Are you sure you want to delete this task from the backlog?')) {
+    if (!confirm('Permanently delete this backlog task? This action is irreversible.')) {
       return;
     }
 
@@ -344,6 +344,7 @@ function BacklogTaskCard({
                 size="sm"
                 variant="subtle"
                 color="gray"
+                aria-label={`Delete backlog task ${task.title}`}
                 onClick={(e) => {
                   e.stopPropagation();
                   onDelete();
