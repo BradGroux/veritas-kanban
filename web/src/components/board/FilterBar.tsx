@@ -196,7 +196,7 @@ export function FilterBar({
   );
   const savedViewControls = shouldShowSavedViews && (
     <div
-      className="flex w-full flex-col items-stretch gap-2 sm:flex-row sm:items-center"
+      className="flex w-full flex-col items-stretch gap-2 sm:flex-row sm:flex-wrap sm:items-center"
       aria-label="Saved board views"
     >
       <Select
@@ -208,7 +208,7 @@ export function FilterBar({
         allowDeselect={false}
         leftSection={<Bookmark className="h-4 w-4 text-muted-foreground" aria-hidden="true" />}
       />
-      <Group gap="xs" wrap={isMobile ? 'wrap' : 'nowrap'} className="min-w-0">
+      <Group gap="xs" className="min-w-0">
         <Button
           variant="light"
           size="xs"
@@ -290,14 +290,14 @@ export function FilterBar({
   );
 
   return (
-    <div className="flex w-full flex-col items-stretch gap-2">
+    <div className="flex w-full min-w-0 flex-col items-stretch gap-2">
       <div
-        className="flex w-full flex-col items-stretch gap-2 sm:flex-row sm:items-center sm:gap-3"
+        className="flex w-full flex-col items-stretch gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3"
         role="search"
         aria-label="Filter tasks"
       >
         {/* Search */}
-        <div className="relative w-full sm:max-w-sm sm:flex-1">
+        <div className="relative w-full sm:min-w-44 sm:max-w-sm sm:flex-1">
           <TextInput
             id="task-search"
             classNames={{ input: 'task-search-input' }}
