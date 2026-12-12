@@ -110,6 +110,10 @@ function check(name, condition, detail = '') {
   else fail(name, detail);
 }
 
+function failed() {
+  return checks.some((entry) => entry.status === 'fail');
+}
+
 function printableDetail(detail) {
   return detail ? ` - ${detail}` : '';
 }
@@ -264,7 +268,7 @@ async function mcpRequest(payload, options) {
 }
 
 function assertJsonRpcResult(result, label) {
-  if (!result.ok) {
+  if (!result.ok || result.response?.result?.isError) {
     fail(label, sanitizeError(result.error ?? result.stderr ?? 'MCP request failed'));
     return undefined;
   }
@@ -286,15 +290,19 @@ function extractMcpTaskId(text) {
   return match?.[1];
 }
 
-async function runCliSmoke(options) {
+async function runCliSmoke(options, expectedVersion) {
   const version = await runCommand(process.execPath, [cliBin, '--version'], options);
   check('CLI version command', version.ok, sanitizeError(version.stderr));
 
+  check('Built CLI version matches expected', version.stdout === expectedVersion);
+  if (failed()) return;
+
   const list = await runCommand(process.execPath, [cliBin, 'list', '--json'], options);
   check('CLI read smoke: vk list --json', list.ok, sanitizeError(list.stderr));
-  const listBody = parseJson(list.stdout || '[]', 'CLI read smoke returned JSON');
+  const listBody = parseJson(list.stdout, 'CLI read smoke returned JSON');
   check('CLI read smoke returned an array', Array.isArray(listBody));
 
+  if (failed()) return;
   const title = `v6 CLI compatibility smoke ${Date.now()}`;
   const create = await runCommand(
     process.execPath,
@@ -377,7 +385,7 @@ async function runMcpSmoke(options) {
   );
   const readText = readResult?.contents?.[0]?.text;
   const readTasks = parseJson(
-    typeof readText === 'string' ? readText : '[]',
+    typeof readText === 'string' ? readText : '',
     'MCP resource read JSON'
   );
   check('MCP resource read returned an array', Array.isArray(readTasks));
@@ -395,12 +403,10 @@ async function runMcpSmoke(options) {
     'MCP tool read smoke: list_tasks'
   );
   const listText = listResult?.content?.[0]?.text;
-  const listTasks = parseJson(
-    typeof listText === 'string' ? listText : '[]',
-    'MCP list_tasks JSON'
-  );
+  const listTasks = parseJson(typeof listText === 'string' ? listText : '', 'MCP list_tasks JSON');
   check('MCP list_tasks returned an array', Array.isArray(listTasks));
 
+  if (failed()) return;
   const title = `v6 MCP compatibility smoke ${Date.now()}`;
   const createResult = assertJsonRpcResult(
     await mcpRequest(
@@ -499,7 +505,7 @@ async function main() {
   await assertFile(cliBin, 'CLI build output exists');
   await assertFile(mcpBin, 'MCP build output exists');
 
-  if (!options.apiUrl) {
+  if (failed()) {
     printAndExit();
   }
 
@@ -511,10 +517,19 @@ async function main() {
   const healthUrl = new URL('/api/health', options.apiUrl).toString();
   const health = await requestJson(healthUrl, options);
   check('Server health is reachable', health.ok, `${health.status} ${healthUrl}`);
+  check(
+    'Server reports healthy Veritas Kanban instance',
+    health.body?.ok === true && health.body?.service === 'veritas-kanban'
+  );
   const serverVersion = health.body?.version;
   if (serverVersion === expectedVersion) {
     pass('Server version matches expected', serverVersion);
-  } else if (options.allowVersionSkew) {
+  } else if (
+    options.allowVersionSkew &&
+    typeof serverVersion === 'string' &&
+    serverVersion.trim() &&
+    serverVersion !== 'unknown'
+  ) {
     warn(
       'Server version skew accepted by operator',
       `server=${serverVersion ?? 'unknown'} expected=${expectedVersion}`
@@ -526,8 +541,14 @@ async function main() {
     );
   }
 
+  if (failed()) printAndExit();
   const apiProbeUrl = new URL('/api/tasks', options.apiUrl).toString();
   const apiProbe = await requestJson(apiProbeUrl, options);
+  check(
+    'Task probe returned a task list',
+    Array.isArray(apiProbe.body) ||
+      (apiProbe.body?.success === true && Array.isArray(apiProbe.body.data))
+  );
   check('API v1 probe is reachable', apiProbe.ok, `${apiProbe.status} ${apiProbeUrl}`);
   check(
     'API resource response uses v1',
@@ -535,8 +556,9 @@ async function main() {
     apiProbe.apiVersion || 'missing'
   );
 
-  await runCliSmoke(options);
-  await runMcpSmoke(options);
+  if (failed()) printAndExit();
+  await runCliSmoke(options, expectedVersion);
+  if (!failed()) await runMcpSmoke(options);
   await cleanupCliTask(options);
   await cleanupMcpTask(options);
   printAndExit();
