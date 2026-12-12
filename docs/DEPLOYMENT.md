@@ -28,17 +28,21 @@ This guide covers deploying Veritas Kanban in production using Docker (recommend
 
 ## Quick Start (Docker)
 
-Clone the repository and change into its root. For a new installation, create a protected server configuration. This command requires Node.js and refuses to overwrite an existing file.
+Clone the repository and change into its root. For a new installation sharing a checkout with the demo, first run `export COMPOSE_PROJECT_NAME=veritas-production` to separate containers and volumes. Keep an existing installation’s project name to reuse its data. For a new installation, create a protected server configuration. This command requires Node.js and refuses to overwrite an existing file.
 
 ```bash
 node --input-type=module -e 'import {randomBytes} from "node:crypto"; import {writeFileSync} from "node:fs"; const key = () => randomBytes(48).toString("hex"); writeFileSync("server/.env", `VERITAS_ADMIN_KEY=${key()}\nVERITAS_JWT_SECRET=${key()}\n`, {flag:"wx", mode:0o600});'
 docker compose --env-file server/.env -f compose.production.yaml config --quiet
 docker compose --env-file server/.env -f compose.production.yaml up -d --build
 docker compose --env-file server/.env -f compose.production.yaml ps
-docker compose --env-file server/.env -f compose.production.yaml port veritas-kanban 3001
+address=$(docker compose --env-file server/.env -f compose.production.yaml port veritas-kanban 3001)
+case "$address" in
+  127.0.0.1:*) curl --fail --silent --show-error --retry 8 --retry-connrefused "http://$address/health/ready" ;;
+  *) echo "Check the production port mapping before continuing" >&2; exit 1 ;;
+esac
 ```
 
-Use the host port reported by the last command for the readiness check (default `curl -fsS http://127.0.0.1:3001/health/ready`). Confirm the same instance denies anonymous access to `/api/tasks` and accepts the configured credential. Keep production behind a trusted same-origin proxy with TLS for remote browser access. The default Compose file runs the separate loopback demo.
+Use the same Compose project name for every command, including backup and upgrade. If you set `COMPOSE_PROJECT_NAME` or `VERITAS_HOST_PORT`, keep those values in effect. Check that `http://$address/api/health` identifies `veritas-kanban` with the expected version and that `http://$address/api/tasks` denies anonymous access and accepts the configured credential. Keep production behind a trusted same-origin proxy with TLS for remote browser access. The default Compose file runs the separate loopback demo.
 
 > **⚠️ Important:** Do not set `NODE_ENV=development` in your Docker environment — the UI won't load. See [NODE_ENV & Docker](#node_env--docker) for details.
 
@@ -701,12 +705,16 @@ cd veritas-kanban
 # Pull latest changes
 git pull
 
-# Rebuild and restart (zero-downtime with health check)
+# Rebuild after a verified stopped-writer backup. Expect an interruption.
 docker compose --env-file server/.env -f compose.production.yaml up -d --build
 
 # Verify
-docker compose --env-file server/.env -f compose.production.yaml logs -f
-curl http://localhost:3001/health
+docker compose --env-file server/.env -f compose.production.yaml logs --tail 50 veritas-kanban
+address=$(docker compose --env-file server/.env -f compose.production.yaml port veritas-kanban 3001)
+case "$address" in
+  127.0.0.1:*) curl --fail --silent --show-error --retry 8 --retry-connrefused "http://$address/health/ready" ;;
+  *) echo "Check the production port mapping before continuing" >&2; exit 1 ;;
+esac
 ```
 
 ### Bare Metal
@@ -852,7 +860,8 @@ The Docker image includes a built-in health check:
 Check container health status:
 
 ```bash
-docker inspect --format='{{.State.Health.Status}}' veritas-kanban
+cid=$(docker compose --env-file server/.env -f compose.production.yaml ps -q veritas-kanban)
+test -n "$cid" && docker inspect --format='{{.State.Health.Status}}' "$cid"
 ```
 
 ---
