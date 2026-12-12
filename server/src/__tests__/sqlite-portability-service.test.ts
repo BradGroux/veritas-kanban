@@ -922,6 +922,189 @@ describe('SqlitePortabilityService', () => {
     ).toBe(true);
   });
 
+  it('preflights incomplete bundles before opening either a new or existing target', async () => {
+    const service = new SqlitePortabilityService();
+    const bundleDir = path.join(testRoot, 'bundle');
+    const sqlitePath = path.join(testRoot, 'source.db');
+    await service.exportSqliteBackup({ sqlitePath, outputDir: bundleDir });
+    const original = await fs.readFile(sqlitePath);
+    const fresh = path.join(testRoot, 'fresh.db');
+    const table = path.join(bundleDir, 'data/sqlite/tasks.json');
+    const manifestPath = path.join(bundleDir, 'manifest.json');
+    const manifest = JSON.parse(await fs.readFile(manifestPath, 'utf8'));
+    const reject = async () => {
+      for (const target of [fresh, sqlitePath]) {
+        await expect(
+          service.importSqliteBackup({ sqlitePath: target, bundleDir, replaceExisting: true })
+        ).rejects.toThrow(/bundle/i);
+      }
+      expect(await exists(fresh)).toBe(false);
+      expect((await fs.readFile(sqlitePath)).equals(original)).toBe(true);
+    };
+    await fs.unlink(table);
+    await reject();
+    for (const invalid of ['{', '{}', '[{}]', '[null]']) {
+      await fs.writeFile(table, invalid);
+      await reject();
+    }
+    await fs.writeFile(table, '[]');
+    for (const invalid of [
+      { ...manifest, formatVersion: 4 },
+      { ...manifest, tables: {} },
+      { ...manifest, scope: { type: 'workspace', workspaceId: 'local' } },
+    ]) {
+      await fs.writeFile(manifestPath, JSON.stringify(invalid));
+      await reject();
+    }
+    await fs.writeFile(manifestPath, JSON.stringify(manifest));
+    const workspaceFile = path.join(bundleDir, 'data/sqlite/workspaces.json');
+    const [workspace] = JSON.parse(await fs.readFile(workspaceFile, 'utf8'));
+    for (const row of [
+      null,
+      {},
+      { label: 'bad' },
+      { ...workspace, name: undefined },
+      { ...workspace, name: {} },
+      { ...workspace, description: undefined },
+      { ...workspace, name: { $binary: 'YQ==' } },
+      { ...workspace, name: { $binary: 'invalid' } },
+    ]) {
+      await fs.writeFile(workspaceFile, JSON.stringify([row]));
+      await reject();
+    }
+    await fs.unlink(manifestPath);
+    await reject();
+  });
+
+  it('keeps format 2 imports compatible and rejects duplicate replacement rows atomically', async () => {
+    const service = new SqlitePortabilityService();
+    const bundleDir = path.join(testRoot, 'bundle');
+    const sqlitePath = path.join(testRoot, 'target.db');
+    const source = new SqliteDatabase({ databasePath: path.join(testRoot, 'old.db') });
+    source.open();
+    try {
+      await new SqliteTaskRepository(source).create({
+        id: 'task_legacy',
+        title: 'Legacy task',
+        type: 'feature',
+        description: 'Portable',
+        status: 'todo',
+        priority: 'high',
+        position: 0.5,
+        created: '2026-05-31T12:00:00.000Z',
+        updated: '2026-05-31T12:00:00.000Z',
+      });
+    } finally {
+      source.close();
+    }
+    await service.exportSqliteBackup({
+      sqlitePath: path.join(testRoot, 'old.db'),
+      outputDir: bundleDir,
+    });
+    const manifestPath = path.join(bundleDir, 'manifest.json');
+    const manifest = JSON.parse(await fs.readFile(manifestPath, 'utf8'));
+    manifest.formatVersion = 2;
+    delete manifest.tables.work_product_artifacts;
+    await fs.unlink(path.join(bundleDir, 'data/sqlite/work_product_artifacts.json'));
+    await fs.writeFile(manifestPath, JSON.stringify(manifest));
+    const result = await service.importSqliteBackup({ sqlitePath, bundleDir });
+    expect(result.warnings).toEqual([]);
+    const file = path.join(bundleDir, 'data/sqlite/workspaces.json');
+    const rows = JSON.parse(await fs.readFile(file, 'utf8'));
+    expect(rows.length).toBeGreaterThan(0);
+    const target = new SqliteDatabase({ databasePath: sqlitePath });
+    target.open();
+    try {
+      expect((await new SqliteTaskRepository(target).findById('task_legacy'))?.position).toBe(0.5);
+      target.getConnection().exec("UPDATE workspaces SET name='Retained'");
+    } finally {
+      target.close();
+    }
+    manifest.tables.workspaces = rows.length + 1;
+    await fs.writeFile(manifestPath, JSON.stringify(manifest));
+    await fs.writeFile(file, JSON.stringify([...rows, rows[0]]));
+    await expect(
+      service.importSqliteBackup({ sqlitePath, bundleDir, replaceExisting: true })
+    ).rejects.toThrow(/bundle data/);
+    const db = new SqliteDatabase({ databasePath: sqlitePath });
+    db.open();
+    try {
+      expect(db.getConnection().prepare('SELECT name FROM workspaces').get()).toEqual({
+        name: 'Retained',
+      });
+    } finally {
+      db.close();
+    }
+  });
+
+  it('protects an identity-only destination and data outside the bundle', async () => {
+    const service = new SqlitePortabilityService();
+    const bundleDir = path.join(testRoot, 'bundle');
+    const sqlitePath = path.join(testRoot, 'target.db');
+    await service.exportSqliteBackup({
+      sqlitePath: path.join(testRoot, 'source.db'),
+      outputDir: bundleDir,
+    });
+    const db = new SqliteDatabase({ databasePath: sqlitePath });
+    db.open();
+    try {
+      db.getConnection().exec("UPDATE workspaces SET name='Customized'");
+    } finally {
+      db.close();
+    }
+    await expect(service.importSqliteBackup({ sqlitePath, bundleDir })).rejects.toThrow(
+      /not empty: workspaces/
+    );
+    db.open();
+    try {
+      expect(db.getConnection().prepare('SELECT name FROM workspaces').get()).toEqual({
+        name: 'Customized',
+      });
+      db.getConnection().exec(
+        'CREATE TABLE additional_records(id INTEGER); INSERT INTO additional_records VALUES(1)'
+      );
+    } finally {
+      db.close();
+    }
+    await expect(
+      service.importSqliteBackup({ sqlitePath, bundleDir, replaceExisting: true })
+    ).rejects.toThrow(/additional_records/);
+  });
+
+  it('rejects crossed scope and older targets without migrating them', async () => {
+    const service = new SqlitePortabilityService();
+    const bundleDir = path.join(testRoot, 'bundle');
+    const sqlitePath = path.join(testRoot, 'target.db');
+    await service.exportSqliteBackup({
+      sqlitePath: path.join(testRoot, 'source.db'),
+      outputDir: bundleDir,
+      workspaceId: 'local',
+    });
+    const file = path.join(bundleDir, 'manifest.json');
+    const manifest = JSON.parse(await fs.readFile(file, 'utf8'));
+    await fs.writeFile(
+      file,
+      JSON.stringify({ ...manifest, scope: { type: 'workspace', workspaceId: 'different' } })
+    );
+    await expect(service.importSqliteBackup({ bundleDir, sqlitePath })).rejects.toThrow(
+      /bundle scope/
+    );
+    expect(await exists(sqlitePath)).toBe(false);
+    await fs.writeFile(file, JSON.stringify(manifest));
+    const { SQLITE_BASE_MIGRATIONS } = await import('../storage/sqlite/migrations.js');
+    const db = new SqliteDatabase({
+      databasePath: sqlitePath,
+      migrations: SQLITE_BASE_MIGRATIONS.slice(0, 17),
+    });
+    db.open();
+    db.close();
+    const original = await fs.readFile(sqlitePath);
+    await expect(service.importSqliteBackup({ bundleDir, sqlitePath })).rejects.toThrow(
+      /current schema/
+    );
+    expect((await fs.readFile(sqlitePath)).equals(original)).toBe(true);
+  });
+
   it('exports a SQLite backup bundle and imports it into a fresh database', async () => {
     const service = new SqlitePortabilityService();
     const sourceDbPath = path.join(testRoot, 'source.db');
@@ -932,6 +1115,7 @@ describe('SqlitePortabilityService', () => {
         id: 'task_20260531_roundtrip',
         title: 'Roundtrip task',
         description: 'Export and import me.',
+        position: 0.5,
         type: 'feature',
         status: 'todo',
         priority: 'high',
@@ -1033,6 +1217,7 @@ describe('SqlitePortabilityService', () => {
     try {
       const task = await new SqliteTaskRepository(importedDb).findById('task_20260531_roundtrip');
       expect(task?.title).toBe('Roundtrip task');
+      expect(task?.position).toBe(0.5);
       expect((await new SqliteTaskRepository(importedDb).search('Roundtrip'))[0]?.id).toBe(
         'task_20260531_roundtrip'
       );
@@ -1125,6 +1310,7 @@ describe('SqlitePortabilityService', () => {
       'task_workspace_b-workspace-b-task.md'
     );
 
+    await service.importSqliteBackup({ sqlitePath: path.join(testRoot, 'scoped.db'), bundleDir });
     expect(exportedTasks).toHaveLength(1);
     expect(exportedTasks[0]).toMatchObject({
       id: 'task_workspace_a',
