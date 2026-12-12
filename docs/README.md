@@ -1,6 +1,10 @@
 # Veritas Kanban Documentation
 
-This directory is the public documentation surface for Veritas Kanban. It contains material that users, operators, contributors, security reviewers, and release maintainers need to install, use, inspect, test, or release the application.
+**VERITAS** stands for **V**erifiable **E**xecution, **R**easoning, **I**ntelligence, **T**ask **A**utomation & **S**trategy.
+
+_Veritas in actis._ Truth in action.
+
+Start with the board to plan work and verify results. Add agents and workflows when you need automation.
 
 ## Start here
 

@@ -2,9 +2,13 @@
 
 # ⚖️ Veritas Kanban
 
-_Veritas in actis — Truth in action._
+**VERITAS**
 
-**Local-first task management board with optional AI agent orchestration.**
+**V**erifiable **E**xecution, **R**easoning, **I**ntelligence, **T**ask **A**utomation & **S**trategy
+
+_Veritas in actis._ Truth in action.
+
+**A local-first workspace for humans and AI agents to plan, execute, and verify work together.**
 
 Start with a visual Kanban board. Add CLI, MCP, OpenClaw, Squad Chat webhooks, workflows, or governance only when you need that layer.
 
