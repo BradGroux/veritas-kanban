@@ -1,0 +1,89 @@
+# VERITAS 7.0 design review
+
+[Downloadable prototype](Veritas-7.html) · [Board and task views](#board-and-task-views) · [Workspace tour](#workspace-tour) · [Settings map](#settings-map)
+
+On GitHub, open the prototype link and choose **Download raw file**. Open the saved HTML in a browser. The mockup uses the Veritas Kanban icon and synthetic data. It works offline. No sign-in, installation or server required. Reload to reset the sample.
+
+![Board in light mode](shots/board.png)
+
+## Board and task views
+
+Try finding the release blocker, VK-133. Compare the three layouts with the same filter. Open the task, change a check, then read Handoff. Use the arrow keys to move between tasks outside editing fields. Escape closes the drawer. The moon or sun in the header changes theme.
+
+| View            | What to try                                                                                                           | Screens                                                                 |
+| --------------- | --------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| Cards           | Read the next check or blocker without opening a task. Drag a card between stages.                                    | [Light](shots/board.png) · [Dark](shots/board-dark.png)                 |
+| Compact         | Keep the stage columns and compare how much context you lose at higher density.                                       | [Light](shots/compact.png) · [Dark](shots/compact-dark.png)             |
+| List            | Sort across stages by ID, task, status, owner or checks. Click again to reverse. The drawer follows the sorted order. | [Light](shots/list.png) · [Dark](shots/list-dark.png)                   |
+| Quick find      | Press Ctrl or Cmd + K and type review. Jump to a matching task, page or setting.                                      | [Light](shots/find.png) · [Dark](shots/find-dark.png)                   |
+| New task        | Choose a starting column and enter a title. The new task opens for editing.                                           | [Light](shots/new.png) · [Dark](shots/new-dark.png)                     |
+| Task · Plan     | Edit the description or owner and check off a step.                                                                   | [Light](shots/task-plan.png) · [Dark](shots/task-plan-dark.png)         |
+| Task · History  | Look for your latest ownership or status change.                                                                      | [Light](shots/task-history.png) · [Dark](shots/task-history-dark.png)   |
+| Task · Results  | Compare completed checks with the next outstanding one.                                                               | [Light](shots/task-results.png) · [Dark](shots/task-results-dark.png)   |
+| Task · Handoff  | Copy a brief with the remaining work and blocker.                                                                     | [Light](shots/task-handoff.png) · [Dark](shots/task-handoff-dark.png)   |
+| Task · Overview | Check ownership, task type and next action in one place.                                                              | [Light](shots/task-overview.png) · [Dark](shots/task-overview-dark.png) |
+| Task · Run      | Inspect the proposed executor and scope. No agent starts.                                                             | [Light](shots/task-run.png) · [Dark](shots/task-run-dark.png)           |
+| Phone · Cards   | Switch stage tabs to keep a full-width card readable.                                                                 | [Light](shots/phone.png) · [Dark](shots/phone-dark.png)                 |
+| Phone · List    | Compare across stages using stacked rows. Some desktop metadata is hidden.                                            | [Light](shots/phone-list.png) · [Dark](shots/phone-list-dark.png)       |
+| Phone · Task    | Use the whole viewport for editing and close to return to the board.                                                  | [Light](shots/phone-task.png) · [Dark](shots/phone-task-dark.png)       |
+
+## Workspace tour
+
+![Dashboard in dark mode](shots/dashboard-dark.png)
+
+The Board and drawer share local edits. Charts, activity, workflow evidence and policy examples use fixed snapshots. Replies stay in memory. Nothing is sent to an agent or external service.
+
+| View                 | What to try                                                                                                       | Screens                                                           |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| Dashboard            | Compare the current workload with a sample week of throughput. Open a blocker from Needs attention.               | [Light](shots/dashboard.png) · [Dark](shots/dashboard-dark.png)   |
+| Activity             | Follow changes to the release, newest first. Filter to one person or agent.                                       | [Light](shots/activity.png) · [Dark](shots/activity-dark.png)     |
+| Backlog              | Choose what to bring into the next planning session. Bring the keyboard hints into To do.                         | [Light](shots/backlog.png) · [Dark](shots/backlog-dark.png)       |
+| Archive              | Restore an archived task before the recovery window closes. Restore the oldest sample before it expires.          | [Light](shots/archive.png) · [Dark](shots/archive-dark.png)       |
+| Templates            | Start a new task with a reusable set of acceptance checks. Use Design review and inspect the four checks.         | [Light](shots/templates.png) · [Dark](shots/templates-dark.png)   |
+| Workflows            | Inspect the steps and review gates in a sample workflow. Switch from release to design review.                    | [Light](shots/workflows.png) · [Dark](shots/workflows-dark.png)   |
+| Operations digest    | Prepare a handover from the work that still needs attention. Compare outstanding decisions with finished work.    | [Light](shots/operations.png) · [Dark](shots/operations-dark.png) |
+| Evidence timeline    | Follow a decision back to its supporting checks. Compare the build and demo checks.                               | [Light](shots/evidence.png) · [Dark](shots/evidence-dark.png)     |
+| Time breakdowns      | Compare logged effort with elapsed time for the sample week. Switch metrics and compare owners.                   | [Light](shots/time.png) · [Dark](shots/time-dark.png)             |
+| Drift monitor        | Spot a change in agent behavior before acting on the signal. Compare reopened checks for two agents.              | [Light](shots/drift.png) · [Dark](shots/drift-dark.png)           |
+| Decision audit trail | Read the reasoning and tradeoffs behind a decision. Compare the rationale for release and navigation changes.     | [Light](shots/decisions.png) · [Dark](shots/decisions-dark.png)   |
+| Scoring              | Compare tasks under different priority models. See which tasks rise when blockers receive extra weight.           | [Light](shots/scoring.png) · [Dark](shots/scoring-dark.png)       |
+| Policies             | Inspect the rule that governs an action and who can approve it. Switch roles to compare publication rights.       | [Light](shots/policies.png) · [Dark](shots/policies-dark.png)     |
+| Workbench            | Keep Board and Squad conversations beside the work they reference. Add a local reply in each channel.             | [Light](shots/chat.png) · [Dark](shots/chat-dark.png)             |
+| Notifications        | Review requests and updates without losing the task they belong to. Open the linked task and mark an update read. | [Light](shots/alerts.png) · [Dark](shots/alerts-dark.png)         |
+| Getting started      | Choose a starting point for the sample workspace. Choose a sample board, a checklist or setup.                    | [Light](shots/welcome.png) · [Dark](shots/welcome-dark.png)       |
+
+## Settings map
+
+![Settings categories](shots/settings.png)
+
+Search **Security**, **Queues** or **Maintenance** in the [directory](shots/settings.png) ([dark](shots/settings-dark.png)). Select a result to see the old and proposed locations. Use the access toggle to preview a restricted section. Example fields illustrate placement. Only selected controls such as appearance and Board layout change the interface.
+
+The current labels and section checks come from [SettingsDialog](../web/src/components/settings/SettingsDialog.tsx). A dash means no additional section check. Individual controls can have further requirements. API tokens require **admin:manage** and default agent selection requires **agent:read**. The prototype simulates visibility and does not enforce real permissions.
+
+| Current group / tab           | Proposed group / page                       | Example controls                                                                         | Section permission | Board only  | Screens                                                                                                     |
+| ----------------------------- | ------------------------------------------- | ---------------------------------------------------------------------------------------- | ------------------ | ----------- | ----------------------------------------------------------------------------------------------------------- |
+| Core / General                | Workspace / General                         | Appearance, Product mode, Display name, Default agent                                    | —                  | With access | [Light](shots/settings-general.png) · [Dark](shots/settings-general-dark.png)                               |
+| Core / Board                  | Workspace / Board layout                    | Default view, Show dashboard, Archive suggestions, Columns                               | —                  | With access | [Light](shots/settings-board.png) · [Dark](shots/settings-board-dark.png)                                   |
+| Core / Tasks                  | Workspace / Task behavior                   | Markdown editor, Time tracking, Complete when subtasks finish, Dependencies, Attachments | —                  | With access | [Light](shots/settings-tasks.png) · [Dark](shots/settings-tasks-dark.png)                                   |
+| Collaboration / Notifications | Workspace / Notifications                   | In-app alerts, Approval requests, Squad Chat, Email delivery, Buzz                       | —                  | With access | [Light](shots/settings-notifications.png) · [Dark](shots/settings-notifications-dark.png)                   |
+| Collaboration / Multi-user    | People & access / Members & API access      | Members, Invitations, Trusted devices, API tokens                                        | workspace:read     | With access | [Light](shots/settings-multi-user.png) · [Dark](shots/settings-multi-user-dark.png)                         |
+| Governance / Security         | People & access / Sign-in & recovery        | Password, Recovery key, ChatGPT sign-in, Active sessions                                 | settings:read      | With access | [Light](shots/settings-security.png) · [Dark](shots/settings-security-dark.png)                             |
+| Collaboration / Workspaces    | People & access / Workspace connections     | Source workspace, Capability, Approval, Available capacity                               | workspace:read     | With access | [Light](shots/settings-workspace-capabilities.png) · [Dark](shots/settings-workspace-capabilities-dark.png) |
+| Governance / Shared Resources | People & access / Shared resources          | Resource sharing, Maximum resources, Shared references, Scope                            | —                  | With access | [Light](shots/settings-shared-resources.png) · [Dark](shots/settings-shared-resources-dark.png)             |
+| Core / Agents                 | Agents & automation / Providers & routing   | Codex, Claude Code, Ollama, Routing profile, Compatibility                               | agent:read         | Hidden      | [Light](shots/settings-agents.png) · [Dark](shots/settings-agents-dark.png)                                 |
+| Collaboration / Delegation    | Agents & automation / Delegation            | Delegate, Duration, Scope, Expires                                                       | agent:read         | Hidden      | [Light](shots/settings-delegation.png) · [Dark](shots/settings-delegation-dark.png)                         |
+| Automation / Scheduler        | Agents & automation / Schedules             | Objective, Schedule, Time zone, Automatic start                                          | workflow:read      | Hidden      | [Light](shots/settings-scheduler.png) · [Dark](shots/settings-scheduler-dark.png)                           |
+| Automation / Queues           | Agents & automation / Queue monitors        | Queue, Monitor, Check interval, Waiting                                                  | workflow:read      | Hidden      | [Light](shots/settings-queue-monitors.png) · [Dark](shots/settings-queue-monitors-dark.png)                 |
+| Automation / Reflections      | Agents & automation / Lessons & reflections | Promotion queue, Source, Correction, Approval                                            | workflow:read      | Hidden      | [Light](shots/settings-reflections.png) · [Dark](shots/settings-reflections-dark.png)                       |
+| Automation / Trackers         | Agents & automation / Issue trackers        | Provider, Project, Direction, Last check                                                 | settings:read      | With access | [Light](shots/settings-trackers.png) · [Dark](shots/settings-trackers-dark.png)                             |
+| Governance / Tool Policies    | Rules & quality / Tool permissions          | Role, Read project files, Write files, Publish a release                                 | policy:read        | Hidden      | [Light](shots/settings-tool-policies.png) · [Dark](shots/settings-tool-policies-dark.png)                   |
+| Governance / Enforcement      | Rules & quality / Completion gates          | Review gate, Closing comment, Design review, Verification evidence                       | policy:read        | Hidden      | [Light](shots/settings-enforcement.png) · [Dark](shots/settings-enforcement-dark.png)                       |
+| Governance / Doc Freshness    | Rules & quality / Document freshness        | Check freshness, Maximum age, Alert on stale, Auto-create task                           | —                  | With access | [Light](shots/settings-doc-freshness.png) · [Dark](shots/settings-doc-freshness-dark.png)                   |
+| Core / Data                   | Storage & recovery / Retention & budgets    | Telemetry collection, Retention period, Budget warning, Archive suggestions after        | backup:read        | With access | [Light](shots/settings-data.png) · [Dark](shots/settings-data-dark.png)                                     |
+| System / Maintenance          | Storage & recovery / Backups & maintenance  | SQLite integrity, Backup and restore, Storage used, Logs, Debug bundle                   | backup:read        | With access | [Light](shots/settings-maintenance.png) · [Dark](shots/settings-maintenance-dark.png)                       |
+| System / Manage               | Storage & recovery / Projects & cleanup     | Task types, Projects, Sprints, Task templates, Cleanup                                   | backup:read        | With access | [Light](shots/settings-manage.png) · [Dark](shots/settings-manage-dark.png)                                 |
+
+| View              | What to try                                                                                                                                                    | Screens                                                       |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| Limited access    | Compare the restricted Projects & cleanup page with full access.                                                                                               | [Light](shots/limited.png) · [Dark](shots/limited-dark.png)   |
+| Settings transfer | Compare export with import and reset. Import and reset require `settings:write`. Settings transfer is separate from task backups. No files or defaults change. | [Light](shots/transfer.png) · [Dark](shots/transfer-dark.png) |
