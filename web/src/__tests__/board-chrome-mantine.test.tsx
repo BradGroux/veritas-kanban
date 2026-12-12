@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { FilterBar, type FilterState } from '@/components/board/FilterBar';
 import { BulkActionsBar } from '@/components/board/BulkActionsBar';
@@ -106,6 +106,28 @@ function defaultFilters(overrides: Partial<FilterState> = {}): FilterState {
     agent: null,
     ...overrides,
   };
+}
+
+function mockBulkSelection(ids: string[]) {
+  const selectedIds = new Set(ids);
+  mocks.useBulkActions.mockReturnValue({
+    selectedIds,
+    isSelecting: true,
+    toggleSelecting: mocks.toggleSelecting,
+    toggleSelect: vi.fn(),
+    selectAll: mocks.selectAll,
+    toggleGroup: mocks.toggleGroup,
+    clearSelection: mocks.clearSelection,
+    isSelected: (id: string) => selectedIds.has(id),
+  });
+}
+
+function deferredDelete() {
+  let resolve!: () => void;
+  const promise = new Promise<void>((resolvePromise) => {
+    resolve = resolvePromise;
+  });
+  return { promise, resolve };
 }
 
 describe('Board chrome Mantine migration', () => {
@@ -392,17 +414,119 @@ describe('Board chrome Mantine migration', () => {
     expect(mocks.archiveSprint).toHaveBeenCalledExactlyOnceWith('Release Sprint');
   });
 
-  it('renders bulk selection actions and only deletes after confirmation', async () => {
-    mocks.useBulkActions.mockReturnValue({
-      selectedIds: new Set(['VK-1']),
-      isSelecting: true,
-      toggleSelecting: mocks.toggleSelecting,
-      toggleSelect: vi.fn(),
-      selectAll: mocks.selectAll,
-      toggleGroup: mocks.toggleGroup,
-      clearSelection: mocks.clearSelection,
-      isSelected: (id: string) => id === 'VK-1',
+  it('disables bulk actions when no matching task has a board column', () => {
+    mockBulkSelection(['VK-1']);
+    renderWithProviders(
+      <BulkActionsBar tasks={[createMockTask({ id: 'VK-1', status: 'removed-column' })]} />
+    );
+    expect(screen.getByText('0 selected · 1 hidden and excluded')).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Select all tasks' }).hasAttribute('disabled')).toBe(
+      true
+    );
+    expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Archive' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'To Backlog' })).toBeNull();
+    expect(screen.queryByRole('combobox')).toBeNull();
+  });
+
+  it('excludes hidden selections from move, backlog and archive actions', async () => {
+    const user = userEvent.setup();
+    mockBulkSelection(['hidden', 'VK-1']);
+    renderWithProviders(
+      <BulkActionsBar tasks={[createMockTask({ id: 'VK-1', status: 'todo' })]} />
+    );
+    expect(screen.getByText('1 selected · 1 hidden and excluded')).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Deselect all tasks' })).toBeDefined();
+
+    await user.click(screen.getByRole('combobox', { name: 'Move selected tasks to status' }));
+    await user.click(await screen.findByRole('option', { name: 'Blocked' }));
+    await user.click(screen.getByRole('button', { name: 'Move' }));
+    expect(mocks.bulkUpdate).toHaveBeenCalledExactlyOnceWith({ ids: ['VK-1'], status: 'blocked' });
+    await user.click(screen.getByRole('button', { name: 'To Backlog' }));
+    expect(mocks.bulkDemote).toHaveBeenCalledExactlyOnceWith(['VK-1']);
+    await user.click(screen.getByRole('button', { name: 'Archive' }));
+    expect(mocks.bulkArchiveByIds).toHaveBeenCalledExactlyOnceWith(['VK-1']);
+  });
+
+  it('dismisses a stale delete confirmation when the same count covers different tasks', async () => {
+    const first = createMockTask({ id: 'VK-1', status: 'todo' });
+    const second = createMockTask({ id: 'VK-2', status: 'done' });
+    mockBulkSelection([first.id, second.id]);
+    const { rerender } = renderWithProviders(<BulkActionsBar tasks={[first]} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    expect(screen.getByRole('dialog', { name: 'Delete 1 task?' })).toBeDefined();
+    rerender(<BulkActionsBar tasks={[second]} />);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    rerender(<BulkActionsBar tasks={[first]} />);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(mocks.deleteTask).not.toHaveBeenCalled();
+  });
+
+  it('retains the submitted confirmation when the board refreshes during bulk deletion', async () => {
+    const first = createMockTask({ id: 'VK-1', status: 'todo' });
+    const second = createMockTask({ id: 'VK-2', status: 'done' });
+    const firstDelete = deferredDelete();
+    const slowDelete = deferredDelete();
+    mockBulkSelection([first.id, second.id, 'hidden']);
+    mocks.deleteTask
+      .mockReturnValueOnce(firstDelete.promise)
+      .mockReturnValueOnce(slowDelete.promise);
+    const { rerender } = renderWithProviders(<BulkActionsBar tasks={[first, second]} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    const dialog = screen.getByRole('dialog', { name: 'Delete 2 tasks?' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
+    expect(mocks.deleteTask.mock.calls).toEqual([[first.id], [second.id]]);
+
+    await act(async () => firstDelete.resolve());
+    rerender(<BulkActionsBar tasks={[second]} />);
+    const pendingDialog = screen.getByRole('dialog', { name: 'Delete 2 tasks?' });
+    expect(within(pendingDialog).getByRole('button', { name: 'Deleting...' })).toHaveProperty(
+      'disabled',
+      true
+    );
+    expect(within(pendingDialog).getByRole('button', { name: 'Cancel' })).toHaveProperty(
+      'disabled',
+      true
+    );
+    expect(within(pendingDialog).queryByRole('button', { name: 'Close dialog' })).toBeNull();
+    fireEvent.keyDown(pendingDialog, { key: 'Escape' });
+    expect(screen.getByRole('dialog', { name: 'Delete 2 tasks?' })).toBeDefined();
+
+    await act(async () => slowDelete.resolve());
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(mocks.clearSelection).toHaveBeenCalledOnce();
+  });
+
+  it('keeps bulk deletion pending after an early rejection and reports the settled result', async () => {
+    const first = createMockTask({ id: 'VK-1', status: 'todo' });
+    const second = createMockTask({ id: 'VK-2', status: 'done' });
+    const slowDelete = deferredDelete();
+    mockBulkSelection([first.id, second.id]);
+    mocks.deleteTask
+      .mockRejectedValueOnce(new Error('Synthetic delete failure'))
+      .mockReturnValueOnce(slowDelete.promise);
+    const user = userEvent.setup();
+    renderWithProviders(<BulkActionsBar tasks={[first, second]} />);
+
+    await user.click(screen.getByRole('button', { name: 'Delete' }));
+    const dialog = screen.getByRole('dialog', { name: 'Delete 2 tasks?' });
+    await user.click(within(dialog).getByRole('button', { name: 'Delete' }));
+    expect(within(dialog).getByRole('button', { name: 'Deleting...' })).toBeDefined();
+    expect(mocks.toast).not.toHaveBeenCalled();
+
+    await act(async () => slowDelete.resolve());
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(mocks.clearSelection).not.toHaveBeenCalled();
+    expect(mocks.toast).toHaveBeenCalledExactlyOnceWith({
+      title: 'Delete incomplete',
+      description: 'Deleted 1 of 2 selected tasks. 1 could not be deleted.',
+      variant: 'destructive',
     });
+  });
+
+  it('renders bulk selection actions and only deletes after confirmation', async () => {
+    mockBulkSelection(['VK-1', 'hidden']);
 
     const tasks = [
       createMockTask({ id: 'VK-1', status: 'todo', title: 'Selected todo' }),
