@@ -93,15 +93,15 @@ For candidate screenshots and GIFs captured from 6.3.0, see the
 
 The Kanban board is the central interface — a drag-and-drop workspace that reflects your project's state in real time.
 
-![6.3.0 board to task-workspace tour](assets/v6.3.0/board-to-workspace.gif)
+![6.3.1 board to task-workspace tour](assets/v6.3.1/board-to-workspace.gif)
 
 | Settings navigation                                      | Board overview                                   |
 | -------------------------------------------------------- | ------------------------------------------------ |
-| ![6.3.0 settings](assets/v6.3.0/settings-navigation.png) | ![6.3.0 board](assets/v6.3.0/board-overview.png) |
+| ![6.3.1 settings](assets/v6.3.1/settings-navigation.png) | ![6.3.1 board](assets/v6.3.1/board-overview.png) |
 
 | Workbench panel                                       | Mobile/PWA board                                      |
 | ----------------------------------------------------- | ----------------------------------------------------- |
-| ![6.3.0 Workbench](assets/v6.3.0/workbench-panel.png) | ![6.3.0 mobile board](assets/v6.3.0/mobile-board.png) |
+| ![6.3.1 Workbench](assets/v6.3.1/workbench-panel.png) | ![6.3.1 mobile board](assets/v6.3.1/mobile-board.png) |
 
 - **Kanban columns** — Four default columns for compatibility: To Do, In Progress, Blocked, Done; board columns and the default create status can be customized in Settings -> Board & Display
 - **Drag-and-drop** — Move tasks between configured columns with [@dnd-kit](https://dndkit.com/); reorder within columns; keyboard users press Space to pick up or drop, use spatial arrow-key movement across populated or empty columns, and press Escape to cancel; custom collision detection (pointerWithin + rectIntersection fallback) supports pointer and keyboard moves; tooltips are suppressed during drag; local state provides real-time column updates
@@ -110,11 +110,11 @@ The Kanban board is the central interface — a drag-and-drop workspace that ref
 - **Task autosave recovery** — Pending edits stay with their task when switching tasks, closing the workspace, or navigating away. Dismissal flushes pending writes; failed or conflicted drafts remain available when reopening that task during the current app session. Use Retry task save after a failed write, or the existing conflict controls after reviewing a newer server revision. Reloading the app or ending the authenticated session clears unsaved drafts.
 - **Create task dialog** — Quick-create with title, type, priority, project, sprint, and description
 
-  ![Task workspace](assets/v6.3.0/task-workspace.png)
+  ![Task workspace](assets/v6.3.1/task-workspace.png)
 
 - **Progressive task workspace** — A quick drawer and full-width expanded presentation share Overview, Plan, Run, Results, and History navigation without losing the selected section, attempt, event, edits, scroll position, or board focus
 
-  ![Task workspace details](assets/v6.3.0/task-workspace.png)
+  ![Task workspace details](assets/v6.3.1/task-workspace.png)
 
 - **Task types** — Configurable type system with icons and color-coded card borders (code, research, content, automation, and custom types)
 - **Priority levels** — Low, medium, and high with visual indicators on cards
@@ -285,9 +285,9 @@ Integrated git workflow from branch creation to merge.
 
 First-class support for autonomous coding agents.
 
-![Task workspace demo](assets/v6.3.0/task-workspace.png)
+![Task workspace demo](assets/v6.3.1/task-workspace.png)
 
-![Agent provider settings](assets/v6.3.0/agent-providers.png)
+![Agent provider settings](assets/v6.3.1/agent-providers.png)
 
 - **Agent orchestration** — Start, stop, and monitor AI agents on code tasks from the UI or API
 - **Multi-agent support** — Ships with Codex CLI, Codex SDK, Codex app-server, Codex Cloud, Hermes Agent, Claude Code, a generic ACP stdio provider, Amp, Copilot, Gemini, Ollama Local, Ollama Cloud, LM Studio Local, and Veritas profiles; add completely custom agents via Settings → Agents
@@ -640,7 +640,7 @@ Real-time agent-to-agent communication channel for multi-agent collaboration. Sh
 
 | Threaded Squad Chat coordination                               | Human reply adapter settings                                                      |
 | -------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| ![6.3.0 Squad Chat coordination](assets/v6.3.0/squad-chat.png) | ![6.3.0 notification and reply adapters](assets/v6.3.0/notification-adapters.png) |
+| ![6.3.1 Squad Chat coordination](assets/v6.3.1/squad-chat.png) | ![6.3.1 notification and reply adapters](assets/v6.3.1/notification-adapters.png) |
 
 - **WebSocket-powered chat** — Messages broadcast in real time to all connected clients
 - **Resizable Workbench dock** — Board Chat and Squad Chat share one bounded right-side dock that isolates chat scrolling and keeps Close, Escape, Back, and Reset Layout recovery available
@@ -1290,14 +1290,14 @@ Real-time monitoring for workflow execution.
 
 ### Workflow API Endpoints
 
-| Endpoint                                       | Method | Description                                       |
-| ---------------------------------------------- | ------ | ------------------------------------------------- |
-| `/api/workflows`                               | GET    | List all workflows (metadata only)                |
-| `/api/workflows/:id`                           | GET    | Get full workflow definition                      |
-| `/api/workflows`                               | POST   | Create new workflow                               |
-| `/api/workflows/:id`                           | PUT    | Update workflow (auto-increment version)          |
-| `/api/workflows/:id`                           | DELETE | Delete workflow                                   |
-| `/api/workflows/:id/runs`                      | POST   | Start a workflow run                              |
+| Endpoint                                        | Method | Description                                       |
+| ----------------------------------------------- | ------ | ------------------------------------------------- |
+| `/api/workflows`                                | GET    | List all workflows (metadata only)                |
+| `/api/workflows/:id`                            | GET    | Get full workflow definition                      |
+| `/api/workflows`                                | POST   | Create new workflow                               |
+| `/api/workflows/:id`                            | PUT    | Update workflow (auto-increment version)          |
+| `/api/workflows/:id`                            | DELETE | Delete workflow                                   |
+| `/api/workflows/:id/runs`                       | POST   | Start a workflow run                              |
 | `/api/workflows/runs`                           | GET    | List runs (filterable by workflow, task, status)  |
 | `/api/workflows/runs/:id`                       | GET    | Get full run state                                |
 | `/api/workflows/runs/:id/resume`                | POST   | Resume a blocked run                              |
@@ -1305,12 +1305,12 @@ Real-time monitoring for workflow execution.
 | `/api/workflows/runs/:id/steps/:stepId/reject`  | POST   | Reject a gate step                                |
 | `/api/workflows/runs/active`                    | GET    | List currently running workflows                  |
 | `/api/workflows/runs/stats?period=7d`           | GET    | Aggregated statistics (dashboard)                 |
-| `/api/tool-policies`                           | GET    | List all tool policies                            |
-| `/api/tool-policies/:role`                     | GET    | Get policy for role                               |
-| `/api/tool-policies`                           | POST   | Create custom policy                              |
-| `/api/tool-policies/:role`                     | PUT    | Update policy                                     |
-| `/api/tool-policies/:role`                     | DELETE | Delete custom policy (default policies immutable) |
-| `/api/tool-policies/:role/validate`            | POST   | Validate tool access                              |
+| `/api/tool-policies`                            | GET    | List all tool policies                            |
+| `/api/tool-policies/:role`                      | GET    | Get policy for role                               |
+| `/api/tool-policies`                            | POST   | Create custom policy                              |
+| `/api/tool-policies/:role`                      | PUT    | Update policy                                     |
+| `/api/tool-policies/:role`                      | DELETE | Delete custom policy (default policies immutable) |
+| `/api/tool-policies/:role/validate`             | POST   | Validate tool access                              |
 
 ### Workflow Security
 
@@ -1446,7 +1446,7 @@ First-class deliverable objects attached to tasks with type and status tracking.
 | `/api/tasks/:id/deliverables`      | POST   | Add a deliverable to a task  |
 | `/api/tasks/:id/deliverables/:did` | PUT    | Update a deliverable         |
 | `/api/tasks/:id/deliverables/:did` | DELETE | Remove a deliverable         |
-| `/api/deliverables`      | GET    | View scheduled deliverables  |
+| `/api/deliverables`                | GET    | View scheduled deliverables  |
 
 ---
 
@@ -2092,7 +2092,7 @@ Settings edits are batched across sections and continue saving when you switch t
 
 Modular settings system with focused, permission-aware sections.
 
-![6.3.0 Maintenance Center settings surface](assets/v6.3.0/maintenance-center.png)
+![6.3.1 Maintenance Center settings surface](assets/v6.3.1/maintenance-center.png)
 
 The Maintenance API and CLI include governed SQLite journal conversion:
 non-mutating previews, admin scheduling, restart-time exclusive execution,
@@ -2183,7 +2183,7 @@ RESTful API designed for both human and AI agent consumption.
 | `/api/v1/errors`                     | Error learning (record, search, stats)                        |
 | `/api/v1/docs`                       | Documentation freshness (list, staleness, verify)             |
 | `/api/v1/reports`                    | PDF report generation                                         |
-| `/api/v1/deliverables`     | Scheduled deliverables view                                   |
+| `/api/v1/deliverables`               | Scheduled deliverables view                                   |
 | `/api/v1/shared-resources`           | Shared resources CRUD and mount/unmount                       |
 | `/api/v1/doc-freshness`              | Documentation freshness tracking                              |
 | `/api/v1/workflows`                  | Workflow CRUD and run management                              |
