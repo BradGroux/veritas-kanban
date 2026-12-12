@@ -279,6 +279,66 @@ describe('SqliteTaskRepository', () => {
     }
   });
 
+  it('keeps the newest matching instant across pages and shares pending moves with page rows', async () => {
+    const fixture = createTestSqliteDatabase();
+    try {
+      fixture.database.open();
+      const repo = new SqliteTaskRepository(fixture.database);
+      const scope = { project: "Team's board", agent: 'auto' };
+      const newest = makeTask({ ...scope, updated: '2026-10-01T22:00:00-04:00' });
+      const lastBoardMove = {
+        operationId: 'move-visible',
+        sourceStatus: 'todo',
+        sourcePosition: null,
+        destinationStatus: 'in-progress',
+        destinationIndex: 0,
+        completedAt: '2026-10-02T01:00:00.000Z',
+      };
+      const visible = makeTask({
+        ...scope,
+        updated: '2026-10-02T01:00:00.000Z',
+        status: 'in-progress',
+        lastBoardMove,
+      });
+      const older = makeTask({ ...scope, updated: '2026-10-01T20:00:00.000Z' });
+      const other = makeTask({ ...scope, priority: 'low', updated: '2026-10-03T01:00:00.000Z' });
+      for (const task of [newest, visible, older, other]) await repo.create(task);
+
+      const query = {
+        ...scope,
+        statuses: ['todo', 'in-progress'],
+        priorities: ['medium'],
+        types: ['code'],
+        limit: 1,
+      };
+      const first = repo.findActivePage({ ...query, offset: 0 });
+      expect(first).toEqual({
+        tasks: [visible],
+        total: 3,
+        lastModified: newest.updated,
+        pendingBoardMoves: [visible],
+      });
+      expect(first.pendingBoardMoves[0]).toBe(first.tasks[0]);
+      expect(repo.findActivePage({ ...query, offset: 1 })).toEqual({
+        tasks: [newest],
+        total: 3,
+        lastModified: newest.updated,
+        pendingBoardMoves: [visible],
+      });
+
+      await repo.update(visible.id, {
+        lastBoardMove: { ...lastBoardMove, auditCompletedAt: visible.updated },
+      });
+      expect(repo.findActivePage({ offset: 4, limit: 1, priorities: [] })).toMatchObject({
+        total: 4,
+        tasks: [],
+        pendingBoardMoves: [],
+      });
+    } finally {
+      fixture.cleanup();
+    }
+  });
+
   it('uses FTS-backed search for active task title and description', async () => {
     const fixture = createTestSqliteDatabase();
 

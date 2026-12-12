@@ -11,8 +11,10 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, waitFor, act } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
-import type { Task } from '@veritas-kanban/shared';
+import { api } from '@/lib/api';
+import { toBoardTask, type Task } from '@veritas-kanban/shared';
 import {
+  useBoardSessionTasks,
   useAddSubtask,
   useUpdateSubtask,
   useDeleteSubtask,
@@ -87,6 +89,7 @@ vi.mock('@/lib/api', () => {
     api: {
       tasks: {
         list: m([]),
+        listBoard: m([]),
         addSubtask: m(updated),
         updateSubtask: m(updated),
         deleteSubtask: m(updated),
@@ -248,4 +251,55 @@ describe('Detail mutation cache patching (no full-list invalidation)', () => {
       stepId: 'step-1',
     });
   });
+});
+
+vi.mock('@/contexts/WebSocketContext', () => ({
+  useWebSocketStatus: () => ({ isConnected: true }),
+}));
+
+it('retains only the confirmed board on 503 and forgets it when the cache entry is removed', async () => {
+  const client = createSeededClient([]);
+  const key = ['tasks', 'board'];
+  const confirmed = [toBoardTask(makeTask())];
+  const patched = [toBoardTask(makeTask({ title: 'Local edit' }))];
+  const unavailable = Object.assign(new Error('Unavailable'), { status: 503 });
+  vi.mocked(api.tasks.listBoard)
+    .mockResolvedValueOnce(confirmed)
+    .mockRejectedValueOnce(unavailable)
+    .mockRejectedValueOnce(unavailable);
+  const { result, unmount } = renderHook(() => useBoardSessionTasks(), {
+    wrapper: makeWrapper(client),
+  });
+  try {
+    await waitFor(() => expect(result.current.data).toEqual(confirmed));
+    act(() => {
+      client.setQueryData(key, patched);
+    });
+    await waitFor(() => expect(result.current.data).toEqual(patched));
+    await act(async () => {
+      await result.current.refetch();
+    });
+    expect(result.current.error).toBe(unavailable);
+    expect(result.current.data).toEqual(confirmed);
+
+    act(() => {
+      client.removeQueries({ queryKey: ['tasks'], exact: true });
+    });
+    expect(client.getQueryState(['tasks'])).toBeUndefined();
+    expect(result.current.error).toBe(unavailable);
+    expect(result.current.data).toEqual(confirmed);
+
+    act(() => {
+      client.removeQueries({ queryKey: key, exact: true });
+    });
+    expect(result.current.data).toBeUndefined();
+    await act(async () => {
+      await result.current.refetch();
+    });
+    expect(result.current.error).toBe(unavailable);
+    expect(result.current.data).toBeUndefined();
+  } finally {
+    unmount();
+    client.clear();
+  }
 });
