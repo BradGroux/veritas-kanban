@@ -106,7 +106,7 @@ pnpm dev
 
 Web boots on **3000**, API on **3001**. First boot seeds demo tasks so you have something to look at.
 
-![Packaged 6.4.0 candidate showing the shared board UI with public-safe tasks](assets/v6.4.0/board-overview.png)
+![Packaged 6.4.0 app showing the shared board UI with public-safe tasks](assets/v6.4.0/board-overview.png)
 
 ### 4. Run the in-app setup
 

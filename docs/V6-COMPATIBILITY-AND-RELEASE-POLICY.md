@@ -5,7 +5,7 @@ channels, and rollback limits. The machine-readable harness record at
 `GET /api/config/harness-compatibility` is authoritative for exact capability
 digests, fixture revisions, and the current host's live state.
 
-The [6.4.0 source candidate](releases/v6.4.0.md) follows the [6.3.1 GitHub release](https://github.com/BradGroux/veritas-kanban/releases/tag/v6.3.1), published December 12, 2026. Check [GitHub](https://github.com/BradGroux/veritas-kanban/releases/latest) and [Homebrew](https://github.com/BradGroux/homebrew-tap/blob/main/Casks/veritas-kanban.rb) independently before installing. The [evidence packet](V6-RC-EVIDENCE-PACKET.md) records the publication and build identities, including the October 25, 2026 release of 6.3.0.
+The [6.4.0 release](releases/v6.4.0.md) follows the [6.3.1 GitHub release](https://github.com/BradGroux/veritas-kanban/releases/tag/v6.3.1), published December 12, 2026. Check [GitHub](https://github.com/BradGroux/veritas-kanban/releases/latest) and [Homebrew](https://github.com/BradGroux/homebrew-tap/blob/main/Casks/veritas-kanban.rb) independently before installing. The [evidence packet](V6-RC-EVIDENCE-PACKET.md) records the publication and build identities, including the October 25, 2026 release of 6.3.0.
 
 ## 6.4.0 Compatibility Boundaries
 
