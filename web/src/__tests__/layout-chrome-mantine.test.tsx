@@ -225,6 +225,71 @@ describe('layout chrome Mantine migration', () => {
     expect(baseElement.querySelector('.mantine-Combobox-dropdown')).toBeDefined();
   });
 
+  it('announces a sanitized switch denial and allows a keyboard retry', async () => {
+    const user = userEvent.setup();
+    const identity = mocks.identity;
+    identity.switchWorkspace
+      .mockRejectedValueOnce(
+        Object.assign(new Error('private server diagnostic'), { code: 'FORBIDDEN' })
+      )
+      .mockResolvedValueOnce(undefined);
+    const view = renderWithProviders(<WorkspaceSwitcher />);
+    const control = screen.getByRole('combobox', { name: 'Workspace' });
+    await user.tab();
+    expect(document.activeElement).toBe(control);
+    await user.keyboard('{Enter}');
+    await screen.findByText('Operations');
+    await user.keyboard('{ArrowDown}{Enter}');
+    expect((await screen.findByRole('alert')).textContent).toMatch(/access denied.*try again/i);
+    expect(screen.queryByText(/private server/)).toBeNull();
+    expect(screen.getByDisplayValue('Veritas')).toBe(control);
+    expect(document.activeElement).toBe(control);
+
+    await user.keyboard('{Enter}');
+    await screen.findByText('Operations');
+    await user.keyboard('{ArrowDown}{Enter}');
+    expect(identity.switchWorkspace.mock.calls).toEqual([['workspace-b'], ['workspace-b']]);
+    expect(screen.queryByRole('alert')).toBeNull();
+    const previous = identity.activeWorkspaceId;
+    try {
+      identity.activeWorkspaceId = 'workspace-b';
+      view.rerender(<WorkspaceSwitcher />);
+      expect(screen.getByDisplayValue('Operations')).toBe(control);
+    } finally {
+      identity.activeWorkspaceId = previous;
+    }
+  });
+
+  it('ignores a late rejection after an external switch and keeps the newer feedback', async () => {
+    const user = userEvent.setup();
+    const identity = mocks.identity;
+    const previous = identity.activeWorkspaceId;
+    let rejectFirst!: (error: Error) => void;
+    const pending = new Promise<void>((_, reject) => {
+      rejectFirst = reject;
+    });
+    identity.switchWorkspace
+      .mockReturnValueOnce(pending)
+      .mockRejectedValueOnce(new Error('offline'));
+    const view = renderWithProviders(<WorkspaceSwitcher />);
+    try {
+      const control = screen.getByRole('combobox', { name: 'Workspace' });
+      await user.click(control);
+      await user.click(await screen.findByText('Operations'));
+      expect(control.getAttribute('aria-busy')).toBe('true');
+      identity.activeWorkspaceId = 'workspace-b';
+      view.rerender(<WorkspaceSwitcher />);
+      await user.click(control);
+      await user.click(await screen.findByText('Veritas'));
+      expect((await screen.findByRole('alert')).textContent).toMatch(/switch failed/i);
+      await act(async () => rejectFirst(Object.assign(new Error(), { code: 'FORBIDDEN' })));
+      expect(screen.getByRole('alert').textContent).toMatch(/switch failed/i);
+      expect(screen.getByDisplayValue('Operations')).toBe(control);
+    } finally {
+      identity.activeWorkspaceId = previous;
+    }
+  });
+
   it('renders the session popover with direct Mantine popover, badge, and key controls', async () => {
     const user = userEvent.setup();
     const onOpenSecuritySettings = vi.fn();
