@@ -7,7 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [6.3.1]
+## [6.4.0]
+
+The [6.4.0 release notes](docs/releases/v6.4.0.md) explain upgrade and rollback, SQLite import checks and how to read partial cost totals.
+
+### Fixed
+
+- Bulk board actions affect only visible selected tasks. SQLite paginated lists can select the requested page before decoding task records. Board move audit repair retains only work in progress (#1817, #1785, #1784).
+- A portable export reads one snapshot of an existing SQLite database into a fresh destination. The desktop cutover guide covers active and archived attachments separately (#1828, #1827).
+- SQLite import validates format 2 and 3 bundles and the destination before replacement. Workspace bundles require an empty destination (#1810).
+- Session telemetry, board metrics and `vk usage` distinguish reported zero cost, known estimates and missing prices. Partial totals include only priced usage (#1788).
+- `vk notify:list` reads `content` and `delivered`, including untitled notifications. CLI and MCP notification checks accept zero counts from the compatibility no-op (#1829).
+- Container liveness probes use the IPv4 listener. Production Compose and self-host guidance verifies the chosen instance (#1822, #1776).
+
+### Documentation and verification
+
+- Updated worker handoffs, PRD task calls, MCP examples for configured task types, and the release checklist (#1797, #1789, #1777).
+- The CLI and MCP smoke check stops before writes on failed preflight or required reads. Authentication examples no longer need scanner exceptions (#1815, #1811).
+- Both WebSocket load profiles require delivery of the matching task event and check cleanup separately (#1800).
+
+## [6.3.1] - 2026-12-12
 
 This maintenance update improves workspace recovery, review history and attachment storage. See the [full 6.3.1 release notes](docs/releases/v6.3.1.md) for upgrade and rollback instructions.
 

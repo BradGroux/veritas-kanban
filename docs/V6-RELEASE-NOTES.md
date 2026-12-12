@@ -1,10 +1,14 @@
 # Veritas Kanban v6 Release Notes
 
-## 6.3.1 maintenance candidate
+## 6.4.0 source candidate
 
-The [full 6.3.1 notes](releases/v6.3.1.md) describe workspace recovery, task editing, dependency updates and the upgrade procedure. Signing and distribution are pending.
+The [6.4.0 release source](releases/v6.4.0.md) describes board selection, task pagination, SQLite portability and cost reporting. Check the [published release](https://github.com/BradGroux/veritas-kanban/releases/latest) for installable assets. Release preparation alone does not establish availability.
 
-## 6.3.0 stable release
+## Published baseline
+
+At the December 12, 2026 preparation checkpoint, [6.3.1](https://github.com/BradGroux/veritas-kanban/releases/tag/v6.3.1) was the latest stable GitHub release. The [6.3.1 notes](releases/v6.3.1.md) cover interrupted restore, archived attachments and review history. See the [evidence packet](V6-RC-EVIDENCE-PACKET.md) for build and publication identities.
+
+## 6.3.0 release history
 
 Version 6.3.0 completes all 30 original audit remediation items and adds optional ChatGPT identity sign-in and the OrcaRouter profile. Read the [complete release source](releases/v6.3.0.md) for changes, activation requirements and compatibility. [Tracking PR #1657](https://github.com/BradGroux/veritas-kanban/pull/1657) records implementation and acceptance details.
 
@@ -12,7 +16,7 @@ Version 6.3.0 completes all 30 original audit remediation items and adds optiona
 
 ## Breaking Changes And Migration Warnings
 
-REST API v1 remains supported. SQLite migrations 35 and 36 add unique external-identity bindings and encrypted, expiring OAuth transactions. Preserve a complete stopped-writer workspace backup before upgrade. Interrupted legacy desktop migration stops startup with recovery instructions and retains both copies; follow [the migration guide](WEB-TO-MAC-DESKTOP-MIGRATION.md).
+REST API v1 remains supported. The 6.4.0 candidate retains the 6.3.1 SQLite schema. Version 6.3.0 introduced migrations 35 and 36 for unique external-identity bindings and encrypted, expiring OAuth transactions. Preserve a complete stopped-writer workspace backup before upgrade. Interrupted legacy desktop migration stops startup with recovery instructions and retains both copies; follow [the migration guide](WEB-TO-MAC-DESKTOP-MIGRATION.md).
 
 ## Known Limitations
 
@@ -24,13 +28,13 @@ The macOS Apple silicon release includes the DMG, ZIP, blockmaps, checksum sidec
 
 ## Verification
 
-The [current evidence packet](V6-RC-EVIDENCE-PACKET.md) records the signed build, publication commit, downloaded asset hashes and installed package verification.
+Check the [evidence packet](V6-RC-EVIDENCE-PACKET.md) for the exact version. Signed packaging, destination checks and installed-app verification each require separate evidence.
 
 ## Install Or Upgrade
 
-Follow the [upgrade and recovery guide](V6-UPGRADE-INSTALL-ADMIN-GUIDE.md) for version 6.3.0. Preserve a complete stopped-writer backup before upgrading.
+Follow the [upgrade and recovery guide](V6-UPGRADE-INSTALL-ADMIN-GUIDE.md) for the published version you selected. Preserve a complete stopped-writer backup before upgrading.
 
-The following sections preserve historical release records and are not acceptance evidence for 6.3.0.
+The following sections preserve historical release records and do not establish acceptance for later builds.
 
 ## Historical 6.1.6 release
 

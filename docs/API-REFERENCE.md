@@ -3080,7 +3080,7 @@ sections capped at 20,000 characters each. The exact rendered content is
 fingerprinted in the run launch manifest as
 `instructions.effective-task-request`.
 
-OpenClaw's transport includes the attempt-bound completion callback. Codex CLI,
+Veritas observes native OpenClaw completion through authenticated `agent.wait`. Only compatible legacy runs use the attempt-bound completion callback. Codex CLI,
 Codex SDK, Codex app-server, Claude Code, and Hermes transports explicitly
 forbid calling that
 callback and return terminal output through harness-owned process or stream

@@ -1,36 +1,26 @@
 # Veritas Kanban v6 Upgrade, Install, Remote, And Admin Guide
 
-This is the release-facing operator guide for Veritas Kanban 6.3.0. The
-detailed provider commands live in [Agent Providers](AGENT-PROVIDERS.md), the
-machine-readable support contract is summarized in
-[Harness Compatibility](HARNESS-COMPATIBILITY.md), and Buzz relay setup lives
-in [Buzz Integration](BUZZ-INTEGRATION.md).
+Use the [latest published release](https://github.com/BradGroux/veritas-kanban/releases/latest) for installation. The [6.4.0 release source](releases/v6.4.0.md) describes the candidate. At the December 12, 2026 preparation checkpoint, GitHub offered [6.3.1](https://github.com/BradGroux/veritas-kanban/releases/tag/v6.3.1) and the Homebrew tap offered 6.3.0. See the [evidence packet](V6-RC-EVIDENCE-PACKET.md) for the corresponding release records.
 
-Documentation freshness: 2026-10-25 for the published stable 6.3.0 release. Signed distribution, public-download launch and restoration evidence are in the [evidence packet](V6-RC-EVIDENCE-PACKET.md).
-
-Do not install 6.0.0. It is retained as a quarantined prerelease. Version 6.3.0
-is the supported stable v6 release and requires macOS 13 Ventura or later on Apple silicon.
+The supported Mac app requires macOS 13 Ventura or later on Apple silicon. Do not install 6.0.0, which remains quarantined. See [Agent Providers](AGENT-PROVIDERS.md), [Harness Compatibility](HARNESS-COMPATIBILITY.md) and [Buzz Integration](BUZZ-INTEGRATION.md) for optional integrations.
 
 ## Fresh Mac Desktop Install
 
-The [Homebrew 6.3.0 cask](https://github.com/BradGroux/homebrew-tap/pull/66) is published and verified against the signed release ZIP. Install with:
+Compare the [Homebrew cask version and ZIP checksum](https://github.com/BradGroux/homebrew-tap/blob/main/Casks/veritas-kanban.rb) with your chosen release. If they match, install with these commands.
 
 ```bash
 brew tap BradGroux/tap
 brew install --cask veritas-kanban
+brew list --cask --versions veritas-kanban
 ```
 
-Manual installation uses
-`Veritas-Kanban-6.3.0-mac-arm64.zip` from the
-[v6.3.0 GitHub release](https://github.com/BradGroux/veritas-kanban/releases/tag/v6.3.0).
-Move `Veritas Kanban.app` into `/Applications`, launch it normally, and verify
-Settings -> Maintenance before enabling an agent or external integration.
+For manual installation, download the matching `Veritas-Kanban-<version>-mac-arm64.zip` and `.zip.sha256` from the selected GitHub release. Check the ZIP digest before extraction. Move `Veritas Kanban.app` into `/Applications`, launch it normally and verify Settings → Maintenance before enabling an agent or external integration.
 
 For a new board:
 
 1. Choose Board Only unless agent execution is required immediately.
 2. Create the local admin password and retain the recovery key securely.
-3. Confirm `/api/health` reports version 6.3.0.
+3. Confirm the version returned by `/api/health` matches the installed app.
 4. Create a governed backup before adding external credentials or relay
    mappings.
 
@@ -58,14 +48,15 @@ equivalent v5.2.5 self-hosted workspace.
    preferred port are stopped before copying data.
 5. Preserve the complete workspace, not only the SQLite file. Keep the backup
    through release acceptance.
-6. Install v6.3.0 without replacing the workspace.
+6. Install the selected published v6 release without replacing the workspace.
 7. Launch with the same profile. If setup appears for a populated database,
    choose **Use Existing Data**. Do not rerun file migration or restore over the
    populated database.
 8. Wait for the exact-version readiness gate:
 
    ```bash
-   EXPECTED_VERSION=6.3.0
+   # Set EXPECTED_VERSION to the selected published version without the v prefix.
+   : "${EXPECTED_VERSION:?Set the expected release version}"
    pnpm desktop:wait:ready -- --expected-version "$EXPECTED_VERSION"
    ```
 
@@ -82,7 +73,7 @@ The public API remains `v1`. v6 adds provider, approval, lifecycle, tool,
 credential, compatibility, Buzz, and conformance records without requiring a
 new API mount.
 
-Veritas Kanban 6.3.0 adds SQLite migrations 35 and 36 for unique external-identity bindings and encrypted ten-minute OAuth transactions. Retain the complete pre-upgrade workspace backup for rollback and explicit recovery. Veritas Kanban 6.1.3 added SQLite migration 34 for governed work-product
+Veritas Kanban 6.3.0 added SQLite migrations 35 and 36 for unique external-identity bindings and encrypted ten-minute OAuth transactions. Retain the complete pre-upgrade workspace backup for rollback and explicit recovery. Veritas Kanban 6.1.3 added SQLite migration 34 for governed work-product
 artifacts. Upgrading from 6.1.2 creates the artifact table and indexes without
 rewriting existing work-product rows. Runtime-path normalization can still move
 legacy files into the configured canonical data root. Keep the stopped-writer
@@ -113,7 +104,7 @@ Failed task drafts are retained for the current app session, including after dis
 
 ## Routine Mac Desktop Upgrade
 
-For any later v6 patch:
+Before a v6 upgrade, verify the cask offers the release you selected. If it lags, use the matching GitHub download or wait for the channel update.
 
 1. Create and verify a governed backup.
 2. Pause auto-reopen automation.
@@ -146,11 +137,11 @@ flow, then enable its built-in profile in Settings -> Agents.
 | Buzz Agent           | Build/install Buzz v0.4.24 `buzz-agent`; verify ACP identity `buzz-agent 0.1.0`.                     | `ANTHROPIC_API_KEY`, `OPENAI_COMPAT_API_KEY`, or `DATABRICKS_TOKEN`.                                                      | Disabled; no resume; only the system-owned `veritas-run` MCP bridge.                                                                           |
 | Grok Build           | Install v0.2.111; run `grok --version`.                                                              | Existing `GROK_HOME`, `XAI_API_KEY`, `GROK_CODE_XAI_API_KEY`, or `GROK_DEPLOYMENT_KEY`.                                   | Disabled; dedicated `agent --no-leader ... stdio`; restrictive policy only.                                                                    |
 | Codex CLI/app-server | Install the reviewed Codex CLI; run `codex login status`. App-server certification requires 0.145.0. | Existing Codex login or `OPENAI_API_KEY` where supported.                                                                 | Workspace-write task sandbox; app-server plugins, apps, hooks, browser/computer tools, remote control, and unsandboxed shell command disabled. |
-| Codex SDK            | Installed with Veritas as `@openai/codex-sdk 0.149.0`.                                               | Existing Codex login or `OPENAI_API_KEY`.                                                                                 | Shared manifest, sandbox, tool, event, and completion controls.                                                                                |
+| Codex SDK            | Installed with Veritas as `@openai/codex-sdk 0.163.0`.                                               | Existing Codex login or `OPENAI_API_KEY`.                                                                                 | Shared manifest, sandbox, tool, event, and completion controls.                                                                                |
 | Claude Code          | Install 2.1.218; run `claude --version` and `claude auth status`.                                    | `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, Foundry, bounded Bedrock keys, or explicit Vertex credential file reference. | Disabled; `--bare`, `dontAsk`, strict MCP, credential scrubbing; no permission bypass.                                                         |
 | GitHub Copilot CLI   | Install v1.0.74; run `copilot --version` and provider login.                                         | `COPILOT_GITHUB_TOKEN`, `COPILOT_PROVIDER_API_KEY`, `COPILOT_PROVIDER_BEARER_TOKEN`, `GH_TOKEN`, or `GITHUB_TOKEN`.       | Disabled; ACP public preview, remote/plugins/custom instructions/experimental features off.                                                    |
 | Hermes Agent         | Install v2026.7.7.2; run `hermes --version`.                                                         | `HERMES_API_KEY` or the documented model-provider key.                                                                    | Disabled; one-shot scripted execution.                                                                                                         |
-| OpenClaw             | Run v2026.6.11 gateway and verify tool policy.                                                       | `OPENCLAW_GATEWAY_TOKEN` when required.                                                                                   | Explicit gateway URL; `sessions_spawn` and `sessions_send` must be allowed.                                                                    |
+| OpenClaw             | Use v2026.9.2+ with `agent.wait` for native tasks. Session workflows retain v2026.6.11.              | `OPENCLAW_GATEWAY_TOKEN` required for native tasks.                                                                       | Allow `sessions_spawn` and authenticated `agent.wait` for native tasks. Add `sessions_send` for workflow session reuse.                        |
 
 Credential values belong in the operator environment or the platform's login
 store. Settings, docs, task bodies, screenshots, logs, issue comments, and

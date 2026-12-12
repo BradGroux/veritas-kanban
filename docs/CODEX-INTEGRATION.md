@@ -176,8 +176,7 @@ GET /api/settings/codex/health
 
 The response reports Codex CLI install/version/auth state, the installed Codex
 SDK version and import availability, Codex agent profile readiness, enabled
-Codex profiles, and recommendations. Veritas Kanban currently validates its
-stream adapter against `@openai/codex-sdk` 0.149.0 event contracts.
+Codex profiles, and recommendations. The [server manifest](../server/package.json) pins `@openai/codex-sdk` to 0.163.0. Check adapter readiness on the actual host before dispatch.
 
 ## MCP And Project Instructions
 

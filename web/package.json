@@ -1,6 +1,6 @@
 {
   "name": "@veritas-kanban/web",
-  "version": "6.3.1",
+  "version": "6.4.0",
   "private": true,
   "type": "module",
   "scripts": {

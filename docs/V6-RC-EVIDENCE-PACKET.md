@@ -1,8 +1,26 @@
 # Veritas Kanban v6 Release Candidate Evidence Packet
 
-This packet records the [published stable 6.3.0 release](https://github.com/BradGroux/veritas-kanban/releases/tag/v6.3.0), verified from GitHub on 2026-10-25, and retains historical release evidence. Version 6.0.0 remains quarantined. Historical candidate checkpoints below retain their original state and do not describe current publication.
+## 6.4.0 source preparation
 
-Documentation freshness: 2026-10-25. Implementation, focused proof, assembled integration, signed distribution, media and publication remain distinct boundaries.
+On December 12, 2026, the [6.4.0 source candidate](releases/v6.4.0.md) was in preparation. Use the [GA checklist](V6-GA-CHECKLIST.md#distribution-and-post-publication) to record the exact accepted build, publication commit, native and media evidence, tag, release body, downloaded artifacts, updater and distribution channels. Earlier releases cannot establish those results. Version 6.0.0 remains quarantined.
+
+## 6.3.1 Publication Evidence
+
+[Version 6.3.1](https://github.com/BradGroux/veritas-kanban/releases/tag/v6.3.1) was published December 12, 2026 at 18:44:26 UTC. The annotated tag object `2403be1d000943699c0ab71cc271902004f3a69d` resolves to `06d5d7baaecc7352400bec68fde78eeb8c7fbbd3`. The [capture provenance](assets/v6.3.1/README.md) identifies the signed build as `5a83ea4f3aac94abc85c66bef6f193b019a233e6`. The live release text matched the [reviewed notes](releases/v6.3.1.md).
+
+The December 12 GitHub metadata readback listed seven assets. These are destination-reported SHA-256 values. The [Homebrew tap](https://github.com/BradGroux/homebrew-tap/blob/main/Casks/veritas-kanban.rb) still selected version 6.3.0 at that checkpoint.
+
+| Asset                                       |     Bytes | SHA-256                                                            |
+| ------------------------------------------- | --------: | ------------------------------------------------------------------ |
+| Veritas-Kanban-6.3.1-mac-arm64.dmg          | 300963686 | `b9aeb024451248cfbf021217f6e37eca53c03700b71fbdba2f46dc6fc41454ad` |
+| Veritas-Kanban-6.3.1-mac-arm64.dmg.blockmap |    314863 | `c4021601f319663703954dbe7e09d0edb853fc478398a8d784dab95abac3d86b` |
+| Veritas-Kanban-6.3.1-mac-arm64.dmg.sha256   |       101 | `7da3fe099ef64c3341783100936f914958a2cb506a13aadbcf6ffda76c48fa46` |
+| Veritas-Kanban-6.3.1-mac-arm64.zip          | 305120365 | `a030d753de93eed027d3172b0c6c4763f474b24c65e55fefc1f5c89b7a1b2d45` |
+| Veritas-Kanban-6.3.1-mac-arm64.zip.blockmap |    319683 | `83f62b0c5898b774adae3eb523ca93524529a45d16bee4ab353818ef33ea2e90` |
+| Veritas-Kanban-6.3.1-mac-arm64.zip.sha256   |       101 | `a60dee3f01f633a36bee117dcf504965050c9f7216e3b23dca79a9664fc4b275` |
+| latest-mac.yml                              |       530 | `d19f0debd47115c4e462a716a5e095f5f7fc6beeac537bd1a48ae99d1abc4e45` |
+
+The following records retain the evidence for [6.3.0](https://github.com/BradGroux/veritas-kanban/releases/tag/v6.3.0), published October 25, 2026, and earlier checkpoints.
 
 ## 6.3.0 Issue And Pull Request Traceability
 

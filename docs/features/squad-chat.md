@@ -10,8 +10,7 @@ Squad Chat stores and streams messages. It does not wake an external agent proce
 
 ## Demo Screenshots
 
-These release-safe captures use dummy content from the local 6.3.0 candidate
-surfaces.
+These captures use disposable content from the build identified in the [v6 Visual Tour](../V6-VISUAL-TOUR.md).
 
 ![Squad Chat coordination in Veritas Kanban 6.3.1](../assets/v6.3.1/squad-chat.png)
 
