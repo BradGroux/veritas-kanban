@@ -6,14 +6,13 @@
  * and WebSocket task/workflow/chat subscriptions.
  */
 import http from 'k6/http';
-import ws from 'k6/ws';
+import { createTaskProbe } from './ws-delivery.js';
 import { check, sleep } from 'k6';
-import { Counter, Rate, Trend } from 'k6/metrics';
-import { API_BASE, WS_URL, API_KEY, defaultHeaders, makeTask } from '../config.js';
+import { Rate, Trend } from 'k6/metrics';
+import { API_BASE, defaultHeaders, makeTask } from '../config.js';
 
 const errors = new Rate('v5_errors');
-const wsErrors = new Rate('v5_ws_errors');
-const wsMessages = new Counter('v5_ws_messages_received');
+const probe = createTaskProbe('v5_');
 
 const boardDuration = new Trend('v5_board_duration', true);
 const detailDuration = new Trend('v5_detail_duration', true);
@@ -43,12 +42,17 @@ export const options = {
       vus: wsVus,
       duration,
       exec: 'wsClients',
+      // Let the final socket complete its hold and remove its fixture.
+      gracefulStop: `${wsHoldMs + 15000}ms`,
     },
   },
   thresholds: {
     http_req_failed: ['rate<0.01'],
     v5_errors: ['rate<0.01'],
     v5_ws_errors: ['rate<0.05'],
+    v5_ws_event_delivered: ['rate==1'],
+    v5_ws_sessions_completed: [`count>=${wsVus}`],
+    'checks{probe:tasks}': ['rate==1'],
     v5_board_duration: ['p(95)<350'],
     v5_detail_duration: ['p(95)<250'],
     v5_dashboard_duration: ['p(95)<750'],
@@ -212,44 +216,16 @@ export function httpMix(data) {
 export function wsClients(data) {
   const taskId = pick(data.taskIds);
   const sessionId = pick(data.sessionIds);
-  const url = `${WS_URL}?api_key=${encodeURIComponent(API_KEY)}`;
-
-  const response = ws.connect(url, {}, (socket) => {
-    socket.on('open', () => {
-      socket.send(JSON.stringify({ type: 'subscribe:tasks' }));
-      socket.send(JSON.stringify({ type: 'workflow:subscribe' }));
-      if (taskId) {
-        socket.send(JSON.stringify({ type: 'subscribe', taskId }));
-      }
-      if (sessionId) {
-        socket.send(JSON.stringify({ type: 'chat:subscribe', sessionId }));
-      }
-    });
-
-    socket.on('message', (message) => {
-      wsMessages.add(1);
-      try {
-        JSON.parse(message);
-      } catch {
-        // WebSocket control frames are acceptable for this load profile.
-      }
-    });
-
-    socket.on('error', () => {
-      wsErrors.add(1);
-    });
-
+  probe(wsHoldMs, (socket) => {
+    socket.send(JSON.stringify({ type: 'workflow:subscribe' }));
+    if (taskId) {
+      socket.send(JSON.stringify({ type: 'subscribe', taskId }));
+    }
+    if (sessionId) {
+      socket.send(JSON.stringify({ type: 'chat:subscribe', sessionId }));
+    }
     socket.setInterval(() => {
       socket.send(JSON.stringify({ type: 'subscribe:tasks' }));
     }, 10_000);
-
-    socket.setTimeout(() => {
-      socket.close();
-    }, wsHoldMs);
   });
-
-  const connected = check(response, {
-    'v5 WS connected (101)': (r) => r && r.status === 101,
-  });
-  wsErrors.add(!connected);
 }
