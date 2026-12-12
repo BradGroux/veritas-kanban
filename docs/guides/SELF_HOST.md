@@ -30,8 +30,8 @@ This guide walks you through every self-hosting scenario — from running locall
 
 ## Prerequisites
 
-| Requirement | Version | Install                                                      |
-| ----------- | ------- | ------------------------------------------------------------ |
+| Requirement | Version  | Install                                                      |
+| ----------- | -------- | ------------------------------------------------------------ |
 | Node.js     | 22.22.1+ | https://nodejs.org or `nvm install 22`                       |
 | pnpm        | 11.1.1   | `corepack enable && corepack prepare pnpm@11.1.1 --activate` |
 | Git         | 2.38+    | https://git-scm.com                                          |
@@ -390,13 +390,13 @@ docker build --build-arg VITE_BASE_PATH=/kanban/ -t veritas-kanban .
 ### Common Docker commands
 
 ```bash
-docker compose --env-file server/.env -f compose.production.yaml up -d --build     # Build and start in background
-docker compose --env-file server/.env -f compose.production.yaml logs -f           # Follow logs
-docker compose --env-file server/.env -f compose.production.yaml down              # Stop and remove containers
-docker compose --env-file server/.env -f compose.production.yaml pull              # Pull latest image (if using a registry)
+docker compose --env-file server/.env -f compose.production.yaml up -d --build
+cid=$(docker compose --env-file server/.env -f compose.production.yaml ps -q veritas-kanban)
+test -n "$cid" && docker inspect --format='{{.State.Health.Status}}' "$cid"
+docker compose --env-file server/.env -f compose.production.yaml logs --tail 50 veritas-kanban
 
-# Inspect health status
-docker inspect --format='{{.State.Health.Status}}' veritas-kanban
+# Only when you intend to stop the project and remove its containers
+docker compose --env-file server/.env -f compose.production.yaml down
 ```
 
 ### Data persistence
@@ -562,12 +562,12 @@ Set `PROMETHEUS_METRICS_TOKEN` on the Veritas server to the same secret, or use 
 
 ### Data & Storage
 
-| Variable                   | Default              | Description                                             |
-| -------------------------- | -------------------- | ------------------------------------------------------- |
-| `VERITAS_DATA_DIR`         | Project root         | Storage root used when `DATA_DIR` is unset              |
-| `DATA_DIR`                 | `/app/data` (Docker) | Preferred storage root; takes precedence                |
-| `TELEMETRY_RETENTION_DAYS` | `30`                 | Days to keep telemetry event files                      |
-| `TELEMETRY_COMPRESS_DAYS`  | `7`                  | Days after which telemetry files are gzip-compressed    |
+| Variable                   | Default              | Description                                          |
+| -------------------------- | -------------------- | ---------------------------------------------------- |
+| `VERITAS_DATA_DIR`         | Project root         | Storage root used when `DATA_DIR` is unset           |
+| `DATA_DIR`                 | `/app/data` (Docker) | Preferred storage root; takes precedence             |
+| `TELEMETRY_RETENTION_DAYS` | `30`                 | Days to keep telemetry event files                   |
+| `TELEMETRY_COMPRESS_DAYS`  | `7`                  | Days after which telemetry files are gzip-compressed |
 
 ### Frontend (build-time)
 
