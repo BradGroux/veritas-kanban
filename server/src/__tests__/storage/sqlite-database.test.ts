@@ -5,6 +5,32 @@ import { SqliteDatabase, UnsupportedSqliteSchemaError } from '../../storage/inde
 import { createTestSqliteDatabase } from '../../storage/sqlite/test-helpers.js';
 
 describe('SqliteDatabase', () => {
+  it.each([undefined, '   ', ' :memory: '])(
+    'requires an explicit file for read-only access, received %j',
+    (databasePath) => {
+      expect(() => new SqliteDatabase({ readOnly: true, databasePath })).toThrow(
+        'Read-only SQLite requires an existing file path'
+      );
+    }
+  );
+
+  it('rejects automatic migrations on a read-only connection before creating a file', () => {
+    const fixture = createTestSqliteDatabase();
+    try {
+      expect(
+        () =>
+          new SqliteDatabase({
+            databasePath: fixture.databasePath,
+            readOnly: true,
+            applyMigrations: true,
+          })
+      ).toThrow('Cannot apply migrations to a read-only SQLite database');
+      expect(existsSync(fixture.databasePath)).toBe(false);
+    } finally {
+      fixture.cleanup();
+    }
+  });
+
   it('opens a file database, applies safe pragmas, and closes cleanly', () => {
     const fixture = createTestSqliteDatabase();
 
