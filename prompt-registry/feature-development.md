@@ -61,15 +61,16 @@ vk begin <TASK-ID>
 pnpm --filter <TOUCHED-PACKAGE> typecheck
 pnpm --filter <TOUCHED-PACKAGE> exec vitest run <FOCUSED-TEST>
 vk done <TASK-ID> "Implemented <FEATURE>: <SUMMARY>"
-````
-
 ```
+
+````
 
 ---
 
 ## Example
 
 ```
+Integration mode: external board worker.
 
 Implement feature: Task time tracking
 
@@ -89,7 +90,5 @@ task_20260204_xyz789
 - Stack: React + Express + TypeScript
 - Relevant files: server/src/services/task-service.ts, web/src/components/task/
 - Related features: Task status updates
-
-```
 
 ```

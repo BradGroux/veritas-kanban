@@ -62,13 +62,13 @@ pnpm --filter <TOUCHED-PACKAGE> exec vitest run <FOCUSED-TEST>
 
 # Complete the task
 vk done <TASK-ID> "<SUMMARY>"
-````
+```
 
 Do not rerun unchanged passing gates after documentation, comment, or
 formatting-only edits. The complete workspace suite belongs to deterministic CI
 escalation or an explicit integration, critical-security, or release milestone.
 
-```
+````
 
 ---
 
@@ -82,7 +82,5 @@ Implemented OAuth login flow:
 - Integrated with existing auth context
 - Tested login/logout cycle manually + added e2e test
 - Note: Refresh token rotation not implemented (tracked in #123)
-
-```
 
 ```

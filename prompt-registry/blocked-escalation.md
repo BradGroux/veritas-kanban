@@ -38,7 +38,7 @@ Task <TASK-ID> is blocked.
 ## Escalation Command
 ```bash
 vk block <TASK-ID> "<BRIEF-REASON>"
-````
+```
 
 ## Notification
 
@@ -48,13 +48,14 @@ After blocking, notify the appropriate party:
 - Waiting on feedback → Message the specific person
 - Prerequisite → Link the blocking task ID
 
-```
+````
 
 ---
 
 ## Example
 
 ```
+Integration mode: external board worker.
 
 Task task_20260204_abc123 is blocked.
 
@@ -85,7 +86,5 @@ Option 1 — Ask for GITHUB_TOKEN to be configured
 ## Escalation Command
 
 vk block task_20260204_abc123 "GitHub API rate limit - need GITHUB_TOKEN configured"
-
-```
 
 ```

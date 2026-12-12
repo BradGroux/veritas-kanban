@@ -6,10 +6,13 @@ A systematic approach to autonomous AI-driven feature development that transform
 >
 > 🤖 **For AI agents:** This guide contains the procedures you need to execute autonomous development workflows using VK's API.
 
-
 ### Select the lifecycle owner
 
-A Veritas-managed run receives an existing attempt. Follow the [managed-run protocol](../AGENTS-TEMPLATE.md#shared-protocol-for-managed-harnesses), report the result and verification to the adapter, and omit manual start, timers, telemetry and terminal callbacks. The lifecycle examples below are for an independently launched, external worker. An external worker reporting a Veritas attempt must use the [external self-reporting protocol](../AGENTS-TEMPLATE.md#external-self-reporting-agents) and keep the same attempt and runtime identities through completion. A plain task status update edits the board only.
+A Veritas-managed run receives an existing attempt. Follow the [managed-run protocol](../AGENTS-TEMPLATE.md#shared-protocol-for-managed-harnesses), report the result and verification to the adapter, and omit manual start, timers, telemetry and terminal callbacks. The lifecycle examples below are for an independently launched, external worker. An external worker reporting a Veritas attempt must use the [external self-reporting protocol](../AGENTS-TEMPLATE.md#external-self-reporting-agents) and keep the same attempt and runtime identities through completion. A plain task status update does not complete a provider attempt.
+
+The walkthrough uses a fresh board task without a provider attempt. The external worker reports its own run events and timer. Confirm that `enforcement.autoTelemetry` and `enforcement.autoTimeTracking` are both off and the task has `autoCompleteOnSubtasks` disabled. If the workspace already automates a step, leave that step to Veritas. Do not change shared settings to run this example. See the [worker handoff](../../prompt-registry/worker-handoff.md) for the separate managed and CLI prompts.
+
+The request outlines below use the default origin. Set `VK_API_URL` to your server origin and supply `X-API-Key: ${VK_API_KEY}` and `Content-Type: application/json` for authenticated JSON requests. Substitute the actual task ID, subtask ID and other placeholders. Stop on an unexpected response and read back current state before retrying a write.
 
 ## Overview
 
@@ -19,7 +22,7 @@ Veritas Kanban natively supports the complete workflow—from PRD creation to au
 
 **Core benefits:**
 
-- **Predictable quality** — Enforcement gates (reviewGate, closingComments, autoTelemetry) ensure deterministic quality checks
+- **Predictable quality** — The review and closing comment gates check completion evidence
 - **Compound learning** — Progress files capture lessons; later iterations benefit from earlier ones
 - **Fresh context per iteration** — Each story starts clean; no context window bloat
 - **Real-time visibility** — Squad Chat shows exactly what agents are doing each iteration
@@ -56,68 +59,25 @@ Before setting up PRD-driven autonomous development:
 
 ### Step 1: Create a PRD Task Template
 
-**Via UI (recommended for first time):**
-
-1. Navigate to `/templates` in your VK instance
-2. Click "Create Template"
-3. Fill in:
-   - **Name:** `Feature Development PRD`
-   - **Category:** `development`
-   - **Title template:** `Feature: {{feature_name}}`
-   - **Description template:**
-
-     ```markdown
-     ## Goal
-
-     {{goal_description}}
-
-     ## User Stories
-
-     See subtasks below — each story is independently implementable.
-
-     ## Acceptance Criteria
-
-     - All user stories completed with passing tests
-     - Code review score ≥ 8/10 in all dimensions
-     - Documentation updated
-     - Zero security vulnerabilities introduced
-     ```
-4. Add subtask templates:
-   - `US-001: {{story_1}}`
-   - `US-002: {{story_2}}`
-   - `US-003: {{story_3}}`
-   - (add more as needed)
-5. Set default agent (e.g., `veritas`, `codex`)
-6. Enable enforcement gates:
-   - ✅ reviewGate
-   - ✅ closingComments
-   - ✅ autoTelemetry
-7. Save template
-
-**Via API:**
+Use the API below to save a template with reusable story subtasks. In the web app, **Templates → New Template** lets you save task defaults in the **Feature** category, but you must add the stories to the created task separately. Configure [workspace enforcement](#1-check-workspace-enforcement) independently.
 
 ```bash
-curl -X POST http://localhost:3001/api/templates \
+curl -fsS -X POST "${VK_API_URL}/api/templates" \
   -H "Content-Type: application/json" \
-  -H "Authorization: Bearer YOUR_API_KEY" \
+  -H "X-API-Key: ${VK_API_KEY}" \
   -d '{
     "name": "Feature Development PRD",
-    "category": "development",
+    "category": "feature",
     "taskDefaults": {
       "type": "code",
       "priority": "medium",
-      "agent": "veritas"
+      "descriptionTemplate": "{{goal_description}}"
     },
     "subtaskTemplates": [
       {"title": "US-001: {{story_1}}", "order": 0},
       {"title": "US-002: {{story_2}}", "order": 1},
       {"title": "US-003: {{story_3}}", "order": 2}
-    ],
-    "enforcementGates": {
-      "reviewGate": true,
-      "closingComments": true,
-      "autoTelemetry": true
-    }
+    ]
   }'
 ```
 
@@ -139,6 +99,9 @@ Create an agent prompt file (or store in your orchestration system):
 ```markdown
 # Agent Prompt: PRD-Driven Autonomous Development
 
+Integration mode: external self-reporting board worker, no provider attempt.
+Follow the external HTTP workflow once per task. Use manual timers and run events only when their automatic settings are off. Do not run the CLI lifecycle in parallel.
+
 TASK: {{task.id}} — {{task.title}}
 
 PRD:
@@ -156,47 +119,44 @@ INSTRUCTIONS:
 3. Implement story with tests
 4. Run quality checks: typecheck, lint, unit tests
 5. If checks fail, fix and retry (max 2 attempts)
-6. If checks pass, commit: "feat(story-id): description"
+6. If checks pass and commits are authorized, commit: "feat(story-id): description"
 7. Append to progress file: what you did, what you learned
 8. Mark subtask complete via API
 9. Post to Squad Chat at each major step
 10. Repeat until all stories done
 
-QUALITY GATES (enforced by reviewGate):
+QUALITY CHECKS (the code review gate requires four 10/10 scores):
 
-- Code: Well-structured, idiomatic, no duplication (≥8/10)
-- Docs: Inline comments, README updates (≥8/10)
-- Safety: Input validation, error handling, no secrets (≥8/10)
-- Testing: Unit tests, edge cases covered (≥8/10)
+- Code: Well-structured, idiomatic, no duplication
+- Docs: Inline comments, README updates
+- Safety: Input validation, error handling, no secrets
+- Testing: Unit tests, edge cases covered
 
-VK_API: http://localhost:3001
+VK_API_URL: http://localhost:3001
 SQUAD_CHAT_ENDPOINT: POST /api/chat/squad
 
-When all subtasks complete:
-For a managed run, return the completion summary to the adapter. For an external board-only task, PATCH /api/tasks/{{task.id}} with {"status":"done"}.
+When all subtasks are complete, satisfy the review and closing comment requirements. Stop the timer, PATCH /api/tasks/{{task.id}} with {"status":"done"}, verify the task and report completion once.
 ```
 
 ### Step 4: Test the Workflow
 
-Create a test PRD task:
+Create a fresh task from the template in the UI or use these requests. Keep the returned `data.id` as `TASK_ID`. Use the server-generated subtask IDs when updating stories.
 
-```bash
-# Via CLI
-vk create "Feature: Test PRD Workflow" \
-  --template "Feature Development PRD" \
-  --vars '{
-    "feature_name":"Test PRD Workflow",
-    "goal":"Verify PRD-driven autonomous development setup",
-    "story_1":"Create hello-world function",
-    "story_2":"Add unit tests",
-    "story_3":"Update documentation"
-  }'
+```http
+POST http://localhost:3001/api/tasks
+{"title":"Feature: Test PRD Workflow","type":"code","description":"Verify PRD-driven autonomous development setup"}
 
-# Start autonomous execution
-vk automation:start <task-id>
+POST http://localhost:3001/api/tasks/{TASK_ID}/subtasks
+{"title":"US-001: Create hello-world function"}
+
+POST http://localhost:3001/api/tasks/{TASK_ID}/subtasks
+{"title":"US-002: Add unit tests"}
+
+POST http://localhost:3001/api/tasks/{TASK_ID}/subtasks
+{"title":"US-003: Update documentation"}
 ```
 
-Monitor via Squad Chat at `http://localhost:3001/squad` (if available) or Activity page.
+Assign the task to one external worker. Monitor the Activity page or Squad Chat.
 
 ---
 
@@ -206,23 +166,24 @@ Monitor via Squad Chat at `http://localhost:3001/squad` (if available) or Activi
 
 ### Agent Execution Loop
 
-When assigned a PRD task (identified by subtasks and enforcement gates), follow this loop:
+Integration mode: external self-reporting board worker. Follow this loop once for the entire PRD. Managed workers use the [managed handoff](../../prompt-registry/worker-handoff.md#managed-worker) instead.
 
 #### Pre-Execution Setup
 
 1. **Fetch task details:**
 
-   ```bash
+   ```http
    GET http://localhost:3001/api/tasks/{TASK_ID}
    ```
 
 2. **Verify it's a PRD task:**
    - Check: `task.subtasks.length > 0`
-   - Check: `task.enforcementGates.reviewGate === true`
+   - Verify there is no active attempt or running timer and the task is ready to start.
+   - Read `GET /api/settings/features` if authorized, or confirm the workspace enforcement settings with the operator. Check `data.enforcement.reviewGate` and `data.enforcement.closingComments`.
 
 3. **Announce start to Squad Chat:**
 
-   ```bash
+   ```http
    POST http://localhost:3001/api/chat/squad
    {
      "agent": "YOUR_AGENT_NAME",
@@ -232,14 +193,17 @@ When assigned a PRD task (identified by subtasks and enforcement gates), follow 
    }
    ```
 
-4. **Start time tracking:**
+4. **Start board work and time tracking:**
 
-   ```bash
+   ```http
+   PATCH http://localhost:3001/api/tasks/{TASK_ID}
+   {"status":"in-progress"}
+
    POST http://localhost:3001/api/tasks/{TASK_ID}/time/start
    ```
 
 5. **Emit telemetry start:**
-   ```bash
+   ```http
    POST http://localhost:3001/api/telemetry/events
    {
      "type": "run.started",
@@ -264,19 +228,17 @@ Parse previous learnings to inform current implementation.
 **Step 2: Find next incomplete story**
 
 ```bash
-GET http://localhost:3001/api/tasks/{TASK_ID}
-
-# Filter subtasks where completed === false
-# Pick first incomplete subtask
-CURRENT_STORY_ID=$(jq -r '.data.subtasks[] | select(.completed == false) | .id' | head -1)
-CURRENT_STORY_TITLE=$(jq -r '.data.subtasks[] | select(.id == "'$CURRENT_STORY_ID'") | .title')
+TASK=$(curl -fsS -H "X-API-Key: ${VK_API_KEY}" "${VK_API_URL}/api/tasks/${TASK_ID}") || exit 1
+STORY=$(jq -c 'first(.data.subtasks[] | select(.completed == false))' <<< "$TASK")
+CURRENT_STORY_ID=$(jq -r '.id' <<< "$STORY")
+CURRENT_STORY_TITLE=$(jq -r '.title' <<< "$STORY")
 ```
 
 If no incomplete stories remain, proceed to **Completion** section.
 
 **Step 3: Announce story start**
 
-```bash
+```http
 POST http://localhost:3001/api/chat/squad
 {
   "agent": "YOUR_AGENT_NAME",
@@ -305,25 +267,20 @@ Create unit tests covering:
 
 **Step 6: Run quality checks**
 
-Execute quality checks in order (fail fast):
+Use the checks selected for the assigned repository. For example, when focused verification is authorized for this workspace, set `PACKAGE`, `CHANGED_FILE` and `FOCUSED_TEST` to the affected package and paths.
 
 ```bash
-# Type check
-npm run typecheck || pnpm typecheck || tsc --noEmit
+pnpm --filter "$PACKAGE" typecheck
 EXIT_CODE_TYPECHECK=$?
-
-# Lint
-npm run lint || pnpm lint || eslint .
+pnpm exec eslint "$CHANGED_FILE"
 EXIT_CODE_LINT=$?
-
-# Test
-npm test || pnpm test || jest
+pnpm --filter "$PACKAGE" exec vitest run "$FOCUSED_TEST"
 EXIT_CODE_TEST=$?
 ```
 
 **If any check fails:**
 
-```bash
+```http
 # Announce failure
 POST http://localhost:3001/api/chat/squad
 {
@@ -335,10 +292,10 @@ POST http://localhost:3001/api/chat/squad
 
 # Fix issues and retry (max 2 attempts)
 # If 2 failures, escalate:
-POST http://localhost:3001/api/tasks/{TASK_ID}
+PATCH http://localhost:3001/api/tasks/{TASK_ID}
 {
   "status": "blocked",
-  "blockReason": "Quality checks failing after 2 attempts — human review needed"
+  "blockedReason": {"category":"technical-snag","note":"Quality checks failing after 2 attempts — human review needed"}
 }
 
 POST http://localhost:3001/api/tasks/{TASK_ID}/comments
@@ -347,17 +304,20 @@ POST http://localhost:3001/api/tasks/{TASK_ID}/comments
   "author": "YOUR_AGENT_NAME"
 }
 
-# Exit loop
-exit 1
 ```
 
-**Step 7: Commit changes**
+Exit the loop and follow [error handling](#error-handling).
+
+**Step 7: Commit changes when authorized**
 
 ```bash
-git add .
+git add -- "$CHANGED_FILE"
 git commit -m "feat({{CURRENT_STORY_ID}}): {{CURRENT_STORY_TITLE}}"
 COMMIT_HASH=$(git rev-parse --short HEAD)
 
+```
+
+```http
 # Announce commit
 POST http://localhost:3001/api/chat/squad
 {
@@ -393,7 +353,7 @@ EOF
 
 **Step 9: Mark subtask complete**
 
-```bash
+```http
 PATCH http://localhost:3001/api/tasks/{TASK_ID}/subtasks/{CURRENT_STORY_ID}
 {"completed":true}
 
@@ -415,32 +375,41 @@ Loop back to **Step 2** to find the next incomplete story.
 
 When all subtasks are complete:
 
-**Step 1: Submit review scores**
+**Step 1: Record the actual review**
 
-```bash
-POST http://localhost:3001/api/tasks/{TASK_ID}/review
+Use the authorized reviewer's results. For code tasks with `reviewGate` enabled, completion requires four scores of 10. If the reviewer requests changes, address them and request another review. The example assumes approval and an empty review comment list.
+
+```http
+PATCH http://localhost:3001/api/tasks/{TASK_ID}
 {
-  "decision": "approved",
-  "scores": {
-    "code": {{CODE_SCORE}},
-    "docs": {{DOCS_SCORE}},
-    "safety": {{SAFETY_SCORE}},
-    "testing": {{TESTING_SCORE}}
-  },
-  "summary": "All quality gates passed. {{TOTAL_STORIES}} stories completed."
+  "review": {"decision":"approved","summary":"All stories verified."},
+  "reviewScores": [10, 10, 10, 10],
+  "reviewComments": [
+    {
+      "id": "review_fixture_1",
+      "file": "README.md",
+      "line": 1,
+      "content": "Delivered the hello-world function, tests and usage documentation.",
+      "created": "2026-10-23T12:00:00Z"
+    }
+  ]
 }
 ```
 
+`closingComments` requires at least one `reviewComments` entry with `content` of 20 or more characters. Replace the sample metadata with actual review details. A PATCH replaces the array, so preserve existing entries and append the new one. Send the latest task ETag in `If-Match` and refresh on a conflict.
+
 **Scoring guidelines:**
 
-- **Code (8-10):** Well-structured, idiomatic, no duplication
-- **Docs (8-10):** Inline comments, README updates, clear explanations
-- **Safety (8-10):** Input validation, error handling, no hardcoded secrets
-- **Testing (8-10):** Unit tests, edge cases, ≥80% coverage
+- **Code:** Well-structured, idiomatic, no duplication
+- **Docs:** Inline comments, README updates, clear explanations
+- **Safety:** Input validation, error handling, no hardcoded secrets
+- **Testing:** Unit tests, edge cases, ≥80% coverage
 
-**Step 2: Add closing comment**
+**Step 2: Share a summary in the task discussion (optional)**
 
-```bash
+Discussion comments are separate from the review comments checked by the gate.
+
+```http
 POST http://localhost:3001/api/tasks/{TASK_ID}/comments
 {
   "text": "Completed {{task.title}}:\n{{STORY_SUMMARY_LIST}}\n\nAll tests passing, security review clean.",
@@ -464,13 +433,26 @@ EOF
 
 **Step 4: Stop time tracking**
 
-```bash
+```http
 POST http://localhost:3001/api/tasks/{TASK_ID}/time/stop
 ```
 
-**Step 5: Emit telemetry completion**
+**Step 5: Mark the board task complete and verify it**
 
-```bash
+```http
+PATCH http://localhost:3001/api/tasks/{TASK_ID}
+{"status":"done"}
+
+GET http://localhost:3001/api/tasks/{TASK_ID}
+```
+
+Confirm `data.status` is `done` and all `data.subtasks` have `completed: true`. If the transition fails, resolve the reported gate or escalate. Do not report success early.
+
+**Step 6: Report completion once**
+
+Report token usage only when known. Omit `cost` if pricing is unavailable.
+
+```http
 POST http://localhost:3001/api/telemetry/events
 {
   "type": "run.completed",
@@ -494,13 +476,11 @@ POST http://localhost:3001/api/telemetry/events
 }
 ```
 
-**Step 6: Mark task complete**
+Read `GET /api/telemetry/events/task/{TASK_ID}` and confirm one `run.started` and one `run.completed` for this run. If a write timed out, reconcile the task and event history before taking further action.
 
-```bash
-PATCH http://localhost:3001/api/tasks/{TASK_ID}
-{"status":"done"}
+**Step 7: Announce completion**
 
-# Announce completion
+```http
 POST http://localhost:3001/api/chat/squad
 {
   "agent": "YOUR_AGENT_NAME",
@@ -512,16 +492,18 @@ POST http://localhost:3001/api/chat/squad
 
 #### Error Handling
 
+When ending a blocked or failed run, stop any manually started timer and report a single `run.completed` with `success: false` and a concise error. Keep the board task blocked while waiting for help.
+
 **On API errors:**
 
-```bash
+```http
 # Log error details
-POST http://localhost:3001/api/errors
+POST http://localhost:3001/api/errors/submit
 {
   "taskId": "{TASK_ID}",
-  "errorType": "api_error",
-  "context": "{{API_ENDPOINT}}",
-  "resolution": "{{ATTEMPTED_FIX}}"
+  "errorType": "api",
+  "errorMessage": "Request failed at {{API_ENDPOINT}}",
+  "attemptDescription": "{{ATTEMPTED_FIX}}"
 }
 
 # Notify via Squad Chat
@@ -534,17 +516,17 @@ POST http://localhost:3001/api/chat/squad
 }
 ```
 
-**On quality check failures (after 2 retries):**
+**On quality check failures (after 2 attempts):**
 
 Block task and escalate to human (see Step 6 retry logic above).
 
 **On git conflicts:**
 
-```bash
-POST http://localhost:3001/api/tasks/{TASK_ID}
+```http
+PATCH http://localhost:3001/api/tasks/{TASK_ID}
 {
   "status": "blocked",
-  "blockReason": "Git merge conflict — human resolution needed"
+  "blockedReason": {"category":"technical-snag","note":"Git merge conflict — human resolution needed"}
 }
 ```
 
@@ -556,29 +538,18 @@ POST http://localhost:3001/api/tasks/{TASK_ID}
 
 **Step 1: Create PRD task**
 
-Via UI or CLI:
+Create `Feature: OAuth2 Social Login` with the goal of signing in through Google, GitHub or Microsoft. Use the [task and subtask requests](#step-4-test-the-workflow) for these six stories.
 
-```bash
-vk create "Feature: OAuth2 Social Login" \
-  --template "Feature Development PRD" \
-  --vars '{
-    "feature_name": "OAuth2 Social Login",
-    "goal": "Enable users to log in with Google, GitHub, or Microsoft accounts",
-    "story_1": "Google OAuth provider setup",
-    "story_2": "GitHub OAuth provider setup",
-    "story_3": "Microsoft OAuth provider setup",
-    "story_4": "Unified OAuth callback handler",
-    "story_5": "User account linking logic",
-    "story_6": "OAuth settings UI"
-  }'
-```
+1. Google OAuth provider setup
+2. GitHub OAuth provider setup
+3. Microsoft OAuth provider setup
+4. Unified OAuth callback handler
+5. User account linking logic
+6. OAuth settings UI
 
-**Step 2: Start autonomous agent**
+**Step 2: Assign one external worker**
 
-```bash
-# Get task ID from output above (e.g., OAUTH-042)
-vk automation:start OAUTH-042
-```
+Give the worker the returned task ID (shown as `OAUTH-042` below) and the external HTTP prompt. Do not start a managed provider for the same work.
 
 **Step 3: Monitor progress**
 
@@ -588,13 +559,7 @@ vk automation:start OAUTH-042
 
 **Step 4: Review and merge**
 
-When agent completes:
-
-1. Open task detail panel → Diff tab
-2. Review all commits
-3. Check review scores (should be ≥ 8/10)
-4. Approve via Review panel
-5. Click "Merge"
+When the worker submits the changes for review, inspect the diff and commits before the worker marks the task done. Record the actual scores and review comments on the task. If the review gate applies, request revisions until all four scores meet the gate. Only then should the worker complete the task. Merge through your repository’s normal review process.
 
 ### Agent Execution
 
@@ -628,10 +593,10 @@ Agent receives task `OAUTH-042` and follows the execution workflow:
 **Completion:**
 
 - All 6 stories complete
-- Submit review scores (Code: 9, Docs: 8, Safety: 10, Testing: 9)
+- Record actual review scores and any required review comment
 - Add closing comment
-- Emit telemetry (156k tokens, 43m duration)
-- Mark task complete
+- Stop the timer, mark the task complete and verify readback
+- Report completion and observed token usage (156k tokens, 43m duration)
 
 ### Expected Result
 
@@ -649,20 +614,22 @@ Feature: OAuth2 Social Login (6 stories)
 
 ## Configuration Tips
 
-### 1. Enable All Enforcement Gates
+### 1. Check Workspace Enforcement
 
-For autonomous work, enable all gates to ensure quality:
+The operator can inspect `GET /api/settings/features`. The settings belong under `enforcement` in the feature settings, outside the task and template. This external HTTP example assumes the following values.
 
 ```json
 {
-  "enforcementGates": {
+  "enforcement": {
     "reviewGate": true,
     "closingComments": true,
-    "autoTelemetry": true,
-    "timeTracking": true
+    "autoTelemetry": false,
+    "autoTimeTracking": false
   }
 }
 ```
+
+With `autoTelemetry` enabled, the board transitions to `in-progress` and `done` already generate start and completion events. Omit those manual events. With `autoTimeTracking` enabled, omit the timer calls. A managed run always leaves the lifecycle to its adapter.
 
 ### 2. Structure PRDs with Clear Acceptance Criteria
 
@@ -713,43 +680,21 @@ Later stories can reference these learnings.
 Make quality checks explicit and deterministic:
 
 ```markdown
-QUALITY CHECKS (run before commit):
-
-1. pnpm typecheck — must exit 0
-2. pnpm lint — must exit 0
-3. pnpm test — must exit 0, coverage ≥ 80%
-
-If any check fails:
-
-- Read the error output carefully
-- Fix the specific issue mentioned
-- Re-run ALL checks (not just the one that failed)
-- If 2 sequential failures on same story, escalate to human
-
-DO NOT commit if any check fails.
+Integration mode: external board worker.
+Follow repository instructions and the assigned verification gates before committing.
+Check types and lint for the changed packages. Run the focused regression tests authorized for this task.
+If a check fails, read the output, fix the issue and rerun affected checks.
+Escalate two sequential failures on the same story. Do not commit with failing checks.
 ```
 
-### 5. Set Telemetry Tags for Analysis
+### 5. Check Run Telemetry
 
-Tag autonomous runs for later analysis:
+Use the task ID to inspect run events and the project to compare success rates. The run metrics response includes `successRate`.
 
-```json
-{
-  "telemetryTags": ["autonomous", "prd-driven", "oauth"]
-}
-```
-
-**Query later:**
-
-```bash
-# Get all autonomous development runs
-GET /api/telemetry/events?tags=autonomous&type=run.completed
-
-# Analyze success rate for PRD-driven runs
-GET /api/metrics/success-rate?tags=prd-driven
-
-# Compare OAuth feature implementations
-GET /api/telemetry/events?tags=oauth&type=run.tokens
+```http
+GET /api/telemetry/events?taskId={TASK_ID}&type=run.started,run.completed
+GET /api/telemetry/events?taskId={TASK_ID}&type=run.tokens
+GET /api/metrics/runs?project={PROJECT}&period=7d
 ```
 
 ### 6. Configure Retry and Escalation Policies
@@ -758,7 +703,7 @@ Set clear thresholds for when agent should retry vs. escalate:
 
 **Retry scenarios:**
 
-- Quality checks fail (max 2 retries per story)
+- Quality checks fail (max 2 attempts per story)
 - API rate limit hit (exponential backoff)
 - Transient test failures (flaky tests)
 
@@ -775,9 +720,9 @@ Squad Chat provides real-time visibility — ensure it's configured:
 
 ```bash
 # Test Squad Chat posting
-curl -X POST http://localhost:3001/api/chat/squad \
+curl -fsS -X POST "${VK_API_URL}/api/chat/squad" \
   -H "Content-Type: application/json" \
-  -H "Authorization: Bearer YOUR_API_KEY" \
+  -H "X-API-Key: ${VK_API_KEY}" \
   -d '{
     "agent": "test-agent",
     "message": "Squad Chat test",
@@ -921,7 +866,7 @@ Use interactive development to design and build the first iteration, then use PR
 
 1. Squad Chat endpoint: `POST http://localhost:3001/api/chat/squad`
 2. Authorization header
-3. Required fields: `agent`, `message`, `model`, `tags`
+3. Required fields: `agent` and `message`. The `model` and `tags` fields are optional.
 
 **Fix:** Test Squad Chat endpoint manually, verify agent is posting at each major step.
 
@@ -933,9 +878,9 @@ Use interactive development to design and build the first iteration, then use PR
 
 1. `run.started` event sent at beginning
 2. `run.completed` event sent at end
-3. `run.tokens` event sent with token counts
+3. `run.tokens` event sent when token counts are available
 
-**Fix:** Ensure agent emits all three telemetry events (see Execution Workflow).
+**Fix:** Identify which component owns each event and inspect the task event history before retrying. A managed worker must never duplicate adapter telemetry.
 
 ---
 
@@ -943,21 +888,21 @@ Use interactive development to design and build the first iteration, then use PR
 
 Quick reference for agents executing PRD-driven workflows:
 
-| Endpoint                                        | Method | Purpose                         |
-| ----------------------------------------------- | ------ | ------------------------------- |
-| `/api/tasks/{id}`                               | GET    | Fetch task details and subtasks |
-| `/api/tasks/{id}/subtasks/{subtaskId}` | PATCH   | Mark subtask complete           |
-| `/api/tasks/{id}/time/start`                    | POST   | Start time tracking             |
-| `/api/tasks/{id}/time/stop`                     | POST   | Stop time tracking              |
-| `/api/tasks/{id}/review`                        | POST   | Submit review scores            |
-| `/api/tasks/{id}/comments`                      | POST   | Add closing comment             |
-| `/api/tasks/{id}`                               | PATCH   | Set board task status to done   |
-| `/api/tasks/{id}`                               | PATCH  | Update task (e.g., set blocked) |
-| `/api/chat/squad`                               | POST   | Post to Squad Chat              |
-| `/api/telemetry/events`                         | POST   | Emit telemetry events           |
-| `/api/errors`                                   | POST   | Record error for learning       |
+| Endpoint                               | Method | Purpose                                     |
+| -------------------------------------- | ------ | ------------------------------------------- |
+| `/api/tasks/{id}`                      | GET    | Fetch task details and subtasks             |
+| `/api/tasks/{id}/subtasks/{subtaskId}` | PATCH  | Mark subtask complete                       |
+| `/api/tasks/{id}/time/start`           | POST   | Start time tracking                         |
+| `/api/tasks/{id}/time/stop`            | POST   | Stop time tracking                          |
+| `/api/tasks/{id}`                      | PATCH  | Save review, scores and review comments     |
+| `/api/tasks/{id}/comments`             | POST   | Add discussion comment                      |
+| `/api/tasks/{id}`                      | PATCH  | Set status and any structured blockedReason |
+| `/api/chat/squad`                      | POST   | Post to Squad Chat                          |
+| `/api/telemetry/events`                | POST   | Emit telemetry events                       |
+| `/api/telemetry/events/task/{id}`      | GET    | Check task event history                    |
+| `/api/errors/submit`                   | POST   | Record error for learning                   |
 
-**Full API documentation:** See [FEATURES.md](../FEATURES.md#api) for complete API reference.
+See the [API reference](../API-REFERENCE.md) for additional endpoints.
 
 ---
 

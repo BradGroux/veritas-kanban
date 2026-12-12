@@ -59,7 +59,7 @@ vk begin <TASK-ID>
 pnpm --filter <TOUCHED-PACKAGE> typecheck
 pnpm --filter <TOUCHED-PACKAGE> exec vitest run <FOCUSED-TEST>
 vk done <TASK-ID> "Fixed: <ROOT-CAUSE>. Solution: <SUMMARY>"
-````
+```
 
 ## Tips
 
@@ -68,13 +68,14 @@ vk done <TASK-ID> "Fixed: <ROOT-CAUSE>. Solution: <SUMMARY>"
 - Use `git blame` to understand when behavior changed
 - Search codebase for similar patterns that might have same bug
 
-```
+````
 
 ---
 
 ## Example
 
 ```
+Integration mode: external board worker.
 
 Investigate and fix: Archive button returns "Archive failed" error
 
@@ -100,7 +101,5 @@ has different slug if title changed after creation. fs.rename() fails with ENOEN
 ## Fix
 
 Added findTaskFile() helper that searches by task ID prefix instead of computing filename.
-
-```
 
 ```

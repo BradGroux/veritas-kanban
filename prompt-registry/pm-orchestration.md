@@ -61,6 +61,7 @@ If sprint is at risk, escalate to human lead with:
 ## Example
 
 ```
+Integration mode: planning/reporting only.
 You are the PM for sprint US-1611: Orchestrator-Inspired VK Features
 
 ## Sprint Tasks
