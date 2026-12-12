@@ -89,12 +89,23 @@ Retaining it keeps the `codex-sdk` provider functional without an operator-suppl
 The budgets leave about 2% headroom on `arm64` and 5% on `amd64`, so material dependency growth
 still fails the contract instead of being normalized by one loose cross-platform ceiling.
 
-CI builds the production target and runs `pnpm check:docker-image`. The contract fails when the
+Local release verification builds the production target and runs `pnpm check:docker-image`. The contract fails when the
 image reaches its architecture budget or when the runtime smoke cannot prove non-root execution,
 SQLite startup, API authentication, static web serving, health checks, and the native `bcrypt`
 module. `VERITAS_DOCKER_MAX_BYTES` can set an explicit budget for another architecture.
 
 **Path Resolution (v2.1.3):** All services use the shared `paths.ts` utility for consistent path resolution. The resolution priority is: `DATA_DIR` / `VERITAS_DATA_DIR` env var → auto-discovery of monorepo root (walks up from cwd looking for `pnpm-workspace.yaml`) → fallback to cwd. A filesystem root guard prevents silent `/` resolution, which previously caused `EACCES: permission denied` errors in Docker. The production image uses `WORKDIR /app/server` for backwards compatibility.
+
+### Verifying a cached source upgrade
+
+The build installs dependencies from the frozen lockfile before compiling shared, web and server code. A source-only change can reuse that installation. To check an upgrade, build one revision, then build a second revision with changed web and server sources and the same manifests and lockfile. Repeat this pair of commands from each clean checkout with the same builder.
+
+```bash
+docker build --progress=plain -t veritas-kanban:contract . &&
+  pnpm check:docker-image
+```
+
+In the second log, check for a cached dependency install, both compilers running and no extra installation during compilation. If a previous Dockerfile reports `ERR_PNPM_UNUSED_PATCH` before compilation, keep the running image, lockfile, patches and volumes intact. Rebuild with `--no-cache-filter deps` on BuildKit or use `docker compose --env-file server/.env -f compose.production.yaml build --no-cache` with your existing project and arguments. Stop on failure. Verify the new image before switching over.
 
 ### Production Compose configuration
 
