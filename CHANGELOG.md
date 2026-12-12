@@ -13,6 +13,8 @@ The [6.4.0 release notes](docs/releases/v6.4.0.md) explain upgrade and rollback,
 
 ### Fixed
 
+- Board controls fit intermediate widths, ordinary deletion explains recovery, and the workspace selector reports failed switches (#1837, #1840, #1838).
+- The Board distinguishes a temporary refresh interruption from lost access. Global keyword search includes SQLite task collections (#1839, #1841).
 - Bulk board actions affect only visible selected tasks. SQLite paginated lists can select the requested page before decoding task records. Board move audit repair retains only work in progress (#1817, #1785, #1784).
 - A portable export reads one snapshot of an existing SQLite database into a fresh destination. The desktop cutover guide covers active and archived attachments separately (#1828, #1827).
 - SQLite import validates format 2 and 3 bundles and the destination before replacement. Workspace bundles require an empty destination (#1810).
