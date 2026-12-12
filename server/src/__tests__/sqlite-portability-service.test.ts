@@ -1,7 +1,8 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fs from 'fs/promises';
 import os from 'os';
 import path from 'path';
+import { DatabaseSync } from 'node:sqlite';
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import assert from 'node:assert/strict';
@@ -926,6 +927,7 @@ describe('SqlitePortabilityService', () => {
     const service = new SqlitePortabilityService();
     const bundleDir = path.join(testRoot, 'bundle');
     const sqlitePath = path.join(testRoot, 'source.db');
+    createExportSource(sqlitePath);
     await service.exportSqliteBackup({ sqlitePath, outputDir: bundleDir });
     const original = await fs.readFile(sqlitePath);
     const fresh = path.join(testRoot, 'fresh.db');
@@ -1041,6 +1043,7 @@ describe('SqlitePortabilityService', () => {
     const service = new SqlitePortabilityService();
     const bundleDir = path.join(testRoot, 'bundle');
     const sqlitePath = path.join(testRoot, 'target.db');
+    createExportSource(path.join(testRoot, 'source.db'));
     await service.exportSqliteBackup({
       sqlitePath: path.join(testRoot, 'source.db'),
       outputDir: bundleDir,
@@ -1075,6 +1078,7 @@ describe('SqlitePortabilityService', () => {
     const service = new SqlitePortabilityService();
     const bundleDir = path.join(testRoot, 'bundle');
     const sqlitePath = path.join(testRoot, 'target.db');
+    createExportSource(path.join(testRoot, 'source.db'));
     await service.exportSqliteBackup({
       sqlitePath: path.join(testRoot, 'source.db'),
       outputDir: bundleDir,
@@ -1103,6 +1107,141 @@ describe('SqlitePortabilityService', () => {
       /current schema/
     );
     expect((await fs.readFile(sqlitePath)).equals(original)).toBe(true);
+  });
+
+  it('refuses missing, empty and older export sources without creating or upgrading them', async () => {
+    const service = new SqlitePortabilityService();
+    const outputDir = path.join(testRoot, 'out', 'bundle');
+    const missing = path.join(testRoot, 'missing', 'source.db');
+    await expect(service.exportSqliteBackup({ sqlitePath: missing, outputDir })).rejects.toThrow(
+      /existing/
+    );
+    expect(await exists(path.dirname(missing))).toBe(false);
+    const empty = path.join(testRoot, 'empty.db');
+    await fs.writeFile(empty, '');
+    await expect(service.exportSqliteBackup({ sqlitePath: empty, outputDir })).rejects.toThrow(
+      /existing/
+    );
+    expect((await fs.stat(empty)).size).toBe(0);
+
+    const { SQLITE_BASE_MIGRATIONS } = await import('../storage/sqlite/migrations.js');
+    const sqlitePath = path.join(testRoot, 'older.db');
+    const older = new SqliteDatabase({
+      databasePath: sqlitePath,
+      migrations: SQLITE_BASE_MIGRATIONS.slice(0, -1),
+    });
+    older.open();
+    older.close();
+    const before = await fs.readFile(sqlitePath);
+    await expect(service.exportSqliteBackup({ sqlitePath, outputDir })).rejects.toThrow(
+      /current schema/
+    );
+    expect((await fs.readFile(sqlitePath)).equals(before)).toBe(true);
+    expect(await exists(path.dirname(outputDir))).toBe(false);
+  });
+
+  it('opens the current source read-only and refuses explicit migrations or writes', async () => {
+    const databasePath = path.join(testRoot, 'current.db');
+    createExportSource(databasePath);
+    const before = await fs.readFile(databasePath);
+    const source = new SqliteDatabase({ databasePath, readOnly: true });
+    try {
+      const db = source.open();
+      expect(() => source.runMigrations()).toThrow(/read-only/);
+      expect(() => db.exec('CREATE TABLE write_probe (id TEXT)')).toThrow(/readonly/i);
+    } finally {
+      source.close();
+    }
+    expect((await fs.readFile(databasePath)).equals(before)).toBe(true);
+  });
+
+  it('keeps tables and markdown on the same generation during a concurrent WAL commit', async () => {
+    const sqlitePath = path.join(testRoot, 'current.db');
+    const outputDir = path.join(testRoot, 'bundle');
+    const source = new SqliteDatabase({ databasePath: sqlitePath });
+    const writer = source.open();
+    const taskId = 'task_snapshot';
+    seedTaskRow(source, { workspaceId: 'local', id: taskId, title: 'Before' });
+    // Commit through a separate handle after the exporter reads tasks and before telemetry.
+    const prepare = DatabaseSync.prototype.prepare;
+    let committed = false;
+    const spy = vi.spyOn(DatabaseSync.prototype, 'prepare').mockImplementation(function (
+      this: DatabaseSync,
+      sql,
+      options
+    ) {
+      if (!committed && sql === 'SELECT * FROM "telemetry_events"') {
+        writer.exec(
+          "BEGIN IMMEDIATE; UPDATE tasks SET title='After', task_json=json_set(task_json,'$.title','After');"
+        );
+        seedTelemetryRow(source, { workspaceId: 'local', id: 'evt_after', taskId });
+        writer.exec('COMMIT;');
+        committed = true;
+      }
+      return prepare.call(this, sql, options);
+    });
+    try {
+      await new SqlitePortabilityService().exportSqliteBackup({ sqlitePath, outputDir });
+      expect(committed).toBe(true);
+      expect(writer.prepare('SELECT title FROM tasks').get()?.title).toBe('After');
+      expect(rowCount(source, 'telemetry_events')).toBe(1);
+    } finally {
+      spy.mockRestore();
+      source.close();
+    }
+    const read = (file: string) => fs.readFile(path.join(outputDir, file), 'utf8');
+    expect(JSON.parse(await read('data/sqlite/tasks.json'))[0].title).toBe('Before');
+    expect(JSON.parse(await read('data/sqlite/telemetry_events.json'))).toEqual([]);
+    expect(JSON.parse(await read('manifest.json'))).toMatchObject({
+      formatVersion: 3,
+      tables: { tasks: 1, telemetry_events: 0 },
+    });
+    expect(await read('tasks/active/task_snapshot-before.md')).toContain('Before');
+    expect(await fs.readdir(path.join(outputDir, 'tasks', 'active'))).toEqual([
+      'task_snapshot-before.md',
+    ]);
+  });
+
+  it('publishes only one complete bundle to a fresh directory and never rewrites it', async () => {
+    const service = new SqlitePortabilityService();
+    const sqlitePath = path.join(testRoot, 'current.db');
+    createExportSource(sqlitePath);
+    const parent = path.join(testRoot, 'exports');
+    const outputDir = path.join(parent, 'bundle');
+    await fs.mkdir(parent);
+    await expect(service.exportSqliteBackup({ sqlitePath, outputDir: parent })).rejects.toThrow(
+      /fresh destination/
+    );
+    const results = await Promise.allSettled([
+      service.exportSqliteBackup({ sqlitePath, outputDir }),
+      service.exportSqliteBackup({ sqlitePath, outputDir }),
+    ]);
+    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    const manifest = path.join(outputDir, 'manifest.json');
+    const before = await fs.readFile(manifest, 'utf8');
+    expect(JSON.parse(before).formatVersion).toBe(3);
+    await expect(service.exportSqliteBackup({ sqlitePath, outputDir })).rejects.toThrow(
+      /fresh destination/
+    );
+    expect(await fs.readFile(manifest, 'utf8')).toBe(before);
+    expect(await fs.readdir(parent)).toEqual(['bundle']);
+  });
+
+  it('removes staging output when a readable projection cannot be generated', async () => {
+    const sqlitePath = path.join(testRoot, 'current.db');
+    const outputDir = path.join(testRoot, 'exports', 'bundle');
+    const source = new SqliteDatabase({ databasePath: sqlitePath });
+    const db = source.open();
+    try {
+      seedTaskRow(source, { workspaceId: 'local', id: 'task_broken', title: 'Broken' });
+      db.exec("UPDATE tasks SET task_json='invalid'");
+    } finally {
+      source.close();
+    }
+    await expect(
+      new SqlitePortabilityService().exportSqliteBackup({ sqlitePath, outputDir })
+    ).rejects.toThrow();
+    expect(await fs.readdir(path.dirname(outputDir))).toEqual([]);
   });
 
   it('exports a SQLite backup bundle and imports it into a fresh database', async () => {
@@ -1376,6 +1515,12 @@ describe('SqlitePortabilityService', () => {
     );
   });
 });
+
+function createExportSource(databasePath: string): void {
+  const source = new SqliteDatabase({ databasePath });
+  source.open();
+  source.close();
+}
 
 async function createMinimalLegacyProject(
   testRoot: string,

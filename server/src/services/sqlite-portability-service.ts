@@ -155,6 +155,7 @@ export interface FileToSqliteMigrationOptions {
 
 export interface SqliteBackupExportOptions {
   sqlitePath: string;
+  /** Fresh destination. Existing files and directories are rejected, including empty ones. */
   outputDir: string;
   workspaceId?: string;
 }
@@ -412,16 +413,27 @@ export class SqlitePortabilityService {
 
   async exportSqliteBackup(options: SqliteBackupExportOptions): Promise<SqlitePortabilityReport> {
     const startedAt = new Date().toISOString();
-    const warnings: SqlitePortabilityWarning[] = [];
-    const database = new SqliteDatabase({ databasePath: options.sqlitePath });
-    database.open();
+    const bundleDir = path.resolve(options.outputDir);
+    await this.requireFreshExportPath(bundleDir);
 
+    const database = new SqliteDatabase({ databasePath: options.sqlitePath, readOnly: true });
+    let snapshots: TableSnapshot[];
     try {
-      const bundleDir = path.resolve(options.outputDir);
-      const dataDir = path.join(bundleDir, 'data', 'sqlite');
-      await fs.mkdir(dataDir, { recursive: true });
+      const db = database.open();
+      db.exec('BEGIN;');
+      database.assertCurrentSchema();
+      snapshots = this.readSqliteSnapshots(database, options.workspaceId);
+      db.exec('COMMIT;');
+    } finally {
+      // Closing also rolls back a failed read. Never hold the snapshot over filesystem writes.
+      database.close();
+    }
 
-      const snapshots = this.readSqliteSnapshots(database, warnings, options.workspaceId);
+    const parent = path.dirname(bundleDir);
+    await fs.mkdir(parent, { recursive: true });
+    const staging = await fs.mkdtemp(path.join(parent, '.vk-export-'));
+    try {
+      const dataDir = path.join(staging, 'data', 'sqlite');
       const counts: SqlitePortabilityEntityCount[] = [];
 
       for (const snapshot of snapshots) {
@@ -437,11 +449,11 @@ export class SqlitePortabilityService {
       const tableCounts = Object.fromEntries(
         snapshots.map((snapshot) => [snapshot.table, snapshot.rows.length])
       );
-      await this.writeHumanReadableBundle(database, bundleDir, warnings, options.workspaceId);
-      await this.writeJson(path.join(bundleDir, 'manifest.json'), {
+      await this.writeHumanReadableBundle(snapshots, staging);
+      await this.writeJson(path.join(staging, 'manifest.json'), {
         formatVersion: 3,
         exportedAt: new Date().toISOString(),
-        sqlitePath: path.resolve(options.sqlitePath),
+        sqlitePath: database.databasePath,
         scope: options.workspaceId
           ? { type: 'workspace', workspaceId: options.workspaceId }
           : { type: 'database' },
@@ -457,19 +469,32 @@ export class SqlitePortabilityService {
         },
       });
 
+      await this.requireFreshExportPath(bundleDir);
+      await fs.rename(staging, bundleDir);
       return {
         operation: 'sqlite-export',
         dryRun: false,
         startedAt,
         completedAt: new Date().toISOString(),
-        sqlitePath: path.resolve(options.sqlitePath),
+        sqlitePath: database.databasePath,
         bundlePath: bundleDir,
         counts,
-        warnings,
+        warnings: [],
       };
-    } finally {
-      database.close();
+    } catch (error) {
+      await fs.rm(staging, { recursive: true, force: true });
+      throw error;
     }
+  }
+
+  private async requireFreshExportPath(destination: string): Promise<void> {
+    try {
+      await fs.lstat(destination);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return;
+      throw error;
+    }
+    throw new Error('SQLite export requires a fresh destination that does not already exist');
   }
 
   async importSqliteBackup(options: SqliteBackupImportOptions): Promise<SqlitePortabilityReport> {
@@ -1887,22 +1912,10 @@ export class SqlitePortabilityService {
     }
   }
 
-  private readSqliteSnapshots(
-    database: SqliteDatabase,
-    warnings: SqlitePortabilityWarning[],
-    workspaceId?: string
-  ): TableSnapshot[] {
+  private readSqliteSnapshots(database: SqliteDatabase, workspaceId?: string): TableSnapshot[] {
     const snapshots: TableSnapshot[] = [];
 
     for (const table of SQLITE_BACKUP_TABLES) {
-      if (!this.tableExists(database, table)) {
-        warnings.push({
-          entity: `table.${table}`,
-          message: 'Table not present in source database',
-        });
-        continue;
-      }
-
       const query = this.buildSnapshotQuery(database, table, workspaceId);
       const rows = database
         .getConnection()
@@ -2206,79 +2219,40 @@ export class SqlitePortabilityService {
     }
   }
 
+  // Derive every readable projection from the same scoped rows as the JSON files.
   private async writeHumanReadableBundle(
-    database: SqliteDatabase,
-    bundleDir: string,
-    warnings: SqlitePortabilityWarning[],
-    workspaceId?: string
+    snapshots: TableSnapshot[],
+    bundleDir: string
   ): Promise<void> {
-    const taskQuery = workspaceId
-      ? {
-          sql: 'SELECT storage_state, task_json FROM tasks WHERE workspace_id = ? ORDER BY updated_at DESC',
-          params: [workspaceId],
-        }
-      : {
-          sql: 'SELECT storage_state, task_json FROM tasks ORDER BY updated_at DESC',
-          params: [],
-        };
-    const tasks = database
-      .getConnection()
-      .prepare(taskQuery.sql)
-      .all(...taskQuery.params) as unknown as Array<{ storage_state: string; task_json: string }>;
-
-    for (const row of tasks) {
-      try {
-        const task = JSON.parse(row.task_json) as Task;
-        const stateDir = row.storage_state === 'archived' ? 'archive' : row.storage_state;
-        const dir = path.join(bundleDir, 'tasks', stateDir);
-        await fs.mkdir(dir, { recursive: true });
-        await fs.writeFile(
-          path.join(dir, `${task.id}-${this.slugify(task.title)}.md`),
-          writeTaskMarkdown(task)
-        );
-      } catch (error) {
-        warnings.push({
-          entity: 'tasks.active',
-          message: error instanceof Error ? error.message : 'Failed to write task markdown export',
-        });
-      }
+    const rows = (table: SqliteBackupTable) => snapshots.find((s) => s.table === table)?.rows ?? [];
+    for (const row of rows('tasks')) {
+      const task = JSON.parse(String(row.task_json)) as Task;
+      const state = row.storage_state === 'archived' ? 'archive' : String(row.storage_state);
+      const name = validatePathSegment(`${task.id}-${this.slugify(task.title)}.md`);
+      const file = ensureWithinBase(
+        bundleDir,
+        path.join(bundleDir, 'tasks', validatePathSegment(state), name)
+      );
+      await fs.mkdir(path.dirname(file), { recursive: true });
+      await fs.writeFile(file, writeTaskMarkdown(task), { flag: 'wx' });
     }
 
-    const configRow = workspaceId
-      ? undefined
-      : (database
-          .getConnection()
-          .prepare("SELECT document_json FROM app_config_documents WHERE key = 'app_config'")
-          .get() as { document_json: string } | undefined);
-    if (configRow) {
+    const config = rows('app_config_documents').find((row) => row.key === 'app_config');
+    if (config) {
       await this.writeJson(
         path.join(bundleDir, 'settings', 'config.json'),
-        JSON.parse(configRow.document_json)
+        JSON.parse(String(config.document_json))
       );
     }
 
-    const workflowQuery = workspaceId
-      ? this.tableHasColumn(database, 'workflow_definitions', 'workspace_id')
-        ? {
-            sql: 'SELECT workflow_json FROM workflow_definitions WHERE workspace_id = ? ORDER BY id ASC',
-            params: [workspaceId],
-          }
-        : null
-      : {
-          sql: 'SELECT workflow_json FROM workflow_definitions ORDER BY id ASC',
-          params: [],
-        };
-    const workflows = workflowQuery
-      ? (database
-          .getConnection()
-          .prepare(workflowQuery.sql)
-          .all(...workflowQuery.params) as unknown as Array<{ workflow_json: string }>)
-      : [];
-    for (const row of workflows) {
-      const workflow = JSON.parse(row.workflow_json) as WorkflowDefinition;
-      const dir = path.join(bundleDir, 'workflows');
-      await fs.mkdir(dir, { recursive: true });
-      await fs.writeFile(path.join(dir, `${workflow.id}.yml`), yaml.stringify(workflow), 'utf-8');
+    for (const row of rows('workflow_definitions')) {
+      const workflow = JSON.parse(String(row.workflow_json)) as WorkflowDefinition;
+      const file = ensureWithinBase(
+        bundleDir,
+        path.join(bundleDir, 'workflows', validatePathSegment(`${workflow.id}.yml`))
+      );
+      await fs.mkdir(path.dirname(file), { recursive: true });
+      await fs.writeFile(file, yaml.stringify(workflow), { flag: 'wx' });
     }
   }
 
