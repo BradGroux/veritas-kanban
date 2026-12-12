@@ -1,12 +1,30 @@
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { Badge, Group, Select, Text } from '@mantine/core';
 import { Building2, Loader2 } from 'lucide-react';
 import { useIdentity } from '@/hooks/useIdentity';
 
 export function WorkspaceSwitcher() {
-  const { activeWorkspace, activeMembership, activeWorkspaceId, workspaces, switchWorkspace } =
-    useIdentity();
+  const {
+    activeWorkspace,
+    activeMembership,
+    activeWorkspaceId,
+    workspaces,
+    switchWorkspace,
+    profile,
+  } = useIdentity();
   const [isSwitching, setIsSwitching] = useState(false);
+
+  const [failure, setFailure] = useState<string | null>(null);
+  const pending = useRef<symbol | null>(null);
+
+  // A different session or a switch in another window supersedes our feedback.
+  useLayoutEffect(() => {
+    setFailure(null);
+    setIsSwitching(false);
+    return () => {
+      pending.current = null;
+    };
+  }, [activeWorkspaceId, profile?.user.id]);
 
   if (workspaces.length === 0) {
     return (
@@ -18,12 +36,25 @@ export function WorkspaceSwitcher() {
   }
 
   const handleSwitch = async (workspaceId: string) => {
-    if (workspaceId === activeWorkspaceId) return;
+    if (workspaceId === activeWorkspaceId || pending.current) return;
+    const request = Symbol();
+    pending.current = request;
+    setFailure(null);
     setIsSwitching(true);
     try {
       await switchWorkspace(workspaceId);
+    } catch (error) {
+      if (pending.current !== request) return;
+      const denied =
+        error instanceof Error &&
+        (('code' in error && error.code === 'FORBIDDEN') ||
+          ('status' in error && error.status === 403));
+      setFailure(denied ? 'Access denied. Try again.' : 'Switch failed. Try again.');
     } finally {
-      setIsSwitching(false);
+      if (pending.current === request) {
+        pending.current = null;
+        setIsSwitching(false);
+      }
     }
   };
 
@@ -45,7 +76,9 @@ export function WorkspaceSwitcher() {
         }}
         data={workspaceOptions}
         placeholder={activeWorkspace?.name ?? 'Workspace'}
-        disabled={isSwitching}
+        readOnly={isSwitching}
+        aria-busy={isSwitching}
+        error={failure && <span role="alert">{failure}</span>}
         allowDeselect={false}
         checkIconPosition="right"
         className="w-[190px]"
