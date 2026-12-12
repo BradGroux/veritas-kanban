@@ -24,7 +24,22 @@ export const options = {
 };
 
 // ── Read scenario (70 %) ─────────────────────────────────────
-function readScenario() {
+export function setup() {
+  const response = http.post(API_BASE + '/tasks', JSON.stringify(makeTask('mixed-read')), {
+    headers: defaultHeaders,
+  });
+  const id = response.status === 201 && (response.json('id') || response.json('data.id'));
+  if (!id) throw new Error('Unable to create mixed workload read fixture');
+  return id;
+}
+
+export function teardown(id) {
+  if (!id) return;
+  const response = http.del(API_BASE + '/tasks/' + id, null, { headers: defaultHeaders });
+  if (![200, 204].includes(response.status)) throw new Error('Unable to remove read fixture');
+}
+
+function readScenario(id) {
   const listRes = http.get(`${API_BASE}/tasks`, {
     headers: defaultHeaders,
     tags: { name: 'GET /tasks' },
@@ -33,24 +48,11 @@ function readScenario() {
   const listOk = check(listRes, { 'list → 200': (r) => r.status === 200 });
   errorRate.add(!listOk);
 
-  // Read a random task from the list
-  try {
-    const body = JSON.parse(listRes.body);
-    const tasks = Array.isArray(body)
-      ? body
-      : body.tasks || (Array.isArray(body.data) ? body.data : body.data?.tasks) || [];
-    if (tasks.length > 0) {
-      const id = tasks[Math.floor(Math.random() * tasks.length)].id;
-      const detailRes = http.get(`${API_BASE}/tasks/${id}`, {
-        headers: defaultHeaders,
-        tags: { name: 'GET /tasks/:id' },
-      });
-      const detailOk = check(detailRes, { 'detail → 200': (r) => r.status === 200 });
-      errorRate.add(!detailOk);
-    }
-  } catch {
-    // ignore
-  }
+  const detailRes = http.get(API_BASE + '/tasks/' + id, {
+    headers: defaultHeaders,
+    tags: { name: 'GET /tasks/:id' },
+  });
+  errorRate.add(!check(detailRes, { 'detail → 200': (r) => r.status === 200 }));
 
   sleep(0.3);
 }
@@ -102,9 +104,9 @@ function writeScenario() {
 }
 
 // ── Main ─────────────────────────────────────────────────────
-export default function () {
+export default function (id) {
   if (Math.random() < 0.7) {
-    readScenario();
+    readScenario(id);
   } else {
     writeScenario();
   }

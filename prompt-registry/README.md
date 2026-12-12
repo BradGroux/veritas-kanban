@@ -4,7 +4,7 @@ Copy/paste prompt templates for AI agents working with Veritas Kanban.
 
 ## Usage
 
-1. Copy the relevant prompt from this registry
+1. Choose the [managed or external lifecycle](../docs/AGENTS-TEMPLATE.md#choose-the-integration-mode) before copying a prompt. For a managed run, use the managed handoff and let the adapter own start, timers, telemetry and completion.
 2. Customize placeholders (`<task-id>`, `<project>`, etc.) for your context
 3. Reference in task descriptions: `See prompt: prompt-registry/<name>.md`
 

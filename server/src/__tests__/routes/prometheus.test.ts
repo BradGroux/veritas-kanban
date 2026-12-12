@@ -68,6 +68,17 @@ describe('Prometheus metrics route', () => {
     expect(res.text).toContain('veritas_test_metric 1');
   });
 
+  it('requires the configured scraper credential through a proxy on a development bind', async () => {
+    const app = await buildApp({
+      NODE_ENV: 'development',
+      HOST: '127.0.0.1',
+      PROMETHEUS_METRICS_TOKEN: 'fixture-scraper',
+    });
+    const scrape = () => request(app).get('/metrics').set('Via', '1.1 metrics-proxy');
+    expect((await scrape()).status).toBe(401);
+    expect((await scrape().set('Authorization', 'Bearer fixture-scraper')).status).toBe(200);
+  });
+
   it('requires authentication when NODE_ENV is unset even with a localhost bind', async () => {
     const app = await buildApp({
       HOST: '127.0.0.1',

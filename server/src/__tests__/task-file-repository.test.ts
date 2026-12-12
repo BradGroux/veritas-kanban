@@ -10,7 +10,10 @@ import {
   writeFile,
 } from 'node:fs/promises';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import matter from '../utils/frontmatter.js';
 import type { Task } from '@veritas-kanban/shared';
+import { BacklogRepository } from '../storage/backlog-repository.js';
 import { FileTaskRepository } from '../storage/task-file-repository.js';
 
 const { watchMock } = vi.hoisted(() => ({ watchMock: vi.fn() }));
@@ -243,16 +246,25 @@ Legacy description.
     const reviewed = {
       ...task('task_reviewed', '  Reviewed --- Task  '),
       description: 'Description',
-      reviewComments: [{ file: 'server/src/file.ts', line: 12, content: 'Keep this.' }],
+      reviewComments: [
+        {
+          id: 'review_1',
+          created: '2026-08-01',
+          file: 'server/src/file.ts',
+          line: 12,
+          content: 'Keep this.',
+        },
+      ],
     };
     const descriptor = repository.describeActiveTask(reviewed);
     expect(descriptor.filename).toBe('task_reviewed-reviewed-task.md');
     await repository.createActive(reviewed);
-    await expect(readFile(descriptor.path, 'utf8')).resolves.toContain(
-      '**server/src/file.ts:12** - Keep this.'
+    expect(matter(await readFile(descriptor.path, 'utf8')).data.reviewComments).toEqual(
+      reviewed.reviewComments
     );
     await expect(repository.readActiveFile(descriptor.filename)).resolves.toMatchObject({
       description: 'Description',
+      reviewComments: reviewed.reviewComments,
     });
     await expect(repository.readActiveFile('missing.md')).resolves.toBeNull();
     await expect(repository.readActiveFile('../outside.md')).rejects.toThrow(/single path segment/);
@@ -271,7 +283,7 @@ Legacy description.
     });
   });
 
-  it('tolerates malformed task files and strips legacy review sections', async () => {
+  it('tolerates malformed task files and preserves unrecognized review sections', async () => {
     await repository.ensureReady();
     await writeFile(
       path.join(activeDir, 'task_reviewsection-legacy.md'),
@@ -290,9 +302,160 @@ Legacy description.
     );
 
     await expect(repository.findActiveById('task_reviewsection')).resolves.toMatchObject({
-      description: 'Description',
+      description: 'Description\n\n## Review Comments\n\n- old',
     });
     await expect(repository.listActive()).resolves.toHaveLength(1);
+  });
+
+  it('preserves full structured reviews and literal review headings across an edit and restart', async () => {
+    const original = {
+      ...task('task_reload'),
+      description: 'Description\n\n## Review Comments\n\n- **literal:1** - part of the description',
+      reviewComments: [
+        {
+          id: 'review_original',
+          created: '2026-08-23T01:02:03.000Z',
+          file: 'colon:name.ts',
+          line: 12,
+          content: 'First line\n\n- **more:2** - example\n  final line',
+        },
+      ],
+    };
+    await repository.createActive(original);
+    const moduleUrl = new URL('../storage/task-file-repository.ts', import.meta.url);
+    const script = `
+      const { FileTaskRepository } = await import(process.argv[1]);
+      const repo = new FileTaskRepository(JSON.parse(process.argv[2]));
+      if (process.argv[3] === 'edit') {
+        await repo.withActiveMutation('task_reload', async (current, persist) => {
+          await persist({ ...current, priority: 'high' });
+        });
+      }
+      process.stdout.write(JSON.stringify(await repo.findActiveById('task_reload')));
+    `;
+    for (const op of ['read', 'edit', 'restart']) {
+      const child = spawnSync(
+        process.execPath,
+        [
+          '--import',
+          'tsx',
+          '--input-type=module',
+          '-e',
+          script,
+          moduleUrl.href,
+          JSON.stringify({ activeDir, archiveDir }),
+          op,
+        ],
+        {
+          encoding: 'utf8',
+          timeout: 10000,
+          env: { ...process.env, LOG_LEVEL: 'silent', DATA_DIR: root },
+        }
+      );
+      expect(child.status, child.error?.message ?? child.stderr).toBe(0);
+      expect(JSON.parse(child.stdout)).toEqual({
+        ...original,
+        priority: op === 'read' ? 'medium' : 'high',
+      });
+    }
+  }, 20000);
+
+  it('reserves every existing review ID before assigning missing IDs', async () => {
+    const source = task('task_partialreviews');
+    const file = repository.describeActiveTask(source).path;
+    const comment = { file: 'readme.md', line: 2, content: 'Review this' };
+    const comments = [
+      comment,
+      { ...comment, id: 'legacy-review-1' },
+      { ...comment, id: 'legacy-review-1-2' },
+    ];
+    await repository.ensureReady();
+    await writeFile(
+      file,
+      matter.stringify(source.description, { ...source, reviewComments: comments })
+    );
+    const expected = ['legacy-review-1-3', 'legacy-review-1', 'legacy-review-1-2'];
+    await repository.withActiveMutation(source.id, async (current, persist) => {
+      expect(current.reviewComments?.map((entry) => entry.id)).toEqual(expected);
+      await persist({ ...current, priority: 'high' });
+    });
+    const readback = await repository.readActiveFile(path.basename(file));
+    expect(readback?.reviewComments?.map((entry) => entry.id)).toEqual(expected);
+  });
+
+  it('normalizes legacy section reviews once and retains them through active and backlog edits', async () => {
+    const source = task('task_legacyreviews', 'Legacy reviews');
+    const { description, ...fields } = source;
+    const body =
+      description + '\n\n## Review Comments\n\n- **file.ts:3** - first\n- **file.ts:4** - second';
+    const original = matter.stringify(body, fields);
+    const expected = [
+      {
+        id: 'legacy-review-1',
+        file: 'file.ts',
+        line: 3,
+        content: 'first',
+        created: source.updated,
+      },
+      {
+        id: 'legacy-review-2',
+        file: 'file.ts',
+        line: 4,
+        content: 'second',
+        created: source.updated,
+      },
+    ];
+    const file = repository.describeActiveTask(source);
+    await repository.ensureReady();
+    await writeFile(file.path, original);
+    const edit = () =>
+      repository.withActiveMutation(source.id, async (current, persist) => {
+        expect(current).toMatchObject({ description, reviewComments: expected });
+        await persist({ ...current, priority: 'high' });
+      });
+    await edit();
+    const converted = await readFile(file.path, 'utf8');
+    expect(matter(converted).data.reviewComments).toEqual(expected);
+    await edit();
+    expect(await readFile(file.path, 'utf8')).toBe(converted);
+    const backlogDir = path.join(root, 'backlog');
+    await mkdir(backlogDir);
+    const backlog = new BacklogRepository({ backlogDir });
+    await writeFile(path.join(backlogDir, file.filename), original);
+    await expect(backlog.findById(source.id)).resolves.toMatchObject({
+      description,
+      reviewComments: expected,
+    });
+    await backlog.update(source.id, { priority: 'high' });
+    await expect(backlog.findById(source.id)).resolves.toMatchObject({
+      description,
+      reviewComments: expected,
+      priority: 'high',
+    });
+  });
+
+  it.each([
+    'Description\r\n\r\n## Review Comments\r\n\r\n- **a.ts:2** - first\r\ncontinuation\r\n',
+    'Description\n\n## Review Comments\n\n- **a.ts:2** - valid\n- malformed  \n',
+    '~~~md\n\n## Review Comments\n\n- **a.ts:2** - inside an open fence',
+    'Description\n\n## Review Comments\n\n- **a:2** - b.ts:9** - text',
+    ' A literal ## Review Comments reference.  \n',
+  ])('keeps ambiguous body bytes through an unrelated edit', async (body) => {
+    await repository.ensureReady();
+    const source = task('task_ambiguous');
+    const fields = { id: source.id, title: source.title, created: source.created };
+    const file = repository.describeActiveTask(source).path;
+    const original = matter.stringify(body, fields);
+    await writeFile(file, original);
+    await expect(repository.findActiveById(source.id)).resolves.toMatchObject({
+      description: body,
+      reviewComments: [],
+    });
+    expect(await readFile(file, 'utf8')).toBe(original);
+    await repository.withActiveMutation(source.id, async (current, persist) => {
+      await persist({ ...current, priority: 'high' });
+    });
+    expect(matter(await readFile(file, 'utf8')).content).toBe(body);
   });
 
   it('handles watcher filtering, reloads, removal errors, and startup failure', async () => {

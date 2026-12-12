@@ -1,8 +1,14 @@
-# Veritas Kanban 6.3.0 Candidate Release Notes
+# Veritas Kanban v6 Release Notes
 
-The 6.3.0 candidate completes all 30 original audit remediation items and adds optional ChatGPT identity sign-in and the OrcaRouter profile. Read the [complete release source](releases/v6.3.0.md) for changes, activation requirements and compatibility. [Tracking PR #1657](https://github.com/BradGroux/veritas-kanban/pull/1657) records implementation and acceptance details.
+## 6.3.1 maintenance candidate
 
-The latest published stable release is [6.2.1](https://github.com/BradGroux/veritas-kanban/releases/tag/v6.2.1), verified on 2026-10-25. Version 6.3.0 is not yet published. Final native, signing, media and destination acceptance remain in the [evidence packet](V6-RC-EVIDENCE-PACKET.md). Version 6.0.0 remains quarantined.
+The [full 6.3.1 notes](releases/v6.3.1.md) describe workspace recovery, task editing, dependency updates and the upgrade procedure. Signing and distribution are pending.
+
+## 6.3.0 stable release
+
+Version 6.3.0 completes all 30 original audit remediation items and adds optional ChatGPT identity sign-in and the OrcaRouter profile. Read the [complete release source](releases/v6.3.0.md) for changes, activation requirements and compatibility. [Tracking PR #1657](https://github.com/BradGroux/veritas-kanban/pull/1657) records implementation and acceptance details.
+
+[Version 6.3.0](https://github.com/BradGroux/veritas-kanban/releases/tag/v6.3.0) was published as the stable release on October 25, 2026. The [evidence packet](V6-RC-EVIDENCE-PACKET.md) records signed artifacts, native acceptance and destination verification. Version 6.0.0 remains quarantined.
 
 ## Breaking Changes And Migration Warnings
 
@@ -14,15 +20,15 @@ Both optional integrations are disabled by default. ChatGPT identity sign-in req
 
 ## Release Artifacts
 
-The macOS Apple silicon release will retain the DMG, ZIP, blockmaps, checksum sidecars and updater metadata from the exact accepted candidate. Source preflight and a successful build are not publication evidence. Linux and Windows distribution remain separate. Existing installed-app replacement requires its own explicit authorization.
+The macOS Apple silicon release includes the DMG, ZIP, blockmaps, checksum sidecars and updater metadata from the exact accepted candidate. Source preflight and a successful build are not publication evidence. Linux and Windows distribution remain separate. Existing installed-app replacement requires its own explicit authorization.
 
 ## Verification
 
-The [current evidence packet](V6-RC-EVIDENCE-PACKET.md) distinguishes completed focused and assembled source integration checks from pending Electron native acceptance, signed native/media capture and publication. No older package, synthetic gateway or source-only preflight substitutes for those boundaries.
+The [current evidence packet](V6-RC-EVIDENCE-PACKET.md) records the signed build, publication commit, downloaded asset hashes and installed package verification.
 
 ## Install Or Upgrade
 
-The published stable release is currently 6.2.1. Use the [upgrade and recovery guide](V6-UPGRADE-INSTALL-ADMIN-GUIDE.md) when the 6.3.0 distribution is accepted and published. Preserve a complete stopped-writer backup; existing installed-app replacement is a separate operator action.
+Follow the [upgrade and recovery guide](V6-UPGRADE-INSTALL-ADMIN-GUIDE.md) for version 6.3.0. Preserve a complete stopped-writer backup before upgrading.
 
 The following sections preserve historical release records and are not acceptance evidence for 6.3.0.
 

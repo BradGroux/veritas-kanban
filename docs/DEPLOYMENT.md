@@ -28,30 +28,17 @@ This guide covers deploying Veritas Kanban in production using Docker (recommend
 
 ## Quick Start (Docker)
 
-The fastest way to get Veritas Kanban running in production:
-
-Use the production compose example in this guide for deployed instances. The repo's demo Compose files are local-only and may disable auth for walkthroughs; do not expose them on LAN, tunnel, VPS, or reverse-proxy interfaces.
+Clone the repository and change into its root. For a new installation, create a protected server configuration. This command requires Node.js and refuses to overwrite an existing file.
 
 ```bash
-# Clone the repository
-git clone https://github.com/BradGroux/veritas-kanban.git
-cd veritas-kanban
-
-# Copy and configure environment
-cp server/.env.example server/.env
-# Edit server/.env — at minimum, set VERITAS_ADMIN_KEY to a strong secret
-
-# Build and start
-docker compose up -d --build
-
-# Verify it's running
-curl http://localhost:3001/health
-# → {"status":"ok","timestamp":"..."}
+node --input-type=module -e 'import {randomBytes} from "node:crypto"; import {writeFileSync} from "node:fs"; const key = () => randomBytes(48).toString("hex"); writeFileSync("server/.env", `VERITAS_ADMIN_KEY=${key()}\nVERITAS_JWT_SECRET=${key()}\n`, {flag:"wx", mode:0o600});'
+docker compose --env-file server/.env -f compose.production.yaml config --quiet
+docker compose --env-file server/.env -f compose.production.yaml up -d --build
+docker compose --env-file server/.env -f compose.production.yaml ps
+docker compose --env-file server/.env -f compose.production.yaml port veritas-kanban 3001
 ```
 
-The app is now available at **http://localhost:3001**.
-
-Data is persisted in a Docker named volume (`kanban-data`), so it survives container restarts.
+Use the host port reported by the last command for the readiness check (default `curl -fsS http://127.0.0.1:3001/health/ready`). Confirm the same instance denies anonymous access to `/api/tasks` and accepts the configured credential. Keep production behind a trusted same-origin proxy with TLS for remote browser access. The default Compose file runs the separate loopback demo.
 
 > **⚠️ Important:** Do not set `NODE_ENV=development` in your Docker environment — the UI won't load. See [NODE_ENV & Docker](#node_env--docker) for details.
 
@@ -105,34 +92,9 @@ module. `VERITAS_DOCKER_MAX_BYTES` can set an explicit budget for another archit
 
 **Path Resolution (v2.1.3):** All services use the shared `paths.ts` utility for consistent path resolution. The resolution priority is: `DATA_DIR` / `VERITAS_DATA_DIR` env var → auto-discovery of monorepo root (walks up from cwd looking for `pnpm-workspace.yaml`) → fallback to cwd. A filesystem root guard prevents silent `/` resolution, which previously caused `EACCES: permission denied` errors in Docker. The production image uses `WORKDIR /app/server` for backwards compatibility.
 
-### docker-compose.yml
+### Production Compose configuration
 
-```yaml
-services:
-  veritas-kanban:
-    build:
-      context: .
-      dockerfile: Dockerfile
-    container_name: veritas-kanban
-    ports:
-      - '3001:3001'
-    environment:
-      - NODE_ENV=production
-      - PORT=3001
-      - DATA_DIR=/app/data
-      - VERITAS_AUTH_ENABLED=true
-      - VERITAS_ADMIN_KEY=your-secure-admin-key-here
-      # - VERITAS_JWT_SECRET=your-jwt-secret-here
-      # - CORS_ORIGINS=https://kanban.example.com
-      # - VERITAS_API_KEYS=agent1:key1:agent,reader:key2:read-only
-    volumes:
-      - kanban-data:/app/data
-    restart: unless-stopped
-
-volumes:
-  kanban-data:
-    driver: local
-```
+The [production Compose file](../compose.production.yaml) reads `server/.env`, requires an administrator credential, binds to loopback and mounts a project-scoped volume at `/app/data`. Set `VERITAS_HOST_PORT` to select another host port. Use `docker compose --env-file server/.env -f compose.production.yaml config --quiet` to validate without printing secrets. Preserve the same project name for every operation on an installation.
 
 ### Exposed Ports
 
@@ -143,7 +105,7 @@ volumes:
 
 ### Build Arguments
 
-The Dockerfile does not use build arguments — all configuration is done via runtime environment variables.
+Set `VITE_BASE_PATH` at build time for a sub-path installation. Configure the server through its runtime environment.
 
 ### Using a Bind Mount Instead of a Named Volume
 
@@ -189,41 +151,7 @@ In **development mode**, Express is API-only — it does _not_ serve the fronten
 
 The Dockerfile's production stage sets `ENV NODE_ENV=production` by default and builds the frontend into static assets that Express serves directly. **Don't override this with `development`.**
 
-### Docker quick-start (working example)
-
-```yaml
-services:
-  veritas-kanban:
-    build:
-      context: .
-      dockerfile: Dockerfile
-    ports:
-      - '3001:3001'
-    environment:
-      # NODE_ENV defaults to production in the Dockerfile — don't set it to development
-      - PORT=3001
-      - VERITAS_ADMIN_KEY=your-secure-key-here # Required — minimum 32 characters
-      - VERITAS_JWT_SECRET=your-jwt-secret-here # Recommended — sessions won't survive restarts without this
-    volumes:
-      - kanban-data:/app/data
-    restart: unless-stopped
-
-volumes:
-  kanban-data:
-    driver: local
-```
-
-```bash
-# Build and start
-docker compose up -d --build
-
-# Verify health
-curl http://localhost:3001/health
-# → {"status":"ok","timestamp":"..."}
-
-# Open the UI
-open http://localhost:3001
-```
+Start the production service using the [Docker quick start](#quick-start-docker).
 
 ### Required environment variables for Docker
 
@@ -290,7 +218,7 @@ cp server/.env.example server/.env
 
 ```bash
 # Start the production server
-NODE_ENV=production node server/dist/index.js
+(cd server && NODE_ENV=production node dist/index.js)
 ```
 
 The server:
@@ -678,67 +606,88 @@ For older versions (pre-3.1.1), set `DATA_DIR` or `VERITAS_DATA_DIR` to `/app/da
 
 ### Backup
 
-#### Bare Metal
+Record the workspace identity, task count and a representative attachment digest while the service is healthy. Protect archives and configuration as secrets. For a running SQLite service, use a completed Maintenance export for a coordinated database snapshot. Preserve file-backed attachments and configuration separately. Stop all writers and supervisors before any raw copy, including writers sharing the same volume or database.
+
+#### Bare metal
+
+Read the service's effective configuration before stopping it. `DATA_DIR` takes precedence over `VERITAS_DATA_DIR`; with neither set, confirm the discovered checkout root. Determine the actual database path, including any `VERITAS_SQLITE_PATH` override, and resolve relative paths against the service's working directory. Inspect extra mounts and external attachment or workflow locations. Record their canonical paths before continuing. Use a new protected directory outside all source paths. Confirm the configured service identity owns the source and restrict the restored copy to that identity before booting it.
 
 ```bash
-# Full backup
-tar czf veritas-backup-$(date +%Y%m%d).tar.gz \
-  tasks/ \
-  .veritas-kanban/ \
-  server/.env
-
-# Tasks only
-tar czf veritas-tasks-$(date +%Y%m%d).tar.gz tasks/
+# Supply verified absolute paths for this installation (workspace, server/.env,
+# and optional external SQLite database). Quiesce the service first.
+set -eu
+: "${workspace:?effective workspace root}" "${config:?effective configuration file}" "${backup:?new external backup directory}"
+test -d "$workspace/.veritas-kanban"
+test -f "$config"
+umask 077
+mkdir -m 700 "$backup"
+tar -czf "$backup/workspace.tar.gz" -C "$workspace" .
+cp "$config" "$backup/server.env"
+if [ -n "${external_db:-}" ]; then
+  test -f "$external_db"
+  mkdir "$backup/database"
+  for suffix in '' -wal -shm -journal; do
+    if [ -e "$external_db$suffix" ]; then cp -p "$external_db$suffix" "$backup/database/veritas.db$suffix"; fi
+  done
+fi
+tar -tzf "$backup/workspace.tar.gz" >/dev/null
 ```
+
+Keep a separate stopped-writer copy for every additional external location. Record hashes, ownership and the expected data markers. For a checkout-backed workspace, inspect the resulting archive for sensitive files before it leaves the host.
 
 #### Docker
 
-For a live SQLite deployment, create a completed SQLite export from Settings ->
-Maintenance or `POST /api/v1/maintenance/sqlite/export`, then copy the completed
-bundle to remote backup storage. A raw filesystem archive is safe only after the
-Veritas container is stopped; copying a live database without its coordinated
-WAL state can produce an incomplete backup.
+Resolve the running container and its actual engine volume before stopping it. Use the same Compose project and production file as the installation. For a bind mount, use the stopped-writer host procedure for its verified source directory. The named-volume procedure below requires Bash and a private, new absolute backup directory outside the volume. Keep the service stopped if a check fails.
 
 ```bash
-# Stop before making a raw named-volume archive
-docker compose down
-docker run --rm \
-  -v kanban-data:/data \
-  -v $(pwd):/backup \
-  alpine tar czf /backup/veritas-backup-$(date +%Y%m%d).tar.gz -C /data .
-docker compose up -d
+set -eu
+: "${backup:?new external backup directory}"
+cid=$(docker compose --env-file server/.env -f compose.production.yaml ps -q veritas-kanban)
+test -n "$cid"
+volume=$(docker inspect --format '{{range .Mounts}}{{if and (eq .Destination "/app/data") (eq .Type "volume")}}{{.Name}}{{end}}{{end}}' "$cid")
+test -n "$volume"
+project=$(docker inspect --format '{{index .Config.Labels "com.docker.compose.project"}}' "$cid")
+test -n "$project"
+test "$(docker volume inspect --format '{{.Name}}' "$volume")" = "$volume"
+if [ -n "${expected_external_volume:-}" ]; then
+  # For an approved external-volume override, supply the recorded cutover ID.
+  test "$volume" = "$expected_external_volume"
+else
+  test "$(docker volume inspect --format '{{index .Labels "com.docker.compose.project"}}' "$volume")" = "$project"
+  test "$(docker volume inspect --format '{{index .Labels "com.docker.compose.volume"}}' "$volume")" = kanban-data
+fi
+umask 077
+mkdir -m 700 "$backup"
+docker compose --env-file server/.env -f compose.production.yaml stop veritas-kanban
+test -z "$(docker ps -q --filter "volume=$volume")"
+docker run --rm --mount "type=volume,src=$volume,dst=/data,readonly" alpine \
+  sh -ec 'test -d /data/.veritas-kanban && tar czf - -C /data .' > "$backup/workspace.tar.gz"
+tar -tzf "$backup/workspace.tar.gz" >/dev/null
+cp server/.env "$backup/server.env"
+printf '%s\n' "$project" "$volume" > "$backup/volume-identity.txt"
 ```
+
+Validate the data markers in an isolated restore before accepting the archive. Keep the previous backup. Restart the original service with `docker compose --env-file server/.env -f compose.production.yaml start veritas-kanban` when appropriate.
+
+Older servers could write task attachments under the launch directory’s parent even when `DATA_DIR` pointed elsewhere. Before retiring an older container or host, check its historical `tasks/attachments` and `tasks/archive-attachments` directories. If present outside the mounted volume, retain an independent copy with the stopped-writer backup. Compare task IDs, filenames and file digests before reconciling them into a disposable restored copy. The production container described here stores both directories under `/app/data/tasks`.
 
 ### Restore
 
-#### Bare Metal
+Use a private empty destination. For bare metal, create a new directory and extract `workspace.tar.gz` there. Copy any separate database and sidecars together to a new directory, preserving their common basename. Point a separate protected configuration at the restored root and database. Preserve the original configuration, workspace and backup. Never source an archived environment file into your shell.
+
+For Docker, create a **new** volume with a generated engine name, and verify the restored bytes there. A failed extraction can leave a partial destination; retain it for diagnosis and retry with another new volume.
 
 ```bash
-# Stop the server first
-sudo systemctl stop veritas-kanban
-
-# Restore
-tar xzf veritas-backup-20260129.tar.gz -C /opt/veritas-kanban/
-
-# Restart
-sudo systemctl start veritas-kanban
+set -eu
+test -s "$backup/workspace.tar.gz"
+restored=$(docker volume create)
+test -n "$restored"
+test "$restored" != "$volume"
+docker run --rm -i --mount "type=volume,src=$restored,dst=/data" alpine \
+  sh -ec 'test -z "$(ls -A /data)" && tar xzf - -C /data && test -d /data/.veritas-kanban' < "$backup/workspace.tar.gz"
 ```
 
-#### Docker
-
-```bash
-# Stop the container
-docker compose down
-
-# Restore into the volume
-docker run --rm \
-  -v kanban-data:/data \
-  -v $(pwd):/backup \
-  alpine sh -c 'set -eu; archive=/backup/veritas-backup-20260129.tar.gz; test -d /data; test "$(readlink -f /data)" = /data; test -r "$archive"; tar tzf "$archive" >/dev/null; find /data -mindepth 1 -delete; tar xzf "$archive" -C /data'
-
-# Restart
-docker compose up -d
-```
+Use the [migration rehearsal guidance](WEB-TO-MAC-DESKTOP-MIGRATION.md#rehearsing-with-populated-data) before booting populated data. Verify task and workspace identities, count and attachment digest against the pre-backup record. For SQLite, run `PRAGMA integrity_check` on the stopped restored **copy** and require `ok`. Restore tests that boot the full service need isolated integration destinations and synthetic records. For a planned cutover, stop writers, bind the verified replacement volume explicitly as an external volume in a deployment-specific override, and inspect the effective mount before permitting writes. Keep the old volume and configuration until acceptance. Roll back with the matching binary, configuration and retained backup. Account for any writes made since cutover before changing destinations again.
 
 ---
 
@@ -753,10 +702,10 @@ cd veritas-kanban
 git pull
 
 # Rebuild and restart (zero-downtime with health check)
-docker compose up -d --build
+docker compose --env-file server/.env -f compose.production.yaml up -d --build
 
 # Verify
-docker compose logs -f
+docker compose --env-file server/.env -f compose.production.yaml logs -f
 curl http://localhost:3001/health
 ```
 
@@ -914,7 +863,7 @@ docker inspect --format='{{.State.Health.Status}}' veritas-kanban
 
 ```bash
 # Check logs
-docker compose logs veritas-kanban
+docker compose --env-file server/.env -f compose.production.yaml logs veritas-kanban
 
 # Common issues:
 # - Port 3001 already in use → change the port mapping

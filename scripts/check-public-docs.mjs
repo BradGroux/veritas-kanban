@@ -3,6 +3,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import { markdownHeadingIds } from './markdown-fragments.mjs';
 import { fileURLToPath } from 'node:url';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -16,6 +17,7 @@ const markdownFiles = trackedFiles.filter((file) => file.toLowerCase().endsWith(
 
 const violations = [];
 const counts = new Map();
+const headings = new Map();
 
 for (const file of markdownFiles) {
   const content = readFileSync(path.join(repoRoot, file), 'utf8');
@@ -27,11 +29,21 @@ for (const file of markdownFiles) {
   else counts.set(category, (counts.get(category) ?? 0) + 1);
 
   for (const target of relativeMarkdownTargets(content)) {
-    const targetPath = path.resolve(repoRoot, path.dirname(file), target);
+    const [relativePath, fragment] = target.split('#');
+    const targetPath = relativePath
+      ? path.resolve(repoRoot, path.dirname(file), relativePath)
+      : path.resolve(repoRoot, file);
     if (!targetPath.startsWith(`${repoRoot}${path.sep}`) && targetPath !== repoRoot) {
       violations.push(`${file}: relative link escapes the repository (${target})`);
     } else if (!existsSync(targetPath)) {
       violations.push(`${file}: missing relative link target (${target})`);
+    } else if (fragment && targetPath.endsWith('.md')) {
+      if (!headings.has(targetPath)) {
+        headings.set(targetPath, markdownHeadingIds(readFileSync(targetPath, 'utf8')));
+      }
+      if (!headings.get(targetPath).has(fragment)) {
+        violations.push(`${file}: missing heading in relative link (${target})`);
+      }
     }
   }
 }
@@ -108,7 +120,6 @@ function relativeMarkdownTargets(content) {
 
     if (
       !target ||
-      target.startsWith('#') ||
       target.startsWith('/') ||
       target.includes('{{') ||
       /^[a-z][a-z0-9+.-]*:/iu.test(target)
@@ -116,7 +127,7 @@ function relativeMarkdownTargets(content) {
       continue;
     }
 
-    target = target.split('#', 1)[0].split('?', 1)[0];
+    target = target.replace(/\?[^#]*/, '');
     if (!target) continue;
     try {
       targets.push(decodeURIComponent(target));

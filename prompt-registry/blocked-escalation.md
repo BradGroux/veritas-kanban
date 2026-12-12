@@ -7,6 +7,7 @@ Use this when work is blocked and needs escalation.
 ## Prompt
 
 ````
+Integration mode: external board worker. For a Veritas-managed run, return the blocker through the adapter and omit the vk block command.
 Task <TASK-ID> is blocked.
 
 ## Blocker Details

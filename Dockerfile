@@ -23,6 +23,7 @@ WORKDIR /app
 
 # Copy workspace config and lockfile first (better layer caching)
 COPY pnpm-workspace.yaml package.json pnpm-lock.yaml ./
+COPY patches/ ./patches/
 COPY shared/package.json ./shared/
 COPY server/package.json ./server/
 COPY web/package.json ./web/
@@ -71,6 +72,7 @@ FROM node:22-alpine3.24 AS production-deps
 WORKDIR /app
 
 COPY pnpm-workspace.yaml package.json pnpm-lock.yaml ./
+COPY patches/ ./patches/
 COPY shared/package.json ./shared/
 COPY server/package.json ./server/
 COPY scripts/ ./scripts/

@@ -1,0 +1,21 @@
+services:
+  veritas-kanban:
+    build: .
+    ports:
+      - '127.0.0.1:${VERITAS_HOST_PORT:-3001}:3001'
+    env_file:
+      - server/.env
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: '3001'
+      DATA_DIR: /app/data
+      VERITAS_AUTH_ENABLED: 'true'
+      VERITAS_AUTH_LOCALHOST_BYPASS: 'false'
+      VERITAS_ADMIN_KEY: ${VERITAS_ADMIN_KEY:?Set a unique admin credential in server/.env}
+    volumes:
+      - kanban-data:/app/data
+    restart: unless-stopped
+
+volumes:
+  kanban-data:

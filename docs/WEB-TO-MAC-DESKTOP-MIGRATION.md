@@ -360,6 +360,12 @@ ditto "$SOURCE_ROOT/.veritas-kanban" "$SOURCE_BACKUP/.veritas-kanban"
 
 Keep the source checkout and this backup until the desktop board is accepted.
 
+### Rehearsing with populated data
+
+Stop every writer before copying the source, including supervisors and scheduled jobs. You can inspect the stopped copy offline, compare file inventories and hashes, or run SQLite integrity checks read-only on a complete quiescent SQLite copy. For a migration dry run, start the empty runtime below and pass the stopped copy as an explicit input. Keep the original backup intact.
+
+Starting the server with a populated copy as its runtime can trigger reconciliation, scheduling, callbacks and outbound integrations. Disabling file watchers only controls watchers. Version 6.3.0 has no side-effect-free populated-server startup mode. Use synthetic fixtures and isolated destinations for boot and delivery tests. A future offline startup mode would need to enforce path isolation and disable dispatch and delivery before opening the workspace.
+
 ### 3. Start A Temporary File-Storage Migration Server
 
 Use a current Veritas Kanban checkout that includes the v5 SQLite migration API.

@@ -67,8 +67,8 @@ function CommentItem({
     if (!deletionInFlight.current) setDeleteDialogOpen(false);
   };
 
-  const editComment = useEditComment();
-  const deleteComment = useDeleteComment();
+  const editComment = useEditComment(taskId);
+  const deleteComment = useDeleteComment(taskId);
 
   const handleSaveEdit = async () => {
     if (!editText.trim()) return;
@@ -246,8 +246,9 @@ export function CommentsSection({ task }: CommentsSectionProps) {
   const [author, setAuthor] = useState('Veritas');
   const [text, setText] = useState('');
   const [isAdding, setIsAdding] = useState(false);
+  const [addError, setAddError] = useState(false);
 
-  const addComment = useAddComment();
+  const addComment = useAddComment(task.id);
 
   const comments = task.comments || [];
 
@@ -255,6 +256,7 @@ export function CommentsSection({ task }: CommentsSectionProps) {
     if (!text.trim() || !author.trim()) return;
 
     setIsAdding(true);
+    setAddError(false);
     try {
       await addComment.mutateAsync({
         taskId: task.id,
@@ -262,6 +264,8 @@ export function CommentsSection({ task }: CommentsSectionProps) {
         text: text.trim(),
       });
       setText('');
+    } catch {
+      setAddError(true);
     } finally {
       setIsAdding(false);
     }
@@ -343,6 +347,11 @@ export function CommentsSection({ task }: CommentsSectionProps) {
             />
           )}
         </Box>
+        {addError && (
+          <Text role="alert" size="sm" c="red">
+            Comment could not be saved. Your draft is available to retry.
+          </Text>
+        )}
         <Group justify="flex-end">
           <Button
             size="sm"

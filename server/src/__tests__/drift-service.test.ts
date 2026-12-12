@@ -3,6 +3,7 @@ import os from 'os';
 import path from 'path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AnyTelemetryEvent } from '@veritas-kanban/shared';
+import { DriftAlertParamsSchema } from '../schemas/drift-schemas.js';
 import { DriftService } from '../services/drift-service.js';
 
 const getEventsMock = vi.fn<() => Promise<AnyTelemetryEvent[]>>();
@@ -186,6 +187,17 @@ describe('DriftService', () => {
     const persistedBaselines = await service.listBaselines({ agentId: 'amp' });
     expect(persistedAlerts.length).toBe(result.alerts.length);
     expect(persistedBaselines.length).toBe(result.baselines.length);
+  });
+
+  it('validates route and service IDs before accessing alert files', async () => {
+    const id = 'drift_legacy-A.2';
+    expect(DriftAlertParamsSchema.parse({ id })).toEqual({ id });
+    await expect(service.acknowledgeAlert(id)).resolves.toBeNull();
+
+    const invalidId = 'drift alert';
+    expect(DriftAlertParamsSchema.safeParse({ id: invalidId }).success).toBe(false);
+    await expect(service.acknowledgeAlert(invalidId)).rejects.toThrow('Invalid drift alert ID');
+    expect(await fs.readdir(baseDir)).toEqual([]);
   });
 
   it('acknowledges alerts and resets baselines by agent', async () => {

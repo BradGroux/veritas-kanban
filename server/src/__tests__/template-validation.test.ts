@@ -14,13 +14,13 @@ describe('Template Validation', () => {
           project: 'test-project',
         },
         subtaskTemplates: [
-          { title: 'Subtask 1', order: 0 },
+          { title: 'Subtask 1', order: 0, acceptanceCriteria: ['Matches the requested result'] },
           { title: 'Subtask 2', order: 1 },
         ],
       };
 
       const result = TaskTemplateSchema.safeParse(template);
-      expect(result.success).toBe(true);
+      expect(result.success && result.data.subtaskTemplates).toEqual(template.subtaskTemplates);
     });
 
     it('should validate a minimal template', () => {
@@ -186,9 +186,7 @@ describe('Template Validation', () => {
       const template = {
         name: 'Test',
         taskDefaults: {},
-        subtaskTemplates: [
-          { title: '__proto__ pollution' },
-        ],
+        subtaskTemplates: [{ title: '__proto__ pollution' }],
       };
 
       const result = TaskTemplateSchema.safeParse(template);
@@ -199,9 +197,7 @@ describe('Template Validation', () => {
       const template = {
         name: 'Test',
         taskDefaults: {},
-        blueprint: [
-          { refId: '__proto__', title: 'Task' },
-        ],
+        blueprint: [{ refId: '__proto__', title: 'Task' }],
       };
 
       const result = TaskTemplateSchema.safeParse(template);
@@ -340,9 +336,7 @@ describe('Template Validation', () => {
       const template = {
         name: 'Test',
         taskDefaults: {},
-        blueprint: [
-          { refId: 'task1', title: 'Task 1', blockedByRefs: ['task1'] },
-        ],
+        blueprint: [{ refId: 'task1', title: 'Task 1', blockedByRefs: ['task1'] }],
       };
 
       const result = TaskTemplateSchema.safeParse(template);
@@ -369,9 +363,7 @@ describe('Template Validation', () => {
       const template = {
         name: 'Test',
         taskDefaults: {},
-        blueprint: [
-          { refId: 'task1', title: 'Task 1', blockedByRefs: [] },
-        ],
+        blueprint: [{ refId: 'task1', title: 'Task 1', blockedByRefs: [] }],
       };
 
       const result = TaskTemplateSchema.safeParse(template);
@@ -407,9 +399,7 @@ describe('Template Validation', () => {
       const template = {
         name: 'Test',
         taskDefaults: {},
-        subtaskTemplates: [
-          { title: 'Subtask', unknownField: 'value' },
-        ],
+        subtaskTemplates: [{ title: 'Subtask', unknownField: 'value' }],
       };
 
       const result = TaskTemplateSchema.safeParse(template);
@@ -420,9 +410,7 @@ describe('Template Validation', () => {
       const template = {
         name: 'Test',
         taskDefaults: {},
-        blueprint: [
-          { refId: 'task1', title: 'Task', unknownField: 'value' },
-        ],
+        blueprint: [{ refId: 'task1', title: 'Task', unknownField: 'value' }],
       };
 
       const result = TaskTemplateSchema.safeParse(template);

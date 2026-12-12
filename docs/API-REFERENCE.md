@@ -1021,7 +1021,7 @@ Reports when an agent violates delegation rules.
 ```
 GET  /api/auth/status           # Authentication/setup state and optional identity availability
 POST /api/auth/setup            # Initial admin setup
-POST /api/auth/login            # Login (returns JWT)
+POST /api/auth/login            # Set an HTTP-only password session cookie
 POST /api/auth/logout           # Logout / invalidate token
 POST /api/auth/recover          # Account recovery
 POST /api/auth/change-password  # Change password
@@ -1036,6 +1036,12 @@ POST /api/auth/device-pairing/exchange # Redeem a one-time pairing payload
 
 ChatGPT identity endpoints are disabled unless the operator completes approved client/callback configuration. They link an existing issuer/client/subject identity and use current workspace membership; email matching never claims accounts. Status includes openaiSignInEnabled. See [identity setup and transaction storage](guides/SIGN_IN_WITH_CHATGPT.md). Provider tokens are not retained.
 
+First-run setup accepts a direct local owner request or the configured installation
+administrator key in an API request. Use TLS for a remote administrator request.
+Save the returned recovery key when setup succeeds. Anonymous remote status always
+reports `needsSetup: false` and `authEnabled: true` and omits setup context.
+Password login, recovery, and password changes require a direct local connection.
+
 ### Login Example
 
 ```
@@ -1048,9 +1054,8 @@ POST /api/auth/login
 
 ```json
 {
-  "token": "<jwt-token>",
-  "role": "admin",
-  "expiresIn": "24h"
+  "success": true,
+  "expiresAt": "2026-12-04T12:00:00.000Z"
 }
 ```
 
@@ -6264,8 +6269,11 @@ POST /api/v1/sqlite/migration/restore-backup
 ```
 
 Restores the file-backed `tasks/` and `.veritas-kanban/` content from the
-pre-migration backup. Non-empty targets require `replaceExisting: true`; use
-`dryRun: true` to verify the paths and file count before overwriting.
+pre-migration backup. Use the same `replaceExisting` setting in dry-run and execution. Occupied
+targets require explicit replacement. A successful restore reports the
+verified file count, restored roots and `recoveryDirectory` containing
+displaced entries. Keep writers stopped across an interrupted restore and
+follow the [recovery and retry drill](MIGRATION-RECOVERY.md#restore-drill).
 
 #### Export Backup Bundle
 

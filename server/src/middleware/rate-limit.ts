@@ -1,5 +1,6 @@
 import expressRateLimit from 'express-rate-limit';
 import type { Request } from 'express';
+import { isDirectLocalOwnerRequest } from '../utils/direct-loopback.js';
 
 /**
  * Rate limiting middleware using express-rate-limit.
@@ -47,8 +48,7 @@ function isLocalhost(req: Request): boolean {
   if (process.env.NODE_ENV === 'production') {
     return false;
   }
-  const ip = req.ip ?? req.socket?.remoteAddress ?? '';
-  return ip === '127.0.0.1' || ip === '::1' || ip === '::ffff:127.0.0.1';
+  return isDirectLocalOwnerRequest(req);
 }
 
 function isAuthReadRequest(req: Request): boolean {

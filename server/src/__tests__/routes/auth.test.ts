@@ -27,6 +27,13 @@ let storedOpenAiTransaction: Record<string, string> | null = null;
 vi.mock('../../config/security.js', () => {
   return {
     getSecurityConfig: () => securityConfig,
+    initializeOwnerSecurity: (
+      configure: (current: typeof securityConfig) => typeof securityConfig
+    ) => {
+      if (securityConfig.passwordHash || securityConfig.setupCompletedAt) return false;
+      securityConfig = configure(securityConfig);
+      return true;
+    },
     saveSecurityConfig: (config: any) => {
       securityConfig = config;
     },
@@ -428,6 +435,38 @@ describe('Auth Routes', () => {
   });
 
   describe('POST /api/auth/setup', () => {
+    it('requires installation authority during remote setup and withholds desktop context', async () => {
+      vi.stubEnv('VERITAS_REMOTE_MODE', 'true');
+      vi.stubEnv('VERITAS_ADMIN_KEY', 'synthetic-installation-authority');
+      try {
+        desktopSetupContext = { existingData: true };
+        const status = await request(app).get('/api/auth/status');
+        expect(status.body.needsSetup).toBe(false);
+        expect(status.body.authEnabled).toBe(true);
+        for (const endpoint of ['login', 'recover', 'change-password']) {
+          const response = await request(app).post('/api/auth/' + endpoint);
+          expect(response.status).toBe(403);
+          expect(response.body.code).toBe('LOCAL_PASSWORD_REQUIRED');
+        }
+        expect(status.body.setupContext).toBeUndefined();
+        const denied = await request(app)
+          .post('/api/auth/setup')
+          .send({ password: 'first-owner-password' });
+        expect(denied.status).toBe(403);
+        expect(denied.body.code).toBe('SETUP_OPERATOR_REQUIRED');
+        expect(securityConfig.passwordHash).toBeNull();
+        const accepted = await request(app)
+          .post('/api/auth/setup')
+          .set('X-API-Key', 'synthetic-installation-authority')
+          .send({ password: 'first-owner-password' });
+        expect(accepted.status).toBe(200);
+        expect(accepted.body.recoveryKey).toBeTruthy();
+        expect((await request(app).get('/api/auth/status')).body).toEqual(status.body);
+      } finally {
+        vi.unstubAllEnvs();
+      }
+    });
+
     it('should set up password on first run', async () => {
       const res = await request(app)
         .post('/api/auth/setup')
@@ -538,24 +577,13 @@ describe('Auth Routes', () => {
       expect(res.body.success).toBe(true);
     });
 
-    it('should rate limit after too many failures', async () => {
-      app.set('trust proxy', true);
-      const forwardedIp = '203.0.113.42';
-
-      // Send 5 wrong passwords
+    it('should rate limit after too many direct local failures', async () => {
+      // The preceding valid login clears any failures for the local socket address.
+      await request(app).post('/api/auth/login').send({ password: 'correctpassword' }).expect(200);
       for (let i = 0; i < 5; i++) {
-        await request(app)
-          .post('/api/auth/login')
-          .set('X-Forwarded-For', forwardedIp)
-          .send({ password: 'wrong' });
+        await request(app).post('/api/auth/login').send({ password: 'wrong' }).expect(401);
       }
-
-      // 6th should be rate limited
-      const res = await request(app)
-        .post('/api/auth/login')
-        .set('X-Forwarded-For', forwardedIp)
-        .send({ password: 'wrong' });
-
+      const res = await request(app).post('/api/auth/login').send({ password: 'wrong' });
       expect(res.status).toBe(429);
       expect(res.body.code).toBe('RATE_LIMITED');
       expect(res.body.retryAfter).toBeDefined();

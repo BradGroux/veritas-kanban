@@ -89,7 +89,7 @@ export function ApplyTemplateDialog({
   };
 
   const { data: templates } = useTemplates();
-  const updateTask = useUpdateTask();
+  const updateTask = useUpdateTask(task.id);
 
   // Filter templates by selected category
   const filteredTemplates = useMemo(() => {

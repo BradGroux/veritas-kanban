@@ -1,10 +1,22 @@
 import * as fs from '../storage/fs-helpers.js';
+import { z } from 'zod';
+import {
+  restoreMigrationTrees,
+  migrationBackupSignature,
+  canonicalRestorePath,
+} from '../storage/migration-backup-restore.js';
 import { createReadStream } from '../storage/fs-helpers.js';
 import path from 'path';
 import readline from 'readline';
+import { ensureWithinBase, validatePathSegment } from '../utils/sanitize.js';
 import { createGunzip } from 'zlib';
 import type { SQLInputValue } from 'node:sqlite';
 import matter from '../utils/frontmatter.js';
+import {
+  InvalidReviewCommentsError,
+  readTaskReviewMarkdown,
+  writeTaskMarkdown,
+} from '../storage/task-review-markdown.js';
 import yaml from 'yaml';
 import type {
   AnyTelemetryEvent,
@@ -154,6 +166,7 @@ export interface SqliteBackupImportOptions {
 }
 
 export type SqliteMigrationStage =
+  | 'restore-backup'
   | 'scan-source'
   | 'create-backup'
   | 'open-sqlite'
@@ -222,6 +235,7 @@ export interface RestorePreMigrationBackupReport {
   targetRoot: string;
   restoredPaths: string[];
   filesRestored: number;
+  recoveryDirectory?: string;
   warnings: SqlitePortabilityWarning[];
 }
 
@@ -563,60 +577,96 @@ export class SqlitePortabilityService {
       options.journalPath ??
         path.join(targetRoot, '.veritas-kanban', 'sqlite-migration-journal.json')
     );
-    const journal = await this.readMigrationJournal(journalPath);
     const dryRun = options.dryRun === true;
-    const restoredPaths: string[] = [];
-    let filesRestored = 0;
-
-    const restoreTargets = [
+    const actualBackup = await fs.realpath(backupPath);
+    const actualJournal = await canonicalRestorePath(journalPath);
+    const relative = path.relative(actualBackup, actualJournal);
+    if (
+      !relative ||
+      (relative !== '..' && !relative.startsWith('..' + path.sep) && !path.isAbsolute(relative))
+    )
+      throw new Error('The migration journal must be outside the backup');
+    const journal = await this.readMigrationJournal(actualJournal);
+    const ownsJournal =
+      journal?.backupPath &&
+      (await canonicalRestorePath(journal.backupPath)) === actualBackup &&
+      (await canonicalRestorePath(journal.sourceRoot)) === (await canonicalRestorePath(targetRoot));
+    if (journal && !ownsJournal)
+      warnings.push({
+        entity: 'backup',
+        source: journalPath,
+        message: 'The destination journal belongs to a different migration and was preserved.',
+      });
+    const contents = await restoreMigrationTrees(
       {
-        source: path.join(backupPath, 'tasks'),
-        target: path.join(targetRoot, 'tasks'),
-      },
-      {
-        source: path.join(backupPath, '.veritas-kanban'),
-        target: path.join(targetRoot, '.veritas-kanban'),
-      },
-    ];
-
-    for (const restoreTarget of restoreTargets) {
-      const files = await this.countRecursiveFiles(restoreTarget.source);
-      if (files === 0) {
-        continue;
-      }
-      filesRestored += files;
-      restoredPaths.push(restoreTarget.target);
-
-      if (dryRun) {
-        continue;
-      }
-
-      if (!options.replaceExisting) {
-        await this.assertRestoreTargetIsClear(restoreTarget.target);
-      } else {
-        await fs.rm(restoreTarget.target, { recursive: true, force: true });
-      }
-
-      await this.copyBackupSource(restoreTarget.source, restoreTarget.target, [], warnings);
-    }
-
-    if (!dryRun && journal) {
-      const restored: SqliteMigrationJournal = {
-        ...journal,
-        status: 'restored',
-        updatedAt: new Date().toISOString(),
-        recovery: this.buildRecoveryPlan({
-          status: 'restored',
-          sourceRoot: targetRoot,
-          sqlitePath: journal.sqlitePath,
-          backupPath,
-          tempSqlitePath: journal.tempSqlitePath,
+        backupPath,
+        targetRoot,
+        dryRun,
+        replaceExisting: options.replaceExisting === true,
+        expectedEntries: manifest.expectedEntries,
+        hashes: manifest.hashes,
+        beforePromotion: async (recoveryDirectory) => {
+          // Another restore may have completed while this caller was preparing to acquire the lock.
+          const currentJournal = await this.readMigrationJournal(actualJournal);
+          if (JSON.stringify(currentJournal) !== JSON.stringify(journal)) {
+            throw new Error(
+              'Migration journal changed before restore promotion. Retry from the original backup.'
+            );
+          }
+          if (!journal || !ownsJournal) return;
+          await fs.copyFile(actualJournal, path.join(recoveryDirectory, 'prior-journal.json'));
+          await fs.atomicWriteFile(
+            actualJournal,
+            JSON.stringify(
+              {
+                ...journal,
+                status: 'running',
+                currentStage: 'restore-backup',
+                updatedAt: new Date().toISOString(),
+                recovery: {
+                  safeMode: 'file-readonly',
+                  nextActions: ['Keep writers stopped. Retry from the verified original backup.'],
+                  preserveArtifacts: [...journal.recovery.preserveArtifacts, recoveryDirectory],
+                },
+              },
+              null,
+              2
+            ) + '\n'
+          );
+        },
+        protectedPaths: [
           journalPath,
-          failureStage: journal.failure?.stage ?? journal.currentStage,
-        }),
-      };
-      await this.writeJson(journalPath, restored);
-    }
+          ...[journal?.sqlitePath, journal?.tempSqlitePath].flatMap((file) =>
+            file ? [file, file + '-wal', file + '-shm', file + '-journal'] : []
+          ),
+        ],
+      },
+      async ({ recoveryDirectory }) => {
+        if (!journal || !ownsJournal) return;
+        const restored: SqliteMigrationJournal = {
+          ...journal,
+          status: 'restored',
+          updatedAt: new Date().toISOString(),
+          recovery: this.buildRecoveryPlan({
+            status: 'restored',
+            sourceRoot: targetRoot,
+            sqlitePath: journal.sqlitePath,
+            backupPath,
+            tempSqlitePath: journal.tempSqlitePath,
+            journalPath,
+            failureStage: journal.failure?.stage ?? journal.currentStage,
+          }),
+        };
+        restored.recovery.preserveArtifacts = [
+          ...new Set([
+            ...journal.recovery.preserveArtifacts,
+            ...restored.recovery.preserveArtifacts,
+            ...(recoveryDirectory ? [recoveryDirectory] : []),
+          ]),
+        ];
+        await fs.atomicWriteFile(actualJournal, JSON.stringify(restored, null, 2) + '\n');
+      }
+    );
 
     return {
       operation: 'restore-pre-migration-backup',
@@ -625,8 +675,7 @@ export class SqlitePortabilityService {
       completedAt: new Date().toISOString(),
       backupPath,
       targetRoot,
-      restoredPaths,
-      filesRestored,
+      ...contents,
       warnings,
     };
   }
@@ -835,7 +884,17 @@ export class SqlitePortabilityService {
         `sqlite-migration-${new Date().toISOString().replace(/[:.]/g, '-')}`
       );
 
-    await fs.mkdir(backupRoot, { recursive: true });
+    await fs.mkdir(path.dirname(backupRoot), { recursive: true });
+    try {
+      await fs.mkdir(backupRoot, { mode: 0o700 });
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+      if (!(await fs.lstat(backupRoot)).isDirectory() || (await fs.readdir(backupRoot)).length) {
+        throw new Error('Pre-migration backup destination must be a new or empty directory', {
+          cause: error,
+        });
+      }
+    }
 
     const included: string[] = [];
     await this.copyBackupSource(
@@ -851,10 +910,22 @@ export class SqlitePortabilityService {
       warnings
     );
 
+    if (warnings.some((warning) => warning.entity === 'backup'))
+      throw new Error('Incomplete pre-migration backup; migration stopped');
+    const hashes: Record<string, string> = {};
+    for (const source of included) {
+      const entry = path.relative(paths.sourceRoot, source);
+      const original = await migrationBackupSignature(source);
+      const copy = await migrationBackupSignature(path.join(backupRoot, entry));
+      if (original.hash !== copy.hash)
+        throw new Error(`Pre-migration backup content mismatch: ${entry}`);
+      hashes[entry.split(path.sep).join('/')] = copy.hash;
+    }
     await this.writeJson(path.join(backupRoot, 'backup-manifest.json'), {
       createdAt: new Date().toISOString(),
       sourceRoot: paths.sourceRoot,
       included,
+      hashes,
     });
 
     return backupRoot;
@@ -877,7 +948,8 @@ export class SqlitePortabilityService {
         entry.name === 'sqlite-migration-journal.json' ||
         entry.name === 'veritas.db' ||
         entry.name === 'veritas.db-shm' ||
-        entry.name === 'veritas.db-wal'
+        entry.name === 'veritas.db-wal' ||
+        entry.name === 'veritas.db-journal'
       ) {
         continue;
       }
@@ -1103,52 +1175,39 @@ export class SqlitePortabilityService {
     };
   }
 
-  private async readBackupManifest(backupPath: string): Promise<{ sourceRoot: string }> {
+  private async readBackupManifest(backupPath: string) {
     const manifestPath = path.join(backupPath, 'backup-manifest.json');
     if (!(await this.exists(manifestPath))) {
       throw new Error(`Pre-migration backup manifest not found: ${manifestPath}`);
     }
 
-    const manifest = JSON.parse(await fs.readFile(manifestPath, 'utf-8')) as {
-      sourceRoot?: unknown;
-    };
-    if (typeof manifest.sourceRoot !== 'string' || !manifest.sourceRoot.trim()) {
-      throw new Error(`Pre-migration backup manifest is missing sourceRoot: ${manifestPath}`);
-    }
-
-    return { sourceRoot: manifest.sourceRoot };
-  }
-
-  private async assertRestoreTargetIsClear(target: string): Promise<void> {
-    if (!(await this.exists(target))) {
-      return;
-    }
-
-    const entries = await fs.readdir(target);
-    if (entries.length > 0) {
-      throw new Error(
-        `Restore target is not empty: ${target}. Rerun with replaceExisting=true to overwrite.`
+    const parsed = z
+      .object({
+        sourceRoot: z.string().min(1),
+        included: z.array(z.string()),
+        hashes: z.record(z.string(), z.string().regex(/^[0-9a-f]{64}$/)).optional(),
+      })
+      .safeParse(JSON.parse(await fs.readFile(manifestPath, 'utf-8')));
+    if (!parsed.success || !parsed.data.sourceRoot.trim())
+      throw new Error('Invalid backup manifest source, inventory or hashes');
+    const { sourceRoot: root, included, hashes } = parsed.data;
+    const expectedEntries = included.map((source) => {
+      const relative = path.posix.relative(
+        root.replaceAll('\\', '/'),
+        source.replaceAll('\\', '/')
       );
-    }
-  }
-
-  private async countRecursiveFiles(root: string): Promise<number> {
-    if (!(await this.exists(root))) {
-      return 0;
-    }
-
-    const entries = await fs.readdir(root, { withFileTypes: true });
-    let count = 0;
-    for (const entry of entries) {
-      const fullPath = path.join(root, entry.name);
-      if (entry.isDirectory()) {
-        count += await this.countRecursiveFiles(fullPath);
-      } else if (entry.isFile()) {
-        count++;
-      }
-    }
-
-    return count;
+      if (relative !== 'tasks' && !/^\.veritas-kanban\/[^/]+$/.test(relative))
+        throw new Error('Unexpected backup manifest path');
+      return relative;
+    });
+    if (
+      new Set(expectedEntries).size !== expectedEntries.length ||
+      (hashes &&
+        (Object.keys(hashes).length !== expectedEntries.length ||
+          expectedEntries.some((entry) => !Object.hasOwn(hashes, entry))))
+    )
+      throw new Error('Duplicate or incomplete backup manifest inventory');
+    return { sourceRoot: root, expectedEntries, hashes };
   }
 
   private async canOpenSqlite(sqlitePath: string): Promise<boolean> {
@@ -1215,13 +1274,35 @@ export class SqlitePortabilityService {
         ? storagePath
         : path.join(sourceRoot, storagePath);
 
-      if (!(await this.exists(attachmentPath))) {
-        warnings.push({
-          entity,
-          source: attachmentPath,
-          message: `Attachment file not found for task ${task.id}: ${attachment.filename}`,
-        });
+      if (await this.exists(attachmentPath)) continue;
+
+      // Archiving moves the bytes but keeps the original attachment metadata for unarchiving.
+      if (
+        entity === 'tasks.archived' &&
+        attachmentPath ===
+          path.join(sourceRoot, 'tasks', 'attachments', task.id, attachment.filename)
+      ) {
+        const archiveRoot = path.join(sourceRoot, 'tasks', 'archive-attachments');
+        try {
+          const archivedPath = ensureWithinBase(
+            archiveRoot,
+            path.join(
+              archiveRoot,
+              validatePathSegment(task.id),
+              validatePathSegment(attachment.filename)
+            )
+          );
+          if ((await fs.stat(archivedPath)).isFile()) continue;
+        } catch {
+          // Invalid legacy metadata or a missing archive file gets the normal preflight warning.
+        }
       }
+
+      warnings.push({
+        entity,
+        source: attachmentPath,
+        message: `Attachment file not found for task ${task.id}: ${attachment.filename}`,
+      });
     }
   }
 
@@ -1244,6 +1325,8 @@ export class SqlitePortabilityService {
         }
         tasks.push(task);
       } catch (error) {
+        if (error instanceof InvalidReviewCommentsError)
+          throw new Error(`Invalid reviewComments in ${fullPath}`, { cause: error });
         warnings.push({
           entity,
           source: fullPath,
@@ -1263,13 +1346,10 @@ export class SqlitePortabilityService {
       return null;
     }
 
-    const reviewSection = markdown.indexOf('## Review Comments');
-    const description = reviewSection === -1 ? markdown : markdown.slice(0, reviewSection);
-
     return {
       id,
       title: typeof data.title === 'string' && data.title.trim() ? data.title : 'Untitled',
-      description: description.trim(),
+      ...readTaskReviewMarkdown(markdown, data),
       type: typeof data.type === 'string' ? data.type : 'code',
       status: typeof data.status === 'string' ? (data.status as Task['status']) : 'todo',
       priority: typeof data.priority === 'string' ? (data.priority as Task['priority']) : 'medium',
@@ -1283,7 +1363,6 @@ export class SqlitePortabilityService {
       github: data.github,
       attempt: data.attempt,
       attempts: data.attempts,
-      reviewComments: data.reviewComments ?? [],
       reviewScores: data.reviewScores,
       review: data.review,
       subtasks: data.subtasks,
@@ -2034,7 +2113,7 @@ export class SqlitePortabilityService {
         await fs.mkdir(dir, { recursive: true });
         await fs.writeFile(
           path.join(dir, `${task.id}-${this.slugify(task.title)}.md`),
-          this.taskToMarkdown(task)
+          writeTaskMarkdown(task)
         );
       } catch (error) {
         warnings.push({
@@ -2115,28 +2194,6 @@ export class SqlitePortabilityService {
         callback(line, lineNumber);
       }
     }
-  }
-
-  private taskToMarkdown(task: Task): string {
-    const { description, ...frontmatter } = task;
-    return matter.stringify(
-      description || '',
-      this.removeUndefined(frontmatter) as Record<string, unknown>
-    );
-  }
-
-  private removeUndefined(value: unknown): unknown {
-    if (Array.isArray(value)) {
-      return value.map((item) => this.removeUndefined(item));
-    }
-    if (value && typeof value === 'object') {
-      return Object.fromEntries(
-        Object.entries(value)
-          .filter(([, entryValue]) => entryValue !== undefined)
-          .map(([key, entryValue]) => [key, this.removeUndefined(entryValue)])
-      );
-    }
-    return value;
   }
 
   private renderToSearchText(render: WorkProductRender): string {

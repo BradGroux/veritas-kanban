@@ -140,6 +140,15 @@ describe('Tasks Routes (actual module)', () => {
   });
 
   describe('GET /api/tasks', () => {
+    it.each(['status', 'priority', 'type', 'agent', 'fields'])(
+      'rejects repeated %s before reading task data',
+      async (field) => {
+        const result = await request(app).get(`/api/tasks?${field}=a&${field}=b`);
+        expect(result.status).toBe(400);
+        expect(mockTaskService.listTasks).not.toHaveBeenCalled();
+      }
+    );
+
     it('returns bounded card records and searches the full description beyond the preview', async () => {
       const tasks = Array.from({ length: 201 }, (_, index) => ({
         id: `task_${index}`,

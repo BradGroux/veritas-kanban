@@ -7,7 +7,7 @@ import { Task } from '../utils/types.js';
 // Tool input schemas
 const ListTasksSchema = z.object({
   status: z.string().min(1).max(50).optional(),
-  type: z.enum(['code', 'research', 'content', 'automation']).optional(),
+  type: z.string().min(1).optional(),
   project: z.string().optional(),
   sprint: z.string().optional(),
 });
@@ -15,7 +15,7 @@ const ListTasksSchema = z.object({
 const CreateTaskSchema = z.object({
   title: z.string().min(1),
   description: z.string().optional(),
-  type: z.enum(['code', 'research', 'content', 'automation']).default('code'),
+  type: z.string().min(1).default('code'),
   priority: z.enum(TASK_PRIORITIES).default('medium'),
   project: z.string().optional(),
   sprint: z.string().optional(),
@@ -27,7 +27,7 @@ const UpdateTaskSchema = z.object({
   title: z.string().optional(),
   description: z.string().optional(),
   status: z.string().min(1).max(50).optional(),
-  type: z.enum(['code', 'research', 'content', 'automation']).optional(),
+  type: z.string().min(1).optional(),
   priority: z.enum(TASK_PRIORITIES).optional(),
   project: z.string().optional(),
   sprint: z.string().optional(),
@@ -63,7 +63,7 @@ export const taskTools = [
         },
         type: {
           type: 'string',
-          enum: ['code', 'research', 'content', 'automation'],
+          minLength: 1,
           description: 'Filter by task type',
         },
         project: {
@@ -107,7 +107,7 @@ export const taskTools = [
         },
         type: {
           type: 'string',
-          enum: ['code', 'research', 'content', 'automation'],
+          minLength: 1,
           description: 'Task type (default: code)',
         },
         priority: {
@@ -156,7 +156,7 @@ export const taskTools = [
         },
         type: {
           type: 'string',
-          enum: ['code', 'research', 'content', 'automation'],
+          minLength: 1,
           description: 'New type',
         },
         priority: {

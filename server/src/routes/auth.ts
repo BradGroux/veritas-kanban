@@ -1,4 +1,4 @@
-import { Router, Request, Response, type IRouter } from 'express';
+import { Router, Request, Response, type NextFunction, type IRouter } from 'express';
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import crypto from 'crypto';
@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { asyncHandler } from '../middleware/async-handler.js';
 import {
   getSecurityConfig,
+  initializeOwnerSecurity,
   getJwtSecret,
   getValidJwtSecrets,
   getSessionVersion,
@@ -24,6 +25,7 @@ import {
   type AuthenticatedRequest,
   type AuthPermission,
 } from '../middleware/auth.js';
+import { isDirectLocalOwnerRequest } from '../utils/direct-loopback.js';
 import { ValidationError } from '../middleware/error-handler.js';
 import { authStatusRateLimit } from '../middleware/rate-limit.js';
 import { auditLog } from '../services/audit-service.js';
@@ -176,6 +178,27 @@ function timingSafeStringEqual(left: string, right: string): boolean {
   );
 }
 
+function canInitializeOwner(req: Request): boolean {
+  if (isDirectLocalOwnerRequest(req)) return true;
+  const adminKey = process.env.VERITAS_ADMIN_KEY;
+  const bearer = req.get('authorization');
+  const provided = bearer?.startsWith('Bearer ') ? bearer.slice(7) : req.get('x-api-key');
+  return Boolean(adminKey && provided && timingSafeStringEqual(provided, adminKey));
+}
+
+function requireLocalPasswordTransport(req: Request, res: Response, next: NextFunction): void {
+  if (isDirectLocalOwnerRequest(req)) {
+    next();
+    return;
+  }
+  res
+    .status(403)
+    .json({
+      code: 'LOCAL_PASSWORD_REQUIRED',
+      error: 'Password sessions require a direct local connection.',
+    });
+}
+
 function authRoleForWorkspaceRole(role: WorkspaceRole): 'admin' | 'agent' | 'read-only' {
   if (role === 'owner' || role === 'admin') return 'admin';
   if (role === 'agent') return 'agent';
@@ -255,24 +278,26 @@ router.get(
       if (verified.valid && verified.payload) {
         const payload = verified.payload;
         authenticated =
-          payload.sessionKind !== 'openai-oidc' ||
-          (typeof payload.userId === 'string' &&
-            typeof payload.workspaceId === 'string' &&
-            getIdentityService().resolveFederatedSession(payload.userId, payload.workspaceId) !==
-              null);
+          payload.sessionKind !== 'openai-oidc'
+            ? isDirectLocalOwnerRequest(req)
+            : typeof payload.userId === 'string' &&
+              typeof payload.workspaceId === 'string' &&
+              getIdentityService().resolveFederatedSession(payload.userId, payload.workspaceId) !==
+                null;
         if (authenticated && verified.payload.exp) {
           sessionExpiry = new Date(verified.payload.exp * 1000).toISOString();
         }
       }
     }
 
+    const operator = canInitializeOwner(req);
     res.json({
-      needsSetup,
+      needsSetup: needsSetup && operator,
       authenticated,
       sessionExpiry,
-      authEnabled: config.authEnabled !== false,
+      authEnabled: operator || authenticated ? config.authEnabled !== false : true,
       openaiSignInEnabled: isOpenAiOidcConfigured(),
-      ...(needsSetup ? { setupContext: getDesktopSetupContext() } : {}),
+      ...(needsSetup && operator ? { setupContext: getDesktopSetupContext() } : {}),
     });
   })
 );
@@ -551,6 +576,15 @@ router.post(
 router.post(
   '/setup',
   asyncHandler(async (req: Request, res: Response) => {
+    if (!canInitializeOwner(req)) {
+      res.status(403).json({
+        error:
+          'Initialize the owner on the server locally or authenticate with the installation administrator key.',
+        code: 'SETUP_OPERATOR_REQUIRED',
+      });
+      return;
+    }
+
     const config = getSecurityConfig();
 
     // Only allow setup if no password exists
@@ -587,27 +621,26 @@ router.post(
     const recoveryKey = generateRecoveryKey();
     const recoveryKeyHash = await hashRecoveryKey(recoveryKey);
 
-    // Build config to save — only persist jwtSecret to file if env var is NOT set
-    const updatedConfig: SecurityConfig = {
-      ...config,
-      passwordHash,
-      recoveryKeyHash,
-      authEnabled: true,
-      sessionVersion: getSessionVersion(config),
-      setupCompletedAt: new Date().toISOString(),
-    };
-
-    // If no env var, generate and persist a JWT secret to the config file
-    if (!process.env.VERITAS_JWT_SECRET) {
-      updatedConfig.jwtSecret = crypto.randomBytes(64).toString('hex');
-    }
-
-    // Save config
-    saveSecurityConfig(updatedConfig);
-
     let identity: unknown;
-    if (process.env.VERITAS_STORAGE === 'sqlite') {
-      identity = getIdentityService().ensureOwnerSetup();
+    const initialized = initializeOwnerSecurity((current) => {
+      if (process.env.VERITAS_STORAGE === 'sqlite') {
+        identity = getIdentityService().ensureOwnerSetup();
+      }
+      return {
+        ...current,
+        passwordHash,
+        recoveryKeyHash,
+        authEnabled: true,
+        sessionVersion: getSessionVersion(current),
+        setupCompletedAt: new Date().toISOString(),
+        ...(!process.env.VERITAS_JWT_SECRET && {
+          jwtSecret: crypto.randomBytes(64).toString('hex'),
+        }),
+      };
+    });
+    if (!initialized) {
+      res.status(400).json({ error: 'Password already configured', code: 'ALREADY_SETUP' });
+      return;
     }
 
     // Return recovery key (only time it's shown in plaintext)
@@ -692,6 +725,7 @@ router.post(
  */
 router.post(
   '/login',
+  requireLocalPasswordTransport,
   asyncHandler(async (req: Request, res: Response) => {
     const ip = req.ip || req.socket.remoteAddress || 'unknown';
 
@@ -819,6 +853,7 @@ router.post(
  */
 router.post(
   '/recover',
+  requireLocalPasswordTransport,
   asyncHandler(async (req: Request, res: Response) => {
     const config = getSecurityConfig();
 
@@ -904,6 +939,7 @@ router.post(
  */
 router.post(
   '/change-password',
+  requireLocalPasswordTransport,
   asyncHandler(async (req: Request, res: Response) => {
     const config = getSecurityConfig();
 

@@ -60,6 +60,16 @@ describe('Task MCP Tools', () => {
       ]);
     });
 
+    it.each(['list_tasks', 'create_task', 'update_task'])(
+      'advertises workspace task types for %s',
+      (name) => {
+        const tool = taskTools.find((entry) => entry.name === name);
+        const type = tool?.inputSchema.properties.type;
+        expect(type).toMatchObject({ type: 'string', minLength: 1 });
+        expect(type).not.toHaveProperty('enum');
+      }
+    );
+
     it('should require title for create_task', () => {
       const tool = taskTools.find((t) => t.name === 'create_task');
       expect(tool?.inputSchema.required).toContain('title');

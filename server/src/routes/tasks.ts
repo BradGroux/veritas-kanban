@@ -386,6 +386,19 @@ const appendProgressSchema = z.object({
 
 // === Core CRUD Routes ===
 
+const taskListQuerySchema = z.object({
+  status: z.string().optional(),
+  priority: z.string().optional(),
+  type: z.string().optional(),
+  project: z.string().optional(),
+  agent: z.string().optional(),
+  search: z.string().optional(),
+  page: z.string().optional(),
+  limit: z.string().optional(),
+  view: z.string().optional(),
+  fields: z.string().optional(),
+});
+
 /**
  * @openapi
  * /api/tasks:
@@ -452,6 +465,9 @@ const appendProgressSchema = z.object({
 router.get(
   '/',
   asyncHandler(async (req, res) => {
+    const parsed = taskListQuerySchema.safeParse(req.query);
+    if (!parsed.success) throw new ValidationError('Invalid task list query', parsed.error.issues);
+    const query = parsed.data;
     let tasks = await taskService.listTasks();
     for (const task of tasks) {
       if (task.lastBoardMove) void reconcileBoardMoveAudit(task);
@@ -459,10 +475,10 @@ router.get(
     attachTaskIdentityDiagnostics(res, await getRouteTaskIdentityDiagnostics());
 
     // --- Filtering ---
-    const statusFilter = req.query.status as string | undefined;
-    const priorityFilter = req.query.priority as string | undefined;
-    const typeFilter = req.query.type as string | undefined;
-    const projectFilter = req.query.project as string | undefined;
+    const statusFilter = query.status;
+    const priorityFilter = query.priority;
+    const typeFilter = query.type;
+    const projectFilter = query.project;
 
     if (statusFilter) {
       const statuses = statusFilter.split(',').map((s) => s.trim());
@@ -479,12 +495,12 @@ router.get(
     if (projectFilter) {
       tasks = tasks.filter((t) => t.project === projectFilter);
     }
-    const agentFilter = (req.query.agent as string | undefined)?.trim().slice(0, 100);
+    const agentFilter = query.agent?.trim().slice(0, 100);
     if (agentFilter) {
       tasks = tasks.filter((t) => t.agent === agentFilter);
     }
 
-    const search = typeof req.query.search === 'string' ? req.query.search.toLowerCase() : '';
+    const search = query.search?.toLowerCase();
     if (search)
       tasks = tasks.filter(
         (task) =>
@@ -505,8 +521,8 @@ router.get(
     // --- Pagination ---
     // Only paginate when the caller explicitly requests it (page or limit present).
     // This preserves backward compatibility for existing clients that expect a flat array.
-    const pageParam = req.query.page as string | undefined;
-    const limitParam = req.query.limit as string | undefined;
+    const pageParam = query.page;
+    const limitParam = query.limit;
     const paginate = pageParam !== undefined || limitParam !== undefined;
 
     let page = 1;
@@ -520,8 +536,8 @@ router.get(
     }
 
     // --- Field selection / summary view ---
-    const viewParam = req.query.view as string | undefined;
-    const fieldsParam = req.query.fields as string | undefined;
+    const viewParam = query.view;
+    const fieldsParam = query.fields;
 
     let result: unknown[];
 

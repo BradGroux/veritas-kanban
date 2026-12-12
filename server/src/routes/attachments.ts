@@ -1,7 +1,7 @@
 import { Router, Request, Response } from 'express';
 import type { Router as RouterType } from 'express';
 import multer from 'multer';
-import { basename } from 'node:path';
+import { basename, dirname } from 'node:path';
 import * as contentDisposition from 'content-disposition';
 import { getTaskService } from '../services/task-service.js';
 import { getAttachmentService } from '../services/attachment-service.js';
@@ -167,7 +167,7 @@ router.get(
       'Content-Disposition',
       contentDisposition.create(downloadName, { type: 'attachment' })
     );
-    res.sendFile(filepath);
+    res.sendFile(basename(filepath), { root: dirname(filepath) });
   })
 );
 

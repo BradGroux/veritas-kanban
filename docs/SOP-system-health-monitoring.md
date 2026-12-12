@@ -185,6 +185,6 @@ Thresholds (hardcoded in v4.0):
 ## Related Docs
 
 - [FEATURES.md — System Health Status Bar](./FEATURES.md#global-system-health-status-bar)
-- [API-REFERENCE.md — System Health](./API-REFERENCE.md#system-health-apisystemhealth)
+- [API-REFERENCE.md — System Health](./API-REFERENCE.md#system-health-apiv1systemhealth)
 - [SOP: Behavioral Drift Detection](./SOP-behavioral-drift-detection.md)
 - [SOP: Output Evaluation](./SOP-output-evaluation.md)

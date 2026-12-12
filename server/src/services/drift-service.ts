@@ -12,6 +12,8 @@ import type {
   DriftTrend,
 } from '@veritas-kanban/shared';
 import { fileExists, mkdir, readdir, readFile, rm, writeFile } from '../storage/fs-helpers.js';
+import { DriftAlertIdSchema } from '../schemas/drift-schemas.js';
+import { ensureWithinBase, validatePathSegment } from '../utils/sanitize.js';
 import { getDriftAlertsDir, getDriftBaselinesDir } from '../utils/paths.js';
 import { getTelemetryService } from './telemetry-service.js';
 import { createLogger } from '../lib/logger.js';
@@ -115,6 +117,7 @@ export class DriftService {
   }
 
   async acknowledgeAlert(id: string): Promise<DriftAlert | null> {
+    DriftAlertIdSchema.parse(id);
     if (this.repository) {
       const alert = await this.repository.getAlert(id);
       if (!alert) return null;
@@ -124,7 +127,7 @@ export class DriftService {
       return updated;
     }
 
-    const filePath = path.join(this.alertsDir, `${id}.json`);
+    const filePath = this.alertFilePath(id);
     if (!(await fileExists(filePath))) {
       return null;
     }
@@ -418,6 +421,11 @@ export class DriftService {
     return null;
   }
 
+  private alertFilePath(id: string): string {
+    const filename = `${validatePathSegment(id)}.json`;
+    return ensureWithinBase(this.alertsDir, path.join(this.alertsDir, filename));
+  }
+
   private async saveAlert(alert: DriftAlert): Promise<void> {
     if (this.repository) {
       await this.repository.saveAlert(alert);
@@ -425,7 +433,7 @@ export class DriftService {
     }
 
     await mkdir(this.alertsDir, { recursive: true });
-    await this.writeJson(path.join(this.alertsDir, `${alert.id}.json`), alert);
+    await this.writeJson(this.alertFilePath(alert.id), alert);
   }
 
   private async saveBaseline(baseline: DriftBaseline): Promise<void> {

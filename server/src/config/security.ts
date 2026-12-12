@@ -1,4 +1,5 @@
 import {
+  copyFileExclusiveSync,
   existsSync,
   readFileSync,
   writeFileSync,
@@ -7,6 +8,7 @@ import {
 } from '../storage/fs-helpers.js';
 import path from 'path';
 import crypto from 'crypto';
+import { DatabaseSync } from 'node:sqlite';
 import { createLogger } from '../lib/logger.js';
 import { getLegacyRuntimeDirs, getRuntimeDir } from '../utils/paths.js';
 const log = createLogger('security');
@@ -30,8 +32,7 @@ function migrateSecurityConfig(): void {
         mkdirSync(RUNTIME_DIR, { recursive: true });
       }
 
-      const data = readFileSync(legacySecurityConfigPath, 'utf-8');
-      writeFileSync(SECURITY_CONFIG_PATH, data, 'utf-8');
+      copyFileExclusiveSync(legacySecurityConfigPath, SECURITY_CONFIG_PATH);
       log.info(
         {
           from: legacySecurityConfigPath,
@@ -40,6 +41,8 @@ function migrateSecurityConfig(): void {
         'Migrated security.json to the runtime data directory'
       );
     } catch (err) {
+      if ((err as NodeJS.ErrnoException).code === 'EEXIST') continue;
+      migrationChecked = false;
       log.warn({ err }, 'Failed to migrate security.json from legacy path');
     }
   }
@@ -100,7 +103,8 @@ export function getSecurityConfig(): SecurityConfig {
   // Use cache in production, refresh in dev
   if (
     cachedConfig &&
-    (process.env.NODE_ENV === 'production' || now - lastLoadTime < CACHE_TTL_MS)
+    ((process.env.NODE_ENV === 'production' && cachedConfig.passwordHash) ||
+      now - lastLoadTime < CACHE_TTL_MS)
   ) {
     return cachedConfig;
   }
@@ -122,6 +126,40 @@ export function getSecurityConfig(): SecurityConfig {
   };
   lastLoadTime = now;
   return cachedConfig;
+}
+
+/** Commit initial owner credentials once, including across servers sharing the security file. */
+export function initializeOwnerSecurity(
+  configure: (current: SecurityConfig) => SecurityConfig
+): boolean {
+  mkdirSync(RUNTIME_DIR, { recursive: true });
+  // The database only arbitrates concurrent first-run writers. The OS releases its
+  // lock if a worker exits before the atomic security.json replacement completes.
+  const lock = new DatabaseSync(path.join(RUNTIME_DIR, 'owner-setup-lock.sqlite'), {
+    timeout: 5000,
+  });
+  try {
+    lock.exec('BEGIN IMMEDIATE');
+    migrateSecurityConfig();
+    let current: SecurityConfig = { authEnabled: false };
+    try {
+      current = JSON.parse(readFileSync(SECURITY_CONFIG_PATH, 'utf8'));
+      if (!current || typeof current !== 'object' || Array.isArray(current)) {
+        throw new Error('Invalid installation security configuration');
+      }
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT' || !migrationChecked) throw error;
+    }
+    if (current.passwordHash || current.setupCompletedAt) {
+      cachedConfig = current;
+      lastLoadTime = Date.now();
+      return false;
+    }
+    saveSecurityConfig(configure(current));
+    return true;
+  } finally {
+    lock.close();
+  }
 }
 
 /** Default grace period for old secrets after rotation (7 days) */

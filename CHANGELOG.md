@@ -7,6 +7,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [6.3.1]
+
+This maintenance update improves workspace recovery, review history and attachment storage. See the [full 6.3.1 release notes](docs/releases/v6.3.1.md) for upgrade and rollback instructions.
+
+### Fixed
+
+- Updated DOMPurify to 3.5.1 to address two advisories affecting web content sanitization.
+- Updated glob to 14.0.6 and unzipper to 0.12.5 across spreadsheet handling and desktop packaging.
+- Migration restore verifies backup contents before replacing files, preserves the original backup and displaced data, and supports retry after interruption. The migration journal records success after installed contents pass verification (#1796).
+- File-backed tasks preserve review comments across edits, restarts and SQLite migration. Earlier Markdown records use a compatible reader, with ambiguous text retained for inspection. [Francois Altwies reported the original parser gap](https://github.com/BradGroux/veritas-kanban/pull/271) (#1794).
+- Task review and comment writes use the same per-task queue. Conflicting edits from another writer still require review (#1783).
+- The task list returns a validation error for repeated scalar filters, MCP task tools accept workspace-defined types, and health reports the server version from any launch directory (#1778, #1779, #1789).
+- Settings template export and reimport preserve subtask acceptance criteria. Board search text has higher contrast in light and dark themes (#1790, #1799).
+
+### Packaging and operations
+
+- Attachment downloads work when the configured data root has a hidden directory in its path. Active and archived attachments follow the configured data root. Migration preflight recognizes physically archived attachments.
+- Production Compose and the deployment guide cover stopped-writer volume backup and restore. Load checks verify per-client WebSocket delivery and isolate mixed-load fixtures (#1800, #1801).
+- Updated glob and minimatch, refreshed MCP and networking dependencies, and updated both desktop archive consumers to tar 8 while preserving native addon builds.
+
+### Security
+
+- Restricted installation setup to authorized operators, tightened local-only access behind proxies, and validated Drift alert identifiers before storage access.
+
 ## [6.3.0] - 2026-10-25
 
 Veritas Kanban 6.3.0 completes the repository audit backlog and adds optional identity sign-in and gateway execution. Full behavior, activation and compatibility details are in [the release notes](docs/releases/v6.3.0.md).
@@ -2823,7 +2847,8 @@ Veritas Kanban is an AI-native project management board built for developers and
 
 _Built by [Digital Meld](https://digitalmeld.io) — AI-driven enterprise automation._
 
-[unreleased]: https://github.com/BradGroux/veritas-kanban/compare/v6.1.6...HEAD
+[unreleased]: https://github.com/BradGroux/veritas-kanban/compare/v6.3.1...HEAD
+[6.3.1]: https://github.com/BradGroux/veritas-kanban/compare/v6.3.0...v6.3.1
 [6.1.6]: https://github.com/BradGroux/veritas-kanban/compare/v6.1.5...v6.1.6
 [6.1.5]: https://github.com/BradGroux/veritas-kanban/compare/v6.1.4...v6.1.5
 [6.1.4]: https://github.com/BradGroux/veritas-kanban/compare/v6.1.3...v6.1.4

@@ -1,6 +1,6 @@
 import { createElement, useEffect, useCallback, useRef, useSyncExternalStore } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { isRevisionConflict, useUpdateTask } from './useTasks';
+import { isRevisionConflict, saveTaskDraft } from './useTasks';
 import { useToast } from '@/hooks/useToast';
 import { useFeatureSetting } from '@/hooks/useFeatureSettings';
 import { getTaskSaveWrites } from '@/lib/task-save-writes';
@@ -15,7 +15,6 @@ import type { Task } from '@veritas-kanban/shared';
 export function useDebouncedSave(task: Task | null, open = true) {
   const queryClient = useQueryClient();
   const writer = getTaskSaveWrites(queryClient);
-  const updateTask = useUpdateTask();
   const { toast } = useToast();
   const autoSaveDelayMs = useFeatureSetting('tasks', 'autoSaveDelayMs');
   const taskId = task?.id;
@@ -24,9 +23,7 @@ export function useDebouncedSave(task: Task | null, open = true) {
   taskRef.current = task;
   delayRef.current = autoSaveDelayMs;
   const conflict = useTaskConflict(taskId);
-  const mutateRef = useRef(updateTask.mutateAsync);
   const toastRef = useRef(toast);
-  mutateRef.current = updateTask.mutateAsync;
   toastRef.current = toast;
   const getSnapshot = useCallback(() => writer.getSnapshot(taskId), [writer, taskId]);
   const snapshot = useSyncExternalStore(writer.subscribe, getSnapshot, getSnapshot);
@@ -39,11 +36,7 @@ export function useDebouncedSave(task: Task | null, open = true) {
       attachedTask,
       {
         save: async (targetId, input) => {
-          const saved = await mutateRef.current({
-            id: targetId,
-            input,
-            isCurrent: writer.isActive,
-          });
+          const saved = await saveTaskDraft(queryClient, targetId, input, writer.isActive);
           if (!writer.isActive()) return saved;
           // Reuse useUpdateTask's cache merge, including concurrent timer state.
           return queryClient.getQueryData<Task>(['tasks', targetId]) ?? saved;

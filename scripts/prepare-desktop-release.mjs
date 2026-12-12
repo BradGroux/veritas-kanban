@@ -88,6 +88,7 @@ async function copyWorkspaceForDeploy(tempRoot) {
   const entries = [
     'pnpm-lock.yaml',
     'pnpm-workspace.yaml',
+    'patches',
     'package.json',
     'scripts/prepare-husky.mjs',
     'server/package.json',
@@ -111,7 +112,16 @@ async function deployServerRuntime() {
     await copyWorkspaceForDeploy(deployRoot);
     run(
       'pnpm',
-      ['--filter', '@veritas-kanban/server', 'deploy', '--legacy', '--prod', serverStage],
+      // The server-only runtime omits desktop build tools, including the patched tar dependency.
+      [
+        '--config.allow-unused-patches=true',
+        '--filter',
+        '@veritas-kanban/server',
+        'deploy',
+        '--legacy',
+        '--prod',
+        serverStage,
+      ],
       { cwd: deployRoot }
     );
   } finally {

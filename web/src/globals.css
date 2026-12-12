@@ -1354,3 +1354,8 @@ html[data-client='desktop'] .desktop-board-with-right-rail {
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
 }
+
+.task-search-input::placeholder {
+  color: light-dark(#59636d, #b3b3b3);
+  opacity: 1;
+}

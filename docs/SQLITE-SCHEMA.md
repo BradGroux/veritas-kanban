@@ -1223,27 +1223,15 @@ bounded historical results without traversing workflow-run directories.
 
 ## Migration Numbering
 
-Migrations live under the future SQLite package as paired SQL files:
+Register each new migration in [SQLITE_BASE_MIGRATIONS](../server/src/storage/sqlite/migrations.ts). Append the next consecutive version and a unique numbered name. The following example shows the registry shape with a disposable example table.
 
-```text
-server/src/storage/sqlite/migrations/
-  0001_initial_schema.up.sql
-  0001_initial_schema.down.sql
-  0002_seed_local_workspace.up.sql
-  0002_seed_local_workspace.down.sql
+```ts
+{ version: 37, name: '0037_example_records', up: 'CREATE TABLE example_records (id TEXT PRIMARY KEY);' }
 ```
 
-Rules:
+Keep shipped SQL immutable. The [database bootstrap](../server/src/storage/sqlite/database.ts) checks stored checksums and applies each pending SQL body and its migration record in a transaction. Runtime filesystem posture and governed policy select the journal mode before normal operation. Leave that decision to the database owner.
 
-1. Use four-digit, monotonic numbers.
-2. Never edit a migration after it has shipped in a tagged release.
-3. Each migration has an `up` and `down` file unless it is explicitly marked
-   irreversible in code and release notes.
-4. Store the normalized SQL checksum in `schema_migrations`.
-5. Apply migrations inside a transaction where SQLite allows it.
-6. Migration code must set `PRAGMA foreign_keys=ON`,
-   `PRAGMA journal_mode=WAL`, and `PRAGMA busy_timeout=5000` for app
-   connections.
+Before an upgrade, retain a complete stopped-writer backup. Start and stop the new build against a disposable copy, inspect `schema_migrations` and `PRAGMA user_version`, restart and verify the new version occurs exactly once with the same checksum. Check integrity and representative application records. Rehearse rollback with the matching pre-upgrade backup and binary in a new location.
 
 ## Rollback Policy
 
@@ -1258,9 +1246,7 @@ Rollback is safety-first because v5 upgrades existing file-backed projects.
    write a migration journal/report, and leave the app on file storage.
 4. If a shipped schema migration fails after v5 adoption, stop startup before
    mutating data further and show the failed migration version.
-5. `down` migrations may be used during development and pre-GA testing. For GA
-   user rollback, prefer restoring the pre-upgrade backup over destructive
-   in-place downgrades.
+5. Restore the matching pre-upgrade backup for a downgrade. The migration registry contains forward SQL.
 6. Any migration that changes sensitive fields must prove redaction behavior in
    the migration report.
 

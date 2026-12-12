@@ -658,12 +658,12 @@ describe('Auth Middleware', () => {
       expect(req.auth?.isLocalhost).toBe(true);
     });
 
-    it('should check X-Forwarded-For header for localhost detection', () => {
+    it('uses credentials for an ordinary proxied connection', () => {
       process.env.VERITAS_AUTH_LOCALHOST_BYPASS = 'true';
       process.env.VERITAS_ADMIN_KEY = 'test-key'; // Ensure there's an API key for non-localhost fallback
       const req = mockRequest({
         headers: {
-          'x-forwarded-for': '127.0.0.1, 10.0.0.1',
+          'x-forwarded-for': '192.0.2.19',
           'x-api-key': 'test-key', // Provide API key as fallback
         },
         socket: { remoteAddress: '10.0.0.1' } as any,
@@ -674,8 +674,8 @@ describe('Auth Middleware', () => {
 
       authenticate(req, res, next);
       expect(next).toHaveBeenCalled();
-      // The current implementation may not check X-Forwarded-For for localhost
-      // If it's truly from 10.0.0.1, it should authenticate via API key instead
+      expect(req.auth?.isLocalhost).toBe(false);
+      expect(req.auth?.authMethod).toBe('api-key');
       expect(req.auth?.role).toBe('admin');
     });
 
@@ -1217,7 +1217,7 @@ describe('Auth Middleware', () => {
     it('should allow localhost bypass for WebSocket with read-only role by default', () => {
       process.env.VERITAS_AUTH_LOCALHOST_BYPASS = 'true';
       const req = {
-        headers: {},
+        headers: { host: 'localhost:3001' },
         url: '/ws',
         socket: { remoteAddress: '127.0.0.1' },
       } as unknown as IncomingMessage;
@@ -1234,7 +1234,7 @@ describe('Auth Middleware', () => {
       process.env.VERITAS_AUTH_LOCALHOST_BYPASS = 'true';
       process.env.VERITAS_AUTH_LOCALHOST_ROLE = 'admin';
       const req = {
-        headers: {},
+        headers: { host: 'localhost:3001' },
         url: '/ws',
         socket: { remoteAddress: '127.0.0.1' },
       } as unknown as IncomingMessage;
@@ -1242,6 +1242,45 @@ describe('Auth Middleware', () => {
       const result = authenticateWebSocket(req);
       expect(result.authenticated).toBe(true);
       expect(result.role).toBe('admin');
+    });
+
+    it('requires explicit HTTP and WebSocket credentials on a configured proxy deployment', () => {
+      process.env.TRUST_PROXY = '1';
+      process.env.VERITAS_AUTH_LOCALHOST_BYPASS = 'true';
+      process.env.VERITAS_ADMIN_KEY = 'test-key';
+      const req = mockRequest() as AuthenticatedRequest;
+      const denied = mockResponse();
+      authenticate(req, denied, mockNext());
+      expect(denied.status).toHaveBeenCalledWith(401);
+      expect(authenticateWebSocket(req).authenticated).toBe(false);
+
+      req.headers['x-api-key'] = 'test-key';
+      const next = mockNext();
+      authenticate(req, mockResponse(), next);
+      expect(next).toHaveBeenCalled();
+      expect(req.auth).toMatchObject({ authMethod: 'api-key', isLocalhost: false });
+      expect(authenticateWebSocket(req)).toMatchObject({
+        authMethod: 'api-key',
+        isLocalhost: false,
+      });
+    });
+
+    it('requires a credential for a WebSocket connection through an ordinary reverse proxy', () => {
+      process.env.VERITAS_AUTH_LOCALHOST_BYPASS = 'true';
+      process.env.VERITAS_ADMIN_KEY = 'test-key';
+      const headers = { host: 'board.example', 'x-forwarded-proto': 'https' };
+      const input = {
+        headers,
+        url: '/ws',
+        socket: { remoteAddress: '127.0.0.1' },
+      } as unknown as IncomingMessage;
+      expect(authenticateWebSocket(input).authenticated).toBe(false);
+      input.headers['x-api-key'] = 'test-key';
+      expect(authenticateWebSocket(input)).toMatchObject({
+        authenticated: true,
+        isLocalhost: false,
+        authMethod: 'api-key',
+      });
     });
 
     it('should reject unauthenticated WebSocket when auth required', () => {

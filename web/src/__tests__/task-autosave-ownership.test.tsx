@@ -180,6 +180,13 @@ describe('task-owned session autosave', () => {
       await tick(500);
       view.rerender(<Editor task={beta} />);
       edit('Title', 'Beta pending');
+      const activeWrites = client
+        .getMutationCache()
+        .getAll()
+        .filter((write) => write.state.status === 'pending');
+      expect(activeWrites.map((write) => write.options.scope?.id)).toEqual([
+        'task-edit:' + alpha.id,
+      ]);
       await act(async () => {
         if (outcome === 'success') first.resolve({ ...alpha, title: 'Alpha pending', revision: 2 });
         else if (outcome === 'conflict')

@@ -4,6 +4,8 @@ This checklist records the [published stable 6.3.0 release](https://github.com/B
 
 Documentation freshness: 2026-10-25. See [the current evidence packet](V6-RC-EVIDENCE-PACKET.md).
 
+After each publication, compare the maintained release notes, compatibility policy, upgrade guide, visual tour and README with the live stable tag, exact notes, seven asset identities, build commit and final evidence packet. Update current status statements while retaining dated checkpoints.
+
 ## 6.3.0 Candidate Gate
 
 - [x] Complete and verify all 30 original audit remediation children and both optional integrations; retain necessity and overlap dispositions in #1657.
@@ -212,7 +214,7 @@ pnpm validate:release -- --version 6.3.0 --skip-build-output --source-only
 The packaging command includes the workspace build. Source preflight is not release
 acceptance. After reviewing and committing the exact captured bytes, run the existing
 media-publication verifier, then full release validation with the native report, exact app
-and media publication manifest. See [desktop release verification](DESKTOP-RELEASE.md#native-gate-before-macos-upload).
+and media publication manifest. See [desktop release verification](DESKTOP-RELEASE.md#local-signed-capture-and-retention).
 
 Mount and inspect the unsigned DMG and ZIP, exercise the native single-instance, reopen,
 close and quit lifecycle using an isolated profile, and record the supported-runtime checks

@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import fs from 'fs/promises';
 import path from 'path';
 import os from 'os';
@@ -23,6 +23,27 @@ describe('AttachmentService', () => {
       attachmentsDir,
       archiveAttachmentsDir: archiveDir,
     });
+  });
+
+  it('stores active and archived attachments under the configured data root', async () => {
+    vi.stubEnv('DATA_DIR', testRoot);
+    try {
+      const defaults = new AttachmentService();
+      const dir = path.join(testRoot, 'tasks', 'attachments', testTaskId);
+      await fs.mkdir(dir, { recursive: true });
+      await fs.writeFile(path.join(dir, 'fixture.txt'), 'retained');
+      await defaults.archiveAttachments(testTaskId);
+      expect(
+        await fs.readFile(
+          path.join(testRoot, 'tasks', 'archive-attachments', testTaskId, 'fixture.txt'),
+          'utf8'
+        )
+      ).toBe('retained');
+      await defaults.restoreAttachments(testTaskId);
+      expect(await fs.readFile(path.join(dir, 'fixture.txt'), 'utf8')).toBe('retained');
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   afterEach(async () => {
