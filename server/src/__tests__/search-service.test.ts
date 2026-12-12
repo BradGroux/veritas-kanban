@@ -3,7 +3,13 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import type { AnyTelemetryEvent } from '@veritas-kanban/shared';
+import { SqliteDatabase } from '../storage/sqlite/database.js';
+import { SqliteTaskRepository } from '../storage/sqlite/task-repository.js';
+import { VeritasContextService } from '../services/veritas-context-service.js';
 import { SearchService } from '../services/search-service.js';
+
+const taskServiceMock = vi.hoisted(() => vi.fn());
+vi.mock('../services/task-service.js', () => ({ getTaskService: taskServiceMock }));
 
 const execFileMock = vi.hoisted(() => vi.fn());
 const telemetryEventsMock = vi.hoisted(() => vi.fn());
@@ -28,6 +34,8 @@ describe('SearchService', () => {
     await fs.mkdir(path.join(root, 'tasks', 'active'), { recursive: true });
     await fs.mkdir(path.join(root, 'tasks', 'archive'), { recursive: true });
     await fs.mkdir(path.join(root, 'docs'), { recursive: true });
+    process.env.VERITAS_STORAGE = 'file';
+    taskServiceMock.mockReset();
     process.env.VERITAS_SEARCH_ROOT = root;
     process.env.VERITAS_SEARCH_BACKEND = 'keyword';
     execFileMock.mockReset();
@@ -98,6 +106,212 @@ describe('SearchService', () => {
     expect(result.results.find((item) => item.collection === 'logs-diagnostics')?.snippet).toBe(
       'recovery failed token: [redacted]'
     );
+  });
+
+  it('keeps the full hyphenated task ID when a file slug follows it', async () => {
+    const id = 'task_20261212_73-Zmo';
+    await fs.writeFile(
+      path.join(root, 'tasks', 'active', id + '-orchid.md'),
+      `---\nid: ${id}\ntitle: Orchid\n---\n`
+    );
+    const result = await new SearchService().search({
+      query: 'Orchid',
+      collections: ['tasks-active'],
+    });
+    expect(result.results[0].metadata?.target).toMatchObject({ taskId: id });
+  });
+
+  it.each([
+    ['tasks-active', 'tasks-archive'],
+    ['tasks-archive', 'tasks-active'],
+  ] as const)(
+    'accepts URI-only %s hits and rejects conflicting or unrelated labels',
+    async (collection, other) => {
+      const id = 'task_20261212_73-Zmo';
+      const file = `qmd://${collection}/${id}-orchid.md`;
+      execFileMock.mockImplementation((_bin, _args, _opts, cb) =>
+        cb(
+          null,
+          JSON.stringify([
+            { file: `qmd://${other}/other.md` },
+            { file, collection: 'docs' },
+            { file, source: other },
+            { file, collection, source: other },
+            { file, path: 'docs/unrelated.md' },
+            { file: 'qmd://docs/doc.md', collection },
+            { file },
+          ]),
+          ''
+        )
+      );
+      const result = await new SearchService().search({
+        query: 'Orchid',
+        backend: 'qmd',
+        collections: [collection],
+      });
+      expect(result.results).toHaveLength(1);
+      expect(result.results[0]).toMatchObject({
+        collection,
+        path: file,
+        metadata: { target: { type: 'task', taskId: id } },
+      });
+      expect(result.results[0].metadata?.collection).toBeUndefined();
+    }
+  );
+
+  it('keeps actual docs when QMD also returns retired or conflicting task URIs', async () => {
+    process.env.VERITAS_STORAGE = 'sqlite';
+    const docs = 'qmd://docs/readme.md';
+    execFileMock.mockImplementation((_bin, _args, _opts, cb) =>
+      cb(
+        null,
+        JSON.stringify([
+          { file: 'qmd://tasks-active/stale.md' },
+          { file: 'qmd://tasks-archive/stale.md', collection: 'docs' },
+          { file: 'qmd://tasks-active/stale.md', path: 'docs/display.md' },
+          { file: docs, collection: 'tasks-archive' },
+          { file: 'qmd://unrelated/not-docs.md' },
+          { file: docs },
+        ]),
+        ''
+      )
+    );
+    const result = await new SearchService().search({
+      query: 'Orchid',
+      backend: 'qmd',
+      collections: ['docs'],
+    });
+    expect(result.results.map((r) => r.path)).toEqual([docs]);
+    expect(taskServiceMock).not.toHaveBeenCalled();
+  });
+
+  it('uses scoped SQLite task records and ignores stale markdown and QMD hits', async () => {
+    process.env.VERITAS_STORAGE = 'sqlite';
+    const db = new SqliteDatabase({ databasePath: ':memory:' });
+    const connection = db.open();
+    try {
+      const repo = new SqliteTaskRepository(db);
+      taskServiceMock.mockReturnValue({
+        listTasks: () => repo.findAll(),
+        listArchivedTasks: () => repo.listArchived(),
+      });
+      const id = 'task_20261212_73-Zmo';
+      const date = '2026-01-01T00:00:00.000Z';
+      for (const key of [id, 'task_archive', 'task_other', 'task_deleted']) {
+        await repo.create({
+          id: key,
+          title: 'Orchid',
+          description: 'Jasmine token=redact-me',
+          created: date,
+          updated: date,
+          type: 'task',
+          priority: 'low',
+          status: 'todo',
+        });
+      }
+      await repo.archive('task_archive');
+      connection.exec(`
+        INSERT INTO workspaces(id,slug,name) VALUES ('other','other','Other');
+        UPDATE tasks SET workspace_id='other' WHERE id='task_other';
+        UPDATE tasks SET deleted_at='2026-01-02' WHERE id='task_deleted';
+      `);
+      for (const state of ['active', 'archive'])
+        await fs.writeFile(path.join(root, 'tasks', state, 'task_old.md'), 'Orchid retired');
+      const service = new SearchService();
+      const access = { readLocalSqliteTasks: true };
+      const active = await service.search(
+        { query: 'Jasmine', collections: ['tasks-active'] },
+        access
+      );
+      expect(active.results).toHaveLength(1);
+      expect(active.results[0]).toMatchObject({
+        id,
+        title: 'Orchid',
+        metadata: { source: 'sqlite', target: { type: 'task', taskId: id } },
+        snippet: 'Jasmine token: [redacted]',
+      });
+      const both = await service.search(
+        { query: 'Orchid', collections: ['tasks-active', 'tasks-archive'] },
+        access
+      );
+      expect(both.results.map((r) => r.id).sort()).toEqual([id, 'task_archive']);
+      const archived = await service.search(
+        { query: 'Orchid', collections: ['tasks-archive'], backend: 'qmd' },
+        access
+      );
+      expect(archived.backend).toBe('keyword');
+      expect(archived.results.map((r) => r.id)).toEqual(['task_archive']);
+      expect(execFileMock).not.toHaveBeenCalled();
+      const limited = await service.search(
+        { query: 'Orchid', collections: ['tasks-archive', 'tasks-active'], limit: 1 },
+        access
+      );
+      expect(limited.results).toHaveLength(1);
+      const stale = {
+        collection: 'tasks-active',
+        path: 'tasks/active/task_old.md',
+        title: 'Orchid retired',
+      };
+      execFileMock.mockImplementation((_bin, _args, _opts, cb) =>
+        cb(
+          null,
+          JSON.stringify([
+            stale,
+            { file: 'qmd://tasks-active/stale.md' },
+            { file: 'qmd://tasks-archive/stale.md', collection: 'docs' },
+            { file: 'qmd://docs/guide.md', id: 'guide', title: 'Orchid guide' },
+            { ...stale, collection: 'docs' },
+            { ...stale, collection: 'docs', path: 'tasks\\archive\\task_old.md' },
+          ]),
+          ''
+        )
+      );
+      const mixed = await service.search(
+        { query: 'Orchid', collections: ['tasks-active', 'docs'], backend: 'auto' },
+        access
+      );
+      expect(mixed.results.map((r) => r.id).sort()).toEqual(['guide', id]);
+      expect(execFileMock.mock.lastCall?.[1]).toEqual([
+        'query',
+        'Orchid',
+        '--json',
+        '-n',
+        '10',
+        '-c',
+        'docs',
+      ]);
+    } finally {
+      db.close();
+    }
+  });
+
+  it('keeps SQLite tasks out of automatic chat context and QMD fallback', async () => {
+    process.env.VERITAS_STORAGE = 'sqlite';
+    await fs.writeFile(path.join(root, 'tasks', 'active', 'task_old.md'), 'Orchid retired');
+    const service = new SearchService();
+    expect(
+      (await service.search({ query: 'Orchid', collections: ['tasks-active'] })).results
+    ).toEqual([]);
+    const context = new VeritasContextService();
+    execFileMock.mockImplementationOnce((_bin, _args, _opts, cb) =>
+      cb(
+        null,
+        JSON.stringify([
+          { collection: 'tasks-active', path: 'tasks/active/task_old.md' },
+          { file: 'qmd://tasks-active/retired.md', snippet: 'Orchid retired' },
+          { file: 'qmd://tasks-archive/retired.md', collection: 'docs', snippet: 'Orchid retired' },
+        ]),
+        ''
+      )
+    );
+    expect((await context.buildContext({ message: 'Orchid' })).contextBlock).toBe('');
+    execFileMock.mockImplementationOnce((_bin, _args, _opts, cb) =>
+      cb(new Error('unavailable'), '', '')
+    );
+    const fallback = await context.buildContext({ message: 'Orchid' });
+    expect(fallback.degraded).toBe(true);
+    expect(fallback.contextBlock).toBe('');
+    expect(taskServiceMock).not.toHaveBeenCalled();
   });
 
   it('falls back to keyword search when qmd fails', async () => {

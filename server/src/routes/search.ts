@@ -1,7 +1,8 @@
 import { Router, type Router as RouterType } from 'express';
 import { z } from 'zod';
 import { asyncHandler } from '../middleware/async-handler.js';
-import { ValidationError } from '../middleware/error-handler.js';
+import { hasPermission, type AuthenticatedRequest } from '../middleware/auth.js';
+import { ForbiddenError, ValidationError } from '../middleware/error-handler.js';
 import { getSearchService } from '../services/search-service.js';
 import {
   SEARCH_COLLECTIONS,
@@ -27,7 +28,7 @@ const RefreshBodySchema = z
 
 router.post(
   '/',
-  asyncHandler(async (req, res) => {
+  asyncHandler(async (req: AuthenticatedRequest, res) => {
     const parsed = SearchBodySchema.safeParse(req.body);
     if (!parsed.success) {
       throw new ValidationError(
@@ -40,14 +41,27 @@ router.post(
     }
 
     const body = parsed.data;
+    // The shared search route also accepts work-product readers. The board and
+    // task repositories currently serve only the local workspace.
+    const canReadTasks =
+      (req.auth?.workspaceId ?? 'local') === 'local' && hasPermission(req.auth, 'task:read');
+    const collections = canReadTasks
+      ? body.collections
+      : (body.collections ?? SEARCH_COLLECTIONS).filter((name) => !name.startsWith('tasks-'));
+    // An empty selection means all collections in the service.
+    if (collections?.length === 0)
+      throw new ForbiddenError('Task search requires local task read access');
     const service = getSearchService();
-    const result = await service.search({
-      query: body.query,
-      limit: body.limit,
-      collections: body.collections as SearchCollection[] | undefined,
-      backend: body.backend as SearchBackend | undefined,
-      minScore: body.minScore,
-    });
+    const result = await service.search(
+      {
+        query: body.query,
+        limit: body.limit,
+        collections: collections as SearchCollection[] | undefined,
+        backend: body.backend as SearchBackend | undefined,
+        minScore: body.minScore,
+      },
+      { readLocalSqliteTasks: canReadTasks }
+    );
     res.json(result);
   })
 );

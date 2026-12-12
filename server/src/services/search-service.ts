@@ -11,6 +11,8 @@ import { getTelemetryService, TelemetryService } from './telemetry-service.js';
 import { getWorkProductService, WorkProductService } from './work-product-service.js';
 import { getWorkflowService, WorkflowService } from './workflow-service.js';
 import { getWorkflowRunService, WorkflowRunService } from './workflow-run-service.js';
+import { getTaskService } from './task-service.js';
+import { parseMarkdownFrontmatter } from '../utils/frontmatter.js';
 import { getStorageRoot } from '../utils/paths.js';
 import {
   SearchFileRepository,
@@ -93,6 +95,18 @@ interface ScoreDetails {
 
 const DEFAULT_COLLECTIONS: SearchCollection[] = [...SEARCH_COLLECTIONS];
 const QMD_COLLECTIONS = new Set<SearchCollection>(['tasks-active', 'tasks-archive', 'docs']);
+function isSqliteTaskCollection(collection: SearchCollection): boolean {
+  // Backlog is still owned by the file repository in both storage modes.
+  return (
+    process.env.VERITAS_STORAGE === 'sqlite' &&
+    (collection === 'tasks-active' || collection === 'tasks-archive')
+  );
+}
+
+function usesQmd(collection: SearchCollection): boolean {
+  return QMD_COLLECTIONS.has(collection) && !isSqliteTaskCollection(collection);
+}
+
 const MAX_LIMIT = 50;
 const DEFAULT_FILE_EXTENSIONS = ['.md', '.mdx', '.txt'] as const;
 const DATA_FILE_EXTENSIONS = [
@@ -119,7 +133,10 @@ const MAX_TELEMETRY_SEARCH_EVENTS =
 
 class SearchService {
   private readonly fileRepository = new SearchFileRepository();
-  async search(request: SearchRequest): Promise<SearchResponse> {
+  async search(
+    request: SearchRequest,
+    access?: { readLocalSqliteTasks: boolean }
+  ): Promise<SearchResponse> {
     const started = Date.now();
     const query = request.query.trim();
     const limit = Math.min(Math.max(request.limit ?? 10, 1), MAX_LIMIT);
@@ -136,11 +153,25 @@ class SearchService {
       };
     }
 
-    if (backend === 'qmd' || backend === 'auto') {
+    // Only the authenticated search route opts into SQLite tasks. In particular,
+    // implicit agent context must not acquire a new source of task content.
+    const selected = this.normalizeCollections(request.collections).filter(
+      (collection) => access?.readLocalSqliteTasks || !isSqliteTaskCollection(collection)
+    );
+    if (!selected.length) {
+      return {
+        query,
+        backend: 'keyword',
+        degraded: false,
+        elapsedMs: Date.now() - started,
+        results: [],
+      };
+    }
+    if ((backend === 'qmd' || backend === 'auto') && selected.some(usesQmd)) {
       try {
         const results = await this.searchWithQmd(query, {
           limit,
-          collections: this.normalizeCollections(request.collections),
+          collections: selected,
           minScore: request.minScore,
         });
         return {
@@ -155,7 +186,7 @@ class SearchService {
         log.warn({ err }, 'QMD search unavailable; falling back to keyword search');
         const results = await this.searchKeyword(query, {
           limit,
-          collections: request.collections,
+          collections: selected,
           minScore: request.minScore,
         });
         return {
@@ -171,7 +202,7 @@ class SearchService {
 
     const results = await this.searchKeyword(query, {
       limit,
-      collections: request.collections,
+      collections: selected,
       minScore: request.minScore,
     });
     return {
@@ -222,12 +253,8 @@ class SearchService {
     query: string,
     options: { limit: number; collections: SearchCollection[]; minScore?: number }
   ): Promise<SearchResult[]> {
-    const qmdCollections = options.collections.filter((collection) =>
-      QMD_COLLECTIONS.has(collection)
-    );
-    const keywordCollections = options.collections.filter(
-      (collection) => !QMD_COLLECTIONS.has(collection)
-    );
+    const qmdCollections = options.collections.filter(usesQmd);
+    const keywordCollections = options.collections.filter((collection) => !usesQmd(collection));
     const results: SearchResult[] = [];
 
     if (keywordCollections.length > 0) {
@@ -238,10 +265,6 @@ class SearchService {
           minScore: options.minScore,
         }))
       );
-    }
-
-    if (qmdCollections.length === 0) {
-      return this.rankResults(results).slice(0, options.limit);
     }
 
     const args = ['query', query, '--json', '-n', String(options.limit)];
@@ -259,7 +282,7 @@ class SearchService {
       Number(process.env.VERITAS_QMD_TIMEOUT_MS || 10_000)
     );
 
-    results.push(...this.normalizeQmdResults(stdout, options.limit));
+    results.push(...this.normalizeQmdResults(stdout, options.limit, qmdCollections));
     return this.rankResults(results).slice(0, options.limit);
   }
 
@@ -285,26 +308,33 @@ class SearchService {
     });
   }
 
-  private normalizeQmdResults(stdout: string, limit: number): SearchResult[] {
+  private normalizeQmdResults(
+    stdout: string,
+    limit: number,
+    requested: SearchCollection[]
+  ): SearchResult[] {
     const parsed = JSON.parse(stdout || '[]') as unknown;
     const rawResults = this.extractQmdResultArray(parsed);
 
-    return rawResults.slice(0, limit).map((raw, index) => {
+    const results: SearchResult[] = [];
+    for (const raw of rawResults) {
+      if (results.length === limit) break;
+      if (!raw || typeof raw !== 'object') continue;
       const item = raw as Record<string, unknown>;
+      const collection = this.qmdCollection(item);
+      if (!collection || !requested.includes(collection)) continue;
+      const index = results.length;
       const filePath = this.firstString(item.path, item.file, item.filename, item.id) ?? '';
       const title =
         (this.firstString(item.title, item.name) ?? path.basename(filePath)) || 'Result';
       const snippet =
         this.firstString(item.snippet, item.context, item.text, item.content, item.body) ?? '';
-      const collection =
-        this.asSearchCollection(this.firstString(item.collection, item.source)) ??
-        this.inferCollection(filePath);
       const score =
         this.firstNumber(item.score, item.relevance, item.rankScore) ?? 1 - index / limit;
       const relativePath = this.relativeDisplayPath(filePath);
       const target = this.targetForPath(collection, relativePath, item);
 
-      return {
+      results.push({
         id: this.firstString(item.id, item.docid, item.docId) ?? `${filePath || 'result'}:${index}`,
         title,
         path: relativePath,
@@ -322,8 +352,9 @@ class SearchService {
             usageFrequency: 0,
           },
         },
-      };
-    });
+      });
+    }
+    return results;
   }
 
   private extractQmdResultArray(parsed: unknown): unknown[] {
@@ -375,6 +406,11 @@ class SearchService {
     const results: SearchResult[] = [];
     const collections = new Set(selected);
 
+    for (const collection of collections) {
+      if (!isSqliteTaskCollection(collection)) continue;
+      results.push(...(await this.searchSqliteTasks(collection, terms, query)));
+    }
+
     if (collections.has('work-products')) {
       results.push(...(await this.searchWorkProducts(query, limit)));
     }
@@ -410,6 +446,49 @@ class SearchService {
     return results;
   }
 
+  private async searchSqliteTasks(
+    collection: SearchCollection,
+    terms: string[],
+    query: string
+  ): Promise<SearchResult[]> {
+    const results: SearchResult[] = [];
+    const tasks = getTaskService();
+    const records =
+      collection === 'tasks-active' ? await tasks.listTasks() : await tasks.listArchivedTasks();
+    for (const task of records) {
+      const content = [task.title, task.description].join('\n');
+      const score = this.scoreText({
+        title: task.title,
+        pathValue: task.id,
+        content,
+        terms,
+        query,
+      });
+      if (!score.textScore) continue;
+      const target = this.targetForPath(collection, task.id, { taskId: task.id });
+      results.push({
+        id: task.id,
+        title: task.title,
+        path: `veritas://task/${encodeURIComponent(task.id)}`,
+        collection,
+        snippet: this.redactSnippet(this.extractSnippet(content, terms)),
+        score: score.score,
+        metadata: {
+          source: 'sqlite',
+          updatedAt: task.updated,
+          target,
+          actions: this.actionsForTarget(target, collection),
+          ranking: {
+            textScore: score.textScore,
+            recencyBoost: score.recencyBoost,
+            usageFrequency: 0,
+          },
+        },
+      });
+    }
+    return results;
+  }
+
   private async scoreFile(
     file: SearchFile,
     source: SearchSource,
@@ -432,7 +511,18 @@ class SearchService {
 
     const timestamp =
       this.extractTimestamp(parsed, content) ?? new Date(file.mtimeMs).toISOString();
-    const target = this.targetForPath(source.collection, relativePath, parsed);
+    // Generated IDs may contain hyphens, so splitting the filename at a
+    // hyphen can lose part of the ID. Prefer the persisted ID when available.
+    let targetData = parsed;
+    if (source.collection.startsWith('tasks-')) {
+      try {
+        const taskId = this.firstString(parseMarkdownFrontmatter(content).data.id);
+        if (taskId) targetData = { taskId };
+      } catch {
+        // Legacy markdown can still use filename-based navigation.
+      }
+    }
+    const target = this.targetForPath(source.collection, relativePath, targetData);
     const snippet = this.extractSnippet(content, terms);
 
     return {
@@ -533,7 +623,9 @@ class SearchService {
       },
     ];
 
-    return candidates.filter((source) => selected.has(source.collection));
+    return candidates.filter(
+      (source) => selected.has(source.collection) && !isSqliteTaskCollection(source.collection)
+    );
   }
 
   private async searchWorkProducts(query: string, limit: number): Promise<SearchResult[]> {
@@ -1355,7 +1447,10 @@ class SearchService {
   }
 
   private extractTaskId(value: string): string | undefined {
-    const fileName = value.split('/').pop() ?? value;
+    const fileName = value.replaceAll('\\', '/').split('/').pop() ?? value;
+    // Generated task IDs end in a six-character Nano ID, including any hyphens.
+    const generated = fileName.match(/^(task_\d{8}_[A-Za-z0-9_-]{6})(?=-|\.|$)/);
+    if (generated) return generated[1];
     const fileMatch = fileName.match(/^(task_[^./]+?)(?:-[^/]*)?\.(?:md|mdx|txt)$/i);
     if (fileMatch?.[1]) return fileMatch[1];
 
@@ -1376,11 +1471,35 @@ class SearchService {
     return path.relative(this.projectRoot(), filePath);
   }
 
-  private inferCollection(filePath: string): SearchCollection {
-    if (filePath.includes('tasks/archive')) return 'tasks-archive';
-    if (filePath.includes('tasks/backlog')) return 'tasks-backlog';
-    if (filePath.includes('tasks/active')) return 'tasks-active';
-    return 'docs';
+  // QMD may return only a qmd://collection/file URI, or attach separate
+  // path and collection fields. A disagreement cannot establish scope.
+  private qmdCollection(item: Record<string, unknown>): SearchCollection | undefined {
+    const labels = new Set<SearchCollection>();
+    const explicit = this.firstString(item.collection);
+    if (explicit) {
+      const collection = this.asSearchCollection(explicit);
+      if (!collection) return undefined;
+      labels.add(collection);
+    }
+    const source = this.asSearchCollection(this.firstString(item.source));
+    if (source) labels.add(source);
+
+    for (const value of [item.file, item.path, item.filename, item.id]) {
+      if (typeof value !== 'string') continue;
+      const normalized = value.replaceAll('\\', '/');
+      if (/^qmd:/i.test(normalized)) {
+        const name = normalized.match(/^qmd:\/\/([^/?#]+)/i)?.[1];
+        const collection = this.asSearchCollection(name);
+        if (!collection) return undefined;
+        labels.add(collection);
+      } else {
+        const state = normalized.match(/(?:^|\/)tasks\/(active|archive|backlog)\//)?.[1];
+        if (state) labels.add(`tasks-${state}` as SearchCollection);
+        else if (/(?:^|\/)docs\//.test(normalized)) labels.add('docs');
+      }
+    }
+    if (labels.size > 1) return undefined;
+    return labels.values().next().value ?? 'docs';
   }
 
   private asSearchCollection(value?: string): SearchCollection | undefined {
