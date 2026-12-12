@@ -476,29 +476,29 @@ export class SqlitePortabilityService {
     const startedAt = new Date().toISOString();
     const warnings: SqlitePortabilityWarning[] = [];
     const bundleDir = path.resolve(options.bundleDir);
-    const dataDir = path.join(bundleDir, 'data', 'sqlite');
-    const database = new SqliteDatabase({ databasePath: options.sqlitePath });
-    database.open();
-
+    const { snapshots, workspaceId } = await this.readBundleSnapshots(
+      bundleDir,
+      !!options.replaceExisting
+    );
+    const { seeds, schema } = this.validateImportRows(snapshots, workspaceId);
+    const database = new SqliteDatabase({
+      databasePath: options.sqlitePath,
+      applyMigrations: false,
+    });
     try {
-      const snapshots = await this.readBundleSnapshots(dataDir, warnings);
-      if (!options.replaceExisting) {
-        this.assertImportTargetIsEmpty(database, warnings);
-      }
-
-      const db = database.getConnection();
+      const db = database.open();
+      if (!db.prepare('SELECT 1 FROM sqlite_schema LIMIT 1').get()) database.runMigrations();
       db.exec('BEGIN IMMEDIATE;');
       try {
-        if (options.replaceExisting) {
-          for (const table of [...SQLITE_BACKUP_TABLES].reverse()) {
-            db.prepare(`DELETE FROM ${this.quoteIdentifier(table)}`).run();
-          }
+        if (this.importSchema(database) !== schema)
+          throw new Error('SQLite import requires a current schema or a new destination');
+        this.checkImportDestination(database, seeds, snapshots, !!options.replaceExisting);
+        for (const table of [...SQLITE_BACKUP_TABLES].reverse()) {
+          db.prepare(`DELETE FROM ${this.quoteIdentifier(table)}`).run();
         }
-
         for (const snapshot of snapshots) {
-          this.insertRows(database, snapshot.table, snapshot.rows, true);
+          this.insertRows(database, snapshot.table, snapshot.rows);
         }
-
         this.rebuildSearchIndexes(database);
         db.exec('COMMIT;');
       } catch (error) {
@@ -1962,53 +1962,176 @@ export class SqlitePortabilityService {
   }
 
   private async readBundleSnapshots(
-    dataDir: string,
-    warnings: SqlitePortabilityWarning[]
-  ): Promise<TableSnapshot[]> {
-    const snapshots: TableSnapshot[] = [];
-
-    for (const table of SQLITE_BACKUP_TABLES) {
-      const file = path.join(dataDir, `${table}.json`);
-      if (!(await this.exists(file))) {
-        warnings.push({
-          entity: `table.${table}`,
-          source: file,
-          message: 'Backup table file missing',
-        });
-        continue;
+    bundleDir: string,
+    replaceExisting: boolean
+  ): Promise<{ snapshots: TableSnapshot[]; workspaceId?: string }> {
+    const read = async (relativePath: string): Promise<unknown> => {
+      try {
+        return JSON.parse(await fs.readFile(path.join(bundleDir, relativePath), 'utf8'));
+      } catch {
+        throw new Error(`Cannot read SQLite bundle file: ${relativePath}`);
       }
-
-      const rows = await this.readJsonFile<Record<string, unknown>[]>(
-        file,
-        `table.${table}`,
-        warnings
-      );
-      snapshots.push({ table, rows: Array.isArray(rows) ? rows : [] });
+    };
+    const manifest = z
+      .object({
+        formatVersion: z.union([z.literal(2), z.literal(3)]),
+        scope: z.discriminatedUnion('type', [
+          z.object({ type: z.literal('database') }).strict(),
+          z.object({ type: z.literal('workspace'), workspaceId: z.string().min(1) }).strict(),
+        ]),
+        tables: z.record(z.string(), z.number().int().nonnegative()),
+      })
+      .safeParse(await read('manifest.json'));
+    if (!manifest.success) throw new Error('Invalid SQLite bundle manifest');
+    const { formatVersion, scope, tables } = manifest.data;
+    if (replaceExisting && scope.type === 'workspace') {
+      throw new Error('A workspace bundle cannot replace a database. Import into an empty target.');
+    }
+    // Format 3 added binary work product artifacts.
+    const expected = SQLITE_BACKUP_TABLES.filter(
+      (table) => formatVersion === 3 || table !== 'work_product_artifacts'
+    );
+    if (
+      Object.keys(tables).length !== expected.length ||
+      expected.some((table) => !Object.hasOwn(tables, table))
+    ) {
+      throw new Error('Incomplete or unknown SQLite bundle table inventory');
     }
 
-    return snapshots;
+    const files = await fs.readdir(path.join(bundleDir, 'data', 'sqlite')).catch(() => []);
+    const names = new Set(expected.map((t) => t + '.json'));
+    if (files.some((file) => file.endsWith('.json') && !names.has(file)))
+      throw new Error('Unexpected SQLite bundle table file');
+    const snapshots: TableSnapshot[] = [];
+    for (const table of expected) {
+      const rows = await read(path.join('data', 'sqlite', table + '.json'));
+      if (!Array.isArray(rows) || rows.length !== tables[table]) {
+        throw new Error(`Invalid SQLite bundle row count: ${table}`);
+      }
+      const columns = Object.keys(rows[0] ?? {});
+      for (const row of rows) {
+        if (
+          !row ||
+          typeof row !== 'object' ||
+          Array.isArray(row) ||
+          !columns.length ||
+          Object.keys(row).length !== columns.length ||
+          !columns.every((column) => Object.hasOwn(row, column))
+        ) {
+          throw new Error(`Invalid SQLite bundle row: ${table}`);
+        }
+      }
+      snapshots.push({ table, rows });
+    }
+    return { snapshots, workspaceId: scope.type === 'workspace' ? scope.workspaceId : undefined };
   }
 
-  private assertImportTargetIsEmpty(
-    database: SqliteDatabase,
-    warnings: SqlitePortabilityWarning[]
-  ): void {
-    for (const table of SQLITE_BACKUP_TABLES) {
-      if (!this.tableExists(database, table)) continue;
-      if (table === 'workspaces' || table === 'users' || table === 'workspace_memberships') {
-        continue;
-      }
-      const row = database
-        .getConnection()
-        .prepare(`SELECT COUNT(*) AS count FROM ${this.quoteIdentifier(table)}`)
-        .get() as { count: number } | undefined;
+  private importSchema(database: SqliteDatabase): string {
+    const db = database.getConnection();
+    return JSON.stringify([
+      db.prepare('PRAGMA user_version').get(),
+      db
+        .prepare(
+          'SELECT version,name,checksum FROM schema_migrations WHERE rolled_back_at IS NULL ORDER BY version'
+        )
+        .all(),
+    ]);
+  }
 
-      if ((row?.count ?? 0) > 0) {
-        warnings.push({
-          entity: `table.${table}`,
-          message: 'Target table already has rows; rerun with replaceExisting=true to overwrite',
-        });
-        throw new Error(`SQLite import target is not empty: ${table}`);
+  // Compare the application-created identities with a fresh installation of this schema.
+  private seedIdentity(database: SqliteDatabase, table: string): string {
+    const rows = database
+      .getConnection()
+      .prepare(`SELECT * FROM ${this.quoteIdentifier(table)} LIMIT 2`)
+      .all();
+    return JSON.stringify(rows, (key, value) =>
+      ['created_at', 'updated_at', 'joined_at'].includes(key) ? undefined : value
+    );
+  }
+
+  private validateImportRows(snapshots: TableSnapshot[], workspaceId?: string) {
+    const scratch = new SqliteDatabase({ databasePath: ':memory:' });
+    scratch.open();
+    try {
+      const seeds = new Map<string, string>();
+      for (const table of ['workspace_memberships', 'users', 'workspaces']) {
+        seeds.set(table, this.seedIdentity(scratch, table));
+        scratch.getConnection().exec(`DELETE FROM ${this.quoteIdentifier(table)}`);
+      }
+      for (const snapshot of snapshots) {
+        try {
+          const columns = scratch
+            .getConnection()
+            .prepare(`PRAGMA table_info(${this.quoteIdentifier(snapshot.table)})`)
+            .all();
+          for (const row of snapshot.rows) {
+            if (Object.keys(row).length !== columns.length)
+              throw new Error('Column count mismatch');
+            for (const { name, type, pk } of columns) {
+              const value = row[String(name)];
+              if (value === null && !pk) continue;
+              if (typeof value === 'string' && String(name).endsWith('_json')) JSON.parse(value);
+              const valid =
+                type === 'TEXT'
+                  ? typeof value === 'string'
+                  : type === 'BLOB'
+                    ? value !== null && typeof value === 'object'
+                    : typeof value === 'number' &&
+                      Number.isFinite(value) &&
+                      // SQLite INTEGER affinity also stores fractional values, including board positions.
+                      (!Number.isInteger(value) || Number.isSafeInteger(value));
+              if (!valid) throw new Error('Invalid column value');
+            }
+          }
+          this.insertRows(scratch, snapshot.table, snapshot.rows);
+        } catch {
+          throw new Error(`Invalid SQLite bundle data: ${snapshot.table}`);
+        }
+      }
+      if (workspaceId) {
+        for (const { table, rows } of snapshots) {
+          const { sql, params } = this.buildSnapshotQuery(scratch, table, workspaceId);
+          const count = scratch
+            .getConnection()
+            .prepare(`SELECT COUNT(*) AS n FROM (${sql})`)
+            .get(...params)?.n;
+          if (count !== rows.length || (table === 'workspaces' && count !== 1))
+            throw new Error(`Invalid SQLite bundle scope: ${table}`);
+        }
+      }
+      try {
+        this.rebuildSearchIndexes(scratch);
+      } catch {
+        throw new Error('Invalid SQLite bundle search data');
+      }
+      return { seeds, schema: this.importSchema(scratch) };
+    } finally {
+      scratch.close();
+    }
+  }
+
+  private checkImportDestination(
+    database: SqliteDatabase,
+    seeds: Map<string, string>,
+    snapshots: TableSnapshot[],
+    replace: boolean
+  ): void {
+    const db = database.getConnection();
+    // Exclude derived FTS tables and their shadow tables, never unrelated durable state.
+    const tables = db
+      .prepare(
+        "SELECT name FROM pragma_table_list WHERE schema='main' AND type='table' AND name NOT GLOB 'sqlite_*' AND name <> 'schema_migrations'"
+      )
+      .all();
+    const supplied = new Set<string>(snapshots.map((s) => s.table));
+    for (const { name } of tables) {
+      const table = String(name);
+      if (replace && supplied.has(table)) continue;
+      if (seeds.has(table) && this.seedIdentity(database, table) === seeds.get(table)) continue;
+      if (db.prepare(`SELECT 1 FROM ${this.quoteIdentifier(table)} LIMIT 1`).get()) {
+        throw new Error(
+          `SQLite import target is not empty: ${table}. Use a separate empty destination.`
+        );
       }
     }
   }
@@ -2016,8 +2139,7 @@ export class SqlitePortabilityService {
   private insertRows(
     database: SqliteDatabase,
     table: SqliteBackupTable,
-    rows: Record<string, unknown>[],
-    replace: boolean
+    rows: Record<string, unknown>[]
   ): void {
     if (rows.length === 0) return;
 
@@ -2026,9 +2148,8 @@ export class SqlitePortabilityService {
     const columns = Object.keys(rows[0]);
     const columnSql = columns.map((column) => this.quoteIdentifier(column)).join(', ');
     const placeholderSql = columns.map(() => '?').join(', ');
-    const command = replace ? 'INSERT OR REPLACE' : 'INSERT';
     const statement = db.prepare(
-      `${command} INTO ${tableName} (${columnSql}) VALUES (${placeholderSql})`
+      `INSERT INTO ${tableName} (${columnSql}) VALUES (${placeholderSql})`
     );
 
     for (const row of rows) {
@@ -2258,9 +2379,11 @@ export class SqlitePortabilityService {
       Object.keys(value).length === 1 &&
       typeof (value as { $binary?: unknown }).$binary === 'string'
     ) {
-      return Buffer.from((value as { $binary: string }).$binary, 'base64');
+      const encoded = (value as { $binary: string }).$binary;
+      const bytes = Buffer.from(encoded, 'base64');
+      if (bytes.toString('base64') === encoded) return bytes;
     }
-    return JSON.stringify(value);
+    throw new Error('Invalid SQLite bundle value');
   }
 
   private encodeSnapshotValue(value: unknown): unknown {
