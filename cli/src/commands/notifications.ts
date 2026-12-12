@@ -50,7 +50,7 @@ export function registerNotificationCommands(program: Command): void {
   // Check for notifications
   program
     .command('notify:check')
-    .description('Check for tasks that need notifications')
+    .description('Compatibility check (no automatic task scan)')
     .option('--json', 'Output as JSON')
     .action(async (options) => {
       try {
@@ -61,7 +61,13 @@ export function registerNotificationCommands(program: Command): void {
         if (options.json) {
           console.log(JSON.stringify(result, null, 2));
         } else {
-          console.log(chalk.dim(`Checked ${result.checked} tasks`));
+          console.log(
+            chalk.dim(
+              result.checked === 0 && result.created === 0
+                ? 'Compatibility check only. No tasks scanned.'
+                : `Checked ${result.checked} tasks`
+            )
+          );
           if (result.created > 0) {
             console.log(chalk.yellow(`Created ${result.created} new notifications`));
           } else {
@@ -125,17 +131,17 @@ export function registerNotificationCommands(program: Command): void {
     .action(async (options) => {
       try {
         const url = options.unsent ? '/api/notifications?unsent=true' : '/api/notifications';
-        const notifications =
-          await api<
-            {
-              id: string;
-              type: string;
-              title: string;
-              message: string;
-              sent: boolean;
-              timestamp: string;
-            }[]
-          >(url);
+        const notifications = await api<
+          {
+            id: string;
+            type: string;
+            title?: string;
+            content?: string;
+            message?: string;
+            delivered?: boolean;
+            sent?: boolean;
+          }[]
+        >(url);
 
         if (options.json) {
           console.log(JSON.stringify(notifications, null, 2));
@@ -153,23 +159,13 @@ export function registerNotificationCommands(program: Command): void {
             info: 'ℹ️',
           };
 
-          notifications.forEach(
-            (n: {
-              id: string;
-              type: string;
-              title: string;
-              message: string;
-              sent: boolean;
-              timestamp: string;
-            }) => {
-              const icon = typeIcons[n.type] || '•';
-              const sent = n.sent ? chalk.dim('[sent]') : chalk.yellow('[pending]');
-              console.log(`${icon} ${chalk.bold(n.title)} ${sent}`);
-              console.log(
-                chalk.dim(`   ${n.message.slice(0, 60)}${n.message.length > 60 ? '...' : ''}`)
-              );
-            }
-          );
+          notifications.forEach((n) => {
+            const icon = typeIcons[n.type] || '•';
+            const sent = (n.delivered ?? n.sent) ? chalk.dim('[sent]') : chalk.yellow('[pending]');
+            const message = n.content ?? n.message ?? '';
+            console.log(`${icon} ${chalk.bold(n.title || n.type)} ${sent}`);
+            console.log(chalk.dim(`   ${message.slice(0, 60)}${message.length > 60 ? '...' : ''}`));
+          });
         }
       } catch (err) {
         console.error(chalk.red(`Error: ${(err as Error).message}`));

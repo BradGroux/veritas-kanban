@@ -887,7 +887,7 @@ Manage GitHub Issues bidirectional sync.
 | `vk summary standup`  | Daily standup summary (`--yesterday`, `--date YYYY-MM-DD`, `--json`, `--text`) |
 | `vk doctor`           | Validate API, routing, executable, and harness support readiness (`--json`)    |
 | `vk notify <message>` | Create a notification (`--type`, `--title`, `--task` options)                  |
-| `vk notify:check`     | Check for tasks that need notifications                                        |
+| `vk notify:check`     | Compatibility check only                                                       |
 | `vk notify:pending`   | Get pending notifications formatted for Teams                                  |
 
 `vk doctor` reads the same redacted harness support projection shown in
