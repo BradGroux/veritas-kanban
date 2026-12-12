@@ -1,5 +1,13 @@
 # VERITAS 7.0 design review
 
+**V**erifiable **E**xecution, **R**easoning, **I**ntelligence, **T**ask **A**utomation & **S**trategy
+
+_Veritas in actis._ Truth in action.
+
+A local-first workspace for humans and AI agents to plan, execute, and verify work together.
+
+Select the VERITAS wordmark to open About, or choose Getting started under Setup.
+
 [Downloadable prototype](Veritas-7.html) · [Board and task views](#board-and-task-views) · [Workspace tour](#workspace-tour) · [Settings map](#settings-map)
 
 On GitHub, open the prototype link and choose **Download raw file**. Open the saved HTML in a browser. The mockup uses the Veritas Kanban icon and synthetic data. It works offline. No sign-in, installation or server required. Reload to reset the sample.
@@ -52,6 +60,7 @@ The Board and drawer share local edits. Charts, activity, workflow evidence and 
 | Board Chat           | Talk through a question about the current board. Ask about VK-133 and follow the task link.                              | [Light](shots/chat.png) · [Dark](shots/chat-dark.png)             |
 | Squad Chat           | Follow agent messages and system events for the release squad. Compare agent replies with system events and open VK-138. | [Light](shots/squad.png) · [Dark](shots/squad-dark.png)           |
 | Notifications        | Review requests and updates without losing the task they belong to. Open the linked task and mark an update read.        | [Light](shots/alerts.png) · [Dark](shots/alerts-dark.png)         |
+| About VERITAS        | Veritas Kanban · 7.0 design preview Select the VERITAS wordmark to revisit the name and motto.                           | [Light](shots/about.png) · [Dark](shots/about-dark.png)           |
 | Getting started      | Choose a starting point for the sample workspace. Choose a sample board, a checklist or setup.                           | [Light](shots/welcome.png) · [Dark](shots/welcome-dark.png)       |
 
 ## Settings map
