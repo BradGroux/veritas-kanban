@@ -283,6 +283,13 @@ it('retains only the confirmed board on 503 and forgets it when the cache entry 
     expect(result.current.data).toEqual(confirmed);
 
     act(() => {
+      client.removeQueries({ queryKey: ['tasks'], exact: true });
+    });
+    expect(client.getQueryState(['tasks'])).toBeUndefined();
+    expect(result.current.error).toBe(unavailable);
+    expect(result.current.data).toEqual(confirmed);
+
+    act(() => {
       client.removeQueries({ queryKey: key, exact: true });
     });
     expect(result.current.data).toBeUndefined();
