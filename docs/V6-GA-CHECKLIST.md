@@ -1,13 +1,13 @@
 # Veritas Kanban v6 GA Checklist
 
-The [6.4.0 source candidate](releases/v6.4.0.md) follows [6.3.1](https://github.com/BradGroux/veritas-kanban/releases/tag/v6.3.1), the stable GitHub release at the December 12, 2026 preparation checkpoint. See the [evidence packet](V6-RC-EVIDENCE-PACKET.md). Previous releases retain their original records. GitHub CI remains disabled.
+The [6.4.0 release](releases/v6.4.0.md) follows [6.3.1](https://github.com/BradGroux/veritas-kanban/releases/tag/v6.3.1), the stable GitHub release at the December 12, 2026 preparation checkpoint. See the [evidence packet](V6-RC-EVIDENCE-PACKET.md). Previous releases retain their original records. GitHub CI remains disabled.
 
-## 6.4.0 Candidate Gate
+## 6.4.0 Release Gate
 
-- [ ] Confirm the seven manifests, README source badge, changelog and release body agree with the assembled candidate.
-- [ ] Record local integration, provider, upgrade, recovery, CLI/MCP and distribution results against the exact revisions tested. Include skipped checks and remaining limitations.
-- [ ] Verify the signed and notarized app and DMG, native checks, board sizes and original media from the exact candidate. Review the captured media and bind the unchanged bytes to the publication commit.
-- [ ] Run full release validation with the native app, report and publication manifest. Complete the [post-publication checks](#distribution-and-post-publication) against the actual destination.
+- [x] Confirm the seven manifests, README source badge, changelog and release body agree with the assembled candidate.
+- [x] Record local integration, provider, upgrade, recovery, CLI/MCP and distribution results against the exact revisions tested. Include skipped checks and remaining limitations.
+- [x] Verify the signed and notarized app and DMG, native checks, board sizes and original media from the exact candidate. Review the captured media and bind the unchanged bytes to the publication commit.
+- [x] Run full release validation with the native app, report and publication manifest. Complete the [post-publication checks](#distribution-and-post-publication) against the actual destination.
 
 ## Historical 6.3.0 Candidate Gate
 

@@ -1,6 +1,6 @@
 # Veritas Kanban v6 Upgrade, Install, Remote, And Admin Guide
 
-Use the [latest published release](https://github.com/BradGroux/veritas-kanban/releases/latest) for installation. The [6.4.0 release source](releases/v6.4.0.md) describes the candidate. At the December 12, 2026 preparation checkpoint, GitHub offered [6.3.1](https://github.com/BradGroux/veritas-kanban/releases/tag/v6.3.1) and the Homebrew tap offered 6.3.0. See the [evidence packet](V6-RC-EVIDENCE-PACKET.md) for the corresponding release records.
+Use the [latest published release](https://github.com/BradGroux/veritas-kanban/releases/latest) for installation. The [6.4.0 release source](releases/v6.4.0.md) describes the published release. GitHub and the [Homebrew cask](https://github.com/BradGroux/homebrew-tap/blob/4ba0c2fd84d2e539935c6276421629a60e5165aa/Casks/veritas-kanban.rb) both offer 6.4.0. At the December 12, 2026 preparation checkpoint, GitHub offered [6.3.1](https://github.com/BradGroux/veritas-kanban/releases/tag/v6.3.1) and the Homebrew tap offered 6.3.0. See the [evidence packet](V6-RC-EVIDENCE-PACKET.md) for the corresponding release records.
 
 The supported Mac app requires macOS 13 Ventura or later on Apple silicon. Do not install 6.0.0, which remains quarantined. See [Agent Providers](AGENT-PROVIDERS.md), [Harness Compatibility](HARNESS-COMPATIBILITY.md) and [Buzz Integration](BUZZ-INTEGRATION.md) for optional integrations.
 

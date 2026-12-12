@@ -1,8 +1,8 @@
 # Veritas Kanban v6 Release Notes
 
-## 6.4.0 source candidate
+## 6.4.0 release
 
-The [6.4.0 release source](releases/v6.4.0.md) describes board selection, task pagination, SQLite portability and cost reporting. Check the [published release](https://github.com/BradGroux/veritas-kanban/releases/latest) for installable assets. Release preparation alone does not establish availability.
+The [6.4.0 release source](releases/v6.4.0.md) describes board selection, task pagination, SQLite portability and cost reporting. Check the [published release](https://github.com/BradGroux/veritas-kanban/releases/latest) for installable assets.
 
 ## Published baseline
 
@@ -16,7 +16,7 @@ Version 6.3.0 completes all 30 original audit remediation items and adds optiona
 
 ## Breaking Changes And Migration Warnings
 
-REST API v1 remains supported. The 6.4.0 candidate retains the 6.3.1 SQLite schema. Version 6.3.0 introduced migrations 35 and 36 for unique external-identity bindings and encrypted, expiring OAuth transactions. Preserve a complete stopped-writer workspace backup before upgrade. Interrupted legacy desktop migration stops startup with recovery instructions and retains both copies; follow [the migration guide](WEB-TO-MAC-DESKTOP-MIGRATION.md).
+REST API v1 remains supported. The 6.4.0 release retains the 6.3.1 SQLite schema. Version 6.3.0 introduced migrations 35 and 36 for unique external-identity bindings and encrypted, expiring OAuth transactions. Preserve a complete stopped-writer workspace backup before upgrade. Interrupted legacy desktop migration stops startup with recovery instructions and retains both copies; follow [the migration guide](WEB-TO-MAC-DESKTOP-MIGRATION.md).
 
 ## Known Limitations
 

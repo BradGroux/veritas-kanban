@@ -1,5 +1,23 @@
 # Veritas Kanban v6 Release Candidate Evidence Packet
 
+## 6.4.0 publication evidence
+
+[GitHub published 6.4.0](https://github.com/BradGroux/veritas-kanban/releases/tag/v6.4.0) at 2026-12-12T20:49:45Z. Annotated tag `22a67087cf555396ba7ad63e7e8614538c970f21` resolves to `206b89fa5ca35675a117c2de03b879c5774bd080`. The [signed build](assets/v6.4.0/README.md) came from `ed0ee6f293d4de5641cdc4d3b8dae7e04e0881c5`. Only documentation and captured media changed between these commits.
+
+The latest stable release matched the [reviewed notes](releases/v6.4.0.md). Both the release page and the releases index rendered the notes. All seven public downloads matched the retained sizes and SHA-256 digests, including the ZIP used by the [Homebrew cask](https://github.com/BradGroux/homebrew-tap/blob/4ba0c2fd84d2e539935c6276421629a60e5165aa/Casks/veritas-kanban.rb). The updater metadata matched the downloaded packages. The downloaded app passed signature, Gatekeeper, ticket and isolated launch checks. Installed-app replacement was outside this verification.
+
+The [release record](https://github.com/BradGroux/veritas-kanban/issues/1843) links the work. The application passed 245 browser tests without retries. The packaged build passed 144 native states, six fault probes and board checks at 100, 1,000 and 5,000 tasks. The local arm64 container passed fresh and cached source builds. The Homebrew review used a dry run and a verified ZIP. Live provider credentials, physical assistive devices and other desktop platforms were outside this run.
+
+| Asset                                       |     Bytes | SHA-256                                                            |
+| ------------------------------------------- | --------: | ------------------------------------------------------------------ |
+| Veritas-Kanban-6.4.0-mac-arm64.dmg          | 300953524 | `168f4155137efa865e2fe491b1856edfb03fbcc7f44856e926b8bc8f4048f59d` |
+| Veritas-Kanban-6.4.0-mac-arm64.dmg.blockmap |    314184 | `271d68c958775834677942aca77b54dbdd384a1c71a4227afee81091309cd185` |
+| Veritas-Kanban-6.4.0-mac-arm64.dmg.sha256   |       101 | `0ba33cafa35bb7190dcf77400b3f8080bbcc6e13e1d9471708939c905ce110d9` |
+| Veritas-Kanban-6.4.0-mac-arm64.zip          | 305143061 | `8f0424196d70467787d53525780735b481e6f37ddee0658a279f6b8929b3c181` |
+| Veritas-Kanban-6.4.0-mac-arm64.zip.blockmap |    319747 | `a915423dab66e512ee060115980734ab443a19283f3139c26ceeea82703e47eb` |
+| Veritas-Kanban-6.4.0-mac-arm64.zip.sha256   |       101 | `dc518e75c825551611f64decef39291328360b97a801efaa4f9fd11040b762fe` |
+| latest-mac.yml                              |       530 | `4f70bf34f90905a754b54fa476d9c01207aa8d31b573cfc3e6204140e347646e` |
+
 ## 6.4.0 source preparation
 
 On December 12, 2026, the [6.4.0 source candidate](releases/v6.4.0.md) was in preparation. Use the [GA checklist](V6-GA-CHECKLIST.md#distribution-and-post-publication) to record the exact accepted build, publication commit, native and media evidence, tag, release body, downloaded artifacts, updater and distribution channels. Earlier releases cannot establish those results. Version 6.0.0 remains quarantined.
