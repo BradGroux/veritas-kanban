@@ -650,8 +650,7 @@ attribution.
 
 The callback posture belongs to the adapter:
 
-- OpenClaw receives the attempt-bound Veritas completion callback, including
-  the provider-runtime manifest digest.
+- For native OpenClaw tasks the server observes terminal replies through `agent.wait`. The child receives no Veritas callback URL or API credential.
 - Codex CLI returns terminal output through the supervised process.
 - Codex SDK returns terminal output through the captured SDK event stream.
 - Codex app-server returns terminal output through its validated
@@ -732,8 +731,7 @@ mutation finishes idempotently on startup. Remote sessions are probed only
 when their adapter declares reattach or resume support. Missing evidence,
 unreachable sessions, reused PIDs, foreign hosts, legacy in-process state, and
 binding drift create a typed recovery reason and recommended next action; they
-never start duplicate work or signal an unverified process. OpenClaw callbacks
-remain authoritative for task-session completion.
+never start duplicate work or signal an unverified process. Veritas observes native OpenClaw completion through authenticated `agent.wait`. Only compatible legacy runs use completion callbacks.
 
 ## Effective Run Launch Manifests
 

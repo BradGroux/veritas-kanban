@@ -1,6 +1,6 @@
 # Veritas Kanban Desktop Release
 
-> The 6.3.0 release uses local verification, signing, and retained package/media evidence. GitHub Actions and third-party CI must remain disabled. Publishing the release follows the reviewed local promotion path; installed-app replacement remains a separate decision.
+> The 6.4.0 candidate uses local verification, signing, and retained package/media evidence. GitHub Actions and third-party CI must remain disabled. Publishing the release follows the reviewed local promotion path; installed-app replacement remains a separate decision.
 
 This guide covers desktop packaging paths for macOS GA artifacts and
 Linux/Windows preview artifact scaffolding: unsigned PR artifacts, signed
@@ -56,8 +56,8 @@ The capture host requires macOS 14 or later on Apple Silicon, the pinned pnpm ve
 Supply exactly one signing mode through the launching environment: `CSC_NAME` for an existing valid Developer ID Application identity in the login Keychain, or `CSC_LINK` and `CSC_KEY_PASSWORD` for the existing certificate-import path. For `CSC_NAME`, use its certificate fingerprint or matching name without the `Developer ID Application:` prefix; preflight requires exactly one valid match. Supply exactly one notarization group: an existing `APPLE_KEYCHAIN_PROFILE`, or `APPLE_API_KEY` (an existing absolute `.p8` file), `APPLE_API_KEY_ID`, and `APPLE_API_ISSUER`, or `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, and `APPLE_TEAM_ID`. Existing Keychain identities and profiles are reused without exporting a private key or creating new credential storage. Do not put credentials in command arguments, source, retained evidence, or release notes. Signing credentials are passed only to the packaging and notarization subprocesses. The local path does not decode or store a new private key.
 
 ```bash
-pnpm desktop:release:mac:local preflight --version 6.3.0 --channel stable --output /absolute/path/new-candidate
-pnpm desktop:release:mac:local capture --version 6.3.0 --channel stable --output /absolute/path/new-candidate
+pnpm desktop:release:mac:local preflight --version 6.4.0 --channel stable --output /absolute/path/new-candidate
+pnpm desktop:release:mac:local capture --version 6.4.0 --channel stable --output /absolute/path/new-candidate
 ```
 
 Preflight reports missing requirements without launching the app. Capture installs the frozen lockfile, runs source preflight, builds, signs and notarizes the existing DMG/ZIP distribution, and extracts the retained ZIP for signature and Gatekeeper checks. It then runs the existing 144-state native matrix and six fault probes, verifies native evidence, checks the large-board performance scenarios, and captures original documentation media from that exact app. It never publishes a release or invokes GitHub workflows.

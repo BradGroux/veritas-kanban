@@ -9,15 +9,15 @@ _Veritas in actis — Truth in action._
 Start with a visual Kanban board. Add CLI, MCP, OpenClaw, Squad Chat webhooks, workflows, or governance only when you need that layer.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-6.3.1-blue.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-6.4.0-blue.svg)](CHANGELOG.md)
 [![TypeScript](https://img.shields.io/badge/TypeScript-6.0-blue.svg)](https://www.typescriptlang.org/)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
 
-The [6.3.1 release notes](docs/releases/v6.3.1.md) cover the maintenance candidate, including interrupted restore, archived attachments and review history.
+The [6.4.0 release notes](docs/releases/v6.4.0.md) cover visible board selections, SQLite imports and token costs. The badge tracks this source tree. For installation, check the [latest published release](https://github.com/BradGroux/veritas-kanban/releases/latest).
 
 The [6.3.0 release notes](docs/releases/v6.3.0.md) cover the audit fixes and optional [ChatGPT identity sign-in](docs/guides/SIGN_IN_WITH_CHATGPT.md) and [OrcaRouter profile](docs/guides/ORCAROUTER.md). Both integrations require explicit configuration; live OrcaRouter compatibility remains unverified.
 
-![Veritas Kanban 6.3.1 candidate board-to-task interaction](docs/assets/v6.3.1/board-to-workspace.gif)
+![Veritas Kanban 6.3.1 board-to-task interaction](docs/assets/v6.3.1/board-to-workspace.gif)
 
 > 🎬 [Watch the full demo video](https://bradgroux.github.io/veritas-kanban/demo/)
 
@@ -45,7 +45,7 @@ Clone and set up veritas-kanban locally using the board-only setup path first. I
 
 Want to do it yourself? Choose the packaged Mac app or a local source checkout:
 
-For the packaged Mac desktop app:
+For the packaged Mac desktop app, compare the [Homebrew cask](https://github.com/BradGroux/homebrew-tap/blob/main/Casks/veritas-kanban.rb) with the [published release](https://github.com/BradGroux/veritas-kanban/releases/latest). The channels can differ. To install the cask, run these commands.
 
 ```bash
 brew tap BradGroux/tap
@@ -878,7 +878,7 @@ Packaged macOS release validation also requires candidate-bound native evidence.
 <details>
 <summary><strong>Click to expand screenshots and GIFs</strong></summary>
 
-These 6.3.1 candidate captures use isolated public-safe tasks. Desktop images show the packaged Mac candidate; mobile images show the browser interface. See the [v6 Visual Tour](docs/V6-VISUAL-TOUR.md) for the maintained media index and capture rules.
+These 6.3.1 captures use isolated public-safe tasks. Desktop images show the packaged Mac app and mobile images show the browser interface. See the [v6 Visual Tour](docs/V6-VISUAL-TOUR.md) for the maintained media index and capture rules.
 
 ### Desktop
 

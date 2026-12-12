@@ -1,6 +1,6 @@
 # Veritas Kanban v6 Visual Tour
 
-The maintained views below come from the signed and notarized 6.3.1 candidate at source `5a83ea4f`. Its 144 native UI states, six seeded fault probes and three large-board checks passed. See the [6.3.1 release source](releases/v6.3.1.md) and [media contract](design/DOCUMENTATION-MEDIA-CONTRACT.md).
+The maintained views below come from the signed and notarized 6.3.1 release at source `5a83ea4f`. Its 144 native UI states, six seeded fault probes and three large-board checks passed. See the [6.3.1 release source](releases/v6.3.1.md) and [media contract](design/DOCUMENTATION-MEDIA-CONTRACT.md).
 
 Documentation freshness is December 12, 2026. See the [6.3.1 capture provenance](assets/v6.3.1/README.md) and [6.3.0 capture provenance](assets/v6.3.0/README.md). The historical [6.2.0 comparison](releases/v6.2.0-comparison.md) remains available.
 

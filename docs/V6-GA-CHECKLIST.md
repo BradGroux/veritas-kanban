@@ -1,12 +1,15 @@
 # Veritas Kanban v6 GA Checklist
 
-This checklist records the [published stable 6.3.0 release](https://github.com/BradGroux/veritas-kanban/releases/tag/v6.3.0). Historical sections preserve earlier evidence, including previous workflow use, and do not authorize GitHub CI for this release.
+The [6.4.0 source candidate](releases/v6.4.0.md) follows [6.3.1](https://github.com/BradGroux/veritas-kanban/releases/tag/v6.3.1), the stable GitHub release at the December 12, 2026 preparation checkpoint. See the [evidence packet](V6-RC-EVIDENCE-PACKET.md). Previous releases retain their original records. GitHub CI remains disabled.
 
-Documentation freshness: 2026-10-25. See [the current evidence packet](V6-RC-EVIDENCE-PACKET.md).
+## 6.4.0 Candidate Gate
 
-After each publication, compare the maintained release notes, compatibility policy, upgrade guide, visual tour and README with the live stable tag, exact notes, seven asset identities, build commit and final evidence packet. Update current status statements while retaining dated checkpoints.
+- [ ] Confirm the seven manifests, README source badge, changelog and release body agree with the assembled candidate.
+- [ ] Record local integration, provider, upgrade, recovery, CLI/MCP and distribution results against the exact revisions tested. Include skipped checks and remaining limitations.
+- [ ] Verify the signed and notarized app and DMG, native checks, board sizes and original media from the exact candidate. Review the captured media and bind the unchanged bytes to the publication commit.
+- [ ] Run full release validation with the native app, report and publication manifest. Complete the [post-publication checks](#distribution-and-post-publication) against the actual destination.
 
-## 6.3.0 Candidate Gate
+## Historical 6.3.0 Candidate Gate
 
 - [x] Complete and verify all 30 original audit remediation children and both optional integrations; retain necessity and overlap dispositions in #1657.
 - [x] Align all seven source package versions and prepare full source-controlled 6.3.0 notes.
@@ -208,7 +211,7 @@ pnpm desktop:package:mac:unsigned
 node scripts/native-ui/run.mjs /absolute/path/candidate.app /absolute/path/new-native-evidence
 node --import tsx scripts/native-ui/board-performance.mjs /absolute/path/candidate.app /absolute/path/new-board-evidence
 pnpm docs:capture-media /absolute/path/candidate.app /absolute/path/new-media-evidence
-pnpm validate:release -- --version 6.3.0 --skip-build-output --source-only
+pnpm validate:release -- --version 6.4.0 --skip-build-output --source-only
 ```
 
 The packaging command includes the workspace build. Source preflight is not release
@@ -223,7 +226,13 @@ and publication remain distinct evidence boundaries; do not infer them from loca
 
 ## Distribution And Post-Publication
 
-Version 6.3.0 is not published. Run full local validation with exact native and media evidence before promotion. Publish notes only from docs/releases/v6.3.0.md, download and hash every retained distribution asset, verify the tag and body, and inspect both rendered release surfaces. Confirm updater metadata and the applicable Homebrew channel separately; never infer installed-app acceptance from a packaged test.
+Publish the reviewed `docs/releases/v6.4.0.md` with `--notes-file` after full local acceptance. Record each destination result in the [final evidence packet](V6-RC-EVIDENCE-PACKET.md).
+
+1. Read back the stable release and annotated tag. Peel the tag to the publication commit, verify its relationship to the signed build and compare the live Markdown with the release file. Inspect both the rendered releases index and tag page.
+2. Download all seven assets. Compare filenames, sizes and SHA-256 digests with the retained DMG, ZIP, both blockmaps, both checksum sidecars and updater metadata. Verify the updater references the same files, version and hashes.
+3. Run `pnpm validate:release -- --version 6.4.0 --native-evidence /absolute/path/evidence.json --native-app /absolute/path/veritas-kanban.app --media-evidence /absolute/path/capture/publication.json --github` from the clean publication checkout. Check signatures, Gatekeeper, stapling, launch and the packaged server health version on a fresh public download. Record the actual build identity.
+4. Verify the Homebrew cask version, URL and ZIP digest separately. Document channel lag and keep installed-app verification separate from packaged checks.
+5. Search maintained Markdown for the previous and target versions, stale candidate language and obsolete SDK pins. Compare README, AGENTS, changelog, release notes, compatibility policy, install and upgrade guide, desktop release guide, this checklist, visual tour, feature guides, architecture and provider references with the live tag, exact body, seven asset identities, build, package manifests and final evidence packet. Update current claims and install examples while retaining dated historical checkpoints and original media provenance.
 
 The following 6.1.7 record is historical evidence.
 
@@ -290,6 +299,12 @@ release candidate evidence packet.
       for the post-publication check.
 
 ## Provider Certification
+
+For 6.4.0, check the [compatibility matrix](V6-COMPATIBILITY-AND-RELEASE-POLICY.md#compatibility-matrix) against the package manifests and current adapter fixtures. The server pins `@openai/codex-sdk` to 0.163.0. Record deterministic checks and any live provider results separately for the actual candidate.
+
+### Historical provider checks
+
+The following results retain their original versions.
 
 - [x] Buzz Agent v0.4.24 / `buzz-agent 0.1.0` passes the composed
       credential-free compatibility gate at the pinned commit and fixture
