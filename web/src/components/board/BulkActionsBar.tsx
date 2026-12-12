@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import { X, Trash2, Archive, ArrowRight, Inbox } from 'lucide-react';
 import { ActionIcon, Button, Select, Text } from '@mantine/core';
 import { UiModal, OverlayFooter } from '@/components/ui/UiOverlay';
@@ -64,32 +64,51 @@ export function BulkActionsBar({ tasks }: BulkActionsBarProps) {
   const bulkArchiveByIds = useBulkArchiveByIds();
   const bulkDemote = useBulkDemote();
 
-  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [deleteTargets, setDeleteTargets] = useState<string[] | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
   const [moveTarget, setMoveTarget] = useState<TaskStatus | null>(null);
 
-  // Group task IDs by status
-  const taskIdsByStatus = useMemo(() => {
+  // Match the filtered board columns, including cards outside the virtualized viewport.
+  const { taskIdsByStatus, visibleIds } = useMemo(() => {
+    const visibleIds = new Set<string>();
     const map: Record<string, string[]> = Object.fromEntries(
       columns.map((column) => [column.id, [] as string[]])
     );
     for (const task of tasks) {
-      if (map[task.status]) {
+      if (Object.hasOwn(map, task.status)) {
+        visibleIds.add(task.id);
         map[task.status].push(task.id);
       }
     }
-    return map;
+    return { taskIdsByStatus: map, visibleIds };
   }, [columns, tasks]);
 
-  const allTaskIds = useMemo(() => tasks.map((t) => t.id), [tasks]);
-  const selectedCount = selectedIds.size;
-  const allSelected = selectedCount === allTaskIds.length && allTaskIds.length > 0;
+  const taskIds = useMemo(
+    () => Array.from(selectedIds).filter((id) => visibleIds.has(id)),
+    [selectedIds, visibleIds]
+  );
+  const selectedCount = taskIds.length;
+  const hiddenCount = selectedIds.size - selectedCount;
+  const allSelected = selectedCount > 0 && selectedCount === visibleIds.size;
+  const deleteCount = deleteTargets?.length ?? selectedCount;
+  const deletePending = deleteTargets !== null && isProcessing;
+
+  // A refresh can change the filtered results while a confirmation is open.
+  const selectionMatchesConfirmation =
+    deleteTargets !== null &&
+    deleteTargets.length === selectedCount &&
+    deleteTargets.every((id, index) => id === taskIds[index]);
+  useEffect(() => {
+    if (deleteTargets && !isProcessing && (!isSelecting || !selectionMatchesConfirmation)) {
+      setDeleteTargets(null);
+    }
+  }, [deleteTargets, isProcessing, isSelecting, selectionMatchesConfirmation]);
 
   const handleSelectAll = () => {
     if (allSelected) {
       clearSelection();
     } else {
-      selectAll(allTaskIds);
+      selectAll(Array.from(visibleIds));
     }
   };
 
@@ -112,9 +131,8 @@ export function BulkActionsBar({ tasks }: BulkActionsBarProps) {
     if (!moveTarget) return;
     setIsProcessing(true);
     try {
-      const ids = Array.from(selectedIds);
       const result = await bulkUpdate.mutateAsync({
-        ids,
+        ids: taskIds,
         status: moveTarget,
       });
 
@@ -122,7 +140,7 @@ export function BulkActionsBar({ tasks }: BulkActionsBarProps) {
         toast({
           variant: 'default',
           title: 'Partial Success',
-          description: `Moved ${result.updated.length} of ${ids.length} tasks. ${result.failed.length} failed.`,
+          description: `Moved ${result.updated.length} of ${taskIds.length} tasks. ${result.failed.length} failed.`,
         });
       } else {
         toast({
@@ -150,7 +168,6 @@ export function BulkActionsBar({ tasks }: BulkActionsBarProps) {
 
   const handleArchiveSelected = async () => {
     setIsProcessing(true);
-    const taskIds = Array.from(selectedIds);
 
     try {
       const result = await bulkArchiveByIds.mutateAsync(taskIds);
@@ -189,7 +206,6 @@ export function BulkActionsBar({ tasks }: BulkActionsBarProps) {
 
   const handleMoveToBacklog = async () => {
     setIsProcessing(true);
-    const taskIds = Array.from(selectedIds);
 
     try {
       const result = await bulkDemote.mutateAsync(taskIds);
@@ -227,13 +243,25 @@ export function BulkActionsBar({ tasks }: BulkActionsBarProps) {
   };
 
   const handleDeleteSelected = async () => {
+    if (!deleteTargets || !selectionMatchesConfirmation || isProcessing) return;
     setIsProcessing(true);
     try {
-      await Promise.all(Array.from(selectedIds).map((id) => deleteTask.mutateAsync(id)));
-      clearSelection();
+      const results = await Promise.allSettled(
+        deleteTargets.map((id) => deleteTask.mutateAsync(id))
+      );
+      const failedCount = results.filter((result) => result.status === 'rejected').length;
+      if (failedCount === 0) {
+        clearSelection();
+      } else {
+        toast({
+          title: 'Delete incomplete',
+          description: `Deleted ${results.length - failedCount} of ${results.length} selected tasks. ${failedCount} could not be deleted.`,
+          variant: 'destructive',
+        });
+      }
     } finally {
       setIsProcessing(false);
-      setShowDeleteConfirm(false);
+      setDeleteTargets(null);
     }
   };
 
@@ -262,6 +290,7 @@ export function BulkActionsBar({ tasks }: BulkActionsBarProps) {
             variant="outline"
             size="sm"
             onClick={handleSelectAll}
+            disabled={visibleIds.size === 0}
             aria-label={allSelected ? 'Deselect all tasks' : 'Select all tasks'}
           >
             {allSelected ? 'Deselect All' : 'Select All'}
@@ -298,7 +327,10 @@ export function BulkActionsBar({ tasks }: BulkActionsBarProps) {
             })}
           </div>
 
-          <span className="text-sm text-muted-foreground ml-1">{selectedCount} selected</span>
+          <span className="text-sm text-muted-foreground ml-1" role="status">
+            {selectedCount} selected
+            {hiddenCount > 0 && ` · ${hiddenCount} hidden and excluded`}
+          </span>
         </div>
 
         {selectedCount > 0 && (
@@ -354,7 +386,7 @@ export function BulkActionsBar({ tasks }: BulkActionsBarProps) {
             <Button
               variant="outline"
               size="sm"
-              onClick={() => setShowDeleteConfirm(true)}
+              onClick={() => setDeleteTargets(taskIds)}
               disabled={isProcessing}
               className="text-destructive hover:text-destructive"
               leftSection={<Trash2 className="h-4 w-4" aria-hidden="true" />}
@@ -366,9 +398,14 @@ export function BulkActionsBar({ tasks }: BulkActionsBarProps) {
       </div>
 
       <UiModal
-        opened={showDeleteConfirm}
-        onClose={() => setShowDeleteConfirm(false)}
-        title={`Delete ${selectedCount} task${selectedCount !== 1 ? 's' : ''}?`}
+        opened={selectionMatchesConfirmation || deletePending}
+        onClose={() => {
+          if (!deletePending) setDeleteTargets(null);
+        }}
+        closeOnEscape={!deletePending}
+        closeOnClickOutside={!deletePending}
+        withCloseButton={!deletePending}
+        title={`Delete ${deleteCount} task${deleteCount !== 1 ? 's' : ''}?`}
         variant="confirm"
         compound
       >
@@ -381,7 +418,7 @@ export function BulkActionsBar({ tasks }: BulkActionsBarProps) {
           <UiAction
             variant="quiet"
             data-autofocus
-            onClick={() => setShowDeleteConfirm(false)}
+            onClick={() => setDeleteTargets(null)}
             disabled={isProcessing}
           >
             Cancel
