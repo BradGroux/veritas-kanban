@@ -23,6 +23,7 @@ Try finding the release blocker, VK-133. Compare the three layouts with the same
 | Task · Handoff  | Copy a brief with the remaining work and blocker.                                                                     | [Light](shots/task-handoff.png) · [Dark](shots/task-handoff-dark.png)   |
 | Task · Overview | Check ownership, task type and next action in one place.                                                              | [Light](shots/task-overview.png) · [Dark](shots/task-overview-dark.png) |
 | Task · Run      | Inspect the proposed executor and scope. No agent starts.                                                             | [Light](shots/task-run.png) · [Dark](shots/task-run-dark.png)           |
+| Task · Chat     | Write a task-specific reply and switch tasks to compare separate threads.                                             | [Light](shots/task-chat.png) · [Dark](shots/task-chat-dark.png)         |
 | Phone · Cards   | Switch stage tabs to keep a full-width card readable.                                                                 | [Light](shots/phone.png) · [Dark](shots/phone-dark.png)                 |
 | Phone · List    | Compare across stages using stacked rows. Some desktop metadata is hidden.                                            | [Light](shots/phone-list.png) · [Dark](shots/phone-list-dark.png)       |
 | Phone · Task    | Use the whole viewport for editing and close to return to the board.                                                  | [Light](shots/phone-task.png) · [Dark](shots/phone-task-dark.png)       |
@@ -33,24 +34,25 @@ Try finding the release blocker, VK-133. Compare the three layouts with the same
 
 The Board and drawer share local edits. Charts, activity, workflow evidence and policy examples use fixed snapshots. Replies stay in memory. Nothing is sent to an agent or external service.
 
-| View                 | What to try                                                                                                       | Screens                                                           |
-| -------------------- | ----------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| Dashboard            | Compare the current workload with a sample week of throughput. Open a blocker from Needs attention.               | [Light](shots/dashboard.png) · [Dark](shots/dashboard-dark.png)   |
-| Activity             | Follow changes to the release, newest first. Filter to one person or agent.                                       | [Light](shots/activity.png) · [Dark](shots/activity-dark.png)     |
-| Backlog              | Choose what to bring into the next planning session. Bring the keyboard hints into To do.                         | [Light](shots/backlog.png) · [Dark](shots/backlog-dark.png)       |
-| Archive              | Restore an archived task before the recovery window closes. Restore the oldest sample before it expires.          | [Light](shots/archive.png) · [Dark](shots/archive-dark.png)       |
-| Templates            | Start a new task with a reusable set of acceptance checks. Use Design review and inspect the four checks.         | [Light](shots/templates.png) · [Dark](shots/templates-dark.png)   |
-| Workflows            | Inspect the steps and review gates in a sample workflow. Switch from release to design review.                    | [Light](shots/workflows.png) · [Dark](shots/workflows-dark.png)   |
-| Operations digest    | Prepare a handover from the work that still needs attention. Compare outstanding decisions with finished work.    | [Light](shots/operations.png) · [Dark](shots/operations-dark.png) |
-| Evidence timeline    | Follow a decision back to its supporting checks. Compare the build and demo checks.                               | [Light](shots/evidence.png) · [Dark](shots/evidence-dark.png)     |
-| Time breakdowns      | Compare logged effort with elapsed time for the sample week. Switch metrics and compare owners.                   | [Light](shots/time.png) · [Dark](shots/time-dark.png)             |
-| Drift monitor        | Spot a change in agent behavior before acting on the signal. Compare reopened checks for two agents.              | [Light](shots/drift.png) · [Dark](shots/drift-dark.png)           |
-| Decision audit trail | Read the reasoning and tradeoffs behind a decision. Compare the rationale for release and navigation changes.     | [Light](shots/decisions.png) · [Dark](shots/decisions-dark.png)   |
-| Scoring              | Compare tasks under different priority models. See which tasks rise when blockers receive extra weight.           | [Light](shots/scoring.png) · [Dark](shots/scoring-dark.png)       |
-| Policies             | Inspect the rule that governs an action and who can approve it. Switch roles to compare publication rights.       | [Light](shots/policies.png) · [Dark](shots/policies-dark.png)     |
-| Workbench            | Keep Board and Squad conversations beside the work they reference. Add a local reply in each channel.             | [Light](shots/chat.png) · [Dark](shots/chat-dark.png)             |
-| Notifications        | Review requests and updates without losing the task they belong to. Open the linked task and mark an update read. | [Light](shots/alerts.png) · [Dark](shots/alerts-dark.png)         |
-| Getting started      | Choose a starting point for the sample workspace. Choose a sample board, a checklist or setup.                    | [Light](shots/welcome.png) · [Dark](shots/welcome-dark.png)       |
+| View                 | What to try                                                                                                              | Screens                                                           |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------- |
+| Dashboard            | Compare the current workload with a sample week of throughput. Open a blocker from Needs attention.                      | [Light](shots/dashboard.png) · [Dark](shots/dashboard-dark.png)   |
+| Activity             | Follow changes to the release, newest first. Filter to one person or agent.                                              | [Light](shots/activity.png) · [Dark](shots/activity-dark.png)     |
+| Backlog              | Choose what to bring into the next planning session. Bring the keyboard hints into To do.                                | [Light](shots/backlog.png) · [Dark](shots/backlog-dark.png)       |
+| Archive              | Restore an archived task before the recovery window closes. Restore the oldest sample before it expires.                 | [Light](shots/archive.png) · [Dark](shots/archive-dark.png)       |
+| Templates            | Start a new task with a reusable set of acceptance checks. Use Design review and inspect the four checks.                | [Light](shots/templates.png) · [Dark](shots/templates-dark.png)   |
+| Workflows            | Inspect the steps and review gates in a sample workflow. Switch from release to design review.                           | [Light](shots/workflows.png) · [Dark](shots/workflows-dark.png)   |
+| Operations digest    | Prepare a handover from the work that still needs attention. Compare outstanding decisions with finished work.           | [Light](shots/operations.png) · [Dark](shots/operations-dark.png) |
+| Evidence timeline    | Follow a decision back to its supporting checks. Compare the build and demo checks.                                      | [Light](shots/evidence.png) · [Dark](shots/evidence-dark.png)     |
+| Time breakdowns      | Compare logged effort with elapsed time for the sample week. Switch metrics and compare owners.                          | [Light](shots/time.png) · [Dark](shots/time-dark.png)             |
+| Drift monitor        | Spot a change in agent behavior before acting on the signal. Compare reopened checks for two agents.                     | [Light](shots/drift.png) · [Dark](shots/drift-dark.png)           |
+| Decision audit trail | Read the reasoning and tradeoffs behind a decision. Compare the rationale for release and navigation changes.            | [Light](shots/decisions.png) · [Dark](shots/decisions-dark.png)   |
+| Scoring              | Compare tasks under different priority models. See which tasks rise when blockers receive extra weight.                  | [Light](shots/scoring.png) · [Dark](shots/scoring-dark.png)       |
+| Policies             | Inspect the rule that governs an action and who can approve it. Switch roles to compare publication rights.              | [Light](shots/policies.png) · [Dark](shots/policies-dark.png)     |
+| Board Chat           | Talk through a question about the current board. Ask about VK-133 and follow the task link.                              | [Light](shots/chat.png) · [Dark](shots/chat-dark.png)             |
+| Squad Chat           | Follow agent messages and system events for the release squad. Compare agent replies with system events and open VK-138. | [Light](shots/squad.png) · [Dark](shots/squad-dark.png)           |
+| Notifications        | Review requests and updates without losing the task they belong to. Open the linked task and mark an update read.        | [Light](shots/alerts.png) · [Dark](shots/alerts-dark.png)         |
+| Getting started      | Choose a starting point for the sample workspace. Choose a sample board, a checklist or setup.                           | [Light](shots/welcome.png) · [Dark](shots/welcome-dark.png)       |
 
 ## Settings map
 
