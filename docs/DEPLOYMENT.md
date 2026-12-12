@@ -610,7 +610,7 @@ For older versions (pre-3.1.1), set `DATA_DIR` or `VERITAS_DATA_DIR` to `/app/da
 
 ### Backup
 
-Record the workspace identity, task count and a representative attachment digest while the service is healthy. Protect archives and configuration as secrets. For a running SQLite service, use a completed Maintenance export for a coordinated database snapshot. Preserve file-backed attachments and configuration separately. Stop all writers and supervisors before any raw copy, including writers sharing the same volume or database.
+Record the workspace identity, task count and a representative attachment digest while the service is healthy. Protect archives and configuration as secrets. Maintenance exports selected tables for portability. Even a completed bundle omits state such as knowledge collections and device sessions, as well as attachment bytes. For recovery preserve the whole stopped workspace, database family, external files and configuration together. Stop all writers and supervisors before any raw copy, including writers sharing the same volume or database.
 
 #### Bare metal
 
