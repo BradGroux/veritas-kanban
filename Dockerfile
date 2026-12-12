@@ -40,8 +40,11 @@ RUN pnpm install --frozen-lockfile
 # ---------------------------------------------------------------------------
 FROM deps AS build-shared
 
+# The frozen install above owns all dependencies. After copying source,
+# keep the compilers from attempting another, non-frozen install in this
+# partial workspace. Manifest changes already invalidate the deps stage.
 COPY shared/ ./shared/
-RUN pnpm --filter @veritas-kanban/shared build
+RUN pnpm --config.verify-deps-before-run=false --filter @veritas-kanban/shared build
 
 # ---------------------------------------------------------------------------
 # Stage 3: Build frontend (Vite)
@@ -54,7 +57,7 @@ ARG VITE_BASE_PATH=/
 ENV VITE_BASE_PATH=${VITE_BASE_PATH}
 
 COPY web/ ./web/
-RUN pnpm --filter @veritas-kanban/web build
+RUN pnpm --config.verify-deps-before-run=false --filter @veritas-kanban/web build
 
 # ---------------------------------------------------------------------------
 # Stage 4: Build server (TypeScript)
@@ -62,7 +65,7 @@ RUN pnpm --filter @veritas-kanban/web build
 FROM build-shared AS build-server
 
 COPY server/ ./server/
-RUN pnpm --filter @veritas-kanban/server build
+RUN pnpm --config.verify-deps-before-run=false --filter @veritas-kanban/server build
 
 # ---------------------------------------------------------------------------
 # Stage 5: Install the server-only production dependency closure
