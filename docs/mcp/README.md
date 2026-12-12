@@ -347,10 +347,11 @@ Task write tools return concise confirmations. Use `get_task`, `list_tasks`, or 
 
 </details>
 
-#### Input Enums
+#### Task input values
+
+For `type`, pass the nonempty task type ID configured in the target workspace. The `list_tasks` filter matches the ID exactly. Both `create_task` and `update_task` accept custom IDs. Omitting the type on creation selects `code`. Omitting it on update keeps the existing type.
 
 - **status:** `todo` · `in-progress` · `blocked` · `done`
-- **type:** `code` · `research` · `content` · `automation`
 - **priority:** `low` · `medium` · `high`
 - **commitPolicy:** `forbidden` · `allowed` · `required`
 
@@ -842,13 +843,13 @@ Configure telemetry retention in `server/.env`:
 
 ## Versioning & Compatibility
 
-| Component          | Version      | Notes                       |
-| ------------------ | ------------ | --------------------------- |
-| MCP server package | Workspace version | Released together with the VK server   |
-| MCP SDK            | See manifest | Runtime dependency alongside Zod and the shared workspace |
-| MCP protocol       | `2025-11-25` | Latest stable spec          |
-| Node.js            | `≥ 22.22.1`  | Matches the repo runtime    |
-| TypeScript         | `6.0+`       | Build dependency only       |
+| Component          | Version           | Notes                                                     |
+| ------------------ | ----------------- | --------------------------------------------------------- |
+| MCP server package | Workspace version | Released together with the VK server                      |
+| MCP SDK            | See manifest      | Runtime dependency alongside Zod and the shared workspace |
+| MCP protocol       | `2025-11-25`      | Latest stable spec                                        |
+| Node.js            | `≥ 22.22.1`       | Matches the repo runtime                                  |
+| TypeScript         | `6.0+`            | Build dependency only                                     |
 
 **Breaking change policy:**
 
