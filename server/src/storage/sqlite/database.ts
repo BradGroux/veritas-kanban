@@ -28,6 +28,8 @@ export interface SqliteConnectionOptions {
   databasePath?: string;
   migrations?: readonly SqliteMigration[];
   applyMigrations?: boolean;
+  /** Only open an explicit existing database, with no creation or migration. */
+  readOnly?: boolean;
   filesystemClassifier?: (directoryPath: string) => SqliteFilesystemDecision;
 }
 
@@ -164,15 +166,26 @@ export class SqliteDatabase {
   private db: DatabaseSync | null = null;
   private readonly migrations: readonly SqliteMigration[];
   private readonly applyMigrations: boolean;
+  private readonly readOnly: boolean;
   private readonly filesystemClassifier: (directoryPath: string) => SqliteFilesystemDecision;
   private readonly databaseLocation: SqliteStorageDiagnostics['databaseLocation'];
   private ownershipLease: SqliteOwnershipLease | null = null;
   private connectionRegistered = false;
 
   constructor(options: SqliteConnectionOptions = {}) {
+    this.readOnly = options.readOnly ?? false;
+    if (
+      this.readOnly &&
+      (!options.databasePath?.trim() || options.databasePath.trim() === ':memory:')
+    ) {
+      throw new Error('Read-only SQLite requires an existing file path');
+    }
+    if (this.readOnly && options.applyMigrations) {
+      throw new Error('Cannot apply migrations to a read-only SQLite database');
+    }
     this.databasePath = resolveSqliteDatabasePath(options.databasePath);
     this.migrations = options.migrations ?? SQLITE_BASE_MIGRATIONS;
-    this.applyMigrations = options.applyMigrations ?? true;
+    this.applyMigrations = options.applyMigrations ?? !this.readOnly;
     this.filesystemClassifier = options.filesystemClassifier ?? detectSqliteFilesystem;
     this.databaseLocation =
       this.databasePath === ':memory:'
@@ -207,7 +220,13 @@ export class SqliteDatabase {
       });
     } else {
       const databaseDirectory = dirname(this.databasePath);
-      mkdirSync(databaseDirectory, { recursive: true });
+      if (this.readOnly) {
+        const source = lstatSync(this.databasePath, { throwIfNoEntry: false });
+        if (!source?.isFile() || !source.size)
+          throw new Error('Read-only SQLite requires an existing nonempty database file');
+      } else {
+        mkdirSync(databaseDirectory, { recursive: true });
+      }
       const filesystem =
         inspectDatabaseFilePath(this.databasePath) ?? this.filesystemClassifier(databaseDirectory);
       if (existsSync(`${this.databasePath}.maintenance/scheduled.json`)) {
@@ -250,7 +269,7 @@ export class SqliteDatabase {
       }
 
       existingJournalPosture = inspectExistingSqliteJournalPosture(this.databasePath);
-      if (policy && existingJournalPosture === 'new') {
+      if ((policy || this.readOnly) && existingJournalPosture === 'new') {
         throw new SqliteJournalModeMaintenanceError(existingJournalPosture);
       }
       const expectedPolicyMode =
@@ -271,7 +290,7 @@ export class SqliteDatabase {
     }
 
     try {
-      this.db = new DatabaseSync(this.databasePath);
+      this.db = new DatabaseSync(this.databasePath, { readOnly: this.readOnly });
       this.applyPragmas(existingJournalPosture);
       this.registerConnection();
     } catch (error) {
@@ -307,7 +326,26 @@ export class SqliteDatabase {
     return this.db !== null;
   }
 
+  assertCurrentSchema(): void {
+    const migrations = sortedMigrations(this.migrations);
+    const version = this.getConnection().prepare('PRAGMA user_version').get()?.user_version;
+    const applied = this.getAppliedMigrations();
+    if (
+      version !== (migrations.at(-1)?.version ?? 0) ||
+      applied.size !== migrations.length ||
+      migrations.some((migration) => {
+        const row = applied.get(migration.version);
+        return (
+          row?.name !== migration.name || row.checksum !== calculateMigrationChecksum(migration)
+        );
+      })
+    ) {
+      throw new Error('SQLite export requires a current schema');
+    }
+  }
+
   runMigrations(migrations: readonly SqliteMigration[] = this.migrations): void {
+    if (this.readOnly) throw new Error('Cannot apply migrations to a read-only SQLite database');
     const db = this.getConnection();
     const sorted = sortedMigrations(migrations);
     const maxSupportedVersion = sorted.at(-1)?.version ?? 0;
