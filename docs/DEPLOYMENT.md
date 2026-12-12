@@ -874,7 +874,7 @@ docker compose --env-file server/.env -f compose.production.yaml logs veritas-ka
 
 ```bash
 # Check auth diagnostics (requires admin key)
-curl -H "X-API-Key: your-admin-key" http://localhost:3001/api/auth/diagnostics
+printf 'X-API-Key: %s\n' "${VERITAS_ADMIN_KEY:?Set VERITAS_ADMIN_KEY first}" | curl --fail --header @- http://localhost:3001/api/auth/diagnostics
 ```
 
 ### WebSocket connection refused

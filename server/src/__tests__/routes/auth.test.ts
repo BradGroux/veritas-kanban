@@ -14,6 +14,7 @@ import jwt from 'jsonwebtoken';
 import crypto from 'crypto';
 
 // We need to mock the security module before importing routes
+const testSigningKey = crypto.randomBytes(32).toString('hex');
 let testConfigDir: string;
 let testSecurityFile: string;
 let securityConfig: any = {};
@@ -37,10 +38,8 @@ vi.mock('../../config/security.js', () => {
     saveSecurityConfig: (config: any) => {
       securityConfig = config;
     },
-    getJwtSecret: () => securityConfig.jwtSecret || 'test-secret-key-for-jwt-signing-12345678',
-    getValidJwtSecrets: () => [
-      securityConfig.jwtSecret || 'test-secret-key-for-jwt-signing-12345678',
-    ],
+    getJwtSecret: () => securityConfig.jwtSecret || testSigningKey,
+    getValidJwtSecrets: () => [securityConfig.jwtSecret || testSigningKey],
     getSessionVersion: (config: any = securityConfig) =>
       typeof config.sessionVersion === 'number' ? config.sessionVersion : 0,
     nextSessionVersion: (config: any = securityConfig) =>
@@ -109,7 +108,7 @@ describe('Auth Routes', () => {
     securityConfig = {
       authEnabled: false,
       passwordHash: null,
-      jwtSecret: 'test-secret-key-for-jwt-signing-12345678',
+      jwtSecret: testSigningKey,
       sessionVersion: 0,
     };
     desktopSetupContext = undefined;
