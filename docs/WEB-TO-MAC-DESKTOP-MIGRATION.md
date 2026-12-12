@@ -240,7 +240,7 @@ existing-data path; it should not be presented as a new empty board.
 ## Governed Backup Bundle Import
 
 Use this path only when a completed Veritas SQLite export bundle is the intended
-source of truth.
+source of truth. The numbered Settings procedure below is for database-scoped replacement only. For a workspace-scoped bundle, use a separate new, empty database path with replacement disabled. Do not start the app against that destination before import or initialize it through setup. Verify the result in isolation before considering a cutover. Check the manifest and rehearse on an isolated copy first. Bundles omit some tables and all attachment files. Keep a complete stopped backup for recovery.
 
 1. Preserve the current desktop target using the stopped-app backup procedure
    in **Already Migrated Desktop Data**.
@@ -251,8 +251,8 @@ source of truth.
    - For a configured target, sign in normally.
      Then open Settings -> Maintenance.
 3. In the SQLite backup/import section, enter:
-   - **SQLite database path**:
-     `~/Library/Application Support/@veritas-kanban/desktop/profiles/default/workspaces/local/data/.veritas-kanban/veritas.db`
+   - **SQLite database path** — paste the verified absolute path, substituting your actual home directory for `/Users/NAME`. The field does not expand a tilde.
+     `/Users/NAME/Library/Application Support/@veritas-kanban/desktop/profiles/default/workspaces/local/data/.veritas-kanban/veritas.db`
    - **Bundle directory**: the export directory containing `manifest.json` and
      `data/sqlite/`
    - **Replace existing SQLite rows**: enabled
@@ -261,7 +261,7 @@ source of truth.
 The replacement checkbox is required because setup seeds configuration rows and
 a populated target already has governed data, so the default non-replacing
 import rejects either target as non-empty. Enabling it deletes and replaces the
-governed SQLite table rows inside a transaction. It overwrites any target-only
+governed SQLite table rows inside a transaction. Import can refuse populated tables outside the bundle or an older target schema. Preserve those rows and use a separate empty destination if refused. It overwrites any target-only
 board, configuration, identity, workflow, chat, telemetry, and audit data
 represented by those tables. Proceed only when the bundle is authoritative and
 the stopped-app target backup is recoverable.
@@ -462,9 +462,28 @@ The final line must be `ok`.
 
 ### 6. Back Up And Install The Staged Database
 
-With all writers stopped:
+Keep all writers stopped. Confirm the complete target backup from **Already Migrated Desktop Data** is available. The staged SQLite database contains references to files. Copy the matching active and archived files from the same stopped source. If either destination exists, stop and reconcile it offline before continuing. Never merge attachment trees by overwriting files.
+
+Run the following in Bash with the absolute paths from step 4. A failure stops this subshell. Do not launch after an error. Preserve the partial target separately and restore the complete pre-cutover workspace and database family together before retrying.
 
 ```bash
+(
+set -eu
+umask 077
+: "${SOURCE_ROOT:?}" "${DESKTOP_ROOT:?}" "${STAGING_DB:?}"
+test -d "$SOURCE_ROOT/tasks"
+test -s "$STAGING_DB"
+source_tasks="$SOURCE_ROOT/tasks"
+target_tasks="$DESKTOP_ROOT/data/tasks"
+for tree in attachments archive-attachments; do
+  test ! -L "$source_tasks/$tree"
+  test ! -e "$target_tasks/$tree" && test ! -L "$target_tasks/$tree" || exit 1
+  if test -e "$source_tasks/$tree"; then
+    test -d "$source_tasks/$tree"
+    links=$(find "$source_tasks/$tree" -type l -print)
+    test -z "$links"
+  fi
+done
 TARGET_DB="$DESKTOP_ROOT/data/.veritas-kanban/veritas.db"
 TARGET_BACKUP="$DESKTOP_ROOT/backups/pre-cutover-$(date +%Y%m%d-%H%M%S)"
 
@@ -473,12 +492,24 @@ if test -f "$TARGET_DB" && lsof "$TARGET_DB" >/dev/null 2>&1; then
   exit 1
 fi
 
-mkdir -p "$(dirname "$TARGET_DB")" "$TARGET_BACKUP"
+mkdir -p "$(dirname "$TARGET_DB")" "$DESKTOP_ROOT/backups" "$target_tasks"
+mkdir "$TARGET_BACKUP"
+for tree in attachments archive-attachments; do
+  if test -d "$source_tasks/$tree"; then
+    mkdir "$target_tasks/$tree"
+    ditto "$source_tasks/$tree" "$target_tasks/$tree"
+    diff -r "$source_tasks/$tree" "$target_tasks/$tree"
+  fi
+done
 test -f "$TARGET_DB" && mv "$TARGET_DB" "$TARGET_BACKUP/veritas.db"
 test -f "$TARGET_DB-wal" && mv "$TARGET_DB-wal" "$TARGET_BACKUP/veritas.db-wal"
 test -f "$TARGET_DB-shm" && mv "$TARGET_DB-shm" "$TARGET_BACKUP/veritas.db-shm"
 install -m 600 "$STAGING_DB" "$TARGET_DB"
+cmp "$STAGING_DB" "$TARGET_DB"
+)
 ```
+
+On an isolated rehearsal with the old source unavailable, download a known attachment and compare its SHA-256 with the source digest. Unarchive a sample task and repeat. If metadata points to missing files or an external location, resolve that before accepting the migration.
 
 Preserve:
 
