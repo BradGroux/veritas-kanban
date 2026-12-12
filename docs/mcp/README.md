@@ -453,7 +453,7 @@ conflict instead of stopping the replacement.
 | --------------------------- | -------------------------------------- | -------------------------- | ----------- |
 | `create_notification`       | Create a notification (Teams delivery) | `type`, `title`, `message` | `taskId`    |
 | `get_pending_notifications` | Get pending notifications              | _(none)_                   | —           |
-| `check_notifications`       | Scan tasks and create notifications    | _(none)_                   | —           |
+| `check_notifications`       | Compatibility check only               | _(none)_                   | —           |
 
 #### Notification Types
 

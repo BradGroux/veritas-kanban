@@ -1894,7 +1894,7 @@ Added in v3.3.2.
 | `vk summary`          | Project stats: status counts, project progress, high-priority items            |
 | `vk summary standup`  | Daily standup summary (`--yesterday`, `--date YYYY-MM-DD`, `--json`, `--text`) |
 | `vk notify <message>` | Create a notification (`--type`, `--title`, `--task` options)                  |
-| `vk notify:check`     | Check for tasks that need notifications                                        |
+| `vk notify:check`     | Compatibility check only                                                       |
 | `vk notify:pending`   | Get pending notifications formatted for Teams                                  |
 
 All commands support `--json` output for machine consumption.
@@ -1941,7 +1941,7 @@ Model Context Protocol server for AI assistant integration (Claude Desktop, Open
 | `complete_automation`       | Mark automation complete or failed                          |
 | `create_notification`       | Create a notification for Teams delivery                    |
 | `get_pending_notifications` | Get unsent notifications formatted for Teams                |
-| `check_notifications`       | Check for tasks needing notification                        |
+| `check_notifications`       | Compatibility check only                                    |
 | `get_summary`               | Overall kanban summary (status counts, projects)            |
 | `get_memory_summary`        | Task summary formatted for AI memory files                  |
 | `list_sprints`              | List all sprints                                            |
@@ -2274,7 +2274,7 @@ Event-driven notifications with Teams integration.
 - **Notification types** — Agent complete (✅), agent failed (❌), needs review (👀), task done (🎉), high priority (🔴), error (⚠️), milestone (🏆), info (ℹ️)
 - **Pending notifications queue** — Unsent notifications queued for batch delivery
 - **Mark-sent tracking** — Track which notifications have been delivered
-- **Auto-detection** — `notify:check` scans for tasks needing notification (review-ready, agent failures, etc.)
+- **Compatibility** — `notify:check` returns zero counts without scanning tasks or creating notifications.
 - **Per-event toggles** — Enable/disable notifications per event type in the Notifications settings tab
 - **Notification enrichment** — Task title and project automatically attached when task ID provided
 
