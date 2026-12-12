@@ -48,6 +48,7 @@ export async function handleResponse<T>(response: Response): Promise<T> {
       // Error envelope — throw with the server-provided message
       const errMsg = body.error?.message || `HTTP ${response.status}`;
       const err = new Error(errMsg) as Error & { code?: string; details?: unknown };
+      Object.assign(err, { status: response.status });
       err.code = body.error?.code;
       err.details = body.error?.details;
       throw err;
@@ -64,6 +65,7 @@ export async function handleResponse<T>(response: Response): Promise<T> {
         (errBody && typeof errBody.message === 'string' ? errBody.message : null) ||
         `HTTP ${response.status}`
     ) as Error & { code?: string; details?: unknown };
+    Object.assign(err, { status: response.status });
     if (errBody && typeof errBody.code === 'string') {
       err.code = errBody.code;
     }

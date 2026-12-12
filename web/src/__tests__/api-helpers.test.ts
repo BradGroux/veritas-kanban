@@ -54,6 +54,16 @@ describe('handleResponse', () => {
     expect(result).toEqual({ id: '1', title: 'Hello' });
   });
 
+  it('keeps the HTTP status on envelope and plain errors independently of server text', async () => {
+    const error = { code: 'UNAVAILABLE', message: 'Temporary failure' };
+    await expect(
+      handleResponse(jsonResponse({ success: false, error, meta: {} }, 503))
+    ).rejects.toMatchObject({ status: 503, ...error });
+    await expect(handleResponse(jsonResponse({ message: 'HTTP 503' }, 403))).rejects.toMatchObject({
+      status: 403,
+    });
+  });
+
   it('throws with server message for error envelope', async () => {
     const body = {
       success: false,

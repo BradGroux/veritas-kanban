@@ -1,10 +1,11 @@
 import {
   useMoveTask,
-  useBoardTasks,
+  useBoardSessionTasks,
   useBoardSearch,
   useTask,
   useTasksByStatus,
 } from '@/hooks/useTasks';
+import { useQueryClient } from '@tanstack/react-query';
 import { useBoardDragDrop } from '@/hooks/useBoardDragDrop';
 import { KanbanColumn } from './KanbanColumn';
 import { BoardLoadingSkeleton } from './BoardLoadingSkeleton';
@@ -19,7 +20,16 @@ import {
 import { useFeatureSettings, useUpdateFeatureSettings } from '@/hooks/useFeatureSettings';
 import { DndContext, DragOverlay } from '@dnd-kit/core';
 import { useMediaQuery } from '@mantine/hooks';
-import { useState, useEffect, useCallback, useMemo, useRef, lazy, Suspense } from 'react';
+import {
+  useState,
+  useEffect,
+  useLayoutEffect,
+  useCallback,
+  useMemo,
+  useRef,
+  lazy,
+  Suspense,
+} from 'react';
 import { TaskCard } from '@/components/task/TaskCard';
 import { useKeyboard } from '@/hooks/useKeyboard';
 import {
@@ -109,14 +119,155 @@ const BoardSidebar = lazy(() =>
 const EMPTY_SAVED_VIEWS: BoardSavedView[] = [];
 
 export function KanbanBoard() {
-  const { data: tasks, isLoading, error, refetch, isFetching } = useBoardTasks();
+  const {
+    activeWorkspaceId,
+    activeWorkspace,
+    activeMembership,
+    authContext,
+    profile,
+    hasPermission,
+    isLoading,
+    error,
+  } = useIdentity();
+  const { settings } = useFeatureSettings();
+  const columns = useMemo(
+    () => normalizeBoardColumns(settings.board?.columns ?? DEFAULT_FEATURE_SETTINGS.board.columns),
+    [settings.board?.columns]
+  );
+  if (isLoading) return <BoardLoadingSkeleton columns={columns} />;
+
+  // Only retain a previous read when the current session and membership agree.
+  const verified = Boolean(
+    !error &&
+    activeWorkspaceId &&
+    activeWorkspace?.id === activeWorkspaceId &&
+    !activeWorkspace.archivedAt &&
+    activeMembership?.workspaceId === activeWorkspaceId &&
+    activeMembership.status === 'active' &&
+    !activeMembership.disabledAt &&
+    profile?.user.id &&
+    !profile.user.disabledAt &&
+    activeMembership.userId === profile.user.id &&
+    authContext?.userId === profile.user.id &&
+    authContext.workspaceId === activeWorkspaceId &&
+    hasPermission('task:read')
+  );
+  const scope = JSON.stringify([
+    activeWorkspaceId,
+    profile?.user.id,
+    activeMembership?.role,
+    authContext?.userId,
+    authContext?.workspaceId,
+    authContext?.deviceSessionId,
+    authContext?.authMethod,
+    authContext?.role,
+    hasPermission('task:write'),
+    verified,
+  ]);
+
+  return <BoardSession key={scope} verified={verified} columns={columns} />;
+}
+
+function BoardSession({ verified, columns }: { verified: boolean; columns: BoardColumnConfig[] }) {
+  const { data: tasks, isLoading, error, refetch, isFetching } = useBoardSessionTasks();
+  if (isLoading) {
+    return <BoardLoadingSkeleton columns={columns} />;
+  }
+
+  if (error && tasks && verified) {
+    return (
+      <>
+        <div
+          role="alert"
+          className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-md border bg-muted p-3 text-sm"
+        >
+          <span>Board refresh failed. Showing the last synced tasks in read-only mode.</span>
+          <Button size="sm" loading={isFetching} onClick={() => void refetch()}>
+            Retry
+          </Button>
+        </div>
+        <ReadOnlyBoard tasks={tasks} columns={columns} />
+      </>
+    );
+  }
+
+  if (error || !tasks) {
+    return (
+      <div className="flex min-h-[24rem] items-center justify-center px-4" role="alert">
+        <div className="w-full max-w-md rounded-lg border border-destructive/30 bg-destructive/5 p-6 text-center shadow-sm">
+          <AlertTriangle className="mx-auto h-8 w-8 text-destructive" aria-hidden="true" />
+          <div className="mt-3 text-base font-semibold text-destructive">Task sync unavailable</div>
+          <div className="mt-2 text-sm text-muted-foreground">
+            Could not load tasks. Check your access or try again.
+          </div>
+          <div className="mt-5 flex flex-col justify-center gap-2 sm:flex-row">
+            <Button
+              variant="filled"
+              color="red"
+              size="sm"
+              loading={isFetching}
+              leftSection={<RefreshCw className="h-4 w-4" aria-hidden="true" />}
+              onClick={() => void refetch()}
+            >
+              Retry
+            </Button>
+            <Button
+              variant="light"
+              color="gray"
+              size="sm"
+              leftSection={<Wrench className="h-4 w-4" aria-hidden="true" />}
+              onClick={() => window.dispatchEvent(new CustomEvent('veritas:open-diagnostics'))}
+            >
+              Diagnostics
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return <InteractiveBoard tasks={tasks} columns={columns} />;
+}
+
+// Static markup keeps the snapshot free of card menus, drag handlers, keyboard
+// shortcuts, bulk actions, detail panels and their write-capable descendants.
+function ReadOnlyBoard({ tasks, columns }: { tasks: Task[]; columns: BoardColumnConfig[] }) {
+  const client = useQueryClient();
+  const filters = searchParamsToFilters(new URLSearchParams(window.location.search));
+  const matches = filters.search
+    ? new Set(client.getQueryData<string[]>(['tasks', 'search', filters.search]) ?? [])
+    : null;
+  const visible = filterTasks(tasks, { ...filters, search: '' }).filter(
+    (task) => !matches || matches.has(task.id)
+  );
+  const byStatus = useTasksByStatus(visible, columns);
+  return (
+    <section
+      aria-label="Last synced board"
+      className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4"
+    >
+      {columns.map((column) => (
+        <div key={column.id} className="min-w-0 rounded-lg bg-muted/50 p-3">
+          <h2 className="mb-2 text-sm font-medium">
+            {column.title} ({byStatus[column.id]?.length ?? 0})
+          </h2>
+          <ul className="space-y-2">
+            {byStatus[column.id]?.map((task) => (
+              <li key={task.id} className="break-words rounded-md border bg-card p-3 text-sm">
+                {task.title}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+function InteractiveBoard({ tasks, columns }: { tasks: Task[]; columns: BoardColumnConfig[] }) {
   const { settings: featureSettings, isPlaceholderData } = useFeatureSettings();
   const updateFeatureSettings = useUpdateFeatureSettings();
   const boardSettings = featureSettings.board ?? DEFAULT_FEATURE_SETTINGS.board;
-  const columns = useMemo<BoardColumnConfig[]>(
-    () => normalizeBoardColumns(boardSettings.columns),
-    [boardSettings.columns]
-  );
   const statusOptions = useMemo(
     () => columns.map((column) => ({ value: column.id, label: column.title })),
     [columns]
@@ -154,7 +305,7 @@ export function KanbanBoard() {
   const detailQuery = useTask(selectedTask?.id ?? '');
 
   const { selectedTaskId, setTasks, setOnOpenTask, setOnMoveTask } = useKeyboard();
-  const { isSelecting, toggleSelecting } = useBulkActions();
+  const { isSelecting, toggleSelecting, clearSelection } = useBulkActions();
   const { returnFromTask } = useView();
 
   const matchingSavedView = useMemo(
@@ -516,8 +667,8 @@ export function KanbanBoard() {
     [allTasksByStatus, announce, canWriteTasks, columns, commitBoardMove, filteredTasks, isOnline]
   );
 
-  // Board-owned callbacks must not outlive this view.
-  useEffect(() => {
+  // Tear down keyboard actions before a stale snapshot can be displayed.
+  useLayoutEffect(() => {
     setOnOpenTask(handleTaskClick);
     setOnMoveTask(handleMoveTask);
     return () => {
@@ -526,7 +677,13 @@ export function KanbanBoard() {
     };
   }, [handleTaskClick, handleMoveTask, setOnOpenTask, setOnMoveTask]);
 
-  useEffect(() => () => setTasks([]), [setTasks]);
+  useLayoutEffect(
+    () => () => {
+      setTasks([]);
+      clearSelection();
+    },
+    [setTasks, clearSelection]
+  );
 
   // Drag and drop logic
   const {
@@ -565,45 +722,6 @@ export function KanbanBoard() {
   // Keep selected task in sync with updated data
   const currentSelectedTask =
     detailQuery.data ?? (selectedTask && !('boardSummary' in selectedTask) ? selectedTask : null);
-
-  if (isLoading) {
-    return <BoardLoadingSkeleton columns={columns} />;
-  }
-
-  if (error) {
-    return (
-      <div className="flex min-h-[24rem] items-center justify-center px-4" role="alert">
-        <div className="w-full max-w-md rounded-lg border border-destructive/30 bg-destructive/5 p-6 text-center shadow-sm">
-          <AlertTriangle className="mx-auto h-8 w-8 text-destructive" aria-hidden="true" />
-          <div className="mt-3 text-base font-semibold text-destructive">Task sync unavailable</div>
-          <div className="mt-2 text-sm text-muted-foreground">
-            {error.message || 'The local task service did not respond.'}
-          </div>
-          <div className="mt-5 flex flex-col justify-center gap-2 sm:flex-row">
-            <Button
-              variant="filled"
-              color="red"
-              size="sm"
-              loading={isFetching}
-              leftSection={<RefreshCw className="h-4 w-4" aria-hidden="true" />}
-              onClick={() => void refetch()}
-            >
-              Retry
-            </Button>
-            <Button
-              variant="light"
-              color="gray"
-              size="sm"
-              leftSection={<Wrench className="h-4 w-4" aria-hidden="true" />}
-              onClick={() => window.dispatchEvent(new CustomEvent('veritas:open-diagnostics'))}
-            >
-              Diagnostics
-            </Button>
-          </div>
-        </div>
-      </div>
-    );
-  }
 
   return (
     <>
