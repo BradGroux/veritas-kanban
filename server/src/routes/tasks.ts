@@ -467,71 +467,67 @@ router.get(
     const parsed = taskListQuerySchema.safeParse(req.query);
     if (!parsed.success) throw new ValidationError('Invalid task list query', parsed.error.issues);
     const query = parsed.data;
-    let tasks = await taskService.listTasks();
-    for (const task of tasks) {
+    // Preserve the flat response when neither pagination parameter is present.
+    const paginate = query.page !== undefined || query.limit !== undefined;
+    const page = Math.max(1, parseInt(query.page || '1', 10) || 1);
+    const limit = Math.min(200, Math.max(1, parseInt(query.limit || '50', 10) || 50));
+    const offset = (page - 1) * limit;
+
+    const splitFilter = (value?: string) =>
+      value ? value.split(',').map((part) => part.trim()) : undefined;
+    const statuses = splitFilter(query.status);
+    const priorities = splitFilter(query.priority);
+    const types = splitFilter(query.type);
+    const project = query.project;
+    const agent = query.agent?.trim().slice(0, 100);
+    const search = query.search?.toLowerCase();
+    const sqlitePage = paginate
+      ? taskService.listTaskPage({
+          offset,
+          limit,
+          statuses,
+          priorities,
+          types,
+          project,
+          agent,
+          search,
+        })
+      : undefined;
+
+    let tasks = sqlitePage?.tasks ?? (await taskService.listTasks());
+    for (const task of sqlitePage?.pendingBoardMoves ?? tasks) {
       if (task.lastBoardMove) void reconcileBoardMoveAudit(task);
     }
     attachTaskIdentityDiagnostics(res, await getRouteTaskIdentityDiagnostics());
 
-    // --- Filtering ---
-    const statusFilter = query.status;
-    const priorityFilter = query.priority;
-    const typeFilter = query.type;
-    const projectFilter = query.project;
-
-    if (statusFilter) {
-      const statuses = statusFilter.split(',').map((s) => s.trim());
-      tasks = tasks.filter((t) => statuses.includes(t.status));
-    }
-    if (priorityFilter) {
-      const priorities = priorityFilter.split(',').map((s) => s.trim());
-      tasks = tasks.filter((t) => priorities.includes(t.priority));
-    }
-    if (typeFilter) {
-      const types = typeFilter.split(',').map((s) => s.trim());
-      tasks = tasks.filter((t) => types.includes(t.type));
-    }
-    if (projectFilter) {
-      tasks = tasks.filter((t) => t.project === projectFilter);
-    }
-    const agentFilter = query.agent?.trim().slice(0, 100);
-    if (agentFilter) {
-      tasks = tasks.filter((t) => t.agent === agentFilter);
+    // The unpaginated and file-backed paths retain the existing filters and search.
+    if (!sqlitePage) {
+      if (statuses) tasks = tasks.filter((task) => statuses.includes(task.status));
+      if (priorities) tasks = tasks.filter((task) => priorities.includes(task.priority));
+      if (types) tasks = tasks.filter((task) => types.includes(task.type));
+      if (project) tasks = tasks.filter((task) => task.project === project);
+      if (agent) tasks = tasks.filter((task) => task.agent === agent);
+      if (search) {
+        tasks = tasks.filter(
+          (task) =>
+            task.title.toLowerCase().includes(search) ||
+            task.description.toLowerCase().includes(search) ||
+            task.id.toLowerCase().includes(search)
+        );
+      }
     }
 
-    const search = query.search?.toLowerCase();
-    if (search)
-      tasks = tasks.filter(
-        (task) =>
-          task.title.toLowerCase().includes(search) ||
-          task.description.toLowerCase().includes(search) ||
-          task.id.toLowerCase().includes(search)
-      );
-    const total = tasks.length;
-
-    // --- Last-Modified (computed before slicing) ---
-    if (tasks.length > 0) {
-      const newest = tasks.reduce((a, b) =>
-        new Date(a.updated || a.created) > new Date(b.updated || b.created) ? a : b
-      );
-      setLastModified(res, newest.updated || newest.created);
-    }
-
-    // --- Pagination ---
-    // Only paginate when the caller explicitly requests it (page or limit present).
-    // This preserves backward compatibility for existing clients that expect a flat array.
-    const pageParam = query.page;
-    const limitParam = query.limit;
-    const paginate = pageParam !== undefined || limitParam !== undefined;
-
-    let page = 1;
-    let limit = 50;
-
-    if (paginate) {
-      page = Math.max(1, parseInt(pageParam || '1', 10) || 1);
-      limit = Math.min(200, Math.max(1, parseInt(limitParam || '50', 10) || 50));
-      const start = (page - 1) * limit;
-      tasks = tasks.slice(start, start + limit);
+    const total = sqlitePage?.total ?? tasks.length;
+    if (sqlitePage) {
+      setLastModified(res, sqlitePage.lastModified);
+    } else {
+      if (tasks.length > 0) {
+        const newest = tasks.reduce((a, b) =>
+          new Date(a.updated || a.created) > new Date(b.updated || b.created) ? a : b
+        );
+        setLastModified(res, newest.updated || newest.created);
+      }
+      if (paginate) tasks = tasks.slice(offset, offset + limit);
     }
 
     // --- Field selection / summary view ---
