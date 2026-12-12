@@ -1,12 +1,10 @@
 /**
  * Token-related metrics: token usage and budget tracking.
  */
-import type { TokenTelemetryEvent, AnyTelemetryEvent } from '@veritas-kanban/shared';
+import { TokenCostAccumulator, type TokenTelemetryEvent } from '@veritas-kanban/shared';
 import { getPeriodStart, percentile } from './helpers.js';
-import { getEventFiles, streamEvents, createLineReader } from './telemetry-reader.js';
+import { visitTelemetryEvents } from './telemetry-reader.js';
 import type { MetricsPeriod, TokenMetrics, TokenAccumulator, BudgetMetrics } from './types.js';
-import { createLogger } from '../../lib/logger.js';
-const log = createLogger('token-metrics');
 
 /**
  * Get token metrics with per-agent breakdown
@@ -19,56 +17,56 @@ export async function computeTokenMetrics(
   to?: string
 ): Promise<TokenMetrics> {
   const since = getPeriodStart(period, from);
-  const files = await getEventFiles(telemetryDir, since);
+  const accumulator = createTokenAccumulator();
+  await visitTelemetryEvents(telemetryDir, ['run.tokens'], since, project, to, (event) => {
+    if (event.type === 'run.tokens') addTokenEvent(accumulator, event);
+  });
+  return finalizeTokenMetrics(accumulator, period);
+}
 
-  const accumulator: TokenAccumulator = {
+export function createTokenAccumulator(): TokenAccumulator {
+  return {
     totalTokens: 0,
     inputTokens: 0,
     outputTokens: 0,
     cacheTokens: 0,
+    cost: new TokenCostAccumulator(),
     tokensPerRun: [],
     byAgent: new Map(),
   };
+}
 
-  await streamEvents(
-    files,
-    ['run.tokens'],
-    since,
-    project,
-    accumulator,
-    (event, acc) => {
-      const tokenEvent = event as TokenTelemetryEvent;
-      const agent = tokenEvent.agent || 'veritas';
-      // Calculate totalTokens if not provided
-      const totalTokens =
-        tokenEvent.totalTokens ?? tokenEvent.inputTokens + tokenEvent.outputTokens;
-      const cacheTokens = tokenEvent.cacheTokens ?? 0;
+export function addTokenEvent(acc: TokenAccumulator, event: TokenTelemetryEvent): void {
+  const agent = event.agent || 'veritas';
+  const total = event.totalTokens ?? event.inputTokens + event.outputTokens;
+  let agentAcc = acc.byAgent.get(agent);
+  if (!agentAcc) {
+    agentAcc = {
+      totalTokens: 0,
+      inputTokens: 0,
+      outputTokens: 0,
+      cacheTokens: 0,
+      runs: 0,
+      cost: new TokenCostAccumulator(),
+    };
+    acc.byAgent.set(agent, agentAcc);
+  }
 
-      acc.totalTokens += totalTokens;
-      acc.inputTokens += tokenEvent.inputTokens;
-      acc.outputTokens += tokenEvent.outputTokens;
-      acc.cacheTokens += cacheTokens;
-      acc.tokensPerRun.push(totalTokens);
+  for (const totals of [acc, agentAcc]) {
+    totals.totalTokens += total;
+    totals.inputTokens += event.inputTokens;
+    totals.outputTokens += event.outputTokens;
+    totals.cacheTokens += event.cacheTokens ?? 0;
+    totals.cost.add(event);
+  }
+  acc.tokensPerRun.push(total);
+  agentAcc.runs++;
+}
 
-      if (!acc.byAgent.has(agent)) {
-        acc.byAgent.set(agent, {
-          totalTokens: 0,
-          inputTokens: 0,
-          outputTokens: 0,
-          cacheTokens: 0,
-          runs: 0,
-        });
-      }
-      const agentAcc = acc.byAgent.get(agent)!;
-      agentAcc.totalTokens += totalTokens;
-      agentAcc.inputTokens += tokenEvent.inputTokens;
-      agentAcc.outputTokens += tokenEvent.outputTokens;
-      agentAcc.cacheTokens += cacheTokens;
-      agentAcc.runs++;
-    },
-    to
-  );
-
+export function finalizeTokenMetrics(
+  accumulator: TokenAccumulator,
+  period: MetricsPeriod
+): TokenMetrics {
   // Sort for percentile calculations
   accumulator.tokensPerRun.sort((a, b) => a - b);
 
@@ -87,6 +85,8 @@ export async function computeTokenMetrics(
       outputTokens: data.outputTokens,
       cacheTokens: data.cacheTokens,
       runs: data.runs,
+      totalCost: data.cost.amount,
+      costSource: data.cost.source,
     });
   }
 
@@ -99,6 +99,8 @@ export async function computeTokenMetrics(
     inputTokens: accumulator.inputTokens,
     outputTokens: accumulator.outputTokens,
     cacheTokens: accumulator.cacheTokens,
+    totalCost: accumulator.cost.amount,
+    costSource: accumulator.cost.source,
     runs,
     perSuccessfulRun: {
       avg: Math.round(avg),
@@ -131,57 +133,18 @@ export async function computeBudgetMetrics(
   const daysRemaining = daysInMonth - daysElapsed;
 
   const since = periodStart.toISOString();
-  const files = await getEventFiles(telemetryDir, since);
-
-  // Token accumulator
   let totalTokens = 0;
   let inputTokens = 0;
   let outputTokens = 0;
-  let reportedCost = 0; // Sum of event.cost when available (preferred over estimation)
-
-  // Stream through files for current month only
-  for (const filePath of files) {
-    try {
-      const rl = createLineReader(filePath);
-
-      for await (const line of rl) {
-        if (!line.trim()) continue;
-
-        try {
-          const event = JSON.parse(line) as AnyTelemetryEvent;
-
-          // Filter to current month and token events only
-          if (event.type !== 'run.tokens') continue;
-          if (event.timestamp < since) continue;
-          if (project && event.project !== project) continue;
-
-          const tokenEvent = event as TokenTelemetryEvent;
-          const eventTotal =
-            tokenEvent.totalTokens ?? tokenEvent.inputTokens + tokenEvent.outputTokens;
-
-          totalTokens += eventTotal;
-          inputTokens += tokenEvent.inputTokens;
-          outputTokens += tokenEvent.outputTokens;
-          // Use the reported cost if available (preferred over estimated)
-          if (typeof (tokenEvent as unknown as Record<string, unknown>).cost === 'number') {
-            reportedCost += (tokenEvent as unknown as Record<string, unknown>).cost as number;
-          }
-        } catch {
-          // Intentionally silent: skip malformed NDJSON line
-          continue;
-        }
-      }
-    } catch (error: any) {
-      if (error.code !== 'ENOENT') {
-        log.error(`[Metrics] Error reading ${filePath}:`, error.message);
-      }
-    }
-  }
-
-  // Cost: prefer reported cost from events; fall back to estimation
-  // Fallback rates: Input $0.01/1K, Output $0.03/1K (rough average across models)
-  const fallbackCost = (inputTokens / 1000) * 0.01 + (outputTokens / 1000) * 0.03;
-  const estimatedCost = reportedCost > 0 ? reportedCost : fallbackCost;
+  const cost = new TokenCostAccumulator();
+  await visitTelemetryEvents(telemetryDir, ['run.tokens'], since, project, undefined, (event) => {
+    if (event.type !== 'run.tokens') return;
+    totalTokens += event.totalTokens ?? event.inputTokens + event.outputTokens;
+    inputTokens += event.inputTokens;
+    outputTokens += event.outputTokens;
+    cost.add(event);
+  });
+  const estimatedCost = cost.amount;
 
   // Burn rate calculations
   const tokensPerDay = daysElapsed > 0 ? totalTokens / daysElapsed : 0;
@@ -208,7 +171,7 @@ export async function computeBudgetMetrics(
 
   if (maxUsage >= 100) {
     status = 'danger';
-  } else if (maxUsage >= warningThreshold) {
+  } else if (maxUsage >= warningThreshold || (costBudget > 0 && cost.unpriced > 0)) {
     status = 'warning';
   }
 
@@ -221,7 +184,8 @@ export async function computeBudgetMetrics(
     totalTokens,
     inputTokens,
     outputTokens,
-    estimatedCost: Math.round(estimatedCost * 100) / 100,
+    costSource: cost.source,
+    estimatedCost,
     tokensPerDay: Math.round(tokensPerDay),
     costPerDay: Math.round(costPerDay * 100) / 100,
     projectedMonthlyTokens,

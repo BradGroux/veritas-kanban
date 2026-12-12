@@ -1,5 +1,6 @@
 import { Command } from 'commander';
 import chalk from 'chalk';
+import { formatTokenCost, incompleteCost } from '@veritas-kanban/shared';
 import { api } from '../utils/api.js';
 import { findTask } from '../utils/find.js';
 import type {
@@ -8,13 +9,6 @@ import type {
   TaskCostMetrics,
   TaskCostEntry,
 } from '../utils/types.js';
-
-/**
- * Format a number as currency (e.g., "$0.42")
- */
-function formatCost(cost: number): string {
-  return `$${cost.toFixed(2)}`;
-}
 
 /**
  * Format a duration in milliseconds to human-readable format
@@ -82,10 +76,9 @@ async function displayUsageSummary(period: string, json: boolean): Promise<void>
     }
     console.log(`  Runs:          ${chalk.white(formatNumber(tokenMetrics.runs))}`);
 
-    // Cost estimation (simple: $0.01/1K input, $0.03/1K output)
-    const estimatedCost =
-      (tokenMetrics.inputTokens / 1000) * 0.01 + (tokenMetrics.outputTokens / 1000) * 0.03;
-    console.log(`  Estimated Cost: ${chalk.yellow(formatCost(estimatedCost))}`);
+    console.log(
+      `  Total Cost:    ${chalk.yellow(formatTokenCost(tokenMetrics.totalCost, tokenMetrics.costSource))}`
+    );
 
     // Duration metrics
     console.log(chalk.bold('\n⏱️  Time Spent'));
@@ -168,9 +161,9 @@ async function displayAgentUsage(agentName: string, period: string, json: boolea
       }
       console.log(`  Runs:          ${chalk.white(formatNumber(agentTokens.runs))}`);
 
-      const estimatedCost =
-        (agentTokens.inputTokens / 1000) * 0.01 + (agentTokens.outputTokens / 1000) * 0.03;
-      console.log(`  Estimated Cost: ${chalk.yellow(formatCost(estimatedCost))}`);
+      console.log(
+        `  Total Cost:    ${chalk.yellow(formatTokenCost(agentTokens.totalCost, agentTokens.costSource))}`
+      );
     }
 
     if (agentDuration) {
@@ -238,9 +231,13 @@ async function displayTaskUsage(taskId: string, period: string, json: boolean): 
     console.log(`  Output Tokens: ${chalk.white(formatNumber(taskCost.outputTokens))}`);
 
     console.log(chalk.bold('\n💰 Cost'));
-    console.log(`  Total Cost:     ${chalk.yellow(formatCost(taskCost.estimatedCost))}`);
+    console.log(
+      `  Total Cost:     ${chalk.yellow(formatTokenCost(taskCost.estimatedCost, taskCost.costSource))}`
+    );
     console.log(`  Runs:           ${chalk.white(formatNumber(taskCost.runs))}`);
-    console.log(`  Avg Cost/Run:   ${chalk.white(formatCost(taskCost.avgCostPerRun))}`);
+    console.log(
+      `  Avg Cost/Run:   ${chalk.white(incompleteCost(taskCost.costSource) ? 'Unknown' : formatTokenCost(taskCost.avgCostPerRun, taskCost.costSource))}`
+    );
 
     console.log(chalk.dim('\n─'.repeat(60) + '\n'));
   } catch (err) {

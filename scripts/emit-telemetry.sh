@@ -5,7 +5,7 @@
 # Usage:
 #   emit-telemetry.sh started <taskId> <agent> [model] [sessionKey]
 #   emit-telemetry.sh completed <taskId> <agent> <success> [durationMs] [error]
-#   emit-telemetry.sh tokens <taskId> <agent> <input> <output> [cache] [cost]
+#   emit-telemetry.sh tokens <taskId> <agent> <input> <output> [cache] [cost] [model] [costSource]
 #   emit-telemetry.sh error <taskId> <agent> <error> [stackTrace]
 #
 # Requirements:
@@ -91,16 +91,26 @@ case "${1:-}" in
         
     tokens)
         # run.tokens: { taskId, agent, inputTokens, outputTokens, cacheTokens?, cost? }
-        taskId="${2:?Usage: emit-telemetry.sh tokens <taskId> <agent> <input> <output> [cache] [cost]}"
-        agent="${3:?Usage: emit-telemetry.sh tokens <taskId> <agent> <input> <output> [cache] [cost]}"
-        inputTokens="${4:?Usage: emit-telemetry.sh tokens <taskId> <agent> <input> <output> [cache] [cost]}"
-        outputTokens="${5:?Usage: emit-telemetry.sh tokens <taskId> <agent> <input> <output> [cache] [cost]}"
+        taskId="${2:?Usage: emit-telemetry.sh tokens <taskId> <agent> <input> <output> [cache] [cost] [model] [costSource]}"
+        agent="${3:?Usage: emit-telemetry.sh tokens <taskId> <agent> <input> <output> [cache] [cost] [model] [costSource]}"
+        inputTokens="${4:?Usage: emit-telemetry.sh tokens <taskId> <agent> <input> <output> [cache] [cost] [model] [costSource]}"
+        outputTokens="${5:?Usage: emit-telemetry.sh tokens <taskId> <agent> <input> <output> [cache] [cost] [model] [costSource]}"
         cacheTokens="${6:-}"
         cost="${7:-}"
+        model="${8:-}"
+        costSource="${9:-}"
+        if [[ -z "$cost" || "$cost" == "null" || "$costSource" == "unknown" ]]; then
+            cost=""
+            costSource="unknown"
+        elif [[ -z "$costSource" ]]; then
+            costSource="reported"
+        fi
         
         payload="{\"type\":\"run.tokens\",\"taskId\":$(json_string "$taskId"),\"agent\":$(json_string "$agent"),\"inputTokens\":$inputTokens,\"outputTokens\":$outputTokens"
         [[ -n "$cacheTokens" ]] && payload+=",\"cacheTokens\":$cacheTokens"
         [[ -n "$cost" ]] && payload+=",\"cost\":$cost"
+        [[ -n "$model" ]] && payload+=",\"model\":$(json_string "$model")"
+        payload+=",\"costSource\":$(json_string "$costSource")"
         payload+="}"
         
         emit_event "run.tokens" "$payload"
@@ -126,7 +136,7 @@ case "${1:-}" in
         echo "Commands:" >&2
         echo "  started <taskId> <agent> [model] [sessionKey]" >&2
         echo "  completed <taskId> <agent> <success> [durationMs] [error]" >&2
-        echo "  tokens <taskId> <agent> <input> <output> [cache] [cost]" >&2
+        echo "  tokens <taskId> <agent> <input> <output> [cache] [cost] [model] [costSource]" >&2
         echo "  error <taskId> <agent> <error> [stackTrace]" >&2
         echo "" >&2
         echo "Environment:" >&2

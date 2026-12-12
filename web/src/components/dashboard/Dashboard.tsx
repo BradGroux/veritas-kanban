@@ -1,3 +1,4 @@
+import { formatTokenCost, incompleteCost } from '@veritas-kanban/shared';
 import { lazy, Suspense, useState } from 'react';
 import { Skeleton } from '@mantine/core';
 import {
@@ -169,6 +170,7 @@ export function Dashboard({ onTaskClick }: DashboardProps = {}) {
     dataUpdatedAt,
   } = useMetrics(period, project, customFrom, customTo);
   const { data: taskCost } = useTaskCost(period, project, customFrom, customTo);
+  const pricedTasks = taskCost?.tasks.filter((t) => !incompleteCost(t.costSource)) ?? [];
   const { data: utilization } = useUtilization(period, customFrom, customTo);
   const { data: tasks } = useBoardTasks();
   const { data: projectsList = [] } = useProjects();
@@ -366,15 +368,19 @@ export function Dashboard({ onTaskClick }: DashboardProps = {}) {
                 <div className="space-y-3">
                   <div className="flex items-center justify-between text-sm">
                     <span className="text-muted-foreground">Total Cost</span>
-                    <span className="font-bold text-lg">${taskCost.totalCost.toFixed(2)}</span>
+                    <span className="font-bold text-lg">
+                      {formatTokenCost(taskCost.totalCost, taskCost.costSource)}
+                    </span>
                   </div>
                   <div className="flex items-center justify-between text-sm">
-                    <span className="text-muted-foreground">Avg per Task</span>
-                    <span className="font-semibold">${taskCost.avgCostPerTask.toFixed(2)}</span>
+                    <span className="text-muted-foreground">Avg per Priced Task</span>
+                    <span className="font-semibold">
+                      {pricedTasks.length ? formatTokenCost(taskCost.avgCostPerTask) : 'Unknown'}
+                    </span>
                   </div>
                   <div className="flex items-center justify-between text-sm pb-2 border-b">
                     <span className="text-muted-foreground">Tasks with Cost</span>
-                    <span className="font-semibold">{taskCost.tasks.length}</span>
+                    <span className="font-semibold">{pricedTasks.length}</span>
                   </div>
                   <div className="space-y-1.5 max-h-[200px] overflow-y-auto">
                     {taskCost.tasks.slice(0, 10).map((t) => (
@@ -388,7 +394,7 @@ export function Dashboard({ onTaskClick }: DashboardProps = {}) {
                         </span>
                         <div className="flex items-center gap-1 shrink-0">
                           <span className="font-mono font-medium">
-                            ${t.estimatedCost.toFixed(2)}
+                            {formatTokenCost(t.estimatedCost, t.costSource)}
                           </span>
                           <span className="text-muted-foreground/0 group-hover:text-primary transition-colors text-xs">
                             →

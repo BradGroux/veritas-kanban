@@ -1,3 +1,4 @@
+import { formatTokenCost } from '@veritas-kanban/shared';
 import {
   Group,
   Paper,
@@ -193,13 +194,21 @@ export function BudgetCard({ project }: BudgetCardProps) {
                   subLabel={`${formatBudgetTokens(metrics.totalTokens)} / ${formatBudgetTokens(metrics.tokenBudget)}`}
                 />
               )}
-              {metrics.costBudget > 0 && (
+              {metrics.costBudget > 0 && metrics.costSource === 'partial' && (
+                <Text size="xs">
+                  Some token prices are unknown. Spending and projections include only known costs.
+                </Text>
+              )}
+              {metrics.costBudget > 0 && metrics.costSource === 'unknown' && (
+                <Text size="xs">Cost unknown. No priced usage is available for this period.</Text>
+              )}
+              {metrics.costBudget > 0 && metrics.costSource !== 'unknown' && (
                 <ProgressBar
                   value={metrics.costBudgetUsed}
                   projected={metrics.projectedCostOverage}
                   warningThreshold={settings.budget.warningThreshold}
                   label="Cost"
-                  subLabel={`${formatCurrency(metrics.estimatedCost)} / ${formatCurrency(metrics.costBudget)}`}
+                  subLabel={`${formatTokenCost(metrics.estimatedCost, metrics.costSource)} / ${formatCurrency(metrics.costBudget)}`}
                 />
               )}
             </Stack>

@@ -115,6 +115,8 @@ export interface RunTelemetryEvent extends TelemetryEvent {
   dependencyCircuits?: DependencyCircuitTelemetry;
 }
 
+export type TokenCostSource = 'reported' | 'estimated' | 'unknown';
+
 /** Token usage events */
 export interface TokenTelemetryEvent extends TelemetryEvent {
   type: 'run.tokens';
@@ -124,7 +126,9 @@ export interface TokenTelemetryEvent extends TelemetryEvent {
   outputTokens: number;
   cacheTokens?: number;
   totalTokens?: number;
+  /** USD. Omit when unpriced. Numeric zero is a known amount. */
   cost?: number;
+  costSource?: TokenCostSource;
   model?: string;
   attemptId?: string;
 }
