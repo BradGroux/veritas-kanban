@@ -191,6 +191,7 @@ GitHub CI is prohibited for this release. Run the assembled local integration mi
 
 ```bash
 pnpm install --frozen-lockfile
+pnpm build
 pnpm check:pnpm-settings
 pnpm check:security-artifacts
 pnpm check:service-filesystem-boundary
