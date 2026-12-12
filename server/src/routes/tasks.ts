@@ -47,7 +47,7 @@ const blockingService = getBlockingService();
 const delegationService = getDelegationService();
 const progressService = getProgressService();
 const BOARD_MOVE_ACTIVITY_RETRY_DELAYS_MS = [0, 100, 1_000, 5_000] as const;
-const reconciledBoardMoveOperations = new Set<string>();
+// The durable receipt records completion. Only concurrent repairs need process-local state.
 const boardMoveAuditReconciliations = new Map<string, Promise<boolean>>();
 
 function writeBoardMoveActivity(task: Task, receipt: TaskBoardMoveReceipt) {
@@ -112,25 +112,23 @@ async function finalizeBoardMoveAudit(task: Task): Promise<boolean> {
 }
 
 async function reconcileBoardMoveAudit(task: Task): Promise<boolean> {
-  if (!task.lastBoardMove) return true;
   const receipt = task.lastBoardMove;
+  if (!receipt || receipt.auditCompletedAt) return true;
   const operationId = receipt.operationId;
   const reconciliationKey = `${task.id}:${operationId}`;
-  if (receipt.auditCompletedAt) {
-    reconciledBoardMoveOperations.add(reconciliationKey);
-    return true;
-  }
-  if (reconciledBoardMoveOperations.has(reconciliationKey)) return true;
   const pending = boardMoveAuditReconciliations.get(reconciliationKey);
   if (pending) return pending;
 
   const reconciliation = (async () => {
     try {
-      const [activity, telemetryReady] = await Promise.all([
+      // Keep the repair registered until both projections settle, even if one fails.
+      const [activity, telemetry] = await Promise.allSettled([
         writeBoardMoveActivity(task, receipt),
         taskService.reconcileBoardMoveTelemetry(task),
       ]);
-      if (!telemetryReady) return false;
+      if (activity.status === 'rejected') throw activity.reason;
+      if (telemetry.status === 'rejected') throw telemetry.reason;
+      if (!telemetry.value) return false;
       const completed = await taskService.markBoardMoveAuditComplete(task.id, operationId);
       if (
         completed?.lastBoardMove?.operationId !== operationId ||
@@ -138,8 +136,7 @@ async function reconcileBoardMoveAudit(task: Task): Promise<boolean> {
       ) {
         return false;
       }
-      reconciledBoardMoveOperations.add(reconciliationKey);
-      if (activity.created) {
+      if (activity.value.created) {
         broadcastTaskChange('updated', task.id, undefined, { operationId });
       }
       return true;
@@ -149,12 +146,14 @@ async function reconcileBoardMoveAudit(task: Task): Promise<boolean> {
         'Board move audit reconciliation remains pending'
       );
       return false;
-    } finally {
-      boardMoveAuditReconciliations.delete(reconciliationKey);
     }
   })();
   boardMoveAuditReconciliations.set(reconciliationKey, reconciliation);
-  return reconciliation;
+  try {
+    return await reconciliation;
+  } finally {
+    boardMoveAuditReconciliations.delete(reconciliationKey);
+  }
 }
 
 function requireAdminForCleanupOverride(
