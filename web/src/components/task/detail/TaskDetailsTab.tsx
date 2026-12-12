@@ -6,6 +6,7 @@ import { tasksApi } from '@/lib/api/tasks';
 import { MarkdownEditor } from '@/components/ui/MarkdownEditor';
 import { MarkdownRenderer } from '@/components/ui/MarkdownRenderer';
 import { TaskMetadataSection } from './TaskMetadataSection';
+import { TaskDeleteRecovery } from '../TaskDeleteRecovery';
 import { SubtasksSection } from '../SubtasksSection';
 import { TimeTrackingSection } from '../TimeTrackingSection';
 import { CommentsSection } from '../CommentsSection';
@@ -281,7 +282,10 @@ export function TaskDetailsTab({
               Could not delete this task. Try again.
             </Text>
           )}
-          <Text size="sm">This will permanently delete "{task.title}".</Text>
+          <Text size="sm" mb="xs">
+            “{task.title}” will leave the board.
+          </Text>
+          <TaskDeleteRecovery pending={deleteTask.isPending} />
         </div>
         <OverlayFooter>
           <UiAction variant="quiet" disabled={deleteTask.isPending} onClick={closeDeleteDialog}>
