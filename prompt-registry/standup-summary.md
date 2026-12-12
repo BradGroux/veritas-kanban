@@ -42,7 +42,7 @@ Keep it scannable:
 ## CLI Command
 ```bash
 vk summary standup --text
-````
+```
 
 ## Posting
 
@@ -54,7 +54,7 @@ Post to team channel with format:
 <STANDUP-CONTENT>
 ```
 
-```
+````
 
 ---
 
@@ -86,7 +86,5 @@ Post to team channel with format:
 - Completed: 2 tasks
 - Time tracked: 3h 45m
 - Sprint progress: 4/10 tasks done
-
-```
 
 ```

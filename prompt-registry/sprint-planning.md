@@ -38,6 +38,7 @@ Create the tasks via the Veritas Kanban API at http://localhost:3001/api/tasks
 **Input:**
 
 ```
+Integration mode: planning/reporting only.
 Goal: Add GitHub Issues sync to Veritas Kanban
 Project: veritas-kanban
 Sprint: US-1300

@@ -57,15 +57,16 @@ Save deliverables to:
 vk begin <TASK-ID>
 # ... research and write ...
 vk done <TASK-ID> "Research complete: <KEY-FINDING>"
-````
-
 ```
+
+````
 
 ---
 
 ## Example
 
 ```
+Integration mode: external board worker.
 
 Research topic: RSS Integration Patterns for Agent-Driven Knowledge Systems
 
@@ -85,7 +86,5 @@ Identify creative ways to integrate RSS feeds into Veritas Kanban and BrainMeld
 2. MVP recommendation for VK
 3. BrainMeld architecture notes
 4. Draft GitHub issue spec
-
-```
 
 ```
