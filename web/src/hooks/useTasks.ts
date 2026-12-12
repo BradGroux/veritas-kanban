@@ -1,4 +1,4 @@
-import { createElement, useEffect, useMemo, useRef } from 'react';
+import { createElement, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   useQuery,
   useMutation,
@@ -167,7 +167,7 @@ export function useTasks() {
 }
 
 /** Separate card projection cache; realtime invalidates the shared tasks prefix. */
-export function useBoardTasks() {
+export function useBoardTasks(verifyOnMount = false) {
   const { isConnected } = useWebSocketStatus();
   const queryClient = useQueryClient();
   const wasConnected = useRef(isConnected);
@@ -182,8 +182,44 @@ export function useBoardTasks() {
     queryKey: ['tasks', 'board'],
     retry: false,
     queryFn: ({ signal }) => api.tasks.listBoard(signal),
+    refetchOnMount: verifyOnMount ? 'always' : true,
     refetchInterval: isConnected ? false : POLL_INTERVAL_WS_DISCONNECTED,
   });
+}
+
+/**
+ * Mount once per Board identity. Other views share this projection and mutations
+ * patch it in place. Only a completed server read can confirm or restore access.
+ */
+export function useBoardSessionTasks() {
+  const client = useQueryClient();
+  const [read, setRead] = useState<{ snapshot?: BoardTask[]; error: Error | null } | null>(null);
+  useLayoutEffect(() => {
+    // Discard a request started before this session, even if another view observes it.
+    void client.cancelQueries({ queryKey: ['tasks', 'board'], exact: true });
+    return client.getQueryCache().subscribe((event) => {
+      const key = event.query.queryKey;
+      if (key.length !== 2 || key[0] !== 'tasks' || key[1] !== 'board') return;
+      if (event.type === 'removed') setRead(null);
+      if (event.type !== 'updated') return;
+      const { action } = event;
+      if (action.type === 'success' && !action.manual) {
+        setRead({ snapshot: action.data as BoardTask[], error: null });
+      } else if (action.type === 'error') {
+        const error = action.error;
+        const temporary = error instanceof Error && 'status' in error && error.status === 503;
+        setRead((prior) => ({ snapshot: temporary ? prior?.snapshot : undefined, error }));
+      }
+    });
+  }, [client]);
+  const query = useBoardTasks(true);
+  return {
+    data: read?.error ? read.snapshot : read ? query.data : undefined,
+    isLoading: !read && query.isFetching,
+    error: read?.error,
+    isFetching: query.isFetching,
+    refetch: query.refetch,
+  };
 }
 
 export function useBoardSearch(search: string) {

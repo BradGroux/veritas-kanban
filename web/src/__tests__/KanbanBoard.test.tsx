@@ -4,12 +4,18 @@
  */
 import React from 'react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { screen, cleanup, waitFor, fireEvent } from '@testing-library/react';
+import { act, screen, cleanup, waitFor, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient } from '@tanstack/react-query';
 import { KanbanBoard } from '@/components/board/KanbanBoard';
 import { createMockTask, renderWithProviders } from './test-utils';
-import { DEFAULT_FEATURE_SETTINGS, type FeatureSettings, type Task } from '@veritas-kanban/shared';
+import { api } from '@/lib/api';
+import {
+  DEFAULT_FEATURE_SETTINGS,
+  toBoardTask,
+  type FeatureSettings,
+  type Task,
+} from '@veritas-kanban/shared';
 import type { FilterState } from '@/components/board/FilterBar';
 import { DesktopShellProvider } from '@/components/layout/DesktopShellContext';
 import { ViewProvider, useView } from '@/contexts/ViewContext';
@@ -24,6 +30,21 @@ const mockTasks: Task[] = [
 
 let mockUseTasks: () => { data: Task[] | undefined; isLoading: boolean; error: Error | null };
 let mockHistoryFilterControls = false;
+let useRealSession = false;
+const clearSelection = vi.fn();
+const move = vi.fn();
+function identity(workspaceId = 'local') {
+  return {
+    activeWorkspaceId: workspaceId,
+    activeWorkspace: { id: workspaceId },
+    activeMembership: { workspaceId, userId: 'user', status: 'active', role: 'member' },
+    profile: { user: { id: 'user' } },
+    authContext: { userId: 'user', workspaceId },
+    hasPermission: (): boolean => true,
+  };
+}
+let session: Partial<ReturnType<typeof identity>> = identity();
+vi.mock('@/hooks/useIdentity', () => ({ useIdentity: () => session }));
 let mockDragDropActiveTask: Task | null = null;
 let mockDragDropMovePending = false;
 let mockFeatureSettingsResult: { isPlaceholderData: boolean; settings: FeatureSettings } = {
@@ -47,23 +68,26 @@ function createFeatureSettings(
   };
 }
 
-vi.mock('@/hooks/useTasks', () => ({
-  useBoardTasks: () => mockUseTasks(),
-  useBoardSearch: () => ({ data: [], isFetching: false, error: null, refetch: vi.fn() }),
-  useTask: (id: string) => ({ data: mockUseTasks().data?.find((task: Task) => task.id === id) }),
-  useTasksByStatus: (tasks: Task[], columns?: Array<{ id: string }>) => {
-    const result: Record<string, Task[]> = Object.fromEntries(
-      (columns ?? [{ id: 'todo' }, { id: 'in-progress' }, { id: 'blocked' }, { id: 'done' }]).map(
-        (column) => [column.id, [] as Task[]]
-      )
-    );
-    for (const t of tasks) {
-      if (result[t.status]) result[t.status].push(t);
-    }
-    return result;
-  },
-  useMoveTask: () => ({ mutateAsync: vi.fn() }),
-}));
+vi.mock('@/hooks/useTasks', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/hooks/useTasks')>();
+  return {
+    useBoardSessionTasks: () => (useRealSession ? actual.useBoardSessionTasks() : mockUseTasks()),
+    useBoardSearch: () => ({ data: [], isFetching: false, error: null, refetch: vi.fn() }),
+    useTask: (id: string) => ({ data: mockUseTasks().data?.find((task: Task) => task.id === id) }),
+    useTasksByStatus: (tasks: Task[], columns?: Array<{ id: string }>) => {
+      const result: Record<string, Task[]> = Object.fromEntries(
+        (columns ?? [{ id: 'todo' }, { id: 'in-progress' }, { id: 'blocked' }, { id: 'done' }]).map(
+          (column) => [column.id, [] as Task[]]
+        )
+      );
+      for (const t of tasks) {
+        if (result[t.status]) result[t.status].push(t);
+      }
+      return result;
+    },
+    useMoveTask: () => ({ mutateAsync: move }),
+  };
+});
 
 vi.mock('@/hooks/useBoardDragDrop', () => ({
   useBoardDragDrop: ({ tasksByStatus }: { tasksByStatus: Record<string, Task[]> }) => ({
@@ -112,6 +136,7 @@ vi.mock('@/hooks/useFeatureSettings', () => ({
 vi.mock('@/hooks/useBulkActions', () => ({
   useBulkActions: () => ({
     isSelecting: false,
+    clearSelection,
     toggleSelect: vi.fn(),
     toggleGroup: vi.fn(),
     isSelected: () => false,
@@ -312,6 +337,10 @@ afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
   mockHistoryFilterControls = false;
+  useRealSession = false;
+  session = identity();
+  move.mockClear();
+  clearSelection.mockClear();
   setOnline(true);
   delete (window as Window & { veritasDesktop?: unknown }).veritasDesktop;
   delete document.documentElement.dataset.client;
@@ -350,10 +379,121 @@ describe('KanbanBoard', () => {
     mockUseTasks = () => ({ data: undefined, isLoading: false, error: new Error('Network error') });
     renderBoard();
     expect(screen.getByText('Task sync unavailable')).toBeDefined();
-    expect(screen.getByText('Network error')).toBeDefined();
+    expect(screen.getByText(/check your access/i)).toBeDefined();
     expect(screen.getByRole('button', { name: /Retry/i })).toBeDefined();
     expect(screen.getByRole('button', { name: /Diagnostics/i })).toBeDefined();
   });
+
+  it('offers retry after cancellation of the first projection read', async () => {
+    useRealSession = true;
+    vi.spyOn(api.tasks, 'listBoard')
+      .mockImplementationOnce(() => new Promise(() => {}))
+      .mockResolvedValueOnce(mockTasks.map(toBoardTask));
+    const { queryClient } = renderBoard();
+    expect(screen.getByTestId('loading-skeleton')).toBeDefined();
+    await act(() => queryClient.cancelQueries({ queryKey: ['tasks', 'board'], exact: true }));
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Retry' }));
+    await screen.findByText('Todo Task');
+  });
+
+  it('accepts fresh results but hides stale rows when membership and session disagree', async () => {
+    useRealSession = true;
+    session = { ...identity(), authContext: identity('other').authContext };
+    vi.spyOn(api.tasks, 'listBoard')
+      .mockResolvedValueOnce(mockTasks.map(toBoardTask))
+      .mockRejectedValueOnce(Object.assign(new Error('unavailable'), { status: 503 }));
+    const { queryClient } = renderBoard();
+    await screen.findByText('Todo Task');
+    await act(() => queryClient.invalidateQueries({ queryKey: ['tasks'] }));
+    await screen.findByText('Task sync unavailable');
+    expect(screen.queryByText('Todo Task')).toBeNull();
+  });
+
+  it('keeps a verified 503 snapshot static until a successful server retry', async () => {
+    useRealSession = true;
+    const read = vi
+      .spyOn(api.tasks, 'listBoard')
+      .mockResolvedValueOnce(mockTasks.map(toBoardTask))
+      .mockRejectedValueOnce(Object.assign(new Error('private failure'), { status: 503 }))
+      .mockResolvedValueOnce([toBoardTask({ ...mockTasks[0], title: 'Refreshed' })]);
+    const { queryClient } = renderBoard();
+    await screen.findByRole('button', { name: 'Todo Task' });
+    await act(() => queryClient.invalidateQueries({ queryKey: ['tasks'] }));
+    expect((await screen.findByRole('alert')).textContent).toMatch(/read-only/i);
+    expect(screen.queryByText('private failure')).toBeNull();
+    expect(screen.getByText('Todo Task').tagName).toBe('LI');
+    expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual(['Retry']);
+    expect(keyboardRegistration.setOnMoveTask).toHaveBeenLastCalledWith(null);
+    expect(keyboardRegistration.setOnOpenTask).toHaveBeenLastCalledWith(null);
+    expect(keyboardRegistration.setTasks).toHaveBeenLastCalledWith([]);
+    expect(clearSelection).toHaveBeenCalled();
+    // A late mutation response writes success to the shared cache, but cannot re-enable the Board.
+    act(() => {
+      queryClient.setQueryData(
+        ['tasks', 'board'],
+        [toBoardTask({ ...mockTasks[0], title: 'Local patch' })]
+      );
+    });
+    expect(screen.queryByText('Local patch')).toBeNull();
+    fireEvent.click(screen.getByText('Todo Task'));
+    fireEvent.keyDown(window, { key: '2' });
+    expect(move).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Retry' }));
+    await screen.findByRole('button', { name: 'Refreshed' });
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(keyboardRegistration.setOnMoveTask).toHaveBeenLastCalledWith(expect.any(Function));
+    expect(read).toHaveBeenCalledTimes(3);
+  });
+
+  it.each([401, 403])(
+    'discards the snapshot on HTTP %i even if a later retry returns 503',
+    async (status) => {
+      useRealSession = true;
+      const temporary = Object.assign(new Error('temporarily unavailable'), { status: 503 });
+      vi.spyOn(api.tasks, 'listBoard')
+        .mockResolvedValueOnce(mockTasks.map(toBoardTask))
+        .mockRejectedValueOnce(temporary)
+        .mockRejectedValueOnce(Object.assign(new Error('HTTP 503'), { status }))
+        .mockRejectedValueOnce(temporary);
+      const { queryClient } = renderBoard();
+      await screen.findByText('Todo Task');
+      const refresh = () => act(() => queryClient.invalidateQueries({ queryKey: ['tasks'] }));
+      await refresh();
+      await screen.findByText(/read-only/i);
+      await refresh();
+      await screen.findByText('Task sync unavailable');
+      expect(screen.queryByText('Todo Task')).toBeNull();
+      await refresh();
+      expect(screen.queryByText('Todo Task')).toBeNull();
+      expect(screen.queryByText(/read-only/i)).toBeNull();
+    }
+  );
+
+  it.each([
+    ['workspace change', identity('other')],
+    ['sign-out', { ...identity(), authContext: undefined, profile: undefined }],
+    ['membership loss', { ...identity(), activeMembership: undefined }],
+    ['read denial', { ...identity(), hasPermission: (): boolean => false }],
+  ] as const)(
+    'clears stale content on %s and ignores the previous session cache',
+    async (_, next) => {
+      useRealSession = true;
+      const temporary = Object.assign(new Error('failure'), { status: 503 });
+      vi.spyOn(api.tasks, 'listBoard')
+        .mockResolvedValueOnce(mockTasks.map(toBoardTask))
+        .mockRejectedValue(temporary);
+      const view = renderBoard();
+      await screen.findByText('Todo Task');
+      await act(() => view.queryClient.invalidateQueries({ queryKey: ['tasks'] }));
+      await screen.findByText(/read-only/i);
+      session = next;
+      view.rerender(<KanbanBoard />);
+      expect(screen.queryByText('Todo Task')).toBeNull();
+      await screen.findByText('Task sync unavailable');
+      expect(screen.queryByText('Todo Task')).toBeNull();
+    }
+  );
 
   it('renders four columns when data is available', () => {
     mockUseTasks = () => ({ data: mockTasks, isLoading: false, error: null });
