@@ -272,11 +272,11 @@ export function BulkActionsBar({ tasks }: BulkActionsBarProps) {
   return (
     <>
       <div
-        className="flex items-center justify-between gap-4 mb-4 p-3 rounded-lg bg-muted/50 border"
+        className="flex flex-wrap items-center justify-between gap-4 mb-4 p-3 rounded-lg bg-muted/50 border"
         role="toolbar"
         aria-label="Bulk actions"
       >
-        <div className="flex items-center gap-3">
+        <div className="flex min-w-0 flex-wrap items-center gap-3">
           <ActionIcon
             aria-label="Exit selection mode"
             variant="subtle"
@@ -297,7 +297,7 @@ export function BulkActionsBar({ tasks }: BulkActionsBarProps) {
           </Button>
 
           {/* Status filter buttons */}
-          <div className="flex items-center gap-1.5 ml-1">
+          <div className="flex min-w-0 flex-wrap items-center gap-1.5 ml-1">
             {columns.map(({ id, title }) => {
               const colors = STATUS_BUTTON_COLORS[id] ?? DEFAULT_STATUS_BUTTON_COLOR;
               const count = taskIdsByStatus[id]?.length ?? 0;
@@ -334,7 +334,7 @@ export function BulkActionsBar({ tasks }: BulkActionsBarProps) {
         </div>
 
         {selectedCount > 0 && (
-          <div className="flex items-center gap-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
             {/* Move to status — two-step: pick target → confirm */}
             <Select
               value={moveTarget}
