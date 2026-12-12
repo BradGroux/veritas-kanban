@@ -1,3 +1,4 @@
+import { formatTokenCost } from '@veritas-kanban/shared';
 import { useMemo, useState } from 'react';
 import { Badge, Button, Group, Select, Skeleton, Text, Tooltip } from '@mantine/core';
 import {
@@ -544,7 +545,7 @@ export function buildNeedsAttentionItems(
       id: `expensive-run:${cost.taskId}`,
       dedupeKey: `expensive-run:${cost.taskId}:${cost.estimatedCost}:${cost.runs}`,
       title: task?.title ?? cost.taskTitle ?? `Task ${cost.taskId}`,
-      reason: `$${cost.estimatedCost.toFixed(2)} across ${cost.runs} run${cost.runs === 1 ? '' : 's'}`,
+      reason: `${formatTokenCost(cost.estimatedCost, cost.costSource)} across ${cost.runs} run${cost.runs === 1 ? '' : 's'}`,
       nextAction: 'Inspect task cost',
       severity: cost.estimatedCost >= expensiveThreshold * 2 ? 'high' : 'medium',
       source: 'expensive-run',

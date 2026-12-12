@@ -1,3 +1,4 @@
+import { formatTokenCost, incompleteCost, type AggregateCostSource } from '@veritas-kanban/shared';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -34,6 +35,7 @@ interface AgentComparisonData {
   totalTokens: number;
   avgCostPerRun: number;
   totalCost: number;
+  costSource?: AggregateCostSource;
 }
 
 interface AgentRecommendation {
@@ -130,6 +132,11 @@ export function AgentComparison({ project }: AgentComparisonProps) {
 
   const sortedAgents = data?.agents
     ? [...data.agents].sort((a, b) => {
+        if (sortField === 'avgCostPerRun') {
+          const availability =
+            Number(incompleteCost(a.costSource)) - Number(incompleteCost(b.costSource));
+          if (availability) return availability;
+        }
         const multiplier = sortDirection === 'asc' ? 1 : -1;
         return (a[sortField] - b[sortField]) * multiplier;
       })
@@ -353,7 +360,9 @@ export function AgentComparison({ project }: AgentComparisonProps) {
                           getBestHighlight(agent.agent, 'avgCostPerRun')
                         )}
                       >
-                        ${agent.avgCostPerRun.toFixed(2)}
+                        {incompleteCost(agent.costSource)
+                          ? 'Unknown'
+                          : formatTokenCost(agent.avgCostPerRun, agent.costSource)}
                       </td>
                     </tr>
                   ))}

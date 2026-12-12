@@ -1,3 +1,4 @@
+import { formatTokenCost } from '@veritas-kanban/shared';
 import { useState } from 'react';
 import { useTaskMetrics, type AttemptMetrics } from '@/hooks/useTaskMetrics';
 import { formatDuration, formatTokens } from '@/hooks/useMetrics';
@@ -138,12 +139,6 @@ function AttemptRow({
     });
   };
 
-  const formatCost = (cost: number) => {
-    if (cost === 0) return '-';
-    if (cost < 0.01) return `$${cost.toFixed(4)}`;
-    return `$${cost.toFixed(2)}`;
-  };
-
   return (
     <Paper className="overflow-hidden" radius="md" withBorder>
       <button
@@ -179,7 +174,9 @@ function AttemptRow({
         <div className="flex items-center gap-4 text-sm text-muted-foreground">
           {attempt.durationMs !== undefined && <span>{formatDuration(attempt.durationMs)}</span>}
           {attempt.totalTokens > 0 && <span>{formatTokens(attempt.totalTokens)} tokens</span>}
-          {attempt.cost > 0 && <span>{formatCost(attempt.cost)}</span>}
+          {(attempt.totalTokens > 0 || attempt.costSource !== 'unknown') && (
+            <span>{formatTokenCost(attempt.cost, attempt.costSource)}</span>
+          )}
         </div>
       </button>
 
@@ -225,10 +222,10 @@ function AttemptRow({
           )}
 
           {/* Cost */}
-          {attempt.cost > 0 && (
+          {(attempt.totalTokens > 0 || attempt.costSource !== 'unknown') && (
             <div className="text-sm">
-              <span className="text-muted-foreground">Estimated Cost:</span>{' '}
-              <span className="font-mono">{formatCost(attempt.cost)}</span>
+              <span className="text-muted-foreground">Token Cost:</span>{' '}
+              <span className="font-mono">{formatTokenCost(attempt.cost, attempt.costSource)}</span>
             </div>
           )}
         </div>
@@ -252,12 +249,6 @@ export function TaskMetricsPanel({ task }: TaskMetricsPanelProps) {
       }
       return next;
     });
-  };
-
-  const formatCost = (cost: number) => {
-    if (cost === 0) return '$0';
-    if (cost < 0.01) return `$${cost.toFixed(4)}`;
-    return `$${cost.toFixed(2)}`;
   };
 
   // Compute subtask metrics
@@ -414,8 +405,8 @@ export function TaskMetricsPanel({ task }: TaskMetricsPanelProps) {
             />
             <MetricCard
               icon={Coins}
-              label="Estimated Cost"
-              value={formatCost(metrics.totalCost)}
+              label="Token Cost"
+              value={formatTokenCost(metrics.totalCost, metrics.costSource)}
               subValue={
                 metrics.totalCacheTokens > 0
                   ? `${formatTokens(metrics.totalCacheTokens)} cached`

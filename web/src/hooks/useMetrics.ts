@@ -1,3 +1,4 @@
+import type { AggregateCostSource } from '@veritas-kanban/shared';
 import { useQuery } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api/helpers';
 import { useWebSocketStatus } from '@/contexts/WebSocketContext';
@@ -41,6 +42,8 @@ export interface TokenMetrics {
   inputTokens: number;
   outputTokens: number;
   cacheTokens: number;
+  totalCost?: number;
+  costSource?: AggregateCostSource;
   runs: number;
   perSuccessfulRun: {
     avg: number;
@@ -337,6 +340,7 @@ export interface TaskCostEntry {
   inputTokens: number;
   outputTokens: number;
   totalTokens: number;
+  costSource?: AggregateCostSource;
   estimatedCost: number;
   runs: number;
   avgCostPerRun: number;
@@ -345,6 +349,7 @@ export interface TaskCostEntry {
 export interface TaskCostMetrics {
   period: MetricsPeriod;
   tasks: TaskCostEntry[];
+  costSource?: AggregateCostSource;
   totalCost: number;
   avgCostPerTask: number;
 }

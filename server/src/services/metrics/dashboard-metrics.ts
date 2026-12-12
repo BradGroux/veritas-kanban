@@ -2,6 +2,7 @@
  * Dashboard and composite metrics: all-in-one dashboard, trends, and agent comparison.
  * These are performance-optimized methods that do single-pass file processing.
  */
+import { TokenCostAccumulator, formatTokenCost, incompleteCost } from '@veritas-kanban/shared';
 import type {
   RunTelemetryEvent,
   TokenTelemetryEvent,
@@ -21,6 +22,7 @@ import {
   getElapsedTodayMs,
 } from './helpers.js';
 import { getTelemetryStartDate, visitTelemetryEvents } from './telemetry-reader.js';
+import { addTokenEvent, createTokenAccumulator, finalizeTokenMetrics } from './token-metrics.js';
 import { computeTaskMetrics } from './task-metrics.js';
 import type {
   MetricsPeriod,
@@ -31,7 +33,6 @@ import type {
   TrendComparison,
   AgentBreakdown,
   RunAccumulator,
-  TokenAccumulator,
   DailyTrendPoint,
   TrendsData,
   AgentComparisonData,
@@ -88,14 +89,7 @@ export async function computeAllMetrics(
     byAgent: new Map(),
   };
 
-  const tokenAcc: TokenAccumulator = {
-    totalTokens: 0,
-    inputTokens: 0,
-    outputTokens: 0,
-    cacheTokens: 0,
-    tokensPerRun: [],
-    byAgent: new Map(),
-  };
+  const tokenAcc = createTokenAccumulator();
 
   await visitTelemetryEvents(telemetryDir, RUN_TOKEN_EVENT_TYPES, since, project, to, (event) => {
     const eventType = event.type;
@@ -133,34 +127,7 @@ export async function computeAllMetrics(
       }
     }
 
-    // Process token events
-    if (eventType === 'run.tokens') {
-      const tokenEvent = event as TokenTelemetryEvent;
-      const agent = tokenEvent.agent || 'veritas';
-      // Calculate totalTokens if not provided
-      const totalTokens =
-        tokenEvent.totalTokens ?? tokenEvent.inputTokens + tokenEvent.outputTokens;
-      const cacheTokens = tokenEvent.cacheTokens ?? 0;
-
-      tokenAcc.totalTokens += totalTokens;
-      tokenAcc.inputTokens += tokenEvent.inputTokens;
-      tokenAcc.outputTokens += tokenEvent.outputTokens;
-      tokenAcc.cacheTokens += cacheTokens;
-      tokenAcc.tokensPerRun.push(totalTokens);
-
-      const agentTokenAcc = getOrInitialize(tokenAcc.byAgent, agent, () => ({
-        totalTokens: 0,
-        inputTokens: 0,
-        outputTokens: 0,
-        cacheTokens: 0,
-        runs: 0,
-      }));
-      agentTokenAcc.totalTokens += totalTokens;
-      agentTokenAcc.inputTokens += tokenEvent.inputTokens;
-      agentTokenAcc.outputTokens += tokenEvent.outputTokens;
-      agentTokenAcc.cacheTokens += cacheTokens;
-      agentTokenAcc.runs++;
-    }
+    if (event.type === 'run.tokens') addTokenEvent(tokenAcc, event);
   });
 
   // Get task metrics — always current state (not filtered by period).
@@ -202,36 +169,7 @@ export async function computeAllMetrics(
     byAgent: runByAgent,
   };
 
-  // Build token metrics
-  tokenAcc.tokensPerRun.sort((a, b) => a - b);
-  const tokenRuns = tokenAcc.tokensPerRun.length;
-  const tokenByAgent: TokenMetrics['byAgent'] = [];
-  for (const [agent, data] of tokenAcc.byAgent.entries()) {
-    tokenByAgent.push({
-      agent,
-      totalTokens: data.totalTokens,
-      inputTokens: data.inputTokens,
-      outputTokens: data.outputTokens,
-      cacheTokens: data.cacheTokens,
-      runs: data.runs,
-    });
-  }
-  tokenByAgent.sort((a, b) => b.totalTokens - a.totalTokens);
-
-  const tokens: TokenMetrics = {
-    period,
-    totalTokens: tokenAcc.totalTokens,
-    inputTokens: tokenAcc.inputTokens,
-    outputTokens: tokenAcc.outputTokens,
-    cacheTokens: tokenAcc.cacheTokens,
-    runs: tokenRuns,
-    perSuccessfulRun: {
-      avg: tokenRuns > 0 ? Math.round(tokenAcc.totalTokens / tokenRuns) : 0,
-      p50: percentile(tokenAcc.tokensPerRun, 50),
-      p95: percentile(tokenAcc.tokensPerRun, 95),
-    },
-    byAgent: tokenByAgent,
-  };
+  const tokens = finalizeTokenMetrics(tokenAcc, period);
 
   // Build duration metrics
   runAcc.durations.sort((a, b) => a - b);
@@ -354,7 +292,7 @@ export async function computeTrends(
       inputTokens: number;
       outputTokens: number;
       durations: number[];
-      costEstimate: number;
+      cost: TokenCostAccumulator;
       tasksCreated: number;
       statusChanges: number;
       tasksArchived: number;
@@ -387,7 +325,7 @@ export async function computeTrends(
       inputTokens: 0,
       outputTokens: 0,
       durations: [],
-      costEstimate: 0,
+      cost: new TokenCostAccumulator(),
       tasksCreated: 0,
       statusChanges: 0,
       tasksArchived: 0,
@@ -411,7 +349,7 @@ export async function computeTrends(
         inputTokens: 0,
         outputTokens: 0,
         durations: [],
-        costEstimate: 0,
+        cost: new TokenCostAccumulator(),
         tasksCreated: 0,
         statusChanges: 0,
         tasksArchived: 0,
@@ -450,11 +388,7 @@ export async function computeTrends(
         dayAcc.totalTokens += totalTokens;
         dayAcc.inputTokens += tokenEvent.inputTokens;
         dayAcc.outputTokens += tokenEvent.outputTokens;
-        // Accumulate reported cost for daily cost estimates
-        const eventCost = (tokenEvent as unknown as Record<string, unknown>).cost;
-        if (typeof eventCost === 'number' && eventCost > 0) {
-          dayAcc.costEstimate = (dayAcc.costEstimate || 0) + eventCost;
-        }
+        dayAcc.cost.add(tokenEvent);
       }
     }
   );
@@ -481,7 +415,8 @@ export async function computeTrends(
       totalTokens: data.totalTokens,
       inputTokens: data.inputTokens,
       outputTokens: data.outputTokens,
-      costEstimate: Math.round(data.costEstimate * 100) / 100,
+      costSource: data.cost.source,
+      costEstimate: data.cost.amount,
       avgDurationMs,
       tasksCreated: data.tasksCreated,
       statusChanges: data.statusChanges,
@@ -516,7 +451,7 @@ export async function computeAgentComparison(
       totalTokens: number;
       inputTokens: number;
       outputTokens: number;
-      costEstimate: number;
+      cost: TokenCostAccumulator;
     }
   >();
 
@@ -543,7 +478,7 @@ export async function computeAgentComparison(
           totalTokens: 0,
           inputTokens: 0,
           outputTokens: 0,
-          costEstimate: 0,
+          cost: new TokenCostAccumulator(),
         }));
 
         if (eventType === 'run.error') {
@@ -579,7 +514,7 @@ export async function computeAgentComparison(
           totalTokens: 0,
           inputTokens: 0,
           outputTokens: 0,
-          costEstimate: 0,
+          cost: new TokenCostAccumulator(),
         }));
         const totalTokens =
           tokenEvent.totalTokens ?? tokenEvent.inputTokens + tokenEvent.outputTokens;
@@ -587,12 +522,7 @@ export async function computeAgentComparison(
         acc.totalTokens += totalTokens;
         acc.inputTokens += tokenEvent.inputTokens;
         acc.outputTokens += tokenEvent.outputTokens;
-        // Prefer reported cost; fall back to estimation ($0.01/1K in, $0.03/1K out)
-        const eventCost = (tokenEvent as unknown as Record<string, unknown>).cost;
-        acc.costEstimate +=
-          typeof eventCost === 'number' && eventCost > 0
-            ? eventCost
-            : (tokenEvent.inputTokens / 1000) * 0.01 + (tokenEvent.outputTokens / 1000) * 0.03;
+        acc.cost.add(tokenEvent);
       }
     }
   );
@@ -609,8 +539,7 @@ export async function computeAgentComparison(
         : 0;
     const successRate = data.runs > 0 ? data.successes / data.runs : 0;
     const avgTokensPerRun = data.runs > 0 ? Math.round(data.totalTokens / data.runs) : 0;
-    const avgCostPerRun =
-      data.runs > 0 ? Math.round((data.costEstimate / data.runs) * 100) / 100 : 0;
+    const avgCostPerRun = data.runs > 0 ? data.cost.amount / data.runs : 0;
 
     agents.push({
       agent,
@@ -622,7 +551,8 @@ export async function computeAgentComparison(
       avgTokensPerRun,
       totalTokens: data.totalTokens,
       avgCostPerRun,
-      totalCost: Math.round(data.costEstimate * 100) / 100,
+      costSource: data.cost.source,
+      totalCost: data.cost.amount,
     });
   }
 
@@ -659,14 +589,14 @@ export async function computeAgentComparison(
 
     // Cheapest (lowest avg cost)
     const cheapest = [...agents]
-      .filter((a) => a.avgCostPerRun > 0)
+      .filter((a) => !incompleteCost(a.costSource) && a.runs > 0)
       .sort((a, b) => a.avgCostPerRun - b.avgCostPerRun)[0];
     if (cheapest) {
       recommendations.push({
         category: 'cost',
         agent: cheapest.agent,
-        value: `$${cheapest.avgCostPerRun.toFixed(2)}/run`,
-        reason: 'Lowest average cost per run',
+        value: `${formatTokenCost(cheapest.avgCostPerRun, cheapest.costSource)}/run`,
+        reason: 'Lowest average among agents with priced token events',
       });
     }
 
@@ -713,17 +643,16 @@ export async function computeTaskCost(
 ): Promise<import('./types.js').TaskCostMetrics> {
   const since = getPeriodStart(period, from);
 
-  const taskCosts = new Map<
-    string,
-    {
-      inputTokens: number;
-      outputTokens: number;
-      totalTokens: number;
-      cost: number;
-      runs: number;
-      totalDurationMs: number;
-    }
-  >();
+  const createEntry = () => ({
+    inputTokens: 0,
+    outputTokens: 0,
+    totalTokens: 0,
+    cost: new TokenCostAccumulator(),
+    runs: 0,
+    totalDurationMs: 0,
+  });
+  const taskCosts = new Map<string, ReturnType<typeof createEntry>>();
+  const overall = new TokenCostAccumulator();
 
   await visitTelemetryEvents(
     telemetryDir,
@@ -732,47 +661,17 @@ export async function computeTaskCost(
     project,
     to,
     (event) => {
-      if (event.type === 'run.tokens' && event.taskId) {
-        const tokenEvent = event as TokenTelemetryEvent;
-        const existing = taskCosts.get(event.taskId) || {
-          inputTokens: 0,
-          outputTokens: 0,
-          totalTokens: 0,
-          cost: 0,
-          runs: 0,
-          totalDurationMs: 0,
-        };
-        existing.inputTokens += tokenEvent.inputTokens;
-        existing.outputTokens += tokenEvent.outputTokens;
-        existing.totalTokens +=
-          tokenEvent.totalTokens ?? tokenEvent.inputTokens + tokenEvent.outputTokens;
-        const eventCost = (tokenEvent as unknown as Record<string, unknown>).cost;
-        if (typeof eventCost === 'number' && eventCost > 0) {
-          existing.cost += eventCost;
-        } else {
-          // Estimate at Opus rates
-          existing.cost +=
-            tokenEvent.inputTokens * (15 / 1e6) + tokenEvent.outputTokens * (75 / 1e6);
-        }
+      if (!event.taskId) return;
+      if (event.type === 'run.tokens') {
+        const existing = getOrInitialize(taskCosts, event.taskId, createEntry);
+        existing.inputTokens += event.inputTokens;
+        existing.outputTokens += event.outputTokens;
+        existing.totalTokens += event.totalTokens ?? event.inputTokens + event.outputTokens;
+        existing.cost.add(event);
+        overall.add(event);
         existing.runs++;
-        taskCosts.set(event.taskId, existing);
-      }
-
-      // Capture duration from run.completed events
-      if (event.type === 'run.completed' && event.taskId) {
-        const durationMs = (event as unknown as Record<string, unknown>).durationMs;
-        if (typeof durationMs === 'number' && durationMs > 0) {
-          const existing = taskCosts.get(event.taskId) || {
-            inputTokens: 0,
-            outputTokens: 0,
-            totalTokens: 0,
-            cost: 0,
-            runs: 0,
-            totalDurationMs: 0,
-          };
-          existing.totalDurationMs += durationMs;
-          taskCosts.set(event.taskId, existing);
-        }
+      } else if (event.type === 'run.completed' && event.durationMs && event.durationMs > 0) {
+        getOrInitialize(taskCosts, event.taskId, createEntry).totalDurationMs += event.durationMs;
       }
     }
   );
@@ -781,12 +680,17 @@ export async function computeTaskCost(
   const allTasks = await taskService.listTasks();
   const taskMap = new Map(allTasks.map((t) => [t.id, { title: t.title, project: t.project }]));
 
-  let totalCost = 0;
+  let pricedTasks = 0;
+  let pricedTotal = 0;
   const tasks: import('./types.js').TaskCostEntry[] = [];
 
   for (const [taskId, data] of taskCosts) {
-    const cost = Math.round(data.cost * 100) / 100;
-    totalCost += cost;
+    const cost = data.cost.amount;
+    if (!data.runs) overall.add({});
+    if (!incompleteCost(data.cost.source)) {
+      pricedTasks++;
+      pricedTotal += cost;
+    }
     const taskInfo = taskMap.get(taskId);
     tasks.push({
       taskId,
@@ -795,10 +699,11 @@ export async function computeTaskCost(
       inputTokens: data.inputTokens,
       outputTokens: data.outputTokens,
       totalTokens: data.totalTokens,
+      costSource: data.cost.source,
       estimatedCost: cost,
       totalDurationMs: data.totalDurationMs,
       runs: data.runs,
-      avgCostPerRun: data.runs > 0 ? Math.round((cost / data.runs) * 100) / 100 : 0,
+      avgCostPerRun: data.runs > 0 ? cost / data.runs : 0,
     });
   }
 
@@ -808,8 +713,9 @@ export async function computeTaskCost(
   return {
     period,
     tasks,
-    totalCost: Math.round(totalCost * 100) / 100,
-    avgCostPerTask: tasks.length > 0 ? Math.round((totalCost / tasks.length) * 100) / 100 : 0,
+    costSource: overall.source,
+    totalCost: overall.amount,
+    avgCostPerTask: pricedTasks ? pricedTotal / pricedTasks : 0,
   };
 }
 

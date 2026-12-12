@@ -1,3 +1,4 @@
+import type { AggregateCostSource } from '@veritas-kanban/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useFeatureSettings } from './useFeatureSettings';
 import { apiFetch } from '@/lib/api/helpers';
@@ -14,6 +15,7 @@ export interface BudgetMetrics {
   inputTokens: number;
   outputTokens: number;
 
+  costSource?: AggregateCostSource;
   estimatedCost: number;
 
   tokensPerDay: number;

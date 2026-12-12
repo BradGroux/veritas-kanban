@@ -1,10 +1,9 @@
+import { TokenCostAccumulator, type AggregateCostSource } from '@veritas-kanban/shared';
 import { useQuery } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api/helpers';
 import type {
   AnyTelemetryEvent,
-  RunStartedEvent,
-  RunCompletedEvent,
-  RunErrorEvent,
+  RunTelemetryEvent,
   TokenTelemetryEvent,
 } from '@veritas-kanban/shared';
 
@@ -24,6 +23,7 @@ export interface AttemptMetrics {
   cacheTokens: number;
   totalTokens: number;
   cost: number;
+  costSource: AggregateCostSource;
 }
 
 export interface AggregatedTaskMetrics {
@@ -39,6 +39,7 @@ export interface AggregatedTaskMetrics {
   totalCacheTokens: number;
   totalTokens: number;
   totalCost: number;
+  costSource: AggregateCostSource;
   lastRun?: AttemptMetrics;
   attempts: AttemptMetrics[];
 }
@@ -49,78 +50,62 @@ async function fetchTaskTelemetry(taskId: string): Promise<AnyTelemetryEvent[]> 
   );
 }
 
-function aggregateMetrics(taskId: string, events: AnyTelemetryEvent[]): AggregatedTaskMetrics {
+export function aggregateMetrics(
+  taskId: string,
+  events: AnyTelemetryEvent[]
+): AggregatedTaskMetrics {
   // Group events by attempt/session
   const attemptMap = new Map<
     string,
     {
-      started?: RunStartedEvent;
-      completed?: RunCompletedEvent;
-      error?: RunErrorEvent;
-      tokens?: TokenTelemetryEvent;
+      started?: RunTelemetryEvent;
+      completed?: RunTelemetryEvent;
+      error?: RunTelemetryEvent;
+      tokens?: TokenTelemetryEvent[];
     }
   >();
 
-  // Process events
-  for (const event of events) {
+  const overall = new TokenCostAccumulator();
+  const latestStart = new Map<string, string>();
+  // The API returns newest first. Resolve events without IDs after their starts,
+  // including starts emitted at the same timestamp. Leave the query cache intact.
+  const chronological = [...events].sort(
+    (a, b) =>
+      Date.parse(a.timestamp) - Date.parse(b.timestamp) ||
+      Number(b.type === 'run.started') - Number(a.type === 'run.started')
+  );
+  for (const event of chronological) {
     if (!event.taskId || event.taskId !== taskId) continue;
 
-    // Use attemptId if available, or generate one from timestamp+agent
-    let attemptKey: string | undefined;
-
     if (event.type === 'run.started') {
-      const e = event as RunStartedEvent;
-      attemptKey = e.attemptId || `${e.timestamp}_${e.agent}`;
-      const attempt = attemptMap.get(attemptKey) || {};
-      attempt.started = e;
-      attemptMap.set(attemptKey, attempt);
-    } else if (event.type === 'run.completed') {
-      const e = event as RunCompletedEvent;
-      attemptKey = e.attemptId || `${e.timestamp}_${e.agent}`;
-      // Try to find matching started event
-      let found = false;
-      for (const [, attempt] of attemptMap.entries()) {
-        if (attempt.started?.agent === e.agent && !attempt.completed) {
-          attempt.completed = e;
-          found = true;
-          break;
+      const key = event.attemptId ?? event.id;
+      const attempt = attemptMap.get(key) ?? {};
+      attempt.started = event;
+      if (!attempt.tokens) latestStart.set(event.agent, key);
+      attemptMap.set(key, attempt);
+    } else if (event.type === 'run.completed' || event.type === 'run.error') {
+      let key = event.attemptId;
+      if (!key) {
+        for (const [candidate, attempt] of attemptMap) {
+          if (attempt.started?.agent === event.agent && !attempt.completed && !attempt.error) {
+            key = candidate;
+            break;
+          }
         }
       }
-      if (!found) {
-        const attempt = attemptMap.get(attemptKey) || {};
-        attempt.completed = e;
-        attemptMap.set(attemptKey, attempt);
-      }
-    } else if (event.type === 'run.error') {
-      const e = event as RunErrorEvent;
-      attemptKey = e.attemptId || `${e.timestamp}_${e.agent}`;
-      let found = false;
-      for (const [, attempt] of attemptMap.entries()) {
-        if (attempt.started?.agent === e.agent && !attempt.error) {
-          attempt.error = e;
-          found = true;
-          break;
-        }
-      }
-      if (!found) {
-        const attempt = attemptMap.get(attemptKey) || {};
-        attempt.error = e;
-        attemptMap.set(attemptKey, attempt);
-      }
+      key ??= event.id;
+      const attempt = attemptMap.get(key) ?? {};
+      if (event.type === 'run.completed') attempt.completed = event;
+      else attempt.error = event;
+      attemptMap.set(key, attempt);
     } else if (event.type === 'run.tokens') {
-      const e = event as TokenTelemetryEvent;
-      attemptKey = e.attemptId || `${e.timestamp}_${e.agent}`;
-      // Associate with the most recent started event for this agent
-      for (const [, attempt] of attemptMap.entries()) {
-        if (attempt.started?.agent === e.agent && !attempt.tokens) {
-          attempt.tokens = e;
-          break;
-        }
-      }
-      // If no match, create standalone entry
-      if (!attemptMap.has(attemptKey)) {
-        attemptMap.set(attemptKey, { tokens: e });
-      }
+      // Count each token record exactly once, including multiple records per attempt.
+      overall.add(event);
+      const key = event.attemptId ?? latestStart.get(event.agent) ?? event.id;
+      if (latestStart.get(event.agent) === key) latestStart.delete(event.agent);
+      const attempt = attemptMap.get(key) ?? {};
+      (attempt.tokens ??= []).push(event);
+      attemptMap.set(key, attempt);
     }
   }
 
@@ -128,23 +113,37 @@ function aggregateMetrics(taskId: string, events: AnyTelemetryEvent[]): Aggregat
   const attempts: AttemptMetrics[] = [];
 
   for (const [key, data] of attemptMap.entries()) {
+    const cost = new TokenCostAccumulator();
+    const tokens = data.tokens ?? [];
+    for (const event of tokens) cost.add(event);
     const attempt: AttemptMetrics = {
       attemptId: key,
       startTime:
-        data.started?.timestamp || data.completed?.timestamp || data.tokens?.timestamp || '',
-      endTime: data.completed?.timestamp,
-      agent: data.started?.agent || data.completed?.agent || data.tokens?.agent || 'unknown',
-      model: data.started?.model || data.tokens?.model,
+        data.started?.timestamp ||
+        data.completed?.timestamp ||
+        data.error?.timestamp ||
+        tokens[0]?.timestamp ||
+        '',
+      endTime: data.completed?.timestamp ?? data.error?.timestamp,
+      agent:
+        data.started?.agent ||
+        data.completed?.agent ||
+        data.error?.agent ||
+        tokens[0]?.agent ||
+        'unknown',
+      model: data.started?.model || tokens[0]?.model,
       durationMs: data.completed?.durationMs,
-      success: data.completed?.success,
+      success: data.completed?.success ?? (data.error ? false : undefined),
       error: data.completed?.error || data.error?.error,
-      inputTokens: data.tokens?.inputTokens || 0,
-      outputTokens: data.tokens?.outputTokens || 0,
-      cacheTokens: data.tokens?.cacheTokens || 0,
-      totalTokens:
-        data.tokens?.totalTokens ||
-        (data.tokens ? data.tokens.inputTokens + data.tokens.outputTokens : 0),
-      cost: data.tokens?.cost || 0,
+      inputTokens: tokens.reduce((sum, e) => sum + e.inputTokens, 0),
+      outputTokens: tokens.reduce((sum, e) => sum + e.outputTokens, 0),
+      cacheTokens: tokens.reduce((sum, e) => sum + (e.cacheTokens ?? 0), 0),
+      totalTokens: tokens.reduce(
+        (sum, e) => sum + (e.totalTokens ?? e.inputTokens + e.outputTokens),
+        0
+      ),
+      cost: cost.amount,
+      costSource: cost.source,
     };
 
     if (attempt.startTime) {
@@ -161,7 +160,9 @@ function aggregateMetrics(taskId: string, events: AnyTelemetryEvent[]): Aggregat
   const failedRuns = runsWithOutcome.filter((a) => a.success === false).length;
   const totalRuns = runsWithOutcome.length || attempts.length;
 
-  const durationsMs = attempts.filter((a) => a.durationMs !== undefined).map((a) => a.durationMs!);
+  const durationsMs = attempts
+    .map((a) => a.durationMs)
+    .filter((duration) => duration !== undefined);
   const totalDurationMs = durationsMs.reduce((sum, d) => sum + d, 0);
   const avgDurationMs = durationsMs.length > 0 ? totalDurationMs / durationsMs.length : 0;
 
@@ -169,7 +170,6 @@ function aggregateMetrics(taskId: string, events: AnyTelemetryEvent[]): Aggregat
   const totalOutputTokens = attempts.reduce((sum, a) => sum + a.outputTokens, 0);
   const totalCacheTokens = attempts.reduce((sum, a) => sum + a.cacheTokens, 0);
   const totalTokens = attempts.reduce((sum, a) => sum + a.totalTokens, 0);
-  const totalCost = attempts.reduce((sum, a) => sum + a.cost, 0);
 
   return {
     taskId,
@@ -183,7 +183,8 @@ function aggregateMetrics(taskId: string, events: AnyTelemetryEvent[]): Aggregat
     totalOutputTokens,
     totalCacheTokens,
     totalTokens,
-    totalCost,
+    totalCost: overall.amount,
+    costSource: overall.source,
     lastRun: attempts[0],
     attempts,
   };

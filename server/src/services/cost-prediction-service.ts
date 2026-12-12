@@ -16,7 +16,13 @@
 import { getTelemetryService } from './telemetry-service.js';
 import { getTaskService } from './task-service.js';
 import { createLogger } from '../lib/logger.js';
-import type { Task, TaskType, TaskPriority } from '@veritas-kanban/shared';
+import {
+  TokenCostAccumulator,
+  incompleteCost,
+  type Task,
+  type TaskType,
+  type TaskPriority,
+} from '@veritas-kanban/shared';
 
 const log = createLogger('cost-prediction');
 
@@ -127,7 +133,7 @@ class CostPredictionService {
   }): Promise<CostPrediction> {
     // 1. Get historical base cost from telemetry
     const historicalBase = await this.getHistoricalBaseCost(task.type, task.project);
-    const baseCost = historicalBase.avgCost > 0 ? historicalBase.avgCost : DEFAULT_BASE_COST;
+    const baseCost = historicalBase.sampleSize > 0 ? historicalBase.avgCost : DEFAULT_BASE_COST;
 
     // 2. Apply type multiplier
     const typeKey = (task.type || 'feature').toLowerCase();
@@ -317,21 +323,18 @@ class CostPredictionService {
         return { avgCost: 0, sampleSize: 0 };
       }
 
-      // Filter by type/project if available and calculate average cost per task
-      const taskCosts = new Map<string, number>();
+      // A partially priced task would bias the historical baseline downwards.
+      const taskCosts = new Map<string, TokenCostAccumulator>();
       for (const event of events) {
-        const e = event as unknown as Record<string, unknown>;
-        const taskId = e.taskId as string;
-        if (!taskId) continue;
-
-        const inputTokens = (e.inputTokens as number) || 0;
-        const outputTokens = (e.outputTokens as number) || 0;
-        const eventCost = (e.cost as number) || inputTokens * 0.00001 + outputTokens * 0.00003;
-
-        taskCosts.set(taskId, (taskCosts.get(taskId) || 0) + eventCost);
+        if (event.type !== 'run.tokens' || !event.taskId) continue;
+        const cost = taskCosts.get(event.taskId) ?? new TokenCostAccumulator();
+        cost.add(event);
+        taskCosts.set(event.taskId, cost);
       }
 
-      const costs = Array.from(taskCosts.values());
+      const costs = Array.from(taskCosts.values())
+        .filter((cost) => !incompleteCost(cost.source))
+        .map((cost) => cost.amount);
       if (costs.length === 0) return { avgCost: 0, sampleSize: 0 };
 
       const avgCost = costs.reduce((sum, c) => sum + c, 0) / costs.length;
@@ -361,16 +364,11 @@ class CostPredictionService {
       const otherCosts: number[] = [];
 
       for (const event of events) {
-        const e = event as unknown as Record<string, unknown>;
-        const inputTokens = (e.inputTokens as number) || 0;
-        const outputTokens = (e.outputTokens as number) || 0;
-        const cost = (e.cost as number) || inputTokens * 0.00001 + outputTokens * 0.00003;
-
-        if (e.project === project) {
-          projectCosts.push(cost);
-        } else {
-          otherCosts.push(cost);
-        }
+        if (event.type !== 'run.tokens') continue;
+        const cost = new TokenCostAccumulator();
+        cost.add(event);
+        if (incompleteCost(cost.source)) continue;
+        (event.project === project ? projectCosts : otherCosts).push(cost.amount);
       }
 
       if (projectCosts.length < 3 || otherCosts.length < 3) return 1.0;

@@ -1,3 +1,5 @@
+import type { AggregateCostSource } from '@veritas-kanban/shared';
+
 // Re-export shared types
 export type { Task } from '@veritas-kanban/shared';
 
@@ -8,6 +10,8 @@ export interface TokenMetrics {
   inputTokens: number;
   outputTokens: number;
   cacheTokens: number;
+  totalCost?: number;
+  costSource?: AggregateCostSource;
   runs: number;
   perSuccessfulRun: {
     avg: number;
@@ -20,6 +24,8 @@ export interface TokenMetrics {
     inputTokens: number;
     outputTokens: number;
     cacheTokens: number;
+    totalCost?: number;
+    costSource?: AggregateCostSource;
     runs: number;
   }>;
 }
@@ -46,6 +52,7 @@ export interface TaskCostEntry {
   outputTokens: number;
   totalTokens: number;
   estimatedCost: number;
+  costSource?: AggregateCostSource;
   runs: number;
   avgCostPerRun: number;
 }
@@ -54,5 +61,6 @@ export interface TaskCostMetrics {
   period: string;
   tasks: TaskCostEntry[];
   totalCost: number;
+  costSource?: AggregateCostSource;
   avgCostPerTask: number;
 }

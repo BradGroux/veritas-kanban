@@ -123,8 +123,14 @@ const RunTokensEventSchema = BaseEventSchema.extend({
   outputTokens: z.number().int().nonnegative(),
   cacheTokens: z.number().int().nonnegative().optional(),
   cost: z.number().nonnegative().optional(),
+  costSource: z.enum(['reported', 'estimated', 'unknown']).optional(),
   model: z.string().optional(),
-});
+}).refine(
+  (event) =>
+    event.costSource === undefined ||
+    (event.costSource === 'unknown') === (event.cost === undefined),
+  { path: ['cost'], message: 'Supply a cost only for reported or estimated pricing.' }
+);
 
 /** Discriminated union of all valid event types for ingestion */
 export const TelemetryEventIngestionSchema = z.discriminatedUnion('type', [

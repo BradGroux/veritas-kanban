@@ -3,6 +3,8 @@
  * All metric interfaces and type aliases used across the metrics modules.
  */
 import type {
+  AggregateCostSource,
+  TokenCostAccumulator,
   BlockedCategory,
   TelemetryEventType,
   AnyTelemetryEvent,
@@ -61,6 +63,8 @@ export interface TokenMetrics {
   inputTokens: number;
   outputTokens: number;
   cacheTokens: number;
+  totalCost: number;
+  costSource: AggregateCostSource;
   runs: number;
   perSuccessfulRun: {
     avg: number;
@@ -73,6 +77,8 @@ export interface TokenMetrics {
     inputTokens: number;
     outputTokens: number;
     cacheTokens: number;
+    totalCost: number;
+    costSource: AggregateCostSource;
     runs: number;
   }>;
 }
@@ -131,6 +137,7 @@ export interface TokenAccumulator {
   inputTokens: number;
   outputTokens: number;
   cacheTokens: number;
+  cost: TokenCostAccumulator;
   tokensPerRun: number[];
   byAgent: Map<
     string,
@@ -139,6 +146,7 @@ export interface TokenAccumulator {
       inputTokens: number;
       outputTokens: number;
       cacheTokens: number;
+      cost: TokenCostAccumulator;
       runs: number;
     }
   >;
@@ -169,6 +177,7 @@ export interface DailyTrendPoint {
   totalTokens: number;
   inputTokens: number;
   outputTokens: number;
+  costSource: AggregateCostSource;
   costEstimate: number;
   avgDurationMs: number;
   // Task activity counts
@@ -196,7 +205,7 @@ export interface BudgetMetrics {
   inputTokens: number;
   outputTokens: number;
 
-  // Cost estimation (simplified: $0.01 per 1K tokens input, $0.03 per 1K output)
+  costSource: AggregateCostSource;
   estimatedCost: number;
 
   // Burn rate calculations
@@ -232,6 +241,7 @@ export interface AgentComparisonData {
   avgTokensPerRun: number;
   totalTokens: number;
   avgCostPerRun: number; // Estimated cost per run
+  costSource: AggregateCostSource;
   totalCost: number; // Total estimated cost
 }
 
@@ -289,6 +299,7 @@ export interface TaskCostEntry {
   inputTokens: number;
   outputTokens: number;
   totalTokens: number;
+  costSource: AggregateCostSource;
   estimatedCost: number;
   totalDurationMs: number;
   runs: number;
@@ -298,6 +309,7 @@ export interface TaskCostEntry {
 export interface TaskCostMetrics {
   period: MetricsPeriod;
   tasks: TaskCostEntry[];
+  costSource: AggregateCostSource;
   totalCost: number;
   avgCostPerTask: number;
 }

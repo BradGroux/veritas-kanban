@@ -16,14 +16,8 @@
 #   --json      - Output JSON (default)
 #   --quiet     - Suppress stderr warnings
 #
-# Output (JSON):
-#   {"taskId":"...", "agent":"...", "inputTokens":N, "outputTokens":N, "cacheTokens":N, "cost":N, "model":"..."}
-#
-# Model Pricing (per 1M tokens, USD):
-#   claude-opus-4-5:    input=$15.00, output=$75.00, cache_read=$1.50
-#   claude-sonnet-4:    input=$3.00,  output=$15.00, cache_read=$0.30
-#   claude-3-5-sonnet:  input=$3.00,  output=$15.00, cache_read=$0.30
-#   claude-3-5-haiku:   input=$0.80,  output=$4.00,  cache_read=$0.08
+# See docs/guides/SESSION-TOKEN-COSTS.md for the costSource contract.
+# Only numeric reported or estimated costs are emitted. All prices are in USD.
 
 set -o pipefail
 
@@ -67,106 +61,70 @@ if [[ -z "$agent" ]]; then
     fi
 fi
 
-# Model pricing function (returns input|output|cache prices)
+# Static estimates in USD per million input, output and cache-read tokens.
+# Accept a dated snapshot of a listed model, never an arbitrary family prefix.
 get_model_pricing() {
     local model="$1"
+    if [[ "$model" =~ ^(.+)-[0-9]{8}$ ]]; then
+        model="${BASH_REMATCH[1]}"
+    fi
     case "$model" in
-        claude-opus-4-5|claude-opus-4-5-*)
-            echo "15.00|75.00|1.50"
-            ;;
-        claude-sonnet-4|claude-sonnet-4-*)
-            echo "3.00|15.00|0.30"
-            ;;
-        claude-3-5-sonnet|claude-3-5-sonnet-*)
-            echo "3.00|15.00|0.30"
-            ;;
-        claude-3-5-haiku|claude-3-5-haiku-*)
-            echo "0.80|4.00|0.08"
-            ;;
-        claude-3-haiku|claude-3-haiku-*)
-            echo "0.25|1.25|0.03"
-            ;;
-        *)
-            # Default to sonnet pricing for unknown models
-            echo "3.00|15.00|0.30"
-            ;;
+        claude-opus-4-5) echo '[15,75,1.50]' ;;
+        claude-sonnet-4|claude-3-5-sonnet) echo '[3,15,0.30]' ;;
+        claude-3-5-haiku) echo '[0.80,4,0.08]' ;;
+        claude-3-haiku) echo '[0.25,1.25,0.03]' ;;
+        *) echo 'null' ;;
     esac
 }
 
-# Get session data from Clawdbot
-# Filter out any non-JSON prefix (warnings, etc.) by finding the first {
-session_data_raw=$(clawdbot sessions --json 2>/dev/null)
-session_data=$(echo "$session_data_raw" | sed -n '/^{/,$p')
-if [[ -z "$session_data" ]]; then
-    [[ "$QUIET" == "false" ]] && echo "[get-session-tokens] WARN: Failed to fetch sessions from Clawdbot" >&2
-    # Return zeros as fallback
-    echo "{\"taskId\":\"$taskId\",\"agent\":\"$agent\",\"inputTokens\":0,\"outputTokens\":0,\"cacheTokens\":0,\"cost\":0,\"model\":\"unknown\",\"error\":\"session_fetch_failed\"}"
+missing_session() {
+    [[ "$QUIET" == "false" ]] && echo "[get-session-tokens] WARN: $1" >&2
+    jq -n --arg taskId "$taskId" --arg agent "$agent" --arg error "$1" \
+        '{taskId: $taskId, agent: $agent, inputTokens: 0, outputTokens: 0, cacheTokens: 0,
+          model: "unknown", costSource: "unknown", error: $error}'
     exit 0
-fi
+}
 
-# Extract session by key using jq
-session=$(echo "$session_data" | jq -r --arg key "$sessionKey" '.sessions[] | select(.key == $key)' 2>/dev/null)
+# Ignore diagnostic lines before the sessions object.
+session_data=$(clawdbot sessions --json 2>/dev/null | sed -n '/^{/,$p') || missing_session session_fetch_failed
+[[ -n "$session_data" ]] || missing_session session_fetch_failed
+session=$(jq -c --arg key "$sessionKey" 'first(.sessions[] | select(.key == $key))' \
+    <<< "$session_data" 2>/dev/null) || missing_session session_fetch_failed
+[[ -n "$session" ]] || missing_session session_not_found
 
-if [[ -z "$session" ]] || [[ "$session" == "null" ]]; then
-    [[ "$QUIET" == "false" ]] && echo "[get-session-tokens] WARN: Session not found: $sessionKey" >&2
-    # Return zeros as fallback
-    echo "{\"taskId\":\"$taskId\",\"agent\":\"$agent\",\"inputTokens\":0,\"outputTokens\":0,\"cacheTokens\":0,\"cost\":0,\"model\":\"unknown\",\"error\":\"session_not_found\"}"
-    exit 0
-fi
+model=$(jq -r '.model // "unknown"' <<< "$session")
+pricing=$(get_model_pricing "$model")
+output=$(jq --arg taskId "$taskId" --arg agent "$agent" --arg model "$model" \
+    --argjson rates "$pricing" '
+    def validCount: type == "number" and . >= 0 and floor == .;
+    def count: if validCount then . else 0 end;
+    ((.inputTokens | validCount) and (.outputTokens | validCount)) as $hasUsage |
+    (.inputTokens | count) as $input |
+    (.outputTokens | count) as $output |
+    (if .cacheTokens != null then (.cacheTokens | count)
+     elif $hasUsage then ([0, ((.totalTokens | count) - $input - $output)] | max)
+     else 0 end) as $cache |
+    {taskId: $taskId, agent: $agent, model: $model, inputTokens: $input,
+     outputTokens: $output, cacheTokens: $cache} + (
+        if (.cost | type) == "number" and .cost >= 0 then
+            {cost: .cost, costSource: "reported"}
+        elif $rates != null and $hasUsage and
+            ((.cacheTokens | validCount) or
+             (.cacheTokens == null and (.totalTokens == null or (.totalTokens | validCount)))) then
+            {cost: (($input * $rates[0] + $output * $rates[1] + $cache * $rates[2]) / 1000000),
+             costSource: "estimated"}
+        else
+            {costSource: "unknown"}
+        end
+    )' <<< "$session") || exit 1
+printf '%s\n' "$output"
 
-# Extract token data
-inputTokens=$(echo "$session" | jq -r '.inputTokens // 0')
-outputTokens=$(echo "$session" | jq -r '.outputTokens // 0')
-totalTokens=$(echo "$session" | jq -r '.totalTokens // 0')
-model=$(echo "$session" | jq -r '.model // "unknown"')
-
-# Ensure numeric values
-[[ "$inputTokens" == "null" ]] && inputTokens=0
-[[ "$outputTokens" == "null" ]] && outputTokens=0
-[[ "$totalTokens" == "null" ]] && totalTokens=0
-
-# Calculate cache tokens (total - input - output, if positive)
-# Note: Clawdbot reports totalTokens which includes cache reads
-cacheTokens=0
-if [[ "$totalTokens" -gt 0 ]]; then
-    computed=$((totalTokens - inputTokens - outputTokens))
-    [[ $computed -gt 0 ]] && cacheTokens=$computed
-fi
-
-# Calculate cost
-cost=0
-if [[ "$model" != "unknown" ]] && [[ "$model" != "null" ]]; then
-    # Get prices
-    pricing=$(get_model_pricing "$model")
-    in_price=$(echo "$pricing" | cut -d'|' -f1)
-    out_price=$(echo "$pricing" | cut -d'|' -f2)
-    cache_price=$(echo "$pricing" | cut -d'|' -f3)
-    
-    # Cost = (input * input_price + output * output_price + cache * cache_price) / 1,000,000
-    # Use awk for floating point
-    cost=$(awk -v i="$inputTokens" -v ip="$in_price" \
-               -v o="$outputTokens" -v op="$out_price" \
-               -v c="$cacheTokens" -v cp="$cache_price" \
-               'BEGIN { printf "%.6f", (i * ip + o * op + c * cp) / 1000000 }')
-fi
-
-# Build output JSON
-output=$(jq -n \
-    --arg taskId "$taskId" \
-    --arg agent "$agent" \
-    --argjson inputTokens "$inputTokens" \
-    --argjson outputTokens "$outputTokens" \
-    --argjson cacheTokens "$cacheTokens" \
-    --argjson cost "$cost" \
-    --arg model "$model" \
-    '{taskId: $taskId, agent: $agent, inputTokens: $inputTokens, outputTokens: $outputTokens, cacheTokens: $cacheTokens, cost: $cost, model: $model}')
-
-echo "$output"
-
-# Optionally emit telemetry
 if [[ "$EMIT_TELEMETRY" == "true" ]]; then
     if [[ -x "$SCRIPT_DIR/emit-telemetry.sh" ]]; then
-        "$SCRIPT_DIR/emit-telemetry.sh" tokens "$taskId" "$agent" "$inputTokens" "$outputTokens" "$cacheTokens" "$cost"
+        "$SCRIPT_DIR/emit-telemetry.sh" tokens "$taskId" "$agent" \
+            "$(jq -r .inputTokens <<< "$output")" "$(jq -r .outputTokens <<< "$output")" \
+            "$(jq -r .cacheTokens <<< "$output")" "$(jq -r '.cost // empty' <<< "$output")" \
+            "$model" "$(jq -r .costSource <<< "$output")"
     else
         [[ "$QUIET" == "false" ]] && echo "[get-session-tokens] WARN: emit-telemetry.sh not found or not executable" >&2
     fi
