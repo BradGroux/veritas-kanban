@@ -14,6 +14,10 @@ This directory is the public documentation surface for Veritas Kanban. It contai
 - [Troubleshooting](TROUBLESHOOTING.md)
 - [Security Guide](security.md)
 
+## Planned architecture
+
+- [Remote browser password sessions](architecture/REMOTE-BROWSER-PASSWORD-SESSIONS.md): design and security prerequisites for #1765; not an implemented login mode.
+
 ## Publication boundary
 
 The public repository keeps five documentation classes:
