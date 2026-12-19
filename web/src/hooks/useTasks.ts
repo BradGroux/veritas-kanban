@@ -297,7 +297,8 @@ export function useCreateTask() {
       }
     },
     // Always refetch to sync with server
-    onSettled: () => {
+    onSettled: (_result, _error, input) => {
+      if (input.project) void queryClient.invalidateQueries({ queryKey: ['projects', 'visible'] });
       queryClient.invalidateQueries({ queryKey: ['tasks'] });
       queryClient.invalidateQueries({ queryKey: ['task-counts'] });
     },

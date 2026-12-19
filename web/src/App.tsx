@@ -1,3 +1,4 @@
+import { ProjectProvider, useProjectContext } from './contexts/ProjectContext';
 import { lazy, Suspense, useEffect, useState, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { resetFeatureSettingsWrites } from './lib/feature-settings-writes';
@@ -103,6 +104,7 @@ function runSessionShareIdFromLocation(): string | null {
 
 /** Renders the current view (board, activity feed, or backlog). */
 function MainContent() {
+  const project = useProjectContext();
   const { view, goBack, navigateToTask, navigateToWorkflow } = useView();
   const runSessionShareId = runSessionShareIdFromLocation();
 
@@ -127,7 +129,7 @@ function MainContent() {
   if (view === 'board') {
     return (
       <Suspense fallback={<ViewLoading view="board" />}>
-        <KanbanBoard />
+        <KanbanBoard key={project?.boardKey} />
       </Suspense>
     );
   }
@@ -276,12 +278,14 @@ function AppContent() {
                       <NativeSettingsWindow />
                     </Suspense>
                   ) : (
-                    <DesktopAwareAppShell
-                      authStatus={authStatus}
-                      refreshStatus={refreshStatus}
-                      showDesktopOnboarding={showDesktopOnboarding}
-                      setShowDesktopOnboarding={setShowDesktopOnboarding}
-                    />
+                    <ProjectProvider>
+                      <DesktopAwareAppShell
+                        authStatus={authStatus}
+                        refreshStatus={refreshStatus}
+                        showDesktopOnboarding={showDesktopOnboarding}
+                        setShowDesktopOnboarding={setShowDesktopOnboarding}
+                      />
+                    </ProjectProvider>
                   )}
                 </DesktopShellProvider>
               </ViewProvider>

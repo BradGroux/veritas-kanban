@@ -1,3 +1,4 @@
+import { useProjectContext } from '@/contexts/ProjectContext';
 import { useEffectEvent, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActionIcon,
@@ -215,6 +216,14 @@ export function CreateTaskDialog({ initialTemplateId, open, onOpenChange }: Crea
     });
   };
 
+  const projectContext = useProjectContext();
+  const applyCurrentProject = useEffectEvent(() => {
+    if (projectContext?.current && projects.some((p) => p.id === projectContext.current))
+      setProject(projectContext.current);
+  });
+  useEffect(() => {
+    if (open && !initialTemplateId) applyCurrentProject();
+  }, [open, initialTemplateId]);
   const applyInitial = useEffectEvent((id: string) => {
     if (!templates?.some((t) => t.id === id)) {
       setSubmissionError('That template is unavailable. Choose another template or start blank.');

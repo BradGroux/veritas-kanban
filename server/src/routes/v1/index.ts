@@ -91,7 +91,8 @@ import { changesRoutes } from '../changes.js';
 import { broadcastRoutes } from '../broadcasts.js';
 import templateRoutes from '../templates.js';
 import taskTypeRoutes from '../task-types.js';
-import projectRoutes from '../projects.js';
+import projectRoutes, { projectService } from '../projects.js';
+import { asyncHandler } from '../../middleware/async-handler.js';
 import sprintRoutes from '../sprints.js';
 import activityRoutes from '../activity.js';
 import githubRoutes from '../github.js';
@@ -249,6 +250,25 @@ v1Router.use('/notifications', notificationAccess, notificationRoutes);
 v1Router.use('/broadcasts', broadcastAccess, broadcastRoutes);
 v1Router.use('/templates', settingsAccess, templateRoutes);
 v1Router.use('/task-types', settingsAccess, taskTypeRoutes);
+// Board readers need the active directory without management or hidden entries.
+v1Router.get(
+  '/task-projects',
+  taskReadAccess,
+  asyncHandler(async (_req, res) => {
+    const projects = await projectService.visibleDirectory();
+    res.json(
+      projects.map(({ id, label, description, color, order, created, updated }) => ({
+        id,
+        label,
+        description,
+        color,
+        order,
+        created,
+        updated,
+      }))
+    );
+  })
+);
 v1Router.use('/projects', settingsAccess, projectRoutes);
 v1Router.use('/sprints', settingsAccess, sprintRoutes);
 v1Router.use('/activity', activityAccess, activityRoutes);

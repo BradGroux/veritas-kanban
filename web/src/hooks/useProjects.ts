@@ -8,8 +8,8 @@ import { apiFetch } from '@/lib/api/helpers';
  */
 export function useProjects() {
   return useQuery<ProjectConfig[]>({
-    queryKey: ['projects'],
-    queryFn: () => apiFetch<ProjectConfig[]>('/api/projects'),
+    queryKey: ['projects', 'visible'],
+    queryFn: () => apiFetch<ProjectConfig[]>('/api/task-projects'),
   });
 }
 

@@ -1,0 +1,236 @@
+import {
+  createContext,
+  useContext,
+  useState,
+  useEffect,
+  useRef,
+  useLayoutEffect,
+  type ReactNode,
+} from 'react';
+import { z } from 'zod';
+import type { ProjectConfig } from '@veritas-kanban/shared';
+import { useIdentity } from '@/hooks/useIdentity';
+import { useProjects } from '@/hooks/useProjects';
+import { useView } from './ViewContext';
+import { useDesktopShell } from '@/components/layout/DesktopShellContext';
+import { useToast } from '@/hooks/useToast';
+import type { FilterState } from '@/components/board/FilterBar';
+import type { ListSort } from '@/lib/board-list';
+
+const snapshot = z.object({
+  filters: z.object({
+    search: z.string(),
+    type: z.string().nullable(),
+    agent: z.string().nullable(),
+    project: z.string().nullable(),
+  }),
+  layout: z.enum(['cards', 'compact', 'list']),
+  sort: z.object({
+    field: z.enum(['id', 'title', 'stage', 'owner', 'checks']),
+    descending: z.boolean(),
+  }),
+  stage: z.string().nullable(),
+  scroll: z.number().nonnegative(),
+  rail: z.boolean().optional(),
+});
+type Snapshot = z.infer<typeof snapshot>;
+function read<T>(key: string, schema: z.ZodType<T>) {
+  try {
+    return schema.parse(JSON.parse(localStorage.getItem(key) ?? 'null'));
+  } catch {
+    return undefined;
+  }
+}
+function store(key: string, value: unknown) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    /* Private browsing may disable storage. */
+  }
+}
+interface ProjectState {
+  current: string | null;
+  projects: ProjectConfig[];
+  pins: string[];
+  personal: boolean;
+  togglePin: (id: string) => void;
+  select: (id: string | null) => Promise<void>;
+  loading: boolean;
+  failed: boolean;
+  pending: boolean;
+  boardKey: string;
+  saved?: Snapshot;
+  save: (value: Snapshot) => void;
+  rememberFilter: (id: string | null) => void;
+}
+const Context = createContext<ProjectState | null>(null);
+export const useProjectContext = () => useContext(Context);
+export function ProjectProvider({ children }: { children: ReactNode }) {
+  const identity = useIdentity();
+  const workspace = identity.activeWorkspaceId ?? identity.authContext?.workspaceId;
+  const user = identity.authContext?.userId ?? identity.profile?.user.id;
+  const scope =
+    workspace &&
+    user &&
+    !identity.error &&
+    !identity.isLoading &&
+    identity.hasPermission('task:read')
+      ? JSON.stringify([workspace, user])
+      : null;
+  return <Directory scope={scope}>{children}</Directory>;
+}
+
+function Directory({ scope, children }: { scope: string | null; children: ReactNode }) {
+  const { setView } = useView();
+  const { toast } = useToast();
+  const { data, isLoading, isError, refetch } = useProjects();
+  const projects = data ?? [];
+  const [current, setCurrent] = useState(() =>
+    new URLSearchParams(window.location.search).get('project')
+  );
+  const [pending, setPending] = useState(false);
+  const [navigation, setNavigation] = useState(0);
+  const [pins, setPins] = useState<string[]>([]);
+  const prefix = scope ? 'vk.project.v1.' + scope : null;
+  const pinKey = prefix + '.pins';
+  const keyFor = (id: string | null) => prefix + '.board.' + JSON.stringify(id);
+  const active = useRef(true);
+  const latestScope = useRef(scope);
+  useLayoutEffect(() => {
+    active.current = true;
+    if (latestScope.current && latestScope.current !== scope) {
+      setCurrent(null);
+      setNavigation((n) => n + 1);
+    }
+    latestScope.current = scope;
+    setPins([]);
+    setPending(false);
+    return () => {
+      active.current = false;
+    };
+  }, [scope]);
+
+  useEffect(() => {
+    if (!prefix || !data || isError) return;
+    const valid = new Set(data.map((p) => p.id));
+    const previous = read(pinKey, z.array(z.string())) ?? [];
+    const next = previous.filter((id) => valid.has(id));
+    setPins(next);
+    if (next.length !== previous.length) store(pinKey, next);
+  }, [prefix, pinKey, data, isError]);
+
+  function togglePin(id: string) {
+    if (!prefix || !projects.some((p) => p.id === id)) return;
+    const next = pins.includes(id) ? pins.filter((pin) => pin !== id) : [...pins, id];
+    setPins(next);
+    store(pinKey, next);
+  }
+  async function select(id: string | null) {
+    if (pending) return;
+    setPending(true);
+    try {
+      if (id !== null) {
+        const result = await refetch({ cancelRefetch: false });
+        if (!active.current || latestScope.current !== scope) return;
+        if (result.isError || !result.data?.some((p) => p.id === id)) {
+          toast({
+            title: 'Could not switch project',
+            description: 'Your current view is unchanged. Refresh Projects and try again.',
+            variant: 'destructive',
+          });
+          return;
+        }
+      }
+
+      setCurrent(id);
+      setNavigation((n) => n + 1);
+      setView('board', prefix ? read(keyFor(id), snapshot)?.scroll : 0);
+    } finally {
+      if (active.current && latestScope.current === scope) setPending(false);
+    }
+  }
+  useEffect(() => {
+    const shortcut = (event: KeyboardEvent) => {
+      if (
+        event.altKey &&
+        event.shiftKey &&
+        event.code === 'KeyP' &&
+        !event.repeat &&
+        !document.querySelector('[role=dialog]')
+      ) {
+        event.preventDefault();
+        setView('projects');
+      }
+    };
+    window.addEventListener('keydown', shortcut);
+    return () => window.removeEventListener('keydown', shortcut);
+  }, [setView]);
+  return (
+    <Context.Provider
+      value={{
+        current,
+        projects,
+        loading: isLoading,
+        failed: isError,
+        pending,
+        personal: !!prefix,
+        pins: prefix ? pins : [],
+        togglePin,
+        select,
+        boardKey: String(navigation),
+        saved: navigation && prefix ? read(keyFor(current), snapshot) : undefined,
+        rememberFilter: setCurrent,
+        save: (value) => {
+          if (prefix) store(keyFor(value.filters.project), value);
+        },
+      }}
+    >
+      {children}
+    </Context.Provider>
+  );
+}
+
+export function useRememberBoard(
+  filters: FilterState,
+  layout: Snapshot['layout'],
+  sort: ListSort,
+  stage: string | null
+) {
+  const project = useProjectContext();
+  const { leftRailOpen, setLeftRailOpen, isDesktopClient } = useDesktopShell();
+  const initial = useRef(project?.saved);
+  useLayoutEffect(() => {
+    const saved = initial.current;
+    if (isDesktopClient && saved?.rail !== undefined) setLeftRailOpen(saved.rail);
+    const node = document.getElementById('main-content');
+    if (node && saved) node.scrollTop = saved.scroll;
+  }, [isDesktopClient, setLeftRailOpen]);
+  const remember = project?.rememberFilter;
+  useLayoutEffect(() => {
+    remember?.(filters.project);
+  }, [filters.project, remember]);
+  useLayoutEffect(() => {
+    if (!project) return;
+    const node = document.getElementById('main-content');
+    const save = () =>
+      project.save({
+        filters,
+        layout,
+        sort,
+        stage,
+        scroll: node?.scrollTop ?? 0,
+        rail: isDesktopClient ? leftRailOpen : undefined,
+      });
+    save();
+    let frame = 0;
+    const schedule = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(save);
+    };
+    node?.addEventListener('scroll', schedule);
+    return () => {
+      cancelAnimationFrame(frame);
+      node?.removeEventListener('scroll', schedule);
+    };
+  }, [filters, layout, sort, stage, leftRailOpen, isDesktopClient, project]);
+}

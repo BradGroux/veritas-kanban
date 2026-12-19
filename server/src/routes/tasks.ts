@@ -1108,7 +1108,9 @@ router.post(
     input = { ...input, createdBy: actor, updatedBy: actor };
     if (input.requireActiveProject) {
       const { projectService } = await import('./projects.js');
-      if (!(await projectService.list()).some((project) => project.id === input.project))
+      if (
+        !(await projectService.visibleDirectory()).some((project) => project.id === input.project)
+      )
         throw new ValidationError('Project unavailable. Choose another project or No project.');
     }
     const task = await taskService.createTask(input);
