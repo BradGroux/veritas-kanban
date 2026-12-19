@@ -9,7 +9,7 @@
 # LOCAL DEMO ONLY:
 # - Binds to 127.0.0.1 by default so this auth-disabled demo is not exposed on
 #   LAN, VPS, tunnel, or reverse-proxy interfaces by accident.
-# - The admin key below is a throwaway demo value. Do not reuse it for deploys.
+# - Export a fresh VERITAS_ADMIN_KEY before starting.
 # =============================================================================
 
 services:
@@ -26,8 +26,8 @@ services:
       - NODE_ENV=production
       - PORT=3001
       - DATA_DIR=/app/data
-      # Fixed local demo credential. Replace with a generated 32+ char secret for any deployment.
-      - VERITAS_ADMIN_KEY=demo-admin-key-for-product-hunt-2026
+      # Use an independent generated key.
+      - VERITAS_ADMIN_KEY=${VERITAS_ADMIN_KEY:?Set a generated VERITAS_ADMIN_KEY}
       - VERITAS_AUTH_LOCALHOST_BYPASS=true
       - VERITAS_AUTH_LOCALHOST_ROLE=admin
       # Auth-disabled mode is safe only with the loopback port binding above.

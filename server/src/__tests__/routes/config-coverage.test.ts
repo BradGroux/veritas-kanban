@@ -52,6 +52,33 @@ describe('Config Routes (actual module)', () => {
   });
 
   describe('GET /api/config', () => {
+    it('projects settings for readers and keeps stored values intact', async () => {
+      const reader = express();
+      reader.use((req: any, _res, next) => {
+        req.auth = { role: 'read-only', permissions: ['settings:read'] };
+        next();
+      });
+      reader.use('/api/config', configRoutes);
+      const privateValue = 'fixture-hidden';
+      const source = {
+        features: {
+          notifications: { webhookUrl: privateValue },
+          hooks: { onStarted: { webhook: privateValue } },
+          squadWebhook: {
+            url: privateValue,
+            secret: privateValue,
+            openclawGatewayUrl: privateValue,
+            openclawGatewayToken: privateValue,
+          },
+        },
+        coolify: { services: { plane: { apiKey: privateValue, url: 'example' } } },
+      };
+      mockConfigService.getConfig.mockResolvedValue(source);
+      const result = await request(reader).get('/api/config').expect(200);
+      expect(result.text).not.toContain(privateValue);
+      expect(result.body.features.squadWebhook.secretConfigured).toBe(true);
+      expect(source.features.squadWebhook.secret).toBe(privateValue);
+    });
     it('should return config', async () => {
       mockConfigService.getConfig.mockResolvedValue({ repos: [], agents: [] });
       const res = await request(app).get('/api/config');

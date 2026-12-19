@@ -1,3 +1,4 @@
+import { configResponse } from './config-response.js';
 import { Router, type Router as RouterType } from 'express';
 import { z } from 'zod';
 import { ConfigService } from '../services/config-service.js';
@@ -85,7 +86,7 @@ router.get(
   '/',
   asyncHandler(async (_req, res) => {
     const config = await configService.getConfig();
-    res.json(config);
+    res.json(configResponse(config));
   })
 );
 
@@ -285,7 +286,7 @@ router.post(
     }
     try {
       const config = await configService.addRepo(repo);
-      res.status(201).json(config);
+      res.status(201).json(configResponse(config));
     } catch (error: any) {
       throw new BadRequestError(error.message || 'Failed to add repo');
     }
@@ -308,7 +309,7 @@ router.patch(
     }
     try {
       const config = await configService.updateRepo(req.params.name as string, updates);
-      res.json(config);
+      res.json(configResponse(config));
     } catch (error: any) {
       throw new BadRequestError(error.message || 'Failed to update repo');
     }
@@ -322,7 +323,7 @@ router.delete(
   asyncHandler(async (req, res) => {
     try {
       const config = await configService.removeRepo(req.params.name as string);
-      res.json(config);
+      res.json(configResponse(config));
     } catch (error: any) {
       throw new BadRequestError(error.message || 'Failed to remove repo');
     }
@@ -413,7 +414,7 @@ router.put(
       throw error;
     }
     const config = await configService.updateAgents(agents);
-    res.json(config);
+    res.json(configResponse(config));
   })
 );
 
@@ -432,7 +433,7 @@ router.put(
       throw error;
     }
     const config = await configService.setDefaultAgent(agent as AgentType);
-    res.json(config);
+    res.json(configResponse(config));
   })
 );
 

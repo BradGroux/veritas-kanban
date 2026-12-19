@@ -9,7 +9,7 @@
 #
 # LOCAL TESTING ONLY:
 # - Binds to 127.0.0.1 by default. Do not use this file as production config.
-# - The demo key below is not a deployment credential.
+# - Export a fresh VERITAS_ADMIN_KEY before starting.
 # =============================================================================
 
 services:
@@ -27,8 +27,8 @@ services:
       - NODE_ENV=production
       - PORT=3001
       - DATA_DIR=/app/data
-      # Demo auth key (Arcade walkthrough). Replace before reusing this config.
-      - VERITAS_ADMIN_KEY=demo-admin-key-for-product-hunt-2026
+      # Use an independent generated key.
+      - VERITAS_ADMIN_KEY=${VERITAS_ADMIN_KEY:?Set a generated VERITAS_ADMIN_KEY}
       # Host -> container requests come from bridge IP (not 127.0.0.1), so keep API key enabled.
       - VERITAS_AUTH_LOCALHOST_BYPASS=false
     volumes:

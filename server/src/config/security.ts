@@ -1,5 +1,4 @@
 import {
-  copyFileExclusiveSync,
   existsSync,
   readFileSync,
   writeFileSync,
@@ -29,10 +28,13 @@ function migrateSecurityConfig(): void {
     if (!existsSync(legacySecurityConfigPath) || existsSync(SECURITY_CONFIG_PATH)) continue;
     try {
       if (!existsSync(RUNTIME_DIR)) {
-        mkdirSync(RUNTIME_DIR, { recursive: true });
+        mkdirSync(RUNTIME_DIR, { recursive: true, mode: 0o700 });
       }
 
-      copyFileExclusiveSync(legacySecurityConfigPath, SECURITY_CONFIG_PATH);
+      writeFileSync(SECURITY_CONFIG_PATH, readFileSync(legacySecurityConfigPath), {
+        mode: 0o600,
+        flag: 'wx',
+      });
       log.info(
         {
           from: legacySecurityConfigPath,
@@ -132,7 +134,7 @@ export function getSecurityConfig(): SecurityConfig {
 export function initializeOwnerSecurity(
   configure: (current: SecurityConfig) => SecurityConfig
 ): boolean {
-  mkdirSync(RUNTIME_DIR, { recursive: true });
+  mkdirSync(RUNTIME_DIR, { recursive: true, mode: 0o700 });
   // The database only arbitrates concurrent first-run writers. The OS releases its
   // lock if a worker exits before the atomic security.json replacement completes.
   const lock = new DatabaseSync(path.join(RUNTIME_DIR, 'owner-setup-lock.sqlite'), {
@@ -390,12 +392,16 @@ export function saveSecurityConfig(config: SecurityConfig): void {
   try {
     // Ensure data directory exists
     if (!existsSync(RUNTIME_DIR)) {
-      mkdirSync(RUNTIME_DIR, { recursive: true });
+      mkdirSync(RUNTIME_DIR, { recursive: true, mode: 0o700 });
     }
 
     // Write atomically (write to temp, then rename)
-    const tempPath = SECURITY_CONFIG_PATH + '.tmp';
-    writeFileSync(tempPath, JSON.stringify(config, null, 2), 'utf-8');
+    const tempPath = SECURITY_CONFIG_PATH + '.' + crypto.randomUUID() + '.tmp';
+    writeFileSync(tempPath, JSON.stringify(config, null, 2), {
+      encoding: 'utf-8',
+      mode: 0o600,
+      flag: 'wx',
+    });
     renameSync(tempPath, SECURITY_CONFIG_PATH);
 
     // Update cache

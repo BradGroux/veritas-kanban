@@ -24,8 +24,8 @@ services:
       - NODE_ENV=production
       - PORT=3001
       - DATA_DIR=/app/data
-      # Fixed local demo credential. Replace before enabling non-loopback access.
-      - VERITAS_ADMIN_KEY=${VERITAS_ADMIN_KEY:-demo-admin-key-2026}
+      # The local launcher provides a fresh demo credential.
+      - VERITAS_ADMIN_KEY=${VERITAS_ADMIN_KEY:?Generate a private demo key}
       # Auth-disabled mode is safe only with DEMO_BIND left at 127.0.0.1.
       - VERITAS_AUTH_ENABLED=${VERITAS_AUTH_ENABLED:-false}
       - VERITAS_AUTH_LOCALHOST_BYPASS=true
@@ -58,7 +58,7 @@ services:
     entrypoint: ['node', '/app/server/seed.mjs']
     environment:
       - API_URL=http://vk-demo:3001
-      - ADMIN_KEY=${VERITAS_ADMIN_KEY:-demo-admin-key-2026}
+      - ADMIN_KEY=${VERITAS_ADMIN_KEY:?Generate a private demo key}
 
 volumes:
   demo-data:

@@ -44,7 +44,20 @@ const booleanString = z
     return val === 'true';
   });
 
-export const envSchema = z.object({
+const knownDefaults = new Set([
+  'dev-admin-key',
+  'demo-admin-key-2026',
+  'your-secret-admin-key-here',
+  'changeme',
+  'admin',
+  'password',
+  'secret',
+  'demo-admin-key-for-product-hunt-2026',
+  'vk_agent123',
+  'vk_dashboard456',
+]);
+
+const environmentFields = z.object({
   // ── Server ──────────────────────────────────────────────────────────
   /** HTTP port the server listens on */
   PORT: portSchema.default(3001),
@@ -63,6 +76,10 @@ export const envSchema = z.object({
    *  setting it explicitly is recommended for production. */
   VERITAS_JWT_SECRET: z.string().optional(),
 
+  VERITAS_REMOTE_MODE: z
+    .string()
+    .optional()
+    .transform((value) => value?.trim().toLowerCase() === 'true'),
   /** Enable/disable the auth middleware (default: true) */
   VERITAS_AUTH_ENABLED: booleanString.default(true),
   // Fail before startup if a deployment tries to activate unfinished browser login.
@@ -151,6 +168,39 @@ export const envSchema = z.object({
   // ── External Services ───────────────────────────────────────────────
   /** Clawdbot gateway URL */
   CLAWDBOT_GATEWAY: z.string().url().optional().default('http://127.0.0.1:18789'),
+});
+export const envSchema = environmentFields.superRefine((env, ctx) => {
+  if (env.NODE_ENV !== 'production' && !env.VERITAS_REMOTE_MODE) return;
+  const used = new Set([env.VERITAS_ADMIN_KEY.trim()]);
+  const invalid = (value: string) => !value.trim() || knownDefaults.has(value.trim().toLowerCase());
+  if (invalid(env.VERITAS_ADMIN_KEY))
+    ctx.addIssue({
+      code: 'custom',
+      path: ['VERITAS_ADMIN_KEY'],
+      message: 'Generate a private installation key.',
+    });
+  const names = new Set<string>(['admin']);
+  for (const item of env.VERITAS_API_KEYS.split(',').filter(Boolean)) {
+    const [name, key, role, ...extra] = item.split(':').map((value) => value.trim());
+    if (
+      !name ||
+      names.has(name) ||
+      !key ||
+      invalid(key) ||
+      used.has(key) ||
+      extra.length ||
+      !['read-only', 'agent', 'admin'].includes(role)
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['VERITAS_API_KEYS'],
+        message: 'Use unique service names, private keys and valid roles.',
+      });
+      break;
+    }
+    names.add(name);
+    used.add(key);
+  }
 });
 
 // ---------------------------------------------------------------------------

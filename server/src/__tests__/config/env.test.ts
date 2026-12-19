@@ -86,6 +86,20 @@ describe('envSchema', () => {
     });
   });
 
+  it('rejects sample credentials and invalid service roles on deployed servers', () => {
+    for (const mode of [{ NODE_ENV: 'production' }, { VERITAS_REMOTE_MODE: ' TRUE ' }]) {
+      const valid = { ...mode, VERITAS_ADMIN_KEY: 'independent-test-value' };
+      expect(
+        envSchema.safeParse({ ...valid, VERITAS_ADMIN_KEY: 'your-secret-admin-key-here' }).success
+      ).toBe(false);
+      for (const entry of [
+        'agent:vk_agent123:agent',
+        'agent:example:owner',
+        'agent:independent-test-value:agent',
+      ])
+        expect(envSchema.safeParse({ ...valid, VERITAS_API_KEYS: entry }).success).toBe(false);
+    }
+  });
   describe('NODE_ENV', () => {
     it('should default to development', () => {
       const result = envSchema.safeParse({
