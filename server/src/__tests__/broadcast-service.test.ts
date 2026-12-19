@@ -7,7 +7,6 @@ import type { AnyTelemetryEvent, RunSessionEvent, SquadMessage } from '@veritas-
 import type { WebSocketServer } from 'ws';
 import {
   broadcastChatMessage,
-  closeWebSocketClientsForRevokedCredential,
   broadcastSquadEvent,
   broadcastSquadMessage,
   initBroadcast,
@@ -360,36 +359,17 @@ describe('BroadcastService', () => {
     });
   });
 
-  describe('closeWebSocketClientsForRevokedCredential()', () => {
-    it('closes active clients that authenticated with a revoked API token or device session', () => {
-      const wss = createMockWss();
-      const apiTokenClient = wss.addClient(1, {
-        role: 'agent',
-        isLocalhost: false,
-        workspaceId: 'local',
-        apiTokenId: 'token_1',
-      });
-      const deviceSessionClient = wss.addClient(1, {
-        role: 'read-only',
-        isLocalhost: false,
-        workspaceId: 'local',
-        deviceSessionId: 'session_1',
-      });
-      const unrelatedClient = wss.addClient(1, {
-        role: 'read-only',
-        isLocalhost: false,
-        workspaceId: 'local',
-        apiTokenId: 'token_2',
-      });
-      initBroadcast(asWebSocketServer(wss));
-
-      expect(closeWebSocketClientsForRevokedCredential({ apiTokenId: 'token_1' })).toBe(1);
-      expect(closeWebSocketClientsForRevokedCredential({ deviceSessionId: 'session_1' })).toBe(1);
-
-      expect(apiTokenClient.close).toHaveBeenCalledWith(4001, 'Credential revoked');
-      expect(deviceSessionClient.close).toHaveBeenCalledWith(4001, 'Credential revoked');
-      expect(unrelatedClient.close).not.toHaveBeenCalled();
-    });
+  it('checks each subscriber once per delivery and skips revoked connections', () => {
+    const wss = createMockWss();
+    const client = wss.addClient();
+    const revalidateAuth = vi.fn().mockReturnValueOnce(client.auth).mockReturnValue(null);
+    Object.assign(client, { revalidateAuth });
+    initBroadcast(asWebSocketServer(wss));
+    broadcastTaskChange('created', 'task_a');
+    broadcastTaskChange('updated', 'task_a');
+    expect(revalidateAuth).toHaveBeenCalledTimes(2);
+    expect(client.sent).toHaveLength(1);
+    expect(client.close).toHaveBeenCalledWith(4001, 'Session authority revoked');
   });
 
   describe('broadcastTelemetryEvent()', () => {

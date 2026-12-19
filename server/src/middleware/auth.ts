@@ -90,6 +90,7 @@ export interface AuthContext {
   authenticatedAt?: string;
   tokenName?: string;
   permissions?: AuthPermission[];
+  expiresAtMs?: number;
   apiTokenId?: string;
   deviceSessionId?: string;
   deviceId?: string;
@@ -372,10 +373,11 @@ function validateApiKey(
 function validateDatabaseApiToken(
   apiKey: string,
   req: Request | IncomingMessage,
-  isLocalhost: boolean
+  isLocalhost: boolean,
+  recordUse = true
 ): AuthContext | null {
   try {
-    const validation = validateScopedApiToken(apiKey, requestRemoteAddress(req));
+    const validation = validateScopedApiToken(apiKey, requestRemoteAddress(req), recordUse);
     return validation.valid && validation.auth?.workspaceId === DEFAULT_WORKSPACE_ID
       ? { ...validation.auth, isLocalhost }
       : null;
@@ -388,10 +390,11 @@ function validateDatabaseApiToken(
 function validateDatabaseDeviceSession(
   apiKey: string,
   req: Request | IncomingMessage,
-  isLocalhost: boolean
+  isLocalhost: boolean,
+  recordUse = true
 ): AuthContext | null {
   try {
-    const validation = validateDeviceSessionSecret(apiKey, requestRemoteAddress(req));
+    const validation = validateDeviceSessionSecret(apiKey, requestRemoteAddress(req), recordUse);
     return validation.valid && validation.auth?.workspaceId === DEFAULT_WORKSPACE_ID
       ? { ...validation.auth, isLocalhost }
       : null;
@@ -591,7 +594,12 @@ export function authenticate(req: AuthenticatedRequest, res: Response, next: Nex
   }
 
   // 3. Localhost bypass (dev mode) — role is configurable (default: read-only)
-  if (!blockedPasswordSession && config.allowLocalhostBypass && isLocalhost) {
+  if (
+    !passwordAuthEnabled &&
+    !blockedPasswordSession &&
+    config.allowLocalhostBypass &&
+    isLocalhost
+  ) {
     req.auth = buildAuthContext({
       role: config.localhostRole,
       keyName: 'localhost-bypass',
@@ -821,6 +829,7 @@ export interface WebSocketAuthResult {
   authMethod?: AuthMethod;
   tokenName?: string;
   permissions?: AuthPermission[];
+  expiresAtMs?: number;
   apiTokenId?: string;
   deviceSessionId?: string;
   deviceId?: string;
@@ -866,6 +875,11 @@ export function authenticateWebSocket(req: IncomingMessage): WebSocketAuthResult
     return {
       authenticated: true,
       ...buildAuthContext({ role: 'admin', isLocalhost, authMethod: 'disabled' }),
+      revalidateAuth: () => {
+        const security = getSecurityConfig();
+        if (getAuthConfig().enabled || (security.authEnabled && security.passwordHash)) return null;
+        return buildAuthContext({ role: 'admin', isLocalhost, authMethod: 'disabled' });
+      },
     };
   }
 
@@ -880,11 +894,13 @@ export function authenticateWebSocket(req: IncomingMessage): WebSocketAuthResult
           return {
             authenticated: true,
             ...federated,
+            expiresAtMs: result.payload?.exp ? result.payload.exp * 1000 : undefined,
             revalidateAuth: () => {
               const current = verifySessionJwtToken(token);
-              return current.valid
+              const live = current.valid
                 ? buildFederatedSessionContext(current.payload, isLocalhost)
                 : null;
+              return live && live.workspaceRole === federated.workspaceRole ? live : null;
             },
           };
         }
@@ -893,10 +909,21 @@ export function authenticateWebSocket(req: IncomingMessage): WebSocketAuthResult
         } else {
           return {
             authenticated: true,
+            expiresAtMs: result.payload?.exp ? result.payload.exp * 1000 : undefined,
             ...buildLocalOwnerPasswordSessionContext(
               isLocalhost,
               sessionAuthenticatedAt(result.payload)
             ),
+            revalidateAuth: () => {
+              const security = getSecurityConfig();
+              const live = verifySessionJwtToken(token);
+              return security.authEnabled && security.passwordHash && live.valid
+                ? buildLocalOwnerPasswordSessionContext(
+                    isLocalhost,
+                    sessionAuthenticatedAt(live.payload)
+                  )
+                : null;
+            },
           };
         }
       }
@@ -911,6 +938,20 @@ export function authenticateWebSocket(req: IncomingMessage): WebSocketAuthResult
     if (validation.valid) {
       return {
         authenticated: true,
+        revalidateAuth: () => {
+          const live = validateApiKey(apiKey, getAuthConfig());
+          return live.valid &&
+            live.role &&
+            live.role === validation.role &&
+            live.name === validation.name
+            ? buildAuthContext({
+                role: live.role,
+                keyName: live.name,
+                isLocalhost,
+                authMethod: 'api-key',
+              })
+            : null;
+        },
         ...buildAuthContext({
           role: validation.role!,
           keyName: validation.name,
@@ -925,6 +966,7 @@ export function authenticateWebSocket(req: IncomingMessage): WebSocketAuthResult
       return {
         authenticated: true,
         ...scopedAuth,
+        revalidateAuth: () => validateDatabaseApiToken(apiKey, req, isLocalhost, false),
       };
     }
 
@@ -933,6 +975,7 @@ export function authenticateWebSocket(req: IncomingMessage): WebSocketAuthResult
       return {
         authenticated: true,
         ...deviceAuth,
+        revalidateAuth: () => validateDatabaseDeviceSession(apiKey, req, isLocalhost, false),
       };
     }
   }
@@ -947,9 +990,31 @@ export function authenticateWebSocket(req: IncomingMessage): WebSocketAuthResult
   }
 
   // 3. Localhost bypass — role is configurable (default: read-only)
-  if (!blockedPasswordSession && config.allowLocalhostBypass && isLocalhost) {
+  if (
+    !passwordAuthEnabled &&
+    !blockedPasswordSession &&
+    config.allowLocalhostBypass &&
+    isLocalhost
+  ) {
     return {
       authenticated: true,
+      revalidateAuth: () => {
+        const live = getAuthConfig();
+        const security = getSecurityConfig();
+        if (
+          !live.allowLocalhostBypass ||
+          live.localhostRole !== config.localhostRole ||
+          (security.authEnabled && security.passwordHash) ||
+          !isLocalhostRequest(req)
+        )
+          return null;
+        return buildAuthContext({
+          role: live.localhostRole,
+          keyName: 'localhost-bypass',
+          isLocalhost,
+          authMethod: 'localhost-bypass',
+        });
+      },
       ...buildAuthContext({
         role: config.localhostRole,
         keyName: 'localhost-bypass',

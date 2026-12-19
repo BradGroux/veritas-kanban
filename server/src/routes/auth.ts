@@ -1,3 +1,4 @@
+import { disconnectSessions } from '../services/session-connections.js';
 import { Router, Request, Response, type NextFunction, type IRouter } from 'express';
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
@@ -420,7 +421,8 @@ router.get(
     );
     res.cookie('veritas_session', token, {
       httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
+      secure:
+        process.env.NODE_ENV === 'production' || req.secure || !isDirectLocalOwnerRequest(req),
       sameSite: 'strict',
       maxAge: 24 * 60 * 60 * 1000,
       path: '/',
@@ -634,6 +636,9 @@ router.post(
       return;
     }
 
+    disconnectSessions(
+      (auth) => auth.authMethod === 'disabled' || auth.authMethod === 'localhost-bypass'
+    );
     // Return recovery key (only time it's shown in plaintext)
     res.json({
       success: true,
@@ -795,7 +800,8 @@ router.post(
     const maxAge = rememberMe ? 30 * 24 * 60 * 60 * 1000 : 24 * 60 * 60 * 1000;
     res.cookie('veritas_session', token, {
       httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
+      secure:
+        process.env.NODE_ENV === 'production' || req.secure || !isDirectLocalOwnerRequest(req),
       sameSite: 'strict',
       maxAge,
       path: '/',
@@ -823,7 +829,8 @@ router.post(
   asyncHandler(async (req: Request, res: Response) => {
     res.clearCookie('veritas_session', {
       httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
+      secure:
+        process.env.NODE_ENV === 'production' || req.secure || !isDirectLocalOwnerRequest(req),
       sameSite: 'strict',
       path: '/',
     });
@@ -915,6 +922,7 @@ router.post(
 
     // Save config
     saveSecurityConfig(updatedConfig);
+    disconnectSessions((auth) => auth.authMethod === 'session');
 
     res.json({
       success: true,
@@ -982,6 +990,7 @@ router.post(
       lastPasswordChange: new Date().toISOString(),
       sessionVersion: nextSessionVersion(config),
     });
+    disconnectSessions((auth) => auth.authMethod === 'session');
 
     res.json({
       success: true,

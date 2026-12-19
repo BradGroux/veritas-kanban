@@ -66,7 +66,7 @@ export function AuthGuard({ children }: AuthGuardProps) {
   }
 
   // Error state
-  if (error && !status) {
+  if (error || !status) {
     return (
       <div className="desktop-window-drag flex min-h-screen items-center justify-center bg-background p-4">
         <div className="w-full max-w-md rounded-xl border border-border bg-card p-7 text-center shadow-lg">
@@ -77,7 +77,9 @@ export function AuthGuard({ children }: AuthGuardProps) {
             <AlertTriangle className="h-4 w-4" aria-hidden="true" />
             <h1 className="text-lg font-semibold">Connection Error</h1>
           </div>
-          <p className="mt-2 text-sm text-muted-foreground">{error}</p>
+          <p className="mt-2 text-sm text-muted-foreground">
+            {error ?? 'Unable to verify your session.'}
+          </p>
           <div className="mt-6 flex flex-col justify-center gap-2 sm:flex-row">
             <Button
               variant="filled"

@@ -1,3 +1,4 @@
+import { disconnectMember } from './session-connections.js';
 import { createHash, randomBytes } from 'node:crypto';
 import { ForbiddenError, NotFoundError, ValidationError } from '../middleware/error-handler.js';
 import type { AuthPermission } from '../middleware/auth.js';
@@ -329,6 +330,7 @@ export class IdentityService {
     const membership = this.repository.updateMembershipRole(workspaceId, userId, role);
     if (!membership) throw new NotFoundError('Member not found');
 
+    if (existing.role !== role) disconnectMember(workspaceId, userId);
     await this.recordIdentityChange('identity.member.role_update', actor, workspaceId, {
       userId,
       previousRole: existing.role,
@@ -355,6 +357,7 @@ export class IdentityService {
     const membership = this.repository.removeMembership(workspaceId, userId);
     if (!membership) throw new NotFoundError('Member not found');
 
+    disconnectMember(workspaceId, userId);
     await this.recordIdentityChange('identity.member.remove', actor, workspaceId, {
       userId,
       role: existing.role,

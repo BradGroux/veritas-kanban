@@ -1,3 +1,5 @@
+import { trackSessionConnection } from '../../services/session-connections.js';
+import type { AuthenticatedWebSocket } from '../../middleware/auth.js';
 /**
  * Auth Middleware Tests
  * Tests authentication, authorization, API key validation, WebSocket auth,
@@ -945,6 +947,27 @@ describe('Auth Middleware', () => {
 
   // === authenticateWebSocket ===
   describe('authenticateWebSocket', () => {
+    it.each(['disabled', 'localhost-bypass'])(
+      'closes a pre-setup %s socket once a password is configured',
+      (mode) => {
+        process.env.VERITAS_AUTH_ENABLED = mode === 'disabled' ? 'false' : 'true';
+        process.env.VERITAS_AUTH_LOCALHOST_BYPASS = 'true';
+        const req = {
+          headers: { host: 'localhost:3001' },
+          url: '/ws',
+          socket: { remoteAddress: '127.0.0.1' },
+        } as unknown as IncomingMessage;
+        const live = authenticateWebSocket(req);
+        expect(live.revalidateAuth?.()?.authMethod).toBe(mode);
+        vi.mocked(getSecurityConfig).mockReturnValue({
+          authEnabled: true,
+          passwordHash: 'configured',
+        });
+        expect(live.revalidateAuth?.()).toBeNull();
+        expect(authenticateWebSocket(req).authenticated).toBe(false);
+      }
+    );
+
     it('should allow when auth is disabled', () => {
       process.env.VERITAS_AUTH_ENABLED = 'false';
       const req = {
@@ -1033,6 +1056,12 @@ describe('Auth Middleware', () => {
         expect(result.authenticated).toBe(true);
         expect(result.role).toBe('read-only');
         expect(result.tokenName).toBe('WebSocket reader');
+        expect(result.revalidateAuth?.()?.apiTokenId).toBe(scoped.token.id);
+        const close = vi.fn();
+        trackSessionConnection({ auth: result, close } as unknown as AuthenticatedWebSocket);
+        await service.revokeToken(scoped.token.id, { userId: owner.user.id, role: 'owner' });
+        expect(close).toHaveBeenCalledOnce();
+        expect(result.revalidateAuth?.()).toBeNull();
         expect(result.workspaceId).toBe('local');
         expect(result.permissions).toEqual(['workspace:read', 'task:read']);
       } finally {
@@ -1099,6 +1128,12 @@ describe('Auth Middleware', () => {
         expect(result.deviceSessionId).toBe(paired.session.id);
         expect(result.deviceId).toBe(paired.session.deviceId);
         expect(result.clientId).toBe('ws-mobile-client');
+        expect(result.revalidateAuth?.()?.deviceSessionId).toBe(paired.session.id);
+        const close = vi.fn();
+        trackSessionConnection({ auth: result, close } as unknown as AuthenticatedWebSocket);
+        await service.revokeSession(paired.session.id, { userId: owner.user.id, role: 'owner' });
+        expect(close).toHaveBeenCalledOnce();
+        expect(result.revalidateAuth?.()).toBeNull();
         expect(result.permissions).toEqual(['workspace:read', 'task:read']);
       } finally {
         fixture.cleanup();
@@ -1129,6 +1164,13 @@ describe('Auth Middleware', () => {
       expect(result.role).toBe('admin');
       expect(result.authMethod).toBe('session');
       expect(result.actorType).toBe('user');
+      expect(result.revalidateAuth?.()?.installationOwner).toBe(true);
+      vi.mocked(getSecurityConfig).mockReturnValue({
+        authEnabled: true,
+        passwordHash: 'changed',
+        sessionVersion: 1,
+      });
+      expect(result.revalidateAuth?.()).toBeNull();
     });
 
     it('should authenticate production loopback WebSocket JWT cookie for packaged desktop local owner', () => {

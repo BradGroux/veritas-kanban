@@ -143,6 +143,21 @@ describe('useWebSocket', () => {
     expect(result.current.isConnected).toBe(false);
   });
 
+  it.each([4001, 4003])('stops reconnecting after authentication close %i', (code) => {
+    const { result } = renderHook(() => useWebSocket({ url: 'ws://test/ws', autoReconnect: true }));
+    const invalidated = vi.fn();
+    window.addEventListener('veritas:session-invalidated', invalidated, { once: true });
+    act(() => {
+      ws.latest.simulateOpen();
+      ws.latest.simulateClose(code, 'Session ended');
+      window.dispatchEvent(new Event('focus'));
+      vi.advanceTimersByTime(60000);
+    });
+    expect(invalidated).toHaveBeenCalledOnce();
+    expect(result.current.connectionState).toBe('disconnected');
+    expect(ws.instances).toHaveLength(1);
+  });
+
   it('fires onDisconnected callback when connection closes', () => {
     const onDisconnected = vi.fn();
     renderHook(() => useWebSocket({ url: 'ws://test/ws', onDisconnected }));

@@ -82,6 +82,7 @@ import {
   unsubscribeWebSocketChatSession,
   type WebSocketEventChannel,
 } from './services/websocket-permissions.js';
+import { trackSessionConnection } from './services/session-connections.js';
 import { closeWebSocketSafely } from './utils/websocket-close.js';
 import { startAfterInitialization } from './utils/startup-gate.js';
 import { createServerShutdown } from './utils/server-shutdown.js';
@@ -730,6 +731,7 @@ function sendWebSocketForbidden(
 const heartbeatInterval = setInterval(() => {
   for (const client of wss.clients) {
     const hbClient = client as HeartbeatWebSocket;
+    if (hbClient.revalidateAuth && !canReceiveWebSocketEvent(hbClient)) continue;
     if (hbClient.isAlive === false) {
       // No pong received since last ping — terminate
       log.warn('WebSocket client failed heartbeat — terminating');
@@ -796,6 +798,8 @@ wss.on('connection', (ws: HeartbeatWebSocket, req) => {
     capabilities: authResult.capabilities,
     degradedReason: authResult.degradedReason,
   };
+
+  const stopTracking = trackSessionConnection(ws, authResult.expiresAtMs);
 
   // ---- Heartbeat: mark alive on connect and on pong ----
   ws.isAlive = true;
@@ -1003,8 +1007,9 @@ wss.on('connection', (ws: HeartbeatWebSocket, req) => {
         }
         sessionSubscribers.add(ws);
 
-        // Send confirmation
-        ws.send(
+        // Replay can outlive the original authority check.
+        sendWebSocketEvent(
+          ws,
           JSON.stringify({
             type: 'chat:subscribed',
             sessionId,
@@ -1113,24 +1118,28 @@ wss.on('connection', (ws: HeartbeatWebSocket, req) => {
             status: string;
           }) => {
             if (ws.readyState === WebSocket.OPEN) {
-              ws.send(
+              sendWebSocketEvent(
+                ws,
                 JSON.stringify({
                   type: 'agent:complete',
                   taskId: taskIdForHandlers,
                   ...result,
-                })
+                }),
+                { workspaceId, permissions, channel: 'agent-output' }
               );
             }
           };
 
           currentErrorHandler = (error: Error) => {
             if (ws.readyState === WebSocket.OPEN) {
-              ws.send(
+              sendWebSocketEvent(
+                ws,
                 JSON.stringify({
                   type: 'agent:error',
                   taskId: taskIdForHandlers,
                   error: error.message,
-                })
+                }),
+                { workspaceId, permissions, channel: 'agent-output' }
               );
             }
           };
@@ -1140,15 +1149,17 @@ wss.on('connection', (ws: HeartbeatWebSocket, req) => {
           emitter.on('error', currentErrorHandler);
         }
 
-        // Send confirmation
-        ws.send(
+        // Replay can outlive the original authority check.
+        sendWebSocketEvent(
+          ws,
           JSON.stringify({
             type: 'subscribed',
             taskId: subscribedTaskId,
             attemptId: subscribedAttemptId,
             cursor: replayCursor,
             running: !!emitter,
-          })
+          }),
+          { workspaceId, permissions, channel: 'agent-output' }
         );
         failedAgentSubscriptionGeneration = null;
         failedAgentSubscriptionTaskId = null;
@@ -1174,6 +1185,7 @@ wss.on('connection', (ws: HeartbeatWebSocket, req) => {
   });
 
   ws.on('close', () => {
+    stopTracking();
     log.info({ clients: wss.clients.size }, 'WebSocket client disconnected');
 
     // Clean up heartbeat timer

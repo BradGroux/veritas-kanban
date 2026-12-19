@@ -1,5 +1,15 @@
+import { useQueryClient } from '@tanstack/react-query';
+import { SESSION_INVALIDATED } from '@/lib/session-events';
 import { useDesktopAuthSync, notifyDesktopAuthChange } from './useSettingsWindowSync';
-import { useState, useEffect, useCallback, createContext, useContext, type ReactNode } from 'react';
+import {
+  useRef,
+  useState,
+  useEffect,
+  useCallback,
+  createContext,
+  useContext,
+  type ReactNode,
+} from 'react';
 import type { AuthStatus } from '@veritas-kanban/shared';
 import { apiFetch } from '@/lib/api/helpers';
 
@@ -41,25 +51,55 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  const queryClient = useQueryClient();
+  const generation = useRef(0);
   const refreshStatus = useCallback(async () => {
+    const request = ++generation.current;
     try {
-      setError(null);
       const data = await apiFetch<AuthStatus>('/api/auth/status');
+      if (request !== generation.current) return;
+      if (
+        typeof data?.authenticated !== 'boolean' ||
+        typeof data.authEnabled !== 'boolean' ||
+        typeof data.needsSetup !== 'boolean'
+      )
+        throw new Error('Unable to verify your session.');
+      if (data.needsSetup || (data.authEnabled && !data.authenticated)) queryClient.clear();
+      setError(null);
       setStatus(data);
     } catch (err) {
+      if (request !== generation.current) return;
+      queryClient.clear();
+      setStatus(null);
       console.error('[Auth] Failed to check auth status:', err);
       setError(err instanceof Error ? err.message : 'Failed to check auth status');
     } finally {
-      setIsLoading(false);
+      if (request === generation.current) setIsLoading(false);
     }
-  }, []);
+  }, [queryClient]);
 
   useDesktopAuthSync(refreshStatus);
 
-  // Check auth status on mount
   useEffect(() => {
-    refreshStatus();
-  }, [refreshStatus]);
+    const cancelChecks = () => {
+      generation.current++;
+    };
+    const refresh = () => void refreshStatus();
+    const invalidate = () => {
+      setIsLoading(true);
+      setStatus(null);
+      queryClient.clear();
+      refresh();
+    };
+    refresh();
+    window.addEventListener('focus', refresh);
+    window.addEventListener(SESSION_INVALIDATED, invalidate);
+    return () => {
+      cancelChecks();
+      window.removeEventListener('focus', refresh);
+      window.removeEventListener(SESSION_INVALIDATED, invalidate);
+    };
+  }, [refreshStatus, queryClient]);
 
   const setup = useCallback(async (password: string) => {
     try {
@@ -100,10 +140,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       await apiFetch('/api/auth/logout', { method: 'POST' });
     } finally {
+      queryClient.clear();
       notifyDesktopAuthChange();
       await refreshStatus();
     }
-  }, [refreshStatus]);
+  }, [refreshStatus, queryClient]);
 
   const recover = useCallback(
     async (recoveryKey: string, newPassword: string) => {
