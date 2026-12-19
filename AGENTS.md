@@ -364,6 +364,11 @@ Do not run `npm install`, `yarn`, or `bun install`. If lockfile conflicts arise,
 ### Codex (OpenAI)
 
 - `codex-cli`: `codex exec --sandbox workspace-write --json`
+- Optional `nodecode-codex` uses `codex-cli 0.162.1`, a fixed Responses endpoint
+  (`https://api.nodecode.ai/v1`), an explicit model such as `nodecode-cyber-v1`
+  and the `env:NODECODE_API_KEY` boot credential reference. Other Codex profiles
+  do not receive that key. Synthetic protocol evidence is separate from live
+  operator acceptance. See `docs/guides/NODECODE.md`.
 - Optional `orcarouter-codex` uses `codex-cli 0.155.1`, a fixed Responses endpoint,
   an explicit model and the `env:ORCAROUTER_API_KEY` boot credential reference.
   Other Codex profiles do not receive that key. Synthetic protocol evidence is

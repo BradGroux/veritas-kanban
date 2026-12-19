@@ -26,6 +26,7 @@ import type {
   WorkspaceExecutionTrustEvaluation,
 } from '@veritas-kanban/shared';
 import { buildSafeCodexEnv } from '../utils/codex-env.js';
+import { NODECODE_CREDENTIAL_ENV_KEY } from '../utils/nodecode-codex.js';
 import { ORCAROUTER_CREDENTIAL_ENV_KEY } from '../utils/orcarouter-codex.js';
 import { buildSafeHermesEnv } from '../utils/hermes-env.js';
 import type { WorkspaceFileRepository } from '../storage/interfaces.js';
@@ -1088,7 +1089,8 @@ export class RunLaunchCompiler {
               (key) =>
                 key === 'CODEX_API_KEY' ||
                 key === 'OPENAI_API_KEY' ||
-                key === ORCAROUTER_CREDENTIAL_ENV_KEY
+                key === ORCAROUTER_CREDENTIAL_ENV_KEY ||
+                key === NODECODE_CREDENTIAL_ENV_KEY
             )
             .map((key) => `env:${key}`),
         ],

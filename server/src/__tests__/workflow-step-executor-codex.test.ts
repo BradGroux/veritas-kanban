@@ -333,6 +333,46 @@ describe('WorkflowStepExecutor Codex integration', () => {
     expect(mockStartThread).not.toHaveBeenCalled();
   });
 
+  it.each([undefined, 'codex-cli', 'codex-sdk'] as const)(
+    'rejects the Nodecode profile before probing or dispatch (%s)',
+    async (provider) => {
+      const executor = new WorkflowStepExecutor(tmpDir, { runtimeManifestResolver });
+      const step: WorkflowStep = {
+        id: 'nodecode-step',
+        type: 'agent',
+        agent: 'nodecode-codex',
+        input: 'Nodecode fixture',
+      };
+      const run = {
+        id: 'run_nodecode_fixture',
+        workflowId: 'wf-nodecode',
+        workflowVersion: 1,
+        status: 'running',
+        context: {
+          task: { id: 'task_nodecode', title: 'Nodecode', git: { worktreePath: tmpDir } },
+          workflow: {
+            agents: [
+              {
+                id: 'nodecode-codex',
+                name: 'Nodecode',
+                role: 'implementer',
+                provider,
+                description: 'Nodecode fixture',
+              },
+            ],
+          },
+        },
+        startedAt: new Date().toISOString(),
+        steps: [{ stepId: step.id, status: 'running', retries: 0 }],
+      } as WorkflowRun;
+      await expect(executor.executeStep(step, run)).rejects.toThrow(
+        'has no workflow execution adapter'
+      );
+      expect(runtimeManifestResolver).not.toHaveBeenCalled();
+      expect(mockStartThread).not.toHaveBeenCalled();
+    }
+  );
+
   it.each([undefined, 'codex-cli', 'codex-sdk'])(
     'rejects the gateway profile in workflows before probing or dispatch (%s)',
     async (provider) => {

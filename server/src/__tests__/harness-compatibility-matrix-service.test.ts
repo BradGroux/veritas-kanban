@@ -14,9 +14,10 @@ describe('HarnessCompatibilityMatrixService', () => {
     expect(matrix).toMatchObject({
       schemaVersion: 'harness-compatibility-matrix/v1',
       generatedAt: NOW.toISOString(),
-      probeRevision: 18,
+      probeRevision: 19,
     });
     expect(matrix.records.map((record) => record.agentType)).toEqual([
+      'nodecode-codex',
       'orcarouter-codex',
       'buzz-agent',
       'grok-build',
@@ -25,6 +26,7 @@ describe('HarnessCompatibilityMatrixService', () => {
       'copilot',
     ]);
     expect(matrix.records.map((record) => record.testedVersions[0])).toEqual([
+      'codex-cli 0.162.1',
       'codex-cli 0.155.1',
       'buzz-agent 0.1.0',
       'Grok Build 0.2.111',
@@ -32,6 +34,16 @@ describe('HarnessCompatibilityMatrixService', () => {
       '2.1.218 (Claude Code)',
       'Copilot 1.0.74',
     ]);
+    expect(matrix.records.find((record) => record.agentType === 'nodecode-codex')).toMatchObject({
+      profileId: 'nodecode-codex-cli',
+      adapterId: 'codex-cli',
+      reviewedAt: '2026-12-10',
+      testedVersions: ['codex-cli 0.162.1'],
+      testedBuilds: [],
+      certification: { status: 'not-run', fixtureRevision: 1 },
+      guide: { authentication: expect.stringContaining('NODECODE_API_KEY') },
+      limitations: expect.arrayContaining([expect.stringContaining('live API acceptance')]),
+    });
     expect(matrix.records.find((record) => record.agentType === 'orcarouter-codex')).toMatchObject({
       profileId: 'orcarouter-codex-cli',
       adapterId: 'codex-cli',

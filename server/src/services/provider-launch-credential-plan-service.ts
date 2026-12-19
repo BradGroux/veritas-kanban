@@ -6,6 +6,7 @@ import type {
   RunLaunchRuntime,
   SandboxPolicyDryRunResult,
 } from '@veritas-kanban/shared';
+import { NODECODE_CODEX_PROFILE_ID, NODECODE_CREDENTIAL_ENV_KEY } from '../utils/nodecode-codex.js';
 import {
   ORCAROUTER_CODEX_PROFILE_ID,
   ORCAROUTER_CREDENTIAL_ENV_KEY,
@@ -48,6 +49,9 @@ export function compileProviderLaunchCredentialPlan(input: {
   brokeredCredentialReferences?: string[];
 }): RunLaunchCredentialPlan {
   const providerBootAuthKeys = new Set([
+    ...(input.harnessProfileId === NODECODE_CODEX_PROFILE_ID && input.provider === 'codex-cli'
+      ? [NODECODE_CREDENTIAL_ENV_KEY]
+      : []),
     ...(input.harnessProfileId === ORCAROUTER_CODEX_PROFILE_ID && input.provider === 'codex-cli'
       ? [ORCAROUTER_CREDENTIAL_ENV_KEY]
       : []),

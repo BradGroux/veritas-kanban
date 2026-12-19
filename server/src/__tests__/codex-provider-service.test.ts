@@ -959,6 +959,81 @@ describe('ClawdbotAgentService Codex providers', () => {
     }
   );
 
+  it('binds Nodecode launch configuration and boot credentials through managed admission', async () => {
+    vi.stubEnv('NODECODE_API_KEY', 'synthetic-nodecode-key');
+    vi.stubEnv('OPENAI_API_KEY', 'synthetic-openai-key');
+    vi.stubEnv('ORCAROUTER_API_KEY', 'synthetic-orca-key');
+    const nodecodeAgent: AgentConfig = {
+      type: 'nodecode-codex',
+      name: 'Nodecode',
+      command: 'codex',
+      args: ['exec'],
+      provider: 'codex-cli',
+      model: 'nodecode-cyber-v1',
+      enabled: true,
+    };
+    mockGetConfig.mockResolvedValue({ agents: [nodecodeAgent] });
+    mockCheckAgent.mockResolvedValue({
+      type: nodecodeAgent.type,
+      name: nodecodeAgent.name,
+      enabled: true,
+      configured: true,
+      command: 'codex',
+      executableFound: true,
+      executablePath: '/usr/local/bin/codex',
+      providerVersion: 'codex-cli 0.162.1',
+      providerVersionSource: 'codex --version',
+      authenticated: true,
+      healthy: true,
+      checkedAt: '2026-12-10T09:00:00.000Z',
+    });
+    mockSpawn.mockReturnValue(
+      createFakeChild(await fs.readFile(path.join(fixtureDir, 'success.jsonl'), 'utf8'))
+    );
+    const service = testableService(tmpDir);
+    const status = await service.startAgent(task.id, nodecodeAgent.type);
+    expect(status.status).toBe('running');
+    expect(status.runLaunchManifest.harnessSupport.profileId).toBe('nodecode-codex-cli');
+    expect(status.runLaunchManifest.runtime.model).toBe('nodecode-cyber-v1');
+    expect(status.runLaunchManifest.runtime.credentialReferences).toContain('env:NODECODE_API_KEY');
+    const [, args, options] = mockSpawn.mock.calls[0];
+    expect(args).toEqual(
+      expect.arrayContaining([
+        '--sandbox',
+        'workspace-write',
+        '--json',
+        'model_provider="veritas_nodecode"',
+        'model_providers.veritas_nodecode.env_key="NODECODE_API_KEY"',
+      ])
+    );
+    expect(options.env.NODECODE_API_KEY).toBe('synthetic-nodecode-key');
+    expect(options.env).not.toHaveProperty('OPENAI_API_KEY');
+    expect(options.env).not.toHaveProperty('ORCAROUTER_API_KEY');
+    expect(JSON.stringify(status.runLaunchManifest)).not.toContain('synthetic-nodecode-key');
+    expect(status.runLaunchManifest.enforcement.enforceable).toBe(true);
+    await waitFor(async () => expect(await service.getAgentStatus(task.id)).toBeNull());
+  });
+
+  it('rejects Nodecode runtime drift before creating an attempt or process', async () => {
+    mockGetConfig.mockResolvedValue({
+      agents: [
+        {
+          type: 'nodecode-codex',
+          name: 'Nodecode',
+          command: 'codex',
+          args: ['exec'],
+          provider: 'codex-cli',
+          model: 'nodecode-cyber-v1',
+          enabled: true,
+        },
+      ],
+    });
+    const service = testableService(tmpDir);
+    await expect(service.startAgent(task.id, 'nodecode-codex')).rejects.toThrow();
+    expect(mockSpawn).not.toHaveBeenCalled();
+    expect(task.attempt).toBeUndefined();
+  });
+
   it('binds gateway launch configuration and boot credentials through managed admission', async () => {
     vi.stubEnv('ORCAROUTER_API_KEY', 'synthetic-orca-key');
     vi.stubEnv('OPENAI_API_KEY', 'synthetic-openai-key');

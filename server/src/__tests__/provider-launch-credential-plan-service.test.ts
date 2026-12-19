@@ -60,6 +60,41 @@ const runtime = (environmentKeys: string[]): RunLaunchRuntime => ({
 });
 
 describe('provider launch credential plan', () => {
+  it('classifies the Nodecode key as boot authentication only for its explicit CLI profile', () => {
+    const input = {
+      provider: 'codex-cli',
+      providerRuntimeManifest: providerRuntimeManifestFixture(),
+      runtime: runtime(['NODECODE_API_KEY']),
+      sandbox: sandbox(),
+    };
+    expect(
+      compileProviderLaunchCredentialPlan({ ...input, harnessProfileId: 'nodecode-codex-cli' })
+        .references
+    ).toMatchObject([
+      {
+        reference: 'env:NODECODE_API_KEY',
+        classification: 'harness-boot-authentication',
+        delivery: 'provider-native-environment',
+      },
+    ]);
+    expect(compileProviderLaunchCredentialPlan(input).references).toMatchObject([
+      { classification: 'compatibility-passthrough', risk: 'high-risk' },
+    ]);
+    expect(
+      compileProviderLaunchCredentialPlan({
+        ...input,
+        harnessProfileId: 'orcarouter-codex-cli',
+      }).references
+    ).toMatchObject([{ classification: 'compatibility-passthrough', risk: 'high-risk' }]);
+    expect(
+      compileProviderLaunchCredentialPlan({
+        ...input,
+        provider: 'codex-sdk',
+        harnessProfileId: 'nodecode-codex-cli',
+      }).references
+    ).toMatchObject([{ classification: 'compatibility-passthrough', risk: 'high-risk' }]);
+  });
+
   it('classifies the gateway key as boot authentication only for its explicit CLI profile', () => {
     const input = {
       provider: 'codex-cli',

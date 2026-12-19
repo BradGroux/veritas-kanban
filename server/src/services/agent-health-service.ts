@@ -1,6 +1,7 @@
 import { execFile } from 'child_process';
 import { promisify } from 'util';
 import type { AgentConfig } from '@veritas-kanban/shared';
+import { isNodecodeCodexAgent, NODECODE_CREDENTIAL_ENV_KEY } from '../utils/nodecode-codex.js';
 import {
   isOrcaRouterCodexAgent,
   ORCAROUTER_CREDENTIAL_ENV_KEY,
@@ -165,6 +166,18 @@ export class AgentHealthService implements AgentHealthChecker {
       return this.probeClaudeCodeAuthentication(agent.command);
     }
 
+    if (isNodecodeCodexAgent(agent)) {
+      const authenticated = Boolean(process.env[NODECODE_CREDENTIAL_ENV_KEY]?.trim());
+      return {
+        authenticated,
+        ...(authenticated
+          ? {}
+          : {
+              error:
+                'Configure NODECODE_API_KEY in the server environment; existing OpenAI login does not authenticate Nodecode.',
+            }),
+      };
+    }
     if (isOrcaRouterCodexAgent(agent)) {
       const authenticated = Boolean(process.env[ORCAROUTER_CREDENTIAL_ENV_KEY]?.trim());
       return {

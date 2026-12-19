@@ -26,6 +26,7 @@ import type {
 } from '../types/workflow.js';
 import { getWorkflowRunsDir } from '../utils/paths.js';
 import { buildSafeCodexEnv } from '../utils/codex-env.js';
+import { NODECODE_CODEX_AGENT_TYPE } from '../utils/nodecode-codex.js';
 import { ORCAROUTER_CODEX_AGENT_TYPE } from '../utils/orcarouter-codex.js';
 import {
   assertAllowedCodexCommandOverride,
@@ -808,6 +809,11 @@ export class WorkflowStepExecutor {
     step: WorkflowStep,
     agentDef: WorkflowAgent | null
   ): WorkflowExecutableProvider {
+    if (agentDef?.id === NODECODE_CODEX_AGENT_TYPE || step.agent === NODECODE_CODEX_AGENT_TYPE) {
+      throw new Error(
+        'The Nodecode Codex CLI profile has no workflow execution adapter. Select it for a managed task instead.'
+      );
+    }
     if (
       agentDef?.id === ORCAROUTER_CODEX_AGENT_TYPE ||
       step.agent === ORCAROUTER_CODEX_AGENT_TYPE
