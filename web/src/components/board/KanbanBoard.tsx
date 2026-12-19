@@ -839,6 +839,15 @@ function InteractiveBoard({
   const currentSelectedTask =
     detailQuery.data ?? (selectedTask && !('boardSummary' in selectedTask) ? selectedTask : null);
 
+  const dashboard = (
+    <Suspense fallback={<DashboardLoadingFallback />}>
+      <Dashboard
+        onTaskClick={(taskId, target) => {
+          void handleTaskIdClick(taskId, target);
+        }}
+      />
+    </Suspense>
+  );
   return (
     <RenameContext.Provider
       value={renaming && canRename ? { task: renaming, close: () => setRenaming(null) } : null}
@@ -1110,20 +1119,16 @@ function InteractiveBoard({
               </Button>
             )}
             <div id="board-dashboard-content" hidden={largeBoard && !dashboardOpen}>
-              {(!largeBoard || dashboardOpen) && (
+              {largeBoard ? (
+                dashboardOpen && dashboard
+              ) : (
                 <LazyOnVisible
                   className="mt-6 border-t pt-4"
                   fallback={<DashboardLoadingFallback />}
                   minHeight={192}
                   rootMargin="0px 0px"
                 >
-                  <Suspense fallback={<DashboardLoadingFallback />}>
-                    <Dashboard
-                      onTaskClick={(taskId, target) => {
-                        void handleTaskIdClick(taskId, target);
-                      }}
-                    />
-                  </Suspense>
+                  {dashboard}
                 </LazyOnVisible>
               )}
             </div>
