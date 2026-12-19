@@ -4,6 +4,12 @@ Open the HTTPS address supplied by your team operator. Enter the username and pa
 
 If the sign-in screen says browser passwords are unavailable, check the server address with the operator. The password for a personal installation works only on that installation. A personal board works offline without a team account.
 
+## End a browser session
+
+In **Security Settings**, find **Browser sessions**. Match the browser, sign-in time, last activity and expiry. The current browser is marked. After a server restart you may only see the times. Choose the session and confirm sign-out. All tabs sharing that session lose access. Other sessions stay signed in.
+
+Owners can also use **Member browser sessions** for other members. Administrators can manage ordinary member, reviewer and read-only sessions. Only an owner can end another administrator or owner's session. Signing out one session still allows a fresh login. To withdraw access, remove membership or use the operator recovery procedure below.
+
 ## Set up one team server
 
 Use a dedicated machine account on a POSIX host with local SQLite storage. Keep the personal server separate. Stop any existing team process and follow [Create an isolated team workspace](architecture/REMOTE-BROWSER-PASSWORD-SESSIONS.md#create-an-isolated-team-workspace). The dry run and confirmed setup use the same HTTPS origin. Keep the returned data root private.

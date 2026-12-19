@@ -296,6 +296,19 @@ let socketCount = 0;
       (await member.request.get(origin + '/api/identity/workspaces/local/invitations')).status(),
       403
     );
+    await page.getByRole('button', { name: 'Session menu' }).first().click();
+    await page.getByRole('button', { name: 'Security Settings' }).click();
+    const panel = page.getByRole('region', { name: 'Member browser sessions' });
+    await panel.getByRole('button', { name: 'Sign out this session' }).click();
+    await page.getByRole('button', { name: 'Confirm sign out' }).click();
+    await recipient.getByLabel('Username').waitFor();
+    assert.equal(await recipient.getByText(title, { exact: true }).count(), 0);
+    const baseline = socketCount;
+    await wait(4000);
+    assert.equal(socketCount, baseline, 'Revoked session reconnected');
+    await page.reload();
+    await page.getByText(title, { exact: true }).first().waitFor();
+    console.log('Verified targeted member sign-out and continuing owner access');
     console.log(
       'Verified invitation replacement, offline acceptance, enrollment, restart and independent member access'
     );

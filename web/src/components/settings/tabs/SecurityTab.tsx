@@ -1,8 +1,6 @@
 import { UiModal as Modal, OverlayFooter } from '@/components/ui/UiOverlay';
 import { UiAction } from '@/components/ui/UiVocabulary';
 import { SettingsGroup } from '@/components/settings/shared/SettingsLayout';
-import { useQuery } from '@tanstack/react-query';
-import { apiFetch } from '@/lib/api/helpers';
 import { useState } from 'react';
 import { useAuth } from '@/hooks/useAuth';
 import { PasswordInput, Stack, Text } from '@mantine/core';
@@ -11,6 +9,7 @@ import { useToast } from '@/hooks/useToast';
 import { authApi } from '@/lib/api/auth';
 import { API_BASE } from '@/lib/config';
 import { SettingsPage, SettingsSection } from '../shared';
+import { BrowserSessionsPanel } from './BrowserSessionsPanel';
 
 // Password strength calculation (same as SetupScreen)
 function getPasswordStrength(password: string): { score: number; label: string; color: string } {
@@ -28,96 +27,11 @@ function getPasswordStrength(password: string): { score: number; label: string; 
   return { score, label: 'Very Strong', color: 'bg-emerald-500' };
 }
 
-interface BrowserSessionRow {
-  id: string;
-  current: boolean;
-  createdAt: string;
-  lastActivityAt: string;
-  idleExpiresAt: string;
-  absoluteExpiresAt: string;
-}
-function BrowserSessions() {
-  const { logout } = useAuth();
-  const url = '/api/auth/browser/sessions';
-  const list = useQuery({
-    queryKey: ['identity', 'browser-sessions'],
-    queryFn: () => apiFetch<{ sessions: BrowserSessionRow[] }>(url),
-    staleTime: 0,
-  });
-  const [selected, choose] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
-  async function end(row: BrowserSessionRow) {
-    if (busy) return;
-    setBusy(true);
-    setFailed(false);
-    try {
-      if (row.current) await logout();
-      else {
-        await apiFetch<void>(url + '/' + encodeURIComponent(row.id), { method: 'DELETE' });
-        await list.refetch();
-      }
-      choose(null);
-    } catch {
-      setFailed(true);
-      await list.refetch();
-    } finally {
-      setBusy(false);
-    }
-  }
-  return (
-    <SettingsSection
-      title="Browser sessions"
-      description="Signing out ends access in every tab using that session. Paired devices and API tokens are separate."
-    >
-      <Stack>
-        {list.isLoading && <Text role="status">Checking sessions…</Text>}
-        {list.isError && (
-          <UiAction variant="secondary" onClick={() => void list.refetch()}>
-            Retry loading sessions
-          </UiAction>
-        )}
-        {failed && (
-          <Text role="alert">
-            Could not confirm sign-out. Check the session list and try again.
-          </Text>
-        )}
-        {list.data?.sessions.map((row) => (
-          <div className="border-b border-border pb-3" key={row.id}>
-            <Text fw={600}>
-              {row.current
-                ? 'This browser'
-                : 'Browser signed in ' + new Date(row.createdAt).toLocaleString()}
-            </Text>
-            <Text size="sm" c="dimmed">
-              Last active {new Date(row.lastActivityAt).toLocaleString()} · Expires{' '}
-              {new Date(row.idleExpiresAt).toLocaleString()}
-            </Text>
-            {selected === row.id ? (
-              <div className="flex gap-2 mt-2">
-                <UiAction disabled={busy} variant="primary" onClick={() => void end(row)}>
-                  Confirm sign out
-                </UiAction>
-                <UiAction disabled={busy} variant="secondary" onClick={() => choose(null)}>
-                  Cancel
-                </UiAction>
-              </div>
-            ) : (
-              <UiAction variant="secondary" disabled={busy} onClick={() => choose(row.id)}>
-                Sign out {row.current ? 'this browser' : 'this session'}
-              </UiAction>
-            )}
-          </div>
-        ))}
-      </Stack>
-    </SettingsSection>
-  );
-}
-
 export function SecurityTab() {
   const { changePassword, status } = useAuth();
   const { toast } = useToast();
   const browserPassword = status?.browserPassword === true;
+  const teamRole = status?.team?.role;
 
   // Change password form state
   const [currentPassword, setCurrentPassword] = useState('');
@@ -262,7 +176,10 @@ export function SecurityTab() {
         </div>
       </SettingsSection>
 
-      {browserPassword && <BrowserSessions />}
+      {browserPassword && <BrowserSessionsPanel />}
+      {browserPassword && (teamRole === 'owner' || teamRole === 'admin') && (
+        <BrowserSessionsPanel members />
+      )}
       {!browserPassword && status?.openaiSignInEnabled && (
         <SettingsSection
           title="ChatGPT sign-in"

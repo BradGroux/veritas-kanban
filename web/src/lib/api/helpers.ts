@@ -62,7 +62,7 @@ export async function handleResponse<T>(response: Response, url = response.url):
     const path = new URL(url || '/', 'http://localhost').pathname;
     // Login failures and status checks must never trigger another status request.
     const browserControl =
-      /\/api\/(?:v1\/)?auth\/(?:context|browser\/(?:logout|password|sessions(?:\/[^/]+)?))\/?$/.test(
+      /\/api\/(?:v1\/)?auth\/(?:context|browser\/(?:logout|password|(?:member-)?sessions(?:\/[^/]+)?))\/?$/.test(
         path
       );
     const otherAuthRoute = /\/api\/(?:v1\/)?auth(?:\/|$)/.test(path);

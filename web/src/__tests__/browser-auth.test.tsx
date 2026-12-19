@@ -74,6 +74,7 @@ describe('Browser password sign-in', () => {
     renderAuth();
 
     await screen.findByRole('heading', { name: 'Browser password sign-in unavailable' });
+    expect(screen.getByText(/open your personal board locally/i)).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Continue with ChatGPT' })).toBeTruthy();
     expect(screen.queryByLabelText(/^Password/, { selector: 'input' })).toBeNull();
     expect(fetch.mock.calls.map(([url]) => url)).toEqual(['/api/auth/status', '/api/auth/status']);

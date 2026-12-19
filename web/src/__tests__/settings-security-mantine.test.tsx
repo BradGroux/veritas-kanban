@@ -1,11 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import '@testing-library/jest-dom/vitest';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { SecurityTab } from '@/components/settings/tabs/SecurityTab';
 import { SettingsErrorBoundary } from '@/components/settings/shared/SettingsErrorBoundary';
 import { renderWithProviders } from './test-utils';
 
 const mocks = vi.hoisted(() => ({
   changePassword: vi.fn(),
+  apiFetch: vi.fn(),
+  logout: vi.fn(),
+  browserRole: '',
   toast: vi.fn(),
   openaiSignInEnabled: false,
 }));
@@ -13,9 +18,16 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@/hooks/useAuth', () => ({
   useAuth: () => ({
     changePassword: mocks.changePassword,
-    status: { openaiSignInEnabled: mocks.openaiSignInEnabled },
+    logout: mocks.logout,
+    status: {
+      openaiSignInEnabled: mocks.openaiSignInEnabled,
+      browserPassword: !!mocks.browserRole,
+      team: { userId: 'actor', workspaceId: 'local', role: mocks.browserRole },
+    },
   }),
 }));
+
+vi.mock('@/lib/api/helpers', () => ({ apiFetch: mocks.apiFetch }));
 
 vi.mock('@/hooks/useToast', () => ({
   useToast: () => ({
@@ -26,6 +38,7 @@ vi.mock('@/hooks/useToast', () => ({
 describe('Security settings Mantine migration', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.browserRole = '';
     mocks.openaiSignInEnabled = false;
     mocks.changePassword.mockResolvedValue({ success: true });
   });
@@ -71,6 +84,94 @@ describe('Security settings Mantine migration', () => {
     expect(mocks.toast).toHaveBeenCalledWith(
       expect.objectContaining({ title: 'Password changed' })
     );
+  });
+
+  it('shows current and member browser sessions and lets an admin sign out one session after confirmation', async () => {
+    const user = userEvent.setup();
+    mocks.browserRole = 'admin';
+    const url = '/api/auth/browser/member-sessions';
+    const current = {
+      id: 'current',
+      current: true,
+      clientLabel: 'Chrome on macOS',
+      createdAt: '2026-10-18T12:00:00.000Z',
+      lastActivityAt: '2026-10-18T13:00:00.000Z',
+      idleExpiresAt: '2026-10-19T13:00:00.000Z',
+      absoluteExpiresAt: '2026-10-20T13:00:00.000Z',
+    };
+    const member = {
+      ...current,
+      id: 'member-session',
+      current: false,
+      clientLabel: 'Firefox on Linux',
+      member: { id: 'member', displayName: 'Workspace Member', role: 'member' },
+    };
+    const other = { ...member, id: 'other-session', member: { ...member.member, id: 'other' } };
+    let active = true;
+    mocks.apiFetch.mockImplementation(async (path) => {
+      if (path === '/api/auth/browser/sessions') return { sessions: [current] };
+      if (path === url) return { sessions: active ? [member, other] : [other] };
+      active = false;
+    });
+    renderWithProviders(<SecurityTab />);
+
+    const own = within(screen.getByRole('region', { name: 'Browser sessions' }));
+    expect(await own.findByText('This browser · Chrome on macOS')).toBeInTheDocument();
+    expect(own.getByText(/Last active .*Expires/)).toBeInTheDocument();
+    expect(own.getByText(/Paired devices and API tokens/)).toBeInTheDocument();
+
+    const managed = within(screen.getByRole('region', { name: 'Member browser sessions' }));
+    expect(
+      await managed.findByText('Workspace Member (member) · member · Firefox on Linux')
+    ).toBeInTheDocument();
+    await user.click(
+      managed.getByRole('button', {
+        name: 'Sign out this session',
+        description: /Workspace Member \(member\)/,
+      })
+    );
+    const confirmation = screen.getByRole('dialog', { name: 'Sign out this session?' });
+    expect(confirmation).toHaveTextContent('Workspace Member (member)');
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(confirmation).not.toBeInTheDocument());
+    expect(active).toBe(true);
+
+    await user.click(
+      managed.getByRole('button', {
+        name: 'Sign out this session',
+        description: /Workspace Member \(member\)/,
+      })
+    );
+    await user.click(screen.getByRole('button', { name: 'Confirm sign out' }));
+    expect(
+      await managed.findByText('Workspace Member (other) · member · Firefox on Linux')
+    ).toBeInTheDocument();
+    expect(mocks.apiFetch).toHaveBeenCalledWith(`${url}/member-session`, { method: 'DELETE' });
+    expect(mocks.logout).not.toHaveBeenCalled();
+    expect(own.getByText('This browser · Chrome on macOS')).toBeInTheDocument();
+  });
+
+  it('shows only personal browser sessions to regular members and retains the sign-in time when the client is unavailable', async () => {
+    mocks.browserRole = 'member';
+    mocks.apiFetch.mockResolvedValue({
+      sessions: [
+        {
+          id: 'another',
+          current: false,
+          clientLabel: null,
+          createdAt: '2026-10-18T12:00:00.000Z',
+          lastActivityAt: '2026-10-18T13:00:00.000Z',
+          idleExpiresAt: '2026-10-19T13:00:00.000Z',
+          absoluteExpiresAt: '2026-10-20T13:00:00.000Z',
+        },
+      ],
+    });
+    renderWithProviders(<SecurityTab />);
+
+    expect(await screen.findByText('Browser session')).toBeInTheDocument();
+    expect(screen.getByText(/Signed in/)).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Member browser sessions' })).toBeNull();
+    expect(mocks.apiFetch).toHaveBeenCalledTimes(1);
   });
 
   it('renders the settings error fallback through Mantine buttons', () => {
