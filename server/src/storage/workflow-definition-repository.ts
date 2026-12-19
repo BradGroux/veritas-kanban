@@ -1,3 +1,4 @@
+import { ConflictError } from '../middleware/error-handler.js';
 import { constants } from 'node:fs';
 import { lstat, mkdir, open, readdir, unlink } from 'node:fs/promises';
 import path from 'node:path';
@@ -75,12 +76,19 @@ export class FileWorkflowDefinitionRepository {
     return metadata;
   }
 
-  async save(workflow: WorkflowDefinition): Promise<void> {
+  async save(workflow: WorkflowDefinition, expectedRevision?: number): Promise<void> {
     const workflowPath = this.getWorkflowPath(workflow.id);
     const content = yaml.stringify(workflow);
     this.assertBounded(content, MAX_WORKFLOW_BYTES, 'Workflow definition');
     await this.prepareDirectory();
-    await withFileLock(workflowPath, () => atomicWriteFile(workflowPath, content, 'utf8'));
+    await withFileLock(workflowPath, async () => {
+      if (expectedRevision !== undefined) {
+        const existing = await this.get(workflow.id);
+        if ((existing ? existing.playbook?.revision : 0) !== expectedRevision)
+          throw new ConflictError('Playbook changed. Reload before editing.');
+      }
+      await atomicWriteFile(workflowPath, content, 'utf8');
+    });
   }
 
   async delete(id: string): Promise<boolean> {

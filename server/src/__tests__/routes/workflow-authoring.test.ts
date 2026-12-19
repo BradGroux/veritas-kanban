@@ -48,6 +48,7 @@ function workflow(overrides: Partial<WorkflowDefinition> = {}): WorkflowDefiniti
 describe('workflow authoring routes', () => {
   let app: express.Express;
   let testRoot: string;
+  let localOwner = false;
   let requestPermissions: string[];
   let disposeWorkflowService: (() => void) | undefined;
 
@@ -57,6 +58,7 @@ describe('workflow authoring routes', () => {
     process.env.VERITAS_DATA_DIR = testRoot;
     process.env.DATA_DIR = testRoot;
     process.env.VERITAS_DISABLE_WATCHERS = '1';
+    localOwner = false;
     requestPermissions = ['*'];
 
     const [{ workflowRoutes }, workflowService, { errorHandler }] = await Promise.all([
@@ -73,6 +75,7 @@ describe('workflow authoring routes', () => {
         role: 'admin',
         keyName: 'workflow-authoring-test',
         isLocalhost: false,
+        installationOwner: localOwner,
         userId: 'workflow-authoring-user',
         workspaceId: 'local',
         actorType: 'user',
@@ -85,6 +88,39 @@ describe('workflow authoring routes', () => {
     app.use(errorHandler);
   });
 
+  it('requires authoring capability, exports instructions only and imports a private draft', async () => {
+    const base = '/api/workflows/playbooks';
+    const input = { draft: { name: 'Review', steps: [{ name: 'Read' }] } };
+    await request(app)
+      .post(base + '/drafts')
+      .send(input)
+      .expect(403);
+    localOwner = true;
+    const created = await request(app)
+      .post(base + '/drafts')
+      .send(input)
+      .expect(201);
+    const id = created.body.id;
+    const publish = { action: 'publish', expectedRevision: 1, summary: 'Initial release' };
+    await request(app)
+      .post(base + '/' + id + '/revisions')
+      .send(publish)
+      .expect(200);
+    await request(app)
+      .post(base + '/' + id + '/revisions')
+      .send(publish)
+      .expect(409);
+    const exported = await request(app)
+      .get(base + '/' + id + '/export?version=1')
+      .expect(200);
+    expect(exported.body).toEqual(input);
+    const copy = await request(app)
+      .post(base + '/drafts')
+      .send(exported.body)
+      .expect(201);
+    expect(copy.body.id).not.toBe(id);
+    expect(copy.body.playbook.versions).toEqual([]);
+  });
   afterEach(async () => {
     disposeWorkflowService?.();
     delete process.env.VERITAS_DATA_DIR;

@@ -862,7 +862,7 @@ export class WorkflowRunService {
     }
     const run = await this.getRun(target.workflowRunId);
     if (!run) throw new NotFoundError(`Run ${target.workflowRunId} not found`);
-    const workflow = await this.workflowService.loadWorkflow(run.workflowId);
+    const workflow = await this.workflowService.loadWorkflow(run.workflowId, run.workflowVersion);
     if (!workflow) throw new NotFoundError(`Workflow ${run.workflowId} not found`);
     const driftFields = [
       run.workflowId !== target.workflowId ? 'workflowId' : undefined,
@@ -940,7 +940,7 @@ export class WorkflowRunService {
     }
     const run = await this.getRun(target.workflowRunId);
     if (!run) throw new NotFoundError(`Run ${target.workflowRunId} not found`);
-    const workflow = await this.workflowService.loadWorkflow(run.workflowId);
+    const workflow = await this.workflowService.loadWorkflow(run.workflowId, run.workflowVersion);
     if (!workflow) throw new NotFoundError(`Workflow ${run.workflowId} not found`);
     const step = workflow.steps.find((candidate) => candidate.id === target.workflowStepId);
     if (!step) throw new NotFoundError(`Workflow step ${target.workflowStepId} not found`);
@@ -1160,7 +1160,7 @@ export class WorkflowRunService {
           recoveredReservationId: recovered?.id,
         });
       }
-      const workflow = await this.workflowService.loadWorkflow(run.workflowId);
+      const workflow = await this.workflowService.loadWorkflow(run.workflowId, run.workflowVersion);
       if (!workflow || workflow.version !== run.workflowVersion) {
         throw new ConflictError('Dispatched workflow definition is unavailable for recovery.', {
           runId: run.id,
@@ -1293,7 +1293,7 @@ export class WorkflowRunService {
           recoveredReservationId: recovered?.id,
         });
       }
-      const workflow = await this.workflowService.loadWorkflow(run.workflowId);
+      const workflow = await this.workflowService.loadWorkflow(run.workflowId, run.workflowVersion);
       if (!workflow || workflow.version !== run.workflowVersion) {
         throw new ConflictError('Dispatched workflow definition is unavailable for recovery.', {
           runId: run.id,
@@ -1385,6 +1385,10 @@ export class WorkflowRunService {
       throw new NotFoundError(`Workflow ${workflowId} not found`);
     }
 
+    if (workflow.playbook && (!workflow.version || workflow.playbook.retiredAt))
+      throw new ValidationError(
+        'Publish the playbook before starting work. Retired playbooks cannot start new runs.'
+      );
     // Load full task payload if taskId provided
     const taskService = getTaskService();
     const task = taskId ? await taskService.getTask(taskId) : null;
@@ -2267,7 +2271,7 @@ export class WorkflowRunService {
       this.scheduleWorkflowRecovery(runId, stepId, recoveryToReschedule);
       return;
     }
-    const workflow = await this.workflowService.loadWorkflow(run.workflowId);
+    const workflow = await this.workflowService.loadWorkflow(run.workflowId, run.workflowVersion);
     if (!workflow) {
       stepRun.runRetry = {
         ...recovery,
@@ -2383,7 +2387,7 @@ export class WorkflowRunService {
       throw new ValidationError(`Run ${runId} is not blocked (status: ${run.status})`);
     }
 
-    const workflow = await this.workflowService.loadWorkflow(run.workflowId);
+    const workflow = await this.workflowService.loadWorkflow(run.workflowId, run.workflowVersion);
     if (!workflow) {
       throw new NotFoundError(`Workflow ${run.workflowId} not found`);
     }
@@ -2508,7 +2512,7 @@ export class WorkflowRunService {
     run.completedAt = new Date().toISOString();
     delete run.context._gateBlock;
 
-    const workflow = await this.workflowService.loadWorkflow(run.workflowId);
+    const workflow = await this.workflowService.loadWorkflow(run.workflowId, run.workflowVersion);
     if (workflow) {
       this.syncPipelineSummary(run, workflow);
     }
@@ -2712,6 +2716,19 @@ export class WorkflowRunService {
    * Snapshot workflow YAML into run directory (for version immutability)
    */
   private async snapshotWorkflow(runId: string, workflow: WorkflowDefinition): Promise<void> {
+    if (workflow.playbook) {
+      const selected = workflow.playbook.versions.find((v) => v.version === workflow.version);
+      if (!selected) throw new ValidationError('Published playbook version is unavailable.');
+      // A run records only the instructions it received, never an unpublished edit.
+      return this.repository.saveWorkflowSnapshot(runId, {
+        ...workflow,
+        playbook: {
+          revision: workflow.playbook.revision,
+          draft: selected.instructions,
+          versions: [selected],
+        },
+      });
+    }
     await this.repository.saveWorkflowSnapshot(runId, workflow);
   }
 

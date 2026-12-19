@@ -6,6 +6,7 @@
 // ==================== Workflow Definition Types ====================
 
 export interface WorkflowDefinition {
+  playbook?: PlaybookRecord;
   id: string;
   name: string;
   version: number;
@@ -386,4 +387,31 @@ export class ValidationError extends Error {
     super(message);
     this.name = 'ValidationError';
   }
+}
+
+/** Portable instructions only. Import creates a new draft without ACLs or publication claims. */
+export interface PlaybookDraft {
+  name: string;
+  steps: { name: string; responsibility?: string; proof?: string }[];
+  owner?: string;
+  applicability?: string;
+  startConditions?: string;
+  review?: string;
+  escalation?: string;
+  exceptions?: string;
+  reviewDate?: string;
+}
+export interface PlaybookVersion {
+  version: number;
+  instructions: PlaybookDraft;
+  author: string;
+  publishedAt: string;
+  summary: string;
+  restoredFrom?: number;
+}
+export interface PlaybookRecord {
+  revision: number;
+  draft: PlaybookDraft;
+  versions: PlaybookVersion[];
+  retiredAt?: string;
 }

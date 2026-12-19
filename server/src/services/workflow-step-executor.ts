@@ -1685,6 +1685,10 @@ export class WorkflowStepExecutor {
       steps: this.buildStepsContext(run),
     };
 
+    if (step.condition === 'playbook:manual' && step.on_false?.escalate_to === 'human') {
+      await this.recordWorkflowGateTrace(step, run, false, step.on_false);
+      throw new HumanGateBlockError(step.id, step.on_false);
+    }
     // Evaluate the gate condition
     const conditionResult = this.evaluateExpression(step.condition, contextWithProgress);
 

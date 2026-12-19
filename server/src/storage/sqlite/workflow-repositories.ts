@@ -1,3 +1,4 @@
+import { ConflictError } from '../../middleware/error-handler.js';
 import type { SQLInputValue } from 'node:sqlite';
 import type {
   WorkflowACL,
@@ -121,9 +122,28 @@ export class SqliteWorkflowDefinitionRepository {
     }));
   }
 
-  save(workflow: WorkflowDefinition): void {
+  save(workflow: WorkflowDefinition, expectedRevision?: number): void {
     const now = new Date().toISOString();
-    this.database
+    if (expectedRevision !== undefined && expectedRevision > 0) {
+      const result = this.database
+        .getConnection()
+        .prepare(
+          `UPDATE workflow_definitions SET name=?, version=?, description=?, workflow_json=?,updated_at=?
+    WHERE workspace_id='local' AND id=? AND json_extract(workflow_json,'$.playbook.revision')=?`
+        )
+        .run(
+          workflow.name,
+          workflow.version,
+          workflow.description,
+          JSON.stringify(workflow),
+          now,
+          workflow.id,
+          expectedRevision
+        );
+      if (result.changes !== 1) throw new ConflictError('Playbook changed. Reload before editing.');
+      return;
+    }
+    const saved = this.database
       .getConnection()
       .prepare(
         `
@@ -144,6 +164,7 @@ export class SqliteWorkflowDefinitionRepository {
             description = excluded.description,
             workflow_json = excluded.workflow_json,
             updated_at = excluded.updated_at
+          WHERE ? = 0
         `
       )
       .run(
@@ -153,8 +174,10 @@ export class SqliteWorkflowDefinitionRepository {
         workflow.description ?? null,
         JSON.stringify(workflow),
         now,
-        now
+        now,
+        expectedRevision === 0 ? 1 : 0
       );
+    if (saved.changes !== 1) throw new ConflictError('Workflow already exists.');
   }
 
   delete(id: string): boolean {

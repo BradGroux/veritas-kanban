@@ -11,7 +11,8 @@ import { getWorkflowRunService } from '../services/workflow-run-service.js';
 import { getWorkflowAuthoringService } from '../services/workflow-authoring-service.js';
 import { getSessionTemplateService } from '../services/session-template-service.js';
 import { asyncHandler } from '../middleware/async-handler.js';
-import type { AuthenticatedRequest } from '../middleware/auth.js';
+import { instructions, playbookChange } from '../services/playbook.js';
+import { authorizePermission, type AuthenticatedRequest } from '../middleware/auth.js';
 import { NotFoundError, ValidationError, BadRequestError } from '../middleware/error-handler.js';
 import { checkWorkflowPermission, assertWorkflowPermission } from '../middleware/workflow-auth.js';
 import { diffWorkflows } from '../utils/workflow-diff.js';
@@ -110,6 +111,48 @@ const workflowCreateSchema = z.object({
   createdAt: z.string().optional(),
   updatedAt: z.string().optional(),
 });
+
+// Playbooks use workflow permissions and storage. Imports only accept draft
+// instructions, so no external author, ACL, schedule or executable is trusted.
+router.post(
+  '/playbooks/drafts',
+  authorizePermission('workflow:write'),
+  asyncHandler(async (req: AuthenticatedRequest, res) => {
+    const { draft } = z.object({ draft: instructions }).strict().parse(req.body);
+    const record = await workflowService.createPlaybook(
+      draft,
+      getUserId(req),
+      actorFromRequest(req)
+    );
+    res.status(201).json(record);
+  })
+);
+router.post(
+  '/playbooks/:id/revisions',
+  authorizePermission('workflow:write'),
+  asyncHandler(async (req: AuthenticatedRequest, res) => {
+    const id = getStringParam(req.params.id);
+    await assertWorkflowPermission(id, getUserId(req), 'edit');
+    res.json(
+      await workflowService.editPlaybook(id, playbookChange.parse(req.body), actorFromRequest(req))
+    );
+  })
+);
+router.get(
+  '/playbooks/:id/export',
+  authorizePermission('workflow:read'),
+  asyncHandler(async (req: AuthenticatedRequest, res) => {
+    const id = getStringParam(req.params.id);
+    await assertWorkflowPermission(id, getUserId(req), 'view');
+    const workflow = await workflowService.loadWorkflow(id);
+    if (!workflow?.playbook) throw new NotFoundError('Playbook not found');
+    const version = z.coerce.number().int().positive().parse(req.query.version);
+    const published = workflow.playbook.versions.find((entry) => entry.version === version);
+    if (!published) throw new NotFoundError('Published version not found');
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.json({ draft: published.instructions });
+  })
+);
 
 // ==================== Workflow CRUD Routes ====================
 
@@ -733,7 +776,7 @@ router.post(
     }
 
     // Security: Verify this is actually a gate step with human escalation
-    const workflow = await workflowService.loadWorkflow(run.workflowId);
+    const workflow = await workflowService.loadWorkflow(run.workflowId, run.workflowVersion);
     if (!workflow) {
       throw new NotFoundError(`Workflow ${run.workflowId} not found`);
     }
@@ -784,7 +827,7 @@ router.post(
     }
 
     // Security: Verify this is actually a gate step with human escalation
-    const workflow = await workflowService.loadWorkflow(run.workflowId);
+    const workflow = await workflowService.loadWorkflow(run.workflowId, run.workflowVersion);
     if (!workflow) {
       throw new NotFoundError(`Workflow ${run.workflowId} not found`);
     }
