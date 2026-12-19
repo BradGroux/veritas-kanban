@@ -1,32 +1,15 @@
-import { UiSurface, UiPill } from '@/components/ui/UiVocabulary';
-import { useMemo } from 'react';
-import { Activity as ActivityIcon, ArrowRight, ArrowRightLeft, Zap, Coffee } from 'lucide-react';
+import { UiSurface } from '@/components/ui/UiVocabulary';
+import { useEffect, useState, useLayoutEffect, useRef } from 'react';
+import { Activity as ActivityIcon, Zap, Coffee } from 'lucide-react';
 import { useView } from '@/contexts/ViewContext';
-import { Button, Group, SimpleGrid, Stack, Text, ThemeIcon } from '@mantine/core';
-import { useDailySummary, useStatusHistory, formatDurationMs } from '@/hooks/useStatusHistory';
-import { useActivityFeed, type Activity } from '@/hooks/useActivity';
-import { cn } from '@/lib/utils';
+import { Badge, Button, Group, SimpleGrid, Stack, Text, ThemeIcon, Select } from '@mantine/core';
+import { useDailySummary, formatDurationMs } from '@/hooks/useStatusHistory';
 import { PrimaryPageShell } from '@/components/layout/PrimaryPageShell';
-
-function getStatusTone(status: string) {
-  switch (status) {
-    case 'todo':
-      return 'neutral';
-    case 'in-progress':
-    case 'working':
-    case 'thinking':
-      return 'info';
-    case 'blocked':
-      return 'blocked';
-    case 'done':
-      return 'success';
-    case 'error':
-    case 'failed':
-      return 'error';
-    default:
-      return 'neutral';
-  }
-}
+import { useWebSocketStatus } from '@/contexts/WebSocketContext';
+import { useIdentity } from '@/hooks/useIdentity';
+import { useInfiniteQuery } from '@tanstack/react-query';
+import { apiFetch } from '@/lib/api/helpers';
+import { api } from '@/lib/api';
 
 // ─── Daily Summary ───────────────────────────────────────────────────────────
 
@@ -112,199 +95,170 @@ function DailySummaryPanel() {
   );
 }
 
-// ─── Status History ──────────────────────────────────────────────────────────
+type Person = { id: string; kind: 'Human' | 'Agent' | 'System'; name: string };
+type Page = {
+  actors: Person[];
+  items: {
+    id: string;
+    timestamp: string;
+    actor: Person;
+    summary: string;
+    taskId?: string;
+    title?: string;
+    durationMs?: number;
+  }[];
+  next: string | null;
+  reset?: boolean;
+};
 
-function StatusBadge({ status, isTaskStatus }: { status: string; isTaskStatus?: boolean }) {
-  // Format task status for display
-  const displayStatus = isTaskStatus ? (status === 'in-progress' ? 'in-progress' : status) : status;
-  return (
-    <UiPill kind="status" tone={getStatusTone(status)}>
-      {displayStatus}
-    </UiPill>
+function ActivityTimeline({
+  scope,
+  onTaskClick,
+}: {
+  scope: string;
+  onTaskClick?: ActivityFeedProps['onTaskClick'];
+}) {
+  const [filter, setFilter] = useState<string>(() =>
+    history.state?.activity?.scope === scope ? history.state.activity.filter : 'all'
   );
-}
-
-interface StatusHistoryPanelProps {
-  onTaskClick?: (taskId: string) => void;
-}
-
-// Unified entry type for both agent status and task status changes
-interface UnifiedEntry {
-  id: string;
-  timestamp: string;
-  type: 'agent' | 'task';
-  previousStatus: string;
-  newStatus: string;
-  taskId?: string;
-  taskTitle?: string;
-  durationMs?: number;
-}
-
-function StatusHistoryPanel({ onTaskClick }: StatusHistoryPanelProps) {
-  const { data: agentHistory, isLoading: agentLoading } = useStatusHistory(100);
-  const { data: taskActivity, isLoading: taskLoading } = useActivityFeed(100, {
-    type: 'status_changed',
+  const [generation, restart] = useState(0);
+  const [missing, setMissing] = useState(false);
+  const { isConnected } = useWebSocketStatus();
+  const live = useRef(false);
+  useLayoutEffect(() => {
+    live.current = true;
+    return () => {
+      live.current = false;
+    };
+  }, []);
+  const query = useInfiniteQuery({
+    queryKey: ['activity-feed', 'timeline', scope, filter, generation],
+    initialPageParam: '',
+    queryFn: ({ pageParam, signal }) => {
+      const params = new URLSearchParams();
+      if (filter !== 'all') params.set('actor', filter);
+      if (pageParam) params.set('before', pageParam);
+      return apiFetch<Page>('/api/activity/timeline?' + params, { signal, cache: 'no-store' });
+    },
+    getNextPageParam: (page) => page.next ?? undefined,
+    retry: false,
+    gcTime: 0,
+    staleTime: 0,
+    refetchOnMount: 'always',
+    refetchOnReconnect: 'always',
+    refetchInterval: isConnected ? 120000 : 30000,
   });
-
-  const isLoading = agentLoading || taskLoading;
-
-  // Merge and sort both types of status changes
-  const allEntries = useMemo(() => {
-    const entries: UnifiedEntry[] = [];
-
-    // Add agent status entries
-    (agentHistory || []).forEach((entry) => {
-      entries.push({
-        id: entry.id,
-        timestamp: entry.timestamp,
-        type: 'agent',
-        previousStatus: entry.previousStatus,
-        newStatus: entry.newStatus,
-        taskId: entry.taskId,
-        taskTitle: entry.taskTitle,
-        durationMs: entry.durationMs,
-      });
-    });
-
-    // Add task status change entries
-    const taskPages = taskActivity?.pages ?? [];
-    taskPages.flat().forEach((activity: Activity) => {
-      if (activity.type === 'status_changed' && activity.details) {
-        entries.push({
-          id: activity.id,
-          timestamp: activity.timestamp,
-          type: 'task',
-          previousStatus: String(activity.details.from || 'unknown'),
-          newStatus: String(activity.details.status || 'unknown'),
-          taskId: activity.taskId,
-          taskTitle: activity.taskTitle,
-        });
+  const previous = useRef(isConnected);
+  useEffect(() => {
+    if (isConnected && !previous.current) restart((n) => n + 1);
+    previous.current = isConnected;
+  }, [isConnected]);
+  const pages = query.data?.pages ?? [];
+  const actors = pages[0]?.actors ?? [];
+  const options = [
+    { value: 'all', label: 'Everyone' },
+    ...['Human', 'Agent', 'System'].map((value) => ({ value, label: value + ' activity' })),
+    ...actors.map((a) => ({ value: a.id, label: a.name + ' · ' + a.id.slice(0, 6) })),
+  ];
+  if (!options.some((o) => o.value === filter))
+    options.push({ value: filter, label: 'Unavailable actor' });
+  const rows = [...new Map(pages.flatMap((p) => p.items).map((e) => [e.id, e])).values()];
+  async function visit(id: string) {
+    try {
+      const hits = await api.tasks.quickFind(id);
+      if (!live.current) return;
+      if (hits.some((t) => t.id === id)) {
+        onTaskClick?.(id);
+        return;
       }
-    });
-
-    // Sort by timestamp descending
-    return entries.sort(
-      (a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
-    );
-  }, [agentHistory, taskActivity]);
-
-  // Group by day
-  const grouped = allEntries.reduce<Record<string, UnifiedEntry[]>>((acc, entry) => {
-    const day = entry.timestamp.slice(0, 10);
-    if (!acc[day]) acc[day] = [];
-    acc[day].push(entry);
-    return acc;
-  }, {});
-
-  const days = Object.keys(grouped).sort().reverse();
-
-  if (isLoading) {
-    return (
-      <div className="flex items-center justify-center py-16">
-        <span className="text-muted-foreground">Loading status history…</span>
-      </div>
-    );
+    } catch {
+      /* Navigation requires live task access. */
+    }
+    if (live.current) {
+      setMissing(true);
+      restart((n) => n + 1);
+    }
   }
-
-  if (days.length === 0) {
+  if (query.isError || query.isPaused || pages.some((p) => p.reset))
     return (
-      <div className="text-center py-16">
-        <ArrowRightLeft className="h-12 w-12 text-muted-foreground/30 mx-auto mb-3" />
-        <p className="text-lg font-medium text-muted-foreground">No status changes recorded</p>
-      </div>
+      <Text role="alert">
+        Activity changed or is unavailable.{' '}
+        <button
+          className="underline"
+          onClick={() => {
+            setFilter('all');
+            restart((n) => n + 1);
+          }}
+        >
+          Reload activity
+        </button>
+      </Text>
     );
-  }
-
   return (
-    <div className="space-y-4">
-      {days.map((day) => {
-        const d = new Date(day);
-        const today = new Date();
-        const yesterday = new Date();
-        yesterday.setDate(yesterday.getDate() - 1);
-
-        let label: string;
-        if (d.toDateString() === today.toDateString()) label = 'Today';
-        else if (d.toDateString() === yesterday.toDateString()) label = 'Yesterday';
-        else
-          label = d.toLocaleDateString(undefined, {
-            weekday: 'long',
-            month: 'long',
-            day: 'numeric',
-          });
-
-        return (
-          <div key={day}>
-            <div className="sticky top-0 z-10 bg-background/95 backdrop-blur-sm py-2">
-              <div className="flex items-center gap-3">
-                <span className="text-sm font-semibold text-muted-foreground">{label}</span>
-                <div className="flex-1 h-px bg-border" />
-              </div>
+    <section aria-label="Workspace activity">
+      <Select
+        label="Filter by actor"
+        searchable
+        allowDeselect={false}
+        value={filter}
+        data={options}
+        onChange={(value) => {
+          const next = value ?? 'all';
+          setFilter(next);
+          setMissing(false);
+          history.replaceState({ ...history.state, activity: { scope, filter: next } }, '');
+        }}
+      />
+      {missing && <Text role="status">Task no longer available.</Text>}
+      {query.isLoading ? (
+        <Text role="status">Loading activity…</Text>
+      ) : !rows.length ? (
+        <Text>No matching activity.</Text>
+      ) : null}
+      <ol className="divide-y divide-border">
+        {rows.map((entry) => (
+          <li className="flex flex-wrap items-start gap-2 py-3" key={entry.id}>
+            <Badge
+              variant="light"
+              color={
+                entry.actor.kind === 'Agent'
+                  ? 'violet'
+                  : entry.actor.kind === 'Human'
+                    ? 'teal'
+                    : 'gray'
+              }
+            >
+              {entry.actor.kind}
+            </Badge>
+            <div className="min-w-0 flex-1 break-words text-sm">
+              <strong>{entry.actor.name}</strong> · {entry.summary}
+              {entry.durationMs !== undefined && ' · ' + formatDurationMs(entry.durationMs)}
+              {entry.taskId && (
+                <button
+                  type="button"
+                  className="block max-w-full break-all text-left underline"
+                  onClick={() => void visit(entry.taskId!)}
+                >
+                  {entry.title}
+                </button>
+              )}
             </div>
-            <div className="space-y-1">
-              {grouped[day].map((entry) => {
-                const isTaskStatus = entry.type === 'task';
-                // Status belongs in the semantic pill, not a second colored title.
-                const titleColor = 'text-foreground';
-
-                return (
-                  <div
-                    key={entry.id}
-                    className={cn(
-                      'flex flex-wrap items-center gap-3 py-2.5 px-3 rounded-md transition-colors sm:flex-nowrap',
-                      entry.taskId && onTaskClick
-                        ? 'hover:bg-muted/50 cursor-pointer'
-                        : 'hover:bg-muted/30'
-                    )}
-                    onClick={() => entry.taskId && onTaskClick?.(entry.taskId)}
-                    role={entry.taskId && onTaskClick ? 'button' : undefined}
-                    tabIndex={entry.taskId && onTaskClick ? 0 : undefined}
-                    onKeyDown={(e) => {
-                      if ((e.key === 'Enter' || e.key === ' ') && entry.taskId && onTaskClick) {
-                        e.preventDefault();
-                        onTaskClick(entry.taskId);
-                      }
-                    }}
-                  >
-                    <span className="text-xs text-muted-foreground w-16 shrink-0 font-mono">
-                      {new Date(entry.timestamp).toLocaleTimeString([], {
-                        hour: '2-digit',
-                        minute: '2-digit',
-                      })}
-                    </span>
-                    <StatusBadge status={entry.previousStatus} isTaskStatus={isTaskStatus} />
-                    <ArrowRight className="h-3 w-3 text-muted-foreground shrink-0" />
-                    <StatusBadge status={entry.newStatus} isTaskStatus={isTaskStatus} />
-                    <div className="flex min-w-0 basis-full flex-col items-start gap-1 sm:flex-1 sm:flex-row sm:items-center sm:gap-2">
-                      {entry.taskId && (
-                        <span className="max-w-full break-all text-sm text-muted-foreground sm:shrink-0">
-                          {entry.taskId}
-                        </span>
-                      )}
-                      <span
-                        className={cn(
-                          'max-w-full break-words text-sm sm:truncate',
-                          onTaskClick && 'hover:underline',
-                          titleColor
-                        )}
-                        title={entry.taskTitle || 'No task'}
-                      >
-                        {entry.taskTitle || '—'}
-                      </span>
-                    </div>
-                    {entry.durationMs && (
-                      <span className="text-xs text-muted-foreground ml-auto shrink-0">
-                        {formatDurationMs(entry.durationMs)}
-                      </span>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        );
-      })}
-    </div>
+            <time className="text-xs text-muted-foreground" dateTime={entry.timestamp}>
+              {new Date(entry.timestamp).toLocaleString()}
+            </time>
+          </li>
+        ))}
+      </ol>
+      {query.hasNextPage && (
+        <Button
+          variant="light"
+          loading={query.isFetchingNextPage}
+          onClick={() => void query.fetchNextPage()}
+        >
+          Load older activity
+        </Button>
+      )}
+    </section>
   );
 }
 
@@ -317,6 +271,24 @@ interface ActivityFeedProps {
 
 export function ActivityFeed({ onBack, onTaskClick }: ActivityFeedProps) {
   const { setView } = useView();
+  const { authContext, activeWorkspaceId, activeMembership, hasPermission, isLoading, error } =
+    useIdentity();
+  const scope = JSON.stringify([
+    activeWorkspaceId,
+    authContext?.userId,
+    authContext?.deviceSessionId,
+    authContext?.role,
+    activeMembership?.role,
+  ]);
+  if (
+    isLoading ||
+    error ||
+    !hasPermission('task:read') ||
+    !hasPermission('telemetry:read') ||
+    (activeMembership && (activeMembership.status !== 'active' || activeMembership.disabledAt)) ||
+    (activeWorkspaceId && authContext?.workspaceId && activeWorkspaceId !== authContext.workspaceId)
+  )
+    return <Text role="status">Activity needs current workspace access.</Text>;
   return (
     <PrimaryPageShell
       title="Activity"
@@ -334,7 +306,7 @@ export function ActivityFeed({ onBack, onTaskClick }: ActivityFeedProps) {
     >
       <Stack gap="lg">
         <DailySummaryPanel />
-        <StatusHistoryPanel onTaskClick={onTaskClick} />
+        <ActivityTimeline key={scope} scope={scope} onTaskClick={onTaskClick} />
       </Stack>
     </PrimaryPageShell>
   );
