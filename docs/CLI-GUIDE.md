@@ -478,6 +478,8 @@ Manage AI agents on code tasks.
 | `vk agents:complete <id> -s --attempt-id <id> --manifest-digest <sha256:...>`                | Mark the matching agent attempt complete (success)            |
 | `vk agents:complete <id> -f --attempt-id <id> --manifest-digest <sha256:...>`                | Mark the matching agent attempt complete (failure)            |
 
+When `vk start`, `vk agent:resume`, `vk agent:follow-up` or `vk agent:fork` reports `queued`, Veritas owns the request. Keep the queue and attempt IDs. Check progress with `vk admission queue get <queueId>` or cancel before dispatch with `vk admission queue cancel <queueId> --reason "No longer needed"`. Do not submit the prompt again. The `--json` output preserves the server response.
+
 Require one or more capabilities before launch:
 
 ```bash

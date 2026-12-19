@@ -111,3 +111,51 @@ describe('CLI admission launch output', () => {
     expect(api).toHaveBeenCalledTimes(1);
   });
 });
+
+describe.each(['resume', 'follow-up', 'fork'])('conversation %s', (action) => {
+  async function turn(json = false) {
+    const program = new Command();
+    registerAgentCommands(program);
+    await program.parseAsync(
+      [
+        'agent:' + action,
+        queued.taskId,
+        '--source-attempt',
+        'source',
+        '-m',
+        'Continue',
+        '--profile',
+        'fixture-profile',
+        ...(json ? ['--json'] : []),
+      ],
+      { from: 'user' }
+    );
+    expect(api).toHaveBeenCalledTimes(1);
+    expect(api.mock.calls[0][0]).toBe('/api/agents/task_fixture/conversation/' + action);
+    expect(JSON.parse(api.mock.calls[0][1].body)).toMatchObject({
+      sourceAttemptId: 'source',
+      profileId: 'fixture-profile',
+    });
+  }
+  it('shows queue ownership without claiming a start', async () => {
+    api.mockResolvedValue(queued);
+    await turn();
+    expect(output()).toContain('Queue ID: queue_fixture');
+    expect(output()).toContain('Attempt ID: attempt_fixture');
+    expect(output()).toContain('vk admission queue get queue_fixture');
+    expect(output()).toContain('Do not resubmit');
+    expect(output()).not.toMatch(/started|failed|✓/);
+    expect(process.exitCode).toBe(priorExitCode);
+  });
+  it.each([queued, running])('keeps the $status JSON intact', async (result) => {
+    api.mockResolvedValue(result);
+    await turn(true);
+    expect(JSON.parse(output())).toEqual(result);
+  });
+  it('distinguishes a failed turn from a queued one', async () => {
+    api.mockResolvedValue({ ...running, status: 'failed' });
+    await turn();
+    expect(output()).toContain('failed');
+    expect(process.exitCode).toBe(1);
+  });
+});
