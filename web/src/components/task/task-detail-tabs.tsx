@@ -231,6 +231,7 @@ const TAB_RENDERERS: Record<TaskDetailTabId, (context: TaskDetailRenderContext) 
     setActiveTab,
   }) => (
     <AgentPanel
+      onPlan={() => setActiveTab('details')}
       executionState={executionState}
       key={task.id}
       readOnly={readOnly}

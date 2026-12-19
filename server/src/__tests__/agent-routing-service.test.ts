@@ -28,7 +28,7 @@ const BASE_CONFIG: AppConfig = {
   repos: [],
   agents: [
     { type: 'claude-code', name: 'Claude Code', command: 'claude', args: [], enabled: true },
-    { type: 'amp', name: 'Amp', command: 'amp', args: [], enabled: true },
+    { type: 'test-helper', name: 'Test helper', command: 'test-helper', args: [], enabled: true },
     { type: 'copilot', name: 'GitHub Copilot', command: 'copilot', args: [], enabled: true },
     { type: 'gemini', name: 'Gemini CLI', command: 'gemini', args: [], enabled: false },
   ],
@@ -42,7 +42,7 @@ const BASE_CONFIG: AppConfig = {
         match: { type: 'code', priority: 'high' },
         agent: 'claude-code',
         model: 'opus',
-        fallback: 'amp',
+        fallback: 'test-helper',
         enabled: true,
       },
       {
@@ -66,7 +66,7 @@ const BASE_CONFIG: AppConfig = {
         id: 'disabled-rule',
         name: 'Disabled rule',
         match: { type: 'feature' },
-        agent: 'amp',
+        agent: 'test-helper',
         enabled: false,
       },
     ],
@@ -148,13 +148,31 @@ describe('AgentRoutingService', () => {
   });
 
   describe('resolveAgent', () => {
+    it('never probes configuration-only profiles even when saved as enabled', async () => {
+      const config = structuredClone(BASE_CONFIG);
+      config.agents.push({ type: 'amp', name: 'Amp', command: 'amp', args: [], enabled: true });
+      requireRouting(config).rules[0].agent = 'amp';
+      mockGetConfig.mockResolvedValue(config);
+      mockCheckAgent.mockClear();
+      expect((await service.resolveAgent({ type: 'code', priority: 'high' })).agent).not.toBe(
+        'amp'
+      );
+      expect(mockCheckAgent).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'amp' }));
+      expect(config.agents.at(-1)?.enabled).toBe(true);
+    });
     it('routes default built-in rules to Codex first', async () => {
       const config: AppConfig = {
         ...structuredClone(BASE_CONFIG),
         agents: [
           { type: 'codex', name: 'OpenAI Codex', command: 'codex', args: [], enabled: true },
           { type: 'claude-code', name: 'Claude Code', command: 'claude', args: [], enabled: false },
-          { type: 'amp', name: 'Amp', command: 'amp', args: [], enabled: false },
+          {
+            type: 'test-helper',
+            name: 'Test helper',
+            command: 'test-helper',
+            args: [],
+            enabled: false,
+          },
         ],
         defaultAgent: 'codex',
         agentRouting: structuredClone(DEFAULT_ROUTING_CONFIG),
@@ -179,7 +197,7 @@ describe('AgentRoutingService', () => {
 
       expect(result.agent).toBe('claude-code');
       expect(result.model).toBe('opus');
-      expect(result.fallback).toBe('amp');
+      expect(result.fallback).toBe('test-helper');
       expect(result.rule).toBe('code-high');
       expect(result.reason).toContain('High-priority code');
     });
@@ -254,7 +272,7 @@ describe('AgentRoutingService', () => {
               })
             ),
             registeredAgent(
-              'amp',
+              'test-helper',
               providerRuntimeManifestFixture({
                 provider: 'custom-amp',
                 capabilityStates: { 'run.resume': 'supported' },
@@ -269,13 +287,13 @@ describe('AgentRoutingService', () => {
         { requiredRuntimeCapabilities: ['run.resume'] }
       );
 
-      expect(result.result.agent).toBe('amp');
+      expect(result.result.agent).toBe('test-helper');
       expect(result.result.reason).toContain('unavailable');
       expect(result.result.runtimeSelection?.compatible).toBe(true);
       expect(result.result.runtimeCandidates).toHaveLength(2);
       expect(result.result.runtimeCandidates).toEqual([
         expect.objectContaining({ agent: 'claude-code', available: false, selected: false }),
-        expect.objectContaining({ agent: 'amp', available: true, selected: true }),
+        expect.objectContaining({ agent: 'test-helper', available: true, selected: true }),
       ]);
     });
 
@@ -451,7 +469,7 @@ describe('AgentRoutingService', () => {
               id: 'ops-lead',
               displayName: 'Ops Lead',
               role: 'Coordinates high-risk work',
-              agent: 'amp',
+              agent: 'test-helper',
               status: 'enabled',
               capabilities: ['ops'],
               defaultTaskTypes: ['code'],
@@ -475,7 +493,7 @@ describe('AgentRoutingService', () => {
         subtaskCount: 5,
       });
 
-      expect(result.result.agent).toBe('amp');
+      expect(result.result.agent).toBe('test-helper');
       expect(result.result.rule).toBe('team-roster:high-code');
       expect(result.trace.matchedRules?.[0]?.id).toBe('team-roster:high-code');
     });
@@ -553,7 +571,7 @@ describe('AgentRoutingService', () => {
         priority: 'high',
       });
 
-      expect(result.agent).toBe('amp');
+      expect(result.agent).toBe('test-helper');
       expect(result.reason).toContain('unavailable');
       expect(result.reason).toContain('Using fallback');
     });
@@ -570,7 +588,7 @@ describe('AgentRoutingService', () => {
         priority: 'high',
       });
 
-      expect(result.agent).toBe('amp');
+      expect(result.agent).toBe('test-helper');
       expect(result.rule).toBe('code-high');
       expect(result.reason).toContain('Executable "claude" was not found on PATH');
     });
@@ -584,12 +602,12 @@ describe('AgentRoutingService', () => {
           name: 'Only code route',
           match: { type: 'code' },
           agent: 'claude-code',
-          fallback: 'amp',
+          fallback: 'test-helper',
           enabled: true,
         },
       ];
-      routing.defaultAgent = 'amp';
-      requireAgent(config, 'amp').enabled = false;
+      routing.defaultAgent = 'test-helper';
+      requireAgent(config, 'test-helper').enabled = false;
       mockGetConfig.mockResolvedValue(config);
       mockCheckAgent.mockImplementation(async (agent: AgentConfig) =>
         agent.type === 'claude-code'
@@ -606,7 +624,7 @@ describe('AgentRoutingService', () => {
         statusCode: 409,
         code: 'CONFLICT',
         details: expect.objectContaining({
-          agent: 'amp',
+          agent: 'test-helper',
           reason: 'Agent is disabled',
         }),
       });
@@ -628,7 +646,7 @@ describe('AgentRoutingService', () => {
           name: 'Codex code route',
           match: { type: 'code' },
           agent: 'codex',
-          fallback: 'amp',
+          fallback: 'test-helper',
           enabled: true,
         },
       ];
@@ -644,7 +662,7 @@ describe('AgentRoutingService', () => {
         priority: 'medium',
       });
 
-      expect(result.agent).toBe('amp');
+      expect(result.agent).toBe('test-helper');
       expect(result.reason).toContain('Authentication check failed');
     });
 
@@ -655,7 +673,7 @@ describe('AgentRoutingService', () => {
           id: 'multi-type',
           name: 'Multiple types',
           match: { type: ['bug', 'hotfix'], priority: ['high', 'medium'] },
-          agent: 'amp',
+          agent: 'test-helper',
           enabled: true,
         },
       ];
@@ -665,7 +683,7 @@ describe('AgentRoutingService', () => {
         type: 'bug',
         priority: 'medium',
       });
-      expect(result.agent).toBe('amp');
+      expect(result.agent).toBe('test-helper');
       expect(result.rule).toBe('multi-type');
     });
 
@@ -676,7 +694,7 @@ describe('AgentRoutingService', () => {
           id: 'complex',
           name: 'Complex tasks',
           match: { minSubtasks: 5 },
-          agent: 'amp',
+          agent: 'test-helper',
           enabled: true,
         },
       ];
@@ -692,7 +710,7 @@ describe('AgentRoutingService', () => {
           created: new Date().toISOString(),
         })),
       });
-      expect(result.agent).toBe('amp');
+      expect(result.agent).toBe('test-helper');
       expect(result.rule).toBe('complex');
     });
 
@@ -703,7 +721,7 @@ describe('AgentRoutingService', () => {
           id: 'complex',
           name: 'Complex tasks',
           match: { minSubtasks: 5 },
-          agent: 'amp',
+          agent: 'test-helper',
           enabled: true,
         },
       ];
@@ -733,7 +751,7 @@ describe('AgentRoutingService', () => {
           id: 'complex',
           name: 'Complex tasks',
           match: { minSubtasks: 5 },
-          agent: 'amp',
+          agent: 'test-helper',
           enabled: true,
         },
       ];
@@ -755,7 +773,7 @@ describe('AgentRoutingService', () => {
       const result = await service.getFallback({ type: 'code', priority: 'high' }, 'claude-code');
       const fallback = requireFallbackResult(result);
 
-      expect(fallback.agent).toBe('amp');
+      expect(fallback.agent).toBe('test-helper');
       expect(fallback.reason).toContain('Fallback');
     });
 
@@ -774,7 +792,7 @@ describe('AgentRoutingService', () => {
       const [firstRule] = routing.rules;
       if (!firstRule) throw new Error('Expected first routing rule in test fixture');
       routing.rules = [firstRule];
-      requireAgent(config, 'amp').enabled = false;
+      requireAgent(config, 'test-helper').enabled = false;
       mockGetConfig.mockResolvedValue(config);
 
       const result = await service.getFallback({ type: 'code', priority: 'high' }, 'claude-code');
@@ -809,7 +827,7 @@ describe('AgentRoutingService', () => {
     it('returns default agent when it differs from failed', async () => {
       const result = await service.getFallback(
         { type: 'docs', priority: 'low' },
-        'amp' // Failed agent is amp, default is claude-code → valid fallback
+        'test-helper' // Failed agent is test-helper, default is claude-code → valid fallback
       );
       const fallback = requireFallbackResult(result);
       expect(fallback.agent).toBe('claude-code');
@@ -821,7 +839,7 @@ describe('AgentRoutingService', () => {
       const newConfig: AgentRoutingConfig = {
         enabled: true,
         rules: [],
-        defaultAgent: 'amp',
+        defaultAgent: 'test-helper',
         fallbackOnFailure: false,
         maxRetries: 0,
       };
@@ -834,10 +852,10 @@ describe('AgentRoutingService', () => {
       const newConfig: AgentRoutingConfig = {
         enabled: true,
         rules: [
-          { id: 'dup', name: 'A', match: {}, agent: 'amp', enabled: true },
-          { id: 'dup', name: 'B', match: {}, agent: 'amp', enabled: true },
+          { id: 'dup', name: 'A', match: {}, agent: 'test-helper', enabled: true },
+          { id: 'dup', name: 'B', match: {}, agent: 'test-helper', enabled: true },
         ],
-        defaultAgent: 'amp',
+        defaultAgent: 'test-helper',
         fallbackOnFailure: false,
         maxRetries: 0,
       };
@@ -849,7 +867,7 @@ describe('AgentRoutingService', () => {
       const newConfig: AgentRoutingConfig = {
         enabled: true,
         rules: [],
-        defaultAgent: 'amp',
+        defaultAgent: 'test-helper',
         fallbackOnFailure: false,
         maxRetries: 5,
       };

@@ -1,3 +1,4 @@
+import { executableChoice } from '@veritas-kanban/shared';
 import { TransitionChecks } from '../TransitionChecks';
 import { TaskPeople } from './TaskPeople';
 import { useState } from 'react';
@@ -53,7 +54,7 @@ export function TaskMetadataSection({
     featureSettings.board?.columns ?? DEFAULT_FEATURE_SETTINGS.board.columns
   );
   const statusOptions = columns.map((column) => ({ value: column.id, label: column.title }));
-  const enabledAgents = config?.agents.filter((a) => a.enabled) || [];
+  const enabledAgents = config?.agents.filter(executableChoice) || [];
   const [showNewProject, setShowNewProject] = useState(false);
   const [newProjectName, setNewProjectName] = useState('');
 

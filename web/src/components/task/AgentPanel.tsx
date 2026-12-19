@@ -1,3 +1,7 @@
+import { useQuery } from '@tanstack/react-query';
+import { apiFetch } from '@/lib/api/helpers';
+import { helperChoice } from '@/lib/helper-choice';
+import { executableChoice, type HelperContext } from '@veritas-kanban/shared';
 import { useState, useRef, useEffect, useMemo } from 'react';
 import { UiModal as Modal, OverlayFooter } from '@/components/ui/UiOverlay';
 import { UiAction } from '@/components/ui/UiVocabulary';
@@ -60,6 +64,7 @@ interface AgentPanelProps {
   readOnly?: boolean;
   selected?: string | null;
   select?: (id: string | null) => void;
+  onPlan?: () => void;
   onResults?: (id: string | null) => void;
   onOpenTimeline?: (attemptId?: string) => void;
 }
@@ -85,6 +90,7 @@ export function AgentPanel({
   readOnly,
   selected,
   select,
+  onPlan,
   onResults,
   onOpenTimeline,
 }: AgentPanelProps) {
@@ -144,11 +150,41 @@ export function AgentPanel({
   );
 
   // Get enabled agents
-  const enabledAgents = config?.agents.filter((a) => a.enabled) || [];
+  const enabledAgents = config?.agents.filter(executableChoice) || [];
   const defaultAgent = config?.defaultAgent;
-  const agentOptions = enabledAgents.map((agent) => ({
+  const scope = useQuery({
+    queryKey: [
+      'helper-context',
+      task.id,
+      task.project,
+      task.revision,
+      authContext?.workspaceId,
+      authContext?.userId,
+      authContext?.role,
+    ],
+    enabled:
+      !viewingAttemptId && hasPermission('task:read') && hasPermission('agent:read') && !!config,
+    queryFn: ({ signal }) =>
+      apiFetch<HelperContext>('/api/tasks/' + encodeURIComponent(task.id) + '/helper-context', {
+        signal,
+        cache: 'no-store',
+      }),
+    gcTime: 0,
+    retry: false,
+    refetchInterval: 30000,
+  });
+  const context =
+    scope.isError || scope.isPaused || !hasPermission('agent:read') || !hasPermission('task:read')
+      ? undefined
+      : scope.data;
+  const choices = enabledAgents.map((agent) => ({
+    agent,
+    choice: helperChoice(task, agent, config!, context, routingResult ?? undefined),
+  }));
+  const agentOptions = choices.map(({ agent, choice }) => ({
+    disabled: !!choice.blocked,
     value: agent.type,
-    label: `${agent.name}${agent.type === defaultAgent ? ' (default)' : ''}`,
+    label: `${agent.name}${agent.type === defaultAgent ? ' (default)' : ''}${choice.blocked ? ' · ' + choice.blocked : choice.signal?.working ? ' · busy' : ''}`,
   }));
   const modelOptions = models.map((model) => ({ value: model, label: model }));
   const resolvedAgent =
@@ -300,7 +336,9 @@ export function AgentPanel({
   const currentAttemptStatus: AttemptStatus | 'idle' = isAgentRunning
     ? 'running'
     : (task.attempt?.status ?? 'idle');
-  const provider = enabledAgents.find((a) => a.type === resolvedAgent);
+  const selectedChoice = choices.find((c) => c.agent.type === resolvedAgent);
+  const provider = selectedChoice?.agent;
+  const fit = selectedChoice?.choice;
   const queued = task.attempt?.status === 'pending' || executionState === 'queued';
   const waiting =
     executionState === 'waiting' ||
@@ -309,6 +347,7 @@ export function AgentPanel({
     task.attempt?.status === 'running';
   const canStart =
     provider &&
+    !fit?.blocked &&
     !waiting &&
     !queued &&
     !agentStatusError &&
@@ -387,6 +426,7 @@ export function AgentPanel({
     if (isAgentRunning) return 'Running. Follow progress in History.';
     if (queued) return 'Queued. Wait for the agent to start.';
     if (waiting) return 'Check the existing session in History before continuing.';
+    if (fit?.blocked) return fit.blocked;
     if (!provider) return 'Enable a provider in Settings or select another agent.';
     if (!task.git?.worktreePath) return 'Set up the workspace before starting.';
     if (!readinessSummary.ready) return 'Review the missing requirements below.';
@@ -401,6 +441,46 @@ export function AgentPanel({
         · {task.git?.branch || 'No workspace selected'}
       </Text>
       <Text size="sm">{nextStep()}</Text>
+      {!queued && !isAgentRunning && (
+        <>
+          <Text size="xs">You can assign a person in Plan without starting an AI helper.</Text>
+          {fit && (
+            <details className="mt-2 text-sm">
+              <summary className="cursor-pointer">
+                {fit.suggest ? 'Suggested · ' : ''}
+                {fit.reason}
+              </summary>
+              <p>
+                Registry · {fit.signal?.registry ?? 'No live registration'} ·{' '}
+                {context ? (fit.signal?.working ?? 0) : 'Unknown'} other active runs in this project
+              </p>
+              <p>Declared skills · {fit.skills.join(', ') || 'None listed'}</p>
+              <p>
+                Verified tasks of this type ·{' '}
+                {context ? (fit.signal?.demonstrated ?? 0) : 'History unavailable'}
+              </p>
+              <p>
+                Profile tools · {fit.tools ? fit.tools.join(', ') || 'None' : 'No list declared'}
+              </p>
+              <p>Data handling · {context?.handling ?? 'Check project policy before sharing'}</p>
+              <p>
+                Budget ·{' '}
+                {fit.limits.map(([key, value]) => key + ' ' + value).join(', ') ||
+                  'Workspace rules apply'}
+              </p>
+              <p>
+                Matching skills grant no access. Runtime permissions, limits and human review still
+                apply.
+              </p>
+            </details>
+          )}
+        </>
+      )}
+      {onPlan && (
+        <Button variant="subtle" size="xs" onClick={onPlan}>
+          Open Plan
+        </Button>
+      )}
       {onResults && (
         <Button variant="subtle" size="xs" onClick={() => onResults(task.attempt?.id ?? null)}>
           Review results
@@ -494,7 +574,7 @@ export function AgentPanel({
             <Group gap="xs" className="border-b bg-card p-2">
               {!isAgentRunning ? (
                 <>
-                  {routingResult && !selectedAgent && (
+                  {routingResult && fit?.suggest && !selectedAgent && (
                     <Text
                       size="xs"
                       c="dimmed"

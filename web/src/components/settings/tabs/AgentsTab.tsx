@@ -1,3 +1,4 @@
+import { executableChoice } from '@veritas-kanban/shared';
 import { UiModal as Modal, OverlayFooter } from '@/components/ui/UiOverlay';
 import {
   UiHeading,
@@ -1313,7 +1314,7 @@ function hostPostureColor(posture: AgentHostPosture): string {
 
 function AgentHostHealthPanel({ agents }: { agents: AgentConfig[] }) {
   const { data: health, isFetching, refetch } = useAgentHosts();
-  const enabledAgents = agents.filter((agent) => agent.enabled);
+  const enabledAgents = agents.filter(executableChoice);
   const firstEnabledAgent = enabledAgents[0]?.type || '';
   const [selectedAgent, setSelectedAgent] = useState<string>(firstEnabledAgent);
   const [selectedHostId, setSelectedHostId] = useState<string>('auto');
@@ -2387,7 +2388,7 @@ function RoutingRulesSection({ agents }: RoutingRulesSectionProps) {
   const [expanded, setExpanded] = useState(true);
 
   const config = routingConfig || DEFAULT_ROUTING_CONFIG;
-  const enabledAgents = agents.filter((a) => a.enabled);
+  const enabledAgents = agents.filter(executableChoice);
 
   const saveConfig = useCallback(
     (updated: AgentRoutingConfig) => {
