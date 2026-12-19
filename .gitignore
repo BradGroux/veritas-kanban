@@ -120,3 +120,6 @@ tasks/
 
 # Local security middleware (not shared)
 server/src/middleware/external-api-key.ts
+
+# Private SQLite upgrade snapshots
+*.before-v[0-9]*-*/

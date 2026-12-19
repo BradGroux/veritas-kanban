@@ -1271,10 +1271,9 @@ be rehearsed, reported, and reversed without deleting source files.
 The initial migration path imports active, archived, and backlog task Markdown;
 settings; task templates; prompt templates, versions, and usage; activity;
 status history; telemetry NDJSON including gzip files; workflow definitions and
-runs; task chat sessions; and squad messages. SQLite export/import snapshots all
-v5 repository tables so work products, notifications, attachments, scheduled
-deliverables, workflow runs, chats, audit/policy rows, and operational history
-round trip through the backup bundle.
+runs; task chat sessions; and squad messages.
+
+SQLite export creates a **partial data transfer**. Review the manifest table counts and exclusions before switching databases. Work products, notifications, attachments, scheduled deliverables, workflow runs, chats and selected audit and policy records can transfer. Browser and device sign-in credentials stay on the source. Protect exports as sensitive data because application settings may include provider keys and webhook secrets. External identity links are cleared and outstanding invitations are disabled, including when reading older bundles. Use a fresh target and verify the data before cutover. See [migration recovery](MIGRATION-RECOVERY.md) for snapshot handling.
 
 Manual recovery is intentionally boring:
 

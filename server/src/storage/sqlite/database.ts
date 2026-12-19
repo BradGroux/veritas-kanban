@@ -4,6 +4,9 @@ import {
   constants,
   existsSync,
   fstatSync,
+  fsyncSync,
+  mkdtempSync,
+  renameSync,
   lstatSync,
   mkdirSync,
   openSync,
@@ -351,9 +354,12 @@ export class SqliteDatabase {
     const maxSupportedVersion = sorted.at(-1)?.version ?? 0;
 
     this.assertSupportedUserVersion(maxSupportedVersion);
-    this.ensureSchemaMigrationsTable();
-
-    const appliedByVersion = this.getAppliedMigrations();
+    const hasJournal = db
+      .prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='schema_migrations'")
+      .get();
+    const appliedByVersion = hasJournal
+      ? this.getAppliedMigrations()
+      : new Map<number, AppliedMigrationRow>();
     this.assertSupportedAppliedMigrations(appliedByVersion, sorted, maxSupportedVersion);
 
     for (const migration of sorted) {
@@ -366,15 +372,20 @@ export class SqliteDatabase {
             `SQLite migration ${migration.version} was already applied with different content`
           );
         }
-        continue;
       }
-
+    }
+    const pending = sorted.filter((migration) => !appliedByVersion.has(migration.version));
+    if (
+      pending.length &&
+      !this.isMemoryDatabase() &&
+      db.prepare("SELECT 1 FROM sqlite_schema WHERE name NOT LIKE 'sqlite_%' LIMIT 1").get()
+    ) {
+      this.snapshotBeforeMigration(db, maxSupportedVersion);
+    }
+    this.ensureSchemaMigrationsTable();
+    for (const migration of pending) {
+      const checksum = calculateMigrationChecksum(migration);
       this.applyMigration(db, migration, checksum);
-      appliedByVersion.set(migration.version, {
-        version: migration.version,
-        name: migration.name,
-        checksum,
-      });
     }
 
     this.setUserVersion(maxSupportedVersion);
@@ -552,12 +563,43 @@ export class SqliteDatabase {
     this.getConnection().exec(`PRAGMA user_version = ${version};`);
   }
 
+  // A private sibling directory keeps live credential data out of portable exports.
+  // Publish only a complete, checked copy. A failed copy must stop the upgrade.
+  private snapshotBeforeMigration(db: DatabaseSync, target: number): void {
+    const directory = mkdtempSync(this.databasePath + '.before-v' + target + '-');
+    const staging = join(directory, 'incomplete');
+    db.prepare('VACUUM INTO ?').run(staging);
+    const copy = new DatabaseSync(staging, { readOnly: true });
+    try {
+      if (copy.prepare('PRAGMA quick_check').get()?.quick_check !== 'ok')
+        throw new Error('Pre-migration SQLite snapshot failed validation');
+    } finally {
+      copy.close();
+    }
+    const sync = (path: string) => {
+      const fd = openSync(path, 'r');
+      try {
+        fsyncSync(fd);
+      } finally {
+        closeSync(fd);
+      }
+    };
+    sync(staging);
+    renameSync(staging, join(directory, 'snapshot.sqlite'));
+    if (process.platform !== 'win32') {
+      sync(directory);
+      sync(dirname(directory));
+    }
+  }
+
   private applyMigration(db: DatabaseSync, migration: SqliteMigration, checksum: string): void {
     const startedAt = Date.now();
 
     try {
       db.exec('BEGIN IMMEDIATE;');
       db.exec(migration.up);
+      if (db.prepare('PRAGMA foreign_key_check').get())
+        throw new Error('SQLite migration broke referential integrity');
 
       const executionMs = Date.now() - startedAt;
       db.prepare(

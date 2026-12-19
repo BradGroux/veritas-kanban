@@ -7,12 +7,17 @@ import { DatabaseSync } from 'node:sqlite';
 const runtime = '.veritas-kanban';
 const reserved = new Set([
   'backups',
+  'security.json',
   'sqlite-migration-journal.json',
   'veritas.db',
   'veritas.db-shm',
   'veritas.db-wal',
   'veritas.db-journal',
 ]);
+
+export function isProtectedRuntimeEntry(name: string): boolean {
+  return reserved.has(name) || /\.before-v\d+-[a-zA-Z0-9]+$/.test(name);
+}
 
 async function statIfPresent(file: string) {
   try {
@@ -130,13 +135,13 @@ async function copyAndPromote(options: RestoreOptions): Promise<RestoredContents
           throw new Error(`Damaged or unexpected backup entry: ${part}`);
       }
       const protectedEntry =
-        (tree === runtime && reserved.has(path.basename(part))) ||
+        (tree === runtime && isProtectedRuntimeEntry(path.basename(part))) ||
         protectedPaths.some((file) => contains(destination, file));
       if (protectedEntry) {
         if (
           hasSource &&
           !protectedPaths.includes(destination) &&
-          !reserved.has(path.basename(part))
+          !isProtectedRuntimeEntry(path.basename(part))
         ) {
           throw new Error(`Backup entry overlaps protected recovery data: ${part}`);
         }
