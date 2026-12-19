@@ -398,3 +398,223 @@ function page(events: RunEventEnvelope[]): RunEventPage {
     hasMore: false,
   };
 }
+
+describe('ACP queue ownership', () => {
+  const sessionId = 'vkacp_' + Buffer.from('task_1').toString('base64url');
+  const open = request(1, 'session/new', { cwd: '/tmp/task_1', mcpServers: [] });
+  const prompt = request(2, 'session/prompt', {
+    sessionId,
+    prompt: [{ type: 'text', text: 'Only once' }],
+  });
+  const cancel = JSON.stringify({
+    jsonrpc: '2.0',
+    method: 'session/cancel',
+    params: { sessionId },
+  });
+  const metadata = { 'veritas/queueId': 'queue_1', 'veritas/attemptId': 'attempt_1' };
+  const resume = request(4, 'session/resume', {
+    sessionId,
+    cwd: '/tmp/task_1',
+    mcpServers: [],
+    _meta: metadata,
+  });
+  function fixture(followUp = false, dispatchOnCancel = false) {
+    const calls: string[] = [];
+    const writes: Record<string, unknown>[] = [];
+    let state = 'queued';
+    let interrupted = false;
+    let inspectedId = 'attempt_1';
+    const api = vi.fn(async (url: string, options?: RequestInit) => {
+      calls.push(url);
+      if (url === '/api/tasks')
+        return [
+          task(
+            followUp
+              ? ({ id: 'source', conversation: { conversationId: 'existing' } } as Task['attempt'])
+              : undefined
+          ),
+        ];
+      if (url.endsWith('/status')) return { running: false };
+      if (url.endsWith(followUp ? '/conversation/follow-up' : '/conversation/fresh')) {
+        expect(JSON.parse(String(options?.body))).toMatchObject({
+          profileId: 'fixture-profile',
+          ...(followUp ? { sourceAttemptId: 'source' } : {}),
+        });
+        return {
+          taskId: 'task_1',
+          attemptId: 'attempt_1',
+          queueId: 'queue_1',
+          status: 'queued',
+          agent: 'codex',
+          retryAfterMs: 1000,
+          limitingScopes: [{ scope: 'provider', scopeId: 'codex-cli' }],
+        };
+      }
+      if (url === '/api/admission/queue/queue_1') {
+        return {
+          entry: {
+            id: 'queue_1',
+            state,
+            launch: { target: 'agent-launch' },
+            navigation: { taskId: 'task_1', attemptId: inspectedId },
+          },
+        };
+      }
+      if (url === '/api/admission/queue/queue_1/cancel') {
+        expect(JSON.parse(String(options?.body))).toMatchObject({
+          idempotencyKey: 'acp-cancel:queue_1',
+        });
+        if (dispatchOnCancel) state = 'dispatched';
+        if (state === 'dispatched') throw new Error('Already dispatched');
+        state = 'terminal';
+        return { queueEntry: { state } };
+      }
+      if (url.endsWith('/conversation/interrupt')) {
+        interrupted = true;
+        expect(JSON.parse(String(options?.body))).toEqual({ attemptId: 'attempt_1' });
+        return { delivered: true };
+      }
+      if (url.includes('/attempts/attempt_1/events?')) {
+        expect(state).toBe('dispatched');
+        if (interrupted) return page([event(1, 'run.interrupted')]);
+        return page([
+          event(1, 'message.delta', { summary: 'admitted' }),
+          event(2, 'run.completed'),
+        ]);
+      }
+      throw new Error('Unexpected path ' + url);
+    }) as AcpApiClient;
+    const connect = () =>
+      new AcpServerView({
+        api,
+        boundTaskId: 'task_1',
+        profileId: 'fixture-profile',
+        pollIntervalMs: 5,
+        write: (record) => writes.push(record as unknown as Record<string, unknown>),
+      });
+    return {
+      calls,
+      writes,
+      connect,
+      setState: (value: string) => {
+        state = value;
+      },
+      changeAttempt: () => {
+        inspectedId = 'another';
+      },
+    };
+  }
+  it.each([false, true])(
+    'waits for the reserved attempt without resubmitting, follow-up %s',
+    async (follow) => {
+      const f = fixture(follow);
+      const server = f.connect();
+      await server.acceptLine(open);
+      const turn = server.acceptLine(prompt);
+      try {
+        await vi.waitFor(() =>
+          expect(f.writes[1]).toMatchObject({
+            method: 'session/update',
+            params: { _meta: metadata },
+          })
+        );
+        expect(JSON.stringify(f.writes[1])).toContain('Do not resubmit');
+        await server.acceptLine(prompt);
+        expect(f.writes.at(-1)).toMatchObject({ error: { code: -32004 } });
+        expect(f.calls.some((url) => url.includes('/events?'))).toBe(false);
+        f.setState('dispatched');
+        await turn;
+        expect(f.writes.at(-1)).toMatchObject({ result: { stopReason: 'end_turn' } });
+        expect(f.calls.filter((url) => url.includes('/conversation/'))).toHaveLength(1);
+      } finally {
+        server.disconnect();
+      }
+    }
+  );
+  it('cancels before dispatch without interrupting the previous turn', async () => {
+    const f = fixture(true);
+    const server = f.connect();
+    await server.acceptLine(open);
+    const turn = server.acceptLine(prompt);
+    try {
+      await vi.waitFor(() => expect(f.calls).toContain('/api/admission/queue/queue_1'));
+      await server.acceptLine(cancel);
+      await turn;
+      expect(f.writes.at(-1)).toMatchObject({
+        result: { stopReason: 'cancelled', _meta: metadata },
+      });
+      expect(f.calls).toContain('/api/admission/queue/queue_1/cancel');
+      expect(f.calls.some((url) => url.includes('/events?') || url.includes('/interrupt'))).toBe(
+        false
+      );
+    } finally {
+      server.disconnect();
+    }
+  });
+  it('verifies ownership before interrupting a turn dispatched during queue cancellation', async () => {
+    const f = fixture(false, true);
+    const server = f.connect();
+    await server.acceptLine(open);
+    const turn = server.acceptLine(prompt);
+    try {
+      await vi.waitFor(() => expect(f.calls).toContain('/api/admission/queue/queue_1'));
+      await server.acceptLine(cancel);
+      await turn;
+      expect(
+        f.calls.slice(
+          f.calls.indexOf('/api/admission/queue/queue_1/cancel'),
+          f.calls.indexOf('/api/agents/task_1/conversation/interrupt') + 1
+        )
+      ).toEqual([
+        '/api/admission/queue/queue_1/cancel',
+        '/api/admission/queue/queue_1',
+        '/api/agents/task_1/conversation/interrupt',
+      ]);
+      expect(f.writes.at(-1)).toMatchObject({ result: { stopReason: 'cancelled' } });
+    } finally {
+      server.disconnect();
+    }
+  });
+  it('rejoins the same queue after restart without another launch', async () => {
+    const f = fixture();
+    const server = f.connect();
+    await server.acceptLine(open);
+    const turn = server.acceptLine(prompt);
+    await vi.waitFor(() => expect(f.calls).toContain('/api/admission/queue/queue_1'));
+    server.disconnect();
+    await turn;
+    const next = f.connect();
+    try {
+      f.setState('requeued');
+      await next.acceptLine(resume);
+      expect(f.writes.at(-1)).toMatchObject({
+        result: { _meta: { ...metadata, 'veritas/queueState': 'requeued' } },
+      });
+      f.setState('dispatched');
+      await vi.waitFor(() => expect(JSON.stringify(f.writes)).toContain('admitted'));
+      expect(f.calls.filter((url) => url.includes('/conversation/'))).toHaveLength(1);
+    } finally {
+      next.disconnect();
+    }
+  });
+  it('rejects a mismatched queue before replay or cancellation', async () => {
+    const f = fixture();
+    f.changeAttempt();
+    const server = f.connect();
+    await server.acceptLine(resume);
+    expect(f.writes.at(-1)).toMatchObject({ error: { code: -32003 } });
+    await server.acceptLine(cancel);
+    expect(f.calls).toEqual(['/api/tasks', '/api/tasks', '/api/admission/queue/queue_1']);
+  });
+  it('does not follow a terminal queue into an event wait', async () => {
+    const f = fixture();
+    f.setState('terminal');
+    const server = f.connect();
+    await server.acceptLine(open);
+    await server.acceptLine(prompt);
+    expect(f.writes.at(-1)).toMatchObject({
+      result: { stopReason: 'refusal', _meta: { 'veritas/queueState': 'terminal' } },
+    });
+    expect(f.calls.some((url) => url.includes('/events?'))).toBe(false);
+  });
+});

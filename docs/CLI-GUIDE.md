@@ -480,6 +480,8 @@ Manage AI agents on code tasks.
 
 When `vk start`, `vk agent:resume`, `vk agent:follow-up` or `vk agent:fork` reports `queued`, Veritas owns the request. Keep the queue and attempt IDs. Check progress with `vk admission queue get <queueId>` or cancel before dispatch with `vk admission queue cancel <queueId> --reason "No longer needed"`. Do not submit the prompt again. The `--json` output preserves the server response.
 
+For `vk acp serve`, a queued prompt sends a `session/update` with `veritas/queueId` and `veritas/attemptId` in `params._meta`. The prompt waits for dispatch before reading attempt events. Disconnecting leaves the request in Veritas. After restarting the client, pass both IDs in `_meta` on `session/load` or `session/resume` with the same session ID and working directory. The server checks ownership before replay. Queue inspection requires agent read access. Cancelling queued work requires installation administration. After dispatch, cancellation targets only the verified attempt.
+
 Require one or more capabilities before launch:
 
 ```bash
