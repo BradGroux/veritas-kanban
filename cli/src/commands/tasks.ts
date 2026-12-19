@@ -1,3 +1,4 @@
+import type { WorkLinksV1, DependencyEditV1 } from '@veritas-kanban/shared';
 import { Command } from 'commander';
 import chalk from 'chalk';
 import { api } from '../utils/api.js';
@@ -7,6 +8,33 @@ import { formatTask, formatTaskJson, formatTasksJson } from '../utils/format.js'
 import type { Task } from '../utils/types.js';
 
 export function registerTaskCommands(program: Command): void {
+  program
+    .command('links <taskId> [action] [kind] [targetId]')
+    .description('Export task links as JSON or add/remove a depends_on or blocks link by exact ID')
+    .action(async (taskId: string, action?: string, kind?: string, targetId?: string) => {
+      try {
+        const route = '/api/tasks/' + encodeURIComponent(taskId) + '/links';
+        if (!/^task_[a-zA-Z0-9_-]+$/.test(taskId)) throw new Error('Supply an exact task ID');
+        let edit: DependencyEditV1 | undefined;
+        if (action !== undefined) {
+          if (
+            (action !== 'add' && action !== 'remove') ||
+            (kind !== 'depends_on' && kind !== 'blocks') ||
+            !targetId
+          )
+            throw new Error('Expected add|remove depends_on|blocks <targetId>');
+          edit = { version: 1, workspaceId: 'local', action, kind, targetId };
+        }
+        const response = await api<WorkLinksV1>(
+          route,
+          edit ? { method: 'POST', body: JSON.stringify(edit) } : {}
+        );
+        console.log(JSON.stringify(response, null, 2));
+      } catch (error) {
+        console.error(formatApiError(error));
+        process.exitCode = 1;
+      }
+    });
   // List tasks
   program
     .command('list')

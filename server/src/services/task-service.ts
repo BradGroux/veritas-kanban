@@ -1,3 +1,4 @@
+import { editPair, dependencyGraph, assertAcyclic } from './work-links.js';
 import { assertLegacyAttemptEditable } from '../utils/task-attempt-edit.js';
 import { z } from 'zod';
 import { getIdentityService, IdentityService } from './identity-service.js';
@@ -859,7 +860,11 @@ export class TaskService {
     input: UpdateTaskInput,
     options: { protectManagedAttempt?: boolean } = {}
   ): Promise<Task | null> {
-    const affectsBoard = input.position !== undefined || input.status !== undefined;
+    const affectsBoard =
+      input.position !== undefined ||
+      input.status !== undefined ||
+      input.blockedBy !== undefined ||
+      input.dependencies !== undefined;
     const mutationInput: TaskMutationInput = {
       ...input,
       ...(input.position !== undefined ? { boardRank: null } : {}),
@@ -986,6 +991,15 @@ export class TaskService {
         ? ((await this.sqliteTasks.findById(id)) ?? task)
         : (fileMutationTask ?? task);
 
+      if (input.blockedBy || input.dependencies) {
+        const graph = dependencyGraph(await this.listTasks());
+        assertAcyclic(graph, id, [
+          ...(input.blockedBy ?? []),
+          ...(input.dependencies?.depends_on ?? []),
+        ]);
+        for (const dependent of input.dependencies?.blocks ?? [])
+          assertAcyclic(graph, dependent, [id]);
+      }
       // Check inside the storage lock: launch may have installed a managed
       // attempt after the generic route read the previous task revision.
       if (protectManagedAttempt && input.attempt) {
@@ -1860,193 +1874,61 @@ export class TaskService {
     targetId: string,
     type: 'depends_on' | 'blocks'
   ): Promise<Task> {
-    const task = await this.getTask(taskId);
-    if (!task) {
-      throw new NotFoundError(`Task ${taskId} not found`);
-    }
-
-    const targetTask = await this.getTask(targetId);
-    if (!targetTask) {
-      throw new NotFoundError(`Target task ${targetId} not found`);
-    }
-
-    // Deep-copy dependencies so we never mutate the cache entries in place.
-    // Mutating in-place before the final cycle check can corrupt the cache,
-    // causing checkForCycle to see the not-yet-committed edges and mis-detect cycles.
-    const dependencies = {
-      depends_on: [...(task.dependencies?.depends_on || [])],
-      blocks: [...(task.dependencies?.blocks || [])],
-    };
-    const targetDependencies = {
-      depends_on: [...(targetTask.dependencies?.depends_on || [])],
-      blocks: [...(targetTask.dependencies?.blocks || [])],
-    };
-
-    // Check for cycle BEFORE any updates
-    if (type === 'depends_on') {
-      // Adding A depends_on B: check if B already transitively depends_on A (would form a cycle).
-      const hasCycle = await this.checkForCycle(targetId, taskId, 'depends_on');
-      if (hasCycle) {
-        throw new ValidationError('Adding this dependency would create a cycle');
-      }
-    } else {
-      // Adding A blocks B: check if B already transitively blocks A (would form a cycle).
-      // Both relationships form a directed graph in the same order, so the same DFS
-      // direction applies: start from target (B) and see if A is reachable via blocks edges.
-      const hasCycle = await this.checkForCycle(targetId, taskId, 'blocks');
-      if (hasCycle) {
-        throw new ValidationError('Adding this dependency would create a cycle');
-      }
-    }
-
-    // Add the forward relationship
-    if (type === 'depends_on') {
-      if (!dependencies.depends_on) dependencies.depends_on = [];
-      if (!dependencies.depends_on.includes(targetId)) {
-        dependencies.depends_on.push(targetId);
-      }
-    } else {
-      if (!dependencies.blocks) dependencies.blocks = [];
-      if (!dependencies.blocks.includes(targetId)) {
-        dependencies.blocks.push(targetId);
-      }
-    }
-
-    // Add the reverse relationship
-    const reverseType = type === 'depends_on' ? 'blocks' : 'depends_on';
-    if (reverseType === 'depends_on') {
-      if (!targetDependencies.depends_on) targetDependencies.depends_on = [];
-      if (!targetDependencies.depends_on.includes(taskId)) {
-        targetDependencies.depends_on.push(taskId);
-      }
-    } else {
-      if (!targetDependencies.blocks) targetDependencies.blocks = [];
-      if (!targetDependencies.blocks.includes(taskId)) {
-        targetDependencies.blocks.push(taskId);
-      }
-    }
-
-    // Update both tasks inside file locks to prevent race conditions
-    // Update target first, then the task itself
-    await this.updateTask(targetId, { dependencies: targetDependencies });
-
-    // Re-check for cycle immediately before final write (race condition mitigation)
-    // This catches the case where another request added a conflicting dependency
-    // between our initial check and now
-    const finalCycleCheck =
-      type === 'depends_on'
-        ? await this.checkForCycle(targetId, taskId, 'depends_on')
-        : await this.checkForCycle(targetId, taskId, 'blocks');
-
-    if (finalCycleCheck) {
-      // Rollback the target task update
-      await this.updateTask(targetId, { dependencies: targetTask.dependencies });
-      throw new ValidationError(
-        'Adding this dependency would create a cycle (detected during final check)'
-      );
-    }
-
-    return (await this.updateTask(taskId, { dependencies })) as Task;
+    return (await this.changeDependency(taskId, targetId, type, false)).task;
   }
 
-  /**
-   * Remove a dependency relationship between two tasks
-   * Detects which relationship exists and removes it correctly
-   */
   async removeDependency(taskId: string, targetId: string): Promise<Task> {
-    const task = await this.getTask(taskId);
-    if (!task) {
-      throw new NotFoundError(`Task ${taskId} not found`);
-    }
-
-    const targetTask = await this.getTask(targetId);
-    if (!targetTask) {
-      throw new NotFoundError(`Target task ${targetId} not found`);
-    }
-
-    const dependencies = task.dependencies || { depends_on: [], blocks: [] };
-    const targetDependencies = targetTask.dependencies || { depends_on: [], blocks: [] };
-
-    // Detect which relationship exists
-    const taskDependsOnTarget = dependencies.depends_on?.includes(targetId);
-    const taskBlocksTarget = dependencies.blocks?.includes(targetId);
-
-    if (!taskDependsOnTarget && !taskBlocksTarget) {
-      // No relationship exists
-      return task;
-    }
-
-    // Remove from the correct arrays only
-    if (taskDependsOnTarget) {
-      // Task depends_on target → remove from task.depends_on and target.blocks
-      dependencies.depends_on = dependencies.depends_on?.filter((id) => id !== targetId) || [];
-      targetDependencies.blocks = targetDependencies.blocks?.filter((id) => id !== taskId) || [];
-    }
-
-    if (taskBlocksTarget) {
-      // Task blocks target → remove from task.blocks and target.depends_on
-      dependencies.blocks = dependencies.blocks?.filter((id) => id !== targetId) || [];
-      targetDependencies.depends_on =
-        targetDependencies.depends_on?.filter((id) => id !== taskId) || [];
-    }
-
-    // Update both tasks
-    await this.updateTask(targetId, { dependencies: targetDependencies });
-    return (await this.updateTask(taskId, { dependencies })) as Task;
+    return (await this.changeDependency(taskId, targetId, 'both', true)).task;
   }
 
-  /**
-   * Check if adding a dependency would create a cycle.
-   * Performs DFS following only edges of `direction` type (depends_on or blocks).
-   * Mixing relationship types during traversal produces false positives — e.g.
-   * C depends_on D and D blocks E is a valid DAG, but traversing C→D→E through
-   * mixed edge types would incorrectly report a cycle when checking E depends_on C.
-   * Uses batch loading to avoid N+1 queries.
-   */
-  private async checkForCycle(
-    startId: string,
+  async changeDependency(
+    id: string,
     targetId: string,
-    direction: 'depends_on' | 'blocks'
-  ): Promise<boolean> {
-    // Load all tasks once for batch processing (performance optimization)
-    const allTasks = await this.listTasks();
-    const taskMap = new Map(allTasks.map((t) => [t.id, t]));
-
-    const visited = new Set<string>();
-    const stack = [startId];
-
-    while (stack.length > 0) {
-      const currentId = stack.pop();
-      if (!currentId) continue;
-
-      if (currentId === targetId) {
-        return true; // Found a cycle
-      }
-
-      if (visited.has(currentId)) {
-        continue;
-      }
-
-      visited.add(currentId);
-
-      // Get task from in-memory map (no disk I/O)
-      const currentTask = taskMap.get(currentId);
-      if (!currentTask?.dependencies) {
-        continue;
-      }
-
-      // Only follow edges of the same relationship type being added.
-      // This prevents false positives from mixed depends_on/blocks traversal.
-      const nextIds = currentTask.dependencies[direction] || [];
-
-      for (const nextId of nextIds) {
-        if (!visited.has(nextId)) {
-          stack.push(nextId);
-        }
-      }
-    }
-
-    return false;
+    kind: 'depends_on' | 'blocks' | 'both',
+    remove: boolean,
+    actor = 'system:unknown'
+  ) {
+    if (id === targetId) throw new ValidationError('A self-link would create a cycle');
+    if (kind === 'both' && !remove) throw new ValidationError('Invalid link type');
+    const [first, second] = [id, targetId].sort() as [string, string];
+    return this.withBoardMoveMutex(() =>
+      this.withTaskMutex(first, () =>
+        this.withTaskMutex(second, async () => {
+          await this.assertTaskIdentityIntegrity('task.update', id);
+          await this.assertTaskIdentityIntegrity('task.update', targetId);
+          const all = await this.listTasks();
+          if (this.sqliteTasks) {
+            const task = all.find((t) => t.id === id);
+            const target = all.find((t) => t.id === targetId);
+            if (!task || !target) throw new NotFoundError('Task not found');
+            const [next, other] = editPair(task, target, kind, remove, all);
+            if (next !== task)
+              this.sqliteTasks.commitRevision(next, normalizedTaskRevision(task), actor);
+            if (other !== target)
+              this.sqliteTasks.commitRevision(other, normalizedTaskRevision(target), actor);
+            return { task: next, changed: next !== task || other !== target };
+          }
+          const files = this.requireFileTasks();
+          const result = await files.withActiveMutation(id, (task, save, undo) =>
+            files.withActiveMutation(targetId, async (target, saveTarget) => {
+              const [next, other] = editPair(task, target, kind, remove, all);
+              if (next !== task) await save(next);
+              try {
+                if (other !== target) await saveTarget(other);
+              } catch (error) {
+                await undo();
+                throw error;
+              }
+              this.cache.set(id, next);
+              this.cache.set(targetId, other);
+              return { task: next, changed: next !== task || other !== target };
+            })
+          );
+          if (!result) throw new NotFoundError('Task not found');
+          return result;
+        })
+      )
+    );
   }
 
   /**

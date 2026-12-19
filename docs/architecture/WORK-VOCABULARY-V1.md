@@ -78,3 +78,23 @@ To set people on an active task, send a complete `assignment` with the current t
 ```
 
 Owners, admins and members can own, review or watch work. Reviewers can review and watch. Read-only people can watch. These references grant no access, transfer no session or attempt, and send no invitations. Reassignment checks active membership again. An old reference in an export stays bound to the original workspace record. A task-only import into a different workspace requires explicit reassignment even if both servers use the local ID. A full store restore retains the original identities. Treat exported IDs as private data.
+
+## Work links v1
+
+Use `GET /api/v1/tasks/:id/links`, `vk links <taskId>` or the MCP tool `task_links` with an exact task ID. The response contains a version, task ID and links. A dependency has one stable ID in both directions. Check, attempt and linked commit IDs are scoped to the task. Only active readable targets appear. A missing link does not establish that the work never existed.
+
+To replay an exported dependency, send its task ID in the URL and the following fields to `POST /api/v1/tasks/:id/links` on the same server. Use the existing target's exact ID.
+
+```json
+{
+  "version": 1,
+  "workspaceId": "local",
+  "action": "add",
+  "kind": "depends_on",
+  "targetId": "task_example"
+}
+```
+
+The CLI equivalent is `vk links task_draft add depends_on task_example`. MCP accepts the source as `id` plus `action`, `kind` and `targetId`. Use `remove` to unlink. Repeating a successful edit preserves revisions. The reverse direction is `blocks`. Other kinds come from their original records and cannot be written here. Legacy blockers appear without a migration.
+
+Each server exposes one store named `local`. IDs are meaningful only within that store. Never replay an export into another server based on matching IDs. No owner, access grant or task content travels with a link. SQLite commits both revisions together. File storage holds both locks and compensates a failed second write. A process crash between file writes can require recovery from backup.
