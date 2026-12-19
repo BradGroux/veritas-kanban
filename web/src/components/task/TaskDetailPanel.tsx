@@ -1,3 +1,4 @@
+import { TaskPresence } from './TaskPresence';
 import { ExecutionLabel } from './ExecutionLabel';
 import { useTaskExecutions } from '@/hooks/useTaskExecutions';
 import {
@@ -393,6 +394,13 @@ export function TaskDetailPanel({
                 </span>
               )}
             </div>
+          )}
+          {open && (
+            <TaskPresence
+              key={localTask.id}
+              taskId={localTask.id}
+              editing={!readOnly && (isDirty || isSaving)}
+            />
           )}
         </header>
 

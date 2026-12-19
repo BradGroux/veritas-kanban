@@ -2,6 +2,7 @@ import { createContext, useContext, useMemo, type ReactNode } from 'react';
 import type { ConnectionState } from '@/hooks/useWebSocket';
 
 interface WebSocketStatus {
+  send?: (message: import('@/hooks/useWebSocket').WebSocketMessage) => void;
   /** Whether the WebSocket is currently connected */
   isConnected: boolean;
   /** Detailed connection state */
@@ -24,16 +25,18 @@ export function WebSocketStatusProvider({
   connectionState,
   reconnectAttempt,
   reconnect,
+  send,
 }: {
   children: ReactNode;
+  send?: WebSocketStatus['send'];
   isConnected: boolean;
   connectionState: ConnectionState;
   reconnectAttempt: number;
   reconnect?: () => void;
 }) {
   const value = useMemo(
-    () => ({ isConnected, connectionState, reconnectAttempt, reconnect }),
-    [isConnected, connectionState, reconnectAttempt, reconnect]
+    () => ({ isConnected, connectionState, reconnectAttempt, reconnect, send }),
+    [isConnected, connectionState, reconnectAttempt, reconnect, send]
   );
 
   return (

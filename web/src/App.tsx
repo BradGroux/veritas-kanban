@@ -247,7 +247,7 @@ function AppContent() {
   useSettingsWindowSync();
 
   // Connect to WebSocket for real-time task updates
-  const { isConnected, connectionState, reconnectAttempt, reconnect } = useTaskSync();
+  const { isConnected, connectionState, reconnectAttempt, reconnect, send } = useTaskSync();
   const { status: authStatus, refreshStatus } = useAuth();
   const [showDesktopOnboarding, setShowDesktopOnboarding] = useState(false);
   usePendingProductMode();
@@ -267,6 +267,7 @@ function AppContent() {
       connectionState={connectionState}
       reconnectAttempt={reconnectAttempt}
       reconnect={reconnect}
+      send={send}
     >
       <LiveAnnouncerProvider>
         <KeyboardProvider>
