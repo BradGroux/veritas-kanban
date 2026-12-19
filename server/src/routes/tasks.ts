@@ -493,6 +493,26 @@ router.get(
     const parsed = taskListQuerySchema.safeParse(req.query);
     if (!parsed.success) throw new ValidationError('Invalid task list query', parsed.error.issues);
     const query = parsed.data;
+    if (query.view === 'quick-find') {
+      const { projectService } = await import('./projects.js');
+      const { taskTypeService } = await import('./task-types.js');
+      const { findActiveTasks } = await import('../services/quick-find.js');
+      const [tasks, projects, types] = await Promise.all([
+        taskService.listTasks(),
+        projectService.visibleDirectory(),
+        taskTypeService.list(false),
+      ]);
+      res.set('Cache-Control', 'private, no-store');
+      res.json(
+        findActiveTasks(
+          tasks,
+          query.search ?? '',
+          new Map(projects.map((p) => [p.id, p.label])),
+          new Map(types.filter((t) => !t.isHidden).map((t) => [t.id, t.label]))
+        )
+      );
+      return;
+    }
     // Preserve the flat response when neither pagination parameter is present.
     const paginate = query.page !== undefined || query.limit !== undefined;
     const page = Math.max(1, parseInt(query.page || '1', 10) || 1);

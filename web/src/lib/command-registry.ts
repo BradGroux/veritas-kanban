@@ -1,17 +1,20 @@
+import type { ClientAuthPermission, ProjectConfig } from '@veritas-kanban/shared';
+import { settingsEntries } from '@/components/settings/settings-directory';
+export interface FindHit {
+  id: string;
+  title: string;
+  step?: string;
+  revision: number;
+}
 import { VIEW_DEFINITIONS, type AppView, type ViewIcon } from './views';
 
 export type ThemeMode = 'dark' | 'light';
 
-export type CommandCategory = 'Actions' | 'Navigation' | 'Board' | 'Diagnostics';
+export type CommandCategory =
+  'Actions' | 'Navigation' | 'Board' | 'Diagnostics' | 'Projects' | 'Tasks' | 'Settings';
 
 export type CommandIcon =
-  | ViewIcon
-  | 'ArrowRight'
-  | 'Keyboard'
-  | 'Moon'
-  | 'Plus'
-  | 'Sparkles'
-  | 'Sun';
+  ViewIcon | 'ArrowRight' | 'Keyboard' | 'Moon' | 'Plus' | 'Sparkles' | 'Sun';
 
 export type BoardShortcutCommand =
   | 'move-todo'
@@ -26,7 +29,10 @@ export type CommandAction =
   | { type: 'open-create-task' }
   | { type: 'toggle-theme' }
   | { type: 'open-search' }
-  | { type: 'open-settings'; section?: string }
+  | { type: 'open-settings'; section?: string; control?: string }
+  | { type: 'show-list' }
+  | { type: 'open-task'; id: string; revision: number; query: string }
+  | { type: 'open-project'; id: string }
   | { type: 'open-diagnostics' }
   | { type: 'navigate-view'; view: AppView }
   | { type: 'board-shortcut'; shortcut: BoardShortcutCommand };
@@ -140,6 +146,14 @@ export function createCommandRegistry({
       aliases: ['task new', 'create task'],
     },
     {
+      id: 'list-view',
+      label: 'Show List view',
+      icon: 'ListOrdered',
+      category: 'Board',
+      action: { type: 'show-list' },
+      aliases: ['table', 'board list'],
+    },
+    {
       id: 'toggle-theme',
       label: theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode',
       icon: theme === 'dark' ? 'Sun' : 'Moon',
@@ -234,18 +248,16 @@ export function createCommandRegistry({
       aliases: ['updates', 'check updates'],
       disabledReason: 'The desktop bridge does not expose update checks from the web app yet.',
     },
-    ...VIEW_DEFINITIONS.map(
-      (definition): CommandDescriptor => ({
-        id: `go-${definition.view}`,
-        label: definition.commandLabel,
-        shortcut: definition.view === 'board' ? 'B' : undefined,
-        icon: definition.icon,
-        category: 'Navigation',
-        action: { type: 'navigate-view', view: definition.view },
-        keywords: definition.keywords,
-        aliases: [definition.label.toLowerCase()],
-      })
-    ),
+    ...VIEW_DEFINITIONS.map((definition): CommandDescriptor => ({
+      id: `go-${definition.view}`,
+      label: definition.commandLabel,
+      shortcut: definition.view === 'board' ? 'B' : undefined,
+      icon: definition.icon,
+      category: 'Navigation',
+      action: { type: 'navigate-view', view: definition.view },
+      keywords: definition.keywords,
+      aliases: [definition.label.toLowerCase()],
+    })),
   ];
 
   if (includeBoardShortcuts) {
@@ -253,4 +265,95 @@ export function createCommandRegistry({
   }
 
   return commands;
+}
+
+type PermissionCheck = (permission: ClientAuthPermission) => boolean;
+const viewPermissions: Record<AppView, ClientAuthPermission> = {
+  board: 'task:read',
+  home: 'task:read',
+  playbooks: 'task:read',
+  projects: 'task:read',
+  backlog: 'task:read',
+  archive: 'task:read',
+  activity: 'telemetry:read',
+  templates: 'settings:read',
+  workflows: 'workflow:read',
+  operations: 'report:read',
+  time: 'report:read',
+  evidence: 'report:read',
+  drift: 'report:read',
+  decisions: 'task:read',
+  scoring: 'report:read',
+  policies: 'policy:read',
+};
+
+export function permittedCommand({ action }: CommandDescriptor, can: PermissionCheck) {
+  switch (action.type) {
+    case 'toggle-theme':
+      return true;
+    case 'open-create-task':
+      return can('task:write');
+    case 'open-diagnostics':
+      return can('settings:read') || can('admin:manage');
+    case 'open-settings':
+      return (
+        (can('settings:read') || can('admin:manage') || can('workspace:read')) &&
+        (!action.section ||
+          settingsEntries(can).some(
+            (e) => e.section === action.section && e.controlId === action.control
+          ))
+      );
+    case 'navigate-view':
+      return can(viewPermissions[action.view]);
+    case 'board-shortcut':
+      return can(action.shortcut.startsWith('move-') ? 'task:write' : 'task:read');
+    default:
+      return can('task:read');
+  }
+}
+export function findCommands(
+  theme: ThemeMode,
+  query: string,
+  can: PermissionCheck,
+  projects: ProjectConfig[],
+  hits: FindHit[]
+) {
+  const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const commands = [...createCommandRegistry({ theme })];
+  if (terms.length) {
+    for (const p of projects)
+      commands.push({
+        id: 'project-' + encodeURIComponent(p.id),
+        label: p.label,
+        category: 'Projects',
+        action: { type: 'open-project', id: p.id },
+        icon: 'Folder',
+        keywords: [p.id],
+      });
+    for (const entry of settingsEntries(can))
+      commands.push({
+        id: 'setting-' + entry.id,
+        label: entry.title,
+        category: 'Settings',
+        icon: 'ShieldAlert',
+        action: { type: 'open-settings', section: entry.section, control: entry.controlId },
+        keywords: [entry.description, entry.keywords ?? ''],
+      });
+  }
+  const matches = commands.filter((c) => {
+    const text = [c.label, c.category, ...(c.aliases ?? []), ...(c.keywords ?? [])]
+      .join(' ')
+      .toLowerCase();
+    return terms.every((w) => text.includes(w)) && permittedCommand(c, can);
+  });
+  if (terms.length && can('task:read'))
+    for (const hit of hits)
+      matches.push({
+        id: 'task-' + hit.id,
+        label: [hit.title, hit.step, hit.id].filter(Boolean).join(' · '),
+        category: 'Tasks',
+        action: { type: 'open-task', id: hit.id, revision: hit.revision, query },
+        icon: 'ClipboardList',
+      });
+  return matches;
 }

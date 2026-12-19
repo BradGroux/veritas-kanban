@@ -24,7 +24,7 @@ const updateTaskTypeSchema = z.object({
 
 // Create service instances
 const taskService = getTaskService();
-const taskTypeService = new TaskTypeService(taskService);
+export const taskTypeService = new TaskTypeService(taskService);
 
 // Initialize service
 taskTypeService.init().catch((err) => {

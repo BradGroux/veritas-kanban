@@ -7,6 +7,12 @@ import { CommandPalette } from '@/components/layout/CommandPalette';
 import { KeyboardShortcutsDialog } from '@/components/layout/KeyboardShortcutsDialog';
 import { renderWithProviders } from './test-utils';
 
+vi.mock('@/lib/api/identity', () => ({
+  identityApi: {
+    getAuthContext: async () => ({ role: 'admin' }),
+    getProfile: async () => ({ workspaces: [] }),
+  },
+}));
 function renderCommandSurface(ui: React.ReactElement) {
   return renderWithProviders(
     <KeyboardProvider>
@@ -75,6 +81,10 @@ describe('command and shortcut dialogs Mantine migration', () => {
     const selected = screen.getByRole('button', { name: 'Open Logs and Diagnostics' });
     expect(selected.getAttribute('data-selected')).toBe('true');
     fireEvent.keyDown(input, { key: 'ArrowDown' });
+    expect(
+      screen.getByRole('button', { name: 'Connection diagnostics' }).getAttribute('data-selected')
+    ).toBe('true');
+    fireEvent.keyDown(input, { key: 'ArrowUp' });
     expect(selected.getAttribute('data-selected')).toBe('true');
 
     fireEvent.keyDown(input, { key: 'Enter' });

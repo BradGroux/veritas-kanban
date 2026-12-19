@@ -153,7 +153,10 @@ function storeWorkspaceId(workspaceId: string): void {
   window.localStorage.setItem(ACTIVE_WORKSPACE_STORAGE_KEY, workspaceId);
 }
 
-function workspaceRoleAllows(role: WorkspaceRole | undefined, permission: ClientAuthPermission) {
+export function workspaceRoleAllows(
+  role: WorkspaceRole | undefined,
+  permission: ClientAuthPermission
+) {
   if (!role) return true;
   const permissions = WORKSPACE_ROLE_PERMISSIONS[role] ?? [];
   return permissions.includes('*') || permissions.includes(permission);
