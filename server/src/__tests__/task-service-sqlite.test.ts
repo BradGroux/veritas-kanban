@@ -162,6 +162,35 @@ describe('TaskService SQLite mode', () => {
     expect(db.prepare('SELECT count(*) AS n FROM task_changes').get()?.n).toBe(1);
   });
 
+  it('restores a single historical field while retaining later ownership and rejecting a stale preview', async () => {
+    const identities = new IdentityService({
+      sqliteDatabase: fixture.database,
+      audit: async () => {},
+      activity: { logActivity: vi.fn().mockResolvedValue(undefined) },
+    });
+    const { user, workspace } = identities.ensureOwnerSetup({ displayName: 'Alex' });
+    const task = await service.createTask({ title: 'First' });
+    await service.updateTask(task.id, { title: 'Second', expectedRevision: 1 });
+    const change = (await service.taskHistory(task.id, true))?.entries[0].fields.find(
+      (field) => field.field === 'title'
+    );
+    if (!change || change.redacted || !change.before) throw new Error('Expected title history');
+    const assignment = {
+      workspaceId: workspace.id,
+      workspaceCreatedAt: workspace.createdAt,
+      assigneeId: user.id,
+    };
+    await service.updateTask(task.id, { assignment, expectedRevision: 2 });
+    await expect(
+      service.updateTask(task.id, { title: change.before, expectedRevision: 2 })
+    ).rejects.toThrow(/has changed/);
+    const saved = await service.updateTask(task.id, { title: change.before, expectedRevision: 3 });
+    expect(saved).toMatchObject({ revision: 4, title: 'First', assignment });
+    expect((await service.taskHistory(task.id, true))?.entries[0].fields).toEqual([
+      { field: 'title', before: 'Second', after: 'First' },
+    ]);
+  });
+
   it('keeps human assignment independent from a running attempt and rechecks roles', async () => {
     const identities = new IdentityService({
       sqliteDatabase: fixture.database,

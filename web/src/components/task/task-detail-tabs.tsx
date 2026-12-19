@@ -78,6 +78,7 @@ const TaskResultsProductsSection = lazy(() =>
     default: mod.TaskResultsProductsSection,
   }))
 );
+const TaskEdits = lazy(() => import('./TaskEdits').then((mod) => ({ default: mod.TaskEdits })));
 const VerificationSection = lazy(() =>
   import('./VerificationSection').then((mod) => ({ default: mod.VerificationSection }))
 );
@@ -109,6 +110,7 @@ export interface TaskDetailObservationInput {
 
 export interface TaskDetailRenderContext extends TaskDetailAvailabilityContext {
   task: Task;
+  pendingEdits: boolean;
   readOnly: boolean;
   timelineAttemptId: string | null;
   timelineEventId: string | null;
@@ -244,6 +246,9 @@ const TAB_RENDERERS: Record<TaskDetailTabId, (context: TaskDetailRenderContext) 
     />
   ),
   verification: ({ task }) => <VerificationSection task={task} />,
+  edits: ({ task, readOnly, pendingEdits }) => (
+    <TaskEdits key={task.id} task={task} readOnly={readOnly} pending={pendingEdits} />
+  ),
   metrics: ({ task }) => <TaskMetricsPanel task={task} />,
 };
 
