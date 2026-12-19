@@ -173,6 +173,7 @@ const TAB_RENDERERS: Record<TaskDetailTabId, (context: TaskDetailRenderContext) 
   progress: ({ task }) => <ProgressTab task={task} />,
   'work-products': ({ task, attachmentsEnabled, setActiveTab }) => (
     <TaskResultsProductsSection
+      key={task.id}
       task={task}
       onOpenSources={attachmentsEnabled ? () => setActiveTab('attachments') : undefined}
       onOpenEvidence={() => setActiveTab('evidence')}
