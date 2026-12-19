@@ -98,7 +98,7 @@ test('Home waits for authorized results and separates workspaces', async ({ page
   workspaceId = 'second';
   await page.reload();
   await expect(page.getByRole('button', { name: 'Pin second draft' })).toBeVisible();
-  await expect(pinned).not.toContainText('second draft');
+  await expect(pinned).toHaveCount(0);
   empty = true;
   await page.reload();
   await expect(page.getByText(/No tasks yet. Choose/)).toBeVisible();
@@ -106,4 +106,81 @@ test('Home waits for authorized results and separates workspaces', async ({ page
   await page.reload();
   await expect(page.getByText(/Unable to refresh Home/)).toBeVisible();
   await expect(page.getByText('second draft')).toHaveCount(0);
+});
+
+test('Home opens a personal checklist without a guide and hides completed steps', async ({
+  page,
+}) => {
+  await bypassAuth(page);
+  const task = await seedTestTask(page, {
+    title: 'Send a newsletter',
+    type: 'content',
+    subtasks: [
+      {
+        id: 'step',
+        title: 'Proofread',
+        completed: false,
+        created: new Date().toISOString(),
+        acceptanceCriteria: ['Check the headline'],
+      },
+    ],
+  });
+  try {
+    await page.goto('/home');
+    const next = page.getByRole('region', { name: 'Next steps' });
+    await expect(next).toContainText('Check the headline');
+    await next.getByText('Send a newsletter').click({ timeout: 5000 });
+    await page.getByLabel('Expand criteria for Proofread').click({ timeout: 5000 });
+    const check = page.getByLabel('Mark criterion Check the headline');
+    await check.click();
+    await expect(check).toBeChecked();
+    const step = page.getByLabel('Mark subtask Proofread');
+    if (!(await step.isChecked())) await step.click();
+    await expect(step).toBeChecked();
+    await page.getByRole('button', { name: 'Close task workspace' }).click();
+    await expect(next.getByText('Send a newsletter')).toHaveCount(0);
+  } finally {
+    await cleanupRoutes(page);
+    await deleteTask(page, String(task.id));
+  }
+});
+
+test('Home shows the pinned step while the draft changes', async ({ page }) => {
+  await bypassAuth(page);
+  const post = async (path: string, data: object) => {
+    const r = await page.request.post(process.env.API_BASE_URL + '/api/workflows/' + path, {
+      headers: { 'X-API-Key': String(process.env.VERITAS_ADMIN_KEY) },
+      data,
+    });
+    expect(r.ok(), await r.text()).toBe(true);
+    const body = await r.json();
+    return body.data ?? body;
+  };
+  try {
+    const draft = {
+      name: 'Editorial',
+      steps: [{ name: 'Check headline', responsibility: 'Editor', proof: 'Proofread copy' }],
+    };
+    const { id } = await post('playbooks/drafts', { draft });
+    await post('playbooks/' + id + '/revisions', {
+      action: 'publish',
+      expectedRevision: 1,
+      summary: 'Original',
+    });
+    await post(id + '/runs', {});
+    await post('playbooks/' + id + '/revisions', {
+      action: 'save',
+      expectedRevision: 2,
+      draft: { name: 'New draft', steps: [{ name: 'Replace headline' }] },
+    });
+    await page.goto('/home');
+    const section = page.getByRole('region', { name: 'Active playbooks' });
+    await expect(section).toContainText('Editor');
+    await expect(section).toContainText('Proofread copy');
+    await expect(section).not.toContainText('Replace headline');
+    await section.getByRole('button', { name: 'Review step · Check headline' }).click();
+    await expect(section.getByText('Check headline', { exact: true }).first()).toBeVisible();
+  } finally {
+    await cleanupRoutes(page);
+  }
 });

@@ -24,6 +24,8 @@ export interface BoardTask extends Task {
     verificationTotal: number;
     verificationChecked: number;
     nextCheck?: string;
+    nextStep?: string;
+    missingProof?: string;
     /** Resolved display only. Never infer human ownership from an agent. */
     assigneeName?: string;
     reviewDecision?: NonNullable<Task['review']>['decision'];
@@ -56,6 +58,8 @@ export function nextBoardCheck(
 
 /** Full checklists, run transcripts and artifact bodies stay in detail. */
 export function toBoardTask(task: Task): BoardTask {
+  const next = task.subtasks?.find((s) => !s.completed);
+  const missingProof = next?.acceptanceCriteria?.find((_, i) => !next.criteriaChecked?.[i]);
   const readiness = task.type === 'code' ? evaluateTaskReadiness(task, { isCodeTask: true }) : null;
   return {
     id: task.id,
@@ -92,6 +96,8 @@ export function toBoardTask(task: Task): BoardTask {
       verificationTotal: task.verificationSteps?.length ?? 0,
       verificationChecked: task.verificationSteps?.filter((item) => item.checked).length ?? 0,
       nextCheck: nextBoardCheck(task),
+      nextStep: next?.title.slice(0, 160),
+      missingProof: missingProof?.slice(0, 160),
       attachmentCount: task.attachments?.length ?? 0,
       deliverableCount: task.deliverables?.length ?? 0,
       ...(task.assignment?.reviewerId && task.review?.decision
