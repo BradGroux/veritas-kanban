@@ -270,22 +270,20 @@ function AppContent() {
           <BulkActionsProvider>
             <TaskConfigProvider>
               <ViewProvider>
-                <IdentityProvider>
-                  <DesktopShellProvider>
-                    {isNativeSettingsWindow() ? (
-                      <Suspense fallback={<div>Loading Settings…</div>}>
-                        <NativeSettingsWindow />
-                      </Suspense>
-                    ) : (
-                      <DesktopAwareAppShell
-                        authStatus={authStatus}
-                        refreshStatus={refreshStatus}
-                        showDesktopOnboarding={showDesktopOnboarding}
-                        setShowDesktopOnboarding={setShowDesktopOnboarding}
-                      />
-                    )}
-                  </DesktopShellProvider>
-                </IdentityProvider>
+                <DesktopShellProvider>
+                  {isNativeSettingsWindow() ? (
+                    <Suspense fallback={<div>Loading Settings…</div>}>
+                      <NativeSettingsWindow />
+                    </Suspense>
+                  ) : (
+                    <DesktopAwareAppShell
+                      authStatus={authStatus}
+                      refreshStatus={refreshStatus}
+                      showDesktopOnboarding={showDesktopOnboarding}
+                      setShowDesktopOnboarding={setShowDesktopOnboarding}
+                    />
+                  )}
+                </DesktopShellProvider>
               </ViewProvider>
             </TaskConfigProvider>
           </BulkActionsProvider>
@@ -295,12 +293,21 @@ function AppContent() {
   );
 }
 
+function AuthorizedWorkspace() {
+  const { status } = useAuth();
+  return (
+    <IdentityProvider team={status?.team}>
+      <AppContent />
+    </IdentityProvider>
+  );
+}
+
 function App() {
   return (
     <ErrorBoundary level="page">
       <AuthProvider>
         <AuthGuard>
-          <AppContent />
+          <AuthorizedWorkspace />
         </AuthGuard>
         <Toaster />
       </AuthProvider>

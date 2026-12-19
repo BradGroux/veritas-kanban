@@ -287,6 +287,47 @@ describe('IdentityService', () => {
     }
   });
 
+  it('rechecks managers and confirmed roles, and keeps agent credentials separate', async () => {
+    const { fixture, service, ownerActor, audit } = createService();
+    try {
+      await expect(
+        service.createInvitation({ workspaceId: 'local', role: 'agent' }, ownerActor)
+      ).rejects.toThrow(/credentials/);
+      const invite = await service.createInvitation(
+        { workspaceId: 'local', role: 'admin' },
+        ownerActor
+      );
+      const { user } = await service.acceptInvitation({ token: invite.token });
+      const manager = { userId: user.id, role: 'admin' as const };
+      await expect(service.updateMemberRole('local', user.id, 'owner', manager)).rejects.toThrow(
+        /owners/
+      );
+      await expect(service.updateMemberRole('local', user.id, 'agent', ownerActor)).rejects.toThrow(
+        /credentials/
+      );
+      await service.updateMemberRole('local', user.id, 'reviewer', ownerActor, 'admin');
+      expect(audit).toHaveBeenCalledWith(
+        expect.objectContaining({
+          details: expect.objectContaining({
+            actorId: ownerActor.userId,
+            previousRole: 'admin',
+            role: 'reviewer',
+          }),
+        })
+      );
+      await expect(service.removeMember('local', user.id, ownerActor, 'admin')).rejects.toThrow(
+        /Role changed/
+      );
+      await expect(service.updateMemberRole('local', user.id, 'member', manager)).rejects.toThrow(
+        /manage members/
+      );
+      expect(service.resolveActiveMembership(user.id, 'local')?.membership.role).toBe('reviewer');
+      await service.removeMember('local', user.id, ownerActor, 'reviewer');
+      expect(service.resolveActiveMembership(user.id, 'local')).toBeNull();
+    } finally {
+      fixture.cleanup();
+    }
+  });
   it('protects the last owner from demotion or removal', async () => {
     const { fixture, service, ownerActor } = createService();
 

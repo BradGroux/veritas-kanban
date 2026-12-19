@@ -8,7 +8,7 @@ import {
 import { SettingsGroup } from '@/components/settings/shared/SettingsLayout';
 import { useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
-import { Checkbox, Select, TextInput } from '@mantine/core';
+import { Button, Group, Modal, Checkbox, Select, TextInput } from '@mantine/core';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -209,6 +209,10 @@ export function MultiUserTab() {
     workspaces,
   } = useIdentity();
   const { toast } = useToast();
+  const [confirmation, setConfirmation] = useState<{
+    member: WorkspaceMembership;
+    role?: WorkspaceRole;
+  } | null>(null);
   const [inviteEmail, setInviteEmail] = useState('');
   const [inviteRole, setInviteRole] = useState<WorkspaceRole>('member');
   const [inviteExpiresAt, setInviteExpiresAt] = useState('');
@@ -439,9 +443,14 @@ export function MultiUserTab() {
 
   const handleRoleChange = async (member: WorkspaceMembership, role: WorkspaceRole) => {
     try {
-      await updateMemberRole.mutateAsync({ userId: member.userId, role });
+      await updateMemberRole.mutateAsync({
+        userId: member.userId,
+        role,
+        expectedRole: member.role,
+      });
       toast({ title: 'Role updated', description: `${memberName(member)} is now ${role}.` });
     } catch (err) {
+      void membersQuery.refetch();
       toast({
         title: 'Role update failed',
         description: err instanceof Error ? err.message : 'Unable to update member role.',
@@ -452,9 +461,10 @@ export function MultiUserTab() {
 
   const handleRemoveMember = async (member: WorkspaceMembership) => {
     try {
-      await removeMember.mutateAsync(member.userId);
+      await removeMember.mutateAsync(member);
       toast({ title: 'Member removed', description: memberName(member) });
     } catch (err) {
+      void membersQuery.refetch();
       toast({
         title: 'Remove failed',
         description: err instanceof Error ? err.message : 'Unable to remove member.',
@@ -617,6 +627,65 @@ export function MultiUserTab() {
         title="Members"
         description="Review workspace members and manage their roles."
       >
+        <details className="mb-3 text-sm">
+          <summary className="cursor-pointer font-medium">What can each role do?</summary>
+          <ul className="mt-2 space-y-1 text-muted-foreground">
+            <li>
+              <strong>Owner</strong> manages members and can grant ownership. Keep at least one
+              active owner.
+            </li>
+            <li>
+              <strong>Admin</strong> manages members and invitations except ownership.
+            </li>
+            <li>
+              <strong>Member</strong> edits tasks, comments and work products.
+            </li>
+            <li>
+              <strong>Reviewer</strong> reads work and comments on it.
+            </li>
+            <li>
+              <strong>Read-only</strong> views work and reports.
+            </li>
+          </ul>
+          <p className="mt-2">Agents use separate device or API credentials.</p>
+        </details>
+        <Modal
+          opened={!!confirmation}
+          onClose={() => setConfirmation(null)}
+          title={confirmation?.role ? 'Change workspace role?' : 'Remove workspace access?'}
+          centered
+        >
+          {confirmation && (
+            <>
+              <p>
+                {memberName(confirmation.member)}{' '}
+                {confirmation.role
+                  ? 'will change from ' +
+                    ROLE_LABELS[confirmation.member.role] +
+                    ' to ' +
+                    ROLE_LABELS[confirmation.role]
+                  : 'will lose access to ' + activeWorkspace.name}
+                . Their live connection will close.
+              </p>
+              <Group justify="end" mt="md">
+                <Button variant="default" onClick={() => setConfirmation(null)}>
+                  Cancel
+                </Button>
+                <Button
+                  color={confirmation.role ? undefined : 'red'}
+                  onClick={() => {
+                    const { member, role } = confirmation;
+                    setConfirmation(null);
+                    if (role) void handleRoleChange(member, role);
+                    else void handleRemoveMember(member);
+                  }}
+                >
+                  {confirmation.role ? 'Change role' : 'Remove access'}
+                </Button>
+              </Group>
+            </>
+          )}
+        </Modal>
         {membersQuery.isLoading ? (
           <div className="text-sm text-muted-foreground">Loading members...</div>
         ) : members.length === 0 ? (
@@ -637,6 +706,9 @@ export function MultiUserTab() {
                   const isSelf = member.userId === profile?.user.id;
                   const canEditMember =
                     canManageMembers &&
+                    !isSelf &&
+                    !updateMemberRole.isPending &&
+                    !removeMember.isPending &&
                     (activeMembership.role === 'owner' || member.role !== 'owner');
                   return (
                     <tr key={member.userId} className="grid gap-3 border-t p-3 sm:table-row sm:p-0">
@@ -651,14 +723,18 @@ export function MultiUserTab() {
                           Role
                         </span>
                         <Select
-                          data={roleSelectData}
+                          data={
+                            canEditMember && member.role !== 'agent'
+                              ? roleSelectData.filter((item) => item.value !== 'agent')
+                              : [{ value: member.role, label: ROLE_LABELS[member.role] }]
+                          }
                           value={member.role}
                           onChange={(role) => {
-                            if (role) {
-                              void handleRoleChange(member, role as WorkspaceRole);
+                            if (role && role !== member.role) {
+                              setConfirmation({ member, role: role as WorkspaceRole });
                             }
                           }}
-                          disabled={!canEditMember}
+                          disabled={!canEditMember || member.role === 'agent'}
                           aria-label={`Role for ${memberName(member)}`}
                           className="w-40 sm:w-36"
                           size="xs"
@@ -673,7 +749,7 @@ export function MultiUserTab() {
                         <UiIconAction
                           variant="destructive"
                           type="button"
-                          onClick={() => void handleRemoveMember(member)}
+                          onClick={() => setConfirmation({ member })}
                           disabled={!canEditMember || isSelf}
                           aria-label={`Remove ${memberName(member)}`}
                           title={
@@ -721,7 +797,7 @@ export function MultiUserTab() {
                 radius="md"
               />
               <Select
-                data={roleSelectData}
+                data={roleSelectData.filter((item) => item.value !== 'agent')}
                 label="Role"
                 value={inviteRole}
                 onChange={(role) => {

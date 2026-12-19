@@ -324,7 +324,12 @@ export const identityApi = {
       }
     ),
 
-  updateMemberRole: (workspaceId: string, userId: string, role: WorkspaceRole) =>
+  updateMemberRole: (
+    workspaceId: string,
+    userId: string,
+    role: WorkspaceRole,
+    expectedRole?: WorkspaceRole
+  ) =>
     apiFetch<WorkspaceMembership>(
       `/api/identity/workspaces/${encodeURIComponent(workspaceId)}/members/${encodeURIComponent(
         userId
@@ -332,15 +337,15 @@ export const identityApi = {
       {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ role }),
+        body: JSON.stringify({ role, expectedRole }),
       }
     ),
 
-  removeMember: (workspaceId: string, userId: string) =>
+  removeMember: (workspaceId: string, userId: string, expectedRole?: WorkspaceRole) =>
     apiFetch<WorkspaceMembership>(
       `/api/identity/workspaces/${encodeURIComponent(workspaceId)}/members/${encodeURIComponent(
         userId
-      )}`,
+      )}` + (expectedRole ? '?expectedRole=' + encodeURIComponent(expectedRole) : ''),
       {
         method: 'DELETE',
       }

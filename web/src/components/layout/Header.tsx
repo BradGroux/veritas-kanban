@@ -122,7 +122,10 @@ export function Header({
   const { theme, setTheme } = useTheme();
   const { hasPermission } = useIdentity();
   const canCreateTask = hasPermission('task:write');
-  const canOpenSettings = hasPermission('settings:read') || hasPermission('admin:manage');
+  const canOpenSettings =
+    hasPermission('settings:read') ||
+    hasPermission('admin:manage') ||
+    hasPermission('workspace:read');
   const {
     isDesktopClient,
     resetDesktopLayout,

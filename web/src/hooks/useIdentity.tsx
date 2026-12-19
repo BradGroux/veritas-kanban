@@ -10,6 +10,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   hasClientPermission,
+  type AuthStatus,
   type ClientAuthContext,
   type ClientAuthPermission,
 } from '@veritas-kanban/shared';
@@ -29,6 +30,7 @@ const ACTIVE_WORKSPACE_STORAGE_KEY = 'veritas-kanban.active-workspace-id';
 export const ALL_PERMISSIONS: readonly ClientAuthPermission[] = [
   '*',
   'workspace:read',
+  'workspace:members',
   'task:read',
   'task:write',
   'comment:write',
@@ -52,7 +54,7 @@ export const ALL_PERMISSIONS: readonly ClientAuthPermission[] = [
 ];
 
 export const SCOPED_API_TOKEN_PERMISSIONS = ALL_PERMISSIONS.filter(
-  (permission) => permission !== '*'
+  (permission) => permission !== '*' && permission !== 'workspace:members'
 );
 
 const WORKSPACE_ROLE_PERMISSIONS: Record<WorkspaceRole, readonly ClientAuthPermission[]> = {
@@ -164,7 +166,13 @@ function requireWorkspaceId(workspaceId: string | null | undefined): string {
   return workspaceId;
 }
 
-export function IdentityProvider({ children }: { children: ReactNode }) {
+export function IdentityProvider({
+  children,
+  team,
+}: {
+  children: ReactNode;
+  team?: AuthStatus['team'];
+}) {
   const queryClient = useQueryClient();
   const [activeWorkspaceId, setActiveWorkspaceId] = useState<string | null>(readStoredWorkspaceId);
 
@@ -241,7 +249,7 @@ export function IdentityProvider({ children }: { children: ReactNode }) {
       activeWorkspaceId: activeEntry?.workspace.id ?? activeWorkspaceId,
       isLoading: authQuery.isLoading || profileQuery.isLoading,
       error: (authQuery.error as Error | null) ?? (profileQuery.error as Error | null) ?? null,
-      canManageMembers: hasPermission('admin:manage'),
+      canManageMembers: hasPermission('workspace:members'),
       hasPermission,
       switchWorkspace: async (workspaceId: string) => {
         await switchMutation.mutateAsync(workspaceId);
@@ -263,6 +271,30 @@ export function IdentityProvider({ children }: { children: ReactNode }) {
     ]
   );
 
+  // A federated session must match the profile before projects, subscriptions
+  // or cached task data mount. Personal startup still works without a profile.
+  if (team) {
+    if (value.isLoading) return <p role="status">Checking workspace access…</p>;
+    if (
+      value.error ||
+      authContext?.userId !== team.userId ||
+      authContext.workspaceId !== team.workspaceId ||
+      value.profile?.user.id !== team.userId ||
+      activeEntry?.workspace.id !== team.workspaceId ||
+      activeEntry.workspace.createdAt !== team.createdAt ||
+      activeMembership?.userId !== team.userId ||
+      activeMembership.role !== team.role ||
+      activeMembership.status !== 'active' ||
+      activeMembership.disabledAt
+    ) {
+      return (
+        <main className="p-6">
+          <p role="alert">Workspace access changed. Reload to verify your session.</p>
+          <button onClick={() => window.location.reload()}>Reload</button>
+        </main>
+      );
+    }
+  }
   return <IdentityContext.Provider value={value}>{children}</IdentityContext.Provider>;
 }
 
@@ -413,8 +445,15 @@ export function useUpdateWorkspaceMemberRole(workspaceId: string | null | undefi
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({ userId, role }: { userId: string; role: WorkspaceRole }) =>
-      identityApi.updateMemberRole(requireWorkspaceId(workspaceId), userId, role),
+    mutationFn: ({
+      userId,
+      role,
+      expectedRole,
+    }: {
+      userId: string;
+      role: WorkspaceRole;
+      expectedRole: WorkspaceRole;
+    }) => identityApi.updateMemberRole(requireWorkspaceId(workspaceId), userId, role, expectedRole),
     onSuccess: async () => {
       await Promise.all([
         queryClient.invalidateQueries({
@@ -430,8 +469,8 @@ export function useRemoveWorkspaceMember(workspaceId: string | null | undefined)
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (userId: string) =>
-      identityApi.removeMember(requireWorkspaceId(workspaceId), userId),
+    mutationFn: ({ userId, role }: WorkspaceMembership) =>
+      identityApi.removeMember(requireWorkspaceId(workspaceId), userId, role),
     onSuccess: async () => {
       await queryClient.invalidateQueries({
         queryKey: ['identity', 'workspaces', workspaceId, 'members'],

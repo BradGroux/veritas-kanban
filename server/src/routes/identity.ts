@@ -39,6 +39,7 @@ const acceptInvitationSchema = z.object({
 
 const updateRoleSchema = z.object({
   role: roleSchema,
+  expectedRole: roleSchema.optional(),
 });
 
 const createApiTokenSchema = z.object({
@@ -179,7 +180,8 @@ export function createIdentityRoutes(
         String(req.params.workspaceId),
         String(req.params.userId),
         body.role,
-        actorFromRequest(req as AuthenticatedRequest)
+        actorFromRequest(req as AuthenticatedRequest),
+        body.expectedRole
       );
       res.json(membership);
     })
@@ -192,7 +194,8 @@ export function createIdentityRoutes(
       const membership = await serviceForRequest().removeMember(
         String(req.params.workspaceId),
         String(req.params.userId),
-        actorFromRequest(req as AuthenticatedRequest)
+        actorFromRequest(req as AuthenticatedRequest),
+        roleSchema.optional().parse(req.query.expectedRole)
       );
       res.json(membership);
     })
