@@ -178,6 +178,30 @@ describe('Tasks Routes (actual module)', () => {
     }
   );
 
+  it('never treats a selected agent as the assigned human reviewer', async () => {
+    const api = express();
+    api.use(express.json(), (req, _res, next) => {
+      Object.assign(req, {
+        auth: { role: 'agent', userId: 'sam', actorType: 'agent', workspaceId: 'local' },
+      });
+      next();
+    });
+    api.use('/api/tasks', taskRoutes);
+    api.use(errorHandler);
+    mockTaskService.getTask.mockResolvedValue({
+      id: 't1',
+      agent: 'sam',
+      revision: 1,
+      assignment: { workspaceId: 'local', reviewerId: 'sam' },
+    });
+    await request(api)
+      .patch('/api/tasks/t1')
+      .set('x-resource-revision', '1')
+      .send({ review: { decision: 'approved' } })
+      .expect(403);
+    expect(mockTaskService.updateTask).not.toHaveBeenCalled();
+  });
+
   describe('GET /api/tasks', () => {
     it.each(['status', 'priority', 'type', 'agent', 'fields'])(
       'rejects repeated %s before reading task data',

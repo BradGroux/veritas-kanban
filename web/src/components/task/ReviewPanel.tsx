@@ -1,3 +1,4 @@
+import { useIdentity } from '@/hooks/useIdentity';
 import { useEffect, useRef, useState } from 'react';
 import { UiModal as Modal, OverlayFooter } from '@/components/ui/UiOverlay';
 import { UiAction } from '@/components/ui/UiVocabulary';
@@ -18,6 +19,7 @@ import type { Task, ReviewDecision, ReviewState } from '@veritas-kanban/shared';
 import { DecisionReviewSessionsSection } from './DecisionReviewSessionsSection';
 
 interface ReviewPanelProps {
+  readOnly?: boolean;
   task: Task;
   onReview: (review: ReviewState) => void;
   onMergeComplete?: () => void;
@@ -44,7 +46,23 @@ const decisionStyles: Record<
   },
 };
 
-export function ReviewPanel({ task, onReview, onMergeComplete }: ReviewPanelProps) {
+export function ReviewPanel({
+  task,
+  onReview,
+  onMergeComplete,
+  readOnly = false,
+}: ReviewPanelProps) {
+  const { authContext, activeWorkspace } = useIdentity();
+  const assigned = task.assignment?.reviewerId;
+  const canDecide =
+    !readOnly &&
+    (!assigned ||
+      (authContext?.userId === assigned &&
+        activeWorkspace?.createdAt === task.assignment?.workspaceCreatedAt &&
+        activeWorkspace?.id === task.assignment?.workspaceId &&
+        (authContext.actorType === 'user' ||
+          authContext.authMethod === 'localhost-bypass' ||
+          authContext.authMethod === 'disabled')));
   const [showSummary, setShowSummary] = useState(false);
   const [summary, setSummary] = useState('');
   const [pendingDecision, setPendingDecision] = useState<ReviewDecision | null>(null);
@@ -137,9 +155,11 @@ export function ReviewPanel({ task, onReview, onMergeComplete }: ReviewPanelProp
                 </Text>
               )}
             </Stack>
-            <Button variant="subtle" size="xs" onClick={() => onReview({})}>
-              Clear
-            </Button>
+            {canDecide && (
+              <Button variant="subtle" size="xs" onClick={() => onReview({})}>
+                Clear
+              </Button>
+            )}
           </Group>
         </Paper>
       )}
@@ -153,7 +173,7 @@ export function ReviewPanel({ task, onReview, onMergeComplete }: ReviewPanelProp
       )}
 
       {/* Merge button when approved */}
-      {isApproved && hasWorktree && (
+      {!readOnly && isApproved && hasWorktree && (
         <Button
           fullWidth
           color="green"
@@ -182,7 +202,7 @@ export function ReviewPanel({ task, onReview, onMergeComplete }: ReviewPanelProp
       )}
 
       {/* Summary input for changes-requested/rejected */}
-      {hasWorktree && showSummary && pendingDecision && (
+      {canDecide && hasWorktree && showSummary && pendingDecision && (
         <Paper className="bg-muted/50 p-3" radius="md" withBorder>
           <Stack gap="xs">
             <Textarea
@@ -218,7 +238,7 @@ export function ReviewPanel({ task, onReview, onMergeComplete }: ReviewPanelProp
       )}
 
       {/* Action buttons */}
-      {hasWorktree && !currentReview?.decision && !showSummary && (
+      {canDecide && hasWorktree && !currentReview?.decision && !showSummary && (
         <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="xs">
           <Button
             onClick={() => handleDecision('approved')}

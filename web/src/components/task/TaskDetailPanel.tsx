@@ -326,7 +326,12 @@ export function TaskDetailPanel({
               <Text size="sm">{typeLabel} Task</Text>
             </Group>
             <Group gap="xs" wrap="wrap">
-              {readOnly && <UiPill leftSection={<Archive className="h-3 w-3" />}>Archived</UiPill>}
+              {readOnly &&
+                (onRestore ? (
+                  <UiPill leftSection={<Archive className="h-3 w-3" />}>Archived</UiPill>
+                ) : (
+                  <UiPill>Read-only</UiPill>
+                ))}
               {!readOnly && isDirty && (
                 <Text size="xs" c="yellow.5">
                   {isSaving ? 'Saving...' : 'Unsaved changes'}

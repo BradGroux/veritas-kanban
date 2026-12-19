@@ -319,9 +319,11 @@ export const TaskCard = memo(function TaskCard({
   const isAttemptFailed = attempt?.status === 'failed';
   const dependencyBlocked = isBlocked && task.status !== 'done' && task.status !== 'cancelled';
   const isBlockedState = dependencyBlocked || task.status === 'blocked';
-  const isAwaitingReview =
-    task.status.toLowerCase().includes('review') ||
-    (summary?.awaitingReview ?? ((task.reviewComments?.length ?? 0) > 0 && !task.review?.decision));
+  const isAwaitingReview = summary?.reviewLabel
+    ? summary.reviewLabel === 'Needs my review'
+    : task.status.toLowerCase().includes('review') ||
+      (summary?.awaitingReview ??
+        ((task.reviewComments?.length ?? 0) > 0 && !task.review?.decision));
 
   // Memoize type info
   const { typeLabel, TypeIconComponent, typeColorToken } = useMemo(() => {
@@ -421,7 +423,7 @@ export const TaskCard = memo(function TaskCard({
         onMouseLeave={() => setTooltipDismissed(false)}
         role="article"
         tabIndex={0}
-        aria-label={`${isSelected ? 'Selected. ' : ''}Task: ${task.title}, Type: ${typeLabel}, Priority: ${task.priority}${nextLine ? ', ' + nextLine : ''}${readinessAria}${isBlockedState ? ', Blocked' : ''}${isAgentRunning ? ', Agent running' : ''}${isAttemptFailed ? ', Latest attempt failed' : ''}${isAwaitingReview ? ', Awaiting review' : ''}${isVerified ? ', Verified' : ''}`}
+        aria-label={`${isSelected ? 'Selected. ' : ''}Task: ${task.title}, Type: ${typeLabel}, Priority: ${task.priority}${nextLine ? ', ' + nextLine : ''}${readinessAria}${isBlockedState ? ', Blocked' : ''}${isAgentRunning ? ', Agent running' : ''}${isAttemptFailed ? ', Latest attempt failed' : ''}${summary?.reviewLabel ? ', ' + summary.reviewLabel : isAwaitingReview ? ', Awaiting review' : ''}${isVerified ? ', Verified' : ''}`}
         data-type-color-token={typeColorToken}
         data-selected={isSelected ? 'true' : undefined}
         data-dragging={isDragging || isCurrentlyDragging ? 'true' : undefined}
@@ -496,6 +498,15 @@ export const TaskCard = memo(function TaskCard({
               {summary.assigneeName}
             </span>
           )}
+          {summary?.reviewLabel && (
+            <span className="break-words text-xs font-medium">{summary.reviewLabel}</span>
+          )}
+          {summary?.watching && <span className="text-xs text-muted-foreground">Watching</span>}
+          {task.assignment && task.agent && task.agent !== 'auto' && !isAgentRunning && (
+            <span className="text-xs text-muted-foreground">
+              Agent · {agentNames[task.agent] || task.agent}
+            </span>
+          )}
           {task.dueDate && <TaskDueDate date={task.dueDate} status={task.status} />}
           {/* Agent running indicator */}
           {summary?.execution && <ExecutionLabel execution={summary.execution} />}
@@ -526,7 +537,7 @@ export const TaskCard = memo(function TaskCard({
               Failed
             </span>
           )}
-          {isAwaitingReview && (
+          {isAwaitingReview && !summary?.reviewLabel && (
             <span className="vk-signal-chip vk-signal-chip--review">
               <Eye className="h-3 w-3" aria-hidden="true" />
               Awaiting review

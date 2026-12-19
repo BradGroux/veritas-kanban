@@ -231,7 +231,16 @@ describe('TaskService SQLite mode', () => {
     const member = await invite('member');
     const reviewer = await invite('reviewer');
     const viewer = await invite('read-only');
-    const agent = await invite('agent');
+    // Legacy agents can exist in imported membership records but cannot be invited as people.
+    const legacy = await identities.createInvitation(
+      { workspaceId: workspace.id, role: 'member' },
+      actor
+    );
+    const agent = (await identities.acceptInvitation({ token: legacy.token })).user.id;
+    fixture.database
+      .getConnection()
+      .prepare("UPDATE workspace_memberships SET role='agent' WHERE user_id=?")
+      .run(agent);
     const scope = { workspaceId: workspace.id, workspaceCreatedAt: workspace.createdAt };
     const assignment = {
       ...scope,

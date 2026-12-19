@@ -243,8 +243,9 @@ const TAB_RENDERERS: Record<TaskDetailTabId, (context: TaskDetailRenderContext) 
       />
     );
   },
-  review: ({ task, updateField, onClose }) => (
+  review: ({ task, updateField, onClose, readOnly }) => (
     <ReviewPanel
+      readOnly={readOnly}
       task={task}
       onReview={(review: ReviewState) => {
         updateField('review', Object.keys(review).length > 0 ? review : undefined);

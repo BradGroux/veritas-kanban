@@ -1220,7 +1220,23 @@ export class TaskService {
           restInput.assignment === null
             ? undefined
             : validateAssignment(restInput.assignment, this.assignmentDirectory());
+        if (restInput.assignment?.reviewerId !== freshTask.assignment?.reviewerId) {
+          // A previous decision cannot follow a new reviewer.
+          restInput.review = undefined;
+        }
       } else delete restInput.assignment;
+      if (restInput.review && freshTask.assignment?.reviewerId) {
+        const person = this.assignmentDirectory().resolveActiveMembership(
+          freshTask.assignment.workspaceId,
+          freshTask.assignment.reviewerId
+        );
+        if (
+          !person ||
+          person.workspace.createdAt !== freshTask.assignment.workspaceCreatedAt ||
+          !['owner', 'admin', 'member', 'reviewer'].includes(person.membership.role)
+        )
+          throw new ValidationError('Choose an active reviewer before reviewing.');
+      }
 
       updatedTask = {
         ...freshTask,
