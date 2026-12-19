@@ -32,6 +32,17 @@ describe('TaskService', () => {
     });
   });
 
+  it('reports file task history availability without inventing prior edits', async () => {
+    const task = await service.createTask({ title: 'File task' });
+    await service.updateTask(task.id, { title: 'New', expectedRevision: 1 });
+    expect(await service.taskHistory(task.id, true)).toEqual({
+      storage: 'file',
+      currentRevision: 2,
+      entries: [],
+      nextBefore: null,
+    });
+  });
+
   it('retains local calendar dates across unrelated edits and clears only on request', async () => {
     const task = await service.createTask({ title: 'Prepare handoff', dueDate: '2028-02-29' });
     expect((await service.getTask(task.id))?.dueDate).toBe('2028-02-29');

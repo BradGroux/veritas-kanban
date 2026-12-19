@@ -90,6 +90,34 @@ describe('TaskService SQLite mode', () => {
     await expect(fs.readdir(tasksDir)).rejects.toMatchObject({ code: 'ENOENT' });
   });
 
+  it('pages task history independently of new edits and redacts old text and identities', async () => {
+    const task = await service.createTask({ title: 'Private draft', createdBy: 'user:private' });
+    const other = await service.createTask({ title: 'Other task' });
+    for (let i = 1; i <= 25; i++)
+      await service.updateTask(task.id, {
+        title: 'Draft ' + i,
+        expectedRevision: i,
+        updatedBy: 'user:private',
+      });
+    const first = await service.taskHistory(task.id, true);
+    expect(first?.entries).toHaveLength(25);
+    expect(first?.nextBefore).toBe(2);
+    expect(first?.entries[0].fields).toContainEqual({
+      field: 'title',
+      before: 'Draft 24',
+      after: 'Draft 25',
+    });
+    await service.updateTask(task.id, { title: 'New' });
+    const last = await service.taskHistory(task.id, true, first?.nextBefore ?? undefined);
+    expect(last?.entries.map((entry) => entry.revision)).toEqual([1]);
+    expect(last?.nextBefore).toBeNull();
+    const limited = await service.taskHistory(task.id, false, 3);
+    expect(JSON.stringify(limited)).not.toMatch(/private|draft|Other task/i);
+    expect(limited?.entries[0].fields).toContainEqual({ field: 'title', redacted: true });
+    await service.archiveTask(other.id);
+    expect(await service.taskHistory(other.id, true)).toBeNull();
+  });
+
   it('commits one revision for competing writes and rejects replay after a lost response', async () => {
     const task = await service.createTask({ title: 'Original' });
     const edit = { title: 'Revised', expectedRevision: 1, updatedBy: 'user:alex' };

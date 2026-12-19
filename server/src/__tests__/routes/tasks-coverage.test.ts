@@ -20,6 +20,7 @@ const {
     listTasks: vi.fn(),
     listTaskPage: vi.fn(),
     getTask: vi.fn(),
+    taskHistory: vi.fn(),
     createTask: vi.fn(),
     updateTask: vi.fn(),
     deleteTask: vi.fn(),
@@ -140,6 +141,42 @@ describe('Tasks Routes (actual module)', () => {
     app.use('/api/tasks', taskRoutes);
     app.use(errorHandler);
   });
+
+  it.each([
+    ['user', 'admin', 'local', true],
+    ['agent', 'agent', 'local', false],
+    ['service', 'admin', 'local', false],
+    ['user', 'read-only', 'local', false],
+    ['user', 'admin', 'other', false],
+  ] as const)(
+    'scopes task history for %s %s in %s',
+    async (actorType, role, workspaceId, showValues) => {
+      const api = express();
+      api.use((req, _res, next) => {
+        (req as import('../../middleware/auth.js').AuthenticatedRequest).auth = {
+          actorType,
+          role,
+          isLocalhost: false,
+          workspaceId,
+        };
+        next();
+      });
+      api.use('/api/tasks', taskRoutes);
+      api.use(errorHandler);
+      mockTaskService.taskHistory.mockResolvedValue({ entries: [] });
+      const result = await request(api).get('/api/tasks/t1/history?before=7');
+      expect(result.headers['cache-control']).toContain('no-store');
+      if (workspaceId !== 'local') {
+        expect(result.status).toBe(404);
+        expect(mockTaskService.taskHistory).not.toHaveBeenCalled();
+        return;
+      }
+      expect(result.status).toBe(200);
+      expect(mockTaskService.taskHistory).toHaveBeenCalledWith('t1', showValues, 7);
+      expect((await request(api).get('/api/tasks/t1/history?before=7x')).status).toBe(400);
+      expect(mockTaskService.taskHistory).toHaveBeenCalledOnce();
+    }
+  );
 
   describe('GET /api/tasks', () => {
     it.each(['status', 'priority', 'type', 'agent', 'fields'])(
