@@ -45,7 +45,10 @@ for (const width of [320, 430]) {
         await page.goto('/');
         await page.addStyleTag({ content: `:root { font-size: ${textSize}px !important; }` });
         await page.getByRole('button', { name: 'More views', exact: true }).click();
-        await page.getByRole('menuitem', { name: 'Activity', exact: true }).click();
+        await page
+          .getByRole('navigation', { name: 'Workspace navigation' })
+          .getByRole('button', { name: 'Activity', exact: true })
+          .click();
         await expect(page.getByRole('heading', { name: 'Activity', exact: true })).toBeVisible();
         await expect(
           page.getByRole('button', { name: /Populated Activity task 0$/ })

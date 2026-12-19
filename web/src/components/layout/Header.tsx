@@ -13,7 +13,6 @@ import {
   Group,
   Kbd,
   Menu,
-  Text,
 } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
 import {
@@ -39,14 +38,17 @@ import {
   PanelLeftClose,
   PanelRight,
   PanelRightClose,
+  RefreshCw,
   Scale,
   ShieldAlert,
   type LucideIcon,
 } from 'lucide-react';
 // ActivitySidebar removed — merged into ActivityFeed (GH-66)
 // ArchiveSidebar removed — replaced with full-page ArchivePage
+import { PhoneNavigation } from './PhoneNavigation';
 import { UserMenu } from './UserMenu';
 import { WorkspaceSwitcher } from './WorkspaceSwitcher';
+import { VERITAS_BRAND_NAME, VeritasBrand } from './VeritasBrand';
 import { WebSocketIndicator } from '@/components/shared/WebSocketIndicator';
 import { lazy, Suspense, useState, useCallback, useEffect, type MouseEvent } from 'react';
 import { useKeyboard } from '@/hooks/useKeyboard';
@@ -124,20 +126,6 @@ const PRIMARY_NAVIGATION_VIEWS = NAVIGATION_VIEWS.filter((item) =>
 
 type NavigationItem = (typeof NAVIGATION_VIEWS)[number];
 
-function VeritasMark({ className }: { className?: string }) {
-  return (
-    <span
-      className={cn(
-        'relative grid h-8 w-8 shrink-0 place-items-center overflow-hidden rounded-lg border border-white/10 bg-card shadow-sm',
-        className
-      )}
-      aria-hidden="true"
-    >
-      <img src="/icons/pwa-icon-192.png" alt="" className="h-full w-full object-cover" />
-    </span>
-  );
-}
-
 export function Header({
   onOpenDiagnostics,
   onOpenCommandCenter,
@@ -153,7 +141,12 @@ export function Header({
   const [chatOpen, setChatOpen] = useState(false);
   const [squadChatOpen, setSquadChatOpen] = useState(false);
   const [loadedPanels, setLoadedPanels] = useState<Set<LazyPanel>>(() => new Set());
-  const isCompactHeader = useMediaQuery('(max-width: 639px)', false);
+  const isCompactHeader = useMediaQuery('(max-width: 767px)', undefined, {
+    getInitialValueInEffect: false,
+  });
+  const compactLabels = useMediaQuery('(max-width: 1199px)', undefined, {
+    getInitialValueInEffect: false,
+  });
   const { setOpenCreateDialog, setOpenChatPanel } = useKeyboard();
   const { view, setView, navigateToTask } = useView();
   const { data: backlogCount = 0 } = useBacklogCount();
@@ -514,17 +507,18 @@ export function Header({
             <Box
               component="button"
               type="button"
-              className="desktop-no-drag flex shrink-0 items-center gap-2 transition-opacity hover:opacity-80"
+              className={cn(
+                'desktop-no-drag flex shrink-0 items-center justify-center rounded-md transition-colors',
+                isDesktopClient ? 'size-8 hover:bg-muted' : 'hover:opacity-80'
+              )}
               onClick={() => window.location.reload()}
-              aria-label="Refresh page"
+              aria-label={isDesktopClient ? 'Refresh page' : `${VERITAS_BRAND_NAME}, refresh page`}
               title="Refresh page"
             >
-              <VeritasMark />
-              {!isDesktopClient && (
-                <Text component="h1" size="sm" fw={700} lh={1.1} m={0} className="hidden sm:block">
-                  <span className="block">Veritas</span>
-                  <span className="block text-xs font-medium text-muted-foreground">Kanban</span>
-                </Text>
+              {isDesktopClient ? (
+                <RefreshCw className="size-4 text-muted-foreground" aria-hidden="true" />
+              ) : (
+                <VeritasBrand decorative wordmarkClassName="hidden lg:grid" />
               )}
             </Box>
             {!isCompactHeader && (
@@ -592,7 +586,7 @@ export function Header({
                 )}
               </Group>
             )}
-            {isCompactHeader ? (
+            {compactLabels ? (
               <ActionIcon
                 variant="filled"
                 color="veritas"
@@ -627,23 +621,33 @@ export function Header({
                 </Group>
               </div>
             )}
-            <Menu position="bottom-end" shadow="md" withinPortal>
-              <Menu.Target>
-                <ActionIcon
-                  variant="subtle"
-                  color="gray"
-                  size={32}
-                  aria-label="More views"
-                  title="More views"
-                >
-                  <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
-                </ActionIcon>
-              </Menu.Target>
-              <Menu.Dropdown>
-                <Menu.Label>Views</Menu.Label>
-                {NAVIGATION_VIEWS.map(renderNavigationMenuItem)}
-              </Menu.Dropdown>
-            </Menu>
+            {isCompactHeader ? (
+              <PhoneNavigation
+                icons={VIEW_ICONS}
+                backlogCount={backlogCount}
+                openBoardChat={openChatPanel}
+                openSquadChat={openSquadChatPanel}
+                openSettings={canOpenSettings ? () => openSettingsDialog() : undefined}
+              />
+            ) : (
+              <Menu position="bottom-end" shadow="md" withinPortal>
+                <Menu.Target>
+                  <ActionIcon
+                    variant="subtle"
+                    color="gray"
+                    size={32}
+                    aria-label="More views"
+                    title="More views"
+                  >
+                    <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
+                  </ActionIcon>
+                </Menu.Target>
+                <Menu.Dropdown>
+                  <Menu.Label>Views</Menu.Label>
+                  {NAVIGATION_VIEWS.map(renderNavigationMenuItem)}
+                </Menu.Dropdown>
+              </Menu>
+            )}
             <ActionIcon
               variant="subtle"
               color="gray"
@@ -717,7 +721,7 @@ export function Header({
               </ActionIcon>
             )}
             <UserMenu
-              compact={isCompactHeader}
+              compact={compactLabels}
               onOpenSecuritySettings={openSecuritySettings}
               onOpenIdentitySettings={openIdentitySettings}
             />

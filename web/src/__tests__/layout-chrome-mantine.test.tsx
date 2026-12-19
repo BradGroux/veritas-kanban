@@ -140,7 +140,9 @@ function renderHeaderChrome() {
   );
 }
 
-function renderDesktopHeaderChrome(options: { withBottomPanel?: boolean } = {}) {
+function renderDesktopHeaderChrome(
+  options: { withBottomPanel?: boolean; withLeftSidebar?: boolean } = {}
+) {
   Object.defineProperty(window, 'veritasDesktop', {
     configurable: true,
     value: {
@@ -154,6 +156,7 @@ function renderDesktopHeaderChrome(options: { withBottomPanel?: boolean } = {}) 
       <ViewProvider>
         <DesktopShellProvider>
           <Header />
+          {options.withLeftSidebar && <DesktopLeftSidebar />}
           {options.withBottomPanel && <DesktopBottomPanel />}
         </DesktopShellProvider>
       </ViewProvider>
@@ -196,6 +199,9 @@ describe('layout chrome Mantine migration', () => {
 
     expect(screen.getByRole('banner')).toBeDefined();
     expect(screen.getByRole('toolbar', { name: 'Board actions' })).toBeDefined();
+    expect(
+      screen.getByRole('button', { name: 'VERITAS from Digital Meld, refresh page' }).textContent
+    ).toContain('From Digital Meld');
     expect(screen.getByRole('button', { name: 'New Task' })).toBeDefined();
     expect(screen.getByRole('combobox', { name: 'Workspace' })).toBeDefined();
     expect(screen.getByRole('button', { name: 'Search' })).toBeDefined();
@@ -409,7 +415,7 @@ describe('layout chrome Mantine migration', () => {
   });
 
   it('renders route-valid desktop shell controls and distinct chat actions', () => {
-    const { container } = renderDesktopHeaderChrome();
+    const { container } = renderDesktopHeaderChrome({ withLeftSidebar: true });
 
     const leftRail = screen.getByRole('button', { name: 'Collapse left sidebar' });
     const rightRail = screen.getByRole('button', { name: 'Expand right sidebar' });
@@ -427,11 +433,86 @@ describe('layout chrome Mantine migration', () => {
     expect(screen.getByRole('group', { name: 'Desktop layout controls' })).toBeDefined();
     expect(screen.getByRole('group', { name: 'Chat controls' })).toBeDefined();
 
-    const brandIcon = screen
-      .getByRole('button', { name: 'Refresh page' })
-      .querySelector('img[src="/icons/pwa-icon-192.png"]');
-    expect(brandIcon).toBeDefined();
+    const brand = screen.getByRole('img', { name: 'VERITAS from Digital Meld' });
+    expect(brand.querySelector('img[src="/icons/pwa-icon-192.png"]')).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'Refresh page' })).toBeDefined();
     expect(document.querySelector('header h1')).toBeNull();
+  });
+
+  it('preserves the sidebar mark, accessible shortcuts and active page through collapse', async () => {
+    const user = userEvent.setup();
+    window.history.replaceState({}, '', '/drift');
+    renderDesktopHeaderChrome({ withLeftSidebar: true });
+    const sidebar = within(screen.getByRole('complementary', { name: 'Desktop navigation' }));
+    const brand = sidebar.getByRole('img', { name: 'VERITAS from Digital Meld' });
+
+    expect(brand.textContent).toContain('VERITAS');
+    expect(brand.textContent).toContain('From Digital Meld');
+
+    await user.click(screen.getByRole('button', { name: 'Collapse left sidebar' }));
+
+    expect(brand.textContent).toBe('');
+    expect(brand.querySelector('img[src="/icons/pwa-icon-192.png"]')).not.toBeNull();
+    const activeView = sidebar.getByRole('button', { name: 'Drift Monitor' });
+    expect(activeView.getAttribute('aria-current')).toBe('page');
+    expect(activeView.textContent).toBe('');
+    act(() => activeView.focus());
+    expect(await screen.findByRole('tooltip', { name: 'Drift Monitor' })).toBeDefined();
+
+    await user.click(screen.getByRole('button', { name: 'Expand left sidebar' }));
+
+    expect(brand.textContent).toContain('From Digital Meld');
+    expect(
+      sidebar.getByRole('button', { name: 'Drift Monitor' }).getAttribute('aria-current')
+    ).toBe('page');
+  });
+
+  it('opens Quick find and Settings from their collapsed sidebar shortcuts', async () => {
+    const user = userEvent.setup();
+    window.localStorage.setItem('veritas.desktop.leftRailOpen', 'false');
+    const openSearch = vi.fn();
+    const openSettings = vi.fn();
+    window.addEventListener('veritas:open-search', openSearch);
+    window.addEventListener('veritas:open-settings', openSettings);
+
+    try {
+      Object.defineProperty(window, 'veritasDesktop', {
+        configurable: true,
+        value: {},
+      });
+      renderWithProviders(
+        <ViewProvider>
+          <DesktopShellProvider>
+            <DesktopLeftSidebar />
+          </DesktopShellProvider>
+        </ViewProvider>
+      );
+      const sidebar = within(screen.getByRole('complementary', { name: 'Desktop navigation' }));
+      const quickFind = sidebar.getByRole('button', { name: 'Quick find' });
+      const settings = sidebar.getByRole('button', { name: 'Settings' });
+
+      expect(quickFind.textContent).toBe('');
+      expect(settings.textContent).toBe('');
+      await user.click(quickFind);
+      await user.click(settings);
+      expect(openSearch).toHaveBeenCalledOnce();
+      expect(openSettings).toHaveBeenCalledOnce();
+    } finally {
+      window.removeEventListener('veritas:open-search', openSearch);
+      window.removeEventListener('veritas:open-settings', openSettings);
+    }
+  });
+
+  it('keeps Settings out of the sidebar when the current identity lacks access', () => {
+    mocks.identity.hasPermission.mockImplementation(() => false);
+    try {
+      renderDesktopHeaderChrome({ withLeftSidebar: true });
+      const sidebar = within(screen.getByRole('complementary', { name: 'Desktop navigation' }));
+      expect(sidebar.queryByRole('button', { name: 'Settings' })).toBeNull();
+      expect(sidebar.getByRole('button', { name: 'Quick find' })).toBeDefined();
+    } finally {
+      mocks.identity.hasPermission.mockImplementation(() => true);
+    }
   });
 
   it('does not render the board right-rail action on routes without that rail', () => {

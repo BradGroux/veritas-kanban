@@ -46,7 +46,7 @@ function getMantineStyleNonce() {
 
 function VeritasColorSchemeSync() {
   const computedColorScheme = useComputedColorScheme('dark', {
-    getInitialValueInEffect: true,
+    getInitialValueInEffect: false,
   });
 
   useEffect(() => {

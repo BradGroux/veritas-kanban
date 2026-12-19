@@ -11,7 +11,7 @@ type Theme = VeritasThemePreference;
 export function useTheme() {
   const { colorScheme, setColorScheme } = useMantineColorScheme();
   const computedColorScheme = useComputedColorScheme('dark', {
-    getInitialValueInEffect: true,
+    getInitialValueInEffect: false,
   });
   const theme = normalizeVeritasColorScheme(computedColorScheme);
 
