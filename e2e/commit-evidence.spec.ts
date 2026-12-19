@@ -41,6 +41,18 @@ test('inspects and copies a linked commit without opening the external site', as
     await expect(panel.getByLabel('Commit ID', { exact: true })).toBeVisible();
     await panel.getByRole('button', { name: 'Copy full ID' }).click();
     await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(id);
+    const changed = page.waitForResponse((response) => response.url().endsWith('/commits'));
+    await panel.getByLabel('Commit ID', { exact: true }).fill('deadbeef');
+    await panel.getByRole('button', { name: 'Link commit' }).click();
+    const response = await changed;
+    expect(response.request().headers()['content-type']).toContain('application/json');
+    expect(response.request().postDataJSON()).toEqual({
+      action: 'link',
+      id: 'deadbeef',
+      repo: 'sample',
+    });
+    expect(response.status()).toBe(400);
+    expect(await response.text()).toContain('Check the repository in Settings');
   } finally {
     await cleanupRoutes(page);
     await deleteTask(page, String(task.id));
