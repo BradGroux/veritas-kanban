@@ -90,7 +90,7 @@ export function canReceiveWebSocketEvent(
   if (!hasChatSessionSubscription(client, options.chatSessionId)) return false;
 
   const eventWorkspaceId = options.workspaceId ?? DEFAULT_WORKSPACE_ID;
-  if (auth.role !== 'admin' && auth.workspaceId !== eventWorkspaceId) {
+  if ((auth.workspaceRole || auth.role !== 'admin') && auth.workspaceId !== eventWorkspaceId) {
     return false;
   }
 

@@ -29,6 +29,7 @@ function createService() {
     role: 'owner',
     displayName: owner.user.displayName,
     permissions: ['*'],
+    installationOwner: true,
   } satisfies IdentityActor;
 
   return {
@@ -287,6 +288,37 @@ describe('DeviceSessionService', () => {
       fixture.cleanup();
     }
   });
+
+  it.each(['owner', 'admin', 'agent'] as const)(
+    'does not delegate local controls or unheld capabilities to %s',
+    async (role) => {
+      const { fixture, service, ownerActor } = createService();
+      try {
+        const actor: IdentityActor = {
+          ...ownerActor,
+          role,
+          installationOwner: false,
+          permissions: ['workspace:read', 'task:read'],
+        };
+        for (const clientMode of ['desktop-local', 'cli', 'desktop-remote', 'mobile-pwa']) {
+          await expect(
+            service.createPairingCode(
+              {
+                workspaceId: 'local',
+                deviceName: 'limited',
+                clientMode,
+                capabilities: clientMode === 'mobile-pwa' ? ['task:write'] : ['task:read'],
+                scopes: clientMode === 'desktop-remote' ? ['agent:write'] : ['task:read'],
+              },
+              actor
+            )
+          ).rejects.toBeInstanceOf(ForbiddenError);
+        }
+      } finally {
+        fixture.cleanup();
+      }
+    }
+  );
 
   it('rejects revoked device secrets and clamps permissions after workspace role downgrade', async () => {
     const { fixture, service, ownerActor } = createService();

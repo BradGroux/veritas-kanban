@@ -66,22 +66,16 @@ function createApp(
 }
 
 describe('identity routes', () => {
-  it('restores installation-owner membership only from its verified password context', async () => {
+  it('never restores removed membership through profile or credential reads', async () => {
     const { app, fixture } = createApp('admin', undefined, true);
     try {
       const repository = new SqliteIdentityRepository(fixture.database);
       repository.removeMembership('local', 'local-user');
       const result = await request(app).get('/identity/profile').expect(200);
-      expect(result.body.workspaces[0].membership).toMatchObject({
-        role: 'owner',
-        status: 'active',
-      });
-      repository.removeMembership('local', 'local-user');
-      await request(app).get('/identity/workspaces/local/api-tokens').expect(200);
-      expect(repository.getMembership('local', 'local-user')?.role).toBe('owner');
-      repository.removeMembership('local', 'local-user');
-      await request(app).get('/identity/workspaces/local/device-sessions').expect(200);
-      expect(repository.getMembership('local', 'local-user')?.role).toBe('owner');
+      expect(result.body.workspaces).toEqual([]);
+      await request(app).get('/identity/workspaces/local/api-tokens').expect(403);
+      await request(app).get('/identity/workspaces/local/device-sessions').expect(403);
+      expect(repository.getMembership('local', 'local-user')?.status).toBe('removed');
     } finally {
       fixture.cleanup();
     }
@@ -186,7 +180,7 @@ describe('identity routes', () => {
   });
 
   it('creates pairing codes and revokes device sessions without exposing hashes', async () => {
-    const { app, fixture, deviceSessionService } = createApp();
+    const { app, fixture, deviceSessionService } = createApp('admin', undefined, true);
 
     try {
       const created = await request(app)

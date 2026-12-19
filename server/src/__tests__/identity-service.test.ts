@@ -28,6 +28,46 @@ function createService() {
 }
 
 describe('IdentityService', () => {
+  it('keeps missing identities and foreign workspace IDs out of the local profile', () => {
+    const { fixture, service, ownerActor } = createService();
+    try {
+      expect(() => service.getProfile({ ...ownerActor, userId: 'missing' })).toThrow(
+        'User not found'
+      );
+      expect(service.resolveActiveMembership(ownerActor.userId, 'other')).toBeNull();
+      expect(() => service.switchWorkspace('other', ownerActor)).toThrow('No active membership');
+      expect(service.resolveActiveMembership(ownerActor.userId, 'local')?.membership.role).toBe(
+        'owner'
+      );
+      expect(service.resolveFederatedSession(ownerActor.userId, 'local')).toBeNull();
+    } finally {
+      fixture.cleanup();
+    }
+  });
+  it('never repurposes an existing account or consumes the invitation on a mismatch', async () => {
+    const { fixture, service, repository, ownerActor } = createService();
+    try {
+      const invite = await service.createInvitation(
+        { workspaceId: 'local', email: 'new@example.com', role: 'member' },
+        ownerActor
+      );
+      await expect(
+        service.acceptInvitation({ token: invite.token, email: 'other@example.com' })
+      ).rejects.toThrow('matching recipient');
+      const accepted = await service.acceptInvitation({ token: invite.token });
+      await service.removeMember('local', accepted.user.id, ownerActor);
+      const repeat = await service.createInvitation(
+        { workspaceId: 'local', email: 'NEW@example.com', role: 'admin' },
+        ownerActor
+      );
+      await expect(service.acceptInvitation({ token: repeat.token })).rejects.toThrow(
+        'matching recipient'
+      );
+      expect(repository.getMembership('local', accepted.user.id)?.status).toBe('removed');
+    } finally {
+      fixture.cleanup();
+    }
+  });
   it('links a verified external identity to an existing user without changing membership roles', async () => {
     const { fixture, service, repository, ownerActor } = createService();
 

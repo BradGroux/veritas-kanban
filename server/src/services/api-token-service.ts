@@ -246,7 +246,7 @@ export class ApiTokenService {
   }
 
   private assertCanManageTokens(workspaceId: string, actor: IdentityActor): WorkspaceMembership {
-    this.identityRepository.ensureLocalOwner({ restoreOwner: actor.installationOwner === true });
+    if (workspaceId !== 'local') throw new ForbiddenError('Unsupported workspace');
     const membership = this.identityRepository.getMembership(workspaceId, actor.userId);
     if (!membership || membership.status !== 'active' || membership.disabledAt) {
       throw new ForbiddenError('No active membership for workspace');
@@ -271,7 +271,7 @@ export class ApiTokenService {
     }
 
     const actorPermissions = actor.permissions ?? [];
-    const actorHasAll = actorPermissions.includes('*') || actor.role === 'owner';
+    const actorHasAll = actorPermissions.includes('*');
     if (!actorHasAll) {
       const denied = uniqueScopes.filter((scope) => !actorPermissions.includes(scope));
       if (denied.length > 0) {

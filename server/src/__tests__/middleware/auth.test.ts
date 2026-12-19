@@ -325,6 +325,7 @@ describe('Auth Middleware', () => {
           role: 'owner',
           displayName: owner.user.displayName,
           permissions: ['*'],
+          installationOwner: true,
         }
       );
       const paired = await service.exchangePairingCode({
@@ -767,7 +768,7 @@ describe('Auth Middleware', () => {
       );
     });
 
-    it('should honor method and path permission overrides', () => {
+    it('should require explicit execution authority for a workflow override', () => {
       const middleware = authorizePermissionByMethod({
         read: 'workflow:read',
         write: 'workflow:write',
@@ -780,6 +781,9 @@ describe('Auth Middleware', () => {
       const res = mockResponse();
       const next = mockNext();
 
+      middleware(req, res, next);
+      expect(next).not.toHaveBeenCalled();
+      req.auth.permissions = ['workflow:execute'];
       middleware(req, res, next);
       expect(next).toHaveBeenCalled();
     });
@@ -1049,6 +1053,7 @@ describe('Auth Middleware', () => {
           role: 'owner',
           displayName: owner.user.displayName,
           permissions: ['*'],
+          installationOwner: true,
         }
       );
       const paired = await service.exchangePairingCode({
