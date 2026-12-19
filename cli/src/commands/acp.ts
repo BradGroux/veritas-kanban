@@ -8,6 +8,8 @@ import type {
   AcpJsonRpcId,
   AcpJsonRpcMessage,
   AcpPromptResponse,
+  AdmissionQueueGetResponse,
+  AgentLaunchStatus,
   ClientAuthContext,
   RunApprovalRequest,
   RunEventEnvelope,
@@ -44,6 +46,13 @@ export interface AcpServerViewOptions {
   now?: () => number;
 }
 
+interface QueuedTurn {
+  id: string;
+  attemptId: string;
+  cancelled: boolean;
+  cancelling?: Promise<void>;
+}
+
 interface ViewSession {
   sessionId: string;
   taskId: string;
@@ -51,6 +60,9 @@ interface ViewSession {
   attemptId?: string;
   cursor: number;
   busy: boolean;
+  queue?: QueuedTurn;
+  submitting?: boolean;
+  cancelRequested?: boolean;
 }
 
 interface MethodOutcome {
@@ -163,17 +175,126 @@ export class AcpServerView {
     try {
       const input = requiredRecord(params, 'session/cancel params');
       const session = this.requireSession(requiredString(input.sessionId, 'sessionId'));
-      if (!session.attemptId) return;
-      await this.apiClient(
-        `/api/agents/${encodeURIComponent(session.taskId)}/conversation/interrupt`,
-        {
-          method: 'POST',
-          body: JSON.stringify({ attemptId: session.attemptId }),
-        }
-      );
+      if (session.submitting) {
+        session.cancelRequested = true;
+        return;
+      }
+      if (session.queue) {
+        const queue = session.queue;
+        queue.cancelling ??= this.cancelTurn(session).finally(() => {
+          queue.cancelling = undefined;
+        });
+        await queue.cancelling;
+      } else await this.cancelTurn(session);
     } catch {
       // Notifications have no response. Durable run state remains authoritative.
     }
+  }
+
+  private async cancelTurn(session: ViewSession): Promise<void> {
+    const queue = session.queue;
+    const attemptId = session.attemptId;
+    if (!attemptId) return;
+    if (queue) {
+      try {
+        await this.apiClient('/api/admission/queue/' + encodeURIComponent(queue.id) + '/cancel', {
+          method: 'POST',
+          body: JSON.stringify({
+            reason: 'Cancelled by ACP client',
+            idempotencyKey: 'acp-cancel:' + queue.id,
+          }),
+        });
+        queue.cancelled = true;
+        return;
+      } catch {
+        // Dispatch may have won the race. Only interrupt a verified handoff.
+        if ((await this.queueState(session.taskId, queue)) !== 'dispatched') {
+          this.queueUpdate(
+            session,
+            'Cancellation was not confirmed. Check the queue before taking further action.'
+          );
+          return;
+        }
+      }
+    }
+    await this.apiClient(
+      `/api/agents/${encodeURIComponent(session.taskId)}/conversation/interrupt`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ attemptId }),
+      }
+    );
+  }
+
+  private async queueState(taskId: string, queue: QueuedTurn) {
+    const { entry } = await this.apiClient<AdmissionQueueGetResponse>(
+      '/api/admission/queue/' + encodeURIComponent(queue.id)
+    );
+    if (
+      entry.id !== queue.id ||
+      entry.launch.target !== 'agent-launch' ||
+      entry.navigation.taskId !== taskId ||
+      entry.navigation.attemptId !== queue.attemptId
+    )
+      throw new AcpViewError(-32003, 'Queue entry does not match this task and attempt.');
+    if (!['queued', 'leased', 'requeued', 'dispatched', 'terminal'].includes(entry.state)) {
+      throw new AcpViewError(
+        -32002,
+        'Unrecognized queue status. Check the existing queue entry before continuing.'
+      );
+    }
+    return entry.state;
+  }
+
+  private queueUpdate(session: ViewSession, text: string) {
+    this.writeRecord({
+      jsonrpc: '2.0',
+      method: 'session/update',
+      params: {
+        sessionId: session.sessionId,
+        update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text } },
+        _meta: { 'veritas/queueId': session.queue?.id, 'veritas/attemptId': session.attemptId },
+      },
+    });
+  }
+
+  private async awaitAdmission(
+    session: ViewSession,
+    initialState?: AdmissionQueueGetResponse['entry']['state']
+  ): Promise<AcpPromptResponse | undefined> {
+    const queue = session.queue;
+    if (!queue) return;
+    if (!initialState && !queue.cancelled)
+      this.queueUpdate(
+        session,
+        `Queued as ${queue.id} for attempt ${queue.attemptId}. Veritas owns this request. Do not resubmit.\n`
+      );
+    while (!this.disconnected) {
+      const state =
+        initialState ??
+        (queue.cancelled ? 'terminal' : await this.queueState(session.taskId, queue));
+      initialState = undefined;
+      if (queue.cancelling) await queue.cancelling;
+      if (this.disconnected) break;
+      if (state === 'dispatched') {
+        session.queue = undefined;
+        return;
+      }
+      if (state === 'terminal' || queue.cancelled) {
+        session.queue = undefined;
+        session.attemptId = undefined;
+        return {
+          stopReason: queue.cancelled ? 'cancelled' : 'refusal',
+          _meta: {
+            'veritas/queueId': queue.id,
+            'veritas/attemptId': queue.attemptId,
+            'veritas/queueState': 'terminal',
+          },
+        };
+      }
+      await delay(Math.min(2000, this.pollIntervalMs * 4));
+    }
+    throw new AcpViewError(-32006, 'ACP client disconnected from the durable queue.');
   }
 
   private async dispatch(method: string, params: unknown): Promise<MethodOutcome> {
@@ -242,6 +363,9 @@ export class AcpServerView {
     const cwd = requiredString(input.cwd, 'cwd');
     this.assertTaskWorktree(task, cwd);
     const sessionId = sessionIdForTask(task.id);
+    const existing = this.sessions.get(sessionId);
+    if (existing?.busy || existing?.queue)
+      throw new AcpViewError(-32004, 'An ACP prompt is already active.');
     this.sessions.set(sessionId, {
       sessionId,
       taskId: task.id,
@@ -273,10 +397,23 @@ export class AcpServerView {
     this.assertTaskWorktree(task, cwd);
     const metadata = optionalRecord(input._meta);
     const requestedAttemptId = optionalString(metadata['veritas/attemptId']);
+    const queueId = optionalString(metadata['veritas/queueId']);
+    const existing = this.sessions.get(sessionId);
+    if (existing?.busy || (existing?.queue && existing.queue.id !== queueId))
+      throw new AcpViewError(-32004, 'An ACP prompt is already active.');
+    if (queueId && !requestedAttemptId)
+      throw new AcpViewError(-32602, 'A queue ID requires its reserved attempt ID.');
+    const queue =
+      queueId && requestedAttemptId
+        ? { id: queueId, attemptId: requestedAttemptId, cancelled: false }
+        : undefined;
+    const initialState = queue ? await this.queueState(task.id, queue) : undefined;
+    if (this.sessions.get(sessionId) !== existing || existing?.busy)
+      throw new AcpViewError(-32004, 'Session changed while loading.');
     const attempt = requestedAttemptId
       ? findTaskAttempt(task, requestedAttemptId)
       : latestTaskAttempt(task);
-    if (requestedAttemptId && !attempt) {
+    if (requestedAttemptId && !attempt && !queue) {
       throw new AcpViewError(-32602, 'Requested Veritas attempt was not found.');
     }
     const afterSequence = optionalNonNegativeInteger(metadata['veritas/afterSequence']) ?? 0;
@@ -284,17 +421,37 @@ export class AcpServerView {
       sessionId,
       taskId: task.id,
       cwd,
-      attemptId: attempt?.id,
+      attemptId: queue?.attemptId ?? attempt?.id,
+      queue,
       cursor: afterSequence,
-      busy: false,
+      busy: Boolean(queue),
     };
     this.sessions.set(sessionId, session);
     return {
-      result: {},
-      ...(attempt
+      result: queue
+        ? {
+            _meta: {
+              'veritas/queueId': queue.id,
+              'veritas/attemptId': queue.attemptId,
+              'veritas/queueState': initialState,
+            },
+          }
+        : {},
+      ...(attempt || queue
         ? {
             afterResponse: async () => {
-              await this.replayAvailable(session);
+              try {
+                const terminal = await this.awaitAdmission(session, initialState);
+                if (!terminal) await this.replayAvailable(session);
+                else this.queueUpdate(session, 'Queue entry ended before dispatch.');
+              } catch {
+                this.queueUpdate(
+                  session,
+                  'Unable to refresh this turn. Reload the session to check its status.'
+                );
+              } finally {
+                if (queue) session.busy = false;
+              }
             },
           }
         : {}),
@@ -304,9 +461,12 @@ export class AcpServerView {
   private async prompt(params: unknown): Promise<MethodOutcome> {
     const input = requiredRecord(params, 'session/prompt params');
     const session = this.requireSession(requiredString(input.sessionId, 'sessionId'));
-    if (session.busy) throw new AcpViewError(-32004, 'An ACP prompt is already active.');
+    if (session.busy || session.queue)
+      throw new AcpViewError(-32004, 'An ACP prompt is already active.');
     const message = promptText(input.prompt);
     session.busy = true;
+    session.submitting = true;
+    session.cancelRequested = false;
     try {
       const task = await this.resolveTask(session.taskId);
       this.assertTaskWorktree(task, session.cwd);
@@ -321,8 +481,9 @@ export class AcpServerView {
       const source = session.attemptId
         ? findTaskAttempt(task, session.attemptId)
         : latestTaskAttempt(task);
+      if (session.cancelRequested) return { result: { stopReason: 'cancelled' } };
       const result = source?.conversation
-        ? await this.apiClient<{ attemptId: string }>(
+        ? await this.apiClient<AgentLaunchStatus>(
             `/api/agents/${encodeURIComponent(task.id)}/conversation/follow-up`,
             {
               method: 'POST',
@@ -333,7 +494,7 @@ export class AcpServerView {
               }),
             }
           )
-        : await this.apiClient<{ attemptId: string }>(
+        : await this.apiClient<AgentLaunchStatus>(
             `/api/agents/${encodeURIComponent(task.id)}/conversation/fresh`,
             {
               method: 'POST',
@@ -346,9 +507,19 @@ export class AcpServerView {
           );
       session.attemptId = result.attemptId;
       session.cursor = 0;
+      session.submitting = false;
+      if (result.status === 'queued') {
+        if (result.taskId !== task.id || !result.queueId || !result.attemptId)
+          throw new AcpViewError(-32003, 'Invalid queued launch identity.');
+        session.queue = { id: result.queueId, attemptId: result.attemptId, cancelled: false };
+      }
+      if (session.cancelRequested) await this.cancelTurn(session);
+      const terminal = await this.awaitAdmission(session);
+      if (terminal) return { result: terminal };
       const response = await this.streamUntilTerminal(session);
       return { result: response };
     } finally {
+      session.submitting = false;
       session.busy = false;
     }
   }
