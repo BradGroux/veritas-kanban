@@ -1129,6 +1129,14 @@ router.post(
       }
       throw error;
     }
+    if (req.body.playbookChecklist !== undefined) {
+      const { checklistInput } = await import('../services/playbook-checklist.js');
+      input = await checklistInput(
+        (req as AuthenticatedRequest).auth,
+        input.title,
+        req.body.playbookChecklist
+      );
+    }
     // Sanitize user-provided text fields to prevent stored XSS
     sanitizeTaskFields(input);
     const authReq = req as AuthenticatedRequest;

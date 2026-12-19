@@ -118,6 +118,14 @@ const workflowCreateSchema = z.object({
 
 // Playbooks use workflow permissions and storage. Imports only accept draft
 // instructions, so no external author, ACL, schedule or executable is trusted.
+router.get(
+  '/playbooks/helpers',
+  asyncHandler(async (req: AuthenticatedRequest, res) => {
+    const { checklistHelpers } = await import('../services/playbook-checklist.js');
+    res.set('Cache-Control', 'private, no-store');
+    res.json(await checklistHelpers(req.auth));
+  })
+);
 router.post(
   '/playbooks/drafts',
   authorizePermission('workflow:write'),

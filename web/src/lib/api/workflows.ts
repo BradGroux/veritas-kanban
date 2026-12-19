@@ -137,6 +137,20 @@ function unwrapData<T>(value: T | { data: T }): T {
 }
 
 export const workflowsApi = {
+  revisePlaybook: (
+    id: string,
+    change:
+      | { action: 'save'; draft: PlaybookDraft; expectedRevision: number }
+      | { action: 'publish'; summary: string; expectedRevision: number }
+  ) =>
+    apiFetch<PlaybookRecord>(
+      API_BASE + '/workflows/playbooks/' + encodeURIComponent(id) + '/revisions',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(change),
+      }
+    ),
   createPlaybook: (draft: PlaybookDraft) =>
     apiFetch<{ id: string; playbook: PlaybookRecord }>(API_BASE + '/workflows/playbooks/drafts', {
       method: 'POST',
