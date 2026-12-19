@@ -17,6 +17,8 @@ import { IdentityService, resetIdentityServiceForTests } from '../services/ident
 import {
   authenticate,
   authenticateWebSocket,
+  hasPermission,
+  authorize,
   authorizeWrite,
   type AuthenticatedRequest,
   type AuthenticatedWebSocket,
@@ -119,13 +121,11 @@ describe('current federated authority', () => {
         expect(repository.getMembership('local', 'local-user')).toMatchObject(
           change === 'removed' ? { status: 'removed' } : { role: 'read-only' }
         );
-        // Explicit trusted installation-password recovery remains available.
+        // Reading a profile is never an owner recovery operation.
         service.getProfile({ ...owner, installationOwner: true });
-        expect(repository.getMembership('local', 'local-user')).toMatchObject({
-          status: 'active',
-          role: 'owner',
-          disabledAt: null,
-        });
+        expect(repository.getMembership('local', 'local-user')).toMatchObject(
+          change === 'removed' ? { status: 'removed' } : { role: 'read-only' }
+        );
       } finally {
         resetIdentityServiceForTests();
         fixture.cleanup();
@@ -162,7 +162,20 @@ describe('current federated authority', () => {
       const session = token(member);
       const initial = authenticateWebSocket(socketRequest(session));
       expect(initial.authenticated).toBe(true);
-      expect(initial.role).toBe('admin');
+      expect(initial.role).toBe('read-only');
+      const request = httpRequest(session);
+      authenticate(request, response(), vi.fn());
+      const allowed = vi.fn();
+      authorize('admin')(request, response(), allowed);
+      expect(allowed).not.toHaveBeenCalled();
+      for (const permission of [
+        '*',
+        'admin:manage',
+        'backup:read',
+        'agent:write',
+        'workflow:execute',
+      ] as const)
+        expect(hasPermission(request.auth, permission)).toBe(false);
       expect(initial.workspaceRole).toBe('admin');
       const send = vi.fn(),
         close = vi.fn();
@@ -174,6 +187,7 @@ describe('current federated authority', () => {
         close,
       } as unknown as AuthenticatedWebSocket;
       expect(canReceiveWebSocketEvent(socket, { permissions: ['task:write'] })).toBe(true);
+      expect(canReceiveWebSocketEvent(socket, { workspaceId: 'other' })).toBe(false);
       await service.updateMemberRole('local', member, 'read-only', owner);
       const req = httpRequest(session),
         res = response(),

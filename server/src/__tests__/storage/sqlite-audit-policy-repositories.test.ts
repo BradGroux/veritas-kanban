@@ -138,6 +138,20 @@ describe('SQLite audit log repository', () => {
     await fs.rm(testRoot, { recursive: true, force: true });
   });
 
+  it('serializes ordinary and mandatory entries on separate connections', async () => {
+    const mod = await import('../../services/audit-service.js');
+    const { CredentialAudit } = await import('../../storage/sqlite/credential-audit.js');
+    fixture.database.open();
+    const audit = new CredentialAudit(fixture.database);
+    await mod.auditLog({ action: 'task.create', actor: 'operator' });
+    audit.commit('issue', { actorId: 'operator', subjectId: 'member' }, () => true);
+    await mod.auditLog({ action: 'task.update', actor: 'operator' });
+    expect(await mod.verifyAuditLog(mod.getCurrentAuditLogPath())).toEqual({
+      valid: true,
+      entries: 3,
+    });
+  });
+
   it('stores audit entries in SQLite with hash-chain verification and recent reads', async () => {
     const mod = await import('../../services/audit-service.js');
     mod._resetAuditState();

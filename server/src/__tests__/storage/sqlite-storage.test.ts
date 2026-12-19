@@ -1,3 +1,4 @@
+import { CredentialAudit } from '../../storage/sqlite/credential-audit.js';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import fs from 'fs/promises';
 import os from 'os';
@@ -47,6 +48,46 @@ describe('SqliteStorageProvider', () => {
   afterEach(async () => {
     await shutdownStorage();
     await fs.rm(testRoot, { recursive: true, force: true }).catch(() => {});
+  });
+
+  it('blocks startup until delayed revocation audits can be delivered exactly once', async () => {
+    const options = { database: { databasePath: path.join(testRoot, 'retry.db') } };
+    const provider = new SqliteStorageProvider(options);
+    await provider.initialize();
+    const database = provider.getDatabase();
+    database.getConnection().exec(`
+      CREATE TABLE probe(active INTEGER);
+      INSERT INTO probe VALUES (1);
+      CREATE TRIGGER outage BEFORE INSERT ON audit_entries BEGIN SELECT RAISE(IGNORE); END;
+    `);
+    const result = new CredentialAudit(database).revoke(
+      { actorId: 'operator', subjectId: 'member' },
+      (db) => db.prepare('UPDATE probe SET active=0').run().changes === 1
+    );
+    expect(result).toBe('audit-pending');
+    await provider.shutdown();
+
+    await expect(initStorage('sqlite', options)).rejects.toThrow('Pending revocation');
+    expect(() => getStorage()).toThrow('not been initialised');
+    const offline = database.open();
+    expect(offline.prepare('SELECT active FROM probe').get()?.active).toBe(0);
+    expect(offline.prepare('SELECT COUNT(*) AS n FROM pending_revocation_audits').get()?.n).toBe(1);
+    offline.exec('DROP TRIGGER outage');
+    database.close();
+
+    for (let attempt = 0; attempt < 2; attempt++) {
+      await initStorage('sqlite', options);
+      const db = (getStorage() as SqliteStorageProvider).getDatabase().getConnection();
+      expect(db.prepare('SELECT COUNT(*) AS n FROM pending_revocation_audits').get()?.n).toBe(0);
+      expect(
+        db
+          .prepare(
+            "SELECT COUNT(*) AS n FROM audit_entries WHERE action='identity.credential.revoke'"
+          )
+          .get()?.n
+      ).toBe(1);
+      await shutdownStorage();
+    }
   });
 
   it('opens, migrates, delegates repositories, and closes the SQLite connection', async () => {

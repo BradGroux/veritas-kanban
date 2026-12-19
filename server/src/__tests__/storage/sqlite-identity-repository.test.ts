@@ -80,10 +80,6 @@ describe('SqliteIdentityRepository', () => {
       fixture.database.open();
       const repository = new SqliteIdentityRepository(fixture.database);
       repository.ensureLocalOwner();
-      const user = repository.createUser({
-        displayName: 'Reviewer',
-        email: 'reviewer@example.com',
-      });
       repository.createInvitation({
         workspaceId: 'local',
         email: 'reviewer@example.com',
@@ -92,7 +88,9 @@ describe('SqliteIdentityRepository', () => {
         invitedBy: 'local-user',
         expiresAt: '2099-01-01T00:00:00.000Z',
       });
-      repository.acceptInvitation({ tokenHash: hashInvitationToken('reviewer-token') });
+      const { user } = repository.acceptInvitation({
+        tokenHash: hashInvitationToken('reviewer-token'),
+      });
 
       const updated = repository.updateMembershipRole('local', user.id, 'read-only');
       const removed = repository.removeMembership('local', user.id);

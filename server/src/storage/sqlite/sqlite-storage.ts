@@ -1,3 +1,4 @@
+import { CredentialAudit } from './credential-audit.js';
 import type { StorageProvider } from '../interfaces.js';
 import type { FileStorageOptions } from '../file-storage.js';
 import { SqliteDatabase, type SqliteConnectionOptions } from './database.js';
@@ -85,8 +86,22 @@ export class SqliteStorageProvider implements StorageProvider {
   }
 
   async initialize(): Promise<void> {
-    this.sqlite.open();
-    await this.telemetry.init();
+    try {
+      const db = this.sqlite.open();
+      if (db.prepare('SELECT 1 FROM pending_revocation_audits LIMIT 1').get()) {
+        try {
+          new CredentialAudit(this.sqlite).flushRevocations();
+        } catch {
+          throw new Error(
+            'Pending revocation audits could not be delivered. Repair audit storage and restart.'
+          );
+        }
+      }
+      await this.telemetry.init();
+    } catch (error) {
+      this.sqlite.close();
+      throw error;
+    }
   }
 
   async shutdown(): Promise<void> {

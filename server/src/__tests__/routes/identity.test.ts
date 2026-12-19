@@ -1,3 +1,6 @@
+import { workspacePermissions } from '../../middleware/workspace-permissions.js';
+import { identityEndpointAccess } from '../../routes/v1/permissions.js';
+import { authorizeWrite } from '../../middleware/auth.js';
 import express from 'express';
 import request from 'supertest';
 import { describe, expect, it, vi } from 'vitest';
@@ -55,37 +58,67 @@ function createApp(
       isLocalhost: false,
       userId: 'local-user',
       workspaceId: 'local',
-      permissions: role === 'admin' ? ['*'] : ['workspace:read'],
+      permissions: workspaceRole
+        ? workspacePermissions(workspaceRole)
+        : role === 'admin'
+          ? ['*']
+          : ['workspace:read'],
     };
     next();
   });
-  app.use('/identity', createIdentityRoutes(service, apiTokenService, deviceSessionService));
+  app.use(
+    '/identity',
+    authorizeWrite,
+    identityEndpointAccess,
+    createIdentityRoutes(service, apiTokenService, deviceSessionService)
+  );
   app.use(errorHandler);
 
   return { app, fixture, deviceSessionService };
 }
 
 describe('identity routes', () => {
-  it('restores installation-owner membership only from its verified password context', async () => {
+  it('never restores removed membership through profile or credential reads', async () => {
     const { app, fixture } = createApp('admin', undefined, true);
     try {
       const repository = new SqliteIdentityRepository(fixture.database);
       repository.removeMembership('local', 'local-user');
       const result = await request(app).get('/identity/profile').expect(200);
-      expect(result.body.workspaces[0].membership).toMatchObject({
-        role: 'owner',
-        status: 'active',
-      });
-      repository.removeMembership('local', 'local-user');
-      await request(app).get('/identity/workspaces/local/api-tokens').expect(200);
-      expect(repository.getMembership('local', 'local-user')?.role).toBe('owner');
-      repository.removeMembership('local', 'local-user');
-      await request(app).get('/identity/workspaces/local/device-sessions').expect(200);
-      expect(repository.getMembership('local', 'local-user')?.role).toBe('owner');
+      expect(result.body.workspaces).toEqual([]);
+      await request(app).get('/identity/workspaces/local/api-tokens').expect(403);
+      await request(app).get('/identity/workspaces/local/device-sessions').expect(403);
+      expect(repository.getMembership('local', 'local-user')?.status).toBe('removed');
     } finally {
       fixture.cleanup();
     }
   });
+
+  it.each(['admin', 'owner'] as const)(
+    'allows workspace %s to manage invitations without installation permissions',
+    async (workspaceRole) => {
+      const { app, fixture } = createApp('read-only', workspaceRole);
+      try {
+        new SqliteIdentityRepository(fixture.database).updateMembershipRole(
+          'local',
+          'local-user',
+          workspaceRole
+        );
+        const invitation = await request(app)
+          .post('/identity/workspaces/local/invitations')
+          .send({ role: 'member' })
+          .expect(201);
+        await request(app).get('/identity/workspaces/local/invitations').expect(200);
+        await request(app)
+          .post('/identity/invitations/' + invitation.body.invitation.id + '/revoke')
+          .expect(200);
+        await request(app).get('/identity/workspaces/local/api-tokens').expect(403);
+        await request(app).post('/identity/workspaces/local/pairing-codes').send({}).expect(403);
+        await request(app).get('/identity/workspaces/other/invitations').expect(403);
+      } finally {
+        fixture.cleanup();
+      }
+    }
+  );
 
   it('preserves the current federated admin role when checking owner grants', async () => {
     const { app, fixture } = createApp('admin', 'admin');
@@ -186,7 +219,7 @@ describe('identity routes', () => {
   });
 
   it('creates pairing codes and revokes device sessions without exposing hashes', async () => {
-    const { app, fixture, deviceSessionService } = createApp();
+    const { app, fixture, deviceSessionService } = createApp('admin', undefined, true);
 
     try {
       const created = await request(app)

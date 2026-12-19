@@ -1,3 +1,4 @@
+import { requireLocalAgentCapability } from '../middleware/local-agent-capability.js';
 import { Router, type Router as RouterType } from 'express';
 import { z } from 'zod';
 import type { RunApprovalActor } from '@veritas-kanban/shared';
@@ -80,6 +81,7 @@ router.get(
 router.post(
   '/:approvalId/decision',
   authorize('admin'),
+  requireLocalAgentCapability,
   asyncHandler(async (req, res) => {
     const { approvalId } = parseOrThrow(paramsSchema, req.params);
     const decision = parseOrThrow(RunApprovalDecisionInputSchema, req.body);

@@ -2,6 +2,7 @@ import * as fs from '../storage/fs-helpers.js';
 import { z } from 'zod';
 import {
   restoreMigrationTrees,
+  isProtectedRuntimeEntry,
   migrationBackupSignature,
   canonicalRestorePath,
 } from '../storage/migration-backup-restore.js';
@@ -286,6 +287,28 @@ interface TableSnapshot {
   rows: Record<string, unknown>[];
 }
 
+const portableWarning: SqlitePortabilityWarning = {
+  entity: 'sqlite',
+  message:
+    'Partial data transfer only. Review the table inventory before switching databases. Sign-in credentials, identity links and active invitations do not transfer. Keep the bundle private because application settings can contain provider keys and webhook secrets.',
+};
+
+// Apply on both sides so older bundles cannot reinstate sign-in authority.
+function detachSignIn(snapshots: TableSnapshot[]) {
+  for (const { table, rows } of snapshots) {
+    if (table === 'users')
+      for (const row of rows) {
+        if (Object.hasOwn(row, 'auth_subject')) row.auth_subject = null;
+      }
+    if (table === 'workspace_invitations')
+      for (const row of rows) {
+        if (typeof row.token_hash === 'string') row.token_hash = 'disabled:' + String(row.id);
+        if (row.accepted_at === null && row.revoked_at === null)
+          row.revoked_at = new Date().toISOString();
+      }
+  }
+}
+
 export class SqlitePortabilityService {
   async migrateFilesToSqlite(
     options: FileToSqliteMigrationOptions
@@ -418,11 +441,21 @@ export class SqlitePortabilityService {
 
     const database = new SqliteDatabase({ databasePath: options.sqlitePath, readOnly: true });
     let snapshots: TableSnapshot[];
+    let excludedTables: string[];
     try {
       const db = database.open();
       db.exec('BEGIN;');
       database.assertCurrentSchema();
       snapshots = this.readSqliteSnapshots(database, options.workspaceId);
+      detachSignIn(snapshots);
+      const included = new Set<string>(SQLITE_BACKUP_TABLES);
+      excludedTables = db
+        .prepare(
+          "SELECT name FROM pragma_table_list WHERE schema='main' AND type='table' AND name NOT GLOB 'sqlite_*' ORDER BY name"
+        )
+        .all()
+        .map((row) => String(row.name))
+        .filter((name) => !included.has(name));
       db.exec('COMMIT;');
     } finally {
       // Closing also rolls back a failed read. Never hold the snapshot over filesystem writes.
@@ -452,6 +485,17 @@ export class SqlitePortabilityService {
       await this.writeHumanReadableBundle(snapshots, staging);
       await this.writeJson(path.join(staging, 'manifest.json'), {
         formatVersion: 3,
+        completeness: {
+          kind: 'partial',
+          excludedCredentials: [
+            'browser_sessions',
+            'user_password_credentials',
+            'api_tokens',
+            'device_sessions',
+          ],
+          excludedTables,
+          disabled: ['users.auth_subject', 'workspace_invitations.token_hash'],
+        },
         exportedAt: new Date().toISOString(),
         sqlitePath: database.databasePath,
         scope: options.workspaceId
@@ -479,7 +523,7 @@ export class SqlitePortabilityService {
         sqlitePath: database.databasePath,
         bundlePath: bundleDir,
         counts,
-        warnings: [],
+        warnings: [portableWarning],
       };
     } catch (error) {
       await fs.rm(staging, { recursive: true, force: true });
@@ -499,12 +543,13 @@ export class SqlitePortabilityService {
 
   async importSqliteBackup(options: SqliteBackupImportOptions): Promise<SqlitePortabilityReport> {
     const startedAt = new Date().toISOString();
-    const warnings: SqlitePortabilityWarning[] = [];
+    const warnings: SqlitePortabilityWarning[] = [portableWarning];
     const bundleDir = path.resolve(options.bundleDir);
     const { snapshots, workspaceId } = await this.readBundleSnapshots(
       bundleDir,
       !!options.replaceExisting
     );
+    detachSignIn(snapshots);
     const { seeds, schema } = this.validateImportRows(snapshots, workspaceId);
     const database = new SqliteDatabase({
       databasePath: options.sqlitePath,
@@ -525,6 +570,8 @@ export class SqlitePortabilityService {
           this.insertRows(database, snapshot.table, snapshot.rows);
         }
         this.rebuildSearchIndexes(database);
+        if (db.prepare('PRAGMA foreign_key_check').get())
+          throw new Error('Invalid SQLite import references');
         db.exec('COMMIT;');
       } catch (error) {
         db.exec('ROLLBACK;');
@@ -968,14 +1015,7 @@ export class SqlitePortabilityService {
 
     const entries = await fs.readdir(runtimeDir, { withFileTypes: true });
     for (const entry of entries) {
-      if (
-        entry.name === 'backups' ||
-        entry.name === 'sqlite-migration-journal.json' ||
-        entry.name === 'veritas.db' ||
-        entry.name === 'veritas.db-shm' ||
-        entry.name === 'veritas.db-wal' ||
-        entry.name === 'veritas.db-journal'
-      ) {
+      if (isProtectedRuntimeEntry(entry.name)) {
         continue;
       }
 
@@ -2113,6 +2153,8 @@ export class SqlitePortabilityService {
         }
       }
       try {
+        if (scratch.getConnection().prepare('PRAGMA foreign_key_check').get())
+          throw new Error('Invalid SQLite bundle references');
         this.rebuildSearchIndexes(scratch);
       } catch {
         throw new Error('Invalid SQLite bundle search data');

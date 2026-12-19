@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { existsSync } from 'fs';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { existsSync, readdirSync, statSync } from 'fs';
 import type { SqliteMigration } from '../../storage/index.js';
 import { SqliteDatabase, UnsupportedSqliteSchemaError } from '../../storage/index.js';
 import { createTestSqliteDatabase } from '../../storage/sqlite/test-helpers.js';
@@ -13,6 +15,55 @@ describe('SqliteDatabase', () => {
       );
     }
   );
+
+  it('retains one private snapshot of committed data before pending migrations, including WAL writes', () => {
+    const first = { version: 1, name: 'first', up: 'CREATE TABLE sample(id INTEGER PRIMARY KEY)' };
+    const second = { version: 2, name: 'second', up: 'DELETE FROM sample' };
+    const fixture = createTestSqliteDatabase({ migrations: [first] });
+    try {
+      const db = fixture.database.open();
+      db.exec('INSERT INTO sample VALUES (42)');
+      const copies = () =>
+        readdirSync(fixture.rootDir).filter((name) => name.includes('.before-v'));
+      expect(copies()).toHaveLength(0);
+      fixture.database.runMigrations([first, second]);
+      fixture.database.runMigrations([first, second]);
+      expect(copies()).toHaveLength(1);
+      const directory = join(fixture.rootDir, copies()[0]);
+      if (process.platform !== 'win32') expect(statSync(directory).mode & 0o077).toBe(0);
+      const backup = new DatabaseSync(join(directory, 'snapshot.sqlite'), { readOnly: true });
+      try {
+        expect(backup.prepare('PRAGMA user_version').get()?.user_version).toBe(1);
+        expect(backup.prepare('SELECT id FROM sample').get()?.id).toBe(42);
+        expect(db.prepare('SELECT id FROM sample').get()).toBeUndefined();
+      } finally {
+        backup.close();
+      }
+    } finally {
+      fixture.cleanup();
+    }
+  });
+
+  it('rolls back an upgrade with a deferred foreign key violation', () => {
+    const first = { version: 1, name: 'first', up: 'CREATE TABLE sample(id INTEGER PRIMARY KEY)' };
+    const fixture = createTestSqliteDatabase({ migrations: [first] });
+    try {
+      const db = fixture.database.open();
+      expect(() =>
+        fixture.database.runMigrations([
+          first,
+          {
+            version: 2,
+            name: 'broken',
+            up: 'CREATE TABLE child(id INTEGER REFERENCES sample(id) DEFERRABLE INITIALLY DEFERRED); INSERT INTO child VALUES (1);',
+          },
+        ])
+      ).toThrow('migration 2');
+      expect(db.prepare("SELECT 1 FROM sqlite_schema WHERE name='child'").get()).toBeUndefined();
+    } finally {
+      fixture.cleanup();
+    }
+  });
 
   it('rejects automatic migrations on a read-only connection before creating a file', () => {
     const fixture = createTestSqliteDatabase();

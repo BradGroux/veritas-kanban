@@ -35,7 +35,24 @@ function sha256(data: string): string {
 }
 
 export class SqliteAuditRepository {
-  constructor(private readonly database: SqliteDatabase) {}
+  constructor(private readonly database: Pick<SqliteDatabase, 'getConnection'>) {}
+
+  // Read the chain head and insert under the same writer lock, including when
+  // an identity mutation already owns that lock on this connection.
+  append(entry: Omit<SqliteAuditEntry, 'integrity'>): void {
+    const db = this.database.getConnection();
+    const owns = !db.isTransaction;
+    if (owns) db.exec('BEGIN IMMEDIATE');
+    try {
+      const previous = this.getLastEntryLine();
+      const record = { ...entry, integrity: previous ? sha256(previous) : '' };
+      this.save(record, JSON.stringify(record));
+      if (owns) db.exec('COMMIT');
+    } catch (error) {
+      if (owns && db.isTransaction) db.exec('ROLLBACK');
+      throw error;
+    }
+  }
 
   getLastEntryLine(): string | null {
     const row = this.database
@@ -55,7 +72,7 @@ export class SqliteAuditRepository {
   }
 
   save(entry: SqliteAuditEntry, line: string): void {
-    this.database
+    const written = this.database
       .getConnection()
       .prepare(
         `
@@ -79,6 +96,7 @@ export class SqliteAuditRepository {
         line,
         entry.timestamp
       );
+    if (written.changes !== 1) throw new Error('Audit entry was not persisted');
   }
 
   readRecent(limit = 100): SqliteAuditEntry[] {

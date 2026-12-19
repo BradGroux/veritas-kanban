@@ -1654,6 +1654,18 @@ export const SQLITE_BASE_MIGRATIONS: readonly SqliteMigration[] = [
         ON openai_oidc_transactions(expires_at);
     `,
   },
+  {
+    version: 37,
+    name: '0037_pending_revocation_audits',
+    up: `
+      CREATE TABLE pending_revocation_audits (
+        id INTEGER PRIMARY KEY,
+        actor_id TEXT NOT NULL,
+        subject_id TEXT NOT NULL,
+        created_at TEXT NOT NULL
+      );
+    `,
+  },
 ];
 
 export function sortedMigrations(migrations: readonly SqliteMigration[]): SqliteMigration[] {

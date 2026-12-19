@@ -121,7 +121,7 @@ export function createIdentityRoutes(
 
   router.get(
     '/workspaces/:workspaceId/invitations',
-    authorizePermission('admin:manage'),
+    authorizePermission('workspace:members'),
     asyncHandler(async (req, res) => {
       res.json(
         serviceForRequest().listInvitations(
@@ -134,7 +134,7 @@ export function createIdentityRoutes(
 
   router.post(
     '/workspaces/:workspaceId/invitations',
-    authorizePermission('admin:manage'),
+    authorizePermission('workspace:members'),
     asyncHandler(async (req, res) => {
       const body = parseBody(createInvitationSchema, req.body);
       const result = await serviceForRequest().createInvitation(
@@ -161,7 +161,7 @@ export function createIdentityRoutes(
 
   router.post(
     '/invitations/:id/revoke',
-    authorizePermission('admin:manage'),
+    authorizePermission('workspace:members'),
     asyncHandler(async (req, res) => {
       const invitation = await serviceForRequest().revokeInvitation(
         String(req.params.id),
@@ -173,7 +173,7 @@ export function createIdentityRoutes(
 
   router.patch(
     '/workspaces/:workspaceId/members/:userId',
-    authorizePermission('admin:manage'),
+    authorizePermission('workspace:members'),
     asyncHandler(async (req, res) => {
       const body = parseBody(updateRoleSchema, req.body);
       const membership = await serviceForRequest().updateMemberRole(
@@ -188,7 +188,7 @@ export function createIdentityRoutes(
 
   router.delete(
     '/workspaces/:workspaceId/members/:userId',
-    authorizePermission('admin:manage'),
+    authorizePermission('workspace:members'),
     asyncHandler(async (req, res) => {
       const membership = await serviceForRequest().removeMember(
         String(req.params.workspaceId),

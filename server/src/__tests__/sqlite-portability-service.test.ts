@@ -30,6 +30,49 @@ describe('SqlitePortabilityService', () => {
     await fs.rm(testRoot, { recursive: true, force: true }).catch(() => {});
   });
 
+  it('strips live external identities and invitations on export and legacy import', async () => {
+    const service = new SqlitePortabilityService();
+    const sqlitePath = path.join(testRoot, 'source.db');
+    const bundleDir = path.join(testRoot, 'bundle');
+    const source = new SqliteDatabase({ databasePath: sqlitePath });
+    try {
+      source.open().exec(`UPDATE users SET auth_subject='example-provider';
+      INSERT INTO workspace_invitations (id,workspace_id,role,token_hash,invited_by,created_at,expires_at) VALUES ('sample','local','member','old-hash','local-user','2026-01-01','2099-01-01')`);
+    } finally {
+      source.close();
+    }
+    await service.exportSqliteBackup({ sqlitePath, outputDir: bundleDir });
+    const manifest = JSON.parse(await fs.readFile(path.join(bundleDir, 'manifest.json'), 'utf8'));
+    expect(manifest.completeness.kind).toBe('partial');
+    expect(manifest.completeness.excludedTables).toContain('api_tokens');
+    for (const table of ['users', 'workspace_invitations']) {
+      const file = path.join(bundleDir, 'data/sqlite', table + '.json');
+      const rows = JSON.parse(await fs.readFile(file, 'utf8'));
+      if (table === 'users') {
+        expect(rows[0].auth_subject).toBeNull();
+        rows[0].auth_subject = 'example-provider';
+      } else {
+        expect(rows[0].token_hash).not.toBe('old-hash');
+        expect(rows[0].revoked_at).toBeTruthy();
+        rows[0].token_hash = 'old-hash';
+        rows[0].revoked_at = null;
+      }
+      await fs.writeFile(file, JSON.stringify(rows));
+    }
+    const target = path.join(testRoot, 'target.db');
+    await service.importSqliteBackup({ sqlitePath: target, bundleDir });
+    const sink = new SqliteDatabase({ databasePath: target, readOnly: true });
+    try {
+      const db = sink.open();
+      expect(db.prepare('SELECT auth_subject FROM users').get()?.auth_subject).toBeNull();
+      expect(
+        db.prepare('SELECT revoked_at FROM workspace_invitations').get()?.revoked_at
+      ).toBeTruthy();
+    } finally {
+      sink.close();
+    }
+  });
+
   it('dry-runs malformed legacy data, then migrates files into SQLite with a backup', async () => {
     const sourceRoot = path.join(testRoot, 'project');
     const runtimeDir = path.join(sourceRoot, '.veritas-kanban');
@@ -371,6 +414,8 @@ describe('SqlitePortabilityService', () => {
     const sqlitePath = path.join(runtimeDir, 'veritas.db');
     const journalPath = path.join(runtimeDir, 'sqlite-migration-journal.json');
     const configPath = path.join(runtimeDir, 'config.json');
+    const securityFile = path.join(runtimeDir, 'security.json');
+    await fs.writeFile(securityFile, 'old');
     const originalConfig = await fs.readFile(configPath);
     const report = await service.migrateFilesToSqlite({ sourceRoot, sqlitePath, journalPath });
     const backupPath = report.backupPath;
@@ -380,6 +425,8 @@ describe('SqlitePortabilityService', () => {
     const databaseDigest = createHash('sha256')
       .update(await fs.readFile(sqlitePath))
       .digest('hex');
+    await fs.writeFile(securityFile, 'current');
+    expect(await exists(path.join(backupPath, '.veritas-kanban', 'security.json'))).toBe(false);
     const displacedConfig = JSON.stringify({ repos: [], agents: [], defaultAgent: 'custom' });
     await fs.writeFile(configPath, displacedConfig);
 
@@ -413,6 +460,7 @@ describe('SqlitePortabilityService', () => {
     const restore = await service.restorePreMigrationBackup(replaceOptions);
     expect((await fs.lstat(journalAlias)).isSymbolicLink()).toBe(true);
     expect((await service.readMigrationJournal(journalPath))?.status).toBe('restored');
+    expect(await fs.readFile(securityFile, 'utf8')).toBe('current');
     expect(restore.filesRestored).toBe(2);
     expect(restore.filesRestored).toBe(dryRun.filesRestored);
     expect(restore.restoredPaths).toEqual(dryRun.restoredPaths);
@@ -1010,7 +1058,7 @@ describe('SqlitePortabilityService', () => {
     await fs.unlink(path.join(bundleDir, 'data/sqlite/work_product_artifacts.json'));
     await fs.writeFile(manifestPath, JSON.stringify(manifest));
     const result = await service.importSqliteBackup({ sqlitePath, bundleDir });
-    expect(result.warnings).toEqual([]);
+    expect(result.warnings[0]?.message).toContain('Partial data transfer');
     const file = path.join(bundleDir, 'data/sqlite/workspaces.json');
     const rows = JSON.parse(await fs.readFile(file, 'utf8'));
     expect(rows.length).toBeGreaterThan(0);

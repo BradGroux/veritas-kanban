@@ -286,6 +286,24 @@ export class DeviceSessionService {
       role,
       clientMode
     );
+    const localAuthority = actor.installationOwner === true;
+    if (
+      !localAuthority &&
+      (clientMode === 'desktop-local' ||
+        clientMode === 'cli' ||
+        capabilities.includes('agent:run:scoped') ||
+        scopes.some((scope) => ['agent:write', 'workflow:execute', 'admin:manage'].includes(scope)))
+    ) {
+      throw new ForbiddenError('Local installation authority required to delegate execution');
+    }
+    if (!localAuthority) {
+      const grants = new Set<string>(actor.permissions);
+      const denied = capabilities.filter(
+        (capability) => !grants.has(capability === 'board:read' ? 'task:read' : capability)
+      );
+      if (denied.length)
+        throw new ForbiddenError('Device capabilities exceed actor permissions', { denied });
+    }
     const code = generatePairingCode();
     const codeHash = hashPairingCode(code);
     const now = new Date();
@@ -585,7 +603,7 @@ export class DeviceSessionService {
   }
 
   private assertCanManageSessions(workspaceId: string, actor: IdentityActor): WorkspaceMembership {
-    this.identityRepository.ensureLocalOwner({ restoreOwner: actor.installationOwner === true });
+    if (workspaceId !== 'local') throw new ForbiddenError('Unsupported workspace');
     const membership = this.identityRepository.getMembership(workspaceId, actor.userId);
     if (!membership || membership.status !== 'active' || membership.disabledAt) {
       throw new ForbiddenError('No active membership for workspace');
@@ -636,7 +654,7 @@ export class DeviceSessionService {
     }
 
     const actorPermissions = actor.permissions ?? [];
-    const actorHasAll = actorPermissions.includes('*') || actor.role === 'owner';
+    const actorHasAll = actor.installationOwner === true && actorPermissions.includes('*');
     if (!actorHasAll) {
       const denied = uniqueScopes.filter((scope) => !actorPermissions.includes(scope));
       if (denied.length > 0) {

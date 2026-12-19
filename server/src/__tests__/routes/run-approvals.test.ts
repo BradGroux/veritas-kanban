@@ -26,11 +26,12 @@ function createApp(role: 'admin' | 'read-only' = 'admin'): express.Express {
     (req as AuthenticatedRequest).auth = {
       role,
       isLocalhost: false,
+      installationOwner: role === 'admin',
       userId: 'user-brad',
       tokenName: 'Brad',
       workspaceId: 'workspace-a',
       actorType: 'user',
-      authMethod: 'api-key',
+      authMethod: 'session',
       clientMode: req.header('x-client-mode') || undefined,
     };
     next();
@@ -97,7 +98,7 @@ describe('Run Approval Routes', () => {
         id: 'user-brad',
         label: 'Brad',
         type: 'user',
-        authMethod: 'api-key',
+        authMethod: 'session',
         clientMode: 'desktop',
         workspaceId: 'workspace-a',
       }

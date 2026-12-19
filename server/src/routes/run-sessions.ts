@@ -1,7 +1,9 @@
+import { authAllowsLocalAgentControls } from '../middleware/local-agent-capability.js';
+import { hasPermission } from '../middleware/auth.js';
 import { Router, type Router as RouterType } from 'express';
 import { z } from 'zod';
 import { asyncHandler } from '../middleware/async-handler.js';
-import { ValidationError } from '../middleware/error-handler.js';
+import { ForbiddenError, ValidationError } from '../middleware/error-handler.js';
 import type { AuthenticatedRequest } from '../middleware/auth.js';
 import {
   createRunSessionShareSchema,
@@ -15,6 +17,12 @@ import {
 } from '../schemas/run-session-schemas.js';
 import { getRunSessionShareService } from '../services/run-session-share-service.js';
 import type { RunSessionActor } from '@veritas-kanban/shared';
+
+function requireDecisionAuthority(req: AuthenticatedRequest) {
+  const auth = req.auth;
+  if (!hasPermission(auth, 'admin:manage') || !authAllowsLocalAgentControls(auth))
+    throw new ForbiddenError('Installation approval authority required');
+}
 
 const router: RouterType = Router();
 
@@ -62,6 +70,7 @@ router.post(
   '/',
   asyncHandler(async (req, res) => {
     const body = parseOrThrow(createRunSessionShareSchema, req.body);
+    if (body.permission === 'edit') requireDecisionAuthority(req);
     const share = await getRunSessionShareService().create(body, actorFromRequest(req));
     res.status(201).json(share);
   })
@@ -88,6 +97,7 @@ router.patch(
   asyncHandler(async (req, res) => {
     const { shareId } = parseOrThrow(runSessionShareParamsSchema, req.params);
     const body = parseOrThrow(updateRunSessionShareSchema, req.body);
+    if (body.permission === 'edit') requireDecisionAuthority(req);
     res.json(await getRunSessionShareService().update(shareId, body, actorFromRequest(req)));
   })
 );
@@ -116,6 +126,7 @@ router.post(
   '/:shareId/approvals',
   asyncHandler(async (req, res) => {
     const { shareId } = parseOrThrow(runSessionShareParamsSchema, req.params);
+    requireDecisionAuthority(req);
     const body = parseOrThrow(runSessionApprovalResponseSchema, req.body);
     res
       .status(201)

@@ -1,3 +1,5 @@
+import { authAllowsLocalAgentControls } from './local-agent-capability.js';
+import { workspacePermissions } from './workspace-permissions.js';
 import { Request, Response, NextFunction } from 'express';
 import { WebSocket } from 'ws';
 import { IncomingMessage } from 'http';
@@ -21,6 +23,7 @@ export type AuthActorType = 'user' | 'agent' | 'service' | 'device' | 'localhost
 export type AuthPermission =
   | '*'
   | 'workspace:read'
+  | 'workspace:members'
   | 'task:read'
   | 'task:write'
   | 'comment:write'
@@ -104,7 +107,6 @@ const ROLE_PERMISSIONS: Record<AuthRole, readonly AuthPermission[]> = {
     'task:write',
     'comment:write',
     'workflow:read',
-    'workflow:execute',
     'work_product:read',
     'work_product:write',
     'report:read',
@@ -176,19 +178,40 @@ function buildLocalOwnerPasswordSessionContext(
   };
 }
 
-function permissionListFor(auth: Pick<AuthContext, 'role' | 'permissions'>): AuthPermission[] {
+function permissionListFor(
+  auth: Pick<AuthContext, 'role' | 'permissions' | 'workspaceRole'>
+): AuthPermission[] {
   return auth.permissions ?? permissionsForRole(auth.role);
 }
 
+const EXECUTION_PERMISSIONS = new Set<AuthPermission>([
+  'agent:write',
+  'workflow:execute',
+  'workflow:write',
+]);
+
 export function hasPermission(
-  auth: Pick<AuthContext, 'role' | 'permissions'> | undefined,
+  auth: (Pick<AuthContext, 'role'> & Partial<AuthContext>) | undefined,
   permission: AuthPermission
 ): boolean {
   if (!auth) return false;
-  if (auth.role === 'admin') return true;
+  if (auth.workspaceRole)
+    return (
+      workspacePermissions(auth.workspaceRole).includes(permission) &&
+      (auth.permissions?.includes(permission) ?? true)
+    );
+  if (EXECUTION_PERMISSIONS.has(permission) && !authAllowsLocalAgentControls(auth)) return false;
+  if (
+    ['admin:manage', 'backup:write', 'policy:write', 'settings:write'].includes(permission) &&
+    auth.role !== 'admin'
+  )
+    return false;
 
   const permissions = permissionListFor(auth);
-  return permissions.includes('*') || permissions.includes(permission);
+  return (
+    (auth.role === 'admin' && permissions.includes('*')) ||
+    (permission !== '*' && permissions.includes(permission))
+  );
 }
 
 // === Configuration ===
@@ -353,7 +376,9 @@ function validateDatabaseApiToken(
 ): AuthContext | null {
   try {
     const validation = validateScopedApiToken(apiKey, requestRemoteAddress(req));
-    return validation.valid && validation.auth ? { ...validation.auth, isLocalhost } : null;
+    return validation.valid && validation.auth?.workspaceId === DEFAULT_WORKSPACE_ID
+      ? { ...validation.auth, isLocalhost }
+      : null;
   } catch (error) {
     log.warn({ err: error }, 'Scoped API token validation failed');
     return null;
@@ -367,7 +392,9 @@ function validateDatabaseDeviceSession(
 ): AuthContext | null {
   try {
     const validation = validateDeviceSessionSecret(apiKey, requestRemoteAddress(req));
-    return validation.valid && validation.auth ? { ...validation.auth, isLocalhost } : null;
+    return validation.valid && validation.auth?.workspaceId === DEFAULT_WORKSPACE_ID
+      ? { ...validation.auth, isLocalhost }
+      : null;
   } catch (error) {
     log.warn({ err: error }, 'Device session validation failed');
     return null;
@@ -463,8 +490,7 @@ function buildFederatedSessionContext(
   const role = identity.membership.role;
   return {
     ...buildAuthContext({
-      role:
-        role === 'owner' || role === 'admin' ? 'admin' : role === 'agent' ? 'agent' : 'read-only',
+      role: 'read-only',
       keyName: 'openai-oidc',
       isLocalhost,
       authMethod: 'session',
@@ -473,6 +499,7 @@ function buildFederatedSessionContext(
     userId: payload.userId,
     workspaceId: payload.workspaceId,
     workspaceRole: role,
+    permissions: workspacePermissions(role),
     actorType: 'user',
   };
 }
@@ -509,6 +536,7 @@ export function authenticate(req: AuthenticatedRequest, res: Response, next: Nex
   // Auth disabled via env var - allow all requests
   if (!config.enabled && !passwordAuthEnabled) {
     req.auth = buildAuthContext({ role: 'admin', isLocalhost, authMethod: 'disabled' });
+    if (isDirectLocalOwnerRequest(req)) req.auth.capabilities = ['local-agent:run'];
     return next();
   }
 
@@ -544,6 +572,8 @@ export function authenticate(req: AuthenticatedRequest, res: Response, next: Nex
         isLocalhost,
         authMethod: 'api-key',
       });
+      if (validation.role === 'admin' && isDirectLocalOwnerRequest(req))
+        req.auth.capabilities = ['local-agent:run'];
       return next();
     }
 
@@ -561,7 +591,7 @@ export function authenticate(req: AuthenticatedRequest, res: Response, next: Nex
   }
 
   // 3. Localhost bypass (dev mode) — role is configurable (default: read-only)
-  if (config.allowLocalhostBypass && isLocalhost) {
+  if (!blockedPasswordSession && config.allowLocalhostBypass && isLocalhost) {
     req.auth = buildAuthContext({
       role: config.localhostRole,
       keyName: 'localhost-bypass',
@@ -605,16 +635,15 @@ export function authorize(...allowedRoles: AuthRole[]) {
       return;
     }
 
-    // Admin can do everything
-    if (req.auth.role === 'admin') {
+    if (req.auth.workspaceRole && !allowedRoles.includes('read-only')) {
+      res.status(403).json({ code: 'FORBIDDEN', message: 'Installation authority required' });
+      return;
+    }
+    if (hasPermission(req.auth, 'admin:manage')) {
       return next();
     }
 
-    if (allowedRoles.includes('admin') && hasPermission(req.auth, 'admin:manage')) {
-      return next();
-    }
-
-    if (!allowedRoles.includes(req.auth.role)) {
+    if (req.auth.role === 'admin' || !allowedRoles.includes(req.auth.role)) {
       res.status(403).json({
         code: 'FORBIDDEN',
         message: 'Insufficient permissions',
@@ -735,6 +764,28 @@ export function authorizeWrite(req: AuthenticatedRequest, res: Response, next: N
     return;
   }
 
+  // One configured database per server. A request cannot select a different store.
+  const requested = [
+    req.auth.workspaceId,
+    req.headers?.['x-workspace-id'],
+    req.query?.workspaceId,
+    req.body?.workspaceId,
+  ];
+  if (
+    requested.some((id) => id !== undefined && id !== DEFAULT_WORKSPACE_ID) ||
+    ((req.auth.workspaceRole || req.auth.apiTokenId || req.auth.deviceSessionId) &&
+      !req.auth.workspaceId)
+  ) {
+    res.status(403).json({ code: 'WORKSPACE_FORBIDDEN', message: 'Unsupported workspace' });
+    return;
+  }
+
+  // Workspace grants are checked again by the method-specific route middleware.
+  if (
+    req.auth.workspaceRole &&
+    (hasPermission(req.auth, 'task:write') || hasPermission(req.auth, 'comment:write'))
+  )
+    return next();
   // Admin and agent can write
   if (req.auth.role === 'admin' || req.auth.role === 'agent') {
     return next();
@@ -896,7 +947,7 @@ export function authenticateWebSocket(req: IncomingMessage): WebSocketAuthResult
   }
 
   // 3. Localhost bypass — role is configurable (default: read-only)
-  if (config.allowLocalhostBypass && isLocalhost) {
+  if (!blockedPasswordSession && config.allowLocalhostBypass && isLocalhost) {
     return {
       authenticated: true,
       ...buildAuthContext({
