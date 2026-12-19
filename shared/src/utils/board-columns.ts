@@ -39,3 +39,13 @@ export function getBoardStatusLabel(
 ): string {
   return normalizeBoardColumns(columns).find((column) => column.id === status)?.title ?? status;
 }
+
+/** Recover to the original column when possible. Never imply completion as a fallback. */
+export function recoveryDestination(status: TaskStatus, columns: BoardColumnConfig[]) {
+  const original = columns.find((c) => c.id === status);
+  return (
+    original ??
+    columns.find((c) => c.id === 'todo') ??
+    columns.find((c) => !['in-progress', 'blocked', 'done', 'cancelled'].includes(c.id))
+  );
+}

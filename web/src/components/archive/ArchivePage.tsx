@@ -1,3 +1,6 @@
+import { useFeatureSettings } from '@/hooks/useFeatureSettings';
+import { useIdentity } from '@/hooks/useIdentity';
+import { normalizeBoardColumns, recoveryDestination, type Task } from '@veritas-kanban/shared';
 /**
  * ArchivePage - Full page view for archived tasks
  *
@@ -5,7 +8,7 @@
  * filterable page consistent with Backlog and Activity.
  */
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect, useRef } from 'react';
 import {
   ActionIcon,
   Badge,
@@ -75,6 +78,42 @@ export function ArchivePage({ onBack }: ArchivePageProps) {
   const { data: taskTypes = [] } = useTaskTypes();
   const { data: sprints = [] } = useSprints();
   const restoreTask = useRestoreTask();
+  const { settings } = useFeatureSettings();
+  const columns = normalizeBoardColumns(settings.board?.columns);
+  const canWrite = useIdentity().hasPermission('task:write');
+  const [now, setNow] = useState(Date.now);
+  const busy = useRef(new Set<string>());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 30000);
+    return () => clearInterval(timer);
+  }, []);
+  const recovery = (task: Task) => {
+    const column = recoveryDestination(task.status, columns);
+    const left = task.purgeAfter ? Date.parse(task.purgeAfter) - now : Infinity;
+    const windowLabel =
+      left === Infinity
+        ? 'No expiration'
+        : !(left > 0)
+          ? 'Recovery expired'
+          : left > 86400000
+            ? Math.ceil(left / 86400000) + ' days left'
+            : left > 3600000
+              ? Math.ceil(left / 3600000) + ' hours left'
+              : Math.ceil(left / 60000) + ' min left';
+    const project =
+      projects.find((p) => p.id === task.project)?.label ?? task.project ?? 'No project';
+    const target = column
+      ? column.id === task.status
+        ? column.title
+        : column.title + ' (original column unavailable)'
+      : 'No recovery column available';
+    return {
+      column,
+      enabled: canWrite && left > 0 && !!column,
+      label: windowLabel + ' · ' + project + ' → ' + target,
+    };
+  };
+  const eligible = new Set(archivedTasks.filter((task) => recovery(task).enabled).map((t) => t.id));
 
   // Get unique sprints from archived tasks
   const archiveSprints = useMemo(() => {
@@ -134,56 +173,54 @@ export function ArchivePage({ onBack }: ArchivePageProps) {
   };
 
   const handleSelectAll = () => {
-    if (selectedIds.size === filteredTasks.length) {
+    if (filteredTasks.every((task) => !eligible.has(task.id) || selectedIds.has(task.id))) {
       setSelectedIds(new Set());
     } else {
-      setSelectedIds(new Set(filteredTasks.map((t) => t.id)));
+      setSelectedIds(new Set(filteredTasks.filter((t) => eligible.has(t.id)).map((t) => t.id)));
     }
   };
 
   const handleRestore = async (taskId: string) => {
+    const task = archivedTasks.find((t) => t.id === taskId);
+    if (!task || busy.current.has(taskId)) return;
+    const { enabled, column } = recovery(task);
+    if (!enabled || !column) return;
+    busy.current.add(taskId);
     setRestoringIds((prev) => new Set(prev).add(taskId));
     try {
-      await restoreTask.mutateAsync(taskId);
-      toast({ title: 'Task restored', description: 'Task moved back to active board' });
+      await restoreTask.mutateAsync({
+        id: taskId,
+        preview: { updated: task.updated, status: column.id },
+      });
       setSelectedIds((prev) => {
         const next = new Set(prev);
         next.delete(taskId);
         return next;
       });
-    } catch (error) {
+      return true;
+    } catch {
       toast({
-        title: '❌ Failed to restore task',
-        description: error instanceof Error ? error.message : 'Unknown error',
+        title: 'Could not restore ' + task.title,
+        description: 'Refresh Archive to check access, destination and remaining recovery time.',
+        variant: 'destructive',
       });
+      return false;
     } finally {
-      setRestoringIds((prev) => {
-        const next = new Set(prev);
-        next.delete(taskId);
-        return next;
-      });
+      busy.current.delete(taskId);
+      setRestoringIds(new Set(busy.current));
     }
   };
 
   const handleBulkRestore = async () => {
-    if (selectedIds.size === 0) return;
-    const ids = Array.from(selectedIds);
     let restored = 0;
-    for (const id of ids) {
-      try {
-        await restoreTask.mutateAsync(id);
-        restored++;
-      } catch {
-        // continue
-      }
-    }
-    setSelectedIds(new Set());
-    toast({
-      title: 'Tasks restored',
-      description: `${restored} task(s) moved back to active board`,
-    });
+    for (const task of filteredTasks)
+      if (selectedIds.has(task.id) && (await handleRestore(task.id))) restored++;
+    if (restored)
+      toast({ title: 'Tasks restored', description: restored + ' moved back to the board.' });
   };
-
+  const visibleSelection = filteredTasks.filter(
+    (t) => selectedIds.has(t.id) && eligible.has(t.id)
+  ).length;
   return (
     <PrimaryPageShell
       title="Archive"
@@ -203,12 +240,12 @@ export function ArchivePage({ onBack }: ArchivePageProps) {
       }
       actions={
         <Group gap="sm">
-          {selectedIds.size > 0 && (
+          {visibleSelection > 0 && (
             <>
               <Text size="sm" c="dimmed">
-                {selectedIds.size} selected
+                {visibleSelection} selected
               </Text>
-              <Button size="sm" onClick={handleBulkRestore}>
+              <Button size="sm" disabled={!!restoringIds.size} onClick={handleBulkRestore}>
                 <RotateCcw className="h-4 w-4 mr-2" />
                 Restore to Board
               </Button>
@@ -267,9 +304,9 @@ export function ArchivePage({ onBack }: ArchivePageProps) {
               />
             )}
 
-            {filteredTasks.length > 0 && (
+            {filteredTasks.some((t) => eligible.has(t.id)) && (
               <Checkbox
-                checked={selectedIds.size === filteredTasks.length && filteredTasks.length > 0}
+                checked={filteredTasks.every((t) => !eligible.has(t.id) || selectedIds.has(t.id))}
                 onChange={handleSelectAll}
                 id="select-all-archive"
                 label="Select all"
@@ -307,6 +344,7 @@ export function ArchivePage({ onBack }: ArchivePageProps) {
               >
                 <div className="flex items-start gap-3">
                   <Checkbox
+                    disabled={!eligible.has(task.id) || restoringIds.has(task.id)}
                     checked={selectedIds.has(task.id)}
                     onChange={() => handleToggleSelect(task.id)}
                     onClick={(e) => e.stopPropagation()}
@@ -429,6 +467,9 @@ export function ArchivePage({ onBack }: ArchivePageProps) {
                     </Group>
 
                     {/* Expanded detail view */}
+                    <Text size="sm" c="dimmed">
+                      {recovery(task).label}
+                    </Text>
                     {expandedTaskId === task.id && (
                       <div
                         id={`archive-task-detail-${task.id}`}
@@ -501,7 +542,7 @@ export function ArchivePage({ onBack }: ArchivePageProps) {
                     variant="outline"
                     className="shrink-0 self-start"
                     onClick={() => handleRestore(task.id)}
-                    disabled={restoringIds.has(task.id)}
+                    disabled={!eligible.has(task.id) || restoringIds.has(task.id)}
                   >
                     <RotateCcw
                       className={cn('h-3 w-3 mr-1', restoringIds.has(task.id) && 'animate-spin')}

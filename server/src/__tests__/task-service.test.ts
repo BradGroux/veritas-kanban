@@ -32,6 +32,30 @@ describe('TaskService', () => {
     });
   });
 
+  it('restores once to a reviewed fallback when a column disappears', async () => {
+    const task = await service.createTask({ title: 'Draft', project: 'Newsletter' });
+    await service.archiveTask(task.id);
+    const archived = await service.getArchivedTask(task.id);
+    featureSettings = {
+      ...DEFAULT_FEATURE_SETTINGS,
+      board: {
+        ...DEFAULT_FEATURE_SETTINGS.board,
+        columns: [{ id: 'triage', title: 'Triage' }],
+        defaultStatus: 'triage',
+      },
+    };
+    const preview = { updated: archived?.updated ?? '', status: 'todo' };
+    await expect(service.restoreTask(task.id, preview)).rejects.toThrow(/destination/);
+    expect(await service.getTask(task.id)).toBeNull();
+    const move = () => service.restoreTask(task.id, { ...preview, status: 'triage' });
+    const restored = await Promise.all([move(), move()]);
+    expect(restored.filter(Boolean)).toHaveLength(1);
+    expect(await service.getTask(task.id)).toMatchObject({
+      project: 'Newsletter',
+      status: 'triage',
+    });
+  });
+
   it('retains an active run until stopped before archive and never revives it on restore', async () => {
     const task = await service.createTask({ title: 'Release review' });
     const attempt = {

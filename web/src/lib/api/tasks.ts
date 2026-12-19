@@ -140,9 +140,12 @@ export const tasksApi = {
     });
   },
 
-  restore: async (id: string): Promise<Task> => {
+  restore: async (id: string, preview?: { updated: string; status: string }): Promise<Task> => {
     return apiFetch<Task>(`${API_BASE}/tasks/${id}/restore`, {
       method: 'POST',
+      ...(preview
+        ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ preview }) }
+        : {}),
     });
   },
 

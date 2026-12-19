@@ -341,6 +341,23 @@ describe('TaskService SQLite mode', () => {
     expect(reloaded?.attempts?.[0]?.providerRuntimeManifest?.digest).toBe(manifest.digest);
   });
 
+  it('checks the archive preview and keeps earlier edits after a concurrent restore', async () => {
+    const task = await service.createTask({ title: 'First' });
+    await service.updateTask(task.id, { title: 'Second' });
+    const history = await service.taskHistory(task.id, true);
+    await service.archiveTask(task.id);
+    const archived = await service.getArchivedTask(task.id);
+    await expect(
+      service.restoreTask(task.id, { updated: 'stale', status: 'todo' })
+    ).rejects.toThrow(/changed/);
+    const move = () =>
+      service.restoreTask(task.id, { updated: archived?.updated ?? '', status: 'todo' });
+    const results = await Promise.all([move(), move()]);
+    expect(results.filter(Boolean)).toHaveLength(1);
+    expect((await service.taskHistory(task.id, true))?.entries).toEqual(history?.entries);
+    expect(await service.getTask(task.id)).toMatchObject({ status: 'todo', title: 'Second' });
+  });
+
   it('archives, lists archived tasks, restores, and deletes without task files', async () => {
     const task = await service.createTask({ title: 'Archive SQLite task' });
     const deletedAt = new Date().toISOString();

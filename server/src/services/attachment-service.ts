@@ -322,7 +322,7 @@ export class AttachmentService {
   /**
    * Move attachments when task is restored from archive
    */
-  async restoreAttachments(taskId: string): Promise<void> {
+  async restoreAttachments(taskId: string): Promise<boolean> {
     const sourceDir = this.getArchiveTaskAttachmentDir(taskId);
     const destDir = this.getTaskAttachmentDir(taskId);
 
@@ -335,11 +335,14 @@ export class AttachmentService {
 
       // Move directory
       await fs.rename(sourceDir, destDir);
+      return true;
     } catch (err) {
       // Ignore if source doesn't exist
       if ((err as NodeJS.ErrnoException).code !== 'ENOENT') {
         log.error({ err, taskId }, 'Failed to restore task attachments');
+        throw err;
       }
+      return false;
     }
   }
 

@@ -1,3 +1,4 @@
+import { recoveryDestination } from '@veritas-kanban/shared';
 import { randomUUID } from 'node:crypto';
 import { editPair, dependencyGraph, assertAcyclic } from './work-links.js';
 import { assertLegacyAttemptEditable } from '../utils/task-attempt-edit.js';
@@ -1626,7 +1627,7 @@ export class TaskService {
     }
 
     const purgeAfterTime = new Date(task.purgeAfter).getTime();
-    if (Number.isFinite(purgeAfterTime) && purgeAfterTime >= Date.now()) {
+    if (Number.isFinite(purgeAfterTime) && purgeAfterTime > Date.now()) {
       return false;
     }
 
@@ -1637,57 +1638,69 @@ export class TaskService {
     return true;
   }
 
-  async restoreTask(id: string): Promise<Task | null> {
-    if (this.sqliteTasks) {
-      return this.runSqliteMutation(() =>
-        this.withTaskMutex(id, () => this.restoreTaskMutation(id, true))
-      );
-    }
-    return this.withTaskMutex(id, () => this.restoreTaskMutation(id));
+  async restoreTask(
+    id: string,
+    preview?: { status: string; updated: string }
+  ): Promise<Task | null> {
+    const run = () => this.withTaskMutex(id, () => this.restoreTaskMutation(id, preview));
+    return this.sqliteTasks ? this.runSqliteMutation(run) : run();
   }
 
-  private async restoreTaskMutation(id: string, sqliteStorageLocked = false): Promise<Task | null> {
+  private async restoreTaskMutation(
+    id: string,
+    preview?: { status: string; updated: string }
+  ): Promise<Task | null> {
+    await this.assertTaskIdentityIntegrity('task.restore', id);
+    const config = await this.getBoardStatusConfig();
+    const destination = (task: Task) => {
+      // Older clients explicitly documented Done as the restore destination.
+      const status = preview ? recoveryDestination(task.status, config.columns)?.id : 'done';
+      if (!status) throw new ValidationError('No recovery column is available');
+      this.assertConfiguredStatus(status, config);
+      if (preview && (preview.updated !== task.updated || preview.status !== status))
+        throw new ConflictError('Archive or destination changed. Refresh before restoring.');
+      return status;
+    };
     if (this.sqliteTasks) {
-      await this.assertTaskIdentityIntegrity('task.restore', id);
       const task = await this.getArchivedTask(id);
       if (!task || this.isRestoreWindowExpired(task)) return null;
-
-      const sqliteTasks = this.sqliteTasks;
-      const restoredTask = await (sqliteStorageLocked
-        ? sqliteTasks.restore(id)
-        : this.runSqliteMutation(() => sqliteTasks.restore(id)));
+      const restoredTask = await this.sqliteTasks.restore(id, destination(task), task.updated);
       if (!restoredTask) return null;
-
       await this.telemetry.emit<TaskTelemetryEvent>({
         type: 'task.restored',
         taskId: restoredTask.id,
         project: restoredTask.project,
         status: restoredTask.status,
       });
-
       return restoredTask;
     }
 
-    await this.assertTaskIdentityIntegrity('task.restore', id);
+    const { getAttachmentService } = await import('./attachment-service.js');
+    const attachments = getAttachmentService();
     const restoreResult: { task?: Task } = {};
-    const restored = await this.requireFileTasks().restoreArchived(id, (freshTask) => {
-      if (this.isRestoreWindowExpired(freshTask)) return null;
-      restoreResult.task = {
-        ...freshTask,
-        status: 'done',
-        updated: new Date().toISOString(),
-        deletedAt: undefined,
-        deletedBy: undefined,
-        purgeAfter: undefined,
-      };
-      return restoreResult.task;
-    });
+    const restored = await this.requireFileTasks().restoreArchived(
+      id,
+      (freshTask) => {
+        if (this.isRestoreWindowExpired(freshTask)) return null;
+        restoreResult.task = {
+          ...freshTask,
+          status: destination(freshTask),
+          revision: normalizedTaskRevision(freshTask) + 1,
+          updated: new Date().toISOString(),
+          deletedAt: undefined,
+          deletedBy: undefined,
+          purgeAfter: undefined,
+        };
+        return restoreResult.task;
+      },
+      async () =>
+        (await attachments.restoreAttachments(id))
+          ? () => attachments.archiveAttachments(id)
+          : undefined
+    );
     const restoredTask = restoreResult.task;
     if (!restored || !restoredTask) return null;
     this.identityDiagnosticsCache = null;
-
-    const { getAttachmentService } = await import('./attachment-service.js');
-    await getAttachmentService().restoreAttachments(id);
 
     this.cache.set(restoredTask.id, restoredTask);
 
