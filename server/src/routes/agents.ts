@@ -63,10 +63,77 @@ import { getRunAccessChangeService } from '../services/run-access-change-service
 import { ProgressWatchdogOverrideInputSchema } from '../schemas/progress-watchdog-schemas.js';
 import { ProgressWatchdogControlService } from '../services/progress-watchdog-control-service.js';
 
+import { getRunSupervisorService } from '../services/run-supervisor-service.js';
+import { normalizeWorkspaceId } from '../services/task-envelope-service.js';
 import { RexCli, RexViewer } from '../services/rex-viewer.js';
 import { isDirectLocalOwnerRequest } from '../utils/direct-loopback.js';
 import { ForbiddenError } from '../middleware/error-handler.js';
 const router: RouterType = Router();
+const handoffAttempt = z.string().min(1).max(120);
+async function handoffRecord(req: AuthenticatedRequest, attemptId: string) {
+  if (
+    !isDirectLocalOwnerRequest(req) ||
+    req.auth?.role !== 'admin' ||
+    req.auth.workspaceRole ||
+    req.auth.apiTokenId ||
+    req.auth.deviceSessionId
+  )
+    throw new ForbiddenError('Execution handoff requires the local owner.');
+  const task = await getTaskService().getTask(req.params.taskId as string);
+  const attempt = task?.attempt;
+  const envelope = attempt?.taskEnvelope;
+  if (
+    !task ||
+    task.deletedAt ||
+    !attempt ||
+    attempt.id !== attemptId ||
+    !envelope ||
+    !attempt.runSupervisorId ||
+    envelope.workspace.workspaceId !==
+      normalizeWorkspaceId(task.project?.trim() || task.git?.repo || task.id)
+  )
+    throw new NotFoundError('Run unavailable.');
+  const record = await getRunSupervisorService().get(attempt.runSupervisorId);
+  if (
+    record.taskId !== task.id ||
+    record.attemptId !== attempt.id ||
+    record.workspaceId !== envelope.workspace.workspaceId ||
+    record.bindings.taskEnvelopeDigest !== envelope.digest ||
+    record.bindings.runLaunchManifestDigest !== attempt.runLaunchManifest?.digest
+  )
+    throw new ConflictError('Run information changed.');
+  return record;
+}
+router.get(
+  '/:taskId/handoff',
+  requireLocalAgentCapability,
+  authorizePermission('admin:manage'),
+  asyncHandler(async (req: AuthenticatedRequest, res) => {
+    const record = await handoffRecord(req, handoffAttempt.parse(req.query.attemptId));
+    res.json(getRunSupervisorService().handoffView(record));
+  })
+);
+router.post(
+  '/:taskId/handoff',
+  requireLocalAgentCapability,
+  authorizePermission('admin:manage'),
+  asyncHandler(async (req: AuthenticatedRequest, res) => {
+    const body = z
+      .object({
+        attemptId: handoffAttempt,
+        action: z.enum(['request', 'cancel', 'deny', 'approve']),
+        requestId: z.string().uuid().optional(),
+        holder: z.string().regex(/^[0-9a-f]{12}$/),
+      })
+      .strict()
+      .parse(req.body);
+    const record = await handoffRecord(req, body.attemptId);
+    const actor = req.auth?.userId || 'local-owner';
+    res.json(
+      await getRunSupervisorService().handoff(record.id, body.attemptId, { ...body, actor })
+    );
+  })
+);
 const rex = new RexCli();
 let viewer: RexViewer | undefined;
 function rexOrigin(req: AuthenticatedRequest) {

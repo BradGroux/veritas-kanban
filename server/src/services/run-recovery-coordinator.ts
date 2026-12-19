@@ -790,12 +790,14 @@ export class RunRecoveryCoordinator<Pending extends RecoveryPendingRun> {
     attempt: TaskAttempt,
     supervisor: RunSupervisorRecord
   ): Promise<void> {
-    const { pending, provider, adapter } = await this.host.attachRecoveredRun(
-      task,
-      attempt,
-      supervisor
-    );
+    let attached = false;
     try {
+      const { pending, provider, adapter } = await this.host.attachRecoveredRun(
+        task,
+        attempt,
+        supervisor
+      );
+      attached = true;
       await this.reconcileRecoveredRunCursor(task.id, attempt.id, supervisor);
       await this.host.appendEvent(
         task.id,
@@ -822,8 +824,16 @@ export class RunRecoveryCoordinator<Pending extends RecoveryPendingRun> {
         this.host.observeRecoveredRemoteRun?.(task);
       }
     } catch (error) {
-      this.clearRecoveredProcessMonitor(task.id);
-      this.host.dropPendingRun(task.id);
+      if (attached) {
+        this.clearRecoveredProcessMonitor(task.id);
+        this.host.dropPendingRun(task.id);
+      }
+      await this.host.supervisor.requireRecovery(
+        supervisor.id,
+        'unknown',
+        'Could not restore the verified monitor.',
+        'Verify the process and admission lease before retrying recovery.'
+      );
       throw error;
     }
   }

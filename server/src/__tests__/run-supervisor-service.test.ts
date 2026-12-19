@@ -527,3 +527,94 @@ describe.each(['file', 'sqlite'] as const)('%s run supervisor repository', (back
     sqlite?.close();
   });
 });
+
+describe('local execution handoff', () => {
+  it('preserves the holder until an approved successor verifies the exact process and wins the CAS', async () => {
+    const repo = new InMemoryRunSupervisorRepository();
+    const original = service(repo);
+    const id = (await original.register(registerInput())).id;
+    const run = await original.attachLocalProcess(id, 202, 202);
+    const holder = original.handoffView(run).holder;
+    const request = await original.handoff(id, run.attemptId, {
+      action: 'request',
+      actor: 'alice',
+      holder,
+    });
+    expect(request).toMatchObject({ holder, request: { state: 'requested', requester: 'alice' } });
+    expect((await original.get(id)).lease).toEqual(run.lease);
+    const command = {
+      action: 'approve' as const,
+      actor: 'owner',
+      holder,
+      requestId: request.request!.id,
+    };
+    await expect(original.handoff(id, 'other', command)).rejects.toThrow();
+    await original.handoff(id, run.attemptId, command);
+    const busy = service(repo, {
+      ownerId: 'busy',
+      processId: 505,
+      processProbe: () => ({ alive: true }),
+    });
+    expect((await busy.recover(id, recoveryBindings())).outcome).toBe('lease-held');
+    original.dispose();
+    const a = service(repo, { ownerId: 'second', processId: 303 });
+    const b = service(repo, { ownerId: 'third', processId: 404 });
+    const results = await Promise.all([
+      a.recover(id, recoveryBindings()),
+      b.recover(id, recoveryBindings()),
+    ]);
+    expect(results.map((r) => r.outcome).sort()).toEqual(['lease-held', 'reattached']);
+    const current = await a.get(id);
+    expect(current.handoffs?.[0]?.events.map((e) => e.action)).toEqual([
+      'requested',
+      'approved',
+      'accepted',
+    ]);
+    expect(a.handoffView(current).holder).not.toBe(holder);
+    await expect(original.checkpoint(id, { finalizingAttempt: run.attemptId })).rejects.toThrow(
+      'ownership changed'
+    );
+    await expect(original.markTerminal(id, 'completed', 'late')).rejects.toThrow(
+      'ownership changed'
+    );
+    await expect(original.stopLocalProcess(id)).rejects.toThrow('ownership changed');
+    await expect(
+      original.requireRecovery(id, 'process-not-found', 'stale', 'stop')
+    ).rejects.toThrow('ownership changed');
+    expect((await a.get(id)).state).toBe('reattached');
+  });
+  it('records denial, requester cancellation and expiry without granting control', async () => {
+    let now = new Date('2026-07-24T08:00:00Z');
+    const owner = service(new InMemoryRunSupervisorRepository(), {
+      now: () => now,
+      leaseMs: 1200000,
+    });
+    const id = (await owner.register(registerInput())).id;
+    const run = await owner.attachLocalProcess(id, 202);
+    const holder = owner.handoffView(run).holder;
+    const act = (
+      action: 'request' | 'cancel' | 'deny' | 'approve',
+      requestId?: string,
+      actor = 'alice'
+    ) => owner.handoff(id, run.attemptId, { holder, action, actor, requestId });
+    const first = (await act('request')).request!.id;
+    await expect(act('cancel', first, 'other')).rejects.toThrow();
+    await act('cancel', first);
+    const second = (await act('request')).request!.id;
+    await expect(act('approve', first)).rejects.toThrow();
+    await act('deny', second, 'owner');
+    const third = (await act('request')).request!.id;
+    now = new Date(now.getTime() + 600001);
+    await expect(act('approve', third)).rejects.toThrow();
+    expect(owner.handoffView(await owner.get(id)).request?.state).toBe('expired');
+    await act('request');
+    const current = await owner.get(id);
+    expect(current.handoffs?.map((h) => h.events.at(-1)?.action)).toEqual([
+      'cancelled',
+      'denied',
+      'expired',
+      'requested',
+    ]);
+    expect(current.lease).toEqual(run.lease);
+  });
+});

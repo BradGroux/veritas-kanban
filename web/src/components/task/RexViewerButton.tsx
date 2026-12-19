@@ -21,7 +21,11 @@ export function RexViewerButton({
     setMessage('');
     try {
       if (viewerId) {
-        await apiFetch(base, { method: 'POST', body: JSON.stringify({ viewerId, attemptId }) });
+        await apiFetch(base, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ viewerId, attemptId }),
+        });
         setMessage('Reconnected the read-only viewer.');
       } else if (!sessions.length) {
         const available = await apiFetch<Session[]>(base);
@@ -30,6 +34,7 @@ export function RexViewerButton({
       } else {
         await apiFetch(base, {
           method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ sessionId: selected, attemptId }),
         });
         setMessage('Opened a read-only tab in Rex.');

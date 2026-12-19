@@ -10,6 +10,7 @@ import type {
   RunSupervisorRecoveryOperation,
   RunSupervisorRecoveryReasonCode,
   RunSupervisorRecord,
+  RunHandoff,
   RunSupervisorTerminalState,
 } from '@veritas-kanban/shared';
 import { RUN_SUPERVISOR_SCHEMA_VERSION } from '@veritas-kanban/shared';
@@ -51,6 +52,7 @@ export interface RegisterRunSupervisorInput {
 }
 
 export interface RunSupervisorCheckpoint {
+  finalizingAttempt?: string;
   lastEventSequence?: number;
   budget?: AgentBudgetState;
   sessionId?: string;
@@ -101,6 +103,42 @@ function defaultRepository(): RunSupervisorRepository {
   if (getStorageTypeFromEnv() === 'sqlite') return getStorage().runSupervisors;
   fileRepository ??= new FileRunSupervisorRepository();
   return fileRepository;
+}
+
+export class SupervisorOwnershipChanged extends ConflictError {}
+function displaySession(lease: RunSupervisorRecord['lease']) {
+  return createHash('sha256')
+    .update(JSON.stringify([lease.ownerId, lease.acquiredAt]))
+    .digest('hex')
+    .slice(0, 12);
+}
+function handoffStatus(record: RunSupervisorRecord, now: Date) {
+  const last = record.handoffs?.at(-1);
+  if (!last) return;
+  const action = last.events.at(-1)!.action;
+  if (
+    (action === 'requested' || action === 'approved') &&
+    Date.parse(last.expiresAt) <= now.getTime()
+  )
+    return 'expired';
+  return action;
+}
+function appendHandoff(
+  record: RunSupervisorRecord,
+  action: RunHandoff['events'][number]['action'],
+  actor: string,
+  now: Date
+) {
+  const entries = record.handoffs ?? [];
+  const last = entries.at(-1);
+  if (!last) return;
+  const event = last.events.at(-1)?.action;
+  if (event !== 'requested' && event !== 'approved') return entries;
+  const next = handoffStatus(record, now) === 'expired' ? 'expired' : action;
+  return [
+    ...entries.slice(0, -1),
+    { ...last, events: [...last.events, { action: next, actor, at: now.toISOString() }] },
+  ];
 }
 
 export class RunSupervisorService {
@@ -286,6 +324,12 @@ export class RunSupervisorService {
 
   async checkpoint(id: string, checkpoint: RunSupervisorCheckpoint): Promise<RunSupervisorRecord> {
     return this.mutate(id, (current, now) => {
+      if (
+        current.lease.ownerId !== this.ownerId ||
+        (checkpoint.finalizingAttempt && current.attemptId !== checkpoint.finalizingAttempt)
+      )
+        throw new SupervisorOwnershipChanged('Execution ownership changed before checkpoint.');
+      if (isTerminal(current.state)) return current;
       const control =
         (current.control.kind === 'remote-session' || current.control.kind === 'local-process') &&
         checkpoint.sessionId
@@ -297,6 +341,9 @@ export class RunSupervisorService {
           : current.control;
       return {
         ...current,
+        ...(checkpoint.finalizingAttempt && current.control.kind === 'local-process'
+          ? { finalizing: true }
+          : {}),
         state: current.state === 'launching' ? 'running' : current.state,
         control,
         budget: checkpoint.budget ?? current.budget,
@@ -316,6 +363,85 @@ export class RunSupervisorService {
       lease: this.refreshLease(current.lease, now),
       updatedAt: now.toISOString(),
     }));
+  }
+
+  handoffView(record: RunSupervisorRecord) {
+    const now = this.now();
+    const last = record.handoffs?.at(-1);
+    const supported =
+      record.control.kind === 'local-process' &&
+      Boolean(record.control.startToken) &&
+      record.control.hostId === this.hostId;
+    return {
+      holder: displaySession(record.lease),
+      supported,
+      active:
+        supported &&
+        !record.finalizing &&
+        ['running', 'reattached'].includes(record.state) &&
+        record.lease.ownerId === this.ownerId &&
+        Date.parse(record.lease.expiresAt) > now.getTime(),
+      request: last
+        ? {
+            id: last.id,
+            requester: last.requester,
+            state: handoffStatus(record, now),
+            expiresAt: last.expiresAt,
+          }
+        : undefined,
+    };
+  }
+
+  async handoff(
+    id: string,
+    attemptId: string,
+    command: {
+      action: 'request' | 'approve' | 'cancel' | 'deny';
+      actor: string;
+      requestId?: string;
+      holder: string;
+    }
+  ) {
+    const updated = await this.mutate(id, (current, now) => {
+      const view = this.handoffView(current);
+      if (
+        current.attemptId !== attemptId ||
+        !view.active ||
+        view.holder !== command.holder ||
+        !this.isLocalProcessAlive(current)
+      )
+        throw new ConflictError('This execution session is no longer available.');
+      const last = view.request;
+      const pending = last?.state === 'requested' || last?.state === 'approved';
+      if (command.action === 'request') {
+        if (pending || command.requestId) throw new ConflictError('A handoff is already pending.');
+        const history = appendHandoff(current, 'expired', 'system', now) ?? [];
+        if (history.length >= 64)
+          throw new ConflictError('Handoff history is full for this attempt.');
+        const entry: RunHandoff = {
+          id: randomUUID(),
+          holder: view.holder,
+          requester: command.actor,
+          expiresAt: new Date(now.getTime() + 600000).toISOString(),
+          events: [{ action: 'requested', actor: command.actor, at: now.toISOString() }],
+        };
+        return { ...current, handoffs: [...history, entry], updatedAt: now.toISOString() };
+      }
+      if (
+        !pending ||
+        last.id !== command.requestId ||
+        (command.action === 'cancel' && last.requester !== command.actor) ||
+        (command.action === 'approve' && last.state !== 'requested')
+      )
+        throw new ConflictError('The handoff request changed or expired.');
+      const action = { approve: 'approved', cancel: 'cancelled', deny: 'denied' } as const;
+      return {
+        ...current,
+        handoffs: appendHandoff(current, action[command.action], command.actor, now),
+        updatedAt: now.toISOString(),
+      };
+    });
+    return this.handoffView(updated);
   }
 
   async recover(
@@ -339,6 +465,42 @@ export class RunSupervisorService {
         };
       }
       return { outcome: 'terminal', record: await this.cleanupTerminalSandbox(current) };
+    }
+    // A planned handoff never detaches a running supervisor or replays a prompt.
+    // Only a verified surviving process can be adopted, on its original host.
+    const now = this.now();
+    if (
+      !current.finalizing &&
+      handoffStatus(current, now) === 'approved' &&
+      current.lease.ownerId !== this.ownerId
+    ) {
+      if (current.lease.hostId !== this.hostId || this.processProbe(current.lease.processId).alive)
+        return { outcome: 'lease-held', record: current };
+      if (
+        current.handoffs?.at(-1)?.holder === displaySession(current.lease) &&
+        matchesRecoveryBindings(current.bindings, bindings) &&
+        this.isLocalProcessAlive(current)
+      ) {
+        const lease = this.newLease(now);
+        const next = RunSupervisorRecordSchema.parse({
+          ...current,
+          state: 'reattached',
+          lease,
+          recovery: undefined,
+          revision: current.revision + 1,
+          updatedAt: now.toISOString(),
+          handoffs: appendHandoff(current, 'accepted', displaySession(lease), now),
+        });
+        const result = await this.repository.compareAndSet({
+          id,
+          expectedRevision: current.revision,
+          next,
+        });
+        if (!result.updated || !result.record)
+          return { outcome: 'lease-held', record: await this.get(id) };
+        this.startHeartbeat(id);
+        return { outcome: 'reattached', record: result.record };
+      }
     }
     const claimed = await this.claimRecoveryLease(current);
     if (!claimed) return { outcome: 'lease-held', record: await this.get(id) };
@@ -443,16 +605,18 @@ export class RunSupervisorService {
     nextAction: string
   ): Promise<RunSupervisorRecord> {
     this.stopHeartbeat(id);
-    return this.mutate(id, (current, now) =>
-      isTerminal(current.state)
+    return this.mutate(id, (current, now) => {
+      if (current.control.kind === 'local-process' && current.lease.ownerId !== this.ownerId)
+        throw new SupervisorOwnershipChanged('Execution ownership changed before recovery.');
+      return isTerminal(current.state)
         ? current
         : {
             ...current,
             state: 'recovery-required',
             recovery: { code, detail, nextAction, recordedAt: now.toISOString() },
             updatedAt: now.toISOString(),
-          }
-    );
+          };
+    });
   }
 
   async markTerminal(
@@ -464,6 +628,8 @@ export class RunSupervisorService {
   ): Promise<RunSupervisorRecord> {
     this.stopHeartbeat(id);
     const terminal = await this.mutate(id, (current, now) => {
+      if (current.control.kind === 'local-process' && current.lease.ownerId !== this.ownerId)
+        throw new SupervisorOwnershipChanged('Execution ownership changed before completion.');
       if (isTerminal(current.state)) {
         if (
           current.state === state &&
@@ -480,6 +646,7 @@ export class RunSupervisorService {
       return {
         ...current,
         state,
+        handoffs: appendHandoff(current, 'finished', 'system', now),
         terminal: {
           state,
           summary,
@@ -495,6 +662,8 @@ export class RunSupervisorService {
 
   async stopLocalProcess(id: string): Promise<void> {
     const record = await this.get(id);
+    if (record.lease.ownerId !== this.ownerId || isTerminal(record.state))
+      throw new ConflictError('Execution ownership changed before stop.');
     if (record.control.kind !== 'local-process') {
       throw new ConflictError('Run supervisor does not own a local provider process.', {
         supervisorId: id,
@@ -524,6 +693,13 @@ export class RunSupervisorService {
       if (!this.processProbe(record.control.pid).alive) return;
       await delay(PROCESS_STOP_POLL_MS);
     }
+    const current = await this.get(id);
+    if (
+      current.lease.ownerId !== this.ownerId ||
+      isTerminal(current.state) ||
+      !this.isLocalProcessAlive(record)
+    )
+      return;
     this.signalProcess(record.control.pid, record.control.processGroupId, 'SIGKILL');
   }
 
@@ -589,7 +765,7 @@ export class RunSupervisorService {
     const now = this.now();
     const leaseActive = Date.parse(record.lease.expiresAt) > now.getTime();
     const ownerAlive =
-      leaseActive &&
+      (leaseActive || record.finalizing || Boolean(record.handoffs?.length)) &&
       record.lease.hostId === this.hostId &&
       this.processProbe(record.lease.processId).alive;
     const foreignLeaseActive = record.lease.hostId !== this.hostId && leaseActive;
@@ -597,6 +773,8 @@ export class RunSupervisorService {
     const next = RunSupervisorRecordSchema.parse({
       ...record,
       state: 'recovering',
+      finalizing: undefined,
+      handoffs: appendHandoff(record, 'recovered', 'recovery', now),
       revision: record.revision + 1,
       lease: this.newLease(now),
       updatedAt: now.toISOString(),
