@@ -1,4 +1,6 @@
 import type {
+  PlaybookDraft,
+  PlaybookRecord,
   WorkflowDefinition,
   LaunchRecommendationsResponse,
   WorkflowOutputTarget,
@@ -28,6 +30,7 @@ export type WorkflowLintCategory =
   | 'schedule';
 
 export interface WorkflowSummary {
+  manualPlaybook?: boolean;
   id: string;
   name: string;
   version: number;
@@ -134,6 +137,12 @@ function unwrapData<T>(value: T | { data: T }): T {
 }
 
 export const workflowsApi = {
+  createPlaybook: (draft: PlaybookDraft) =>
+    apiFetch<{ id: string; playbook: PlaybookRecord }>(API_BASE + '/workflows/playbooks/drafts', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ draft }),
+    }),
   list: async (): Promise<WorkflowSummary[]> => {
     const response = await apiFetch<WorkflowSummary[] | { data: WorkflowSummary[] }>(
       `${API_BASE}/workflows`

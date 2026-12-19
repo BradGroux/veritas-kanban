@@ -1,3 +1,4 @@
+import { ProcedureLibrary } from './ProcedureLibrary';
 import { UiPill, UiAction, UiSurface } from '@/components/ui/UiVocabulary';
 /**
  * WorkflowsPage - Browse and manage workflows
@@ -294,6 +295,7 @@ export function WorkflowsPage({ onBack }: WorkflowsPageProps) {
           <Tabs.List className="w-fit">
             <Tabs.Tab value="browse">Browse</Tabs.Tab>
             <Tabs.Tab value="author">Author</Tabs.Tab>
+            <Tabs.Tab value="guides">Guides</Tabs.Tab>
           </Tabs.List>
 
           <Tabs.Panel value="browse" pt="md">
@@ -347,6 +349,9 @@ export function WorkflowsPage({ onBack }: WorkflowsPageProps) {
             </Stack>
           </Tabs.Panel>
 
+          <Tabs.Panel value="guides" pt="md">
+            <ProcedureLibrary canSave={canWriteWorkflows} refresh={fetchWorkflows} />
+          </Tabs.Panel>
           <Tabs.Panel value="author" pt="md">
             <WorkflowAuthoringPanel
               canSaveWorkflow={canWriteWorkflows}
@@ -391,6 +396,7 @@ function WorkflowCard({
   onViewRuns,
   canStartRun,
 }: WorkflowCardProps) {
+  const playbook = workflow.manualPlaybook;
   return (
     <UiSurface interactive className="p-6 transition-colors">
       <Group align="flex-start" justify="space-between" gap="md">
@@ -405,7 +411,9 @@ function WorkflowCard({
                 {workflow.name}
               </Title>
             </UnstyledButton>
-            <UiPill className="text-xs">v{workflow.version}</UiPill>
+            <UiPill className="text-xs">
+              {playbook && !workflow.version ? 'Draft' : 'v' + workflow.version}
+            </UiPill>
             {workflow.activeRunCount !== undefined && workflow.activeRunCount > 0 && (
               <UiPill kind="status" tone="info">
                 {workflow.activeRunCount} active run{workflow.activeRunCount !== 1 ? 's' : ''}
@@ -417,31 +425,39 @@ function WorkflowCard({
             {workflow.description}
           </Text>
 
-          <Group gap="md" className="text-sm text-muted-foreground">
-            <Group gap={4}>
-              <Users className="h-4 w-4" />
-              <span>{workflow.agents?.length ?? 0} agents</span>
+          {playbook ? (
+            <Text size="sm" c="dimmed">
+              Manual playbook
+            </Text>
+          ) : (
+            <Group gap="md" className="text-sm text-muted-foreground">
+              <Group gap={4}>
+                <Users className="h-4 w-4" />
+                <span>{workflow.agents?.length ?? 0} agents</span>
+              </Group>
+              <Group gap={4}>
+                <ListOrdered className="h-4 w-4" />
+                <span>{workflow.steps?.length ?? 0} steps</span>
+              </Group>
             </Group>
-            <Group gap={4}>
-              <ListOrdered className="h-4 w-4" />
-              <span>{workflow.steps?.length ?? 0} steps</span>
-            </Group>
-          </Group>
+          )}
         </div>
 
         <Stack gap="xs" className="shrink-0">
-          <UiAction
-            variant="primary"
-            onClick={(event) => {
-              event.stopPropagation();
-              onStartRun();
-            }}
-            disabled={!canStartRun}
-            title={canStartRun ? 'Start run' : 'Workflow execute permission required'}
-            leftSection={<Play className="h-3 w-3" />}
-          >
-            Start Run
-          </UiAction>
+          {!playbook && (
+            <UiAction
+              variant="primary"
+              onClick={(event) => {
+                event.stopPropagation();
+                onStartRun();
+              }}
+              disabled={!canStartRun}
+              title={canStartRun ? 'Start run' : 'Workflow execute permission required'}
+              leftSection={<Play className="h-3 w-3" />}
+            >
+              Start Run
+            </UiAction>
+          )}
           <UiAction
             variant="quiet"
             leftSection={<Eye className="h-3 w-3" />}

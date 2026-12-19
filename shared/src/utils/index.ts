@@ -18,3 +18,4 @@ export * from './task-board-order.js';
 
 export * from './board-task.js';
 export * from './token-cost.js';
+export * from './playbook-catalog.js';

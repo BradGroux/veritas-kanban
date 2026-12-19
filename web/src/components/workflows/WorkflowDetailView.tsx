@@ -147,9 +147,14 @@ export function WorkflowDetailView({
     );
   }
 
-  const canEdit = canWriteWorkflows && access.canEdit;
-  const canDuplicate = canWriteWorkflows && access.canDuplicate;
-  const canStart = canExecuteWorkflows && access.canExecute;
+  const canEdit = canWriteWorkflows && access.canEdit && !workflow.playbook;
+  const canDuplicate = canWriteWorkflows && access.canDuplicate && !workflow.playbook;
+  const unavailable = workflow.playbook?.retiredAt
+    ? 'Retired'
+    : workflow.playbook && !workflow.version
+      ? 'Draft'
+      : null;
+  const canStart = canExecuteWorkflows && access.canExecute && !unavailable;
 
   return (
     <Stack gap="lg">
@@ -168,7 +173,7 @@ export function WorkflowDetailView({
             <Title order={1} className="text-2xl">
               {workflow.name}
             </Title>
-            <Badge variant="outline">v{workflow.version}</Badge>
+            <Badge variant="outline">{unavailable ?? 'v' + workflow.version}</Badge>
             <Badge color={access.provenance.kind === 'built-in' ? 'gray' : 'blue'} variant="light">
               {provenanceLabel(access)}
             </Badge>
@@ -196,7 +201,13 @@ export function WorkflowDetailView({
           <Button
             leftSection={<Play className="h-4 w-4" />}
             disabled={!canStart}
-            title={canStart ? 'Configure and start a run' : 'Workflow execute permission required'}
+            title={
+              unavailable
+                ? 'Only published playbooks can run'
+                : canStart
+                  ? 'Configure and start a run'
+                  : 'Workflow execute permission required'
+            }
             onClick={() => onStartRun(workflow)}
           >
             Start Run
