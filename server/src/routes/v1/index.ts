@@ -14,6 +14,7 @@
  *   - uploadRateLimit — 20 req/min  (file upload endpoints)
  *   Global apiRateLimit (300 req/min, localhost exempt) is applied upstream in index.ts.
  */
+import { requireLocalAgentCapability } from '../../middleware/local-agent-capability.js';
 import { Router, type IRouter, type Request } from 'express';
 import { readRateLimit, writeRateLimit, uploadRateLimit } from '../../middleware/rate-limit.js';
 import {
@@ -166,6 +167,36 @@ v1Router.use((req: Request, _res, next) => {
   }
   return writeRateLimit(req, _res, next);
 });
+
+// Changes that can launch a local process or supply its command require
+// installation-local execution authority as well as the route permission.
+v1Router.use(
+  [
+    '/config',
+    '/hooks',
+    '/preview',
+    '/settings/transition-hooks',
+    '/sandbox-policies',
+    '/tool-servers',
+    '/credential-broker',
+    '/agents/routing',
+    '/github',
+    '/conflicts',
+    '/tasks/:taskId/worktree',
+  ],
+  (req, res, next) => {
+    if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();
+    // Validation endpoints keep their existing read-only policy.
+    if (
+      req.method === 'POST' &&
+      /^\/api(?:\/v1)?\/(?:config\/repos|sandbox-policies)\/validate\/?$/i.test(
+        req.baseUrl + req.path
+      )
+    )
+      return next();
+    requireLocalAgentCapability(req, res, next);
+  }
+);
 
 // ── Task routes (order-sensitive) ────────────────────────────
 v1Router.use('/tasks', taskEndpointAccess);

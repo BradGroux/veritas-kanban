@@ -66,17 +66,32 @@ beforeAll(async () => {
   app = express();
   app.use(express.json());
   app.use((req: AuthenticatedRequest, _res, next) => {
+    const principal = req.headers['x-fixture-principal'];
+    if (principal === 'remote-admin')
+      req.auth = { role: 'admin', workspaceId: 'local', authMethod: 'api-key', isLocalhost: false };
+    if (principal === 'owner' || principal === 'admin' || principal === 'agent') {
+      req.auth = {
+        role: principal === 'agent' ? 'agent' : 'read-only',
+        workspaceId: 'local',
+        userId: 'fixture-user',
+        isLocalhost: true,
+        ...(principal === 'agent'
+          ? { authMethod: 'api-key' as const }
+          : { authMethod: 'session' as const, workspaceRole: principal }),
+      };
+    }
     if (req.headers['x-fixture-scopes'] !== undefined)
       req.auth = {
         role: 'agent',
         isLocalhost: false,
-        workspaceId: 'fixture-workspace',
+        workspaceId: 'local',
         userId: 'fixture-user',
         actorType: 'user',
         authMethod: 'api-key',
         permissions: String(req.headers['x-fixture-scopes'])
           .split(',')
           .filter(Boolean) as AuthPermission[],
+        capabilities: req.headers['x-fixture-remote'] ? [] : ['local-agent:run'],
         clientMode: req.headers['x-fixture-remote'] ? 'desktop-remote' : 'cli',
       };
     next();
@@ -145,7 +160,7 @@ describe.each(['/api', '/api/v1', '/API/V1'])('assembled permission routing at %
       expect.objectContaining({
         taskId: task.id,
         title: body.title,
-        workspaceId: 'fixture-workspace',
+        workspaceId: 'local',
       }),
     ]);
   });
@@ -244,4 +259,164 @@ describe.each(['/api', '/api/v1', '/API/V1'])('assembled permission routing at %
     ).toBe(401);
     expect((await request(app).post(`${agentPath()}/launch-preview`).send({})).status).toBe(401);
   });
+});
+
+// Exercise the real production mounts and permission middleware. Denials must
+// occur before payload validation, service dispatch or persistence.
+const protectedWrites = {
+  post: [
+    'github/pr',
+    'github/pr/t/open',
+    'github/codex/delegate',
+    'github/sync',
+    'conflicts/t/resolve',
+    'conflicts/t/abort',
+    'conflicts/t/continue',
+    'tasks/t/worktree',
+    'tasks/t/worktree/adopt',
+    'tasks/t/worktree/rebase',
+    'tasks/t/worktree/merge',
+    'agents/t/start',
+    'agents/t/stop',
+    'agents/t/message',
+    'agents/t/launch-preview',
+    'agents/t/workspace-trust/decisions',
+    'agents/t/workspace-trust/revoke',
+    'agents/t/workspace/checkpoints/rewind',
+    'agents/t/watchdog/f/override',
+    'agents/t/recovery/cancel',
+    ...[
+      'fresh',
+      'resume',
+      'follow-up',
+      'fork',
+      'interrupt',
+      'compact',
+      'archive',
+      'close',
+      'steer',
+    ].map((op) => 'agents/t/conversation/' + op),
+    'agents/permissions/approvals/a',
+    'workflows/w/runs',
+    'workflows/w/dry-run',
+    'workflows/runs/r/resume',
+    'workflows/runs/r/recovery/cancel',
+    'workflows/runs/r/steps/s/approve',
+    'workflows/runs/r/steps/s/reject',
+    'scheduler/drafts/d/activate',
+    'scheduler/items/i/run',
+    'scheduler/items/i/resume',
+    'scheduler/due/run',
+    ...['pause', 'resume', 'revoke'].map((op) => 'scheduler/automations/b/' + op),
+    'queue-monitors/m/run',
+    'queue-monitors/m/resume',
+    'diff/t/codex-review',
+    'preview/t/start',
+    'preview/t/stop',
+    ...[
+      'execute',
+      'wait-any',
+      'wait-all',
+      'handles/h/wait',
+      'handles/h/detach',
+      'handles/h/terminate',
+    ].map((op) => 'run-terminals/runs/t/a/' + op),
+    'run-approvals/a/decision',
+    'run-sessions/s/approvals',
+    'run-sessions/s/messages',
+    'goals/g/runs',
+    'goals/g/transition',
+    'tool-servers',
+    'tool-servers/call',
+    'tool-servers/t/discover',
+    'sandbox-policies',
+    'credential-broker',
+    'policies',
+    'tool-policies',
+    'delegation',
+    'hooks',
+    'hooks/fire',
+    'settings/transition-hooks/rules',
+    'config/agent-profiles/import',
+    'config/team-roster/import',
+    'config/repos',
+    ...['migration/run', 'migration/dry-run', 'migration/restore-backup', 'export', 'import'].map(
+      (op) => 'sqlite/' + op
+    ),
+    ...[
+      'debug-bundle',
+      'sqlite/export',
+      'sqlite/import',
+      'sqlite/journal/apply',
+      'sqlite/journal/preview',
+      'sqlite/journal/override/revoke',
+      'skill-security/scan',
+    ].map((op) => 'maintenance/' + op),
+    ...[
+      'api-tokens',
+      'api-tokens/t/rotate',
+      'api-tokens/t/revoke',
+      'device-pairing-codes',
+      'pairing-codes',
+      'device-sessions/s/revoke',
+    ].map((op) => 'identity/workspaces/local/' + op),
+  ],
+  put: [
+    'github/sync/config',
+    'config/agents',
+    'config/default-agent',
+    'agents/routing',
+    'config/team-roster',
+    'agents/permissions/a/level',
+    'tool-servers/t',
+    'sandbox-policies/s',
+    'credential-broker/c',
+    'queue-monitors/m',
+    'policies/p',
+    'tool-policies/p',
+  ],
+  patch: ['config/agent-profiles/p', 'agents/permissions/a', 'settings/features'],
+  delete: [
+    'tasks/t/worktree',
+    'config/agent-profiles/p',
+    'tool-servers/t',
+    'sandbox-policies/s',
+    'credential-broker/c',
+    'policies/p',
+    'tool-policies/p',
+    'delegation',
+    'hooks/h',
+  ],
+};
+
+it.each(['owner', 'admin', 'agent'] as const)(
+  'denies privileged operations to a %s without installation grants',
+  async (principal) => {
+    for (const method of Object.keys(protectedWrites) as (keyof typeof protectedWrites)[]) {
+      for (const path of protectedWrites[method]) {
+        const operation = request(app)[method]('/api/v1/' + path);
+        const response = await operation.set('x-fixture-principal', principal).send({});
+        expect(response.status, principal + ' ' + method + ' ' + path).toBe(403);
+      }
+    }
+    expect(Object.values(calls).every((op) => !op.mock.calls.length)).toBe(true);
+  },
+  20000
+);
+
+it('requires local authority for execution settings even with a remote installation key', async () => {
+  for (const [method, path] of [
+    ['put', 'config/agents'],
+    ['post', 'preview/t/start'],
+    ['post', 'hooks/fire'],
+    ['post', 'sandbox-policies'],
+    ['post', 'tool-servers'],
+    ['post', 'tool-servers/t/discover'],
+    ['put', 'agents/routing'],
+    ['post', 'credential-broker'],
+  ] as const) {
+    const operation = request(app)[method]('/api/' + path);
+    const result = await operation.set('x-fixture-principal', 'remote-admin').send({});
+    expect(result.status, path).toBe(403);
+  }
 });

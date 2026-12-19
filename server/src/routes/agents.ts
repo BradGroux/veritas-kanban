@@ -766,6 +766,7 @@ router.post(
 // POST /api/agents/:taskId/message - Send an attributed operator message to a running agent
 router.post(
   '/:taskId/message',
+  requireLocalAgentCapability,
   asyncHandler(async (req, res) => {
     let message: string;
     let attemptId: string;

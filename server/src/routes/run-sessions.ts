@@ -1,4 +1,7 @@
-import { authAllowsLocalAgentControls } from '../middleware/local-agent-capability.js';
+import {
+  authAllowsLocalAgentControls,
+  requireLocalAgentCapability,
+} from '../middleware/local-agent-capability.js';
 import { hasPermission } from '../middleware/auth.js';
 import { Router, type Router as RouterType } from 'express';
 import { z } from 'zod';
@@ -113,6 +116,7 @@ router.post(
 
 router.post(
   '/:shareId/messages',
+  requireLocalAgentCapability,
   asyncHandler(async (req, res) => {
     const { shareId } = parseOrThrow(runSessionShareParamsSchema, req.params);
     const body = parseOrThrow(sendRunSessionMessageSchema, req.body);
