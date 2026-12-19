@@ -135,6 +135,25 @@ describe('Auth Routes', () => {
     delete process.env.VERITAS_STORAGE;
   });
 
+  it('rejects rotation requests from a configured agent key', async () => {
+    vi.stubEnv('NODE_ENV', 'development');
+    vi.stubEnv('VERITAS_API_KEYS', 'worker:fixture-worker:agent');
+    vi.stubEnv('VERITAS_AUTH_ENABLED', 'true');
+    try {
+      await request(app)
+        .get('/api/auth/rotation-status')
+        .set('x-api-key', 'fixture-worker')
+        .expect(403);
+      await request(app)
+        .post('/api/auth/rotate-secret')
+        .set('x-api-key', 'fixture-worker')
+        .send({})
+        .expect(403);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   describe('GET /api/auth/status', () => {
     it('should indicate setup is needed when no password set', async () => {
       const res = await request(app).get('/api/auth/status');
@@ -368,6 +387,16 @@ describe('Auth Routes', () => {
           .get('/api/auth/status')
           .set('Cookie', `veritas_session=${sessionToken}`);
         expect(activeStatus.body.authenticated).toBe(true);
+        for (const role of ['owner', 'admin'] as const) {
+          identities.updateMembershipRole('local', 'local-user', role);
+          const cookie = 'veritas_session=' + sessionToken;
+          await request(app).get('/api/auth/rotation-status').set('Cookie', cookie).expect(403);
+          await request(app)
+            .post('/api/auth/rotate-secret')
+            .set('Cookie', cookie)
+            .send({})
+            .expect(403);
+        }
         identities.removeMembership('local', 'local-user');
         const removedStatus = await request(app)
           .get('/api/auth/status')

@@ -78,6 +78,21 @@ function createApp(
 }
 
 describe('identity routes', () => {
+  it('keeps a deleted owner membership absent across profile and credential reads', async () => {
+    const { app, fixture } = createApp('admin', undefined, true);
+    try {
+      const db = fixture.database.getConnection();
+      db.exec("DELETE FROM workspace_memberships WHERE user_id='local-user'");
+      const profile = await request(app).get('/identity/profile').expect(200);
+      expect(profile.body.workspaces).toEqual([]);
+      await request(app).get('/identity/workspaces/local/api-tokens').expect(403);
+      expect(
+        db.prepare("SELECT 1 FROM workspace_memberships WHERE user_id='local-user'").get()
+      ).toBeUndefined();
+    } finally {
+      fixture.cleanup();
+    }
+  });
   it('never restores removed membership through profile or credential reads', async () => {
     const { app, fixture } = createApp('admin', undefined, true);
     try {

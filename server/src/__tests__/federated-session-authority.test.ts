@@ -105,6 +105,48 @@ async function addMember(service: IdentityService, role: 'owner' | 'admin') {
 }
 
 describe('current federated authority', () => {
+  it.each(['owner', 'admin'] as const)(
+    'binds a workspace %s to the configured store for reads, writes and live delivery',
+    async (role) => {
+      const { fixture, service } = setup();
+      try {
+        const session = token(await addMember(service, role));
+        for (const method of ['GET', 'POST']) {
+          const req = httpRequest(session);
+          req.method = method;
+          authenticate(req, response(), vi.fn());
+          expect(req.auth?.workspaceRole).toBe(role);
+          const allowed = vi.fn();
+          authorizeWrite(req, response(), allowed);
+          expect(allowed).toHaveBeenCalledOnce();
+          req.headers['x-workspace-id'] = 'other';
+          const res = response();
+          authorizeWrite(req, res, allowed);
+          expect(res.status).toHaveBeenCalledWith(403);
+          expect(allowed).toHaveBeenCalledOnce();
+        }
+        const live = authenticateWebSocket(socketRequest(session));
+        expect(live.authenticated).toBe(true);
+        const send = vi.fn();
+        const ws = {
+          readyState: 1,
+          auth: live,
+          revalidateAuth: live.revalidateAuth,
+          send,
+        } as unknown as AuthenticatedWebSocket;
+        expect(
+          sendWebSocketEvent(ws, 'foreign', { workspaceId: 'other', permissions: ['task:read'] })
+        ).toBe(false);
+        expect(
+          sendWebSocketEvent(ws, 'current', { workspaceId: 'local', permissions: ['task:read'] })
+        ).toBe(true);
+        expect(send.mock.calls).toEqual([['current']]);
+      } finally {
+        resetIdentityServiceForTests();
+        fixture.cleanup();
+      }
+    }
+  );
   it.each(['removed', 'demoted'] as const)(
     'preserves local-owner %s across external sign-in and profile reads',
     async (change) => {

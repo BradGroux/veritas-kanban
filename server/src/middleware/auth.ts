@@ -182,6 +182,10 @@ function buildLocalOwnerPasswordSessionContext(
 function permissionListFor(
   auth: Pick<AuthContext, 'role' | 'permissions' | 'workspaceRole'>
 ): AuthPermission[] {
+  if (auth.workspaceRole)
+    return workspacePermissions(auth.workspaceRole).filter(
+      (grant) => auth.permissions?.includes(grant) ?? true
+    );
   return auth.permissions ?? permissionsForRole(auth.role);
 }
 
@@ -196,11 +200,7 @@ export function hasPermission(
   permission: AuthPermission
 ): boolean {
   if (!auth) return false;
-  if (auth.workspaceRole)
-    return (
-      workspacePermissions(auth.workspaceRole).includes(permission) &&
-      (auth.permissions?.includes(permission) ?? true)
-    );
+  if (auth.workspaceRole) return permissionListFor(auth).includes(permission);
   if (EXECUTION_PERMISSIONS.has(permission) && !authAllowsLocalAgentControls(auth)) return false;
   if (
     ['admin:manage', 'backup:write', 'policy:write', 'settings:write'].includes(permission) &&

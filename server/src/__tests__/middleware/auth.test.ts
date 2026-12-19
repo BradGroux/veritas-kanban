@@ -197,6 +197,53 @@ describe('Auth Middleware', () => {
       expect(req.auth?.permissions).toEqual(['*']);
     });
 
+    it.each([
+      ['127.0.0.1', 'localhost:3001', true],
+      ['127.0.0.1', 'team.example.test', false],
+      ['192.0.2.1', 'localhost:3001', false],
+    ] as const)(
+      'confines configured administrator execution to direct local requests from %s at %s',
+      (remoteAddress, host, allowed) => {
+        process.env.VERITAS_ADMIN_KEY = 'fixture-admin';
+        getAuthConfig();
+        process.env.NODE_ENV = 'production';
+        const req = mockRequest({
+          headers: { host, 'x-api-key': 'fixture-admin' },
+          socket: { remoteAddress },
+        }) as AuthenticatedRequest;
+        const next = mockNext();
+        authenticate(req, mockResponse(), next);
+        expect(next).toHaveBeenCalled();
+        expect(req.auth?.isLocalhost).toBe(false);
+        expect(hasPermission(req.auth, 'agent:write')).toBe(allowed);
+        expect(hasPermission(req.auth, 'workflow:execute')).toBe(allowed);
+      }
+    );
+    it.each(['owner', 'admin', 'member', 'agent', 'read-only', 'reviewer'] as const)(
+      'never exposes installation grants for workspace %s',
+      (workspaceRole) => {
+        const req = mockRequest() as AuthenticatedRequest;
+        req.auth = {
+          workspaceRole,
+          role: 'admin',
+          isLocalhost: true,
+          capabilities: ['desktop:local'],
+        };
+        expect(hasPermission(req.auth, '*')).toBe(false);
+        expect(hasPermission(req.auth, 'admin:manage')).toBe(false);
+        expect(hasPermission(req.auth, 'agent:write')).toBe(false);
+        const res = mockResponse();
+        authorizePermission('backup:write')(req, res, mockNext());
+        expect(res.status).toHaveBeenCalledWith(403);
+        expect(res.json).toHaveBeenCalledWith(
+          expect.objectContaining({
+            details: expect.objectContaining({
+              currentPermissions: expect.not.arrayContaining(['*']),
+            }),
+          })
+        );
+      }
+    );
     it('should authenticate via API key in X-API-Key header', () => {
       process.env.VERITAS_ADMIN_KEY = 'my-admin-key';
       const req = mockRequest({

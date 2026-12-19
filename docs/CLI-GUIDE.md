@@ -1104,10 +1104,7 @@ export VK_API_KEY=your-api-key-here
 
 If you're running locally with localhost auth bypass enabled, read commands may work without a key. Write commands need `VK_API_KEY` unless `VERITAS_AUTH_LOCALHOST_ROLE` is set to `agent` or `admin`. Prefer an `agent` role key for CLI automation.
 
-For v5, issue dedicated CLI keys instead of sharing the admin key. Routine
-automation should use an `agent` role key; read-only dashboards and reporting
-scripts should use `read-only`. Reserve the admin key for setup, migration,
-backup/import, and policy operations.
+Use dedicated `agent` keys for routine task automation and `read-only` keys for reporting. Workspace owners and admins can manage their team. Local execution requires a separate grant. This applies to agent launches and steering, worktree changes, GitHub actions through the server, previews, workflow runs and execution settings. For installation operations use a direct local owner session or a dedicated installation admin key on loopback. Keep that key out of shared clients. A proxy or remote connection does not qualify as direct loopback. An explicitly paired device still needs the appropriate scope and local execution capability.
 
 The CLI preflights protected commands against `/api/auth/context` before it
 calls the target endpoint. If `VK_API_KEY` lacks the mapped permission, the
