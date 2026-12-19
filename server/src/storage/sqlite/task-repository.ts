@@ -1,3 +1,4 @@
+import { taskFeed } from './task-feed.js';
 import type {
   Attachment,
   Deliverable,
@@ -212,6 +213,13 @@ export class SqliteTaskRepository implements TaskRepository {
 
   async findArchivedById(id: string): Promise<Task | null> {
     return this.findByState(id, 'archived');
+  }
+
+  changePage(cursor: string, limit: number) {
+    return this.transaction(
+      () => taskFeed(this.database.getConnection(), cursor, limit),
+      'DEFERRED'
+    );
   }
 
   revisionPage(id: string, showValues: boolean, before?: number): TaskRevisionPage | null {

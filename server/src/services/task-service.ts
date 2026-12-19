@@ -849,6 +849,10 @@ export class TaskService {
     });
   }
 
+  taskChangePage(cursor: string, limit: number) {
+    return this.sqliteTasks?.changePage(cursor, limit);
+  }
+
   async taskHistory(
     id: string,
     showValues: boolean,
