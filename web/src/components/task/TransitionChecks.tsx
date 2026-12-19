@@ -1,3 +1,5 @@
+import { MovePolicy } from './MovePolicy';
+import type { MovePolicyPreview } from '@veritas-kanban/shared';
 import { useIdentity } from '@/hooks/useIdentity';
 import { patchTaskInCaches } from '@/hooks/useTasks';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -16,6 +18,7 @@ export function TransitionChecks({
   task: Task;
   options: { label: string; value: string }[];
 }) {
+  const { authContext, activeWorkspaceId } = useIdentity();
   const [open, setOpen] = useState(false);
   const choices = options.filter((o) => o.value !== task.status);
   const last = task.exceptionHistory?.at(-1);
@@ -25,10 +28,26 @@ export function TransitionChecks({
   const target = choices.find((o) => o.value === choice)?.value ?? choices[0]?.value;
   const query = useQuery({
     enabled: open && !!target,
-    queryKey: ['tasks', task.id, 'transition-checks', target, task.revision],
+    queryKey: [
+      'tasks',
+      task.id,
+      'transition-checks',
+      target,
+      task.revision,
+      activeWorkspaceId,
+      authContext?.userId,
+      authContext?.role,
+      authContext?.authMethod,
+      authContext?.permissions,
+    ],
+    staleTime: 0,
+    gcTime: 0,
+    refetchOnMount: 'always',
     queryFn: () =>
       apiFetch<{
+        policy: MovePolicyPreview;
         checks: {
+          source?: string;
           id: string;
           waivable?: boolean;
           exception?: ChecklistException;
@@ -68,6 +87,9 @@ export function TransitionChecks({
             allowDeselect={false}
             onChange={choose}
           />
+          {!query.isFetching && !query.isError && query.data?.policy && (
+            <MovePolicy policy={query.data.policy} from={task.status} to={target} />
+          )}
           {query.isFetching
             ? 'Checking…'
             : query.isError
@@ -86,10 +108,16 @@ export function TransitionChecks({
                               : 'Required'}
                       </strong>{' '}
                       {c.message}
+                      {c.source && (
+                        <Text size="xs" c="dimmed">
+                          Rule · {c.source}
+                        </Text>
+                      )}
                       {c.waivable && (
                         <ExceptionForm
                           key={target + '-' + task.revision + '-' + c.id}
                           task={task}
+                          canReview={query.data.policy?.canReview === true}
                           gateId={c.id}
                           target={target}
                           decision={c.exception}
@@ -108,17 +136,18 @@ export function TransitionChecks({
 }
 
 function ExceptionForm({
+  canReview,
   task,
   gateId,
   target,
   decision,
 }: {
   task: Task;
+  canReview: boolean;
   gateId: string;
   target: string;
   decision?: ChecklistException;
 }) {
-  const { authContext, hasPermission } = useIdentity();
   const cache = useQueryClient();
   const [reason, setReason] = useState('');
   const [minutes, setMinutes] = useState<string | null>('30');
@@ -148,9 +177,7 @@ function ExceptionForm({
           revision {decision.revision}. {decision.reason}
         </p>
       )}
-      {authContext?.userId &&
-      authContext.userId === task.assignment?.reviewerId &&
-      hasPermission('comment:write') ? (
+      {canReview ? (
         <details>
           <summary className="cursor-pointer">
             {decision ? 'Revoke exception' : 'Temporary checklist exception'}

@@ -47,6 +47,10 @@ test('Move rules show required review and advisory evidence in Plan', async ({ p
     await page.reload();
     await page.locator('[data-task-id="' + task.id + '"]').click();
     await page.getByText('Check before moving', { exact: true }).click();
+    const policy = page.getByRole('region', { name: 'Move policy' });
+    await expect(policy).toContainText('Review required before moving');
+    await expect(policy).toContainText('You can review this work.');
+    await expect(policy.getByRole('button', { name: 'Open enforcement settings' })).toBeVisible();
     await expect(page.getByText(/Assigned human approval · Required/)).toBeVisible();
     await expect(page.getByText(/Verified output from a managed run · Suggestion/)).toBeVisible();
     await page.getByText('Temporary checklist exception', { exact: true }).click();
