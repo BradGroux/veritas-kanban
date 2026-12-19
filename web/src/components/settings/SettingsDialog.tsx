@@ -1,3 +1,7 @@
+import { useQueryClient } from '@tanstack/react-query';
+import { useLayoutEffect } from 'react';
+import { clientAllowsLocalAgentControls } from '@/lib/client-policy';
+import { resetFeatureSettingsWrites } from '@/lib/feature-settings-writes';
 import { UiModal as Modal, OverlayFooter } from '@/components/ui/UiOverlay';
 import { UiPill, UiAction, UiIconAction } from '@/components/ui/UiVocabulary';
 import { useState, useRef, useCallback, lazy, Suspense, useEffect, useMemo } from 'react';
@@ -101,6 +105,8 @@ function TabSkeleton() {
 import {
   SETTINGS_NAVIGATION_GROUPS,
   TABS,
+  canViewSection,
+  canEditSection,
   settingsEntries,
   OPTIONAL_SECTIONS,
   type TabDef,
@@ -118,13 +124,58 @@ interface SettingsDialogProps {
 
 // ============ Main Settings Dialog ============
 
-export function SettingsDialog({
+export function SettingsDialog(props: SettingsDialogProps) {
+  const identity = useIdentity();
+  const client = useQueryClient();
+  const { authContext: auth, activeMembership: member, hasPermission: can } = identity;
+  const unavailable =
+    !!identity.error ||
+    !!identity.isLoading ||
+    !!(member && (member.status !== 'active' || member.disabledAt));
+  const scope = JSON.stringify([
+    auth?.userId,
+    auth?.workspaceId,
+    auth?.role,
+    auth?.permissions,
+    auth?.localAgentControls,
+    identity.activeWorkspaceId,
+    member?.role,
+    member?.status,
+    unavailable,
+    can('admin:manage'),
+    can('settings:write'),
+    can('agent:read'),
+    can('settings:read'),
+    can('workspace:members'),
+  ]);
+  const [verified, verify] = useState(scope);
+  const [changed, notify] = useState(false);
+  useLayoutEffect(() => {
+    if (verified === scope) return;
+    resetFeatureSettingsWrites(client);
+    client.removeQueries({ queryKey: ['identity', 'workspaces'] });
+    client.removeQueries({ queryKey: ['settings', 'transition-hooks'] });
+    void client.resetQueries({ queryKey: ['config'] });
+    notify(true);
+    verify(scope);
+  }, [scope, verified, client]);
+  // Unmount the previous forms before any new access level can see their
+  // pending confirmation, token, password, or unsaved changes.
+  if (scope !== verified) return null;
+  return (
+    <SettingsSurface {...props} key={verified} accessChanged={changed} unavailable={unavailable} />
+  );
+}
+
+function SettingsSurface({
+  unavailable,
+  accessChanged,
   open,
   onOpenChange,
   defaultTab,
   defaultControl,
   presentation = 'modal',
-}: SettingsDialogProps) {
+}: SettingsDialogProps & { unavailable: boolean; accessChanged: boolean }) {
   const [activeTab, setActiveTab] = useState<TabId>('general');
   const [pendingFocus, setPendingFocus] = useState<{ section: string; controlId?: string } | null>(
     null
@@ -133,40 +184,55 @@ export function SettingsDialog({
   // by the focus trap while a lazy tab has no controls of its own.
   const showSidebar = useMediaQuery('(min-width: 40em)');
   const { setView } = useView();
-  const { hasPermission } = useIdentity();
+  const { hasPermission, authContext } = useIdentity();
+  const local = clientAllowsLocalAgentControls(authContext);
+  const mounted = useRef(true);
+  useLayoutEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   const { settings: currentSettings } = useFeatureSettings();
-  const canWriteSettings = hasPermission('settings:write');
+  const canReadSettings = !unavailable && hasPermission('settings:read');
+  const canWriteSettings = canReadSettings && hasPermission('settings:write');
   const canUseTab = useCallback(
-    (tab: TabDef) => !tab.requiredPermission || hasPermission(tab.requiredPermission),
-    [hasPermission]
+    (tab: TabDef) => !unavailable && canViewSection(tab, hasPermission),
+    [hasPermission, unavailable]
   );
   const isBoardOnly = currentSettings.productMode?.selectedMode === 'board-only';
-  const searchEntries = useMemo(() => settingsEntries(hasPermission), [hasPermission]);
+  const searchEntries = useMemo(
+    () => (unavailable ? [] : settingsEntries(hasPermission)),
+    [hasPermission, unavailable]
+  );
   const [query, setQuery] = useState('');
   // Keep search text in this dialog only. History carries an opaque key, so a
   // support link never includes what someone typed into Settings.
   const sequence = useRef(0);
   const queries = useRef(new Map<string, string>());
-  const navigate = (section: TabId, controlId?: string, focus = false) => {
-    const url = window.location.pathname + window.location.search;
-    const target = settingsSupportHash(section, controlId);
-    const current = parseSettingsSupportHash(window.location.hash);
-    const origin =
-      current?.section === activeTab ? window.location.hash : settingsSupportHash(activeTab);
-    const key = String(++sequence.current);
-    queries.current.set(key, query);
-    if (queries.current.size > 50) queries.current.delete(queries.current.keys().next().value!);
-    window.history.replaceState({ ...window.history.state, settingsKey: key }, '', url + origin);
-    if (origin !== target || query)
-      window.history.pushState(
-        { ...window.history.state, settingsKey: undefined },
-        '',
-        url + target
-      );
-    setQuery('');
-    setActiveTab(section);
-    if (focus) setPendingFocus({ section, controlId });
-  };
+  const navigate = useCallback(
+    (section: TabId, controlId?: string, focus = false) => {
+      const url = window.location.pathname + window.location.search;
+      const target = settingsSupportHash(section, controlId);
+      const current = parseSettingsSupportHash(window.location.hash);
+      const origin =
+        current?.section === activeTab ? window.location.hash : settingsSupportHash(activeTab);
+      const key = String(++sequence.current);
+      queries.current.set(key, query);
+      if (queries.current.size > 50) queries.current.delete(queries.current.keys().next().value!);
+      window.history.replaceState({ ...window.history.state, settingsKey: key }, '', url + origin);
+      if (origin !== target || query)
+        window.history.pushState(
+          { ...window.history.state, settingsKey: undefined },
+          '',
+          url + target
+        );
+      setQuery('');
+      setActiveTab(section);
+      if (focus) setPendingFocus({ section, controlId });
+    },
+    [query, activeTab]
+  );
   const selectSearchEntry = (entry: SettingsSearchEntry) =>
     navigate(entry.section as TabId, entry.controlId, true);
   useEffect(() => {
@@ -284,6 +350,7 @@ export function SettingsDialog({
   }, [activeTab, open, pendingFocus]);
 
   const handleExportSettings = () => {
+    if (!canReadSettings) return;
     const blob = new Blob([JSON.stringify(currentSettings, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -301,6 +368,7 @@ export function SettingsDialog({
     if (!file) return;
     try {
       const text = await file.text();
+      if (!mounted.current || !canWriteSettings) return;
       const imported = JSON.parse(text);
       if (!imported || typeof imported !== 'object') {
         toast({
@@ -371,6 +439,7 @@ export function SettingsDialog({
   };
 
   const handleResetAll = () => {
+    if (!canWriteSettings) return;
     debouncedUpdate({ ...DEFAULT_FEATURE_SETTINGS });
     setResetAllOpen(false);
   };
@@ -391,9 +460,20 @@ export function SettingsDialog({
         navigate(availableTabs[prev].id);
       }
     },
-    [activeTab, canUseTab]
+    [activeTab, canUseTab, navigate]
   );
 
+  const current = TABS.find((t) => t.id === activeTab);
+  const visible = !!current && canUseTab(current);
+  const editable = canEditSection(activeTab, hasPermission, local);
+  const mixed = [
+    'general',
+    'multi-user',
+    'workspace-capabilities',
+    'scheduler',
+    'queue-monitors',
+    'reflections',
+  ].includes(activeTab);
   const renderTab = () => {
     return (
       <Suspense fallback={<TabSkeleton />}>
@@ -599,7 +679,7 @@ export function SettingsDialog({
                               title={
                                 allowed
                                   ? `${tab.label}: ${SETTINGS_SECTION_DESCRIPTIONS[tab.id]}`
-                                  : `${tab.requiredPermission} permission required`
+                                  : 'Unavailable. Ask your administrator for access.'
                               }
                               fullWidth
                               justify="flex-start"
@@ -607,6 +687,7 @@ export function SettingsDialog({
                             >
                               <span className="min-w-0 whitespace-normal text-left">
                                 {tab.label}
+                                {!allowed && <small className="ml-1">Unavailable</small>}
                                 {isBoardOnly && OPTIONAL_SECTIONS.has(tab.id) && (
                                   <small className="ml-1 text-muted-foreground">Optional</small>
                                 )}
@@ -626,6 +707,7 @@ export function SettingsDialog({
                   <UiAction
                     variant="quiet"
                     type="button"
+                    disabled={!canReadSettings}
                     onClick={handleExportSettings}
                     aria-label="Export settings as JSON file"
                     fullWidth
@@ -704,7 +786,11 @@ export function SettingsDialog({
                   </Menu.Target>
                   <Menu.Dropdown>
                     <Menu.Label>Transfer</Menu.Label>
-                    <Menu.Item leftSection={<Download size={16} />} onClick={handleExportSettings}>
+                    <Menu.Item
+                      leftSection={<Download size={16} />}
+                      disabled={!canReadSettings}
+                      onClick={handleExportSettings}
+                    >
                       Export Settings
                     </Menu.Item>
                     <Menu.Item
@@ -740,7 +826,36 @@ export function SettingsDialog({
                   showSidebar ? undefined : TABS.find((tab) => tab.id === activeTab)?.label
                 }
               >
-                {renderTab()}
+                {accessChanged && (
+                  <Text role="status" mb="sm" size="sm">
+                    Access changed. Settings were refreshed and unsaved edits were discarded. Ask
+                    your workspace owner about your role.
+                  </Text>
+                )}
+                {!visible ? (
+                  <Text role="alert">
+                    Settings unavailable. Reconnect or ask your administrator to restore access.
+                  </Text>
+                ) : (
+                  <>
+                    {!editable && activeTab !== 'general' && (
+                      <Text size="sm" mb="sm" c="dimmed">
+                        View only. Ask your administrator for edit access
+                        {!local && ['agents', 'security'].includes(activeTab)
+                          ? ' from an authorized local session'
+                          : ''}
+                        .
+                      </Text>
+                    )}
+                    {mixed || editable ? (
+                      renderTab()
+                    ) : (
+                      <fieldset disabled className="min-w-0">
+                        {renderTab()}
+                      </fieldset>
+                    )}
+                  </>
+                )}
               </div>
             </div>
           </div>
@@ -749,7 +864,7 @@ export function SettingsDialog({
       <Modal
         variant="confirm"
         compound
-        opened={resetAllOpen}
+        opened={resetAllOpen && canWriteSettings}
         onClose={() => setResetAllOpen(false)}
         title="Reset all settings?"
         centered

@@ -1,3 +1,5 @@
+import { useIdentity } from '@/hooks/useIdentity';
+import { clientAllowsLocalAgentControls } from '@/lib/client-policy';
 import { UiModal as Modal, OverlayFooter } from '@/components/ui/UiOverlay';
 import { UiPill, UiAction, UiIconAction } from '@/components/ui/UiVocabulary';
 import { SettingsGroup } from '@/components/settings/shared/SettingsLayout';
@@ -25,7 +27,11 @@ const PRODUCT_MODE_OPTIONS = PRODUCT_MODE_DEFINITIONS.map((mode) => ({
 }));
 
 export function GeneralTab() {
-  const { data: config, isLoading } = useConfig();
+  const { hasPermission, authContext } = useIdentity();
+  const read = hasPermission('settings:read');
+  const write = hasPermission('settings:write');
+  const local = clientAllowsLocalAgentControls(authContext);
+  const { data: config, isLoading } = useConfig(read);
   const [showAddForm, setShowAddForm] = useState(false);
   const { theme, preference, setTheme } = useTheme();
   const { settings } = useFeatureSettings();
@@ -72,142 +78,165 @@ export function GeneralTab() {
         </SettingRow>
       </SettingsSection>
 
-      {/* Product Mode */}
-      <SettingsSection
-        id="general-product-mode"
-        title="Product mode"
-        description="Prioritize the surfaces and shortcuts that match the way you work."
-      >
-        <div className="space-y-4">
-          <div
-            data-testid="product-mode-layout"
-            className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between"
-          >
-            <div className="min-w-0 flex-1 space-y-1">
-              <Group gap={8}>
-                <UiPill>{activeProductMode.label}</UiPill>
-                <Text size="sm" fw={600}>
-                  Focus preset
-                </Text>
-              </Group>
-              <Text size="sm" c="dimmed">
-                {activeProductMode.description}
-              </Text>
-            </div>
-            <Select
-              label="Product Mode"
-              value={selectedProductMode}
-              data={PRODUCT_MODE_OPTIONS}
-              allowDeselect={false}
-              className="w-full shrink-0 sm:w-[260px]"
-              onChange={(value) => {
-                if (!value) return;
-                debouncedUpdate({
-                  productMode: {
-                    selectedMode: value as ProductModeId,
-                    lastSelectedAt: new Date().toISOString(),
-                  },
-                });
-              }}
-            />
-          </div>
-
-          <SimpleGrid cols={{ base: 1, md: 3 }} spacing="sm">
-            <ModeDetail label="Surfaces" items={activeProductMode.visibleSurfaces} />
-            <ModeDetail label="Task Template" items={[activeProductMode.defaultTaskTemplate]} />
-            <ModeDetail label="Shortcuts" items={activeProductMode.commandShortcuts} />
-          </SimpleGrid>
-        </div>
-      </SettingsSection>
-
-      {/* User Preferences */}
-      <SettingsSection
-        id="general-user-preferences"
-        title="User preferences"
-        description="Identity used in collaborative surfaces."
-      >
-        <div className="space-y-3">
-          <div className="grid gap-2">
-            <TextInput
-              id="human-display-name"
-              label={
-                <Group gap={6}>
-                  <User className="h-4 w-4 text-muted-foreground" />
-                  <span>Display Name (Squad Chat)</span>
-                </Group>
-              }
-              value={localDisplayName}
-              onChange={(e) => {
-                const value = e.target.value;
-                setLocalDisplayName(value);
-                debouncedUpdate({ general: { humanDisplayName: value || 'Human' } });
-              }}
-              placeholder="Human"
-              maw={320}
-            />
-            <SettingsHelpText>
-              How your messages appear in Squad Chat. Shows as "{localDisplayName} (Human)" in the
-              chat.
-            </SettingsHelpText>
-          </div>
-        </div>
-      </SettingsSection>
-
-      {/* Repositories */}
-      <SettingsSection
-        id="general-repositories"
-        title="Git repositories"
-        description="Repositories available for task worktrees and source operations."
-        actions={
-          !showAddForm ? (
-            <UiAction
-              variant="secondary"
-              leftSection={<Plus className="h-4 w-4" />}
-              onClick={() => setShowAddForm(true)}
+      {!write && (
+        <Text size="sm">
+          Appearance is personal. Ask an installation administrator to change shared defaults.
+        </Text>
+      )}
+      {read && (
+        <>
+          <fieldset disabled={!write} className="min-w-0 space-y-4">
+            {/* Product Mode */}
+            <SettingsSection
+              id="general-product-mode"
+              title="Product mode"
+              description="Prioritize the surfaces and shortcuts that match the way you work."
             >
-              Add Repo
-            </UiAction>
-          ) : undefined
-        }
-      >
-        {showAddForm && <AddRepoForm onClose={() => setShowAddForm(false)} />}
-        {isLoading ? (
-          <div className="text-sm text-muted-foreground">Loading...</div>
-        ) : config?.repos.length === 0 ? (
-          <SettingsGroup empty className="text-sm text-muted-foreground py-4 text-center">
-            No repositories configured.
-          </SettingsGroup>
-        ) : (
-          <div className="space-y-2">
-            {config?.repos.map((repo) => (
-              <RepoItem key={repo.name} repo={repo} />
-            ))}
-          </div>
-        )}
-      </SettingsSection>
+              <div className="space-y-4">
+                <div
+                  data-testid="product-mode-layout"
+                  className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between"
+                >
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <Group gap={8}>
+                      <UiPill>{activeProductMode.label}</UiPill>
+                      <Text size="sm" fw={600}>
+                        Focus preset
+                      </Text>
+                    </Group>
+                    <Text size="sm" c="dimmed">
+                      {activeProductMode.description}
+                    </Text>
+                  </div>
+                  <Select
+                    label="Product Mode"
+                    value={selectedProductMode}
+                    data={PRODUCT_MODE_OPTIONS}
+                    allowDeselect={false}
+                    className="w-full shrink-0 sm:w-[260px]"
+                    onChange={(value) => {
+                      if (!value) return;
+                      debouncedUpdate({
+                        productMode: {
+                          selectedMode: value as ProductModeId,
+                          lastSelectedAt: new Date().toISOString(),
+                        },
+                      });
+                    }}
+                  />
+                </div>
 
-      {/* Default Agent */}
-      <SettingsSection
-        id="general-default-agent"
-        title="Default agent"
-        description="Agent selected when a task does not specify one."
-      >
-        {isLoading ? (
-          <div className="text-sm text-muted-foreground">Loading...</div>
-        ) : (
-          <div className="space-y-2">
-            {config?.agents
-              .filter((a) => a.enabled)
-              .map((agent) => (
-                <AgentDefaultItem
-                  key={agent.type}
-                  agent={agent}
-                  isDefault={config.defaultAgent === agent.type}
-                />
-              ))}
-          </div>
-        )}
-      </SettingsSection>
+                <SimpleGrid cols={{ base: 1, md: 3 }} spacing="sm">
+                  <ModeDetail label="Surfaces" items={activeProductMode.visibleSurfaces} />
+                  <ModeDetail
+                    label="Task Template"
+                    items={[activeProductMode.defaultTaskTemplate]}
+                  />
+                  <ModeDetail label="Shortcuts" items={activeProductMode.commandShortcuts} />
+                </SimpleGrid>
+              </div>
+            </SettingsSection>
+
+            {/* User Preferences */}
+            <SettingsSection
+              id="general-user-preferences"
+              title="User preferences"
+              description="Identity used in collaborative surfaces."
+            >
+              <div className="space-y-3">
+                <div className="grid gap-2">
+                  <TextInput
+                    id="human-display-name"
+                    label={
+                      <Group gap={6}>
+                        <User className="h-4 w-4 text-muted-foreground" />
+                        <span>Display Name (Squad Chat)</span>
+                      </Group>
+                    }
+                    value={localDisplayName}
+                    onChange={(e) => {
+                      const value = e.target.value;
+                      setLocalDisplayName(value);
+                      debouncedUpdate({ general: { humanDisplayName: value || 'Human' } });
+                    }}
+                    placeholder="Human"
+                    maw={320}
+                  />
+                  <SettingsHelpText>
+                    How your messages appear in Squad Chat. Shows as "{localDisplayName} (Human)" in
+                    the chat.
+                  </SettingsHelpText>
+                </div>
+              </div>
+            </SettingsSection>
+          </fieldset>
+          <fieldset disabled={!write || !local} className="min-w-0 space-y-4">
+            {/* Repositories */}
+            <SettingsSection
+              id="general-repositories"
+              title="Git repositories"
+              description="Repositories available for task worktrees and source operations."
+              actions={
+                !showAddForm ? (
+                  <UiAction
+                    variant="secondary"
+                    leftSection={<Plus className="h-4 w-4" />}
+                    onClick={() => setShowAddForm(true)}
+                  >
+                    Add Repo
+                  </UiAction>
+                ) : undefined
+              }
+            >
+              {showAddForm && <AddRepoForm onClose={() => setShowAddForm(false)} />}
+              {isLoading ? (
+                <div className="text-sm text-muted-foreground">Loading...</div>
+              ) : config?.repos.length === 0 ? (
+                <SettingsGroup empty className="text-sm text-muted-foreground py-4 text-center">
+                  No repositories configured.
+                </SettingsGroup>
+              ) : (
+                <div className="space-y-2">
+                  {config?.repos.map((repo) => (
+                    <RepoItem key={repo.name} repo={repo} />
+                  ))}
+                </div>
+              )}
+            </SettingsSection>
+
+            {!local && (
+              <Text size="sm">
+                Change repositories and agent defaults from an authorized local session.
+              </Text>
+            )}
+            {hasPermission('agent:read') && (
+              <>
+                <SettingsSection
+                  id="general-default-agent"
+                  title="Default agent"
+                  description="Agent selected when a task does not specify one."
+                >
+                  {isLoading ? (
+                    <div className="text-sm text-muted-foreground">Loading...</div>
+                  ) : (
+                    <div className="space-y-2">
+                      {config?.agents
+                        .filter((a) => a.enabled)
+                        .map((agent) => (
+                          <AgentDefaultItem
+                            key={agent.type}
+                            agent={agent}
+                            isDefault={config.defaultAgent === agent.type}
+                          />
+                        ))}
+                    </div>
+                  )}
+                </SettingsSection>
+              </>
+            )}
+          </fieldset>
+        </>
+      )}
     </SettingsPage>
   );
 }

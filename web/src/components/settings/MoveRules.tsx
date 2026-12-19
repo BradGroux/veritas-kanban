@@ -1,3 +1,4 @@
+import { clientAllowsLocalAgentControls } from '@/lib/client-policy';
 import { useState } from 'react';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { Button, Checkbox, Select, Stack, Text } from '@mantine/core';
@@ -28,7 +29,7 @@ const levels = [
   { value: 'required', label: 'Require' },
 ];
 export function MoveRules() {
-  const { hasPermission } = useIdentity();
+  const { hasPermission, authContext } = useIdentity();
   const [open, setOpen] = useState(false);
   const { settings } = useFeatureSettings();
   const columns = normalizeBoardColumns(
@@ -66,12 +67,17 @@ export function MoveRules() {
           {config.isError ? (
             <Text role="alert">Unable to read transition settings.</Text>
           ) : config.data ? (
-            <RuleForm
-              key={target + config.dataUpdatedAt}
-              initial={config.data}
-              target={target}
-              refresh={() => void config.refetch()}
-            />
+            <fieldset disabled={!clientAllowsLocalAgentControls(authContext)} className="space-y-3">
+              {!clientAllowsLocalAgentControls(authContext) && (
+                <Text>Use an authorized local session to change move rules.</Text>
+              )}
+              <RuleForm
+                key={target + config.dataUpdatedAt}
+                initial={config.data}
+                target={target}
+                refresh={() => void config.refetch()}
+              />
+            </fieldset>
           ) : (
             <Text>Loading checks…</Text>
           )}

@@ -3,10 +3,11 @@ import { api } from '@/lib/api';
 import type { RepoConfig, AgentConfig, AgentType } from '@veritas-kanban/shared';
 import type { AgentProfilePackage, AgentProfilePackageFormat } from '@veritas-kanban/shared';
 
-export function useConfig() {
+export function useConfig(enabled = true) {
   return useQuery({
     queryKey: ['config'],
     queryFn: api.config.get,
+    enabled,
   });
 }
 
