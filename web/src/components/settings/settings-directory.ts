@@ -68,9 +68,14 @@ export const SETTINGS_NAVIGATION_GROUPS: NavigationGroup[] = [
     label: 'Workspace',
     tabs: [
       { id: 'general', label: 'General', icon: Settings2 },
-      { id: 'board', label: 'Board', icon: Layout },
-      { id: 'tasks', label: 'Tasks', icon: ListTodo },
-      { id: 'notifications', label: 'Notifications', icon: Bell },
+      { id: 'board', label: 'Board', icon: Layout, requiredPermission: 'settings:read' },
+      { id: 'tasks', label: 'Tasks', icon: ListTodo, requiredPermission: 'settings:read' },
+      {
+        id: 'notifications',
+        label: 'Notifications',
+        icon: Bell,
+        requiredPermission: 'settings:read',
+      },
     ],
   },
   {
@@ -90,7 +95,12 @@ export const SETTINGS_NAVIGATION_GROUPS: NavigationGroup[] = [
         icon: Network,
         requiredPermission: 'workspace:read',
       },
-      { id: 'shared-resources', label: 'Shared Resources', icon: Boxes },
+      {
+        id: 'shared-resources',
+        label: 'Shared Resources',
+        icon: Boxes,
+        requiredPermission: 'settings:read',
+      },
     ],
   },
   {
@@ -141,7 +151,12 @@ export const SETTINGS_NAVIGATION_GROUPS: NavigationGroup[] = [
         icon: CheckCircle2,
         requiredPermission: 'policy:read',
       },
-      { id: 'doc-freshness', label: 'Doc Freshness', icon: BookOpen },
+      {
+        id: 'doc-freshness',
+        label: 'Doc Freshness',
+        icon: BookOpen,
+        requiredPermission: 'settings:read',
+      },
     ],
   },
   {
@@ -186,17 +201,43 @@ const aliases: Partial<Record<TabId, string>> = {
   'doc-freshness': 'documentation freshness',
   notifications: 'alerts delivery reply adapters communication health',
 };
+type Can = (permission: ClientAuthPermission) => boolean;
+export function canViewSection(tab: TabDef, can: Can) {
+  if (tab.requiredPermission && !can(tab.requiredPermission)) return false;
+  if (['enforcement', 'data', 'manage'].includes(tab.id)) return can('settings:read');
+  return true;
+}
+const writePermission: Partial<Record<TabId, ClientAuthPermission>> = {
+  'multi-user': 'workspace:members',
+  'workspace-capabilities': 'task:write',
+  agents: 'admin:manage',
+  delegation: 'admin:manage',
+  scheduler: 'workflow:write',
+  'queue-monitors': 'workflow:write',
+  reflections: 'workflow:write',
+  'tool-policies': 'admin:manage',
+  maintenance: 'backup:write',
+  security: 'admin:manage',
+};
+export function canEditSection(id: TabId, can: Can, local: boolean) {
+  if (id === 'multi-user') return can('workspace:members') || can('admin:manage');
+  if (['agents', 'security'].includes(id) && !local) return false;
+  return can(writePermission[id] ?? 'settings:write');
+}
 export function settingsEntries(
   can: (permission: ClientAuthPermission) => boolean
 ): SettingsSearchEntry[] {
   const sections = SETTINGS_NAVIGATION_GROUPS.flatMap((group) =>
     group.tabs
-      .filter((tab) => !tab.requiredPermission || can(tab.requiredPermission))
+      .filter((tab) => canViewSection(tab, can))
       .map((tab) => ({
         id: 'section-' + tab.id,
         section: tab.id,
         title: tab.label,
-        description: SETTINGS_SECTION_DESCRIPTIONS[tab.id],
+        description:
+          tab.id === 'general' && !can('settings:read')
+            ? 'Appearance and connection diagnostics'
+            : SETTINGS_SECTION_DESCRIPTIONS[tab.id],
         keywords: [group.label, legacy[group.id], aliases[tab.id]].join(' '),
         optionalInBoardOnly: OPTIONAL_SECTIONS.has(tab.id),
       }))
@@ -205,7 +246,11 @@ export function settingsEntries(
   return [
     ...SETTINGS_CONTROL_INDEX.filter(
       (entry) =>
-        allowed.has(entry.section) && (!entry.requiredPermission || can(entry.requiredPermission))
+        allowed.has(entry.section) &&
+        (entry.section !== 'general' ||
+          ['theme', 'diagnostics'].includes(entry.id) ||
+          can('settings:read')) &&
+        (!entry.requiredPermission || can(entry.requiredPermission))
     ).map((entry) => ({
       ...entry,
       optionalInBoardOnly: entry.optionalInBoardOnly || OPTIONAL_SECTIONS.has(entry.section),

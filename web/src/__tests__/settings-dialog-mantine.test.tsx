@@ -307,6 +307,30 @@ describe('SettingsDialog Mantine shell', () => {
         : []
     );
   });
+  it('drops the previous panel, pending confirmation and sensitive settings on role change', async () => {
+    const view = renderWithProviders(<SettingsDialog open onOpenChange={vi.fn()} />);
+    fireEvent.click(screen.getByRole('tab', { name: 'Agents' }));
+    await screen.findByText('Agents settings loaded');
+    const reset = screen.getByRole('button', { name: /Reset All/ });
+    fireEvent.click(reset);
+    mocks.hasPermission.mockImplementation((p: string) =>
+      ['settings:read', 'workspace:read'].includes(p)
+    );
+    view.rerender(<SettingsDialog open onOpenChange={vi.fn()} />);
+    await screen.findByText(/Access changed/);
+    expect(screen.queryByText('Agents settings loaded')).toBeNull();
+    expect(screen.getByRole('tab', { name: 'Agents' }).hasAttribute('disabled')).toBe(true);
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+    fireEvent.click(screen.getByRole('tab', { name: 'Board' }));
+    const board = await screen.findByText('Board settings loaded');
+    expect(board.closest('fieldset')?.disabled).toBe(true);
+    const search = screen.getByRole('combobox', { name: 'Search settings' });
+    for (const value of ['default agent', 'api tokens']) {
+      fireEvent.change(search, { target: { value } });
+      expect(screen.queryByRole('option')).toBeNull();
+    }
+    expect(mocks.debouncedUpdate).not.toHaveBeenCalled();
+  });
   it('skips permission-disabled destinations during keyboard navigation', async () => {
     mocks.hasPermission.mockImplementation((permission: string) => permission !== 'agent:read');
     renderWithProviders(<SettingsDialog open onOpenChange={vi.fn()} defaultTab="agents" />);

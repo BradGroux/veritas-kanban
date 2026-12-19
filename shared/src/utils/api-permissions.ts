@@ -28,6 +28,8 @@ export type ClientAuthPermission =
   | 'admin:manage';
 
 export interface ClientAuthContext {
+  /** Server evaluation includes the installation boundary, not just a client mode. */
+  localAgentControls?: boolean;
   role: ClientAuthRole;
   keyName?: string;
   isLocalhost: boolean;
@@ -247,6 +249,7 @@ const ROUTE_PERMISSIONS: RoutePermissionConfig[] = [
   { prefix: '/api/analytics', read: 'report:read' },
   { prefix: '/api/traces', read: 'telemetry:read', write: 'telemetry:write' },
   { prefix: '/api/drift', read: 'telemetry:read', write: 'telemetry:write' },
+  { prefix: '/api/settings/transition-hooks', read: 'admin:manage', write: 'admin:manage' },
   { prefix: '/api/settings/transition-hooks', read: 'admin:manage', write: 'admin:manage' },
   { prefix: '/api/settings', read: 'settings:read', write: 'settings:write' },
   { prefix: '/api/agent/status', read: 'agent:read', write: 'telemetry:write' },
@@ -481,6 +484,11 @@ const ROUTE_PERMISSIONS: RoutePermissionConfig[] = [
     read: 'workspace:read',
     write: 'admin:manage',
     overrides: [
+      {
+        methods: ['GET'],
+        path: /^\/workspaces\/[^/]+\/(?:api-tokens|device-sessions)\/?$/,
+        permissions: 'admin:manage',
+      },
       {
         methods: ['GET', 'POST'],
         path: /^\/workspaces\/[^/]+\/invitations\/?$/,

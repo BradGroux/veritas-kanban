@@ -210,9 +210,9 @@ export interface DeviceSessionTestResult {
 }
 
 export const identityApi = {
-  getAuthContext: () => apiFetch<ClientAuthContext>('/api/auth/context'),
+  getAuthContext: () => apiFetch<ClientAuthContext>('/api/auth/context', { cache: 'no-store' }),
 
-  getProfile: () => apiFetch<IdentityProfile>('/api/identity/profile'),
+  getProfile: () => apiFetch<IdentityProfile>('/api/identity/profile', { cache: 'no-store' }),
 
   listWorkspaces: () => apiFetch<IdentityProfile['workspaces']>('/api/identity/workspaces'),
 

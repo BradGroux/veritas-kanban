@@ -11,6 +11,7 @@ const LOCAL_CLIENT_MODES = new Set(['desktop-local', 'cli']);
 
 export function clientAllowsLocalAgentControls(authContext: ClientAuthContext | null): boolean {
   if (!authContext) return true;
+  if (authContext.localAgentControls !== undefined) return authContext.localAgentControls;
   if (authContext.authMethod === 'localhost-bypass') return true;
   if (authContext.isLocalhost) return true;
 

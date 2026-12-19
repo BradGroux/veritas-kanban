@@ -1,3 +1,4 @@
+import { authAllowsLocalAgentControls } from '../middleware/local-agent-capability.js';
 import { disconnectSessions } from '../services/session-connections.js';
 import { Router, Request, Response, type NextFunction, type IRouter } from 'express';
 import bcrypt from 'bcrypt';
@@ -22,6 +23,7 @@ import {
 import {
   authenticate,
   authorize,
+  hasPermission,
   verifySessionJwtToken,
   type AuthenticatedRequest,
   type AuthPermission,
@@ -472,6 +474,7 @@ router.get(
   authStatusRateLimit,
   authenticate,
   asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+    res.set('Cache-Control', 'private, no-store');
     res.json({
       role: req.auth?.role,
       keyName: req.auth?.keyName,
@@ -481,7 +484,9 @@ router.get(
       actorType: req.auth?.actorType,
       authMethod: req.auth?.authMethod,
       tokenName: req.auth?.tokenName,
-      permissions: req.auth?.permissions ?? [],
+      permissions:
+        req.auth?.permissions?.filter((permission) => hasPermission(req.auth, permission)) ?? [],
+      localAgentControls: authAllowsLocalAgentControls(req.auth),
       deviceSessionId: req.auth?.deviceSessionId,
       deviceId: req.auth?.deviceId,
       clientId: req.auth?.clientId,
