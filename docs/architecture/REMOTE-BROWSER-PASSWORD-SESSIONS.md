@@ -1,8 +1,6 @@
 # Remote browser password sessions
 
-This document defines the planned browser-password authentication contract for [#1765](https://github.com/BradGroux/veritas-kanban/issues/1765). It is an architecture and acceptance contract, not a statement that the feature is implemented or available for activation. Configuration keys and routes below describe the planned interface.
-
-**Status:** Design under PR review. The maintainer [confirmed the architecture, bootstrap boundary, lifetimes, cookie policy and staged delivery](https://github.com/BradGroux/veritas-kanban/issues/1765#issuecomment-7802794191); dependency ownership and the strict audit interface still need coordination. No implementation is included in this document. **Code baseline:** v6.4.0 at `206b89fa5ca35675a117c2de03b879c5774bd080`, with documentation-only changes through main `15e0a5dee31d7f0c594445a8592cbd37ed9ded56`. **Integration target:** v7.0, without a delivery-date commitment.
+For setup and rollback, follow [Sign in to a team board](../TEAM-BROWSER.md). The 7.0 implementation requires an explicitly provisioned shared store and a single HTTPS origin. Personal mode remains separate. The design below records the original scope, acceptance matrix and delivery sequence for [#1765](https://github.com/BradGroux/veritas-kanban/issues/1765).
 
 ## Security prerequisites and ownership
 
@@ -40,7 +38,7 @@ Relevant code: [authentication middleware](https://github.com/BradGroux/veritas-
 
 Use an opaque browser cookie backed by a SQLite session record. A JWT with a persisted session ID is possible, but would still require database checks for individual revocation. An opaque secret follows the existing hashed-secret approach without adding another framework or database adapter.
 
-Schema 40 adds two tables. Login names use 1 to 128 ASCII letters, digits or characters from `._@+-`. The service trims surrounding whitespace and converts letters to lowercase. Passwords retain their original characters. The configured workspace must be `local`, the single workspace ID within each separate SQLite store. The browser interface remains disabled. Startup rejects attempts to enable it before integration is complete.
+Schema 40 adds two tables. Login names use 1 to 128 ASCII letters, digits or characters from `._@+-`. The service trims surrounding whitespace and converts letters to lowercase. Passwords retain their original characters. The configured workspace must be `local`, the single workspace ID within each separate SQLite store. Browser sign-in is disabled by default.
 
 | Table                       | Proposed fields and constraints                                                                                                                                                                                                     |
 | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -79,7 +77,7 @@ Review the HTTPS origin, workspace name, owner, login and destination. Replace `
 
 Repeat the dry run with the same details to check progress. A store awaiting its first owner can resume with the same plan. An existing active owner is reported without resetting the password or duplicating membership. Conflicting identities and removed owners require operator review. If creation stops before the new root is published, keep any private staging directory offline for inspection and rerun the dry run. Protect the returned root and backup paths.
 
-Leave this workspace offline pending the browser session integration. The team server address in Settings opens a separate origin. It never provisions a workspace or sends the personal board to the new server.
+Keep the workspace offline until the proxy and team server are ready. The team server address in Settings opens a separate origin. It never provisions a workspace or sends the personal board to the new server.
 
 ### Offline account administration
 

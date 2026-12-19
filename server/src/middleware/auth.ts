@@ -899,6 +899,12 @@ export function authenticateWebSocket(
     return { authenticated: false, isLocalhost: false, error: 'Unsupported workspace' };
   }
   const cookie = browserToken(req);
+  if (
+    browser &&
+    cookie === undefined &&
+    (!extractApiKey(req, { allowQueryParam: true }) || extractJwtFromWebSocket(req))
+  )
+    return { authenticated: false, isLocalhost: false, error: 'Service credential required' };
   if (cookie !== undefined) {
     if (!browser || [...query.keys()].some((key) => key !== 'workspaceId'))
       return { authenticated: false, isLocalhost: false, error: 'Browser sign-in required' };

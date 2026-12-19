@@ -36,11 +36,13 @@ type Session = {
   id: string;
   userId: string;
   workspaceId: string;
+  workspaceCreatedAt: string;
   role: string;
   absoluteExpiresAt: number;
   idleExpiresAt: number;
   version: number;
 };
+const stalePasswordChange = new Error('Browser session authority changed');
 // A failed durable denial closes browser access across all handles until
 // the operator reconciles the store and restarts the process.
 const unavailableStores = new Set<string>();
@@ -79,6 +81,9 @@ export class BrowserSessions {
     )
       throw new Error('Expected a single active shared workspace');
   }
+  get lifetimes() {
+    return { idleSeconds: this.idle / 1000, absoluteSeconds: this.absolute / 1000 };
+  }
   private member(db: DatabaseSync, userId: string) {
     if (db !== this.db) throw new Error('Session storage changed');
     return !!db
@@ -102,24 +107,88 @@ export class BrowserSessions {
   }
   async reset(actorId: string, userId: string, password: string, expectedVersion: number) {
     const hash = await preparePassword(password);
-    this.audit.commit('reset', { actorId, subjectId: userId }, (db) => {
-      const now = this.now();
-      if (
-        !this.member(db, userId) ||
-        db
-          .prepare(
-            'UPDATE user_password_credentials SET password_hash=?,password_changed_at=?,credential_version=credential_version+1 WHERE user_id=? AND credential_version=?'
-          )
-          .run(hash, now, userId, expectedVersion).changes !== 1
+    this.audit.commit(
+      'reset',
+      { actorId, subjectId: userId },
+      (db) =>
+        this.member(db, userId) &&
+        this.replacePassword(db, userId, hash, expectedVersion, 'reset', this.now())
+    );
+  }
+  private replacePassword(
+    db: DatabaseSync,
+    userId: string,
+    hash: string,
+    version: number,
+    reason: 'reset' | 'change',
+    now: number
+  ) {
+    if (
+      db
+        .prepare(
+          'UPDATE user_password_credentials SET password_hash=?,password_changed_at=?,credential_version=credential_version+1 WHERE user_id=? AND credential_version=?'
+        )
+        .run(hash, now, userId, version).changes !== 1
+    )
+      return false;
+    db.prepare(
+      'UPDATE browser_sessions SET revoked_at=?,revocation_reason=? WHERE user_id=? AND revoked_at IS NULL'
+    ).run(now, reason, userId);
+    return !db
+      .prepare('SELECT 1 FROM browser_sessions WHERE user_id=? AND revoked_at IS NULL')
+      .get(userId);
+  }
+  async changePassword(token: string, currentPassword: string, newPassword: string) {
+    if (!validPassword(newPassword)) return 'invalid-new-password';
+    if (!/^[A-Za-z0-9_-]{43}$/.test(token)) return 'session-invalid';
+    const key = digest(token);
+    const now = this.now();
+    const row = this.db
+      .prepare(
+        `SELECT s.id,s.user_id,s.credential_version,c.password_hash ${validSession} AND s.token_hash=?`
       )
-        return false;
-      db.prepare(
-        "UPDATE browser_sessions SET revoked_at=?,revocation_reason='reset' WHERE user_id=? AND revoked_at IS NULL"
-      ).run(now, userId);
-      return !db
-        .prepare('SELECT 1 FROM browser_sessions WHERE user_id=? AND revoked_at IS NULL')
-        .get(userId);
-    });
+      .get(this.workspaceId, now, now, now, key) as
+      | { id: string; user_id: string; credential_version: number; password_hash: string }
+      | undefined;
+    if (!row) return 'session-invalid';
+    if (
+      !validPassword(currentPassword) ||
+      !(await bcrypt.compare(currentPassword, row.password_hash))
+    )
+      return 'invalid-current-password';
+    const hash = await preparePassword(newPassword);
+    try {
+      this.audit.commit('change', { actorId: row.user_id, subjectId: row.user_id }, (db) => {
+        if (db !== this.db) throw new Error('Session storage changed');
+        this.assertSharedWorkspace();
+        const now = this.now();
+        // Check the exact password record verified above and the initiating
+        // session under the write lock, after both awaited bcrypt operations.
+        if (
+          !db
+            .prepare(
+              `SELECT 1 ${validSession} AND s.token_hash=? AND s.id=? AND s.user_id=? AND c.credential_version=? AND c.password_hash=?`
+            )
+            .get(
+              this.workspaceId,
+              now,
+              now,
+              now,
+              key,
+              row.id,
+              row.user_id,
+              row.credential_version,
+              row.password_hash
+            )
+        )
+          throw stalePasswordChange;
+        return this.replacePassword(db, row.user_id, hash, row.credential_version, 'change', now);
+      });
+    } catch (error) {
+      if (error === stalePasswordChange) return 'session-invalid';
+      throw error;
+    }
+    return 'changed';
   }
   async login(login: string, password: string, previousToken?: string) {
     let name = '';
@@ -218,10 +287,37 @@ export class BrowserSessions {
         .run(now, now + this.idle, this.workspaceId, now, now, now, key);
     const row = this.db
       .prepare(
-        `SELECT s.id,s.user_id AS userId,s.workspace_id AS workspaceId,m.role,s.absolute_expires_at AS absoluteExpiresAt,s.idle_expires_at AS idleExpiresAt,s.credential_version AS version ${validSession} AND s.token_hash=?`
+        `SELECT s.id,s.user_id AS userId,s.workspace_id AS workspaceId,w.created_at AS workspaceCreatedAt,m.role,s.absolute_expires_at AS absoluteExpiresAt,s.idle_expires_at AS idleExpiresAt,s.credential_version AS version ${validSession} AND s.token_hash=?`
       )
       .get(this.workspaceId, now, now, now, key);
     return (row as Session | undefined) ?? null;
+  }
+  listOwnSessions(session: Session) {
+    const now = this.now();
+    return this.db
+      .prepare(
+        `SELECT s.id,s.created_at,s.last_activity_at,s.idle_expires_at,s.absolute_expires_at ${validSession}
+          AND s.user_id=? ORDER BY s.last_activity_at DESC,s.id`
+      )
+      .all(session.workspaceId, now, now, now, session.userId)
+      .map((row) => ({
+        id: String(row.id),
+        current: row.id === session.id,
+        createdAt: new Date(Number(row.created_at)).toISOString(),
+        lastActivityAt: new Date(Number(row.last_activity_at)).toISOString(),
+        idleExpiresAt: new Date(Number(row.idle_expires_at)).toISOString(),
+        absoluteExpiresAt: new Date(Number(row.absolute_expires_at)).toISOString(),
+      }));
+  }
+  revokeOwnSession(session: Session, sessionId: string) {
+    const now = this.now();
+    if (
+      !this.db
+        .prepare(`SELECT 1 ${validSession} AND s.user_id=? AND s.id=?`)
+        .get(session.workspaceId, now, now, now, session.userId, sessionId)
+    )
+      return null;
+    return this.revoke(session.userId, session.userId, sessionId);
   }
   revoke(actorId: string, userId: string, sessionId?: string) {
     try {

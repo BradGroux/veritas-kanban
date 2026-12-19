@@ -22,7 +22,7 @@ This directory is the public documentation surface for Veritas Kanban. It contai
 
 ## Planned architecture
 
-- [Remote browser password sessions](architecture/REMOTE-BROWSER-PASSWORD-SESSIONS.md): design and security prerequisites for #1765; not an implemented login mode.
+- [Team browser sign-in](TEAM-BROWSER.md) covers HTTPS setup, sign-in, recovery and rollback. See the [session design](architecture/REMOTE-BROWSER-PASSWORD-SESSIONS.md) for the acceptance matrix.
 
 ## Publication boundary
 

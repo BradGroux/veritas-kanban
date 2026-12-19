@@ -7,11 +7,29 @@ import 'dotenv/config';
 // If required env vars are missing or invalid, the process exits with
 // a clear error message listing ALL issues at once.
 import { validateEnv } from './config/env.js';
-validateEnv();
+const configEnv = validateEnv();
+function teamOptions() {
+  if (configEnv.VERITAS_BROWSER_PASSWORD_ENABLED !== 'true') return;
+  const {
+    VERITAS_PUBLIC_ORIGIN: origin,
+    HOST: host,
+    TRUST_PROXY: trustProxy,
+    VERITAS_JWT_SECRET: key,
+  } = configEnv;
+  if (!origin || !host || !trustProxy || !key) throw new Error('Incomplete team deployment');
+  return { origin, host, trustProxy, keys: [key] };
+}
+const sharedBrowser = teamOptions();
+let browser: BrowserAccess | undefined;
+let ownerLease: ReturnType<typeof acquireSqliteOwnershipLease> | undefined;
 
 import { DEFAULT_WORKSPACE_ID, matchesWorkspace } from './middleware/workspace-scope.js';
 import express from 'express';
-import { disabledBrowserCookie } from './middleware/browser-access.js';
+import { BrowserSessions } from './storage/sqlite/browser-sessions.js';
+import { getStorage, SqliteStorageProvider } from './storage/index.js';
+import { resolveSqliteDatabasePath } from './storage/sqlite/database.js';
+import { acquireSqliteOwnershipLease } from './storage/sqlite/sqlite-ownership-lock.js';
+import { BrowserAccess, disabledBrowserCookie } from './middleware/browser-access.js';
 import compression from 'compression';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
@@ -298,9 +316,11 @@ const buildDefaultDevOrigins = (): string[] => {
 };
 
 // Allowed origins from environment (comma-separated) or defaults for dev
-const ALLOWED_ORIGINS = process.env.CORS_ORIGINS
-  ? parseCorsOrigins(process.env.CORS_ORIGINS)
-  : buildDefaultDevOrigins();
+const ALLOWED_ORIGINS = sharedBrowser
+  ? [sharedBrowser.origin]
+  : process.env.CORS_ORIGINS
+    ? parseCorsOrigins(process.env.CORS_ORIGINS)
+    : buildDefaultDevOrigins();
 
 const corsOptions: cors.CorsOptions = {
   origin: (origin, callback) => {
@@ -359,12 +379,20 @@ app.use(requestTimeout());
 // Middleware
 app.use(cors(corsOptions));
 app.use(cookieParser());
-app.use('/api', disabledBrowserCookie);
 
 // ============================================
 // Security: Request Size Limit (1MB)
 // ============================================
 app.use(express.json({ limit: '1mb' }));
+app.use('/api', (req, res, next) => {
+  if (!sharedBrowser) return disabledBrowserCookie(req, res, next);
+  if (req.path === '/health' && ['GET', 'HEAD'].includes(req.method)) return next();
+  if (!browser) {
+    res.status(503).json({ code: 'BROWSER_UNAVAILABLE' });
+    return;
+  }
+  return browser.http(req, res, next);
+});
 
 // Health checks (liveness, readiness, deep diagnostics)
 app.use('/health', healthRouter);
@@ -569,6 +597,28 @@ async function reconcileCredentialLeases(context: 'startup' | 'periodic'): Promi
 // Initialize services before binding the HTTP port. Storage safety failures must
 // prevent the process from briefly accepting requests against partial state.
 async function initializeServices(): Promise<void> {
+  if (sharedBrowser) {
+    ownerLease = acquireSqliteOwnershipLease(resolveSqliteDatabasePath(), 'wal');
+    await initStorage('sqlite');
+    storageInitialized = true;
+    const provider = getStorage();
+    if (!(provider instanceof SqliteStorageProvider)) throw new Error('Expected SQLite');
+    const db = provider.getDatabase();
+    db.getConnection().exec('PRAGMA synchronous=FULL');
+    const sessions = new BrowserSessions(
+      db,
+      'local',
+      Date.now,
+      configEnv.VERITAS_BROWSER_IDLE_SECONDS * 1000,
+      configEnv.VERITAS_BROWSER_ABSOLUTE_SECONDS * 1000
+    );
+    browser = new BrowserAccess(app, {
+      ...sharedBrowser,
+      sessions,
+      onFailure: (reason) => log.error({ reason }, 'Team session storage needs operator review'),
+    });
+    return;
+  }
   // 1. Backup + integrity checks on the data directory
   const dataDir = getRuntimeDir();
   let backupPath = '';
@@ -779,7 +829,7 @@ wss.on('connection', (ws: HeartbeatWebSocket, req) => {
   }
 
   // Authenticate WebSocket connection
-  const authResult = authenticateWebSocket(req);
+  const authResult = authenticateWebSocket(req, browser);
 
   if (!authResult.authenticated || !authResult.role) {
     log.warn({ error: authResult.error }, 'WebSocket connection rejected');
@@ -1326,6 +1376,8 @@ async function disposeServerServices(): Promise<void> {
     if (storageInitialized) {
       await shutdownStorage();
       storageInitialized = false;
+      ownerLease?.release();
+      ownerLease = undefined;
       log.info('Storage provider shut down');
     }
   } catch (err) {
@@ -1423,11 +1475,12 @@ function startServer(): void {
       }
     }
 
-    startScheduledDeliverablesRunner();
+    if (!sharedBrowser) startScheduledDeliverablesRunner();
   });
 }
 
 void startAfterInitialization(initializeServices, startServer).catch((err) => {
+  ownerLease?.release();
   log.fatal({ err }, 'Failed to initialize services — server cannot start safely');
   process.exit(1);
 });

@@ -82,14 +82,18 @@ const environmentFields = z.object({
     .transform((value) => value?.trim().toLowerCase() === 'true'),
   /** Enable/disable the auth middleware (default: true) */
   VERITAS_AUTH_ENABLED: booleanString.default(true),
-  // Fail before startup if a deployment tries to activate unfinished browser login.
-  VERITAS_BROWSER_PASSWORD_ENABLED: z
-    .enum(['false', '0'], {
-      message:
-        'Browser password sign-in is not available yet. Leave VERITAS_BROWSER_PASSWORD_ENABLED disabled.',
-    })
-    .optional(),
-
+  VERITAS_BROWSER_PASSWORD_ENABLED: z.enum(['false', '0', 'true']).optional(),
+  VERITAS_BROWSER_WORKSPACE_ID: z.string().optional(),
+  VERITAS_PUBLIC_ORIGIN: z.string().optional(),
+  VERITAS_BROWSER_IDLE_SECONDS: z.coerce.number().int().positive().max(2592000).default(86400),
+  VERITAS_BROWSER_ABSOLUTE_SECONDS: z.coerce
+    .number()
+    .int()
+    .positive()
+    .max(2592000)
+    .default(1209600),
+  TRUST_PROXY: z.string().optional(),
+  DATA_DIR: z.string().optional(),
   /** Allow localhost requests to bypass authentication */
   VERITAS_AUTH_LOCALHOST_BYPASS: booleanString.default(false),
 
@@ -170,6 +174,42 @@ const environmentFields = z.object({
   CLAWDBOT_GATEWAY: z.string().url().optional().default('http://127.0.0.1:18789'),
 });
 export const envSchema = environmentFields.superRefine((env, ctx) => {
+  if (
+    env.VERITAS_BROWSER_PASSWORD_ENABLED === 'true' &&
+    (env.NODE_ENV !== 'production' ||
+      !env.VERITAS_REMOTE_MODE ||
+      !env.VERITAS_AUTH_ENABLED ||
+      env.VERITAS_AUTH_LOCALHOST_BYPASS ||
+      env.VERITAS_OPENAI_OIDC_ENABLED ||
+      env.VERITAS_STORAGE !== 'sqlite' ||
+      env.VERITAS_SQLITE_PATH ||
+      env.VERITAS_DATA_DIR ||
+      !env.VERITAS_SQLITE_HOST_ID?.trim() ||
+      env.VERITAS_SQLITE_TOPOLOGY !== 'single-host' ||
+      !env.DATA_DIR ||
+      !env.HOST ||
+      !env.TRUST_PROXY ||
+      !env.VERITAS_PUBLIC_ORIGIN ||
+      env.VERITAS_BROWSER_WORKSPACE_ID !== 'local' ||
+      env.VERITAS_BROWSER_IDLE_SECONDS > env.VERITAS_BROWSER_ABSOLUTE_SECONDS ||
+      !env.VERITAS_JWT_SECRET ||
+      env.VERITAS_JWT_SECRET.trim().length < 32 ||
+      env.VERITAS_ADMIN_KEY.trim().length < 32 ||
+      env.VERITAS_ADMIN_KEY.trim() === env.VERITAS_JWT_SECRET.trim() ||
+      env.VERITAS_API_KEYS.split(',')
+        .filter(Boolean)
+        .some(
+          (entry) =>
+            (entry.split(':')[1]?.trim().length ?? 0) < 32 ||
+            entry.split(':')[1]?.trim() === env.VERITAS_JWT_SECRET?.trim()
+        ))
+  )
+    ctx.addIssue({
+      code: 'custom',
+      path: ['VERITAS_BROWSER_PASSWORD_ENABLED'],
+      message:
+        'Shared sign-in requires a dedicated production SQLite team store, authenticated HTTPS proxy and independent credentials.',
+    });
   if (env.NODE_ENV !== 'production' && !env.VERITAS_REMOTE_MODE) return;
   const used = new Set([env.VERITAS_ADMIN_KEY.trim()]);
   const invalid = (value: string) => !value.trim() || knownDefaults.has(value.trim().toLowerCase());

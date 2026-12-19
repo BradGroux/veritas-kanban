@@ -1,3 +1,4 @@
+import { useIdentity } from './useIdentity';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { createElement, useCallback, useSyncExternalStore } from 'react';
 import { toast } from './useToast';
@@ -19,7 +20,9 @@ const STALE_TIME = 5 * 60 * 1000; // 5 minutes — settings don't change often
  */
 export function useFeatureSettings() {
   const writer = getFeatureSettingsWrites(useQueryClient());
+  const { hasPermission } = useIdentity();
   const query = useQuery({
+    enabled: hasPermission('settings:read'),
     queryKey: QUERY_KEY,
     queryFn: async () => writer.overlay(await api.settings.getFeatures()),
     staleTime: STALE_TIME,

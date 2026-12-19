@@ -202,7 +202,8 @@ const aliases: Partial<Record<TabId, string>> = {
   notifications: 'alerts delivery reply adapters communication health',
 };
 type Can = (permission: ClientAuthPermission) => boolean;
-export function canViewSection(tab: TabDef, can: Can) {
+export function canViewSection(tab: TabDef, can: Can, browserAccount = false) {
+  if (tab.id === 'security' && browserAccount) return true;
   if (tab.requiredPermission && !can(tab.requiredPermission)) return false;
   if (['enforcement', 'data', 'manage'].includes(tab.id)) return can('settings:read');
   return true;
@@ -219,17 +220,19 @@ const writePermission: Partial<Record<TabId, ClientAuthPermission>> = {
   maintenance: 'backup:write',
   security: 'admin:manage',
 };
-export function canEditSection(id: TabId, can: Can, local: boolean) {
+export function canEditSection(id: TabId, can: Can, local: boolean, browserAccount = false) {
+  if (id === 'security' && browserAccount) return true;
   if (id === 'multi-user') return can('workspace:members') || can('admin:manage');
   if (['agents', 'security'].includes(id) && !local) return false;
   return can(writePermission[id] ?? 'settings:write');
 }
 export function settingsEntries(
-  can: (permission: ClientAuthPermission) => boolean
+  can: (permission: ClientAuthPermission) => boolean,
+  browserAccount = false
 ): SettingsSearchEntry[] {
   const sections = SETTINGS_NAVIGATION_GROUPS.flatMap((group) =>
     group.tabs
-      .filter((tab) => canViewSection(tab, can))
+      .filter((tab) => canViewSection(tab, can, browserAccount))
       .map((tab) => ({
         id: 'section-' + tab.id,
         section: tab.id,

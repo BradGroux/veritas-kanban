@@ -1,3 +1,4 @@
+import { useIdentity } from './useIdentity';
 import { useQuery } from '@tanstack/react-query';
 import {
   TASK_TYPE_COLOR_TOKENS,
@@ -16,7 +17,9 @@ type LucideIconComponent = React.ForwardRefExoticComponent<
  * Hook to fetch and manage task types
  */
 export function useTaskTypes() {
+  const { hasPermission } = useIdentity();
   return useQuery<TaskTypeConfig[]>({
+    enabled: hasPermission('settings:read'),
     queryKey: ['task-types'],
     queryFn: () => apiFetch<TaskTypeConfig[]>('/api/task-types'),
   });

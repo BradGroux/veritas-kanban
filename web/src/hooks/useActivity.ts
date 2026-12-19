@@ -1,3 +1,4 @@
+import { useIdentity } from './useIdentity';
 import { useQuery, useMutation, useQueryClient, useInfiniteQuery } from '@tanstack/react-query';
 import {
   api,
@@ -22,7 +23,9 @@ const POLL_INTERVAL_WS_DISCONNECTED = 30_000;
 export function useActivities(limit: number = 50) {
   const { isConnected } = useWebSocketStatus();
 
+  const { hasPermission } = useIdentity();
   return useQuery({
+    enabled: hasPermission('telemetry:read'),
     queryKey: ['activities', limit],
     queryFn: () => api.activity.list(limit),
     refetchInterval: isConnected ? POLL_INTERVAL_WS_CONNECTED : POLL_INTERVAL_WS_DISCONNECTED,

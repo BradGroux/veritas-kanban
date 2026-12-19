@@ -1,7 +1,7 @@
 import { resetTaskConflicts } from './useTaskConflicts';
 import { resetTaskSaveWrites } from '@/lib/task-save-writes';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { SESSION_INVALIDATED } from '@/lib/session-events';
+import { SESSION_INVALIDATED, sessionIdentity } from '@/lib/session-events';
 import { useDesktopAuthSync, notifyDesktopAuthChange } from './useSettingsWindowSync';
 import {
   useRef,
@@ -13,9 +13,31 @@ import {
   type ReactNode,
 } from 'react';
 import type { AuthStatus } from '@veritas-kanban/shared';
-import { apiFetch } from '@/lib/api/helpers';
+import {
+  apiFetch,
+  BROWSER_LOGIN_PATH,
+  clearBrowserCsrf,
+  setBrowserSessionTransport,
+  supportsBrowserSessionTransport,
+} from '@/lib/api/helpers';
+
+function authErrorCode(error: unknown) {
+  return error instanceof Error && 'code' in error ? error.code : undefined;
+}
+
+async function fetchStatus() {
+  const request = () => apiFetch<AuthStatus>('/api/auth/status', { cache: 'no-store' });
+  try {
+    return await request();
+  } catch (error) {
+    // A disabled server clears a stale browser cookie on the first request.
+    if (authErrorCode(error) === 'BROWSER_DISABLED') return request();
+    throw error;
+  }
+}
 
 function clearSession(client: QueryClient) {
+  clearBrowserCsrf();
   resetTaskSaveWrites(client);
   resetTaskConflicts();
   client.clear();
@@ -38,6 +60,7 @@ export interface AuthContextValue {
   setup: (password: string) => Promise<{ success: boolean; recoveryKey?: string; error?: string }>;
   /** Login with password */
   login: (password: string, rememberMe?: boolean) => Promise<{ success: boolean; error?: string }>;
+  loginBrowser: (login: string, password: string) => Promise<{ success: boolean; error?: string }>;
   /** Logout */
   logout: () => Promise<void>;
   /** Recover password with recovery key */
@@ -65,10 +88,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const previouslySignedIn = useRef(false);
   const previousIdentity = useRef<string | null>(null);
   const [sessionEnded, setSessionEnded] = useState(false);
-  const refreshStatus = useCallback(async () => {
+  const checkStatus = useCallback(async () => {
     const request = ++generation.current;
     try {
-      const data = await apiFetch<AuthStatus>('/api/auth/status', { cache: 'no-store' });
+      const { csrfToken, ...data } = await fetchStatus();
       if (request !== generation.current) return;
       if (
         typeof data?.authenticated !== 'boolean' ||
@@ -76,13 +99,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         typeof data.needsSetup !== 'boolean'
       )
         throw new Error('Unable to verify your session.');
-      const identity = JSON.stringify(data.team ?? null);
+      if (data.browserPassword && !supportsBrowserSessionTransport()) {
+        data.browserPassword = false;
+        data.remoteBrowserDisabled = true;
+      }
       if (
+        data.browserPassword &&
+        data.authenticated &&
+        (!csrfToken || !data.userId || !data.workspaceId)
+      )
+        throw new Error('Unable to verify your browser session.');
+
+      const identity = sessionIdentity(data);
+      if (
+        data.remoteBrowserDisabled ||
         data.needsSetup ||
         (data.authEnabled && !data.authenticated) ||
         (previousIdentity.current !== null && previousIdentity.current !== identity)
       )
         clearSession(queryClient);
+      setBrowserSessionTransport(
+        data.browserPassword === true,
+        data.browserPassword && data.authenticated ? csrfToken : undefined
+      );
       previousIdentity.current = identity;
       if (data.needsSetup || !data.authEnabled || data.authenticated) {
         previouslySignedIn.current = data.authEnabled && data.authenticated && !data.needsSetup;
@@ -92,6 +131,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       setError(null);
       setStatus(data);
+      return data;
     } catch (err) {
       if (request !== generation.current) return;
       clearSession(queryClient);
@@ -102,6 +142,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (request === generation.current) setIsLoading(false);
     }
   }, [queryClient]);
+
+  const refreshStatus = useCallback(async () => {
+    await checkStatus();
+  }, [checkStatus]);
 
   useDesktopAuthSync(refreshStatus);
 
@@ -121,6 +165,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     window.addEventListener(SESSION_INVALIDATED, invalidate);
     return () => {
       cancelChecks();
+      setBrowserSessionTransport(false);
       window.removeEventListener('focus', refresh);
       window.removeEventListener(SESSION_INVALIDATED, invalidate);
     };
@@ -161,7 +206,50 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [refreshStatus]
   );
 
+  const loginBrowser = useCallback(
+    async (login: string, password: string) => {
+      try {
+        await apiFetch<void>(BROWSER_LOGIN_PATH, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ login, password }),
+        });
+        const verified = await checkStatus();
+        return verified?.authenticated && verified.browserPassword
+          ? { success: true }
+          : { success: false, error: 'Unable to verify your browser session.' };
+      } catch (err) {
+        const code = authErrorCode(err);
+        return {
+          success: false,
+          error:
+            code === 'INVALID_LOGIN'
+              ? 'The username or password is incorrect.'
+              : code === 'LOGIN_LIMIT'
+                ? 'Too many sign-in attempts. Try again in a minute.'
+                : 'Sign-in is unavailable. Try again or contact your server operator.',
+        };
+      }
+    },
+    [checkStatus]
+  );
+
+  const endBrowserSession = useCallback(async () => {
+    previouslySignedIn.current = false;
+    setSessionEnded(false);
+    setIsLoading(true);
+    setStatus(null);
+    clearSession(queryClient);
+    await refreshStatus();
+  }, [refreshStatus, queryClient]);
+
+  const browserPassword = status?.browserPassword === true;
   const logout = useCallback(async () => {
+    if (browserPassword) {
+      await apiFetch<void>('/api/auth/browser/logout', { method: 'POST' });
+      await endBrowserSession();
+      return;
+    }
     try {
       await apiFetch('/api/auth/logout', { method: 'POST' });
     } finally {
@@ -171,7 +259,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       notifyDesktopAuthChange();
       await refreshStatus();
     }
-  }, [refreshStatus, queryClient]);
+  }, [browserPassword, endBrowserSession, refreshStatus, queryClient]);
 
   const recover = useCallback(
     async (recoveryKey: string, newPassword: string) => {
@@ -194,22 +282,43 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [refreshStatus]
   );
 
-  const changePassword = useCallback(async (currentPassword: string, newPassword: string) => {
-    try {
-      await apiFetch('/api/auth/change-password', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ currentPassword, newPassword }),
-      });
-      return { success: true };
-    } catch (err) {
-      console.error('[Auth] Password change failed:', err);
-      return {
-        success: false,
-        error: err instanceof Error ? err.message : 'Password change failed',
-      };
-    }
-  }, []);
+  const changePassword = useCallback(
+    async (currentPassword: string, newPassword: string) => {
+      try {
+        await apiFetch(
+          browserPassword ? '/api/auth/browser/password' : '/api/auth/change-password',
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ currentPassword, newPassword }),
+          }
+        );
+        if (browserPassword) await endBrowserSession();
+        return { success: true };
+      } catch (err) {
+        if (browserPassword) {
+          const code = authErrorCode(err);
+          return {
+            success: false,
+            error:
+              code === 'INVALID_CURRENT_PASSWORD'
+                ? 'The current password is incorrect.'
+                : code === 'INVALID_NEW_PASSWORD' || code === 'INVALID_PASSWORD_CHANGE'
+                  ? 'Use at least 15 characters and at most 72 UTF-8 bytes for the new password.'
+                  : code === 'PASSWORD_CHANGE_LIMIT'
+                    ? 'Too many password change attempts. Try again in a minute.'
+                    : 'Unable to change your browser password. Try again.',
+          };
+        }
+        console.error('[Auth] Password change failed:', err);
+        return {
+          success: false,
+          error: err instanceof Error ? err.message : 'Password change failed',
+        };
+      }
+    },
+    [browserPassword, endBrowserSession]
+  );
 
   return (
     <AuthContext.Provider
@@ -221,6 +330,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         refreshStatus,
         setup,
         login,
+        loginBrowser,
         logout,
         recover,
         changePassword,

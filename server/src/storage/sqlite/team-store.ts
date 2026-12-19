@@ -73,8 +73,10 @@ function initialize(parent: string, root: string, plan: TeamSpec) {
 // discovers databases by searching the personal installation.
 export async function provisionTeam(
   input: TeamSpec,
-  apply?: { confirmation: string; password: string }
+  apply?: { confirmation: string; password: string },
+  purpose: 'operator' | 'startup' = 'operator'
 ) {
+  if (purpose === 'startup' && apply) throw new Error('Startup cannot provision a team');
   const plan = spec.parse(input);
   const url = new URL(plan.server);
   if (
@@ -111,7 +113,9 @@ export async function provisionTeam(
     database.assertCurrentSchema();
     if (
       db.prepare('PRAGMA foreign_key_check').get() ||
-      db.prepare('SELECT 1 FROM pending_revocation_audits').get() ||
+      // Startup must reach SqliteStorageProvider.initialize, which drains
+      // durable denials before any listener is bound. Operator previews stay strict.
+      (purpose !== 'startup' && db.prepare('SELECT 1 FROM pending_revocation_audits').get()) ||
       !new SqliteAuditRepository(database).verify().valid
     )
       throw new Error('Review team store integrity and audit delivery');

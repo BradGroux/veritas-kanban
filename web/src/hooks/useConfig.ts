@@ -1,13 +1,15 @@
+import { useIdentity } from './useIdentity';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import type { RepoConfig, AgentConfig, AgentType } from '@veritas-kanban/shared';
 import type { AgentProfilePackage, AgentProfilePackageFormat } from '@veritas-kanban/shared';
 
 export function useConfig(enabled = true) {
+  const { hasPermission } = useIdentity();
   return useQuery({
     queryKey: ['config'],
     queryFn: api.config.get,
-    enabled,
+    enabled: enabled && hasPermission('settings:read'),
   });
 }
 

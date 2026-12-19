@@ -124,6 +124,7 @@ interface IdentityContextValue {
   error: Error | null;
   canManageMembers: boolean;
   hasPermission: (permission: ClientAuthPermission) => boolean;
+  workspaceLocked: boolean;
   switchWorkspace: (workspaceId: string) => Promise<void>;
 }
 
@@ -138,6 +139,7 @@ const permissiveFallback: IdentityContextValue = {
   error: null,
   canManageMembers: true,
   hasPermission: () => true,
+  workspaceLocked: false,
   switchWorkspace: async () => {},
 };
 
@@ -172,14 +174,20 @@ function requireWorkspaceId(workspaceId: string | null | undefined): string {
 export function IdentityProvider({
   children,
   team,
+  browserWorkspaceId,
 }: {
   children: ReactNode;
   team?: AuthStatus['team'];
+  browserWorkspaceId?: string;
 }) {
   const queryClient = useQueryClient();
-  const [activeWorkspaceId, setActiveWorkspaceId] = useState<string | null>(readStoredWorkspaceId);
+  const [selectedWorkspaceId, setActiveWorkspaceId] = useState<string | null>(
+    () => browserWorkspaceId ?? readStoredWorkspaceId()
+  );
+  const activeWorkspaceId = browserWorkspaceId ?? selectedWorkspaceId;
 
   useEffect(() => {
+    if (browserWorkspaceId) return;
     const onStorage = (event: StorageEvent) => {
       if (event.key !== ACTIVE_WORKSPACE_STORAGE_KEY || event.storageArea !== window.localStorage)
         return;
@@ -189,7 +197,7 @@ export function IdentityProvider({
     };
     window.addEventListener('storage', onStorage);
     return () => window.removeEventListener('storage', onStorage);
-  }, [queryClient]);
+  }, [browserWorkspaceId, queryClient]);
 
   const authQuery = useQuery({
     queryKey: ['auth', 'context'],
@@ -206,7 +214,7 @@ export function IdentityProvider({
   const workspaces = useMemo(() => profileQuery.data?.workspaces ?? [], [profileQuery.data]);
 
   useEffect(() => {
-    if (workspaces.length === 0) return;
+    if (browserWorkspaceId || workspaces.length === 0) return;
     const selected = activeWorkspaceId
       ? workspaces.some((entry) => entry.workspace.id === activeWorkspaceId)
       : false;
@@ -215,7 +223,7 @@ export function IdentityProvider({
       setActiveWorkspaceId(nextWorkspaceId);
       storeWorkspaceId(nextWorkspaceId);
     }
-  }, [activeWorkspaceId, workspaces]);
+  }, [activeWorkspaceId, browserWorkspaceId, workspaces]);
 
   const switchMutation = useMutation({
     mutationFn: identityApi.switchWorkspace,
@@ -228,8 +236,9 @@ export function IdentityProvider({
 
   const activeEntry = useMemo(() => {
     if (workspaces.length === 0) return null;
-    return workspaces.find((entry) => entry.workspace.id === activeWorkspaceId) ?? workspaces[0];
-  }, [activeWorkspaceId, workspaces]);
+    const selected = workspaces.find((entry) => entry.workspace.id === activeWorkspaceId);
+    return selected ?? (browserWorkspaceId ? null : workspaces[0]);
+  }, [activeWorkspaceId, browserWorkspaceId, workspaces]);
 
   const authContext = authQuery.data ?? null;
   const activeMembership = activeEntry?.membership ?? null;
@@ -254,7 +263,9 @@ export function IdentityProvider({
       error: (authQuery.error as Error | null) ?? (profileQuery.error as Error | null) ?? null,
       canManageMembers: hasPermission('workspace:members'),
       hasPermission,
+      workspaceLocked: browserWorkspaceId !== undefined,
       switchWorkspace: async (workspaceId: string) => {
+        if (browserWorkspaceId) throw new Error('The browser session is bound to this workspace.');
         await switchMutation.mutateAsync(workspaceId);
       },
     }),
@@ -265,6 +276,7 @@ export function IdentityProvider({
       authContext,
       authQuery.error,
       authQuery.isLoading,
+      browserWorkspaceId,
       hasPermission,
       profileQuery.data,
       profileQuery.error,

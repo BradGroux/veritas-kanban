@@ -21,6 +21,25 @@ import { Building2, Clock, ChevronDown, KeyRound, Lock, LogOut, Shield, User } f
 import { useAuth } from '@/hooks/useAuth';
 import { useIdentity } from '@/hooks/useIdentity';
 
+function sessionDuration(seconds: number): string {
+  for (const [size, unit] of [
+    [86400, 'day'],
+    [3600, 'hour'],
+    [60, 'minute'],
+  ] as const) {
+    if (seconds % size === 0) {
+      return new Intl.NumberFormat(undefined, { style: 'unit', unit, unitDisplay: 'long' }).format(
+        seconds / size
+      );
+    }
+  }
+  return new Intl.NumberFormat(undefined, {
+    style: 'unit',
+    unit: 'second',
+    unitDisplay: 'long',
+  }).format(seconds);
+}
+
 interface UserMenuProps {
   compact?: boolean;
   onOpenSecuritySettings?: () => void;
@@ -37,6 +56,7 @@ export function UserMenu({
     useIdentity();
   const [open, setOpen] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [logoutError, setLogoutError] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
 
   // Handle both the trigger and portaled content. Mantine's default Escape
@@ -76,9 +96,16 @@ export function UserMenu({
 
   const handleLogout = useCallback(async () => {
     setIsLoggingOut(true);
-    await logout();
-    setOpen(false);
-    // Page will redirect via AuthGuard
+    setLogoutError(false);
+    try {
+      await logout();
+      setOpen(false);
+    } catch {
+      setLogoutError(true);
+      setOpen(true);
+    } finally {
+      setIsLoggingOut(false);
+    }
   }, [logout]);
 
   // Keyboard shortcut: Cmd/Ctrl+Shift+L for logout
@@ -109,7 +136,10 @@ export function UserMenu({
     return null;
   }
 
-  const displayName = profile?.user.displayName ?? authContext?.keyName ?? 'Local user';
+  const displayName =
+    profile?.user.displayName ??
+    authContext?.keyName ??
+    (status.browserPassword ? 'Workspace user' : 'Local user');
   const role = activeMembership?.role ?? authContext?.role ?? 'admin';
 
   return (
@@ -188,6 +218,12 @@ export function UserMenu({
             <Clock className="h-3 w-3" />
             {formatExpiry(status.sessionExpiry)}
           </Group>
+          {status.browserPassword && status.idleSeconds && status.absoluteSeconds && (
+            <Text size="xs" c="dimmed" mt={4}>
+              Signs out after {sessionDuration(status.idleSeconds)} of inactivity or{' '}
+              {sessionDuration(status.absoluteSeconds)} from sign-in.
+            </Text>
+          )}
           {activeWorkspace && (
             <Group gap="xs" mt={4} wrap="nowrap" className="text-xs text-muted-foreground">
               <Building2 className="h-3 w-3" />
@@ -226,6 +262,11 @@ export function UserMenu({
             Security Settings
           </UnstyledButton>
 
+          {logoutError && (
+            <Text role="alert" size="xs" c="red" px="sm">
+              Unable to sign out. Try again.
+            </Text>
+          )}
           <UnstyledButton
             onClick={handleLogout}
             disabled={isLoggingOut}

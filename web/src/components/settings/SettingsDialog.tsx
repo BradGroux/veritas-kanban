@@ -190,7 +190,7 @@ function SettingsSurface({
   // by the focus trap while a lazy tab has no controls of its own.
   const showSidebar = useMediaQuery('(min-width: 40em)');
   const { setView, navigateToTask } = useView();
-  const { hasPermission, authContext } = useIdentity();
+  const { hasPermission, authContext, workspaceLocked } = useIdentity();
   const local = clientAllowsLocalAgentControls(authContext);
   const mounted = useRef(true);
   useLayoutEffect(() => {
@@ -203,13 +203,13 @@ function SettingsSurface({
   const canReadSettings = !unavailable && hasPermission('settings:read');
   const canWriteSettings = canReadSettings && hasPermission('settings:write');
   const canUseTab = useCallback(
-    (tab: TabDef) => !unavailable && canViewSection(tab, hasPermission),
-    [hasPermission, unavailable]
+    (tab: TabDef) => !unavailable && canViewSection(tab, hasPermission, workspaceLocked),
+    [hasPermission, unavailable, workspaceLocked]
   );
   const isBoardOnly = currentSettings.productMode?.selectedMode === 'board-only';
   const searchEntries = useMemo(
-    () => (unavailable ? [] : settingsEntries(hasPermission)),
-    [hasPermission, unavailable]
+    () => (unavailable ? [] : settingsEntries(hasPermission, workspaceLocked)),
+    [hasPermission, unavailable, workspaceLocked]
   );
   const [query, setQuery] = useState('');
   // Keep search text in this dialog only. History carries an opaque key, so a
@@ -455,7 +455,7 @@ function SettingsSurface({
 
   const current = TABS.find((t) => t.id === activeTab);
   const visible = !!current && canUseTab(current);
-  const editable = canEditSection(activeTab, hasPermission, local);
+  const editable = canEditSection(activeTab, hasPermission, local, workspaceLocked);
   const mixed = [
     'general',
     'multi-user',
