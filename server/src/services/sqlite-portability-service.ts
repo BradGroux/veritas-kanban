@@ -1497,6 +1497,7 @@ export class SqlitePortabilityService {
       priority: typeof data.priority === 'string' ? (data.priority as Task['priority']) : 'medium',
       project: data.project,
       sprint: data.sprint,
+      dueDate: data.dueDate,
       agent: data.agent,
       agents: data.agents,
       created: typeof data.created === 'string' ? data.created : new Date().toISOString(),

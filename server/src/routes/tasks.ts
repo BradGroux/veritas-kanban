@@ -208,6 +208,7 @@ const createTaskSchema = z.object({
   priority: z.enum(TASK_PRIORITIES).optional().default('medium'),
   project: z.string().optional(),
   sprint: z.string().optional(),
+  dueDate: z.iso.date().nullish(),
   agent: z.string().max(50).optional(), // "auto" | agent type slug
   executionPolicy: TaskExecutionPolicySchema.optional(),
   reviewScores: reviewScoresSchema.optional(),
@@ -359,6 +360,7 @@ const updateTaskSchema = z.object({
   priority: z.enum(TASK_PRIORITIES).optional(),
   project: z.string().optional(),
   sprint: z.string().optional(),
+  dueDate: z.iso.date().nullish(),
   agent: z.string().max(50).optional(),
   executionPolicy: TaskExecutionPolicySchema.optional(),
   git: gitSchema,
@@ -562,6 +564,7 @@ router.get(
         type: task.type,
         project: task.project,
         sprint: task.sprint,
+        dueDate: task.dueDate,
         created: task.created,
         updated: task.updated,
         subtasks: task.subtasks,
@@ -1410,6 +1413,7 @@ router.get(
       priority: task.priority,
       project: task.project,
       sprint: task.sprint,
+      dueDate: task.dueDate,
       attachments: {
         count: attachments.length,
         documents: extractedTexts,

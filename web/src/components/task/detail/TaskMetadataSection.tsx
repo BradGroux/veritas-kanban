@@ -211,6 +211,21 @@ export function TaskMetadataSection({
         )}
       </Stack>
 
+      {readOnly ? (
+        task.dueDate && <ReadOnlyValue>Due {task.dueDate}</ReadOnlyValue>
+      ) : (
+        <TextInput
+          type="date"
+          label="Due date"
+          value={task.dueDate ?? ''}
+          max="9999-12-31"
+          onChange={(event) => {
+            if (event.currentTarget.validity.valid)
+              onUpdate('dueDate', event.currentTarget.value || null);
+          }}
+        />
+      )}
+
       {/* Sprint & Agent */}
       <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
         <Stack gap={6}>

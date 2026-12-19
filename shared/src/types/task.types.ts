@@ -292,6 +292,8 @@ export interface Task {
   priority: TaskPriority;
   project?: string;
   sprint?: string;
+  /** Calendar date (YYYY-MM-DD) in the viewer’s local calendar. Null clears it. */
+  dueDate?: string | null;
   created: string;
   updated: string;
   revision?: number;
@@ -450,6 +452,8 @@ export interface CreateTaskInput {
   priority?: TaskPriority;
   project?: string;
   sprint?: string;
+  /** Calendar date (YYYY-MM-DD) in the viewer’s local calendar. Null clears it. */
+  dueDate?: string | null;
   createdBy?: string;
   updatedBy?: string;
   agent?: AgentType | 'auto'; // Pre-assign an agent (or "auto" for routing engine)
@@ -469,6 +473,8 @@ export interface UpdateTaskInput {
   priority?: TaskPriority;
   project?: string;
   sprint?: string;
+  /** Calendar date (YYYY-MM-DD) in the viewer’s local calendar. Null clears it. */
+  dueDate?: string | null;
   expectedRevision?: number;
   updatedBy?: string;
   agent?: AgentType | 'auto';
@@ -533,6 +539,8 @@ export interface TaskSummary {
   type: TaskType;
   project?: string;
   sprint?: string;
+  /** Calendar date (YYYY-MM-DD) in the viewer’s local calendar. Null clears it. */
+  dueDate?: string | null;
   agent?: AgentType | 'auto';
   created: string;
   updated: string;

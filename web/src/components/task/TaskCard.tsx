@@ -2,6 +2,7 @@ import { memo, useMemo, useState, useRef, useEffect, useCallback } from 'react';
 import { Select, Tooltip } from '@mantine/core';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
+import { TaskDueDate } from './TaskDueDate';
 import { boardProgress } from '@/lib/board-progress';
 import { cn } from '@/lib/utils';
 import { evaluateTaskReadiness } from '@veritas-kanban/shared';
@@ -106,6 +107,7 @@ function areTaskCardPropsEqual(prev: TaskCardProps, next: TaskCardProps): boolea
     if (pt.priority !== nt.priority) return false;
     if (pt.type !== nt.type) return false;
     if (pt.project !== nt.project) return false;
+    if (pt.dueDate !== nt.dueDate) return false;
     if (pt.sprint !== nt.sprint) return false;
     if (pt.agent !== nt.agent) return false;
     if (pt.runMode !== nt.runMode) return false;
@@ -482,6 +484,7 @@ export const TaskCard = memo(function TaskCard({
         </div>
 
         <div className="flex items-center gap-2 mt-2 flex-wrap">
+          {task.dueDate && <TaskDueDate date={task.dueDate} status={task.status} />}
           {/* Agent running indicator */}
           {isAgentRunning && (
             <Tooltip

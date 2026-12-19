@@ -150,6 +150,7 @@ export class BacklogService {
       priority: input.priority || 'medium',
       project: input.project,
       sprint: input.sprint,
+      dueDate: input.dueDate ?? undefined,
       created: now,
       updated: now,
       agent: input.agent,

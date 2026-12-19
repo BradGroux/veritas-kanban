@@ -398,6 +398,7 @@ export class FileTaskRepository {
         priority: data.priority || 'medium',
         project: data.project,
         sprint: data.sprint,
+        dueDate: data.dueDate,
         agent: data.agent,
         agents: data.agents,
         executionPolicy: data.executionPolicy,

@@ -34,6 +34,19 @@ describe('TaskService SQLite mode', () => {
     });
   });
 
+  it('retains local calendar dates across unrelated edits and clears only on request', async () => {
+    const task = await service.createTask({ title: 'Prepare handoff', dueDate: '2028-02-29' });
+    expect((await service.getTask(task.id))?.dueDate).toBe('2028-02-29');
+    await service.updateTask(task.id, { title: 'Handoff', dueDate: undefined });
+    expect((await service.getTask(task.id))?.dueDate).toBe('2028-02-29');
+    await expect(service.updateTask(task.id, { dueDate: '2027-02-29' })).rejects.toThrow(
+      /calendar date/
+    );
+    expect((await service.getTask(task.id))?.revision).toBe(2);
+    await service.updateTask(task.id, { dueDate: null });
+    expect((await service.getTask(task.id))?.dueDate).toBeUndefined();
+  });
+
   afterEach(async () => {
     service.dispose();
     fixture.cleanup();
