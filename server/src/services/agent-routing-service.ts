@@ -10,6 +10,7 @@
 
 import { ConfigService } from './config-service.js';
 import {
+  executableChoice,
   DEFAULT_ROUTING_CONFIG,
   type AgentConfig,
   type CreateGovernanceTraceInput,
@@ -575,6 +576,8 @@ export class AgentRoutingService {
       };
     }
 
+    if (!executableChoice(agentConfig))
+      return { agentConfig, available: false, reason: 'Configuration only' };
     const runtimeSelection =
       requiredRuntimeCapabilities.length > 0
         ? this.selectAgentRuntimeManifest(agentConfig, requiredRuntimeCapabilities, model)

@@ -1,3 +1,4 @@
+import { executableChoice } from '@veritas-kanban/shared';
 import { useProjectContext } from '@/contexts/ProjectContext';
 import { useEffectEvent, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -182,12 +183,10 @@ export function CreateTaskDialog({ initialTemplateId, open, onOpenChange }: Crea
   const agentOptions = useMemo(
     () => [
       { value: 'auto', label: 'Auto (routing)' },
-      ...(config?.agents ?? [])
-        .filter((enabledAgent) => enabledAgent.enabled)
-        .map((enabledAgent) => ({
-          value: enabledAgent.type,
-          label: enabledAgent.name,
-        })),
+      ...(config?.agents ?? []).filter(executableChoice).map((enabledAgent) => ({
+        value: enabledAgent.type,
+        label: enabledAgent.name,
+      })),
     ],
     [config?.agents]
   );

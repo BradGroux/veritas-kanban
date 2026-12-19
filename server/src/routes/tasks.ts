@@ -1808,6 +1808,46 @@ const linkEdit = z
   .strict();
 
 router.get(
+  '/:id/helper-context',
+  authorizePermission('task:read'),
+  authorizePermission('agent:read'),
+  asyncHandler(async (req: AuthenticatedRequest, res) => {
+    res.set('Cache-Control', 'private, no-store');
+    const task = await taskService.getTask(taskIdSchema.parse(req.params.id));
+    if (!task || task.deletedAt || (req.auth?.workspaceId && req.auth.workspaceId !== 'local'))
+      throw new NotFoundError('Task unavailable');
+    const { projectService } = await import('./projects.js');
+    const project = task.project
+      ? (await projectService.visibleDirectory()).find((p) => p.id === task.project)
+      : undefined;
+    if (task.project && !project) throw new NotFoundError('Task unavailable');
+    const { getAgentRegistryService, registeredAgentIsLive } =
+      await import('../services/agent-registry-service.js');
+    const { verifiedOutput } = await import('../services/task-proof.js');
+    const signals = new Map<string, import('@veritas-kanban/shared').HelperSignal>();
+    function signal(agent: string) {
+      const entry = signals.get(agent) ?? { agent, working: 0, demonstrated: 0 };
+      signals.set(agent, entry);
+      return entry;
+    }
+    for (const reg of getAgentRegistryService().list())
+      signal(reg.id).registry = registeredAgentIsLive(reg) ? reg.status : 'offline';
+    for (const other of await taskService.listTasks()) {
+      if (
+        other.deletedAt ||
+        !other.attempt ||
+        other.project !== task.project ||
+        other.id === task.id
+      )
+        continue;
+      const current = signal(other.attempt.agent);
+      if (['pending', 'running'].includes(other.attempt.status)) current.working++;
+      if (other.type === task.type && verifiedOutput(other)) current.demonstrated++;
+    }
+    res.json({ signals: [...signals.values()], handling: project?.guide?.policy });
+  })
+);
+router.get(
   '/:id/result-history',
   authorizePermission('task:read'),
   asyncHandler(async (req: AuthenticatedRequest, res) => {

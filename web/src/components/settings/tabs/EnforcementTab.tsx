@@ -1,3 +1,4 @@
+import { executableChoice } from '@veritas-kanban/shared';
 import { MoveRules } from '../MoveRules';
 import { useFeatureSettings, useDebouncedFeatureUpdate } from '@/hooks/useFeatureSettings';
 import { useConfig } from '@/hooks/useConfig';
@@ -66,7 +67,7 @@ export function EnforcementTab() {
 
   const enforcement = settings.enforcement ?? DEFAULT_FEATURE_SETTINGS.enforcement;
   const agents = config?.agents ?? [];
-  const enabledAgents = agents.filter((a) => a.enabled);
+  const enabledAgents = agents.filter(executableChoice);
   const orchestratorAgent = enforcement.orchestratorAgent || '';
   const delegationActive = enforcement.orchestratorDelegation && !!orchestratorAgent;
 

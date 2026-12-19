@@ -646,3 +646,31 @@ export const DEFAULT_FEATURE_SETTINGS: FeatureSettings = {
     policies: [],
   },
 };
+
+// Keep saved profiles editable when this build cannot launch them.
+const configurationOnly = new Set([
+  'amp',
+  'gemini',
+  'codex-cloud',
+  'ollama-local',
+  'ollama-cloud',
+  'lm-studio-local',
+]);
+export function executableChoice(agent: AgentConfig) {
+  return (
+    agent.enabled &&
+    !configurationOnly.has(agent.type) &&
+    !configurationOnly.has(agent.provider ?? '') &&
+    agent.supportProfile?.supportTier !== 'unsupported'
+  );
+}
+export interface HelperSignal {
+  agent: string;
+  registry?: 'busy' | 'idle' | 'offline' | 'online';
+  working: number;
+  demonstrated: number;
+}
+export interface HelperContext {
+  signals: HelperSignal[];
+  handling?: string;
+}
