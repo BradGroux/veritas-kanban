@@ -20,6 +20,7 @@ export function useTaskSync(): {
   connectionState: ConnectionState;
   reconnectAttempt: number;
   reconnect: () => void;
+  send: (message: WebSocketMessage) => void;
 } {
   const queryClient = useQueryClient();
 
@@ -37,6 +38,10 @@ export function useTaskSync(): {
 
   const handleMessage = useCallback(
     (message: WebSocketMessage) => {
+      if (message.type === 'presence:summary') {
+        chatEventTarget.dispatchEvent(new CustomEvent('presence', { detail: message }));
+        return;
+      }
       // Forward chat events to the chat event target
       if (
         message.type === 'chat:delta' ||
@@ -110,11 +115,11 @@ export function useTaskSync(): {
     [queryClient]
   );
 
-  const { isConnected, connectionState, reconnectAttempt, connect } = useWebSocket({
+  const { isConnected, connectionState, reconnectAttempt, connect, send } = useWebSocket({
     onOpen: { type: 'subscribe:tasks' },
     onMessage: handleMessage,
     maxReconnectAttempts: 20,
   });
 
-  return { isConnected, connectionState, reconnectAttempt, reconnect: connect };
+  return { isConnected, connectionState, reconnectAttempt, reconnect: connect, send };
 }

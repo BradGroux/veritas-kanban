@@ -28,7 +28,8 @@ import { syncSettingsToServices } from './routes/settings.js';
 import { initAgentStatus, setAgentStatusConfigService } from './routes/agent-status.js';
 import { getTelemetryService } from './services/telemetry-service.js';
 import { ConfigService } from './services/config-service.js';
-import { disposeTaskService } from './services/task-service.js';
+import { TaskPresence } from './services/task-presence.js';
+import { disposeTaskService, getTaskService } from './services/task-service.js';
 import { disposeAgentRegistryService } from './services/agent-registry-service.js';
 import {
   startScheduledDeliverablesRunner,
@@ -697,6 +698,19 @@ initAgentStatus(wss);
 // Provide WSS reference to health checks for connection counting
 setHealthWss(wss);
 
+const presence = new TaskPresence(async (id) => {
+  const task = await getTaskService().getTask(id);
+  if (!task || task.deletedAt) return false;
+  if (!task.project) return true;
+  const { projectService } = await import('./routes/projects.js');
+  return !(await projectService.list(true)).some(
+    (project) => project.id === task.project && project.isHidden
+  );
+});
+const presenceTimer = setInterval(() => presence.expire(), 5000);
+presenceTimer.unref();
+wss.on('close', () => clearInterval(presenceTimer));
+
 // Track subscriptions: taskId -> Set of WebSocket clients
 const agentSubscriptions = new Map<string, Set<WebSocket>>();
 // Track chat subscriptions: sessionId -> Set of WebSocket clients
@@ -918,6 +932,10 @@ wss.on('connection', (ws: HeartbeatWebSocket, req) => {
       }
       const workspaceId = DEFAULT_WORKSPACE_ID;
 
+      if (message.type === 'presence:update') {
+        await presence.receive(ws, message);
+        return;
+      }
       if (message.type === 'subscribe:tasks') {
         const permissions: AuthPermission[] = ['task:read'];
         if (!canReceiveWebSocketEvent(ws, { workspaceId, permissions })) {
@@ -1180,6 +1198,7 @@ wss.on('connection', (ws: HeartbeatWebSocket, req) => {
 
   ws.on('close', () => {
     stopTracking();
+    presence.remove(ws);
     log.info({ clients: wss.clients.size }, 'WebSocket client disconnected');
 
     // Clean up heartbeat timer
