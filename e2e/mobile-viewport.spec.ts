@@ -75,7 +75,7 @@ for (const width of [320, 390, 430]) {
         await startViewportProbe(page);
         const header = page.locator('.desktop-app-header');
         for (const name of [
-          'VERITAS from Digital Meld, refresh page',
+          'About VERITAS from Digital Meld',
           'WebSocket connected',
           'New Task',
           'More views',

@@ -5,7 +5,10 @@ import { useTheme } from '@/hooks/useTheme';
 import { VeritasBrand } from './VeritasBrand';
 import { WorkspaceNavigation, type NavigationActions } from './WorkspaceNavigation';
 
-export function NavigationDrawer(actions: NavigationActions) {
+export function NavigationDrawer({
+  openAbout,
+  ...actions
+}: NavigationActions & { openAbout?: () => void }) {
   const [opened, setOpened] = useState(false);
   const { theme, toggleTheme } = useTheme();
   const close = () => setOpened(false);
@@ -26,7 +29,18 @@ export function NavigationDrawer(actions: NavigationActions) {
         opened={opened}
         onClose={close}
         size="min(20rem, 100vw)"
-        title={<VeritasBrand />}
+        title={
+          <button
+            type="button"
+            aria-label="About VERITAS from Digital Meld"
+            onClick={() => {
+              close();
+              openAbout?.();
+            }}
+          >
+            <VeritasBrand />
+          </button>
+        }
         closeButtonProps={{ 'aria-label': 'Close navigation' }}
         zIndex={201}
       >

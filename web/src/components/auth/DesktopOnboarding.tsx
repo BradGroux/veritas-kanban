@@ -700,10 +700,44 @@ export function DesktopOnboardingScreen({
   onContinue: () => void;
   setupContext?: DesktopSetupContext | null;
 }) {
+  const [showOptions, setShowOptions] = useState(false);
   return (
     <div className="desktop-window-drag min-h-screen bg-background px-4 py-8">
       <div className="flex min-h-[calc(100vh-4rem)] items-center justify-center">
-        <DesktopOnboardingPanel onContinue={onContinue} setupContext={setupContext} />
+        {showOptions || setupContext?.hasExistingData ? (
+          <DesktopOnboardingPanel onContinue={onContinue} setupContext={setupContext} />
+        ) : (
+          <section className="w-full max-w-md space-y-5 rounded-xl border border-border bg-card p-6 text-foreground">
+            <p className="text-sm font-medium text-muted-foreground">Desktop Setup</p>
+            <h1 className="text-2xl font-bold">Start with a local board</h1>
+            <p>
+              Choose a password to protect your board on this device. You can work offline without
+              an account or an AI helper.
+            </p>
+            <p className="text-sm text-muted-foreground">
+              Start empty or browse templates later in Getting started.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                className="desktop-no-drag"
+                onClick={() => {
+                  persistPendingProductMode('board-only');
+                  markDesktopOnboardingComplete();
+                  onContinue();
+                }}
+              >
+                Continue to Password
+              </Button>
+              <Button
+                variant="subtle"
+                className="desktop-no-drag"
+                onClick={() => setShowOptions(true)}
+              >
+                More setup options
+              </Button>
+            </div>
+          </section>
+        )}
       </div>
     </div>
   );

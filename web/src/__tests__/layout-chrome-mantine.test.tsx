@@ -200,7 +200,7 @@ describe('layout chrome Mantine migration', () => {
     expect(screen.getByRole('banner')).toBeDefined();
     expect(screen.getByRole('toolbar', { name: 'Board actions' })).toBeDefined();
     expect(
-      screen.getByRole('button', { name: 'VERITAS from Digital Meld, refresh page' }).textContent
+      screen.getByRole('button', { name: 'About VERITAS from Digital Meld' }).textContent
     ).toContain('From Digital Meld');
     expect(screen.getByRole('button', { name: 'New Task' })).toBeDefined();
     expect(screen.getByRole('combobox', { name: 'Workspace' })).toBeDefined();

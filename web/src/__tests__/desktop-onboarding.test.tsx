@@ -170,11 +170,9 @@ describe('desktop onboarding', () => {
       </AuthProvider>
     );
 
-    expect(await screen.findByText('Choose setup path')).toBeDefined();
-    expect(screen.getByText('Desktop Setup')).toBeDefined();
-    expect(screen.queryByText('v5 Desktop Setup')).toBeNull();
-    expect(screen.getByTestId('setup-mode-board').getAttribute('aria-pressed')).toBe('true');
-    fireEvent.click(screen.getByTestId('setup-mode-board'));
+    expect(await screen.findByText('Start with a local board')).toBeDefined();
+    expect(screen.queryByText('Choose setup path')).toBeNull();
+    expect(screen.queryByTestId('setup-mode-agent')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Continue to Password' }));
 
     expect(screen.getByText('Secure Your Board').closest('.desktop-window-drag')).not.toBeNull();
@@ -204,7 +202,11 @@ describe('desktop onboarding', () => {
       </AuthProvider>
     );
 
+    const options = await screen.findByRole('button', { name: 'More setup options' });
+    expect(options.classList.contains('desktop-no-drag')).toBe(true);
+    fireEvent.click(options);
     const heading = await screen.findByText('Choose setup path');
+    expect(screen.getByTestId('setup-mode-board').getAttribute('aria-pressed')).toBe('true');
     const setupSurface = heading.closest('.desktop-window-drag');
     const continueButton = screen.getByRole('button', { name: 'Continue to Password' });
 
@@ -251,6 +253,7 @@ describe('desktop onboarding', () => {
     await waitFor(() => {
       expect(screen.getByTestId('setup-mode-existing').getAttribute('aria-pressed')).toBe('true');
     });
+    expect(screen.queryByText('Start with a local board')).toBeNull();
     expect(screen.queryByTestId('setup-mode-board')).toBeNull();
     expect(screen.getByText('2,236 tasks')).toBeDefined();
     expect(screen.getByText('74,196 squad messages')).toBeDefined();
