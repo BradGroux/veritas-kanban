@@ -190,6 +190,8 @@ describe('SqlitePortabilityService', () => {
     const source = new SqliteDatabase({ databasePath: sqlitePath });
     try {
       source.open().exec(`UPDATE users SET auth_subject='example-provider';
+      INSERT INTO user_password_credentials VALUES ('local-user','sample','dummy',1,1);
+      INSERT INTO browser_sessions VALUES ('sample',lower(hex(randomblob(32))),'local-user','local',1,1,1,1,2,3,NULL,NULL);
       INSERT INTO workspace_invitations (id,workspace_id,role,token_hash,invited_by,created_at,expires_at) VALUES ('sample','local','member','old-hash','local-user','2026-01-01','2099-01-01')`);
     } finally {
       source.close();
@@ -198,6 +200,16 @@ describe('SqlitePortabilityService', () => {
     const manifest = JSON.parse(await fs.readFile(path.join(bundleDir, 'manifest.json'), 'utf8'));
     expect(manifest.completeness.kind).toBe('partial');
     expect(manifest.completeness.excludedTables).toContain('api_tokens');
+    for (const table of ['browser_sessions', 'user_password_credentials']) {
+      expect(manifest.completeness.excludedTables).toContain(table);
+      const file = path.join(bundleDir, 'data/sqlite', table + '.json');
+      expect(await exists(file)).toBe(false);
+      await fs.writeFile(file, '[]');
+      await expect(
+        service.importSqliteBackup({ sqlitePath: path.join(testRoot, 'injected.db'), bundleDir })
+      ).rejects.toThrow(/unexpected SQLite bundle table file/i);
+      await fs.unlink(file);
+    }
     for (const table of ['users', 'workspace_invitations']) {
       const file = path.join(bundleDir, 'data/sqlite', table + '.json');
       const rows = JSON.parse(await fs.readFile(file, 'utf8'));

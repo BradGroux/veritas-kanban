@@ -16,7 +16,7 @@ import { SQLITE_BASE_MIGRATIONS } from '../../storage/sqlite/migrations.js';
 import { SqliteIdentityRepository } from '../../storage/sqlite/identity-repository.js';
 import { SqliteTaskRepository } from '../../storage/sqlite/task-repository.js';
 
-it.each([36, 37, 38, 39])(
+it.each([36, 37, 38, 39, 40])(
   'recovers a populated v%i copy with all archived sign-in grants disabled',
   async (version) => {
     const f = createTestSqliteDatabase({
@@ -42,6 +42,11 @@ it.each([36, 37, 38, 39])(
     INSERT INTO app_config_documents VALUES ('app_config','{}','2026','2026');
     INSERT INTO openai_oidc_transactions VALUES ('old','{}',1,'2026');
    `);
+      if (version === 40)
+        source.exec(`
+        INSERT INTO user_password_credentials VALUES ('local-user','sample','dummy',1,1);
+        INSERT INTO browser_sessions VALUES ('sample',lower(hex(randomblob(32))),'local-user','local',1,1,1,1,2,3,NULL,NULL);
+      `);
       expect(() => recoverSnapshot(f.databasePath, f.rootDir)).toThrow('writers stopped');
       f.database.close();
       const original = readFileSync(f.databasePath);
@@ -61,6 +66,8 @@ it.each([36, 37, 38, 39])(
         expect(identity.getUser('local-user')?.authSubject).toBeNull();
         expect(identity.getInvitationByTokenHash('old')).toBeNull();
         for (const table of [
+          'browser_sessions',
+          'user_password_credentials',
           'api_tokens',
           'device_sessions',
           'device_pairing_codes',
