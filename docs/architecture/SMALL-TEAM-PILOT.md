@@ -18,6 +18,10 @@ Read the goal aloud. Let each person choose their own route. Start the clock whe
 | Developer   | 7.0     | Pending    |       |                       |      |                        |              |                               |
 | Developer   | 6.4.0   | Pending    |       |                       |      |                        |              |                               |
 
+## Optional phone check
+
+Use a disposable team account and record the device, OS, browser, text size and keyboard. Sign in in portrait, rotate with the keyboard open and check that both fields and Sign in remain reachable. Open List, edit a title in both orientations and verify the saved value after closing the keyboard. Open the sidebar, return to the board and check focus. Disconnect with an unsent Board Chat draft, reopen chat in the same tab and reconnect. Check that the draft remains unsent. End the session from another browser and verify a reload shows sign-in without prior content. Record any obscured controls or lost text. Keep passwords and private screenshots out of the report.
+
 ## Internal checks
 
 Use the [two scripted journeys](../../e2e/pilot-journeys.spec.ts) and [curated instructions](../../shared/src/utils/playbook-catalog.ts). In Playbooks, open More examples. Save a private draft, publish a reusable local version, preview the new task and create the checklist. Publishing this version does not deliver email or release software.

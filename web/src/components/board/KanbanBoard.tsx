@@ -585,19 +585,22 @@ function InteractiveBoard({
   }, [displayOrder, setTasks]);
 
   // Handler for opening a task
-  const handleTaskClick = useCallback((task: Task, target?: TaskDetailNavigationTarget) => {
-    const activeElement = document.activeElement;
-    detailFocusReturnRef.current =
-      activeElement instanceof HTMLElement && activeElement !== document.body
-        ? activeElement
-        : null;
-    detailFocusTaskIdRef.current = task.id;
-    markTaskInHistory(task.id);
-    setDetailPanelMounted(true);
-    setDetailNavigationTarget(target ?? null);
-    setSelectedTask(task);
-    setDetailOpen(true);
-  }, []);
+  const handleTaskClick = useCallback(
+    (task: Task, target?: TaskDetailNavigationTarget, trigger?: HTMLElement) => {
+      const activeElement = trigger ?? document.activeElement;
+      detailFocusReturnRef.current =
+        activeElement instanceof HTMLElement && activeElement !== document.body
+          ? activeElement
+          : null;
+      detailFocusTaskIdRef.current = task.id;
+      markTaskInHistory(task.id);
+      setDetailPanelMounted(true);
+      setDetailNavigationTarget(target ?? null);
+      setSelectedTask(task);
+      setDetailOpen(true);
+    },
+    []
+  );
 
   useEffect(() => {
     const wasOpen = wasDetailOpenRef.current;
@@ -950,7 +953,7 @@ function InteractiveBoard({
                 selected={selectedTaskId}
                 sort={sort}
                 onSort={setSort}
-                onOpen={handleTaskClick}
+                onOpen={(task, trigger) => handleTaskClick(task, undefined, trigger)}
                 onMove={handleMoveTask}
                 canMove={canWriteTasks && isOnline && !isMovePending}
               />

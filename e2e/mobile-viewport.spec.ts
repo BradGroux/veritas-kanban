@@ -116,7 +116,9 @@ for (const width of [320, 390, 430]) {
         await page.getByRole('button', { name: 'Mobile board', exact: true }).click();
         await expect(page.locator('#mobile-board-columns')).toBeVisible();
         await page.getByRole('button', { name: 'Mobile home', exact: true }).click();
+        await expect(page.getByRole('heading', { name: 'Home', exact: true })).toBeVisible();
         await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+        await page.getByRole('button', { name: 'Mobile board', exact: true }).click();
 
         const filtersDisclosure = page.getByRole('button', {
           name: 'Filters and views',

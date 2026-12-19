@@ -24,7 +24,7 @@ interface BoardListProps {
   selected: string | null;
   sort: ListSort;
   onSort: (sort: ListSort) => void;
-  onOpen: (task: BoardItem) => void;
+  onOpen: (task: BoardItem, trigger: HTMLButtonElement) => void;
   onMove: (id: string, status: string) => void;
   canMove: boolean;
 }
@@ -151,10 +151,14 @@ export function BoardList({
                   data-task-id={task.id}
                   ref={active ? current : undefined}
                   className="col-span-2 min-w-0 rounded text-left [overflow-wrap:anywhere] hover:underline @3xl:col-span-1 @3xl:px-2"
-                  onClick={() => (isSelecting ? toggleSelect(task.id) : onOpen(task))}
+                  onClick={(event) =>
+                    isSelecting ? toggleSelect(task.id) : onOpen(task, event.currentTarget)
+                  }
                 >
                   <span className="block font-semibold">{task.title}</span>
-                  <span className="block text-xs text-muted-foreground">{progress}</span>
+                  <span className="line-clamp-2 min-h-[2lh] text-xs text-muted-foreground @3xl:line-clamp-none @3xl:min-h-0">
+                    {progress}
+                  </span>
                   {task.boardSummary?.reviewLabel && (
                     <span className="block text-xs font-medium">
                       {task.boardSummary.reviewLabel}

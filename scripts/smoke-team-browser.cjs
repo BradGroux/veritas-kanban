@@ -328,11 +328,45 @@ let socketCount = 0;
   assert.equal(socketCount, after, 'Unexpected reconnect after logout');
   console.log('Verified browser logout and cleared views', env.TRUST_PROXY);
   if (process.argv.includes('--expire')) {
+    const phone = process.argv.includes('--phone');
+    if (phone) {
+      await second.close();
+      await page.close();
+      const mobile = await browser.newContext({
+        ignoreHTTPSErrors: true,
+        hasTouch: true,
+        isMobile: true,
+        viewport: { width: 390, height: 844 },
+      });
+      page = await mobile.newPage();
+      page.setDefaultTimeout(8000);
+      await page.goto(origin);
+      await page.getByLabel('Username').tap();
+      await page.setViewportSize({ width: 390, height: 480 });
+    }
     await page.getByLabel('Username').fill('alex');
     await page.locator('input[name=password]').fill(password);
-    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+    if (phone) {
+      await page.setViewportSize({ width: 640, height: 240 });
+      await page.locator('input[name=password]').tap();
+      assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      await page.getByRole('button', { name: 'Sign in', exact: true }).tap();
+      await page.setViewportSize({ width: 390, height: 844 });
+    } else await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await page.getByText(title, { exact: true }).first().waitFor();
+    if (phone) {
+      await page.context().setOffline(true);
+      await wait(500);
+      await page.context().setOffline(false);
+      await page.reload();
+      await page.getByText(title, { exact: true }).first().waitFor();
+      console.log('Phone reopened after interrupted connectivity');
+    }
     await page.getByLabel('Username').waitFor({ timeout: 20000 });
+    if (phone) {
+      await page.reload();
+      await page.getByLabel('Username').waitFor();
+    }
     assert.equal(await page.getByText(title, { exact: true }).count(), 0);
     const count = socketCount;
     await wait(1500);
