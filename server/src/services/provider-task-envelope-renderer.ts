@@ -171,6 +171,30 @@ export function renderHermesTaskEnvelope(
   });
 }
 
+// Qualification transport only. Do not add Pi to the executable provider set.
+export function renderPiTaskEnvelope(input: ProviderTaskEnvelopeRenderInput) {
+  const { taskEnvelope } = input;
+  assertEnvelopeTransport(taskEnvelope, 'pi-rpc');
+  if (taskEnvelope.commitPolicy !== 'forbidden')
+    throw new Error('Pi only supports read-only tasks');
+  return Object.freeze({
+    schemaVersion: PROVIDER_TASK_ENVELOPE_TRANSPORT_SCHEMA_VERSION,
+    provider: 'pi-rpc' as const,
+    taskEnvelopeDigest: taskEnvelope.digest,
+    callbackPosture: 'harness-owned' as const,
+    completionNormalization: 'harness' as const,
+    content: renderEnvelopeContent(
+      'Pi RPC',
+      input,
+      renderHarnessOwnedCompletion(
+        'Pi RPC',
+        'Respond in text. Tools, writes and network access are unavailable.',
+        'the settled response and independent evidence'
+      )
+    ),
+  });
+}
+
 function immutableTransport(
   transport: ProviderTaskEnvelopeTransport
 ): ProviderTaskEnvelopeTransport {
@@ -179,7 +203,7 @@ function immutableTransport(
 
 function assertEnvelopeTransport(
   taskEnvelope: TaskEnvelope,
-  provider: ExecutableAgentProvider
+  provider: ExecutableAgentProvider | 'pi-rpc'
 ): void {
   if (
     taskEnvelope.launchManifest.provider !== provider ||
