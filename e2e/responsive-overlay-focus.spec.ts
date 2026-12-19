@@ -29,9 +29,9 @@ test('Settings returns focus to its remounted desktop opener after resizing', as
 test('Settings compact dismissal uses visible Search after nested dismissal', async ({ page }) => {
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   const settings = page.locator('.settings-dialog-content');
-  const reset = settings.getByRole('button', { name: 'Reset All', exact: true });
+  const reset = settings.getByRole('button', { name: 'Reset preferences', exact: true });
   await reset.click();
-  const confirmation = page.getByRole('dialog', { name: 'Reset all settings?', exact: true });
+  const confirmation = page.getByRole('dialog', { name: 'Reset shared preferences?', exact: true });
   await expect(confirmation).toBeVisible();
   await expect(confirmation.getByRole('button', { name: 'Cancel', exact: true })).toBeFocused();
   await page.keyboard.press('Escape');

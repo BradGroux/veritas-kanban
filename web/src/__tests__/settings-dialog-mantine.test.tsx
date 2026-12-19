@@ -1,3 +1,5 @@
+import { preferences, encodePreferences, decodePreferences } from '@/components/settings/transfer';
+import { DEFAULT_FEATURE_SETTINGS } from '@veritas-kanban/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { SETTINGS_NAVIGATION_GROUPS, SettingsDialog } from '@/components/settings/SettingsDialog';
@@ -19,6 +21,10 @@ vi.mock('@mantine/hooks', async (importOriginal) => ({
   useMediaQuery: () => mocks.showSidebar,
 }));
 
+vi.mock('@/lib/feature-settings-writes', () => ({
+  getFeatureSettingsWrites: () => ({ transfer: mocks.importSettings }),
+  resetFeatureSettingsWrites: vi.fn(),
+}));
 vi.mock('@/hooks/useFeatureSettings', () => ({
   useFeatureSettings: () => ({
     settings: {
@@ -137,7 +143,6 @@ describe('SettingsDialog Mantine shell', () => {
   });
 
   it('announces import completion only after persistence and reports failed saves', async () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
     let resolveSave: () => void = () => {
       throw new Error('Save was not started');
     };
@@ -149,9 +154,16 @@ describe('SettingsDialog Mantine shell', () => {
     );
     renderWithProviders(<SettingsDialog open onOpenChange={vi.fn()} />);
     const file = {
-      text: async () => JSON.stringify({ general: { humanDisplayName: 'Imported' } }),
+      text: async () => {
+        const data = preferences(DEFAULT_FEATURE_SETTINGS);
+        data.tasks.autoSaveDelayMs = 1300;
+        return encodePreferences(data);
+      },
     };
     fireEvent.change(screen.getByLabelText('Import settings file'), { target: { files: [file] } });
+    const confirm = await screen.findByRole('button', { name: 'Confirm import' });
+    expect(mocks.importSettings).not.toHaveBeenCalled();
+    fireEvent.click(confirm);
     await waitFor(() => expect(mocks.importSettings).toHaveBeenCalledTimes(1));
     expect(mocks.toast).not.toHaveBeenCalledWith(
       expect.objectContaining({ title: 'Import complete' })
@@ -162,10 +174,14 @@ describe('SettingsDialog Mantine shell', () => {
         expect.objectContaining({ title: 'Import complete' })
       )
     );
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Confirm import' })).toBeNull()
+    );
     mocks.toast.mockClear();
     mocks.importSettings.mockRejectedValueOnce(new Error('Save unavailable'));
     vi.spyOn(console, 'error').mockImplementation(() => {});
     fireEvent.change(screen.getByLabelText('Import settings file'), { target: { files: [file] } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirm import' }));
     await waitFor(() =>
       expect(mocks.toast).toHaveBeenCalledWith(
         expect.objectContaining({ title: 'Import failed', description: 'Save unavailable' })
@@ -176,6 +192,26 @@ describe('SettingsDialog Mantine shell', () => {
     );
   });
 
+  it('round trips typed preferences without sensitive fields and rejects unknown keys', () => {
+    const current = structuredClone(DEFAULT_FEATURE_SETTINGS);
+    current.notifications.webhookUrl = 'https://invalid.example/private';
+    current.general.humanDisplayName = 'private';
+    const encoded = encodePreferences(preferences(current));
+    expect(encoded).not.toContain('private');
+    expect(decodePreferences(encoded)).toEqual(preferences(current));
+    const bad = JSON.parse(encoded);
+    bad.settings.board.savedViews = [];
+    expect(() => decodePreferences(JSON.stringify(bad))).toThrow();
+    expect(() => decodePreferences(encoded.replace('"version": 1', '"version": 2'))).toThrow();
+  });
+  it('blocks a read-only import before parsing the file', async () => {
+    mocks.hasPermission.mockImplementation((p: string) => p !== 'settings:write');
+    renderWithProviders(<SettingsDialog open onOpenChange={vi.fn()} />);
+    const file = { text: vi.fn() };
+    fireEvent.change(screen.getByLabelText('Import settings file'), { target: { files: [file] } });
+    expect(file.text).not.toHaveBeenCalled();
+    expect(mocks.importSettings).not.toHaveBeenCalled();
+  });
   it('renders shared Settings as a modeless native surface', () => {
     renderWithProviders(<SettingsDialog open presentation="window" onOpenChange={vi.fn()} />);
     expect(screen.getByRole('main', { name: 'Settings' })).toBeDefined();
@@ -311,7 +347,7 @@ describe('SettingsDialog Mantine shell', () => {
     const view = renderWithProviders(<SettingsDialog open onOpenChange={vi.fn()} />);
     fireEvent.click(screen.getByRole('tab', { name: 'Agents' }));
     await screen.findByText('Agents settings loaded');
-    const reset = screen.getByRole('button', { name: /Reset All/ });
+    const reset = screen.getByRole('button', { name: /Reset preferences/ });
     fireEvent.click(reset);
     mocks.hasPermission.mockImplementation((p: string) =>
       ['settings:read', 'workspace:read'].includes(p)
@@ -358,8 +394,8 @@ describe('SettingsDialog Mantine shell', () => {
     const menu = await screen.findByRole('menu');
     expect(within(menu).getByRole('menuitem', { name: 'Export Settings' })).toBeDefined();
     expect(within(menu).getByRole('menuitem', { name: 'Import Settings' })).toBeDefined();
-    fireEvent.click(within(menu).getByRole('menuitem', { name: 'Reset All' }));
-    expect(await screen.findByRole('dialog', { name: 'Reset all settings?' })).toBeDefined();
+    fireEvent.click(within(menu).getByRole('menuitem', { name: 'Reset preferences' }));
+    expect(await screen.findByRole('dialog', { name: 'Reset shared preferences?' })).toBeDefined();
     expect(mocks.debouncedUpdate).not.toHaveBeenCalled();
   });
 

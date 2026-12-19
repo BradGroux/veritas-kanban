@@ -49,6 +49,20 @@ describe('feature settings write ownership', () => {
       return structuredClone(stored);
     });
   });
+  it('never queues a failed or stale transfer for an unrelated future save', async () => {
+    const writer = getFeatureSettingsWrites(client);
+    const patch = { tasks: { autoSaveDelayMs: 1400 } };
+    await expect(writer.transfer(patch, () => false)).rejects.toThrow(/changed/);
+    expect(mocks.update).not.toHaveBeenCalled();
+    mocks.update.mockRejectedValueOnce(new Error('offline'));
+    await expect(writer.transfer(patch, () => true)).rejects.toThrow('offline');
+    writer.enqueue({ board: { showDashboard: false } }, 200);
+    await advance();
+    expect(stored.tasks.autoSaveDelayMs).toBe(DEFAULT_FEATURE_SETTINGS.tasks.autoSaveDelayMs);
+    expect(mocks.update).toHaveBeenLastCalledWith({ board: { showDashboard: false } });
+    await writer.transfer(patch, () => true);
+    expect(stored.tasks.autoSaveDelayMs).toBe(1400);
+  });
   afterEach(() => {
     cleanup();
     client.clear();

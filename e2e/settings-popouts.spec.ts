@@ -84,8 +84,8 @@ for (const theme of ['light', 'dark']) {
       };
 
       await child(
-        settings.getByRole('button', { name: 'Reset All', exact: true }),
-        'Reset all settings?',
+        settings.getByRole('button', { name: 'Reset preferences', exact: true }),
+        'Reset shared preferences?',
         'Cancel'
       );
       await settings.getByRole('tab', { name: 'General', exact: true }).click();
