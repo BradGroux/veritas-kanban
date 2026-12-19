@@ -8,6 +8,7 @@ import { sortBoardList, type ListSort } from '@/lib/board-list';
 import {
   useMoveTask,
   useBoardSessionTasks,
+  isTaskBlocked,
   useBoardSearch,
   useTask,
   useTasksByStatus,
@@ -549,10 +550,11 @@ function InteractiveBoard({
       ? sortBoardList(
           rows,
           sort,
-          columns.map((column) => column.id)
+          columns.map((column) => column.id),
+          (task) => isTaskBlocked(task, taskIndex)
         )
       : rows;
-  }, [layout, sort, tasksByStatus, visibleColumns, columns]);
+  }, [layout, sort, tasksByStatus, visibleColumns, columns, taskIndex]);
   const detailIndex = selectedTask
     ? displayOrder.findIndex((item) => item.id === selectedTask.id)
     : -1;
