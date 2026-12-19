@@ -1,3 +1,5 @@
+import { FileTransitionHooksConfigRepository } from '../storage/transition-hooks-config-repository.js';
+import { validateTransition } from '../services/transition-hooks-service.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fs from 'fs/promises';
 import os from 'os';
@@ -213,6 +215,88 @@ describe('TaskService SQLite mode', () => {
     ]);
   });
 
+  it('keeps advisory checks light and consumes human acceptance on the gated move', async () => {
+    const identities = new IdentityService({
+      sqliteDatabase: fixture.database,
+      audit: async () => {},
+      activity: { logActivity: vi.fn().mockResolvedValue(undefined) },
+    });
+    const { workspace, user } = identities.ensureOwnerSetup({ displayName: 'Sam' });
+    const assignment = {
+      workspaceId: 'local',
+      workspaceCreatedAt: workspace.createdAt,
+      reviewerId: user.id,
+    };
+    const auth = {
+      userId: user.id,
+      role: 'admin' as const,
+      actorType: 'user' as const,
+      workspaceId: 'local',
+      authMethod: 'session' as const,
+      isLocalhost: true,
+    };
+    const config = vi
+      .spyOn(FileTransitionHooksConfigRepository.prototype, 'read')
+      .mockResolvedValue({
+        enabled: true,
+        rules: [
+          {
+            id: 'review',
+            name: 'Review',
+            enabled: true,
+            from: '*',
+            to: 'done',
+            projects: ['Scoped'],
+            actions: [],
+            gates: [
+              { id: 'human', name: 'Approval', type: 'require-human-approval', enabled: true },
+              {
+                id: 'proof',
+                name: 'Proof',
+                type: 'require-verified-output',
+                enabled: true,
+                advisory: true,
+              },
+            ],
+          },
+        ],
+      });
+    try {
+      const plain = await service.createTask({ title: 'Plain' });
+      expect((await service.updateTask(plain.id, { status: 'done' }))?.status).toBe('done');
+      await expect(
+        service.createTask({ title: 'Skip', status: 'done', project: 'Scoped' })
+      ).rejects.toThrow(/reviewer/);
+      const t = await service.createTask({ title: 'AI draft', project: 'Scoped', assignment });
+      const attempt = { id: 'draft', agent: 'openclaw' as const, status: 'complete' as const };
+      await service.updateTask(t.id, { attempt });
+      await expect(
+        service.updateTask(t.id, { status: 'done', project: 'Another' })
+      ).rejects.toThrow(/reviewer/);
+      await expect(
+        service.updateTask(t.id, { status: 'done', review: { decision: 'approved' } })
+      ).rejects.toThrow();
+      const reviewed = await service.reviewWork(
+        t.id,
+        { action: 'review-work', decision: 'approved', expectedRevision: 2, attemptId: 'draft' },
+        auth
+      );
+      if (!reviewed) throw Error('Review missing');
+      const preview = await validateTransition(reviewed, reviewed.status, 'done');
+      expect(preview.allowed).toBe(true);
+      expect(preview.gateResults.map((g) => g.passed)).toEqual([true, false]);
+      await expect(
+        service.updateTask(t.id, { status: 'done', title: 'Rewritten' })
+      ).rejects.toThrow(/reviewer/);
+      const completed = await service.updateTask(t.id, { status: 'done' });
+      expect(completed?.review).toBeUndefined();
+      expect(completed?.reviewHistory).toHaveLength(1);
+      await service.updateTask(t.id, { status: 'todo' });
+      await expect(service.updateTask(t.id, { status: 'done' })).rejects.toThrow(/reviewer/);
+    } finally {
+      config.mockRestore();
+    }
+  });
   it('consumes a workspace review once and invalidates changed work, attempts and demoted reviewers', async () => {
     const identities = new IdentityService({
       sqliteDatabase: fixture.database,

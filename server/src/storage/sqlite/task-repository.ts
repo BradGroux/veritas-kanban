@@ -324,6 +324,7 @@ export class SqliteTaskRepository implements TaskRepository {
       if (existing.purgeAfter && !(Date.parse(existing.purgeAfter) > Date.now())) return null;
       const restored = {
         ...existing,
+        ...(existing.review?.human ? { review: undefined } : {}),
         status,
         revision: (existing.revision ?? 1) + 1,
         updated: new Date().toISOString(),
@@ -409,6 +410,7 @@ export class SqliteTaskRepository implements TaskRepository {
       if (!task) return null;
       const active = {
         ...task,
+        ...(task.review?.human ? { review: undefined } : {}),
         status,
         updated: new Date().toISOString(),
         revision: (task.revision ?? 1) + 1,

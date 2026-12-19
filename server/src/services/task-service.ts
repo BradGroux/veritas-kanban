@@ -1,3 +1,4 @@
+import { requirementsChanged } from './task-proof.js';
 import {
   decide,
   liveReview,
@@ -48,7 +49,8 @@ import {
 } from '../middleware/error-handler.js';
 import { fireHook, getHookEventForStatusChange } from './hook-service.js';
 import {
-  validateTransition,
+  getTransitionHooksConfig,
+  evaluateGates,
   executePostTransitionActions,
   type TransitionActionCallbacks,
 } from './transition-hooks-service.js';
@@ -831,6 +833,7 @@ export class TaskService {
     const status = await this.backlogDestination();
     return this.withBoardMoveMutex(async () => {
       const report = await plan();
+      const gates = await getTransitionHooksConfig();
       const ids = new Set((await this.listTasks()).map((t) => t.id));
       for (const row of report.rows) {
         if (row.result !== 'ready') continue;
@@ -858,6 +861,7 @@ export class TaskService {
           },
         };
         try {
+          this.assertGates(task, undefined, gates);
           if (ids.has(task.id)) throw new ConflictError('Task already exists');
           if (this.sqliteTasks) this.sqliteTasks.commitRevision(task, null, actor);
           else {
@@ -923,6 +927,31 @@ export class TaskService {
     });
   }
 
+  async validateEntry(task: Task, status: TaskStatus) {
+    this.assertGates(
+      { ...task, review: undefined, status },
+      undefined,
+      await getTransitionHooksConfig()
+    );
+  }
+
+  private assertGates(
+    task: Task,
+    from: TaskStatus | undefined,
+    config: Awaited<ReturnType<typeof getTransitionHooksConfig>>
+  ) {
+    const validation = evaluateGates(task, from, task.status, config);
+    if (!validation.allowed)
+      throw new ValidationError(
+        validation.errorMessage || 'Transition blocked by quality gates',
+        validation.failedGates.map((g) => ({
+          code: g.gate.type,
+          message: g.message || g.gate.name,
+          path: ['status'],
+        }))
+      );
+  }
+
   async createTask(input: CreateTaskInput): Promise<Task> {
     assertDueDate(input.dueDate);
     const now = new Date().toISOString();
@@ -957,6 +986,7 @@ export class TaskService {
       updatedBy: input.updatedBy ?? input.createdBy,
     };
 
+    await this.validateEntry(task, status);
     // Validate agent ref against registry (#157)
     if (task.agent) {
       const registry = getAgentRegistryService();
@@ -1349,20 +1379,6 @@ export class TaskService {
             ]);
           }
         }
-
-        const validation = await validateTransition(previewTask, previousStatus, input.status);
-        if (!validation.allowed) {
-          throw new ValidationError(
-            validation.errorMessage || 'Transition blocked by quality gates',
-            validation.failedGates.map(
-              (g: { gate: { type: string; name: string }; message?: string }) => ({
-                code: g.gate.type,
-                message: g.message || g.gate.name,
-                path: ['status'],
-              })
-            )
-          );
-        }
       }
 
       // Handle checkpoint resumption: increment resumeCount if transitioning to in-progress with checkpoint
@@ -1444,10 +1460,30 @@ export class TaskService {
         updated: new Date().toISOString(),
       };
 
+      if (
+        updatedTask.attempt &&
+        freshTask.attempt?.id === updatedTask.attempt.id &&
+        requirementsChanged(freshTask, updatedTask)
+      ) {
+        updatedTask.staleProofAttemptId = updatedTask.attempt.id;
+      }
+      const gates = statusChanged ? await getTransitionHooksConfig() : undefined;
+      // Check the fully merged write under the task lock, including patches
+      // that change both the work and the destination in one request.
       if (freshTask.assignment?.reviewerId && !restInput.review?.human) {
-        updatedTask.review = changedForReview(freshTask, updatedTask)
+        updatedTask.review = changedForReview(freshTask, { ...updatedTask, status: previousStatus })
           ? undefined
           : liveReview(freshTask, this.assignmentDirectory());
+      }
+      if (gates) {
+        this.assertGates(updatedTask, previousStatus, gates);
+        if (freshTask.project !== updatedTask.project || freshTask.type !== updatedTask.type)
+          this.assertGates(
+            { ...updatedTask, project: freshTask.project, type: freshTask.type },
+            previousStatus,
+            gates
+          );
+        if (updatedTask.review?.human) updatedTask.review = undefined;
       }
 
       if (this.sqliteTasks) {
@@ -1797,6 +1833,7 @@ export class TaskService {
   ): Promise<Task | null> {
     await this.assertTaskIdentityIntegrity('task.restore', id);
     const config = await this.getBoardStatusConfig();
+    const gates = await getTransitionHooksConfig();
     const destination = (task: Task) => {
       // Older clients explicitly documented Done as the restore destination.
       const status = preview ? recoveryDestination(task.status, config.columns)?.id : 'done';
@@ -1804,6 +1841,8 @@ export class TaskService {
       this.assertConfiguredStatus(status, config);
       if (preview && (preview.updated !== task.updated || preview.status !== status))
         throw new ConflictError('Archive or destination changed. Refresh before restoring.');
+      if (status !== task.status)
+        this.assertGates({ ...task, status, review: undefined }, task.status, gates);
       return status;
     };
     if (this.sqliteTasks) {
@@ -1830,6 +1869,7 @@ export class TaskService {
         restoreResult.task = {
           ...freshTask,
           status: destination(freshTask),
+          ...(freshTask.review?.human ? { review: undefined } : {}),
           revision: normalizedTaskRevision(freshTask) + 1,
           updated: new Date().toISOString(),
           deletedAt: undefined,

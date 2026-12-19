@@ -1,3 +1,4 @@
+import { MoveRules } from '../MoveRules';
 import { useFeatureSettings, useDebouncedFeatureUpdate } from '@/hooks/useFeatureSettings';
 import { useConfig } from '@/hooks/useConfig';
 import { api } from '@/lib/api';
@@ -74,6 +75,7 @@ export function EnforcementTab() {
       title="Enforcement"
       description="Configure opt-in process gates, automation, and orchestrator delegation."
     >
+      <MoveRules />
       <SettingsSection
         title="Completion Gates"
         description="Require review and ceremony evidence before eligible work can complete."

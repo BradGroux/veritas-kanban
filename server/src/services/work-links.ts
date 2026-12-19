@@ -97,6 +97,8 @@ export function editPair(
     return changed
       ? {
           ...current,
+          ...(current.review?.human ? { review: undefined } : {}),
+          ...(current.attempt ? { staleProofAttemptId: current.attempt.id } : {}),
           dependencies,
           blockedBy,
           revision: (current.revision ?? 1) + 1,

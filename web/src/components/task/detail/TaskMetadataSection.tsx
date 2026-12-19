@@ -1,3 +1,4 @@
+import { TransitionChecks } from '../TransitionChecks';
 import { TaskPeople } from './TaskPeople';
 import { useState } from 'react';
 import { Box, Button, Group, Select, SimpleGrid, Stack, Text, TextInput } from '@mantine/core';
@@ -227,6 +228,7 @@ export function TaskMetadataSection({
         />
       )}
 
+      <TransitionChecks key={task.id} task={task} options={statusOptions} />
       <TaskPeople
         key={task.id}
         assignment={task.assignment}

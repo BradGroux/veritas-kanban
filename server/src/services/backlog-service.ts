@@ -291,6 +291,7 @@ export class BacklogService {
       );
       const task = await this.backlogRepo.findById(id);
       if (!task) throw new NotFoundError('Backlog task not found');
+      await this.taskService.validateEntry(task, status);
       const updatedTask = await this.backlogRepo.moveToActive(
         id,
         this.taskService.getActiveTasksDir(),

@@ -392,6 +392,7 @@ export interface Task {
   // Review state
   review?: ReviewState;
   reviewHistory?: HumanReview[];
+  staleProofAttemptId?: string;
 
   // Subtasks
   subtasks?: Subtask[];

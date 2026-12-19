@@ -28,6 +28,8 @@ const gateSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
   type: z.enum([
+    'require-human-approval',
+    'require-verified-output',
     'require-agent',
     'require-plan',
     'require-verification-complete',
@@ -40,6 +42,7 @@ const gateSchema = z.object({
   projects: z.array(z.string()).optional(),
   taskTypes: z.array(z.string()).optional(),
   errorMessage: z.string().optional(),
+  advisory: z.boolean().optional(),
 });
 
 const actionSchema = z.object({
