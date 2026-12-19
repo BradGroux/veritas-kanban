@@ -273,6 +273,40 @@ describe('SettingsDialog Mantine shell', () => {
     expect(screen.queryAllByText(/advanced/i)).toHaveLength(0);
   });
 
+  it.each(['board-only', 'advanced'])('maps all twenty settings in %s', async (mode) => {
+    mocks.productMode.selectedMode = mode;
+    renderWithProviders(<SettingsDialog open onOpenChange={vi.fn()} />);
+    await screen.findByText('General settings loaded');
+    const groups = SETTINGS_NAVIGATION_GROUPS.map((g) => [g.label, g.tabs.map((t) => t.id)]);
+    expect(groups).toEqual([
+      ['Workspace', ['general', 'board', 'tasks', 'notifications']],
+      [
+        'People and access',
+        ['multi-user', 'security', 'workspace-capabilities', 'shared-resources'],
+      ],
+      [
+        'Agents and automation',
+        ['agents', 'delegation', 'scheduler', 'queue-monitors', 'reflections', 'trackers'],
+      ],
+      ['Rules and quality', ['tool-policies', 'enforcement', 'doc-freshness']],
+      ['Storage and recovery', ['data', 'maintenance', 'manage']],
+    ]);
+    const tabs = screen.getAllByRole('tab');
+    expect(tabs).toHaveLength(20);
+    expect(tabs.filter((t) => t.dataset.optional).map((t) => t.id)).toEqual(
+      mode === 'board-only'
+        ? [
+            'tab-agents',
+            'tab-delegation',
+            'tab-scheduler',
+            'tab-queue-monitors',
+            'tab-reflections',
+            'tab-tool-policies',
+            'tab-enforcement',
+          ]
+        : []
+    );
+  });
   it('skips permission-disabled destinations during keyboard navigation', async () => {
     mocks.hasPermission.mockImplementation((permission: string) => permission !== 'agent:read');
     renderWithProviders(<SettingsDialog open onOpenChange={vi.fn()} defaultTab="agents" />);

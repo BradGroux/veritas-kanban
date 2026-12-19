@@ -5,21 +5,27 @@ import { searchSettings, type SettingsSearchEntry } from './settings-search-inde
 
 export function SettingsSearch({
   entries,
+  query,
+  setQuery,
   boardOnly,
   onSelect,
 }: {
   entries: SettingsSearchEntry[];
+  query: string;
+  setQuery: (text: string) => void;
   boardOnly: boolean;
   onSelect: (entry: SettingsSearchEntry) => void;
 }) {
-  const [query, setQuery] = useState('');
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (query) input.current?.focus();
+  }, [query]);
   const [selected, setSelected] = useState(0);
   const listId = useId();
   const listRef = useRef<HTMLDivElement>(null);
   const results = searchSettings(entries, query, boardOnly);
   const active = Math.min(selected, Math.max(results.length - 1, 0));
   const choose = (entry: SettingsSearchEntry) => {
-    setQuery('');
     setSelected(0);
     onSelect(entry);
   };
@@ -30,6 +36,7 @@ export function SettingsSearch({
   return (
     <div className="relative">
       <TextInput
+        ref={input}
         aria-label="Search settings"
         placeholder="Search settings…"
         leftSection={<Search size={16} aria-hidden="true" />}
@@ -44,6 +51,7 @@ export function SettingsSearch({
           setSelected(0);
         }}
         onKeyDown={(event) => {
+          if (event.nativeEvent.isComposing) return;
           if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
             event.preventDefault();
             if (results.length)

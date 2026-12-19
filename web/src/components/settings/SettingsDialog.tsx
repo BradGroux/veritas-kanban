@@ -12,38 +12,13 @@ import {
 } from '@/hooks/useFeatureSettings';
 import { useIdentity } from '@/hooks/useIdentity';
 import { useToast } from '@/hooks/useToast';
-import {
-  Settings2,
-  MoreHorizontal,
-  Layout,
-  ListTodo,
-  ListChecks,
-  Cpu,
-  Database,
-  Bell,
-  Archive,
-  Download,
-  Upload,
-  RotateCcw,
-  Shield,
-  Plane,
-  Lock,
-  CheckCircle2,
-  Boxes,
-  BookOpen,
-  UserCog,
-  Wrench,
-  Network,
-  CalendarClock,
-  BrainCircuit,
-  Waypoints,
-} from 'lucide-react';
+import { MoreHorizontal, Download, Upload, RotateCcw } from 'lucide-react';
 import { DEFAULT_FEATURE_SETTINGS } from '@veritas-kanban/shared';
-import type { ClientAuthPermission } from '@veritas-kanban/shared';
+
 import { SettingsActionGroup, SettingsErrorBoundary } from './shared';
 import { SettingsSearch } from './SettingsSearch';
 import {
-  SETTINGS_CONTROL_INDEX,
+  parseSettingsSupportHash,
   SETTINGS_SECTION_DESCRIPTIONS,
   settingsSupportHash,
   type SettingsSearchEntry,
@@ -123,137 +98,15 @@ function TabSkeleton() {
 
 // ============ Tab Configuration ============
 
-type TabId =
-  | 'general'
-  | 'board'
-  | 'tasks'
-  | 'agents'
-  | 'data'
-  | 'notifications'
-  | 'security'
-  | 'delegation'
-  | 'tool-policies'
-  | 'enforcement'
-  | 'shared-resources'
-  | 'doc-freshness'
-  | 'multi-user'
-  | 'workspace-capabilities'
-  | 'scheduler'
-  | 'queue-monitors'
-  | 'reflections'
-  | 'trackers'
-  | 'maintenance'
-  | 'manage';
-
-interface TabDef {
-  id: TabId;
-  label: string;
-  icon: React.ElementType;
-  requiredPermission?: ClientAuthPermission;
-}
-
-interface NavigationGroup {
-  id: 'core' | 'collaboration' | 'automation' | 'governance' | 'system';
-  label: string;
-  tabs: TabDef[];
-}
-
-export const SETTINGS_NAVIGATION_GROUPS: NavigationGroup[] = [
-  {
-    id: 'core',
-    label: 'Core',
-    tabs: [
-      { id: 'general', label: 'General', icon: Settings2 },
-      { id: 'board', label: 'Board', icon: Layout },
-      { id: 'tasks', label: 'Tasks', icon: ListTodo },
-      { id: 'agents', label: 'Agents', icon: Cpu, requiredPermission: 'agent:read' },
-      { id: 'data', label: 'Data', icon: Database, requiredPermission: 'backup:read' },
-    ],
-  },
-  {
-    id: 'collaboration',
-    label: 'Collaboration',
-    tabs: [
-      { id: 'notifications', label: 'Notifications', icon: Bell },
-      {
-        id: 'multi-user',
-        label: 'Multi-user',
-        icon: UserCog,
-        requiredPermission: 'workspace:read',
-      },
-      {
-        id: 'workspace-capabilities',
-        label: 'Workspaces',
-        icon: Network,
-        requiredPermission: 'workspace:read',
-      },
-      { id: 'delegation', label: 'Delegation', icon: Plane, requiredPermission: 'agent:read' },
-    ],
-  },
-  {
-    id: 'automation',
-    label: 'Automation',
-    tabs: [
-      {
-        id: 'scheduler',
-        label: 'Scheduler',
-        icon: CalendarClock,
-        requiredPermission: 'workflow:read',
-      },
-      {
-        id: 'queue-monitors',
-        label: 'Queues',
-        icon: ListChecks,
-        requiredPermission: 'workflow:read',
-      },
-      {
-        id: 'reflections',
-        label: 'Reflections',
-        icon: BrainCircuit,
-        requiredPermission: 'workflow:read',
-      },
-      {
-        id: 'trackers',
-        label: 'Trackers',
-        icon: Waypoints,
-        requiredPermission: 'settings:read',
-      },
-    ],
-  },
-  {
-    id: 'governance',
-    label: 'Governance',
-    tabs: [
-      { id: 'security', label: 'Security', icon: Shield, requiredPermission: 'settings:read' },
-      {
-        id: 'tool-policies',
-        label: 'Tool Policies',
-        icon: Lock,
-        requiredPermission: 'policy:read',
-      },
-      {
-        id: 'enforcement',
-        label: 'Enforcement',
-        icon: CheckCircle2,
-        requiredPermission: 'policy:read',
-      },
-      { id: 'shared-resources', label: 'Shared Resources', icon: Boxes },
-      { id: 'doc-freshness', label: 'Doc Freshness', icon: BookOpen },
-    ],
-  },
-  {
-    id: 'system',
-    label: 'System',
-    tabs: [
-      { id: 'maintenance', label: 'Maintenance', icon: Wrench, requiredPermission: 'backup:read' },
-      { id: 'manage', label: 'Manage', icon: Archive, requiredPermission: 'backup:read' },
-    ],
-  },
-];
-
-const TABS = SETTINGS_NAVIGATION_GROUPS.flatMap((group) => group.tabs);
-
-// ============ Settings Dialog Props ============
+import {
+  SETTINGS_NAVIGATION_GROUPS,
+  TABS,
+  settingsEntries,
+  OPTIONAL_SECTIONS,
+  type TabDef,
+  type TabId,
+} from './settings-directory';
+export { SETTINGS_NAVIGATION_GROUPS } from './settings-directory';
 
 interface SettingsDialogProps {
   open: boolean;
@@ -288,41 +141,55 @@ export function SettingsDialog({
     [hasPermission]
   );
   const isBoardOnly = currentSettings.productMode?.selectedMode === 'board-only';
-  const searchEntries = useMemo(() => {
-    const allowed = new Set(TABS.filter(canUseTab).map((tab) => tab.id));
-    const optionalSections = new Set([
-      'agents',
-      'delegation',
-      'scheduler',
-      'queue-monitors',
-      'reflections',
-      'tool-policies',
-      'enforcement',
-    ]);
-    const sections: SettingsSearchEntry[] = TABS.filter(canUseTab).map((tab) => ({
-      id: `section-${tab.id}`,
-      section: tab.id,
-      title: tab.label,
-      description: SETTINGS_SECTION_DESCRIPTIONS[tab.id],
-      optionalInBoardOnly: optionalSections.has(tab.id),
-    }));
-    const controls = SETTINGS_CONTROL_INDEX.filter(
-      (entry) =>
-        allowed.has(entry.section as TabId) &&
-        (!entry.requiredPermission || hasPermission(entry.requiredPermission))
-    );
-    return [...controls, ...sections];
-  }, [canUseTab, hasPermission]);
-
-  const selectSearchEntry = useCallback((entry: SettingsSearchEntry) => {
-    setActiveTab(entry.section as TabId);
-    setPendingFocus({ section: entry.section, controlId: entry.controlId });
-    window.history.replaceState(
-      window.history.state,
-      '',
-      `${window.location.pathname}${window.location.search}${settingsSupportHash(entry.section, entry.controlId)}`
-    );
-  }, []);
+  const searchEntries = useMemo(() => settingsEntries(hasPermission), [hasPermission]);
+  const [query, setQuery] = useState('');
+  // Keep search text in this dialog only. History carries an opaque key, so a
+  // support link never includes what someone typed into Settings.
+  const sequence = useRef(0);
+  const queries = useRef(new Map<string, string>());
+  const navigate = (section: TabId, controlId?: string, focus = false) => {
+    const url = window.location.pathname + window.location.search;
+    const target = settingsSupportHash(section, controlId);
+    const current = parseSettingsSupportHash(window.location.hash);
+    const origin =
+      current?.section === activeTab ? window.location.hash : settingsSupportHash(activeTab);
+    const key = String(++sequence.current);
+    queries.current.set(key, query);
+    if (queries.current.size > 50) queries.current.delete(queries.current.keys().next().value!);
+    window.history.replaceState({ ...window.history.state, settingsKey: key }, '', url + origin);
+    if (origin !== target || query)
+      window.history.pushState(
+        { ...window.history.state, settingsKey: undefined },
+        '',
+        url + target
+      );
+    setQuery('');
+    setActiveTab(section);
+    if (focus) setPendingFocus({ section, controlId });
+  };
+  const selectSearchEntry = (entry: SettingsSearchEntry) =>
+    navigate(entry.section as TabId, entry.controlId, true);
+  useEffect(() => {
+    if (!open) {
+      queries.current.clear();
+      setQuery('');
+      return;
+    }
+    const restore = () => {
+      const link = parseSettingsSupportHash(window.location.hash);
+      const tab = TABS.find((t) => t.id === link?.section);
+      if (!tab || !canUseTab(tab)) return;
+      const text = queries.current.get(window.history.state?.settingsKey) ?? '';
+      setQuery(text);
+      setActiveTab(tab.id);
+      const control = searchEntries.find(
+        (e) => e.section === tab.id && e.controlId === link?.control
+      );
+      setPendingFocus(text ? null : { section: tab.id, controlId: control?.controlId });
+    };
+    window.addEventListener('popstate', restore);
+    return () => window.removeEventListener('popstate', restore);
+  }, [open, canUseTab, searchEntries]);
 
   const mobileTabOptions = useMemo(
     () =>
@@ -330,17 +197,18 @@ export function SettingsDialog({
         group: group.label,
         items: group.tabs.map((tab) => ({
           value: tab.id,
-          label: tab.label,
+          label: tab.label + (isBoardOnly && OPTIONAL_SECTIONS.has(tab.id) ? ' (optional)' : ''),
           disabled: !canUseTab(tab),
         })),
       })),
-    [canUseTab]
+    [canUseTab, isBoardOnly]
   );
 
   // Set active tab when defaultTab changes
   useEffect(() => {
     const requestedTab = TABS.find((t) => t.id === defaultTab);
     if (requestedTab && canUseTab(requestedTab)) {
+      if (queries.current.get(window.history.state?.settingsKey)) return;
       setActiveTab(defaultTab as TabId);
       const target = searchEntries.find(
         (entry) => entry.section === defaultTab && entry.controlId === defaultControl
@@ -367,6 +235,12 @@ export function SettingsDialog({
   // Focus content area when switching tabs
   useEffect(() => {
     if (contentAreaRef.current) {
+      if (queries.current.get(window.history.state?.settingsKey)) {
+        dialogContentRef.current
+          ?.querySelector<HTMLInputElement>('[aria-label="Search settings"]')
+          ?.focus();
+        return;
+      }
       if (keyboardTabChange.current) {
         dialogContentRef.current?.querySelector<HTMLButtonElement>(`#tab-${activeTab}`)?.focus();
         keyboardTabChange.current = false;
@@ -390,9 +264,11 @@ export function SettingsDialog({
         : root;
       if (!section || !root.contains(section)) return false;
       const target =
-        section.querySelector<HTMLElement>(
-          'input:not(:disabled), select:not(:disabled), textarea:not(:disabled), button:not(:disabled), a[href]'
-        ) ?? section;
+        section.id === 'scheduler-recurring'
+          ? section
+          : (section.querySelector<HTMLElement>(
+              'summary, input:not(:disabled), select:not(:disabled), textarea:not(:disabled), button:not(:disabled), a[href]'
+            ) ?? section);
       if (target === section) target.tabIndex = -1;
       target.focus({ preventScroll: true });
       target.scrollIntoView({ block: 'nearest' });
@@ -507,12 +383,12 @@ export function SettingsDialog({
         e.preventDefault();
         keyboardTabChange.current = true;
         const next = (currentIndex + 1) % availableTabs.length;
-        setActiveTab(availableTabs[next].id);
+        navigate(availableTabs[next].id);
       } else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
         e.preventDefault();
         keyboardTabChange.current = true;
         const prev = (currentIndex - 1 + availableTabs.length) % availableTabs.length;
-        setActiveTab(availableTabs[prev].id);
+        navigate(availableTabs[prev].id);
       }
     },
     [activeTab, canUseTab]
@@ -712,10 +588,13 @@ export function SettingsDialog({
                               type="button"
                               role="tab"
                               aria-label={tab.label}
+                              data-optional={
+                                isBoardOnly && OPTIONAL_SECTIONS.has(tab.id) ? 'true' : undefined
+                              }
                               aria-selected={active}
                               aria-controls="settings-tab-content"
                               tabIndex={active ? 0 : -1}
-                              onClick={() => setActiveTab(tab.id)}
+                              onClick={() => navigate(tab.id)}
                               disabled={!allowed}
                               title={
                                 allowed
@@ -728,6 +607,9 @@ export function SettingsDialog({
                             >
                               <span className="min-w-0 whitespace-normal text-left">
                                 {tab.label}
+                                {isBoardOnly && OPTIONAL_SECTIONS.has(tab.id) && (
+                                  <small className="ml-1 text-muted-foreground">Optional</small>
+                                )}
                               </span>
                             </UiAction>
                           );
@@ -791,6 +673,8 @@ export function SettingsDialog({
             <div className="shrink-0 border-b px-4 py-3">
               <SettingsSearch
                 entries={searchEntries}
+                query={query}
+                setQuery={setQuery}
                 boardOnly={isBoardOnly}
                 onSelect={selectSearchEntry}
               />
@@ -803,7 +687,7 @@ export function SettingsDialog({
                 <Select
                   value={activeTab}
                   onChange={(value) => {
-                    if (value) setActiveTab(value as TabId);
+                    if (value) navigate(value as TabId);
                   }}
                   data={mobileTabOptions}
                   aria-label="Select settings section"

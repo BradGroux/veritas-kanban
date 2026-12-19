@@ -29,6 +29,7 @@ export function ConnectionDiagnostics() {
   const [open, setOpen] = useState(false);
   return (
     <details
+      id="general-diagnostics"
       className="mb-4 rounded-md border border-border p-3"
       onToggle={(e) => setOpen(e.currentTarget.open)}
     >
