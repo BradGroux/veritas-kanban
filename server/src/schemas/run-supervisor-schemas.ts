@@ -125,6 +125,7 @@ const ControlSchema = z.discriminatedUnion('kind', [
   z
     .object({
       kind: z.literal('in-process'),
+      sessionId: IdentifierSchema.optional(),
       hostId: Sha256Schema,
     })
     .strict(),
@@ -132,7 +133,7 @@ const ControlSchema = z.discriminatedUnion('kind', [
 
 const BindingsSchema = z
   .object({
-    provider: z.enum(EXECUTABLE_AGENT_PROVIDERS),
+    provider: z.union([z.enum(EXECUTABLE_AGENT_PROVIDERS), z.literal('pi-rpc')]),
     adapter: IdentifierSchema,
     providerVersion: z.string().trim().min(1).max(240).optional(),
     providerRuntimeManifestDigest: DigestSchema,

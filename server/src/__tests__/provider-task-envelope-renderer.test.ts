@@ -1,3 +1,6 @@
+import { PiAttemptService } from '../services/pi-attempt-service.js';
+import { RunSupervisorService } from '../services/run-supervisor-service.js';
+import { FileRunSupervisorRepository } from '../storage/run-supervisor-repository.js';
 import { spawn } from 'node:child_process';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -395,6 +398,176 @@ describe('Pi RPC transport', () => {
     110000
   );
 
+  it('reserves before sending, cancels active work, rejects foreign sessions and never resends after restart', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'vk-pi-restart-'));
+    const file = join(root, 'runs.jsonl');
+    const a = new RunSupervisorService({ repository: new FileRunSupervisorRepository(file) });
+    const b = new RunSupervisorService({ repository: new FileRunSupervisorRepository(file) });
+    try {
+      const taskEnvelope = await envelope('pi-rpc', 'forbidden');
+      const identity = {
+        workspaceId: taskEnvelope.workspace.workspaceId,
+        taskId: taskEnvelope.subject.id,
+        attemptId: taskEnvelope.attempt.id,
+        sessionId: 'pi-session',
+      };
+      const completion = new ProviderCompletionService(evidenceSource);
+      const runs = new PiAttemptService(a, completion);
+      const restarted = new PiAttemptService(b, completion);
+      let opens = 0;
+      let ready!: () => void;
+      const started = new Promise<void>((r) => {
+        ready = r;
+      });
+      let child!: ReturnType<typeof spawn>;
+      const input = {
+        task: task('pi-rpc'),
+        taskEnvelope,
+        sessionId: identity.sessionId,
+        runLaunchManifestDigest: 'sha256:' + 'b'.repeat(64),
+        record: () => ready(),
+        timeoutMs: 5000,
+        open: () => {
+          opens++;
+          const proc = spawn(
+            process.execPath,
+            [
+              '-e',
+              `
+            process.on('SIGTERM',()=>{});
+            setInterval(()=>{},1000);
+            process.stdin.once('data',()=>console.log(JSON.stringify({type:'agent_start'})));
+          `,
+            ],
+            { stdio: 'pipe', env: {} }
+          );
+          child = proc;
+          return piStdio(proc);
+        },
+      };
+      const running = runs.start(input);
+      await started;
+      const follower = runs.reconnect(identity);
+      for (const k of Object.keys(identity)) {
+        expect(() => runs.cancel({ ...identity, [k]: 'foreign' })).toThrow(/No matching/);
+      }
+      await expect(restarted.start({ ...input, sessionId: 'other' })).rejects.toThrow(/reserved/);
+      const result = await runs.cancel(identity);
+      expect(result.status).toBe('interrupted');
+      expect(await running).toEqual(result);
+      expect(await follower).toEqual(result);
+      expect(child.signalCode).toBe('SIGKILL');
+      expect(() => restarted.reconnect(identity)).toThrow(/original worker/);
+      await expect(restarted.start(input)).rejects.toThrow(/reserved/);
+      const durable = await b.findByAttempt(
+        identity.workspaceId,
+        identity.taskId,
+        identity.attemptId
+      );
+      expect(durable?.state).toBe('cancelled');
+      expect(durable?.terminal?.completionResult?.digest).toBe(result.digest);
+      await expect(b.markTerminal(durable!.id, 'completed', 'stale')).rejects.toThrow();
+      expect(opens).toBe(1);
+    } finally {
+      a.dispose();
+      b.dispose();
+      await rm(root, { recursive: true, force: true });
+    }
+  }, 12000);
+  it.each(['disconnect', 'timeout', 'unconfirmed'])(
+    'handles Pi %s without accepting a late result',
+    async (mode) => {
+      const root = await mkdtemp(join(tmpdir(), 'vk-pi-stop-'));
+      const supervisor = new RunSupervisorService({
+        repository: new FileRunSupervisorRepository(join(root, 'runs.jsonl')),
+      });
+      try {
+        const taskEnvelope = await envelope('pi-rpc', 'forbidden');
+        const runs = new PiAttemptService(
+          supervisor,
+          new ProviderCompletionService(evidenceSource)
+        );
+        let late!: (line: string) => void;
+        let lost!: () => void;
+        const running = runs.start({
+          task: task('pi-rpc'),
+          taskEnvelope,
+          sessionId: 'pi-active',
+          runLaunchManifestDigest: 'sha256:' + 'c'.repeat(64),
+          record: () => {},
+          timeoutMs: 50,
+          open: () => ({
+            stopped: Promise.resolve(mode !== 'unconfirmed'),
+            subscribe(line, closed) {
+              late = line;
+              lost = closed;
+              return () => {};
+            },
+            send() {
+              late(JSON.stringify({ type: 'agent_start' }));
+              if (mode !== 'timeout') lost();
+            },
+            close() {},
+          }),
+        });
+        if (mode === 'unconfirmed') await expect(running).rejects.toThrow(/termination/);
+        else expect((await running).status).toBe('interrupted');
+        late(JSON.stringify({ type: 'agent_settled', aborted: false }));
+        const durable = await supervisor.findByAttempt(
+          taskEnvelope.workspace.workspaceId,
+          taskEnvelope.subject.id,
+          taskEnvelope.attempt.id
+        );
+        expect(durable?.state).toBe(mode === 'unconfirmed' ? 'recovery-required' : 'interrupted');
+      } finally {
+        supervisor.dispose();
+        await rm(root, { recursive: true, force: true });
+      }
+    }
+  );
+  it('admits only one simultaneous Pi sender for one durable attempt', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'vk-pi-race-'));
+    const supervisors = [0, 1].map(
+      () =>
+        new RunSupervisorService({
+          repository: new FileRunSupervisorRepository(join(root, 'runs.jsonl')),
+        })
+    );
+    try {
+      const taskEnvelope = await envelope('pi-rpc', 'forbidden');
+      let sends = 0;
+      const outcomes = await Promise.allSettled(
+        supervisors.map((s, i) =>
+          new PiAttemptService(s, new ProviderCompletionService(evidenceSource)).start({
+            task: task('pi-rpc'),
+            taskEnvelope,
+            sessionId: 'pi-' + i,
+            runLaunchManifestDigest: 'sha256:' + 'c'.repeat(64),
+            record: () => {},
+            timeoutMs: 100,
+            open: () => {
+              const { transport } = controlled([
+                { type: 'response', command: 'prompt', success: false },
+              ]);
+              return {
+                ...transport,
+                stopped: Promise.resolve(true),
+                send(command) {
+                  sends++;
+                  transport.send(command);
+                },
+              };
+            },
+          })
+        )
+      );
+      expect(outcomes.filter((o) => o.status === 'fulfilled')).toHaveLength(1);
+      expect(sends).toBe(1);
+    } finally {
+      supervisors.forEach((s) => s.dispose());
+      await rm(root, { recursive: true, force: true });
+    }
+  });
   function controlled(frames: unknown[]) {
     let receive: ((json: string) => void) | undefined;
     let closed = false;

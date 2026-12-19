@@ -71,6 +71,7 @@ export interface RunSupervisorRemoteSessionHandle {
 
 export interface RunSupervisorInProcessHandle {
   kind: 'in-process';
+  sessionId?: string;
   hostId: string;
 }
 
@@ -78,7 +79,7 @@ export type RunSupervisorControlHandle =
   RunSupervisorLocalProcessHandle | RunSupervisorRemoteSessionHandle | RunSupervisorInProcessHandle;
 
 export interface RunSupervisorBindings {
-  provider: ExecutableAgentProvider;
+  provider: ExecutableAgentProvider | 'pi-rpc';
   adapter: string;
   providerVersion?: string;
   providerRuntimeManifestDigest: string;

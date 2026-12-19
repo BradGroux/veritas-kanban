@@ -4,7 +4,6 @@ import { arch, hostname, platform } from 'node:os';
 import type {
   AgentBudgetState,
   CompletionResult,
-  ExecutableAgentProvider,
   RunSupervisorBindings,
   RunSupervisorControlHandle,
   RunSupervisorRecoveryOperation,
@@ -31,7 +30,7 @@ export interface RegisterRunSupervisorInput {
   workspaceId?: string;
   taskId: string;
   attemptId: string;
-  provider: ExecutableAgentProvider;
+  provider: RunSupervisorBindings['provider'];
   adapter: string;
   providerVersion?: string;
   providerRuntimeManifestDigest: string;
@@ -62,7 +61,7 @@ export interface RunSupervisorCheckpoint {
 export interface RunSupervisorRecoveryBindings {
   /** Adapter-owned observation; invoked only after durable ownership checks pass. */
   sessionProbe?: (record: RunSupervisorRecord) => Promise<boolean>;
-  provider: ExecutableAgentProvider;
+  provider: RunSupervisorBindings['provider'];
   adapter: string;
   providerRuntimeManifestDigest: string;
   taskEnvelopeDigest: string;
@@ -200,8 +199,19 @@ export class RunSupervisorService {
       }),
       ...(input.sandbox ? { sandbox: { ...input.sandbox } } : {}),
     };
+    if (
+      input.provider === 'pi-rpc' &&
+      (!input.sessionId ||
+        input.controlKind !== 'in-process' ||
+        input.recoveryOperations.some((op) => op !== 'status' && op !== 'stop'))
+    )
+      throw new ConflictError('Pi requires a fresh in-process session.');
     const existing = await this.repository.get(id);
     if (existing) {
+      if (input.provider === 'pi-rpc')
+        throw new ConflictError(
+          'Pi attempt already reserved. Reconnect to its owner or verify termination before a new attempt.'
+        );
       if (!sameBindings(existing.bindings, bindings)) {
         throw new ConflictError(
           'Run supervisor identity was reused with changed launch bindings.',
@@ -222,7 +232,11 @@ export class RunSupervisorService {
             sessionId: input.sessionId,
             threadId: input.threadId,
           }
-        : { kind: 'in-process', hostId: this.hostId };
+        : {
+            kind: 'in-process',
+            hostId: this.hostId,
+            ...(input.provider === 'pi-rpc' ? { sessionId: input.sessionId } : {}),
+          };
     const record = RunSupervisorRecordSchema.parse({
       schemaVersion: RUN_SUPERVISOR_SCHEMA_VERSION,
       id,
@@ -606,7 +620,10 @@ export class RunSupervisorService {
   ): Promise<RunSupervisorRecord> {
     this.stopHeartbeat(id);
     return this.mutate(id, (current, now) => {
-      if (current.control.kind === 'local-process' && current.lease.ownerId !== this.ownerId)
+      if (
+        (current.control.kind === 'local-process' || current.bindings.provider === 'pi-rpc') &&
+        current.lease.ownerId !== this.ownerId
+      )
         throw new SupervisorOwnershipChanged('Execution ownership changed before recovery.');
       return isTerminal(current.state)
         ? current
@@ -630,6 +647,11 @@ export class RunSupervisorService {
     const terminal = await this.mutate(id, (current, now) => {
       if (current.control.kind === 'local-process' && current.lease.ownerId !== this.ownerId)
         throw new SupervisorOwnershipChanged('Execution ownership changed before completion.');
+      if (
+        current.bindings.provider === 'pi-rpc' &&
+        (current.lease.ownerId !== this.ownerId || current.state === 'recovery-required')
+      )
+        throw new SupervisorOwnershipChanged('Pi attempt is no longer owned by this worker.');
       if (isTerminal(current.state)) {
         if (
           current.state === state &&
