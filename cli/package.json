@@ -18,9 +18,9 @@
     "chalk": "^6.0.1"
   },
   "devDependencies": {
-    "@types/node": "^26.6.5",
+    "@types/node": "^26.6.12",
     "typescript": "^6.0.3",
-    "tsx": "^4.23.15"
+    "tsx": "^4.23.16"
   },
   "license": "MIT",
   "author": "Brad Groux <brad@digitalmeld.io>",
