@@ -57,7 +57,8 @@ export function recoverSnapshot(
   let enrollmentBlockers: string[];
   try {
     const version = Number(db.prepare('PRAGMA user_version').get()?.user_version);
-    if (version !== 36 && version !== 37) throw new Error('Unsupported recovery schema');
+    if (version !== 36 && version !== 37 && version !== 38)
+      throw new Error('Unsupported recovery schema');
     assertSqliteSchema(
       db,
       SQLITE_BASE_MIGRATIONS.filter((m) => m.version <= version)

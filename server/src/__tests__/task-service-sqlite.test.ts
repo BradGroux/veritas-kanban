@@ -92,7 +92,7 @@ describe('TaskService SQLite mode', () => {
 
   it('commits one revision for competing writes and rejects replay after a lost response', async () => {
     const task = await service.createTask({ title: 'Original' });
-    const edit = { title: 'Revised', expectedRevision: 1 };
+    const edit = { title: 'Revised', expectedRevision: 1, updatedBy: 'user:alex' };
     const results = await Promise.allSettled([
       service.updateTask(task.id, edit),
       service.updateTask(task.id, edit),
@@ -100,6 +100,38 @@ describe('TaskService SQLite mode', () => {
     expect(results.map((result) => result.status).sort()).toEqual(['fulfilled', 'rejected']);
     await expect(service.updateTask(task.id, edit)).rejects.toThrow(/has changed/);
     expect(await service.getTask(task.id)).toMatchObject({ title: 'Revised', revision: 2 });
+    fixture.database.close();
+    const db = fixture.database.open();
+    const rows = db.prepare('SELECT * FROM task_changes ORDER BY sequence').all();
+    expect(rows).toHaveLength(2);
+    expect(rows[1]).toMatchObject({
+      workspace_id: 'local',
+      task_id: task.id,
+      revision: 2,
+      actor: 'user:alex',
+      operation: 'update',
+    });
+    expect(JSON.parse(String(rows[1].fields_json))).toEqual([
+      { field: 'title', before: 'Original', after: 'Revised' },
+    ]);
+    await service.archiveTask(task.id);
+    await service.restoreTask(task.id);
+    expect(db.prepare('SELECT count(*) AS n FROM task_changes').get()?.n).toBe(2);
+    await service.deleteTask(task.id);
+    expect(db.prepare('SELECT count(*) AS n FROM task_changes').get()?.n).toBe(0);
+  });
+
+  it('rolls the task back if the change record cannot commit', async () => {
+    const task = await service.createTask({ title: 'Before' });
+    const db = fixture.database.getConnection();
+    db.exec(
+      "CREATE TEMP TRIGGER fail_change BEFORE INSERT ON task_changes BEGIN SELECT RAISE(ABORT,'history unavailable'); END;"
+    );
+    await expect(
+      service.updateTask(task.id, { title: 'After', expectedRevision: 1 })
+    ).rejects.toThrow('history unavailable');
+    expect(await service.getTask(task.id)).toMatchObject({ title: 'Before', revision: 1 });
+    expect(db.prepare('SELECT count(*) AS n FROM task_changes').get()?.n).toBe(1);
   });
 
   it('keeps human assignment independent from a running attempt and rechecks roles', async () => {
@@ -137,6 +169,16 @@ describe('TaskService SQLite mode', () => {
       sessionKey: 'fixture-only',
     };
     await service.updateTask(task.id, { attempt });
+    const change = fixture.database
+      .getConnection()
+      .prepare('SELECT * FROM task_changes WHERE revision=2')
+      .get();
+    expect(change?.attempt_id).toBe('running');
+    expect(change?.fields_json).not.toContain('fixture-only');
+    expect(JSON.parse(String(change?.fields_json))).toContainEqual({
+      field: 'attempt',
+      redacted: true,
+    });
     const next = { ...assignment, assigneeId: member };
     await expect(service.updateTask(task.id, { assignment: next })).rejects.toThrow(/revision/);
     const updated = await service.updateTask(task.id, { assignment: next, expectedRevision: 2 });

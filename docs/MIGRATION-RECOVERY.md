@@ -114,7 +114,9 @@ Keep bundles private. Older bundles and raw work records can contain secrets. A 
 
 ### Rehearse recovery from a trusted standalone database
 
-Stop writers and listeners. Use a trusted, standalone SQLite backup from schema 36 or 37. Preserve the original and the current installation separately. From the repository root, run the following command with paths to the snapshot and a private directory outside your installation.
+Schema 38 stores private task revision history in the same SQLite transaction as each TaskService creation or edit. Older tasks begin with their first new edit. A standalone database snapshot preserves history. Partial transfers omit it, including old descriptions, and never reconstruct prior changes from current values. Keep snapshots private. Archiving retains history. Permanent deletion cascades to the task's history in the current database. Older backups keep their own copies. File-backed stores continue to use the atomic Markdown replacement and revision check without a separate SQLite journal.
+
+Stop writers and listeners. Use a trusted, standalone SQLite backup from schema 36, 37 or 38. Preserve the original and the current installation separately. From the repository root, run the following command with paths to the snapshot and a private directory outside your installation.
 
 ```sh
 pnpm --filter @veritas-kanban/server recover-snapshot /path/to/snapshot.sqlite /path/to/private-directory /path/to/backup/tasks
