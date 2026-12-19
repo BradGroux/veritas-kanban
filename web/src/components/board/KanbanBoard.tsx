@@ -1,3 +1,4 @@
+import { toast } from '@/hooks/useToast';
 import { usePersonal } from '@/contexts/PersonalPreferences';
 import { RenameContext } from './BoardRename';
 import { useProjectContext, useRememberBoard } from '@/contexts/ProjectContext';
@@ -287,10 +288,14 @@ function InteractiveBoard({
     () => columns.map((column) => ({ value: column.id, label: column.title })),
     [columns]
   );
-  const savedViews = boardSettings.savedViews ?? EMPTY_SAVED_VIEWS;
-  const defaultSavedViewId = boardSettings.defaultSavedViewId ?? null;
+  const { values, save } = usePersonal();
+  const { hasPermission, workspaceLocked } = useIdentity();
+  // Browser sessions have no installation settings grant, including workspace owners.
+  const personalViews = workspaceLocked || !hasPermission('admin:manage');
+  const viewSettings = personalViews ? values.boardViews : boardSettings;
+  const savedViews = viewSettings?.savedViews ?? EMPTY_SAVED_VIEWS;
+  const defaultSavedViewId = viewSettings?.defaultSavedViewId ?? null;
   const { announce } = useLiveAnnouncer();
-  const { hasPermission } = useIdentity();
   const { isOnline } = useNetworkStatus();
   const { isDesktopClient, rightRailOpen } = useDesktopShell();
   const showOperations = hasPermission('agent:read') && hasPermission('telemetry:read');
@@ -301,7 +306,6 @@ function InteractiveBoard({
   const [layoutOverride, setLayout] = useState<'cards' | 'compact' | 'list' | undefined>(
     saved?.override === false ? undefined : saved?.layout
   );
-  const { values } = usePersonal();
   const layout =
     layoutOverride ??
     (values.layout === 'inherit' ? undefined : values.layout) ??
@@ -373,6 +377,23 @@ function InteractiveBoard({
 
   const persistBoardSavedViews = useCallback(
     (nextSavedViews: BoardSavedView[], nextDefaultSavedViewId = defaultSavedViewId) => {
+      if (personalViews) {
+        if (
+          !save?.({
+            boardViews: { savedViews: nextSavedViews, defaultSavedViewId: nextDefaultSavedViewId },
+          })
+        ) {
+          toast({
+            title: 'View could not be saved on this device',
+            description:
+              nextSavedViews.length > 50
+                ? 'Remove a saved view before adding another.'
+                : 'Check your browser storage and filter lengths, then try again.',
+            variant: 'destructive',
+          });
+        }
+        return;
+      }
       updateFeatureSettings.mutate({
         board: {
           savedViews: nextSavedViews,
@@ -380,7 +401,7 @@ function InteractiveBoard({
         },
       });
     },
-    [defaultSavedViewId, updateFeatureSettings]
+    [defaultSavedViewId, updateFeatureSettings, personalViews, save]
   );
 
   const handleFiltersChange = useCallback(
@@ -490,7 +511,7 @@ function InteractiveBoard({
 
   // Apply the configured default saved view only when the current URL has no board filters.
   useEffect(() => {
-    if (defaultSavedViewAppliedRef.current || isPlaceholderData) return;
+    if (defaultSavedViewAppliedRef.current || (personalViews ? !save : isPlaceholderData)) return;
     if (typeof window === 'undefined') {
       defaultSavedViewAppliedRef.current = true;
       return;
@@ -520,7 +541,7 @@ function InteractiveBoard({
       agent: defaultView.filters.agent,
     });
     defaultSavedViewAppliedRef.current = true;
-  }, [defaultSavedViewId, isPlaceholderData, savedViews]);
+  }, [defaultSavedViewId, isPlaceholderData, savedViews, personalViews, save]);
 
   // Sync filters to URL
   useEffect(() => {
@@ -855,6 +876,7 @@ function InteractiveBoard({
           filters={filters}
           onProjectChange={projectContext?.select}
           onFiltersChange={handleFiltersChange}
+          personalViews={personalViews}
           savedViews={savedViews}
           selectedSavedViewId={activeSavedView?.id ?? null}
           defaultSavedViewId={defaultSavedViewId}
