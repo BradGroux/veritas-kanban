@@ -93,6 +93,7 @@ function ConflictEditor({ initialTask }: { initialTask: Task }) {
       <span data-testid="dirty-state">{String(save.isDirty)}</span>
       {save.conflict ? (
         <TaskConflictAlert
+          draft={save.localTask}
           conflict={save.conflict}
           taskTitle={save.localTask.title}
           onRetry={save.retryConflict}
@@ -179,6 +180,33 @@ describe('task conflict recovery feature', () => {
     expect(mocks.update.mock.calls[1]).toEqual(['task-1', { title: 'Local title' }, 2]);
     await waitFor(() => expect(screen.queryByText('Update needs review')).toBeNull());
     expect(screen.getByTestId('dirty-state').textContent).toBe('false');
+  });
+
+  it('retries only against the reviewed version and retains a draft through a second conflict', async () => {
+    const task = createMockTask({ id: 'task-review', title: 'Original', revision: 1 });
+    const second = { ...task, title: 'Shared', revision: 2 };
+    const third = { ...second, description: 'Independent change', title: 'Newer', revision: 3 };
+    mocks.update
+      .mockRejectedValueOnce(conflictFor(second))
+      .mockRejectedValueOnce(conflictFor(third))
+      .mockResolvedValueOnce({ ...third, title: 'Draft', revision: 4 });
+    const queryClient = createTestQueryClient();
+    renderWithProviders(<ConflictEditor initialTask={task} />, { queryClient });
+    fireEvent.change(screen.getByLabelText('Task title'), { target: { value: 'Draft' } });
+    await screen.findByText('Shared');
+    expect(screen.getByText('Draft')).toBeDefined();
+    queryClient.setQueryData(['tasks'], [third]);
+    fireEvent.click(screen.getByRole('button', { name: /Retry preserved/ }));
+    await screen.findByText('Newer');
+    expect(screen.getByText('Draft')).toBeDefined();
+    expect(mocks.update.mock.calls[1]).toEqual([task.id, { title: 'Draft' }, 2]);
+    fireEvent.click(screen.getByRole('button', { name: /Retry preserved/ }));
+    await waitFor(() => expect(screen.queryByText('Update needs review')).toBeNull());
+    expect(mocks.update.mock.calls[2]).toEqual([task.id, { title: 'Draft' }, 3]);
+    expect(queryClient.getQueryData(['tasks', task.id])).toMatchObject({
+      title: 'Draft',
+      description: 'Independent change',
+    });
   });
 
   it('discards preserved edits in favor of the authoritative task', async () => {

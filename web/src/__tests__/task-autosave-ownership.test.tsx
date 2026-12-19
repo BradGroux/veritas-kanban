@@ -50,6 +50,7 @@ function Editor({ task, open = true }: { task: Task | null; open?: boolean }) {
           />
           {save.conflict && (
             <TaskConflictAlert
+              draft={save.localTask}
               conflict={save.conflict}
               taskTitle={save.localTask.title}
               onRetry={save.retryConflict}
@@ -167,7 +168,7 @@ describe('task-owned session autosave', () => {
       'Background description'
     );
     await tick(500);
-    expect(mocks.update.mock.calls[0]).toEqual([alpha.id, { title: 'Local Alpha' }, 2]);
+    expect(mocks.update.mock.calls[0]).toEqual([alpha.id, { title: 'Local Alpha' }, 1]);
   });
 
   it.each(['success', 'error', 'conflict'] as const)(

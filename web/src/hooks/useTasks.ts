@@ -107,7 +107,8 @@ function handleRevisionConflict(
     return false;
   }
 
-  const current = conflictCurrentTask(error);
+  const candidate = conflictCurrentTask(error);
+  const current = candidate?.id === taskId ? candidate : undefined;
   if (current) {
     patchTaskInCaches(queryClient, current);
   }
@@ -317,15 +318,21 @@ function taskUpdateOptions(queryClient: QueryClient, taskId?: string) {
     mutationFn: ({
       id,
       input,
+      baseRevision,
       isCurrent,
     }: {
       id: string;
       input: UpdateTaskInput;
+      baseRevision?: number;
       /** Bind the editing session to this request, independent of observer reuse. */
       isCurrent?: () => boolean;
     }) => {
       if (isCurrent && !isCurrent()) throw new Error('The task editing session has ended');
-      return api.tasks.update(id, input, cachedTaskRevision(queryClient, id));
+      return api.tasks.update(
+        id,
+        input,
+        baseRevision ?? input.expectedRevision ?? cachedTaskRevision(queryClient, id)
+      );
     },
     // On success, merge the server response with the current cache.
     // Preserve timeTracking from the cache if it wasn't part of this update,
@@ -441,12 +448,13 @@ export function saveTaskDraft(
   queryClient: QueryClient,
   id: string,
   input: UpdateTaskInput,
-  isCurrent: () => boolean
+  isCurrent: () => boolean,
+  baseRevision: number
 ) {
   const mutation = queryClient
     .getMutationCache()
     .build(queryClient, taskUpdateOptions(queryClient, id));
-  return mutation.execute({ id, input, isCurrent });
+  return mutation.execute({ id, input, isCurrent, baseRevision });
 }
 
 export function useMoveTask() {

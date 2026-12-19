@@ -2,7 +2,7 @@ import type { QueryClient } from '@tanstack/react-query';
 import type { Task, UpdateTaskInput } from '@veritas-kanban/shared';
 
 interface TaskSaveBindings {
-  save: (id: string, input: UpdateTaskInput) => Promise<Task>;
+  save: (id: string, input: UpdateTaskInput, revision: number) => Promise<Task>;
   canSave: () => boolean;
   onSaved: () => void;
   onDispose: () => void;
@@ -21,6 +21,9 @@ interface TaskSaveSnapshot {
 interface TaskDraft {
   id: string;
   task: Task;
+  // A background refresh may change the cache while this edit is pending.
+  // Only an acknowledged save or explicit conflict review advances this base.
+  baseRevision?: number;
   fields: Set<keyof Task>;
   versions: Map<keyof Task, number>;
   nextVersion: number;
@@ -104,6 +107,7 @@ class TaskSaveWrites {
   update<K extends keyof Task>(id: string, field: K, value: Task[K]) {
     const draft = this.drafts.get(id);
     if (!draft || this.disposed) return;
+    if (!draft.fields.size) draft.baseRevision = draft.task.revision ?? 1;
     draft.task = { ...draft.task, [field]: value, id: draft.id };
     draft.fields.add(field);
     draft.versions.set(field, ++draft.nextVersion);
@@ -112,9 +116,10 @@ class TaskSaveWrites {
     this.schedule(draft);
   }
 
-  retry(id: string) {
+  retry(id: string, reviewedRevision?: number) {
     const draft = this.drafts.get(id);
     if (!draft || this.disposed) return;
+    if (reviewedRevision !== undefined) draft.baseRevision = reviewedRevision;
     draft.paused = false;
     void this.flush(draft);
   }
@@ -207,10 +212,11 @@ class TaskSaveWrites {
     draft.saving = true;
     this.publish(draft);
     try {
-      const saved = await draft.bindings.save(draft.id, input);
+      const saved = await draft.bindings.save(draft.id, input, draft.baseRevision ?? 1);
       if (this.disposed || this.drafts.get(draft.id) !== draft) return;
       for (const [field, version] of fields)
         if (draft.versions.get(field) === version) draft.fields.delete(field);
+      draft.baseRevision = saved.revision;
       draft.saving = false;
       draft.failure = undefined;
       draft.dismissFailure?.();

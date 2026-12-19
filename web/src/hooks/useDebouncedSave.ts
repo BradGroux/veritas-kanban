@@ -35,8 +35,14 @@ export function useDebouncedSave(task: Task | null, open = true) {
     return writer.attach(
       attachedTask,
       {
-        save: async (targetId, input) => {
-          const saved = await saveTaskDraft(queryClient, targetId, input, writer.isActive);
+        save: async (targetId, input, baseRevision) => {
+          const saved = await saveTaskDraft(
+            queryClient,
+            targetId,
+            input,
+            writer.isActive,
+            baseRevision
+          );
           if (!writer.isActive()) return saved;
           // Reuse useUpdateTask's cache merge, including concurrent timer state.
           return queryClient.getQueryData<Task>(['tasks', targetId]) ?? saved;
@@ -83,21 +89,28 @@ export function useDebouncedSave(task: Task | null, open = true) {
 
   const updateField = useCallback(
     <K extends keyof Task>(field: K, value: Task[K]) => {
-      if (taskId) writer.update(taskId, field, value);
+      if (!taskId) return;
+      writer.update(taskId, field, value);
+      const pending = getTaskConflict(taskId);
+      if (pending?.localEditsPreserved && !pending.dirtyFields.includes(field))
+        markTaskConflictEditsPreserved(taskId, [...pending.dirtyFields, field]);
     },
     [writer, taskId]
   );
   const retryConflict = useCallback(() => {
     if (!taskId) return;
     resolveTaskConflict(taskId, 'task update');
-    writer.retry(taskId);
-  }, [writer, taskId]);
+    writer.retry(taskId, conflict?.currentRevision);
+  }, [writer, taskId, conflict?.currentRevision]);
   const discardConflict = useCallback(() => {
     if (!taskId) return;
-    const current = conflict?.currentTask ?? task;
+    const current =
+      (task?.revision ?? 0) > (conflict?.currentRevision ?? 0)
+        ? task
+        : (conflict?.currentTask ?? task);
     if (current) writer.discard(taskId, current);
     resolveTaskConflict(taskId, 'task update');
-  }, [writer, taskId, conflict?.currentTask, task]);
+  }, [writer, taskId, conflict?.currentTask, conflict?.currentRevision, task]);
 
   return {
     localTask: snapshot?.localTask ?? task,

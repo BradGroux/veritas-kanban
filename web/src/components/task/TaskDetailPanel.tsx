@@ -389,6 +389,7 @@ export function TaskDetailPanel({
 
         {conflict && (
           <TaskConflictAlert
+            draft={localTask}
             conflict={conflict}
             taskTitle={localTask.title}
             onRetry={retryConflict}
