@@ -33,7 +33,8 @@ export function runPiPrompt(
   transport: PiTransport,
   request: ReturnType<typeof renderPiTaskEnvelope>,
   record: (event: ProviderMappedRunEvent) => void,
-  timeoutMs = 120000
+  timeoutMs = 120000,
+  signal?: AbortSignal
 ): Promise<ProviderTerminalClaim> {
   const id = randomUUID();
   return new Promise((resolve) => {
@@ -53,10 +54,15 @@ export function runPiPrompt(
     function emit(kind: ProviderMappedRunEvent['kind'], payload: Record<string, unknown>) {
       record({ kind, providerEventId: id + '-' + ++sequence, payload });
     }
-    function finish(status: ProviderTerminalClaim['status'], reason: string) {
+    function finish(
+      status: ProviderTerminalClaim['status'],
+      reason: string,
+      terminalSource: ProviderTerminalClaim['terminalSource'] = 'stream'
+    ) {
       if (done) return;
       done = true;
       clearTimeout(timer);
+      signal?.removeEventListener('abort', cancel);
       for (const cleanup of [detach, () => transport.close()]) {
         try {
           cleanup();
@@ -66,12 +72,17 @@ export function runPiPrompt(
         }
       }
       resolve({
-        terminalSource: 'stream',
+        terminalSource,
         status,
         ...(status === 'success' ? { summary: reason } : { error: reason }),
       });
     }
+    function cancel() {
+      finish('interrupted', 'Pi cancelled', 'operator-interruption');
+    }
     const timer = setTimeout(() => finish('interrupted', 'Pi timed out'), timeoutMs);
+    if (signal?.aborted) return cancel();
+    signal?.addEventListener('abort', cancel, { once: true });
     function complete() {
       if (!ack || !settled) return;
       if (aborted) return finish('interrupted', 'Pi stopped');
