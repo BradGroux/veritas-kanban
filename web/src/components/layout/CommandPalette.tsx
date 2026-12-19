@@ -9,6 +9,13 @@ import {
   type ReactNode,
 } from 'react';
 import { Box, Group, Kbd, Stack, Text, TextInput, UnstyledButton } from '@mantine/core';
+import { useQuery } from '@tanstack/react-query';
+import { hasClientPermission } from '@veritas-kanban/shared';
+import { api } from '@/lib/api';
+import { identityApi } from '@/lib/api/identity';
+import { useIdentity, workspaceRoleAllows } from '@/hooks/useIdentity';
+import { useProjectContext } from '@/contexts/ProjectContext';
+import { toast } from '@/hooks/useToast';
 import { useKeyboard } from '@/hooks/useKeyboard';
 import { useView } from '@/contexts/ViewContext';
 import {
@@ -38,7 +45,8 @@ import {
 import { useTheme } from '@/hooks/useTheme';
 import { cn } from '@/lib/utils';
 import {
-  createCommandRegistry,
+  findCommands,
+  permittedCommand,
   type CommandDescriptor,
   type CommandIcon,
 } from '@/lib/command-registry';
@@ -132,7 +140,40 @@ export function CommandPalette({
   const listRef = useRef<HTMLDivElement>(null);
 
   const { openCreateDialog, isHelpOpen } = useKeyboard();
-  const { setView, navigateToTask } = useView();
+  const { setView, navigateToTask, requestList } = useView();
+  const identity = useIdentity();
+  const projects = useProjectContext();
+  const scope = JSON.stringify([
+    identity.activeWorkspaceId,
+    identity.authContext?.userId,
+    identity.activeMembership?.updatedAt,
+  ]);
+  const currentScope = useRef(scope);
+  currentScope.current = scope;
+  const [settled, settle] = useState('');
+  useEffect(() => {
+    if (!open) {
+      settle('');
+      return;
+    }
+    const timer = setTimeout(() => settle(query.trim()), 160);
+    return () => clearTimeout(timer);
+  }, [query, open]);
+  const live =
+    open &&
+    !!settled &&
+    settled === query.trim() &&
+    !!identity.authContext &&
+    !identity.error &&
+    identity.hasPermission('task:read');
+  const hits = useQuery({
+    queryKey: ['tasks', 'quick-find', scope, settled],
+    queryFn: ({ signal }) => api.tasks.quickFind(settled, signal),
+    enabled: live,
+    retry: false,
+    gcTime: 0,
+    staleTime: 0,
+  });
   const { theme, setTheme } = useTheme();
 
   const openSearchDialog = useCallback(() => {
@@ -141,57 +182,111 @@ export function CommandPalette({
   }, []);
 
   const executeCommand = useCallback(
-    (cmd: CommandDescriptor) => {
-      switch (cmd.action.type) {
-        case 'open-create-task':
-          openCreateDialog();
-          return;
-        case 'toggle-theme':
-          setTheme(theme === 'dark' ? 'light' : 'dark');
-          return;
-        case 'open-search':
-          openSearchDialog();
-          return;
-        case 'open-settings':
-          window.dispatchEvent(
-            new CustomEvent('veritas:open-settings', { detail: { section: cmd.action.section } })
+    async (cmd: CommandDescriptor) => {
+      try {
+        const action = cmd.action;
+        if (action.type !== 'toggle-theme') {
+          const [auth, profile] = await Promise.all([
+            identityApi.getAuthContext(),
+            identityApi.getProfile(),
+          ]);
+          const membership = profile.workspaces.find(
+            (w) => w.workspace.id === identity.activeWorkspaceId
           );
-          return;
-        case 'open-diagnostics':
-          window.dispatchEvent(new CustomEvent('veritas:open-diagnostics'));
-          return;
-        case 'navigate-view':
-          setView(cmd.action.view);
-          return;
-        case 'board-shortcut':
-          return;
+          if (
+            currentScope.current !== scope ||
+            auth.userId !== identity.authContext?.userId ||
+            auth.workspaceId !== identity.authContext?.workspaceId ||
+            (identity.activeWorkspaceId &&
+              (!membership ||
+                membership.membership.status !== 'active' ||
+                membership.workspace.createdAt !== identity.activeWorkspace?.createdAt)) ||
+            !permittedCommand(
+              cmd,
+              (p) =>
+                hasClientPermission(auth, p) && workspaceRoleAllows(membership?.membership.role, p)
+            )
+          )
+            throw Error();
+        }
+        switch (cmd.action.type) {
+          case 'open-task': {
+            const { query, id, revision } = cmd.action;
+            const fresh = await api.tasks.quickFind(query);
+            if (
+              scope !== currentScope.current ||
+              !fresh.some((t) => t.id === id && t.revision === revision)
+            )
+              throw Error();
+            navigateToTask(id);
+            return;
+          }
+          case 'open-project':
+            await projects?.select(cmd.action.id);
+            return;
+          case 'show-list':
+            requestList(true);
+            setView('board');
+            return;
+          case 'open-create-task':
+            openCreateDialog();
+            return;
+          case 'toggle-theme':
+            setTheme(theme === 'dark' ? 'light' : 'dark');
+            return;
+          case 'open-search':
+            openSearchDialog();
+            return;
+          case 'open-settings':
+            window.dispatchEvent(
+              new CustomEvent('veritas:open-settings', {
+                detail: { section: cmd.action.section, control: cmd.action.control },
+              })
+            );
+            return;
+          case 'open-diagnostics':
+            window.dispatchEvent(new CustomEvent('veritas:open-diagnostics'));
+            return;
+          case 'navigate-view':
+            setView(cmd.action.view);
+            return;
+          case 'board-shortcut':
+            return;
+        }
+      } catch {
+        toast({
+          title: 'This result is no longer available',
+          description: 'Check access or search again.',
+          variant: 'destructive',
+        });
       }
     },
-    [openCreateDialog, openSearchDialog, setTheme, setView, theme]
+    [
+      openCreateDialog,
+      openSearchDialog,
+      setTheme,
+      setView,
+      theme,
+      identity,
+      projects,
+      requestList,
+      navigateToTask,
+      scope,
+    ]
   );
 
   const commands: CommandItem[] = useMemo(
     () =>
-      createCommandRegistry({ theme }).map((command) => ({
-        ...command,
-        iconNode: renderCommandIcon(command.icon),
-      })),
-    [theme]
+      findCommands(
+        theme,
+        query,
+        (p) => !identity.error && !identity.isLoading && identity.hasPermission(p),
+        projects?.projects ?? [],
+        live && !hits.isFetching && !hits.isError ? (hits.data ?? []) : []
+      ).map((command) => ({ ...command, iconNode: renderCommandIcon(command.icon) })),
+    [theme, query, identity, projects, live, hits.data, hits.isFetching, hits.isError]
   );
-
-  // Filter commands by query
-  const filtered = useMemo(() => {
-    if (!query.trim()) return commands;
-    const q = query.toLowerCase();
-    return commands.filter(
-      (cmd) =>
-        cmd.label.toLowerCase().includes(q) ||
-        cmd.category.toLowerCase().includes(q) ||
-        cmd.keywords?.some((keyword) => keyword.toLowerCase().includes(q)) ||
-        cmd.aliases?.some((alias) => alias.toLowerCase().includes(q))
-    );
-  }, [commands, query]);
-
+  const filtered = commands;
   const visibleCommands = useMemo(
     () => (query.trim() ? filtered : filtered.filter((command) => !command.disabledReason)),
     [filtered, query]
@@ -242,23 +337,42 @@ export function CommandPalette({
   // ⌘K listener
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
+      if (
+        !e.defaultPrevented &&
+        !e.repeat &&
+        !e.isComposing &&
+        !e.altKey &&
+        !e.shiftKey &&
+        (e.metaKey || e.ctrlKey) &&
+        e.key === 'k'
+      ) {
         e.preventDefault();
         setOpen((v) => !v);
       }
     };
+    const show = () => setOpen(true);
+    window.addEventListener('veritas:quick-find', show);
     window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('veritas:quick-find', show);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
   }, [setOpen]);
 
   const handoff = useOverlayHandoff(open, executeCommand);
   const runCommand = (cmd: CommandItem) => {
-    if (cmd.disabledReason) return;
+    if (!open || cmd.disabledReason) return;
     handoff.queue(cmd);
     setOpen(false);
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.nativeEvent.isComposing || e.keyCode === 229 || e.defaultPrevented) return;
+    if (
+      e.key === 'Enter' &&
+      (e.repeat || (e.target instanceof HTMLElement && e.target.closest('button')))
+    )
+      return;
     if (e.key === 'ArrowDown') {
       e.preventDefault();
       setSelectedIndex((index) => nextEnabledIndex(orderedCommands, index, 1));
@@ -293,7 +407,7 @@ export function CommandPalette({
   // Scroll selected item into view
   useEffect(() => {
     const el = listRef.current?.querySelector(`[data-index="${selectedIndex}"]`);
-    el?.scrollIntoView({ block: 'nearest' });
+    el?.scrollIntoView?.({ block: 'nearest' });
     updateScrollCues();
   }, [selectedIndex, updateScrollCues]);
 
@@ -331,7 +445,8 @@ export function CommandPalette({
                 setQuery(e.target.value);
                 setSelectedIndex(0);
               }}
-              placeholder="Type a command or search..."
+              placeholder="Find tasks, projects, settings or actions…"
+              maxLength={256}
               aria-label="Search commands"
               aria-activedescendant={
                 orderedCommands[selectedIndex]
@@ -383,7 +498,11 @@ export function CommandPalette({
           >
             {visibleCommands.length === 0 ? (
               <Text ta="center" py="xl" size="sm" c="dimmed">
-                No commands found
+                {(query.trim() && settled !== query.trim()) || (live && hits.isFetching)
+                  ? 'Searching tasks…'
+                  : live && hits.isError
+                    ? 'Task search unavailable'
+                    : 'No commands found'}
               </Text>
             ) : (
               grouped.map((group) => (

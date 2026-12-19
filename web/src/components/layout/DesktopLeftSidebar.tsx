@@ -53,7 +53,7 @@ export function DesktopLeftSidebar({
             label="Quick find"
             iconOnly={!leftRailOpen}
             focusKey="sidebar-quick-find"
-            onClick={() => window.dispatchEvent(new CustomEvent('veritas:open-search'))}
+            onClick={() => window.dispatchEvent(new CustomEvent('veritas:quick-find'))}
           />
         </div>
 

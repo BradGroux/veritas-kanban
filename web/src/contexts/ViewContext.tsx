@@ -77,6 +77,8 @@ function getViewFromLocation(): AppView {
 }
 
 interface ViewContextValue {
+  listRequested: boolean;
+  requestList: (next: boolean) => void;
   view: AppView;
   setView: (view: AppView, initialScroll?: number) => void;
   /** Navigate to a specific task by opening the board and setting selectedTaskId. */
@@ -95,6 +97,8 @@ interface ViewContextValue {
 }
 
 const ViewContext = createContext<ViewContextValue>({
+  listRequested: false,
+  requestList: () => {},
   view: 'board',
   setView: () => {},
   navigateToTask: () => {},
@@ -107,6 +111,7 @@ const ViewContext = createContext<ViewContextValue>({
 });
 
 export function ViewProvider({ children }: { children: ReactNode }) {
+  const [listRequested, requestList] = useState(false);
   const [view, setViewState] = useState<AppView>(() => getViewFromLocation());
   const [pendingTaskId, setPendingTaskId] = useState<string | null>(null);
   const [pendingTaskTarget, setPendingTaskTarget] = useState<TaskDetailNavigationTarget | null>(
@@ -224,6 +229,8 @@ export function ViewProvider({ children }: { children: ReactNode }) {
   const value = useMemo(
     () => ({
       view,
+      listRequested,
+      requestList,
       setView,
       navigateToTask,
       navigateToWorkflow,
@@ -235,6 +242,7 @@ export function ViewProvider({ children }: { children: ReactNode }) {
     }),
     [
       view,
+      listRequested,
       setView,
       navigateToTask,
       navigateToWorkflow,

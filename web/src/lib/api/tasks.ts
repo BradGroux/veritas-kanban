@@ -38,6 +38,11 @@ export const tasksApi = {
     ),
   listBoard: async (signal?: AbortSignal): Promise<BoardTask[]> =>
     apiFetch<BoardTask[]>(`${API_BASE}/tasks?view=board`, { cache: 'no-store', signal }),
+  quickFind: (search: string, signal?: AbortSignal) =>
+    apiFetch<Array<{ id: string; title: string; step?: string; revision: number }>>(
+      API_BASE + '/tasks?view=quick-find&search=' + encodeURIComponent(search),
+      { cache: 'no-store', signal }
+    ),
   searchIds: async (search: string, signal?: AbortSignal): Promise<string[]> => {
     const result = await apiFetch<Array<{ id: string }>>(
       `${API_BASE}/tasks?fields=id&search=${encodeURIComponent(search)}`,

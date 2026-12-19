@@ -343,7 +343,13 @@ function InteractiveBoard({
   const [renaming, setRenaming] = useState<Task | null>(null);
   const { selectedTaskId, setOnRename, setTasks, setOnOpenTask, setOnMoveTask } = useKeyboard();
   const { isSelecting, toggleSelecting, clearSelection } = useBulkActions();
-  const { returnFromTask } = useView();
+  const { returnFromTask, listRequested, requestList } = useView();
+  useLayoutEffect(() => {
+    if (listRequested) {
+      setLayout('list');
+      requestList(false);
+    }
+  }, [listRequested, requestList]);
 
   const matchingSavedView = useMemo(
     () => findBoardSavedViewByFilters(savedViews, filters),
