@@ -1,4 +1,4 @@
-# VERITAS 7.0 design review
+# VERITAS 7.x design review
 
 **V**erifiable **E**xecution, **R**easoning, **I**ntelligence, **T**ask **A**utomation & **S**trategy
 
@@ -6,9 +6,13 @@ _Veritas in actis._ Truth in action.
 
 A local-first workspace for humans and AI agents to plan, execute, and verify work together.
 
-Select the VERITAS wordmark to open About, or choose Getting started under Setup.
+Start with **New task** and type a title. For repeat work, try **Playbooks**. Switch between a newsletter and a bug fix, edit a check, then create the task. The 7.1 handoff and 7.2 comparison use fictional data. In a task, open **More** for Run, Git, Overview and Handoff.
 
-[Team workspaces](TEAM-WORKSPACES.md) · [Downloadable prototype](Veritas-7.html) · [Board and task views](#board-and-task-views) · [Workspace tour](#workspace-tour) · [Settings map](#settings-map)
+[Workspace proposal](WORKSPACE.md) · [Roadmap](https://github.com/BradGroux/veritas-kanban/issues/1952)
+
+Select the VERITAS wordmark to open About, or choose Getting started under More.
+
+[What can we simplify?](SIMPLIFY.md) · [Team workspaces](TEAM-WORKSPACES.md) · [Downloadable prototype](Veritas-7.html) · [Board and task views](#board-and-task-views) · [Workspace tour](#workspace-tour) · [Settings map](#settings-map)
 
 On GitHub, open the prototype link and choose **Download raw file**. Open the saved HTML in a browser. The mockup uses the Veritas Kanban icon and synthetic data. It works offline. No sign-in, installation or server required. Reload to reset the sample.
 
@@ -18,62 +22,66 @@ On GitHub, open the prototype link and choose **Download raw file**. Open the sa
 
 Try finding the release blocker, VK-133. Compare the three layouts with the same filter. Open the task, change a check, then read Handoff. Use the arrow keys to move between tasks outside editing fields. Escape closes the drawer. The moon or sun in the header changes theme.
 
-| View            | What to try                                                                                                                     | Screens                                                                 |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| Cards           | Read the next check or blocker without opening a task. Drag a card between stages.                                              | [Light](shots/board.png) · [Dark](shots/board-dark.png)                 |
-| Project board   | Switch to Developer portal to see its accent, pinned work in Projects and a separate task set.                                  | [Light](shots/portal.png) · [Dark](shots/portal-dark.png)               |
-| Agent ownership | On VK-138, request a handoff. Codex keeps the session until the work ends.                                                      | [Light](shots/task-holder.png) · [Dark](shots/task-holder-dark.png)     |
-| Field recovery  | Compare the current and earlier descriptions on VK-133. Restore one field and check the new history entry.                      | [Light](shots/task-restore.png) · [Dark](shots/task-restore-dark.png)   |
-| Git evidence    | Copy a full sample ID, unlink it or resolve abc2145 against a simulated repository.                                             | [Light](shots/task-git.png) · [Dark](shots/task-git-dark.png)           |
-| Home on a phone | Review upcoming work and open tasks across projects.                                                                            | [Light](shots/mobile-home.png) · [Dark](shots/mobile-home-dark.png)     |
-| Compact         | Keep the stage columns and compare how much context you lose at higher density.                                                 | [Light](shots/compact.png) · [Dark](shots/compact-dark.png)             |
-| List            | Sort across stages by ID, task, status, owner or checks. Click again to reverse. The drawer follows the sorted order.           | [Light](shots/list.png) · [Dark](shots/list-dark.png)                   |
-| Quick find      | Press Ctrl or Cmd + K and type review. Try reconnect code, a project name, or Show list view.                                   | [Light](shots/find.png) · [Dark](shots/find-dark.png)                   |
-| New task        | Choose a starting column and enter a title. The new task opens for editing.                                                     | [Light](shots/new.png) · [Dark](shots/new-dark.png)                     |
-| Task · Plan     | Edit the description or owner and check off a step.                                                                             | [Light](shots/task-plan.png) · [Dark](shots/task-plan-dark.png)         |
-| Task · History  | Look for your latest ownership or status change.                                                                                | [Light](shots/task-history.png) · [Dark](shots/task-history-dark.png)   |
-| Task · Results  | Compare completed checks with the next outstanding one.                                                                         | [Light](shots/task-results.png) · [Dark](shots/task-results-dark.png)   |
-| Task · Handoff  | Copy a brief with the remaining work and blocker.                                                                               | [Light](shots/task-handoff.png) · [Dark](shots/task-handoff-dark.png)   |
-| Task · Overview | Check ownership, task type and next action in one place.                                                                        | [Light](shots/task-overview.png) · [Dark](shots/task-overview-dark.png) |
-| Task · Run      | Inspect the proposed executor and scope. No agent starts.                                                                       | [Light](shots/task-run.png) · [Dark](shots/task-run-dark.png)           |
-| Task · Chat     | Write a task-specific reply and switch tasks to compare separate threads.                                                       | [Light](shots/task-chat.png) · [Dark](shots/task-chat-dark.png)         |
-| Pi and Rex      | In Run, choose Pi as executor and Rex terminal to follow status. Both are simulated. See the [integration plan](PI-AND-REX.md). | [Light](shots/task-pi-rex.png) · [Dark](shots/task-pi-rex-dark.png)     |
-| Phone · Cards   | Switch stage tabs to keep a full-width card readable.                                                                           | [Light](shots/phone.png) · [Dark](shots/phone-dark.png)                 |
-| Phone · List    | Compare across stages using stacked rows. Some desktop metadata is hidden.                                                      | [Light](shots/phone-list.png) · [Dark](shots/phone-list-dark.png)       |
-| Phone · Task    | Use the whole viewport for editing and close to return to the board.                                                            | [Light](shots/phone-task.png) · [Dark](shots/phone-task-dark.png)       |
+| View                      | What to try                                                                                                                     | Screens                                                                 |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| Cards                     | Read the next check or blocker without opening a task. Drag a card between stages.                                              | [Light](shots/board.png) · [Dark](shots/board-dark.png)                 |
+| Project board             | Switch to Developer portal to see its accent, pinned work in Projects and a separate task set.                                  | [Light](shots/portal.png) · [Dark](shots/portal-dark.png)               |
+| Agent ownership           | On VK-138, request a handoff. Codex keeps the session until the work ends.                                                      | [Light](shots/task-holder.png) · [Dark](shots/task-holder-dark.png)     |
+| Field recovery            | Compare the current and earlier descriptions on VK-133. Restore one field and check the new history entry.                      | [Light](shots/task-restore.png) · [Dark](shots/task-restore-dark.png)   |
+| Git evidence              | Copy a full sample ID, unlink it or resolve abc2145 against a simulated repository.                                             | [Light](shots/task-git.png) · [Dark](shots/task-git-dark.png)           |
+| Home on a phone           | Review upcoming work and open tasks across projects.                                                                            | [Light](shots/mobile-home.png) · [Dark](shots/mobile-home-dark.png)     |
+| Fix a bug · 7.0           | Compare the same checklist editor with a developer example. Choose who prepares the draft.                                      | [Light](shots/play-code.png) · [Dark](shots/play-code-dark.png)         |
+| Share and follow up · 7.1 | Review a sample deliverable, confirm a simulated handoff and try recovery.                                                      | [Light](shots/share.png) · [Dark](shots/share-dark.png)                 |
+| Try a change · 7.2        | Compare a trial with the original and keep or undo the proposed check.                                                          | [Light](shots/improve.png) · [Dark](shots/improve-dark.png)             |
+| Compact                   | Keep the stage columns and compare how much context you lose at higher density.                                                 | [Light](shots/compact.png) · [Dark](shots/compact-dark.png)             |
+| List                      | Sort across stages by ID, task, status, owner or checks. Click again to reverse. The drawer follows the sorted order.           | [Light](shots/list.png) · [Dark](shots/list-dark.png)                   |
+| Quick find                | Press Ctrl or Cmd + K and type review. Try reconnect code, a project name, or Show list view.                                   | [Light](shots/find.png) · [Dark](shots/find-dark.png)                   |
+| New task                  | Choose a starting column and enter a title. The new task opens for editing.                                                     | [Light](shots/new.png) · [Dark](shots/new-dark.png)                     |
+| Task · Plan               | Edit the description or owner and check off a step.                                                                             | [Light](shots/task-plan.png) · [Dark](shots/task-plan-dark.png)         |
+| Task · History            | Look for your latest ownership or status change.                                                                                | [Light](shots/task-history.png) · [Dark](shots/task-history-dark.png)   |
+| Task · Results            | Compare completed checks with the next outstanding one.                                                                         | [Light](shots/task-results.png) · [Dark](shots/task-results-dark.png)   |
+| Task · Handoff            | Copy a brief with the remaining work and blocker.                                                                               | [Light](shots/task-handoff.png) · [Dark](shots/task-handoff-dark.png)   |
+| Task · Overview           | Check ownership, task type and next action in one place.                                                                        | [Light](shots/task-overview.png) · [Dark](shots/task-overview-dark.png) |
+| Task · Run                | Inspect the proposed executor and scope. No agent starts.                                                                       | [Light](shots/task-run.png) · [Dark](shots/task-run-dark.png)           |
+| Task · Chat               | Write a task-specific reply and switch tasks to compare separate threads.                                                       | [Light](shots/task-chat.png) · [Dark](shots/task-chat-dark.png)         |
+| Pi and Rex                | In Run, choose Pi as executor and Rex terminal to follow status. Both are simulated. See the [integration plan](PI-AND-REX.md). | [Light](shots/task-pi-rex.png) · [Dark](shots/task-pi-rex-dark.png)     |
+| Phone · Cards             | Switch stage tabs to keep a full-width card readable.                                                                           | [Light](shots/phone.png) · [Dark](shots/phone-dark.png)                 |
+| Phone · List              | Compare across stages using stacked rows. Some desktop metadata is hidden.                                                      | [Light](shots/phone-list.png) · [Dark](shots/phone-list-dark.png)       |
+| Phone · Task              | Use the whole viewport for editing and close to return to the board.                                                            | [Light](shots/phone-task.png) · [Dark](shots/phone-task-dark.png)       |
 
 ## Workspace tour
 
-![Dashboard in dark mode](shots/dashboard-dark.png)
+![Reports in dark mode](shots/dashboard-dark.png)
 
 The Board, Home, drawer and change feed share local edits. Session ownership, handoffs and Git lookups are simulations. Pasted imports stay in memory and reset on reload. Charts, activity, workflow evidence and policy examples use fixed snapshots. Replies stay in memory. Nothing is sent to an agent or external service.
 
-| View                 | What to try                                                                                                                            | Screens                                                           |
-| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| Team workspaces      | Personal or shared · Offline design preview Switch between the local board and Release team. See the team walkthrough below.           | [Light](shots/teams.png) · [Dark](shots/teams-dark.png)           |
-| Home                 | Across all projects · Sample week Open a blocker or review the latest edit.                                                            | [Light](shots/home.png) · [Dark](shots/home-dark.png)             |
-| Projects             | Choose a board or open a pinned task. Pin or unpin a task in its drawer, then return here.                                             | [Light](shots/projects.png) · [Dark](shots/projects-dark.png)     |
-| Change feed          | Follow changes across projects or resume from a saved sequence. Enter 82, pause updates, add an event and resume.                      | [Light](shots/changes.png) · [Dark](shots/changes-dark.png)       |
-| Offline import       | Review a local export before adding tasks. Try Jira CSV, Linear CSV or GitHub JSON. Only IDs and titles are read, with up to 100 rows. | [Light](shots/imports.png) · [Dark](shots/imports-dark.png)       |
-| Keyboard shortcuts   | Focus a task with Tab or open its drawer before using task shortcuts. Try F2, the bracket keys and D on a focused card.                | [Light](shots/shortcuts.png) · [Dark](shots/shortcuts-dark.png)   |
-| Dashboard            | Compare the current workload with a sample week of throughput. Open a blocker from Needs attention.                                    | [Light](shots/dashboard.png) · [Dark](shots/dashboard-dark.png)   |
-| Activity             | Follow changes to the release, newest first. Filter to one person or agent.                                                            | [Light](shots/activity.png) · [Dark](shots/activity-dark.png)     |
-| Backlog              | Choose what to bring into the next planning session. Bring the keyboard hints into To do.                                              | [Light](shots/backlog.png) · [Dark](shots/backlog-dark.png)       |
-| Archive              | Restore an archived task before the recovery window closes. Restore the oldest sample before it expires.                               | [Light](shots/archive.png) · [Dark](shots/archive-dark.png)       |
-| Templates            | Start a new task with a reusable set of acceptance checks. Use Design review and inspect the four checks.                              | [Light](shots/templates.png) · [Dark](shots/templates-dark.png)   |
-| Workflows            | Inspect the steps and review gates in a sample workflow. Switch from release to design review.                                         | [Light](shots/workflows.png) · [Dark](shots/workflows-dark.png)   |
-| Operations digest    | Prepare a handover from the work that still needs attention. Compare outstanding decisions with finished work.                         | [Light](shots/operations.png) · [Dark](shots/operations-dark.png) |
-| Evidence timeline    | Follow a decision back to its supporting checks. Compare the build and demo checks.                                                    | [Light](shots/evidence.png) · [Dark](shots/evidence-dark.png)     |
-| Time breakdowns      | Compare logged effort with elapsed time for the sample week. Switch metrics and compare owners.                                        | [Light](shots/time.png) · [Dark](shots/time-dark.png)             |
-| Drift monitor        | Spot a change in agent behavior before acting on the signal. Compare reopened checks for two agents.                                   | [Light](shots/drift.png) · [Dark](shots/drift-dark.png)           |
-| Decision audit trail | Read the reasoning and tradeoffs behind a decision. Compare the rationale for release and navigation changes.                          | [Light](shots/decisions.png) · [Dark](shots/decisions-dark.png)   |
-| Scoring              | Compare tasks under different priority models. See which tasks rise when blockers receive extra weight.                                | [Light](shots/scoring.png) · [Dark](shots/scoring-dark.png)       |
-| Policies             | Inspect the rule that governs an action and who can approve it. Switch roles to compare publication rights.                            | [Light](shots/policies.png) · [Dark](shots/policies-dark.png)     |
-| Board Chat           | Talk through a question about the current board. Ask about VK-133 and follow the task link.                                            | [Light](shots/chat.png) · [Dark](shots/chat-dark.png)             |
-| Squad Chat           | Follow agent messages and system events for the release squad. Compare agent replies with system events and open VK-138.               | [Light](shots/squad.png) · [Dark](shots/squad-dark.png)           |
-| Notifications        | Review requests and updates without losing the task they belong to. Open the linked task and mark an update read.                      | [Light](shots/alerts.png) · [Dark](shots/alerts-dark.png)         |
-| About VERITAS        | Veritas Kanban · 7.0 design preview Select the VERITAS wordmark to revisit the name and motto.                                         | [Light](shots/about.png) · [Dark](shots/about-dark.png)           |
-| Getting started      | Choose a starting point for the sample workspace. Choose a sample board, a checklist or setup.                                         | [Light](shots/welcome.png) · [Dark](shots/welcome-dark.png)       |
+| View                 | What to try                                                                                                                                               | Screens                                                           |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| Playbooks            | Use a checklist when a task repeats. Start with just a title any time. Edit the newsletter checklist and create a task. Skip the checklist with New task. | [Light](shots/playbooks.png) · [Dark](shots/playbooks-dark.png)   |
+| Team workspaces      | Personal or shared · Offline design preview Switch between the local board and Release team. See the team walkthrough below.                              | [Light](shots/teams.png) · [Dark](shots/teams-dark.png)           |
+| Home                 | Across all projects · Sample week Open a blocker or review the latest edit.                                                                               | [Light](shots/home.png) · [Dark](shots/home-dark.png)             |
+| Projects             | Choose a board or open a pinned task. Pin or unpin a task in its drawer, then return here.                                                                | [Light](shots/projects.png) · [Dark](shots/projects-dark.png)     |
+| Change feed          | Follow changes across projects or resume from a saved sequence. Enter 82, pause updates, add an event and resume.                                         | [Light](shots/changes.png) · [Dark](shots/changes-dark.png)       |
+| Offline import       | Review a local export before adding tasks. Try Jira CSV, Linear CSV or GitHub JSON. Only IDs and titles are read, with up to 100 rows.                    | [Light](shots/imports.png) · [Dark](shots/imports-dark.png)       |
+| Keyboard shortcuts   | Focus a task with Tab or open its drawer before using task shortcuts. Try F2, the bracket keys and D on a focused card.                                   | [Light](shots/shortcuts.png) · [Dark](shots/shortcuts-dark.png)   |
+| Reports              | Compare the current workload with a sample week of throughput. Open a blocker from Needs attention.                                                       | [Light](shots/dashboard.png) · [Dark](shots/dashboard-dark.png)   |
+| Activity             | Follow changes to the release, newest first. Filter to one person or agent.                                                                               | [Light](shots/activity.png) · [Dark](shots/activity-dark.png)     |
+| Backlog              | Choose what to bring into the next planning session. Bring the keyboard hints into To do.                                                                 | [Light](shots/backlog.png) · [Dark](shots/backlog-dark.png)       |
+| Archive              | Restore an archived task before the recovery window closes. Restore the oldest sample before it expires.                                                  | [Light](shots/archive.png) · [Dark](shots/archive-dark.png)       |
+| Templates            | Start a new task with a reusable set of acceptance checks. Use Design review and inspect the four checks.                                                 | [Light](shots/templates.png) · [Dark](shots/templates-dark.png)   |
+| Workflows            | Inspect the steps and review gates in a sample workflow. Switch from release to design review.                                                            | [Light](shots/workflows.png) · [Dark](shots/workflows-dark.png)   |
+| Operations digest    | Prepare a handover from the work that still needs attention. Compare outstanding decisions with finished work.                                            | [Light](shots/operations.png) · [Dark](shots/operations-dark.png) |
+| Evidence timeline    | Follow a decision back to its supporting checks. Compare the build and demo checks.                                                                       | [Light](shots/evidence.png) · [Dark](shots/evidence-dark.png)     |
+| Time breakdowns      | Compare logged effort with elapsed time for the sample week. Switch metrics and compare owners.                                                           | [Light](shots/time.png) · [Dark](shots/time-dark.png)             |
+| Drift monitor        | Spot a change in agent behavior before acting on the signal. Compare reopened checks for two agents.                                                      | [Light](shots/drift.png) · [Dark](shots/drift-dark.png)           |
+| Decision audit trail | Read the reasoning and tradeoffs behind a decision. Compare the rationale for release and navigation changes.                                             | [Light](shots/decisions.png) · [Dark](shots/decisions-dark.png)   |
+| Task ranking         | Compare tasks under different priority models. See which tasks rise when blockers receive extra weight.                                                   | [Light](shots/scoring.png) · [Dark](shots/scoring-dark.png)       |
+| Policies             | Inspect the rule that governs an action and who can approve it. Switch roles to compare publication rights.                                               | [Light](shots/policies.png) · [Dark](shots/policies-dark.png)     |
+| Board Chat           | Talk through a question about the current board. Ask about VK-133 and follow the task link.                                                               | [Light](shots/chat.png) · [Dark](shots/chat-dark.png)             |
+| Squad Chat           | Follow agent messages and system events for the release squad. Compare agent replies with system events and open VK-138.                                  | [Light](shots/squad.png) · [Dark](shots/squad-dark.png)           |
+| Notifications        | Review requests and updates without losing the task they belong to. Open the linked task and mark an update read.                                         | [Light](shots/alerts.png) · [Dark](shots/alerts-dark.png)         |
+| About VERITAS        | Veritas Kanban · 7.0 design preview Select the VERITAS wordmark to revisit the name and motto.                                                            | [Light](shots/about.png) · [Dark](shots/about-dark.png)           |
+| Getting started      | Choose a starting point for the sample workspace. Choose a sample board, a checklist or setup.                                                            | [Light](shots/welcome.png) · [Dark](shots/welcome-dark.png)       |
 
 ## Team workspaces and remote sign-in
 
