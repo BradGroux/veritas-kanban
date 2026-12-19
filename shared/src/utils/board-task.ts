@@ -45,6 +45,7 @@ export function toBoardTask(task: Task): BoardTask {
     priority: task.priority,
     project: task.project,
     sprint: task.sprint,
+    dueDate: task.dueDate,
     agent: task.agent,
     created: task.created,
     updated: task.updated,

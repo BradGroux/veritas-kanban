@@ -678,6 +678,27 @@ describe('Tasks Routes (actual module)', () => {
     });
   });
 
+  it('preserves calendar dates on create and allows explicit removal without accepting timestamps', async () => {
+    mockTaskService.createTask.mockImplementation(async (input) => ({ id: 'dated', ...input }));
+    const res = await request(app)
+      .post('/api/tasks')
+      .send({ title: 'Review', dueDate: '2028-02-29' });
+    expect(res.status).toBe(201);
+    expect(res.body.dueDate).toBe('2028-02-29');
+    mockTaskService.getTask.mockResolvedValue(res.body);
+    mockTaskService.updateTask.mockImplementation(async (_id, input) => ({
+      ...res.body,
+      ...input,
+    }));
+    for (const dueDate of ['2026-02-29', '2027-01-01T00:00:00Z', '']) {
+      expect((await request(app).patch('/api/tasks/dated').send({ dueDate })).status).toBe(400);
+    }
+    expect(mockTaskService.updateTask).not.toHaveBeenCalled();
+    const clear = await request(app).patch('/api/tasks/dated').send({ dueDate: null });
+    expect(clear.status).toBe(200);
+    expect(clear.body.dueDate).toBeNull();
+  });
+
   describe('PATCH /api/tasks/:id', () => {
     it('accepts critical priority on update', async () => {
       const task = { id: 'critical-task', title: 'Urgent repair', status: 'todo' };

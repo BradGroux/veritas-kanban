@@ -275,6 +275,7 @@ export function useCreateTask() {
         priority: input.priority || 'medium',
         project: input.project,
         sprint: input.sprint,
+        dueDate: input.dueDate,
         created: new Date().toISOString(),
         updated: new Date().toISOString(),
         subtasks: [],

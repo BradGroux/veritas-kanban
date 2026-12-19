@@ -1,4 +1,5 @@
 import { assertLegacyAttemptEditable } from '../utils/task-attempt-edit.js';
+import { z } from 'zod';
 import { nanoid } from 'nanoid';
 import type {
   Task,
@@ -70,6 +71,13 @@ const TASK_RECONCILE_CONTEXT: TaskSyncContext = createTaskSyncToken('task-reconc
  * Task types that require 4x10 review gate (when enforcement is enabled)
  */
 const CODE_TASK_TYPES = ['code', 'bug', 'feature', 'automation', 'system'];
+
+const calendarDate = z.iso.date();
+function assertDueDate(value: unknown) {
+  if (value != null && !calendarDate.safeParse(value).success) {
+    throw new ValidationError('Due date must be a calendar date in YYYY-MM-DD format');
+  }
+}
 
 function normalizedTaskRevision(task: Pick<Task, 'revision'>): number {
   return typeof task.revision === 'number' && Number.isInteger(task.revision) && task.revision >= 0
@@ -720,6 +728,7 @@ export class TaskService {
   }
 
   async createTask(input: CreateTaskInput): Promise<Task> {
+    assertDueDate(input.dueDate);
     const now = new Date().toISOString();
     const boardStatusConfig = await this.getBoardStatusConfig();
     const status = input.status ?? boardStatusConfig.defaultStatus;
@@ -734,6 +743,7 @@ export class TaskService {
       priority: input.priority || 'medium',
       project: input.project,
       sprint: input.sprint,
+      dueDate: input.dueDate ?? undefined,
       agent: input.agent, // Pre-assigned agent (or "auto" for routing)
       executionPolicy: input.executionPolicy,
       subtasks: input.subtasks, // Include subtasks from template
@@ -968,6 +978,9 @@ export class TaskService {
         ...restInput
       } = input;
 
+      assertDueDate(restInput.dueDate);
+      if (restInput.dueDate === null) restInput.dueDate = undefined;
+      else if (restInput.dueDate === undefined) delete restInput.dueDate;
       const previousStatus = freshTask.status;
       const statusChanged = input.status !== undefined && input.status !== previousStatus;
       let settings: Awaited<ReturnType<ConfigService['getFeatureSettings']>> | null = null;

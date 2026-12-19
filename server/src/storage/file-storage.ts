@@ -113,6 +113,7 @@ export class FileTaskRepository implements TaskRepository {
       priority: task.priority,
       project: task.project,
       sprint: task.sprint,
+      dueDate: task.dueDate,
       subtasks: task.subtasks,
       blockedBy: task.blockedBy,
     });

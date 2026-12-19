@@ -58,6 +58,7 @@ export class BacklogRepository {
         priority: (frontmatter.priority as Task['priority']) || 'medium',
         project: frontmatter.project,
         sprint: frontmatter.sprint,
+        dueDate: frontmatter.dueDate,
         created: frontmatter.created || new Date().toISOString(),
         updated: frontmatter.updated || new Date().toISOString(),
         agent: frontmatter.agent,
