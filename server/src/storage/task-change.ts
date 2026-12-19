@@ -24,6 +24,7 @@ const metadataOnly = [
   'deliverables',
   'review',
   'reviewHistory',
+  'exceptionHistory',
   'reviewComments',
   'attempt',
   'checkpoint',

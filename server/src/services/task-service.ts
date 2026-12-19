@@ -1,6 +1,7 @@
 import { requirementsChanged } from './task-proof.js';
 import {
   decide,
+  requireReviewer,
   liveReview,
   taskMember,
   changedForReview,
@@ -51,6 +52,7 @@ import { fireHook, getHookEventForStatusChange } from './hook-service.js';
 import {
   getTransitionHooksConfig,
   evaluateGates,
+  policyId,
   executePostTransitionActions,
   type TransitionActionCallbacks,
 } from './transition-hooks-service.js';
@@ -157,6 +159,15 @@ export interface TaskServiceOptions {
 
 /** Ignore file-watcher events within this window after our own writes */
 const WRITE_DEBOUNCE_MS = 200;
+
+export const exceptionDecision = z.strictObject({
+  action: z.enum(['grant-exception', 'revoke-exception']),
+  expectedRevision: z.number().int().positive(),
+  gateId: z.string().min(1).max(240),
+  to: z.string().min(1).max(50),
+  reason: z.string().trim().min(1).max(500),
+  minutes: z.number().int().min(1).max(1440).optional(),
+});
 
 export class TaskService {
   private tasksDir: string;
@@ -723,6 +734,59 @@ export class TaskService {
   assigneeName(task: Task) {
     return taskMember(task, 'assignee', this.assignmentDirectory())?.user.displayName;
   }
+  async previewMove(task: Task, to: TaskStatus) {
+    return evaluateGates(task, task.status, to, await getTransitionHooksConfig(), {
+      current: task,
+      directory: this.assignmentDirectory(),
+    });
+  }
+
+  async decideException(id: string, input: z.infer<typeof exceptionDecision>, auth?: AuthContext) {
+    const config = await getTransitionHooksConfig();
+    this.assertConfiguredStatus(input.to, await this.getBoardStatusConfig());
+    return this.mutateTaskChildren(
+      id,
+      (task) => {
+        const directory = this.assignmentDirectory();
+        const member = requireReviewer(task, auth, directory);
+        const check = evaluateGates(task, task.status, input.to, config, {
+          current: task,
+          directory,
+        }).gateResults.find((r) => r.gate.id === input.gateId);
+        const grant = input.action === 'grant-exception';
+        if (
+          task.status === input.to ||
+          !check?.waivable ||
+          grant === !!check.exception ||
+          (grant && !input.minutes)
+        )
+          throw new ConflictError(
+            'This checklist exception is unavailable. Refresh the move preview.'
+          );
+        const now = Date.now();
+        const entry = {
+          action: input.action,
+          taskId: id,
+          revision: input.expectedRevision + 1,
+          gateId: input.gateId,
+          from: task.status,
+          to: input.to,
+          policy: policyId(config),
+          reviewerId: member.user.id,
+          membershipUpdatedAt: member.membership.updatedAt,
+          decidedAt: new Date(now).toISOString(),
+          expiresAt: new Date(now + (grant ? input.minutes! : 0) * 60000).toISOString(),
+          reason: input.reason,
+        };
+        return {
+          exceptionHistory: [...(task.exceptionHistory ?? []), entry],
+          updatedBy: 'user:' + member.user.id,
+        };
+      },
+      { expectedRevision: input.expectedRevision }
+    );
+  }
+
   async reviewWork(id: string, input: DecisionInput, auth?: AuthContext) {
     return this.mutateTaskChildren(
       id,
@@ -938,9 +1002,18 @@ export class TaskService {
   private assertGates(
     task: Task,
     from: TaskStatus | undefined,
-    config: Awaited<ReturnType<typeof getTransitionHooksConfig>>
+    config: Awaited<ReturnType<typeof getTransitionHooksConfig>>,
+    current?: Task
   ) {
-    const validation = evaluateGates(task, from, task.status, config);
+    const validation = evaluateGates(
+      task,
+      from,
+      task.status,
+      config,
+      current?.exceptionHistory?.length
+        ? { current, directory: this.assignmentDirectory() }
+        : undefined
+    );
     if (!validation.allowed)
       throw new ValidationError(
         validation.errorMessage || 'Transition blocked by quality gates',
@@ -1083,7 +1156,15 @@ export class TaskService {
     mutate: (
       task: Readonly<Task>
     ) => Pick<UpdateTaskInput, 'comments' | 'subtasks' | 'observations' | 'updatedBy'> &
-      Pick<Task, 'commitEvidence' | 'outcome' | 'verificationSteps' | 'review' | 'reviewHistory'>,
+      Pick<
+        Task,
+        | 'commitEvidence'
+        | 'outcome'
+        | 'verificationSteps'
+        | 'review'
+        | 'reviewHistory'
+        | 'exceptionHistory'
+      >,
     options: { expectedRevision?: number; completeOnSubtasks?: boolean } = {}
   ): Promise<Task | null> {
     const apply = (task: Task): UpdateTaskInput => {
@@ -1095,12 +1176,14 @@ export class TaskService {
         commitEvidence,
         review,
         reviewHistory,
+        exceptionHistory,
         outcome,
         verificationSteps,
       } = mutate(task);
       return {
         ...(comments !== undefined ? { comments } : {}),
         ...(subtasks !== undefined ? { subtasks } : {}),
+        ...(exceptionHistory ? { exceptionHistory } : {}),
         ...(review && reviewHistory ? { review, reviewHistory } : {}),
         ...(outcome !== undefined ? { outcome } : {}),
         ...(verificationSteps !== undefined ? { verificationSteps } : {}),
@@ -1476,7 +1559,15 @@ export class TaskService {
           : liveReview(freshTask, this.assignmentDirectory());
       }
       if (gates) {
-        this.assertGates(updatedTask, previousStatus, gates);
+        this.assertGates(
+          updatedTask,
+          previousStatus,
+          gates,
+          freshTask.exceptionHistory?.length &&
+            !changedForReview(freshTask, { ...updatedTask, status: previousStatus })
+            ? freshTask
+            : undefined
+        );
         if (freshTask.project !== updatedTask.project || freshTask.type !== updatedTask.type)
           this.assertGates(
             { ...updatedTask, project: freshTask.project, type: freshTask.type },

@@ -8,11 +8,29 @@ import { belongsHere } from '@/hooks/useTaskPeople';
 import { apiFetch } from '@/lib/api/helpers';
 
 export function ReviewHistory({ task }: { task: Task }) {
-  if (!task.reviewHistory?.length) return null;
+  if (!task.reviewHistory?.length && !task.exceptionHistory?.length) return null;
   return (
     <details className="my-2 rounded-md border border-border p-3 text-sm">
       <summary className="cursor-pointer">Review history</summary>
-      {[...task.reviewHistory].reverse().map((entry) => (
+      {[...(task.exceptionHistory ?? [])].reverse().map((entry) => (
+        <div className="mt-2 break-words" key={'exception-' + entry.revision}>
+          <strong>
+            Checklist exception {entry.action === 'grant-exception' ? 'granted' : 'revoked'} ·
+            revision {entry.revision}
+          </strong>
+          <p>
+            {entry.from} → {entry.to} · {entry.gateId}
+          </p>
+          <p>
+            {entry.reviewerId} · {new Date(entry.decidedAt).toLocaleString()}{' '}
+            {entry.action === 'grant-exception'
+              ? ' · until ' + new Date(entry.expiresAt).toLocaleString()
+              : ''}
+          </p>
+          <p>{entry.reason}</p>
+        </div>
+      ))}
+      {[...(task.reviewHistory ?? [])].reverse().map((entry) => (
         <div key={entry.reviewedRevision} className="mt-2 break-words">
           <strong>
             {entry.decision.replaceAll('-', ' ')} · revision {entry.reviewedRevision}
@@ -72,6 +90,14 @@ export function HumanReview({ task }: { task: Task }) {
         {result?.replaceAll('-', ' ') ??
           (task.status === 'done' || task.status === 'cancelled' ? 'closed' : 'pending')}
       </Text>
+      {task.exceptionHistory?.some(
+        (e) => e.action === 'grant-exception' && e.revision === revision
+      ) && (
+        <Text size="sm">
+          A checklist exception was recorded for this revision. Open Check before moving to verify
+          its status. A review decision ends the exception.
+        </Text>
+      )}
       {task.review?.summary && <Text size="sm">{task.review.summary}</Text>}
       {mine && !result && task.status !== 'done' && task.status !== 'cancelled' && (
         <>

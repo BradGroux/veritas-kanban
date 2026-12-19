@@ -297,6 +297,145 @@ describe('TaskService SQLite mode', () => {
       config.mockRestore();
     }
   });
+  it('binds checklist exceptions to the assigned reviewer, policy, revision, expiry and move', async () => {
+    const identities = new IdentityService({
+      sqliteDatabase: fixture.database,
+      audit: async () => {},
+      activity: { logActivity: vi.fn().mockResolvedValue(undefined) },
+    });
+    const { workspace, user } = identities.ensureOwnerSetup({ displayName: 'Alex' });
+    const actor = { userId: user.id, role: 'owner' as const };
+    const invite = await identities.createInvitation(
+      { workspaceId: 'local', role: 'reviewer' },
+      actor
+    );
+    const reviewer = (await identities.acceptInvitation({ token: invite.token })).user;
+    const assignment = {
+      workspaceId: 'local',
+      workspaceCreatedAt: workspace.createdAt,
+      reviewerId: reviewer.id,
+    };
+    const task = await service.createTask({
+      title: 'Review draft',
+      assignment,
+      startingChecks: ['Read copy'],
+    });
+    const auth = {
+      userId: reviewer.id,
+      role: 'read-only' as const,
+      actorType: 'user' as const,
+      workspaceId: 'local',
+      authMethod: 'session' as const,
+      isLocalhost: false,
+    };
+
+    const config = vi
+      .spyOn(FileTransitionHooksConfigRepository.prototype, 'read')
+      .mockResolvedValue({
+        enabled: true,
+        rules: [
+          {
+            id: 'quality',
+            name: 'Move',
+            enabled: true,
+            from: '*',
+            to: 'done',
+            actions: [],
+            gates: [
+              {
+                id: 'check',
+                name: 'Checklist',
+                enabled: true,
+                type: 'require-verification-complete',
+                waivable: true,
+              },
+              {
+                id: 'proof',
+                name: 'Proof',
+                enabled: true,
+                type: 'require-verified-output',
+                waivable: true,
+              },
+            ],
+          },
+        ],
+      });
+    const grant = {
+      action: 'grant-exception' as const,
+      gateId: 'check',
+      reason: 'Reviewed separately',
+      minutes: 15,
+      to: 'done',
+      expectedRevision: 1,
+    };
+    const move = () => service.updateTask(task.id, { status: 'done' });
+    try {
+      await expect(
+        service.decideException(task.id, grant, { ...auth, role: 'agent' })
+      ).rejects.toThrow(/assigned/);
+      await expect(
+        service.decideException(task.id, { ...grant, gateId: 'proof' }, auth)
+      ).rejects.toThrow(/unavailable/);
+      const granted = await service.decideException(task.id, grant, auth);
+      expect(
+        (await service.previewMove(granted!, 'done')).failedGates.map((r) => r.gate.id)
+      ).toEqual(['proof']);
+      await expect(move()).rejects.toThrow(/verified output/);
+      await expect(service.decideException(task.id, grant, auth)).rejects.toThrow(/changed/);
+      const revoke = await service.decideException(
+        task.id,
+        { ...grant, action: 'revoke-exception', expectedRevision: 2 },
+        auth
+      );
+      expect(revoke?.exceptionHistory?.map((e) => e.action)).toEqual([
+        'grant-exception',
+        'revoke-exception',
+      ]);
+      await expect(move()).rejects.toThrow(/verification steps/);
+      config.mockResolvedValue({
+        enabled: true,
+        rules: [
+          {
+            id: 'quality',
+            name: 'Move',
+            enabled: true,
+            from: '*',
+            to: 'done',
+            actions: [],
+            gates: [
+              {
+                id: 'check',
+                name: 'Checklist',
+                enabled: true,
+                type: 'require-verification-complete',
+                waivable: true,
+              },
+            ],
+          },
+        ],
+      });
+      expect((await service.previewMove(granted!, 'done')).allowed).toBe(false);
+      await service.decideException(task.id, { ...grant, expectedRevision: 3 }, auth);
+      await expect(
+        service.updateTask(task.id, { title: 'Edited', status: 'done' })
+      ).rejects.toThrow(/verification steps/);
+      const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 16 * 60 * 1000);
+      try {
+        await expect(move()).rejects.toThrow(/verification steps/);
+      } finally {
+        clock.mockRestore();
+      }
+      expect((await move())?.status).toBe('done');
+      await service.updateTask(task.id, { status: 'todo' });
+      await expect(move()).rejects.toThrow(/verification steps/);
+      await service.decideException(task.id, { ...grant, expectedRevision: 6 }, auth);
+      await identities.updateMemberRole('local', reviewer.id, 'read-only', actor);
+      await expect(move()).rejects.toThrow(/verification steps/);
+      expect((await service.getTask(task.id))?.exceptionHistory).toHaveLength(4);
+    } finally {
+      config.mockRestore();
+    }
+  });
   it('consumes a workspace review once and invalidates changed work, attempts and demoted reviewers', async () => {
     const identities = new IdentityService({
       sqliteDatabase: fixture.database,
