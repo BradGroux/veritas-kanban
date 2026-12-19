@@ -1,3 +1,4 @@
+import { InlineTitle } from './BoardRename';
 import { ExecutionLabel } from '@/components/task/ExecutionLabel';
 import { useEffect, useRef } from 'react';
 import { ArrowDown, ArrowUp } from 'lucide-react';
@@ -101,29 +102,35 @@ export function BoardList({
                   {task.id}
                 </span>
               </div>
-              <button
-                type="button"
-                data-task-id={task.id}
-                ref={active ? current : undefined}
-                className="col-span-2 min-w-0 rounded text-left [overflow-wrap:anywhere] hover:underline @3xl:col-span-1 @3xl:px-2"
-                onClick={() => (isSelecting ? toggleSelect(task.id) : onOpen(task))}
-              >
-                <span className="block font-semibold">{task.title}</span>
-                <span className="block text-xs text-muted-foreground">{progress}</span>
-                {task.boardSummary?.reviewLabel && (
-                  <span className="block text-xs font-medium">{task.boardSummary.reviewLabel}</span>
-                )}
-                {task.boardSummary?.watching && (
-                  <span className="block text-xs text-muted-foreground">Watching</span>
-                )}
-                {task.assignment && task.agent && task.agent !== 'auto' && (
-                  <span className="block text-xs text-muted-foreground">Agent · {task.agent}</span>
-                )}
-                {task.boardSummary?.execution && (
-                  <ExecutionLabel execution={task.boardSummary.execution} />
-                )}
-                {task.dueDate && <TaskDueDate date={task.dueDate} status={task.status} />}
-              </button>
+              <InlineTitle id={task.id}>
+                <button
+                  type="button"
+                  data-task-id={task.id}
+                  ref={active ? current : undefined}
+                  className="col-span-2 min-w-0 rounded text-left [overflow-wrap:anywhere] hover:underline @3xl:col-span-1 @3xl:px-2"
+                  onClick={() => (isSelecting ? toggleSelect(task.id) : onOpen(task))}
+                >
+                  <span className="block font-semibold">{task.title}</span>
+                  <span className="block text-xs text-muted-foreground">{progress}</span>
+                  {task.boardSummary?.reviewLabel && (
+                    <span className="block text-xs font-medium">
+                      {task.boardSummary.reviewLabel}
+                    </span>
+                  )}
+                  {task.boardSummary?.watching && (
+                    <span className="block text-xs text-muted-foreground">Watching</span>
+                  )}
+                  {task.assignment && task.agent && task.agent !== 'auto' && (
+                    <span className="block text-xs text-muted-foreground">
+                      Agent · {task.agent}
+                    </span>
+                  )}
+                  {task.boardSummary?.execution && (
+                    <ExecutionLabel execution={task.boardSummary.execution} />
+                  )}
+                  {task.dueDate && <TaskDueDate date={task.dueDate} status={task.status} />}
+                </button>
+              </InlineTitle>
               <select
                 aria-label={'Change status for ' + task.title}
                 disabled={!canMove}

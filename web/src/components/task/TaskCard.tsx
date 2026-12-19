@@ -1,3 +1,4 @@
+import { InlineTitle } from '../board/BoardRename';
 import { ExecutionLabel } from './ExecutionLabel';
 import { memo, useMemo, useState, useRef, useEffect, useCallback } from 'react';
 import { Select, Tooltip } from '@mantine/core';
@@ -467,7 +468,9 @@ export const TaskCard = memo(function TaskCard({
             <span className="truncate">{typeLabel}</span>
           </span>
           <div className="flex-1 min-w-0">
-            <h3 className="text-sm font-medium leading-tight truncate">{task.title}</h3>
+            <InlineTitle id={task.id}>
+              <h3 className="text-sm font-medium leading-tight truncate">{task.title}</h3>
+            </InlineTitle>
             {nextLine ? (
               <p
                 className={cn(

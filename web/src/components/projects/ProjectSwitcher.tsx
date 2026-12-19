@@ -46,20 +46,21 @@ export function ProjectSwitcher() {
       <Menu.Dropdown>
         <Menu.Item onClick={() => void state.select(null)}>All projects</Menu.Item>
         <div className="max-h-[48vh] overflow-y-auto">
-          {[...state.projects]
-            .sort((a, b) => Number(state.pins.includes(b.id)) - Number(state.pins.includes(a.id)))
-            .map((p) => (
-              <Menu.Item
-                key={p.id}
-                leftSection={<ProjectMark project={p} />}
-                rightSection={
-                  state.pins.includes(p.id) ? <Pin size={14} aria-label="Pinned" /> : null
-                }
-                onClick={() => void state.select(p.id)}
-              >
-                <span className="break-all">{p.label}</span>
-              </Menu.Item>
-            ))}
+          {state.switchOrder.map((p, index) => (
+            <Menu.Item
+              key={p.id}
+              leftSection={<ProjectMark project={p} />}
+              rightSection={
+                <>
+                  {state.pins.includes(p.id) && <Pin size={14} aria-label="Pinned" />}
+                  {index < 2 && <kbd aria-hidden="true">Alt {index + 1}</kbd>}
+                </>
+              }
+              onClick={() => void state.select(p.id)}
+            >
+              <span className="break-all">{p.label}</span>
+            </Menu.Item>
+          ))}
         </div>
         <Menu.Divider />
         <Menu.Item onClick={() => setView('projects')} rightSection={<kbd>Alt Shift P</kbd>}>

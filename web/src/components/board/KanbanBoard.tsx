@@ -1,3 +1,4 @@
+import { RenameContext } from './BoardRename';
 import { useProjectContext, useRememberBoard } from '@/contexts/ProjectContext';
 import { useExecutionBoard } from '@/hooks/useTaskExecutions';
 import { useAssignedTasks } from '@/hooks/useTaskPeople';
@@ -339,7 +340,8 @@ function InteractiveBoard({
   const searchMatches = useBoardSearch(filters.search);
   const detailQuery = useTask(selectedTask?.id ?? '');
 
-  const { selectedTaskId, setTasks, setOnOpenTask, setOnMoveTask } = useKeyboard();
+  const [renaming, setRenaming] = useState<Task | null>(null);
+  const { selectedTaskId, setOnRename, setTasks, setOnOpenTask, setOnMoveTask } = useKeyboard();
   const { isSelecting, toggleSelecting, clearSelection } = useBulkActions();
   const { returnFromTask } = useView();
 
@@ -763,6 +765,22 @@ function InteractiveBoard({
     announce,
   });
 
+  const canRename =
+    canWriteTasks && isOnline && !isSelecting && !isDragActive && !isMovePending && !detailOpen;
+  useLayoutEffect(() => {
+    setOnRename?.((task) => {
+      if (!canRename) {
+        announce('Rename unavailable. Check permissions and connection.');
+        return;
+      }
+      setRenaming(task);
+    });
+    return () => setOnRename?.(null);
+  }, [setOnRename, canRename, announce]);
+  useEffect(() => {
+    if (renaming && (!canRename || !displayOrder.some((t) => t.id === renaming.id)))
+      setRenaming(null);
+  }, [renaming, canRename, displayOrder]);
   const handleDetailClose = (open: boolean) => {
     if (!open && selectedTask?.id && taskIdFromHistory() === selectedTask.id) {
       window.history.back();
@@ -779,7 +797,9 @@ function InteractiveBoard({
     detailQuery.data ?? (selectedTask && !('boardSummary' in selectedTask) ? selectedTask : null);
 
   return (
-    <>
+    <RenameContext.Provider
+      value={renaming && canRename ? { task: renaming, close: () => setRenaming(null) } : null}
+    >
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div
           role="group"
@@ -1073,7 +1093,7 @@ function InteractiveBoard({
           />
         </Suspense>
       )}
-    </>
+    </RenameContext.Provider>
   );
 }
 

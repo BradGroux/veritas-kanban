@@ -32,6 +32,15 @@ export function KeyboardShortcutsDialog() {
     {
       category: 'Actions',
       items: [
+        { keys: ['F2'], description: 'Rename inline. Enter saves and Escape cancels' },
+        { keys: ['[', ']'], description: 'Previous or next stage' },
+        ...columns
+          .filter((c) => c.id === 'done')
+          .map((c) => ({ keys: ['D'], description: 'Complete in ' + c.title })),
+        {
+          keys: ['Alt+1', 'Alt+2'],
+          description: 'First or second project in the switcher, pins first',
+        },
         { keys: ['c'], description: 'Create new task' },
         { keys: [isMac ? '⌘⇧C' : 'Ctrl+Shift+C'], description: 'Open agent chat' },
         ...columns.slice(0, 9).map((column, index) => ({
@@ -60,6 +69,11 @@ export function KeyboardShortcutsDialog() {
       }
     >
       <Stack gap="md" className="vk-overlay-scroll">
+        <Text size="sm">
+          Use a focused or selected task. Some systems reserve F2 or Alt shortcuts. Try Fn+F2 or
+          Option on Mac, or use the project menu, open a task to rename it and use its status picker
+          to move it.
+        </Text>
         {shortcuts.map((section) => (
           <section key={section.category} aria-label={`${section.category} shortcuts`}>
             <Text component="h3" size="sm" fw={600} c="dimmed" mb="sm">
