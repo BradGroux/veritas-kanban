@@ -7,6 +7,7 @@ import { DatabaseSync } from 'node:sqlite';
 const runtime = '.veritas-kanban';
 const reserved = new Set([
   'backups',
+  '.recovery-root',
   'security.json',
   'config.json',
   'sqlite-migration-journal.json',

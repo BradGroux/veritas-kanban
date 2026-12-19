@@ -105,6 +105,9 @@ export function getRuntimeDir(): string {
  */
 export function getLegacyRuntimeDirs(): string[] {
   const current = getRuntimeDir();
+  // An offline recovery root has its own reviewed inventory. Never inherit
+  // hooks, agent permissions or credentials from a neighboring checkout.
+  if (existsSync(path.join(current, '.recovery-root'))) return [];
   const candidates = [
     process.env.DATA_DIR,
     process.env.VERITAS_DATA_DIR,
