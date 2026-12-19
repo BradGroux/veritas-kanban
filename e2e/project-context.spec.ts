@@ -49,6 +49,14 @@ test('project switch restores the board and rejects a stale pin', async ({ page 
     await open.click();
     await page.getByRole('menuitem', { name: /Cedar/ }).click();
     await expect(page.getByLabel('Search tasks', { exact: true })).toHaveValue('itinerary');
+    expect(
+      await page.evaluate(() =>
+        Object.keys(localStorage)
+          .filter((key) => key.startsWith('vk.project.'))
+          .map((key) => localStorage.getItem(key))
+          .join('')
+      )
+    ).not.toContain('itinerary');
     await expect.poll(() => main.evaluate((node) => node.scrollTop)).toBe(64);
     await expect(page.getByRole('button', { name: 'List', exact: true })).toHaveAttribute(
       'aria-pressed',

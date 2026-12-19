@@ -19,7 +19,6 @@ import type { ListSort } from '@/lib/board-list';
 
 const snapshot = z.object({
   filters: z.object({
-    search: z.string(),
     type: z.string().nullable(),
     agent: z.string().nullable(),
     project: z.string().nullable(),
@@ -33,7 +32,7 @@ const snapshot = z.object({
   scroll: z.number().nonnegative(),
   rail: z.boolean().optional(),
 });
-type Snapshot = z.infer<typeof snapshot>;
+type Snapshot = z.infer<typeof snapshot> & { filters: FilterState };
 function read<T>(key: string, schema: z.ZodType<T>) {
   try {
     return schema.parse(JSON.parse(localStorage.getItem(key) ?? 'null'));
@@ -95,6 +94,7 @@ function Directory({ scope, children }: { scope: string | null; children: ReactN
   const pinKey = prefix + '.pins';
   const keyFor = (id: string | null) => prefix + '.board.' + JSON.stringify(id);
   const active = useRef(true);
+  const searches = useRef(new Map<string | null, string>());
   const latestScope = useRef(scope);
   useLayoutEffect(() => {
     active.current = true;
@@ -102,6 +102,7 @@ function Directory({ scope, children }: { scope: string | null; children: ReactN
       setCurrent(null);
       setNavigation((n) => n + 1);
     }
+    searches.current.clear();
     latestScope.current = scope;
     setPins([]);
     setPending(false);
@@ -113,6 +114,7 @@ function Directory({ scope, children }: { scope: string | null; children: ReactN
   useEffect(() => {
     if (!prefix || !data || isError) return;
     const valid = new Set(data.map((p) => p.id));
+    for (const id of searches.current.keys()) if (id && !valid.has(id)) searches.current.delete(id);
     const previous = read(pinKey, z.array(z.string())) ?? [];
     const next = previous.filter((id) => valid.has(id));
     setPins(next);
@@ -165,6 +167,7 @@ function Directory({ scope, children }: { scope: string | null; children: ReactN
     window.addEventListener('keydown', shortcut);
     return () => window.removeEventListener('keydown', shortcut);
   }, [setView]);
+  const saved = navigation && prefix ? read(keyFor(current), snapshot) : undefined;
   return (
     <Context.Provider
       value={{
@@ -178,10 +181,15 @@ function Directory({ scope, children }: { scope: string | null; children: ReactN
         togglePin,
         select,
         boardKey: String(navigation),
-        saved: navigation && prefix ? read(keyFor(current), snapshot) : undefined,
+        saved: saved
+          ? { ...saved, filters: { ...saved.filters, search: searches.current.get(current) ?? '' } }
+          : undefined,
         rememberFilter: setCurrent,
         save: (value) => {
-          if (prefix) store(keyFor(value.filters.project), value);
+          if (!prefix) return;
+          const { search, ...filters } = value.filters;
+          searches.current.set(filters.project, search);
+          store(keyFor(filters.project), { ...value, filters });
         },
       }}
     >
