@@ -44,13 +44,14 @@ describe('Task MCP Tools', () => {
   });
 
   describe('Tool definitions', () => {
-    it('should export 6 task tools', () => {
-      expect(taskTools).toHaveLength(6);
+    it('should export 7 task tools', () => {
+      expect(taskTools).toHaveLength(7);
     });
 
     it('should have correct tool names', () => {
       const names = taskTools.map((t) => t.name);
       expect(names).toEqual([
+        'task_links',
         'list_tasks',
         'get_task',
         'create_task',

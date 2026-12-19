@@ -1,3 +1,4 @@
+import { workLinks } from '../services/work-links.js';
 import { isDirectLocalOwnerRequest } from '../utils/direct-loopback.js';
 import { assignmentSchema } from '../services/task-assignment.js';
 import { toBoardTask } from '@veritas-kanban/shared';
@@ -341,6 +342,7 @@ const addDependencySchema = z
     depends_on: taskIdSchema.optional(),
     blocks: taskIdSchema.optional(),
   })
+  .strict()
   .refine((data) => (data.depends_on && !data.blocks) || (!data.depends_on && data.blocks), {
     message: 'Must provide either depends_on or blocks (not both)',
   });
@@ -1772,6 +1774,58 @@ router.post(
 );
 
 // === Dependency Routes ===
+
+const linkEdit = z
+  .object({
+    version: z.literal(1),
+    workspaceId: z.literal('local'),
+    action: z.enum(['add', 'remove']),
+    kind: z.enum(['depends_on', 'blocks']),
+    targetId: taskIdSchema,
+  })
+  .strict();
+
+router.get(
+  '/:id/links',
+  asyncHandler(async (req, res) => {
+    const auth = (req as AuthenticatedRequest).auth;
+    if (auth?.workspaceId && auth.workspaceId !== 'local')
+      throw new ForbiddenError('Workspace unavailable');
+    res.json(workLinks(await taskService.listTasks(), req.params.id as string));
+  })
+);
+
+router.post(
+  '/:id/links',
+  asyncHandler(async (req, res) => {
+    const auth = (req as AuthenticatedRequest).auth;
+    if (auth?.workspaceId && auth.workspaceId !== 'local')
+      throw new ForbiddenError('Workspace unavailable');
+    const parsed = linkEdit.safeParse(req.body);
+    if (!parsed.success) throw new ValidationError('Invalid workspace or relationship');
+    const { action, kind, targetId } = parsed.data;
+    const id = req.params.id as string;
+    const actor = auth?.userId || auth?.keyName || 'unknown';
+    const { changed } = await taskService.changeDependency(
+      id,
+      targetId,
+      kind,
+      action === 'remove',
+      actor
+    );
+    if (changed) {
+      broadcastTaskChange('updated', id);
+      broadcastTaskChange('updated', targetId);
+      await auditLog({
+        action: action === 'add' ? 'tasks.add_dependency' : 'tasks.remove_dependency',
+        actor,
+        resource: id,
+        details: { type: kind, targetId },
+      });
+    }
+    res.json(workLinks(await taskService.listTasks(), id));
+  })
+);
 
 /**
  * POST /api/tasks/:id/dependencies - Add a dependency

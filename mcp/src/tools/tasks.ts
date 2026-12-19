@@ -1,3 +1,4 @@
+import type { WorkLinksV1, DependencyEditV1 } from '@veritas-kanban/shared';
 import { z } from 'zod';
 import { TASK_PRIORITIES } from '@veritas-kanban/shared';
 import { api } from '../utils/api.js';
@@ -51,6 +52,22 @@ function changedFieldList(updates: Record<string, unknown>): string {
 }
 
 export const taskTools = [
+  {
+    name: 'task_links',
+    description:
+      'Read v1 relationships by exact task ID. To edit a dependency supply action, kind and targetId together.',
+    inputSchema: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['id'],
+      properties: {
+        id: { type: 'string' },
+        action: { type: 'string', enum: ['add', 'remove'] },
+        kind: { type: 'string', enum: ['depends_on', 'blocks'] },
+        targetId: { type: 'string' },
+      },
+    },
+  },
   {
     name: 'list_tasks',
     description: 'List all tasks in Veritas Kanban. Can filter by status, type, or project.',
@@ -213,6 +230,37 @@ export const taskTools = [
 
 export async function handleTaskTool(name: string, args: any): Promise<any> {
   switch (name) {
+    case 'task_links': {
+      const exact = z.string().regex(/^task_[a-zA-Z0-9_-]+$/);
+      const input = z
+        .union([
+          z.object({ id: exact }).strict(),
+          z
+            .object({
+              id: exact,
+              action: z.enum(['add', 'remove']),
+              kind: z.enum(['depends_on', 'blocks']),
+              targetId: exact,
+            })
+            .strict(),
+        ])
+        .parse(args);
+      const edit: DependencyEditV1 | undefined =
+        'action' in input
+          ? {
+              version: 1,
+              workspaceId: 'local',
+              action: input.action,
+              kind: input.kind,
+              targetId: input.targetId,
+            }
+          : undefined;
+      const result = await api<WorkLinksV1>(
+        '/api/tasks/' + input.id + '/links',
+        edit ? { method: 'POST', body: JSON.stringify(edit) } : {}
+      );
+      return { content: [{ type: 'text', text: JSON.stringify(result) }] };
+    }
     case 'list_tasks': {
       const params = ListTasksSchema.parse(args || {});
       let tasks = await api<Task[]>('/api/tasks');

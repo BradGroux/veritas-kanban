@@ -35,7 +35,11 @@ export interface TaskFileChange {
   task: Task | null;
 }
 
-type ActiveMutation<T> = (current: Task, persist: (updated: Task) => Promise<void>) => Promise<T>;
+type ActiveMutation<T> = (
+  current: Task,
+  persist: (updated: Task) => Promise<void>,
+  rollback: () => Promise<void>
+) => Promise<T>;
 
 function makeSlug(text: string): string {
   const normalized = text.toLowerCase().replace(/[^a-z0-9]+/g, '-');
@@ -162,7 +166,15 @@ export class FileTaskRepository {
           }
         };
 
-        return mutation(current, persist);
+        return mutation(current, persist, async () => {
+          // Used only by paired link writes, which preserve the filename and hold both locks.
+          if (persisted)
+            await atomicWriteFile(
+              this.describeActive(current).path,
+              writeTaskMarkdown(current),
+              'utf8'
+            );
+        });
       })
     );
   }

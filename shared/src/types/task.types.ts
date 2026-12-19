@@ -627,3 +627,26 @@ export interface PaginatedResponse<T> {
     totalPages: number;
   };
 }
+
+/** Scoped to the authenticated store. Links carry identity only, never authority. */
+export type WorkLinkV1 = {
+  version: 1;
+  workspaceId: 'local';
+  id: string;
+  taskId: string;
+} & (
+  | { kind: 'depends_on' | 'blocks'; targetId: string }
+  | { kind: 'attempt' | 'check' | 'commit'; targetId: string }
+);
+export interface WorkLinksV1 {
+  version: 1;
+  taskId: string;
+  links: WorkLinkV1[];
+}
+export interface DependencyEditV1 {
+  version: 1;
+  workspaceId: 'local';
+  action: 'add' | 'remove';
+  kind: 'depends_on' | 'blocks';
+  targetId: string;
+}
