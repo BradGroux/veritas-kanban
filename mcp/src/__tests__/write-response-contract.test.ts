@@ -38,6 +38,16 @@ describe('MCP write response contract', () => {
     vi.clearAllMocks();
   });
 
+  it('binds a task edit to the revision returned by lookup', async () => {
+    mocks.findTask.mockResolvedValueOnce(task({ revision: 9 }));
+    mocks.api.mockResolvedValueOnce(task({ revision: 10 }));
+    await handleTaskTool('update_task', { id: 'abc123', title: 'Next' });
+    expect(JSON.parse(mocks.api.mock.calls[0]?.[1].body)).toEqual({
+      title: 'Next',
+      expectedRevision: 9,
+    });
+  });
+
   for (const name of ['create_task', 'update_task'] as const) {
     it(`${name} advertises the shared task priorities`, () => {
       expect(taskTools.find((tool) => tool.name === name)?.inputSchema.properties).toHaveProperty(
