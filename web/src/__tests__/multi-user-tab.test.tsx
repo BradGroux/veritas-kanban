@@ -210,6 +210,48 @@ describe('MultiUserTab', () => {
     expect(baseElement.querySelector('[data-slot="select-trigger"]')).toBeNull();
   });
 
+  it('lets a workspace admin confirm or cancel removal without installation privileges', async () => {
+    const membership = { ...ownerProfile.workspaces[0].membership, role: 'admin' };
+    const peer = {
+      ...membership,
+      role: 'reviewer',
+      userId: 'peer',
+      user: { ...ownerProfile.user, id: 'peer', displayName: 'Taylor' },
+    };
+    const writes: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        if (url.endsWith('/api/auth/context'))
+          return jsonResponse({
+            ...authContext,
+            role: 'read-only',
+            permissions: ['workspace:read', 'workspace:members', 'task:read'],
+          });
+        if (url.endsWith('/identity/profile'))
+          return jsonResponse({
+            ...ownerProfile,
+            workspaces: [{ ...ownerProfile.workspaces[0], membership }],
+          });
+        if (url.endsWith('/members')) return jsonResponse([peer]);
+        if (init?.method === 'DELETE') {
+          writes.push(url);
+          return jsonResponse(peer);
+        }
+        return jsonResponse([]);
+      })
+    );
+    renderMultiUserTab();
+    const remove = await screen.findByRole('button', { name: 'Remove Taylor' });
+    fireEvent.click(remove);
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
+    expect(writes).toEqual([]);
+    fireEvent.click(remove);
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove access' }));
+    await waitFor(() => expect(writes).toHaveLength(1));
+    expect(writes[0]).toContain('/members/peer?expectedRole=reviewer');
+  });
   it('shows invite permission state for read-only workspace members', async () => {
     const readOnlyProfile = {
       ...ownerProfile,

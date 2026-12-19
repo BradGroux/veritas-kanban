@@ -1,6 +1,11 @@
 import { disconnectMember } from './session-connections.js';
 import { createHash, randomBytes } from 'node:crypto';
-import { ForbiddenError, NotFoundError, ValidationError } from '../middleware/error-handler.js';
+import {
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+  ValidationError,
+} from '../middleware/error-handler.js';
 import type { AuthPermission } from '../middleware/auth.js';
 import { auditLog, type AuditEvent } from './audit-service.js';
 import { ActivityService } from './activity-service.js';
@@ -254,6 +259,8 @@ export class IdentityService {
     const tokenHash = hashInvitationToken(input.token);
     const invitation = this.repository.getInvitationByTokenHash(tokenHash);
     if (!invitation) throw new NotFoundError('Invitation not found');
+    if (invitation.role === 'agent')
+      throw new ValidationError('Use device or API credentials for agents.');
     if (invitation.revokedAt) throw new ValidationError('Invitation has been revoked');
     if (invitation.acceptedAt) throw new ValidationError('Invitation has already been accepted');
     if (Date.parse(invitation.expiresAt) <= Date.now()) {
@@ -296,7 +303,7 @@ export class IdentityService {
     if (!existing) throw new NotFoundError('Invitation not found');
 
     const manager = this.assertCanManageMembers(existing.workspaceId, actor);
-    this.assertAssignableRole(existing.role, manager);
+    if (existing.role !== 'agent') this.assertAssignableRole(existing.role, manager);
     const invitation = this.repository.revokeInvitation(invitationId);
     if (!invitation) throw new ValidationError('Invitation cannot be revoked');
 
@@ -311,24 +318,32 @@ export class IdentityService {
     workspaceId: string,
     userId: string,
     role: WorkspaceRole,
-    actor: IdentityActor
+    actor: IdentityActor,
+    expectedRole?: WorkspaceRole
   ): Promise<WorkspaceMembership> {
-    const manager = this.assertCanManageMembers(workspaceId, actor);
-    this.assertAssignableRole(role, manager);
+    const { existing, membership } = this.repository.withMembershipWrite(() => {
+      const manager = this.assertCanManageMembers(workspaceId, actor);
+      this.assertAssignableRole(role, manager);
 
-    const existing = this.repository.getMembership(workspaceId, userId);
-    if (!existing || existing.status !== 'active') throw new NotFoundError('Member not found');
-    this.assertAssignableRole(existing.role, manager);
-    if (
-      existing.role === 'owner' &&
-      role !== 'owner' &&
-      this.repository.countActiveOwners(workspaceId) <= 1
-    ) {
-      throw new ValidationError('Cannot remove the last workspace owner role');
-    }
+      const existing = this.repository.getMembership(workspaceId, userId);
+      if (!existing || existing.status !== 'active') throw new NotFoundError('Member not found');
+      if (existing.role !== 'agent') this.assertAssignableRole(existing.role, manager);
+      if (expectedRole && expectedRole !== existing.role)
+        throw new ConflictError('Role changed. Refresh members before confirming.');
+      if (existing.role === 'agent')
+        throw new ValidationError('Agent identities cannot become people.');
+      if (
+        existing.role === 'owner' &&
+        role !== 'owner' &&
+        this.repository.countActiveOwners(workspaceId) <= 1
+      ) {
+        throw new ValidationError('Cannot remove the last workspace owner role');
+      }
 
-    const membership = this.repository.updateMembershipRole(workspaceId, userId, role);
-    if (!membership) throw new NotFoundError('Member not found');
+      const membership = this.repository.updateMembershipRole(workspaceId, userId, role);
+      if (!membership) throw new NotFoundError('Member not found');
+      return { existing, membership };
+    });
 
     if (existing.role !== role) disconnectMember(workspaceId, userId);
     await this.recordIdentityChange('identity.member.role_update', actor, workspaceId, {
@@ -343,19 +358,26 @@ export class IdentityService {
   async removeMember(
     workspaceId: string,
     userId: string,
-    actor: IdentityActor
+    actor: IdentityActor,
+    expectedRole?: WorkspaceRole
   ): Promise<WorkspaceMembership> {
-    const manager = this.assertCanManageMembers(workspaceId, actor);
+    const { existing, membership } = this.repository.withMembershipWrite(() => {
+      const manager = this.assertCanManageMembers(workspaceId, actor);
 
-    const existing = this.repository.getMembership(workspaceId, userId);
-    if (!existing || existing.status !== 'active') throw new NotFoundError('Member not found');
-    this.assertAssignableRole(existing.role, manager);
-    if (existing.role === 'owner' && this.repository.countActiveOwners(workspaceId) <= 1) {
-      throw new ValidationError('Cannot remove the last workspace owner');
-    }
+      const existing = this.repository.getMembership(workspaceId, userId);
+      if (!existing || existing.status !== 'active') throw new NotFoundError('Member not found');
+      if (existing.role !== 'agent') this.assertAssignableRole(existing.role, manager);
+      if (expectedRole && expectedRole !== existing.role)
+        throw new ConflictError('Role changed. Refresh members before confirming.');
 
-    const membership = this.repository.removeMembership(workspaceId, userId);
-    if (!membership) throw new NotFoundError('Member not found');
+      if (existing.role === 'owner' && this.repository.countActiveOwners(workspaceId) <= 1) {
+        throw new ValidationError('Cannot remove the last workspace owner');
+      }
+
+      const membership = this.repository.removeMembership(workspaceId, userId);
+      if (!membership) throw new NotFoundError('Member not found');
+      return { existing, membership };
+    });
 
     disconnectMember(workspaceId, userId);
     await this.recordIdentityChange('identity.member.remove', actor, workspaceId, {
@@ -388,6 +410,7 @@ export class IdentityService {
   }
 
   private assertAssignableRole(role: WorkspaceRole, manager: WorkspaceRole): void {
+    if (role === 'agent') throw new ValidationError('Use device or API credentials for agents.');
     if (!WORKSPACE_ROLES.includes(role)) {
       throw new ValidationError('Invalid workspace role');
     }
@@ -406,7 +429,7 @@ export class IdentityService {
       action,
       actor: actor.displayName || actor.userId,
       resource: workspaceId,
-      details,
+      details: { ...details, actorId: actor.userId },
     });
 
     await this.activity.logActivity(

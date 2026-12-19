@@ -556,6 +556,20 @@ export class SqliteIdentityRepository {
     return result.changes > 0 ? this.getInvitation(id) : null;
   }
 
+  // Hold one write lock from the authority and final-owner checks through mutation.
+  withMembershipWrite<T>(write: () => T): T {
+    const db = this.database.getConnection();
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      const value = write();
+      db.exec('COMMIT');
+      return value;
+    } catch (error) {
+      db.exec('ROLLBACK');
+      throw error;
+    }
+  }
+
   updateMembershipRole(
     workspaceId: string,
     userId: string,
@@ -598,8 +612,8 @@ export class SqliteIdentityRepository {
       .prepare(
         `
           SELECT COUNT(*) AS count
-          FROM workspace_memberships
-          WHERE workspace_id = ? AND role = 'owner' AND status = 'active'
+          FROM workspace_memberships m JOIN users u ON u.id=m.user_id
+          WHERE m.workspace_id = ? AND m.role = 'owner' AND m.status = 'active' AND m.disabled_at IS NULL AND u.disabled_at IS NULL
         `
       )
       .get(workspaceId) as unknown as CountRow;
