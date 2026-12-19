@@ -7,7 +7,7 @@ import {
   type VariableContext,
 } from '@/lib/template-variables';
 import { nanoid } from 'nanoid';
-import type { Subtask, Task, TaskPriority } from '@veritas-kanban/shared';
+import type { CreateTaskInput, Subtask, Task, TaskPriority } from '@veritas-kanban/shared';
 
 export class PartialBlueprintCreationError extends Error {
   constructor(
@@ -127,7 +127,8 @@ export function useTemplateForm() {
     sprint: string,
     type: string,
     priority: string,
-    agent?: string
+    agent?: string,
+    options: Pick<CreateTaskInput, 'status' | 'startingChecks' | 'requireActiveProject'> = {}
   ) => {
     // Build variable context
     const context: VariableContext = {
@@ -157,6 +158,7 @@ export function useTemplateForm() {
       }));
 
       await createTask.mutateAsync({
+        ...options,
         title: title.trim(),
         description: interpolatedDescription.trim(),
         type,

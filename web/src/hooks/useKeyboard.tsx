@@ -20,8 +20,8 @@ import { useFeatureSettings } from './useFeatureSettings';
 
 interface KeyboardContextValue {
   // Dialog triggers
-  openCreateDialog: () => void;
-  setOpenCreateDialog: (fn: () => void) => void;
+  openCreateDialog: (templateId?: string) => void;
+  setOpenCreateDialog: (fn: (templateId?: string) => void) => void;
   openHelpDialog: () => void;
   closeHelpDialog: () => void;
   isHelpOpen: boolean;
@@ -69,16 +69,16 @@ export function KeyboardProvider({ children }: { children: ReactNode }) {
   );
 
   // Use refs for callbacks to avoid re-render loops
-  const openCreateDialogRef = useRef<(() => void) | null>(null);
+  const openCreateDialogRef = useRef<((templateId?: string) => void) | null>(null);
   const openChatPanelRef = useRef<(() => void) | null>(null);
   const onOpenTaskRef = useRef<((task: Task) => void) | null>(null);
   const onMoveTaskRef = useRef<((taskId: string, status: TaskStatus) => void) | null>(null);
 
-  const openCreateDialog = useCallback(() => {
-    openCreateDialogRef.current?.();
+  const openCreateDialog = useCallback((templateId?: string) => {
+    openCreateDialogRef.current?.(templateId);
   }, []);
 
-  const setOpenCreateDialog = useCallback((fn: () => void) => {
+  const setOpenCreateDialog = useCallback((fn: (templateId?: string) => void) => {
     openCreateDialogRef.current = fn;
   }, []);
 

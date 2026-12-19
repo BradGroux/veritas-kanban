@@ -1,3 +1,5 @@
+import { useKeyboard } from '@/hooks/useKeyboard';
+import { useIdentity } from '@/hooks/useIdentity';
 import { Button } from '@mantine/core';
 import { ArrowUpRight } from 'lucide-react';
 import { UiModal } from '@/components/ui/UiOverlay';
@@ -22,6 +24,8 @@ export function BrandDialog({
   page: BrandPage;
   onChange: (next: BrandPage | null) => void;
 }) {
+  const { openCreateDialog } = useKeyboard();
+  const { hasPermission } = useIdentity();
   const { setView } = useView();
   const guide = page === 'guide';
   const visit = (view: 'board' | 'templates') => {
@@ -64,7 +68,19 @@ export function BrandDialog({
               <li>Move it to Done when you’ve checked the result.</li>
             </ol>
             <div className="flex flex-wrap gap-2">
-              <Button onClick={() => visit('board')}>Open Board</Button>
+              {hasPermission('task:write') && (
+                <Button
+                  onClick={() => {
+                    visit('board');
+                    openCreateDialog();
+                  }}
+                >
+                  Start from a template
+                </Button>
+              )}
+              <Button variant="light" onClick={() => visit('board')}>
+                Open Board
+              </Button>
               <Button variant="light" onClick={() => visit('templates')}>
                 Browse templates
               </Button>

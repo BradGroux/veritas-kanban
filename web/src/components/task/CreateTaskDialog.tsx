@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffectEvent, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActionIcon,
   Alert,
@@ -40,12 +40,15 @@ import {
   RefreshCw,
   X,
 } from 'lucide-react';
-import { getCategoryIcon } from '@/lib/template-categories';
+import { TaskTemplatePicker, starters } from './create/TaskTemplatePicker';
+import { useFeatureSettings } from '@/hooks/useFeatureSettings';
+import { normalizeBoardColumns, DEFAULT_FEATURE_SETTINGS } from '@veritas-kanban/shared';
 import { api, type SearchResult } from '@/lib/api';
 import { extractTaskId } from '@/lib/search-utils';
 import { useView } from '@/contexts/ViewContext';
 
 interface CreateTaskDialogProps {
+  initialTemplateId?: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }
@@ -57,7 +60,7 @@ const priorityOptions: { value: TaskPriority; label: string }[] = [
   { value: 'critical', label: 'Critical' },
 ];
 
-export function CreateTaskDialog({ open, onOpenChange }: CreateTaskDialogProps) {
+export function CreateTaskDialog({ initialTemplateId, open, onOpenChange }: CreateTaskDialogProps) {
   const { navigateToTask } = useView();
   const [duplicateResults, setDuplicateResults] = useState<SearchResult[]>([]);
   const [duplicateError, setDuplicateError] = useState<string | null>(null);
@@ -129,25 +132,24 @@ export function CreateTaskDialog({ open, onOpenChange }: CreateTaskDialogProps) 
     isCreating,
   } = useTemplateForm();
 
-  // Filter templates by selected category
-  const filteredTemplates = useMemo(() => {
-    if (!templates) return [];
-    if (categoryFilter === 'all') return templates;
-    return templates.filter((t) => (t.category || 'custom') === categoryFilter);
-  }, [templates, categoryFilter]);
-
-  const templateOptions = useMemo(
-    () => [
-      { value: 'none', label: 'No template' },
-      ...filteredTemplates.map((template) => ({
-        value: template.id,
-        label: `${template.category ? `${getCategoryIcon(template.category)} ` : ''}${
-          template.name
-        }${template.description ? ` - ${template.description}` : ''}`,
-      })),
-    ],
-    [filteredTemplates]
+  const [starterId, setStarterId] = useState<string | null>(null);
+  const [checks, setChecks] = useState('');
+  const [column, setColumn] = useState<string | null>(null);
+  const [newProject, setNewProject] = useState('');
+  const { settings } = useFeatureSettings();
+  const columns = normalizeBoardColumns(
+    settings.board?.columns ?? DEFAULT_FEATURE_SETTINGS.board.columns
   );
+  const resetDraft = () => {
+    resetForm();
+    clearTemplate();
+    setStarterId(null);
+    setChecks('');
+    setColumn(null);
+    setNewProject('');
+    setDuplicateResults([]);
+    setDuplicateError(null);
+  };
 
   const taskTypeOptions = useMemo(
     () => taskTypes.map((taskType) => ({ value: taskType.id, label: taskType.label })),
@@ -190,7 +192,12 @@ export function CreateTaskDialog({ open, onOpenChange }: CreateTaskDialogProps) 
   );
 
   const handleTemplateSelect = (templateId: string) => {
-    if (templateId === 'none') {
+    const starter = starters.find((s) => s.id === templateId);
+    const previous = starters.find((s) => s.id === starterId);
+    setStarterId(starter?.id ?? null);
+    setChecks(starter?.checks.join('\n') ?? '');
+    if (!title.trim() || title === previous?.title) setTitle(starter?.title ?? '');
+    if (templateId === 'none' || starter) {
       clearTemplate();
       return;
     }
@@ -207,6 +214,17 @@ export function CreateTaskDialog({ open, onOpenChange }: CreateTaskDialogProps) 
       description: defaults.description || description,
     });
   };
+
+  const applyInitial = useEffectEvent((id: string) => {
+    if (!templates?.some((t) => t.id === id)) {
+      setSubmissionError('That template is unavailable. Choose another template or start blank.');
+      return;
+    }
+    handleTemplateSelect(id);
+  });
+  useEffect(() => {
+    if (open && initialTemplateId) applyInitial(initialTemplateId);
+  }, [open, initialTemplateId]);
 
   const currentTemplate = selectedTemplate
     ? templates?.find((t) => t.id === selectedTemplate)
@@ -284,9 +302,23 @@ export function CreateTaskDialog({ open, onOpenChange }: CreateTaskDialogProps) 
     setSubmissionError(null);
     setSubmissionRetryBlocked(false);
     try {
-      await createTasks(title, description, project, sprint, type, priority, agent);
-      resetForm();
-      clearTemplate();
+      const startingChecks = checks
+        .split('\n')
+        .map((line) => line.trim())
+        .filter(Boolean);
+      const requireActiveProject = !!project && project !== newProject;
+      if (requireActiveProject && !projects.some((p) => p.id === project))
+        throw new Error('Project unavailable. Choose another project or No project.');
+      if (column && !columns.some((c) => c.id === column))
+        throw new Error('Choose an available board column.');
+      if (startingChecks.length > 50 || startingChecks.some((line) => line.length > 500))
+        throw new Error('Use up to 50 checks of 500 characters each.');
+      await createTasks(title, description, project, sprint, type, priority, agent, {
+        ...(column ? { status: column } : {}),
+        ...(startingChecks.length ? { startingChecks } : {}),
+        ...(requireActiveProject ? { requireActiveProject } : {}),
+      });
+      resetDraft();
       onOpenChange(false);
     } catch (error) {
       setSubmissionRetryBlocked(error instanceof PartialBlueprintCreationError);
@@ -301,6 +333,7 @@ export function CreateTaskDialog({ open, onOpenChange }: CreateTaskDialogProps) 
     if (submissionInFlight.current) return;
     setSubmissionError(null);
     setSubmissionRetryBlocked(false);
+    resetDraft();
     onOpenChange(false);
   };
 
@@ -323,93 +356,89 @@ export function CreateTaskDialog({ open, onOpenChange }: CreateTaskDialogProps) 
       >
         <div className="vk-overlay-scroll" data-testid="create-task-scroll-region" tabIndex={0}>
           {/* Template selector */}
-          {templates && templates.length > 0 && (
-            <Stack gap="sm" className="border-b pb-2">
-              <Group justify="space-between" gap="sm">
-                <Group gap="xs">
-                  <ThemeIcon size="sm" variant="light" color="violet">
-                    <FileText className="h-3.5 w-3.5" />
-                  </ThemeIcon>
-                  <Text size="sm" fw={500}>
-                    Template
-                  </Text>
-                </Group>
-                <ActionIcon
-                  type="button"
-                  variant="subtle"
-                  size="sm"
-                  disabled={isPending}
-                  onClick={toggleHelp}
-                  aria-label={showHelp ? 'Hide template help' : 'Show template help'}
-                >
-                  <HelpCircle className="h-4 w-4 text-muted-foreground" />
-                </ActionIcon>
+          <Stack gap="sm" className="border-b pb-2">
+            <Group justify="space-between" gap="sm">
+              <Group gap="xs">
+                <ThemeIcon size="sm" variant="light" color="violet">
+                  <FileText className="h-3.5 w-3.5" />
+                </ThemeIcon>
+                <Text size="sm" fw={500}>
+                  Template
+                </Text>
               </Group>
-
-              {/* Help Section */}
-              {showHelp && (
-                <Alert
-                  variant="light"
-                  color="blue"
-                  icon={<Info className="h-4 w-4" />}
-                  title="Using Templates"
-                >
-                  <Stack gap={4}>
-                    <Text component="div" size="xs" c="dimmed">
-                      <ul className="space-y-1">
-                        <li>
-                          <strong>Simple templates</strong> pre-fill task fields and can include
-                          subtasks
-                        </li>
-                        <li>
-                          <strong>Variables</strong> like <Code>{'{{date}}'}</Code> or{' '}
-                          <Code>{'{{author}}'}</Code> are replaced when creating the task
-                        </li>
-                        <li>
-                          <strong>Custom variables</strong> such as{' '}
-                          <Code>{'{{custom:bugId}}'}</Code> prompt you for values
-                        </li>
-                        <li>
-                          <strong>Blueprint templates</strong> create multiple linked tasks with
-                          dependencies
-                        </li>
-                      </ul>
-                    </Text>
-                  </Stack>
-                </Alert>
-              )}
-
-              <Tabs value={categoryFilter} onChange={(value) => setCategoryFilter(value ?? 'all')}>
-                <Tabs.List grow>
-                  <Tabs.Tab value="all" disabled={isPending}>
-                    All
-                  </Tabs.Tab>
-                  <Tabs.Tab value="bug" aria-label="Bug templates" disabled={isPending}>
-                    <Bug className="h-4 w-4" />
-                  </Tabs.Tab>
-                  <Tabs.Tab value="feature" aria-label="Feature templates" disabled={isPending}>
-                    <Sparkles className="h-4 w-4" />
-                  </Tabs.Tab>
-                  <Tabs.Tab value="sprint" aria-label="Sprint templates" disabled={isPending}>
-                    <RefreshCw className="h-4 w-4" />
-                  </Tabs.Tab>
-                </Tabs.List>
-              </Tabs>
-
-              <Select
+              <ActionIcon
+                type="button"
+                variant="subtle"
+                size="sm"
                 disabled={isPending}
-                aria-label="Task template"
-                value={selectedTemplate || 'none'}
-                onChange={(value) => handleTemplateSelect(value ?? 'none')}
-                data={templateOptions}
-                placeholder="Select template..."
-                checkIconPosition="right"
-              />
-            </Stack>
-          )}
+                onClick={toggleHelp}
+                aria-label={showHelp ? 'Hide template help' : 'Show template help'}
+              >
+                <HelpCircle className="h-4 w-4 text-muted-foreground" />
+              </ActionIcon>
+            </Group>
+
+            {/* Help Section */}
+            {showHelp && (
+              <Alert
+                variant="light"
+                color="blue"
+                icon={<Info className="h-4 w-4" />}
+                title="Using Templates"
+              >
+                <Stack gap={4}>
+                  <Text component="div" size="xs" c="dimmed">
+                    <ul className="space-y-1">
+                      <li>
+                        <strong>Simple templates</strong> pre-fill task fields and can include
+                        subtasks
+                      </li>
+                      <li>
+                        <strong>Variables</strong> like <Code>{'{{date}}'}</Code> or{' '}
+                        <Code>{'{{author}}'}</Code> are replaced when creating the task
+                      </li>
+                      <li>
+                        <strong>Custom variables</strong> such as <Code>{'{{custom:bugId}}'}</Code>{' '}
+                        prompt you for values
+                      </li>
+                      <li>
+                        <strong>Blueprint templates</strong> create multiple linked tasks with
+                        dependencies
+                      </li>
+                    </ul>
+                  </Text>
+                </Stack>
+              </Alert>
+            )}
+
+            <Tabs value={categoryFilter} onChange={(value) => setCategoryFilter(value ?? 'all')}>
+              <Tabs.List grow>
+                <Tabs.Tab value="all" disabled={isPending}>
+                  All
+                </Tabs.Tab>
+                <Tabs.Tab value="bug" aria-label="Bug templates" disabled={isPending}>
+                  <Bug className="h-4 w-4" />
+                </Tabs.Tab>
+                <Tabs.Tab value="feature" aria-label="Feature templates" disabled={isPending}>
+                  <Sparkles className="h-4 w-4" />
+                </Tabs.Tab>
+                <Tabs.Tab value="sprint" aria-label="Sprint templates" disabled={isPending}>
+                  <RefreshCw className="h-4 w-4" />
+                </Tabs.Tab>
+              </Tabs.List>
+            </Tabs>
+
+            <TaskTemplatePicker
+              templates={templates ?? []}
+              category={categoryFilter}
+              disabled={isPending}
+              value={starterId ?? selectedTemplate}
+              onChange={handleTemplateSelect}
+            />
+          </Stack>
 
           {/* Blueprint preview or regular form */}
-          <Stack gap="1rem" mt={templates && templates.length > 0 ? '1rem' : 0}>
+          <Stack gap="1rem" mt="1rem">
             {isBlueprint ? (
               currentTemplate ? (
                 <>
@@ -559,6 +588,23 @@ export function CreateTaskDialog({ open, onOpenChange }: CreateTaskDialogProps) 
                   />
                 </SimpleGrid>
 
+                <Select
+                  label="Board column"
+                  disabled={isPending}
+                  placeholder="Board default"
+                  clearable
+                  value={column}
+                  onChange={setColumn}
+                  data={columns.map((c) => ({ value: c.id, label: c.title }))}
+                />
+                <Textarea
+                  label="Starting checks (optional)"
+                  description="One check per line. Each task gets its own copy."
+                  rows={3}
+                  disabled={isPending}
+                  value={checks}
+                  onChange={(e) => setChecks(e.currentTarget.value)}
+                />
                 <Stack gap="xs">
                   {!showNewProject ? (
                     <Select
@@ -590,6 +636,7 @@ export function CreateTaskDialog({ open, onOpenChange }: CreateTaskDialogProps) 
                         onKeyDown={(e) => {
                           if (e.key === 'Enter' && newProjectName.trim()) {
                             e.preventDefault();
+                            setNewProject(newProjectName.trim());
                             setProject(newProjectName.trim());
                           }
                           if (e.key === 'Escape') {
@@ -605,6 +652,7 @@ export function CreateTaskDialog({ open, onOpenChange }: CreateTaskDialogProps) 
                         disabled={isPending}
                         onClick={() => {
                           if (newProjectName.trim()) {
+                            setNewProject(newProjectName.trim());
                             setProject(newProjectName.trim());
                           }
                         }}

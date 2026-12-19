@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { editPair, dependencyGraph, assertAcyclic } from './work-links.js';
 import { assertLegacyAttemptEditable } from '../utils/task-attempt-edit.js';
 import { z } from 'zod';
@@ -786,6 +787,11 @@ export class TaskService {
       dueDate: input.dueDate ?? undefined,
       agent: input.agent, // Pre-assigned agent (or "auto" for routing)
       executionPolicy: input.executionPolicy,
+      verificationSteps: input.startingChecks?.map((description) => ({
+        id: 'vstep_' + randomUUID(),
+        description,
+        checked: false,
+      })),
       subtasks: input.subtasks, // Include subtasks from template
       blockedBy: input.blockedBy, // Include dependencies from blueprint
       created: now,
