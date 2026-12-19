@@ -151,6 +151,20 @@ interface CountRow {
 export class SqliteIdentityRepository {
   constructor(private readonly database: SqliteDatabase) {}
 
+  canInitializePersonalOwner(): boolean {
+    const db = this.database.getConnection();
+    return !!db
+      .prepare(
+        `SELECT 1 FROM workspaces w JOIN users u ON u.id='local-user'
+      LEFT JOIN workspace_memberships m ON m.workspace_id=w.id AND m.user_id=u.id
+      WHERE w.id='local' AND w.mode='local' AND w.archived_at IS NULL AND u.disabled_at IS NULL
+      AND ((m.role='owner' AND m.status='active' AND m.disabled_at IS NULL)
+        OR (m.user_id IS NULL AND EXISTS (SELECT 1 FROM audit_entries WHERE action='recovery.owner_setup_prepared')
+          AND NOT EXISTS (SELECT 1 FROM workspace_memberships WHERE status='active'))) `
+      )
+      .get();
+  }
+
   ensureLocalOwner(input: { displayName?: string; email?: string | null } = {}): {
     user: IdentityUser;
     workspace: WorkspaceIdentity;
@@ -159,6 +173,8 @@ export class SqliteIdentityRepository {
     const now = new Date().toISOString();
     const db = this.database.getConnection();
 
+    if (!this.canInitializePersonalOwner())
+      throw new Error('Use offline account administration for this workspace');
     db.prepare(
       `
         INSERT INTO workspaces (id, slug, name, description, mode, created_by, created_at, updated_at)

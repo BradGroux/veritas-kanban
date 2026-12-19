@@ -67,6 +67,20 @@ Task-author strings or matching display names/emails neither confer ownership no
 
 Immediately before creating a session, recheck the credential version verified by bcrypt, user status and membership inside the write transaction. This prevents a concurrent password reset from being bypassed by an already-running password comparison. Unknown users use a dummy password verification and the same public failure response; bound attempts by client and login without a permanent remotely triggerable account lock.
 
+### Offline account administration
+
+Keep remote password sign-in disabled. Run the operator command on the server with all writers stopped, using an existing shared SQLite store in WAL mode. Its internal workspace ID is `local` and its mode is `shared`. The command refuses personal installations. Keep personal data separate.
+
+From the repository root, review the target, workspace name, user ID, login and operation before confirming. For a new store without users, ownership history or invitations, run this dry run with your own file and account names.
+
+```sh
+pnpm --filter @veritas-kanban/server browser-account --database /private/team/veritas.db --action create-owner --user alex --login alex --dry-run
+```
+
+Replace `--dry-run` with `--confirm` followed by the review digest. Pipe a single password line from a protected password source into standard input. The command refuses interactive terminal input and password arguments. It takes an exclusive lock and retains a private snapshot next to the database before inserting the first owner. Protect this backup like the original store. After interruption, run the preview again. If ownership already exists, check the account before proceeding.
+
+For an existing active member, use `--action enroll` with their exact user ID and an unused login. Use `--action reset` or `--action revoke` with the user ID and omit the login. Each action requires its own preview. Reset replaces the password and revokes all sessions. Revoke only ends sessions and reads no password. If audit delivery fails after revocation, keep the server offline and repair the audit sink before starting listeners. Confirm that pending entries drain at startup.
+
 ## 3. Configuration and HTTP contract
 
 Proposed settings are `VERITAS_BROWSER_PASSWORD_ENABLED=false`, `VERITAS_PUBLIC_ORIGIN=https://kanban.example.com`, and an explicit `VERITAS_BROWSER_WORKSPACE_ID`. Enabling this mode requires SQLite, a configured signing key, a valid HTTPS origin and bounded proxy trust. The backend listener must only be reachable through the intended proxy/private boundary. Reject incompatible enabled configuration at startup. Never derive the trusted public origin from arbitrary request headers.
