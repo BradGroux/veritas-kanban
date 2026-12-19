@@ -78,6 +78,9 @@ export class IdentityService {
       });
   }
 
+  canInitializePersonalOwner() {
+    return this.repository.canInitializePersonalOwner();
+  }
   ensureOwnerSetup(input: { displayName?: string; email?: string | null } = {}): {
     user: IdentityUser;
     workspace: WorkspaceIdentity;

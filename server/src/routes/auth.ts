@@ -602,6 +602,17 @@ router.post(
 
     const config = getSecurityConfig();
 
+    if (
+      process.env.VERITAS_STORAGE === 'sqlite' &&
+      !getIdentityService().canInitializePersonalOwner()
+    ) {
+      res.status(403).json({
+        error: 'This workspace requires offline account administration.',
+        code: 'SETUP_OPERATOR_REQUIRED',
+      });
+      return;
+    }
+
     // Only allow setup if no password exists
     if (config.passwordHash) {
       res.status(400).json({

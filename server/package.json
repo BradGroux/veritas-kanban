@@ -13,6 +13,7 @@
     "test": "LOG_LEVEL=silent VERITAS_DISABLE_WATCHERS=1 vitest run --maxWorkers=4",
     "test:watch": "vitest",
     "clean": "rm -rf dist",
+    "browser-account": "tsx src/scripts/browser-account.ts",
     "recover-snapshot": "tsx src/scripts/recover-snapshot.ts",
     "reset-password": "tsx src/scripts/reset-password.ts"
   },

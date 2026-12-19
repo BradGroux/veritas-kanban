@@ -473,6 +473,31 @@ describe('Auth Routes', () => {
   });
 
   describe('POST /api/auth/setup', () => {
+    it('cannot bootstrap an empty shared workspace from HTTP', async () => {
+      const fixture = createTestSqliteDatabase();
+      try {
+        const db = fixture.database.open();
+        db.exec(
+          "DELETE FROM workspace_memberships; DELETE FROM users; UPDATE workspaces SET mode='shared'"
+        );
+        process.env.VERITAS_STORAGE = 'sqlite';
+        process.env.VERITAS_SQLITE_PATH = fixture.databasePath;
+        const input = {
+          action: 'create-owner',
+          userId: 'first-user',
+          login: 'owner',
+          password: 'test operator password',
+        };
+        await request(app).post('/api/auth/browser/create-owner').send(input).expect(404);
+        await request(app).post('/api/auth/setup').send(input).expect(403);
+        expect(securityConfig.passwordHash).toBeNull();
+        for (const table of ['users', 'workspace_memberships', 'user_password_credentials'])
+          expect(db.prepare('SELECT 1 FROM ' + table).get()).toBeUndefined();
+      } finally {
+        resetIdentityServiceForTests();
+        fixture.cleanup();
+      }
+    });
     it('requires installation authority during remote setup and withholds desktop context', async () => {
       vi.stubEnv('VERITAS_REMOTE_MODE', 'true');
       vi.stubEnv('VERITAS_ADMIN_KEY', 'synthetic-installation-authority');

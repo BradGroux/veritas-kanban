@@ -31,6 +31,8 @@ export interface SqliteConnectionOptions {
   databasePath?: string;
   migrations?: readonly SqliteMigration[];
   applyMigrations?: boolean;
+  /** Offline operator work only. Never migrate or create the selected database. */
+  offlineOperator?: boolean;
   /** Only open an explicit existing database, with no creation or migration. */
   readOnly?: boolean;
   filesystemClassifier?: (directoryPath: string) => SqliteFilesystemDecision;
@@ -174,8 +176,18 @@ export class SqliteDatabase {
   private readonly databaseLocation: SqliteStorageDiagnostics['databaseLocation'];
   private ownershipLease: SqliteOwnershipLease | null = null;
   private connectionRegistered = false;
+  private readonly offlineOperator: boolean;
 
   constructor(options: SqliteConnectionOptions = {}) {
+    this.offlineOperator = options.offlineOperator === true;
+    if (
+      this.offlineOperator &&
+      (!options.databasePath ||
+        options.databasePath.trim() === ':memory:' ||
+        options.applyMigrations !== false ||
+        options.readOnly)
+    )
+      throw new Error('Offline operator requires an existing database without migration');
     this.readOnly = options.readOnly ?? false;
     if (
       this.readOnly &&
@@ -230,7 +242,7 @@ export class SqliteDatabase {
       });
     } else {
       const databaseDirectory = dirname(this.databasePath);
-      if (this.readOnly) {
+      if (this.readOnly || this.offlineOperator) {
         const source = lstatSync(this.databasePath, { throwIfNoEntry: false });
         if (!source?.isFile() || !source.size)
           throw new Error('Read-only SQLite requires an existing nonempty database file');
@@ -279,6 +291,8 @@ export class SqliteDatabase {
       }
 
       existingJournalPosture = inspectExistingSqliteJournalPosture(this.databasePath);
+      if (this.offlineOperator && (policy || existingJournalPosture !== 'wal'))
+        throw new Error('Offline operator requires standard WAL storage');
       if ((policy || this.readOnly) && existingJournalPosture === 'new') {
         throw new SqliteJournalModeMaintenanceError(existingJournalPosture);
       }
@@ -301,6 +315,13 @@ export class SqliteDatabase {
 
     try {
       this.db = new DatabaseSync(this.databasePath, { readOnly: this.readOnly });
+      if (this.offlineOperator) {
+        this.db.exec(
+          'PRAGMA locking_mode=EXCLUSIVE; PRAGMA busy_timeout=0; BEGIN EXCLUSIVE; COMMIT; PRAGMA synchronous=FULL;'
+        );
+        if (this.db.prepare('PRAGMA locking_mode').all()[0]?.locking_mode !== 'exclusive')
+          throw new Error('Exclusive operator access required');
+      }
       this.applyPragmas(existingJournalPosture);
       this.registerConnection();
     } catch (error) {
@@ -543,7 +564,16 @@ export class SqliteDatabase {
 
   // A private sibling directory keeps live credential data out of portable exports.
   // Publish only a complete, checked copy. A failed copy must stop the upgrade.
-  private snapshotBeforeMigration(db: DatabaseSync, target: number): void {
+  retainOperatorBackup(): string {
+    if (!this.offlineOperator) throw new Error('Offline access required');
+    const db = this.getConnection();
+    assertSqliteSchema(db, SQLITE_BASE_MIGRATIONS);
+    return this.snapshotBeforeMigration(
+      db,
+      Number(db.prepare('PRAGMA user_version').get()?.user_version)
+    );
+  }
+  private snapshotBeforeMigration(db: DatabaseSync, target: number): string {
     const directory = mkdtempSync(this.databasePath + '.before-v' + target + '-');
     const staging = join(directory, 'incomplete');
     db.prepare('VACUUM INTO ?').run(staging);
@@ -568,6 +598,7 @@ export class SqliteDatabase {
       sync(directory);
       sync(dirname(directory));
     }
+    return join(directory, 'snapshot.sqlite');
   }
 
   private applyMigration(db: DatabaseSync, migration: SqliteMigration, checksum: string): void {
