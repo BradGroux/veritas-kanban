@@ -9,7 +9,17 @@ export function usePendingTaskNavigation(
   tasks: readonly Task[] | undefined,
   open: (task: Task, target: TaskDetailNavigationTarget | null) => void
 ) {
-  const { pendingTaskId, pendingTaskTarget, clearPendingTask, returnFromTask } = useView();
+  const { navigateToTask, pendingTaskId, pendingTaskTarget, clearPendingTask, returnFromTask } =
+    useView();
+  useEffect(() => {
+    const url = new URL(location.href);
+    const id = url.searchParams.get('taskChat');
+    if (!id || pendingTaskId || !tasks) return;
+    url.searchParams.delete('taskChat');
+    history.replaceState(history.state, '', url);
+    if (tasks.some((t) => t.id === id && !t.deletedAt)) navigateToTask(id, { chat: true });
+    else toast({ title: 'Task chat unavailable' });
+  }, [tasks, navigateToTask, pendingTaskId]);
   useEffect(() => {
     if (!pendingTaskId) return;
     let active = true;

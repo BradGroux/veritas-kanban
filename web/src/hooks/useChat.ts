@@ -14,8 +14,9 @@ import type {
 /**
  * List all chat sessions
  */
-export function useChatSessions() {
+export function useChatSessions(enabled = true) {
   return useQuery({
+    enabled,
     queryKey: ['chat', 'sessions'],
     queryFn: chatApi.listSessions,
     staleTime: 30_000,
@@ -25,9 +26,14 @@ export function useChatSessions() {
 /**
  * Get a single chat session with messages
  */
-export function useChatSession(sessionId: string | undefined) {
+export function useChatSession(sessionId: string | undefined, scope?: string) {
   return useQuery({
-    queryKey: ['chat', 'sessions', sessionId],
+    queryKey: ['chat', 'sessions', sessionId, scope],
+    gcTime: 0,
+    retry: false,
+    refetchOnMount: 'always',
+    refetchOnReconnect: 'always',
+    refetchInterval: sessionId ? 10000 : false,
     queryFn: () => chatApi.getSession(sessionId!),
     enabled: !!sessionId,
     staleTime: 10_000,

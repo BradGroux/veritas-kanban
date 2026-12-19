@@ -31,6 +31,11 @@ const { mockChatService, mockSendGatewayChat, mockBuildContext } = vi.hoisted(()
   mockBuildContext: vi.fn(),
 }));
 
+vi.mock('../../services/task-service.js', () => ({
+  getTaskService: () => ({
+    getTask: async () => ({ id: 'old', deletedAt: '2026-01-01T01:00:00Z' }),
+  }),
+}));
 vi.mock('../../services/chat-service.js', () => ({
   getChatService: () => mockChatService,
 }));
@@ -166,6 +171,19 @@ describe('Chat Routes', () => {
 
   // ── POST /send ─────────────────────────────────────────────────────────────
 
+  it('blocks archived task reads, history and delivery', async () => {
+    mockChatService.getSession.mockResolvedValue({
+      ...sampleSession,
+      id: 'task_old',
+      taskId: 'old',
+    });
+    for (const path of ['/sessions/task_old', '/sessions/task_old/history'])
+      expect((await request(app).get(path)).status).toBe(403);
+    expect(
+      (await request(app).post('/send').send({ taskId: 'old', message: 'No delivery' })).status
+    ).toBe(403);
+    expect(mockSendGatewayChat).not.toHaveBeenCalled();
+  });
   describe('POST /send', () => {
     beforeEach(() => {
       mockChatService.createSession.mockResolvedValue(sampleSession);
@@ -239,12 +257,14 @@ describe('Chat Routes', () => {
       );
     });
 
-    it('accepts optional taskId and sessionId', async () => {
+    it('rejects an unrelated task and session before saving or dispatching', async () => {
       mockChatService.getSession.mockResolvedValue(sampleSession);
       const res = await request(app)
         .post('/send')
         .send({ message: 'hello', taskId: 'task_1', sessionId: 'sess_1' });
-      expect(res.status).toBe(200);
+      expect(res.status).toBe(403);
+      expect(mockChatService.addMessage).not.toHaveBeenCalled();
+      expect(mockSendGatewayChat).not.toHaveBeenCalled();
     });
 
     it('returns 500 on service error', async () => {

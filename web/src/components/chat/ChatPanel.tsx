@@ -1,4 +1,6 @@
-import { useState, useEffect, useRef, useMemo } from 'react';
+import { useIdentity } from '@/hooks/useIdentity';
+import { useWebSocketStatus } from '@/contexts/WebSocketContext';
+import { useLayoutEffect, useState, useEffect, useRef, useMemo } from 'react';
 import { Group, Stack, Text, TextInput } from '@mantine/core';
 import {
   Send,
@@ -39,32 +41,137 @@ interface ChatPanelProps {
   onModalOpenChange?: (open: boolean) => void;
 }
 
-export function ChatPanel({
+type ThreadMemory = {
+  draft: string;
+  top?: number;
+  last?: string;
+  pending?: boolean;
+  failed?: boolean;
+  listeners: Set<() => void>;
+};
+const threads = new Map<string, ThreadMemory>();
+function memoryFor(scope: string) {
+  const saved = threads.get(scope);
+  if (saved) return saved;
+  const memory: ThreadMemory = { draft: '', listeners: new Set() };
+  threads.set(scope, memory);
+  return memory;
+}
+export function ChatPanel(props: ChatPanelProps) {
+  const identity = useIdentity();
+  const { activeMembership, authContext, activeWorkspaceId } = identity;
+  const scope = JSON.stringify([
+    activeWorkspaceId,
+    authContext?.userId ?? activeMembership?.userId ?? identity.profile?.user.id,
+    authContext?.deviceSessionId,
+    authContext?.role,
+    activeMembership?.role,
+    props.taskId,
+  ]);
+  if (
+    identity.isLoading ||
+    identity.activeWorkspace?.archivedAt ||
+    identity.profile?.user.disabledAt ||
+    identity.error ||
+    !identity.hasPermission('task:read') ||
+    (activeMembership && (activeMembership.disabledAt || activeMembership.status !== 'active')) ||
+    (activeWorkspaceId && authContext?.workspaceId && activeWorkspaceId !== authContext.workspaceId)
+  ) {
+    if (!identity.isLoading) threads.delete(scope);
+    return props.open ? (
+      <Text role="alert">
+        Chat unavailable. <button onClick={() => props.onOpenChange(false)}>Close</button>
+      </Text>
+    ) : null;
+  }
+  return (
+    <ThreadPanel
+      key={scope}
+      scope={scope}
+      writable={identity.hasPermission('comment:write')}
+      {...props}
+    />
+  );
+}
+
+function ThreadPanel({
+  scope,
+  writable,
   open,
   onOpenChange,
   taskId,
   variant = 'drawer',
   className,
   onModalOpenChange,
-}: ChatPanelProps) {
-  const [message, setMessage] = useState('');
+}: ChatPanelProps & { scope: string; writable: boolean }) {
+  const [memory] = useState(() => memoryFor(scope));
+  const [, refresh] = useState(0);
+  useLayoutEffect(() => {
+    const notify = () => refresh((n) => n + 1);
+    memory.listeners.add(notify);
+    return () => {
+      memory.listeners.delete(notify);
+    };
+  }, [memory]);
+  function publish() {
+    memory.listeners.forEach((f) => f());
+  }
+  const message = memory.draft;
+  function setMessage(value: string) {
+    memory.draft = value;
+    memory.failed = false;
+    publish();
+  }
+
   const [mode, setMode] = useState<'ask' | 'build'>('ask');
-  const [currentSessionId, setCurrentSessionId] = useState<string | undefined>();
+  const [currentSessionId, setCurrentSessionId] = useState<string | undefined>(() =>
+    taskId ? 'task_' + taskId : undefined
+  );
   const [clearConfirmOpen, setClearConfirmOpen] = useState(false);
   useEffect(() => {
     onModalOpenChange?.(clearConfirmOpen);
     return () => onModalOpenChange?.(false);
   }, [clearConfirmOpen, onModalOpenChange]);
   const { data: task } = useTask(taskId || '');
-  const { data: sessions = [] } = useChatSessions();
-  const { data: session } = useChatSession(currentSessionId);
+  const { data: sessions = [] } = useChatSessions(!taskId && open);
+  const query = useChatSession(open ? currentSessionId : undefined, scope);
+  const { isConnected } = useWebSocketStatus();
+  const connected = useRef(isConnected);
+  useEffect(() => {
+    if (open && currentSessionId && isConnected && !connected.current) void query.refetch();
+    connected.current = isConnected;
+  }, [isConnected, currentSessionId, open, query]);
+  const empty = taskId && query.error && 'status' in query.error && query.error.status === 404;
+  const unavailable =
+    (query.isError && !empty) ||
+    query.isPaused ||
+    (query.data && taskId && query.data.taskId !== taskId);
+  const session = unavailable || query.isError ? undefined : query.data;
+  const allowed = writable && !memory.pending && !unavailable && !query.isLoading;
+
   const { mutateAsync: sendChatMessage, isPending } = useSendChatMessage();
   const { mutate: deleteChatSession } = useDeleteChatSession();
-  const { streamingMessage } = useChatStream(currentSessionId);
+  const { streamingMessage } = useChatStream(open && !unavailable ? currentSessionId : undefined);
 
   const scrollAreaRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-  const [shouldAutoScroll, setShouldAutoScroll] = useState(true);
+  const [shouldAutoScroll, setShouldAutoScroll] = useState(memory.top === undefined);
+  const [unread, setUnread] = useState(0);
+  const restored = useRef(false);
+  useLayoutEffect(() => {
+    if (!open) {
+      restored.current = false;
+      return;
+    }
+    if (!session?.messages.length || !scrollAreaRef.current) return;
+    if (!restored.current) {
+      restored.current = true;
+      if (memory.top !== undefined) scrollAreaRef.current.scrollTop = memory.top;
+      const last = session.messages.findIndex((m) => m.id === memory.last);
+      setUnread(memory.last ? session.messages.length - last - 1 : 0);
+    }
+    if (shouldAutoScroll) memory.last = session.messages.at(-1)?.id;
+  }, [memory, session, open, shouldAutoScroll]);
 
   // Auto-scroll to bottom when new messages arrive
   useEffect(() => {
@@ -77,6 +184,7 @@ export function ChatPanel({
   const handleScroll = (e: React.UIEvent<HTMLDivElement>) => {
     const target = e.target as HTMLDivElement;
     const isAtBottom = Math.abs(target.scrollHeight - target.scrollTop - target.clientHeight) < 50;
+    memory.top = isAtBottom ? undefined : target.scrollTop;
     setShouldAutoScroll(isAtBottom);
   };
 
@@ -90,7 +198,10 @@ export function ChatPanel({
 
   // Handle sending a message
   const handleSend = () => {
-    if (!message.trim() || isPending) return;
+    if (!message.trim() || isPending || !allowed || memory.pending || !open) return;
+    memory.pending = true;
+    memory.failed = false;
+    publish();
 
     // Promise completion survives Activity hiding/unsubscribing this channel.
     void sendChatMessage({
@@ -98,16 +209,23 @@ export function ChatPanel({
       taskId,
       message: message.trim(),
       mode,
-    }).then(
-      (response) => {
-        setCurrentSessionId(response.sessionId);
-        setMessage((current) => (current === message ? '' : current));
-        setShouldAutoScroll(true);
-        // Re-focus the input so user can keep typing
-        requestAnimationFrame(() => inputRef.current?.focus());
-      },
-      () => undefined // Retain the draft when sending fails.
-    );
+    })
+      .then(
+        (response) => {
+          setCurrentSessionId(response.sessionId);
+          if (memory.draft === message) setMessage('');
+          setShouldAutoScroll(true);
+          // Re-focus the input so user can keep typing
+          requestAnimationFrame(() => inputRef.current?.focus());
+        },
+        () => {
+          memory.failed = true;
+        }
+      )
+      .finally(() => {
+        memory.pending = false;
+        publish();
+      });
   };
 
   const handleKeyPress = (e: React.KeyboardEvent) => {
@@ -149,12 +267,28 @@ export function ChatPanel({
   const title = taskId ? 'Task Chat' : 'Board Chat';
   const headerActions = (
     <>
+      {taskId && !unavailable && (
+        <UiIconAction
+          aria-label="Copy task chat link"
+          onClick={() => {
+            const url = new URL('/', location.href);
+            url.searchParams.set('taskChat', taskId);
+            void navigator.clipboard.writeText(url.href);
+          }}
+        >
+          <span aria-hidden="true">↗</span>
+        </UiIconAction>
+      )}
       {currentSessionId && session?.messages && session.messages.length > 0 && (
         <>
           <UiIconAction aria-label="Export chat" onClick={exportChat}>
             <Download className="h-4 w-4" />
           </UiIconAction>
-          <UiIconAction aria-label="Clear chat" onClick={() => setClearConfirmOpen(true)}>
+          <UiIconAction
+            disabled={!writable}
+            aria-label="Clear chat"
+            onClick={() => setClearConfirmOpen(true)}
+          >
             <Trash2 className="h-4 w-4" />
           </UiIconAction>
         </>
@@ -164,11 +298,21 @@ export function ChatPanel({
 
   const chatContent = (
     <>
+      {unavailable ? (
+        <Text role="alert">
+          Conversation unavailable. <button onClick={() => void query.refetch()}>Retry</button>
+        </Text>
+      ) : null}
+      {unread > 0 && !unavailable && (
+        <Text role="status">
+          {unread} new {unread === 1 ? 'message' : 'messages'} since your last visit
+        </Text>
+      )}
       <ChatTranscript onScroll={handleScroll} ref={scrollAreaRef}>
         {session?.messages.map((msg) => (
           <ChatMessageBubble key={msg.id} message={msg} />
         ))}
-        {streamingMessage && (
+        {!unavailable && streamingMessage && (
           <ChatMessageBubble
             message={{
               id: 'streaming',
@@ -179,29 +323,41 @@ export function ChatPanel({
             isStreaming
           />
         )}
-        {(!session || session.messages.length === 0) && !streamingMessage && (
-          <ChatEmptyState icon={<Bot />}>
-            {taskId ? 'Start a conversation about this task' : 'Start a new chat session'}
-          </ChatEmptyState>
-        )}
+        {!unavailable &&
+          !query.isLoading &&
+          (!session || session.messages.length === 0) &&
+          !streamingMessage && (
+            <ChatEmptyState icon={<Bot />}>
+              {taskId ? 'Start a conversation about this task' : 'Start a new chat session'}
+            </ChatEmptyState>
+          )}
       </ChatTranscript>
 
+      {memory.failed && (
+        <Text role="alert">
+          Message not sent. Your draft is saved.{' '}
+          <button disabled={!allowed} onClick={handleSend}>
+            Retry send
+          </button>
+        </Text>
+      )}
       <ChatComposer>
         <div className="flex items-center gap-2">
           <TextInput
             ref={inputRef}
-            value={message}
+            readOnly={query.isLoading}
+            value={unavailable || query.isLoading ? '' : message}
             onChange={(e) => setMessage(e.target.value)}
             onKeyDown={handleKeyPress}
             placeholder="Type a message..."
             aria-label={`Message ${title}`}
-            disabled={isPending}
+            disabled={isPending || !writable || !!unavailable || memory.pending}
             className="min-w-0 flex-1"
             autoFocus
           />
           <UiIconAction
             onClick={handleSend}
-            disabled={!message.trim() || isPending}
+            disabled={!message.trim() || isPending || !allowed}
             aria-label="Send chat message"
           >
             {isPending ? (
@@ -239,7 +395,7 @@ export function ChatPanel({
   const surface = (
     <ChatSurface
       title={title}
-      metadata={taskId ? (task?.title ?? taskId) : undefined}
+      metadata={taskId && !unavailable ? (task?.title ?? taskId) : undefined}
       icon={<Bot className="h-4 w-4" aria-hidden="true" />}
       actions={headerActions}
       onClose={() => onOpenChange(false)}

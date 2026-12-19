@@ -18,7 +18,7 @@ import { ConfigService } from '../services/config-service.js';
 import { getVeritasContextService } from '../services/veritas-context-service.js';
 import type { ChatSendInput } from '@veritas-kanban/shared';
 import { asyncHandler } from '../middleware/async-handler.js';
-import { NotFoundError } from '../middleware/error-handler.js';
+import { ForbiddenError, NotFoundError } from '../middleware/error-handler.js';
 import { createLogger } from '../lib/logger.js';
 
 const log = createLogger('chat');
@@ -29,6 +29,22 @@ loadGatewayToken().catch(() => {});
 const router: RouterType = Router();
 const chatService = getChatService();
 const configService = new ConfigService();
+
+async function requireThread(taskId: string) {
+  const { getTaskService } = await import('../services/task-service.js');
+  const task = await getTaskService().getTask(taskId);
+  if (task && !task.deletedAt) {
+    if (!task.project) return;
+    const { projectService } = await import('./projects.js');
+    if (!(await projectService.list(true)).some((p) => p.id === task.project && p.isHidden)) return;
+  }
+  throw new ForbiddenError('Task chat unavailable');
+}
+async function checkThread(sessionId: string, taskId?: string) {
+  if (!taskId && !sessionId.startsWith('task_')) return;
+  if (!taskId || sessionId !== 'task_' + taskId) throw new ForbiddenError('Task chat unavailable');
+  await requireThread(taskId);
+}
 
 // Validation schemas
 const chatSendSchema = z.object({
@@ -98,9 +114,12 @@ router.post(
     const validatedInput = chatSendSchema.parse(req.body);
     const input = validatedInput as ChatSendInput;
 
-    let session;
+    let session: import('@veritas-kanban/shared').ChatSession | null;
     let sessionId: string;
 
+    if (input.taskId && input.sessionId && input.sessionId !== 'task_' + input.taskId)
+      throw new ForbiddenError('Task chat unavailable');
+    if (input.taskId) await requireThread(input.taskId);
     // Get or create session
     if (input.sessionId) {
       session = await chatService.getSession(input.sessionId);
@@ -140,6 +159,9 @@ router.post(
       sessionId = session.id;
     }
 
+    await checkThread(sessionId, session.taskId);
+    if (input.taskId && session.taskId !== input.taskId)
+      throw new ForbiddenError('Task chat unavailable');
     // Add user message
     const userMessage = await chatService.addMessage(sessionId, {
       role: 'user',
@@ -158,6 +180,18 @@ router.post(
     // Trigger async AI response via Clawdbot Gateway
     const gatewaySessionKey = `kanban-chat-${sessionId}`;
 
+    const boundTask = session.taskId;
+    async function stillCurrent() {
+      if (!boundTask) return true;
+      try {
+        await requireThread(boundTask);
+        const latest = await chatService.getSession(sessionId);
+        return latest?.taskId === boundTask && latest.messages.some((m) => m.id === userMessage.id);
+      } catch {
+        return false;
+      }
+    }
+
     const agent = input.agent || session.agent || 'veritas';
     const shouldInjectContext =
       input.includeContext !== false && agent.toLowerCase().includes('veritas');
@@ -173,8 +207,11 @@ router.post(
       }
     }
 
+    if (!(await stillCurrent())) return;
     sendGatewayChat(gatewayMessage, gatewaySessionKey, {
       onDelta: (text) => {
+        // Task replies are fetched after an authorized read. Avoid streaming partial content past archival.
+        if (boundTask) return;
         // Broadcast streaming chunk to kanban WebSocket clients
         broadcastChatMessage(sessionId, {
           type: 'chat:delta',
@@ -184,6 +221,7 @@ router.post(
       },
       onFinal: async (response) => {
         try {
+          if (!(await stillCurrent())) return;
           // Save the assistant response to the session
           const assistantMessage = await chatService.addMessage(sessionId, {
             role: 'assistant',
@@ -206,6 +244,7 @@ router.post(
       onError: async (error) => {
         log.error({ error, sessionId }, 'Gateway chat error');
 
+        if (!(await stillCurrent())) return;
         // Save error as system message
         try {
           await chatService.addMessage(sessionId, {
@@ -248,8 +287,10 @@ router.get(
   '/sessions/:id',
   asyncHandler(async (req, res) => {
     const sessionId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+    res.set('Cache-Control', 'private, no-store');
     const session = await chatService.getSession(sessionId);
-
+    if (!session && sessionId.startsWith('task_')) await requireThread(sessionId.slice(5));
+    if (session) await checkThread(sessionId, session.taskId);
     if (!session) {
       throw new NotFoundError(`Session ${sessionId} not found`);
     }
@@ -266,8 +307,10 @@ router.get(
   '/sessions/:id/history',
   asyncHandler(async (req, res) => {
     const sessionId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+    res.set('Cache-Control', 'private, no-store');
     const session = await chatService.getSession(sessionId);
-
+    if (!session && sessionId.startsWith('task_')) await requireThread(sessionId.slice(5));
+    if (session) await checkThread(sessionId, session.taskId);
     if (!session) {
       throw new NotFoundError(`Session ${sessionId} not found`);
     }
@@ -284,6 +327,7 @@ router.delete(
   '/sessions/:id',
   asyncHandler(async (req, res) => {
     const sessionId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+    if (sessionId.startsWith('task_')) await requireThread(sessionId.slice(5));
     await chatService.deleteSession(sessionId);
 
     log.info({ sessionId }, 'Chat session deleted');

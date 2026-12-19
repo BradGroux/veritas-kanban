@@ -15,7 +15,7 @@ export async function listSessions(): Promise<ChatSession[]> {
  * Get a single chat session with messages
  */
 export async function getSession(sessionId: string): Promise<ChatSession> {
-  return apiFetch<ChatSession>(`${API_BASE}/chat/sessions/${sessionId}`);
+  return apiFetch<ChatSession>(`${API_BASE}/chat/sessions/${encodeURIComponent(sessionId)}`);
 }
 
 /**
@@ -43,7 +43,7 @@ export async function sendMessage(input: ChatSendInput): Promise<ChatSendRespons
  * Delete a chat session
  */
 export async function deleteSession(sessionId: string): Promise<void> {
-  return apiFetch<void>(`${API_BASE}/chat/sessions/${sessionId}`, {
+  return apiFetch<void>(`${API_BASE}/chat/sessions/${encodeURIComponent(sessionId)}`, {
     method: 'DELETE',
   });
 }

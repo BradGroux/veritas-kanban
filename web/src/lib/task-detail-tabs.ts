@@ -27,6 +27,7 @@ export interface TaskWorkspaceNavigationTarget {
 }
 
 export interface TaskDetailNavigationTarget {
+  chat?: boolean;
   tab?: TaskDetailTabId;
   workspace?: TaskWorkspaceNavigationTarget;
   timelineAttemptId?: string | null;
