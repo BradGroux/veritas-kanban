@@ -293,6 +293,7 @@ function InteractiveBoard({
   const { hasPermission } = useIdentity();
   const { isOnline } = useNetworkStatus();
   const { isDesktopClient, rightRailOpen } = useDesktopShell();
+  const showOperations = hasPermission('agent:read') && hasPermission('telemetry:read');
   const canWriteTasks = hasPermission('task:write');
   const isMobileLayout = useMediaQuery('(max-width: 767px)', false);
   const projectContext = useProjectContext();
@@ -932,13 +933,13 @@ function InteractiveBoard({
         <div
           className={cn(
             'grid grid-cols-1 items-start gap-4',
-            !isDesktopClient && 'xl:grid-cols-5',
-            isDesktopClient && rightRailOpen && 'desktop-board-with-right-rail'
+            showOperations && !isDesktopClient && 'xl:grid-cols-5',
+            showOperations && isDesktopClient && rightRailOpen && 'desktop-board-with-right-rail'
           )}
         >
           <section
             id="mobile-board-columns"
-            className={cn('min-w-0', !isDesktopClient && 'xl:col-span-4')}
+            className={cn('min-w-0', showOperations && !isDesktopClient && 'xl:col-span-4')}
             aria-label={`Kanban board, ${filteredTasks.length} tasks`}
           >
             {layout === 'list' ? (
@@ -1047,9 +1048,9 @@ function InteractiveBoard({
             id="board-right-sidebar"
             className="min-w-0"
             aria-label="Board right sidebar"
-            hidden={isDesktopClient && !rightRailOpen}
+            hidden={!showOperations || (isDesktopClient && !rightRailOpen)}
           >
-            {(!isDesktopClient || rightRailOpen) && (
+            {showOperations && (!isDesktopClient || rightRailOpen) && (
               <Suspense
                 fallback={
                   <div className="min-h-24 rounded-md border border-dashed border-border/70" />
@@ -1065,7 +1066,7 @@ function InteractiveBoard({
           </aside>
         </div>
 
-        {boardSettings.showDashboard && (
+        {showOperations && boardSettings.showDashboard && (
           <section aria-label="Board dashboard">
             <LazyOnVisible
               className="mt-6 border-t pt-4"

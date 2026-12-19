@@ -1,3 +1,4 @@
+import { useIdentity } from './useIdentity';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import type {
@@ -10,7 +11,9 @@ import type {
 export type { TaskTemplate, CreateTemplateInput, DistillTemplateFromRunInput, UpdateTemplateInput };
 
 export function useTemplates() {
+  const { hasPermission } = useIdentity();
   return useQuery({
+    enabled: hasPermission('settings:read'),
     queryKey: ['templates'],
     queryFn: api.templates.list,
   });

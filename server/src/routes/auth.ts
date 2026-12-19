@@ -302,6 +302,9 @@ router.get(
 
     const operator = canInitializeOwner(req);
     res.json({
+      ...(!authenticated && !isDirectLocalOwnerRequest(req)
+        ? { browserPassword: false, remoteBrowserDisabled: true }
+        : {}),
       ...(team ? { team } : {}),
       needsSetup: needsSetup && operator,
       authenticated,

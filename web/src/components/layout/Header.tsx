@@ -120,7 +120,7 @@ export function Header({
   const { view, setView, navigateToTask } = useView();
 
   const { theme, setTheme } = useTheme();
-  const { hasPermission } = useIdentity();
+  const { hasPermission, workspaceLocked } = useIdentity();
   const canCreateTask = hasPermission('task:write');
   const canOpenSettings =
     hasPermission('settings:read') ||
@@ -470,7 +470,7 @@ export function Header({
                 <VeritasBrand decorative wordmarkClassName="hidden lg:grid" />
               )}
             </Box>
-            {!isCompactHeader && (
+            {!isCompactHeader && !workspaceLocked && (
               <>
                 <Divider orientation="vertical" className="h-5 border-border" aria-hidden="true" />
                 <WorkspaceSwitcher openTeam={openIdentitySettings} />

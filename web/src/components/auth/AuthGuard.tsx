@@ -1,5 +1,6 @@
 import { Fragment, lazy, Suspense, useState, type ReactNode } from 'react';
 import { useAuth } from '@/hooks/useAuth';
+import { sessionIdentity } from '@/lib/session-events';
 import { AlertTriangle, Loader2, RefreshCw, RotateCcw, Scale } from 'lucide-react';
 import { Button } from '@mantine/core';
 
@@ -13,6 +14,10 @@ const LoginScreen = lazy(() =>
   import('./LoginScreen').then((mod) => ({
     default: mod.LoginScreen,
   }))
+);
+
+const BrowserLoginScreen = lazy(() =>
+  import('./BrowserLoginScreen').then((mod) => ({ default: mod.BrowserLoginScreen }))
 );
 
 interface AuthGuardProps {
@@ -107,6 +112,14 @@ export function AuthGuard({ children }: AuthGuardProps) {
     );
   }
 
+  if (status.remoteBrowserDisabled || (status.browserPassword && !status.authenticated)) {
+    return (
+      <Suspense fallback={<AuthSurfaceFallback />}>
+        <BrowserLoginScreen />
+      </Suspense>
+    );
+  }
+
   // Auth not enabled (no password set up yet, and auth not required)
   // This allows the app to work without auth until setup is completed
   if (status && !status.authEnabled && !status.needsSetup) {
@@ -132,5 +145,5 @@ export function AuthGuard({ children }: AuthGuardProps) {
   }
 
   // Authenticated - render the app
-  return <Fragment key={JSON.stringify(status?.team ?? null)}>{children}</Fragment>;
+  return <Fragment key={sessionIdentity(status)}>{children}</Fragment>;
 }

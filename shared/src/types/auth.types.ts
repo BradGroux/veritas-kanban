@@ -19,6 +19,13 @@ export interface AuthStatus {
   authenticated: boolean;
   sessionExpiry: string | null;
   authEnabled: boolean;
+  browserPassword?: boolean;
+  remoteBrowserDisabled?: boolean;
+  userId?: string;
+  workspaceId?: string;
+  csrfToken?: string;
+  idleSeconds?: number;
+  absoluteSeconds?: number;
   openaiSignInEnabled?: boolean;
   setupContext?: DesktopSetupContext;
 }

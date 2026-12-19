@@ -9,6 +9,7 @@ export function WorkspaceSwitcher({ openTeam }: { openTeam?: () => void } = {}) 
     activeMembership,
     activeWorkspaceId,
     workspaces,
+    workspaceLocked,
     switchWorkspace,
     profile,
   } = useIdentity();
@@ -25,6 +26,8 @@ export function WorkspaceSwitcher({ openTeam }: { openTeam?: () => void } = {}) 
       pending.current = null;
     };
   }, [activeWorkspaceId, profile?.user.id]);
+
+  if (workspaceLocked) return null;
 
   if (workspaces.length === 0) {
     return (

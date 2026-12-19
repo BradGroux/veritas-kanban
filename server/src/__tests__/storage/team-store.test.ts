@@ -126,3 +126,63 @@ it('refuses an untrusted parent, unconfirmed operation or malformed origin witho
   await expect(provisionTeam(spec)).rejects.toThrow(/private/);
   expect(readdirSync(spec.parent)).toEqual([]);
 });
+
+it('preflights only the selected team and drains pending audit deliveries before serving', async () => {
+  const { verifyTeamRuntime } = await import('../../storage/sqlite/team-runtime.js');
+  const { SqliteStorageProvider } = await import('../../storage/sqlite/sqlite-storage.js');
+  const { envSchema } = await import('../../config/env.js');
+  const review = await provisionTeam(spec);
+  if (!review.confirmation) throw new Error('Expected team preview');
+  const team = await provisionTeam(spec, { confirmation: review.confirmation, password });
+  const raw = {
+    DATA_DIR: team.root,
+    HOST: '127.0.0.1',
+    TRUST_PROXY: 'loopback',
+    VERITAS_PUBLIC_ORIGIN: spec.server,
+    VERITAS_ADMIN_KEY: 'a'.repeat(48),
+    VERITAS_JWT_SECRET: 'b'.repeat(48),
+    VERITAS_BROWSER_WORKSPACE_ID: 'local',
+    VERITAS_STORAGE: 'sqlite',
+    VERITAS_SQLITE_TOPOLOGY: 'single-host',
+    VERITAS_SQLITE_HOST_ID: 'test-host-id',
+    NODE_ENV: 'production',
+    VERITAS_REMOTE_MODE: 'true',
+    VERITAS_BROWSER_PASSWORD_ENABLED: 'true',
+  };
+  const env = envSchema.parse(raw);
+  for (const change of [
+    { VERITAS_STORAGE: 'file' },
+    { VERITAS_SQLITE_PATH: '/other' },
+    { VERITAS_AUTH_ENABLED: 'false' },
+    { VERITAS_AUTH_LOCALHOST_BYPASS: 'true' },
+    { VERITAS_JWT_SECRET: raw.VERITAS_ADMIN_KEY },
+    { VERITAS_BROWSER_ABSOLUTE_SECONDS: '12' },
+  ])
+    expect(envSchema.safeParse({ ...raw, ...change }).success).toBe(false);
+  await expect(
+    verifyTeamRuntime({ ...env, VERITAS_PUBLIC_ORIGIN: 'https://other.example.org' })
+  ).rejects.toThrow(/origin/);
+  const databasePath = join(team.root, '.veritas-kanban', 'veritas.db');
+  const db = new SqliteDatabase({ databasePath });
+  try {
+    db.open()
+      .prepare(
+        'INSERT INTO pending_revocation_audits(actor_id,subject_id,created_at) VALUES(?,?,?)'
+      )
+      .run(spec.owner, spec.owner, new Date().toISOString());
+  } finally {
+    db.close();
+  }
+  await expect(provisionTeam(spec)).rejects.toThrow(/audit/);
+  await verifyTeamRuntime(env);
+  const store = new SqliteStorageProvider({ database: { databasePath } });
+  try {
+    await store.initialize();
+    expect(
+      store.getDatabase().getConnection().prepare('SELECT 1 FROM pending_revocation_audits').get()
+    ).toBeUndefined();
+  } finally {
+    await store.shutdown();
+  }
+  await expect(provisionTeam(spec)).resolves.toMatchObject({ state: 'existing' });
+});

@@ -302,7 +302,10 @@ function AppContent() {
 function AuthorizedWorkspace() {
   const { status } = useAuth();
   return (
-    <IdentityProvider team={status?.team}>
+    <IdentityProvider
+      team={status?.team}
+      browserWorkspaceId={status?.browserPassword ? status.workspaceId : undefined}
+    >
       <PersonalProvider>
         <AppContent />
         <Toaster />

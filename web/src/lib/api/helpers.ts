@@ -36,6 +36,17 @@ function isEnvelope(data: unknown): data is ApiEnvelope {
   );
 }
 
+export const BROWSER_LOGIN_PATH = '/api/auth/browser/login';
+let browserSession = { enabled: false, csrfToken: undefined as string | undefined };
+
+export function setBrowserSessionTransport(enabled: boolean, csrfToken?: string) {
+  browserSession = { enabled, csrfToken };
+}
+
+export function clearBrowserCsrf() {
+  setBrowserSessionTransport(browserSession.enabled);
+}
+
 export async function handleResponse<T>(response: Response, url = response.url): Promise<T> {
   if (response.status === 204) {
     return undefined as T;
@@ -43,16 +54,25 @@ export async function handleResponse<T>(response: Response, url = response.url):
 
   const body: unknown = await response.json().catch(() => null);
 
-  // Login failures and status checks must never trigger another status request.
-  if (!/\/api\/auth(?:[/?]|$)/.test(url) && (response.status === 401 || response.status === 403)) {
+  if (response.status === 401 || response.status === 403 || response.status === 503) {
     const code =
       isEnvelope(body) && !body.success
         ? body.error?.code
         : (body as { code?: string } | null)?.code;
+    const path = new URL(url || '/', 'http://localhost').pathname;
+    // Login failures and status checks must never trigger another status request.
+    const browserControl =
+      /\/api\/(?:v1\/)?auth\/(?:context|browser\/(?:logout|password|sessions(?:\/[^/]+)?))\/?$/.test(
+        path
+      );
+    const otherAuthRoute = /\/api\/(?:v1\/)?auth(?:\/|$)/.test(path);
     if (
-      response.status === 401 ||
-      code === 'AUTH_REQUIRED' ||
-      code === 'PASSWORD_SESSION_LOCAL_ONLY'
+      (!otherAuthRoute || browserControl) &&
+      (response.status === 401 ||
+        code === 'AUTH_REQUIRED' ||
+        code === 'PASSWORD_SESSION_LOCAL_ONLY' ||
+        code === 'INVALID_CSRF' ||
+        code === 'BROWSER_UNAVAILABLE')
     )
       invalidateSession();
   }
@@ -111,16 +131,57 @@ function resolveApiUrl(url: string): string {
   return base && url.startsWith('/') ? base + url : url;
 }
 
+function isSameOriginHttps(url: string): boolean {
+  if (typeof window === 'undefined') return false;
+  const target = new URL(url, window.location.href);
+  return target.protocol === 'https:' && target.origin === window.location.origin;
+}
+
+export function supportsBrowserSessionTransport(): boolean {
+  return isSameOriginHttps(resolveApiUrl('/api/auth/status'));
+}
+
+function fetchApi(url: string, init?: RequestInit): Promise<Response> {
+  const fullUrl = resolveApiUrl(url);
+  const login = url === BROWSER_LOGIN_PATH;
+  if (!browserSession.enabled && !login) {
+    return fetch(fullUrl, { credentials: 'include', ...init });
+  }
+  if (!isSameOriginHttps(fullUrl)) {
+    throw new Error('Browser sessions require the same HTTPS origin as the workspace.');
+  }
+
+  const method = (init?.method ?? 'GET').toUpperCase();
+  const request: RequestInit = {
+    ...init,
+    credentials: 'same-origin',
+    mode: 'same-origin',
+    redirect: 'error',
+  };
+  if (method !== 'GET' && method !== 'HEAD') {
+    const headers = new Headers(init?.headers);
+    if (login) {
+      headers.set('X-Veritas-Browser', '1');
+    } else {
+      if (!browserSession.csrfToken)
+        throw new Error('Your browser session must be verified first.');
+      headers.set('X-Veritas-CSRF', browserSession.csrfToken);
+      if (request.body == null && method !== 'DELETE') {
+        headers.set('Content-Type', 'application/json');
+        request.body = '{}';
+      }
+    }
+    request.headers = headers;
+  }
+  return fetch(fullUrl, request);
+}
+
 /**
  * Convenience wrapper: fetch + handleResponse in one call.
  * Use this in hooks instead of raw `fetch` + `response.json()`.
  */
 export async function apiFetch<T>(url: string, init?: RequestInit): Promise<T> {
-  const fullUrl = resolveApiUrl(url);
-  const response = await fetch(fullUrl, {
-    credentials: 'include',
-    ...init,
-  });
+  const response = await fetchApi(url, init);
   return handleResponse<T>(response, url);
 }
 
@@ -129,10 +190,7 @@ export async function apiFetch<T>(url: string, init?: RequestInit): Promise<T> {
  * JSON endpoints should continue to use apiFetch().
  */
 export async function apiResponse(url: string, init?: RequestInit): Promise<Response> {
-  const response = await fetch(resolveApiUrl(url), {
-    credentials: 'include',
-    ...init,
-  });
+  const response = await fetchApi(url, init);
   if (!response.ok) {
     await handleResponse<never>(response, url);
   }

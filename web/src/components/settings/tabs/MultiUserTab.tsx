@@ -207,6 +207,7 @@ export function MultiUserTab() {
     profile,
     switchWorkspace,
     workspaces,
+    workspaceLocked,
   } = useIdentity();
   const { toast } = useToast();
   const [confirmation, setConfirmation] = useState<{
@@ -604,7 +605,7 @@ export function MultiUserTab() {
               {activeWorkspace.description ?? 'Workspace access is active.'}
             </div>
           </div>
-          {workspaceSelectData.length > 1 && (
+          {!workspaceLocked && workspaceSelectData.length > 1 && (
             <Select
               data={workspaceSelectData}
               value={activeWorkspace.id}

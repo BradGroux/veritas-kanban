@@ -15,6 +15,10 @@ const cookieOptions = { secure: true, httpOnly: true, path: '/', sameSite: 'lax'
 const loginBody = z
   .object({ login: z.string().min(1).max(256), password: z.string().min(1).max(128) })
   .strict();
+const passwordBody = z
+  .object({ currentPassword: z.string().min(1).max(128), newPassword: z.string().min(1).max(128) })
+  .strict();
+const sessionId = z.uuid();
 type Session = NonNullable<ReturnType<BrowserSessions['resolve']>>;
 type Options = {
   origin: string;
@@ -88,22 +92,26 @@ function csrf(key: string, session: Session, nonce: string) {
     .update(JSON.stringify(['veritas.browser.csrf.v1', session.id, nonce]))
     .digest();
 }
-// A fixed window caps both attempts per client and distributed guesses for one
-// login. Only short-lived counters are retained. Never log the submitted name.
-class LoginLimits {
+function loginAttemptKey(login: string) {
+  try {
+    return normalizeLogin(login);
+  } catch {
+    return 'invalid';
+  }
+}
+// Limit attempts by trusted client address and by the target account.
+class AttemptLimits {
   private attempts = new Map<string, { until: number; count: number }>();
-  allow(ip: string, login: string) {
+  constructor(
+    private readonly perIp: number,
+    private readonly perAccount: number
+  ) {}
+  allow(ip: string, account: string) {
     const now = Date.now();
     for (const [key, entry] of this.attempts) if (entry.until <= now) this.attempts.delete(key);
-    let name: string;
-    try {
-      name = normalizeLogin(login);
-    } catch {
-      name = 'invalid';
-    }
     for (const [key, max] of [
-      ['ip:' + ipKeyGenerator(ip), 10],
-      ['login:' + name, 20],
+      ['ip:' + ipKeyGenerator(ip), this.perIp],
+      ['account:' + account, this.perAccount],
     ] as const) {
       const entry = this.attempts.get(key) ?? { until: now + 60000, count: 0 };
       if (this.attempts.size >= 8192 && !this.attempts.has(key)) return false;
@@ -119,10 +127,10 @@ export function disabledBrowserCookie(req: Request, res: Response, next: () => v
   res.set('Cache-Control', 'no-store').status(401).json({ code: 'BROWSER_DISABLED' });
 }
 
-// Staged integration. Production startup rejects enabled configuration until
-// the browser and WebSocket acceptance matrix has passed.
+// Only instantiated after the dedicated team store passes offline preflight.
 export class BrowserAccess {
-  private readonly limits = new LoginLimits();
+  private readonly loginLimits = new AttemptLimits(10, 20);
+  private readonly passwordLimits = new AttemptLimits(10, 5);
   private readonly host: string;
   private stopped = false;
   private readonly trusted: (ip: string, index: number) => boolean;
@@ -249,8 +257,14 @@ export class BrowserAccess {
       (req.headers.origin !== this.options.origin ||
         (!req.is('application/json') &&
           !(
+            req.method === 'POST' &&
+            /^\/tasks\/[^/]+\/attachments$/.test(path) &&
+            req.is('multipart/form-data')
+          ) &&
+          !(
             req.method === 'DELETE' &&
-            !req.headers['content-length'] &&
+            (req.headers['content-length'] === undefined ||
+              req.headers['content-length'] === '0') &&
             !req.headers['transfer-encoding']
           )))
     )
@@ -262,7 +276,7 @@ export class BrowserAccess {
         if (req.headers['x-veritas-browser'] !== '1') return deny();
         const body = loginBody.safeParse(req.body);
         if (!body.success) return deny(400, 'INVALID_LOGIN');
-        if (!this.limits.allow(req.ip, body.data.login)) {
+        if (!this.loginLimits.allow(req.ip, loginAttemptKey(body.data.login))) {
           res.set('Retry-After', '60');
           return deny(429, 'LOGIN_LIMIT');
         }
@@ -286,10 +300,18 @@ export class BrowserAccess {
           authEnabled: true,
           browserPassword: true,
           authenticated: !!session,
+          sessionExpiry: null,
           ...(session
             ? {
                 userId: session.userId,
                 workspaceId: session.workspaceId,
+                team: {
+                  userId: session.userId,
+                  workspaceId: session.workspaceId,
+                  role: session.role,
+                  createdAt: session.workspaceCreatedAt,
+                },
+                ...sessions.lifetimes,
                 sessionExpiry: new Date(session.idleExpiresAt).toISOString(),
                 csrfToken: nonce + '.' + csrf(keys[0], session, nonce).toString('base64url'),
               }
@@ -299,6 +321,53 @@ export class BrowserAccess {
       }
       if (!session || !token) return deny(401, 'BROWSER_LOGIN_REQUIRED');
       if (write && !this.validCsrf(req, session)) return deny(403, 'INVALID_CSRF');
+      if (path === '/auth/browser/password' && req.method === 'POST') {
+        const body = passwordBody.safeParse(req.body);
+        if (!body.success) return deny(400, 'INVALID_PASSWORD_CHANGE');
+        if (!this.passwordLimits.allow(req.ip, session.userId)) {
+          res.set('Retry-After', '60');
+          return deny(429, 'PASSWORD_CHANGE_LIMIT');
+        }
+        const outcome = await sessions.changePassword(
+          token,
+          body.data.currentPassword,
+          body.data.newPassword
+        );
+        if (outcome === 'invalid-new-password') return deny(400, 'INVALID_NEW_PASSWORD');
+        if (outcome === 'invalid-current-password') return deny(403, 'INVALID_CURRENT_PASSWORD');
+        if (outcome === 'session-invalid') {
+          res.clearCookie(browserCookie, cookieOptions);
+          return deny(401, 'BROWSER_LOGIN_REQUIRED');
+        }
+        disconnectSessions(
+          (auth) =>
+            !!auth.browserSessionId &&
+            auth.userId === session.userId &&
+            auth.workspaceId === session.workspaceId
+        );
+        res.clearCookie(browserCookie, cookieOptions);
+        res.status(204).end();
+        return;
+      }
+      if (path === '/auth/browser/sessions' && req.method === 'GET') {
+        res.json({ sessions: sessions.listOwnSessions(session) });
+        return;
+      }
+      const target = /^\/auth\/browser\/sessions\/([^/]+)$/.exec(path);
+      if (target && req.method === 'DELETE') {
+        const id = sessionId.safeParse(target[1]);
+        if (!id.success) return deny(404, 'BROWSER_SESSION_NOT_FOUND');
+        const outcome = sessions.revokeOwnSession(session, id.data);
+        if (!outcome) return deny(404, 'BROWSER_SESSION_NOT_FOUND');
+        disconnectSessions((auth) => auth.browserSessionId === id.data);
+        if (id.data === session.id) res.clearCookie(browserCookie, cookieOptions);
+        if (outcome === 'audit-pending') {
+          this.fail(outcome);
+          return deny(503, 'BROWSER_UNAVAILABLE');
+        }
+        res.status(204).end();
+        return;
+      }
       if (path === '/auth/browser/logout' && req.method === 'POST') {
         const outcome = sessions.revoke(session.userId, session.userId, session.id);
         disconnectSessions((a) => a.browserSessionId === session.id);

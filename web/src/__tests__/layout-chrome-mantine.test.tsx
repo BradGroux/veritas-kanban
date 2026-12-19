@@ -492,7 +492,7 @@ describe('layout chrome Mantine migration', () => {
     window.localStorage.setItem('veritas.desktop.leftRailOpen', 'false');
     const openSearch = vi.fn();
     const openSettings = vi.fn();
-    window.addEventListener('veritas:open-search', openSearch);
+    window.addEventListener('veritas:quick-find', openSearch);
     window.addEventListener('veritas:open-settings', openSettings);
 
     try {
@@ -520,7 +520,7 @@ describe('layout chrome Mantine migration', () => {
       expect(openSearch).toHaveBeenCalledOnce();
       expect(openSettings).toHaveBeenCalledOnce();
     } finally {
-      window.removeEventListener('veritas:open-search', openSearch);
+      window.removeEventListener('veritas:quick-find', openSearch);
       window.removeEventListener('veritas:open-settings', openSettings);
     }
   });
