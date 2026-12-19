@@ -18,6 +18,14 @@ Fresh v6 installs use OpenAI Codex as the default agent:
 
 Existing configs keep the user's chosen default agent. Missing built-in profiles are added during config normalization without overwriting customized commands, arguments, or enabled states.
 
+## Follow a local run in Rex
+
+On a Mac with the Apple Silicon Homebrew installations of Node and Rex, open the task’s **Run** view and choose **Follow in Rex**. Select an existing local session, then choose **Open read-only tab**. The local administrator needs an active managed worktree. Closing the tab leaves the task running. Open VERITAS to grant permission or review the result.
+
+The viewer reports changes in status and a return link. The [Rex status protocol](https://www.superlogical.com/rex/docs/build/program-status) is enabled on server API revision 57 and later. Earlier supported servers show plain text. No prompts, output or credentials are displayed.
+
+When a terminal supporting [program resume](https://www.superlogical.com/rex/docs/build/program-resume) restores the viewer, follow its link within two minutes and choose **Reconnect Rex viewer**. Use the same local client and account. Only the original session, window, pane and attempt qualify. A newer attempt, missing host, closed tab or lost access makes the viewer unavailable. The command restores the monitor only. The original task is never submitted again.
+
 ## Pi RPC readiness
 
 In the 7.0 preview, choose **Settings → Agents → Check Pi** on the local installation. This optional offline check uses a private home directory. A missing model here says nothing about accounts in your normal Pi installation. The probe looks in Homebrew and system binary directories, checks the version and correlates idle replies. It never sends a prompt. The compatibility fixtures cover Pi 1.8.0 and 1.10.0.

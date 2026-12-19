@@ -97,16 +97,29 @@ router.post(
   authorizePermission('admin:manage'),
   asyncHandler(async (req: AuthenticatedRequest, res) => {
     const origin = rexOrigin(req);
+    const attemptId = z.string().min(1).max(120);
     const body = z
-      .object({ sessionId: z.string().max(64), attemptId: z.string().min(1).max(120) })
-      .strict()
+      .union([
+        z.object({ sessionId: z.string().max(64), attemptId }).strict(),
+        z.object({ viewerId: z.string().uuid(), attemptId }).strict(),
+      ])
       .parse(req.body);
     viewer ??= new RexViewer(rex);
-    const { windowId, blockId } = await viewer.open({
-      ...body,
+    const auth = req.auth!;
+    const owner = {
       origin,
       taskId: req.params.taskId as string,
-    });
+      client: JSON.stringify([
+        auth.workspaceId ?? 'local',
+        auth.userId ?? auth.keyName ?? 'owner',
+        auth.clientId ?? auth.clientMode ?? 'local',
+        auth.authMethod,
+      ]),
+    };
+    const { windowId, blockId } =
+      'viewerId' in body
+        ? await viewer.resume({ ...body, ...owner })
+        : await viewer.open({ ...body, ...owner });
     res.json({ windowId, blockId });
   })
 );

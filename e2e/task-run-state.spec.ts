@@ -26,3 +26,38 @@ test('keeps a display-only execution reference across Cards, List and Run', asyn
     await deleteTask(page, String(task.id));
   }
 });
+
+test('requires an explicit Rex reconnect even on a completed run without a current lease', async ({
+  page,
+}) => {
+  await bypassAuth(page);
+  const task = await seedTestTask(page, { title: 'Restore viewer', type: 'code' });
+  try {
+    const viewerId = 'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa';
+    await page.route(/\/api\/tasks(?:\/[^/?]+)?(?:\?.*)?$/, async (route) => {
+      if (route.request().method() !== 'GET') return route.fallback();
+      const response = await route.fetch();
+      const json = JSON.parse(JSON.stringify(await response.json()), (_, v) =>
+        v && v.id === task.id
+          ? { ...v, attempt: { id: 'attempt-one', agent: 'codex', status: 'complete' } }
+          : v
+      );
+      await route.fulfill({ response, json });
+    });
+    const requests: unknown[] = [];
+    await page.route('**/api/agents/' + task.id + '/rex', async (route) => {
+      requests.push(route.request().postDataJSON());
+      await route.fulfill({ json: { windowId: 'one', blockId: 'one' } });
+    });
+    await page.goto('/?runTask=' + task.id + '&attempt=attempt-one&rexViewer=' + viewerId);
+    const button = page.getByRole('button', { name: 'Reconnect Rex viewer' });
+    await expect(button).toBeVisible({ timeout: 8000 });
+    expect(requests).toEqual([]);
+    await button.click();
+    await expect(page.getByText('Reconnected the read-only viewer.')).toBeVisible();
+    expect(requests).toEqual([{ viewerId, attemptId: 'attempt-one' }]);
+  } finally {
+    await cleanupRoutes(page);
+    await deleteTask(page, String(task.id));
+  }
+});

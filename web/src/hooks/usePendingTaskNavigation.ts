@@ -16,11 +16,17 @@ export function usePendingTaskNavigation(
     const run = url.searchParams.get('runTask');
     if (run && !pendingTaskId && tasks) {
       const attempt = url.searchParams.get('attempt');
+      const rexViewer = url.searchParams.get('rexViewer') ?? undefined;
+      url.searchParams.delete('rexViewer');
       url.searchParams.delete('runTask');
       url.searchParams.delete('attempt');
       history.replaceState(history.state, '', url);
       if (attempt && tasks.some((t) => t.id === run && !t.deletedAt && t.attempt?.id === attempt))
-        navigateToTask(run, { workspace: { version: 1, mode: 'run' }, timelineAttemptId: attempt });
+        navigateToTask(run, {
+          rexViewer,
+          workspace: { version: 1, mode: 'run' },
+          timelineAttemptId: attempt,
+        });
       else toast({ title: 'Run unavailable' });
       return;
     }

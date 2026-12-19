@@ -2,7 +2,15 @@ import { useState } from 'react';
 import { API_BASE, apiFetch } from '@/lib/api/helpers';
 import { UiAction } from '@/components/ui/UiVocabulary';
 type Session = { id: string; label: string };
-export function RexViewerButton({ taskId, attemptId }: { taskId: string; attemptId: string }) {
+export function RexViewerButton({
+  taskId,
+  attemptId,
+  viewerId,
+}: {
+  taskId: string;
+  attemptId: string;
+  viewerId?: string;
+}) {
   const [sessions, setSessions] = useState<Session[]>([]);
   const [selected, select] = useState('');
   const [busy, setBusy] = useState(false);
@@ -12,7 +20,10 @@ export function RexViewerButton({ taskId, attemptId }: { taskId: string; attempt
     setBusy(true);
     setMessage('');
     try {
-      if (!sessions.length) {
+      if (viewerId) {
+        await apiFetch(base, { method: 'POST', body: JSON.stringify({ viewerId, attemptId }) });
+        setMessage('Reconnected the read-only viewer.');
+      } else if (!sessions.length) {
         const available = await apiFetch<Session[]>(base);
         setSessions(available);
         if (!available.length) setMessage('Open a local Rex session first.');
@@ -28,7 +39,11 @@ export function RexViewerButton({ taskId, attemptId }: { taskId: string; attempt
     } catch {
       setSessions([]);
       select('');
-      setMessage('Check the local Rex server and active worktree.');
+      setMessage(
+        viewerId
+          ? 'Viewer unavailable. Confirm the original tab and local session are still open.'
+          : 'Check the local Rex server and active worktree.'
+      );
     } finally {
       setBusy(false);
     }
@@ -55,7 +70,11 @@ export function RexViewerButton({ taskId, attemptId }: { taskId: string; attempt
         disabled={busy || Boolean(sessions.length && !selected)}
         onClick={choose}
       >
-        {sessions.length ? 'Open read-only tab' : 'Follow in Rex'}
+        {viewerId
+          ? 'Reconnect Rex viewer'
+          : sessions.length
+            ? 'Open read-only tab'
+            : 'Follow in Rex'}
       </UiAction>
       {message && (
         <span className="text-xs text-muted-foreground" role="status">

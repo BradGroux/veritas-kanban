@@ -491,16 +491,19 @@ export function TaskDetailPanel({
                   </div>
                   <Group gap="xs" wrap="wrap">
                     {activeMode === 'run' &&
-                      execution &&
+                      (execution || navigationTarget?.rexViewer) &&
                       (!timelineAttemptId || timelineAttemptId === localTask.attempt?.id) && (
                         <>
-                          <ExecutionLabel execution={execution} />
+                          {execution && <ExecutionLabel execution={execution} />}
                           {!readOnly &&
                             canUseLocalAgentControls &&
-                            localTask.attempt?.status === 'running' &&
-                            localTask.git?.worktreePath && (
+                            localTask.attempt &&
+                            ((localTask.attempt.status === 'running' &&
+                              localTask.git?.worktreePath) ||
+                              navigationTarget?.rexViewer) && (
                               <RexViewerButton
-                                key={localTask.attempt.id}
+                                viewerId={navigationTarget?.rexViewer}
+                                key={localTask.attempt.id + (navigationTarget?.rexViewer ?? '')}
                                 taskId={localTask.id}
                                 attemptId={localTask.attempt.id}
                               />
