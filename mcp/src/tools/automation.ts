@@ -10,6 +10,7 @@ const StartAutomationSchema = z.object({
 
 const CompleteAutomationSchema = z.object({
   id: z.string().min(1),
+  attemptId: z.string().trim().min(1).max(240).optional(),
   result: z.string().optional(),
   failed: z.boolean().default(false),
 });
@@ -59,6 +60,10 @@ export const automationTools = [
           type: 'string',
           description: 'Task ID or partial ID',
         },
+        attemptId: {
+          type: 'string',
+          description: 'Exact attempt ID returned by start_automation. Required after a restart.',
+        },
         result: {
           type: 'string',
           description: 'Result summary',
@@ -100,13 +105,15 @@ export async function handleAutomationTool(name: string, args: any): Promise<any
         };
       }
 
-      const result = await api<{ taskId: string; attemptId: string; title: string; description: string }>(
-        `/api/automation/${task.id}/start`,
-        {
-          method: 'POST',
-          body: JSON.stringify({ sessionKey }),
-        }
-      );
+      const result = await api<{
+        taskId: string;
+        attemptId: string;
+        title: string;
+        description: string;
+      }>(`/api/automation/${task.id}/start`, {
+        method: 'POST',
+        body: JSON.stringify({ sessionKey }),
+      });
 
       return {
         content: [
@@ -119,7 +126,7 @@ export async function handleAutomationTool(name: string, args: any): Promise<any
     }
 
     case 'complete_automation': {
-      const { id, result, failed } = CompleteAutomationSchema.parse(args);
+      const { id, attemptId, result, failed } = CompleteAutomationSchema.parse(args);
       const task = await findTask(id);
 
       if (!task) {
@@ -133,7 +140,7 @@ export async function handleAutomationTool(name: string, args: any): Promise<any
         `/api/automation/${task.id}/complete`,
         {
           method: 'POST',
-          body: JSON.stringify({ result, status: failed ? 'failed' : 'complete' }),
+          body: JSON.stringify({ attemptId, result, status: failed ? 'failed' : 'complete' }),
         }
       );
 

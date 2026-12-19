@@ -354,6 +354,7 @@ export interface Task {
   // Automation task specific (for veritas sub-agent)
   automation?: {
     sessionKey?: string; // Clawdbot session key
+    firstAttemptId?: string; // Only the initial legacy start may accept an unqualified completion
     spawnedAt?: string; // When sub-agent was spawned
     completedAt?: string; // When sub-agent finished
     result?: string; // Result summary from sub-agent
@@ -491,12 +492,7 @@ export interface UpdateTaskInput {
   };
   blockedBy?: string[];
   blockedReason?: BlockedReason | null; // null to clear
-  automation?: {
-    sessionKey?: string;
-    spawnedAt?: string;
-    completedAt?: string;
-    result?: string;
-  };
+  automation?: Task['automation'];
   timeTracking?: TimeTracking;
   comments?: Comment[];
   observations?: Observation[];

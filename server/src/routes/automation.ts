@@ -3,7 +3,8 @@ import { z } from 'zod';
 import { getTaskService } from '../services/task-service.js';
 import { getAutomationService } from '../services/automation-service.js';
 import { asyncHandler } from '../middleware/async-handler.js';
-import { NotFoundError, ValidationError } from '../middleware/error-handler.js';
+import { ConflictError, NotFoundError, ValidationError } from '../middleware/error-handler.js';
+import { assertLegacyAttemptEditable } from '../utils/task-attempt-edit.js';
 
 const router: RouterType = Router();
 const taskService = getTaskService();
@@ -15,6 +16,7 @@ const startAutomationSchema = z.object({
 });
 
 const completeAutomationSchema = z.object({
+  attemptId: z.string().trim().min(1).max(240).optional(),
   result: z.string().optional(),
   status: z.enum(['complete', 'failed']).default('complete'),
 });
@@ -46,8 +48,12 @@ router.post(
     }
 
     // Get update payload and update task
-    const payload = automationService.getStartPayload(input.sessionKey);
-    const updated = await taskService.updateTask(task.id, payload);
+    const payload = automationService.getStartPayload(input.sessionKey, task);
+    const updated = await taskService.updateTask(
+      task.id,
+      { ...payload, expectedRevision: task.revision ?? 1 },
+      { protectManagedAttempt: true }
+    );
     if (!updated) {
       throw new NotFoundError('Task not found');
     }
@@ -71,12 +77,6 @@ router.post(
       throw new NotFoundError('Task not found');
     }
 
-    // Validate task can be completed
-    const validation = automationService.validateCanComplete(task);
-    if (!validation.valid) {
-      throw new ValidationError(validation.error ?? 'Task cannot complete automation');
-    }
-
     // Parse input
     let input;
     try {
@@ -88,6 +88,44 @@ router.post(
       throw error;
     }
 
+    const attempt = task.attempt;
+    assertLegacyAttemptEditable(attempt);
+    if (input.attemptId && input.attemptId !== attempt?.id) {
+      throw new ConflictError(
+        'This automation attempt is no longer current. Do not submit its result to another attempt.'
+      );
+    }
+    if (
+      input.attemptId &&
+      attempt?.ended &&
+      attempt.agent === 'veritas' &&
+      task.type === 'automation' &&
+      task.automation?.completedAt === attempt.ended
+    ) {
+      if (attempt.status !== input.status || task.automation.result !== input.result)
+        throw new ConflictError('This attempt already has a different result.');
+      res.json(automationService.buildCompleteResult(task, input.status));
+      return;
+    }
+    const validation = automationService.validateCanComplete(task);
+    if (!validation.valid)
+      throw new ValidationError(validation.error ?? 'Task cannot complete automation');
+    if (!input.attemptId) {
+      if (
+        process.env.VERITAS_REQUIRE_AUTOMATION_ATTEMPT_ID === 'true' ||
+        !attempt?.id ||
+        task.automation?.firstAttemptId !== attempt.id
+      ) {
+        throw new ConflictError(
+          'Provide the attemptId returned by automation start. In the CLI use --attempt <attemptId>.'
+        );
+      }
+      res.set(
+        'Warning',
+        '299 Veritas "Pass the attemptId returned by automation start for future completions"'
+      );
+    }
+
     // Get update payload and update task
     const payload = automationService.getCompletePayload(
       task.attempt,
@@ -95,7 +133,11 @@ router.post(
       input.result,
       input.status
     );
-    const updated = await taskService.updateTask(task.id, payload);
+    const updated = await taskService.updateTask(
+      task.id,
+      { ...payload, expectedRevision: task.revision ?? 1 },
+      { protectManagedAttempt: true }
+    );
     if (!updated) {
       throw new NotFoundError('Task not found');
     }

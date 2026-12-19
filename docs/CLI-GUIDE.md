@@ -796,6 +796,10 @@ Manage automation tasks.
 | `vk automation:start <id>`    | `as`  | Start an automation task           |
 | `vk automation:complete <id>` | `ac`  | Mark automation complete or failed |
 
+Keep the attempt ID returned by `vk automation:start`. Finish the same work with `vk automation:complete <id> --attempt <attemptId> --result "Ready"`. Use `--failed` for a failed attempt. Never copy an ID from a later task snapshot. A matching retry returns the saved result. A conflicting or superseded result returns HTTP 409. If the task changed during a write, retry only with the original attempt ID.
+
+The existing completion endpoint accepts `attemptId` alongside `result` and `status`. This keeps older clients working on a first launch recorded by this server and uses the task revision under the storage lock. A second endpoint would leave older writes outside those checks. Missing IDs on repeated launches or attempts without a first-launch marker are rejected. To require IDs on every completion, set `VERITAS_REQUIRE_AUTOMATION_ATTEMPT_ID=true` and restart the server. Unset it and restart to restore first-launch compatibility. Managed execution and scheduler overlap rules remain separate.
+
 ---
 
 ### Scheduler Commands
