@@ -27,7 +27,11 @@ import { sendPaginated } from '../middleware/response-envelope.js';
 import { setLastModified } from '../middleware/cache-control.js';
 import { sanitizeTaskFields } from '../utils/sanitize.js';
 import { auditLog } from '../services/audit-service.js';
-import { authorizePermission, type AuthenticatedRequest } from '../middleware/auth.js';
+import {
+  hasPermission,
+  authorizePermission,
+  type AuthenticatedRequest,
+} from '../middleware/auth.js';
 import {
   actorFromRequest,
   assertFreshRevision,
@@ -854,6 +858,40 @@ router.post(
 
     setRevisionHeaders(res, 'task', result.task.id, result.task);
     res.json(result);
+  })
+);
+
+router.get(
+  '/:id/history',
+  authorizePermission('task:read'),
+  asyncHandler(async (req, res) => {
+    res.setHeader('Cache-Control', 'private, no-store');
+    const { auth } = req as AuthenticatedRequest;
+    if (auth?.workspaceId && auth.workspaceId !== 'local')
+      throw new NotFoundError('Task not found');
+    const cursor = req.query.before;
+    if (
+      cursor !== undefined &&
+      (typeof cursor !== 'string' ||
+        !/^[1-9]\d*$/.test(cursor) ||
+        !Number.isSafeInteger(Number(cursor)))
+    )
+      throw new ValidationError('Invalid history revision');
+    const showValues =
+      hasPermission(auth, 'task:write') &&
+      auth?.role !== 'agent' &&
+      auth?.workspaceRole !== 'agent' &&
+      (auth?.actorType === 'user' ||
+        (auth?.isLocalhost === true &&
+          auth.role === 'admin' &&
+          (auth.authMethod === 'disabled' || auth.authMethod === 'localhost-bypass')));
+    const page = await taskService.taskHistory(
+      req.params.id as string,
+      showValues,
+      cursor === undefined ? undefined : Number(cursor)
+    );
+    if (!page) throw new NotFoundError('Task not found');
+    res.json(page);
   })
 );
 

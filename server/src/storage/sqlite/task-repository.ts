@@ -1,5 +1,11 @@
-import type { Attachment, Deliverable, Task } from '@veritas-kanban/shared';
-import { taskChanges } from '../task-change.js';
+import type {
+  Attachment,
+  Deliverable,
+  Task,
+  TaskRevisionPage,
+  TaskRevisionEntry,
+} from '@veritas-kanban/shared';
+import { readTaskChanges, taskChanges } from '../task-change.js';
 import { ConflictError } from '../../middleware/error-handler.js';
 import type { TaskRepository } from '../interfaces.js';
 import type { SqliteDatabase } from './database.js';
@@ -206,6 +212,37 @@ export class SqliteTaskRepository implements TaskRepository {
 
   async findArchivedById(id: string): Promise<Task | null> {
     return this.findByState(id, 'archived');
+  }
+
+  revisionPage(id: string, showValues: boolean, before?: number): TaskRevisionPage | null {
+    return this.transaction(() => {
+      const current = this.findByState(id, 'active');
+      if (!current) return null;
+      const rows = this.database
+        .getConnection()
+        .prepare(
+          `
+        SELECT revision,operation,changed_at,actor,attempt_id,fields_json FROM task_changes
+        WHERE workspace_id='local' AND task_id=? AND revision < ?
+        ORDER BY revision DESC LIMIT 26
+      `
+        )
+        .all(id, before ?? Number.MAX_SAFE_INTEGER);
+      const entries = rows.slice(0, 25).map((row): TaskRevisionEntry => ({
+        revision: Number(row.revision),
+        operation: row.operation === 'create' ? 'create' : 'update',
+        changedAt: String(row.changed_at),
+        actor: showValues ? String(row.actor) : 'hidden',
+        attemptId: showValues && typeof row.attempt_id === 'string' ? row.attempt_id : null,
+        fields: readTaskChanges(String(row.fields_json), showValues),
+      }));
+      return {
+        storage: 'sqlite',
+        currentRevision: current.revision ?? 1,
+        entries,
+        nextBefore: rows.length > 25 ? entries[24].revision : null,
+      };
+    }, 'DEFERRED');
   }
 
   /** Only service mutations create revisions. Imports, receipt repair and

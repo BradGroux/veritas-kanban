@@ -1,5 +1,30 @@
 // Task Types
 
+export type TaskFieldChange =
+  | {
+      field: 'title' | 'description' | 'status' | 'priority' | 'dueDate';
+      before: string | null;
+      after: string | null;
+      redacted?: false;
+    }
+  | { field: string; redacted: true };
+
+export interface TaskRevisionEntry {
+  revision: number;
+  operation: 'create' | 'update';
+  changedAt: string;
+  actor: string;
+  attemptId: string | null;
+  fields: TaskFieldChange[];
+}
+
+export interface TaskRevisionPage {
+  storage: 'file' | 'sqlite';
+  currentRevision: number;
+  entries: TaskRevisionEntry[];
+  nextBefore: number | null;
+}
+
 export type TaskType = string;
 export type BuiltInTaskStatus = 'todo' | 'in-progress' | 'blocked' | 'done' | 'cancelled';
 export type TaskStatus = BuiltInTaskStatus | (string & {});

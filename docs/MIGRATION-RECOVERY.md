@@ -116,6 +116,10 @@ Keep bundles private. Older bundles and raw work records can contain secrets. A 
 
 Schema 38 stores private task revision history in the same SQLite transaction as each TaskService creation or edit. Older tasks begin with their first new edit. A standalone database snapshot preserves history. Partial transfers omit it, including old descriptions, and never reconstruct prior changes from current values. Keep snapshots private. Archiving retains history. Permanent deletion cascades to the task's history in the current database. Older backups keep their own copies. File-backed stores continue to use the atomic Markdown replacement and revision check without a separate SQLite journal.
 
+For a conditional edit, send the task revision from the last read as `expectedRevision` or `If-Match` on `PATCH /api/tasks/:id`. The header takes precedence. Web, CLI and MCP task edits can carry this precondition. If the original response is lost, retry with the original revision. A committed edit causes a conflict on replay. Reload and compare the current value before deciding on a new edit. Requests without a precondition have no replay guarantee.
+
+`GET /api/tasks/:id/history` reads up to 25 active-task changes, newest first. Pass a non-null `nextBefore` as `?before=` for the next page. Task readers receive field names. Human editors and local administrative sessions can also see the actor, attempt identifier and values for title, description, status, priority and due date. Other fields stay redacted. Treat previous text as private. File storage returns `storage: "file"`, the current revision and an empty list. Existing Markdown files remain usable without conversion.
+
 Stop writers and listeners. Use a trusted, standalone SQLite backup from schema 36, 37 or 38. Preserve the original and the current installation separately. From the repository root, run the following command with paths to the snapshot and a private directory outside your installation.
 
 ```sh

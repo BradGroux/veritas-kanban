@@ -715,6 +715,24 @@ export class TaskService {
     });
   }
 
+  async taskHistory(
+    id: string,
+    showValues: boolean,
+    before?: number
+  ): Promise<import('@veritas-kanban/shared').TaskRevisionPage | null> {
+    await this.assertTaskIdentityIntegrity('task.get', id);
+    if (this.sqliteTasks) return this.sqliteTasks.revisionPage(id, showValues, before);
+    const task = await this.getTaskWithoutIdentityCheck(id);
+    return task
+      ? {
+          storage: 'file',
+          currentRevision: normalizedTaskRevision(task),
+          entries: [],
+          nextBefore: null,
+        }
+      : null;
+  }
+
   async getTask(id: string): Promise<Task | null> {
     await this.assertTaskIdentityIntegrity('task.get', id);
     return this.getTaskWithoutIdentityCheck(id);
