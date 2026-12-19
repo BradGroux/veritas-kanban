@@ -53,6 +53,7 @@ interface ProjectState {
   setStartup: (value: 'home' | 'board') => void;
   current: string | null;
   projects: ProjectConfig[];
+  switchOrder: ProjectConfig[];
   pins: string[];
   personal: boolean;
   togglePin: (id: string) => void;
@@ -186,22 +187,42 @@ function Directory({ scope, children }: { scope: string | null; children: ReactN
       if (active.current && latestScope.current === scope) setPending(false);
     }
   }
+  // Legacy projects can arrive in last-edited order. Keep shortcut targets stable.
+  const switchOrder = [...projects].sort(
+    (a, b) =>
+      Number(pins.includes(b.id)) - Number(pins.includes(a.id)) ||
+      a.label.localeCompare(b.label) ||
+      a.id.localeCompare(b.id)
+  );
   useEffect(() => {
     const shortcut = (event: KeyboardEvent) => {
+      const target = event.target instanceof HTMLElement ? event.target : null;
       if (
-        event.altKey &&
-        event.shiftKey &&
-        event.code === 'KeyP' &&
-        !event.repeat &&
-        !document.querySelector('[role=dialog]')
-      ) {
+        event.defaultPrevented ||
+        !event.altKey ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.repeat ||
+        event.isComposing ||
+        event.keyCode === 229 ||
+        target?.isContentEditable ||
+        target?.closest('input,select,textarea,[role=textbox],[role=combobox],[role=menu]') ||
+        document.querySelector('[role=dialog],[role=alertdialog],[aria-modal=true]')
+      )
+        return;
+      if (!event.shiftKey && (event.code === 'Digit1' || event.code === 'Digit2')) {
+        const destination = switchOrder[event.code === 'Digit1' ? 0 : 1];
+        if (!destination || isError || pending) return;
+        event.preventDefault();
+        void select(destination.id);
+      } else if (event.shiftKey && event.code === 'KeyP') {
         event.preventDefault();
         setView('projects');
       }
     };
     window.addEventListener('keydown', shortcut);
     return () => window.removeEventListener('keydown', shortcut);
-  }, [setView]);
+  });
   const saved = navigation && prefix ? read(keyFor(current), snapshot) : undefined;
   return (
     <Context.Provider
@@ -216,6 +237,7 @@ function Directory({ scope, children }: { scope: string | null; children: ReactN
         },
         current,
         projects,
+        switchOrder,
         loading: isLoading,
         failed: isError,
         pending,

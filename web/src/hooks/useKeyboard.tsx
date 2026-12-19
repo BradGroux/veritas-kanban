@@ -42,6 +42,7 @@ interface KeyboardContextValue {
 
   // Callbacks (using refs to avoid re-render loops)
   setOnOpenTask: (fn: ((task: Task) => void) | null) => void;
+  setOnRename: (fn: ((task: Task) => void) | null) => void;
   setOnMoveTask: (fn: ((taskId: string, status: TaskStatus) => void) | null) => void;
 }
 
@@ -72,6 +73,10 @@ export function KeyboardProvider({ children }: { children: ReactNode }) {
   const openCreateDialogRef = useRef<((templateId?: string) => void) | null>(null);
   const openChatPanelRef = useRef<(() => void) | null>(null);
   const onOpenTaskRef = useRef<((task: Task) => void) | null>(null);
+  const rename = useRef<((task: Task) => void) | null>(null);
+  const setOnRename = useCallback((fn: ((task: Task) => void) | null) => {
+    rename.current = fn;
+  }, []);
   const onMoveTaskRef = useRef<((taskId: string, status: TaskStatus) => void) | null>(null);
 
   const openCreateDialog = useCallback((templateId?: string) => {
@@ -129,9 +134,10 @@ export function KeyboardProvider({ children }: { children: ReactNode }) {
         e.isComposing ||
         e.keyCode === 229 ||
         target?.isContentEditable ||
-        target?.closest(
-          'input, textarea, select, button, a[href], summary, [role="button"], [role="link"], [role="switch"], [role="checkbox"], [role="radio"], [role="combobox"], [role="listbox"], [role="option"], [role="slider"], [role="spinbutton"], [role="tab"], [role="menuitem"]'
-        )
+        (!target?.matches('[data-task-id]') &&
+          target?.closest(
+            'input, textarea, select, button, a[href], summary, [role="button"], [role="link"], [role="switch"], [role="checkbox"], [role="radio"], [role="combobox"], [role="listbox"], [role="option"], [role="slider"], [role="spinbutton"], [role="tab"], [role="menuitem"]'
+          ))
       ) {
         return;
       }
@@ -151,7 +157,10 @@ export function KeyboardProvider({ children }: { children: ReactNode }) {
         return;
       }
 
-      const currentIndex = selectedTaskId ? taskList.findIndex((t) => t.id === selectedTaskId) : -1;
+      const focused = target?.dataset.taskId;
+      if (focused && (e.key === 'Enter' || e.key === ' ')) return;
+      const active = focused ?? selectedTaskId;
+      const currentIndex = active ? taskList.findIndex((t) => t.id === active) : -1;
 
       // Cmd+Shift+C (or Ctrl+Shift+C on Windows/Linux) - Toggle chat panel
       if (e.metaKey !== e.ctrlKey && !e.altKey && e.shiftKey && e.key.toLowerCase() === 'c') {
@@ -164,6 +173,29 @@ export function KeyboardProvider({ children }: { children: ReactNode }) {
       // Shift is permitted only for '?' so shortcut help remains reachable.
       if (e.metaKey || e.ctrlKey || e.altKey || (e.shiftKey && e.key !== '?')) return;
 
+      if (['F2', '[', ']', 'd'].includes(e.key)) {
+        const task = taskList[currentIndex];
+        if (!task || !onMoveTaskRef.current) return;
+        e.preventDefault();
+        if (e.repeat) return;
+        if (e.key === 'F2') {
+          rename.current?.(task);
+          return;
+        }
+        const index = columns.findIndex((c) => c.id === task.status);
+        const destination =
+          e.key === 'd'
+            ? columns.find((c) => c.id === 'done')
+            : index < 0
+              ? undefined
+              : columns[index + (e.key === '[' ? -1 : 1)];
+        if (destination && destination.id !== task.status) {
+          setSelectedTaskId(task.id);
+          onMoveTaskRef.current(task.id, destination.id);
+        } else
+          toast({ title: 'No available move', description: 'Choose another stage on the board.' });
+        return;
+      }
       switch (e.key) {
         case 'c':
           e.preventDefault();
@@ -181,6 +213,7 @@ export function KeyboardProvider({ children }: { children: ReactNode }) {
             setIsHelpOpen(false);
           } else {
             setSelectedTaskId(null);
+            if (focused) target?.blur();
           }
           break;
 
@@ -230,8 +263,8 @@ export function KeyboardProvider({ children }: { children: ReactNode }) {
             });
             return;
           }
-          if (selectedTaskId && currentIndex >= 0 && onMoveTaskRef.current) {
-            onMoveTaskRef.current(selectedTaskId, newStatus);
+          if (active && currentIndex >= 0 && onMoveTaskRef.current) {
+            onMoveTaskRef.current(active, newStatus);
           } else {
             // Show toast when no task is selected
             toast({
@@ -263,6 +296,7 @@ export function KeyboardProvider({ children }: { children: ReactNode }) {
       tasks,
       setTasks,
       setOnOpenTask,
+      setOnRename,
       setOnMoveTask,
     }),
     [
@@ -279,6 +313,7 @@ export function KeyboardProvider({ children }: { children: ReactNode }) {
       tasks,
       setTasks,
       setOnOpenTask,
+      setOnRename,
       setOnMoveTask,
     ]
   );
