@@ -1,3 +1,4 @@
+import { HomeReports } from './HomeReports';
 import { PersonalInbox } from './PersonalInbox';
 import { useEffect, useState } from 'react';
 import { ActionIcon, Button, Group, Select, Text } from '@mantine/core';
@@ -36,6 +37,12 @@ export default function HomePage({ onBack, onTaskClick }: ViewComponentProps) {
   const { setView } = useView();
   const identity = useIdentity();
   const key = project?.preferenceKey;
+  const [reportScope, setReportScope] = useState<string | undefined>(
+    () => history.state?.homeReport?.scope
+  );
+  const reports = !!key && key === reportScope;
+  const canReport =
+    key && identity.hasPermission('telemetry:read') && identity.hasPermission('task:read');
   const denied =
     identity.activeMembership?.disabledAt ||
     identity.activeWorkspace?.archivedAt ||
@@ -51,6 +58,22 @@ export default function HomePage({ onBack, onTaskClick }: ViewComponentProps) {
       onBack={onBack}
       actions={
         <Group gap="sm">
+          {canReport && !denied && (
+            <Button
+              variant="light"
+              aria-pressed={reports}
+              onClick={() => {
+                const next = !reports;
+                history.replaceState(
+                  { ...history.state, homeReport: next ? { scope: key } : undefined },
+                  ''
+                );
+                setReportScope(next ? key : undefined);
+              }}
+            >
+              {reports ? 'Back to Home' : 'Reports'}
+            </Button>
+          )}
           {key && (
             <Select
               aria-label="Open at startup"
@@ -84,6 +107,7 @@ export default function HomePage({ onBack, onTaskClick }: ViewComponentProps) {
             identity.authContext?.role,
             identity.authContext?.deviceSessionId,
           ])}
+          reports={!!canReport && reports}
           scope={key}
           open={(id) => onTaskClick?.(id)}
         />
@@ -91,7 +115,15 @@ export default function HomePage({ onBack, onTaskClick }: ViewComponentProps) {
     </PrimaryPageShell>
   );
 }
-function HomeSession({ scope, open }: { scope: string; open: (id: string) => void }) {
+function HomeSession({
+  scope,
+  open,
+  reports,
+}: {
+  reports: boolean;
+  scope: string;
+  open: (id: string) => void;
+}) {
   const { data, error, isFetching, refetch } = useBoardSessionTasks();
   if (error || (!data && !isFetching))
     return (
@@ -100,6 +132,7 @@ function HomeSession({ scope, open }: { scope: string; open: (id: string) => voi
       </Group>
     );
   if (!data) return <Text role="status">Checking your tasks…</Text>;
+  if (reports) return <HomeReports tasks={data} open={open} scope={scope} />;
   if (!data.length) return <Text>No tasks yet. Choose New Task to get started.</Text>;
   return <Overview tasks={data} scope={scope} open={open} refreshing={isFetching} />;
 }

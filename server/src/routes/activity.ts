@@ -21,6 +21,37 @@ import { qStr, qNumD } from '../lib/query-helpers.js';
 const router: RouterType = Router();
 
 router.get(
+  '/completions',
+  authorizePermission('task:read'),
+  asyncHandler(async (_req, res) => {
+    res.set('Cache-Control', 'private, no-store');
+    const { projectService } = await import('./projects.js');
+    const [activities, tasks, projects] = await Promise.all([
+      activityService.getActivities(5000),
+      getTaskService().listTasks(),
+      projectService.list(true),
+    ]);
+    const hidden = new Set(projects.filter((p) => p.isHidden).map((p) => p.id));
+    const latest = new Map<string, string>();
+    for (const a of activities) {
+      if (a.type !== 'status_changed' || a.details?.status !== 'done' || a.details?.from === 'done')
+        continue;
+      const time = Date.parse(a.timestamp);
+      if (
+        Number.isFinite(time) &&
+        (!latest.has(a.taskId) || time > Date.parse(latest.get(a.taskId)!))
+      )
+        latest.set(a.taskId, a.timestamp);
+    }
+    res.json(
+      tasks
+        .filter((t) => !t.deletedAt && (!t.project || !hidden.has(t.project)))
+        .map((t) => ({ id: t.id, completed: t.status === 'done' ? latest.get(t.id) : undefined }))
+    );
+  })
+);
+
+router.get(
   '/timeline',
   authorizePermission('task:read'),
   asyncHandler(async (req: AuthenticatedRequest, res) => {
