@@ -1,3 +1,7 @@
+import { useFeatureSettings } from '@/hooks/useFeatureSettings';
+import { normalizeBoardColumns } from '@veritas-kanban/shared';
+import { useIdentity } from '@/hooks/useIdentity';
+import { UiModal } from '@/components/ui/UiOverlay';
 /**
  * BacklogPage - Browse and manage backlog tasks
  *
@@ -7,7 +11,7 @@
  * - Click task to view/edit details
  */
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useRef } from 'react';
 import {
   Badge,
   Button,
@@ -36,9 +40,10 @@ import { PrimaryPageShell } from '@/components/layout/PrimaryPageShell';
 
 interface BacklogPageProps {
   onBack: () => void;
+  onTaskClick?: (id: string) => void;
 }
 
-export function BacklogPage({ onBack }: BacklogPageProps) {
+export function BacklogPage({ onBack, onTaskClick }: BacklogPageProps) {
   const [search, setSearch] = useState('');
   const [projectFilter, setProjectFilter] = useState<string>('all');
   const [typeFilter, setTypeFilter] = useState<string>('all');
@@ -50,6 +55,15 @@ export function BacklogPage({ onBack }: BacklogPageProps) {
   const { data: projects = [] } = useProjects();
   const { data: taskTypes = [] } = useTaskTypes();
 
+  const { settings } = useFeatureSettings();
+  const destinations = normalizeBoardColumns(settings.board?.columns).filter(
+    (c) => !['done', 'cancelled', 'blocked', 'in-progress'].includes(c.id)
+  );
+  const [moving, setMoving] = useState<Task | null>(null);
+  const [column, setColumn] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  const busy = useRef(false);
+  const canMove = useIdentity().hasPermission('task:write');
   const promoteTask = usePromoteTask();
   const bulkPromote = useBulkPromote();
   const deleteTask = useDeleteBacklogTask();
@@ -104,18 +118,18 @@ export function BacklogPage({ onBack }: BacklogPageProps) {
     }
   };
 
-  const handlePromote = async (taskId: string) => {
+  const handlePromote = async () => {
+    if (!moving || !column || busy.current || !canMove) return;
+    busy.current = true;
     try {
-      await promoteTask.mutateAsync(taskId);
-      toast({
-        title: 'Task promoted',
-        description: 'Task moved to active board',
-      });
-    } catch (error) {
-      toast({
-        title: '❌ Failed to promote task',
-        description: error instanceof Error ? error.message : 'Unknown error',
-      });
+      const task = await promoteTask.mutateAsync({ id: moving.id, status: column });
+      setMoving(null);
+      setSelectedIds(new Set());
+      onTaskClick?.(task.id);
+    } catch {
+      setFailed(true);
+    } finally {
+      busy.current = false;
     }
   };
 
@@ -174,7 +188,7 @@ export function BacklogPage({ onBack }: BacklogPageProps) {
         </Badge>
       }
       actions={
-        selectedIds.size > 0 ? (
+        canMove && selectedIds.size > 0 ? (
           <Group gap="sm">
             <Text size="sm" c="dimmed">
               {selectedIds.size} selected
@@ -217,7 +231,7 @@ export function BacklogPage({ onBack }: BacklogPageProps) {
               className="w-[180px]"
             />
 
-            {filteredTasks.length > 0 && (
+            {canMove && filteredTasks.length > 0 && (
               <Checkbox
                 checked={selectedIds.size === filteredTasks.length}
                 onChange={handleSelectAll}
@@ -249,7 +263,16 @@ export function BacklogPage({ onBack }: BacklogPageProps) {
                 isSelected={selectedIds.has(task.id)}
                 isExpanded={expandedTaskId === task.id}
                 onToggleSelect={() => handleToggleSelect(task.id)}
-                onPromote={() => handlePromote(task.id)}
+                canMove={canMove}
+                onPromote={() => {
+                  setFailed(false);
+                  setColumn(
+                    destinations.find((c) => c.id === settings.board?.defaultStatus)?.id ??
+                      destinations[0]?.id ??
+                      null
+                  );
+                  setMoving(task);
+                }}
                 onDelete={() => handleDelete(task.id)}
                 onClick={() => setExpandedTaskId(expandedTaskId === task.id ? null : task.id)}
                 priorityColors={priorityColors}
@@ -258,11 +281,66 @@ export function BacklogPage({ onBack }: BacklogPageProps) {
           </Stack>
         )}
       </Stack>
+      {moving && (
+        <UiModal
+          opened
+          onClose={() => {
+            if (!busy.current) setMoving(null);
+          }}
+          title="Move to Board"
+          variant="form"
+        >
+          <Stack>
+            <Text fw={600}>{moving.title}</Text>
+            <Text size="sm">
+              {projects.find((p) => p.id === moving.project)?.label ??
+                moving.project ??
+                'No project'}{' '}
+              · {moving.type} ·{' '}
+              {moving.estimateMinutes ? moving.estimateMinutes + ' min' : 'No estimate'}
+            </Text>
+            <Select
+              label="Destination column"
+              data={destinations.map((c) => ({ value: c.id, label: c.title }))}
+              value={column}
+              onChange={setColumn}
+              disabled={promoteTask.isPending}
+              allowDeselect={false}
+            />
+            {(!canMove || failed || !column) && (
+              <Text role="alert">
+                {!canMove
+                  ? 'You need task write access to move this item.'
+                  : !column
+                    ? 'No planning column is available.'
+                    : 'Could not confirm the move. Check access and retry, or refresh the board.'}
+              </Text>
+            )}
+            <Group justify="flex-end">
+              <Button
+                variant="subtle"
+                disabled={promoteTask.isPending}
+                onClick={() => setMoving(null)}
+              >
+                Cancel
+              </Button>
+              <Button
+                disabled={!canMove || !column}
+                loading={promoteTask.isPending}
+                onClick={handlePromote}
+              >
+                {failed ? 'Retry' : 'Move and open'}
+              </Button>
+            </Group>
+          </Stack>
+        </UiModal>
+      )}
     </PrimaryPageShell>
   );
 }
 
 interface BacklogTaskCardProps {
+  canMove: boolean;
   task: Task;
   isSelected: boolean;
   isExpanded: boolean;
@@ -274,6 +352,7 @@ interface BacklogTaskCardProps {
 }
 
 function BacklogTaskCard({
+  canMove,
   task,
   isSelected,
   isExpanded,
@@ -295,13 +374,15 @@ function BacklogTaskCard({
       )}
     >
       <div className="flex items-start gap-3">
-        <Checkbox
-          checked={isSelected}
-          onChange={onToggleSelect}
-          onClick={(e) => e.stopPropagation()}
-          aria-label={`Select backlog task ${task.title}`}
-          className="mt-1"
-        />
+        {canMove && (
+          <Checkbox
+            checked={isSelected}
+            onChange={onToggleSelect}
+            onClick={(e) => e.stopPropagation()}
+            aria-label={`Select backlog task ${task.title}`}
+            className="mt-1"
+          />
+        )}
 
         <Stack
           gap="sm"
@@ -310,13 +391,14 @@ function BacklogTaskCard({
           role="button"
           tabIndex={0}
           onKeyDown={(e) => {
+            if (e.target !== e.currentTarget) return;
             if (e.key === 'Enter' || e.key === ' ') {
               e.preventDefault();
               onClick();
             }
           }}
         >
-          <Group align="flex-start" justify="space-between" gap="md" wrap="nowrap">
+          <Group align="flex-start" justify="space-between" gap="md" wrap="wrap">
             <div className="flex-1 min-w-0">
               <Text fw={600} truncate>
                 {task.title}
@@ -328,31 +410,33 @@ function BacklogTaskCard({
               )}
             </div>
 
-            <div className="flex items-center gap-2 shrink-0">
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onPromote();
-                }}
-              >
-                <ArrowUp className="h-3 w-3 mr-1" />
-                Promote
-              </Button>
-              <Button
-                size="sm"
-                variant="subtle"
-                color="gray"
-                aria-label={`Delete backlog task ${task.title}`}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onDelete();
-                }}
-              >
-                <Trash2 className="h-3 w-3" />
-              </Button>
-            </div>
+            {canMove && (
+              <div className="flex items-center gap-2 shrink-0">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onPromote();
+                  }}
+                >
+                  <ArrowUp className="h-3 w-3 mr-1" />
+                  Promote
+                </Button>
+                <Button
+                  size="sm"
+                  variant="subtle"
+                  color="gray"
+                  aria-label={`Delete backlog task ${task.title}`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onDelete();
+                  }}
+                >
+                  <Trash2 className="h-3 w-3" />
+                </Button>
+              </div>
+            )}
           </Group>
 
           <Group gap="xs" wrap="wrap">
@@ -365,6 +449,9 @@ function BacklogTaskCard({
             <Badge variant="light" color="gray" size="xs" tt="none">
               {task.type}
             </Badge>
+            <Text size="xs">
+              {task.estimateMinutes ? task.estimateMinutes + ' min' : 'No estimate'}
+            </Text>
             {task.project && (
               <Badge variant="light" color="gray" size="xs" tt="none">
                 {task.project}

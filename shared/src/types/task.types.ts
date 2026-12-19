@@ -325,6 +325,7 @@ export interface CommitEvidence {
 }
 
 export interface Task {
+  estimateMinutes?: number;
   commitEvidence?: CommitEvidence[];
   id: string;
   title: string;
@@ -488,6 +489,7 @@ export interface ReviewState {
 // API Types
 
 export interface CreateTaskInput {
+  estimateMinutes?: number;
   /** Plain text only. The server assigns fresh step identities. */
   startingChecks?: string[];
   requireActiveProject?: boolean;

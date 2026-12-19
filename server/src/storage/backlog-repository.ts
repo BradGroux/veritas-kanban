@@ -6,6 +6,7 @@
  */
 
 import fs from 'fs/promises';
+import { atomicWriteFile } from './fs-helpers.js';
 import path from 'path';
 import matter from '../utils/frontmatter.js';
 import { readTaskReviewMarkdown, writeTaskMarkdown } from './task-review-markdown.js';
@@ -50,6 +51,7 @@ export class BacklogRepository {
       const parsed = matter(content);
       const frontmatter = parsed.data as Partial<Task>;
       const task: Task = {
+        ...frontmatter,
         id: frontmatter.id || '',
         title: frontmatter.title || '',
         ...readTaskReviewMarkdown(parsed.content, parsed.data),
@@ -145,7 +147,8 @@ export class BacklogRepository {
 
     const filepath = path.join(this.backlogDir, targetFile);
     const content = await fs.readFile(filepath, 'utf-8');
-    return this.parseTaskFile(content, targetFile);
+    const parsed = this.parseTaskFile(content, targetFile);
+    return parsed?.id === id ? parsed : null;
   }
 
   /**
@@ -178,6 +181,7 @@ export class BacklogRepository {
       ...existing,
       ...updates,
       id: existing.id, // Never change ID
+      revision: (existing.revision ?? 1) + 1,
       updated: new Date().toISOString(),
     };
 
@@ -186,12 +190,16 @@ export class BacklogRepository {
 
     const content = writeTaskMarkdown(updated);
 
-    // If filename changed (due to title change), remove old file
-    if (oldFilename !== newFilename) {
-      await fs.unlink(oldFilepath).catch(() => {});
+    if (oldFilename === newFilename) await atomicWriteFile(newFilepath, content, 'utf8');
+    else {
+      await fs.writeFile(newFilepath, content, { flag: 'wx' });
+      try {
+        await fs.unlink(oldFilepath);
+      } catch (error) {
+        await fs.unlink(newFilepath);
+        throw error;
+      }
     }
-
-    await fs.writeFile(newFilepath, content, 'utf-8');
     log.debug({ taskId: id }, 'Updated backlog task');
 
     return updated;
@@ -218,34 +226,49 @@ export class BacklogRepository {
   /**
    * Move a task file from backlog to active tasks
    */
-  async moveToActive(id: string, activeTasksDir: string): Promise<boolean> {
+  async moveToActive(id: string, activeTasksDir: string, status = 'todo'): Promise<Task | null> {
     const task = await this.findById(id);
-    if (!task) {
-      return false;
-    }
-
-    const filename = this.taskToFilename(task);
-    const sourcePath = path.join(this.backlogDir, filename);
-    const destPath = path.join(activeTasksDir, filename);
-
-    await fs.rename(sourcePath, destPath);
-    log.debug({ taskId: id }, 'Moved task from backlog to active');
-
-    return true;
+    if (!task) return null;
+    return this.transfer(task, this.backlogDir, activeTasksDir, status);
   }
 
-  /**
-   * Move a task file from active tasks to backlog
-   */
-  async moveFromActive(task: Task, activeTasksDir: string): Promise<boolean> {
-    const filename = this.taskToFilename(task);
-    const sourcePath = path.join(activeTasksDir, filename);
-    const destPath = path.join(this.backlogDir, filename);
+  async moveFromActive(task: Task, activeTasksDir: string): Promise<Task | null> {
+    return this.transfer(task, activeTasksDir, this.backlogDir, task.status);
+  }
 
-    await fs.rename(sourcePath, destPath);
-    log.debug({ taskId: task.id }, 'Moved task from active to backlog');
-
-    return true;
+  private async transfer(task: Task, source: string, destination: string, status: string) {
+    if (!/^task_[a-zA-Z0-9_-]+$/.test(task.id)) throw new Error('Invalid task identity');
+    const matches = (file: string) => file.startsWith(task.id + '-') && file.endsWith('.md');
+    const sources = (await fs.readdir(source)).filter(matches);
+    if (sources.length !== 1 || !sources[0]) throw new Error('Task location changed');
+    const original = path.join(source, sources[0]);
+    const current = this.parseTaskFile(await fs.readFile(original, 'utf8'), sources[0]);
+    if (!current || current.id !== task.id || (current.revision ?? 1) !== (task.revision ?? 1))
+      throw new Error('Task changed before move');
+    await fs.mkdir(destination, { recursive: true });
+    if ((await fs.readdir(destination)).some(matches))
+      throw new Error('Task already exists at destination');
+    const updated = {
+      ...current,
+      status,
+      revision: (current.revision ?? 1) + 1,
+      updated: new Date().toISOString(),
+    };
+    const output = path.join(destination, this.taskToFilename(updated));
+    const staged = output + '.' + crypto.randomUUID() + '.tmp';
+    try {
+      await fs.writeFile(staged, writeTaskMarkdown(updated), { flag: 'wx' });
+      await fs.link(staged, output);
+      try {
+        await fs.unlink(original);
+      } catch (error) {
+        await fs.unlink(output);
+        throw error;
+      }
+    } finally {
+      await fs.rm(staged, { force: true }).catch(() => {});
+    }
+    return updated;
   }
 }
 

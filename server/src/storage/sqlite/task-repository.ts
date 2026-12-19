@@ -6,7 +6,7 @@ import type {
   TaskRevisionEntry,
 } from '@veritas-kanban/shared';
 import { readTaskChanges, taskChanges } from '../task-change.js';
-import { ConflictError } from '../../middleware/error-handler.js';
+import { ConflictError, NotFoundError } from '../../middleware/error-handler.js';
 import type { TaskRepository } from '../interfaces.js';
 import type { SqliteDatabase } from './database.js';
 
@@ -337,29 +337,82 @@ export class SqliteTaskRepository implements TaskRepository {
     return this.listByState('backlog');
   }
 
-  async moveToBacklog(id: string): Promise<Task | null> {
-    const existing = await this.findById(id);
-    if (!existing) {
-      return null;
-    }
-
-    this.save(existing, 'backlog');
-    return existing;
+  backlogStore() {
+    return {
+      getIdentityScanSources: () => [],
+      listAll: () => this.listBacklog(),
+      findById: async (id: string) => this.findByState(id, 'backlog'),
+      create: async (task: Task) =>
+        this.transaction(() => {
+          if (this.database.getConnection().prepare('SELECT 1 FROM tasks WHERE id=?').get(task.id))
+            throw new ConflictError('Task ID already exists');
+          this.save(task, 'backlog');
+          return task;
+        }),
+      update: async (id: string, updates: Partial<Task>) =>
+        this.transaction(() => {
+          const task = this.findByState(id, 'backlog');
+          if (!task) throw new NotFoundError('Backlog task not found');
+          const next = {
+            ...task,
+            ...updates,
+            id,
+            updated: new Date().toISOString(),
+            revision: (task.revision ?? 1) + 1,
+          };
+          this.save(next, 'backlog');
+          return next;
+        }),
+      delete: async (id: string) =>
+        this.transaction(() => {
+          if (!this.findByState(id, 'backlog')) return false;
+          this.deleteArtifactRows(id);
+          this.deleteSearchRow(id);
+          return (
+            this.database
+              .getConnection()
+              .prepare(
+                "DELETE FROM tasks WHERE workspace_id='local' AND id=? AND storage_state='backlog'"
+              )
+              .run(id).changes > 0
+          );
+        }),
+      moveToActive: async (id: string, _dir: string, status: string) =>
+        this.promoteBacklog(id, status),
+      moveFromActive: async (task: Task, _dir: string) =>
+        this.moveToBacklog(task.id, task.revision ?? 1),
+    };
   }
 
-  async promoteBacklog(id: string): Promise<Task | null> {
-    const existing = await this.findByState(id, 'backlog');
-    if (!existing) {
-      return null;
-    }
+  async moveToBacklog(id: string, expectedRevision?: number): Promise<Task | null> {
+    return this.transaction(() => {
+      const task = this.findByState(id, 'active');
+      if (!task) return null;
+      if (expectedRevision !== undefined && (task.revision ?? 1) !== expectedRevision)
+        throw new ConflictError('Task changed. Refresh before moving.');
+      const next = {
+        ...task,
+        updated: new Date().toISOString(),
+        revision: (task.revision ?? 1) + 1,
+      };
+      this.save(next, 'backlog');
+      return next;
+    });
+  }
 
-    const activeTask = {
-      ...existing,
-      status: 'todo' as const,
-      updated: new Date().toISOString(),
-    };
-    this.save(activeTask, 'active');
-    return activeTask;
+  async promoteBacklog(id: string, status = 'todo'): Promise<Task | null> {
+    return this.transaction(() => {
+      const task = this.findByState(id, 'backlog');
+      if (!task) return null;
+      const active = {
+        ...task,
+        status,
+        updated: new Date().toISOString(),
+        revision: (task.revision ?? 1) + 1,
+      };
+      this.save(active, 'active');
+      return active;
+    });
   }
 
   private listByState(state: TaskStorageState): Task[] {

@@ -12,7 +12,7 @@ import { activityService } from './activity-service.js';
 import { getTelemetryService } from './telemetry-service.js';
 import type { TaskTelemetryEvent } from '@veritas-kanban/shared';
 import { createLogger } from '../lib/logger.js';
-import { NotFoundError } from '../middleware/error-handler.js';
+import { NotFoundError, ConflictError } from '../middleware/error-handler.js';
 import {
   type TaskIdentityDiagnostics,
   type TaskIdentityScanSource,
@@ -35,13 +35,24 @@ export interface BacklogServiceOptions {
 }
 
 export class BacklogService {
-  private backlogRepo: BacklogRepository;
+  private backlogRepo: Pick<
+    BacklogRepository,
+    | 'listAll'
+    | 'getIdentityScanSources'
+    | 'findById'
+    | 'create'
+    | 'update'
+    | 'delete'
+    | 'moveToActive'
+    | 'moveFromActive'
+  >;
   private taskService: TaskService;
   private telemetry: ReturnType<typeof getTelemetryService>;
 
   constructor(options: BacklogServiceOptions = {}) {
-    this.backlogRepo = options.backlogRepo ?? getBacklogRepository();
     this.taskService = options.taskService ?? getTaskService();
+    this.backlogRepo =
+      this.taskService.sqliteBacklogStore() ?? options.backlogRepo ?? getBacklogRepository();
     this.telemetry = options.telemetry ?? getTelemetryService();
   }
 
@@ -147,6 +158,8 @@ export class BacklogService {
       description: input.description || '',
       type: input.type || 'task',
       status: 'todo',
+      revision: 1,
+      estimateMinutes: input.estimateMinutes,
       priority: input.priority || 'medium',
       project: input.project,
       sprint: input.sprint,
@@ -167,7 +180,9 @@ export class BacklogService {
 
     await this.assertTaskIdentityIntegrity('backlog.create', task.id);
 
-    const created = await this.backlogRepo.create(task);
+    const created = await this.taskService.withBacklogMutation(task.id, () =>
+      this.backlogRepo.create(task)
+    );
     this.invalidateIdentityCache();
 
     // Log activity
@@ -196,6 +211,12 @@ export class BacklogService {
    * Update a backlog task
    */
   async updateBacklogTask(id: string, updates: Partial<Task>): Promise<Task> {
+    return this.taskService.withBacklogMutation(id, () =>
+      this.updateBacklogTaskLocked(id, updates)
+    );
+  }
+
+  private async updateBacklogTaskLocked(id: string, updates: Partial<Task>): Promise<Task> {
     await this.assertTaskIdentityIntegrity('backlog.update', id);
 
     const task = await this.backlogRepo.findById(id);
@@ -226,6 +247,10 @@ export class BacklogService {
    * Delete a backlog task
    */
   async deleteBacklogTask(id: string): Promise<boolean> {
+    return this.taskService.withBacklogMutation(id, () => this.deleteBacklogTaskLocked(id));
+  }
+
+  private async deleteBacklogTaskLocked(id: string): Promise<boolean> {
     await this.assertTaskIdentityIntegrity('backlog.delete', id);
 
     const task = await this.backlogRepo.findById(id);
@@ -254,59 +279,52 @@ export class BacklogService {
 
   /**
    * Promote a backlog task to the active board
-   * Moves the file from tasks/backlog/ to tasks/active/ and sets status to 'todo'
+   * Preserve task identity and references across storage states.
    */
-  async promoteToActive(id: string): Promise<Task> {
-    const activeTasksDir = this.taskService.getActiveTasksDir();
-    await this.assertTaskIdentityIntegrity(
-      'backlog.promote',
-      id,
-      this.taskService.getActiveTasksDestinationPath()
-    );
+  async promoteToActive(id: string, destination?: string): Promise<Task> {
+    const status = await this.taskService.backlogDestination(destination);
+    return this.taskService.withBacklogMutation(id, async () => {
+      await this.assertTaskIdentityIntegrity(
+        'backlog.promote',
+        id,
+        this.taskService.getActiveTasksDestinationPath()
+      );
+      const task = await this.backlogRepo.findById(id);
+      if (!task) throw new NotFoundError('Backlog task not found');
+      const updatedTask = await this.backlogRepo.moveToActive(
+        id,
+        this.taskService.getActiveTasksDir(),
+        status
+      );
+      if (!updatedTask) throw new NotFoundError('Backlog task not found');
+      this.invalidateIdentityCache();
+      await this.taskService.reloadTaskCache();
 
-    const task = await this.backlogRepo.findById(id);
-    if (!task) {
-      throw new NotFoundError('Backlog task not found');
-    }
+      try {
+        // Log activity
+        await activityService.logActivity(
+          'task_promoted',
+          updatedTask.id,
+          updatedTask.title,
+          { from: 'backlog', to: 'active' },
+          updatedTask.agent
+        );
 
-    // Update task status to 'todo' before moving
-    const updatedTask: Task = {
-      ...task,
-      status: 'todo',
-      updated: new Date().toISOString(),
-    };
+        // Emit telemetry event
+        await this.telemetry.emit<TaskTelemetryEvent>({
+          type: 'task.status_changed',
+          taskId: updatedTask.id,
+          project: updatedTask.project,
+          status: updatedTask.status,
+          previousStatus: task.status,
+        });
 
-    // Write the updated task to backlog first
-    await this.backlogRepo.update(id, { status: 'todo' });
-
-    // Move file to active tasks directory
-    await this.backlogRepo.moveToActive(id, activeTasksDir);
-
-    // Reload the active repository cache to pick up the promoted task.
-    this.invalidateIdentityCache();
-    await this.taskService.reloadTaskCache();
-
-    // Log activity
-    await activityService.logActivity(
-      'task_promoted',
-      updatedTask.id,
-      updatedTask.title,
-      { from: 'backlog', to: 'active' },
-      updatedTask.agent
-    );
-
-    // Emit telemetry event
-    await this.telemetry.emit<TaskTelemetryEvent>({
-      type: 'task.status_changed',
-      taskId: updatedTask.id,
-      project: updatedTask.project,
-      status: 'todo',
-      previousStatus: task.status,
+        log.info({ taskId: id }, 'Promoted task to active board');
+      } catch (error) {
+        log.warn({ err: error, taskId: id }, 'Promotion committed but activity reporting failed');
+      }
+      return updatedTask;
     });
-
-    log.info({ taskId: id }, 'Promoted task to active board');
-
-    return updatedTask;
   }
 
   /**
@@ -314,6 +332,10 @@ export class BacklogService {
    * Moves the file from tasks/active/ to tasks/backlog/
    */
   async demoteToBacklog(id: string): Promise<Task> {
+    return this.taskService.withBacklogMutation(id, () => this.demoteToBacklogLocked(id));
+  }
+
+  private async demoteToBacklogLocked(id: string): Promise<Task> {
     await this.assertTaskIdentityIntegrity('task.demote', id);
 
     const task = await this.taskService.getTask(id);
@@ -323,7 +345,13 @@ export class BacklogService {
 
     // Move file to backlog directory
     const activeTasksDir = this.taskService.getActiveTasksDir();
-    await this.backlogRepo.moveFromActive(task, activeTasksDir);
+    if (
+      task.attempt?.admissionReservationId &&
+      ['pending', 'running'].includes(task.attempt.status)
+    )
+      throw new ConflictError('Finish or stop the active run before moving this task.');
+    const moved = await this.backlogRepo.moveFromActive(task, activeTasksDir);
+    if (!moved) throw new NotFoundError('Active task not found');
 
     // Invalidate task from active cache
     this.taskService.invalidateTaskCache(id);
@@ -348,7 +376,7 @@ export class BacklogService {
 
     log.info({ taskId: id }, 'Demoted task to backlog');
 
-    return task;
+    return moved;
   }
 
   /**
