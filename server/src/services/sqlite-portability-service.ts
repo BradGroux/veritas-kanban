@@ -290,12 +290,39 @@ interface TableSnapshot {
 const portableWarning: SqlitePortabilityWarning = {
   entity: 'sqlite',
   message:
-    'Partial data transfer only. Review the table inventory before switching databases. Sign-in credentials, identity links and active invitations do not transfer. Keep the bundle private because application settings can contain provider keys and webhook secrets.',
+    'Partial data transfer only. Review the table inventory before switching databases. Sign-in credentials, identity links and active invitations do not transfer. Only local repository names, paths and default branches transfer from application settings. Existing destination settings take precedence. Keep bundles private because work records may contain secrets.',
 };
 
 // Apply on both sides so older bundles cannot reinstate sign-in authority.
-function detachSignIn(snapshots: TableSnapshot[]) {
+function detachInstallationSettings(snapshots: TableSnapshot[]) {
   for (const { table, rows } of snapshots) {
+    if (table === 'app_config_documents') {
+      for (const row of rows) {
+        if (row.key !== 'app_config' || typeof row.document_json !== 'string')
+          throw new Error('Unsupported application settings document');
+        // Build a new document. Never copy provider credentials, commands, hooks
+        // or a future installation-specific field from an archived profile.
+        const config = JSON.parse(row.document_json);
+        const repos = [];
+        for (const repo of Array.isArray(config?.repos) ? config.repos : []) {
+          if (
+            typeof repo?.name !== 'string' ||
+            typeof repo.path !== 'string' ||
+            typeof repo.defaultBranch !== 'string' ||
+            !(path.posix.isAbsolute(repo.path) || path.win32.isAbsolute(repo.path)) ||
+            repo.path.startsWith('//') ||
+            repo.path.startsWith('\\\\')
+          )
+            continue;
+          repos.push({ name: repo.name, path: repo.path, defaultBranch: repo.defaultBranch });
+        }
+        row.document_json = JSON.stringify({
+          repos,
+          agents: [],
+          defaultAgent: createDefaultConfig().defaultAgent,
+        });
+      }
+    }
     if (table === 'users')
       for (const row of rows) {
         if (Object.hasOwn(row, 'auth_subject')) row.auth_subject = null;
@@ -447,7 +474,7 @@ export class SqlitePortabilityService {
       db.exec('BEGIN;');
       database.assertCurrentSchema();
       snapshots = this.readSqliteSnapshots(database, options.workspaceId);
-      detachSignIn(snapshots);
+      detachInstallationSettings(snapshots);
       const included = new Set<string>(SQLITE_BACKUP_TABLES);
       excludedTables = db
         .prepare(
@@ -494,6 +521,7 @@ export class SqlitePortabilityService {
             'device_sessions',
           ],
           excludedTables,
+          applicationSettings: ['repos.name', 'repos.path', 'repos.defaultBranch'],
           disabled: ['users.auth_subject', 'workspace_invitations.token_hash'],
         },
         exportedAt: new Date().toISOString(),
@@ -549,8 +577,9 @@ export class SqlitePortabilityService {
       bundleDir,
       !!options.replaceExisting
     );
-    detachSignIn(snapshots);
+    detachInstallationSettings(snapshots);
     const { seeds, schema } = this.validateImportRows(snapshots, workspaceId);
+    let preserveSettings = false;
     const database = new SqliteDatabase({
       databasePath: options.sqlitePath,
       applyMigrations: false,
@@ -563,10 +592,19 @@ export class SqlitePortabilityService {
         if (this.importSchema(database) !== schema)
           throw new Error('SQLite import requires a current schema or a new destination');
         this.checkImportDestination(database, seeds, snapshots, !!options.replaceExisting);
+        preserveSettings = !!db.prepare('SELECT 1 FROM app_config_documents LIMIT 1').get();
+        if (preserveSettings)
+          warnings.push({
+            entity: 'sqlite',
+            message:
+              'Kept the existing destination settings. Review local repository paths separately.',
+          });
         for (const table of [...SQLITE_BACKUP_TABLES].reverse()) {
+          if (preserveSettings && table === 'app_config_documents') continue;
           db.prepare(`DELETE FROM ${this.quoteIdentifier(table)}`).run();
         }
         for (const snapshot of snapshots) {
+          if (preserveSettings && snapshot.table === 'app_config_documents') continue;
           this.insertRows(database, snapshot.table, snapshot.rows);
         }
         this.rebuildSearchIndexes(database);
@@ -585,12 +623,15 @@ export class SqlitePortabilityService {
         completedAt: new Date().toISOString(),
         sqlitePath: path.resolve(options.sqlitePath),
         bundlePath: bundleDir,
-        counts: snapshots.map((snapshot) => ({
-          entity: `table.${snapshot.table}`,
-          scanned: snapshot.rows.length,
-          written: snapshot.rows.length,
-          skipped: 0,
-        })),
+        counts: snapshots.map(({ table, rows }) => {
+          const skipped = preserveSettings && table === 'app_config_documents' ? rows.length : 0;
+          return {
+            entity: `table.${table}`,
+            scanned: rows.length,
+            written: rows.length - skipped,
+            skipped,
+          };
+        }),
         warnings,
       };
     } finally {

@@ -30,6 +30,81 @@ describe('SqlitePortabilityService', () => {
     await fs.rm(testRoot, { recursive: true, force: true }).catch(() => {});
   });
 
+  it('keeps installation settings out of exports and ignores them in older bundles', async () => {
+    const service = new SqlitePortabilityService();
+    const sqlitePath = path.join(testRoot, 'settings.db');
+    const bundleDir = path.join(testRoot, 'settings-export');
+    const source = new SqliteDatabase({ databasePath: sqlitePath });
+    const repo = { name: 'project', path: testRoot, defaultBranch: 'main' };
+    const archived = JSON.stringify({
+      repos: [
+        { ...repo, devServer: { command: 'archived-command' } },
+        { ...repo, path: 'https://example.invalid/project' },
+      ],
+      agents: [{ args: ['archived-key'] }],
+      features: { webhook: 'archived-hook' },
+      coolify: { token: 'archived-token' },
+    });
+    try {
+      source
+        .open()
+        .prepare("INSERT INTO app_config_documents VALUES ('app_config',?,'2026','2026')")
+        .run(archived);
+    } finally {
+      source.close();
+    }
+    await service.exportSqliteBackup({ sqlitePath, outputDir: bundleDir });
+    const file = path.join(bundleDir, 'data/sqlite/app_config_documents.json');
+    const rows = JSON.parse(await fs.readFile(file, 'utf8'));
+    const expected = {
+      repos: [repo],
+      agents: [],
+      defaultAgent: createDefaultConfig().defaultAgent,
+    };
+    expect(JSON.parse(rows[0].document_json)).toEqual(expected);
+    expect(
+      JSON.parse(await fs.readFile(path.join(bundleDir, 'settings/config.json'), 'utf8'))
+    ).toEqual(expected);
+    rows[0].document_json = archived;
+    await fs.writeFile(file, JSON.stringify(rows));
+    const target = path.join(testRoot, 'target.db');
+    const sink = new SqliteDatabase({ databasePath: target });
+    await service.importSqliteBackup({ sqlitePath: target, bundleDir });
+    const readSettings = () =>
+      JSON.parse(
+        String(
+          sink
+            .open()
+            .prepare("SELECT document_json FROM app_config_documents WHERE key='app_config'")
+            .get()?.document_json
+        )
+      );
+    const current = { features: { webhook: 'current-hook' } };
+    try {
+      expect(readSettings()).toEqual(expected);
+      sink
+        .getConnection()
+        .prepare('UPDATE app_config_documents SET document_json=?')
+        .run(JSON.stringify(current));
+    } finally {
+      sink.close();
+    }
+    const report = await service.importSqliteBackup({
+      sqlitePath: target,
+      bundleDir,
+      replaceExisting: true,
+    });
+    expect(report.counts.find((c) => c.entity === 'table.app_config_documents')).toMatchObject({
+      written: 0,
+      skipped: 1,
+    });
+    try {
+      expect(readSettings()).toEqual(current);
+    } finally {
+      sink.close();
+    }
+  });
+
   it('strips live external identities and invitations on export and legacy import', async () => {
     const service = new SqlitePortabilityService();
     const sqlitePath = path.join(testRoot, 'source.db');
