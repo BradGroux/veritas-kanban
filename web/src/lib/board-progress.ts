@@ -1,3 +1,4 @@
+import { checks } from './board-list';
 import { nextBoardCheck, type Task, type BoardTask } from '@veritas-kanban/shared';
 
 const reasons = {
@@ -23,12 +24,6 @@ export function boardProgress(
   const summary = task.boardSummary;
   const next = summary?.nextCheck ?? nextBoardCheck(task);
   if (next) return next;
-  const total = summary
-    ? summary.verificationTotal + summary.subtaskTotal
-    : (task.verificationSteps?.length ?? 0) + (task.subtasks?.length ?? 0);
-  const finished = summary
-    ? summary.verificationChecked + summary.subtaskCompleted
-    : (task.verificationSteps?.filter((step) => step.checked).length ?? 0) +
-      (task.subtasks?.filter((step) => step.completed).length ?? 0);
-  return total && finished === total ? 'Ready for review' : category;
+  const { total, complete } = checks(task);
+  return total && complete === total ? 'Ready for review' : category;
 }

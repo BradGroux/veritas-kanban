@@ -9,6 +9,8 @@ export interface BoardTask extends Task {
     verificationTotal: number;
     verificationChecked: number;
     nextCheck?: string;
+    /** Resolved display only. Never infer human ownership from an agent. */
+    assigneeName?: string;
     attachmentCount: number;
     deliverableCount: number;
     awaitingReview: boolean;

@@ -13,6 +13,7 @@ import { ErrorBoundary } from '@/components/shared/ErrorBoundary';
 import type { Task, TaskStatus } from '@veritas-kanban/shared';
 
 interface KanbanColumnProps {
+  compact?: boolean;
   id: TaskStatus;
   title: string;
   tasks: Task[];
@@ -48,6 +49,7 @@ function getStatusPresentation(status: string) {
 }
 
 export const KanbanColumn = memo(function KanbanColumn({
+  compact,
   id,
   title,
   tasks,
@@ -194,6 +196,7 @@ export const KanbanColumn = memo(function KanbanColumn({
                   >
                     <ErrorBoundary level="widget">
                       <TaskCard
+                        compact={compact}
                         task={task}
                         dragEnabled={dragEnabled}
                         onClick={() => onTaskClick?.(task)}
