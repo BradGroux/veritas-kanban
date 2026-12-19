@@ -5,7 +5,7 @@ import { API_BASE } from '@/lib/config';
 import { Lock, Key, Check, Copy, Download } from 'lucide-react';
 
 export function LoginScreen() {
-  const { login, recover, status } = useAuth();
+  const { login, recover, status, sessionEnded } = useAuth();
   const [password, setPassword] = useState('');
   const [rememberMe, setRememberMe] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -256,7 +256,11 @@ export function LoginScreen() {
             <Lock className="w-8 h-8" />
           </div>
           <h1 className="text-2xl font-bold">Welcome Back</h1>
-          <p className="text-muted-foreground">Enter your password to access Veritas Kanban.</p>
+          <p className="text-muted-foreground" role={sessionEnded ? 'status' : undefined}>
+            {sessionEnded
+              ? 'Your session ended. Sign in again to continue.'
+              : 'Enter your password to access Veritas Kanban.'}
+          </p>
         </div>
 
         <Stack component="form" onSubmit={handleLogin} gap="md">

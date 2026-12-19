@@ -4,6 +4,9 @@
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import request from 'supertest';
+import { trackSessionConnection } from '../../services/session-connections.js';
+import type { AuthenticatedWebSocket } from '../../middleware/auth.js';
+import { sendWebSocketEvent } from '../../services/websocket-permissions.js';
 import express from 'express';
 import cookieParser from 'cookie-parser';
 import fs from 'fs/promises';
@@ -716,6 +719,27 @@ describe('Auth Routes', () => {
       expect(res.status).toBe(200);
       expect(res.body.success).toBe(true);
       expect(securityConfig.sessionVersion).toBe(1);
+    });
+
+    it('disconnects an open password session before the next protected event', async () => {
+      const socket = {
+        readyState: 1,
+        auth: { authMethod: 'session', role: 'admin', installationOwner: true },
+        send: vi.fn(),
+        close: vi.fn(),
+      } as unknown as AuthenticatedWebSocket;
+      const dispose = trackSessionConnection(socket);
+      try {
+        await request(app)
+          .post('/api/auth/change-password')
+          .send({ currentPassword: 'currentpassword', newPassword: 'newsecurepassword' })
+          .expect(200);
+        expect(socket.close).toHaveBeenCalledWith(4001, 'Session authority revoked');
+        expect(sendWebSocketEvent(socket, 'protected', { permissions: ['task:read'] })).toBe(false);
+        expect(socket.send).not.toHaveBeenCalled();
+      } finally {
+        dispose();
+      }
     });
 
     it('should revoke existing session cookies after password change', async () => {
