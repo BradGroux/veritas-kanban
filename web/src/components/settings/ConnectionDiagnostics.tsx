@@ -1,3 +1,4 @@
+import { ConnectorPreview } from './ConnectorPreview';
 import { Button, Group, Text } from '@mantine/core';
 import { useState } from 'react';
 import { useWebSocketStatus } from '@/contexts/WebSocketContext';
@@ -25,7 +26,7 @@ function ConnectionDetails() {
   );
 }
 
-export function ConnectionDiagnostics() {
+export function ConnectionDiagnostics({ openTask }: { openTask?: (id: string) => void }) {
   const [open, setOpen] = useState(false);
   return (
     <details
@@ -35,6 +36,7 @@ export function ConnectionDiagnostics() {
     >
       <summary className="cursor-pointer text-sm font-medium">Connection diagnostics</summary>
       {open && <ConnectionDetails />}
+      {open && openTask && <ConnectorPreview openTask={openTask} />}
     </details>
   );
 }

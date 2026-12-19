@@ -9,6 +9,8 @@ import { type AuthContext, type AuthenticatedRequest } from '../../middleware/au
 import { taskReadAccess } from '../../routes/v1/permissions.js';
 import { changesRoutes } from '../../routes/changes.js';
 
+const projects = vi.hoisted(() => vi.fn().mockResolvedValue([]));
+vi.mock('../../routes/projects.js', () => ({ projectService: { list: projects } }));
 it('replays committed revisions across restarts and rechecks authorization for every page', async () => {
   const fixture = createTestSqliteDatabase();
   const service = new tasks.TaskService({
@@ -38,6 +40,7 @@ it('replays committed revisions across restarts and rechecks authorization for e
     const empty = (await feed('latest').expect(200)).body;
     const task = await service.createTask({
       title: 'private',
+      project: 'Alpha',
       description: '/private/location',
       createdBy: 'agent:secret',
     });
@@ -46,6 +49,8 @@ it('replays committed revisions across restarts and rechecks authorization for e
       updatedBy: 'user:secret',
       expectedRevision: 1,
     });
+    projects.mockResolvedValueOnce([{ id: 'Alpha', isHidden: true }]);
+    expect((await feed(empty.nextCursor)).body.events).toEqual([]);
     const first = (await feed(empty.nextCursor).expect(200)).body;
     expect(first).toMatchObject({
       version: 1,

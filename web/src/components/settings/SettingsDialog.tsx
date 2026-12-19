@@ -189,7 +189,7 @@ function SettingsSurface({
   // Only mount the visible navigation: CSS-hidden controls are still counted
   // by the focus trap while a lazy tab has no controls of its own.
   const showSidebar = useMediaQuery('(min-width: 40em)');
-  const { setView } = useView();
+  const { setView, navigateToTask } = useView();
   const { hasPermission, authContext } = useIdentity();
   const local = clientAllowsLocalAgentControls(authContext);
   const mounted = useRef(true);
@@ -469,7 +469,20 @@ function SettingsSurface({
       <Suspense fallback={<TabSkeleton />}>
         {activeTab === 'general' && (
           <SettingsErrorBoundary tabName="General">
-            <ConnectionDiagnostics />
+            <ConnectionDiagnostics
+              openTask={
+                !unavailable && hasPermission('task:read')
+                  ? (id) => {
+                      if (presentation === 'window') {
+                        window.location.href = 'veritas://task/' + encodeURIComponent(id);
+                        return;
+                      }
+                      onOpenChange(false);
+                      navigateToTask(id);
+                    }
+                  : undefined
+              }
+            />
             <LazyGeneralTab />
           </SettingsErrorBoundary>
         )}

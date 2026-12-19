@@ -31,34 +31,39 @@ const pageQuery = z.strictObject({
     .transform(Number),
 });
 
-router.get('/', (req: AuthenticatedRequest, res, next) => {
-  if (!('cursor' in req.query)) return next('route');
-  res.set('Cache-Control', 'private, no-store');
-  const auth = req.auth;
-  if (
-    !auth ||
-    !hasPermission(auth, 'task:read') ||
-    (auth.workspaceId !== undefined && auth.workspaceId !== 'local') ||
-    ((auth.workspaceRole || auth.deviceSessionId || auth.apiTokenId) && !auth.workspaceId)
-  )
-    throw new ForbiddenError('Workspace task access required');
-  const parsed = pageQuery.safeParse(req.query);
-  if (!parsed.success)
-    throw new AppError(
-      400,
-      'Use a valid cursor and an optional limit from 1 to 100.',
-      'INVALID_CURSOR'
-    );
-  const { cursor, limit } = parsed.data;
-  const page = getTaskService().taskChangePage(cursor, limit);
-  if (!page)
-    throw new AppError(
-      409,
-      'Ordered changes require SQLite. Use timestamp polling for file storage.',
-      'CURSOR_UNAVAILABLE'
-    );
-  res.json(page);
-});
+router.get(
+  '/',
+  asyncHandler(async (req: AuthenticatedRequest, res, next) => {
+    if (!('cursor' in req.query)) return next('route');
+    res.set('Cache-Control', 'private, no-store');
+    const auth = req.auth;
+    if (
+      !auth ||
+      !hasPermission(auth, 'task:read') ||
+      (auth.workspaceId !== undefined && auth.workspaceId !== 'local') ||
+      ((auth.workspaceRole || auth.deviceSessionId || auth.apiTokenId) && !auth.workspaceId)
+    )
+      throw new ForbiddenError('Workspace task access required');
+    const parsed = pageQuery.safeParse(req.query);
+    if (!parsed.success)
+      throw new AppError(
+        400,
+        'Use a valid cursor and an optional limit from 1 to 100.',
+        'INVALID_CURSOR'
+      );
+    const { cursor, limit } = parsed.data;
+    const { projectService } = await import('./projects.js');
+    const hidden = (await projectService.list(true)).filter((p) => p.isHidden).map((p) => p.id);
+    const page = getTaskService().taskChangePage(cursor, limit, hidden);
+    if (!page)
+      throw new AppError(
+        409,
+        'Ordered changes require SQLite. Use timestamp polling for file storage.',
+        'CURSOR_UNAVAILABLE'
+      );
+    res.json(page);
+  })
+);
 
 /**
  * GET /api/changes

@@ -2,7 +2,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { AppError, ValidationError } from '../../middleware/error-handler.js';
 
 // A position is public metadata. Access is always resolved from the request.
-export function taskFeed(db: DatabaseSync, cursor: string, limit: number) {
+export function taskFeed(db: DatabaseSync, cursor: string, limit: number, hidden: string[]) {
   const epoch = db.prepare("SELECT created_at FROM workspaces WHERE id='local'").get()?.created_at;
   if (!epoch) throw new AppError(503, 'Workspace unavailable');
   const scope = 'v1.local.' + Buffer.from(String(epoch)).toString('base64url') + '.';
@@ -34,9 +34,10 @@ export function taskFeed(db: DatabaseSync, cursor: string, limit: number) {
  CASE WHEN c.actor LIKE 'user:%' THEN 'user' WHEN c.actor LIKE 'agent:%' THEN 'agent' ELSE 'other' END AS actor
  FROM task_changes c JOIN tasks t ON t.id=c.task_id AND t.workspace_id=c.workspace_id
  WHERE c.workspace_id='local' AND c.sequence>? AND t.storage_state='active' AND t.deleted_at IS NULL
+ AND (t.project IS NULL OR t.project NOT IN (SELECT value FROM json_each(?)))
  ORDER BY c.sequence LIMIT ?`
     )
-    .all(after, limit + 1);
+    .all(after, JSON.stringify(hidden), limit + 1);
   const events = rows.slice(0, limit).map((row) => ({
     sequence: Number(row.sequence),
     taskId: String(row.task_id),
