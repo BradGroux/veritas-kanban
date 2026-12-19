@@ -11,7 +11,7 @@ import { getWorkflowRunService } from '../services/workflow-run-service.js';
 import { getWorkflowAuthoringService } from '../services/workflow-authoring-service.js';
 import { getSessionTemplateService } from '../services/session-template-service.js';
 import { asyncHandler } from '../middleware/async-handler.js';
-import { instructions, playbookChange } from '../services/playbook.js';
+import { isPlaybookId, instructions, playbookChange } from '../services/playbook.js';
 import { authorizePermission, type AuthenticatedRequest } from '../middleware/auth.js';
 import { NotFoundError, ValidationError, BadRequestError } from '../middleware/error-handler.js';
 import { checkWorkflowPermission, assertWorkflowPermission } from '../middleware/workflow-auth.js';
@@ -171,7 +171,9 @@ router.get(
     for (const workflow of allWorkflows) {
       const hasPermission = await checkWorkflowPermission(workflow.id, userId, 'view');
       if (hasPermission) {
-        visibleWorkflows.push(workflow);
+        visibleWorkflows.push(
+          isPlaybookId(workflow.id) ? { ...workflow, manualPlaybook: true } : workflow
+        );
       }
     }
 
