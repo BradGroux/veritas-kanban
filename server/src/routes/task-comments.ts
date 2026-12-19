@@ -8,7 +8,7 @@ import { asyncHandler } from '../middleware/async-handler.js';
 import { NotFoundError, ValidationError } from '../middleware/error-handler.js';
 import { sanitizeCommentText, sanitizeAuthor } from '../utils/sanitize.js';
 import { broadcastTaskChange } from '../services/broadcast-service.js';
-import type { AuthenticatedRequest } from '../middleware/auth.js';
+import { hasPermission, type AuthenticatedRequest } from '../middleware/auth.js';
 import {
   actorFromRequest,
   expectedRevisionFromRequest,
@@ -20,6 +20,7 @@ const taskService = getTaskService();
 
 // Validation schemas
 const addCommentSchema = z.object({
+  mentions: z.array(z.string().min(1).max(180)).max(10).optional(),
   author: z.string().min(1).max(100),
   text: z.string().min(1).max(2000),
 });
@@ -28,9 +29,9 @@ const addCommentSchema = z.object({
 router.post(
   '/:id/comments',
   asyncHandler(async (req, res) => {
-    let author: string, text: string;
+    let author: string, text: string, mentions: string[] | undefined;
     try {
-      ({ author, text } = addCommentSchema.parse(req.body));
+      ({ author, text, mentions } = addCommentSchema.parse(req.body));
     } catch (error) {
       if (error instanceof z.ZodError) {
         throw new ValidationError('Validation failed', error.issues);
@@ -41,6 +42,12 @@ router.post(
     author = sanitizeAuthor(author);
     text = sanitizeCommentText(text);
 
+    const auth = (req as AuthenticatedRequest).auth;
+    if (
+      mentions?.length &&
+      (!auth || auth.workspaceId !== 'local' || !hasPermission(auth, 'workspace:read'))
+    )
+      throw new ValidationError('Mentions require workspace access');
     const actor = actorFromRequest(req as AuthenticatedRequest);
 
     const comment = {
@@ -56,7 +63,7 @@ router.post(
     const updatedTask = await taskService.mutateTaskChildren(
       req.params.id as string,
       (task) => ({ comments: [...(task.comments || []), comment], updatedBy: actor }),
-      { expectedRevision: expectedRevisionFromRequest(req) }
+      { expectedRevision: expectedRevisionFromRequest(req), mentions }
     );
     if (!updatedTask) {
       throw new NotFoundError('Task not found');

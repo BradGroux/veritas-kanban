@@ -1,3 +1,4 @@
+import { PersonalInbox } from './PersonalInbox';
 import { useEffect, useState } from 'react';
 import { ActionIcon, Button, Group, Select, Text } from '@mantine/core';
 import { Pin, PinOff } from 'lucide-react';
@@ -230,6 +231,16 @@ function Overview({
       {temporary && <Text role="status">Pins will last until you leave Home.</Text>}
       {approvals.isError && <Text role="alert">Approval requests unavailable.</Text>}
       {changes.isError && <Text role="alert">Activity unavailable. Showing task updates.</Text>}
+      {activeWorkspace &&
+        activeMembership &&
+        activeMembership.role !== 'agent' &&
+        authContext?.authMethod !== 'api-key' && (
+          <PersonalInbox
+            scope={scope + '.inbox.' + activeWorkspace.createdAt}
+            open={open}
+            tasks={tasks}
+          />
+        )}
       <ShiftHandoff
         tasks={tasks}
         reasons={reasons}

@@ -849,6 +849,9 @@ export class TaskService {
     });
   }
 
+  personalInbox(userId: string, hidden: string[]) {
+    return this.sqliteTasks?.inbox(userId, hidden) ?? null;
+  }
   taskChangePage(cursor: string, limit: number, hidden: string[]) {
     return this.sqliteTasks?.changePage(cursor, limit, hidden);
   }
@@ -1180,7 +1183,7 @@ export class TaskService {
         | 'reviewHistory'
         | 'exceptionHistory'
       >,
-    options: { expectedRevision?: number; completeOnSubtasks?: boolean } = {}
+    options: { expectedRevision?: number; completeOnSubtasks?: boolean; mentions?: string[] } = {}
   ): Promise<Task | null> {
     const apply = (task: Task): UpdateTaskInput => {
       const {
@@ -1212,6 +1215,8 @@ export class TaskService {
           : {}),
       };
     };
+    if (options.mentions?.length && !this.sqliteTasks)
+      throw new ValidationError('Mentions require a team workspace');
     const input = { expectedRevision: options.expectedRevision };
     if (options.completeOnSubtasks) {
       return this.withBoardMoveMutex((commitStorage) =>
@@ -1220,7 +1225,9 @@ export class TaskService {
     }
     if (this.sqliteTasks) {
       return this.runSqliteMutation(() =>
-        this.withTaskMutex(id, () => this.updateTaskMutation(id, input, true, undefined, apply))
+        this.withTaskMutex(id, () =>
+          this.updateTaskMutation(id, input, true, undefined, apply, options.mentions)
+        )
       );
     }
     return this.withTaskMutex(id, () =>
@@ -1249,7 +1256,8 @@ export class TaskService {
     input: TaskMutationInput,
     boardStorageLocked = false,
     afterPersistence?: () => void,
-    mutateChildren?: (task: Task) => UpdateTaskInput
+    mutateChildren?: (task: Task) => UpdateTaskInput,
+    mentions?: string[]
   ): Promise<Task | null> {
     await this.assertTaskIdentityIntegrity('task.update', id);
 
@@ -1596,7 +1604,8 @@ export class TaskService {
         this.sqliteTasks.commitRevision(
           updatedTask,
           normalizedTaskRevision(freshTask),
-          restInput.updatedBy ?? 'system:unknown'
+          restInput.updatedBy ?? 'system:unknown',
+          mentions
         );
       } else {
         const fileTasks = this.requireFileTasks();

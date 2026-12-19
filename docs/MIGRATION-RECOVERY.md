@@ -120,7 +120,7 @@ For a conditional edit, send the task revision from the last read as `expectedRe
 
 `GET /api/tasks/:id/history` reads up to 25 active-task changes, newest first. Pass a non-null `nextBefore` as `?before=` for the next page. Task readers receive field names. Human editors and local administrative sessions can also see the actor, attempt identifier and values for title, description, status, priority and due date. Other fields stay redacted. Treat previous text as private. File storage returns `storage: "file"`, the current revision and an empty list. Existing Markdown files remain usable without conversion.
 
-Stop writers and listeners. Use a trusted, standalone SQLite backup from schema 36, 37 or 38. Preserve the original and the current installation separately. From the repository root, run the following command with paths to the snapshot and a private directory outside your installation.
+Stop writers and listeners. Use a trusted, standalone SQLite backup from schema 36, 37, 38 or 39. Preserve the original and the current installation separately. From the repository root, run the following command with paths to the snapshot and a private directory outside your installation.
 
 ```sh
 pnpm --filter @veritas-kanban/server recover-snapshot /path/to/snapshot.sqlite /path/to/private-directory /path/to/backup/tasks

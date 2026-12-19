@@ -16,7 +16,7 @@ import { SQLITE_BASE_MIGRATIONS } from '../../storage/sqlite/migrations.js';
 import { SqliteIdentityRepository } from '../../storage/sqlite/identity-repository.js';
 import { SqliteTaskRepository } from '../../storage/sqlite/task-repository.js';
 
-it.each([36, 37, 38])(
+it.each([36, 37, 38, 39])(
   'recovers a populated v%i copy with all archived sign-in grants disabled',
   async (version) => {
     const f = createTestSqliteDatabase({

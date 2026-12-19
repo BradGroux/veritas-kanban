@@ -796,8 +796,24 @@ export function useAddComment(taskId?: string) {
 
   return useMutation({
     ...taskEditScope(taskId, 'add-comment'),
-    mutationFn: ({ taskId, author, text }: { taskId: string; author: string; text: string }) =>
-      api.tasks.addComment(taskId, author, text, cachedTaskRevision(queryClient, taskId)),
+    mutationFn: ({
+      taskId,
+      author,
+      text,
+      mentions,
+    }: {
+      taskId: string;
+      author: string;
+      text: string;
+      mentions?: string[];
+    }) =>
+      api.tasks.addComment(
+        taskId,
+        author,
+        text,
+        cachedTaskRevision(queryClient, taskId),
+        ...(mentions?.length ? [mentions] : [])
+      ),
     onSuccess: (task) => {
       resolveTaskConflict(task.id, 'comment change');
       patchTaskInCaches(queryClient, task);

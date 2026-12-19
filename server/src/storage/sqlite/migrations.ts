@@ -1685,6 +1685,24 @@ export const SQLITE_BASE_MIGRATIONS: readonly SqliteMigration[] = [
       CREATE INDEX idx_task_changes_cursor ON task_changes(workspace_id,sequence);
     `,
   },
+  {
+    version: 39,
+    name: '0039_personal_inbox',
+    up: `
+ CREATE TABLE personal_inbox (
+ workspace_id TEXT NOT NULL,
+ user_id TEXT NOT NULL,
+ sequence INTEGER NOT NULL REFERENCES task_changes(sequence) ON DELETE CASCADE,
+ kind TEXT NOT NULL CHECK(kind IN ('mention','comment','handoff','review')),
+ PRIMARY KEY(workspace_id,user_id,sequence),
+ FOREIGN KEY(workspace_id,user_id) REFERENCES workspace_memberships(workspace_id,user_id) ON DELETE CASCADE
+ );
+ CREATE INDEX idx_inbox_sequence ON personal_inbox(sequence);
+ CREATE TRIGGER clear_personal_inbox AFTER UPDATE OF status,disabled_at,role ON workspace_memberships
+ WHEN NEW.status<>'active' OR NEW.disabled_at IS NOT NULL OR NEW.role<>OLD.role
+ BEGIN DELETE FROM personal_inbox WHERE workspace_id=OLD.workspace_id AND user_id=OLD.user_id; END;
+ `,
+  },
 ];
 
 export function sortedMigrations(migrations: readonly SqliteMigration[]): SqliteMigration[] {

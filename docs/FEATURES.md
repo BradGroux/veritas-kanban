@@ -551,6 +551,14 @@ Assign multiple agents to a single task.
 - **Color-coded chips** — Agent assignments displayed as colored chips in task detail and board cards
 - **Shared helpers** — `@veritas-kanban/shared` utilities for agent color assignment and display
 
+### Personal inbox
+
+In a team workspace backed by SQLite, use **Mention people** when posting a task comment. Use **People** to choose an owner, reviewer and watchers. New assignments, review requests, mentions and comments appear in **Home → Personal inbox**. Each revision creates at most one item per recipient. Your own edits stay out of your inbox.
+
+The inbox shows up to 100 recent entries for accessible tasks. Select a task to open it and mark that item read. Use **Mark unread** to return later. Turn off followed comments to keep direct mentions and assignments, or mute a task to hide all its notices. Read status and mutes are personal to this device. Unmuting restores available items.
+
+The server keeps references to revisions without copying comment text. Removing a member or changing their role clears prior inbox entries. Hidden and archived tasks are excluded. Portable exports omit inbox state and offline recovery clears it when disabling memberships.
+
 ### @Mention Notifications
 
 Directed agent communication in task comments.
