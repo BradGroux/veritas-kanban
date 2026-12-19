@@ -64,6 +64,13 @@ test('project switch restores the board and rejects a stale pin', async ({ page 
     );
     await expect(page.getByRole('button', { name: 'Expand left sidebar' })).toBeVisible();
     await choose('Oak');
+    await expect(page).toHaveURL(/project=Oak/);
+    await page.reload();
+    await expect(open).toHaveAccessibleName('Switch project, Oak');
+    await expect(page.getByRole('button', { name: 'Compact', exact: true })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
     await page.route('**/api/task-projects', (r) =>
       r.fulfill({ json: [{ id: 'Oak', label: 'Oak' }] })
     );

@@ -4,7 +4,7 @@ import { useId, useRef, useState } from 'react';
 import { useMediaQuery } from '@mantine/hooks';
 import { Bookmark, Edit3, Filter, Save, Search, Star, StarOff, Trash2, X } from 'lucide-react';
 import { ActionIcon, Badge, Button, Group, Select, Text, TextInput, Tooltip } from '@mantine/core';
-import type { BoardSavedView, Task, TaskType } from '@veritas-kanban/shared';
+import type { BoardSavedView, BoardTask, Task, TaskType } from '@veritas-kanban/shared';
 import { useTaskTypes } from '@/hooks/useTaskTypes';
 import { useProjects } from '@/hooks/useProjects';
 import { useConfig } from '@/hooks/useConfig';
@@ -16,11 +16,13 @@ export interface FilterState {
   project: string | null;
   type: TaskType | null;
   agent: string | null;
+  ownerId?: string | null;
 }
 
 interface FilterBarProps {
   tasks: Task[];
   filters: FilterState;
+  onProjectChange?: (id: string | null) => void;
   onFiltersChange: (filters: FilterState) => void;
   savedViews?: BoardSavedView[];
   selectedSavedViewId?: string | null;
@@ -39,6 +41,8 @@ interface FilterBarProps {
 type SavedViewNameModalMode = 'create' | 'rename' | null;
 
 export function FilterBar({
+  tasks,
+  onProjectChange,
   filters,
   onFiltersChange,
   savedViews = [],
@@ -98,10 +102,32 @@ export function FilterBar({
     ...agents.map((agent) => ({ value: agent.type, label: agent.name })),
   ];
 
+  const owners = new Map<string, string>();
+  for (const task of tasks) {
+    const id = task.assignment?.assigneeId;
+    if (id) owners.set(id, (task as BoardTask).boardSummary?.assigneeName ?? 'Owner unavailable');
+  }
+  const ownerOptions = [
+    { value: 'all', label: 'All owners' },
+    { value: 'none', label: 'No owner' },
+    ...[...owners].map(([id, label]) => ({ value: 'id:' + id, label })),
+  ];
+  for (const [options, value, label] of [
+    [ownerOptions, filters.ownerId, 'owner'],
+    [typeOptions, filters.type, 'type'],
+    [agentOptions, filters.agent, 'agent'],
+  ] as const) {
+    if (value && !options.some((o) => o.value === value))
+      options.push({ value, label: 'Unavailable ' + label });
+  }
   // Count active filters
-  const activeFilterCount = [filters.search, filters.project, filters.type, filters.agent].filter(
-    Boolean
-  ).length;
+  const activeFilterCount = [
+    filters.search,
+    filters.project,
+    filters.type,
+    filters.agent,
+    filters.ownerId,
+  ].filter(Boolean).length;
 
   const clearAllFilters = () => {
     onFiltersChange({ search: '', project: null, type: null, agent: null });
@@ -168,7 +194,9 @@ export function FilterBar({
       <Select
         value={filters.project || 'all'}
         onChange={(value) =>
-          onFiltersChange({ ...filters, project: value && value !== 'all' ? value : null })
+          onProjectChange
+            ? onProjectChange(value === 'all' ? null : value)
+            : onFiltersChange({ ...filters, project: value && value !== 'all' ? value : null })
         }
         disabled={projectsLoading}
         data={projectOptions}
@@ -193,6 +221,16 @@ export function FilterBar({
         allowDeselect={false}
       />
 
+      <Select
+        aria-label="Filter by owner"
+        value={filters.ownerId || 'all'}
+        data={ownerOptions}
+        allowDeselect={false}
+        className="w-full sm:w-[160px]"
+        onChange={(value) =>
+          onFiltersChange({ ...filters, ownerId: value === 'all' ? null : value })
+        }
+      />
       {/* Agent filter */}
       <Select
         value={filters.agent || 'all'}
@@ -491,6 +529,8 @@ export function filterTasks(tasks: Task[], filters: FilterState): Task[] {
     }
 
     // Agent filter
+    const owner = task.assignment?.assigneeId;
+    if (filters.ownerId && filters.ownerId !== (owner ? 'id:' + owner : 'none')) return false;
     if (filters.agent) {
       if (filters.agent === 'unassigned') {
         if (task.agent) return false;

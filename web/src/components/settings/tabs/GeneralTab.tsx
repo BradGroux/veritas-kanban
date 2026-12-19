@@ -1,3 +1,5 @@
+import { usePersonal } from '@/contexts/PersonalPreferences';
+import { PersonalSettings } from '../PersonalSettings';
 import { useIdentity } from '@/hooks/useIdentity';
 import { clientAllowsLocalAgentControls } from '@/lib/client-policy';
 import { UiModal as Modal, OverlayFooter } from '@/components/ui/UiOverlay';
@@ -33,6 +35,7 @@ export function GeneralTab() {
   const local = clientAllowsLocalAgentControls(authContext);
   const { data: config, isLoading } = useConfig(read);
   const [showAddForm, setShowAddForm] = useState(false);
+  const personal = usePersonal();
   const { theme, preference, setTheme } = useTheme();
   const { settings } = useFeatureSettings();
   const { debouncedUpdate } = useDebouncedFeatureUpdate();
@@ -52,7 +55,7 @@ export function GeneralTab() {
       <SettingsSection
         id="general-appearance"
         title="Appearance"
-        description="Theme preference for this browser or desktop app."
+        description="Appearance changes immediately. Save the other personal defaults below."
       >
         <SettingRow
           label="Appearance"
@@ -76,6 +79,7 @@ export function GeneralTab() {
             }}
           />
         </SettingRow>
+        <PersonalSettings key={personal.key} />
       </SettingsSection>
 
       {!write && (

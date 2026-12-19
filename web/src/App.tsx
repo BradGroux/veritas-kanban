@@ -1,3 +1,4 @@
+import { PersonalProvider } from './contexts/PersonalPreferences';
 import { ProjectProvider, useProjectContext } from './contexts/ProjectContext';
 import { lazy, Suspense, useEffect, useState, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -205,7 +206,7 @@ function DesktopAwareAppShell({
         </div>
         <DesktopBottomPanel />
       </div>
-      <Toaster />
+
       <CommandPalette nativeOpen={commandCenterOpen} onNativeOpenChange={setCommandCenterOpen} />
       <KeyboardShortcutsDialog />
       {brandPage && <BrandDialog key={brandPage} page={brandPage} onChange={setBrandPage} />}
@@ -301,11 +302,18 @@ function AuthorizedWorkspace() {
   const { status } = useAuth();
   return (
     <IdentityProvider team={status?.team}>
-      <AppContent />
+      <PersonalProvider>
+        <AppContent />
+        <Toaster />
+      </PersonalProvider>
     </IdentityProvider>
   );
 }
 
+function AuthNotifications() {
+  const { status } = useAuth();
+  return status?.authenticated && !status.needsSetup ? null : <Toaster />;
+}
 function App() {
   return (
     <ErrorBoundary level="page">
@@ -313,7 +321,7 @@ function App() {
         <AuthGuard>
           <AuthorizedWorkspace />
         </AuthGuard>
-        <Toaster />
+        <AuthNotifications />
       </AuthProvider>
     </ErrorBoundary>
   );

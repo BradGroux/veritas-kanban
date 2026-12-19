@@ -179,9 +179,10 @@ describe('Board chrome Mantine migration', () => {
     expect(screen.getByRole('combobox', { name: 'Filter by project' })).toBeDefined();
     expect(screen.getByRole('combobox', { name: 'Filter by type' })).toBeDefined();
     expect(screen.getByRole('combobox', { name: 'Filter by agent' })).toBeDefined();
+    expect(screen.getByRole('combobox', { name: 'Filter by owner' })).toBeDefined();
     expect(screen.getByText('4 active filters')).toBeDefined();
     expect(container.querySelector('.mantine-TextInput-root')).toBeDefined();
-    expect(container.querySelectorAll('.mantine-Select-root').length).toBe(3);
+    expect(container.querySelectorAll('.mantine-Select-root').length).toBe(4);
     expect(container.querySelector('.mantine-Badge-root')).toBeDefined();
     expect(container.querySelector('.mantine-ActionIcon-root')).toBeDefined();
     expect(container.querySelector('.mantine-Button-root')).toBeDefined();
@@ -281,7 +282,7 @@ describe('Board chrome Mantine migration', () => {
 
     expect(screen.getByRole('combobox', { name: 'Saved board view' })).toBeDefined();
     expect(screen.getByText('Modified')).toBeDefined();
-    expect(baseElement.querySelectorAll('.mantine-Select-root').length).toBe(4);
+    expect(baseElement.querySelectorAll('.mantine-Select-root').length).toBe(5);
 
     fireEvent.click(screen.getByRole('button', { name: 'Update saved view' }));
     fireEvent.click(screen.getByRole('button', { name: 'Set saved view as default' }));
