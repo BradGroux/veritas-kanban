@@ -226,9 +226,7 @@ function sanitizeHarnessEvidence(
     source: 'harness',
     summary: sanitizeText(entry.summary),
     reference: entry.reference ? sanitizeText(entry.reference, 4096) : null,
-    requirementIds: entry.requirementIds
-      .slice(0, 64)
-      .map((id) => sanitizeIdentifier(id)),
+    requirementIds: entry.requirementIds.slice(0, 64).map((id) => sanitizeIdentifier(id)),
     verified: true,
   }));
 }
@@ -467,6 +465,7 @@ function assertBoundedSnapshot(snapshot: CompletionEvidenceSnapshot): void {
   }
 }
 
+export { sanitizeText as sanitizeProviderText };
 function sanitizeText(value: string, maxLength = MAX_TEXT_LENGTH): string {
   let sanitized = redactString(value.trim());
   for (const [pattern, replacement] of SECRET_PATTERNS) {

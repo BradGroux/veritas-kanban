@@ -1,3 +1,6 @@
+import { runPiPrompt, type PiTransport } from '../services/pi-rpc-run.js';
+import { ProviderCompletionService } from '../services/provider-completion-service.js';
+import type { ProviderMappedRunEvent } from '../services/provider-run-event-mappers.js';
 import { describe, expect, it } from 'vitest';
 import type { Task, TaskCommitPolicy } from '@veritas-kanban/shared';
 import { providerRuntimeManifestFixture } from './fixtures/provider-runtime-manifest.js';
@@ -7,6 +10,7 @@ import {
   type TaskMemoryRetriever,
 } from '../services/task-envelope-service.js';
 import {
+  renderPiTaskEnvelope,
   renderAcpStdioTaskEnvelope,
   renderClaudeCodeTaskEnvelope,
   renderCodexAppServerTaskEnvelope,
@@ -85,7 +89,7 @@ async function envelope(
     providerRuntimeManifest: providerRuntimeManifestFixture({ provider }),
     commitPolicy,
     profileInstructions,
-    networkAccessEnabled: true,
+    networkAccessEnabled: provider !== 'pi-rpc',
   });
 }
 
@@ -306,5 +310,127 @@ describe('provider task-envelope renderers', () => {
     expect(constraintsSection).toBe(
       '- Operate only inside the assigned worktree: /tmp/veritas-kanban-transport'
     );
+  });
+});
+
+describe('Pi RPC transport', () => {
+  function controlled(frames: unknown[]) {
+    let receive: ((json: string) => void) | undefined;
+    let closed = false;
+    const journal: ProviderMappedRunEvent[] = [];
+    const transport: PiTransport = {
+      subscribe(line) {
+        receive = line;
+        return () => {
+          receive = undefined;
+        };
+      },
+      send({ id, message }) {
+        if (!receive || !message.includes('Ship the provider transport'))
+          throw new Error('not ready');
+        for (const f of frames) {
+          if (!receive) break;
+          receive(typeof f === 'string' ? f : JSON.stringify({ id, ...(f as object) }));
+        }
+      },
+      close() {
+        closed = true;
+      },
+    };
+    return { transport, journal, closed: () => closed };
+  }
+  const ack = {
+    type: 'response',
+    command: 'prompt',
+    success: true,
+    data: { disposition: 'started' },
+  };
+  const start = { type: 'agent_start' },
+    end = { type: 'agent_end' },
+    settled = { type: 'agent_settled', aborted: false };
+  const message = {
+    type: 'message_end',
+    message: {
+      role: 'assistant',
+      stopReason: 'stop',
+      content: [{ type: 'text', text: 'Report Bearer abcdefghijk' }],
+      usage: { input: 2, output: 3 },
+    },
+  };
+  it('journals ordered activity across retry and compaction and waits for settlement and independent evidence', async () => {
+    const taskEnvelope = await envelope('pi-rpc', 'forbidden');
+    const request = renderPiTaskEnvelope({ taskEnvelope });
+    const fixture = controlled([
+      start,
+      ack,
+      { ...end, willRetry: true },
+      { type: 'auto_retry_start', errorMessage: 'secret raw' },
+      { type: 'auto_retry_end', success: true },
+      { type: 'compaction_start' },
+      { type: 'compaction_end', result: { summary: 'secret raw' }, willRetry: true },
+      start,
+      {
+        type: 'tool_execution_start',
+        toolCallId: 'call',
+        toolName: 'read',
+        args: { raw: 'secret raw' },
+      },
+      { type: 'tool_execution_end', toolCallId: 'call', isError: false, result: 'secret raw' },
+      message,
+      end,
+      settled,
+    ]);
+    const claim = await runPiPrompt(
+      fixture.transport,
+      request,
+      (e) => fixture.journal.push(e),
+      500
+    );
+    expect(claim.status).toBe('success');
+    expect(fixture.journal.map((e) => e.kind)).toEqual([
+      'progress',
+      'progress',
+      'progress',
+      'progress',
+      'progress',
+      'conversation.compacted',
+      'progress',
+      'tool.started',
+      'tool.completed',
+      'message.assistant',
+      'usage.updated',
+      'progress',
+    ]);
+    expect(JSON.stringify([claim, fixture.journal])).not.toMatch(/abcdefghijk|secret raw/);
+    expect(fixture.closed()).toBe(true);
+    const result = await new ProviderCompletionService(evidenceSource).complete({
+      task: task('pi-rpc'),
+      taskEnvelope,
+      claim,
+    });
+    expect(result.status).toBe('partial');
+    expect(result.verification.some((g) => g.status === 'unknown')).toBe(true);
+  });
+  it('fails closed on invalid replies and never treats agent_end alone as success', async () => {
+    const request = renderPiTaskEnvelope({ taskEnvelope: await envelope('pi-rpc', 'forbidden') });
+    for (const [frames, status] of [
+      [[{ ...ack, data: { disposition: 'handled' } }], 'blocked'],
+      [[{ ...ack, data: { disposition: 'queued' } }], 'blocked'],
+      [[{ ...ack, id: 'other' }], 'failed'],
+      [[{ ...ack, success: false, error: 'secret raw' }], 'failed'],
+      [[ack, 'not json'], 'failed'],
+      [[ack, start, message, end], 'interrupted'],
+      [[ack, start, message, end, { ...settled, aborted: true }], 'interrupted'],
+      [
+        [ack, start, message, end, { type: 'compaction_end', errorMessage: 'secret raw' }, settled],
+        'failed',
+      ],
+    ] as const) {
+      const fixture = controlled([...frames]);
+      const claim = await runPiPrompt(fixture.transport, request, () => {}, 25);
+      expect(claim.status).toBe(status);
+      expect(JSON.stringify(claim)).not.toContain('secret raw');
+      expect(fixture.closed()).toBe(true);
+    }
   });
 });
