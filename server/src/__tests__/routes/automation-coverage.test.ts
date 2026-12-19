@@ -108,7 +108,7 @@ describe('Automation Routes (actual module)', () => {
 
       const res = await request(app)
         .post('/api/automation/t1/complete')
-        .send({ status: 'complete' });
+        .send({ status: 'complete', attemptId: 'a1' });
       expect(res.status).toBe(200);
     });
 

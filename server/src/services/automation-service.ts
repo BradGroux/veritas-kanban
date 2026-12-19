@@ -1,6 +1,6 @@
 /**
  * Automation Service
- * 
+ *
  * Handles automation task scheduling, lifecycle, and state management.
  * Extracted from automation.ts route to separate business logic from HTTP concerns.
  */
@@ -18,6 +18,7 @@ export interface AutomationStartResult {
 }
 
 export interface AutomationCompleteResult {
+  attemptId?: string;
   taskId: string;
   status: 'complete' | 'failed';
   automation?: Task['automation'];
@@ -39,10 +40,14 @@ export class AutomationService {
    * 2. OR have a failed veritas attempt and need retry
    */
   getPendingTasks(tasks: Task[]): Task[] {
-    return tasks.filter(task => {
+    return tasks.filter((task) => {
       if (task.type !== 'automation') return false;
       if (task.status === 'todo') return true;
-      if (task.status === 'blocked' && task.attempt?.agent === 'veritas' && task.attempt?.status === 'failed') {
+      if (
+        task.status === 'blocked' &&
+        task.attempt?.agent === 'veritas' &&
+        task.attempt?.status === 'failed'
+      ) {
         return true; // Failed, might need retry
       }
       return false;
@@ -53,10 +58,11 @@ export class AutomationService {
    * Find currently running automation tasks
    */
   getRunningTasks(tasks: Task[]): Task[] {
-    return tasks.filter(task => 
-      task.type === 'automation' && 
-      task.attempt?.agent === 'veritas' && 
-      task.attempt?.status === 'running'
+    return tasks.filter(
+      (task) =>
+        task.type === 'automation' &&
+        task.attempt?.agent === 'veritas' &&
+        task.attempt?.status === 'running'
     );
   }
 
@@ -64,10 +70,9 @@ export class AutomationService {
    * Find failed automation tasks that might need attention
    */
   getFailedTasks(tasks: Task[]): Task[] {
-    return tasks.filter(task =>
-      task.type === 'automation' &&
-      task.attempt?.status === 'failed' &&
-      task.status !== 'done'
+    return tasks.filter(
+      (task) =>
+        task.type === 'automation' && task.attempt?.status === 'failed' && task.status !== 'done'
     );
   }
 
@@ -76,7 +81,7 @@ export class AutomationService {
    */
   filterTasks(tasks: Task[], filter: AutomationTaskFilter): Task[] {
     let result: Task[] = [];
-    
+
     if (filter.pending) {
       result = [...result, ...this.getPendingTasks(tasks)];
     }
@@ -86,10 +91,10 @@ export class AutomationService {
     if (filter.failed) {
       result = [...result, ...this.getFailedTasks(tasks)];
     }
-    
+
     // Remove duplicates
     const seen = new Set<string>();
-    return result.filter(task => {
+    return result.filter((task) => {
       if (seen.has(task.id)) return false;
       seen.add(task.id);
       return true;
@@ -111,14 +116,17 @@ export class AutomationService {
   /**
    * Generate the update payload for starting automation
    */
-  getStartPayload(sessionKey?: string): {
+  getStartPayload(
+    sessionKey?: string,
+    task?: Task
+  ): {
     status: 'in-progress';
     attempt: Task['attempt'];
     automation: Task['automation'];
   } {
     const attemptId = `attempt_${nanoid(8)}`;
     const now = new Date().toISOString();
-    
+
     return {
       status: 'in-progress',
       attempt: {
@@ -129,6 +137,9 @@ export class AutomationService {
       },
       automation: {
         sessionKey,
+        ...(task && !task.attempt && !task.attempts?.length && !task.automation
+          ? { firstAttemptId: attemptId }
+          : {}),
         spawnedAt: now,
       },
     };
@@ -152,7 +163,13 @@ export class AutomationService {
    * Validate that a task can be completed
    */
   validateCanComplete(task: Task): { valid: boolean; error?: string } {
-    if (!task.attempt || task.attempt.agent !== 'veritas') {
+    if (
+      task.type !== 'automation' ||
+      !task.attempt?.id ||
+      task.attempt.agent !== 'veritas' ||
+      task.attempt.status !== 'running' ||
+      task.attempt.ended
+    ) {
       return { valid: false, error: 'Task does not have an active veritas attempt' };
     }
     return { valid: true };
@@ -173,7 +190,7 @@ export class AutomationService {
   } {
     const isSuccess = status === 'complete';
     const now = new Date().toISOString();
-    
+
     return {
       status: isSuccess ? 'done' : 'blocked',
       attempt: {
@@ -195,6 +212,7 @@ export class AutomationService {
   buildCompleteResult(task: Task, status: 'complete' | 'failed'): AutomationCompleteResult {
     return {
       taskId: task.id,
+      attemptId: task.attempt?.id,
       status,
       automation: task.automation,
     };

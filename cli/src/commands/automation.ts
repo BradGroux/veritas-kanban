@@ -101,6 +101,7 @@ export function registerAutomationCommands(program: Command): void {
     .command('automation:complete <id>')
     .alias('ac')
     .description('Mark an automation task as complete')
+    .option('--attempt <attemptId>', 'Exact attempt ID returned by automation:start')
     .option('-r, --result <text>', 'Result summary')
     .option('-f, --failed', 'Mark as failed instead of complete')
     .option('--json', 'Output as JSON')
@@ -118,6 +119,7 @@ export function registerAutomationCommands(program: Command): void {
           {
             method: 'POST',
             body: JSON.stringify({
+              attemptId: options.attempt,
               result: options.result,
               status: options.failed ? 'failed' : 'complete',
             }),

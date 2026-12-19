@@ -413,12 +413,12 @@ conflict instead of stopping the replacement.
 
 ### Automation (4 tools)
 
-| Tool                      | Description                          | Required Inputs | Key Options        |
-| ------------------------- | ------------------------------------ | --------------- | ------------------ |
-| `list_pending_automation` | List tasks pending automation        | _(none)_        | —                  |
-| `list_running_automation` | List currently executing automations | _(none)_        | —                  |
-| `start_automation`        | Start automation for a task          | `id`            | `sessionKey`       |
-| `complete_automation`     | Mark automation complete or failed   | `id`            | `result`, `failed` |
+| Tool                      | Description                          | Required Inputs | Key Options                     |
+| ------------------------- | ------------------------------------ | --------------- | ------------------------------- |
+| `list_pending_automation` | List tasks pending automation        | _(none)_        | —                               |
+| `list_running_automation` | List currently executing automations | _(none)_        | —                               |
+| `start_automation`        | Start automation for a task          | `id`            | `sessionKey`                    |
+| `complete_automation`     | Mark automation complete or failed   | `id`            | `attemptId`, `result`, `failed` |
 
 <details>
 <summary><strong>Examples</strong></summary>
@@ -439,9 +439,16 @@ conflict instead of stopping the replacement.
 ```json
 {
   "name": "complete_automation",
-  "arguments": { "id": "abc123", "result": "Timeout after 30s", "failed": true }
+  "arguments": {
+    "id": "abc123",
+    "attemptId": "attempt_from_start",
+    "result": "Timeout after 30s",
+    "failed": true
+  }
 }
 ```
+
+Use the attempt ID returned by `start_automation`. After another launch of the same task the ID is required. If the server reports a conflict, retain the original ID and check the saved outcome before retrying.
 
 </details>
 
