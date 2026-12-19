@@ -252,8 +252,12 @@ const TAB_RENDERERS: Record<TaskDetailTabId, (context: TaskDetailRenderContext) 
       onOpenWorkflow={openWorkflow}
     />
   ),
-  evidence: ({ task, timelineAttemptId, setTimelineAttemptId }) => (
+  evidence: ({ task, timelineAttemptId, setTimelineAttemptId, setActiveTab }) => (
     <ResultHistoryPanel
+      openHistory={(id) => {
+        setTimelineAttemptId(id);
+        setActiveTab('timeline');
+      }}
       key={task.id}
       task={task}
       selected={timelineAttemptId}

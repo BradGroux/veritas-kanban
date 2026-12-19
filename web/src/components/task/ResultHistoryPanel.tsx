@@ -105,14 +105,40 @@ function Download({
   );
 }
 
+// The server orders attempts newest first and marks obsolete requirements stale.
+function repeatedChecks(data: ResultHistory) {
+  const byAttempt = new Map<string, ProofItem[]>();
+  for (const item of data.items) {
+    if (item.kind !== 'check' || !item.attemptId || !item.checkId) continue;
+    const group = byAttempt.get(item.attemptId) ?? [];
+    group.push(item);
+    byAttempt.set(item.attemptId, group);
+  }
+  const resolved = new Set<string>();
+  const failures = new Map<string, { title: string; ids: Set<string> }>();
+  for (const { id } of data.attempts) {
+    for (const item of byAttempt.get(id) ?? []) {
+      const key = JSON.stringify([item.checkId, item.title]);
+      if (item.state === 'verified') resolved.add(key);
+      if (item.state !== 'failed' || resolved.has(key)) continue;
+      const group = failures.get(key) ?? { title: item.title, ids: new Set<string>() };
+      group.ids.add(id);
+      failures.set(key, group);
+    }
+  }
+  return [...failures].filter(([, group]) => group.ids.size > 1);
+}
+
 export function ResultHistoryPanel({
   task,
   children,
+  openHistory,
   selected,
   select,
 }: {
   task: Task;
   children?: ReactNode;
+  openHistory: (id: string) => void;
   selected: string | null;
   select: (id: string | null) => void;
 }) {
@@ -132,6 +158,26 @@ export function ResultHistoryPanel({
     <Stack key={scope} gap="sm">
       <h3 className="font-semibold">Evidence history</h3>
       <Text size="sm">{data.objective}</Text>
+      {!selected &&
+        repeatedChecks(data).map(([key, { title, ids }]) => (
+          <section key={key} className="rounded border p-3" aria-label="Repeated check failure">
+            <Text fw={600}>
+              {title} failed on {ids.size} attempts.
+            </Text>
+            <Text size="sm">
+              Compare the failures in History and fix the cause before trying again.
+            </Text>
+            {hasPermission('report:read') ? (
+              [...ids].map((id) => (
+                <Button key={id} size="xs" variant="subtle" onClick={() => openHistory(id)}>
+                  Attempt {index.get(id)} in History
+                </Button>
+              ))
+            ) : (
+              <Text size="xs">History access required.</Text>
+            )}
+          </section>
+        ))}
       <label>
         Show{' '}
         <select

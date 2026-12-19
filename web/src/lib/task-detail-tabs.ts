@@ -206,7 +206,6 @@ export const TASK_DETAIL_TAB_METADATA: readonly TaskDetailTabMetadata[] = [
     label: 'Timeline',
     icon: 'History',
     fallbackTitle: 'Run timeline failed to load',
-    isVisible: ({ isCodeTask }) => isCodeTask,
   },
   {
     id: 'evidence',

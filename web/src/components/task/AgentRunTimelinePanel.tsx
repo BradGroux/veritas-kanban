@@ -630,7 +630,10 @@ export function buildAgentRunTimelineEvents({
         title: 'Task attempt started',
         detail: currentAttempt.agent,
         metadata: currentAttempt as unknown as Record<string, unknown>,
-        link: { label: 'Agent logs', href: '#agent', target: 'agent' },
+        link:
+          task.type === 'code'
+            ? { label: 'Agent logs', href: '#agent', target: 'agent' }
+            : undefined,
       });
     }
     if (currentAttempt.ended) {
@@ -643,7 +646,10 @@ export function buildAgentRunTimelineEvents({
         title: currentAttempt.status === 'failed' ? 'Task attempt failed' : 'Task attempt finished',
         detail: currentAttempt.agent,
         metadata: currentAttempt as unknown as Record<string, unknown>,
-        link: { label: 'Agent logs', href: '#agent', target: 'agent' },
+        link:
+          task.type === 'code'
+            ? { label: 'Agent logs', href: '#agent', target: 'agent' }
+            : undefined,
       });
     }
     if (currentAttempt.budget?.enabled) {
@@ -659,7 +665,10 @@ export function buildAgentRunTimelineEvents({
             ? currentAttempt.budget.thresholdEvents.map((event) => event.message).join(' ')
             : 'No budget threshold events recorded',
         metadata: currentAttempt.budget as unknown as Record<string, unknown>,
-        link: { label: 'Agent logs', href: '#agent', target: 'agent' },
+        link:
+          task.type === 'code'
+            ? { label: 'Agent logs', href: '#agent', target: 'agent' }
+            : undefined,
       });
     }
   }
@@ -1554,32 +1563,37 @@ export function AgentRunTimelinePanel({
               disabled={runOptions.length === 0}
             />
             <Group gap="xs" align="flex-end">
-              <Button
-                size="compact-xs"
-                variant="light"
-                leftSection={<Bot className="h-3 w-3" />}
-                onClick={() => onOpenTab?.('agent')}
-              >
-                Agent
-              </Button>
-              {selectedIsLatestAttempt && task.git?.worktreePath && (
-                <Button
-                  size="compact-xs"
-                  variant="subtle"
-                  leftSection={<FileDiff className="h-3 w-3" />}
-                  onClick={() => onOpenTab?.('changes')}
-                >
-                  Changes
-                </Button>
-              )}
-              <Button
-                size="compact-xs"
-                variant="subtle"
-                leftSection={<ClipboardCheck className="h-3 w-3" />}
-                onClick={() => onOpenTab?.('review')}
-              >
-                Review
-              </Button>
+              {task.type === 'code' && (
+                <>
+                  {' '}
+                  <Button
+                    size="compact-xs"
+                    variant="light"
+                    leftSection={<Bot className="h-3 w-3" />}
+                    onClick={() => onOpenTab?.('agent')}
+                  >
+                    Agent
+                  </Button>
+                  {selectedIsLatestAttempt && task.git?.worktreePath && (
+                    <Button
+                      size="compact-xs"
+                      variant="subtle"
+                      leftSection={<FileDiff className="h-3 w-3" />}
+                      onClick={() => onOpenTab?.('changes')}
+                    >
+                      Changes
+                    </Button>
+                  )}
+                  <Button
+                    size="compact-xs"
+                    variant="subtle"
+                    leftSection={<ClipboardCheck className="h-3 w-3" />}
+                    onClick={() => onOpenTab?.('review')}
+                  >
+                    Review
+                  </Button>
+                </>
+              )}{' '}
               <Button
                 size="compact-xs"
                 variant="subtle"
