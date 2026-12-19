@@ -207,6 +207,57 @@ describe('task detail agent, template, and metrics Mantine migration', () => {
     cleanup();
   });
 
+  it('updates guidance when blocked work resumes without launching another attempt', () => {
+    const task = createMockTask({
+      git: { repo: 'v', branch: 'work', baseBranch: 'main', worktreePath: '/tmp' },
+      agent: 'codex',
+    });
+    const { rerender } = renderWithProviders(
+      <AgentPanel task={{ ...task, status: 'blocked' }} executionState="waiting" />
+    );
+    expect(screen.getByText(/Resolve the blocker/)).toBeDefined();
+    expect((screen.getByRole('button', { name: 'Start' }) as HTMLButtonElement).disabled).toBe(
+      true
+    );
+    mocks.useAgentStatus.mockReturnValue({ data: { running: true, attemptId: 'existing' } });
+    rerender(<AgentPanel task={task} executionState="working" />);
+    expect(screen.getByText(/Follow progress in History/)).toBeDefined();
+    expect(screen.queryByRole('button', { name: 'Start' })).toBeNull();
+  });
+  it('blocks missing providers, pending launches and view-only or historical controls', () => {
+    const task = createMockTask({
+      git: { repo: 'v', branch: 'work', baseBranch: 'main', worktreePath: '/tmp' },
+      agent: 'veritas',
+    });
+    const { rerender } = renderWithProviders(<AgentPanel task={task} />);
+    expect(screen.getByText(/Enable a provider/)).toBeDefined();
+    expect((screen.getByRole('button', { name: 'Start' }) as HTMLButtonElement).disabled).toBe(
+      true
+    );
+    rerender(
+      <AgentPanel
+        task={{
+          ...task,
+          agent: 'codex',
+          attempt: {
+            id: 'queue',
+            agent: 'codex',
+            started: new Date().toISOString(),
+            status: 'pending',
+          },
+        }}
+      />
+    );
+    expect(screen.getByText(/Queued. Wait/)).toBeDefined();
+    expect((screen.getByRole('button', { name: 'Start' }) as HTMLButtonElement).disabled).toBe(
+      true
+    );
+    rerender(<AgentPanel task={task} readOnly />);
+    expect(screen.queryByRole('button', { name: 'Start' })).toBeNull();
+    rerender(<AgentPanel task={task} selected="earlier" />);
+    expect(screen.getByText('Back to current run')).toBeDefined();
+    expect(screen.queryByRole('button', { name: 'Start' })).toBeNull();
+  });
   it('renders agent controls through direct Mantine controls and keeps start wired', async () => {
     const user = userEvent.setup();
     const task = createMockTask({

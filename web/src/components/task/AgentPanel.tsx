@@ -56,6 +56,11 @@ import { RunSessionSharesSection } from './RunSessionSharesSection';
 
 interface AgentPanelProps {
   task: Task;
+  executionState?: string;
+  readOnly?: boolean;
+  selected?: string | null;
+  select?: (id: string | null) => void;
+  onResults?: (id: string | null) => void;
   onOpenTimeline?: (attemptId?: string) => void;
 }
 
@@ -74,7 +79,15 @@ const attemptStatusColors: Record<AttemptStatus | 'idle', string> = {
   failed: 'red',
 };
 
-export function AgentPanel({ task, onOpenTimeline }: AgentPanelProps) {
+export function AgentPanel({
+  task,
+  executionState,
+  readOnly,
+  selected,
+  select,
+  onResults,
+  onOpenTimeline,
+}: AgentPanelProps) {
   const { data: config } = useConfig();
   const {
     data: agentStatus,
@@ -98,7 +111,10 @@ export function AgentPanel({ task, onOpenTimeline }: AgentPanelProps) {
   const [selectedModel, setSelectedModel] = useState<string | undefined>();
   const [message, setMessage] = useState('');
   const [autoScroll, setAutoScroll] = useState(true);
-  const [viewingAttemptId, setViewingAttemptId] = useState<string | null>(null);
+  const [localSelection, setLocalSelection] = useState<string | null>(null);
+  const selection = selected === undefined ? localSelection : selected;
+  const viewingAttemptId = selection === task.attempt?.id ? null : selection;
+  const setViewingAttemptId = select ?? setLocalSelection;
   const [stopDialogOpen, setStopDialogOpen] = useState(false);
   const stopInFlight = useRef(false);
   const [isStopping, setIsStopping] = useState(false);
@@ -274,14 +290,31 @@ export function AgentPanel({ task, onOpenTimeline }: AgentPanelProps) {
 
   // Check if we can start an agent
   const canControlAgent =
-    clientAllowsLocalAgentControls(authContext) && hasPermission('agent:write');
+    !readOnly &&
+    !viewingAttemptId &&
+    clientAllowsLocalAgentControls(authContext) &&
+    hasPermission('agent:write');
   // The polled status is authoritative once it settles. While a realtime start
   // signal refreshes a stale idle snapshot, preserve the stream's running state.
   const isAgentRunning = agentStatus?.running === true || (isAgentStatusFetching && isRunning);
   const currentAttemptStatus: AttemptStatus | 'idle' = isAgentRunning
     ? 'running'
     : (task.attempt?.status ?? 'idle');
-  const canStart = canControlAgent && task.git?.worktreePath && !isAgentRunning;
+  const provider = enabledAgents.find((a) => a.type === resolvedAgent);
+  const queued = task.attempt?.status === 'pending' || executionState === 'queued';
+  const waiting =
+    executionState === 'waiting' ||
+    executionState === 'working' ||
+    task.status === 'blocked' ||
+    task.attempt?.status === 'running';
+  const canStart =
+    provider &&
+    !waiting &&
+    !queued &&
+    !agentStatusError &&
+    canControlAgent &&
+    task.git?.worktreePath &&
+    !isAgentRunning;
   const stopControl = agentStatus?.controls?.controls.find((control) => control.action === 'stop');
   const messageControl = agentStatus?.controls?.controls.find(
     (control) => control.action === 'message'
@@ -305,9 +338,80 @@ export function AgentPanel({ task, onOpenTimeline }: AgentPanelProps) {
   const canSendMessage =
     !agentStatusError && hasActiveAttempt && messageControl?.available === true;
 
+  if (viewingAttemptId) {
+    const previous = task.attempts?.find((a) => a.id === viewingAttemptId);
+    return (
+      <Stack>
+        <Text>
+          Historical attempt · {previous?.provider || previous?.agent || 'Provider unknown'} ·{' '}
+          {previous?.status || 'Status unavailable'}
+        </Text>
+        <Group>
+          <Button variant="light" onClick={() => setViewingAttemptId(null)}>
+            Back to current run
+          </Button>
+          {onResults && <Button onClick={() => onResults(viewingAttemptId)}>Review results</Button>}
+        </Group>
+        {viewingAttemptId && viewingAttemptId !== task.attempt?.id && (
+          <Paper className="overflow-hidden bg-muted/30" radius="md" withBorder>
+            <Group justify="space-between" className="border-b bg-card p-2">
+              <Text size="xs" c="dimmed">
+                Viewing: <Code>{viewingAttemptId}</Code>
+              </Text>
+              <Button variant="subtle" size="xs" onClick={() => setViewingAttemptId(null)}>
+                Close
+              </Button>
+            </Group>
+            <div className="h-[200px] overflow-y-auto p-3 font-mono text-xs bg-zinc-950 text-zinc-200">
+              {isLoadingLog ? (
+                <div className="flex items-center justify-center h-full">
+                  <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                  Loading log...
+                </div>
+              ) : attemptLog ? (
+                <pre className="whitespace-pre-wrap">{attemptLog}</pre>
+              ) : (
+                <div className="text-muted-foreground">No log available</div>
+              )}
+            </div>
+          </Paper>
+        )}
+      </Stack>
+    );
+  }
+  function nextStep() {
+    if (!canControlAgent)
+      return 'View only. Review the results or ask an operator to run this task.';
+    if (statusErrorReason) return 'Refresh the runtime status before starting.';
+    if (task.status === 'blocked') return 'Resolve the blocker in Plan before continuing.';
+    if (isAgentRunning) return 'Running. Follow progress in History.';
+    if (queued) return 'Queued. Wait for the agent to start.';
+    if (waiting) return 'Check the existing session in History before continuing.';
+    if (!provider) return 'Enable a provider in Settings or select another agent.';
+    if (!task.git?.worktreePath) return 'Set up the workspace before starting.';
+    if (!readinessSummary.ready) return 'Review the missing requirements below.';
+    return 'Ready. Start when you choose.';
+  }
+  const summary = (
+    <Paper withBorder p="sm">
+      <Text size="sm" fw={600}>
+        {isAgentRunning || queued
+          ? task.attempt?.provider || task.attempt?.agent || 'Provider unknown'
+          : provider?.name || 'Provider unavailable'}{' '}
+        · {task.git?.branch || 'No workspace selected'}
+      </Text>
+      <Text size="sm">{nextStep()}</Text>
+      {onResults && (
+        <Button variant="subtle" size="xs" onClick={() => onResults(task.attempt?.id ?? null)}>
+          Review results
+        </Button>
+      )}
+    </Paper>
+  );
   if (!task.git?.worktreePath) {
     return (
       <Stack gap="xs">
+        {summary}
         <Group gap="xs">
           <Bot className="h-4 w-4 text-muted-foreground" />
           <Text size="sm" c="dimmed">
@@ -329,6 +433,7 @@ export function AgentPanel({ task, onOpenTimeline }: AgentPanelProps) {
   return (
     <FeatureErrorBoundary fallbackTitle="Agent panel failed to load">
       <Stack gap="sm">
+        {summary}
         <Group justify="space-between">
           <Group gap="xs">
             <Bot className="h-4 w-4 text-muted-foreground" />
@@ -559,7 +664,9 @@ export function AgentPanel({ task, onOpenTimeline }: AgentPanelProps) {
             <div className="space-y-1 max-h-32 overflow-y-auto">
               {attempts.map((attemptId) => {
                 const isCurrentAttempt = task.attempt?.id === attemptId;
-                const attemptStatus = isCurrentAttempt ? task.attempt?.status : 'complete';
+                const attemptStatus = isCurrentAttempt
+                  ? task.attempt?.status
+                  : task.attempts?.find((a) => a.id === attemptId)?.status;
                 const isViewing = viewingAttemptId === attemptId;
 
                 return (
@@ -572,15 +679,16 @@ export function AgentPanel({ task, onOpenTimeline }: AgentPanelProps) {
                         : 'bg-muted/50 hover:bg-muted'
                     )}
                     onClick={() => {
-                      if (isCurrentAttempt && isAgentRunning) {
+                      if (isCurrentAttempt) {
                         setViewingAttemptId(null); // Show live output
                       } else {
                         setViewingAttemptId(isViewing ? null : attemptId);
                       }
                     }}
                   >
-                    {attemptStatusIcons[attemptStatus as AttemptStatus] ||
-                      attemptStatusIcons.complete}
+                    {attemptStatusIcons[attemptStatus as AttemptStatus] || (
+                      <History className="h-4 w-4" />
+                    )}
                     <span className="font-mono flex-1 truncate">{attemptId}</span>
                     {isCurrentAttempt && (
                       <Badge variant="light" size="xs">
@@ -615,31 +723,6 @@ export function AgentPanel({ task, onOpenTimeline }: AgentPanelProps) {
         )}
 
         {/* Historical attempt log viewer */}
-        {viewingAttemptId && viewingAttemptId !== task.attempt?.id && (
-          <Paper className="overflow-hidden bg-muted/30" radius="md" withBorder>
-            <Group justify="space-between" className="border-b bg-card p-2">
-              <Text size="xs" c="dimmed">
-                Viewing: <Code>{viewingAttemptId}</Code>
-              </Text>
-              <Button variant="subtle" size="xs" onClick={() => setViewingAttemptId(null)}>
-                Close
-              </Button>
-            </Group>
-            <div className="h-[200px] overflow-y-auto p-3 font-mono text-xs bg-zinc-950 text-zinc-200">
-              {isLoadingLog ? (
-                <div className="flex items-center justify-center h-full">
-                  <Loader2 className="h-4 w-4 animate-spin mr-2" />
-                  Loading log...
-                </div>
-              ) : attemptLog ? (
-                <pre className="whitespace-pre-wrap">{attemptLog}</pre>
-              ) : (
-                <div className="text-muted-foreground">No log available</div>
-              )}
-            </div>
-          </Paper>
-        )}
-
         {/* Current attempt info */}
         {task.attempt && !viewingAttemptId && (
           <Paper className="bg-muted/30 p-2" radius="md">
