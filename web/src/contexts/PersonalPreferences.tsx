@@ -5,7 +5,22 @@ import { useIdentity } from '@/hooks/useIdentity';
 import { VERITAS_COLOR_SCHEME_STORAGE_KEY } from '@/theme/color-scheme';
 
 const visibility = z.enum(['inherit', 'show', 'hide']);
+const savedView = z.object({
+  id: z.string().min(1).max(100),
+  name: z.string().min(1).max(80),
+  createdAt: z.string().datetime(),
+  updatedAt: z.string().datetime(),
+  filters: z.object({
+    search: z.string().max(200),
+    project: z.string().min(1).max(120).nullable(),
+    type: z.string().min(1).max(80).nullable(),
+    agent: z.string().min(1).max(80).nullable(),
+  }),
+});
 const schema = z.object({
+  boardViews: z
+    .object({ savedViews: z.array(savedView).max(50), defaultSavedViewId: z.string().nullable() })
+    .optional(),
   theme: z.enum(['light', 'dark', 'auto']).optional(),
   layout: z.enum(['inherit', 'cards', 'compact', 'list']).default('inherit'),
   density: z.enum(['standard', 'tight', 'roomy']).default('standard'),

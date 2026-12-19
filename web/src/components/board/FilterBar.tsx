@@ -24,6 +24,7 @@ interface FilterBarProps {
   filters: FilterState;
   onProjectChange?: (id: string | null) => void;
   onFiltersChange: (filters: FilterState) => void;
+  personalViews?: boolean;
   savedViews?: BoardSavedView[];
   selectedSavedViewId?: string | null;
   defaultSavedViewId?: string | null;
@@ -45,6 +46,7 @@ export function FilterBar({
   onProjectChange,
   filters,
   onFiltersChange,
+  personalViews,
   savedViews = [],
   selectedSavedViewId = null,
   defaultSavedViewId = null,
@@ -446,6 +448,9 @@ export function FilterBar({
         <div className="vk-overlay-scroll">
           <TextInput
             label="View name"
+            description={
+              personalViews ? 'Only for you in this workspace on this device.' : undefined
+            }
             value={viewName}
             onChange={(event) => setViewName(event.currentTarget.value)}
             data-autofocus
