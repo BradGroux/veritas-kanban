@@ -1130,7 +1130,16 @@ export class WorkflowAuthoringService {
 
     const agents = toArray(workflow.agents);
     const steps = toArray(workflow.steps);
-    if (agents.length === 0) {
+    const manualPlaybook =
+      workflow.playbook &&
+      steps.length > 0 &&
+      steps.every(
+        (step) =>
+          step.type === 'gate' &&
+          step.condition === 'playbook:manual' &&
+          step.on_false?.escalate_to === 'human'
+      );
+    if (agents.length === 0 && !manualPlaybook) {
       messages.push(
         message(
           'error',

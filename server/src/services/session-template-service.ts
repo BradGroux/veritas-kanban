@@ -80,7 +80,7 @@ export class SessionTemplateService {
       throw new ValidationError(`Run ${run.id} must be completed before distillation`);
     }
 
-    const workflow = await this.workflowService.loadWorkflow(run.workflowId);
+    const workflow = await this.workflowService.loadWorkflow(run.workflowId, run.workflowVersion);
     if (!workflow) {
       throw new NotFoundError(`Workflow ${run.workflowId} not found`);
     }
@@ -189,7 +189,7 @@ export class SessionTemplateService {
     run: WorkflowRun,
     context: LaunchRecommendationsResponse['context']
   ): Promise<ScoredRun | null> {
-    const workflow = await this.workflowService.loadWorkflow(run.workflowId);
+    const workflow = await this.workflowService.loadWorkflow(run.workflowId, run.workflowVersion);
     const task = await this.taskFromRun(run);
     const verificationGates = workflow ? collectVerificationGates(workflow, run) : [];
     const runCwd = workflow ? workflowCwd(workflow, run, task) : undefined;

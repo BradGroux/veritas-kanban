@@ -8,6 +8,7 @@
 // ==================== Workflow Definition Types ====================
 
 export interface WorkflowDefinition {
+  playbook?: import('@veritas-kanban/shared').PlaybookRecord;
   id: string;
   name: string;
   version: number;

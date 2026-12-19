@@ -1,3 +1,13 @@
+import { randomUUID } from 'node:crypto';
+import type { PlaybookDraft } from '@veritas-kanban/shared';
+import {
+  instructions,
+  playbookChange,
+  isPlaybookId,
+  playbookWorkflow,
+  revisePlaybook,
+  type PlaybookChange,
+} from './playbook.js';
 /**
  * WorkflowService — YAML loading, validation, CRUD operations on workflow definitions
  * Phase 1: Core Engine
@@ -74,9 +84,22 @@ export class WorkflowService {
   /**
    * Load and parse a workflow YAML file
    */
-  async loadWorkflow(id: string): Promise<WorkflowDefinition | null> {
+  async loadWorkflow(id: string, pinnedVersion?: number): Promise<WorkflowDefinition | null> {
     const normalizedId = this.normalizeWorkflowId(id);
 
+    if (isPlaybookId(normalizedId)) {
+      const stored = this.repository
+        ? this.repository.get(normalizedId)
+        : await this.getFileRepository().get(normalizedId);
+      if (!stored?.playbook) return null;
+      return {
+        ...playbookWorkflow(normalizedId, stored.playbook, pinnedVersion),
+        createdBy: stored.createdBy,
+        createdAt: stored.createdAt,
+        updatedBy: stored.updatedBy,
+        updatedAt: stored.updatedAt,
+      };
+    }
     // Check cache first
     if (this.cache.has(normalizedId)) {
       return this.cache.get(normalizedId)!;
@@ -159,7 +182,60 @@ export class WorkflowService {
   /**
    * Save a workflow definition
    */
+  async createPlaybook(draft: PlaybookDraft, owner: string, actor: string) {
+    const id = 'pb-' + randomUUID();
+    const now = new Date().toISOString();
+    const definition = playbookWorkflow(id, {
+      revision: 1,
+      draft: instructions.parse(draft),
+      versions: [],
+    });
+    // Establish a private ACL before making instructions discoverable.
+    await this.saveACL({
+      workflowId: id,
+      owner,
+      editors: [],
+      viewers: [],
+      executors: [],
+      isPublic: false,
+    });
+    await this.persistWorkflow(
+      { ...definition, createdBy: actor, updatedBy: actor, createdAt: now, updatedAt: now },
+      0
+    );
+    return { id, playbook: definition.playbook! };
+  }
+
+  async editPlaybook(id: string, change: PlaybookChange, actor: string) {
+    if (!isPlaybookId(id)) throw new ValidationError('Invalid playbook ID');
+    const current = await this.loadWorkflow(id);
+    if (!current?.playbook) throw new ValidationError('Playbook not found');
+    const now = new Date().toISOString();
+    const record = revisePlaybook(current.playbook, playbookChange.parse(change), actor, now);
+    const definition = playbookWorkflow(id, record);
+    await this.persistWorkflow(
+      {
+        ...definition,
+        createdBy: current.createdBy,
+        createdAt: current.createdAt,
+        updatedBy: actor,
+        updatedAt: now,
+      },
+      change.expectedRevision
+    );
+    return record;
+  }
+
   async saveWorkflow(workflow: WorkflowDefinition): Promise<void> {
+    if (workflow.playbook || isPlaybookId(this.normalizeWorkflowId(workflow.id)))
+      throw new ValidationError('Edit playbooks through the playbook library.');
+    return this.persistWorkflow(workflow);
+  }
+
+  private async persistWorkflow(
+    workflow: WorkflowDefinition,
+    expectedRevision?: number
+  ): Promise<void> {
     this.validateWorkflow(workflow);
 
     const normalizedId = this.normalizeWorkflowId(workflow.id);
@@ -171,7 +247,7 @@ export class WorkflowService {
         );
       }
 
-      this.repository.save(workflow);
+      this.repository.save(workflow, expectedRevision);
       this.cache.set(normalizedId, workflow);
       log.info({ workflowId: normalizedId, version: workflow.version }, 'Workflow saved');
       return;
@@ -186,7 +262,7 @@ export class WorkflowService {
         `Maximum workflow limit (${MAX_WORKFLOWS}) reached. Delete unused workflows before creating new ones.`
       );
     }
-    await fileRepository.save(workflow);
+    await fileRepository.save(workflow, expectedRevision);
 
     // Update cache
     this.cache.set(normalizedId, workflow);
@@ -198,6 +274,8 @@ export class WorkflowService {
    * Delete a workflow definition
    */
   async deleteWorkflow(id: string): Promise<void> {
+    if (isPlaybookId(id.trim()))
+      throw new ValidationError('Retire the playbook to preserve run history.');
     const normalizedId = this.normalizeWorkflowId(id);
     if (this.repository) {
       this.repository.delete(normalizedId);
@@ -241,7 +319,7 @@ export class WorkflowService {
     }
 
     // At least one agent
-    if (!workflow.agents || workflow.agents.length === 0) {
+    if (!workflow.agents || (!workflow.playbook && workflow.agents.length === 0)) {
       throw new ValidationError('Workflow must define at least one agent');
     }
 

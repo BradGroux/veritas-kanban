@@ -410,6 +410,15 @@ curl -X DELETE http://localhost:3001/api/workflows/hello-world
 
 ## Workflow Authoring
 
+### Versioned playbooks
+
+Use a playbook for a procedure that people repeat. The following routes use workflow permissions and the existing workflow store. A new playbook is private to its creator. The optional owner in the instructions describes a responsibility and grants no access.
+
+1. Send `POST /api/workflows/playbooks/drafts` with `{"draft":{"name":"Review copy","steps":[{"name":"Check links"}]}}`. The response includes the workflow ID and a playbook at revision 1. Each step may include `responsibility` and `proof`. Optional fields on the draft include `owner`, `applicability`, `startConditions`, `review`, `escalation`, `exceptions` and an ISO calendar `reviewDate`.
+2. Read `GET /api/workflows/{id}` for the current draft and publication history. Send edits to `POST /api/workflows/playbooks/{id}/revisions`. Include `expectedRevision` from the playbook and an `action`. Use `save` with a complete `draft`, `publish` with a `summary`, or `rollback` with a published `version` and a `summary`. Rollback replaces the draft and publishes a new version. On HTTP 409 reload and review the changes.
+3. Use the normal run endpoint to start the latest publication explicitly. Each step waits for human review. The proof field describes what to check. The reviewer verifies it manually. Saving and publishing never launch work. A run keeps the version it started with. The `retire` action stops new starts and preserves existing runs.
+4. Use `GET /api/workflows/playbooks/{id}/export?version=1` to export published instructions. Send the result to the drafts endpoint to import a new private copy. Publication history, access grants and executable settings stay out of the copy.
+
 ### POST /api/workflows/authoring/dry-run
 
 Validate an unsaved workflow without starting a run. The response includes lint
