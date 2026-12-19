@@ -248,7 +248,7 @@ describe('activity and chat Mantine migration', () => {
     expect(screen.getByText('Task Activity')).toBeDefined();
     expect(screen.getByText('Status History')).toBeDefined();
     expect(screen.getByText('Activity')).toBeDefined();
-    expect(screen.getByText('Review release notes')).toBeDefined();
+    expect(screen.getByRole('combobox', { name: 'Filter by actor' })).toBeDefined();
     expect(baseElement.querySelector('.mantine-Drawer-root')).toBeDefined();
     expect(baseElement.querySelector('.mantine-Tabs-root')).toBeDefined();
     expect(baseElement.querySelector('.mantine-Select-root')).toBeDefined();

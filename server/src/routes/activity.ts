@@ -1,3 +1,12 @@
+import { timeline } from '../services/activity-timeline.js';
+import { getTaskService } from '../services/task-service.js';
+import { getIdentityService } from '../services/identity-service.js';
+import { statusHistoryService } from '../services/status-history-service.js';
+import {
+  authorizePermission,
+  hasPermission,
+  type AuthenticatedRequest,
+} from '../middleware/auth.js';
 import { Router, type Router as RouterType } from 'express';
 import {
   activityService,
@@ -10,6 +19,38 @@ import { authorize } from '../middleware/auth.js';
 import { qStr, qNumD } from '../lib/query-helpers.js';
 
 const router: RouterType = Router();
+
+router.get(
+  '/timeline',
+  authorizePermission('task:read'),
+  asyncHandler(async (req: AuthenticatedRequest, res) => {
+    res.set('Cache-Control', 'private, no-store');
+    const { projectService } = await import('./projects.js');
+    const [activities, statuses, tasks, projects] = await Promise.all([
+      activityService.getActivities(5000),
+      statusHistoryService.getHistory(5000, 0),
+      getTaskService().listTasks(),
+      projectService.list(true),
+    ]);
+    const hidden = new Set(projects.filter((p) => p.isHidden).map((p) => p.id));
+    const titles = new Map(
+      tasks
+        .filter((task) => !task.deletedAt && (!task.project || !hidden.has(task.project)))
+        .map((t) => [t.id, t.title])
+    );
+    const human = (id: string) => {
+      if (!id || !hasPermission(req.auth, 'workspace:read')) return;
+      try {
+        return getIdentityService().resolveActiveMembership(id, 'local')?.user.displayName;
+      } catch {
+        return undefined;
+      }
+    };
+    res.json(
+      timeline(activities, statuses, titles, human, qStr(req.query.actor), qStr(req.query.before))
+    );
+  })
+);
 
 // GET /api/activity - Get activities with optional filters
 // Query params:
