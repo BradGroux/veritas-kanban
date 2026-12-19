@@ -12,7 +12,7 @@ import { useActivities } from '@/hooks/useActivity';
 import { usePendingAgentApprovals } from '@/hooks/useAgent';
 import { boardProgress } from '@/lib/board-progress';
 import type { ViewComponentProps } from '@/lib/views';
-import { buildNeedsAttentionItems } from './NeedsAttentionQueue';
+import { homeReasons, ShiftHandoff } from './ShiftHandoff';
 
 function store(key: string, value: unknown) {
   try {
@@ -135,16 +135,15 @@ function Overview({
   }, [changes.data, changes.isError, visit, visitKey, refreshing]);
   const byId = new Map(tasks.map((task) => [task.id, task]));
   const active = tasks.filter((t) => t.status !== 'done' && t.status !== 'cancelled');
-  const reasons = new Map<string, string>();
-  for (const item of buildNeedsAttentionItems({
-    tasks: active,
-    approvals: approvals.isError ? [] : approvals.data,
-  })) {
-    if (item.taskId && byId.has(item.taskId) && !reasons.has(item.taskId))
-      reasons.set(item.taskId, item.sourceLabel);
-  }
-  for (const task of active)
-    if (task.boardSummary.awaitingReview) reasons.set(task.id, 'Review requested');
+  const reasons = homeReasons(active, approvals.isError ? [] : approvals.data);
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const target = url.searchParams.get('handoffTask');
+    if (!target || !tasks.some((t) => t.id === target)) return;
+    url.searchParams.delete('handoffTask');
+    window.history.replaceState(window.history.state, '', url);
+    open(target);
+  }, [tasks, open]);
   const dated = active
     .filter((t): t is BoardTask & { dueDate: string } => !!t.dueDate)
     .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
@@ -230,6 +229,12 @@ function Overview({
       {temporary && <Text role="status">Pins will last until you leave Home.</Text>}
       {approvals.isError && <Text role="alert">Approval requests unavailable.</Text>}
       {changes.isError && <Text role="alert">Activity unavailable. Showing task updates.</Text>}
+      <ShiftHandoff
+        tasks={tasks}
+        reasons={reasons}
+        pending={refreshing || approvals.isError || approvals.isLoading}
+        open={open}
+      />
       <div className="grid items-start gap-4 md:grid-cols-2">
         {section(
           'Needs attention',
