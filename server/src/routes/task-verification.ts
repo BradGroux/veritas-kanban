@@ -1,5 +1,6 @@
 import { Router, type Router as RouterType } from 'express';
-import { randomUUID } from 'node:crypto';
+import { actorFromRequest } from '../utils/concurrency.js';
+import { createHash, randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { getTaskService } from '../services/task-service.js';
 import { asyncHandler } from '../middleware/async-handler.js';
@@ -93,6 +94,15 @@ router.patch(
             : { verificationSteps: next };
         }
         const checked = input.checked ?? step.checked;
+        const actor = actorFromRequest(req);
+        const checkedBy = actor.startsWith('localhost-bypass:')
+          ? 'Local user'
+          : (actor.startsWith('agent:')
+              ? 'Agent '
+              : actor.startsWith('user:')
+                ? 'Member '
+                : 'Service ') + createHash('sha256').update(actor).digest('hex').slice(0, 6);
+
         return {
           verificationSteps: steps.map((s) =>
             s.id !== step.id || checked === s.checked
@@ -100,6 +110,7 @@ router.patch(
               : {
                   ...s,
                   checked,
+                  checkedBy: checked ? checkedBy : undefined,
                   checkedAt: checked ? new Date().toISOString() : undefined,
                   needsRecheck: checked ? undefined : s.needsRecheck,
                 }

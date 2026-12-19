@@ -1808,6 +1808,52 @@ const linkEdit = z
   .strict();
 
 router.get(
+  '/:id/result-history',
+  authorizePermission('task:read'),
+  asyncHandler(async (req: AuthenticatedRequest, res) => {
+    res.set('Cache-Control', 'private, no-store');
+    const task = await taskService.getTask(taskIdSchema.parse(req.params.id));
+    if (!task || task.deletedAt) throw new NotFoundError('Task unavailable');
+    if (task.project) {
+      const { projectService } = await import('./projects.js');
+      if (!(await projectService.visibleDirectory()).some((p) => p.id === task.project))
+        throw new NotFoundError('Task unavailable');
+    }
+    const { resultHistory } = await import('../services/result-history.js');
+    const { getIdentityService } = await import('../services/identity-service.js');
+    const artifacts: import('@veritas-kanban/shared').WorkProductArtifactMetadata[] = [];
+    let files: import('@veritas-kanban/shared').ResultHistory['files'] = 'restricted';
+    if (hasPermission(req.auth, 'work_product:read')) {
+      try {
+        const { getWorkProductArtifactService } =
+          await import('../services/work-product-artifact-service.js');
+        const service = getWorkProductArtifactService();
+        const workspaceId = req.auth?.workspaceId ?? 'local';
+        const products = await service.list({ workspaceId, taskId: task.id, limit: 200 });
+        for (const product of products) {
+          const versions = await service.listVersions({ workspaceId, productId: product.id });
+          for (const item of versions)
+            if (item.productId === product.id && item.workspaceId === workspaceId)
+              artifacts.push(item);
+        }
+        files = 'available';
+      } catch {
+        files = 'unavailable';
+      }
+    }
+    res.json(
+      resultHistory(task, files, artifacts, (id) => {
+        if (!hasPermission(req.auth, 'workspace:read')) return;
+        try {
+          return getIdentityService().resolveActiveMembership(id, 'local')?.user.displayName;
+        } catch {
+          return;
+        }
+      })
+    );
+  })
+);
+router.get(
   '/:id/transition-checks',
   asyncHandler(async (req: AuthenticatedRequest, res) => {
     res.set('Cache-Control', 'private, no-store');

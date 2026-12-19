@@ -155,6 +155,7 @@ export interface VerificationStep {
   id: string;
   description: string;
   checked: boolean;
+  checkedBy?: string;
   checkedAt?: string; // ISO timestamp when checked
 }
 

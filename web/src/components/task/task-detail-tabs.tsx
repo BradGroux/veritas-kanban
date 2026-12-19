@@ -1,3 +1,4 @@
+import { ResultHistoryPanel } from './ResultHistoryPanel';
 import { ReviewHistory } from './HumanReview';
 import { lazy, type ReactNode } from 'react';
 import {
@@ -225,7 +226,16 @@ const TAB_RENDERERS: Record<TaskDetailTabId, (context: TaskDetailRenderContext) 
       onOpenWorkflow={openWorkflow}
     />
   ),
-  evidence: ({ task }) => <EvidenceTimelinePanel taskId={task.id} />,
+  evidence: ({ task, timelineAttemptId, setTimelineAttemptId }) => (
+    <ResultHistoryPanel
+      key={task.id}
+      task={task}
+      selected={timelineAttemptId}
+      select={setTimelineAttemptId}
+    >
+      <EvidenceTimelinePanel taskId={task.id} />
+    </ResultHistoryPanel>
+  ),
   changes: ({ task, hasWorktree, updateField }) => {
     if (!hasWorktree) return null;
     return (

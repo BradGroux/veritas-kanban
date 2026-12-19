@@ -84,3 +84,4 @@ export * from './workspace-execution-trust.types.js';
 export * from './phase-capability.types.js';
 
 export * from './desktop-commands.js';
+export * from './result-history.js';
