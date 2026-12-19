@@ -32,6 +32,24 @@ describe('squad webhook service', () => {
     vi.clearAllMocks();
   });
 
+  it('reports disabled or failed delivery without retrying the webhook', async () => {
+    const mod = await import('../services/squad-webhook-service.js');
+    const report = vi.fn();
+    const msg = { id: 'm', agent: 'Human', message: 'Hi', timestamp: '2026-03-01T00:00:00Z' };
+    const settings = {
+      enabled: false,
+      mode: 'generic',
+      url: 'https://example.test/hook',
+      notifyOnHuman: true,
+    } as SquadWebhookSettings;
+    fetchSpy.mockRejectedValue(new Error('offline'));
+    await mod.fireSquadWebhook(msg, settings, report);
+    expect(report).toHaveBeenLastCalledWith('disabled');
+    expect(fetchSpy).not.toHaveBeenCalled();
+    await mod.fireSquadWebhook(msg, { ...settings, enabled: true }, report);
+    expect(report).toHaveBeenLastCalledWith('failed');
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+  });
   it('skips disabled webhooks and notification modes', async () => {
     const mod = await import('../services/squad-webhook-service.js');
     const message = {

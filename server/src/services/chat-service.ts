@@ -381,6 +381,36 @@ export class ChatService {
   /**
    * Send a message to the squad channel
    */
+  private readonly incoming = new Map<string, Promise<SquadMessage>>();
+  async acceptSquad(
+    input: import('@veritas-kanban/shared').SquadMessageInput,
+    actor: string,
+    displayName?: string
+  ) {
+    const id =
+      'msg_' +
+      createHash('sha256')
+        .update(JSON.stringify([actor, input.operationId]))
+        .digest('hex')
+        .slice(0, 32);
+    const pending = this.incoming.get(id);
+    if (pending) return { message: await pending, replayed: true };
+    let replayed = false;
+    const write = (async () => {
+      const prior = await this.findSquadMessage(id);
+      if (prior) {
+        replayed = true;
+        return prior;
+      }
+      return this.sendSquadMessage({ ...input, id }, displayName);
+    })();
+    this.incoming.set(id, write);
+    try {
+      return { message: await write, replayed };
+    } finally {
+      this.incoming.delete(id);
+    }
+  }
   async sendSquadMessage(
     input: {
       id?: string;

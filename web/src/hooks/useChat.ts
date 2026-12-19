@@ -162,6 +162,9 @@ export function useSquadMessages(options?: {
   return useQuery({
     queryKey: ['chat', 'squad', options],
     queryFn: () => chatApi.getSquadMessages(options),
+    refetchOnReconnect: 'always',
+    refetchInterval: (query) =>
+      query.state.data?.some((item) => item.delivery === 'pending') ? 3000 : 30000,
     staleTime: 10_000,
   });
 }

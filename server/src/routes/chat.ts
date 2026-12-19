@@ -74,7 +74,14 @@ const chatSendSchema = z.object({
   includeContext: z.boolean().optional(),
 });
 
+type Delivery = import('@veritas-kanban/shared').SquadDelivery;
+const delivery = new Map<string, Delivery>();
+function noteDelivery(id: string, state: Delivery) {
+  delivery.set(id, state);
+  if (delivery.size > 500) delivery.delete(delivery.keys().next().value!);
+}
 const squadMessageSchema = z.object({
+  operationId: z.string().uuid().optional(),
   agent: z.string().min(1, 'Agent name required'),
   message: z.string().min(1, 'Message cannot be empty'),
   tags: z.array(z.string()).optional(),
@@ -409,26 +416,36 @@ router.post(
       validatedInput.agent === 'Human' || validatedInput.agent.toLowerCase() === 'human';
     const displayName = isHuman ? config.general.humanDisplayName : undefined;
 
-    const message = await chatService.sendSquadMessage(
-      {
-        agent: validatedInput.agent,
-        message: validatedInput.message,
-        tags: validatedInput.tags,
-        model: validatedInput.model,
-        system: validatedInput.system,
-        event: validatedInput.event,
-        taskTitle: validatedInput.taskTitle,
-        duration: validatedInput.duration,
-        card: validatedInput.card,
-        replyToId: validatedInput.replyToId,
-        mentions: validatedInput.mentions,
-        taskId: validatedInput.taskId,
-        runId: validatedInput.runId,
-        pinned: validatedInput.pinned,
-        decision: validatedInput.decision,
-      },
-      displayName
-    );
+    const result = validatedInput.operationId
+      ? await chatService.acceptSquad(validatedInput, actorFromRequest(req), displayName)
+      : {
+          replayed: false,
+          message: await chatService.sendSquadMessage(
+            {
+              agent: validatedInput.agent,
+              message: validatedInput.message,
+              tags: validatedInput.tags,
+              model: validatedInput.model,
+              system: validatedInput.system,
+              event: validatedInput.event,
+              taskTitle: validatedInput.taskTitle,
+              duration: validatedInput.duration,
+              card: validatedInput.card,
+              replyToId: validatedInput.replyToId,
+              mentions: validatedInput.mentions,
+              taskId: validatedInput.taskId,
+              runId: validatedInput.runId,
+              pinned: validatedInput.pinned,
+              decision: validatedInput.decision,
+            },
+            displayName
+          ),
+        };
+    const message = result.message;
+    if (result.replayed) {
+      res.json({ ...message, delivery: delivery.get(message.id) });
+      return;
+    }
 
     log.info(
       { messageId: message.id, agent: message.agent, system: message.system },
@@ -446,13 +463,17 @@ router.post(
     }
 
     // Fire webhook if configured (async, don't block response)
-    if (config.squadWebhook) {
-      fireSquadWebhook(message, config.squadWebhook).catch((err) => {
+    noteDelivery(message.id, config.squadWebhook?.enabled ? 'pending' : 'disabled');
+    if (config.squadWebhook?.enabled) {
+      fireSquadWebhook(message, config.squadWebhook, (state) =>
+        noteDelivery(message.id, state)
+      ).catch((err) => {
+        noteDelivery(message.id, 'failed');
         log.error({ err: err.message, messageId: message.id }, 'Squad webhook failed');
       });
     }
 
-    res.status(201).json(message);
+    res.status(201).json({ ...message, delivery: delivery.get(message.id) });
   })
 );
 
@@ -476,7 +497,7 @@ router.get(
       includeSystem,
     });
 
-    res.json(messages);
+    res.json(messages.map((m) => ({ ...m, delivery: delivery.get(m.id) })));
   })
 );
 

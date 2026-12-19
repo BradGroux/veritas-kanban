@@ -195,11 +195,14 @@ async function fireSquadChat(
   if (task.sprint) tags.push(task.sprint);
 
   // Map hook events to squad chat event types
-  const eventMap: Record<HookEvent, 'agent.status' | undefined> = {
+  const eventMap: Record<
+    HookEvent,
+    'agent.status' | 'agent.spawned' | 'agent.completed' | undefined
+  > = {
     onCreated: 'agent.status',
-    onStarted: 'agent.status',
+    onStarted: 'agent.spawned',
     onBlocked: 'agent.status',
-    onCompleted: 'agent.status',
+    onCompleted: 'agent.completed',
     onArchived: undefined,
   };
 
@@ -209,6 +212,7 @@ async function fireSquadChat(
     tags,
     system: true,
     event: eventMap[event],
+    taskId: task.id,
     taskTitle: task.title,
   });
 
