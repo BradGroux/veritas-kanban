@@ -447,6 +447,7 @@ function SettingsSurface({
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
       const availableTabs = TABS.filter(canUseTab);
+      if (!availableTabs.length) return;
       const currentIndex = availableTabs.findIndex((t) => t.id === activeTab);
       if (e.key === 'ArrowDown' || e.key === 'ArrowRight') {
         e.preventDefault();
