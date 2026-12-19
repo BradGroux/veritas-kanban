@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+import { ViewerRecords, monitorProgram, type Binding } from './rex-resume.js';
 import { rexStatus } from './rex-status.js';
 import { getRunApprovalBrokerService } from './run-approval-broker-service.js';
 import { execFile } from 'node:child_process';
@@ -7,7 +9,7 @@ import { join } from 'node:path';
 import { homedir } from 'node:os';
 import { z } from 'zod';
 import type { Task } from '@veritas-kanban/shared';
-import { access, mkdtemp, realpath, rm, executableAccess } from '../storage/fs-helpers.js';
+import { access, mkdir, realpath, rm, executableAccess } from '../storage/fs-helpers.js';
 import { ConflictError } from '../middleware/error-handler.js';
 import { getTaskService } from './task-service.js';
 import { WorkspaceCheckpointOwnershipService } from './workspace-checkpoint-ownership-service.js';
@@ -75,20 +77,12 @@ export class RexCli {
   }
 }
 
-// Static viewer program. It receives only status lines over an owner-private
-// local socket. No API keys, task content, shell or control channel.
-const program = `
-const socket=require('node:net').connect(process.argv[1]);
-socket.on('error',()=>{console.log('Viewer unavailable. Return to VERITAS.');process.exitCode=1});
-socket.pipe(process.stdout,{end:false});
-`;
-type Selection = { taskId: string; attemptId: string; sessionId: string; origin: string };
-type Binding = Selection & {
-  workspaceId: string;
-  windowId: string;
-  blockId: string;
-  hostId: string;
-  instanceId: string;
+type Selection = {
+  taskId: string;
+  attemptId: string;
+  sessionId: string;
+  origin: string;
+  client: string;
 };
 export class RexViewer {
   private readonly watchers = new Map<string, Binding | null>();
@@ -101,8 +95,25 @@ export class RexViewer {
       'verify'
     > = new WorkspaceCheckpointOwnershipService(),
     private readonly pending = (workspace: string, task: string, attempt: string) =>
-      getRunApprovalBrokerService().hasPendingDecision(workspace, task, attempt)
+      getRunApprovalBrokerService().hasPendingDecision(workspace, task, attempt),
+    private readonly records = new ViewerRecords()
   ) {}
+  async resume(request: Omit<Selection, 'sessionId'> & { viewerId: string }) {
+    try {
+      const saved = await this.records.load(request.taskId);
+      if (
+        saved.taskId !== request.taskId ||
+        saved.attemptId !== request.attemptId ||
+        saved.client !== request.client ||
+        saved.origin !== request.origin ||
+        saved.viewerId !== request.viewerId
+      )
+        throw unavailable();
+      return await this.attach(saved, saved);
+    } catch {
+      throw unavailable();
+    }
+  }
   private async inspect(input: Selection) {
     const task = await this.task(input.taskId);
     const attempt = task?.attempt;
@@ -146,6 +157,9 @@ export class RexViewer {
     };
   }
   async open(input: Selection) {
+    return this.attach(input);
+  }
+  private async attach(input: Selection, saved?: Binding) {
     const key = JSON.stringify([input.taskId, input.attemptId]);
     if (this.watchers.has(key) || this.watchers.size >= 16) throw unavailable();
     this.watchers.set(key, null);
@@ -173,11 +187,43 @@ export class RexViewer {
       const { server, sessions } = await this.cli.discover();
       if (!sessions.some((s) => s.id === input.sessionId)) throw unavailable();
       const initial = await this.inspect(input);
-      if (!initial.cwd) throw unavailable();
+      if (saved) {
+        if (
+          saved.hostId !== server.host_id ||
+          saved.workspaceId !== initial.workspaceId ||
+          initial.state === 'pending'
+        )
+          throw unavailable();
+        const listing = z
+          .object({
+            session_id: id('session'),
+            windows: z.array(
+              z.object({
+                window_id: id('window'),
+                layers: z.array(z.object({ blocks: z.array(z.object({ block_id: id('block') })) })),
+              })
+            ),
+          })
+          .parse(JSON.parse(await this.cli.run(['window', 'ls', '-s', saved.sessionId, '--json'])));
+        if (
+          listing.session_id !== saved.sessionId ||
+          !listing.windows.some(
+            (w) =>
+              w.window_id === saved.windowId &&
+              w.layers.some((l) => l.blocks.some((b) => b.block_id === saved.blockId))
+          )
+        )
+          throw unavailable();
+      } else if (!initial.cwd) throw unavailable();
       const link = new URL('/', input.origin);
       link.searchParams.set('runTask', input.taskId);
       link.searchParams.set('attempt', input.attemptId);
-      directory = await mkdtemp('/tmp/vk-rex-');
+      const viewerId = saved?.viewerId ?? randomUUID();
+      const restoreLink = new URL(link);
+      restoreLink.searchParams.set('rexViewer', viewerId);
+      const target = '/tmp/vk-rex-' + viewerId;
+      await mkdir(target, { mode: 0o700 });
+      directory = target;
       const address = join(directory, 'monitor.sock');
       let previous = '';
       const tick = async () => {
@@ -215,32 +261,42 @@ export class RexViewer {
         listener.once('error', reject);
         listener.listen(address, resolve);
       });
-      const result = windowResult.parse(
-        JSON.parse(
-          await this.cli.run([
-            'window',
-            'new',
-            '-s',
-            input.sessionId,
-            'VERITAS',
-            '--focus=false',
-            '--shell=none',
-            '-c',
-            initial.cwd,
-            '--json',
-            '--',
-            '/usr/bin/env',
-            '-i',
-            '/opt/homebrew/bin/node',
-            '-e',
-            program,
-            address,
-          ])
-        )
-      );
+      const result = saved
+        ? { window_id: saved.windowId, block_ids: [saved.blockId] }
+        : windowResult.parse(
+            JSON.parse(
+              await this.cli.run([
+                'window',
+                'new',
+                '-s',
+                input.sessionId,
+                'VERITAS',
+                '--focus=false',
+                '--shell=none',
+                '-c',
+                initial.cwd!,
+                '--json',
+                '--',
+                '/usr/bin/env',
+                '-u',
+                'NODE_OPTIONS',
+                '-u',
+                'NODE_PATH',
+                '/opt/homebrew/bin/node',
+                '--no-addons',
+                '--no-global-search-paths',
+                '-e',
+                monitorProgram,
+                address,
+                restoreLink.href,
+                'initial',
+              ])
+            )
+          );
       if (disposed) throw unavailable();
       binding = {
         ...input,
+        viewerId,
         workspaceId: initial.workspaceId,
         hostId: server.host_id,
         instanceId: server.instance_id,
@@ -252,8 +308,9 @@ export class RexViewer {
       await connected;
       clearTimeout(timer);
       if (disposed || !client) throw unavailable();
+      await this.records.save(binding);
       await tick();
-      if (disposed) throw unavailable();
+      if (disposed && initial.cwd) throw unavailable();
       return binding;
     } catch {
       stop();

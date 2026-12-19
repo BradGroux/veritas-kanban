@@ -27,6 +27,7 @@ export interface TaskWorkspaceNavigationTarget {
 }
 
 export interface TaskDetailNavigationTarget {
+  rexViewer?: string;
   reviewRevision?: number;
   chat?: boolean;
   tab?: TaskDetailTabId;

@@ -1,3 +1,4 @@
+import { ViewerRecords, monitorProgram } from '../services/rex-resume.js';
 import { rexStatus, type ViewerState } from '../services/rex-status.js';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -16,6 +17,7 @@ it('never starts a server or contacts an executor when Rex is unavailable', asyn
       taskId: 'a',
       attemptId: 'one',
       sessionId: 'unavailable',
+      client: 'test',
       origin: 'http://localhost',
     })
   ).rejects.toThrow('unavailable');
@@ -88,12 +90,14 @@ it.runIf(process.env.VK_REX_QUALIFY === '1')(
         async (id) => tasks.get(id) ?? null,
         ownership,
         async (workspace, task, attempt) =>
-          workspace === 'demo' && task === 'codex' && attempt === 'attempt-codex'
+          workspace === 'demo' && task === 'codex' && attempt === 'attempt-codex',
+        new ViewerRecords(join(root, 'bindings'))
       );
       const select = (taskId: string) => ({
         taskId,
         attemptId: 'attempt-' + taskId,
         sessionId,
+        client: 'test',
         origin: 'http://localhost:3001',
       });
       const [a, b] = await Promise.all([
@@ -111,6 +115,16 @@ it.runIf(process.env.VK_REX_QUALIFY === '1')(
         'unavailable'
       );
       await cli.run(['window', 'close', '-s', sessionId, a.windowId]);
+      const restarted = new RexViewer(
+        cli,
+        async (id) => tasks.get(id) ?? null,
+        ownership,
+        async () => false,
+        new ViewerRecords(join(root, 'bindings'))
+      );
+      await expect(restarted.resume(a)).rejects.toThrow('unavailable');
+      await expect(restarted.resume({ ...b, client: 'revoked' })).rejects.toThrow('unavailable');
+      await expect(restarted.resume({ ...b, attemptId: 'other' })).rejects.toThrow('unavailable');
       const remaining = JSON.parse(
         await cli.run(['window', 'ls', '-s', sessionId, '--json'])
       ).windows.map((w: { window_id: string }) => w.window_id);
@@ -141,3 +155,86 @@ it('uses fixed status records and falls back to plain text for unsupported termi
   }
   expect(rexStatus('secret\x1b]malformed' as ViewerState, true)).toBe(rexStatus('pending', true));
 });
+
+it('reconnects a stored completed attempt once and prints only a viewer resume command', async () => {
+  const root = await fs.mkdtemp('/tmp/vk-viewer-state-');
+  const records = new ViewerRecords(root);
+  const uuid = 'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa';
+  const saved = {
+    taskId: 'a',
+    attemptId: 'one',
+    workspaceId: 'demo',
+    origin: 'http://localhost',
+    client: 'owner',
+    sessionId: 'session:' + uuid,
+    hostId: uuid,
+    instanceId: 'old',
+    windowId: 'window:' + uuid,
+    blockId: 'block:' + uuid,
+    viewerId: crypto.randomUUID(),
+  };
+  await records.save(saved);
+  const cli = new RexCli();
+  vi.spyOn(cli, 'discover').mockResolvedValue({
+    server: { host_id: uuid, api_revision: 57, instance_id: 'new', endpoint: 'unix:///fixture' },
+    sessions: [{ id: saved.sessionId, label: 'Test' }],
+  });
+  const list = vi.spyOn(cli, 'run').mockResolvedValue(
+    JSON.stringify({
+      session_id: saved.sessionId,
+      windows: [{ window_id: saved.windowId, layers: [{ blocks: [{ block_id: saved.blockId }] }] }],
+    })
+  );
+  const task = {
+    id: 'a',
+    project: 'demo',
+    attempt: {
+      id: 'one',
+      status: 'complete',
+      taskEnvelope: { workspace: { workspaceId: 'demo' } },
+    },
+  } as Task;
+  const restarted = new RexViewer(
+    cli,
+    async () => task,
+    { verify: vi.fn() },
+    async () => false,
+    records
+  );
+  const child = spawn(
+    process.execPath,
+    [
+      '--no-addons',
+      '--no-global-search-paths',
+      '-e',
+      monitorProgram,
+      '/tmp/vk-rex-' + saved.viewerId + '/monitor.sock',
+      'http://localhost/?runTask=a',
+      'restore',
+    ],
+    { env: { OSC7577_TOKEN: 'synthetic-test-token-value' } }
+  );
+  const done = once(child, 'close');
+  let output = '';
+  child.stdout.on('data', (data) => {
+    output += data;
+  });
+  try {
+    const pending = restarted.resume(saved);
+    await expect(restarted.resume(saved)).rejects.toThrow('unavailable');
+    expect(await pending).toMatchObject({ attemptId: 'one', instanceId: 'new' });
+    await done;
+    expect(output).toContain('VERITAS · Finished');
+    expect(output).not.toContain('synthetic-test-token-value');
+    const argv = output
+      .match(/:argv=([^:]+):mac=[a-f0-9]{64}/)?.[1]
+      ?.split(',')
+      .map((v) => Buffer.from(v, 'base64').toString());
+    expect(argv?.[4]).toBe(monitorProgram);
+    expect(argv?.at(-1)).toBe('restore');
+    expect(list.mock.calls.map(([args]) => args.slice(0, 2))).toEqual([['window', 'ls']]);
+  } finally {
+    child.kill();
+    await fs.rm(root, { recursive: true, force: true });
+  }
+}, 10000);
