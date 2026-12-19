@@ -12,6 +12,7 @@ export interface ProofItem {
   download?: { productId: string; version: number } | { attachmentId: string };
   commit?: string;
   note?: string;
+  review?: { revision: number; alternatives?: string; supersedes?: number };
 }
 export interface ResultHistory {
   taskId: string;

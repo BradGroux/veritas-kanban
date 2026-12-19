@@ -283,6 +283,7 @@ export function TaskDetailPanel({
     readOnly,
     executionState: execution?.state,
     timelineAttemptId,
+    reviewRevision: navigationTarget?.reviewRevision,
     timelineEventId,
     updateField,
     onClose: () => onOpenChange(false),

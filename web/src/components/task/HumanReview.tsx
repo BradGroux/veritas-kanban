@@ -7,6 +7,9 @@ import { patchTaskInCaches } from '@/hooks/useTasks';
 import { belongsHere } from '@/hooks/useTaskPeople';
 import { apiFetch } from '@/lib/api/helpers';
 
+export function reviewLink(taskId: string, revision: number) {
+  return '/?' + new URLSearchParams({ reviewTask: taskId, revision: String(revision) }).toString();
+}
 export function ReviewHistory({ task }: { task: Task }) {
   if (!task.reviewHistory?.length && !task.exceptionHistory?.length) return null;
   return (
@@ -32,14 +35,9 @@ export function ReviewHistory({ task }: { task: Task }) {
       ))}
       {[...(task.reviewHistory ?? [])].reverse().map((entry) => (
         <div key={entry.reviewedRevision} className="mt-2 break-words">
-          <strong>
-            {entry.decision.replaceAll('-', ' ')} · revision {entry.reviewedRevision}
-          </strong>
-          <p>
-            {entry.reviewerId} · {new Date(entry.decidedAt).toLocaleString()}
-          </p>
-          {entry.attemptId && <p>Attempt {entry.attemptId}</p>}
-          {entry.summary && <p>{entry.summary}</p>}
+          <a className="underline" href={reviewLink(task.id, entry.reviewedRevision)}>
+            Review revision {entry.reviewedRevision} and evidence
+          </a>
         </div>
       ))}
     </details>
@@ -48,7 +46,11 @@ export function ReviewHistory({ task }: { task: Task }) {
 export function HumanReview({ task }: { task: Task }) {
   const { activeWorkspace, activeMembership, authContext, error, hasPermission } = useIdentity();
   const cache = useQueryClient();
-  const [draft, setDraft] = useState<{ revision: number; summary: string }>();
+  const [draft, setDraft] = useState<{
+    revision: number;
+    summary: string;
+    alternatives?: string;
+  }>();
   const revision = task.revision ?? 0;
   const decision = useMutation({
     mutationFn: (choice: ReviewDecision) =>
@@ -61,6 +63,7 @@ export function HumanReview({ task }: { task: Task }) {
           expectedRevision: draft?.revision ?? revision,
           attemptId: task.attempt?.id ?? null,
           summary: draft?.summary,
+          alternatives: draft?.alternatives,
         }),
       }),
     onSuccess: (saved) => {
@@ -110,7 +113,20 @@ export function HumanReview({ task }: { task: Task }) {
             maxLength={2000}
             value={draft?.summary ?? ''}
             disabled={stale || decision.isPending}
-            onChange={(e) => setDraft({ revision, summary: e.currentTarget.value })}
+            onChange={(e) => setDraft({ ...draft, revision, summary: e.currentTarget.value })}
+          />
+          <Textarea
+            label="Alternatives considered (optional)"
+            value={draft?.alternatives ?? ''}
+            maxLength={1000}
+            disabled={stale || decision.isPending}
+            onChange={(e) =>
+              setDraft({
+                revision,
+                summary: draft?.summary ?? '',
+                alternatives: e.currentTarget.value,
+              })
+            }
           />
           {stale ? (
             <Group>

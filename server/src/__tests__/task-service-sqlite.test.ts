@@ -575,13 +575,21 @@ describe('TaskService SQLite mode', () => {
     await expect(
       service.reviewWork(task.id, { ...decision, expectedRevision: 4 }, auth)
     ).rejects.toThrow(/changed/);
-    const bound = { ...decision, expectedRevision: 4, attemptId: 'run' };
+    const bound = {
+      ...decision,
+      expectedRevision: 4,
+      attemptId: 'run',
+      alternatives: 'Delay publication',
+    };
     const result = await service.reviewWork(task.id, bound, auth);
     expect(result?.review?.human).toMatchObject({
       reviewerId: reviewer.id,
       attemptId: 'run',
       reviewedRevision: 4,
+      alternatives: 'Delay publication',
+      supersedesRevision: 1,
     });
+    expect(result?.reviewHistory?.map((r) => r.reviewedRevision)).toEqual([1, 4]);
     expect(result?.status).toEqual(task.status);
     await identities.updateMemberRole('local', reviewer.id, 'read-only', actor);
     expect((await service.getTask(task.id))?.review).toBeUndefined();

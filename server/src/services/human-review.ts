@@ -11,6 +11,7 @@ export const humanDecision = z.strictObject({
   expectedRevision: z.number().int().nonnegative(),
   attemptId: z.string().min(1).max(240).nullable(),
   decision: z.enum(['approved', 'changes-requested', 'rejected']),
+  alternatives: z.string().trim().max(1000).optional(),
   summary: z.string().trim().max(2000).optional(),
 });
 export type DecisionInput = z.infer<typeof humanDecision>;
@@ -94,7 +95,10 @@ function recordDecision(
     input.attemptId !== (task.attempt?.id ?? null)
   )
     throw new ConflictError('Review changed or already decided. Refresh the task.');
+  const previous = task.reviewHistory?.at(-1);
   const human: HumanReview = {
+    ...(previous ? { supersedesRevision: previous.reviewedRevision } : {}),
+    ...(input.alternatives ? { alternatives: input.alternatives } : {}),
     action: 'review-work',
     decision: input.decision,
     decidedAt: new Date().toISOString(),

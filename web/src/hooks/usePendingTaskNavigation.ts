@@ -13,6 +13,26 @@ export function usePendingTaskNavigation(
     useView();
   useEffect(() => {
     const url = new URL(location.href);
+    const review = url.searchParams.get('reviewTask');
+    if (review && !pendingTaskId && tasks) {
+      const raw = url.searchParams.get('revision');
+      url.searchParams.delete('reviewTask');
+      url.searchParams.delete('revision');
+      history.replaceState(history.state, '', url);
+      if (
+        raw &&
+        /^\d+$/.test(raw) &&
+        Number.isSafeInteger(Number(raw)) &&
+        tasks.some((t) => t.id === review && !t.deletedAt)
+      )
+        navigateToTask(review, {
+          tab: 'evidence',
+          reviewRevision: Number(raw),
+          timelineAttemptId: null,
+        });
+      else toast({ title: 'Review unavailable' });
+      return;
+    }
     const id = url.searchParams.get('taskChat');
     if (!id || pendingTaskId || !tasks) return;
     url.searchParams.delete('taskChat');
