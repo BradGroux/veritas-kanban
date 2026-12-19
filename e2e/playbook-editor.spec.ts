@@ -47,6 +47,7 @@ test('Publish privately, cancel a preview and reuse one checklist twice', async 
         acceptanceCriteria: ['Open on a tablet'],
         completed: false,
       });
+      expect(task.type).toBe('content');
       expect(task.agent).toBeFalsy();
       await expect(page.getByRole('button', { name: 'Open ' + title })).toBeVisible();
     }

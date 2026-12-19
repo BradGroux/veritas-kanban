@@ -12,6 +12,7 @@ import { isPlaybookId } from './playbook.js';
 
 const selection = z.strictObject({
   id: z.string().refine(isPlaybookId),
+  taskType: z.string().min(1).max(80).optional(),
   version: z.number().int().positive(),
   assignment: z
     .strictObject({ index: z.number().int().nonnegative(), agent: z.string().min(1).max(50) })
@@ -52,19 +53,28 @@ export async function checklistInput(
     if (!(await checklistHelpers(auth)).some((a) => a.type === assignment.agent))
       throw new ForbiddenError('Helper unavailable.');
   }
+  const { taskTypeService } = await import('../routes/task-types.js');
+  const types = await taskTypeService.list();
+  const type = assignment
+    ? 'code'
+    : (request.data.taskType ?? types.find((t) => t.id === 'content')?.id ?? types[0]?.id);
+  if (!type || !types.some((t) => t.id === type && !t.isHidden))
+    throw new ValidationError('Task type unavailable.');
   const steps = assignment ? [draft.steps[assignment.index]] : draft.steps;
+  // Subtasks render as plain text. Preserve ordinary ampersands after removing markup.
+  const plain = (text: string) => stripHtml(text).replaceAll('&amp;', '&');
   const subtasks = steps.map((step) => ({
     id: randomUUID(),
-    title: stripHtml(step.name),
+    title: plain(step.name),
     completed: false,
     created: new Date().toISOString(),
-    acceptanceCriteria: step.proof ? [stripHtml(step.proof)] : [],
+    acceptanceCriteria: step.proof ? [plain(step.proof)] : [],
   }));
   if (!stripHtml(title).trim() || subtasks.some((s) => !s.title.trim()))
     throw new ValidationError('Plain text titles required.');
   return {
     title,
-    type: assignment ? 'code' : 'task',
+    type,
     description: [
       draft.name + ' · v' + version,
       ...steps.map((s) => [s.name, s.responsibility].filter(Boolean).join(' · ')),
@@ -91,7 +101,20 @@ export async function checklistHelpers(auth?: AuthContext) {
   const config = await new ConfigService().getConfig();
   return config.agents
     .filter((agent) => {
-      const registration = registry.get(agent.type);
+      // Both routing (configured name) and task assignment (type slug) must
+      // resolve the same live identity when there is no exact registry ID.
+      const exact = registry.get(agent.type);
+      const aliases = exact
+        ? []
+        : registry
+            .list()
+            .filter((r) => r.name.trim().toLowerCase() === agent.name.trim().toLowerCase());
+      const registration =
+        exact ??
+        (aliases.length === 1 &&
+        aliases[0].name.trim().toLowerCase() === agent.type.trim().toLowerCase()
+          ? aliases[0]
+          : null);
       if (
         !registration ||
         !registeredAgentIsLive(registration) ||

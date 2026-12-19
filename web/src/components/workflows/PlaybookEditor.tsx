@@ -1,3 +1,4 @@
+import { TaskTemplatePicker, starters } from '../task/create/TaskTemplatePicker';
 import { useState } from 'react';
 import {
   Button,
@@ -12,6 +13,7 @@ import {
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { type PlaybookDraft, type PlaybookRecord, type Task } from '@veritas-kanban/shared';
 import { useIdentity } from '@/hooks/useIdentity';
+import { useTaskTypes } from '@/hooks/useTaskTypes';
 import { useTemplates } from '@/hooks/useTemplates';
 
 import { clientAllowsLocalAgentControls } from '@/lib/client-policy';
@@ -48,28 +50,30 @@ type Source = {
 };
 function Templates({ choose }: { choose: (s: Source) => void }) {
   const { data } = useTemplates();
+  const templates = (data ?? []).filter((t) => !t.blueprint?.length);
   return (
-    <>
-      {data
-        ?.filter((t) => !t.blueprint?.length)
-        .map((t) => (
-          <Button
-            key={t.id}
-            variant="subtle"
-            onClick={() => {
-              const steps = [...(t.subtaskTemplates ?? [])]
-                .sort((a, b) => a.order - b.order)
-                .map((s) => ({
-                  name: s.title,
-                  proof: s.acceptanceCriteria?.join('\n') || undefined,
-                }));
-              choose({ draft: { name: t.name, steps: steps.length ? steps : [{ name: t.name }] } });
-            }}
-          >
-            Adapt {t.name}
-          </Button>
-        ))}
-    </>
+    <TaskTemplatePicker
+      templates={templates}
+      value={null}
+      onChange={(id) => {
+        const starter = starters.find((x) => x.id === id);
+        if (starter) {
+          choose({
+            draft: { name: starter.title, steps: starter.checks.map((name) => ({ name })) },
+          });
+          return;
+        }
+        const t = templates.find((t) => t.id === id);
+        if (!t) return;
+        const steps = [...(t.subtaskTemplates ?? [])]
+          .sort((a, b) => a.order - b.order)
+          .map((s) => ({
+            name: s.title,
+            proof: s.acceptanceCriteria?.join('\n') || undefined,
+          }));
+        choose({ draft: { name: t.name, steps: steps.length ? steps : [{ name: t.name }] } });
+      }}
+    />
   );
 }
 
@@ -401,7 +405,12 @@ function Editor({
                 value: String(v.version),
               }))}
             />
-            <ExportVersion key={'export' + version} id={source.id} version={version} />
+            <ExportVersion
+              draft={published}
+              key={'export' + version}
+              id={source.id}
+              version={version}
+            />
             {source.execute && hasPermission('workflow:execute') && hasPermission('task:write') && (
               <UseVersion key={version} draft={published} id={source.id} version={version} />
             )}
@@ -412,14 +421,23 @@ function Editor({
   );
 }
 
-function ExportVersion({ id, version }: { id: string; version: number }) {
+function ExportVersion({
+  id,
+  version,
+  draft,
+}: {
+  id: string;
+  version: number;
+  draft: PlaybookDraft;
+}) {
   const copy = useMutation({
     mutationFn: async () => {
       const data = await apiFetch<{ draft: PlaybookDraft }>(
         '/api/workflows/playbooks/' + encodeURIComponent(id) + '/export?version=' + version,
         { cache: 'no-store' }
       );
-      await navigator.clipboard.writeText(JSON.stringify(data, null, 2));
+      if (JSON.stringify(data.draft) !== JSON.stringify(draft)) throw Error('Version changed');
+      await navigator.clipboard.writeText(JSON.stringify({ draft }, null, 2));
     },
   });
   return (
@@ -429,6 +447,9 @@ function ExportVersion({ id, version }: { id: string; version: number }) {
         Includes all instructions and policy notes. Review them before sharing. This does not grant
         access.
       </Text>
+      <pre className="my-2 max-h-64 overflow-auto whitespace-pre-wrap break-words rounded bg-muted p-2 text-xs">
+        {JSON.stringify({ draft }, null, 2)}
+      </pre>
       <Button variant="light" loading={copy.isPending} onClick={() => copy.mutate()}>
         Copy version
       </Button>
@@ -454,6 +475,11 @@ function UseVersion({ id, version, draft }: { id: string; version: number; draft
   const agents = canAssign && !error ? (helpers ?? []) : [];
   const [step, setStep] = useState('');
   const [agent, setAgent] = useState('');
+  const { data: types = [] } = useTaskTypes();
+  const [kind, setKind] = useState('');
+  const taskType = step
+    ? 'code'
+    : kind || types.find((t) => t.id === 'content')?.id || types[0]?.id;
   const [title, setTitle] = useState(draft.name);
   const [confirm, setConfirm] = useState(false);
   const { navigateToTask } = useView();
@@ -466,6 +492,7 @@ function UseVersion({ id, version, draft }: { id: string; version: number; draft
         body: JSON.stringify({
           title: title.trim(),
           playbookChecklist: {
+            taskType,
             id,
             version,
             assignment: step ? { index: Number(step), agent } : undefined,
@@ -488,6 +515,14 @@ function UseVersion({ id, version, draft }: { id: string; version: number; draft
             maxLength={200}
             onChange={(e) => setTitle(e.currentTarget.value)}
           />
+          {!step && types.length > 0 && (
+            <NativeSelect
+              label="Task type"
+              data={types.map((t) => ({ value: t.id, label: t.label }))}
+              value={taskType}
+              onChange={(e) => setKind(e.currentTarget.value)}
+            />
+          )}
           {agents.length > 0 && (
             <NativeSelect
               label="Work to create"
@@ -540,8 +575,21 @@ function UseVersion({ id, version, draft }: { id: string; version: number; draft
               : draft.steps.length + ' manual steps'}
           </p>
           <Text size="sm">
+            {types.find((t) => t.id === taskType)?.label || taskType || 'Board default'} ·{' '}
+            {draft.name} · v{version}
+          </Text>
+          <ol className="list-decimal pl-5">
+            {(step ? [draft.steps[Number(step)]] : draft.steps).map((s, i) => (
+              <li key={i}>
+                {s.name} {s.responsibility && '· ' + s.responsibility}
+                <p>{s.proof}</p>
+              </li>
+            ))}
+          </ol>
+          {draft.review && <p>Review · {draft.review}</p>}
+          <Text size="sm">
             The selected steps, checks and review instructions will be visible to board readers. No
-            helper starts and nothing is published externally.
+            helper starts. Normal task notifications and configured webhooks apply.
           </Text>
           <Group>
             <Button
