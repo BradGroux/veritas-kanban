@@ -1744,6 +1744,17 @@ export const SQLITE_BASE_MIGRATIONS: readonly SqliteMigration[] = [
   },
 ];
 
+// Alternate, checksummed seed for a brand new team store. The personal
+// migration must never be run, even temporarily, on a shared installation.
+export const SHARED_WORKSPACE_SEED: SqliteMigration = {
+  version: 2,
+  name: '0002_empty_shared_workspace',
+  up: "INSERT INTO workspaces(id,slug,name) VALUES ('local','team','Team workspace');",
+};
+export const SHARED_STORE_MIGRATIONS = SQLITE_BASE_MIGRATIONS.map((m) =>
+  m.version === 2 ? SHARED_WORKSPACE_SEED : m
+);
+
 export function sortedMigrations(migrations: readonly SqliteMigration[]): SqliteMigration[] {
   return [...migrations].sort((a, b) => a.version - b.version);
 }

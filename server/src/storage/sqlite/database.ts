@@ -16,7 +16,12 @@ import { basename, dirname, join, resolve } from 'path';
 import { DatabaseSync } from 'node:sqlite';
 import type { SqliteStorageDiagnostics } from '@veritas-kanban/shared';
 import { getRuntimeDir } from '../../utils/paths.js';
-import { SQLITE_BASE_MIGRATIONS, sortedMigrations, type SqliteMigration } from './migrations.js';
+import {
+  SQLITE_BASE_MIGRATIONS,
+  SHARED_WORKSPACE_SEED,
+  sortedMigrations,
+  type SqliteMigration,
+} from './migrations.js';
 import { detectSqliteFilesystem, type SqliteFilesystemDecision } from './filesystem-posture.js';
 import {
   loadSqliteJournalPolicy,
@@ -375,13 +380,18 @@ export class SqliteDatabase {
       ? appliedMigrations(db)
       : new Map<number, AppliedMigrationRow>();
     this.assertSupportedAppliedMigrations(appliedByVersion, sorted, maxSupportedVersion);
+    if (
+      sorted.includes(SQLITE_BASE_MIGRATIONS[1]) &&
+      !appliedByVersion.has(2) &&
+      (Array.from(appliedByVersion.keys()).some((v) => v > 2) ||
+        Number(db.prepare('PRAGMA user_version').get()?.user_version) >= 2)
+    )
+      throw new Error('SQLite workspace seed record missing. Recover the store before startup.');
 
     for (const migration of sorted) {
       const applied = appliedByVersion.get(migration.version);
-      const checksum = calculateMigrationChecksum(migration);
-
       if (applied) {
-        if (applied.checksum !== checksum || applied.name !== migration.name) {
+        if (!matchesMigration(migration, applied)) {
           throw new Error(
             `SQLite migration ${migration.version} was already applied with different content`
           );
@@ -706,6 +716,13 @@ function appliedMigrations(connection: DatabaseSync): Map<number, AppliedMigrati
   return new Map(rows.map((row) => [row.version, row]));
 }
 
+function matchesMigration(migration: SqliteMigration, row: AppliedMigrationRow) {
+  const expected =
+    migration === SQLITE_BASE_MIGRATIONS[1] && row.name === SHARED_WORKSPACE_SEED.name
+      ? SHARED_WORKSPACE_SEED
+      : migration;
+  return row.name === expected.name && row.checksum === calculateMigrationChecksum(expected);
+}
 export function assertSqliteSchema(
   connection: DatabaseSync,
   expected: readonly SqliteMigration[]
@@ -718,7 +735,7 @@ export function assertSqliteSchema(
     applied.size !== migrations.length ||
     migrations.some((migration) => {
       const row = applied.get(migration.version);
-      return row?.name !== migration.name || row.checksum !== calculateMigrationChecksum(migration);
+      return !row || !matchesMigration(migration, row);
     })
   ) {
     throw new Error('SQLite export requires a current schema');
