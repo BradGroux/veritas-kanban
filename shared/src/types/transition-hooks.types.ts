@@ -16,6 +16,8 @@ import type { TaskStatus } from './task.types.js';
  * Types of pre-transition gates that can block a status change.
  */
 export type GateType =
+  | 'require-verified-output'
+  | 'require-human-approval'
   | 'require-agent' // Task must have an agent assigned
   | 'require-plan' // Task description must contain a plan section
   | 'require-verification-complete' // All verification steps must be checked
@@ -42,6 +44,8 @@ export interface TransitionGate {
   taskTypes?: string[];
   /** Custom error message when gate fails */
   errorMessage?: string;
+  /** Report the failure in previews without blocking the move. */
+  advisory?: boolean;
 }
 
 // ---------------------------------------------------------------------------

@@ -1,3 +1,4 @@
+import { verifiedOutput } from './task-proof.js';
 /**
  * Transition Hooks Service
  *
@@ -133,6 +134,14 @@ export async function findApplicableRules(
     return [];
   }
 
+  return applicable(config, task, fromStatus, toStatus);
+}
+function applicable(
+  config: TransitionHooksConfig,
+  task: Pick<Task, 'project' | 'type'>,
+  fromStatus: TaskStatus | undefined,
+  toStatus: TaskStatus
+) {
   return config.rules.filter((rule: TransitionRule) => {
     if (!rule.enabled) return false;
     if (!statusMatches(rule.from, fromStatus)) return false;
@@ -174,6 +183,24 @@ function checkGate(gate: TransitionGate, task: Task): GateCheckResult {
       if (!passed) message = gate.errorMessage || 'Task description must contain a Plan section';
       break;
 
+    case 'require-human-approval':
+      passed =
+        task.review?.decision === 'approved' &&
+        !!task.review.human &&
+        task.review.human.reviewerId === task.assignment?.reviewerId &&
+        task.review.human.attemptId === (task.attempt?.id ?? null);
+      if (!passed)
+        message =
+          gate.errorMessage ||
+          'Assign an eligible reviewer in People and ask them to approve the current work in Plan.';
+      break;
+    case 'require-verified-output':
+      passed = verifiedOutput(task);
+      if (!passed)
+        message =
+          gate.errorMessage ||
+          'The current attempt needs verified output. Ask the task owner to run the checks again and review Results.';
+      break;
     case 'require-verification-complete':
       if (!task.verificationSteps || task.verificationSteps.length === 0) {
         passed = true; // No verification steps = nothing to check
@@ -232,6 +259,14 @@ export async function validateTransition(
 ): Promise<TransitionValidationResult> {
   const config = await getTransitionHooksConfig();
 
+  return evaluateGates(task, fromStatus, toStatus, config);
+}
+export function evaluateGates(
+  task: Task,
+  fromStatus: TaskStatus | undefined,
+  toStatus: TaskStatus,
+  config: TransitionHooksConfig
+): TransitionValidationResult {
   // If hooks are disabled, allow everything
   if (!config.enabled) {
     return {
@@ -242,8 +277,7 @@ export async function validateTransition(
   }
 
   // Find applicable rules
-  const rules = await findApplicableRules(fromStatus, toStatus, task, config);
-
+  const rules = applicable(config, task, fromStatus, toStatus);
   // Collect all gates from applicable rules
   const allGates: TransitionGate[] = [];
 
@@ -259,7 +293,7 @@ export async function validateTransition(
 
   // Check all gates
   const gateResults: GateCheckResult[] = allGates.map((gate) => checkGate(gate, task));
-  const failedGates = gateResults.filter((r) => !r.passed);
+  const failedGates = gateResults.filter((r) => !r.passed && !r.gate.advisory);
 
   const allowed = failedGates.length === 0;
   const errorMessage = allowed

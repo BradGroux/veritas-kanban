@@ -71,6 +71,9 @@ export class BacklogRepository {
         attempts: frontmatter.attempts,
         reviewScores: frontmatter.reviewScores,
         review: frontmatter.review,
+        outcome: frontmatter.outcome,
+        reviewHistory: frontmatter.reviewHistory,
+        staleProofAttemptId: frontmatter.staleProofAttemptId,
         subtasks: frontmatter.subtasks,
         autoCompleteOnSubtasks: frontmatter.autoCompleteOnSubtasks,
         verificationSteps: frontmatter.verificationSteps,
@@ -250,6 +253,7 @@ export class BacklogRepository {
       throw new Error('Task already exists at destination');
     const updated = {
       ...current,
+      ...(current.review?.human ? { review: undefined } : {}),
       status,
       revision: (current.revision ?? 1) + 1,
       updated: new Date().toISOString(),

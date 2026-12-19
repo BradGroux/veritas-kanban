@@ -296,7 +296,7 @@ export class TaskEnvelopeService {
       subject: {
         id: input.task.id,
         title: input.task.title,
-        objective: input.task.title,
+        objective: input.task.outcome?.objective ?? input.task.title,
         background: compactTaskEnvelopeStrings([
           input.task.description,
           ...(input.task.observations ?? [])

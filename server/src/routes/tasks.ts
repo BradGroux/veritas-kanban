@@ -1,3 +1,4 @@
+import { validateTransition } from '../services/transition-hooks-service.js';
 import { humanDecision } from '../services/human-review.js';
 import { workLinks } from '../services/work-links.js';
 import { isDirectLocalOwnerRequest } from '../utils/direct-loopback.js';
@@ -1784,6 +1785,25 @@ const linkEdit = z
     targetId: taskIdSchema,
   })
   .strict();
+
+router.get(
+  '/:id/transition-checks',
+  asyncHandler(async (req, res) => {
+    const target = z.string().max(50).regex(BOARD_COLUMN_ID_PATTERN).parse(req.query.to);
+    const task = await taskService.getTask(String(req.params.id));
+    if (!task) throw new NotFoundError('Task not found');
+    const result = await validateTransition(task, task.status, target);
+    res.json({
+      allowed: result.allowed,
+      checks: result.gateResults.map(({ gate, passed, message }) => ({
+        name: gate.name,
+        passed,
+        message,
+        advisory: !!gate.advisory,
+      })),
+    });
+  })
+);
 
 // A reviewer can decide this request without acquiring general task write access.
 router.post(

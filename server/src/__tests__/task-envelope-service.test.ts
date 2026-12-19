@@ -1,3 +1,4 @@
+import { verifiedOutput } from '../services/task-proof.js';
 import { createHash } from 'node:crypto';
 import { mkdtemp, rename, writeFile } from 'node:fs/promises';
 import os from 'node:os';
@@ -179,6 +180,27 @@ function completionResult(
   };
 }
 
+it('binds proof to the live attempt and check definition, independent of a human decision', async () => {
+  const contract = await envelope();
+  const current = task();
+  const result = completionResult(contract, 'success');
+  current.attempt = {
+    id: contract.attempt.id,
+    agent: 'openclaw',
+    status: 'complete',
+    taskEnvelope: contract,
+    completionResult: result,
+  };
+  expect(verifiedOutput(current)).toBe(false);
+  current.verificationSteps = current.verificationSteps?.map((s) => ({ ...s, checked: true }));
+  expect(verifiedOutput(current)).toBe(true);
+  expect(verifiedOutput({ ...current, staleProofAttemptId: current.attempt.id })).toBe(false);
+  expect(verifiedOutput({ ...current, attempt: { ...current.attempt, id: 'another' } })).toBe(
+    false
+  );
+  expect(verifiedOutput({ ...current, title: 'New scope' })).toBe(false);
+  expect(verifiedOutput({ ...current, verificationSteps: [] })).toBe(false);
+});
 describe('TaskEnvelopeService', () => {
   it('builds a strict, immutable, digest-bound envelope with launch attribution', async () => {
     const result = await envelope('allowed');
