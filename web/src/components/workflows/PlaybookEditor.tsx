@@ -523,7 +523,7 @@ function UseVersion({ id, version, draft }: { id: string; version: number; draft
               onChange={(e) => setKind(e.currentTarget.value)}
             />
           )}
-          {agents.length > 0 && (
+          {(agents.length > 0 || !!step) && (
             <NativeSelect
               label="Work to create"
               value={step}
