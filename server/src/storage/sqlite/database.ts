@@ -66,6 +66,14 @@ const sqliteDiagnostics = new Map<string, SqliteStorageDiagnostics>();
 // SQLite holds advisory locks on the same database in this process.
 const activeJournals = new Map<string, 'wal' | 'rollback'>();
 const activeSqliteConnections = new Map<string, number>();
+// Several legacy route services open their own handles. On a team server
+// close them after draining requests, before releasing the operator lock.
+const teamConnections = new Set<SqliteDatabase>();
+export function closeTeamConnections() {
+  const path = resolveSqliteDatabasePath();
+  for (const handle of teamConnections) if (handle.databasePath === path) handle.close();
+  if (getActiveSqliteConnectionCount(path)) throw new Error('Team database is still in use');
+}
 
 function cloneDiagnostics(
   diagnostics: SqliteStorageDiagnostics | undefined
@@ -550,6 +558,11 @@ export class SqliteDatabase {
       this.databasePath,
       (activeSqliteConnections.get(this.databasePath) ?? 0) + 1
     );
+    if (
+      process.env.VERITAS_BROWSER_PASSWORD_ENABLED === 'true' &&
+      this.databasePath === resolveSqliteDatabasePath()
+    )
+      teamConnections.add(this);
     this.connectionRegistered = true;
   }
 
@@ -560,6 +573,7 @@ export class SqliteDatabase {
       activeSqliteConnections.delete(this.databasePath);
       activeJournals.delete(this.databasePath);
     } else activeSqliteConnections.set(this.databasePath, next);
+    teamConnections.delete(this);
     this.connectionRegistered = false;
   }
 

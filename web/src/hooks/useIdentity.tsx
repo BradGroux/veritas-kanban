@@ -362,8 +362,23 @@ export function useCreateWorkspaceInvitation(workspaceId: string | null | undefi
   const queryClient = useQueryClient();
 
   return useMutation({
+    gcTime: 0,
     mutationFn: (input: CreateInvitationInput) =>
       identityApi.createInvitation(requireWorkspaceId(workspaceId), input),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({
+        queryKey: ['identity', 'workspaces', workspaceId, 'invitations'],
+      });
+    },
+  });
+}
+
+export function useResendWorkspaceInvitation(workspaceId: string | null | undefined) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    gcTime: 0,
+    mutationFn: identityApi.resendInvitation,
     onSuccess: async () => {
       await queryClient.invalidateQueries({
         queryKey: ['identity', 'workspaces', workspaceId, 'invitations'],

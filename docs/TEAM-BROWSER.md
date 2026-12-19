@@ -51,6 +51,32 @@ For a separate proxy on a protected network, set `HOST` to the backend's private
 
 Verify sign-in, reload and a live task update in two browser windows. Sign out and verify both windows sharing the cookie return to sign-in. The default idle limit is 24 hours and the absolute limit is 14 days. Set `VERITAS_BROWSER_IDLE_SECONDS` and `VERITAS_BROWSER_ABSOLUTE_SECONDS` to positive whole seconds to change them. The idle limit cannot exceed the absolute limit, which is capped at 30 days. Status checks and socket traffic do not renew access. Protect the browser profile like a credential. The service does not provide MFA or email recovery.
 
+## Invite a person
+
+1. An owner or administrator opens **Members & Permissions** from the session menu. Enter the recipient's email, choose a role and create an invitation. The default expiry is seven days. Only an owner can invite another owner.
+2. Send the one-time code privately to that person. VERITAS sends no email. **Resend** creates a new code and invalidates the old one. Revoke an invitation to cancel it. Accepted and revoked invitations stay in the history.
+3. The recipient contacts the operator and supplies the code privately. The operator checks the person and the exact email through a separately trusted channel, such as an established voice call. A code or an email match alone is insufficient. Confirm the intended workspace, manager and role with the recipient before continuing.
+
+### Accept with the operator
+
+Stop the server and all writers. Keep a private backup. Choose a new stable user ID for a first-time recipient. For a previously verified identity without a membership, use its existing ID and matching email. The operator command refuses removed or disabled users, existing memberships and previously enrolled credentials. Check the account history before resolving any conflict.
+
+Use a private file or secret manager for the code. Keep the code out of command arguments, shell history, URLs and chat. Example commands assume the operator has set `TEAM_DB` to the full path of the team's `.veritas-kanban/veritas.db` and `CODE_FILE` to a private file containing only the code.
+
+```sh
+pnpm --filter @veritas-kanban/server team-invitation --database "$TEAM_DB" --user sam --email sam@example.org --dry-run < "$CODE_FILE"
+```
+
+Check the preview with Sam. Replace `--dry-run` with `--confirm` followed by its digest and supply the same code on standard input. Confirmation retains a private database backup, creates the identity if necessary and accepts membership once. It grants no session and sets no password.
+
+Next, preview enrollment with the same user ID.
+
+```sh
+pnpm --filter @veritas-kanban/server browser-account --database "$TEAM_DB" --action enroll --user sam --login sam --dry-run
+```
+
+Repeat with the new review digest and the recipient's initial password on protected standard input. Use a unique password of at least 15 characters and at most 72 UTF-8 bytes. Restart the team server. Sam signs in at the team's HTTPS address and changes the initial password in **Security Settings**. A person with an active membership and forgotten password needs an operator reset instead of another invitation.
+
 ## Recover or disable access
 
 Remove the upstream from the proxy and stop the team process. Preserve a private stopped-writer backup, including attachments. Use [offline account administration](architecture/REMOTE-BROWSER-PASSWORD-SESSIONS.md#offline-account-administration) to preview and confirm a reset or revocation. Restart in isolation and confirm audit delivery, sign-in and rejection of the old session. If startup reports unresolved audit entries, repair storage before retrying. Never delete pending entries to start the server.
@@ -60,3 +86,5 @@ For rollback, leave the proxy route and team process stopped. Remove the opt-in 
 ## Check a build locally
 
 With the production builds, Playwright Chromium and OpenSSL available, run `node scripts/smoke-team-browser.cjs` and `node scripts/smoke-team-browser.cjs 127.0.0.1 --expire` from the repository root. Both tests use a temporary TLS certificate and loopback sockets. The second uses explicit proxy trust and exercises idle expiry. Check the actual proxy address and firewall separately on the deployment host.
+
+Run `node scripts/smoke-team-browser.cjs loopback --invite` to check invitation replacement, stopped-writer acceptance, enrollment and two independent accounts on disposable data.

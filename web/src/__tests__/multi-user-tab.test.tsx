@@ -1,8 +1,10 @@
+import '@testing-library/jest-dom/vitest';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { renderWithProviders } from './test-utils';
 import { IdentityProvider } from '@/hooks/useIdentity';
 import { MultiUserTab } from '@/components/settings/tabs/MultiUserTab';
+import type { WorkspaceInvitation } from '@/lib/api/identity';
 
 function jsonResponse(body: unknown, status = 200) {
   return Promise.resolve(
@@ -208,6 +210,107 @@ describe('MultiUserTab', () => {
     expect(baseElement.querySelector('[data-slot="input"]')).toBeNull();
     expect(baseElement.querySelector('[data-slot="checkbox"]')).toBeNull();
     expect(baseElement.querySelector('[data-slot="select-trigger"]')).toBeNull();
+  });
+
+  it('manages shared browser invitations and displays codes only after generation', async () => {
+    const invitation = {
+      id: 'inv-new',
+      workspaceId: 'local',
+      email: 'new@example.com',
+      role: 'member',
+      invitedBy: 'local-user',
+      createdAt: '2026-01-01T00:00:00.000Z',
+      expiresAt: '2099-01-01T00:00:00.000Z',
+      acceptedBy: null,
+      acceptedAt: null,
+      revokedAt: null,
+    } satisfies WorkspaceInvitation;
+    let invitations: WorkspaceInvitation[] = [
+      {
+        ...invitation,
+        id: 'inv-expired',
+        email: 'expired@example.com',
+        expiresAt: '2026-01-02T00:00:00.000Z',
+      },
+      {
+        ...invitation,
+        id: 'inv-accepted',
+        email: 'accepted@example.com',
+        acceptedBy: 'accepted-member',
+        acceptedAt: '2026-01-02T00:00:00.000Z',
+      },
+    ];
+    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.endsWith('/api/auth/context')) return jsonResponse(authContext);
+      if (url.endsWith('/api/identity/profile')) {
+        const entry = ownerProfile.workspaces[0];
+        return jsonResponse({
+          ...ownerProfile,
+          workspaces: [{ ...entry, workspace: { ...entry.workspace, mode: 'shared' } }],
+        });
+      }
+      if (url.endsWith('/workspaces/local/invitations')) {
+        if (init?.method === 'POST') {
+          invitations = [...invitations, invitation];
+          return jsonResponse({ invitation, token: 'sample-created-code' }, 201);
+        }
+        return jsonResponse(invitations);
+      }
+      if (url.endsWith('/invitations/inv-new/resend')) {
+        return jsonResponse({ invitation, token: 'sample-replacement-code' }, 201);
+      }
+      if (url.endsWith('/invitations/inv-new/revoke')) {
+        const revoked = { ...invitation, revokedAt: '2026-01-02T00:00:00.000Z' };
+        invitations = invitations.map((entry) => (entry.id === revoked.id ? revoked : entry));
+        return jsonResponse(revoked);
+      }
+      return jsonResponse([]);
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    renderMultiUserTab();
+
+    const email = await screen.findByRole('textbox', { name: 'Recipient email' });
+    const create = screen.getByRole('button', { name: 'Create invitation' });
+    expect(email).toBeRequired();
+    expect(create).toBeDisabled();
+    expect(await screen.findByText('Expired')).toBeDefined();
+    expect(screen.getByText('Accepted')).toBeDefined();
+    expect(screen.queryByRole('textbox', { name: 'Invitation code' })).toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Resend invitation for expired@example.com' })
+    ).toBeEnabled();
+    expect(
+      screen.queryByRole('button', { name: 'Resend invitation for accepted@example.com' })
+    ).toBeNull();
+
+    fireEvent.change(email, { target: { value: invitation.email } });
+    fireEvent.click(create);
+    const code = await screen.findByRole('textbox', { name: 'Invitation code' });
+    expect(code).toHaveValue('sample-created-code');
+    expect(screen.getByText('Pending')).toBeDefined();
+    expect(fetchMock.mock.calls.find(([, init]) => init?.method === 'POST')?.[1]?.body).toBe(
+      JSON.stringify({ email: invitation.email, role: invitation.role })
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Resend invitation for new@example.com' }));
+    expect(await screen.findByDisplayValue('sample-replacement-code')).toBeDefined();
+    expect(screen.queryByDisplayValue('sample-created-code')).toBeNull();
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringMatching(/\/api\/identity\/invitations\/inv-new\/resend$/),
+      expect.objectContaining({ method: 'POST', body: '{}' })
+    );
+    expect(window.location.href).not.toContain('sample-replacement-code');
+    expect(JSON.stringify(window.localStorage)).not.toContain('sample-replacement-code');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Revoke invitation for new@example.com' }));
+    expect(await screen.findByText('Revoked')).toBeDefined();
+    await waitFor(() => {
+      expect(screen.queryByRole('textbox', { name: 'Invitation code' })).toBeNull();
+    });
+    expect(
+      screen.queryByRole('button', { name: 'Resend invitation for new@example.com' })
+    ).toBeNull();
   });
 
   it('lets a workspace admin confirm or cancel removal without installation privileges', async () => {

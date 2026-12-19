@@ -231,6 +231,12 @@ export class IdentityService {
     const manager = this.assertCanManageMembers(input.workspaceId, actor);
     this.assertAssignableRole(input.role, manager);
 
+    if (this.repository.getWorkspace(input.workspaceId)?.mode === 'shared') {
+      if (!input.email?.trim())
+        throw new ValidationError('Enter the recipient email for operator verification.');
+      if (input.expiresAt && !(Date.parse(input.expiresAt) > Date.now()))
+        throw new ValidationError('Choose a future expiry.');
+    }
     const token = randomBytes(32).toString('hex');
     const invitation = this.repository.createInvitation({
       workspaceId: input.workspaceId,
@@ -250,6 +256,28 @@ export class IdentityService {
     return { invitation, token };
   }
 
+  async resendInvitation(id: string, actor: IdentityActor): Promise<CreateInvitationResult> {
+    const previous = this.repository.getInvitation(id);
+    if (!previous) throw new NotFoundError('Invitation not found');
+    const manager = this.assertCanManageMembers(previous.workspaceId, actor);
+    this.assertAssignableRole(previous.role, manager);
+    if (previous.acceptedAt || previous.revokedAt || !previous.email || previous.email.length > 254)
+      throw new ValidationError('Create a new invitation instead.');
+    const token = randomBytes(32).toString('hex');
+    const invitation = this.repository.replaceInvitation(
+      previous,
+      actor.userId,
+      hashInvitationToken(token),
+      defaultInvitationExpiry()
+    );
+    await this.recordIdentityChange('identity.invitation.create', actor, previous.workspaceId, {
+      invitationId: invitation.id,
+      replaces: id,
+      role: invitation.role,
+    });
+    return { invitation, token };
+  }
+
   async acceptInvitation(input: {
     token: string;
     displayName?: string | null;
@@ -262,6 +290,10 @@ export class IdentityService {
     const tokenHash = hashInvitationToken(input.token);
     const invitation = this.repository.getInvitationByTokenHash(tokenHash);
     if (!invitation) throw new NotFoundError('Invitation not found');
+    if (this.repository.getWorkspace(invitation.workspaceId)?.mode === 'shared')
+      throw new ForbiddenError(
+        'Ask the server operator to verify the recipient and accept this invitation offline.'
+      );
     if (invitation.role === 'agent')
       throw new ValidationError('Use device or API credentials for agents.');
     if (invitation.revokedAt) throw new ValidationError('Invitation has been revoked');

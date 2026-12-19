@@ -103,21 +103,7 @@ export async function browserAccount(
   const path = resolve(plan.databasePath);
   plan.databasePath = path;
   if (plan.login !== undefined) plan.login = normalizeLogin(plan.login);
-  const stat = lstatSync(path);
-  if (
-    !stat.isFile() ||
-    !stat.size ||
-    stat.nlink !== 1 ||
-    getActiveSqliteConnectionCount(path) ||
-    inspectSqliteOwnershipLock(path) !== 'available' ||
-    ['-wal', '-shm', '-journal'].some((s) => existsSync(path + s))
-  )
-    throw new Error('Stop all writers and use an existing standalone SQLite store');
-  const database = new SqliteDatabase({
-    databasePath: path,
-    applyMigrations: false,
-    offlineOperator: true,
-  });
+  const { stat, database } = offlineTeamDatabase(path);
   try {
     const db = database.open();
     const info = inspect(db, plan);
@@ -168,4 +154,23 @@ export async function browserAccount(
   } finally {
     database.close();
   }
+}
+
+export function offlineTeamDatabase(path: string) {
+  const stat = lstatSync(path);
+  if (
+    !stat.isFile() ||
+    !stat.size ||
+    stat.nlink !== 1 ||
+    getActiveSqliteConnectionCount(path) ||
+    inspectSqliteOwnershipLock(path) !== 'available' ||
+    ['-wal', '-shm', '-journal'].some((s) => existsSync(path + s))
+  )
+    throw new Error('Stop all writers and use an existing standalone SQLite store');
+  const database = new SqliteDatabase({
+    databasePath: path,
+    applyMigrations: false,
+    offlineOperator: true,
+  });
+  return { stat, database };
 }

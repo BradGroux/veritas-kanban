@@ -496,7 +496,7 @@ const ROUTE_PERMISSIONS: RoutePermissionConfig[] = [
       },
       {
         methods: ['POST'],
-        path: /^\/invitations\/[^/]+\/revoke\/?$/,
+        path: /^\/invitations\/[^/]+\/(?:revoke|resend)\/?$/,
         permissions: 'workspace:members',
       },
       {

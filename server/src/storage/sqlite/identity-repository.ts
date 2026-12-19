@@ -556,6 +556,32 @@ export class SqliteIdentityRepository {
     }
   }
 
+  replaceInvitation(
+    previous: WorkspaceInvitation,
+    invitedBy: string,
+    tokenHash: string,
+    expiresAt: string
+  ) {
+    const db = this.database.getConnection();
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      if (!this.revokeInvitation(previous.id)) throw new Error('Invitation changed');
+      const replacement = this.createInvitation({
+        workspaceId: previous.workspaceId,
+        email: previous.email,
+        role: previous.role,
+        invitedBy,
+        tokenHash,
+        expiresAt,
+      });
+      db.exec('COMMIT');
+      return replacement;
+    } catch (error) {
+      if (db.isTransaction) db.exec('ROLLBACK');
+      throw error;
+    }
+  }
+
   revokeInvitation(id: string): WorkspaceInvitation | null {
     const now = new Date().toISOString();
     const result = this.database
