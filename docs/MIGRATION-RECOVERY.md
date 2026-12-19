@@ -123,3 +123,19 @@ Back up the storage root’s `tasks/attachments` and `tasks/archive-attachments`
 The command creates a new private directory. It refuses live sidecars, unsupported schema versions, unexpected workspaces, broken references and invalid audit history. Only a successful run publishes `recovered.sqlite` alongside `recovery.json`. Keep any failed copy isolated and retry from the original. No existing database or security file is replaced.
 
 This operation recovers SQLite data for offline review. It removes application configuration, tokens, pairing codes, sessions and external sign-in links, disables memberships and invitations, and pauses scheduled deliverables. It leaves historical work intact. Check task counts, files stored outside SQLite, pending runs, approvals, automation and provider settings before any cutover. Retain current installation secrets separately. Never restore an old `security.json`. Access requires explicit reconciliation and fresh enrollment. The command does not activate a server.
+
+### Restore a used installation into a fresh root
+
+Use a **quiescent full snapshot** for this procedure. Before making the backup, finish or cancel pending approvals, queued and running work, retries and workflows. Pause active goals and drain reflection jobs. Stop the server and all other writers. Preserve the complete installation and external files separately. With SQLite closed and its WAL checkpointed, take a standalone copy of the database and matching task files. Never discard sidecars to make a snapshot appear standalone.
+
+1. Run the review command above. Keep the original installation offline. Compare the recovered task counts, audit trail, work products and attachment inventory to your records. Check `enrollmentBlockers` in `recovery.json`. If unresolved work remains, keep that copy for inspection and use a reconciled backup. A missing, disabled or removed installation owner also stops preparation. Do not edit membership rows to force setup.
+2. After review, run the following command against the **original standalone snapshot** and the same offline task files. It creates another private directory and never replaces the review copy.
+
+```sh
+pnpm --filter @veritas-kanban/server recover-snapshot --prepare-owner-setup /path/to/snapshot.sqlite /path/to/private-directory /path/to/backup/tasks
+```
+
+3. Use only a successful result. The new storage root contains `recovery.json`, the recovered task files, and `.veritas-kanban/veritas.db`. Keep the hidden `.recovery-root` marker inside `.veritas-kanban` so startup skips legacy files. The copy retains work history, removes tool server configuration and discovery records, and records the preparation in the audit trail. No membership is active yet.
+4. Use a clean process environment and an isolated local account. Set `DATA_DIR` to the new root, `VERITAS_STORAGE=sqlite`, `HOST=127.0.0.1`, `VERITAS_AUTH_ENABLED=true` and `VERITAS_AUTH_LOCALHOST_BYPASS=false`. Supply a fresh `VERITAS_ADMIN_KEY` through your secret manager. Clear stale database path overrides, secondary data roots, API keys, JWT secrets and provider credentials, including values in dotenv files. Keep remote access and proxies off.
+5. Start the matching server locally. Complete owner setup from the same host with a new password. Store the new recovery key securely. Sign in, check the recovered work and attachments, restart, and verify sign-in and data again. Confirm other memberships remain disabled. Reconfigure providers, tool servers and schedules only after review. Reissue access individually. Keep the preparation report as a record of the offline step.
+6. Cut over only after approval. If verification fails, stop the isolated process and retain the failed copy. Return to the untouched installation with its current security settings if still valid, or repeat recovery from a verified backup. Never merge database generations or copy archived credentials into the new root.
