@@ -1,4 +1,6 @@
-import { useQueryClient } from '@tanstack/react-query';
+import { resetTaskConflicts } from './useTaskConflicts';
+import { resetTaskSaveWrites } from '@/lib/task-save-writes';
+import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { SESSION_INVALIDATED } from '@/lib/session-events';
 import { useDesktopAuthSync, notifyDesktopAuthChange } from './useSettingsWindowSync';
 import {
@@ -12,6 +14,12 @@ import {
 } from 'react';
 import type { AuthStatus } from '@veritas-kanban/shared';
 import { apiFetch } from '@/lib/api/helpers';
+
+function clearSession(client: QueryClient) {
+  resetTaskSaveWrites(client);
+  resetTaskConflicts();
+  client.clear();
+}
 
 // Types
 export type { AuthStatus } from '@veritas-kanban/shared';
@@ -67,7 +75,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         typeof data.needsSetup !== 'boolean'
       )
         throw new Error('Unable to verify your session.');
-      if (data.needsSetup || (data.authEnabled && !data.authenticated)) queryClient.clear();
+      if (data.needsSetup || (data.authEnabled && !data.authenticated)) clearSession(queryClient);
       if (data.needsSetup || !data.authEnabled || data.authenticated) {
         previouslySignedIn.current = data.authEnabled && data.authenticated && !data.needsSetup;
         setSessionEnded(false);
@@ -78,7 +86,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setStatus(data);
     } catch (err) {
       if (request !== generation.current) return;
-      queryClient.clear();
+      clearSession(queryClient);
       setStatus(null);
       console.error('[Auth] Failed to check auth status:', err);
       setError(err instanceof Error ? err.message : 'Failed to check auth status');
@@ -97,7 +105,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const invalidate = () => {
       setIsLoading(true);
       setStatus(null);
-      queryClient.clear();
+      clearSession(queryClient);
       refresh();
     };
     refresh();
@@ -151,7 +159,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } finally {
       previouslySignedIn.current = false;
       setSessionEnded(false);
-      queryClient.clear();
+      clearSession(queryClient);
       notifyDesktopAuthChange();
       await refreshStatus();
     }

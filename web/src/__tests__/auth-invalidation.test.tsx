@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, screen } from '@testing-library/react';
+import { getTaskConflict, recordTaskConflict } from '@/hooks/useTaskConflicts';
+import { getTaskSaveWrites } from '@/lib/task-save-writes';
 import { AuthGuard } from '@/components/auth/AuthGuard';
 import { AuthProvider, useAuth } from '@/hooks/useAuth';
 import { handleResponse } from '@/lib/api/helpers';
@@ -58,6 +60,9 @@ describe('Session invalidation', () => {
     );
     await screen.findByText('Private board');
     queryClient.setQueryData(['tasks'], ['private']);
+    const writer = getTaskSaveWrites(queryClient);
+    recordTaskConflict({ taskId: 'secret', taskTitle: 'Private draft', operation: 'task update' });
+    expect(getTaskConflict('secret')).not.toBeNull();
     await act(async () => {
       await expect(
         handleResponse(Response.json({ code: 'FORBIDDEN' }, { status: 403 }), '/api/tasks')
@@ -71,6 +76,8 @@ describe('Session invalidation', () => {
       ).rejects.toThrow();
     });
     expect(queryClient.getQueryData(['tasks'])).toBeUndefined();
+    expect(writer.isActive()).toBe(false);
+    expect(getTaskConflict('secret')).toBeNull();
     expect(screen.queryByText('Private board')).toBeNull();
     await screen.findByText('Your session ended. Sign in again to continue.');
     expect(fetch).toHaveBeenCalledTimes(2);

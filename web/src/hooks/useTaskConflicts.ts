@@ -124,6 +124,7 @@ export function useTaskConflict(taskId: string | undefined): TaskConflict | null
 }
 
 export function resetTaskConflicts(): void {
+  for (const id of conflicts.keys()) dismissToast(taskConflictToastId(id));
   conflicts.clear();
   openTaskSurfaces.clear();
   emitChange();
