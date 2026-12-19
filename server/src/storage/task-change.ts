@@ -18,6 +18,7 @@ const metadataOnly = [
   'verificationSteps',
   'comments',
   'observations',
+  'commitEvidence',
   'attachments',
   'deliverables',
   'review',

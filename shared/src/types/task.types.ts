@@ -316,7 +316,16 @@ export interface TaskAssignment {
   watcherIds?: string[];
 }
 
+export interface CommitEvidence {
+  id: string;
+  committedAt: string;
+  githubRepo?: string;
+  linked: { actor: string; at: string };
+  unlinked?: { actor: string; at: string };
+}
+
 export interface Task {
+  commitEvidence?: CommitEvidence[];
   id: string;
   title: string;
   description: string;
