@@ -467,6 +467,24 @@ describe('layout chrome Mantine migration', () => {
     ).toBe('page');
   });
 
+  it('preserves group choices across icon mode and exposes the report links', async () => {
+    const user = userEvent.setup();
+    renderDesktopHeaderChrome({ withLeftSidebar: true });
+    const rail = within(screen.getByRole('complementary', { name: 'Desktop navigation' }));
+    const button = (name: string) => rail.getByRole('button', { name });
+    await user.click(button('Team'));
+    expect(rail.queryByRole('button', { name: 'Board Chat' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Collapse left sidebar' }));
+    expect(button('Board Chat').textContent).toBe('');
+    await user.click(screen.getByRole('button', { name: 'Expand left sidebar' }));
+    expect(button('Team').getAttribute('aria-expanded')).toBe('false');
+    await user.click(button('More'));
+    await user.click(button('Reports'));
+    expect(button('Time Breakdowns')).toBeDefined();
+    await user.click(button('Reports'));
+    expect(rail.queryByRole('button', { name: 'Time Breakdowns' })).toBeNull();
+  });
+
   it('opens Quick find and Settings from their collapsed sidebar shortcuts', async () => {
     const user = userEvent.setup();
     window.localStorage.setItem('veritas.desktop.leftRailOpen', 'false');
@@ -483,7 +501,9 @@ describe('layout chrome Mantine migration', () => {
       renderWithProviders(
         <ViewProvider>
           <DesktopShellProvider>
-            <DesktopLeftSidebar />
+            <KeyboardProvider>
+              <DesktopLeftSidebar />
+            </KeyboardProvider>
           </DesktopShellProvider>
         </ViewProvider>
       );
@@ -555,7 +575,9 @@ describe('layout chrome Mantine migration', () => {
     renderWithProviders(
       <ViewProvider>
         <DesktopShellProvider>
-          <DesktopLeftSidebar />
+          <KeyboardProvider>
+            <DesktopLeftSidebar />
+          </KeyboardProvider>
         </DesktopShellProvider>
       </ViewProvider>
     );
