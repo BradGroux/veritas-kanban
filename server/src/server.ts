@@ -27,7 +27,7 @@ import { DEFAULT_WORKSPACE_ID, matchesWorkspace } from './middleware/workspace-s
 import express from 'express';
 import { BrowserSessions } from './storage/sqlite/browser-sessions.js';
 import { getStorage, SqliteStorageProvider } from './storage/index.js';
-import { resolveSqliteDatabasePath } from './storage/sqlite/database.js';
+import { closeTeamConnections, resolveSqliteDatabasePath } from './storage/sqlite/database.js';
 import { acquireSqliteOwnershipLease } from './storage/sqlite/sqlite-ownership-lock.js';
 import { BrowserAccess, disabledBrowserCookie } from './middleware/browser-access.js';
 import compression from 'compression';
@@ -1376,6 +1376,7 @@ async function disposeServerServices(): Promise<void> {
     if (storageInitialized) {
       await shutdownStorage();
       storageInitialized = false;
+      if (ownerLease) closeTeamConnections();
       ownerLease?.release();
       ownerLease = undefined;
       log.info('Storage provider shut down');

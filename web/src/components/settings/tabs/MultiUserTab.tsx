@@ -29,6 +29,7 @@ import {
   useCreateWorkspacePairingCode,
   useIdentity,
   useRemoveWorkspaceMember,
+  useResendWorkspaceInvitation,
   useRevokeWorkspaceApiToken,
   useRevokeWorkspaceDeviceSession,
   useRevokeWorkspaceInvitation,
@@ -44,6 +45,7 @@ import {
 import type { ClientAuthPermission } from '@veritas-kanban/shared';
 import type {
   ApiTokenSummary,
+  CreateInvitationResult,
   CreatePairingCodeResult,
   DeviceSessionSummary,
   WorkspaceInvitation,
@@ -217,7 +219,7 @@ export function MultiUserTab() {
   const [inviteEmail, setInviteEmail] = useState('');
   const [inviteRole, setInviteRole] = useState<WorkspaceRole>('member');
   const [inviteExpiresAt, setInviteExpiresAt] = useState('');
-  const [createdToken, setCreatedToken] = useState<string | null>(null);
+  const [createdToken, setCreatedToken] = useState<CreateInvitationResult | null>(null);
   const [apiTokenName, setApiTokenName] = useState('');
   const [apiTokenExpiresAt, setApiTokenExpiresAt] = useState('');
   const [apiTokenScopes, setApiTokenScopes] = useState<ClientAuthPermission[]>([
@@ -247,6 +249,7 @@ export function MultiUserTab() {
   );
 
   const workspaceId = activeWorkspace?.id ?? null;
+  const isSharedWorkspace = activeWorkspace?.mode === 'shared';
   const canManageApiTokens = hasPermission('admin:manage');
   const canManageDeviceSessions = hasPermission('admin:manage');
   const membersQuery = useWorkspaceMembers(workspaceId);
@@ -258,6 +261,7 @@ export function MultiUserTab() {
   const createPairingCode = useCreateWorkspacePairingCode(workspaceId);
   const updateMemberRole = useUpdateWorkspaceMemberRole(workspaceId);
   const removeMember = useRemoveWorkspaceMember(workspaceId);
+  const resendInvitation = useResendWorkspaceInvitation(workspaceId);
   const revokeInvitation = useRevokeWorkspaceInvitation(workspaceId);
   const revokeApiToken = useRevokeWorkspaceApiToken(workspaceId);
   const revokeDeviceSession = useRevokeWorkspaceDeviceSession(workspaceId);
@@ -275,6 +279,13 @@ export function MultiUserTab() {
     () => roleOptions.map((role) => ({ value: role, label: ROLE_LABELS[role] })),
     [roleOptions]
   );
+  const invitationRoleOptions = roleSelectData.filter((item) => item.value !== 'agent');
+  const invitationRole =
+    invitationRoleOptions.find((item) => item.value === inviteRole)?.value ?? 'member';
+  const invitationBusy =
+    createInvitation.isPending || resendInvitation.isPending || revokeInvitation.isPending;
+  const displayedInvitation =
+    createdToken?.invitation.workspaceId === workspaceId ? createdToken : null;
   const workspaceSelectData = useMemo(
     () =>
       workspaces.map(({ workspace, membership }) => ({
@@ -307,16 +318,17 @@ export function MultiUserTab() {
 
   const handleCreateInvitation = async (event: FormEvent) => {
     event.preventDefault();
-    if (!workspaceId) return;
+    const email = inviteEmail.trim();
+    if (!workspaceId || invitationBusy || (isSharedWorkspace && !email)) return;
     setCreatedToken(null);
 
     try {
       const result = await createInvitation.mutateAsync({
-        email: inviteEmail.trim() || undefined,
-        role: inviteRole,
+        email: email || undefined,
+        role: invitationRole,
         expiresAt: inviteExpiresAt ? new Date(inviteExpiresAt).toISOString() : undefined,
       });
-      setCreatedToken(result.token);
+      setCreatedToken(result);
       setInviteEmail('');
       setInviteExpiresAt('');
       toast({
@@ -329,13 +341,35 @@ export function MultiUserTab() {
         description: err instanceof Error ? err.message : 'Unable to create invitation.',
         duration: Infinity,
       });
+    } finally {
+      createInvitation.reset();
+    }
+  };
+
+  const handleResendInvitation = async (invitation: WorkspaceInvitation) => {
+    setCreatedToken(null);
+    try {
+      const result = await resendInvitation.mutateAsync(invitation.id);
+      setCreatedToken(result);
+      toast({
+        title: 'Replacement invitation code created',
+        description: result.invitation.email ?? undefined,
+      });
+    } catch (err) {
+      toast({
+        title: 'Resend failed',
+        description: err instanceof Error ? err.message : 'Unable to resend invitation.',
+        duration: Infinity,
+      });
+    } finally {
+      resendInvitation.reset();
     }
   };
 
   const handleCopyToken = async () => {
-    if (!createdToken || !navigator.clipboard) return;
-    await navigator.clipboard.writeText(createdToken);
-    toast({ title: 'Invitation token copied', duration: 2500 });
+    if (!displayedInvitation || !navigator.clipboard) return;
+    await navigator.clipboard.writeText(displayedInvitation.token);
+    toast({ title: 'Invitation code copied', duration: 2500 });
   };
 
   const handleCreateApiToken = async (event: FormEvent) => {
@@ -477,6 +511,7 @@ export function MultiUserTab() {
   const handleRevokeInvitation = async (invitation: WorkspaceInvitation) => {
     try {
       await revokeInvitation.mutateAsync(invitation.id);
+      setCreatedToken((current) => (current?.invitation.id === invitation.id ? null : current));
       toast({ title: 'Invitation revoked', description: invitation.email ?? invitation.id });
     } catch (err) {
       toast({
@@ -611,6 +646,7 @@ export function MultiUserTab() {
               value={activeWorkspace.id}
               onChange={(value) => {
                 if (value) {
+                  setCreatedToken(null);
                   void switchWorkspace(value);
                 }
               }}
@@ -782,6 +818,16 @@ export function MultiUserTab() {
           <PermissionEmptyState message="Owner or admin permission is required to view and send invitations." />
         ) : (
           <div className="space-y-3">
+            {isSharedWorkspace && (
+              <p className="text-sm text-muted-foreground">
+                Share the one-time code privately with the recipient. Veritas sends no email. The
+                recipient gives the code privately to the server operator, who independently
+                verifies their identity and email before redeeming it with the offline{' '}
+                <code>team-invitation</code> command using the exact recipient email. The operator
+                can use an existing verified identity or create a new one, then enroll the member
+                with <code>browser-account</code> so they can sign in.
+              </p>
+            )}
             <form
               className="settings-form grid gap-3 sm:grid-cols-2"
               onSubmit={handleCreateInvitation}
@@ -790,7 +836,8 @@ export function MultiUserTab() {
                 className="sm:col-span-2"
                 id="invite-email"
                 type="email"
-                label="Email"
+                label={isSharedWorkspace ? 'Recipient email' : 'Email'}
+                required={isSharedWorkspace}
                 value={inviteEmail}
                 onChange={(event) => setInviteEmail(event.target.value)}
                 placeholder="person@example.com"
@@ -798,9 +845,9 @@ export function MultiUserTab() {
                 radius="md"
               />
               <Select
-                data={roleSelectData.filter((item) => item.value !== 'agent')}
+                data={invitationRoleOptions}
                 label="Role"
-                value={inviteRole}
+                value={invitationRole}
                 onChange={(role) => {
                   if (role) {
                     setInviteRole(role as WorkspaceRole);
@@ -823,24 +870,31 @@ export function MultiUserTab() {
                 <UiAction
                   variant="primary"
                   type="submit"
-                  disabled={createInvitation.isPending}
+                  disabled={invitationBusy || (isSharedWorkspace && !inviteEmail.trim())}
                   className="w-full sm:w-auto"
                   leftSection={<MailPlus className="h-4 w-4" aria-hidden="true" />}
                 >
-                  Send
+                  {isSharedWorkspace ? 'Create invitation' : 'Send'}
                 </UiAction>
               </div>
             </form>
 
-            {createdToken && (
+            {displayedInvitation && (
               <SettingsGroup className="grid gap-2">
                 <div className="flex items-center gap-2 text-sm font-medium">
                   <CheckCircle2 className="h-4 w-4 text-emerald-500" aria-hidden="true" />
-                  One-time invitation token
+                  {isSharedWorkspace ? 'One-time invitation code' : 'One-time invitation token'}
                 </div>
+                {isSharedWorkspace && (
+                  <p className="text-xs text-muted-foreground">
+                    {displayedInvitation.invitation.email} · Expires{' '}
+                    {formatDate(displayedInvitation.invitation.expiresAt)}
+                  </p>
+                )}
                 <div className="flex gap-2">
                   <TextInput
-                    value={createdToken}
+                    value={displayedInvitation.token}
+                    aria-label={isSharedWorkspace ? 'Invitation code' : 'Invitation token'}
                     readOnly
                     className="flex-1"
                     classNames={{ input: 'font-mono text-xs' }}
@@ -851,23 +905,48 @@ export function MultiUserTab() {
                     variant="secondary"
                     type="button"
                     onClick={() => void handleCopyToken()}
-                    aria-label="Copy invitation token"
+                    aria-label={
+                      isSharedWorkspace ? 'Copy invitation code' : 'Copy invitation token'
+                    }
                   >
                     <Clipboard className="h-4 w-4" aria-hidden="true" />
                   </UiIconAction>
                 </div>
+                {isSharedWorkspace && (
+                  <div>
+                    <UiAction variant="quiet" type="button" onClick={() => setCreatedToken(null)}>
+                      Hide code
+                    </UiAction>
+                  </div>
+                )}
               </SettingsGroup>
             )}
 
             {invitationsQuery.isLoading ? (
               <div className="text-sm text-muted-foreground">Loading invitations...</div>
+            ) : invitationsQuery.isError ? (
+              <p role="alert" className="text-sm text-muted-foreground">
+                Unable to load invitations.
+              </p>
             ) : invitations.length === 0 ? (
               <PermissionEmptyState message="No invitations have been created for this workspace." />
             ) : (
               <div className="space-y-2">
                 {invitations.map((invitation) => {
                   const status = invitationStatus(invitation);
-                  const canRevoke = status.label === 'Pending';
+                  const canManageInvitation =
+                    invitation.role !== 'owner' || activeMembership.role === 'owner';
+                  const canRevoke =
+                    canManageInvitation &&
+                    (status.label === 'Pending' ||
+                      (isSharedWorkspace && status.label === 'Expired'));
+                  const canResend =
+                    isSharedWorkspace &&
+                    canManageInvitation &&
+                    invitation.role !== 'agent' &&
+                    !!invitation.email &&
+                    (status.label === 'Pending' || status.label === 'Expired');
+                  const recipient = invitation.email ?? invitation.id;
                   return (
                     <SettingsGroup
                       key={invitation.id}
@@ -887,14 +966,29 @@ export function MultiUserTab() {
                           Expires {formatDate(invitation.expiresAt)}
                         </div>
                       </div>
-                      <UiAction
-                        variant="destructive"
-                        type="button"
-                        onClick={() => void handleRevokeInvitation(invitation)}
-                        disabled={!canRevoke || revokeInvitation.isPending}
-                      >
-                        Revoke
-                      </UiAction>
+                      <div className="flex flex-wrap justify-end gap-2">
+                        {canResend && (
+                          <UiAction
+                            variant="secondary"
+                            type="button"
+                            onClick={() => void handleResendInvitation(invitation)}
+                            disabled={invitationBusy}
+                            aria-label={`Resend invitation for ${recipient}`}
+                            title="Generate a replacement code and invalidate the previous code"
+                          >
+                            Resend
+                          </UiAction>
+                        )}
+                        <UiAction
+                          variant="destructive"
+                          type="button"
+                          onClick={() => void handleRevokeInvitation(invitation)}
+                          disabled={!canRevoke || invitationBusy}
+                          aria-label={`Revoke invitation for ${recipient}`}
+                        >
+                          Revoke
+                        </UiAction>
+                      </div>
                     </SettingsGroup>
                   );
                 })}

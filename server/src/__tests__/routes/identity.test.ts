@@ -166,6 +166,35 @@ describe('identity routes', () => {
     }
   });
 
+  it('rotates shared invitations without disclosing hashes or admitting an HTTP recipient', async () => {
+    const { app, fixture } = createApp('read-only', 'owner');
+    try {
+      fixture.database.open().exec("UPDATE workspaces SET mode='shared'");
+      const base = '/identity/workspaces/local/invitations';
+      await request(app).post(base).send({ role: 'member' }).expect(400);
+      const created = await request(app)
+        .post(base)
+        .send({ role: 'member', email: 'new@example.org' })
+        .expect(201);
+      const resend = '/identity/invitations/' + created.body.invitation.id + '/resend';
+      const next = await request(app).post(resend).send({}).expect(201);
+      expect(next.body.token).not.toBe(created.body.token);
+      expect(next.body.invitation.tokenHash).toBeUndefined();
+      await request(app).post(resend).send({}).expect(400);
+      const list = await request(app).get(base).expect(200);
+      expect(list.text).not.toContain('tokenHash');
+      expect(list.text).not.toContain(next.body.token);
+      expect(
+        list.body.find((i: { id: string }) => i.id === created.body.invitation.id).revokedAt
+      ).toBeTruthy();
+      await request(app)
+        .post('/identity/invitations/accept')
+        .send({ token: next.body.token, email: 'new@example.org' })
+        .expect(403);
+    } finally {
+      fixture.cleanup();
+    }
+  });
   it('creates and accepts workspace invitations', async () => {
     const { app, fixture } = createApp();
 

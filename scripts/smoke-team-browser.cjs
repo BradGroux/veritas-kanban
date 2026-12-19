@@ -129,7 +129,7 @@ let socketCount = 0;
     VERITAS_BROWSER_PASSWORD_ENABLED: 'true',
     VERITAS_PUBLIC_ORIGIN: origin,
     TRUST_PROXY: process.argv[2] || 'loopback',
-    VERITAS_BROWSER_IDLE_SECONDS: '12',
+    VERITAS_BROWSER_IDLE_SECONDS: process.argv.includes('--expire') ? '12' : '120',
     VERITAS_BROWSER_WORKSPACE_ID: 'local',
     VERITAS_ADMIN_KEY: process.env.VERITAS_ADMIN_KEY,
     VERITAS_JWT_SECRET: key(),
@@ -137,18 +137,22 @@ let socketCount = 0;
     DOTENV_CONFIG_PATH: path.join(dir, 'absent'),
   };
   lock = path.join(team.root, '.veritas-kanban', 'veritas.db.owner.lock');
-  server = spawn(process.execPath, [root + '/server/dist/index.js'], {
-    cwd: dir,
-    env,
-    stdio: 'ignore',
-  });
-  for (let i = 0; i < 120; i++) {
-    if (server.exitCode !== null) throw Error('server exited');
-    try {
-      if ((await fetch('http://' + host + ':' + port + '/', { method: 'HEAD' })).ok) break;
-    } catch {}
-    await wait(100);
+  async function start() {
+    server = spawn(process.execPath, [root + '/server/dist/index.js'], {
+      cwd: dir,
+      env,
+      stdio: 'ignore',
+    });
+    for (let i = 0; i < 120; i++) {
+      if (server.exitCode !== null) throw Error('server exited');
+      try {
+        if ((await fetch('http://' + host + ':' + port + '/', { method: 'HEAD' })).ok) return;
+      } catch {}
+      await wait(100);
+    }
+    throw Error('Team fixture failed readiness');
   }
+  await start();
   browser = await chromium.launch({ headless: true });
   const ctx = await browser.newContext({ ignoreHTTPSErrors: true });
   page = await ctx.newPage();
@@ -221,6 +225,82 @@ let socketCount = 0;
     ).status(),
     403
   );
+  if (process.argv.includes('--invite')) {
+    await page.getByRole('button', { name: 'Session menu' }).first().click();
+    await page.getByRole('button', { name: 'Members & Permissions' }).click();
+    const email = 'recipient@example.org';
+    await page.locator('#invite-email').fill(email);
+    await page.getByRole('button', { name: 'Create invitation' }).click();
+    const codeField = page.getByLabel('Invitation code', { exact: true });
+    const original = await codeField.inputValue();
+    const renewed = page.waitForResponse((r) => r.url().endsWith('/resend'));
+    await page.getByRole('button', { name: 'Resend invitation for ' + email }).click();
+    assert.equal((await renewed).status(), 201);
+    await page.waitForFunction(
+      (old) => document.querySelector('[aria-label="Invitation code"]')?.value !== old,
+      original
+    );
+    const code = await codeField.inputValue();
+    assert(code.length === 64 && code !== original);
+    await second.close();
+    await page.close();
+    await stopServer();
+    assert.equal(server.exitCode, 0);
+    assert(!fs.existsSync(lock));
+    const databasePath = path.join(team.root, '.veritas-kanban', 'veritas.db');
+    assert(
+      !['-wal', '-shm', '-journal'].some((s) => fs.existsSync(databasePath + s)),
+      'Expected a stopped SQLite writer'
+    );
+    const operator = (action, args, input) => {
+      console.log(action, args.includes('--dry-run') ? 'preview' : 'apply');
+      return JSON.parse(
+        execFileSync(
+          process.execPath,
+          [
+            root + '/server/dist/scripts/' + action + '.js',
+            '--database',
+            databasePath,
+            '--user',
+            'sam',
+            ...args,
+          ],
+          { env, cwd: dir, input, stdio: ['pipe', 'pipe', 'pipe'], encoding: 'utf8' }
+        )
+      );
+    };
+    const preview = operator('team-invitation', ['--email', email, '--dry-run'], code);
+    assert.equal(preview.info.role, 'member');
+    operator('team-invitation', ['--email', email, '--confirm', preview.confirmation], code);
+    const enrollment = ['--action', 'enroll', '--login', 'sam'];
+    const review = operator('browser-account', [...enrollment, '--dry-run'], '');
+    const userPassword = key().slice(0, 24);
+    operator('browser-account', [...enrollment, '--confirm', review.confirmation], userPassword);
+    await start();
+    page = await ctx.newPage();
+    page.setDefaultTimeout(8000);
+    await page.goto(origin);
+    await page.getByText(title, { exact: true }).first().waitFor();
+    const member = await browser.newContext({ ignoreHTTPSErrors: true });
+    const recipient = await member.newPage();
+    recipient.setDefaultTimeout(8000);
+    await recipient.goto(origin);
+    await recipient.getByLabel('Username').fill('sam');
+    await recipient.locator('input[name=password]').fill(userPassword);
+    await recipient.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await recipient.getByText(title, { exact: true }).first().waitFor();
+    const current = await (await member.request.get(origin + '/api/auth/status')).json();
+    assert.equal(current.userId, 'sam');
+    assert.equal(current.team.role, 'member');
+    assert.equal(
+      (await member.request.get(origin + '/api/identity/workspaces/local/invitations')).status(),
+      403
+    );
+    console.log(
+      'Verified invitation replacement, offline acceptance, enrollment, restart and independent member access'
+    );
+    return;
+  }
   await page.getByRole('button', { name: 'Session menu' }).first().click();
   await page.getByRole('button', { name: 'Security Settings' }).click();
   await page.getByLabel('Current Password', { exact: true }).waitFor();
@@ -255,13 +335,7 @@ let socketCount = 0;
     await browser?.close();
     for (const tunnel of tunnels) tunnel.destroy();
     proxy?.close();
-    if (server && server.exitCode === null) {
-      const stopped = once(server, 'exit');
-      server.kill('SIGTERM');
-      const timer = setTimeout(() => server.kill('SIGKILL'), 14000);
-      await stopped;
-      clearTimeout(timer);
-    }
+    await stopServer();
     const clean = server?.exitCode === 0 && !fs.existsSync(lock);
     fs.rmSync(dir, { recursive: true, force: true });
     if (!clean) {
@@ -269,3 +343,13 @@ let socketCount = 0;
       process.exitCode = 1;
     }
   });
+
+async function stopServer() {
+  if (server && server.exitCode === null) {
+    const stopped = once(server, 'exit');
+    server.kill('SIGTERM');
+    const timer = setTimeout(() => server.kill('SIGKILL'), 14000);
+    await stopped;
+    clearTimeout(timer);
+  }
+}

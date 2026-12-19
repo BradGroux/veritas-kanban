@@ -23,10 +23,13 @@ import {
 } from '../services/identity-service.js';
 import { WORKSPACE_ROLES } from '../storage/sqlite/identity-repository.js';
 
+function publicInvitation<T extends { tokenHash: string }>({ tokenHash: _hash, ...visible }: T) {
+  return visible;
+}
 const roleSchema = z.enum(WORKSPACE_ROLES);
 
 const createInvitationSchema = z.object({
-  email: z.string().email().optional(),
+  email: z.string().email().max(254).optional(),
   role: roleSchema,
   expiresAt: z.string().datetime().optional(),
 });
@@ -124,10 +127,12 @@ export function createIdentityRoutes(
     authorizePermission('workspace:members'),
     asyncHandler(async (req, res) => {
       res.json(
-        serviceForRequest().listInvitations(
-          String(req.params.workspaceId),
-          actorFromRequest(req as AuthenticatedRequest)
-        )
+        serviceForRequest()
+          .listInvitations(
+            String(req.params.workspaceId),
+            actorFromRequest(req as AuthenticatedRequest)
+          )
+          .map(publicInvitation)
       );
     })
   );
@@ -146,7 +151,24 @@ export function createIdentityRoutes(
         },
         actorFromRequest(req as AuthenticatedRequest)
       );
-      res.status(201).json(result);
+      res
+        .set('Cache-Control', 'private, no-store')
+        .status(201)
+        .json({ ...result, invitation: publicInvitation(result.invitation) });
+    })
+  );
+  router.post(
+    '/invitations/:id/resend',
+    authorizePermission('workspace:members'),
+    asyncHandler(async (req, res) => {
+      const result = await serviceForRequest().resendInvitation(
+        String(req.params.id),
+        actorFromRequest(req as AuthenticatedRequest)
+      );
+      res
+        .set('Cache-Control', 'private, no-store')
+        .status(201)
+        .json({ ...result, invitation: publicInvitation(result.invitation) });
     })
   );
 
@@ -155,7 +177,7 @@ export function createIdentityRoutes(
     asyncHandler(async (req, res) => {
       const body = parseBody(acceptInvitationSchema, req.body);
       const result = await serviceForRequest().acceptInvitation(body);
-      res.status(201).json(result);
+      res.status(201).json({ ...result, invitation: publicInvitation(result.invitation) });
     })
   );
 
@@ -167,7 +189,7 @@ export function createIdentityRoutes(
         String(req.params.id),
         actorFromRequest(req as AuthenticatedRequest)
       );
-      res.json(invitation);
+      res.json(publicInvitation(invitation));
     })
   );
 

@@ -55,7 +55,7 @@ export interface WorkspaceInvitation {
   workspaceId: string;
   email: string | null;
   role: WorkspaceRole;
-  tokenHash: string;
+  tokenHash?: string;
   invitedBy: string;
   createdAt: string;
   expiresAt: string;
@@ -243,6 +243,18 @@ export const identityApi = {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(input),
+        cache: 'no-store',
+      }
+    ),
+
+  resendInvitation: (invitationId: string) =>
+    apiFetch<CreateInvitationResult>(
+      `/api/identity/invitations/${encodeURIComponent(invitationId)}/resend`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({}),
+        cache: 'no-store',
       }
     ),
 
