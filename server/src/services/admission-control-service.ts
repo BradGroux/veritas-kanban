@@ -1151,6 +1151,16 @@ export class AdmissionControlService {
     return entry;
   }
 
+  // Reading the board must never claim, renew or expire a reservation.
+  async executionSnapshot() {
+    const [active, recent, queue] = await Promise.all([
+      this.repository.list({ states: ['active'], limit: 10000 }),
+      this.repository.list({ states: ['expired', 'released'], limit: 500 }),
+      this.repository.listQueue({ states: ['queued', 'leased', 'requeued'], limit: 10000 }),
+    ]);
+    return { reservations: [...active, ...recent], queue };
+  }
+
   async listQueue(query: AdmissionQueueListQuery = {}): Promise<AdmissionQueueEntry[]> {
     await this.repository.expireQueueLeases(this.now().toISOString());
     return this.repository.listQueue(query);

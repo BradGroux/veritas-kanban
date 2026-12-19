@@ -1,3 +1,5 @@
+import { executionSummaries } from '../services/task-execution-summary.js';
+import type { Task } from '@veritas-kanban/shared';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -502,6 +504,66 @@ describe('AdmissionControlService', () => {
 });
 
 describe.each(['file', 'sqlite'] as const)('%s admission reservation parity', (backend) => {
+  it('projects execution ownership without claim credentials or state mutations', async () => {
+    const repository = await repositoryFor(backend);
+    const now = new Date('2026-07-25T10:00:00Z');
+    const service = createService(
+      repository,
+      configuredSettings({ global: { concurrentRuns: 1 } }),
+      { now: () => now }
+    );
+    const task: Task = {
+      id: 'task-a',
+      title: 'Review',
+      description: '',
+      type: 'code',
+      priority: 'medium',
+      status: 'in-progress',
+      project: 'workspace-a',
+      created: now.toISOString(),
+      updated: now.toISOString(),
+    };
+    const decision = await service.admit(request(task.id));
+    const record = await service.bindAttempt(
+      decision.reservation?.id as string,
+      'attempt-sensitive'
+    );
+    task.attempt = {
+      id: 'attempt-sensitive',
+      admissionReservationId: record.id,
+      sessionKey: 'secret',
+      agent: 'codex',
+      status: 'running',
+    };
+    const second = { ...task, id: 'task-b', attempt: undefined };
+    await service.admitOrQueue(request(second.id), {
+      attemptId: 'queue-sensitive',
+      target: { kind: 'agent-launch', agent: 'codex', source: 'direct', options: {} },
+    });
+    const { reservations, queue } = await service.executionSnapshot();
+    const rows = executionSummaries([task, second], reservations, queue, now.getTime());
+    expect(rows).toEqual([
+      { taskId: task.id, state: 'working', session: expect.stringMatching(/^[0-9a-f]{10}$/) },
+      { taskId: second.id, state: 'queued', session: expect.any(String) },
+    ]);
+    expect(JSON.stringify(rows)).not.toMatch(/sensitive|secret|owner-a|workspace-a/);
+    expect(
+      executionSummaries([{ ...task, project: 'other' }], reservations, queue, now.getTime())
+    ).toEqual([]);
+    expect(
+      executionSummaries([{ ...task, status: 'blocked' }], reservations, queue, now.getTime())[0]
+    ).toMatchObject({ state: 'waiting', session: rows[0].session });
+    expect(
+      executionSummaries([task], reservations, queue, Date.parse(record.lease.expiresAt))[0].state
+    ).toBe('expired');
+    expect((await repository.get(record.id))?.revision).toBe(record.revision);
+    const released = await service.release(record.id, 'completed', 'complete');
+    expect(executionSummaries([task], [released], [], now.getTime())[0]).toMatchObject({
+      state: 'released',
+      session: rows[0].session,
+    });
+  });
+
   it('fences a second session using the same attempt id, including after verified recovery', async () => {
     const repository = await repositoryFor(backend);
     const settings = configuredSettings();

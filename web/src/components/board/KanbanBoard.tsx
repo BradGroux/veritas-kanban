@@ -1,3 +1,4 @@
+import { useExecutionBoard } from '@/hooks/useTaskExecutions';
 import { useAssignedTasks } from '@/hooks/useTaskPeople';
 import { BoardList } from './BoardList';
 import { sortBoardList, type ListSort } from '@/lib/board-list';
@@ -274,7 +275,7 @@ function InteractiveBoard({
   tasks: Task[];
   columns: BoardColumnConfig[];
 }) {
-  const tasks = useAssignedTasks(rows);
+  const tasks = useExecutionBoard(useAssignedTasks(rows));
   const { settings: featureSettings, isPlaceholderData } = useFeatureSettings();
   const updateFeatureSettings = useUpdateFeatureSettings();
   const boardSettings = featureSettings.board ?? DEFAULT_FEATURE_SETTINGS.board;

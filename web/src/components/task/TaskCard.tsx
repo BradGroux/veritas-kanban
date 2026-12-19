@@ -1,3 +1,4 @@
+import { ExecutionLabel } from './ExecutionLabel';
 import { memo, useMemo, useState, useRef, useEffect, useCallback } from 'react';
 import { Select, Tooltip } from '@mantine/core';
 import { useSortable } from '@dnd-kit/sortable';
@@ -312,7 +313,9 @@ export const TaskCard = memo(function TaskCard({
     toggleSelect(task.id);
   };
 
-  const isAgentRunning = attempt?.status === 'running';
+  const isAgentRunning = summary?.execution
+    ? summary.execution.state === 'working'
+    : attempt?.status === 'running';
   const isAttemptFailed = attempt?.status === 'failed';
   const dependencyBlocked = isBlocked && task.status !== 'done' && task.status !== 'cancelled';
   const isBlockedState = dependencyBlocked || task.status === 'blocked';
@@ -495,7 +498,8 @@ export const TaskCard = memo(function TaskCard({
           )}
           {task.dueDate && <TaskDueDate date={task.dueDate} status={task.status} />}
           {/* Agent running indicator */}
-          {isAgentRunning && (
+          {summary?.execution && <ExecutionLabel execution={summary.execution} />}
+          {isAgentRunning && !summary?.execution && (
             <Tooltip
               label={
                 <div>

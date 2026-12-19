@@ -81,6 +81,16 @@ function assertDueDate(value: unknown) {
   }
 }
 
+function assertArchivable(task: Task) {
+  const attempt = task.attempt;
+  if (
+    attempt?.admissionReservationId &&
+    (attempt.status === 'pending' || attempt.status === 'running')
+  ) {
+    throw new ConflictError('Finish or stop the active run before archiving this task.');
+  }
+}
+
 function normalizedTaskRevision(task: Pick<Task, 'revision'>): number {
   return typeof task.revision === 'number' && Number.isInteger(task.revision) && task.revision >= 0
     ? task.revision
@@ -1470,6 +1480,7 @@ export class TaskService {
       const task = await this.getTaskWithoutIdentityCheck(id);
       if (!task) return false;
 
+      assertArchivable(task);
       const archivedTask: Task = {
         ...task,
         updated: new Date().toISOString(),
@@ -1502,6 +1513,7 @@ export class TaskService {
     });
     const archiveResult: { task?: Task } = {};
     const archived = await this.requireFileTasks().archiveActive(id, (freshTask) => {
+      assertArchivable(freshTask);
       archiveResult.task = {
         ...freshTask,
         updated: new Date().toISOString(),

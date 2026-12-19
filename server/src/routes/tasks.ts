@@ -862,6 +862,25 @@ router.post(
 );
 
 router.get(
+  '/execution/summary',
+  authorizePermission('task:read'),
+  asyncHandler(async (req, res) => {
+    res.setHeader('Cache-Control', 'private, no-store');
+    const { auth } = req as AuthenticatedRequest;
+    if (auth?.workspaceId && auth.workspaceId !== 'local')
+      throw new NotFoundError('Workspace not found');
+    const { getAdmissionControlService } = await import('../services/admission-control-service.js');
+    const { executionSummaries } = await import('../services/task-execution-summary.js');
+    const { reservations, queue } = await getAdmissionControlService().executionSnapshot();
+    const ids = new Set([...reservations, ...queue].map((entry) => entry.request.taskId));
+    const tasks = ids.size
+      ? (await taskService.listTasks()).filter((task) => ids.has(task.id))
+      : [];
+    res.json(executionSummaries(tasks, reservations, queue, Date.now()));
+  })
+);
+
+router.get(
   '/:id/history',
   authorizePermission('task:read'),
   asyncHandler(async (req, res) => {

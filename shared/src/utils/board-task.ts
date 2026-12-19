@@ -10,6 +10,12 @@ export function isEligibleTaskPerson(
   return role === 'read-only' && kind === 'watcher';
 }
 
+export interface TaskExecutionSummary {
+  taskId: string;
+  state: 'queued' | 'working' | 'waiting' | 'expired' | 'released';
+  session: string;
+}
+
 /** Card projection only. Never place this in the full-task/detail query cache. */
 export interface BoardTask extends Task {
   boardSummary: {
@@ -20,6 +26,7 @@ export interface BoardTask extends Task {
     nextCheck?: string;
     /** Resolved display only. Never infer human ownership from an agent. */
     assigneeName?: string;
+    execution?: TaskExecutionSummary;
     attachmentCount: number;
     deliverableCount: number;
     awaitingReview: boolean;

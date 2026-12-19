@@ -1,3 +1,5 @@
+import { ExecutionLabel } from './ExecutionLabel';
+import { useTaskExecutions } from '@/hooks/useTaskExecutions';
 import {
   UiPill,
   UiAction,
@@ -158,6 +160,7 @@ export function TaskDetailPanel({
     [visibleTabs]
   );
   const activeMode = getTaskWorkspaceDestination(activeTab).mode;
+  const execution = useTaskExecutions(open && activeMode === 'run').get(activeTaskId ?? '');
   const activeModeMetadata = workspaceModes.find((mode) => mode.id === activeMode);
   const activeModeTabs = useMemo(
     () =>
@@ -466,6 +469,7 @@ export function TaskDetailPanel({
                     </UiHeading>
                   </div>
                   <Group gap="xs" wrap="wrap">
+                    {activeMode === 'run' && execution && <ExecutionLabel execution={execution} />}
                     {activeMode === 'run' && (
                       <UiPill>Task: {localTask.status.replaceAll('-', ' ')}</UiPill>
                     )}

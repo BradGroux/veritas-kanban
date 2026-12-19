@@ -3,6 +3,7 @@ import type { BoardTask } from '@veritas-kanban/shared';
  * Task API endpoints: CRUD, archive, subtasks, comments, blocking, reorder.
  */
 import type {
+  TaskExecutionSummary,
   TaskRevisionPage,
   Task,
   CreateTaskInput,
@@ -13,6 +14,11 @@ import type {
 import { API_BASE, apiFetch } from './helpers';
 
 export const tasksApi = {
+  executionSummary: (signal: AbortSignal) =>
+    apiFetch<TaskExecutionSummary[]>(API_BASE + '/tasks/execution/summary', {
+      cache: 'no-store',
+      signal,
+    }),
   history: (id: string, before: number | null, signal?: AbortSignal) =>
     apiFetch<TaskRevisionPage>(
       `${API_BASE}/tasks/${encodeURIComponent(id)}/history${before === null ? '' : '?before=' + before}`,
