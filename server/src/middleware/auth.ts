@@ -777,6 +777,22 @@ export function authorizeWrite(req: AuthenticatedRequest, res: Response, next: N
     return;
   }
 
+  // One configured database per server. A request cannot select a different store.
+  const requested = [
+    req.auth.workspaceId,
+    req.headers?.['x-workspace-id'],
+    req.query?.workspaceId,
+    req.body?.workspaceId,
+  ];
+  if (
+    requested.some((id) => id !== undefined && id !== DEFAULT_WORKSPACE_ID) ||
+    ((req.auth.workspaceRole || req.auth.apiTokenId || req.auth.deviceSessionId) &&
+      !req.auth.workspaceId)
+  ) {
+    res.status(403).json({ code: 'WORKSPACE_FORBIDDEN', message: 'Unsupported workspace' });
+    return;
+  }
+
   // Workspace grants are checked again by the method-specific route middleware.
   if (
     req.auth.workspaceRole &&

@@ -214,9 +214,15 @@ export class SqliteTaskRepository implements TaskRepository {
   async deleteActive(id: string): Promise<boolean> {
     const db = this.database.getConnection();
     const result = this.transaction(() => {
+      if (!db.prepare(`SELECT 1 FROM tasks WHERE id=? AND ${ACTIVE_TASKS}`).get(id))
+        return { changes: 0 };
       this.deleteArtifactRows(id);
       this.deleteSearchRow(id);
-      return db.prepare("DELETE FROM tasks WHERE id = ? AND storage_state = 'active';").run(id);
+      return db
+        .prepare(
+          "DELETE FROM tasks WHERE workspace_id='local' AND id = ? AND storage_state = 'active';"
+        )
+        .run(id);
     });
 
     return result.changes > 0;
@@ -317,12 +323,14 @@ export class SqliteTaskRepository implements TaskRepository {
 
   private save(task: Task, state: TaskStorageState, archivedAt?: string | null): void {
     const db = this.database.getConnection();
+    this.workspaceIdFor(task);
     const taskJson = JSON.stringify(task);
     const archivedValue = state === 'archived' ? (archivedAt ?? new Date().toISOString()) : null;
 
     this.transaction(() => {
-      db.prepare(
-        `
+      const result = db
+        .prepare(
+          `
           INSERT INTO tasks (
             id,
             workspace_id,
@@ -357,24 +365,27 @@ export class SqliteTaskRepository implements TaskRepository {
             updated_at = excluded.updated_at,
             archived_at = excluded.archived_at,
             deleted_at = NULL
+          WHERE tasks.workspace_id=excluded.workspace_id
         `
-      ).run(
-        task.id,
-        state,
-        task.title,
-        task.description ?? '',
-        task.type,
-        task.status,
-        task.priority,
-        task.project ?? null,
-        task.sprint ?? null,
-        task.position ?? null,
-        taskJson,
-        task.created,
-        task.updated,
-        archivedValue
-      );
+        )
+        .run(
+          task.id,
+          state,
+          task.title,
+          task.description ?? '',
+          task.type,
+          task.status,
+          task.priority,
+          task.project ?? null,
+          task.sprint ?? null,
+          task.position ?? null,
+          taskJson,
+          task.created,
+          task.updated,
+          archivedValue
+        );
 
+      if (result.changes !== 1) throw new Error('Unsupported task workspace');
       this.upsertSearchRow(task, state);
       this.syncArtifactRows(task);
     });
@@ -496,8 +507,12 @@ export class SqliteTaskRepository implements TaskRepository {
 
   private deleteArtifactRows(taskId: string): void {
     const db = this.database.getConnection();
-    db.prepare('DELETE FROM task_deliverables WHERE task_id = ?;').run(taskId);
-    db.prepare('DELETE FROM task_attachments WHERE task_id = ?;').run(taskId);
+    db.prepare("DELETE FROM task_deliverables WHERE workspace_id='local' AND task_id = ?;").run(
+      taskId
+    );
+    db.prepare("DELETE FROM task_attachments WHERE workspace_id='local' AND task_id = ?;").run(
+      taskId
+    );
   }
 
   private upsertSearchRow(task: Task, state: TaskStorageState): void {
@@ -527,7 +542,10 @@ export class SqliteTaskRepository implements TaskRepository {
   }
 
   private workspaceIdFor(task: Task, explicitWorkspaceId?: string): string {
-    return explicitWorkspaceId ?? (task as Task & { workspaceId?: string }).workspaceId ?? 'local';
+    const workspaceId = (task as Task & { workspaceId?: string }).workspaceId;
+    if ([workspaceId, explicitWorkspaceId].some((id) => id !== undefined && id !== 'local'))
+      throw new Error('Unsupported task workspace');
+    return 'local';
   }
 
   private attachmentStoragePath(taskId: string, attachment: Attachment): string {

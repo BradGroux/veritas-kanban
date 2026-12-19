@@ -844,6 +844,20 @@ describe('Auth Middleware', () => {
 
   // === authorizeWrite middleware ===
   describe('authorizeWrite', () => {
+    it.each([
+      { query: { workspaceId: 'other' } },
+      { headers: { 'x-workspace-id': 'other' } },
+      { body: { workspaceId: 'other' } },
+      { query: { workspaceId: ['local', 'other'] } },
+    ])('rejects store selection before route handlers: %j', (input) => {
+      const req = mockRequest({ method: 'GET', ...input }) as AuthenticatedRequest;
+      req.auth = { role: 'admin', workspaceId: 'local', isLocalhost: true };
+      const res = mockResponse(),
+        next = mockNext();
+      authorizeWrite(req, res, next);
+      expect(next).not.toHaveBeenCalled();
+      expect(res.status).toHaveBeenCalledWith(403);
+    });
     it('should allow admin to write', () => {
       const req = mockRequest({ method: 'POST' }) as AuthenticatedRequest;
       req.auth = { role: 'admin', isLocalhost: true };
