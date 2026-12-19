@@ -8,7 +8,7 @@ A local-first workspace for humans and AI agents to plan, execute, and verify wo
 
 Select the VERITAS wordmark to open About, or choose Getting started under Setup.
 
-[Workspace proposal](WORKSPACE.md) · [Downloadable prototype](Veritas-7.html) · [Board and task views](#board-and-task-views) · [Workspace tour](#workspace-tour) · [Settings map](#settings-map)
+[Team workspaces](TEAM-WORKSPACES.md) · [Downloadable prototype](Veritas-7.html) · [Board and task views](#board-and-task-views) · [Workspace tour](#workspace-tour) · [Settings map](#settings-map)
 
 On GitHub, open the prototype link and choose **Download raw file**. Open the saved HTML in a browser. The mockup uses the Veritas Kanban icon and synthetic data. It works offline. No sign-in, installation or server required. Reload to reset the sample.
 
@@ -50,6 +50,7 @@ The Board, Home, drawer and change feed share local edits. Session ownership, ha
 
 | View                 | What to try                                                                                                                            | Screens                                                           |
 | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| Team workspaces      | Personal or shared · Offline design preview Switch between the local board and Release team. See the team walkthrough below.           | [Light](shots/teams.png) · [Dark](shots/teams-dark.png)           |
 | Home                 | Across all projects · Sample week Open a blocker or review the latest edit.                                                            | [Light](shots/home.png) · [Dark](shots/home-dark.png)             |
 | Projects             | Choose a board or open a pinned task. Pin or unpin a task in its drawer, then return here.                                             | [Light](shots/projects.png) · [Dark](shots/projects-dark.png)     |
 | Change feed          | Follow changes across projects or resume from a saved sequence. Enter 82, pause updates, add an event and resume.                      | [Light](shots/changes.png) · [Dark](shots/changes-dark.png)       |
@@ -73,6 +74,28 @@ The Board, Home, drawer and change feed share local edits. Session ownership, ha
 | Notifications        | Review requests and updates without losing the task they belong to. Open the linked task and mark an update read.                      | [Light](shots/alerts.png) · [Dark](shots/alerts-dark.png)         |
 | About VERITAS        | Veritas Kanban · 7.0 design preview Select the VERITAS wordmark to revisit the name and motto.                                         | [Light](shots/about.png) · [Dark](shots/about-dark.png)           |
 | Getting started      | Choose a starting point for the sample workspace. Choose a sample board, a checklist or setup.                                         | [Light](shots/welcome.png) · [Dark](shots/welcome-dark.png)       |
+
+## Team workspaces and remote sign-in
+
+![Release team board](shots/team-board-dark.png)
+
+Start at **Team workspaces**. You can also use **Settings → Team workspaces**. The sample uses fictional accounts in a single browser tab. It never checks credentials, connects to a server or sends an invitation. [Read the implementation requirements](TEAM-WORKSPACES.md).
+
+| View                  | What to try                                                                         | Screens                                                                         |
+| --------------------- | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| Release team          | See the assigned person, executing agent, reviewer and sample presence. Open TM-42. | [Light](shots/team-board.png) · [Dark](shots/team-board-dark.png)               |
+| Shared task           | Assign a person, pick an agent or watcher and mention Jo in a reply.                | [Light](shots/team-task.png) · [Dark](shots/team-task-dark.png)                 |
+| Concurrent edits      | Edit the team note, simulate a second edit and choose which version to keep.        | [Light](shots/team-conflict.png) · [Dark](shots/team-conflict-dark.png)         |
+| Inbox                 | Check pending reviews, mentions and access changes.                                 | [Light](shots/team-inbox.png) · [Dark](shots/team-inbox-dark.png)               |
+| People                | Change a member role or update the pending invitation for Taylor.                   | [Light](shots/team-people.png) · [Dark](shots/team-people-dark.png)             |
+| Join a workspace      | Accept the sample invitation, then sign in separately.                              | [Light](shots/team-invite.png) · [Dark](shots/team-invite-dark.png)             |
+| Browser sign-in       | Choose a fictional identity and sign in. The password box is disabled.              | [Light](shots/team-login.png) · [Dark](shots/team-login-dark.png)               |
+| Reviewer              | Sign in as Jo Park. Open TM-42 and approve or request changes.                      | [Light](shots/team-review.png) · [Dark](shots/team-review-dark.png)             |
+| Read-only             | Sign in as Eli Chen to compare the available controls.                              | [Light](shots/team-readonly.png) · [Dark](shots/team-readonly-dark.png)         |
+| Sessions              | As Alex, revoke another session or simulate expiry of your own.                     | [Light](shots/team-sessions.png) · [Dark](shots/team-sessions-dark.png)         |
+| Expired session       | Shared content is hidden until you sign in again.                                   | [Light](shots/team-expired.png) · [Dark](shots/team-expired-dark.png)           |
+| Remote login disabled | Disable remote login in Sessions and check the explanation before sign-in.          | [Light](shots/team-disabled.png) · [Dark](shots/team-disabled-dark.png)         |
+| Phone sign-in         | Compare remote sign-in and returning to the personal board on a phone.              | [Light](shots/team-mobile-login.png) · [Dark](shots/team-mobile-login-dark.png) |
 
 ## Settings map
 
