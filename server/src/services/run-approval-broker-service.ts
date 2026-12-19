@@ -227,6 +227,24 @@ export class RunApprovalBrokerService {
     return this.expireIfNeeded(request);
   }
 
+  /** A read-only monitor must not expire or transition approvals. */
+  async hasPendingDecision(
+    workspaceId: string,
+    taskId: string,
+    attemptId: string
+  ): Promise<boolean> {
+    const repository = this.options.repository ?? defaultRepository();
+    const matches = await repository.list({ workspaceId, taskId, attemptId, status: 'pending' });
+    return matches.some(
+      (a) =>
+        a.workspaceId === workspaceId &&
+        a.taskId === taskId &&
+        a.attemptId === attemptId &&
+        a.status === 'pending' &&
+        Date.parse(a.expiresAt) > Date.now()
+    );
+  }
+
   async list(query: RunApprovalListQuery): Promise<RunApprovalRequest[]> {
     const repository = this.options.repository ?? defaultRepository();
     const pending =
