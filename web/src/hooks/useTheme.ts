@@ -1,3 +1,5 @@
+import { usePersonal } from '@/contexts/PersonalPreferences';
+import { useToast } from './useToast';
 import { useCallback, useEffect } from 'react';
 import { useComputedColorScheme, useMantineColorScheme } from '@mantine/core';
 import {
@@ -9,6 +11,8 @@ import {
 type Theme = VeritasThemePreference;
 
 export function useTheme() {
+  const { save } = usePersonal();
+  const { toast } = useToast();
   const { colorScheme, setColorScheme } = useMantineColorScheme();
   const computedColorScheme = useComputedColorScheme('dark', {
     getInitialValueInEffect: false,
@@ -21,10 +25,17 @@ export function useTheme() {
 
   const setTheme = useCallback(
     (t: Theme) => {
+      if (save && !save({ theme: t === 'system' ? 'auto' : t })) {
+        toast({
+          title: 'Could not save appearance. Allow local storage and try again.',
+          variant: 'destructive',
+        });
+        return;
+      }
       if (t !== 'system') applyVeritasColorScheme(t);
       setColorScheme(t === 'system' ? 'auto' : t);
     },
-    [setColorScheme]
+    [setColorScheme, save, toast]
   );
 
   const toggleTheme = useCallback(() => {

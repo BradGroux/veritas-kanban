@@ -1,3 +1,4 @@
+import { usePersonal } from '@/contexts/PersonalPreferences';
 import { RenameContext } from './BoardRename';
 import { useProjectContext, useRememberBoard } from '@/contexts/ProjectContext';
 import { useExecutionBoard } from '@/hooks/useTaskExecutions';
@@ -296,9 +297,13 @@ function InteractiveBoard({
   const projectContext = useProjectContext();
   const saved = projectContext?.saved;
   const [layoutOverride, setLayout] = useState<'cards' | 'compact' | 'list' | undefined>(
-    saved?.layout
+    saved?.override === false ? undefined : saved?.layout
   );
-  const layout = layoutOverride ?? (boardSettings.cardDensity === 'compact' ? 'compact' : 'cards');
+  const { values } = usePersonal();
+  const layout =
+    layoutOverride ??
+    (values.layout === 'inherit' ? undefined : values.layout) ??
+    (boardSettings.cardDensity === 'compact' ? 'compact' : 'cards');
   const [sort, setSort] = useState<ListSort>(saved?.sort ?? { field: 'id', descending: false });
   const [stage, setStage] = useState<string | null>(saved?.stage ?? null);
   const activeStage =
@@ -335,7 +340,7 @@ function InteractiveBoard({
     }
     return { search: '', project: null, type: null, agent: null };
   });
-  useRememberBoard(filters, layout, sort, stage);
+  useRememberBoard(filters, layout, sort, stage, layoutOverride !== undefined);
   const [selectedSavedViewId, setSelectedSavedViewId] = useState<string | null>(null);
   const searchMatches = useBoardSearch(filters.search);
   const detailQuery = useTask(selectedTask?.id ?? '');
@@ -829,6 +834,11 @@ function InteractiveBoard({
             </button>
           ))}
         </div>
+        {layoutOverride && (
+          <button type="button" className="text-xs underline" onClick={() => setLayout(undefined)}>
+            Use default view
+          </button>
+        )}
         <span className="text-xs tabular-nums text-muted-foreground">
           {filteredTasks.length} {filteredTasks.length === 1 ? 'task' : 'tasks'}
         </span>
@@ -837,6 +847,7 @@ function InteractiveBoard({
         <FilterBar
           tasks={tasks || []}
           filters={filters}
+          onProjectChange={projectContext?.select}
           onFiltersChange={handleFiltersChange}
           savedViews={savedViews}
           selectedSavedViewId={activeSavedView?.id ?? null}

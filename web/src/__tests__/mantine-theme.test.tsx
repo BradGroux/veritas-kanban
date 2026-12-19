@@ -5,6 +5,14 @@ import { useTheme } from '@/hooks/useTheme';
 import { MantineRoot, testColorSchemeManager } from '@/theme/MantineRoot';
 import { veritasMantineTheme, veritasStatusColors } from '@/theme/mantine-theme';
 
+import { PersonalProvider } from '@/contexts/PersonalPreferences';
+vi.mock('@/hooks/useIdentity', () => ({
+  useIdentity: () => ({
+    activeWorkspaceId: 'local',
+    authContext: { userId: 'sam' },
+    hasPermission: () => true,
+  }),
+}));
 function ThemeProbe() {
   const theme = useMantineTheme();
 
@@ -152,7 +160,9 @@ describe('Mantine foundation', () => {
     window.localStorage.setItem('veritas-kanban-theme', 'light');
     let view = render(
       <MantineRoot>
-        <PreferenceProbe />
+        <PersonalProvider>
+          <PreferenceProbe />
+        </PersonalProvider>
       </MantineRoot>
     );
     await waitFor(() => expect(screen.getByTestId('preference').textContent).toBe('light'));
@@ -160,14 +170,19 @@ describe('Mantine foundation', () => {
     expect(screen.getByTestId('resolved').textContent).toBe('light');
     fireEvent.click(screen.getByRole('button', { name: 'system' }));
     await waitFor(() => expect(screen.getByTestId('resolved').textContent).toBe('dark'));
-    expect(window.localStorage.getItem('veritas-kanban-theme')).toBe('auto');
+    expect(window.localStorage.getItem('veritas-kanban-theme')).toBe('light');
+    expect(JSON.parse(localStorage.getItem('vk.personal.v1.["local","sam"]') ?? '{}').theme).toBe(
+      'auto'
+    );
     changeSystem(false);
     await waitFor(() => expect(document.documentElement.dataset.mantineColorScheme).toBe('light'));
     expect(document.documentElement.classList.contains('dark')).toBe(false);
     view.unmount();
     view = render(
       <MantineRoot>
-        <PreferenceProbe />
+        <PersonalProvider>
+          <PreferenceProbe />
+        </PersonalProvider>
       </MantineRoot>
     );
     await waitFor(() => expect(screen.getByTestId('preference').textContent).toBe('system'));
@@ -179,7 +194,9 @@ describe('Mantine foundation', () => {
     view.unmount();
     render(
       <MantineRoot>
-        <PreferenceProbe />
+        <PersonalProvider>
+          <PreferenceProbe />
+        </PersonalProvider>
       </MantineRoot>
     );
     await waitFor(() => expect(screen.getByTestId('preference').textContent).toBe('dark'));

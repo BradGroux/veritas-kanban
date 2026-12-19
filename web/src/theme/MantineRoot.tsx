@@ -17,9 +17,18 @@ import {
 import { getDocumentCspNonce } from './csp-nonce';
 import { UiOverlayProvider } from '@/components/ui/UiOverlay';
 
-export const veritasColorSchemeManager = localStorageColorSchemeManager({
+const legacy = localStorageColorSchemeManager({
   key: VERITAS_COLOR_SCHEME_STORAGE_KEY,
 });
+
+// PersonalProvider owns writes once the workspace identity is known.
+export const veritasColorSchemeManager: MantineColorSchemeManager = {
+  get: (fallback) => legacy.get(fallback),
+  set: () => {},
+  clear: () => {},
+  subscribe: () => {},
+  unsubscribe: () => {},
+};
 
 let testColorScheme: MantineColorScheme = 'dark';
 

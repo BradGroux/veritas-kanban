@@ -9,7 +9,7 @@ import {
 } from 'react';
 import { z } from 'zod';
 import type { ProjectConfig } from '@veritas-kanban/shared';
-import { useIdentity } from '@/hooks/useIdentity';
+import { usePreferenceScope } from './PersonalPreferences';
 import { useProjects } from '@/hooks/useProjects';
 import { useView } from './ViewContext';
 import { useDesktopShell } from '@/components/layout/DesktopShellContext';
@@ -18,7 +18,9 @@ import type { FilterState } from '@/components/board/FilterBar';
 import type { ListSort } from '@/lib/board-list';
 
 const snapshot = z.object({
+  override: z.boolean().optional(),
   filters: z.object({
+    ownerId: z.string().min(1).max(256).nullable().optional(),
     type: z.string().nullable(),
     agent: z.string().nullable(),
     project: z.string().nullable(),
@@ -69,31 +71,22 @@ interface ProjectState {
 const Context = createContext<ProjectState | null>(null);
 export const useProjectContext = () => useContext(Context);
 export function ProjectProvider({ children }: { children: ReactNode }) {
-  const identity = useIdentity();
-  const workspace = identity.activeWorkspaceId ?? identity.authContext?.workspaceId;
-  const user = identity.authContext?.userId ?? identity.profile?.user.id;
-  const scope =
-    workspace &&
-    user &&
-    !identity.error &&
-    !identity.isLoading &&
-    identity.hasPermission('task:read')
-      ? JSON.stringify([workspace, user])
-      : null;
+  const scope = usePreferenceScope();
   return <Directory scope={scope}>{children}</Directory>;
 }
 
 function Directory({ scope, children }: { scope: string | null; children: ReactNode }) {
   const { setView, view, pendingTaskId } = useView();
   const [startup, setStartup] = useState<'home' | 'board'>('board');
-  const initialized = useRef<string | null>(null);
+  const [initialized, initialize] = useState<string | null>(null);
+  const launch = useRef(new URLSearchParams(window.location.search));
   const plainLaunch = useRef(
     window.location.pathname === import.meta.env.BASE_URL &&
       !window.location.search &&
       !window.location.hash
   );
   const { toast } = useToast();
-  const { data, isLoading, isError, refetch } = useProjects();
+  const { data, isLoading, isError, refetch, isFetching } = useProjects();
   const projects = data ?? [];
   const [current, setCurrent] = useState(() =>
     new URLSearchParams(window.location.search).get('project')
@@ -102,30 +95,32 @@ function Directory({ scope, children }: { scope: string | null; children: ReactN
   const [navigation, setNavigation] = useState(0);
   const [pins, setPins] = useState<string[]>([]);
   const prefix = scope ? 'vk.project.v1.' + scope : null;
+  const ready = !!prefix && initialized === prefix;
   useLayoutEffect(() => {
     if (!prefix) {
-      initialized.current = null;
+      initialize(null);
       return;
     }
-    if (initialized.current === prefix || isLoading) return;
-    initialized.current = prefix;
+    if (initialized === prefix || isLoading || isFetching) return;
+    initialize(prefix);
     const choice = read(prefix + '.startup', z.enum(['home', 'board'])) ?? 'board';
     setStartup(choice);
-    const restore =
-      plainLaunch.current &&
-      view === 'board' &&
-      !pendingTaskId &&
-      !window.location.search &&
-      !window.location.hash;
+    const restore = plainLaunch.current && view === 'board' && !pendingTaskId;
     plainLaunch.current = false;
-    if (!restore) return;
-    const last = read(prefix + '.last', z.string());
-    if (!isError && last && data?.some((p) => p.id === last)) {
-      setCurrent(last);
+    const requested = launch.current.get('project');
+    const id = restore ? (read(prefix + '.last', z.string().nullable()) ?? null) : requested;
+    const valid = !isError && (!id || data?.some((p) => p.id === id));
+    const target = valid ? id : null;
+    const existing = valid
+      ? read(prefix + '.board.' + JSON.stringify(target), snapshot)
+      : undefined;
+    if (valid && requested) store(prefix + '.last', requested);
+    setCurrent(target);
+    if (restore && choice === 'home') setView('home');
+    if ((restore && (target || existing)) || !valid || (existing && !pendingTaskId)) {
       setNavigation((n) => n + 1);
     }
-    if (choice === 'home') setView('home');
-  }, [prefix, isLoading, isError, data, view, pendingTaskId, setView]);
+  }, [prefix, initialized, isLoading, isFetching, isError, data, view, pendingTaskId, setView]);
   const pinKey = prefix + '.pins';
   const keyFor = (id: string | null) => prefix + '.board.' + JSON.stringify(id);
   const active = useRef(true);
@@ -134,6 +129,8 @@ function Directory({ scope, children }: { scope: string | null; children: ReactN
   useLayoutEffect(() => {
     active.current = true;
     if (latestScope.current && latestScope.current !== scope) {
+      launch.current = new URLSearchParams();
+      plainLaunch.current = true;
       setCurrent(null);
       setNavigation((n) => n + 1);
     }
@@ -181,6 +178,7 @@ function Directory({ scope, children }: { scope: string | null; children: ReactN
 
       if (prefix) store(prefix + '.last', id);
       setCurrent(id);
+      launch.current = new URLSearchParams();
       setNavigation((n) => n + 1);
       setView('board', prefix ? read(keyFor(id), snapshot)?.scroll : 0);
     } finally {
@@ -223,7 +221,11 @@ function Directory({ scope, children }: { scope: string | null; children: ReactN
     window.addEventListener('keydown', shortcut);
     return () => window.removeEventListener('keydown', shortcut);
   });
-  const saved = navigation && prefix ? read(keyFor(current), snapshot) : undefined;
+  const accessible = !!data && !isError && (!current || projects.some((p) => p.id === current));
+  const candidate =
+    navigation > 0 && ready && accessible ? read(keyFor(current), snapshot) : undefined;
+  const saved = candidate && candidate.filters.project === current ? candidate : undefined;
+  const initialUrl = navigation === 1 && !searches.current.has(current) ? launch.current : null;
   return (
     <Context.Provider
       value={{
@@ -247,18 +249,28 @@ function Directory({ scope, children }: { scope: string | null; children: ReactN
         select,
         boardKey: String(navigation),
         saved: saved
-          ? { ...saved, filters: { ...saved.filters, search: searches.current.get(current) ?? '' } }
+          ? {
+              ...saved,
+              filters: {
+                ...saved.filters,
+                ...(initialUrl?.has('type') ? { type: initialUrl.get('type') } : {}),
+                ...(initialUrl?.has('agent') ? { agent: initialUrl.get('agent') } : {}),
+                search: initialUrl?.get('q') ?? searches.current.get(current) ?? '',
+              },
+            }
           : undefined,
         rememberFilter: (id) => {
+          if (!ready) return;
           if (prefix && id !== current && (!id || projects.some((p) => p.id === id)))
             store(prefix + '.last', id);
           setCurrent(id);
         },
         save: (value) => {
-          if (!prefix) return;
+          if (!ready || !accessible || value.filters.project !== current) return;
           const { search, ...filters } = value.filters;
           searches.current.set(filters.project, search);
-          store(keyFor(filters.project), { ...value, filters });
+          const result = snapshot.safeParse({ ...value, filters });
+          if (result.success) store(keyFor(filters.project), result.data);
         },
       }}
     >
@@ -271,7 +283,8 @@ export function useRememberBoard(
   filters: FilterState,
   layout: Snapshot['layout'],
   sort: ListSort,
-  stage: string | null
+  stage: string | null,
+  override = true
 ) {
   const project = useProjectContext();
   const { leftRailOpen, setLeftRailOpen, isDesktopClient } = useDesktopShell();
@@ -293,6 +306,7 @@ export function useRememberBoard(
       project.save({
         filters,
         layout,
+        override,
         sort,
         stage,
         scroll: node?.scrollTop ?? 0,
@@ -309,5 +323,5 @@ export function useRememberBoard(
       cancelAnimationFrame(frame);
       node?.removeEventListener('scroll', schedule);
     };
-  }, [filters, layout, sort, stage, leftRailOpen, isDesktopClient, project]);
+  }, [filters, layout, override, sort, stage, leftRailOpen, isDesktopClient, project]);
 }

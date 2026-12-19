@@ -1,9 +1,13 @@
+import { usePersonal } from '@/contexts/PersonalPreferences';
 import * as React from 'react';
 import { Stack, Text } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useToast } from '@/hooks/useToast';
 
 export function Toaster() {
+  const {
+    values: { duration },
+  } = usePersonal();
   const { toasts, dismiss } = useToast();
   const activeToastIds = React.useRef(new Set<string>());
   const dismissRef = React.useRef(dismiss);
@@ -46,7 +50,7 @@ export function Toaster() {
         title: toast.title,
         message,
         color: toast.variant === 'destructive' ? 'red' : 'veritas',
-        autoClose: toast.duration ?? 5000,
+        autoClose: toast.duration ?? Number(duration) * 1000,
         withCloseButton: true,
         onClose: () => dismissRef.current(toast.id),
       };
@@ -58,7 +62,7 @@ export function Toaster() {
       }
       activeToastIds.current.add(toast.id);
     }
-  }, [toasts]);
+  }, [toasts, duration]);
 
   return null;
 }

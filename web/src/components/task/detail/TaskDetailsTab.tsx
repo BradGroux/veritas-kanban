@@ -1,3 +1,4 @@
+import { usePersonal } from '@/contexts/PersonalPreferences';
 import { HumanReview } from '../HumanReview';
 import { OutcomeSection } from '../OutcomeSection';
 import { UiModal as Modal, OverlayFooter } from '@/components/ui/UiOverlay';
@@ -40,7 +41,11 @@ export function TaskDetailsTab({
   const { settings: featureSettings } = useFeatureSettings();
   const taskSettings = featureSettings.tasks;
   const markdownSettings = featureSettings.markdown;
-  const markdownEnabled = markdownSettings?.enableMarkdown ?? true;
+  const {
+    values: { editor },
+  } = usePersonal();
+  const markdownEnabled =
+    editor === 'inherit' ? (markdownSettings?.enableMarkdown ?? true) : editor === 'markdown';
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [deleteError, setDeleteError] = useState(false);
   const deletionInFlight = useRef(false);

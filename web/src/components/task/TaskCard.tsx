@@ -1,3 +1,4 @@
+import { usePersonal } from '@/contexts/PersonalPreferences';
 import { InlineTitle } from '../board/BoardRename';
 import { ExecutionLabel } from './ExecutionLabel';
 import { memo, useMemo, useState, useRef, useEffect, useCallback } from 'react';
@@ -257,6 +258,9 @@ export const TaskCard = memo(function TaskCard({
   const [statusMenuOpen, setStatusMenuOpen] = useState(false);
   const isChecked = isBulkSelected(task.id);
   const { settings: featureSettings } = useFeatureSettings();
+  const { values } = usePersonal();
+  const show = (pref: typeof values.priority, fallback: boolean) =>
+    pref === 'inherit' ? fallback : pref === 'show';
   const boardSettings = featureSettings.board;
   const isCompact = compact ?? boardSettings.cardDensity === 'compact';
 
@@ -431,7 +435,13 @@ export const TaskCard = memo(function TaskCard({
         className={cn(
           'vk-task-card group bg-card border border-border rounded-md',
           dragEnabled ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer',
-          isCompact ? 'p-2' : 'p-3',
+          values.density === 'tight'
+            ? 'p-1.5'
+            : values.density === 'roomy'
+              ? 'p-4'
+              : isCompact
+                ? 'p-2'
+                : 'p-3',
           'hover:border-muted-foreground/50 hover:bg-card/80 transition-colors',
           isVerified && 'vk-task-card--verified',
           isAwaitingReview && 'vk-task-card--review',
@@ -648,18 +658,18 @@ export const TaskCard = memo(function TaskCard({
               );
             })()}
           {/* Left side: project, type label, priority — controlled by board settings */}
-          {boardSettings.showProjectBadges && task.project && (
+          {show(values.project, boardSettings.showProjectBadges) && task.project && (
             <span className={cn('text-xs px-1.5 py-0.5 rounded', projectColor)}>
               {projectLabel}
             </span>
           )}
-          {boardSettings.showSprintBadges && task.sprint && (
+          {show(values.sprint, boardSettings.showSprintBadges) && task.sprint && (
             <span className="text-xs px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-400 flex items-center gap-1">
               <Zap className="h-3 w-3" />
               {getSprintLabel(sprints, task.sprint)}
             </span>
           )}
-          {boardSettings.showPriorityIndicators && (
+          {show(values.priority, boardSettings.showPriorityIndicators) && (
             <span
               className={cn(
                 'text-xs px-1.5 py-0.5 rounded capitalize',
