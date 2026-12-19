@@ -8,11 +8,11 @@ Veritas Kanban starts as a local board. The agent, MCP, OpenClaw, Squad Chat, no
 
 | Path                | Use this when                                                   | Required setup                                                         |
 | ------------------- | --------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| Board only          | You want a local Kanban board and UI                            | `pnpm install`, `cp server/.env.example server/.env`, `pnpm dev`       |
+| Board only          | You want a personal board                                       | [Local installation](GETTING-STARTED.md#manual-setup)                  |
 | Board plus CLI      | You want shell commands for tasks                               | Board setup, build/link CLI, `VK_API_URL`, optional `VK_API_KEY`       |
 | Board plus MCP      | You want an assistant to read or update board state through MCP | Board setup, build MCP server, configure MCP client env                |
 | Board plus OpenClaw | You want OpenClaw to run or wake agents                         | Board setup, OpenClaw config, optional browser relay or direct webhook |
-| Self-hosted         | You want remote access                                          | Production env, reverse proxy, auth keys, backups                      |
+| Self-hosted         | You want remote access                                          | [Team server, access and recovery](TEAM-BROWSER.md)                    |
 
 ## Readiness Levels
 
@@ -29,27 +29,7 @@ Use these as stop points. Do not move to the next level until the current one is
 
 ## Minimal Local Setup
 
-```bash
-git clone https://github.com/BradGroux/veritas-kanban.git
-cd veritas-kanban
-pnpm install
-cp server/.env.example server/.env
-pnpm dev
-```
-
-`pnpm dev` builds the shared workspace before starting the API and web development servers, then watches and rebuilds shared code alongside them. A fresh checkout does not need a separate build step, and shared changes do not need a manual rebuild.
-
-Open [http://localhost:3000](http://localhost:3000). The API runs on [http://localhost:3001](http://localhost:3001).
-
-For a low-friction local start, these are the important server values:
-
-```bash
-VERITAS_AUTH_ENABLED=true
-VERITAS_AUTH_LOCALHOST_BYPASS=true
-VERITAS_AUTH_LOCALHOST_ROLE=read-only
-```
-
-This is enough for the board and read-only local API checks. Write-capable CLI and MCP actions need either an API key or a broader localhost role.
+Follow [personal setup](GETTING-STARTED.md#manual-setup) and verify the browser and API health checks there. Keep localhost bypass off. Use a separate agent key for automation.
 
 ## CLI Setup
 
@@ -66,7 +46,7 @@ Then point the CLI at the API:
 export VK_API_URL=http://localhost:3001
 ```
 
-For write commands, create an agent key in `server/.env`:
+Use a unique private key for the CLI. Replace the example value below with at least 32 random characters. Set it in `server/.env` and keep it separate from the installation key.
 
 ```bash
 VERITAS_API_KEYS=local-agent:replace-with-a-long-secret:agent
@@ -137,7 +117,7 @@ Local MCP clients should pass both URL and key when the agent will write:
 }
 ```
 
-Read-only localhost calls may work without `VK_API_KEY`. Write tools need `VK_API_KEY` unless `VERITAS_AUTH_LOCALHOST_ROLE` is set to `agent` or `admin`.
+With the default configuration, supply a scoped key for authenticated local requests. A localhost role alone does not enable bypass.
 
 ### MCP Read/Write Smoke Check
 

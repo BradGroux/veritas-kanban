@@ -6,7 +6,7 @@
     <title>Veritas Kanban — Local boards for people and AI agents</title>
     <meta
       name="description"
-      content="The open-source kanban board that speaks your agent's language. CLI-first, API-native, built for the age of agentic development. 190+ stars in 72 hours."
+      content="An open-source task board for people and AI agents. Run a personal board locally or join a self-hosted team workspace in a browser."
     />
     <meta
       name="keywords"
@@ -18,13 +18,17 @@
     <meta property="og:title" content="Veritas Kanban — Local boards for people and AI agents" />
     <meta
       property="og:description"
-      content="The open-source kanban board that speaks your agent's language. CLI-first, API-native, built for the age of agentic development."
+      content="An open-source task board for people and AI agents. Run a personal board locally or join a self-hosted team workspace in a browser."
     />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://github.com/BradGroux/veritas-kanban" />
     <meta
       property="og:image"
-      content="https://raw.githubusercontent.com/BradGroux/veritas-kanban/main/docs/assets/v6.1.6/board-overview.png"
+      content="https://raw.githubusercontent.com/BradGroux/veritas-kanban/v6.4.0/docs/assets/v6.4.0/board-overview.png"
+    />
+    <meta
+      property="og:image:alt"
+      content="Board screenshot from the packaged Veritas Kanban 6.4.0 release"
     />
     <meta property="og:site_name" content="Veritas Kanban" />
 
@@ -33,11 +37,15 @@
     <meta name="twitter:title" content="Veritas Kanban — Local boards for people and AI agents" />
     <meta
       name="twitter:description"
-      content="The open-source kanban board that speaks your agent's language. CLI-first, API-native, built for the age of agentic development."
+      content="An open-source task board for people and AI agents. Run a personal board locally or join a self-hosted team workspace in a browser."
     />
     <meta
       name="twitter:image"
-      content="https://raw.githubusercontent.com/BradGroux/veritas-kanban/main/docs/assets/v6.1.6/board-overview.png"
+      content="https://raw.githubusercontent.com/BradGroux/veritas-kanban/v6.4.0/docs/assets/v6.4.0/board-overview.png"
+    />
+    <meta
+      name="twitter:image:alt"
+      content="Board screenshot from the packaged Veritas Kanban 6.4.0 release"
     />
     <meta name="twitter:creator" content="@BradGroux" />
 
@@ -901,20 +909,6 @@
         line-height: 1.5;
       }
 
-      .version-tag {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        padding: 4px 12px;
-        background: var(--green-dim);
-        border: 1px solid rgba(34, 197, 94, 0.25);
-        border-radius: 100px;
-        font-size: 0.75rem;
-        font-weight: 600;
-        color: var(--green);
-        margin-bottom: 16px;
-      }
-
       /* ========================================
        Tech Stack
        ======================================== */
@@ -966,20 +960,8 @@
         border-bottom: 1px solid var(--border-subtle);
       }
 
-      .quickstart-terminal {
-        max-width: 680px;
-        margin: 48px auto 0;
-      }
-
-      .quickstart-terminal .terminal {
-        max-width: 100%;
-      }
-
-      .quickstart-note {
-        text-align: center;
-        margin-top: 24px;
-        font-size: 0.9rem;
-        color: var(--text-secondary);
+      .setup-paths {
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
       }
 
       /* ========================================
@@ -987,34 +969,6 @@
        ======================================== */
       .social-proof {
         text-align: center;
-      }
-
-      .proof-stats {
-        display: flex;
-        justify-content: center;
-        gap: 64px;
-        margin: 48px 0;
-        flex-wrap: wrap;
-      }
-
-      .proof-stat {
-        text-align: center;
-      }
-
-      .proof-stat-number {
-        font-size: 3rem;
-        font-weight: 900;
-        background: var(--gradient-accent);
-        -webkit-background-clip: text;
-        -webkit-text-fill-color: transparent;
-        background-clip: text;
-        line-height: 1.1;
-      }
-
-      .proof-stat-label {
-        font-size: 0.85rem;
-        color: var(--text-secondary);
-        margin-top: 4px;
       }
 
       .proof-links {
@@ -1200,10 +1154,6 @@
           gap: 12px;
         }
 
-        .proof-stats {
-          gap: 40px;
-        }
-
         .terminal-body {
           font-size: 0.75rem;
           padding: 16px;
@@ -1324,29 +1274,27 @@
     <!-- ============ Hero ============ -->
     <section class="hero" id="hero">
       <div class="hero-content">
-        <div class="hero-badge fade-in">
-          Local-first · Open source
-        </div>
+        <div class="hero-badge fade-in">Local-first · Open source</div>
         <h1 class="fade-in fade-in-delay-1">Veritas Kanban</h1>
-        <p class="tagline fade-in fade-in-delay-2">VERITAS from Digital Meld</p>
+        <p class="tagline fade-in fade-in-delay-2">
+          VERITAS from <a href="https://digitalmeld.io/">Digital Meld</a>
+        </p>
         <p class="subtitle fade-in fade-in-delay-2">
           Verifiable Execution, Reasoning, Intelligence, Task Automation &amp; Strategy
         </p>
         <div class="hero-ctas fade-in fade-in-delay-3">
           <a
-            href="https://github.com/BradGroux/veritas-kanban"
-            target="_blank"
-            rel="noopener"
+            href="https://github.com/BradGroux/veritas-kanban/blob/main/docs/GETTING-STARTED.md#manual-setup"
             class="btn btn-primary"
-            >⭐ Star on GitHub</a
           >
+            Set up a personal board
+          </a>
           <a
-            href="https://github.com/BradGroux/veritas-kanban#-quickstart"
-            target="_blank"
-            rel="noopener"
+            href="https://github.com/BradGroux/veritas-kanban/blob/main/docs/TEAM-BROWSER.md"
             class="btn btn-secondary"
-            >Get Started →</a
           >
+            Use a team board
+          </a>
         </div>
         <div class="hero-stars fade-in fade-in-delay-3">
           <a
@@ -1537,10 +1485,7 @@ curl -X POST .../tasks/&lt;id&gt;/comments \
         <div class="section-center fade-in">
           <span class="section-label">Features</span>
           <h2 class="section-title">Everything your agent needs.</h2>
-          <p class="section-subtitle">
-            18 CLI subcommands, full REST API, MCP integration, and a beautiful UI for when you want
-            to look at the board yourself.
-          </p>
+          <p class="section-subtitle">Work from the board, CLI, REST API, or MCP tools.</p>
         </div>
         <div class="feature-grid">
           <div class="feature-card fade-in">
@@ -1552,8 +1497,8 @@ curl -X POST .../tasks/&lt;id&gt;/comments \
             <span class="feature-icon">⌨️</span>
             <h3>CLI Workflow</h3>
             <p>
-              <code>vk begin</code>, <code>vk done</code>, and 18 subcommands for full lifecycle
-              control.
+              Use <code>vk begin</code> and <code>vk done</code> to start and finish tasks from the
+              terminal.
             </p>
           </div>
           <div class="feature-card fade-in fade-in-delay-2">
@@ -1700,7 +1645,7 @@ curl -X POST .../tasks/&lt;id&gt;/comments \
                 <td><span class="cross">❌</span></td>
               </tr>
               <tr>
-                <td>No database required</td>
+                <td>Local-first data ownership</td>
                 <td class="vk-col"><span class="check">✅</span></td>
                 <td><span class="cross">❌</span></td>
                 <td><span class="cross">❌</span></td>
@@ -1741,104 +1686,40 @@ curl -X POST .../tasks/&lt;id&gt;/comments \
     <section class="version" id="version">
       <div class="container">
         <div class="fade-in">
-          <span class="section-label">What's New</span>
-          <h2 class="section-title">v1.4 — Just Shipped</h2>
-          <span class="version-tag">🚀 Latest Release</span>
+          <span class="section-label">Versions</span>
+          <h2 class="section-title">Published release and source preview</h2>
         </div>
         <div class="version-grid">
           <div class="version-item fade-in">
-            <span class="version-item-icon">⚡</span>
+            <span class="version-item-icon" aria-hidden="true">📦</span>
             <div>
-              <h3>CLI Workflow Commands</h3>
+              <h3>6.4.0 published release</h3>
               <p>
-                <code
-                  style="
-                    font-family: var(--font-mono);
-                    font-size: 0.8rem;
-                    background: var(--bg-code);
-                    padding: 2px 6px;
-                    border-radius: 4px;
-                    color: var(--accent-hover);
-                  "
-                  >vk begin</code
+                <a href="https://github.com/BradGroux/veritas-kanban/releases/tag/v6.4.0"
+                  >Download 6.4.0 and read its release notes</a
+                >. The
+                <a
+                  href="https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/assets/v6.4.0/board-overview.png"
+                  >6.4.0 board screenshot</a
                 >
-                and
-                <code
-                  style="
-                    font-family: var(--font-mono);
-                    font-size: 0.8rem;
-                    background: var(--bg-code);
-                    padding: 2px 6px;
-                    border-radius: 4px;
-                    color: var(--accent-hover);
-                  "
-                  >vk done</code
-                >
-                replace 6 API calls with 2 commands. Plus
-                <code
-                  style="
-                    font-family: var(--font-mono);
-                    font-size: 0.8rem;
-                    background: var(--bg-code);
-                    padding: 2px 6px;
-                    border-radius: 4px;
-                    color: var(--accent-hover);
-                  "
-                  >vk block</code
-                >
-                and
-                <code
-                  style="
-                    font-family: var(--font-mono);
-                    font-size: 0.8rem;
-                    background: var(--bg-code);
-                    padding: 2px 6px;
-                    border-radius: 4px;
-                    color: var(--accent-hover);
-                  "
-                  >vk unblock</code
-                >.
+                shows the packaged release.
               </p>
             </div>
           </div>
           <div class="version-item fade-in fade-in-delay-1">
-            <span class="version-item-icon">⏱️</span>
+            <span class="version-item-icon" aria-hidden="true">🧭</span>
             <div>
-              <h3>Time Tracking CLI</h3>
+              <h3>7.0 source preview</h3>
               <p>
-                Full time management from the terminal. Start, stop, manual entries, and summaries
-                with
-                <code
-                  style="
-                    font-family: var(--font-mono);
-                    font-size: 0.8rem;
-                    background: var(--bg-code);
-                    padding: 2px 6px;
-                    border-radius: 4px;
-                    color: var(--accent-hover);
-                  "
-                  >vk time</code
-                >.
-              </p>
-            </div>
-          </div>
-          <div class="version-item fade-in fade-in-delay-2">
-            <span class="version-item-icon">💬</span>
-            <div>
-              <h3>Comments & Agent Status CLI</h3>
-              <p>
-                Add comments and manage agent presence from the terminal. Full lifecycle without
-                touching a browser.
-              </p>
-            </div>
-          </div>
-          <div class="version-item fade-in fade-in-delay-3">
-            <span class="version-item-icon">📦</span>
-            <div>
-              <h3>18 Subcommands, 651 Lines</h3>
-              <p>
-                5 new command modules covering workflows, time tracking, comments, agent status, and
-                project management.
+                Build the preview from
+                <a href="https://github.com/BradGroux/veritas-kanban/tree/main"
+                  >the source on main</a
+                >. Read the
+                <a
+                  href="https://github.com/BradGroux/veritas-kanban/blob/main/docs/WORKSPACE-GUIDE.md"
+                  >workspace guide</a
+                >
+                for the board, chat, task ownership, and agent runs.
               </p>
             </div>
           </div>
@@ -1853,15 +1734,15 @@ curl -X POST .../tasks/&lt;id&gt;/comments \
           <span class="section-label">Tech Stack</span>
           <h2 class="section-title">Modern. Minimal. Fast.</h2>
           <p class="section-subtitle">
-            No database required. File-based storage means your tasks are plain markdown you can
-            grep, diff, and version control.
+            Local-first SQLite and file-backed storage share one abstraction, with a React web app,
+            TypeScript API, CLI, MCP server, and native desktop shell.
           </p>
         </div>
         <div class="stack-items">
           <div class="stack-item fade-in">
             <span class="stack-icon">⚛️</span>
             <h3>Frontend</h3>
-            <p>React 19 + TypeScript<br />Vite 6 + Tailwind CSS<br />shadcn/ui components</p>
+            <p>React 19 + TypeScript<br />Vite + Tailwind CSS<br />Mantine UI foundation</p>
           </div>
           <div class="stack-item fade-in fade-in-delay-1">
             <span class="stack-icon">🟢</span>
@@ -1871,15 +1752,14 @@ curl -X POST .../tasks/&lt;id&gt;/comments \
           <div class="stack-item fade-in fade-in-delay-2">
             <span class="stack-icon">📄</span>
             <h3>Storage</h3>
-            <p>Markdown + YAML frontmatter<br />No database required<br />Human-readable files</p>
+            <p>
+              SQLite + file adapters<br />Local-first by default<br />Governed backup and restore
+            </p>
           </div>
           <div class="stack-item fade-in fade-in-delay-3">
             <span class="stack-icon">🧪</span>
             <h3>Testing</h3>
-            <p>
-              1,143+ unit tests (Vitest)<br />19 E2E tests (Playwright)<br />CI/CD with GitHub
-              Actions
-            </p>
+            <p>Vitest unit coverage<br />Playwright E2E coverage<br />Run verification locally</p>
           </div>
         </div>
       </div>
@@ -1890,55 +1770,52 @@ curl -X POST .../tasks/&lt;id&gt;/comments \
       <div class="container">
         <div class="section-center fade-in">
           <span class="section-label">Quick Start</span>
-          <h2 class="section-title">Up and running in 60 seconds.</h2>
+          <h2 class="section-title">Choose your board</h2>
           <p class="section-subtitle">
-            Clone, install, run. The board auto-seeds with example tasks so you can explore
-            immediately.
+            A personal board works offline for local task tracking. A team board runs on your
+            operator’s server.
           </p>
         </div>
-        <div class="quickstart-terminal fade-in">
-          <div class="terminal">
-            <div class="terminal-header">
-              <span class="terminal-dot red"></span>
-              <span class="terminal-dot yellow"></span>
-              <span class="terminal-dot green"></span>
-              <span class="terminal-title">Terminal</span>
+        <div class="version-grid setup-paths">
+          <div class="version-item fade-in">
+            <span class="version-item-icon" aria-hidden="true">💻</span>
+            <div>
+              <h3>
+                <a
+                  href="https://github.com/BradGroux/veritas-kanban/blob/main/docs/GETTING-STARTED.md#manual-setup"
+                  >Personal board setup</a
+                >
+              </h3>
+              <p>Install from source, configure the local server, and open your first board.</p>
             </div>
-            <div class="terminal-body">
-              <span class="terminal-line"
-                ><span class="terminal-prompt">❯ </span
-                ><span class="terminal-command">git clone</span>
-                <span class="terminal-string"
-                  >https://github.com/BradGroux/veritas-kanban.git</span
-                ></span
-              >
-              <span class="terminal-line"
-                ><span class="terminal-prompt">❯ </span><span class="terminal-command">cd</span>
-                <span class="terminal-flag">veritas-kanban</span></span
-              >
-              <span class="terminal-line"
-                ><span class="terminal-prompt">❯ </span
-                ><span class="terminal-command">pnpm install</span>
-                <span class="terminal-flag">&&</span>
-                <span class="terminal-command">pnpm dev</span></span
-              >
-              <span class="terminal-line"></span>
-              <span class="terminal-line"
-                ><span class="terminal-success">✓</span>
-                <span class="terminal-output">Board running at </span
-                ><span class="terminal-accent">http://localhost:3000</span></span
-              >
-              <span class="terminal-line"
-                ><span class="terminal-success">✓</span>
-                <span class="terminal-output">API running at </span
-                ><span class="terminal-accent">http://localhost:3001</span></span
-              >
+          </div>
+          <div class="version-item fade-in fade-in-delay-1">
+            <span class="version-item-icon" aria-hidden="true">👥</span>
+            <div>
+              <h3>
+                <a href="https://github.com/BradGroux/veritas-kanban/blob/main/docs/TEAM-BROWSER.md"
+                  >Team browser guide</a
+                >
+              </h3>
+              <p>
+                Sign in at your team's HTTPS address or follow the operator steps to host a team
+                board.
+              </p>
+            </div>
+          </div>
+          <div class="version-item fade-in fade-in-delay-2">
+            <span class="version-item-icon" aria-hidden="true">📘</span>
+            <div>
+              <h3>
+                <a
+                  href="https://github.com/BradGroux/veritas-kanban/blob/main/docs/WORKSPACE-GUIDE.md"
+                  >Workspace guide</a
+                >
+              </h3>
+              <p>Learn the board views, find settings, and work with teammates and agents.</p>
             </div>
           </div>
         </div>
-        <p class="quickstart-note fade-in">
-          Or ask your AI agent: <em>"Clone and set up veritas-kanban locally."</em>
-        </p>
       </div>
     </section>
 
@@ -1947,21 +1824,7 @@ curl -X POST .../tasks/&lt;id&gt;/comments \
       <div class="container">
         <div class="fade-in">
           <span class="section-label">Community</span>
-          <h2 class="section-title">Growing fast.</h2>
-        </div>
-        <div class="proof-stats fade-in">
-          <div class="proof-stat">
-            <div class="proof-stat-number">190+</div>
-            <div class="proof-stat-label">GitHub stars in 72 hours</div>
-          </div>
-          <div class="proof-stat">
-            <div class="proof-stat-number">1,143</div>
-            <div class="proof-stat-label">Unit tests passing</div>
-          </div>
-          <div class="proof-stat">
-            <div class="proof-stat-number">4</div>
-            <div class="proof-stat-label">Major releases shipped</div>
-          </div>
+          <h2 class="section-title">Join the project</h2>
         </div>
         <div class="hero-stars fade-in">
           <a
@@ -2037,7 +1900,7 @@ curl -X POST .../tasks/&lt;id&gt;/comments \
       <div class="container">
         <div class="fade-in">
           <h2>Ready to build with agents?</h2>
-          <p>Star the repo, clone it, and ship your first agent-managed task in under a minute.</p>
+          <p>Choose a setup path to start organizing tasks and working with agents.</p>
         </div>
         <div class="hero-ctas fade-in">
           <a
@@ -2047,13 +1910,7 @@ curl -X POST .../tasks/&lt;id&gt;/comments \
             class="btn btn-primary"
             >⭐ Star on GitHub</a
           >
-          <a
-            href="https://github.com/BradGroux/veritas-kanban#-quickstart"
-            target="_blank"
-            rel="noopener"
-            class="btn btn-secondary"
-            >Get Started →</a
-          >
+          <a href="#quickstart" class="btn btn-secondary">Choose a setup path →</a>
         </div>
       </div>
     </section>

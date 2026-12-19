@@ -7,13 +7,9 @@ _Veritas in actis. Truth in action._
 
 > **Credit:** This guide exists because **Neal (@nealmummau)** asked how to get Veritas Kanban working with AI agents in under five minutes. Thank you for pushing us to document the real workflow.
 
-Whether you are standing up the board for yourself or for a fleet of agents, this guide walks you from zero ➝ working board ➝ agents picking up work. Each section is short, copy/paste friendly, and mirrors how we run Veritas Kanban internally.
+For a personal board from source, start with [Manual Setup](#manual-setup). For a team, use the [HTTPS guide](TEAM-BROWSER.md). This guide covers the 7.0 source tree. Images marked 6.4.0 show the previous release.
 
-If you are evaluating VK for the first time, start with the board-only path. MCP, OpenClaw, Squad Chat webhooks, notification delivery, workflow gates, and governance policies are optional layers. The setup paths are broken out in [Setup Paths](SETUP-PATHS.md).
-
-A working board is not the same as agent-ready or external wake/delivery-ready. First verify the UI and API health endpoint, then use the [readiness levels](SETUP-PATHS.md#readiness-levels) to decide whether CLI, MCP, runners, webhooks, or notifications are actually needed.
-
----
+After your first task, try [board views, chat and Settings](WORKSPACE-GUIDE.md). The [optional setup paths](SETUP-PATHS.md#readiness-levels) explain when CLI, agent and notification access are ready.
 
 ## Table of Contents
 
@@ -40,7 +36,7 @@ A working board is not the same as agent-ready or external wake/delivery-ready. 
 | Git               | `git --version`    | Requires **2.38+**.                                    |
 | (Optional) Docker | `docker --version` | Needed only if you prefer containers.                  |
 
-That's it. No database, no extra services.
+The personal board needs no separate database service.
 
 ---
 
@@ -48,7 +44,7 @@ That's it. No database, no extra services.
 
 ### Quick Start with `vk setup`
 
-After cloning and starting the server, run the setup wizard to verify your environment. If the `vk` command is not installed yet, finish the manual setup first and then build/link the CLI from the CLI guide.
+This optional CLI check follows [manual setup](#manual-setup). If the `vk` command is not installed yet, finish the manual setup first and then build/link the CLI from the CLI guide.
 
 ```bash
 vk setup
@@ -77,31 +73,25 @@ JSON or Markdown to a file.
 
 ### Manual Setup
 
-If you prefer step-by-step control, follow the manual wizard below:
+Use a fresh checkout. If you already have data, [back it up](MIGRATION-RECOVERY.md) first. Keep an existing configuration intact.
 
 ### 1. Clone & install
 
 ```bash
 git clone https://github.com/BradGroux/veritas-kanban.git
 cd veritas-kanban
-pnpm install
+pnpm install --frozen-lockfile
 ```
 
 ### 2. Configure server
 
-a. Copy the sample env
+From the repository root, create a private local configuration. This command sets a random installation key without displaying it and refuses to overwrite an existing file.
 
 ```bash
-cp server/.env.example server/.env
+node -e "const fs=require('node:fs'),key=require('node:crypto').randomBytes(32).toString('hex');fs.writeFileSync('server/.env',fs.readFileSync('server/.env.example','utf8').replace(/^VERITAS_ADMIN_KEY=$/m,'VERITAS_ADMIN_KEY='+key),{flag:'wx',mode:0o600})"
 ```
 
-b. Edit the new file:
-
-- `VERITAS_ADMIN_KEY` → 32+ chars (use `node -e "console.log(crypto.randomBytes(32).toString('hex'))"`)
-- `VERITAS_AUTH_ENABLED=true` (default)
-- `VERITAS_AUTH_LOCALHOST_BYPASS=true` to avoid auth friction locally
-- Optional: set `TRUST_PROXY` when running behind a reverse proxy (nginx, Caddy, Traefik, Synology DSM). For example, `TRUST_PROXY=1` to trust a single proxy hop. See the Deployment Guide for details.
-- Optional: set `HOST=127.0.0.1` (avoids proxy ambiguity)
+Keep authentication enabled and localhost bypass off. Keep this server on loopback. Never commit the file. The installation key is separate from your browser password.
 
 ### 3. Start the dev stack
 
@@ -109,31 +99,21 @@ b. Edit the new file:
 pnpm dev
 ```
 
-Web boots on **3000**, API on **3001**. First boot seeds demo tasks so you have something to look at.
+Web boots on **3000**, API on **3001**. Check [API health](http://localhost:3001/api/health) before continuing.
 
 ![Packaged 6.4.0 app showing the shared board UI with public-safe tasks](assets/v6.4.0/board-overview.png)
 
 ### 4. Run the in-app setup
 
-Visit [http://localhost:3000](http://localhost:3000) → follow the onboarding form:
-
-- Create your admin password
-- Save the recovery key (seriously; it's the only way to regain access)
-- Log in and confirm you can see the board
-
-In the 7.0 preview, a fresh desktop board starts in Board Only. Choose **More setup options** for other paths. Existing data still requires review. To try a template later, select the VERITAS icon, **Getting started**, then **Browse templates**. Opening the guide leaves your tasks untouched.
-
-> 🧙 **Tip:** Run `vk setup` for the guided first-run flow and `vk doctor` when you need a deeper setup health report.
+Open [the board](http://localhost:3000). If prompted, set the owner password and store the recovery key privately. Confirm you can see the board. A new desktop board starts in Board Only. To try a template later, choose the VERITAS icon, **Getting started**, then **Browse templates**.
 
 ---
 
 ## Create Your First Task (UI path)
 
 1. Click **New Task** on the board.
-2. Fill title, description (Markdown), pick a type + priority.
-3. Optional: assign a sprint/project.
-4. Hit **Create** and watch it appear in **Todo**.
-5. Drag it to **In Progress** to feel the flow.
+2. Enter “Review the welcome email” and choose **Create Task**. Description, priority and project are optional.
+3. Open the task. Add a step to check the registration link, then move the task to **In Progress**.
 
 ![Reviewing a task in the 6.4.0 progressive task workspace](assets/v6.4.0/task-workspace.png)
 
@@ -157,12 +137,14 @@ The report lists created tasks, errors and duplicates. Retrying skips the same s
 
 ## Create Your First Task (API/CLI path)
 
+Set a private agent key as described in [CLI setup](SETUP-PATHS.md#cli-setup) before using these examples.
+
 ### REST call (curl)
 
 ```bash
 curl -X POST http://localhost:3001/api/tasks \
   -H "Content-Type: application/json" \
-  -H "X-API-Key: <YOUR_ADMIN_KEY>" \
+  -H "X-API-Key: $VK_API_KEY" \
   -d '{
     "title": "Wire up MCP server",
     "description": "Create CLI + MCP parity",
@@ -195,13 +177,13 @@ This section is optional. Agents interact through HTTP + WebSocket; nothing is h
 
 1. **Create an agent API key** in `server/.env`:
    ```
-   VERITAS_API_KEYS=my-agent:super-secret-key:agent,ops:another-key:admin
+   VERITAS_API_KEYS=my-agent:<unique-random-key>:agent
    ```
 2. **Restart** `pnpm dev` so the key loads.
 3. **Export the key** for CLI, MCP, or agent scripts:
    ```bash
    export VK_API_URL=http://localhost:3001
-   export VK_API_KEY=super-secret-key
+   export VK_API_KEY="<same-private-agent-key>"
    ```
 4. **Confirm a runner/provider is installed and running** if you expect autonomous execution. Examples: OpenClaw, Codex CLI/SDK, Codex Cloud, or a custom process that polls VK and updates task state.
 5. **Create an agent request** (UI → Start Agent) or drop a JSON file in `.veritas-kanban/agent-requests/`.
@@ -359,4 +341,4 @@ Skip this for board-only use, REST/CLI/MCP task management, or agents that do no
 3. Browse [Real-world Examples](EXAMPLES-agent-workflows.md) and steal the prompts.
 4. Keep `docs/TROUBLESHOOTING.md` handy for deeper diagnostics.
 
-You now have a board, agents that can pick up work, and a safety net when things wobble. Go ship something.
+Return to the [workspace guide](WORKSPACE-GUIDE.md) for board, chat and agent examples.

@@ -22,7 +22,7 @@ The [6.3.0 release notes](docs/releases/v6.3.0.md) cover the audit fixes and opt
 
 ![Veritas Kanban 6.4.0 board-to-task interaction](docs/assets/v6.4.0/board-to-workspace.gif)
 
-> 🎬 [Watch the full demo video](https://bradgroux.github.io/veritas-kanban/demo/)
+[Watch the 6.4.0 recording](docs/assets/demo-overview.mp4) or [read the walkthrough](docs/demo/README.md#recording-transcript).
 
 ⭐ **If you find this useful, star the repo — it helps others discover it!**
 
@@ -38,61 +38,16 @@ Created by **Brad Groux** — CEO of [Digital Meld](https://digitalmeld.io), and
 
 ## ⚡ Quickstart
 
-Start with the local board. OpenClaw, MCP, Squad Chat webhooks, notifications, workflows, and governance gates are optional layers you can turn on later. See [Setup Paths](docs/SETUP-PATHS.md) for the board-only, CLI, MCP, OpenClaw, and self-hosted paths.
+Choose where your work will live. The 7.0 guides describe the development branch. The packaged app and recordings above are from the 6.4 release line.
 
-Want to take the easy way out? Ask your agent:
+- **On a Mac** — get the [published app](https://github.com/BradGroux/veritas-kanban/releases/latest) or follow the [desktop install and upgrade guide](docs/V6-UPGRADE-INSTALL-ADMIN-GUIDE.md#routine-mac-desktop-upgrade). Check the [Homebrew cask version](https://github.com/BradGroux/homebrew-tap/blob/main/Casks/veritas-kanban.rb) before installing.
+- **Personal board from source** — follow [local setup](docs/GETTING-STARTED.md#manual-setup). Start with a title and add tools when you need them.
+- **Joining or hosting a team** — use the [team sign-in and HTTPS guide](docs/TEAM-BROWSER.md). The operator provisions a separate workspace. Your personal board stays local.
+- **CLI, MCP or agent access** — follow [Setup Paths](docs/SETUP-PATHS.md) after verifying the board. Keep private keys out of chat.
 
-```
-Clone and set up veritas-kanban locally using the board-only setup path first. Install dependencies with pnpm, copy server/.env.example to server/.env, and start the dev server. Verify the UI at localhost:3000 and the API health endpoint at localhost:3001/api/health. Do not configure OpenClaw, MCP, Squad Chat webhooks, workflows, or notifications unless I explicitly ask for that layer.
-```
+The local owner manages the personal installation. A paired device has its own approved capabilities. A token grants a program specific permissions. A team browser session belongs to an individual member and can be ended from Security Settings. [Compare access and recovery options](docs/TEAM-BROWSER.md).
 
-Want to do it yourself? Choose the packaged Mac app or a local source checkout:
-
-For the packaged Mac desktop app, compare the [Homebrew cask](https://github.com/BradGroux/homebrew-tap/blob/main/Casks/veritas-kanban.rb) with the [published release](https://github.com/BradGroux/veritas-kanban/releases/latest). The channels can differ. To install the cask, run these commands.
-
-```bash
-brew tap BradGroux/tap
-brew install --cask veritas-kanban
-```
-
-Existing desktop users should follow the
-[routine Mac upgrade](docs/V6-UPGRADE-INSTALL-ADMIN-GUIDE.md#routine-mac-desktop-upgrade)
-path so backup, heartbeat pause, app replacement, launch, and exact-version
-server readiness happen in the right order.
-
-For local source development:
-
-```bash
-git clone https://github.com/BradGroux/veritas-kanban.git
-cd veritas-kanban
-pnpm install
-cp server/.env.example server/.env   # Edit to change VERITAS_ADMIN_KEY
-pnpm dev
-```
-
-`pnpm dev` builds the shared workspace before starting the API and web development servers, then watches and rebuilds shared code alongside them. A fresh checkout does not need a separate build step, and shared changes do not need a manual rebuild.
-
-Open [http://localhost:3000](http://localhost:3000) for source runs, or install
-the signed/notarized Mac app with
-`brew tap BradGroux/tap && brew install --cask veritas-kanban`. The board
-auto-seeds with example tasks on first run so you can explore right away.
-
-A working board means the UI loads and `http://localhost:3001/api/health` returns healthy. Agent-ready and external wake/delivery-ready are separate setup levels; use [Setup Paths](docs/SETUP-PATHS.md#readiness-levels) before adding those layers.
-
-**Do not configure these on day one unless you already know you need them:**
-
-- OpenClaw gateway or browser relay
-- MCP write access
-- Squad Chat webhook or external wake behavior
-- Notification delivery channels
-- Workflow gates or governance policies
-
-When the board is working, use [Setup Paths](docs/SETUP-PATHS.md) to choose the next layer and run the read/write smoke checks before handing the board to an assistant.
-
-> **Want a clean slate?** Delete the example tasks: `rm tasks/active/task_example_*.md` and refresh.
-> **Want to re-seed?** Run `pnpm seed` to restore the example tasks (only works when the board is empty).
-
-> **Note:** Never commit `.env` files. Use `.env.example` as a template — it contains safe placeholder values and documentation for every variable.
+Explore [board views, chat, imports, Pi, Rex and the Settings directory](docs/WORKSPACE-GUIDE.md). Hosted GitHub Actions are disabled. See [local verification](CONTRIBUTING.md#scope-and-verification-budget) for contributor checks.
 
 ---
 
@@ -218,11 +173,7 @@ Isolated worktrees per task — no branch switching, no conflicts. Built-in code
 
 ### 📁 Local-First Storage
 
-File storage remains the zero-infrastructure default: tasks are Markdown,
-settings are JSON, and workflows are YAML. SQLite is available for governed
-multi-user and higher-integrity deployments; Redis and Docker are not required
-for local use. Clone, `pnpm install`, and `pnpm dev` to start. Back up the
-complete configured storage root, not only the Git-tracked board files.
+The source server defaults to Markdown task files. The packaged Mac app uses SQLite. A team uses one dedicated SQLite server. Back up the complete data root, including attachments, before [migration or recovery](docs/MIGRATION-RECOVERY.md).
 
 ### 🔌 Optional Integration Surfaces
 
@@ -725,6 +676,8 @@ curl -X POST http://localhost:3001/api/agents/<id>/complete \
 ```
 
 ### GitHub Issues Sync
+
+Check the repository and direction before running a sync. The legacy configuration starts enabled and bidirectional. [Review what gets sent](docs/WORKSPACE-GUIDE.md#understand-where-updates-go). For a one-time copy use [offline import](docs/GETTING-STARTED.md#import-issues-in-70).
 
 ```bash
 # Trigger a manual sync
