@@ -28,7 +28,7 @@ async function copyMissingTree(
   });
 
   if (entries.some((entry) => entry.name === '.shared-store')) return 0;
-  await fs.mkdir(destination, { recursive: true });
+  await fs.mkdir(destination, { recursive: true, mode: 0o700 });
   let copied = 0;
   // SQLite generations and offline snapshots must never be copied piecemeal.
   const sqliteMember = /\.(?:db|sqlite|sqlite3)(?:-(?:wal|shm|journal)|\.before-v\d+-.*)?$/i;
@@ -52,7 +52,9 @@ async function copyMissingTree(
     if (!entry.isFile()) continue;
 
     try {
-      await fs.copyFile(from, to, fs.constants.COPYFILE_EXCL);
+      if (entry.name === 'security.json')
+        await fs.writeFile(to, await fs.readFile(from), { mode: 0o600, flag: 'wx' });
+      else await fs.copyFile(from, to, fs.constants.COPYFILE_EXCL);
       copied += 1;
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;

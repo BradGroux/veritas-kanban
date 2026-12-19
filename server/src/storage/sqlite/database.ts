@@ -4,6 +4,7 @@ import {
   constants,
   existsSync,
   fstatSync,
+  fchmodSync,
   fsyncSync,
   mkdtempSync,
   renameSync,
@@ -61,6 +62,9 @@ type ExistingSqliteJournalPosture = 'new' | 'wal' | 'rollback' | 'unrecognized';
 
 const SQLITE_HEADER = 'SQLite format 3\u0000';
 const sqliteDiagnostics = new Map<string, SqliteStorageDiagnostics>();
+// A second connection must not open and close a raw descriptor while
+// SQLite holds advisory locks on the same database in this process.
+const activeJournals = new Map<string, 'wal' | 'rollback'>();
 const activeSqliteConnections = new Map<string, number>();
 
 function cloneDiagnostics(
@@ -102,6 +106,7 @@ export function getActiveSqliteConnectionCount(databasePath?: string): number {
 export function resetSqliteStorageDiagnosticsForTests(): void {
   sqliteDiagnostics.clear();
   activeSqliteConnections.clear();
+  activeJournals.clear();
 }
 
 export class UnsupportedSqliteSchemaError extends Error {
@@ -252,7 +257,7 @@ export class SqliteDatabase {
         if (!source?.isFile() || !source.size)
           throw new Error('Read-only SQLite requires an existing nonempty database file');
       } else {
-        mkdirSync(databaseDirectory, { recursive: true });
+        mkdirSync(databaseDirectory, { recursive: true, mode: 0o700 });
       }
       const filesystem =
         inspectDatabaseFilePath(this.databasePath) ?? this.filesystemClassifier(databaseDirectory);
@@ -295,7 +300,9 @@ export class SqliteDatabase {
         throw new SqliteFilesystemSafetyError(diagnostics);
       }
 
-      existingJournalPosture = inspectExistingSqliteJournalPosture(this.databasePath);
+      existingJournalPosture =
+        activeJournals.get(this.databasePath) ??
+        inspectExistingSqliteJournalPosture(this.databasePath);
       if (this.offlineOperator && (policy || existingJournalPosture !== 'wal'))
         throw new Error('Offline operator requires standard WAL storage');
       if ((policy || this.readOnly) && existingJournalPosture === 'new') {
@@ -319,6 +326,41 @@ export class SqliteDatabase {
     }
 
     try {
+      // SQLite derives WAL and SHM permissions from the main database.
+      if (
+        !this.isMemoryDatabase() &&
+        !this.readOnly &&
+        !this.offlineOperator &&
+        process.platform !== 'win32'
+      ) {
+        for (const suffix of ['', '-wal', '-shm', '-journal']) {
+          const file = this.databasePath + suffix;
+          const existing = lstatSync(file, { throwIfNoEntry: false });
+          if (!existing && suffix) continue;
+          if (existing) {
+            if (!existing.isFile() || existing.nlink !== 1)
+              throw new Error('Expected private SQLite file');
+            // Closing another descriptor for an open database releases POSIX locks.
+            if (!(existing.mode & 0o077)) continue;
+            if (getActiveSqliteConnectionCount(this.databasePath))
+              throw new Error('Stop SQLite writers before securing files');
+          }
+          const fd = openSync(
+            file,
+            constants.O_RDWR |
+              constants.O_NOFOLLOW |
+              (existing ? 0 : constants.O_CREAT | constants.O_EXCL),
+            0o600
+          );
+          try {
+            const stat = fstatSync(fd);
+            if (!stat.isFile() || stat.nlink !== 1) throw new Error('Expected private SQLite file');
+            if (stat.mode & 0o077) fchmodSync(fd, 0o600);
+          } finally {
+            closeSync(fd);
+          }
+        }
+      }
       this.db = new DatabaseSync(this.databasePath, { readOnly: this.readOnly });
       if (this.offlineOperator) {
         this.db.exec(
@@ -329,6 +371,11 @@ export class SqliteDatabase {
       }
       this.applyPragmas(existingJournalPosture);
       this.registerConnection();
+      if (!this.isMemoryDatabase())
+        activeJournals.set(
+          this.databasePath,
+          existingJournalPosture === 'rollback' ? 'rollback' : 'wal'
+        );
     } catch (error) {
       this.closeAfterStartupFailure();
       throw error;
@@ -509,8 +556,10 @@ export class SqliteDatabase {
   private unregisterConnection(): void {
     if (!this.connectionRegistered || this.isMemoryDatabase()) return;
     const next = (activeSqliteConnections.get(this.databasePath) ?? 1) - 1;
-    if (next <= 0) activeSqliteConnections.delete(this.databasePath);
-    else activeSqliteConnections.set(this.databasePath, next);
+    if (next <= 0) {
+      activeSqliteConnections.delete(this.databasePath);
+      activeJournals.delete(this.databasePath);
+    } else activeSqliteConnections.set(this.databasePath, next);
     this.connectionRegistered = false;
   }
 

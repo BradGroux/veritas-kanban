@@ -99,10 +99,11 @@ function matches(value, expected) {
 
 export async function seedDemo({
   apiUrl = process.env.API_URL ?? 'http://vk-demo:3001',
-  adminKey = process.env.ADMIN_KEY ?? 'demo-admin-key-2026',
+  adminKey = process.env.ADMIN_KEY,
   stateFile = path.resolve('demo-seed-state.json'),
   readinessMs = 60_000,
 } = {}) {
+  if (!adminKey?.trim()) throw new Error('Provide ADMIN_KEY for demo seeding');
   const base = apiBase(apiUrl);
   const state = await readState(stateFile, base);
   const api = createApiClient(base, adminKey);

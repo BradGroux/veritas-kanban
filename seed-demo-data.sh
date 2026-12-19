@@ -44,7 +44,7 @@ EOF
     local resp
     resp=$(curl -s -X POST "$API_BASE/tasks" \
       -H "Content-Type: application/json" \
-      -H "X-API-Key: demo-admin-key-for-product-hunt-2026" \
+      -H @- <<< "X-API-Key: ${VERITAS_ADMIN_KEY:?Set the local demo key}" \
       -d "$payload")
 
     if echo "$resp" | grep -q '"success":true'; then

@@ -31,6 +31,12 @@ describe('security config legacy runtime compatibility', () => {
       await expect(fs.readFile(path.join(storageRoot, 'security.json'), 'utf-8')).resolves.toBe(
         JSON.stringify(legacyConfig)
       );
+      if (process.platform !== 'win32') {
+        const current = path.join(storageRoot, '.veritas-kanban', 'security.json');
+        expect((await fs.stat(current)).mode & 0o077).toBe(0);
+        security.saveSecurityConfig(legacyConfig);
+        expect((await fs.stat(current)).mode & 0o077).toBe(0);
+      }
     } finally {
       await fs.rm(storageRoot, { recursive: true, force: true });
     }

@@ -75,7 +75,7 @@
     "qmd:refresh": "bash scripts/qmd/refresh-veritas-qmd.sh",
     "seed": "bash scripts/seed.sh",
     "prepare": "node scripts/prepare-husky.mjs",
-    "demo": "docker compose -f demo/docker-compose.demo.yml up --build",
+    "demo": "node demo/start.mjs",
     "docs:capture-media": "node scripts/docs-media/run.mjs",
     "docs:verify-media": "node scripts/docs-media/publish.mjs",
     "desktop:smoke:mac:local": "node scripts/check-desktop-local-packaging-smoke.mjs"

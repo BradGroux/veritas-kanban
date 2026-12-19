@@ -7,6 +7,19 @@ import { SqliteDatabase, UnsupportedSqliteSchemaError } from '../../storage/inde
 import { createTestSqliteDatabase } from '../../storage/sqlite/test-helpers.js';
 
 describe('SqliteDatabase', () => {
+  it.skipIf(process.platform === 'win32')(
+    'creates private database, WAL and shared memory files',
+    () => {
+      const fixture = createTestSqliteDatabase();
+      try {
+        fixture.database.open();
+        for (const suffix of ['', '-wal', '-shm'])
+          expect(statSync(fixture.database.databasePath + suffix).mode & 0o077).toBe(0);
+      } finally {
+        fixture.cleanup();
+      }
+    }
+  );
   it.each([undefined, '   ', ' :memory: '])(
     'requires an explicit file for read-only access, received %j',
     (databasePath) => {
