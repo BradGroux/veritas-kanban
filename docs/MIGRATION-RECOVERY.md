@@ -101,3 +101,11 @@ When support is needed, preserve:
 - redacted config and environment summary
 
 Do not include plaintext secrets, API tokens, cookies, or private keys.
+
+## 7.0 upgrade rehearsal
+
+When an existing file database needs schema changes, the server uses SQLite to copy the committed database including WAL changes into a private sibling directory named `<database>.before-v<target>-<suffix>`. It checks the copy and publishes it as `snapshot.sqlite` before the first migration. A failed copy stops migration. An `incomplete` file is unusable. Fresh installations and ordinary restarts skip this step.
+
+Allow space for a full copy. Protect the directory like the live database, including host access controls on Windows. Retain the snapshot through verification and remove it under your local retention policy. It contains historical credentials. Keep it offline. Starting the application on this copy could restore revoked access.
+
+Portable exports are partial. Read `manifest.json` for the included and excluded tables. Legacy file restore preserves the target's current `security.json` and upgrade snapshots. For a test import, use an empty destination, compare table counts and verify access separately. Full recovery of a shared server still requires offline credential reconciliation before it can accept connections.
