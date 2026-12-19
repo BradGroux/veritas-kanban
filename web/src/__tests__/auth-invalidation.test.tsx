@@ -1,11 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, screen } from '@testing-library/react';
 import { AuthGuard } from '@/components/auth/AuthGuard';
-import { AuthProvider } from '@/hooks/useAuth';
+import { AuthProvider, useAuth } from '@/hooks/useAuth';
 import { handleResponse } from '@/lib/api/helpers';
 import { renderWithProviders } from './test-utils';
-
-vi.mock('@/components/auth/LoginScreen', () => ({ LoginScreen: () => <div>Sign in again</div> }));
 
 afterEach(() => {
   cleanup();
@@ -14,6 +12,42 @@ afterEach(() => {
 const status = (authenticated: boolean) =>
   Response.json({ authenticated, needsSetup: false, authEnabled: true });
 describe('Session invalidation', () => {
+  it('shows a normal login on a fresh visit', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(status(false)));
+    renderWithProviders(
+      <AuthProvider>
+        <AuthGuard>Private board</AuthGuard>
+      </AuthProvider>
+    );
+    await screen.findByText('Enter your password to access Veritas Kanban.');
+    expect(screen.queryByText(/Your session ended/)).toBeNull();
+  });
+  it('keeps the ordinary login prompt after intentional logout', async () => {
+    function SignOut() {
+      const { logout } = useAuth();
+      return <button onClick={() => void logout()}>Sign out</button>;
+    }
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValueOnce(status(true))
+        .mockResolvedValueOnce(Response.json({ success: true }))
+        .mockResolvedValueOnce(status(false))
+    );
+    renderWithProviders(
+      <AuthProvider>
+        <AuthGuard>
+          <SignOut />
+        </AuthGuard>
+      </AuthProvider>
+    );
+    const button = await screen.findByText('Sign out');
+    await act(async () => button.click());
+    await screen.findByText('Enter your password to access Veritas Kanban.');
+    expect(screen.queryByText(/Your session ended/)).toBeNull();
+  });
+
   it.each([401, 403])('clears cached work on an authentication failure %i', async (code) => {
     const fetch = vi.fn().mockResolvedValueOnce(status(true)).mockResolvedValueOnce(status(false));
     vi.stubGlobal('fetch', fetch);
@@ -38,7 +72,7 @@ describe('Session invalidation', () => {
     });
     expect(queryClient.getQueryData(['tasks'])).toBeUndefined();
     expect(screen.queryByText('Private board')).toBeNull();
-    await screen.findByText('Sign in again');
+    await screen.findByText('Your session ended. Sign in again to continue.');
     expect(fetch).toHaveBeenCalledTimes(2);
   });
   it('ignores an older successful focus check after a revoked session', async () => {
@@ -66,7 +100,7 @@ describe('Session invalidation', () => {
       window.dispatchEvent(new Event('focus'));
       window.dispatchEvent(new Event('veritas:session-invalidated'));
     });
-    await screen.findByText('Sign in again');
+    await screen.findByText('Your session ended. Sign in again to continue.');
     await act(async () => {
       finish(status(true));
     });

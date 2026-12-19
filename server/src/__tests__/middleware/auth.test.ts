@@ -1,3 +1,4 @@
+import { sendWebSocketEvent } from '../../services/websocket-permissions.js';
 import { trackSessionConnection } from '../../services/session-connections.js';
 import type { AuthenticatedWebSocket } from '../../middleware/auth.js';
 /**
@@ -995,6 +996,28 @@ describe('Auth Middleware', () => {
       expect(result.role).toBe('admin');
       expect(result.authMethod).toBe('api-key');
       expect(result.tokenName).toBe('admin');
+    });
+
+    it('stops sending when the configured key changes during a connection', () => {
+      process.env.VERITAS_ADMIN_KEY = 'synthetic-initial';
+      const result = authenticateWebSocket({
+        headers: { host: 'localhost:3001', authorization: 'Bearer synthetic-initial' },
+        url: '/ws',
+        socket: { remoteAddress: '192.0.2.10' },
+      } as unknown as IncomingMessage);
+      expect(result.authenticated).toBe(true);
+      const socket = {
+        readyState: 1,
+        auth: result,
+        revalidateAuth: result.revalidateAuth,
+        send: vi.fn(),
+        close: vi.fn(),
+      } as unknown as AuthenticatedWebSocket;
+      expect(sendWebSocketEvent(socket, 'before')).toBe(true);
+      process.env.VERITAS_ADMIN_KEY = 'synthetic-replacement';
+      expect(sendWebSocketEvent(socket, 'after')).toBe(false);
+      expect(socket.send).toHaveBeenCalledTimes(1);
+      expect(socket.close).toHaveBeenCalledWith(4001, 'Session authority revoked');
     });
 
     it('should authenticate WebSocket API keys with v5 auth context', () => {

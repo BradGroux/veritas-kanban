@@ -19,6 +19,7 @@ export type { AuthStatus } from '@veritas-kanban/shared';
 export interface AuthContextValue {
   /** Current auth status */
   status: AuthStatus | null;
+  sessionEnded: boolean;
   /** Loading state */
   isLoading: boolean;
   /** Error message */
@@ -53,6 +54,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const queryClient = useQueryClient();
   const generation = useRef(0);
+  const previouslySignedIn = useRef(false);
+  const [sessionEnded, setSessionEnded] = useState(false);
   const refreshStatus = useCallback(async () => {
     const request = ++generation.current;
     try {
@@ -65,6 +68,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       )
         throw new Error('Unable to verify your session.');
       if (data.needsSetup || (data.authEnabled && !data.authenticated)) queryClient.clear();
+      if (data.needsSetup || !data.authEnabled || data.authenticated) {
+        previouslySignedIn.current = data.authEnabled && data.authenticated && !data.needsSetup;
+        setSessionEnded(false);
+      } else {
+        setSessionEnded(previouslySignedIn.current);
+      }
       setError(null);
       setStatus(data);
     } catch (err) {
@@ -140,6 +149,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       await apiFetch('/api/auth/logout', { method: 'POST' });
     } finally {
+      previouslySignedIn.current = false;
+      setSessionEnded(false);
       queryClient.clear();
       notifyDesktopAuthChange();
       await refreshStatus();
@@ -188,6 +199,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     <AuthContext.Provider
       value={{
         status,
+        sessionEnded,
         isLoading,
         error,
         refreshStatus,

@@ -1,3 +1,5 @@
+import { ApiTokenService } from '../services/api-token-service.js';
+import { SqliteApiTokenRepository } from '../storage/sqlite/api-token-repository.js';
 import { trackSessionConnection } from '../services/session-connections.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import jwt from 'jsonwebtoken';
@@ -155,6 +157,53 @@ describe('current federated authority', () => {
       }
     }
   );
+
+  it('retires established token connections on demotion and removal and clamps future use', async () => {
+    const { fixture, repository, service } = setup();
+    const tokens = new ApiTokenService({
+      identityRepository: repository,
+      tokenRepository: new SqliteApiTokenRepository(fixture.database),
+      audit: vi.fn().mockResolvedValue(undefined),
+      activity: { logActivity: vi.fn().mockResolvedValue(undefined) },
+    });
+    try {
+      const member = await addMember(service, 'admin');
+      const issued = await tokens.createToken(
+        { workspaceId: 'local', name: 'Team reader', scopes: ['task:read', 'task:write'] },
+        { userId: member, role: 'admin', permissions: ['task:read', 'task:write'] }
+      );
+      const current = () => tokens.validateSecret(issued.secret).auth;
+      expect(current()?.permissions).toContain('task:write');
+      for (const action of ['demote', 'remove']) {
+        const socket = {
+          readyState: 1,
+          auth: current(),
+          close: vi.fn(),
+          send: vi.fn(),
+          revalidateAuth: current,
+        } as unknown as AuthenticatedWebSocket;
+        const dispose = trackSessionConnection(socket);
+        try {
+          if (action === 'demote') {
+            await service.updateMemberRole('local', member, 'read-only', owner);
+            expect(current()?.permissions).toEqual(['task:read']);
+          } else {
+            await service.removeMember('local', member, owner);
+            expect(current()).toBeUndefined();
+          }
+          expect(socket.close).toHaveBeenCalledWith(4001, 'Session authority revoked');
+          expect(sendWebSocketEvent(socket, 'protected', { permissions: ['task:read'] })).toBe(
+            false
+          );
+          expect(socket.send).not.toHaveBeenCalled();
+        } finally {
+          dispose();
+        }
+      }
+    } finally {
+      fixture.cleanup();
+    }
+  });
 
   it('applies demotion to HTTP writes and an already established WebSocket before delivery', async () => {
     const { fixture, service } = setup();
