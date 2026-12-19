@@ -175,7 +175,11 @@ export function DecisionExplorer({ onBack }: DecisionExplorerProps) {
       params.delete('q');
     }
     const query = params.toString();
-    window.history.replaceState({}, '', `${BASE_PATH}/decisions${query ? `?${query}` : ''}`);
+    window.history.replaceState(
+      window.history.state,
+      '',
+      `${BASE_PATH}/decisions${query ? `?${query}` : ''}`
+    );
   }, [mode, search, selectedId, selectedTraceId]);
 
   const handleModeChange = (value: string) => {
@@ -229,6 +233,7 @@ export function DecisionExplorer({ onBack }: DecisionExplorerProps) {
         >
           <div>
             <TextInput
+              aria-label={mode === 'decisions' ? 'Search decisions' : 'Search governance traces'}
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               placeholder={
