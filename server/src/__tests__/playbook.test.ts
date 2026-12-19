@@ -79,7 +79,14 @@ it.each(['file', 'sqlite'] as const)(
         'writer'
       );
       expect((await service.loadWorkflow(id))?.name).toBe('Release');
-      await runs.approveGateStep(run.id, 'review-1', 'approver');
+      const current = (await runs.getRun(run.id))!.revision!;
+      await expect(
+        runs.approveGateStep(run.id, 'review-1', 'approver', undefined, current - 1)
+      ).rejects.toThrow(/changed/);
+      await expect(
+        runs.rejectGateStep(run.id, 'review-1', 'approver', current - 1)
+      ).rejects.toThrow(/changed/);
+      await runs.approveGateStep(run.id, 'review-1', 'approver', undefined, current);
       await vi.waitFor(async () =>
         expect((await runs.getRun(run.id))?.context._gateBlock).toMatchObject({
           stepId: 'review-2',

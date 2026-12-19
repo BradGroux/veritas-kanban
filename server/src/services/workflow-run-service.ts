@@ -2424,13 +2424,16 @@ export class WorkflowRunService {
     runId: string,
     stepId: string,
     approvedBy: string,
-    resumeContext?: Record<string, unknown>
+    resumeContext?: Record<string, unknown>,
+    expectedRevision?: number
   ): Promise<WorkflowRun> {
     const run = await this.getRun(runId);
     if (!run) {
       throw new NotFoundError(`Run ${runId} not found`);
     }
 
+    if (expectedRevision !== undefined && (run.revision ?? 0) !== expectedRevision)
+      throw new WorkflowRunChangedError(runId, expectedRevision, run.revision);
     if (run.status !== 'blocked') {
       throw new ValidationError(`Run ${runId} is not blocked (status: ${run.status})`);
     }
@@ -2482,12 +2485,19 @@ export class WorkflowRunService {
   /**
    * Reject a blocked human-gate step — terminates the run as failed (#778).
    */
-  async rejectGateStep(runId: string, stepId: string, rejectedBy: string): Promise<WorkflowRun> {
+  async rejectGateStep(
+    runId: string,
+    stepId: string,
+    rejectedBy: string,
+    expectedRevision?: number
+  ): Promise<WorkflowRun> {
     const run = await this.getRun(runId);
     if (!run) {
       throw new NotFoundError(`Run ${runId} not found`);
     }
 
+    if (expectedRevision !== undefined && (run.revision ?? 0) !== expectedRevision)
+      throw new WorkflowRunChangedError(runId, expectedRevision, run.revision);
     if (run.status !== 'blocked') {
       throw new ValidationError(`Run ${runId} is not blocked (status: ${run.status})`);
     }

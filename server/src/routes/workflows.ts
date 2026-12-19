@@ -52,6 +52,10 @@ const startRunSchema = z.object({
   budget: AgentBudgetPolicySchema.optional(),
 });
 
+function reviewRevision(req: AuthenticatedRequest) {
+  const raw = req.body?.expectedRevision;
+  return raw === undefined ? ([] as []) : ([z.number().int().nonnegative().parse(raw)] as [number]);
+}
 const resumeRunSchema = z.object({
   context: z.record(z.string(), z.unknown()).optional(),
 });
@@ -783,6 +787,8 @@ router.post(
       throw new NotFoundError(`Workflow ${run.workflowId} not found`);
     }
 
+    if (workflow.version !== run.workflowVersion)
+      throw new ValidationError('Workflow changed. Review the original run before continuing.');
     const stepDef = workflow.steps.find((s) => s.id === stepId);
     if (!stepDef || stepDef.type !== 'gate') {
       throw new ValidationError(
@@ -797,7 +803,13 @@ router.post(
     // Validate optional resume context
     const { context } = resumeRunSchema.parse(req.body || {});
 
-    const resumed = await workflowRunService.approveGateStep(runId, stepId, userId, context);
+    const resumed = await workflowRunService.approveGateStep(
+      runId,
+      stepId,
+      userId,
+      context,
+      ...reviewRevision(req)
+    );
 
     res.json(resumed);
   })
@@ -834,6 +846,8 @@ router.post(
       throw new NotFoundError(`Workflow ${run.workflowId} not found`);
     }
 
+    if (workflow.version !== run.workflowVersion)
+      throw new ValidationError('Workflow changed. Review the original run before continuing.');
     const stepDef = workflow.steps.find((s) => s.id === stepId);
     if (!stepDef || stepDef.type !== 'gate') {
       throw new ValidationError(
@@ -845,7 +859,12 @@ router.post(
       throw new ValidationError(`Gate step ${stepId} does not have a human escalation policy`);
     }
 
-    const rejected = await workflowRunService.rejectGateStep(runId, stepId, userId);
+    const rejected = await workflowRunService.rejectGateStep(
+      runId,
+      stepId,
+      userId,
+      ...reviewRevision(req)
+    );
 
     res.json(rejected);
   })

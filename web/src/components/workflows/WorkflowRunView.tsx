@@ -9,7 +9,8 @@
  * - Shows overall run progress
  */
 
-import { useState, useEffect, useCallback } from 'react';
+import { useIdentity } from '@/hooks/useIdentity';
+import { useRef, useState, useEffect, useCallback } from 'react';
 import {
   buildWorkflowPipelineSummary,
   type WorkflowDefinition as SharedWorkflowDefinition,
@@ -67,11 +68,13 @@ interface StepRun {
   completedAt?: string;
   duration?: number;
   retries: number;
+  runRetry?: { state: string };
   output?: string;
   error?: string;
 }
 
 interface WorkflowRun {
+  revision?: number;
   id: string;
   workflowId: string;
   workflowVersion: number;
@@ -94,6 +97,8 @@ interface WorkflowDefinition {
   steps: Array<{
     id: string;
     name: string;
+    type?: string;
+    on_false?: { escalate_to?: string };
     agent?: string;
   }>;
 }
@@ -162,6 +167,14 @@ function budgetDecisionColor(decision: AgentBudgetState['decision']): string {
 }
 
 export function WorkflowRunView({ runId, onBack }: WorkflowRunViewProps) {
+  return <RunStages key={runId} runId={runId} onBack={onBack} />;
+}
+function RunStages({ runId, onBack }: WorkflowRunViewProps) {
+  const { hasPermission } = useIdentity();
+  const [mayExecute, setMayExecute] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState('');
+  const request = useRef(0);
   const [run, setRun] = useState<WorkflowRun | null>(null);
   const [workflow, setWorkflow] = useState<WorkflowDefinition | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -173,9 +186,14 @@ export function WorkflowRunView({ runId, onBack }: WorkflowRunViewProps) {
 
   // Fetch run details
   const fetchRun = useCallback(async () => {
+    const sequence = ++request.current;
     try {
-      setRun(await workflowsApi.getRun(runId));
+      const fresh = await workflowsApi.getRun(runId);
+      if (sequence === request.current)
+        setRun((old) => (old && (old.revision ?? 0) > (fresh.revision ?? 0) ? old : fresh));
     } catch (error) {
+      if (sequence !== request.current) return;
+      setRun(null);
       toast({
         title: '❌ Failed to load workflow run',
         description: error instanceof Error ? error.message : 'Unknown error',
@@ -191,6 +209,43 @@ export function WorkflowRunView({ runId, onBack }: WorkflowRunViewProps) {
   }, [fetchRun]);
 
   const workflowId = run?.workflowId;
+  const version = run?.workflowVersion;
+  const gate =
+    run?.status === 'blocked'
+      ? safeContextString((run.context?._gateBlock as { stepId?: unknown } | undefined)?.stepId)
+      : undefined;
+  useEffect(() => {
+    setMayExecute(false);
+    if (!workflowId || run?.status !== 'blocked') return;
+    let current = true;
+    void workflowsApi
+      .access(workflowId)
+      .then((access) => {
+        if (current) setMayExecute(access.canExecute);
+      })
+      .catch(() => {
+        if (current) setMayExecute(false);
+      });
+    return () => {
+      current = false;
+    };
+  }, [workflowId, run?.status, run?.revision]);
+  async function decide(action: 'approve' | 'reject') {
+    if (!run || !gate || busy || run.revision === undefined) return;
+    setBusy(true);
+    setNotice('');
+    try {
+      await workflowsApi.gateDecision(run.id, gate, action, run.revision);
+      setNotice(action === 'approve' ? 'Approval recorded.' : 'Review declined.');
+    } catch {
+      setNotice(
+        'Decision unavailable. Check your permission and the latest stage before trying again.'
+      );
+    } finally {
+      await fetchRun();
+      setBusy(false);
+    }
+  }
 
   // Fetch workflow definition when run loads
   useEffect(() => {
@@ -202,9 +257,12 @@ export function WorkflowRunView({ runId, onBack }: WorkflowRunViewProps) {
     let isCancelled = false;
     const fetchWorkflow = async () => {
       try {
-        const workflowDefinition = await workflowsApi.get(workflowId);
+        const workflowDefinition =
+          workflowId.startsWith('pb-') && version
+            ? await workflowsApi.publishedSteps(workflowId, version)
+            : await workflowsApi.get(workflowId);
         if (!isCancelled) {
-          setWorkflow(workflowDefinition);
+          setWorkflow(workflowDefinition.version === version ? workflowDefinition : null);
         }
       } catch (error) {
         console.error('Failed to fetch workflow definition:', error);
@@ -223,14 +281,18 @@ export function WorkflowRunView({ runId, onBack }: WorkflowRunViewProps) {
     return () => {
       isCancelled = true;
     };
-  }, [workflowId]);
+  }, [workflowId, version]);
 
   // WebSocket subscription for live updates
   const handleWebSocketMessage = useCallback(
     (message: WebSocketMessage) => {
       if (isWorkflowStatusMessage(message) && message.payload.id === runId) {
-        console.log('[WorkflowRunView] Received workflow:status update', message.payload);
-        setRun(message.payload);
+        const incoming = message.payload;
+        setRun((old) =>
+          !old || (old.revision !== undefined && (incoming.revision ?? -1) <= old.revision)
+            ? old
+            : incoming
+        );
       }
     },
     [runId]
@@ -294,10 +356,18 @@ export function WorkflowRunView({ runId, onBack }: WorkflowRunViewProps) {
   }
 
   const workflowName = workflow?.name ?? `Workflow ${run.workflowId}`;
-  const taskTimelineId = workflowTaskId(run);
-  const stepDefinitions =
-    workflow?.steps ??
-    run.steps?.map((step) => ({ id: step.stepId, name: step.stepId, agent: step.agent }));
+  const taskTimelineId = hasPermission('task:read') ? workflowTaskId(run) : undefined;
+  const stepDefinitions = run.steps.map(
+    (step) =>
+      workflow?.steps.find((def) => def.id === step.stepId) ?? {
+        id: step.stepId,
+        name: step.stepId,
+        agent: step.agent,
+        type: undefined,
+        on_false: undefined,
+      }
+  );
+  const canAct = mayExecute && hasPermission('workflow:execute');
 
   const completedSteps = run.steps?.filter((s) => s.status === 'completed').length;
   const totalSteps = run.steps?.length ?? 0;
@@ -366,7 +436,7 @@ export function WorkflowRunView({ runId, onBack }: WorkflowRunViewProps) {
               {workflowName}
             </Title>
             <Text size="sm" c="dimmed">
-              Run: {run.id}
+              Version {run.workflowVersion} · Run: {run.id}
             </Text>
           </div>
         </Group>
@@ -376,25 +446,31 @@ export function WorkflowRunView({ runId, onBack }: WorkflowRunViewProps) {
             <Icon className="h-4 w-4 mr-1" />
             {config.label}
           </Badge>
-          {run.status === 'blocked' && (
-            <Button
-              size="sm"
-              leftSection={<PlayCircle className="h-4 w-4" />}
-              onClick={handleResume}
-            >
-              Resume
-            </Button>
-          )}
-          {run.status === 'completed' && (
-            <Button
-              size="sm"
-              variant="light"
-              leftSection={<FileText className="h-4 w-4" />}
-              loading={distillTemplate.isPending}
-              onClick={handleDistillTemplate}
-            >
-              Draft Template
-            </Button>
+          {(run.status === 'completed' ||
+            (run.status === 'blocked' && !gate && canAct && workflow)) && (
+            <details>
+              <summary className="cursor-pointer">Advanced controls</summary>
+              {run.status === 'blocked' && !gate && canAct && workflow && (
+                <Button
+                  size="sm"
+                  leftSection={<PlayCircle className="h-4 w-4" />}
+                  onClick={handleResume}
+                >
+                  Resume
+                </Button>
+              )}
+              {run.status === 'completed' && (
+                <Button
+                  size="sm"
+                  variant="light"
+                  leftSection={<FileText className="h-4 w-4" />}
+                  loading={distillTemplate.isPending}
+                  onClick={handleDistillTemplate}
+                >
+                  Draft Template
+                </Button>
+              )}
+            </details>
           )}
           {taskTimelineId && (
             <Button
@@ -438,7 +514,7 @@ export function WorkflowRunView({ runId, onBack }: WorkflowRunViewProps) {
 
           <Progress value={progress} color={config.progressColor} size="md" radius="xl" />
 
-          {run.error && (
+          {run.error && !gate && (
             <Alert color="red" variant="light">
               <Text span fw={600}>
                 Error:
@@ -453,6 +529,8 @@ export function WorkflowRunView({ runId, onBack }: WorkflowRunViewProps) {
 
       {pipelineSummary && <WorkflowPipelineCard pipeline={pipelineSummary} />}
 
+      {!workflow && <Text>Original definition unavailable. Showing recorded step IDs.</Text>}
+      {notice && <Text role="status">{notice}</Text>}
       {/* Step Timeline */}
       <Stack gap="sm">
         <Title order={2} className="text-lg">
@@ -463,16 +541,83 @@ export function WorkflowRunView({ runId, onBack }: WorkflowRunViewProps) {
           if (!stepRun) return null;
 
           return (
-            <StepCard
-              key={stepDef.id}
-              stepDef={stepDef}
-              stepRun={stepRun}
-              index={index}
-              isExpanded={expandedStepId === stepDef.id}
-              onToggleExpand={() =>
-                setExpandedStepId(expandedStepId === stepDef.id ? null : stepDef.id)
-              }
-            />
+            <section key={stepDef.id} aria-label={stepDef.name}>
+              <StepCard
+                waiting={gate === stepDef.id}
+                stepDef={stepDef}
+                stepRun={stepRun}
+                index={index}
+                isExpanded={expandedStepId === stepDef.id}
+                onToggleExpand={() =>
+                  setExpandedStepId(expandedStepId === stepDef.id ? null : stepDef.id)
+                }
+              />
+              {stepRun.runRetry && <Text size="sm">Recovery · {stepRun.runRetry.state}</Text>}
+              {(stepDef.type === 'gate' || gate === stepDef.id) && (
+                <Stack gap="xs" className="pl-4 pt-2">
+                  {taskTimelineId ? (
+                    <Group>
+                      <Button
+                        size="xs"
+                        variant="light"
+                        onClick={() => navigateToTask(taskTimelineId)}
+                      >
+                        Open task
+                      </Button>
+                      <Button
+                        size="xs"
+                        variant="light"
+                        onClick={() =>
+                          navigateToTask(taskTimelineId, {
+                            tab: 'timeline',
+                            timelineAttemptId: workflowTimelineAttemptId(run),
+                          })
+                        }
+                      >
+                        Review evidence
+                      </Button>
+                    </Group>
+                  ) : (
+                    <Text size="sm">No accessible task linked.</Text>
+                  )}
+                  {gate === stepDef.id && (
+                    <>
+                      <Text style={{ whiteSpace: 'pre-line' }}>
+                        {stepRun.error || run.error || 'Review the result before continuing.'}
+                      </Text>
+                      {canAct &&
+                      stepDef.on_false?.escalate_to === 'human' &&
+                      run.revision !== undefined ? (
+                        <details key={run.revision}>
+                          <summary className="cursor-pointer font-medium">Review this step</summary>
+                          <Text size="sm">
+                            Approving continues the workflow and may start subsequent steps.
+                            Declining ends this run.
+                          </Text>
+                          <Group>
+                            <Button disabled={busy} onClick={() => void decide('approve')}>
+                              Approve and continue
+                            </Button>
+                            <Button
+                              color="red"
+                              variant="light"
+                              disabled={busy}
+                              onClick={() => void decide('reject')}
+                            >
+                              Decline and stop
+                            </Button>
+                          </Group>
+                        </details>
+                      ) : (
+                        <Text size="sm">
+                          Waiting for a reviewer with permission to run this workflow.
+                        </Text>
+                      )}
+                    </>
+                  )}
+                </Stack>
+              )}
+            </section>
           );
         })}
       </Stack>
@@ -641,6 +786,7 @@ function WorkflowPipelineCard({ pipeline }: { pipeline: WorkflowPipelineSummary 
 }
 
 interface StepCardProps {
+  waiting: boolean;
   stepDef: { id: string; name: string; agent?: string };
   stepRun: StepRun;
   index: number;
@@ -648,7 +794,7 @@ interface StepCardProps {
   onToggleExpand: () => void;
 }
 
-function StepCard({ stepDef, stepRun, index, isExpanded, onToggleExpand }: StepCardProps) {
+function StepCard({ waiting, stepDef, stepRun, index, isExpanded, onToggleExpand }: StepCardProps) {
   const statusConfig = {
     pending: {
       icon: Clock,
@@ -677,7 +823,13 @@ function StepCard({ stepDef, stepRun, index, isExpanded, onToggleExpand }: StepC
     },
   };
 
-  const config = statusConfig[stepRun.status];
+  const config = waiting
+    ? {
+        icon: Pause,
+        color: 'text-yellow-700 dark:text-yellow-300',
+        borderColor: 'border-yellow-400',
+      }
+    : statusConfig[stepRun.status];
   const Icon = config.icon;
 
   return (
@@ -711,7 +863,7 @@ function StepCard({ stepDef, stepRun, index, isExpanded, onToggleExpand }: StepC
             </Title>
             <Badge className={cn('text-xs', config.color)}>
               <Icon className="h-3 w-3 mr-1" />
-              {stepRun.status}
+              {waiting ? 'Waiting for review' : stepRun.status}
             </Badge>
             {stepRun.agent && (
               <Badge variant="outline" className="text-xs">
@@ -743,7 +895,7 @@ function StepCard({ stepDef, stepRun, index, isExpanded, onToggleExpand }: StepC
             )}
           </Group>
 
-          {stepRun.error && (
+          {!waiting && stepRun.error && (
             <Alert mt="xs" color="red" variant="light">
               <Text span fw={600}>
                 Error:
