@@ -105,6 +105,84 @@ describe('SqlitePortabilityService', () => {
     }
   });
 
+  it('detaches team access and pauses schedules even for older bundles', async () => {
+    const service = new SqlitePortabilityService();
+    const sqlitePath = path.join(testRoot, 'team.db');
+    const source = new SqliteDatabase({ databasePath: sqlitePath });
+    try {
+      source.open().exec(`
+        INSERT INTO users(id,display_name) VALUES ('member','Member');
+        INSERT INTO workspace_memberships(workspace_id,user_id,role) VALUES ('local','member','admin');
+        INSERT INTO scheduled_deliverables(id,name,description,schedule,schedule_description,tags_json,deliverable_json,created_at)
+        VALUES ('schedule','Example','Fixture','daily','daily','[]','{"enabled":true}','2026');
+      `);
+    } finally {
+      source.close();
+    }
+    const bundleDir = path.join(testRoot, 'team');
+    await service.exportSqliteBackup({ sqlitePath, outputDir: bundleDir });
+    for (const table of ['users', 'workspace_memberships', 'scheduled_deliverables']) {
+      const file = path.join(bundleDir, 'data/sqlite', table + '.json');
+      const rows = JSON.parse(await fs.readFile(file, 'utf8'));
+      for (const row of rows) {
+        if (row.id === 'member' || row.user_id === 'member') {
+          expect(row.disabled_at).toBeTruthy();
+          row.disabled_at = null;
+          if (row.user_id) row.status = 'active';
+        } else if (row.id === 'schedule') {
+          expect(row.enabled).toBe(0);
+          expect(JSON.parse(row.deliverable_json).enabled).toBe(false);
+          row.enabled = 1;
+          row.deliverable_json = '{"enabled":true}';
+        }
+      }
+      await fs.writeFile(file, JSON.stringify(rows));
+    }
+    const target = path.join(testRoot, 'fresh.db');
+    await service.importSqliteBackup({ sqlitePath: target, bundleDir });
+    const sink = new SqliteDatabase({ databasePath: target });
+    try {
+      const db = sink.open();
+      expect(
+        db.prepare("SELECT disabled_at FROM users WHERE id='member'").get()?.disabled_at
+      ).toBeTruthy();
+      expect(
+        db.prepare("SELECT status FROM workspace_memberships WHERE user_id='member'").get()?.status
+      ).toBe('removed');
+      expect(
+        db
+          .prepare(
+            "SELECT enabled,json_extract(deliverable_json,'$.enabled') AS document FROM scheduled_deliverables"
+          )
+          .get()
+      ).toMatchObject({ enabled: 0, document: 0 });
+    } finally {
+      sink.close();
+    }
+  });
+
+  it('refuses to reinstate a deleted owner membership even on replacement', async () => {
+    const service = new SqlitePortabilityService();
+    const sqlitePath = path.join(testRoot, 'original.db');
+    const bundleDir = path.join(testRoot, 'bundle');
+    createExportSource(sqlitePath);
+    await service.exportSqliteBackup({ sqlitePath, outputDir: bundleDir });
+    const target = new SqliteDatabase({ databasePath: sqlitePath });
+    try {
+      target.open().exec('DELETE FROM workspace_memberships');
+    } finally {
+      target.close();
+    }
+    await expect(
+      service.importSqliteBackup({ sqlitePath, bundleDir, replaceExisting: true })
+    ).rejects.toThrow(/workspace_memberships/);
+    try {
+      expect(target.open().prepare('SELECT 1 FROM workspace_memberships').get()).toBeUndefined();
+    } finally {
+      target.close();
+    }
+  });
+
   it('strips live external identities and invitations on export and legacy import', async () => {
     const service = new SqlitePortabilityService();
     const sqlitePath = path.join(testRoot, 'source.db');
@@ -1028,6 +1106,24 @@ describe('SqlitePortabilityService', () => {
     } finally {
       db.close();
     }
+    const bundleDir = path.join(testRoot, 'archive-bundle');
+    const exported = await service.exportSqliteBackup({
+      sqlitePath: options.sqlitePath,
+      outputDir: bundleDir,
+    });
+    const manifest = JSON.parse(await fs.readFile(path.join(bundleDir, 'manifest.json'), 'utf8'));
+    expect(manifest.completeness.taskAttachments).toEqual({ records: 1, fileContents: false });
+    const imported = await service.importSqliteBackup({
+      sqlitePath: path.join(testRoot, 'transferred.db'),
+      bundleDir,
+    });
+    for (const report of [exported, imported])
+      expect(report.warnings).toContainEqual(
+        expect.objectContaining({
+          entity: 'table.task_attachments',
+          message: expect.stringContaining('1 task attachment'),
+        })
+      );
     expect(await fs.readFile(file, 'utf8')).toBe('proof');
     await fs.unlink(file);
     const missing = await service.migrateFilesToSqlite({ ...options, dryRun: true });
