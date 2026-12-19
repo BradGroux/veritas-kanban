@@ -20,6 +20,7 @@ export interface ChatMessage {
 }
 
 export interface ChatSession {
+  projectId?: string;
   id: string;
   taskId?: string; // Task-scoped (undefined = board-level)
   title: string;
@@ -32,6 +33,8 @@ export interface ChatSession {
 }
 
 export interface ChatSendInput {
+  projectId?: string;
+  operationId?: string;
   sessionId?: string; // Existing session (omit for new)
   taskId?: string; // Task context
   message: string;

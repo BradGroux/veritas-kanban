@@ -14,19 +14,22 @@ import type {
 /**
  * List all chat sessions
  */
-export function useChatSessions(enabled = true) {
+export function useChatSessions(enabled = true, scope?: string, projectId?: string) {
   return useQuery({
     enabled,
-    queryKey: ['chat', 'sessions'],
-    queryFn: chatApi.listSessions,
-    staleTime: 30_000,
+    queryKey: ['chat', 'sessions', 'list', scope, projectId],
+    queryFn: () => chatApi.listSessions(projectId),
+    retry: false,
+    gcTime: 0,
+    refetchOnReconnect: 'always',
+    refetchInterval: enabled ? 30000 : false,
   });
 }
 
 /**
  * Get a single chat session with messages
  */
-export function useChatSession(sessionId: string | undefined, scope?: string) {
+export function useChatSession(sessionId: string | undefined, scope?: string, projectId?: string) {
   return useQuery({
     queryKey: ['chat', 'sessions', sessionId, scope],
     gcTime: 0,
@@ -34,7 +37,7 @@ export function useChatSession(sessionId: string | undefined, scope?: string) {
     refetchOnMount: 'always',
     refetchOnReconnect: 'always',
     refetchInterval: sessionId ? 10000 : false,
-    queryFn: () => chatApi.getSession(sessionId!),
+    queryFn: () => chatApi.getSession(sessionId!, projectId),
     enabled: !!sessionId,
     staleTime: 10_000,
   });
@@ -61,11 +64,11 @@ export function useSendChatMessage() {
 /**
  * Delete a chat session
  */
-export function useDeleteChatSession() {
+export function useDeleteChatSession(projectId?: string) {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (sessionId: string) => chatApi.deleteSession(sessionId),
+    mutationFn: (sessionId: string) => chatApi.deleteSession(sessionId, projectId),
     onSuccess: (_data, sessionId) => {
       // Remove the specific session from cache entirely — invalidate alone
       // keeps stale data when the refetch 404s (file deleted)

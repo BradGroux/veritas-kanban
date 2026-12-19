@@ -131,6 +131,7 @@ export function broadcastTaskChange(
 }
 
 export interface ChatBroadcastEvent {
+  projectId?: string;
   type: 'chat:delta' | 'chat:message' | 'chat:error';
   sessionId: string;
   text?: string;

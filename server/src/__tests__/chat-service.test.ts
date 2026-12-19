@@ -49,6 +49,23 @@ describe('ChatService', () => {
     await fs.rm(tmpDir, { recursive: true, force: true });
   });
 
+  it('keeps project conversations separate and replays the first committed response after reconnect', async () => {
+    const input = { projectId: 'cedar', operationId: 'request', message: 'Ready?' };
+    const [first, next] = await Promise.all([
+      service.acceptBoard(input, 'alex'),
+      service.acceptBoard(input, 'alex'),
+    ]);
+    expect(first.userMessage.id).toBe(next.userMessage.id);
+    expect(next.replayed).toBe(true);
+    expect(await service.listSessions()).toHaveLength(0);
+    expect((await service.listSessions('cedar'))[0].messages).toHaveLength(1);
+    await expect(
+      service.acceptBoard({ ...input, projectId: 'oak', sessionId: first.session.id }, 'alex')
+    ).rejects.toThrow(/unavailable/);
+    await expect(service.acceptBoard({ ...input, message: 'New text' }, 'alex')).rejects.toThrow(
+      /changed/
+    );
+  });
   it('creates board and task sessions, adds messages, and lists newest first', async () => {
     const board = await service.createSession({ agent: 'VERITAS', mode: 'build' });
     const task = await service.createSession({ taskId: '123', agent: 'TARS' });

@@ -1,3 +1,4 @@
+import { useProjectContext } from '@/contexts/ProjectContext';
 import { useIdentity } from '@/hooks/useIdentity';
 import { useWebSocketStatus } from '@/contexts/WebSocketContext';
 import { useLayoutEffect, useState, useEffect, useRef, useMemo } from 'react';
@@ -43,6 +44,7 @@ interface ChatPanelProps {
 
 type ThreadMemory = {
   draft: string;
+  operationId?: string;
   top?: number;
   last?: string;
   pending?: boolean;
@@ -59,6 +61,8 @@ function memoryFor(scope: string) {
 }
 export function ChatPanel(props: ChatPanelProps) {
   const identity = useIdentity();
+  const project = useProjectContext();
+  const projectId = props.taskId ? undefined : (project?.current ?? undefined);
   const { activeMembership, authContext, activeWorkspaceId } = identity;
   const scope = JSON.stringify([
     activeWorkspaceId,
@@ -67,6 +71,7 @@ export function ChatPanel(props: ChatPanelProps) {
     authContext?.role,
     activeMembership?.role,
     props.taskId,
+    projectId,
   ]);
   if (
     identity.isLoading ||
@@ -87,6 +92,7 @@ export function ChatPanel(props: ChatPanelProps) {
   return (
     <ThreadPanel
       key={scope}
+      projectId={projectId}
       scope={scope}
       writable={identity.hasPermission('comment:write')}
       {...props}
@@ -95,6 +101,7 @@ export function ChatPanel(props: ChatPanelProps) {
 }
 
 function ThreadPanel({
+  projectId,
   scope,
   writable,
   open,
@@ -103,7 +110,7 @@ function ThreadPanel({
   variant = 'drawer',
   className,
   onModalOpenChange,
-}: ChatPanelProps & { scope: string; writable: boolean }) {
+}: ChatPanelProps & { projectId?: string; scope: string; writable: boolean }) {
   const [memory] = useState(() => memoryFor(scope));
   const [, refresh] = useState(0);
   useLayoutEffect(() => {
@@ -118,6 +125,7 @@ function ThreadPanel({
   }
   const message = memory.draft;
   function setMessage(value: string) {
+    memory.operationId = undefined;
     memory.draft = value;
     memory.failed = false;
     publish();
@@ -133,8 +141,9 @@ function ThreadPanel({
     return () => onModalOpenChange?.(false);
   }, [clearConfirmOpen, onModalOpenChange]);
   const { data: task } = useTask(taskId || '');
-  const { data: sessions = [] } = useChatSessions(!taskId && open);
-  const query = useChatSession(open ? currentSessionId : undefined, scope);
+  const listing = useChatSessions(!taskId && open, scope, projectId);
+  const sessions = listing.data ?? [];
+  const query = useChatSession(open ? currentSessionId : undefined, scope, projectId);
   const { isConnected } = useWebSocketStatus();
   const connected = useRef(isConnected);
   useEffect(() => {
@@ -143,14 +152,23 @@ function ThreadPanel({
   }, [isConnected, currentSessionId, open, query]);
   const empty = taskId && query.error && 'status' in query.error && query.error.status === 404;
   const unavailable =
+    (!taskId &&
+      (listing.isError ||
+        listing.isPaused ||
+        (query.data && query.data.projectId !== projectId))) ||
     (query.isError && !empty) ||
     query.isPaused ||
     (query.data && taskId && query.data.taskId !== taskId);
   const session = unavailable || query.isError ? undefined : query.data;
-  const allowed = writable && !memory.pending && !unavailable && !query.isLoading;
+  const allowed =
+    (taskId || !listing.isLoading) &&
+    writable &&
+    !memory.pending &&
+    !unavailable &&
+    !query.isLoading;
 
   const { mutateAsync: sendChatMessage, isPending } = useSendChatMessage();
-  const { mutate: deleteChatSession } = useDeleteChatSession();
+  const { mutate: deleteChatSession } = useDeleteChatSession(projectId);
   const { streamingMessage } = useChatStream(open && !unavailable ? currentSessionId : undefined);
 
   const scrollAreaRef = useRef<HTMLDivElement>(null);
@@ -191,10 +209,10 @@ function ThreadPanel({
   // Filter sessions by taskId if scoped
   const filteredSessions = useMemo(() => {
     if (!taskId) {
-      return sessions.filter((s) => !s.taskId);
+      return sessions.filter((s) => !s.taskId && s.projectId === projectId);
     }
     return sessions.filter((s) => s.taskId === taskId);
-  }, [sessions, taskId]);
+  }, [sessions, taskId, projectId]);
 
   // Handle sending a message
   const handleSend = () => {
@@ -204,7 +222,9 @@ function ThreadPanel({
     publish();
 
     // Promise completion survives Activity hiding/unsubscribing this channel.
+    if (!taskId) memory.operationId ??= crypto.randomUUID();
     void sendChatMessage({
+      ...(!taskId ? { projectId, operationId: memory.operationId } : {}),
       sessionId: currentSessionId,
       taskId,
       message: message.trim(),
@@ -300,7 +320,15 @@ function ThreadPanel({
     <>
       {unavailable ? (
         <Text role="alert">
-          Conversation unavailable. <button onClick={() => void query.refetch()}>Retry</button>
+          Conversation unavailable.{' '}
+          <button
+            onClick={() => {
+              if (!taskId) void listing.refetch();
+              if (currentSessionId) void query.refetch();
+            }}
+          >
+            Retry
+          </button>
         </Text>
       ) : null}
       {unread > 0 && !unavailable && (
@@ -395,7 +423,7 @@ function ThreadPanel({
   const surface = (
     <ChatSurface
       title={title}
-      metadata={taskId && !unavailable ? (task?.title ?? taskId) : undefined}
+      metadata={unavailable ? undefined : taskId ? (task?.title ?? taskId) : projectId}
       icon={<Bot className="h-4 w-4" aria-hidden="true" />}
       actions={headerActions}
       onClose={() => onOpenChange(false)}

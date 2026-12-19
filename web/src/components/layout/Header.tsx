@@ -210,6 +210,14 @@ export function Header({
     setSquadChatOpen(true);
   }, [isDesktopClient, markPanelLoaded, openBottomPanel]);
 
+  useEffect(() => {
+    const open = (event: Event) => {
+      if ((event as CustomEvent).detail === 'squad') openSquadChatPanel();
+      else openChatPanel();
+    };
+    window.addEventListener('veritas:open-chat', open);
+    return () => window.removeEventListener('veritas:open-chat', open);
+  }, [openChatPanel, openSquadChatPanel]);
   const toggleSquadChatPanel = useCallback(() => {
     if (usesWorkbenchChat) {
       toggleBottomPanel('squad-chat');

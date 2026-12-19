@@ -7,15 +7,20 @@ import type { ChatSession, ChatSendInput } from '@veritas-kanban/shared';
 /**
  * List all chat sessions
  */
-export async function listSessions(): Promise<ChatSession[]> {
-  return apiFetch<ChatSession[]>(`${API_BASE}/chat/sessions`);
+function projectQuery(id?: string) {
+  return id ? '?projectId=' + encodeURIComponent(id) : '';
+}
+export async function listSessions(projectId?: string): Promise<ChatSession[]> {
+  return apiFetch<ChatSession[]>(`${API_BASE}/chat/sessions${projectQuery(projectId)}`);
 }
 
 /**
  * Get a single chat session with messages
  */
-export async function getSession(sessionId: string): Promise<ChatSession> {
-  return apiFetch<ChatSession>(`${API_BASE}/chat/sessions/${encodeURIComponent(sessionId)}`);
+export async function getSession(sessionId: string, projectId?: string): Promise<ChatSession> {
+  return apiFetch<ChatSession>(
+    `${API_BASE}/chat/sessions/${encodeURIComponent(sessionId)}${projectQuery(projectId)}`
+  );
 }
 
 /**
@@ -42,10 +47,13 @@ export async function sendMessage(input: ChatSendInput): Promise<ChatSendRespons
 /**
  * Delete a chat session
  */
-export async function deleteSession(sessionId: string): Promise<void> {
-  return apiFetch<void>(`${API_BASE}/chat/sessions/${encodeURIComponent(sessionId)}`, {
-    method: 'DELETE',
-  });
+export async function deleteSession(sessionId: string, projectId?: string): Promise<void> {
+  return apiFetch<void>(
+    `${API_BASE}/chat/sessions/${encodeURIComponent(sessionId)}${projectQuery(projectId)}`,
+    {
+      method: 'DELETE',
+    }
+  );
 }
 
 /**
