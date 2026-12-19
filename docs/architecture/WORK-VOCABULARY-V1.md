@@ -2,7 +2,7 @@
 
 This glossary defines the shared language for the 7.0 work experience. It describes existing contracts and proposed extensions. It adds no required fields to a task. A title is enough to start. Use links to existing records when more context is useful.
 
-The current task model stores helper assignments in `agent` and `agents` and a project name in `project`. A primary human assignee and the optional project guide are proposals tracked in #1904 and #1957.
+The current task model stores helper assignments in `agent` and `agents` and a project name in `project`. The optional `assignment` field records human responsibility separately. #1957 tracks the optional project guide.
 
 ## People and work
 
@@ -58,3 +58,23 @@ A team creates “Fix sign-in redirect” in the portal project. Alex owns the t
 - [Run approvals](../../shared/src/types/run-approval.types.ts)
 - [Work products](../../shared/src/types/work-product.types.ts)
 - [Evidence timeline](../../shared/src/types/evidence.types.ts)
+
+## Task assignment in 7.0
+
+Existing tasks stay unassigned. No data rewrite is required. SQLite stores assignment in task JSON and file storage uses the same object in frontmatter. CLI and MCP clients can continue sending partial changes. Omitting assignment preserves it. No helper, creator or current viewer becomes the owner automatically.
+
+To set people on an active task, send a complete `assignment` with the current task revision in `If-Match`. Use the workspace ID and creation timestamp from the authorized profile and user IDs from that workspace. Send `assignment: null` to clear people. Omit unused roles.
+
+```json
+{
+  "assignment": {
+    "workspaceId": "local",
+    "workspaceCreatedAt": "2026-09-07T12:00:00.000Z",
+    "assigneeId": "user-1",
+    "reviewerId": "user-2",
+    "watcherIds": ["user-3"]
+  }
+}
+```
+
+Owners, admins and members can own, review or watch work. Reviewers can review and watch. Read-only people can watch. These references grant no access, transfer no session or attempt, and send no invitations. Reassignment checks active membership again. An old reference in an export stays bound to the original workspace record. A task-only import into a different workspace requires explicit reassignment even if both servers use the local ID. A full store restore retains the original identities. Treat exported IDs as private data.

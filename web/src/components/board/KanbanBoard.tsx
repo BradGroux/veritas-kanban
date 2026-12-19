@@ -1,3 +1,4 @@
+import { useAssignedTasks } from '@/hooks/useTaskPeople';
 import { BoardList } from './BoardList';
 import { sortBoardList, type ListSort } from '@/lib/board-list';
 import {
@@ -266,7 +267,14 @@ function ReadOnlyBoard({ tasks, columns }: { tasks: Task[]; columns: BoardColumn
   );
 }
 
-function InteractiveBoard({ tasks, columns }: { tasks: Task[]; columns: BoardColumnConfig[] }) {
+function InteractiveBoard({
+  tasks: rows,
+  columns,
+}: {
+  tasks: Task[];
+  columns: BoardColumnConfig[];
+}) {
+  const tasks = useAssignedTasks(rows);
   const { settings: featureSettings, isPlaceholderData } = useFeatureSettings();
   const updateFeatureSettings = useUpdateFeatureSettings();
   const boardSettings = featureSettings.board ?? DEFAULT_FEATURE_SETTINGS.board;

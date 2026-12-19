@@ -283,6 +283,14 @@ export interface MoveTaskResult {
   replayed: boolean;
 }
 
+export interface TaskAssignment {
+  workspaceId: string;
+  workspaceCreatedAt: string;
+  assigneeId?: string;
+  reviewerId?: string;
+  watcherIds?: string[];
+}
+
 export interface Task {
   id: string;
   title: string;
@@ -294,6 +302,7 @@ export interface Task {
   sprint?: string;
   /** Calendar date (YYYY-MM-DD) in the viewer’s local calendar. Null clears it. */
   dueDate?: string | null;
+  assignment?: TaskAssignment | null;
   created: string;
   updated: string;
   revision?: number;
@@ -454,6 +463,7 @@ export interface CreateTaskInput {
   sprint?: string;
   /** Calendar date (YYYY-MM-DD) in the viewer’s local calendar. Null clears it. */
   dueDate?: string | null;
+  assignment?: TaskAssignment | null;
   createdBy?: string;
   updatedBy?: string;
   agent?: AgentType | 'auto'; // Pre-assign an agent (or "auto" for routing engine)
@@ -475,6 +485,7 @@ export interface UpdateTaskInput {
   sprint?: string;
   /** Calendar date (YYYY-MM-DD) in the viewer’s local calendar. Null clears it. */
   dueDate?: string | null;
+  assignment?: TaskAssignment | null;
   expectedRevision?: number;
   updatedBy?: string;
   agent?: AgentType | 'auto';
@@ -541,6 +552,7 @@ export interface TaskSummary {
   sprint?: string;
   /** Calendar date (YYYY-MM-DD) in the viewer’s local calendar. Null clears it. */
   dueDate?: string | null;
+  assignment?: TaskAssignment | null;
   agent?: AgentType | 'auto';
   created: string;
   updated: string;

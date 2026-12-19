@@ -1,3 +1,4 @@
+import { TaskPeople } from './TaskPeople';
 import { useState } from 'react';
 import { Box, Button, Group, Select, SimpleGrid, Stack, Text, TextInput } from '@mantine/core';
 import { useTaskTypes, getTypeIcon } from '@/hooks/useTaskTypes';
@@ -226,6 +227,12 @@ export function TaskMetadataSection({
         />
       )}
 
+      <TaskPeople
+        key={task.id}
+        assignment={task.assignment}
+        readOnly={readOnly}
+        onChange={(assignment) => onUpdate('assignment', assignment)}
+      />
       {/* Sprint & Agent */}
       <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
         <Stack gap={6}>

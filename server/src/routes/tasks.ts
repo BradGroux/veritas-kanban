@@ -1,3 +1,4 @@
+import { assignmentSchema } from '../services/task-assignment.js';
 import { toBoardTask } from '@veritas-kanban/shared';
 import { assertLegacyAttemptEditable } from '../utils/task-attempt-edit.js';
 import { Router, type NextFunction, type Response, type Router as RouterType } from 'express';
@@ -209,6 +210,7 @@ const createTaskSchema = z.object({
   project: z.string().optional(),
   sprint: z.string().optional(),
   dueDate: z.iso.date().nullish(),
+  assignment: assignmentSchema.nullish(),
   agent: z.string().max(50).optional(), // "auto" | agent type slug
   executionPolicy: TaskExecutionPolicySchema.optional(),
   reviewScores: reviewScoresSchema.optional(),
@@ -361,6 +363,7 @@ const updateTaskSchema = z.object({
   project: z.string().optional(),
   sprint: z.string().optional(),
   dueDate: z.iso.date().nullish(),
+  assignment: assignmentSchema.nullish(),
   agent: z.string().max(50).optional(),
   executionPolicy: TaskExecutionPolicySchema.optional(),
   git: gitSchema,
@@ -565,6 +568,7 @@ router.get(
         project: task.project,
         sprint: task.sprint,
         dueDate: task.dueDate,
+        assignment: task.assignment,
         created: task.created,
         updated: task.updated,
         subtasks: task.subtasks,
@@ -1046,6 +1050,7 @@ router.patch(
     }
     if (input.attempt) assertLegacyAttemptEditable(oldTask.attempt);
     assertFreshRevision(req, 'task', oldTask.id, oldTask);
+    if (input.assignment !== undefined) input.expectedRevision = expectedRevisionFromRequest(req);
 
     const authReq = req as AuthenticatedRequest;
     const actor = actorFromRequest(authReq);

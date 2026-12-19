@@ -59,6 +59,7 @@ export class BacklogRepository {
         project: frontmatter.project,
         sprint: frontmatter.sprint,
         dueDate: frontmatter.dueDate,
+        assignment: frontmatter.assignment,
         created: frontmatter.created || new Date().toISOString(),
         updated: frontmatter.updated || new Date().toISOString(),
         agent: frontmatter.agent,

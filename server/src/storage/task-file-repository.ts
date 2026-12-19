@@ -399,6 +399,7 @@ export class FileTaskRepository {
         project: data.project,
         sprint: data.sprint,
         dueDate: data.dueDate,
+        assignment: data.assignment,
         agent: data.agent,
         agents: data.agents,
         executionPolicy: data.executionPolicy,

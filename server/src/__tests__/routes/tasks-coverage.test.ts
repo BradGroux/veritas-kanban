@@ -699,6 +699,26 @@ describe('Tasks Routes (actual module)', () => {
     expect(clear.body.dueDate).toBeNull();
   });
 
+  it('carries the assignment revision from If-Match to the locked write', async () => {
+    const task = { id: 'people', title: 'Follow up', revision: 12, status: 'todo' };
+    mockTaskService.getTask.mockResolvedValue(task);
+    mockTaskService.updateTask.mockResolvedValue(task);
+    const assignment = {
+      workspaceId: 'local',
+      workspaceCreatedAt: '2026-01-01',
+      assigneeId: 'alex',
+    };
+    const res = await request(app)
+      .patch('/api/tasks/people')
+      .set('If-Match', '"task:people:12"')
+      .send({ assignment });
+    expect(res.status).toBe(200);
+    expect(mockTaskService.updateTask).toHaveBeenCalledWith(
+      'people',
+      expect.objectContaining({ expectedRevision: 12, assignment })
+    );
+  });
+
   describe('PATCH /api/tasks/:id', () => {
     it('accepts critical priority on update', async () => {
       const task = { id: 'critical-task', title: 'Urgent repair', status: 'todo' };

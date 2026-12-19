@@ -1,6 +1,15 @@
 import type { Task } from '../types/task.types.js';
 import { evaluateTaskReadiness, type TaskReadinessSummary } from './task-readiness.js';
 
+export function isEligibleTaskPerson(
+  role: string,
+  kind: 'assignee' | 'reviewer' | 'watcher'
+): boolean {
+  if (['owner', 'admin', 'member'].includes(role)) return true;
+  if (role === 'reviewer') return kind !== 'assignee';
+  return role === 'read-only' && kind === 'watcher';
+}
+
 /** Card projection only. Never place this in the full-task/detail query cache. */
 export interface BoardTask extends Task {
   boardSummary: {
@@ -48,6 +57,7 @@ export function toBoardTask(task: Task): BoardTask {
     project: task.project,
     sprint: task.sprint,
     dueDate: task.dueDate,
+    assignment: task.assignment,
     agent: task.agent,
     created: task.created,
     updated: task.updated,

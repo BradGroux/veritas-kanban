@@ -1,5 +1,7 @@
 import { assertLegacyAttemptEditable } from '../utils/task-attempt-edit.js';
 import { z } from 'zod';
+import { getIdentityService, IdentityService } from './identity-service.js';
+import { validateAssignment } from './task-assignment.js';
 import { nanoid } from 'nanoid';
 import type {
   Task,
@@ -727,6 +729,15 @@ export class TaskService {
     return this.cacheGet(id) ?? null;
   }
 
+  private assignmentIdentities?: IdentityService;
+
+  private assignmentDirectory() {
+    if (!this.sqliteDatabase) return getIdentityService();
+    return (this.assignmentIdentities ??= new IdentityService({
+      sqliteDatabase: this.sqliteDatabase,
+    }));
+  }
+
   async createTask(input: CreateTaskInput): Promise<Task> {
     assertDueDate(input.dueDate);
     const now = new Date().toISOString();
@@ -772,9 +783,15 @@ export class TaskService {
 
     if (this.sqliteTasks) {
       const sqliteTasks = this.sqliteTasks;
-      await this.runSqliteMutation(() => sqliteTasks.create(task));
+      await this.runSqliteMutation(() => {
+        if (input.assignment)
+          task.assignment = validateAssignment(input.assignment, this.assignmentDirectory());
+        return sqliteTasks.create(task);
+      });
     } else {
       const fileTasks = this.requireFileTasks();
+      if (input.assignment)
+        task.assignment = validateAssignment(input.assignment, this.assignmentDirectory());
       const descriptor = fileTasks.describeActiveTask(task);
 
       await this.assertTaskIdentityIntegrity('task.create', task.id, {
@@ -1159,6 +1176,15 @@ export class TaskService {
           ]);
         }
       }
+
+      if (restInput.assignment !== undefined) {
+        if (expectedRevision === undefined)
+          throw new ValidationError('A task revision is required to change people');
+        restInput.assignment =
+          restInput.assignment === null
+            ? undefined
+            : validateAssignment(restInput.assignment, this.assignmentDirectory());
+      } else delete restInput.assignment;
 
       updatedTask = {
         ...freshTask,

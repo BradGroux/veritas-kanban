@@ -1498,6 +1498,7 @@ export class SqlitePortabilityService {
       project: data.project,
       sprint: data.sprint,
       dueDate: data.dueDate,
+      assignment: data.assignment,
       agent: data.agent,
       agents: data.agents,
       created: typeof data.created === 'string' ? data.created : new Date().toISOString(),

@@ -1,7 +1,8 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fs from 'fs/promises';
 import os from 'os';
 import path from 'path';
+import { IdentityService } from '../services/identity-service.js';
 import { TaskService } from '../services/task-service.js';
 import { TelemetryService } from '../services/telemetry-service.js';
 import {
@@ -87,6 +88,73 @@ describe('TaskService SQLite mode', () => {
     expect(tasks.map((task) => task.id).sort()).toEqual([first.id, second.id].sort());
 
     await expect(fs.readdir(tasksDir)).rejects.toMatchObject({ code: 'ENOENT' });
+  });
+
+  it('keeps human assignment independent from a running attempt and rechecks roles', async () => {
+    const identities = new IdentityService({
+      sqliteDatabase: fixture.database,
+      audit: async () => {},
+      activity: { logActivity: vi.fn().mockResolvedValue(undefined) },
+    });
+    const { user, workspace } = identities.ensureOwnerSetup({ displayName: 'Alex' });
+    const actor = { userId: user.id, role: 'owner' as const };
+    const invite = async (role: 'reviewer' | 'member' | 'read-only' | 'agent') => {
+      const invitation = await identities.createInvitation(
+        { workspaceId: workspace.id, role, email: role + '@example.com' },
+        actor
+      );
+      return (await identities.acceptInvitation({ token: invitation.token })).user.id;
+    };
+    const member = await invite('member');
+    const reviewer = await invite('reviewer');
+    const viewer = await invite('read-only');
+    const agent = await invite('agent');
+    const scope = { workspaceId: workspace.id, workspaceCreatedAt: workspace.createdAt };
+    const assignment = {
+      ...scope,
+      assigneeId: user.id,
+      reviewerId: reviewer,
+      watcherIds: [viewer],
+    };
+    const task = await service.createTask({ title: 'Review itinerary', assignment });
+    const attempt = {
+      id: 'running',
+      agent: 'openclaw' as const,
+      status: 'running' as const,
+      started: new Date().toISOString(),
+      sessionKey: 'fixture-only',
+    };
+    await service.updateTask(task.id, { attempt });
+    const next = { ...assignment, assigneeId: member };
+    await expect(service.updateTask(task.id, { assignment: next })).rejects.toThrow(/revision/);
+    const updated = await service.updateTask(task.id, { assignment: next, expectedRevision: 2 });
+    expect(updated?.assignment).toEqual(next);
+    expect(updated?.attempt).toEqual(attempt);
+    await expect(
+      service.updateTask(task.id, { assignment: null, expectedRevision: 2 })
+    ).rejects.toThrow(/changed/);
+    for (const patch of [
+      { workspaceId: 'elsewhere' },
+      { workspaceCreatedAt: 'old-store' },
+      { assigneeId: reviewer },
+      { assigneeId: agent },
+      { reviewerId: viewer },
+      { watcherIds: [agent] },
+      { watcherIds: [viewer, viewer] },
+    ]) {
+      await expect(
+        service.updateTask(task.id, { assignment: { ...next, ...patch }, expectedRevision: 3 })
+      ).rejects.toThrow();
+    }
+    await identities.removeMember('local', member, actor);
+    await expect(
+      service.updateTask(task.id, { assignment: next, expectedRevision: 3 })
+    ).rejects.toThrow(/eligible/);
+    expect((await service.getTask(task.id))?.revision).toBe(3);
+    await service.updateTask(task.id, { assignment: null, expectedRevision: 3 });
+    const cleared = await service.getTask(task.id);
+    expect(cleared?.assignment).toBeUndefined();
+    expect(cleared?.attempt).toEqual(attempt);
   });
 
   it('patches the current attempt without overwriting a newer status', async () => {
