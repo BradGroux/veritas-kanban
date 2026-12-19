@@ -2,7 +2,27 @@
 
 [Open the gallery](README.md) · [Download the prototype](Veritas-7.html) · [Give feedback](https://github.com/BradGroux/veritas-kanban/discussions/1857)
 
-Start with the Desktop release board. Compare it with Home to see what deserves attention across projects. All example data resets on reload. Use fictional data in the import preview.
+Start with the Desktop release board. Compare it with Home to see what deserves attention across projects. Sample edits reset on reload. Reset preview also clears the remembered board. Use fictional data in the import preview.
+
+## Returning to work
+
+1. Open Developer portal, choose List and select Blocked first. Filter by Claude. Switch to Desktop release, choose Compact and return to Developer portal. Each board keeps its own choices.
+2. Close and reopen the same file in the same browser profile. Look for Developer portal, List, Blocked first and Claude. Clear the filter. When storage is unavailable the preview remains usable for this session.
+3. On Desktop release, open List and move VK-133 from Blocked to In progress. Compare [waiting for approval](shots/phone-wait.png) with [ready to act](shots/phone-next.png). The owner, overdue date and check count stay the same.
+4. On VK-138, complete the last check, then mark the task Done. The row moves from the next check to Ready for review to Completed. Completed rows drop active deadlines.
+
+Only project selection, layout, sorting and structured filters are remembered by this offline preview. Searches, task text, messages and sign-in state stay out of saved preferences. The real client must check current membership and project access before restoring a view. An explicit task link takes precedence over a remembered board.
+
+## Review across views
+
+| Place                              | Finding                                                                                 | Preview change                                                                                                                                         |
+| ---------------------------------- | --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| List, Cards and Compact            | The same task could show only a category on one view and an actionable step on another. | Lead with a blocker on blocked work and the first unchecked step on active work. Keep dates visible. For an empty checklist fall back to the category. |
+| Home, pinned work and task details | Status or ownership could hide the next step. A cleared reason could stay searchable.   | Use the same task summary, remove obsolete blocker text from active search and retain its history.                                                     |
+| Filtering and sorting              | Changing projects discarded prior choices. Saved filters can also yield an empty list.  | Restore each project separately. Show the active filters, a clear action on empty lists and the sort direction to assistive technology.                |
+| Team review                        | A returned task could look like ordinary work. A stale approval could outlive an edit.  | Show the requested changes on the team board. Recheck the reviewer and invalidate stale approval in the simulation.                                    |
+
+The VK-133 example kept its row height before and after the status change in Chrome and WebKit at widths from 290 to 1440 CSS pixels. Long text can wrap or truncate. The drawer preserves full task details. Production sign-in, synchronization and desktop restart still require release testing.
 
 ## First implementation priorities
 

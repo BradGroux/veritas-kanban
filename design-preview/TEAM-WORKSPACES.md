@@ -6,7 +6,7 @@ The goal is a self-hosted workspace where several people can share a board, assi
 
 ## Try the design
 
-Open **Team workspaces** in the sidebar. The personal and team boards have separate sample data. Reload the file to start over.
+Open **Team workspaces** in the sidebar. The personal and team boards have separate sample data. Reload to clear the sample team session. Use Reset preview to clear saved personal board preferences as well.
 
 1. As Alex, open **People**. Change Taylor’s invitation role, review the invitation and accept it. The next screen asks Taylor to sign in separately.
 2. In **Remote sign-in**, choose Sam Rivera. Open **TM-42**. Compare the human assignee, executing agent, reviewer and watcher. Mention Jo in a reply, then open **Inbox**.
