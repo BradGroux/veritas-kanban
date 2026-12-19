@@ -16,7 +16,9 @@ export const piIsolationFlags = [
   '--offline',
 ] as const;
 const commands = ['get_state', 'get_available_models', 'get_session_stats'];
-const requests = commands.map((type) => JSON.stringify({ type, id: type }) + '\n').join('');
+export const piIdleRequests = commands
+  .map((type) => JSON.stringify({ type, id: type }) + '\n')
+  .join('');
 const response = z.object({
   type: z.literal('response'),
   id: z.string(),
@@ -136,7 +138,7 @@ export async function probePi(
       file,
       ['--mode', 'rpc', ...piIsolationFlags, ...(version === '1.10.0' ? ['--no-approve'] : [])],
       cwd,
-      requests
+      piIdleRequests
     );
     result.model = readPiCapabilities(output) ? 'available' : 'setup required';
     result.protocol = 'compatible';

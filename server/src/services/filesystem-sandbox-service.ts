@@ -45,7 +45,9 @@ const FILESYSTEM_CAPABILITIES: SandboxProviderCapabilityId[] = [
   'filesystem.run-scoped-temp',
   'filesystem.cleanup',
 ];
-const WRAPPABLE_LOCAL_PROVIDERS = new Set<ExecutableAgentProvider>([
+type WrappableProvider = ExecutableAgentProvider | 'pi-rpc';
+const WRAPPABLE_LOCAL_PROVIDERS = new Set<WrappableProvider>([
+  'pi-rpc',
   'acp-stdio',
   'claude-code',
   'codex-app-server',
@@ -113,7 +115,7 @@ export interface FilesystemSandboxServiceOptions {
 export interface FilesystemSandboxCompileInput {
   taskId: string;
   attemptId: string;
-  provider: ExecutableAgentProvider;
+  provider: WrappableProvider;
   workspacePath: string;
   sandboxPolicy: SandboxPolicyDryRunResult;
   providerRuntimeManifestDigest: string;
@@ -167,7 +169,7 @@ export class FilesystemSandboxService {
   }
 
   async probe(provider?: string): Promise<FilesystemSandboxBackendStatus> {
-    if (!WRAPPABLE_LOCAL_PROVIDERS.has(provider as ExecutableAgentProvider)) {
+    if (!WRAPPABLE_LOCAL_PROVIDERS.has(provider as WrappableProvider)) {
       if (provider === 'codex-sdk') {
         return unavailableStatus(
           'The Codex SDK owns its provider process, so exact filesystem roots require provider-native evidence.',
@@ -492,7 +494,8 @@ export class FilesystemSandboxService {
       [...configuredEntries, ...mountGuard.deniedEntries],
       preset.filesystem.dotfileMasking
     );
-    const gitMetadataEntries = await compileGitMetadataReadEntries(input.workspacePath);
+    const gitMetadataEntries =
+      input.provider === 'pi-rpc' ? [] : await compileGitMetadataReadEntries(input.workspacePath);
     const runtimeEntries = await compileRuntimeReadEntries(
       input.providerCommand ?? defaultProviderCommand(input.provider),
       input.workspacePath,
@@ -536,6 +539,7 @@ export class FilesystemSandboxService {
       }),
     });
     const state = buildCodexSandboxState({
+      privateScratch: input.provider === 'pi-rpc',
       cwd: input.workspacePath,
       entries,
       dotfileMasking: preset.filesystem.dotfileMasking,
@@ -543,7 +547,8 @@ export class FilesystemSandboxService {
       legacyRootRead: false,
     });
     const protectedPaths = protectedEvidence(entries);
-    const gitIdentity = await this.gitIdentity(input.workspacePath);
+    const gitIdentity: { name?: string; email?: string } =
+      input.provider === 'pi-rpc' ? {} : await this.gitIdentity(input.workspacePath);
     return {
       evidence: {
         schemaVersion: FILESYSTEM_SANDBOX_EVIDENCE_SCHEMA_VERSION,
@@ -701,6 +706,7 @@ export class FilesystemSandboxService {
 }
 
 function buildCodexSandboxState(input: {
+  privateScratch?: boolean;
   cwd: string;
   entries: SandboxPathEntry[];
   dotfileMasking: boolean;
@@ -724,6 +730,9 @@ function buildCodexSandboxState(input: {
     for (const entry of input.entries) {
       if (
         entry.access === 'deny' ||
+        // A fresh Pi scratch directory contains no user files. On Seatbelt a nested
+        // deny glob also prevents removing the private auth lock directory.
+        (input.privateScratch && entry.scope === 'run-temp') ||
         entry.scope === 'platform-runtime' ||
         entry.scope === 'protected-metadata'
       ) {
@@ -968,9 +977,11 @@ function platformRuntimeRoots(
       '/opt/homebrew/opt',
       '/opt/homebrew/Cellar',
       '/opt/homebrew/etc/openssl@3/openssl.cnf',
+      '/opt/homebrew/etc/openssl@4/openssl.cnf',
       '/usr/local/opt',
       '/usr/local/Cellar',
-      '/usr/local/etc/openssl@3/openssl.cnf'
+      '/usr/local/etc/openssl@3/openssl.cnf',
+      '/usr/local/etc/openssl@4/openssl.cnf'
     );
   } else if (platform === 'linux') {
     roots.push('/home/linuxbrew/.linuxbrew/opt', '/home/linuxbrew/.linuxbrew/Cellar', '/nix/store');
@@ -1023,7 +1034,7 @@ function pathIsWithin(basePath: string, targetPath: string): boolean {
   return relative === '' || (!relative.startsWith('..') && !path.isAbsolute(relative));
 }
 
-function defaultProviderCommand(provider: ExecutableAgentProvider): string | undefined {
+function defaultProviderCommand(provider: WrappableProvider): string | undefined {
   if (provider === 'codex-cli' || provider === 'codex-app-server') return 'codex';
   if (provider === 'claude-code') return 'claude';
   if (provider === 'hermes-cli') return 'hermes';
