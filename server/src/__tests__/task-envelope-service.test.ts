@@ -1,3 +1,4 @@
+import { resultHistory } from '../services/result-history.js';
 import { verifiedOutput } from '../services/task-proof.js';
 import { createHash } from 'node:crypto';
 import { mkdtemp, rename, writeFile } from 'node:fs/promises';
@@ -200,6 +201,40 @@ it('binds proof to the live attempt and check definition, independent of a human
   );
   expect(verifiedOutput({ ...current, title: 'New scope' })).toBe(false);
   expect(verifiedOutput({ ...current, verificationSteps: [] })).toBe(false);
+});
+it('isolates retry evidence, refuses a mismatched task and hides restricted artifact metadata', async () => {
+  const t = task();
+  const contract = await envelope();
+  const attempt: NonNullable<Task['attempt']> = {
+    id: contract.attempt.id,
+    agent: 'openclaw',
+    status: 'complete',
+    taskEnvelope: contract,
+    completionResult: completionResult(contract, 'success'),
+  };
+  t.attempts = [attempt, attempt];
+  t.attempt = { ...attempt, id: 'retry' };
+  const item = {
+    taskId: t.id,
+    attemptId: attempt.id,
+    workspaceId: 'local',
+    safeName: 'private file',
+  } as import('@veritas-kanban/shared').WorkProductArtifactMetadata;
+  const read = () => resultHistory(t, 'restricted', [item], () => undefined);
+  expect(
+    read()
+      .items.filter((i) => i.state === 'verified')
+      .map((i) => i.attemptId)
+  ).toEqual([attempt.id]);
+  expect(read().items.find((i) => i.attemptId === 'retry')?.state).toBe('missing');
+  expect(JSON.stringify(read())).not.toContain('private file');
+  t.id = 'another-task';
+  expect(read().items.some((i) => i.state === 'verified')).toBe(false);
+  t.id = contract.subject.id;
+  t.outcome = { revision: 2, objective: 'New requirements', relatedTaskIds: [], previous: [] };
+  expect(read().items.find((i) => i.attemptId === attempt.id && i.kind === 'check')?.state).toBe(
+    'stale'
+  );
 });
 describe('TaskEnvelopeService', () => {
   it('builds a strict, immutable, digest-bound envelope with launch attribution', async () => {
