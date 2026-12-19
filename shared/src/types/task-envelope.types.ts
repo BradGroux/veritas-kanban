@@ -162,6 +162,7 @@ export interface TaskExpectedOutput {
 }
 
 export interface TaskVerificationGate {
+  outcomeRevision?: number;
   id: string;
   description: string;
   required: boolean;

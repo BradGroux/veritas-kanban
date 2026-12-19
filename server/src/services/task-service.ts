@@ -1027,14 +1027,24 @@ export class TaskService {
     mutate: (
       task: Readonly<Task>
     ) => Pick<UpdateTaskInput, 'comments' | 'subtasks' | 'observations' | 'updatedBy'> &
-      Pick<Task, 'commitEvidence'>,
+      Pick<Task, 'commitEvidence' | 'outcome' | 'verificationSteps'>,
     options: { expectedRevision?: number; completeOnSubtasks?: boolean } = {}
   ): Promise<Task | null> {
     const apply = (task: Task): UpdateTaskInput => {
-      const { comments, subtasks, observations, updatedBy, commitEvidence } = mutate(task);
+      const {
+        comments,
+        subtasks,
+        observations,
+        updatedBy,
+        commitEvidence,
+        outcome,
+        verificationSteps,
+      } = mutate(task);
       return {
         ...(comments !== undefined ? { comments } : {}),
         ...(subtasks !== undefined ? { subtasks } : {}),
+        ...(outcome !== undefined ? { outcome } : {}),
+        ...(verificationSteps !== undefined ? { verificationSteps } : {}),
         ...(commitEvidence !== undefined ? { commitEvidence } : {}),
         ...(observations !== undefined ? { observations } : {}),
         ...(updatedBy !== undefined ? { updatedBy } : {}),
