@@ -30,26 +30,8 @@ async function copyMissingTree(
   if (entries.some((entry) => entry.name === '.shared-store')) return 0;
   await fs.mkdir(destination, { recursive: true });
   let copied = 0;
-  // SQLite files belong to one database generation. Copying a missing legacy
-  // WAL beside an existing canonical database can corrupt that database.
-  // Snapshot destination presence before copying anything from this source.
-  const sqliteFamily = (name: string) =>
-    /^(.*\.(?:db|sqlite|sqlite3))(?:-(?:wal|shm|journal))?$/i.exec(name)?.[1];
-  const retainedFamilies = new Set<string>();
-  const families = entries
-    .map((entry) => sqliteFamily(entry.name))
-    .filter((family): family is string => Boolean(family));
-  for (const family of new Set(families)) {
-    for (const suffix of ['', '-wal', '-shm', '-journal']) {
-      try {
-        await fs.lstat(path.join(destination, `${family}${suffix}`));
-        retainedFamilies.add(family);
-        break;
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
-      }
-    }
-  }
+  // SQLite generations and offline snapshots must never be copied piecemeal.
+  const sqliteMember = /\.(?:db|sqlite|sqlite3)(?:-(?:wal|shm|journal)|\.before-v\d+-.*)?$/i;
 
   for (const entry of entries) {
     const from = path.join(source, entry.name);
@@ -60,6 +42,7 @@ async function copyMissingTree(
     if (path.resolve(from) === runtimeRoot) continue;
     if (topLevel && STORAGE_ROOT_ONLY_DIRECTORIES.has(entry.name)) continue;
 
+    if (sqliteMember.test(entry.name)) continue;
     if (entry.isDirectory()) {
       copied += await copyMissingTree(from, to, runtimeRoot);
       continue;
@@ -67,8 +50,6 @@ async function copyMissingTree(
 
     // Runtime state is files and directories. Never follow legacy symlinks.
     if (!entry.isFile()) continue;
-    const family = sqliteFamily(entry.name);
-    if (family && retainedFamilies.has(family)) continue;
 
     try {
       await fs.copyFile(from, to, fs.constants.COPYFILE_EXCL);
