@@ -1,10 +1,12 @@
 # Demo Video Hosting
 
-The public demo video is hosted by GitHub Pages from this repository's `main` branch and `/docs` source. New captures encode the Board-to-workspace interaction's live frames into both GIF and MP4; they do not assemble a slideshow from existing screenshots. Historical media remains unchanged until reviewed replacements are committed.
+Use the [tagged 6.4.0 video](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/assets/demo-overview.mp4) for this historical walkthrough. The [Pages player](https://bradgroux.github.io/veritas-kanban/demo/) may lag the repository while hosted Actions are disabled. Check its bytes before sharing it as release evidence. The two repository copies in `docs/assets` and `assets` match the 6.4.0 tag.
 
-- Public player page: `https://bradgroux.github.io/veritas-kanban/demo/`
-- Video asset: `docs/assets/demo-overview.mp4`
-- Source copy: `assets/demo-overview.mp4`
+## Recording transcript
+
+The silent recording opens on four board columns. At two seconds, “Prepare the release candidate” opens in Plan with its description, status, type, priority, project, sprint and agent. At four seconds, Overview shows the preparation checklist. At six seconds the panel closes and the board returns.
+
+## Maintenance
 
 To update the public demo video and maintained screenshot/GIF set:
 
@@ -13,4 +15,4 @@ To update the public demo video and maintained screenshot/GIF set:
 3. Inspect every still and play both GIFs and `demo-overview.mp4`. Reject clipped controls, incomplete interactions, private content, or stale UI. A completed capture is not release acceptance.
 4. Install accepted stills/GIFs under `docs/assets/v<version>/`; copy the accepted MP4 to both `assets/demo-overview.mp4` and `docs/assets/demo-overview.mp4`. Verify those copies are identical, update maintained guide references and player metadata, and verify `docs/demo/index.html` plays the video locally before committing.
 5. From the clean documentation-only commit, run `pnpm docs:verify-media /absolute/path/new-capture-directory/evidence.json /absolute/path/veritas-kanban.app /absolute/path/new-capture-directory/publication.json`. It verifies the original capture, package identity, documentation-only Git delta, and exact committed bytes without rebuilding or recapturing. Follow the [media contract](../design/DOCUMENTATION-MEDIA-CONTRACT.md); app changes require a fresh build and capture. Never relabel historical preparation evidence.
-6. Merge only after the release gates and visual acceptance pass. GitHub Pages publishes the updated player from `/docs`.
+6. Merge only after the release gates and visual acceptance pass. Check the Pages build commit and hosted MP4 digest separately. A merge alone does not verify the hosted player.

@@ -9,7 +9,9 @@ This directory is the public documentation surface for Veritas Kanban. It contai
 
 ## Start here
 
-- [Getting Started](GETTING-STARTED.md)
+- [Personal setup](GETTING-STARTED.md#manual-setup)
+- [Team access and recovery](TEAM-BROWSER.md)
+- [Board views, imports, agents and Settings](WORKSPACE-GUIDE.md)
 - [Features](FEATURES.md)
 - [Work vocabulary v1](architecture/WORK-VOCABULARY-V1.md)
 - [Desktop UI Contract](UI-CONTRACT.md)

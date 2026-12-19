@@ -103,8 +103,7 @@ veritas-kanban/
 
 ### Scope and Verification Budget
 
-This cadence extends the deterministic CI selector delivered in
-[#1000](https://github.com/BradGroux/veritas-kanban/issues/1000).
+Hosted GitHub Actions are disabled. Run focused checks locally and include commands, results and any gaps in the pull request. Missing hosted checks provide no test evidence. The workflow definitions describe the intended behavior if hosted execution resumes.
 
 - Keep one independently shippable behavior per issue and pull request.
 - Split separable UI work, secondary integrations, refactors, and additional
@@ -113,15 +112,14 @@ This cadence extends the deterministic CI selector delivered in
   verification effort becomes larger than the changed behavior.
 - Do not rerun an unchanged passing check after documentation, comments, or
   formatting-only edits.
-- Treat `Select Test Scope` as the CI authority. Ordinary pull requests and
-  `main` pushes select no workspace tests; manual focused diagnostics and full
-  milestone selections are recorded in the job summary.
+- Select local tests for the changed behavior and its dependencies. Treat `Select Test Scope` as the CI authority when hosted execution resumes.
+
 - Do not wait for optional desktop artifacts, packaging previews, or release
   workflows unless the pull request changes that product boundary.
 - Test the behavior and meaningful failure modes. Do not use raw test count as
   a quality measure.
 - The dependency-free delivery cadence checker guards these rules in
-  pre-commit and the early CI scope-control job without installing packages or
+  pre-commit and the inactive CI scope-control job without installing packages or
   running workspace tests.
 
 ### Branch Merge Protocol
@@ -132,7 +130,7 @@ can rebase on the exact result.
 **Process:**
 
 1. Merge first branch to `main`
-2. Confirm the required GitHub checks for that pull request
+2. Confirm the local evidence and any required repository checks for that pull request
 3. Rebase the next branch on the updated `main`
 4. Inspect conflict resolution and run changed-file static checks
 5. Merge the next branch
@@ -196,7 +194,7 @@ recheck the affected path before committing.
 
 Before merging, verify the checks selected for the changed product boundary:
 
-- [ ] **Selected CI tier:** Every required check started for the pull request is green.
+- [ ] **Verification** — Record local results and confirm any GitHub checks that actually ran.
 - [ ] **Implementation evidence:** The diff and applicable static checks support the changed behavior.
 - [ ] **Shared contracts, when changed:** New types are exported and known consumers type-check.
 - [ ] **Configuration, when changed:** Ports, URLs, timeouts, environment variables, CSP, and CORS behave in the affected modes.
@@ -284,11 +282,8 @@ docs: update README with deployment instructions
 2. **Branch naming:** Use descriptive names like `feat/task-filters`, `fix/login-redirect`, `docs/api-reference`.
 3. **Open a PR** against `main`.
 4. **Fill out the PR template** — describe changes, link related issues, include screenshots for UI changes.
-5. **Ensure the selected PR CI tier passes** — all checks started for the pull
-   request must be green. The scope selector records affected workspaces but
-   defers their tests on ordinary pull requests. Use `ci:full` for release
-   candidates, critical integration/security boundaries, or other changes that
-   require an explicit complete-suite gate.
+5. **Attach verification evidence** from local runs. Report any missing checks.
+
 6. **Request review** — a maintainer will review and may request changes.
 7. **Address feedback** — push additional commits as needed.
 8. **Merge** — once approved, a maintainer will merge.
@@ -350,6 +345,8 @@ Follow the existing conventions in `.eslintrc.*`, `.prettierrc`, and `tsconfig.j
 - Ensure existing tests pass before submitting.
 
 ### CI tiers
+
+These are configured triggers. They are inactive while hosted Actions are disabled.
 
 | Trigger                                                                | Stable checks                                                   | Scope                                                                      |
 | ---------------------------------------------------------------------- | --------------------------------------------------------------- | -------------------------------------------------------------------------- |
