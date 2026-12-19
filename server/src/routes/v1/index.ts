@@ -1,3 +1,4 @@
+import offlineImport from '../offline-import.js';
 /**
  * API v1 Router
  *
@@ -226,6 +227,7 @@ v1Router.use(
 );
 
 // ── Backlog routes ───────────────────────────────────────────
+v1Router.use('/task-imports', taskAccess, offlineImport);
 v1Router.use('/backlog', taskAccess, backlogRoutes);
 
 // ── Observation search ───────────────────────────────────────

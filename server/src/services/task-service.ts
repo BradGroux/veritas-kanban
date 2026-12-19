@@ -1,3 +1,4 @@
+import { planImport, unchangedImport, type IssueImport } from './offline-import.js';
 import { recoveryDestination } from '@veritas-kanban/shared';
 import { randomUUID } from 'node:crypto';
 import { editPair, dependencyGraph, assertAcyclic } from './work-links.js';
@@ -785,6 +786,115 @@ export class TaskService {
     return (this.assignmentIdentities ??= new IdentityService({
       sqliteDatabase: this.sqliteDatabase,
     }));
+  }
+
+  // Imports deliberately bypass creation hooks, routing and external synchronization.
+  async importIssues(
+    input: IssueImport,
+    actor: string,
+    apply: boolean,
+    backlog: () => Promise<Task[]>
+  ) {
+    const plan = async () =>
+      planImport(input, [
+        ...(await this.listTasks()),
+        ...(await this.listArchivedTasks()),
+        ...(await backlog()),
+      ]);
+    if (!apply) return plan();
+    const status = await this.backlogDestination();
+    return this.withBoardMoveMutex(async () => {
+      const report = await plan();
+      const ids = new Set((await this.listTasks()).map((t) => t.id));
+      for (const row of report.rows) {
+        if (row.result !== 'ready') continue;
+        const now = new Date().toISOString();
+        const task: Task = {
+          id: this.generateId(),
+          title: row.title,
+          description: '',
+          type: 'task',
+          status,
+          priority: 'medium',
+          project: input.project,
+          revision: 1,
+          created: now,
+          updated: now,
+          createdBy: actor,
+          updatedBy: actor,
+          importedIssue: {
+            origin: input.origin,
+            externalId: row.externalId,
+            repository: row.repository,
+            project: input.project,
+            actor,
+            batch: input.batch,
+          },
+        };
+        try {
+          if (ids.has(task.id)) throw new ConflictError('Task already exists');
+          if (this.sqliteTasks) this.sqliteTasks.commitRevision(task, null, actor);
+          else {
+            await this.assertTaskIdentityIntegrity('task.create', task.id, {
+              candidates: [this.requireFileTasks().describeIdentityCandidate(task, 'active')],
+            });
+            await this.requireFileTasks().createActive(task);
+            this.identityDiagnosticsCache = null;
+            this.cache.set(task.id, task);
+          }
+          ids.add(task.id);
+          row.result = 'created';
+          row.taskId = task.id;
+        } catch (error) {
+          if (this.sqliteTasks) throw error;
+          row.result = 'failed';
+          row.error = 'Could not save. Preview again to retry.';
+        }
+      }
+      return report;
+    });
+  }
+
+  async undoIssueImport(batch: string, actor: string, project: string) {
+    return this.withBoardMoveMutex(async () => {
+      const archived: string[] = [];
+      let skipped = 0;
+      for (const task of await this.listTasks()) {
+        if (
+          task.importedIssue?.batch !== batch ||
+          task.importedIssue.actor !== actor ||
+          task.importedIssue.project !== project
+        )
+          continue;
+        if (!unchangedImport(task, batch, actor)) {
+          skipped++;
+          continue;
+        }
+        const archive = (current: Task) => {
+          if (!unchangedImport(current, batch, actor))
+            throw new ConflictError('Imported task changed');
+          return { ...current, updated: new Date().toISOString(), revision: 2 };
+        };
+        try {
+          const moved = await this.withTaskMutex(task.id, () =>
+            this.sqliteTasks
+              ? this.sqliteTasks.archive(task.id, archive(task))
+              : this.requireFileTasks().archiveActive(task.id, archive)
+          );
+          if (!moved) {
+            skipped++;
+            continue;
+          }
+          this.identityDiagnosticsCache = null;
+          this.invalidateTaskCache(task.id);
+          archived.push(task.id);
+        } catch (error) {
+          if (this.sqliteTasks) throw error;
+          skipped++;
+        }
+      }
+      return { archived, skipped };
+    });
   }
 
   async createTask(input: CreateTaskInput): Promise<Task> {

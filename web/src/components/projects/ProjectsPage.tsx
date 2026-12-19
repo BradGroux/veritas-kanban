@@ -1,3 +1,6 @@
+import { useState } from 'react';
+import { useIdentity } from '@/hooks/useIdentity';
+import { IssueImportDialog } from './IssueImportDialog';
 import { Pin, PinOff, ArrowRight } from 'lucide-react';
 import { PrimaryPageShell } from '@/components/layout/PrimaryPageShell';
 import { useProjectContext } from '@/contexts/ProjectContext';
@@ -7,6 +10,8 @@ import type { ViewComponentProps } from '@/lib/views';
 
 export default function ProjectsPage({ onBack }: ViewComponentProps) {
   const state = useProjectContext();
+  const [importing, setImporting] = useState(false);
+  const canImport = useIdentity().hasPermission('task:write');
   const { refetch } = useProjects();
   if (!state) return null;
   return (
@@ -15,15 +20,27 @@ export default function ProjectsPage({ onBack }: ViewComponentProps) {
       subtitle="Pin a project for quick access. Each board remembers your view on this device."
       onBack={onBack}
       actions={
-        <button
-          className="rounded-md bg-muted px-3 py-2 text-sm font-medium"
-          disabled={state.pending}
-          onClick={() => void state.select(null)}
-        >
-          All projects
-        </button>
+        <div className="flex flex-wrap gap-2">
+          {canImport && (
+            <button
+              type="button"
+              className="rounded-md bg-primary-action px-3 py-2 text-sm font-medium text-white"
+              onClick={() => setImporting(true)}
+            >
+              Offline import
+            </button>
+          )}
+          <button
+            className="rounded-md bg-muted px-3 py-2 text-sm font-medium"
+            disabled={state.pending}
+            onClick={() => void state.select(null)}
+          >
+            All projects
+          </button>
+        </div>
       }
     >
+      {canImport && importing && <IssueImportDialog close={() => setImporting(false)} />}
       {state.loading ? (
         <p role="status">Loading projects…</p>
       ) : state.failed ? (

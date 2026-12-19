@@ -141,6 +141,20 @@ In the 7.0 preview, a fresh desktop board starts in Board Only. Choose **More se
 
 ---
 
+## Import issues in 7.0
+
+Open **Projects → Offline import**, choose a project and paste an export or choose a UTF-8 file up to 256 KiB and 200 issues. The browser reads the export locally. Mapped fields go to the selected workspace server. No tracker account is required.
+
+| Export            | External ID                    | Task title |
+| ----------------- | ------------------------------ | ---------- |
+| Jira CSV          | Issue key                      | Summary    |
+| Linear CSV        | ID                             | Title      |
+| GitHub JSON array | number within owner/repository | title      |
+
+For CSV, choose alternate columns if needed. For GitHub, provide the repository if the issue lacks repository information. Pull requests are skipped. Status, labels, owners and comments are left out. Review **Preview rows** before choosing Import. Canceling the preview creates nothing.
+
+The report lists created tasks, errors and duplicates. Retrying skips the same source ID in the same workspace and project, including archived copies. While the report is open, **Undo by archiving unchanged tasks** moves only your unchanged tasks from that batch to Archive. Edited tasks stay on the board. Find the original issue reference in task details.
+
 ## Create Your First Task (API/CLI path)
 
 ### REST call (curl)
