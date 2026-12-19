@@ -28,10 +28,21 @@ test('Assigned human review leaves Home and returns after a work change', async 
     await page.goto('/home');
     const inbox = page.getByRole('region', { name: 'Review inbox' });
     await inbox.getByText('Review announcement', { exact: true }).click({ timeout: 9000 });
+    await page.getByLabel(/Alternatives considered/).fill('Delay publication');
     await page.getByRole('button', { name: 'Approve work' }).click({ timeout: 7000 });
     await expect(page.getByText('Workspace review · approved')).toBeVisible();
     await page.getByRole('button', { name: 'Close task workspace' }).click();
     await expect(inbox).toContainText('No reviews waiting');
+    let replayed = false;
+    page.on('request', (r) => {
+      if (r.method() === 'POST' && r.url().endsWith('/human-review')) replayed = true;
+    });
+    await page.goto('/?reviewTask=' + encodeURIComponent(String(task.id)) + '&revision=1');
+    await expect(page.getByText('No rationale recorded.')).toBeVisible();
+    await expect(page.getByText(/Alternatives considered · Delay publication/)).toBeVisible();
+    await page.getByLabel('Decisions only').check();
+    await expect(page.getByText('No linked evidence available.')).toBeVisible();
+    expect(replayed).toBe(false);
     await page.goto('/');
     await page.locator('[data-task-id="' + task.id + '"]').click();
     await page.getByLabel('Task title', { exact: true }).fill('Revised announcement');

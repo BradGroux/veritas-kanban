@@ -119,6 +119,7 @@ export interface TaskDetailRenderContext extends TaskDetailAvailabilityContext {
   executionState?: string;
   readOnly: boolean;
   timelineAttemptId: string | null;
+  reviewRevision?: number;
   timelineEventId: string | null;
   updateField: <K extends keyof Task>(field: K, value: Task[K]) => void;
   onClose: () => void;
@@ -252,8 +253,9 @@ const TAB_RENDERERS: Record<TaskDetailTabId, (context: TaskDetailRenderContext) 
       onOpenWorkflow={openWorkflow}
     />
   ),
-  evidence: ({ task, timelineAttemptId, setTimelineAttemptId, setActiveTab }) => (
+  evidence: ({ task, reviewRevision, timelineAttemptId, setTimelineAttemptId, setActiveTab }) => (
     <ResultHistoryPanel
+      reviewRevision={reviewRevision}
       openHistory={(id) => {
         setTimelineAttemptId(id);
         setActiveTab('timeline');

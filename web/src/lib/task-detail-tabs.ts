@@ -27,6 +27,7 @@ export interface TaskWorkspaceNavigationTarget {
 }
 
 export interface TaskDetailNavigationTarget {
+  reviewRevision?: number;
   chat?: boolean;
   tab?: TaskDetailTabId;
   workspace?: TaskWorkspaceNavigationTarget;

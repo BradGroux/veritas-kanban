@@ -521,6 +521,8 @@ export interface HumanReview {
   decision: ReviewDecision;
   decidedAt: string;
   reviewedRevision: number;
+  alternatives?: string;
+  supersedesRevision?: number;
   attemptId: string | null;
   summary?: string;
 }

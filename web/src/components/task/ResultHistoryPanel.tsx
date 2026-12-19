@@ -1,3 +1,4 @@
+import { reviewLink } from './HumanReview';
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Button, Text, Stack } from '@mantine/core';
@@ -132,18 +133,30 @@ function repeatedChecks(data: ResultHistory) {
 export function ResultHistoryPanel({
   task,
   children,
+  reviewRevision,
   openHistory,
   selected,
   select,
 }: {
   task: Task;
   children?: ReactNode;
+  reviewRevision?: number;
   openHistory: (id: string) => void;
   selected: string | null;
   select: (id: string | null) => void;
 }) {
   const { data, scope, query } = useResultHistory(task);
   const { hasPermission } = useIdentity();
+  const [decisionsOnly, setDecisionsOnly] = useState(false);
+  const focused = useRef<number | undefined>(undefined);
+  useLayoutEffect(() => {
+    if (!data || reviewRevision === undefined || focused.current === reviewRevision) return;
+    const row = document.getElementById('review-' + reviewRevision);
+    if (row) {
+      row.focus();
+      focused.current = reviewRevision;
+    }
+  }, [data, reviewRevision]);
   if (query.isLoading) return <Text role="status">Loading results…</Text>;
   if (!data)
     return (
@@ -153,12 +166,31 @@ export function ResultHistoryPanel({
       </Text>
     );
   const index = new Map(data.attempts.map((a, i) => [a.id, data.attempts.length - i]));
-  const rows = data.items.filter((item) => selected === null || item.attemptId === selected);
+  const rows = data.items.filter(
+    (item) =>
+      (!decisionsOnly || item.kind === 'review') &&
+      (selected === null || item.attemptId === selected)
+  );
   return (
     <Stack key={scope} gap="sm">
       <h3 className="font-semibold">Evidence history</h3>
       <Text size="sm">{data.objective}</Text>
-      {!selected &&
+      {reviewRevision !== undefined &&
+        !data.items.some((item) => item.review?.revision === reviewRevision) && (
+          <Text role="alert">Review unavailable.</Text>
+        )}
+      {data.items.some((item) => item.review) && (
+        <label>
+          <input
+            type="checkbox"
+            checked={decisionsOnly}
+            onChange={(e) => setDecisionsOnly(e.target.checked)}
+          />{' '}
+          Decisions only
+        </label>
+      )}
+      {!decisionsOnly &&
+        !selected &&
         repeatedChecks(data).map(([key, { title, ids }]) => (
           <section key={key} className="rounded border p-3" aria-label="Repeated check failure">
             <Text fw={600}>
@@ -212,7 +244,9 @@ export function ResultHistoryPanel({
       <ol className="divide-y" aria-label="Evidence history">
         {rows.map((item, i) => (
           <li
-            className="py-3 break-words"
+            id={item.review ? 'review-' + item.review.revision : undefined}
+            tabIndex={item.review ? -1 : undefined}
+            className="py-3 break-words focus:bg-muted"
             key={JSON.stringify([item.kind, item.attemptId, item.at, item.download, i])}
           >
             <div className="flex flex-wrap items-baseline justify-between gap-1">
@@ -226,7 +260,43 @@ export function ResultHistoryPanel({
               · {item.source} · {item.actor} ·{' '}
               {item.at ? new Date(item.at).toLocaleString() : 'Time not recorded'}
             </Text>
-            {item.note && <Text size="sm">{item.note}</Text>}
+            {item.review ? (
+              <div className="space-y-1 text-sm">
+                <p>{item.note?.trim() || 'No rationale recorded.'}</p>
+                <p>Alternatives considered · {item.review.alternatives || 'None recorded'}</p>
+                <a className="underline" href={reviewLink(task.id, item.review.revision)}>
+                  Decision on revision {item.review.revision}
+                </a>
+                {item.review.supersedes !== undefined && (
+                  <>
+                    {' '}
+                    ·{' '}
+                    <a className="underline" href={reviewLink(task.id, item.review.supersedes)}>
+                      Replaces revision {item.review.supersedes}
+                    </a>
+                  </>
+                )}
+                {data.items.some(
+                  (x) =>
+                    x.attemptId === item.attemptId && x.kind !== 'review' && x.kind !== 'approval'
+                ) ? (
+                  <Button
+                    size="xs"
+                    variant="subtle"
+                    onClick={() => {
+                      setDecisionsOnly(false);
+                      select(item.attemptId);
+                    }}
+                  >
+                    {item.attemptId ? 'Show attempt evidence' : 'Show all task records'}
+                  </Button>
+                ) : (
+                  <p>No linked evidence available.</p>
+                )}
+              </div>
+            ) : (
+              item.note && <Text size="sm">{item.note}</Text>
+            )}
             {item.commit && (
               <details>
                 <summary>Commit details</summary>

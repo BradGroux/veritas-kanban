@@ -199,6 +199,11 @@ export function resultHistory(
       source: 'Human decision',
       state: valid ? 'recorded' : 'stale',
       note: review.summary,
+      review: {
+        revision: review.reviewedRevision,
+        alternatives: review.alternatives,
+        supersedes: review.supersedesRevision,
+      },
     });
   }
   if (task.assignment?.reviewerId && !task.review?.human)
