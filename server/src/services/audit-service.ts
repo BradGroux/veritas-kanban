@@ -121,12 +121,6 @@ function getAuditRepository(): SqliteAuditRepository {
  * Called once on first write (or after month rotation).
  */
 async function seedLastHash(filePath: string): Promise<void> {
-  if (isSqliteAuditEnabled() || filePath === SQLITE_AUDIT_LOG_PATH) {
-    const lastLine = getAuditRepository().getLastEntryLine();
-    lastHash = lastLine ? sha256(lastLine) : '';
-    return;
-  }
-
   lastHash = await auditFileRepository.getLastHash(filePath);
 }
 
@@ -156,9 +150,11 @@ export function auditLog(event: AuditEvent): Promise<void> {
 
 async function writeEntry(event: AuditEvent): Promise<void> {
   const filePath = logFilePath();
-  if (!isSqliteAuditEnabled()) {
-    await ensureAuditDir();
+  if (isSqliteAuditEnabled()) {
+    getAuditRepository().append({ ...event, timestamp: new Date().toISOString() });
+    return;
   }
+  await ensureAuditDir();
 
   // Seed lastHash from disk on first write or month rotation
   if (seededForPath !== filePath) {
@@ -176,11 +172,7 @@ async function writeEntry(event: AuditEvent): Promise<void> {
   };
 
   const line = JSON.stringify(entry);
-  if (isSqliteAuditEnabled()) {
-    getAuditRepository().save(entry, line);
-  } else {
-    await auditFileRepository.append(filePath, line);
-  }
+  await auditFileRepository.append(filePath, line);
 
   // Update the running hash
   lastHash = sha256(line);
