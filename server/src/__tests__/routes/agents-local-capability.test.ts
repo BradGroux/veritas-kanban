@@ -211,6 +211,13 @@ describe('agent local capability enforcement', () => {
     });
   });
 
+  it('denies remote Rex discovery and viewer creation before accessing tasks', async () => {
+    const app = createApp(auth());
+    await request(app).get('/api/agents/task_1/rex').expect(403);
+    await request(app).post('/api/agents/task_1/rex').send({}).expect(403);
+    expect(mockGetTask).not.toHaveBeenCalled();
+  });
+
   it('rejects remote sessions without a local-agent capability before starting agents', async () => {
     const response = await request(createApp(auth()))
       .post('/api/agents/task_1/start')

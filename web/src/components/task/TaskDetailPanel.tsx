@@ -1,3 +1,4 @@
+import { RexViewerButton } from './RexViewerButton';
 import { TaskPresence } from './TaskPresence';
 import { ExecutionLabel } from './ExecutionLabel';
 import { useTaskExecutions } from '@/hooks/useTaskExecutions';
@@ -492,7 +493,19 @@ export function TaskDetailPanel({
                     {activeMode === 'run' &&
                       execution &&
                       (!timelineAttemptId || timelineAttemptId === localTask.attempt?.id) && (
-                        <ExecutionLabel execution={execution} />
+                        <>
+                          <ExecutionLabel execution={execution} />
+                          {!readOnly &&
+                            canUseLocalAgentControls &&
+                            localTask.attempt?.status === 'running' &&
+                            localTask.git?.worktreePath && (
+                              <RexViewerButton
+                                key={localTask.attempt.id}
+                                taskId={localTask.id}
+                                attemptId={localTask.attempt.id}
+                              />
+                            )}
+                        </>
                       )}
                     {activeMode === 'run' && (
                       <UiPill>Task: {localTask.status.replaceAll('-', ' ')}</UiPill>

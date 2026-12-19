@@ -1,0 +1,120 @@
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import * as fs from 'node:fs/promises';
+import { join } from 'node:path';
+import type { Task, WorktreeManifest } from '@veritas-kanban/shared';
+import { expect, it, vi } from 'vitest';
+import { RexCli, RexViewer } from '../services/rex-viewer.js';
+
+it('never starts a server or contacts an executor when Rex is unavailable', async () => {
+  const cli = new RexCli();
+  const run = vi.spyOn(cli, 'run').mockRejectedValue(new Error('missing'));
+  const task = vi.fn();
+  await expect(
+    new RexViewer(cli, task, { verify: vi.fn() }).open({
+      taskId: 'a',
+      attemptId: 'one',
+      sessionId: 'unavailable',
+      origin: 'http://localhost',
+    })
+  ).rejects.toThrow('unavailable');
+  expect(run).toHaveBeenCalledOnce();
+  expect(task).not.toHaveBeenCalled();
+});
+it.runIf(process.env.VK_REX_QUALIFY === '1')(
+  'opens two independent tabs in a disposable Rex server without reading terminal output',
+  async () => {
+    const root = await fs.realpath(await fs.mkdtemp('/tmp/vk-rex-test-'));
+    const socket = 'unix://' + join(root, 'test.sock');
+    const server = spawn(
+      '/opt/homebrew/bin/rex',
+      [
+        'server',
+        'run',
+        '--listen',
+        socket,
+        '--state-dir',
+        join(root, 'state'),
+        '--restore=false',
+        '--no-fs',
+      ],
+      {
+        cwd: root,
+        env: {
+          HOME: root,
+          PATH: '/usr/bin:/bin:/opt/homebrew/bin',
+          TMPDIR: root,
+          XDG_CONFIG_HOME: root,
+          XDG_STATE_HOME: root,
+        },
+        stdio: 'ignore',
+      }
+    );
+    const done = once(server, 'close');
+    try {
+      const cli = new RexCli(socket, root);
+      await vi.waitFor(() => fs.access(join(root, 'test.sock')), { timeout: 3500 });
+      const sessionId = JSON.parse(
+        await cli.run(['new', 'fixture', '--shell=none', '--json', '--', '/bin/sleep', '30'])
+      ).session_id;
+      const tasks = new Map<string, Task>();
+      for (const agent of ['codex', 'claude-code']) {
+        const path = join(root, agent);
+        await fs.mkdir(path);
+        tasks.set(agent, {
+          id: agent,
+          project: 'demo',
+          status: 'in-progress',
+          attempt: {
+            id: 'attempt-' + agent,
+            agent,
+            status: 'running',
+            taskEnvelope: { workspace: { workspaceId: 'demo', worktreePath: path } },
+          },
+        } as Task);
+      }
+      const ownership = {
+        verify: vi.fn(async ({ taskId }: { taskId: string }) => ({
+          status: 'verified' as const,
+          manifest: {
+            path: join(root, taskId),
+            lease: { expiresAt: new Date(Date.now() + 30000).toISOString() },
+          } as WorktreeManifest,
+        })),
+      };
+      const viewer = new RexViewer(cli, async (id) => tasks.get(id) ?? null, ownership);
+      const select = (taskId: string) => ({
+        taskId,
+        attemptId: 'attempt-' + taskId,
+        sessionId,
+        origin: 'http://localhost:3001',
+      });
+      const [a, b] = await Promise.all([
+        viewer.open(select('codex')),
+        viewer.open(select('claude-code')),
+      ]);
+      expect(a.blockId).not.toBe(b.blockId);
+      expect(a.windowId).not.toBe(b.windowId);
+      expect(a.attemptId).toBe('attempt-codex');
+      await expect(viewer.open(select('codex'))).rejects.toThrow('unavailable');
+      await expect(viewer.open({ ...select('codex'), attemptId: 'stale' })).rejects.toThrow(
+        'unavailable'
+      );
+      await expect(viewer.open({ ...select('other'), sessionId: 'missing' })).rejects.toThrow(
+        'unavailable'
+      );
+      await cli.run(['window', 'close', '-s', sessionId, a.windowId]);
+      const remaining = JSON.parse(
+        await cli.run(['window', 'ls', '-s', sessionId, '--json'])
+      ).windows.map((w: { window_id: string }) => w.window_id);
+      expect(remaining).toContain(b.windowId);
+      expect(remaining).not.toContain(a.windowId);
+      expect([...tasks.values()].map((t) => t.attempt?.status)).toEqual(['running', 'running']);
+    } finally {
+      server.kill('SIGTERM');
+      await done;
+      await fs.rm(root, { force: true, recursive: true });
+    }
+  },
+  20000
+);

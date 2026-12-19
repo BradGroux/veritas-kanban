@@ -13,6 +13,17 @@ export function usePendingTaskNavigation(
     useView();
   useEffect(() => {
     const url = new URL(location.href);
+    const run = url.searchParams.get('runTask');
+    if (run && !pendingTaskId && tasks) {
+      const attempt = url.searchParams.get('attempt');
+      url.searchParams.delete('runTask');
+      url.searchParams.delete('attempt');
+      history.replaceState(history.state, '', url);
+      if (attempt && tasks.some((t) => t.id === run && !t.deletedAt && t.attempt?.id === attempt))
+        navigateToTask(run, { workspace: { version: 1, mode: 'run' }, timelineAttemptId: attempt });
+      else toast({ title: 'Run unavailable' });
+      return;
+    }
     const review = url.searchParams.get('reviewTask');
     if (review && !pendingTaskId && tasks) {
       const raw = url.searchParams.get('revision');

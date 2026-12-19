@@ -63,7 +63,53 @@ import { getRunAccessChangeService } from '../services/run-access-change-service
 import { ProgressWatchdogOverrideInputSchema } from '../schemas/progress-watchdog-schemas.js';
 import { ProgressWatchdogControlService } from '../services/progress-watchdog-control-service.js';
 
+import { RexCli, RexViewer } from '../services/rex-viewer.js';
+import { isDirectLocalOwnerRequest } from '../utils/direct-loopback.js';
+import { ForbiddenError } from '../middleware/error-handler.js';
 const router: RouterType = Router();
+const rex = new RexCli();
+let viewer: RexViewer | undefined;
+function rexOrigin(req: AuthenticatedRequest) {
+  if (
+    !isDirectLocalOwnerRequest(req) ||
+    req.auth?.role !== 'admin' ||
+    req.auth.workspaceRole ||
+    req.auth.apiTokenId ||
+    req.auth.deviceSessionId
+  )
+    throw new ForbiddenError('Open Rex from the local installation.');
+  return new URL(
+    req.headers.origin || req.headers.referer || req.protocol + '://' + req.headers.host
+  ).origin;
+}
+router.get(
+  '/:taskId/rex',
+  requireLocalAgentCapability,
+  authorizePermission('admin:manage'),
+  asyncHandler(async (req: AuthenticatedRequest, res) => {
+    rexOrigin(req);
+    res.json((await rex.discover()).sessions);
+  })
+);
+router.post(
+  '/:taskId/rex',
+  requireLocalAgentCapability,
+  authorizePermission('admin:manage'),
+  asyncHandler(async (req: AuthenticatedRequest, res) => {
+    const origin = rexOrigin(req);
+    const body = z
+      .object({ sessionId: z.string().max(64), attemptId: z.string().min(1).max(120) })
+      .strict()
+      .parse(req.body);
+    viewer ??= new RexViewer(rex);
+    const { windowId, blockId } = await viewer.open({
+      ...body,
+      origin,
+      taskId: req.params.taskId as string,
+    });
+    res.json({ windowId, blockId });
+  })
+);
 const workspaceExecutionTrust = getWorkspaceExecutionTrustService();
 let progressWatchdogControl: ProgressWatchdogControlService | undefined;
 let runOutputArtifactService: RunOutputArtifactService | undefined;
