@@ -1,6 +1,6 @@
 # Self-Hosting Veritas Kanban
 
-This guide walks you through every self-hosting scenario — from running locally for personal use to a production deployment behind a reverse proxy or on Tailscale.
+This is a historical deployment reference. For 7.0 use [personal setup](../GETTING-STARTED.md#manual-setup) or [team HTTPS setup](../TEAM-BROWSER.md). Keep older proxy and authentication examples separate from a team deployment.
 
 > **Credit:** This guide was originally contributed by [@xechehot](https://github.com/xechehot) in [PR #126](https://github.com/BradGroux/veritas-kanban/pull/126). It has been expanded here to cover additional deployment patterns.
 

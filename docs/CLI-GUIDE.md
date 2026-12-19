@@ -876,7 +876,7 @@ environment posture and bounded override metadata; see
 
 ### GitHub Sync
 
-Manage GitHub Issues bidirectional sync.
+Check [GitHub sync direction and defaults](WORKSPACE-GUIDE.md#understand-where-updates-go) before using the host’s GitHub account. Manual sync reads issues even in outbound mode.
 
 | Command              | Description                                       |
 | -------------------- | ------------------------------------------------- |

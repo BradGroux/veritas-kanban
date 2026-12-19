@@ -32,7 +32,7 @@ We will work with you to understand the issue and coordinate disclosure.
 Runtime authentication state must never be committed. In particular, any
 `.veritas-kanban/security.json` file may contain password and recovery-key
 hashes for an enabled installation. The repository ignores these files and
-enforces the rule locally and in CI:
+checks the rule locally with the following command.
 
 ```bash
 pnpm check:security-artifacts
@@ -60,7 +60,7 @@ Every external GitHub Action and reusable workflow reference must use a full
 under `./.github/actions/` are reviewed with the repository and do not need a
 remote revision. Docker actions must use a complete SHA-256 image digest.
 
-The same policy is enforced locally and in CI:
+Run the local policy check before submitting a workflow change.
 
 ```bash
 pnpm check:actions-pinned
@@ -71,12 +71,9 @@ advance both the immutable commit and its release comment.
 
 ## Continuous Security Gates
 
-The `Security Gates` workflow runs CodeQL and gitleaks for pull requests, main
-branch updates, and a weekly schedule. CodeQL uses the extended JavaScript and
-TypeScript security query suite. Repository merge protection blocks CodeQL
-errors and high-or-critical security alerts. Gitleaks scans the current tree,
-accepts only the exact reviewed fingerprints in `.gitleaksignore`, and proves
-that a newly introduced synthetic secret is still rejected.
+Hosted GitHub Actions are disabled. The `Security Gates` workflow defines CodeQL and gitleaks jobs for pull requests, main branch updates and weekly runs. Those definitions alone provide no scan results. Check repository rules and actual results before merging. Record any missing evidence privately.
+
+Run `pnpm check:security-gates` to check workflow policy and `pnpm check:gitleaks` to scan the reviewed tree and verify detection of a synthetic secret. Neither command runs hosted CodeQL.
 
 Brad Groux owns Dependabot and GitHub security alert triage. New dependency,
 code-scanning, or secret-scanning alerts must be reviewed privately within two

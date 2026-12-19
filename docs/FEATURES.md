@@ -1,6 +1,6 @@
 # Features
 
-Complete feature reference for Veritas Kanban, including the v6 release surfaces. Every feature, every API endpoint, every configuration option.
+This reference includes historical v6 surfaces. For the 7.0 source tree, see the [workspace guide](WORKSPACE-GUIDE.md).
 
 For a quick overview, see the [README](../README.md#what-makes-vk-different).
 For the maintained screenshots, GIFs and their exact build identity, see the
@@ -1572,14 +1572,8 @@ Event-driven automation for task status changes. Shipped in v2.0.
 
 ## GitHub Issues Sync
 
-Bidirectional sync between GitHub Issues and your Kanban board.
+Check [sync direction and defaults](WORKSPACE-GUIDE.md#understand-where-updates-go) before connecting a repository. Manual sync reads labeled issues, even in outbound mode. Linked task status changes and new task comments can be sent to GitHub when writeback is enabled. Manual sync does not import comments. No startup poller is configured. Offline file import creates no live mapping.
 
-- **Inbound sync** — Issues with the `kanban` label are automatically imported as tasks
-- **Outbound sync** — Status changes push back to GitHub: done → close issue, reopen on todo/in-progress/blocked
-- **Comment sync** — Comments are synced between GitHub Issues and task comments
-- **Label mapping** — GitHub labels map to task fields: `priority:high` → priority, `type:story` → type
-- **Circuit breaker** — Automatic failure detection and backoff for GitHub API calls (18 unit tests covering open/half-open/closed transitions, timeout behaviour, and error thresholds — added in v3.3.2)
-- **Polling** — Configurable polling interval for checking new/updated issues
 - **Configuration** — Stored in `.veritas-kanban/integrations.json`; sync state in `.veritas-kanban/github-sync.json`
 - **`TaskGitHub` interface** — Shared type with `{issueNumber, repo, syncedAt?}` fields on synced tasks
 - **API endpoints:**
