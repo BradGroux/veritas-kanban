@@ -1,5 +1,7 @@
 # VERITAS 7.x design review
 
+From [Digital Meld](https://digitalmeld.io)
+
 **V**erifiable **E**xecution, **R**easoning, **I**ntelligence, **T**ask **A**utomation & **S**trategy
 
 _Veritas in actis._ Truth in action.
@@ -10,7 +12,7 @@ Start with **New task** and type a title. For repeat work, try **Playbooks**. Sw
 
 [Workspace proposal](WORKSPACE.md) · [Roadmap](https://github.com/BradGroux/veritas-kanban/issues/1952)
 
-Select the VERITAS wordmark to open About, or choose Getting started under More.
+Select the VERITAS wordmark to open About, or choose Getting started under More. About links to Digital Meld, X, GitHub, YouTube, LinkedIn and Buy me a coffee. These external links open only when selected.
 
 [What can we simplify?](SIMPLIFY.md) · [Team workspaces](TEAM-WORKSPACES.md) · [Downloadable prototype](Veritas-7.html) · [Board and task views](#board-and-task-views) · [Workspace tour](#workspace-tour) · [Settings map](#settings-map)
 
