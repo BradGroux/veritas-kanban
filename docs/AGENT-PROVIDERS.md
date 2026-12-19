@@ -18,6 +18,14 @@ Fresh v6 installs use OpenAI Codex as the default agent:
 
 Existing configs keep the user's chosen default agent. Missing built-in profiles are added during config normalization without overwriting customized commands, arguments, or enabled states.
 
+## Pi RPC readiness
+
+In the 7.0 preview, choose **Settings → Agents → Check Pi** on the local installation. This optional offline check uses a private home directory. A missing model here says nothing about accounts in your normal Pi installation. The probe looks in Homebrew and system binary directories, checks the version and correlates idle replies. It never sends a prompt. The compatibility fixtures cover Pi 1.8.0 and 1.10.0.
+
+Pi remains disabled for tasks. Internal qualification currently covers the Apple Silicon Homebrew installation of Pi 1.10.0 with the Codex sandbox and macOS Seatbelt. It requires a managed personal worktree, a read-only workspace, a fresh temporary directory, disabled networking, no credentials, and no tools, extensions, MCP, or project configuration. The report approval test uses a controlled broker. Live approvals, model access and shared execution are unavailable.
+
+These checks apply only to Pi. Codex CLI, Codex app-server, Claude Code, ACP and Hermes can use the local filesystem wrapper when configured and verified. The Codex SDK controls its own process. Remote OpenClaw runs require controls on the remote host. An advisory preset gives no guarantee of confinement.
+
 ## Claude Code v2.1.218
 
 The first-class `claude-code` adapter contract is pinned to Claude Code
