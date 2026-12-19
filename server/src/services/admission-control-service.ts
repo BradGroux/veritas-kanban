@@ -854,7 +854,8 @@ export class AdmissionControlService {
           currentTreeControl.idempotencyKey
         );
         if (reservationId) {
-          await this.release(
+          await this.releaseReservation(
+            true,
             reservationId,
             currentTreeControl.state === 'cancelled' ? 'cancelled' : 'reconciled',
             `tree-control:${currentTreeControl.idempotencyKey}:${reservationId}`
@@ -862,7 +863,8 @@ export class AdmissionControlService {
         }
       }
       if (claimed.record?.state === 'active') {
-        await this.release(
+        await this.releaseReservation(
+          true,
           claimed.record.id,
           currentTreeControl.state === 'cancelled' ? 'cancelled' : 'reconciled',
           `tree-control:${currentTreeControl.idempotencyKey}:${claimed.record.id}`
@@ -901,7 +903,8 @@ export class AdmissionControlService {
         );
       }
       if (claimed.record?.state === 'active') {
-        await this.release(
+        await this.releaseReservation(
+          true,
           claimed.record.id,
           'reconciled',
           `fan-out-breaker:${control.idempotencyKey}:${claimed.record.id}`
@@ -1433,7 +1436,12 @@ export class AdmissionControlService {
       if (current.state === 'dispatched' && current.dispatchedAttemptId === attemptId) {
         return current;
       }
-      if (current.state !== 'leased' || current.attemptId !== attemptId) {
+      if (
+        current.state !== 'leased' ||
+        current.attemptId !== attemptId ||
+        current.lease?.ownerId !== this.ownerId ||
+        Date.parse(current.lease.expiresAt) <= now.getTime()
+      ) {
         throw new ConflictError('Queue dispatch no longer matches its leased launch.', {
           queueId: id,
           queueState: current.state,
@@ -1558,7 +1566,8 @@ export class AdmissionControlService {
     if (reservationId) {
       const reservation = await this.repository.get(reservationId);
       if (reservation?.state === 'active') {
-        await this.release(
+        await this.releaseReservation(
+          true,
           reservationId,
           'cancelled',
           `queue-cancel:${idempotencyKey}:${reservationId}`
@@ -1669,7 +1678,8 @@ export class AdmissionControlService {
         });
         continue;
       }
-      await this.release(
+      await this.releaseReservation(
+        true,
         reservation.id,
         'cancelled',
         `tree-cancel:${idempotencyKey}:${reservation.id}`
@@ -1726,10 +1736,20 @@ export class AdmissionControlService {
   }
 
   async bindQueuedAttempt(
-    _queueId: string,
+    queueId: string,
     reservationId: string,
     attemptId: string
   ): Promise<AdmissionReservation> {
+    const entry = await this.getQueueEntry(queueId);
+    if (
+      entry.state !== 'leased' ||
+      entry.reservationId !== reservationId ||
+      entry.attemptId !== attemptId ||
+      entry.lease?.ownerId !== this.ownerId ||
+      Date.parse(entry.lease.expiresAt) <= this.now().getTime()
+    ) {
+      throw new ConflictError('The queued launch no longer belongs to this session.');
+    }
     return this.bindAttempt(reservationId, attemptId);
   }
 
@@ -1749,9 +1769,23 @@ export class AdmissionControlService {
     reason: AdmissionReservationRelease['reason'],
     idempotencyKey: string
   ): Promise<AdmissionReservation> {
+    return this.releaseReservation(false, id, reason, idempotencyKey);
+  }
+
+  // Explicit queue/tree controls can cancel work across workers. Ordinary
+  // completion must still belong to the session holding the reservation.
+  private async releaseReservation(
+    operatorControl: boolean,
+    id: string,
+    reason: AdmissionReservationRelease['reason'],
+    idempotencyKey: string
+  ): Promise<AdmissionReservation> {
     this.stopHeartbeat(id);
     const released = await this.mutate(id, (current, now) => {
       if (current.state === 'released') return current;
+      if (!operatorControl && current.lease.ownerId !== this.ownerId) {
+        throw new ConflictError('This session no longer holds the admission reservation.');
+      }
       return {
         ...current,
         state: 'released',
@@ -1774,7 +1808,8 @@ export class AdmissionControlService {
     idempotencyKey: string
   ): Promise<AdmissionReservation> {
     const record = await this.mutate(id, (current, now) => {
-      if (current.state !== 'active' || current.attemptId) return current;
+      if (current.state !== 'active' || current.attemptId || current.lease.ownerId !== this.ownerId)
+        return current;
       return {
         ...current,
         state: 'released',
@@ -1842,7 +1877,24 @@ export class AdmissionControlService {
         reservationState: claimed.record.state,
       });
     }
-    const recovered = await this.renew(claimed.record.id);
+    // Verified restart recovery is the only path allowed to take over a
+    // live reservation. Never adopt a different claim after a concurrent write.
+    const verified = claimed.record;
+    const recovered = await this.mutate(verified.id, (current, time) => {
+      if (
+        current.state !== 'active' ||
+        current.attemptId !== input.attemptId ||
+        current.revision !== verified.revision ||
+        (verified.lease.ownerId !== this.ownerId && verified.revision !== existing.revision)
+      ) {
+        throw new ConflictError('The verified admission changed during recovery.');
+      }
+      return {
+        ...current,
+        lease: this.newLease(time, settings.leaseMs),
+        updatedAt: time.toISOString(),
+      };
+    });
     this.startHeartbeat(recovered, settings.heartbeatMs);
     return recovered;
   }
@@ -2055,6 +2107,12 @@ export class AdmissionControlService {
   }
 
   private refreshLease(current: AdmissionReservation, now: Date): AdmissionReservation['lease'] {
+    if (
+      current.lease.ownerId !== this.ownerId ||
+      Date.parse(current.lease.expiresAt) <= now.getTime()
+    ) {
+      throw new ConflictError('The admission lease is no longer held by this session.');
+    }
     return {
       ...current.lease,
       ownerId: this.ownerId,
@@ -2161,7 +2219,8 @@ export class AdmissionControlService {
       if (
         current.state !== 'leased' ||
         current.reservationId !== reservationId ||
-        current.lease?.ownerId !== this.ownerId
+        current.lease?.ownerId !== this.ownerId ||
+        Date.parse(current.lease.expiresAt) <= now.getTime()
       ) {
         throw new ConflictError('Admission queue lease ownership changed.', {
           queueId,

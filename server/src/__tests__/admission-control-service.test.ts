@@ -502,6 +502,32 @@ describe('AdmissionControlService', () => {
 });
 
 describe.each(['file', 'sqlite'] as const)('%s admission reservation parity', (backend) => {
+  it('fences a second session using the same attempt id, including after verified recovery', async () => {
+    const repository = await repositoryFor(backend);
+    const settings = configuredSettings();
+    const original = createService(repository, settings, { ownerId: 'first' });
+    const second = createService(repository, settings, { ownerId: 'second' });
+    const decision = await original.admit(request('task-same-agent'));
+    const id = decision.reservation?.id as string;
+    await second.releaseIfUnbound(id, 'start-failed', 'lost-bind');
+    await original.bindAttempt(id, 'same-attempt');
+    await expect(second.bindAttempt(id, 'same-attempt')).rejects.toMatchObject({ statusCode: 409 });
+    await expect(second.renew(id)).rejects.toMatchObject({ statusCode: 409 });
+    await original.dispose();
+    const recovered = await second.recoverVerifiedRun({
+      taskId: 'task-same-agent',
+      workspaceId: 'workspace-a',
+      attemptId: 'same-attempt',
+    });
+    expect(recovered?.lease.ownerId).toBe('second');
+    await expect(original.renew(id)).rejects.toMatchObject({ statusCode: 409 });
+    await expect(original.release(id, 'completed', 'stale-finish')).rejects.toMatchObject({
+      statusCode: 409,
+    });
+    expect((await repository.get(id))?.lease.ownerId).toBe('second');
+    expect((await second.release(id, 'completed', 'verified-finish')).state).toBe('released');
+  });
+
   it('cancels a leased queue entry and releases its reservation idempotently', async () => {
     const repository = await repositoryFor(backend);
     const service = createService(
@@ -1129,11 +1155,20 @@ describe.each(['file', 'sqlite'] as const)('%s admission reservation parity', (b
         },
       ],
     });
-    await left.markQueueDispatched(
+    const [winner, loser] = competing[0] ? [left, right] : [right, left];
+    const won = winners[0];
+    if (!won) throw new Error('Expected a queue claim');
+    await expect(
+      loser.bindQueuedAttempt(won.entry.id, won.reservation.id, won.entry.attemptId)
+    ).rejects.toMatchObject({ statusCode: 409 });
+    await expect(
+      loser.markQueueDispatched(won.entry.id, won.entry.attemptId)
+    ).rejects.toMatchObject({ statusCode: 409 });
+    await winner.markQueueDispatched(
       winners[0]?.entry.id as string,
       winners[0]?.entry.attemptId as string
     );
-    await left.release(
+    await winner.release(
       winners[0]?.reservation.id as string,
       'completed',
       `release-fifo-first-${backend}`
@@ -1643,13 +1678,14 @@ describe.each(['file', 'sqlite'] as const)('%s admission reservation parity', (b
       'retryable-overload',
     ]);
     const admitted = decisions.find((decision) => decision.outcome === 'admitted');
-    const reservation = await left.bindAttempt(
+    const winner = decisions[0] === admitted ? left : right;
+    const reservation = await winner.bindAttempt(
       admitted?.reservation?.id as string,
       'attempt-winner'
     );
-    const released = await left.release(reservation.id, 'completed', 'terminal:attempt-winner');
+    const released = await winner.release(reservation.id, 'completed', 'terminal:attempt-winner');
     await expect(
-      left.release(reservation.id, 'completed', 'terminal:attempt-winner')
+      winner.release(reservation.id, 'completed', 'terminal:attempt-winner')
     ).resolves.toEqual(released);
     expect(released).toMatchObject({
       state: 'released',
