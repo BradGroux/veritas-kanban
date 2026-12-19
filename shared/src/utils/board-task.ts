@@ -97,7 +97,9 @@ export function toBoardTask(task: Task): BoardTask {
       ...(task.assignment?.reviewerId && task.review?.decision
         ? { reviewDecision: task.review.decision }
         : {}),
-      awaitingReview: (task.reviewComments?.length ?? 0) > 0 && !task.review?.decision,
+      awaitingReview:
+        (!!task.assignment?.reviewerId || (task.reviewComments?.length ?? 0) > 0) &&
+        !task.review?.decision,
       attempt: task.attempt
         ? { status: task.attempt.status, agent: task.attempt.agent }
         : undefined,

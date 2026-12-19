@@ -1,3 +1,11 @@
+import {
+  decide,
+  liveReview,
+  taskMember,
+  changedForReview,
+  type DecisionInput,
+} from './human-review.js';
+import type { AuthContext } from '../middleware/auth.js';
 import { planImport, unchangedImport, type IssueImport } from './offline-import.js';
 import { recoveryDestination } from '@veritas-kanban/shared';
 import { randomUUID } from 'node:crypto';
@@ -705,19 +713,36 @@ export class TaskService {
     }
   }
 
+  private currentReview(task: Task) {
+    if (!task.review || (!task.assignment?.reviewerId && !task.review.human)) return task;
+    const review = liveReview(task, this.assignmentDirectory());
+    return review ? task : { ...task, review: undefined };
+  }
+  assigneeName(task: Task) {
+    return taskMember(task, 'assignee', this.assignmentDirectory())?.user.displayName;
+  }
+  async reviewWork(id: string, input: DecisionInput, auth?: AuthContext) {
+    return this.mutateTaskChildren(
+      id,
+      (task) => decide(task, auth, input, this.assignmentDirectory()),
+      { expectedRevision: input.expectedRevision }
+    );
+  }
+
   async listTasks(): Promise<Task[]> {
     if (this.sqliteTasks) {
-      return this.sqliteTasks.findAll();
+      return (await this.sqliteTasks.findAll()).map((t) => this.currentReview(t));
     }
 
     await this.initCache();
-    return this.cacheList();
+    return this.cacheList().map((t) => this.currentReview(t));
   }
 
   listTaskPage(query: SqliteTaskPageQuery & { search?: string }): SqliteTaskPage | undefined {
     // The legacy search is JavaScript's Unicode substring match, including whitespace.
     if (query.search) return undefined;
-    return this.sqliteTasks?.findActivePage(query);
+    const page = this.sqliteTasks?.findActivePage(query);
+    return page ? { ...page, tasks: page.tasks.map((t) => this.currentReview(t)) } : undefined;
   }
 
   /**
@@ -767,7 +792,8 @@ export class TaskService {
 
   async getTask(id: string): Promise<Task | null> {
     await this.assertTaskIdentityIntegrity('task.get', id);
-    return this.getTaskWithoutIdentityCheck(id);
+    const task = await this.getTaskWithoutIdentityCheck(id);
+    return task ? this.currentReview(task) : null;
   }
 
   private async getTaskWithoutIdentityCheck(id: string): Promise<Task | null> {
@@ -1027,7 +1053,7 @@ export class TaskService {
     mutate: (
       task: Readonly<Task>
     ) => Pick<UpdateTaskInput, 'comments' | 'subtasks' | 'observations' | 'updatedBy'> &
-      Pick<Task, 'commitEvidence' | 'outcome' | 'verificationSteps'>,
+      Pick<Task, 'commitEvidence' | 'outcome' | 'verificationSteps' | 'review' | 'reviewHistory'>,
     options: { expectedRevision?: number; completeOnSubtasks?: boolean } = {}
   ): Promise<Task | null> {
     const apply = (task: Task): UpdateTaskInput => {
@@ -1037,12 +1063,15 @@ export class TaskService {
         observations,
         updatedBy,
         commitEvidence,
+        review,
+        reviewHistory,
         outcome,
         verificationSteps,
       } = mutate(task);
       return {
         ...(comments !== undefined ? { comments } : {}),
         ...(subtasks !== undefined ? { subtasks } : {}),
+        ...(review && reviewHistory ? { review, reviewHistory } : {}),
         ...(outcome !== undefined ? { outcome } : {}),
         ...(verificationSteps !== undefined ? { verificationSteps } : {}),
         ...(commitEvidence !== undefined ? { commitEvidence } : {}),
@@ -1385,18 +1414,8 @@ export class TaskService {
           restInput.review = undefined;
         }
       } else delete restInput.assignment;
-      if (restInput.review && freshTask.assignment?.reviewerId) {
-        const person = this.assignmentDirectory().resolveActiveMembership(
-          freshTask.assignment.workspaceId,
-          freshTask.assignment.reviewerId
-        );
-        if (
-          !person ||
-          person.workspace.createdAt !== freshTask.assignment.workspaceCreatedAt ||
-          !['owner', 'admin', 'member', 'reviewer'].includes(person.membership.role)
-        )
-          throw new ValidationError('Choose an active reviewer before reviewing.');
-      }
+      if (restInput.review && freshTask.assignment?.reviewerId && !mutateChildren)
+        throw new ValidationError('Use the assigned review action.');
 
       updatedTask = {
         ...freshTask,
@@ -1424,6 +1443,12 @@ export class TaskService {
         revision: normalizedTaskRevision(freshTask) + 1,
         updated: new Date().toISOString(),
       };
+
+      if (freshTask.assignment?.reviewerId && !restInput.review?.human) {
+        updatedTask.review = changedForReview(freshTask, updatedTask)
+          ? undefined
+          : liveReview(freshTask, this.assignmentDirectory());
+      }
 
       if (this.sqliteTasks) {
         this.sqliteTasks.commitRevision(

@@ -52,6 +52,21 @@ export function TaskPeople({
           ) : stale ? (
             <div className="space-y-2">
               <p>Some assignments no longer match this workspace.</p>
+              {!readOnly &&
+                local?.reviewerId &&
+                !options('reviewer').some((p) => p.value === local.reviewerId) &&
+                (!local.assigneeId ||
+                  options('assignee').some((p) => p.value === local.assigneeId)) &&
+                watchers.every((id) => people.has(id)) && (
+                  <Select
+                    label="Replace unavailable reviewer"
+                    placeholder="Choose reviewer"
+                    data={options('reviewer')}
+                    onChange={(id) => {
+                      if (id) onChange({ ...local, reviewerId: id });
+                    }}
+                  />
+                )}
               {!readOnly && (
                 <Button variant="light" onClick={() => onChange(null)}>
                   Clear assignments

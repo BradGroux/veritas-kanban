@@ -391,6 +391,7 @@ export interface Task {
 
   // Review state
   review?: ReviewState;
+  reviewHistory?: HumanReview[];
 
   // Subtasks
   subtasks?: Subtask[];
@@ -495,7 +496,18 @@ export interface ReviewComment {
 
 export type ReviewDecision = 'approved' | 'changes-requested' | 'rejected';
 
+export interface HumanReview {
+  action: 'review-work';
+  reviewerId: string;
+  membershipUpdatedAt: string;
+  decision: ReviewDecision;
+  decidedAt: string;
+  reviewedRevision: number;
+  attemptId: string | null;
+  summary?: string;
+}
 export interface ReviewState {
+  human?: HumanReview;
   decision?: ReviewDecision;
   decidedAt?: string;
   summary?: string;

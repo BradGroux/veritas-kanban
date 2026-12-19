@@ -1,3 +1,4 @@
+import { HumanReview } from '../HumanReview';
 import { OutcomeSection } from '../OutcomeSection';
 import { UiModal as Modal, OverlayFooter } from '@/components/ui/UiOverlay';
 import { UiAction } from '@/components/ui/UiVocabulary';
@@ -116,6 +117,7 @@ export function TaskDetailsTab({
         )}
       </Stack>
 
+      {task.assignment?.reviewerId && <HumanReview key={'review-' + task.id} task={task} />}
       <OutcomeSection key={task.id} task={task} readOnly={readOnly} />
 
       {/* Metadata Section */}

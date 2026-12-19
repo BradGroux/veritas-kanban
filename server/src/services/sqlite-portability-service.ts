@@ -1509,6 +1509,7 @@ export class SqlitePortabilityService {
       attempts: data.attempts,
       reviewScores: data.reviewScores,
       review: data.review,
+      reviewHistory: data.reviewHistory,
       subtasks: data.subtasks,
       autoCompleteOnSubtasks: data.autoCompleteOnSubtasks,
       outcome: data.outcome,

@@ -213,6 +213,83 @@ describe('TaskService SQLite mode', () => {
     ]);
   });
 
+  it('consumes a workspace review once and invalidates changed work, attempts and demoted reviewers', async () => {
+    const identities = new IdentityService({
+      sqliteDatabase: fixture.database,
+      audit: async () => {},
+      activity: { logActivity: vi.fn().mockResolvedValue(undefined) },
+    });
+    const { workspace, user } = identities.ensureOwnerSetup({ displayName: 'Alex' });
+    const actor = { userId: user.id, role: 'owner' as const };
+    const invite = await identities.createInvitation(
+      { workspaceId: 'local', role: 'reviewer' },
+      actor
+    );
+    const reviewer = (await identities.acceptInvitation({ token: invite.token })).user;
+    const assignment = {
+      workspaceId: 'local',
+      workspaceCreatedAt: workspace.createdAt,
+      reviewerId: reviewer.id,
+    };
+    const task = await service.createTask({ title: 'Review draft', assignment });
+    const auth = {
+      userId: reviewer.id,
+      role: 'read-only' as const,
+      actorType: 'user' as const,
+      workspaceId: 'local',
+      authMethod: 'session' as const,
+      isLocalhost: false,
+    };
+    const decision = {
+      action: 'review-work' as const,
+      decision: 'approved' as const,
+      expectedRevision: 1,
+      attemptId: null,
+    };
+    await expect(service.reviewWork(task.id, decision, { ...auth, role: 'agent' })).rejects.toThrow(
+      /assigned/
+    );
+    await expect(
+      service.reviewWork(task.id, decision, { ...auth, userId: user.id })
+    ).rejects.toThrow(/assigned/);
+    const both = await Promise.allSettled([
+      service.reviewWork(task.id, decision, auth),
+      service.reviewWork(task.id, decision, auth),
+    ]);
+    expect(both.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    expect((await service.getTask(task.id))?.reviewHistory).toHaveLength(1);
+    await expect(
+      service.reviewWork(task.id, { ...decision, expectedRevision: 2 }, auth)
+    ).rejects.toThrow(/already/);
+    const next = await service.updateTask(task.id, { description: 'Revised' });
+    expect(next?.review).toBeUndefined();
+    await expect(service.reviewWork(task.id, decision, auth)).rejects.toThrow(/changed/);
+    const attempt = { id: 'run', agent: 'openclaw' as const, status: 'running' as const };
+    await service.updateTask(task.id, { attempt });
+    await expect(
+      service.reviewWork(task.id, { ...decision, expectedRevision: 4 }, auth)
+    ).rejects.toThrow(/changed/);
+    const bound = { ...decision, expectedRevision: 4, attemptId: 'run' };
+    const result = await service.reviewWork(task.id, bound, auth);
+    expect(result?.review?.human).toMatchObject({
+      reviewerId: reviewer.id,
+      attemptId: 'run',
+      reviewedRevision: 4,
+    });
+    expect(result?.status).toEqual(task.status);
+    await identities.updateMemberRole('local', reviewer.id, 'read-only', actor);
+    expect((await service.getTask(task.id))?.review).toBeUndefined();
+    expect((await service.listTasks())[0]?.review).toBeUndefined();
+    await expect(
+      service.reviewWork(task.id, { ...bound, expectedRevision: 5 }, auth)
+    ).rejects.toThrow(/assigned/);
+    const replaced = await service.updateTask(task.id, {
+      expectedRevision: 5,
+      assignment: { ...assignment, reviewerId: user.id },
+    });
+    expect(replaced?.reviewHistory).toHaveLength(2);
+    expect(replaced?.review).toBeUndefined();
+  });
   it('keeps human assignment independent from a running attempt and rechecks roles', async () => {
     const identities = new IdentityService({
       sqliteDatabase: fixture.database,

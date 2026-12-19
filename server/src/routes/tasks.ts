@@ -1,3 +1,4 @@
+import { humanDecision } from '../services/human-review.js';
 import { workLinks } from '../services/work-links.js';
 import { isDirectLocalOwnerRequest } from '../utils/direct-loopback.js';
 import { assignmentSchema } from '../services/task-assignment.js';
@@ -575,7 +576,12 @@ router.get(
         return picked;
       });
     } else if (viewParam === 'board') {
-      result = tasks.map(toBoardTask);
+      result = tasks.map((task) => {
+        const row = toBoardTask(task);
+        if (task.assignment?.assigneeId)
+          row.boardSummary.assigneeName = taskService.assigneeName(task);
+        return row;
+      });
     } else if (viewParam === 'summary') {
       // Summary mode: lightweight board-view payload
       result = tasks.map((task): TaskSummary => ({
@@ -1216,26 +1222,8 @@ router.patch(
     const actor = actorFromRequest(authReq);
     input = { ...input, updatedBy: actor };
 
-    if (input.review && (oldTask.assignment?.reviewerId || input.assignment?.reviewerId)) {
-      const reviewer = oldTask.assignment?.reviewerId;
-      const auth = authReq.auth;
-      if (
-        !reviewer ||
-        auth?.userId !== reviewer ||
-        auth.workspaceId !== oldTask.assignment?.workspaceId ||
-        auth.role === 'agent' ||
-        auth.workspaceRole === 'agent' ||
-        !(
-          auth.actorType === 'user' ||
-          (auth.isLocalhost && ['disabled', 'localhost-bypass'].includes(auth.authMethod ?? ''))
-        ) ||
-        (input.assignment !== undefined && input.assignment?.reviewerId !== reviewer)
-      ) {
-        throw new ForbiddenError('Only the assigned human reviewer can record this decision.');
-      }
-      if (expectedRevision === undefined)
-        throw new ValidationError('Refresh the task before reviewing.');
-    }
+    if (input.review && (oldTask.assignment?.reviewerId || input.assignment?.reviewerId))
+      throw new ForbiddenError('Use the assigned human review action.');
 
     // Check delegation if moving to 'done'
     if (input.status === 'done' && oldTask.status !== 'done') {
@@ -1796,6 +1784,18 @@ const linkEdit = z
     targetId: taskIdSchema,
   })
   .strict();
+
+// A reviewer can decide this request without acquiring general task write access.
+router.post(
+  '/:id/human-review',
+  asyncHandler(async (req: AuthenticatedRequest, res) => {
+    const input = humanDecision.parse(req.body);
+    const task = await taskService.reviewWork(String(req.params.id), input, req.auth);
+    if (!task) throw new NotFoundError('Task not found');
+    broadcastTaskChange('updated', task.id);
+    res.json(task);
+  })
+);
 
 router.get(
   '/:id/links',

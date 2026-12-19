@@ -129,6 +129,7 @@ const ROUTE_PERMISSIONS: RoutePermissionConfig[] = [
     read: 'task:read',
     write: 'task:write',
     overrides: [
+      { methods: ['POST'], path: /^\/[^/]+\/human-review\/?$/, permissions: 'comment:write' },
       {
         methods: ['POST', 'PUT', 'PATCH', 'DELETE'],
         path: /^\/[^/]+\/comments(?:\/.*)?$/,
