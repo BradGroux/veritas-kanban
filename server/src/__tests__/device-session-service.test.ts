@@ -320,6 +320,29 @@ describe('DeviceSessionService', () => {
     }
   );
 
+  it('honors narrower grants on an installation identity without blocking held capabilities', async () => {
+    const { fixture, service, ownerActor } = createService();
+    try {
+      const actor: IdentityActor = { ...ownerActor, permissions: ['task:read'] };
+      const request = {
+        workspaceId: 'local',
+        deviceName: 'Reader',
+        clientMode: 'mobile-pwa',
+        scopes: ['task:read' as const],
+      };
+      await expect(
+        service.createPairingCode({ ...request, capabilities: ['task:write'] }, actor)
+      ).rejects.toBeInstanceOf(ForbiddenError);
+      const allowed = await service.createPairingCode(
+        { ...request, capabilities: ['task:read'] },
+        actor
+      );
+      expect(allowed.payload.capabilities).toEqual(['task:read']);
+    } finally {
+      fixture.cleanup();
+    }
+  });
+
   it('rejects revoked device secrets and clamps permissions after workspace role downgrade', async () => {
     const { fixture, service, ownerActor } = createService();
 

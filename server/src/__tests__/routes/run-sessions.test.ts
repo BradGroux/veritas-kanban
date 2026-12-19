@@ -22,7 +22,8 @@ vi.mock('../../services/run-session-share-service.js', () => ({
 
 import { runSessionRoutes } from '../../routes/run-sessions.js';
 
-function createApp(workspaceRole?: 'admin' | 'agent'): express.Express {
+function createApp(principal?: 'admin' | 'agent' | 'task-writer'): express.Express {
+  const workspaceRole = principal === 'task-writer' ? undefined : principal;
   const app = express();
   app.use(express.json());
   app.use((req, _res, next) => {
@@ -33,8 +34,9 @@ function createApp(workspaceRole?: 'admin' | 'agent'): express.Express {
       workspaceRole,
       workspaceId: 'workspace-a',
       authMethod: 'session',
-      isLocalhost: true,
-      installationOwner: !workspaceRole,
+      isLocalhost: !principal,
+      installationOwner: !principal,
+      permissions: principal === 'task-writer' ? ['task:write'] : undefined,
       clientMode: req.header('x-client-mode') || undefined,
     };
     next();
@@ -66,8 +68,8 @@ describe('Run Session Routes', () => {
     );
   });
 
-  it.each(['agent', 'admin'] as const)(
-    'blocks edit delegation and approvals for workspace %s',
+  it.each(['agent', 'admin', 'task-writer'] as const)(
+    'blocks edit delegation and approvals for remote %s',
     async (role) => {
       const limited = createApp(role);
       await request(limited)
@@ -79,6 +81,8 @@ describe('Run Session Routes', () => {
         .send({ permission: 'edit' })
         .expect(403);
       await request(limited).post('/api/run-sessions/run_share_1/approvals').send({}).expect(403);
+      expect(mockRunSessionShareService.create).not.toHaveBeenCalled();
+      expect(mockRunSessionShareService.update).not.toHaveBeenCalled();
       expect(mockRunSessionShareService.respondToApproval).not.toHaveBeenCalled();
     }
   );
