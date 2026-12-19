@@ -159,6 +159,19 @@ describe('TaskCard', () => {
     cleanup();
   });
 
+  it('separates execution ownership from people and suppresses a stale running label', () => {
+    const task = toBoardTask(
+      createMockTask({ attempt: { id: 'attempt-a', agent: 'codex', status: 'running' } })
+    );
+    task.boardSummary.assigneeName = 'Alex';
+    task.boardSummary.execution = { taskId: task.id, state: 'expired', session: 'aabbccddee' };
+    renderCard(task);
+    expect(screen.getByText('Alex')).toBeDefined();
+    expect(screen.getByText('Run · Expired')).toBeDefined();
+    expect(screen.getByText('aabbccddee')).toBeDefined();
+    expect(screen.queryByText('Codex running')).toBeNull();
+  });
+
   it('focuses and reveals keyboard selection with an accessible label', () => {
     ensureMantineBrowserApis();
     const scroll = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(() => {});

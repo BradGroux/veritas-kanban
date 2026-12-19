@@ -32,6 +32,28 @@ describe('TaskService', () => {
     });
   });
 
+  it('retains an active run until stopped before archive and never revives it on restore', async () => {
+    const task = await service.createTask({ title: 'Release review' });
+    const attempt = {
+      id: 'attempt-a',
+      status: 'running' as const,
+      agent: 'codex',
+      admissionReservationId: 'reservation-a',
+    };
+    await service.updateTask(task.id, { attempt, expectedRevision: 1 });
+    await expect(service.archiveTask(task.id)).rejects.toThrow(/stop the active run/);
+    expect((await service.getTask(task.id))?.attempt?.id).toBe(attempt.id);
+    await service.updateTask(task.id, {
+      attempt: { ...attempt, status: 'complete' },
+      expectedRevision: 2,
+    });
+    await expect(service.updateTask(task.id, { attempt, expectedRevision: 2 })).rejects.toThrow(
+      /has changed/
+    );
+    await service.archiveTask(task.id);
+    expect((await service.restoreTask(task.id))?.attempt?.status).toBe('complete');
+  });
+
   it('reports file task history availability without inventing prior edits', async () => {
     const task = await service.createTask({ title: 'File task' });
     await service.updateTask(task.id, { title: 'New', expectedRevision: 1 });

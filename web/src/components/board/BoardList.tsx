@@ -1,3 +1,4 @@
+import { ExecutionLabel } from '@/components/task/ExecutionLabel';
 import { useEffect, useRef } from 'react';
 import { ArrowDown, ArrowUp } from 'lucide-react';
 import { useTaskConfig } from '@/contexts/TaskConfigContext';
@@ -109,6 +110,9 @@ export function BoardList({
               >
                 <span className="block font-semibold">{task.title}</span>
                 <span className="block text-xs text-muted-foreground">{progress}</span>
+                {task.boardSummary?.execution && (
+                  <ExecutionLabel execution={task.boardSummary.execution} />
+                )}
                 {task.dueDate && <TaskDueDate date={task.dueDate} status={task.status} />}
               </button>
               <select
