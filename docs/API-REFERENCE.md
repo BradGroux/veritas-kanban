@@ -5343,49 +5343,49 @@ Rate limit headers: `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-RateLimit-R
 
 These endpoints follow the same auth/error patterns documented above:
 
-| Mount                            | Purpose                                                                  |
-| -------------------------------- | ------------------------------------------------------------------------ |
-| `/api/projects`                  | Project CRUD                                                             |
-| `/api/sprints`                   | Sprint management                                                        |
-| `/api/backlog`                   | Backlog operations                                                       |
-| `/api/agents`                    | Agent CRUD, routing                                                      |
-| `/api/agents/register`           | Agent self-registration                                                  |
-| `/api/agents/permissions`        | Agent permission management                                              |
-| `/api/templates`                 | Task templates                                                           |
-| `/api/task-types`                | Custom task type definitions                                             |
-| `/api/activity`                  | Activity feed                                                            |
-| `/api/notifications`             | User notifications                                                       |
-| `/api/broadcasts`                | Broadcast messages                                                       |
-| `/api/changes`                   | Efficient agent polling (change feed)                                    |
-| `/api/diff`                      | Task diff comparisons                                                    |
-| `/api/automation`                | Automation rules                                                         |
-| `/api/summary`                   | Board summaries                                                          |
-| `/api/github`                    | GitHub integration                                                       |
-| `/api/integrations/trackers`     | External tracker schema introspection and mapping profiles               |
-| `/api/conflicts`                 | Merge conflict detection                                                 |
-| `/api/watcher-policies`          | Agent continuation guardrail decisions                                   |
-| `/api/metrics`                   | Prometheus-style metrics                                                 |
-| `/api/traces`                    | Distributed tracing                                                      |
-| `/api/cost-prediction`           | Token cost forecasting                                                   |
-| `/api/errors`                    | Error pattern learning                                                   |
-| `/api/reflections`               | Reviewed reflection-to-memory promotion                                  |
-| `/api/reports`                   | Generated reports                                                        |
-| `/api/deliverables`              | Scheduled deliverables                                                   |
-| `/api/doc-freshness`             | Documentation freshness tracking                                         |
-| `/api/docs`                      | Docs endpoint                                                            |
-| `/api/shared-resources`          | Shared resource management                                               |
-| `/api/status-history`            | Task status history                                                      |
-| `/api/digest`                    | Digest generation                                                        |
-| `/api/audit`                     | Audit log                                                                |
-| `/api/lessons`                   | Lessons learned                                                          |
-| `/api/delegation`                | Task delegation                                                          |
-| `/api/workflows`                 | Workflow engine ([details](API-WORKFLOWS.md))                            |
-| `/api/ceremonies`                | Design-review and failure-retrospective requirements                     |
-| `/api/tool-servers`              | Run-scoped MCP and tool-server definitions, catalogs, and calls          |
-| `/api/tool-policies`             | Tool access policies                                                     |
-| `/api/sandbox-policies`          | Agent sandbox policy presets                                             |
-| `/api/integrations`              | External integrations, outbound delivery audit, and human reply adapters |
-| `/api/settings/transition-hooks` | Status transition hooks                                                  |
+| Mount                            | Purpose                                                                    |
+| -------------------------------- | -------------------------------------------------------------------------- |
+| `/api/projects`                  | Project CRUD                                                               |
+| `/api/sprints`                   | Sprint management                                                          |
+| `/api/backlog`                   | Backlog operations                                                         |
+| `/api/agents`                    | Agent CRUD, routing                                                        |
+| `/api/agents/register`           | Agent self-registration                                                    |
+| `/api/agents/permissions`        | Agent permission management                                                |
+| `/api/templates`                 | Task templates                                                             |
+| `/api/task-types`                | Custom task type definitions                                               |
+| `/api/activity`                  | Activity feed                                                              |
+| `/api/notifications`             | User notifications                                                         |
+| `/api/broadcasts`                | Broadcast messages                                                         |
+| `/api/changes`                   | [Timestamp polling and ordered SQLite task revisions](features/polling.md) |
+| `/api/diff`                      | Task diff comparisons                                                      |
+| `/api/automation`                | Automation rules                                                           |
+| `/api/summary`                   | Board summaries                                                            |
+| `/api/github`                    | GitHub integration                                                         |
+| `/api/integrations/trackers`     | External tracker schema introspection and mapping profiles                 |
+| `/api/conflicts`                 | Merge conflict detection                                                   |
+| `/api/watcher-policies`          | Agent continuation guardrail decisions                                     |
+| `/api/metrics`                   | Prometheus-style metrics                                                   |
+| `/api/traces`                    | Distributed tracing                                                        |
+| `/api/cost-prediction`           | Token cost forecasting                                                     |
+| `/api/errors`                    | Error pattern learning                                                     |
+| `/api/reflections`               | Reviewed reflection-to-memory promotion                                    |
+| `/api/reports`                   | Generated reports                                                          |
+| `/api/deliverables`              | Scheduled deliverables                                                     |
+| `/api/doc-freshness`             | Documentation freshness tracking                                           |
+| `/api/docs`                      | Docs endpoint                                                              |
+| `/api/shared-resources`          | Shared resource management                                                 |
+| `/api/status-history`            | Task status history                                                        |
+| `/api/digest`                    | Digest generation                                                          |
+| `/api/audit`                     | Audit log                                                                  |
+| `/api/lessons`                   | Lessons learned                                                            |
+| `/api/delegation`                | Task delegation                                                            |
+| `/api/workflows`                 | Workflow engine ([details](API-WORKFLOWS.md))                              |
+| `/api/ceremonies`                | Design-review and failure-retrospective requirements                       |
+| `/api/tool-servers`              | Run-scoped MCP and tool-server definitions, catalogs, and calls            |
+| `/api/tool-policies`             | Tool access policies                                                       |
+| `/api/sandbox-policies`          | Agent sandbox policy presets                                               |
+| `/api/integrations`              | External integrations, outbound delivery audit, and human reply adapters   |
+| `/api/settings/transition-hooks` | Status transition hooks                                                    |
 
 | `/api/feedback` | User feedback & sentiment analytics |
 | `/api/decisions` | Decision audit trail |

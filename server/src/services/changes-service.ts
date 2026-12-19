@@ -39,11 +39,12 @@ export class ChangesService {
       },
     };
 
+    // Read current tasks once so comment and task summaries share one snapshot.
+    const allTasks = requestedTypes.some((type) => type === 'tasks' || type === 'comments')
+      ? await getTaskService().listTasks()
+      : [];
     // Fetch tasks changes if requested
     if (requestedTypes.includes('tasks')) {
-      const taskService = getTaskService();
-      const allTasks = await taskService.listTasks();
-
       // Filter tasks by timestamps
       const createdTasks = allTasks.filter(
         (task) => new Date(task.created).getTime() >= sinceDate.getTime()
@@ -67,9 +68,6 @@ export class ChangesService {
     // Fetch comments changes if requested
     // Note: Comments are stored in task.comments array, so we scan all tasks
     if (requestedTypes.includes('comments')) {
-      const taskService = getTaskService();
-      const allTasks = await taskService.listTasks();
-
       const commentChanges: CommentChange[] = [];
 
       for (const task of allTasks) {
