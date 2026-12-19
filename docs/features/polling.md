@@ -51,6 +51,12 @@ Retry a failed page with the same saved cursor. Each page rechecks access and re
 
 A cursor expires when it falls more than 10,000 revision positions behind, points past the database head or belongs to another workspace generation. This replay window does not delete task history.
 
+## Inspect a position
+
+Open Settings → General → Connection diagnostics. Paste a saved cursor into Last-seen position and select Resume feed. The preview shows up to 100 recent events in sequence order. Select a task ID to check access and open the current task. Hidden projects are excluded before paging. Reconcile the active list when project visibility changes.
+
+Pause feed clears the rows and retains the current position while diagnostics stays open. Disconnected means the connection failed. Resume retries the saved position. The preview uses read requests and leaves your actual connector checkpoint untouched.
+
 ## Timestamp polling and ETags
 
 Existing clients can keep using `GET /api/changes?since=2026-05-31T15:00:00Z&types=tasks,comments`. Supply an ISO timestamp and optionally a comma-separated subset of `tasks`, `comments`, `activity` and `broadcasts`. Omitting types requests all four. The legacy `full` flag is accepted. Treat this response as potentially containing full task and comment content.

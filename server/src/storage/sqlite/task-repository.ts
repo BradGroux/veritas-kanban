@@ -215,9 +215,9 @@ export class SqliteTaskRepository implements TaskRepository {
     return this.findByState(id, 'archived');
   }
 
-  changePage(cursor: string, limit: number) {
+  changePage(cursor: string, limit: number, hidden: string[]) {
     return this.transaction(
-      () => taskFeed(this.database.getConnection(), cursor, limit),
+      () => taskFeed(this.database.getConnection(), cursor, limit, hidden),
       'DEFERRED'
     );
   }
