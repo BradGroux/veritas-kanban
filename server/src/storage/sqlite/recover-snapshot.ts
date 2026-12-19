@@ -57,7 +57,7 @@ export function recoverSnapshot(
   let enrollmentBlockers: string[];
   try {
     const version = Number(db.prepare('PRAGMA user_version').get()?.user_version);
-    if (version !== 36 && version !== 37 && version !== 38 && version !== 39)
+    if (version !== 36 && version !== 37 && version !== 38 && version !== 39 && version !== 40)
       throw new Error('Unsupported recovery schema');
     assertSqliteSchema(
       db,
@@ -118,12 +118,21 @@ export function recoverSnapshot(
         resource: 'local',
       });
     db.exec('COMMIT');
-    if (db.prepare('PRAGMA journal_mode=WAL').get()?.journal_mode !== 'wal')
+    // A VACUUM INTO snapshot may start in DELETE mode. Release all
+    // reconciliation statements before checkpointing the converted copy.
+    if (db.prepare('PRAGMA journal_mode=WAL').all()[0]?.journal_mode !== 'wal')
       throw new Error('Recovery requires WAL');
-    if (db.prepare('PRAGMA wal_checkpoint(TRUNCATE)').get()?.busy !== 0)
-      throw new Error('Recovery database is busy');
   } finally {
     db.close();
+  }
+  const checkpoint = new DatabaseSync(raw);
+  try {
+    if (checkpoint.prepare('PRAGMA journal_mode').all()[0]?.journal_mode !== 'wal')
+      throw new Error('Recovery requires WAL');
+    if (checkpoint.prepare('PRAGMA wal_checkpoint(TRUNCATE)').all()[0]?.busy !== 0)
+      throw new Error('Recovery database is busy');
+  } finally {
+    checkpoint.close();
   }
   if (prepare) {
     mkdirSync(runtime, { mode: 0o700 });

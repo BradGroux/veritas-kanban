@@ -1703,6 +1703,45 @@ export const SQLITE_BASE_MIGRATIONS: readonly SqliteMigration[] = [
  BEGIN DELETE FROM personal_inbox WHERE workspace_id=OLD.workspace_id AND user_id=OLD.user_id; END;
  `,
   },
+  {
+    version: 40,
+    name: '0040_browser_credentials',
+    up: `
+      CREATE TABLE user_password_credentials (
+        user_id TEXT PRIMARY KEY NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        login_normalized TEXT NOT NULL UNIQUE,
+        password_hash TEXT NOT NULL,
+        credential_version INTEGER NOT NULL CHECK(credential_version>0),
+        password_changed_at INTEGER NOT NULL
+      ) STRICT;
+      CREATE TABLE browser_sessions (
+        id TEXT PRIMARY KEY NOT NULL,
+        token_hash TEXT NOT NULL UNIQUE CHECK(length(token_hash)=64),
+        user_id TEXT NOT NULL REFERENCES user_password_credentials(user_id) ON DELETE CASCADE,
+        workspace_id TEXT NOT NULL,
+        credential_version INTEGER NOT NULL CHECK(credential_version>0),
+        authenticated_at INTEGER NOT NULL,
+        created_at INTEGER NOT NULL,
+        last_activity_at INTEGER NOT NULL,
+        idle_expires_at INTEGER NOT NULL,
+        absolute_expires_at INTEGER NOT NULL,
+        revoked_at INTEGER,
+        revocation_reason TEXT,
+        FOREIGN KEY(workspace_id,user_id) REFERENCES workspace_memberships(workspace_id,user_id) ON DELETE CASCADE,
+        CHECK(authenticated_at<=created_at AND created_at<=last_activity_at AND
+          last_activity_at<idle_expires_at AND idle_expires_at<=absolute_expires_at)
+      ) STRICT;
+      CREATE INDEX idx_browser_subject ON browser_sessions(user_id,workspace_id);
+      CREATE INDEX idx_browser_expiry ON browser_sessions(idle_expires_at);
+      CREATE TRIGGER browser_membership_disabled AFTER UPDATE OF status,disabled_at,role ON workspace_memberships
+      WHEN NEW.status<>'active' OR NEW.disabled_at IS NOT NULL OR NEW.role='agent'
+      BEGIN DELETE FROM browser_sessions WHERE workspace_id=OLD.workspace_id AND user_id=OLD.user_id; END;
+      CREATE TRIGGER browser_user_disabled AFTER UPDATE OF disabled_at ON users WHEN NEW.disabled_at IS NOT NULL
+      BEGIN DELETE FROM browser_sessions WHERE user_id=OLD.id; END;
+      CREATE TRIGGER browser_workspace_archived AFTER UPDATE OF archived_at ON workspaces WHEN NEW.archived_at IS NOT NULL
+      BEGIN DELETE FROM browser_sessions WHERE workspace_id=OLD.id; END;
+    `,
+  },
 ];
 
 export function sortedMigrations(migrations: readonly SqliteMigration[]): SqliteMigration[] {

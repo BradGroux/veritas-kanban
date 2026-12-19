@@ -65,6 +65,13 @@ export const envSchema = z.object({
 
   /** Enable/disable the auth middleware (default: true) */
   VERITAS_AUTH_ENABLED: booleanString.default(true),
+  // Fail before startup if a deployment tries to activate unfinished browser login.
+  VERITAS_BROWSER_PASSWORD_ENABLED: z
+    .enum(['false', '0'], {
+      message:
+        'Browser password sign-in is not available yet. Leave VERITAS_BROWSER_PASSWORD_ENABLED disabled.',
+    })
+    .optional(),
 
   /** Allow localhost requests to bypass authentication */
   VERITAS_AUTH_LOCALHOST_BYPASS: booleanString.default(false),
