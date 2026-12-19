@@ -4,6 +4,7 @@ import { Bell, Columns3, Files, Home, Settings, Workflow } from 'lucide-react';
 import InboxDrawer from './InboxDrawer';
 import { FloatingChat } from '@/components/chat/FloatingChat';
 import { useIdentity } from '@/hooks/useIdentity';
+import { useProjectContext } from '@/contexts/ProjectContext';
 import { useView } from '@/contexts/ViewContext';
 
 function scrollToBoardColumns() {
@@ -30,6 +31,7 @@ export function MobileShell({ showChat = true }: { showChat?: boolean }) {
   const navigationRef = useRef<HTMLDivElement>(null);
   const [boardJumpRequested, setBoardJumpRequested] = useState(false);
   const { authContext, hasPermission } = useIdentity();
+  const project = useProjectContext();
   const { setView, view } = useView();
   const clientMode = authContext?.clientMode;
 
@@ -80,14 +82,18 @@ export function MobileShell({ showChat = true }: { showChat?: boolean }) {
     };
   }, [boardJumpRequested, view]);
 
-  const openBoardHome = () => {
+  const openHome = () => {
     setBoardJumpRequested(false);
-    setView('board');
+    setView('home');
     window.setTimeout(() => window.scrollTo({ top: 0, behavior: 'smooth' }), 0);
   };
 
-  const openBoardColumns = () => {
-    setView('board');
+  const openBoardColumns = async () => {
+    if (view === 'home' && project?.personal) {
+      await project.select(project.current);
+    } else {
+      setView('board');
+    }
     setBoardJumpRequested(true);
   };
 
@@ -110,9 +116,9 @@ export function MobileShell({ showChat = true }: { showChat?: boolean }) {
   const navItems = [
     {
       label: 'Home',
-      active: false,
+      active: view === 'home',
       icon: Home,
-      onClick: openBoardHome,
+      onClick: openHome,
     },
     {
       label: 'Board',

@@ -21,7 +21,10 @@ export function NavigationDrawer({
         aria-label="More views"
         aria-haspopup="dialog"
         aria-expanded={opened}
-        onClick={() => setOpened(true)}
+        onClick={(event) => {
+          event.currentTarget.focus({ preventScroll: true });
+          setOpened(true);
+        }}
       >
         <MoreHorizontal className="size-4" aria-hidden="true" />
       </ActionIcon>

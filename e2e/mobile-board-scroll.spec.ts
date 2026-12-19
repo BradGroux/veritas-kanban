@@ -76,8 +76,10 @@ for (const width of [390, 430]) {
         contentType: 'image/png',
       });
       await page.getByRole('button', { name: 'Mobile home', exact: true }).click();
+      await expect(page.getByRole('heading', { name: 'Home', exact: true })).toBeVisible();
       await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
       await page.getByRole('button', { name: 'Mobile board', exact: true }).click();
+      await expect(columns).toBeVisible();
       await expect.poll(gap).toBeGreaterThanOrEqual(0);
       await expect.poll(gap).toBeLessThanOrEqual(2);
     });

@@ -66,7 +66,13 @@ test('mobile chat entry does not cover task content', async ({ page }, testInfo)
     await trigger.click();
     const composer = page.getByRole('textbox', { name: 'Message Board Chat', exact: true });
     await expect(composer).toBeVisible();
+    const writes: string[] = [];
+    page.on('request', (request) => {
+      if (request.method() === 'POST' && new URL(request.url()).pathname.includes('chat'))
+        writes.push(request.method());
+    });
     await composer.fill('Unsent mobile draft');
+    await page.context().setOffline(true);
     await testInfo.attach('mobile-chat-open', {
       body: await page.screenshot(),
       contentType: 'image/png',
@@ -76,8 +82,13 @@ test('mobile chat entry does not cover task content', async ({ page }, testInfo)
     await expect(trigger).toBeVisible();
     await trigger.click();
     await expect(composer).toHaveValue('Unsent mobile draft');
+    await page.context().setOffline(false);
+    await expect.poll(() => page.evaluate(() => navigator.onLine)).toBe(true);
+    await expect(composer).toHaveValue('Unsent mobile draft');
+    expect(writes).toEqual([]);
     await page.getByRole('button', { name: 'Close Board Chat panel', exact: true }).click();
   } finally {
+    await page.context().setOffline(false);
     await deleteTask(page, task.id as string);
   }
 });
