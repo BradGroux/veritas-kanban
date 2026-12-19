@@ -1,3 +1,5 @@
+import { useState } from 'react';
+import { TaskBrief } from './TaskBrief';
 import { UiAction } from '@/components/ui/UiVocabulary';
 import { Divider, Stack, Text, Group } from '@mantine/core';
 import type { Task } from '@veritas-kanban/shared';
@@ -15,6 +17,7 @@ export function TaskResultsProductsSection({
   onOpenSources,
   onOpenEvidence,
 }: TaskResultsProductsSectionProps) {
+  const [showBrief, setShowBrief] = useState(false);
   const requested = task.deliverables ?? [];
   const accepted = requested.filter((item) => item.status === 'accepted').length;
   const decision = task.review?.decision;
@@ -34,6 +37,13 @@ export function TaskResultsProductsSection({
           </Text>
         )}
         <Group gap="xs">
+          <UiAction
+            variant="secondary"
+            aria-expanded={showBrief}
+            onClick={() => setShowBrief((value) => !value)}
+          >
+            {showBrief ? 'Hide brief' : 'Prepare brief'}
+          </UiAction>
           {onOpenSources && (
             <UiAction variant="secondary" onClick={onOpenSources}>
               Source files ({task.attachments?.length ?? 0})
@@ -43,6 +53,7 @@ export function TaskResultsProductsSection({
             View evidence
           </UiAction>
         </Group>
+        {showBrief && <TaskBrief key={task.id} task={task} />}
         {onOpenSources && (
           <Text size="xs" c="dimmed">
             Source files provide context. Adding a file leaves deliverable acceptance unchanged.
