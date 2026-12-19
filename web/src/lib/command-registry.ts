@@ -151,7 +151,7 @@ export function createCommandRegistry({
       icon: 'ListOrdered',
       category: 'Board',
       action: { type: 'show-list' },
-      aliases: ['table', 'board list'],
+      aliases: ['table', 'board list', 'ranking', 'rank tasks', 'blocked first', 'due soon'],
     },
     {
       id: 'toggle-theme',

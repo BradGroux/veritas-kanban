@@ -1,12 +1,19 @@
 import { InlineTitle } from './BoardRename';
 import { ExecutionLabel } from '@/components/task/ExecutionLabel';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useLayoutEffect } from 'react';
 import { ArrowDown, ArrowUp } from 'lucide-react';
 import { useTaskConfig } from '@/contexts/TaskConfigContext';
 import { useBulkActions } from '@/hooks/useBulkActions';
 import { getTaskBlockers, type TaskDependencyIndex } from '@/hooks/useTasks';
 import { boardProgress } from '@/lib/board-progress';
-import { checks, sortLabels, type ListSort, type BoardItem } from '@/lib/board-list';
+import {
+  checks,
+  sortLabels,
+  columns,
+  orders,
+  type ListSort,
+  type BoardItem,
+} from '@/lib/board-list';
 import { TaskDueDate } from '@/components/task/TaskDueDate';
 import { cn } from '@/lib/utils';
 
@@ -42,38 +49,74 @@ export function BoardList({
       current.current.scrollIntoView({ block: 'nearest' });
     }
   }, [selected]);
+  // A moved row can lose DOM focus when it changes position or its select disables.
+  const focused = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    const node = focused.current;
+    if (!node?.isConnected) {
+      focused.current = null;
+      return;
+    }
+    if (document.activeElement === document.body && !document.querySelector('[role="dialog"]')) {
+      const target = node.matches(':disabled')
+        ? node.closest('li')?.querySelector<HTMLElement>('[data-task-id]')
+        : node;
+      target?.focus({ preventScroll: true });
+      target?.scrollIntoView({ block: 'nearest' });
+    }
+  }, [tasks, canMove]);
   const Direction = sort.descending ? ArrowDown : ArrowUp;
+  const buttons = (labels: typeof columns | typeof orders) =>
+    (Object.keys(labels) as ListSort['field'][]).map((field) => {
+      const active = sort.field === field;
+      return (
+        <button
+          key={field}
+          type="button"
+          aria-pressed={active}
+          onClick={() =>
+            onSort({ field, descending: field !== 'board' && active && !sort.descending })
+          }
+          className={cn(
+            'inline-flex min-h-10 items-center gap-1 rounded px-2 text-xs font-semibold hover:bg-muted',
+            active ? 'text-foreground' : 'text-muted-foreground'
+          )}
+        >
+          {sortLabels[field]}
+          {active && field !== 'board' && <Direction className="size-3" aria-hidden />}
+        </button>
+      );
+    });
   return (
     <div className="@container rounded-lg border border-border bg-card">
+      <div
+        role="group"
+        aria-label="List order"
+        className="flex flex-wrap gap-1 border-b border-border p-1"
+      >
+        {buttons(orders)}
+      </div>
       <div
         role="group"
         aria-label="Sort tasks"
         className="flex flex-wrap gap-1 border-b border-border bg-muted/40 px-2 py-1 @3xl:grid @3xl:grid-cols-[15%_1fr_19%_16%_12%]"
       >
-        {(Object.keys(sortLabels) as ListSort['field'][]).map((field) => {
-          const active = sort.field === field;
-          return (
-            <button
-              key={field}
-              type="button"
-              aria-pressed={active}
-              onClick={() => onSort({ field, descending: active && !sort.descending })}
-              className={cn(
-                'inline-flex min-h-10 items-center gap-1 rounded px-2 text-xs font-semibold hover:bg-muted',
-                active ? 'text-foreground' : 'text-muted-foreground'
-              )}
-            >
-              {sortLabels[field]}
-              {active && <Direction className="size-3" aria-hidden />}
-            </button>
-          );
-        })}
+        {buttons(columns)}{' '}
       </div>
       <p role="status" className="sr-only">
         Sorted by {sortLabels[sort.field]}, {sort.descending ? 'descending' : 'ascending'}
       </p>
       {!tasks.length && <p className="p-5 text-sm text-muted-foreground">No tasks in this view.</p>}
-      <ul aria-label="Tasks" className="divide-y divide-border">
+      <ul
+        onFocusCapture={(e) => {
+          focused.current = e.target;
+        }}
+        onBlurCapture={(e) => {
+          if (e.relatedTarget) focused.current = null;
+        }}
+        aria-label="Tasks"
+        className="divide-y divide-border"
+      >
         {tasks.map((task) => {
           const blocker = getTaskBlockers(task, index)[0];
           const category = taskTypes.find((type) => type.id === task.type)?.label ?? task.type;
@@ -135,7 +178,13 @@ export function BoardList({
                 aria-label={'Change status for ' + task.title}
                 disabled={!canMove}
                 value={task.status}
-                onChange={(e) => onMove(task.id, e.currentTarget.value)}
+                onChange={(e) => {
+                  const title = e.currentTarget
+                    .closest('li')
+                    ?.querySelector<HTMLElement>('[data-task-id]');
+                  title?.focus({ preventScroll: true });
+                  onMove(task.id, e.currentTarget.value);
+                }}
                 className="min-h-10 min-w-0 rounded-md border border-border bg-card px-1 text-xs"
               >
                 {stages.map((stage) => (

@@ -27,7 +27,7 @@ const snapshot = z.object({
   }),
   layout: z.enum(['cards', 'compact', 'list']),
   sort: z.object({
-    field: z.enum(['id', 'title', 'stage', 'owner', 'checks']),
+    field: z.enum(['id', 'title', 'stage', 'owner', 'checks', 'board', 'blocked', 'due']),
     descending: z.boolean(),
   }),
   stage: z.string().nullable(),
