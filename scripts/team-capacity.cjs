@@ -422,7 +422,7 @@ function resultMatches(result, task) {
   return task.description === result.marker;
 }
 
-async function burst(round, clients, agents, owner, presence) {
+async function burst(round, clients, agents, presence) {
   const reads = clients.map((actor) =>
     operation(actor, taskPath(presence.id), {}, 'read', presence)
   );
@@ -469,8 +469,12 @@ async function burst(round, clients, agents, owner, presence) {
     clients,
     updates.filter((result) => result.status === 200)
   );
-  for (const result of updates) {
-    const stored = await browserApi(owner, taskPath(result.id));
+  // One peer reads back each change. Concentrating every verification on
+  // the owner can exhaust its request budget independently of user traffic.
+  for (const [index, result] of updates.entries()) {
+    const peer = clients[(index + 1) % clients.length];
+    const stored = await browserApi(peer, taskPath(result.id));
+    result.readbackStatus = stored.status;
     result.verified = stored.status === 200 && resultMatches(result, stored.body);
     if (stored.status === 200) {
       result.revisionDelta = stored.body.revision - result.task.revision;
@@ -499,21 +503,28 @@ function summarizeBurst({ results, frames }, count) {
         ),
       ])
     ),
-    failures: failures.map(({ actor, type, status, error, verified, revisionDelta, body }) => ({
-      actor,
-      type,
-      status,
-      error,
-      verified,
-      revisionDelta,
-      code: body?.code,
-    })),
+    failures: failures.map(
+      ({ actor, type, status, error, verified, readbackStatus, revisionDelta, body }) => ({
+        actor,
+        type,
+        status,
+        error,
+        verified,
+        readbackStatus,
+        revisionDelta,
+        code: body?.code,
+      })
+    ),
     operations: {
       issued: results.length,
       acknowledged: results.filter((item) => item.status === 200).length,
       writes: writes.length,
       verifiedWrites: writes.filter((item) => item.verified).length,
-      lostAcknowledgedWrites: writes.filter((item) => item.status === 200 && !item.verified).length,
+      unverifiedWrites: writes.filter((item) => item.status === 200 && item.readbackStatus !== 200)
+        .length,
+      mismatchedAcknowledgedWrites: writes.filter(
+        (item) => item.status === 200 && item.readbackStatus === 200 && !item.verified
+      ).length,
       excessWriteRevisions: writes.reduce(
         (sum, item) => sum + Math.max((item.revisionDelta ?? 0) - 1, 0),
         0
@@ -654,10 +665,10 @@ async function runCapacity(fixture, count, check) {
       agents.push({ ...running, tasks: agent.tasks });
     }
     const presence = await startPresence(clients);
-    const warmup = summarizeBurst(await burst(0, clients, agents, owner, sample.presence), count);
+    const warmup = summarizeBurst(await burst(0, clients, agents, sample.presence), count);
     const rounds = [];
     for (let round = 1; round <= (check ? 0 : BURSTS); round++) {
-      rounds.push(await burst(round, clients, agents, owner, sample.presence));
+      rounds.push(await burst(round, clients, agents, sample.presence));
     }
     const aggregate = summarizeBurst(
       {
