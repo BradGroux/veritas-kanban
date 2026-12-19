@@ -89,6 +89,7 @@ vi.mock('@/hooks/useTasks', () => ({
 }));
 
 vi.mock('@/hooks/useBacklog', () => ({
+  useBacklogCount: () => ({ data: 4 }),
   useBulkDemote: () => ({
     mutateAsync: mocks.bulkDemote,
   }),

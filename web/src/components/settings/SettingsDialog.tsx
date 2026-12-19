@@ -1,7 +1,9 @@
 import { UiModal as Modal, OverlayFooter } from '@/components/ui/UiOverlay';
 import { UiPill, UiAction, UiIconAction } from '@/components/ui/UiVocabulary';
 import { useState, useRef, useCallback, lazy, Suspense, useEffect, useMemo } from 'react';
-import { Group, Menu, Select, Skeleton, Stack, Text } from '@mantine/core';
+import { useView } from '@/contexts/ViewContext';
+import { ConnectionDiagnostics } from './ConnectionDiagnostics';
+import { Button, Group, Menu, Select, Skeleton, Stack, Text } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
 import {
   useFeatureSettings,
@@ -277,6 +279,7 @@ export function SettingsDialog({
   // Only mount the visible navigation: CSS-hidden controls are still counted
   // by the focus trap while a lazy tab has no controls of its own.
   const showSidebar = useMediaQuery('(min-width: 40em)');
+  const { setView } = useView();
   const { hasPermission } = useIdentity();
   const { settings: currentSettings } = useFeatureSettings();
   const canWriteSettings = hasPermission('settings:write');
@@ -520,6 +523,7 @@ export function SettingsDialog({
       <Suspense fallback={<TabSkeleton />}>
         {activeTab === 'general' && (
           <SettingsErrorBoundary tabName="General">
+            <ConnectionDiagnostics />
             <LazyGeneralTab />
           </SettingsErrorBoundary>
         )}
@@ -590,6 +594,15 @@ export function SettingsDialog({
         )}
         {activeTab === 'tool-policies' && (
           <SettingsErrorBoundary tabName="Tool Policies">
+            <Button
+              variant="light"
+              onClick={() => {
+                onOpenChange(false);
+                setView('policies');
+              }}
+            >
+              Policy details
+            </Button>
             <LazyToolPoliciesTab />
           </SettingsErrorBoundary>
         )}

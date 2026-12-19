@@ -209,7 +209,9 @@ describe('layout chrome Mantine migration', () => {
     expect(container.querySelector('.mantine-Select-root')).toBeDefined();
     expect(container.querySelectorAll('.mantine-ActionIcon-root').length).toBeGreaterThanOrEqual(6);
     expect(container.querySelectorAll('.mantine-Button-root').length).toBeGreaterThanOrEqual(3);
-    expect(container.querySelectorAll('.mantine-Badge-root').length).toBeGreaterThanOrEqual(2);
+    expect(container.querySelector('.mantine-Badge-root')).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'Playbooks' })).toBeDefined();
+    expect(screen.queryByRole('button', { name: 'Backlog' })).toBeNull();
     expect(container.querySelector('[data-slot="button"]')).toBeNull();
     expect(container.querySelector('[data-slot="badge"]')).toBeNull();
     expect(container.querySelector('[data-slot="select-trigger"]')).toBeNull();

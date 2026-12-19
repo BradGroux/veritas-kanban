@@ -1,3 +1,5 @@
+import { useView } from '@/contexts/ViewContext';
+import { useBacklogCount } from '@/hooks/useBacklog';
 import { useId, useRef, useState } from 'react';
 import { useMediaQuery } from '@mantine/hooks';
 import { Bookmark, Edit3, Filter, Save, Search, Star, StarOff, Trash2, X } from 'lucide-react';
@@ -52,6 +54,8 @@ export function FilterBar({
   onDeleteSavedView,
   onSetDefaultSavedView,
 }: FilterBarProps) {
+  const { setView } = useView();
+  const { data: backlogCount = 0 } = useBacklogCount();
   const { data: taskTypes = [], isLoading: typesLoading } = useTaskTypes();
   const { data: projects = [], isLoading: projectsLoading } = useProjects();
   const { data: config } = useConfig();
@@ -152,6 +156,14 @@ export function FilterBar({
 
   const secondaryFilters = (
     <>
+      <div className="flex gap-1">
+        <Button variant="light" onClick={() => setView('backlog')}>
+          Backlog{backlogCount > 0 ? ' (' + backlogCount + ')' : ''}
+        </Button>
+        <Button variant="subtle" onClick={() => setView('archive')}>
+          Archive
+        </Button>
+      </div>
       {/* Project filter */}
       <Select
         value={filters.project || 'all'}

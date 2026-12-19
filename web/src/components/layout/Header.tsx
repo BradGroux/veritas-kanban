@@ -4,7 +4,7 @@ import { desktopSettingsBridge } from '@/lib/desktop-settings';
 import { toast } from '@/hooks/useToast';
 import { parseSettingsSupportHash } from '@/components/settings/settings-search-index';
 import { flushSync } from 'react-dom';
-import { ActionIcon, Badge, Box, Button, Container, Divider, Group, Kbd } from '@mantine/core';
+import { ActionIcon, Box, Button, Container, Divider, Group, Kbd } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
 import {
   Plus,
@@ -31,7 +31,7 @@ import { WebSocketIndicator } from '@/components/shared/WebSocketIndicator';
 import { lazy, Suspense, useState, useCallback, useEffect, type MouseEvent } from 'react';
 import { useKeyboard } from '@/hooks/useKeyboard';
 import { useView } from '@/contexts/ViewContext';
-import { useBacklogCount } from '@/hooks/useBacklog';
+
 import { useTheme } from '@/hooks/useTheme';
 import { useIdentity } from '@/hooks/useIdentity';
 import type { SearchCollection } from '@/lib/api';
@@ -76,12 +76,7 @@ interface SearchPreset {
   collections?: SearchCollection[];
 }
 
-const PRIMARY_NAVIGATION_VIEW_IDS = new Set<string>([
-  'activity',
-  'backlog',
-  'archive',
-  'workflows',
-]);
+const PRIMARY_NAVIGATION_VIEW_IDS = new Set<string>(['activity', 'playbooks']);
 
 const PRIMARY_NAVIGATION_VIEWS = NAVIGATION_VIEWS.filter((item) =>
   PRIMARY_NAVIGATION_VIEW_IDS.has(item.view)
@@ -120,7 +115,7 @@ export function Header({
   });
   const { setOpenCreateDialog, setOpenChatPanel } = useKeyboard();
   const { view, setView, navigateToTask } = useView();
-  const { data: backlogCount = 0 } = useBacklogCount();
+
   const { theme, setTheme } = useTheme();
   const { hasPermission } = useIdentity();
   const canCreateTask = hasPermission('task:write');
@@ -278,7 +273,6 @@ export function Header({
 
   const renderNavigationAction = (item: NavigationItem) => {
     const Icon = VIEW_ICONS[item.icon];
-    const isBacklog = item.view === 'backlog';
 
     return (
       <ActionIcon
@@ -290,20 +284,9 @@ export function Header({
         aria-label={item.label}
         aria-pressed={view === item.view}
         title={item.title ?? item.label}
-        className={isBacklog ? 'relative shrink-0' : 'shrink-0'}
+        className="shrink-0"
       >
         <Icon className="h-4 w-4" aria-hidden="true" />
-        {isBacklog && backlogCount > 0 && (
-          <Badge
-            variant="light"
-            color="gray"
-            size="xs"
-            px={0}
-            className="absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full text-[10px]"
-          >
-            {backlogCount > 99 ? '99+' : backlogCount}
-          </Badge>
-        )}
       </ActionIcon>
     );
   };

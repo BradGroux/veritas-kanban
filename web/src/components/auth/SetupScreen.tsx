@@ -25,7 +25,7 @@ function getPasswordStrength(password: string): { score: number; label: string; 
 }
 
 export function SetupScreen() {
-  const { setup, status } = useAuth();
+  const { setup, status, login } = useAuth();
   const isDesktopSetup = hasDesktopSetupCapabilities();
   const [showOnboarding, setShowOnboarding] = useState(() => shouldShowDesktopOnboarding());
   const [existingDataAcknowledged, setExistingDataAcknowledged] = useState(false);
@@ -171,8 +171,14 @@ export function SetupScreen() {
 
           <Button
             className="w-full"
-            disabled={!savedConfirmed}
-            onClick={() => window.location.reload()}
+            disabled={!savedConfirmed || isSubmitting}
+            loading={isSubmitting}
+            onClick={async () => {
+              setIsSubmitting(true);
+              // Only establish a normal local session after recovery is acknowledged.
+              const result = await login(password);
+              if (!result.success) window.location.reload();
+            }}
           >
             Continue to App
           </Button>

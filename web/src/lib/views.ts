@@ -2,6 +2,7 @@ import type { ComponentType } from 'react';
 import type { TaskDetailNavigationTarget } from '@/components/task/TaskDetailPanel';
 
 export type AppView =
+  | 'playbooks'
   | 'projects'
   | 'board'
   | 'activity'
@@ -122,6 +123,18 @@ const VIEW_DEFINITION_LIST = [
       import('@/components/archive/ArchivePage').then((mod) => ({
         default: mod.ArchivePage,
       })),
+  },
+  {
+    view: 'playbooks',
+    path: '/playbooks',
+    label: 'Playbooks',
+    order: 8,
+    showInNavigation: true,
+    commandLabel: 'Go to Playbooks',
+    loadingLabel: 'Loading playbooks…',
+    icon: 'ClipboardList',
+    keywords: ['playbooks', 'templates', 'automation', 'checklists'],
+    loadComponent: () => import('@/components/workflows/PlaybooksPage'),
   },
   {
     view: 'templates',
