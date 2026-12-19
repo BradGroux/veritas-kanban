@@ -20,7 +20,10 @@ export const tasksApi = {
   ) =>
     apiFetch<Task>(API_BASE + '/tasks/' + encodeURIComponent(task.id) + '/commits', {
       method: 'POST',
-      headers: { 'If-Match': '"task:' + task.id + ':' + (task.revision ?? 1) + '"' },
+      headers: {
+        'Content-Type': 'application/json',
+        'If-Match': '"task:' + task.id + ':' + (task.revision ?? 1) + '"',
+      },
       body: JSON.stringify(input),
     }),
   executionSummary: (signal: AbortSignal) =>
