@@ -1,3 +1,4 @@
+import { GuidePreview } from '../projects/ProjectGuide';
 import { useState } from 'react';
 import { Button, Text, Textarea, Stack } from '@mantine/core';
 import { isEligibleTaskPerson, type Task, type WorkProductPreview } from '@veritas-kanban/shared';
@@ -126,5 +127,10 @@ export function TaskBrief({ task }: { task: Task }) {
     showProducts && !products.error ? products.data : undefined,
     activeWorkspace?.id ?? 'local'
   );
-  return <CopyBrief key={text} text={text} />;
+  return (
+    <>
+      <CopyBrief key={text} text={text} />
+      {task.project && <GuidePreview key={task.id} task={task} />}
+    </>
+  );
 }

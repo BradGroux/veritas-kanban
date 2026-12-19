@@ -1,3 +1,4 @@
+import { Guide } from './ProjectGuide';
 import { useState } from 'react';
 import { useIdentity } from '@/hooks/useIdentity';
 import { IssueImportDialog } from './IssueImportDialog';
@@ -78,12 +79,7 @@ export default function ProjectsPage({ onBack }: ViewComponentProps) {
                     <Icon aria-hidden size={16} />
                   </button>
                 </div>
-                {p.description && (
-                  <details className="text-sm text-muted-foreground">
-                    <summary className="cursor-pointer">Project guide</summary>
-                    <p className="mt-2 whitespace-pre-line break-words">{p.description}</p>
-                  </details>
-                )}
+                <Guide project={p} projects={state.projects} />
                 <button
                   className="mt-auto flex min-h-10 items-center gap-2 self-start text-sm font-semibold text-primary"
                   aria-label={'Open ' + p.label}
