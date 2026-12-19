@@ -61,7 +61,7 @@ import { sanitizeText } from '@/lib/sanitize';
 import { ArtifactPreviewModal } from './ArtifactPreviewModal';
 import { RunAccessPanel } from './RunAccessPanel';
 
-type TimelineTabTarget = 'agent' | 'changes' | 'details' | 'review' | 'work-products';
+type TimelineTabTarget = 'evidence' | 'agent' | 'changes' | 'details' | 'review' | 'work-products';
 
 const BASE_PATH = (import.meta.env.BASE_URL || '/').replace(/\/$/, '');
 
@@ -1563,6 +1563,16 @@ export function AgentRunTimelinePanel({
               disabled={runOptions.length === 0}
             />
             <Group gap="xs" align="flex-end">
+              <Button
+                size="compact-xs"
+                variant="light"
+                onClick={() => {
+                  onAttemptChange?.(selectedAttemptId);
+                  onOpenTab?.('evidence');
+                }}
+              >
+                View evidence
+              </Button>
               {task.type === 'code' && (
                 <>
                   {' '}

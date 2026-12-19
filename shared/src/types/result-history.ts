@@ -1,7 +1,15 @@
 export type ProofState =
   'verified' | 'failed' | 'missing' | 'stale' | 'pending' | 'cancelled' | 'recorded' | 'incomplete';
 export interface ProofItem {
-  kind: 'check' | 'result' | 'artifact' | 'attachment' | 'commit' | 'review' | 'approval';
+  kind:
+    | 'check'
+    | 'result'
+    | 'artifact'
+    | 'attachment'
+    | 'commit'
+    | 'pull-request'
+    | 'review'
+    | 'approval';
   title: string;
   actor: string;
   source: string;
@@ -11,6 +19,7 @@ export interface ProofItem {
   checkId?: string;
   download?: { productId: string; version: number } | { attachmentId: string };
   commit?: string;
+  links?: string[];
   note?: string;
   review?: { revision: number; alternatives?: string; supersedes?: number };
 }

@@ -98,6 +98,18 @@ export function resultHistory(
           (e) => e.id === id && e.verified && e.source === 'harness' && e.kind === 'verification'
         )
       );
+      // Only publish stable public-form run links, never arbitrary harness references.
+      const links = result?.evidence.flatMap((e) =>
+        e.source === 'harness' &&
+        e.kind === 'verification' &&
+        check?.evidenceIds.includes(e.id) &&
+        e.reference &&
+        /^https:\/\/github\.com\/[\w-]+\/[\w-][\w.-]*\/actions\/runs\/\d+(?:\/job\/\d+)?$/.test(
+          e.reference
+        )
+          ? [e.reference]
+          : []
+      );
       const status: ProofState = stale
         ? 'stale'
         : check?.status === 'failed'
@@ -116,6 +128,7 @@ export function resultHistory(
         kind: 'check',
         title: gate.description,
         checkId: gate.id,
+        ...(links?.length ? { links: [...new Set(links)] } : {}),
         source: proof ? 'Harness verification' : 'Run check',
         state: status,
       });
@@ -171,6 +184,17 @@ export function resultHistory(
       download: { attachmentId: file.id },
     });
   }
+  const pr = task.git?.prUrl;
+  if (pr && /^https:\/\/github\.com\/[\w-]+\/[\w-][\w.-]*\/pull\/\d+$/.test(pr))
+    items.push({
+      kind: 'pull-request',
+      title: 'Pull request',
+      actor: 'Task contributor',
+      source: 'Git',
+      attemptId: null,
+      state: 'recorded',
+      links: [pr],
+    });
   for (const c of task.commitEvidence ?? [])
     items.push({
       kind: 'commit',
@@ -181,6 +205,12 @@ export function resultHistory(
       state: c.unlinked ? 'stale' : 'recorded',
       at: c.unlinked?.at ?? c.linked.at,
       commit: c.id,
+      ...(!c.unlinked &&
+      c.githubRepo &&
+      /^[\w-]+\/[\w-][\w.-]*$/.test(c.githubRepo) &&
+      /^[\da-f]{40,64}$/i.test(c.id)
+        ? { links: ['https://github.com/' + c.githubRepo + '/commit/' + c.id] }
+        : {}),
     });
   for (const review of task.reviewHistory ?? []) {
     const live = task.review?.human;
