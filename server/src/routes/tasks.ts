@@ -1050,7 +1050,10 @@ router.patch(
     }
     if (input.attempt) assertLegacyAttemptEditable(oldTask.attempt);
     assertFreshRevision(req, 'task', oldTask.id, oldTask);
-    if (input.assignment !== undefined) input.expectedRevision = expectedRevisionFromRequest(req);
+    // Carry the same precondition to the storage lock. Another client can
+    // commit while delegation and dependency checks are in flight.
+    const expectedRevision = expectedRevisionFromRequest(req);
+    if (expectedRevision !== undefined) input.expectedRevision = expectedRevision;
 
     const authReq = req as AuthenticatedRequest;
     const actor = actorFromRequest(authReq);

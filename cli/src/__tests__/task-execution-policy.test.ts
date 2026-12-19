@@ -23,7 +23,7 @@ describe('vk task execution policy', () => {
       created: '2026-07-16T00:00:00.000Z',
       updated: '2026-07-16T00:00:00.000Z',
     });
-    mockFindTask.mockResolvedValue({ id: 'task_1' });
+    mockFindTask.mockResolvedValue({ id: 'task_1', revision: 7 });
     vi.spyOn(console, 'log').mockImplementation(() => undefined);
   });
 
@@ -59,7 +59,7 @@ describe('vk task execution policy', () => {
 
     expect(mockApi).toHaveBeenCalledWith('/api/tasks/task_1', {
       method: 'PATCH',
-      body: JSON.stringify({ executionPolicy: { commitPolicy: 'required' } }),
+      body: JSON.stringify({ executionPolicy: { commitPolicy: 'required' }, expectedRevision: 7 }),
     });
   });
 });

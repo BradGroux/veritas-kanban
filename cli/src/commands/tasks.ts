@@ -172,7 +172,7 @@ export function registerTaskCommands(program: Command): void {
 
         const task = await api<Task>(`/api/tasks/${existing.id}`, {
           method: 'PATCH',
-          body: JSON.stringify(updates),
+          body: JSON.stringify({ ...updates, expectedRevision: existing.revision }),
         });
 
         if (options.json) {

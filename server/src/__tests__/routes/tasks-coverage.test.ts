@@ -699,6 +699,21 @@ describe('Tasks Routes (actual module)', () => {
     expect(clear.body.dueDate).toBeNull();
   });
 
+  it('carries a plain edit precondition through to the locked write', async () => {
+    const task = { id: 'revision', title: 'Before', status: 'todo', revision: 3 };
+    mockTaskService.getTask.mockResolvedValue(task);
+    mockTaskService.updateTask.mockResolvedValue({ ...task, title: 'After', revision: 4 });
+    const res = await request(app)
+      .patch('/api/tasks/revision')
+      .set('If-Match', '"task:revision:3"')
+      .send({ title: 'After' });
+    expect(res.status).toBe(200);
+    expect(mockTaskService.updateTask).toHaveBeenCalledWith(
+      'revision',
+      expect.objectContaining({ expectedRevision: 3, title: 'After' })
+    );
+  });
+
   it('carries the assignment revision from If-Match to the locked write', async () => {
     const task = { id: 'people', title: 'Follow up', revision: 12, status: 'todo' };
     mockTaskService.getTask.mockResolvedValue(task);

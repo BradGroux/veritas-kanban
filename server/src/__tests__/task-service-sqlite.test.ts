@@ -90,6 +90,18 @@ describe('TaskService SQLite mode', () => {
     await expect(fs.readdir(tasksDir)).rejects.toMatchObject({ code: 'ENOENT' });
   });
 
+  it('commits one revision for competing writes and rejects replay after a lost response', async () => {
+    const task = await service.createTask({ title: 'Original' });
+    const edit = { title: 'Revised', expectedRevision: 1 };
+    const results = await Promise.allSettled([
+      service.updateTask(task.id, edit),
+      service.updateTask(task.id, edit),
+    ]);
+    expect(results.map((result) => result.status).sort()).toEqual(['fulfilled', 'rejected']);
+    await expect(service.updateTask(task.id, edit)).rejects.toThrow(/has changed/);
+    expect(await service.getTask(task.id)).toMatchObject({ title: 'Revised', revision: 2 });
+  });
+
   it('keeps human assignment independent from a running attempt and rechecks roles', async () => {
     const identities = new IdentityService({
       sqliteDatabase: fixture.database,

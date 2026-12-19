@@ -296,6 +296,7 @@ export async function handleTaskTool(name: string, args: any): Promise<any> {
         method: 'PATCH',
         body: JSON.stringify({
           ...updates,
+          expectedRevision: task.revision,
           executionPolicy: commitPolicy ? { commitPolicy } : undefined,
         }),
       });
