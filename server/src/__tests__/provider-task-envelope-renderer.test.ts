@@ -1,3 +1,10 @@
+import { spawn } from 'node:child_process';
+import { homedir, tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { mkdtemp, readdir, rm } from '../storage/fs-helpers.js';
+import { piEnvironment, piIsolationFlags } from '../services/pi-readiness.js';
+import { piRuntimeIdentity } from '../services/pi-boundary.js';
+import { piStdio } from '../services/pi-stdio.js';
 import { runPiPrompt, type PiTransport } from '../services/pi-rpc-run.js';
 import { ProviderCompletionService } from '../services/provider-completion-service.js';
 import type { ProviderMappedRunEvent } from '../services/provider-run-event-mappers.js';
@@ -314,6 +321,80 @@ describe('provider task-envelope renderers', () => {
 });
 
 describe('Pi RPC transport', () => {
+  // Explicit maintainer qualification only. No task dispatch, user files,
+  // custom provider configuration or copied credentials.
+  it.skipIf(process.env.VK_PI_CHATGPT_SMOKE !== '1')(
+    'qualifies ChatGPT OAuth and missing credentials with real Pi RPC',
+    async () => {
+      const runtime = await piRuntimeIdentity();
+      const agentDir = join(homedir(), '.pi', 'agent');
+      const entries = await readdir(agentDir);
+      expect(entries.every((name) => ['auth.json', 'models-store.json'].includes(name))).toBe(true);
+      const taskEnvelope = await envelope(
+        'pi-rpc',
+        'forbidden',
+        'Synthetic protocol check. Reply only with VK_PI_OK. Do not use tools or claim verification.'
+      );
+      const request = renderPiTaskEnvelope({ taskEnvelope });
+      for (const authenticated of [false, true]) {
+        const cwd = await mkdtemp(join(tmpdir(), 'vk-pi-rpc-'));
+        try {
+          const env = piEnvironment(cwd);
+          if (authenticated) env.PI_CODING_AGENT_DIR = agentDir;
+          const child = spawn(
+            runtime.node,
+            [
+              runtime.path,
+              '--mode',
+              'rpc',
+              ...piIsolationFlags,
+              '--no-approve',
+              '--provider',
+              'openai-codex',
+              '--model',
+              'gpt-6-luna',
+            ],
+            { cwd, env, stdio: 'pipe', shell: false }
+          );
+          const exited = new Promise<void>((resolve) => child.once('close', () => resolve()));
+          const events: string[] = [];
+          try {
+            const claim = await runPiPrompt(
+              piStdio(child),
+              request,
+              (event) => events.push(event.kind),
+              45000
+            );
+            if (!authenticated) {
+              expect(claim.status).toBe('failed');
+              expect(['Pi rejected the prompt', 'Pi settled without a complete answer']).toContain(
+                claim.error
+              );
+              continue;
+            }
+            expect(claim.status, JSON.stringify([events, claim.error])).toBe('success');
+            expect(claim.summary?.includes('VK_PI_OK')).toBe(true);
+            expect(events).toContain('usage.updated');
+            expect(events).not.toContain('tool.started');
+            const result = await new ProviderCompletionService(evidenceSource).complete({
+              task: task('pi-rpc'),
+              taskEnvelope,
+              claim,
+            });
+            expect(result.status).toBe('partial');
+          } finally {
+            const timer = setTimeout(() => child.kill('SIGKILL'), 1500);
+            await exited;
+            clearTimeout(timer);
+          }
+        } finally {
+          await rm(cwd, { recursive: true, force: true });
+        }
+      }
+    },
+    110000
+  );
+
   function controlled(frames: unknown[]) {
     let receive: ((json: string) => void) | undefined;
     let closed = false;
