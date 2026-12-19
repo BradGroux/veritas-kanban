@@ -315,22 +315,25 @@ export class SqliteTaskRepository implements TaskRepository {
     return true;
   }
 
-  async restore(id: string): Promise<Task | null> {
-    const existing = await this.findArchivedById(id);
-    if (!existing) {
-      return null;
-    }
-
-    const restored = {
-      ...existing,
-      status: 'done' as const,
-      updated: new Date().toISOString(),
-      deletedAt: undefined,
-      deletedBy: undefined,
-      purgeAfter: undefined,
-    };
-    this.save(restored, 'active', null);
-    return restored;
+  async restore(id: string, status = 'done', expectedUpdated?: string): Promise<Task | null> {
+    return this.transaction(() => {
+      const existing = this.findByState(id, 'archived');
+      if (!existing) return null;
+      if (expectedUpdated && existing.updated !== expectedUpdated)
+        throw new ConflictError('Archive changed. Refresh before restoring.');
+      if (existing.purgeAfter && !(Date.parse(existing.purgeAfter) > Date.now())) return null;
+      const restored = {
+        ...existing,
+        status,
+        revision: (existing.revision ?? 1) + 1,
+        updated: new Date().toISOString(),
+        deletedAt: undefined,
+        deletedBy: undefined,
+        purgeAfter: undefined,
+      };
+      this.save(restored, 'active', null);
+      return restored;
+    });
   }
 
   async listBacklog(): Promise<Task[]> {

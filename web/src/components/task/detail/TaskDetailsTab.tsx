@@ -283,7 +283,8 @@ export function TaskDetailsTab({
             </Text>
           )}
           <Text size="sm" mb="xs">
-            “{task.title}” will leave the board.
+            “{task.title}” will leave the board. Archive shows the recovery deadline and destination
+            for {task.project || 'this task'}. Permanent deletion is separate.
           </Text>
           <TaskDeleteRecovery pending={deleteTask.isPending} />
         </div>

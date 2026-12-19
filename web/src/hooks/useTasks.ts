@@ -667,7 +667,10 @@ export function useRestoreTask() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (id: string) => api.tasks.restore(id),
+    mutationFn: (input: string | { id: string; preview: { updated: string; status: string } }) =>
+      typeof input === 'string'
+        ? api.tasks.restore(input)
+        : api.tasks.restore(input.id, input.preview),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['tasks'] });
       queryClient.invalidateQueries({ queryKey: ['tasks', 'archived'] });

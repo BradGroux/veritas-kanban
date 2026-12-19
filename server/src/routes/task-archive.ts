@@ -186,7 +186,17 @@ router.post(
   '/:id/restore',
   asyncHandler(async (req, res) => {
     const archivedTask = await taskService.getArchivedTask(req.params.id as string);
-    const task = await taskService.restoreTask(req.params.id as string);
+    const input = z
+      .object({
+        preview: z
+          .object({ status: z.string().min(1).max(50), updated: z.string().min(1) })
+          .strict()
+          .optional(),
+      })
+      .strict()
+      .safeParse(req.body ?? {});
+    if (!input.success) throw new ValidationError('Invalid recovery destination');
+    const task = await taskService.restoreTask(req.params.id as string, input.data.preview);
     if (!task) {
       throw new NotFoundError('Archived task not found or restore window expired');
     }
@@ -199,7 +209,7 @@ router.post(
       task.title,
       {
         from: 'archived',
-        status: 'done',
+        status: task.status,
         restoredFromDelete: Boolean(archivedTask?.deletedAt),
       },
       task.agent

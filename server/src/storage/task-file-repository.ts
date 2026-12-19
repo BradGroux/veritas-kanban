@@ -232,7 +232,8 @@ export class FileTaskRepository {
 
   async restoreArchived(
     id: string,
-    restore: Task | ((current: Task) => Task | null)
+    restore: Task | ((current: Task) => Task | null),
+    prepareAttachments?: () => Promise<undefined | (() => Promise<void>)>
   ): Promise<boolean> {
     assertLookupId(id);
     await this.ensureReady();
@@ -246,9 +247,21 @@ export class FileTaskRepository {
         if (!restoredTask) return false;
         if (restoredTask.id !== id) throw new Error('Restored task identity does not match');
         const destination = this.describeActive(restoredTask);
-        this.markWrite();
-        await atomicWriteFile(destination.path, writeTaskMarkdown(restoredTask), 'utf8');
-        await unlink(this.containedFile(this.archiveDir, archivedFilename));
+        if (await this.findTaskFilename(this.activeDir, id)) throw new Error('Task already active');
+        const rollback = await prepareAttachments?.();
+        try {
+          this.markWrite();
+          await atomicWriteFile(destination.path, writeTaskMarkdown(restoredTask), 'utf8');
+          try {
+            await unlink(this.containedFile(this.archiveDir, archivedFilename));
+          } catch (error) {
+            await unlink(destination.path);
+            throw error;
+          }
+        } catch (error) {
+          await rollback?.();
+          throw error;
+        }
         return true;
       })
     );

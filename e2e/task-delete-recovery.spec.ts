@@ -19,6 +19,7 @@ async function expectRestored(page: Page, id: string) {
 
   await page.goto('/archive');
   const row = page.getByTestId(`archive-task-card-${id}`);
+  await expect(row).toContainText(/30 days left.*No project.*To Do/i);
   const restored = page.waitForResponse(
     (response) =>
       new URL(response.url()).pathname === `/api/tasks/${id}/restore` &&
