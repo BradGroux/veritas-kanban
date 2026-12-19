@@ -46,6 +46,8 @@ export interface TransitionGate {
   errorMessage?: string;
   /** Report the failure in previews without blocking the move. */
   advisory?: boolean;
+  /** Only applies to required task checklists. */
+  waivable?: boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -145,6 +147,8 @@ export interface TransitionHooksConfig {
  * Result of a single gate check.
  */
 export interface GateCheckResult {
+  waivable?: boolean;
+  exception?: import('./task.types.js').ChecklistException;
   gate: TransitionGate;
   passed: boolean;
   message?: string;

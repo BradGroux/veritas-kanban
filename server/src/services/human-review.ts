@@ -50,6 +50,11 @@ export function decide(
   input: DecisionInput,
   directory: Directory
 ) {
+  const member = requireReviewer(task, auth, directory);
+  return recordDecision(task, input, member, directory);
+}
+
+export function requireReviewer(task: Task, auth: AuthContext | undefined, directory: Directory) {
   const member = taskMember(task, 'reviewer', directory);
   if (
     !member ||
@@ -65,6 +70,15 @@ export function decide(
     )
   )
     throw new ForbiddenError('Only the assigned human reviewer can decide this request.');
+  return member;
+}
+
+function recordDecision(
+  task: Task,
+  input: DecisionInput,
+  member: ReturnType<typeof requireReviewer>,
+  directory: Directory
+) {
   if (
     task.status === 'done' ||
     task.status === 'cancelled' ||

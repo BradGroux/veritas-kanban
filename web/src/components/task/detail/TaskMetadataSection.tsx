@@ -228,7 +228,7 @@ export function TaskMetadataSection({
         />
       )}
 
-      <TransitionChecks key={task.id} task={task} options={statusOptions} />
+      <TransitionChecks key={'checks-' + task.id} task={task} options={statusOptions} />
       <TaskPeople
         key={task.id}
         assignment={task.assignment}

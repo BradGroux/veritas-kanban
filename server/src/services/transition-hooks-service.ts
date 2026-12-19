@@ -1,3 +1,6 @@
+import { createHash } from 'node:crypto';
+import { taskMember } from './human-review.js';
+import type { IdentityService } from './identity-service.js';
 import { verifiedOutput } from './task-proof.js';
 /**
  * Transition Hooks Service
@@ -261,11 +264,15 @@ export async function validateTransition(
 
   return evaluateGates(task, fromStatus, toStatus, config);
 }
+export const policyId = (config: TransitionHooksConfig) =>
+  createHash('sha256').update(JSON.stringify(config)).digest('hex');
+
 export function evaluateGates(
   task: Task,
   fromStatus: TaskStatus | undefined,
   toStatus: TaskStatus,
-  config: TransitionHooksConfig
+  config: TransitionHooksConfig,
+  context?: { current: Task; directory: Pick<IdentityService, 'resolveActiveMembership'> }
 ): TransitionValidationResult {
   // If hooks are disabled, allow everything
   if (!config.enabled) {
@@ -293,7 +300,42 @@ export function evaluateGates(
 
   // Check all gates
   const gateResults: GateCheckResult[] = allGates.map((gate) => checkGate(gate, task));
-  const failedGates = gateResults.filter((r) => !r.passed && !r.gate.advisory);
+  for (const result of gateResults) {
+    const gate = result.gate;
+    // Never waive proof, approval, access or any other enforcement control.
+    if (
+      result.passed ||
+      gate.type !== 'require-verification-complete' ||
+      !gate.waivable ||
+      gate.advisory ||
+      allGates.filter((g) => g.id === gate.id).length !== 1
+    )
+      continue;
+    result.waivable = true;
+    if (!context) continue;
+    const { current, directory } = context;
+    const decision = current.exceptionHistory?.at(-1);
+    if (
+      !decision ||
+      decision.action !== 'grant-exception' ||
+      decision.revision !== current.revision ||
+      decision.taskId !== task.id ||
+      decision.from !== fromStatus ||
+      decision.to !== toStatus ||
+      decision.gateId !== gate.id ||
+      decision.policy !== policyId(config) ||
+      !(Date.parse(decision.expiresAt) > Date.now())
+    )
+      continue;
+    const member = taskMember(current, 'reviewer', directory);
+    if (
+      member &&
+      decision.reviewerId === member.user.id &&
+      decision.membershipUpdatedAt === member.membership.updatedAt
+    )
+      result.exception = decision;
+  }
+  const failedGates = gateResults.filter((r) => !r.passed && !r.exception && !r.gate.advisory);
 
   const allowed = failedGates.length === 0;
   const errorMessage = allowed

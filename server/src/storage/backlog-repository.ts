@@ -72,6 +72,7 @@ export class BacklogRepository {
         reviewScores: frontmatter.reviewScores,
         review: frontmatter.review,
         outcome: frontmatter.outcome,
+        exceptionHistory: frontmatter.exceptionHistory,
         reviewHistory: frontmatter.reviewHistory,
         staleProofAttemptId: frontmatter.staleProofAttemptId,
         subtasks: frontmatter.subtasks,

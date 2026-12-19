@@ -90,6 +90,9 @@ function RuleForm({
 }) {
   const id = 'vk-move-checks-' + target;
   const current = initial.rules.find((r) => r.id === id);
+  const [waivable, setWaivable] = useState(
+    !!current?.gates.find((g) => g.type === 'require-verification-complete')?.waivable
+  );
   const [enabled, setEnabled] = useState(initial.enabled);
   const [selected, setSelected] = useState(() =>
     types.map(([type]) => {
@@ -117,6 +120,10 @@ function RuleForm({
                   name,
                   type,
                   enabled: true,
+                  waivable:
+                    type === 'require-verification-complete' &&
+                    selected[i] === 'required' &&
+                    waivable,
                   advisory: selected[i] === 'advisory',
                 },
               ]
@@ -159,6 +166,14 @@ function RuleForm({
           }}
         />
       ))}
+      {selected[0] === 'required' && (
+        <Checkbox
+          checked={waivable}
+          onChange={(e) => setWaivable(e.currentTarget.checked)}
+          label="Allow an assigned reviewer to make a temporary checklist exception"
+          description="Proof and approval stay required when configured."
+        />
+      )}
       <Text size="xs" c="dimmed">
         A checked box records what someone reported. Verified output requires evidence from the
         current run. Approval requires a separate decision by the assigned reviewer. Changes can

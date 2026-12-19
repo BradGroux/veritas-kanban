@@ -1,4 +1,4 @@
-import { validateTransition } from '../services/transition-hooks-service.js';
+import { exceptionDecision } from '../services/task-service.js';
 import { humanDecision } from '../services/human-review.js';
 import { workLinks } from '../services/work-links.js';
 import { isDirectLocalOwnerRequest } from '../utils/direct-loopback.js';
@@ -1792,10 +1792,13 @@ router.get(
     const target = z.string().max(50).regex(BOARD_COLUMN_ID_PATTERN).parse(req.query.to);
     const task = await taskService.getTask(String(req.params.id));
     if (!task) throw new NotFoundError('Task not found');
-    const result = await validateTransition(task, task.status, target);
+    const result = await taskService.previewMove(task, target);
     res.json({
       allowed: result.allowed,
-      checks: result.gateResults.map(({ gate, passed, message }) => ({
+      checks: result.gateResults.map(({ gate, passed, message, waivable, exception }) => ({
+        id: gate.id,
+        waivable,
+        exception,
         name: gate.name,
         passed,
         message,
@@ -1809,8 +1812,11 @@ router.get(
 router.post(
   '/:id/human-review',
   asyncHandler(async (req: AuthenticatedRequest, res) => {
-    const input = humanDecision.parse(req.body);
-    const task = await taskService.reviewWork(String(req.params.id), input, req.auth);
+    const input = z.union([humanDecision, exceptionDecision]).parse(req.body);
+    const task =
+      input.action === 'review-work'
+        ? await taskService.reviewWork(String(req.params.id), input, req.auth)
+        : await taskService.decideException(String(req.params.id), input, req.auth);
     if (!task) throw new NotFoundError('Task not found');
     broadcastTaskChange('updated', task.id);
     res.json(task);

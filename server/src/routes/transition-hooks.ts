@@ -13,7 +13,6 @@ import { authorize } from '../middleware/auth.js';
 import {
   getTransitionHooksConfig,
   updateTransitionHooksConfig,
-  validateTransition,
 } from '../services/transition-hooks-service.js';
 import { getTaskService } from '../services/task-service.js';
 import type { TransitionHooksConfig, TransitionRule, TaskStatus } from '@veritas-kanban/shared';
@@ -43,6 +42,7 @@ const gateSchema = z.object({
   taskTypes: z.array(z.string()).optional(),
   errorMessage: z.string().optional(),
   advisory: z.boolean().optional(),
+  waivable: z.boolean().optional(),
 });
 
 const actionSchema = z.object({
@@ -197,7 +197,7 @@ router.post(
       throw new ValidationError('Task not found');
     }
 
-    const result = await validateTransition(task, task.status, toStatus as TaskStatus);
+    const result = await taskService.previewMove(task, toStatus as TaskStatus);
 
     res.json({
       success: true,

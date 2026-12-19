@@ -391,6 +391,7 @@ export interface Task {
 
   // Review state
   review?: ReviewState;
+  exceptionHistory?: ChecklistException[];
   reviewHistory?: HumanReview[];
   staleProofAttemptId?: string;
 
@@ -496,6 +497,21 @@ export interface ReviewComment {
 }
 
 export type ReviewDecision = 'approved' | 'changes-requested' | 'rejected';
+
+export interface ChecklistException {
+  action: 'grant-exception' | 'revoke-exception';
+  taskId: string;
+  from: string;
+  to: string;
+  gateId: string;
+  policy: string;
+  revision: number;
+  reviewerId: string;
+  membershipUpdatedAt: string;
+  reason: string;
+  decidedAt: string;
+  expiresAt: string;
+}
 
 export interface HumanReview {
   action: 'review-work';

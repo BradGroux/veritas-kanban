@@ -1,4 +1,9 @@
-import { useState } from 'react';
+import { useIdentity } from '@/hooks/useIdentity';
+import { patchTaskInCaches } from '@/hooks/useTasks';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { Button, Textarea } from '@mantine/core';
+import type { ChecklistException } from '@veritas-kanban/shared';
+import { useState, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Text, Select } from '@mantine/core';
 import { apiFetch } from '@/lib/api/helpers';
@@ -13,14 +18,25 @@ export function TransitionChecks({
 }) {
   const [open, setOpen] = useState(false);
   const choices = options.filter((o) => o.value !== task.status);
-  const [choice, choose] = useState<string | null>('done');
+  const last = task.exceptionHistory?.at(-1);
+  const [choice, choose] = useState<string | null>(
+    last?.revision === task.revision ? (last?.to ?? 'done') : 'done'
+  );
   const target = choices.find((o) => o.value === choice)?.value ?? choices[0]?.value;
   const query = useQuery({
     enabled: open && !!target,
     queryKey: ['tasks', task.id, 'transition-checks', target, task.revision],
     queryFn: () =>
       apiFetch<{
-        checks: { name: string; passed: boolean; message?: string; advisory: boolean }[];
+        checks: {
+          id: string;
+          waivable?: boolean;
+          exception?: ChecklistException;
+          name: string;
+          passed: boolean;
+          message?: string;
+          advisory: boolean;
+        }[];
       }>(
         '/api/tasks/' +
           encodeURIComponent(task.id) +
@@ -29,6 +45,16 @@ export function TransitionChecks({
         { cache: 'no-store' }
       ),
   });
+  const expiry = query.data?.checks.find((c) => c.exception)?.exception?.expiresAt;
+  const refresh = query.refetch;
+  useEffect(() => {
+    if (!open || !expiry) return;
+    const timer = setTimeout(
+      () => void refresh(),
+      Math.max(1000, Date.parse(expiry) - Date.now() + 100)
+    );
+    return () => clearTimeout(timer);
+  }, [expiry, open, refresh]);
   if (!target) return null;
   return (
     <details className="text-sm" onToggle={(e) => setOpen(e.currentTarget.open)}>
@@ -48,12 +74,28 @@ export function TransitionChecks({
               ? 'Could not load checks. Try again.'
               : query.data?.checks.length
                 ? query.data.checks.map((c, i) => (
-                    <p key={i}>
+                    <div key={i}>
                       <strong>
-                        {c.name} · {c.passed ? 'Passed' : c.advisory ? 'Suggestion' : 'Required'}
+                        {c.name} ·{' '}
+                        {c.exception
+                          ? 'Temporary exception'
+                          : c.passed
+                            ? 'Passed'
+                            : c.advisory
+                              ? 'Suggestion'
+                              : 'Required'}
                       </strong>{' '}
                       {c.message}
-                    </p>
+                      {c.waivable && (
+                        <ExceptionForm
+                          key={target + '-' + task.revision + '-' + c.id}
+                          task={task}
+                          gateId={c.id}
+                          target={target}
+                          decision={c.exception}
+                        />
+                      )}
+                    </div>
                   ))
                 : 'No transition checks configured for this move.'}
           <Text c="dimmed" size="xs">
@@ -62,5 +104,94 @@ export function TransitionChecks({
         </div>
       )}
     </details>
+  );
+}
+
+function ExceptionForm({
+  task,
+  gateId,
+  target,
+  decision,
+}: {
+  task: Task;
+  gateId: string;
+  target: string;
+  decision?: ChecklistException;
+}) {
+  const { authContext, hasPermission } = useIdentity();
+  const cache = useQueryClient();
+  const [reason, setReason] = useState('');
+  const [minutes, setMinutes] = useState<string | null>('30');
+  const change = useMutation({
+    mutationFn: () =>
+      apiFetch<Task>('/api/tasks/' + encodeURIComponent(task.id) + '/human-review', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: decision ? 'revoke-exception' : 'grant-exception',
+          expectedRevision: task.revision,
+          gateId,
+          to: target,
+          reason,
+          minutes: decision ? undefined : Number(minutes),
+        }),
+      }),
+    onSuccess: (saved) => patchTaskInCaches(cache, saved),
+    onSettled: () => cache.invalidateQueries({ queryKey: ['tasks'] }),
+  });
+  return (
+    <div className="my-2 space-y-2 rounded-md border border-border p-3">
+      {decision && (
+        <p className="break-words">
+          Can move to {target} with unchecked items until{' '}
+          {new Date(decision.expiresAt).toLocaleString()}. Granted by {decision.reviewerId} for
+          revision {decision.revision}. {decision.reason}
+        </p>
+      )}
+      {authContext?.userId &&
+      authContext.userId === task.assignment?.reviewerId &&
+      hasPermission('comment:write') ? (
+        <details>
+          <summary className="cursor-pointer">
+            {decision ? 'Revoke exception' : 'Temporary checklist exception'}
+          </summary>
+          <p>
+            Only this move to {target} can skip the checklist. Any edit, review decision or new
+            exception ends it. Record approval first if required. Other checks still apply.
+          </p>
+          {!decision && (
+            <Select
+              label="Expires after"
+              allowDeselect={false}
+              data={['15', '30', '60'].map((value) => ({ value, label: value + ' minutes' }))}
+              value={minutes}
+              onChange={setMinutes}
+            />
+          )}
+          <Textarea
+            label="Reason for the record"
+            maxLength={500}
+            value={reason}
+            onChange={(e) => setReason(e.currentTarget.value)}
+          />
+          <Button
+            mt="sm"
+            variant="light"
+            disabled={!reason.trim()}
+            loading={change.isPending}
+            onClick={() => change.mutate()}
+          >
+            {decision ? 'Confirm revocation' : 'Grant exception'}
+          </Button>
+          {change.isError && (
+            <Text role="alert">
+              Unable to record this decision. Refresh and check your reviewer assignment.
+            </Text>
+          )}
+        </details>
+      ) : (
+        <p>Only the assigned reviewer may change this exception.</p>
+      )}
+    </div>
   );
 }
