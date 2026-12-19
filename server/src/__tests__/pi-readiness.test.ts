@@ -24,6 +24,10 @@ describe('Pi readiness', () => {
       enabled: false,
       supportProfile: { supportTier: 'unsupported', executable: { versionArgs: [] } },
     });
+    const builtin = config.agents.find((a) => a.type === 'pi-rpc')!;
+    expect(
+      normalizeAppConfig({ ...config, agents: [{ ...builtin, enabled: true }] }).agents[0]?.enabled
+    ).toBe(false);
     const legacy = { type: 'pi-rpc', name: 'Personal Pi', command: 'pi', args: [], enabled: true };
     expect(normalizeAppConfig({ ...config, agents: [legacy] }).agents[0]).toMatchObject(legacy);
     const custom = {

@@ -302,7 +302,6 @@ export function normalizeHarnessSupportProfile(agent: AgentConfig): HarnessSuppo
   const definition =
     (agent.type === 'pi-rpc' &&
     agent.name === 'Pi RPC' &&
-    !agent.enabled &&
     !agent.provider &&
     agent.command === 'pi' &&
     !agent.args.length
