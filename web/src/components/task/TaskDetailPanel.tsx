@@ -259,7 +259,11 @@ export function TaskDetailPanel({
       : (localTask.reviewComments?.length ?? 0);
 
   const selectWorkspaceMode = (mode: TaskWorkspaceModeId) => {
-    const nextTab = getTaskWorkspaceModeTabId(visibleTabs, mode, lastTabByModeRef.current[mode]);
+    const nextTab = getTaskWorkspaceModeTabId(
+      visibleTabs,
+      mode,
+      mode === 'results' && timelineAttemptId ? 'evidence' : lastTabByModeRef.current[mode]
+    );
     if (nextTab) setActiveTab(nextTab);
   };
 
@@ -277,6 +281,7 @@ export function TaskDetailPanel({
     pendingEdits: isDirty || isSaving || !!conflict,
     task: localTask,
     readOnly,
+    executionState: execution?.state,
     timelineAttemptId,
     timelineEventId,
     updateField,
@@ -483,7 +488,11 @@ export function TaskDetailPanel({
                     </UiHeading>
                   </div>
                   <Group gap="xs" wrap="wrap">
-                    {activeMode === 'run' && execution && <ExecutionLabel execution={execution} />}
+                    {activeMode === 'run' &&
+                      execution &&
+                      (!timelineAttemptId || timelineAttemptId === localTask.attempt?.id) && (
+                        <ExecutionLabel execution={execution} />
+                      )}
                     {activeMode === 'run' && (
                       <UiPill>Task: {localTask.status.replaceAll('-', ' ')}</UiPill>
                     )}

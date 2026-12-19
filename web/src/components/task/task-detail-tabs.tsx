@@ -116,6 +116,7 @@ export interface TaskDetailObservationInput {
 export interface TaskDetailRenderContext extends TaskDetailAvailabilityContext {
   task: Task;
   pendingEdits: boolean;
+  executionState?: string;
   readOnly: boolean;
   timelineAttemptId: string | null;
   timelineEventId: string | null;
@@ -208,8 +209,24 @@ const TAB_RENDERERS: Record<TaskDetailTabId, (context: TaskDetailRenderContext) 
       <CommitEvidencePanel key={task.id} task={task} readOnly={readOnly} pending={pendingEdits} />
     </>
   ),
-  agent: ({ task, setTimelineAttemptId, setActiveTab }) => (
+  agent: ({
+    task,
+    executionState,
+    readOnly,
+    timelineAttemptId,
+    setTimelineAttemptId,
+    setActiveTab,
+  }) => (
     <AgentPanel
+      executionState={executionState}
+      key={task.id}
+      readOnly={readOnly}
+      selected={timelineAttemptId}
+      select={setTimelineAttemptId}
+      onResults={(id) => {
+        setTimelineAttemptId(id);
+        setActiveTab('evidence');
+      }}
       task={task}
       onOpenTimeline={(attemptId) => {
         setTimelineAttemptId(attemptId ?? null);
@@ -217,8 +234,17 @@ const TAB_RENDERERS: Record<TaskDetailTabId, (context: TaskDetailRenderContext) 
       }}
     />
   ),
-  timeline: ({ task, timelineAttemptId, timelineEventId, setActiveTab, openWorkflow }) => (
+  timeline: ({
+    task,
+    setTimelineAttemptId,
+    timelineAttemptId,
+    timelineEventId,
+    setActiveTab,
+    openWorkflow,
+  }) => (
     <AgentRunTimelinePanel
+      key={task.id}
+      onAttemptChange={setTimelineAttemptId}
       task={task}
       initialAttemptId={timelineAttemptId}
       initialEventId={timelineEventId}

@@ -411,6 +411,20 @@ describe('agent run timeline Mantine surface', () => {
     }
   );
 
+  it('keeps an absent attempt empty even with a live trace, pending approval and unbound file', () => {
+    expect(
+      buildAgentRunTimelineEvents({
+        task,
+        approvals: [approval],
+        notifications: [notification],
+        traces: [trace],
+        telemetryEvents,
+        workflowRuns: [workflowRun],
+        workProducts: [product, { ...product, sourceRunId: undefined }],
+        selectedAttemptId: 'absent',
+      })
+    ).toEqual([]);
+  });
   it('builds chronological timeline events with trace, telemetry, and work product context', () => {
     const events = buildAgentRunTimelineEvents({
       task,
@@ -740,13 +754,13 @@ describe('agent run timeline Mantine surface', () => {
 
     renderWithProviders(<AgentRunTimelinePanel task={task} onOpenTab={mocks.onOpenTab} />);
 
-    expect(screen.getByText('Showing 80 of 149 filtered events.')).toBeDefined();
+    expect(screen.getByText('Showing 80 of 144 filtered events.')).toBeDefined();
     expect(screen.getByText('Progress event 1')).toBeDefined();
     expect(screen.queryByText('Progress event 140')).toBeNull();
 
-    await user.click(screen.getByRole('button', { name: 'Load 69 more' }));
+    await user.click(screen.getByRole('button', { name: 'Load 64 more' }));
 
-    expect(screen.getByText('Showing 149 of 149 filtered events.')).toBeDefined();
+    expect(screen.getByText('Showing 144 of 144 filtered events.')).toBeDefined();
     expect(screen.getByText('Progress event 140')).toBeDefined();
   });
 });

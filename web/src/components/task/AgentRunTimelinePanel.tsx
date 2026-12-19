@@ -67,6 +67,7 @@ const BASE_PATH = (import.meta.env.BASE_URL || '/').replace(/\/$/, '');
 
 interface AgentRunTimelinePanelProps {
   task: Task;
+  onAttemptChange?: (id: string | null) => void;
   initialAttemptId?: string | null;
   initialEventId?: string | null;
   onOpenTab?: (target: TimelineTabTarget) => void;
@@ -247,7 +248,7 @@ function sourceRunIdFromRecord(source?: Record<string, unknown>): string | undef
 }
 
 function sourceRunMatches(selectedAttemptId: string | undefined, sourceRunId?: string): boolean {
-  return !selectedAttemptId || !sourceRunId || sourceRunId === selectedAttemptId;
+  return !selectedAttemptId || sourceRunId === selectedAttemptId;
 }
 
 function workflowTaskId(run: WorkflowRun): string | undefined {
@@ -538,26 +539,26 @@ export function buildAgentRunTimelineEvents({
   workProducts,
   selectedAttemptId,
 }: BuildTimelineOptions): AgentRunTimelineEvent[] {
-  const selectedTrace =
-    traces.find((trace) => trace.traceId === selectedAttemptId) ||
-    traces[0] ||
-    (selectedAttemptId ? undefined : null);
-  const attemptId = selectedAttemptId || selectedTrace?.traceId || task.attempt?.id;
+  const attemptId = selectedAttemptId || task.attempt?.id || traces[0]?.traceId;
+  const selectedTrace = traces.find((t) => t.traceId === attemptId);
+  const currentAttempt =
+    task.attempt?.id === attemptId ? task.attempt : task.attempts?.find((a) => a.id === attemptId);
   const source = sourceForTrace(selectedTrace || undefined);
   const events: AgentRunTimelineEvent[] = [];
   let nextSequence = 1;
-  const startedAt = selectedTrace?.startedAt || task.attempt?.started || task.created;
+  const startedAt = selectedTrace?.startedAt || currentAttempt?.started || task.created;
 
-  events.push({
-    id: `prompt-${attemptId || task.id}`,
-    sequence: nextSequence++,
-    type: 'prompt',
-    source: selectedTrace ? source : 'derived',
-    timestamp: startedAt,
-    title: 'Prompt and task input prepared',
-    detail: task.title,
-    metadata: metadataForTaskPrompt(task, selectedTrace || undefined),
-  });
+  if (!attemptId || attemptId === task.attempt?.id)
+    events.push({
+      id: `prompt-${attemptId || task.id}`,
+      sequence: nextSequence++,
+      type: 'prompt',
+      source: selectedTrace ? source : 'derived',
+      timestamp: startedAt,
+      title: 'Prompt and task input prepared',
+      detail: task.title,
+      metadata: metadataForTaskPrompt(task, selectedTrace || undefined),
+    });
 
   if (selectedTrace) {
     for (const step of selectedTrace.steps) {
@@ -615,7 +616,6 @@ export function buildAgentRunTimelineEvents({
     });
   }
 
-  const currentAttempt = task.attempt;
   if (currentAttempt && (!attemptId || currentAttempt.id === attemptId)) {
     if (
       currentAttempt.started &&
@@ -664,7 +664,7 @@ export function buildAgentRunTimelineEvents({
     }
   }
 
-  if (task.git?.worktreePath) {
+  if (!attemptId && task.git?.worktreePath) {
     events.push({
       id: `worktree-${task.id}`,
       sequence: nextSequence++,
@@ -685,7 +685,7 @@ export function buildAgentRunTimelineEvents({
     });
   }
 
-  if (task.review?.decision) {
+  if (!attemptId && task.review?.decision) {
     events.push({
       id: `review-${task.id}`,
       sequence: nextSequence++,
@@ -699,7 +699,7 @@ export function buildAgentRunTimelineEvents({
     });
   }
 
-  for (const comment of task.reviewComments ?? []) {
+  for (const comment of attemptId ? [] : (task.reviewComments ?? [])) {
     events.push({
       id: `review-comment-${comment.id}`,
       sequence: nextSequence++,
@@ -713,7 +713,7 @@ export function buildAgentRunTimelineEvents({
     });
   }
 
-  if (task.qaGate) {
+  if (!attemptId && task.qaGate) {
     events.push({
       id: `qa-gate-${task.id}`,
       sequence: nextSequence++,
@@ -730,7 +730,7 @@ export function buildAgentRunTimelineEvents({
   }
 
   for (const approval of approvals) {
-    if (approval.taskId !== task.id) continue;
+    if (approval.taskId !== task.id || !sourceRunMatches(attemptId, approval.attemptId)) continue;
     events.push({
       id: `approval-request-${approval.id}`,
       sequence: nextSequence++,
@@ -793,7 +793,7 @@ export function buildAgentRunTimelineEvents({
   }
 
   for (const product of workProducts) {
-    if (attemptId && product.sourceRunId && product.sourceRunId !== attemptId) continue;
+    if (!sourceRunMatches(attemptId, product.sourceRunId)) continue;
     events.push({
       id: `work-product-${product.id}`,
       sequence: nextSequence++,
@@ -867,7 +867,7 @@ export function buildAgentRunTimelineEvents({
     });
   }
 
-  if ((task.verificationSteps?.length ?? 0) > 0) {
+  if (!attemptId && (task.verificationSteps?.length ?? 0) > 0) {
     const checked = task.verificationSteps?.filter((step) => step.checked).length ?? 0;
     events.push({
       id: `verification-${task.id}`,
@@ -1093,6 +1093,7 @@ function EventRow({
 
 export function AgentRunTimelinePanel({
   task,
+  onAttemptChange,
   initialAttemptId,
   initialEventId,
   onOpenTab,
@@ -1197,14 +1198,16 @@ export function AgentRunTimelinePanel({
   );
 
   useEffect(() => {
-    if (runOptions.length === 0) {
-      if (selectedAttemptId) setSelectedAttemptId(null);
-      return;
-    }
-    if (!selectedAttemptId || !runOptions.some((option) => option.value === selectedAttemptId)) {
-      setSelectedAttemptId(runOptions[0].value);
-    }
+    if (!selectedAttemptId && runOptions.length) setSelectedAttemptId(runOptions[0].value);
   }, [runOptions, selectedAttemptId]);
+  const selectedAttempt =
+    task.attempt?.id === selectedAttemptId
+      ? task.attempt
+      : task.attempts?.find((a) => a.id === selectedAttemptId);
+  useEffect(() => {
+    setPreviewArtifact(null);
+    setPendingDecision(null);
+  }, [selectedAttemptId]);
 
   const selectedTrace = useMemo(
     () => traces.find((trace) => trace.traceId === selectedAttemptId),
@@ -1268,7 +1271,11 @@ export function AgentRunTimelinePanel({
   const linkedWorkProducts = workProducts.filter(
     (product) => !selectedAttemptId || product.sourceRunId === selectedAttemptId
   );
-  const pendingTaskApprovals = approvals.filter((approval) => approval.taskId === task.id);
+  const pendingTaskApprovals = approvals.filter(
+    (approval) =>
+      approval.taskId === task.id &&
+      sourceRunMatches(selectedAttemptId ?? undefined, approval.attemptId)
+  );
   const selectedIsLatestAttempt = Boolean(
     selectedAttemptId && selectedAttemptId === task.attempt?.id
   );
@@ -1528,7 +1535,18 @@ export function AgentRunTimelinePanel({
               label="Attempt"
               aria-label="Attempt"
               value={selectedAttemptId}
-              onChange={setSelectedAttemptId}
+              allowDeselect={false}
+              onChange={(id) => {
+                setSelectedAttemptId(id);
+                onAttemptChange?.(id);
+              }}
+              error={
+                selectedAttemptId &&
+                !isLoading &&
+                !runOptions.some((o) => o.value === selectedAttemptId)
+                  ? 'Attempt unavailable'
+                  : undefined
+              }
               data={runOptions}
               placeholder="Derived task timeline"
               size="xs"
@@ -1544,7 +1562,7 @@ export function AgentRunTimelinePanel({
               >
                 Agent
               </Button>
-              {task.git?.worktreePath && (
+              {selectedIsLatestAttempt && task.git?.worktreePath && (
                 <Button
                   size="compact-xs"
                   variant="subtle"
@@ -1615,9 +1633,9 @@ export function AgentRunTimelinePanel({
                 Agent / model
               </Text>
               <Text size="sm" fw={600} truncate>
-                {selectedTrace?.agent || task.attempt?.agent || task.agent || 'Unassigned'}
-                {selectedTrace?.metadata?.model || task.attempt?.model
-                  ? ` / ${selectedTrace?.metadata?.model || task.attempt?.model}`
+                {selectedTrace?.agent || selectedAttempt?.agent || 'Unassigned'}
+                {selectedTrace?.metadata?.model || selectedAttempt?.model
+                  ? ` / ${selectedTrace?.metadata?.model || selectedAttempt?.model}`
                   : ''}
               </Text>
             </div>
@@ -1631,7 +1649,9 @@ export function AgentRunTimelinePanel({
                 Branch / worktree
               </Text>
               <Text size="sm" fw={600} truncate>
-                {task.git?.branch || task.git?.baseBranch || 'Not configured'}
+                {selectedIsLatestAttempt
+                  ? task.git?.branch || task.git?.baseBranch || 'Not configured'
+                  : 'Not recorded'}
               </Text>
             </div>
           </Group>
@@ -1644,7 +1664,9 @@ export function AgentRunTimelinePanel({
                 Policy / capabilities
               </Text>
               <Text size="sm" fw={600} truncate>
-                {selectedTrace?.metadata?.policyProfile || task.runMode || 'Default'}
+                {selectedTrace?.metadata?.policyProfile ||
+                  (selectedIsLatestAttempt && task.runMode) ||
+                  'Unknown'}
               </Text>
             </div>
           </Group>
