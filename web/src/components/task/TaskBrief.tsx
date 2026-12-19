@@ -6,6 +6,15 @@ import { useTaskPeople, belongsHere } from '@/hooks/useTaskPeople';
 import { useTaskWorkProducts } from '@/hooks/useWorkProducts';
 import { boardProgress } from '@/lib/board-progress';
 
+export function briefHeading(task: Task, owner: string) {
+  const lines = [
+    task.title + ' · ' + task.id,
+    'Owner · ' + owner,
+    'Status · ' + task.status.replaceAll('-', ' '),
+  ];
+  return lines;
+}
+
 function briefText(
   task: Task,
   owner: string,
@@ -13,11 +22,7 @@ function briefText(
   workspaceId: string
 ) {
   const closed = task.status === 'done' || task.status === 'cancelled';
-  const lines = [
-    task.title + ' · ' + task.id,
-    'Owner · ' + owner,
-    'Status · ' + task.status.replaceAll('-', ' '),
-  ];
+  const lines = briefHeading(task, owner);
   if (task.outcome) lines.push('Goal · ' + task.outcome.objective);
   if (task.dueDate) lines.push('Due · ' + task.dueDate);
   if (task.status === 'blocked') lines.push('Blocker · ' + boardProgress(task, 'Blocked'));
