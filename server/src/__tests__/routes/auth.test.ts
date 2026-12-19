@@ -359,7 +359,7 @@ describe('Auth Routes', () => {
           sessionKind: 'openai-oidc',
           userId: 'local-user',
           workspaceId: 'local',
-          role: 'admin',
+          role: 'read-only',
         });
         const activeStatus = await request(app)
           .get('/api/auth/status')
@@ -408,6 +408,7 @@ describe('Auth Routes', () => {
             role: 'owner',
             displayName: owner.user.displayName,
             permissions: ['*'],
+            installationOwner: true,
           }
         );
         resetDeviceSessionServiceForTests();

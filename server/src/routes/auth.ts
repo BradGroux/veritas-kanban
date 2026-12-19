@@ -42,7 +42,6 @@ import {
   isOpenAiOidcConfigured,
   storeOpenAiOidcTransaction,
 } from '../services/openai-oidc-service.js';
-import type { WorkspaceRole } from '../storage/sqlite/identity-repository.js';
 
 const router: IRouter = Router();
 
@@ -191,18 +190,10 @@ function requireLocalPasswordTransport(req: Request, res: Response, next: NextFu
     next();
     return;
   }
-  res
-    .status(403)
-    .json({
-      code: 'LOCAL_PASSWORD_REQUIRED',
-      error: 'Password sessions require a direct local connection.',
-    });
-}
-
-function authRoleForWorkspaceRole(role: WorkspaceRole): 'admin' | 'agent' | 'read-only' {
-  if (role === 'owner' || role === 'admin') return 'admin';
-  if (role === 'agent') return 'agent';
-  return 'read-only';
+  res.status(403).json({
+    code: 'LOCAL_PASSWORD_REQUIRED',
+    error: 'Password sessions require a direct local connection.',
+  });
 }
 
 function transactionIdFromCookie(value: unknown): string | null {
@@ -413,7 +404,7 @@ router.get(
         ? { userId: transaction.linkUserId, workspaceId: transaction.linkWorkspaceId }
         : undefined
     );
-    const role = authRoleForWorkspaceRole(linked.membership.role);
+    const role = 'read-only'; // Effective grants come from live membership.
     const config = getSecurityConfig();
     const token = jwt.sign(
       {

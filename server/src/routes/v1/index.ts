@@ -61,6 +61,7 @@ import {
   workProductAccess,
   workspaceCapabilityAccess,
   workspaceAccess,
+  identityEndpointAccess,
 } from './permissions.js';
 
 // Task routes (order-sensitive — see note above)
@@ -275,6 +276,6 @@ v1Router.use('/feedback', feedbackAccess, feedbackRoutes);
 v1Router.use('/prompt-registry', promptRegistryAccess, promptRegistryRoutes);
 v1Router.use('/sqlite', backupAccess, sqlitePortabilityRoutes);
 v1Router.use('/maintenance', maintenanceAccess, maintenanceRoutes);
-v1Router.use('/identity', workspaceAccess, identityRoutes);
+v1Router.use('/identity', identityEndpointAccess, identityRoutes);
 
 export { v1Router };

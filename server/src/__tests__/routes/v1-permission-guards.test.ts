@@ -20,6 +20,11 @@ import {
   taskAccess,
   taskCommentAccess,
   workflowAccess,
+  schedulerAccess,
+  runTerminalAccess,
+  toolControlPlaneAccess,
+  adminAccess,
+  configAccess,
 } from '../../routes/v1/permissions.js';
 
 type AccessGuard = (req: AuthenticatedRequest, res: Response, next: NextFunction) => void;
@@ -35,6 +40,12 @@ function mockRequest(
     path,
     auth: { role, isLocalhost: false, permissions },
   } as unknown as AuthenticatedRequest;
+}
+
+function executionRequest(path: string, permission: AuthPermission) {
+  const req = mockRequest('POST', path, 'agent', [permission]);
+  if (req.auth) req.auth.capabilities = ['local-agent:run'];
+  return req;
 }
 
 function mockResponse(): Response {
@@ -251,12 +262,41 @@ describe('v1 REST permission guard presets', () => {
     );
   });
 
+  it.each(['admin', 'agent'] as const)(
+    'denies execution and installation actions to %s without installation authority',
+    (role) => {
+      const cases: [AccessGuard, string, AuthPermission][] = [
+        [workflowAccess, '/workflow-1/runs', 'workflow:execute'],
+        [workflowAccess, '/runs/example/resume', 'workflow:execute'],
+        [workflowAccess, '/runs/example/steps/step/approve', 'workflow:execute'],
+        [schedulerAccess, '/due/run', 'workflow:execute'],
+        [runTerminalAccess, '/terminal/execute', 'agent:write'],
+        [toolControlPlaneAccess, '/call', 'agent:write'],
+        [adminAccess, '/credentials', 'admin:manage'],
+        [configAccess, '/agents', 'settings:write'],
+        [diffAccess, '/task_1/codex-review', 'workflow:execute'],
+      ];
+      for (const [guard, path, permission] of cases) {
+        const req = mockRequest('POST', path, role, [permission]);
+        if (req.auth && role === 'admin')
+          Object.assign(req.auth, {
+            workspaceRole: 'admin',
+            isLocalhost: true,
+            capabilities: ['desktop:local'],
+          });
+        const result = runGuard(guard, req);
+        expect(result.next, path).not.toHaveBeenCalled();
+        expect(result.res.status, path).toHaveBeenCalledWith(403);
+      }
+    }
+  );
+
   it('separates workflow execution from workflow authoring permissions', () => {
     expect(
-      runGuard(workflowAccess, mockRequest('POST', '/workflow-1/runs')).next
+      runGuard(workflowAccess, executionRequest('/workflow-1/runs', 'workflow:execute')).next
     ).toHaveBeenCalled();
     expect(
-      runGuard(workflowAccess, mockRequest('POST', '/workflow-1/dry-run')).next
+      runGuard(workflowAccess, executionRequest('/workflow-1/dry-run', 'workflow:execute')).next
     ).toHaveBeenCalled();
 
     const { res, next } = runGuard(workflowAccess, mockRequest('POST', '/'));
@@ -272,7 +312,7 @@ describe('v1 REST permission guard presets', () => {
   it('requires workflow execution before Codex review can launch from diff routes', () => {
     expect(runGuard(diffAccess, mockRequest('GET', '/task_1')).next).toHaveBeenCalled();
     expect(
-      runGuard(diffAccess, mockRequest('POST', '/task_1/codex-review')).next
+      runGuard(diffAccess, executionRequest('/task_1/codex-review', 'workflow:execute')).next
     ).toHaveBeenCalled();
 
     const readOnlyReview = runGuard(
@@ -308,11 +348,10 @@ describe('v1 REST permission guard presets', () => {
     ).toHaveBeenCalled();
 
     expect(
-      runGuard(agentRoutingAccess, mockRequest('POST', '/task_1/start', 'agent', ['agent:write']))
-        .next
+      runGuard(agentRoutingAccess, executionRequest('/task_1/start', 'agent:write')).next
     ).toHaveBeenCalled();
     expect(
-      runGuard(agentTaskAccess, mockRequest('POST', '/task_1/stop', 'agent', ['agent:write'])).next
+      runGuard(agentTaskAccess, executionRequest('/task_1/stop', 'agent:write')).next
     ).toHaveBeenCalled();
 
     const missingAgentWrite = runGuard(agentTaskAccess, mockRequest('POST', '/task_1/start'));

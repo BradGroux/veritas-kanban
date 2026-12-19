@@ -73,8 +73,9 @@ export class SqliteChatRepository implements ChatRepository {
 
     db.exec('BEGIN IMMEDIATE;');
     try {
-      db.prepare(
-        `
+      const result = db
+        .prepare(
+          `
           INSERT INTO chat_sessions (
             id,
             workspace_id,
@@ -96,19 +97,22 @@ export class SqliteChatRepository implements ChatRepository {
             mode = excluded.mode,
             session_json = excluded.session_json,
             updated_at = excluded.updated_at
+          WHERE chat_sessions.workspace_id=excluded.workspace_id
         `
-      ).run(
-        session.id,
-        session.taskId ?? null,
-        session.title,
-        session.agent,
-        session.model ?? null,
-        session.mode,
-        JSON.stringify({ ...session, messages: [] }),
-        session.created,
-        session.updated
-      );
+        )
+        .run(
+          session.id,
+          session.taskId ?? null,
+          session.title,
+          session.agent,
+          session.model ?? null,
+          session.mode,
+          JSON.stringify({ ...session, messages: [] }),
+          session.created,
+          session.updated
+        );
 
+      if (result.changes !== 1) throw new Error('Unsupported chat workspace');
       db.prepare("DELETE FROM chat_messages WHERE workspace_id = 'local' AND session_id = ?").run(
         session.id
       );

@@ -151,9 +151,7 @@ interface CountRow {
 export class SqliteIdentityRepository {
   constructor(private readonly database: SqliteDatabase) {}
 
-  ensureLocalOwner(
-    input: { displayName?: string; email?: string | null; restoreOwner?: boolean } = {}
-  ): {
+  ensureLocalOwner(input: { displayName?: string; email?: string | null } = {}): {
     user: IdentityUser;
     workspace: WorkspaceIdentity;
     membership: WorkspaceMembership;
@@ -197,14 +195,9 @@ export class SqliteIdentityRepository {
           workspace_id, user_id, role, status, joined_at, created_at, updated_at
         )
         VALUES ('local', 'local-user', 'owner', 'active', ?, ?, ?)
-        ON CONFLICT(workspace_id, user_id) DO UPDATE SET
-          role = 'owner',
-          status = 'active',
-          disabled_at = NULL,
-          updated_at = excluded.updated_at
-        WHERE ? = 1
+        ON CONFLICT(workspace_id, user_id) DO NOTHING
       `
-    ).run(now, now, now, input.restoreOwner === true ? 1 : 0);
+    ).run(now, now, now);
 
     return {
       user: requireValue(this.getUser('local-user'), 'Local user was not created'),
@@ -478,24 +471,29 @@ export class SqliteIdentityRepository {
     displayName?: string | null;
     email?: string | null;
   }): { invitation: WorkspaceInvitation; user: IdentityUser; membership: WorkspaceMembership } {
-    const invitation = this.getInvitationByTokenHash(input.tokenHash);
-    if (!invitation) {
-      throw new Error('Invitation not found');
-    }
-
-    const now = new Date().toISOString();
-    const email = input.email ?? invitation.email;
-    const existing = email ? this.getUserByEmail(email) : null;
-    const user =
-      existing ??
-      this.createUser({
+    const db = this.database.getConnection();
+    db.exec('BEGIN IMMEDIATE;');
+    try {
+      const invitation = this.getInvitationByTokenHash(input.tokenHash);
+      const now = new Date().toISOString();
+      if (
+        !invitation ||
+        invitation.workspaceId !== 'local' ||
+        invitation.acceptedAt ||
+        invitation.revokedAt ||
+        !(Date.parse(invitation.expiresAt) > Date.now())
+      )
+        throw new Error('Invitation is inactive');
+      const email = invitation.email;
+      if (
+        (input.email && input.email.trim().toLowerCase() !== email?.trim().toLowerCase()) ||
+        (email && this.getUserByEmail(email))
+      )
+        throw new Error('Invitation requires a new matching recipient');
+      const user = this.createUser({
         displayName: input.displayName || email || 'Invited User',
         email,
       });
-
-    const db = this.database.getConnection();
-    try {
-      db.exec('BEGIN IMMEDIATE;');
       db.prepare(
         `
           INSERT INTO workspace_memberships (
@@ -509,13 +507,6 @@ export class SqliteIdentityRepository {
             updated_at
           )
           VALUES (?, ?, ?, 'active', ?, ?, ?, ?)
-          ON CONFLICT(workspace_id, user_id) DO UPDATE SET
-            role = excluded.role,
-            status = 'active',
-            invited_by = excluded.invited_by,
-            joined_at = COALESCE(workspace_memberships.joined_at, excluded.joined_at),
-            disabled_at = NULL,
-            updated_at = excluded.updated_at
         `
       ).run(invitation.workspaceId, user.id, invitation.role, invitation.invitedBy, now, now, now);
 
@@ -526,7 +517,19 @@ export class SqliteIdentityRepository {
           WHERE id = ?
         `
       ).run(user.id, now, invitation.id);
+      const result = {
+        invitation: requireValue(
+          this.getInvitation(invitation.id),
+          'Accepted invitation was not updated'
+        ),
+        user: requireValue(this.getUser(user.id), 'Invitation user was not created'),
+        membership: requireValue(
+          this.getMembership(invitation.workspaceId, user.id),
+          'Invitation membership was not created'
+        ),
+      };
       db.exec('COMMIT;');
+      return result;
     } catch (error) {
       try {
         db.exec('ROLLBACK;');
@@ -535,18 +538,6 @@ export class SqliteIdentityRepository {
       }
       throw error;
     }
-
-    return {
-      invitation: requireValue(
-        this.getInvitation(invitation.id),
-        'Accepted invitation was not updated'
-      ),
-      user: requireValue(this.getUser(user.id), 'Invitation user was not created'),
-      membership: requireValue(
-        this.getMembership(invitation.workspaceId, user.id),
-        'Invitation membership was not created'
-      ),
-    };
   }
 
   revokeInvitation(id: string): WorkspaceInvitation | null {

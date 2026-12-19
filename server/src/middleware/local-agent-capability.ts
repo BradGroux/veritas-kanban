@@ -9,17 +9,12 @@ const LOCAL_AGENT_CAPABILITIES = new Set([
   'local-agent:run',
 ]);
 
-const LOCAL_CLIENT_MODES = new Set(['desktop-local', 'cli']);
-
-export function authAllowsLocalAgentControls(auth: AuthContext | undefined): boolean {
-  if (!auth) return false;
-  if (auth.authMethod === 'localhost-bypass') return true;
-  if (auth.isLocalhost) return true;
-  if (auth.capabilities?.some((capability) => LOCAL_AGENT_CAPABILITIES.has(capability))) {
+export function authAllowsLocalAgentControls(auth: Partial<AuthContext> | undefined): boolean {
+  if (!auth || auth.workspaceRole) return false;
+  if (auth.installationOwner) return true;
+  if (auth.role === 'admin' && auth.isLocalhost && !auth.apiTokenId && !auth.deviceSessionId)
     return true;
-  }
-
-  return !!auth.clientMode && LOCAL_CLIENT_MODES.has(auth.clientMode);
+  return auth.capabilities?.some((capability) => LOCAL_AGENT_CAPABILITIES.has(capability)) ?? false;
 }
 
 export function requireLocalAgentCapability(
@@ -35,7 +30,6 @@ export function requireLocalAgentCapability(
     return next(
       new ForbiddenError('Local agent controls are disabled for this session', {
         requiredCapabilities: [...LOCAL_AGENT_CAPABILITIES],
-        allowedClientModes: [...LOCAL_CLIENT_MODES],
         clientMode: req.auth.clientMode ?? 'remote',
         authMethod: req.auth.authMethod,
       })

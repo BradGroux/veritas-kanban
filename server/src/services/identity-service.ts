@@ -72,9 +72,7 @@ export class IdentityService {
       });
   }
 
-  ensureOwnerSetup(
-    input: { displayName?: string; email?: string | null; restoreOwner?: boolean } = {}
-  ): {
+  ensureOwnerSetup(input: { displayName?: string; email?: string | null } = {}): {
     user: IdentityUser;
     workspace: WorkspaceIdentity;
     membership: WorkspaceMembership;
@@ -83,13 +81,19 @@ export class IdentityService {
   }
 
   resolveFederatedSession(userId: string, workspaceId: string): ExternalIdentitySession | null {
+    const identity = this.resolveActiveMembership(userId, workspaceId);
+    return identity?.user.authSubject ? identity : null;
+  }
+
+  // One process serves a single SQLite store. Never select a store from a client ID.
+  resolveActiveMembership(userId: string, workspaceId: string): ExternalIdentitySession | null {
+    if (workspaceId !== 'local') return null;
     const user = this.repository.getUser(userId);
     const workspace = this.repository.getWorkspace(workspaceId);
     const membership = this.repository.getMembership(workspaceId, userId);
     if (
       !user ||
       user.disabledAt ||
-      !user.authSubject ||
       !workspace ||
       workspace.archivedAt ||
       !membership ||
@@ -112,6 +116,7 @@ export class IdentityService {
     },
     link?: { userId: string; workspaceId: string }
   ): ExternalIdentitySession {
+    if (link && link.workspaceId !== 'local') throw new ForbiddenError('Unsupported workspace');
     const authSubject = JSON.stringify([input.issuer, input.clientId, input.subject]);
     let user = this.repository.getUserByAuthSubject(authSubject);
 
@@ -152,12 +157,8 @@ export class IdentityService {
     }
 
     if (!user || user.disabledAt) throw new ForbiddenError('Veritas user is disabled');
-    const memberships = this.repository.listWorkspacesForUser(user.id);
-    const selected =
-      memberships.find(({ workspace }) => workspace.id === link?.workspaceId) ??
-      memberships.find(({ workspace }) => workspace.id === 'local') ??
-      memberships[0];
-    if (!selected || selected.membership.status !== 'active' || selected.membership.disabledAt) {
+    const selected = this.resolveActiveMembership(user.id, 'local');
+    if (!selected) {
       throw new ForbiddenError('No active Veritas workspace membership');
     }
     return { user, workspace: selected.workspace, membership: selected.membership };
@@ -167,13 +168,12 @@ export class IdentityService {
     user: IdentityUser;
     workspaces: Array<{ workspace: WorkspaceIdentity; membership: WorkspaceMembership }>;
   } {
-    this.ensureOwnerSetup({ restoreOwner: actor.installationOwner === true });
-    const user = this.repository.getUser(actor.userId) ?? this.repository.getUser('local-user');
+    const user = this.repository.getUser(actor.userId);
     if (!user) throw new NotFoundError('User not found');
 
     return {
       user,
-      workspaces: this.repository.listWorkspacesForUser(user.id),
+      workspaces: this.listWorkspaces(actor),
     };
   }
 
@@ -181,17 +181,16 @@ export class IdentityService {
     workspace: WorkspaceIdentity;
     membership: WorkspaceMembership;
   }> {
-    this.ensureOwnerSetup({ restoreOwner: actor.installationOwner === true });
-    return this.repository.listWorkspacesForUser(actor.userId);
+    const selected = this.resolveActiveMembership(actor.userId, 'local');
+    return selected ? [{ workspace: selected.workspace, membership: selected.membership }] : [];
   }
 
   switchWorkspace(
     workspaceId: string,
     actor: IdentityActor
   ): { workspace: WorkspaceIdentity; membership: WorkspaceMembership } {
-    this.ensureOwnerSetup({ restoreOwner: actor.installationOwner === true });
-    const membership = this.repository.getMembership(workspaceId, actor.userId);
-    if (!membership || membership.status !== 'active') {
+    const membership = this.resolveActiveMembership(actor.userId, workspaceId)?.membership;
+    if (!membership) {
       throw new ForbiddenError('No active membership for workspace');
     }
 
@@ -220,8 +219,8 @@ export class IdentityService {
     },
     actor: IdentityActor
   ): Promise<CreateInvitationResult> {
-    this.assertCanManageMembers(input.workspaceId, actor);
-    this.assertAssignableRole(input.role, actor);
+    const manager = this.assertCanManageMembers(input.workspaceId, actor);
+    this.assertAssignableRole(input.role, manager);
 
     const token = randomBytes(32).toString('hex');
     const invitation = this.repository.createInvitation({
@@ -260,6 +259,14 @@ export class IdentityService {
       throw new ValidationError('Invitation has expired');
     }
 
+    if (
+      invitation.workspaceId !== 'local' ||
+      (input.email &&
+        input.email.trim().toLowerCase() !== invitation.email?.trim().toLowerCase()) ||
+      (invitation.email && this.repository.getUserByEmail(invitation.email))
+    ) {
+      throw new ForbiddenError('Invitation requires a new matching recipient');
+    }
     const result = this.repository.acceptInvitation({
       tokenHash,
       displayName: input.displayName,
@@ -287,7 +294,8 @@ export class IdentityService {
     const existing = this.repository.getInvitation(invitationId);
     if (!existing) throw new NotFoundError('Invitation not found');
 
-    this.assertCanManageMembers(existing.workspaceId, actor);
+    const manager = this.assertCanManageMembers(existing.workspaceId, actor);
+    this.assertAssignableRole(existing.role, manager);
     const invitation = this.repository.revokeInvitation(invitationId);
     if (!invitation) throw new ValidationError('Invitation cannot be revoked');
 
@@ -304,11 +312,12 @@ export class IdentityService {
     role: WorkspaceRole,
     actor: IdentityActor
   ): Promise<WorkspaceMembership> {
-    this.assertCanManageMembers(workspaceId, actor);
-    this.assertAssignableRole(role, actor);
+    const manager = this.assertCanManageMembers(workspaceId, actor);
+    this.assertAssignableRole(role, manager);
 
     const existing = this.repository.getMembership(workspaceId, userId);
     if (!existing || existing.status !== 'active') throw new NotFoundError('Member not found');
+    this.assertAssignableRole(existing.role, manager);
     if (
       existing.role === 'owner' &&
       role !== 'owner' &&
@@ -334,10 +343,11 @@ export class IdentityService {
     userId: string,
     actor: IdentityActor
   ): Promise<WorkspaceMembership> {
-    this.assertCanManageMembers(workspaceId, actor);
+    const manager = this.assertCanManageMembers(workspaceId, actor);
 
     const existing = this.repository.getMembership(workspaceId, userId);
     if (!existing || existing.status !== 'active') throw new NotFoundError('Member not found');
+    this.assertAssignableRole(existing.role, manager);
     if (existing.role === 'owner' && this.repository.countActiveOwners(workspaceId) <= 1) {
       throw new ValidationError('Cannot remove the last workspace owner');
     }
@@ -360,27 +370,25 @@ export class IdentityService {
   }
 
   private assertWorkspaceAccess(workspaceId: string, actor: IdentityActor): void {
-    this.ensureOwnerSetup({ restoreOwner: actor.installationOwner === true });
-    const membership = this.repository.getMembership(workspaceId, actor.userId);
-    if (!membership || membership.status !== 'active') {
+    const membership = this.resolveActiveMembership(actor.userId, workspaceId)?.membership;
+    if (!membership) {
       throw new ForbiddenError('No active membership for workspace');
     }
   }
 
-  private assertCanManageMembers(workspaceId: string, actor: IdentityActor): void {
-    this.assertWorkspaceAccess(workspaceId, actor);
-    const membership = this.repository.getMembership(workspaceId, actor.userId);
-    const effectiveRole = membership?.role ?? actor.role;
-    if (!MANAGER_ROLES.has(effectiveRole)) {
+  private assertCanManageMembers(workspaceId: string, actor: IdentityActor): WorkspaceRole {
+    const current = this.resolveActiveMembership(actor.userId, workspaceId)?.membership.role;
+    if (!current || !MANAGER_ROLES.has(current) || !MANAGER_ROLES.has(actor.role)) {
       throw new ForbiddenError('Only workspace owners and admins can manage members');
     }
+    return current === 'owner' && actor.role === 'owner' ? 'owner' : 'admin';
   }
 
-  private assertAssignableRole(role: WorkspaceRole, actor: IdentityActor): void {
+  private assertAssignableRole(role: WorkspaceRole, manager: WorkspaceRole): void {
     if (!WORKSPACE_ROLES.includes(role)) {
       throw new ValidationError('Invalid workspace role');
     }
-    if (role === 'owner' && actor.role !== 'owner') {
+    if (role === 'owner' && manager !== 'owner') {
       throw new ForbiddenError('Only owners can assign the owner role');
     }
   }

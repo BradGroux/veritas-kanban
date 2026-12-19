@@ -21,13 +21,14 @@ function routeAccess(
 // These namespaces have several routers sharing a prefix. Authorize the
 // canonical endpoint once, before routing, so an unmatched earlier router
 // cannot impose another endpoint's permissions.
-function endpointAccess(prefix: '/api/tasks' | '/api/agents') {
+function endpointAccess(prefix: '/api/tasks' | '/api/agents' | '/api/identity') {
   return (req: AuthenticatedRequest, res: Response, next: NextFunction): void => {
     const requirement = getApiPermissionRequirement(`${prefix}${req.path}`, { method: req.method });
     authorizePermission(...requirement.permissions)(req, res, next);
   };
 }
 
+export const identityEndpointAccess = endpointAccess('/api/identity');
 export const taskEndpointAccess = endpointAccess('/api/tasks');
 export const agentEndpointAccess = endpointAccess('/api/agents');
 

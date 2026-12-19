@@ -325,6 +325,7 @@ describe('Auth Middleware', () => {
           role: 'owner',
           displayName: owner.user.displayName,
           permissions: ['*'],
+          installationOwner: true,
         }
       );
       const paired = await service.exchangePairingCode({
@@ -697,9 +698,9 @@ describe('Auth Middleware', () => {
 
   // === permission helpers ===
   describe('permission helpers', () => {
-    it('should allow admin for any permission', () => {
+    it('honors an explicit empty permission list for an admin', () => {
       expect(hasPermission({ role: 'admin' }, 'admin:manage')).toBe(true);
-      expect(hasPermission({ role: 'admin', permissions: [] }, 'task:write')).toBe(true);
+      expect(hasPermission({ role: 'admin', permissions: [] }, 'task:write')).toBe(false);
     });
 
     it('should evaluate role-derived permissions when permissions are absent', () => {
@@ -767,7 +768,7 @@ describe('Auth Middleware', () => {
       );
     });
 
-    it('should honor method and path permission overrides', () => {
+    it('should require explicit execution authority for a workflow override', () => {
       const middleware = authorizePermissionByMethod({
         read: 'workflow:read',
         write: 'workflow:write',
@@ -780,6 +781,12 @@ describe('Auth Middleware', () => {
       const res = mockResponse();
       const next = mockNext();
 
+      middleware(req, res, next);
+      expect(next).not.toHaveBeenCalled();
+      req.auth.permissions = ['workflow:execute'];
+      middleware(req, res, next);
+      expect(next).not.toHaveBeenCalled();
+      req.auth.capabilities = ['local-agent:run'];
       middleware(req, res, next);
       expect(next).toHaveBeenCalled();
     });
@@ -837,6 +844,20 @@ describe('Auth Middleware', () => {
 
   // === authorizeWrite middleware ===
   describe('authorizeWrite', () => {
+    it.each([
+      { query: { workspaceId: 'other' } },
+      { headers: { 'x-workspace-id': 'other' } },
+      { body: { workspaceId: 'other' } },
+      { query: { workspaceId: ['local', 'other'] } },
+    ])('rejects store selection before route handlers: %j', (input) => {
+      const req = mockRequest({ method: 'GET', ...input }) as AuthenticatedRequest;
+      req.auth = { role: 'admin', workspaceId: 'local', isLocalhost: true };
+      const res = mockResponse(),
+        next = mockNext();
+      authorizeWrite(req, res, next);
+      expect(next).not.toHaveBeenCalled();
+      expect(res.status).toHaveBeenCalledWith(403);
+    });
     it('should allow admin to write', () => {
       const req = mockRequest({ method: 'POST' }) as AuthenticatedRequest;
       req.auth = { role: 'admin', isLocalhost: true };
@@ -1049,6 +1070,7 @@ describe('Auth Middleware', () => {
           role: 'owner',
           displayName: owner.user.displayName,
           permissions: ['*'],
+          installationOwner: true,
         }
       );
       const paired = await service.exchangePairingCode({
