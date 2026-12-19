@@ -479,6 +479,48 @@ describe('SqlitePortabilityService', () => {
     }
   });
 
+  it('keeps current installation settings when restoring a historical file backup', async () => {
+    const service = new SqlitePortabilityService();
+    const { sourceRoot, runtimeDir } = await createMinimalLegacyProject(
+      testRoot,
+      'settings',
+      'task_settings'
+    );
+    const { backupPath } = await service.migrateFilesToSqlite({
+      sourceRoot,
+      sqlitePath: path.join(testRoot, 'settings.db'),
+    });
+    assert(backupPath);
+    const manifestPath = path.join(backupPath, 'backup-manifest.json');
+    const manifest = JSON.parse(await fs.readFile(manifestPath, 'utf8'));
+    expect(manifest.excludedInstallationSettings).toEqual([
+      '.veritas-kanban/config.json',
+      '.veritas-kanban/security.json',
+    ]);
+    delete manifest.excludedInstallationSettings;
+    delete manifest.hashes;
+    for (const name of ['config.json', 'security.json']) {
+      const file = path.join(backupPath, '.veritas-kanban', name);
+      expect(await exists(file)).toBe(false);
+      await fs.writeFile(file, 'archived');
+      manifest.included.push(path.join(runtimeDir, name));
+      await fs.writeFile(path.join(runtimeDir, name), 'current');
+    }
+    await fs.writeFile(manifestPath, JSON.stringify(manifest));
+    await service.restorePreMigrationBackup({
+      backupPath,
+      targetRoot: sourceRoot,
+      replaceExisting: true,
+    });
+    const empty = path.join(testRoot, 'clean');
+    await fs.mkdir(empty);
+    await service.restorePreMigrationBackup({ backupPath, targetRoot: empty });
+    for (const name of ['config.json', 'security.json']) {
+      expect(await fs.readFile(path.join(runtimeDir, name), 'utf8')).toBe('current');
+      expect(await exists(path.join(empty, '.veritas-kanban', name))).toBe(false);
+    }
+  });
+
   it('restores a pre-migration backup over the file tree and records restored recovery state', async () => {
     const service = new SqlitePortabilityService();
     const { sourceRoot, activeDir, runtimeDir, taskId } = await createMinimalLegacyProject(
@@ -488,10 +530,10 @@ describe('SqlitePortabilityService', () => {
     );
     const sqlitePath = path.join(runtimeDir, 'veritas.db');
     const journalPath = path.join(runtimeDir, 'sqlite-migration-journal.json');
-    const configPath = path.join(runtimeDir, 'config.json');
+    const preferencesPath = path.join(runtimeDir, 'preferences.json');
     const securityFile = path.join(runtimeDir, 'security.json');
     await fs.writeFile(securityFile, 'old');
-    const originalConfig = await fs.readFile(configPath);
+    const originalPreferences = await fs.readFile(preferencesPath);
     const report = await service.migrateFilesToSqlite({ sourceRoot, sqlitePath, journalPath });
     const backupPath = report.backupPath;
     assert(backupPath, 'Migration must create a backup');
@@ -502,8 +544,8 @@ describe('SqlitePortabilityService', () => {
       .digest('hex');
     await fs.writeFile(securityFile, 'current');
     expect(await exists(path.join(backupPath, '.veritas-kanban', 'security.json'))).toBe(false);
-    const displacedConfig = JSON.stringify({ repos: [], agents: [], defaultAgent: 'custom' });
-    await fs.writeFile(configPath, displacedConfig);
+    const displacedPreferences = JSON.stringify({ repos: [], agents: [], defaultAgent: 'custom' });
+    await fs.writeFile(preferencesPath, displacedPreferences);
 
     await writeTask(activeDir, {
       id: taskId,
@@ -529,7 +571,7 @@ describe('SqlitePortabilityService', () => {
       replaceExisting: true,
     };
     const dryRun = await service.restorePreMigrationBackup({ ...replaceOptions, dryRun: true });
-    expect(await fs.readFile(configPath, 'utf8')).toBe(displacedConfig);
+    expect(await fs.readFile(preferencesPath, 'utf8')).toBe(displacedPreferences);
     expect((await service.readMigrationJournal(journalPath))?.status).toBe('completed');
 
     const restore = await service.restorePreMigrationBackup(replaceOptions);
@@ -540,9 +582,9 @@ describe('SqlitePortabilityService', () => {
     expect(restore.filesRestored).toBe(dryRun.filesRestored);
     expect(restore.restoredPaths).toEqual(dryRun.restoredPaths);
     expect(restore.warnings).toEqual([]);
-    expect(await fs.readFile(configPath)).toEqual(originalConfig);
-    expect(await fs.readFile(path.join(backupPath, '.veritas-kanban', 'config.json'))).toEqual(
-      originalConfig
+    expect(await fs.readFile(preferencesPath)).toEqual(originalPreferences);
+    expect(await fs.readFile(path.join(backupPath, '.veritas-kanban', 'preferences.json'))).toEqual(
+      originalPreferences
     );
     expect(await fs.readFile(path.join(backupPath, 'backup-manifest.json'))).toEqual(
       backupManifest
@@ -555,10 +597,10 @@ describe('SqlitePortabilityService', () => {
     assert(restore.recoveryDirectory, 'Restore must preserve displaced files');
     expect(
       await fs.readFile(
-        path.join(restore.recoveryDirectory, 'previous', '.veritas-kanban', 'config.json'),
+        path.join(restore.recoveryDirectory, 'previous', '.veritas-kanban', 'preferences.json'),
         'utf8'
       )
-    ).toBe(displacedConfig);
+    ).toBe(displacedPreferences);
 
     const activeFiles = await fs.readdir(activeDir);
     const restoredTaskFile = activeFiles.find((file) => file.startsWith(`${taskId}-`));
@@ -588,23 +630,25 @@ describe('SqlitePortabilityService', () => {
     const targetRoot = path.join(testRoot, 'target');
     const runtime = path.join(targetRoot, '.veritas-kanban');
     await fs.mkdir(runtime, { recursive: true });
-    await fs.writeFile(path.join(runtime, 'config.json'), 'retained target');
+    await fs.writeFile(path.join(runtime, 'preferences.json'), 'retained target');
 
     for (const dryRun of [true, false]) {
       await expect(
         service.restorePreMigrationBackup({ backupPath, targetRoot, dryRun })
       ).rejects.toThrow(/replaceExisting|not empty|already exists/i);
       expect(await exists(path.join(targetRoot, 'tasks'))).toBe(false);
-      expect(await fs.readFile(path.join(runtime, 'config.json'), 'utf8')).toBe('retained target');
+      expect(await fs.readFile(path.join(runtime, 'preferences.json'), 'utf8')).toBe(
+        'retained target'
+      );
     }
-    await fs.unlink(path.join(runtime, 'config.json'));
+    await fs.unlink(path.join(runtime, 'preferences.json'));
     const restored = await service.restorePreMigrationBackup({
       backupPath,
       targetRoot,
     });
     expect(restored.filesRestored).toBe(2);
-    expect(await fs.readFile(path.join(runtime, 'config.json'))).toEqual(
-      await fs.readFile(path.join(backupPath, '.veritas-kanban', 'config.json'))
+    expect(await fs.readFile(path.join(runtime, 'preferences.json'))).toEqual(
+      await fs.readFile(path.join(backupPath, '.veritas-kanban', 'preferences.json'))
     );
   });
 
@@ -635,8 +679,8 @@ describe('SqlitePortabilityService', () => {
       );
       expect(await fs.readFile(journalPath)).toEqual(destinationJournal);
     }
-    expect(await fs.readFile(path.join(destination.runtimeDir, 'config.json'))).toEqual(
-      await fs.readFile(path.join(source.runtimeDir, 'config.json'))
+    expect(await fs.readFile(path.join(destination.runtimeDir, 'preferences.json'))).toEqual(
+      await fs.readFile(path.join(source.runtimeDir, 'preferences.json'))
     );
   });
 
@@ -664,27 +708,29 @@ describe('SqlitePortabilityService', () => {
         sqlitePath: path.join(testRoot, 'damage.db'),
       });
       assert(backupPath, 'Migration must create a backup');
-      const backupConfig = path.join(backupPath, '.veritas-kanban', 'config.json');
-      const configPath = path.join(runtimeDir, 'config.json');
+      const backupPreferences = path.join(backupPath, '.veritas-kanban', 'preferences.json');
+      const preferencesPath = path.join(runtimeDir, 'preferences.json');
       const taskPath = path.join(activeDir, (await fs.readdir(activeDir))[0]);
       const manifestPath = path.join(backupPath, 'backup-manifest.json');
       const manifest = JSON.parse(await fs.readFile(manifestPath, 'utf8'));
       expect(manifest.hashes).toBeDefined();
       if (damage === 'changed-content') {
-        await fs.writeFile(backupConfig, JSON.stringify({ repos: [], agents: [] }));
+        await fs.writeFile(backupPreferences, JSON.stringify({ repos: [], agents: [] }));
       } else {
         if (damage === 'missing-legacy-entry' || damage === 'unrecorded-legacy-entry') {
           delete manifest.hashes;
-          if (damage === 'missing-legacy-entry') await fs.unlink(backupConfig);
+          if (damage === 'missing-legacy-entry') await fs.unlink(backupPreferences);
           else
-            manifest.included = manifest.included.filter((entry: string) => entry !== configPath);
+            manifest.included = manifest.included.filter(
+              (entry: string) => entry !== preferencesPath
+            );
         } else if (damage === 'absent-inventory') {
           delete manifest.included;
         } else if (damage === 'duplicate-inventory') {
           delete manifest.hashes;
-          manifest.included.push(configPath);
+          manifest.included.push(preferencesPath);
         } else if (damage === 'malformed-digest') {
-          manifest.hashes['.veritas-kanban/config.json'] = 'invalid';
+          manifest.hashes['.veritas-kanban/preferences.json'] = 'invalid';
         } else {
           manifest.hashes = { 'null-hashes': null, 'false-hashes': false, 'array-hashes': [] }[
             damage
@@ -692,7 +738,7 @@ describe('SqlitePortabilityService', () => {
         }
         await fs.writeFile(manifestPath, JSON.stringify(manifest));
       }
-      await fs.writeFile(configPath, 'live config');
+      await fs.writeFile(preferencesPath, 'live config');
       await fs.writeFile(taskPath, 'live task');
       for (const dryRun of [true, false]) {
         await expect(
@@ -704,7 +750,7 @@ describe('SqlitePortabilityService', () => {
           })
         ).rejects.toThrow(expectedError);
         expect(await fs.readFile(taskPath, 'utf8')).toBe('live task');
-        expect(await fs.readFile(configPath, 'utf8')).toBe('live config');
+        expect(await fs.readFile(preferencesPath, 'utf8')).toBe('live config');
         const journal = await service.readMigrationJournal(
           path.join(runtimeDir, 'sqlite-migration-journal.json')
         );
@@ -723,9 +769,9 @@ describe('SqlitePortabilityService', () => {
         'task_20260531_retry'
       );
       const sqlitePath = path.join(runtimeDir, 'veritas.db');
-      const configPath = path.join(runtimeDir, 'config.json');
+      const preferencesPath = path.join(runtimeDir, 'preferences.json');
       const taskPath = path.join(activeDir, (await fs.readdir(activeDir))[0]);
-      const originalConfig = await fs.readFile(configPath);
+      const originalPreferences = await fs.readFile(preferencesPath);
       const originalTask = await fs.readFile(taskPath);
       const { backupPath } = await service.migrateFilesToSqlite({ sourceRoot, sqlitePath });
       assert(backupPath, 'Migration must create a backup');
@@ -741,7 +787,7 @@ describe('SqlitePortabilityService', () => {
         assert(firstRecovery);
         expect((await service.readMigrationJournal(journalPath))?.status).toBe('restored');
       }
-      await fs.writeFile(configPath, 'displaced config');
+      await fs.writeFile(preferencesPath, 'displaced config');
       await fs.writeFile(taskPath, 'displaced task');
       const digest = createHash('sha256')
         .update(await fs.readFile(sqlitePath))
@@ -772,7 +818,7 @@ describe('SqlitePortabilityService', () => {
           const rename = fs.rename;
           fs.rename = async (source, target) => {
             if (source.split(path.sep).includes('staged') &&
-                target === path.join(options.targetRoot, '.veritas-kanban', 'config.json')) {
+                target === path.join(options.targetRoot, '.veritas-kanban', 'preferences.json')) {
               process.exit(86);
             }
             return rename(source, target);
@@ -797,7 +843,7 @@ describe('SqlitePortabilityService', () => {
       if (fault === 'partial-copy') {
         expect(child.status, child.stderr).toBe(1);
         expect(child.stderr).toContain('simulated partial copy');
-        expect(await fs.readFile(configPath, 'utf8')).toBe('displaced config');
+        expect(await fs.readFile(preferencesPath, 'utf8')).toBe('displaced config');
         expect(await fs.readFile(taskPath, 'utf8')).toBe('displaced task');
       } else {
         expect(child.status, child.stderr).toBe(86);
@@ -820,18 +866,18 @@ describe('SqlitePortabilityService', () => {
             await fs.readFile(path.join(interruptedRecovery, 'prior-journal.json'), 'utf8')
           ).status
         ).toBe('restored');
-        const displacedConfig = path.join(
+        const displacedPreferences = path.join(
           sourceRoot,
           evidence[0].name,
           'previous',
           '.veritas-kanban',
-          'config.json'
+          'preferences.json'
         );
-        expect(await fs.readFile(displacedConfig, 'utf8')).toBe('displaced config');
+        expect(await fs.readFile(displacedPreferences, 'utf8')).toBe('displaced config');
       }
-      expect(await fs.readFile(path.join(backupPath, '.veritas-kanban', 'config.json'))).toEqual(
-        originalConfig
-      );
+      expect(
+        await fs.readFile(path.join(backupPath, '.veritas-kanban', 'preferences.json'))
+      ).toEqual(originalPreferences);
       expect((await service.readMigrationJournal(journalPath))?.status).not.toBe('restored');
       expect(
         createHash('sha256')
@@ -841,7 +887,7 @@ describe('SqlitePortabilityService', () => {
 
       const retry = await service.restorePreMigrationBackup(options);
       expect(retry.filesRestored).toBe(2);
-      expect(await fs.readFile(configPath)).toEqual(originalConfig);
+      expect(await fs.readFile(preferencesPath)).toEqual(originalPreferences);
       expect(await fs.readFile(taskPath)).toEqual(originalTask);
       expect((await service.readMigrationJournal(journalPath))?.status).toBe('restored');
     },
@@ -1689,6 +1735,7 @@ async function createMinimalLegacyProject(
     'utf-8'
   );
 
+  await fs.writeFile(path.join(runtimeDir, 'preferences.json'), JSON.stringify({ name }));
   return { sourceRoot, runtimeDir, activeDir, backlogDir, taskId };
 }
 

@@ -1037,6 +1037,10 @@ export class SqlitePortabilityService {
     await this.writeJson(path.join(backupRoot, 'backup-manifest.json'), {
       createdAt: new Date().toISOString(),
       sourceRoot: paths.sourceRoot,
+      excludedInstallationSettings: [
+        '.veritas-kanban/config.json',
+        '.veritas-kanban/security.json',
+      ],
       included,
       hashes,
     });

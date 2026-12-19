@@ -8,6 +8,7 @@ const runtime = '.veritas-kanban';
 const reserved = new Set([
   'backups',
   'security.json',
+  'config.json',
   'sqlite-migration-journal.json',
   'veritas.db',
   'veritas.db-shm',
@@ -16,7 +17,7 @@ const reserved = new Set([
 ]);
 
 export function isProtectedRuntimeEntry(name: string): boolean {
-  return reserved.has(name) || /\.before-v\d+-[a-zA-Z0-9]+$/.test(name);
+  return reserved.has(name.toLowerCase()) || /\.before-v\d+-[a-zA-Z0-9]+$/.test(name);
 }
 
 async function statIfPresent(file: string) {
