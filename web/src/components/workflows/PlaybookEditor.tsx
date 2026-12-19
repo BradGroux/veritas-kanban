@@ -11,7 +11,12 @@ import {
   Text,
 } from '@mantine/core';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { type PlaybookDraft, type PlaybookRecord, type Task } from '@veritas-kanban/shared';
+import {
+  starterPlaybooks,
+  type PlaybookDraft,
+  type PlaybookRecord,
+  type Task,
+} from '@veritas-kanban/shared';
 import { useIdentity } from '@/hooks/useIdentity';
 import { useTaskTypes } from '@/hooks/useTaskTypes';
 import { useTemplates } from '@/hooks/useTemplates';
@@ -126,6 +131,16 @@ export function PlaybookEditor() {
             </Button>
           ))}
         </Group>
+        <details>
+          <summary className="cursor-pointer">More examples</summary>
+          <Group mt="xs">
+            {Object.values(starterPlaybooks).map((draft) => (
+              <Button variant="light" key={draft.name} onClick={() => setSource({ draft })}>
+                {draft.name}
+              </Button>
+            ))}
+          </Group>
+        </details>
         {hasPermission('settings:read') && hasPermission('workflow:write') && (
           <details>
             <summary className="cursor-pointer">Start from a saved task template</summary>
