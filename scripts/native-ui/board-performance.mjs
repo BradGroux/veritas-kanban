@@ -213,6 +213,14 @@ try {
     await persist();
     if (count === 5000) {
       report.journey = await verifyLargeBoardJourney(page, count);
+      const dashboard = page.getByRole('region', { name: 'Board dashboard' });
+      const toggle = dashboard.getByRole('button', { name: 'Show dashboard' });
+      await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+      await toggle.click();
+      await expect(dashboard.getByText(/^Updated [0-9]/)).toBeVisible();
+      await dashboard.getByRole('button', { name: 'Hide dashboard' }).click();
+      await expect(toggle).toBeFocused();
+      report.journey.dashboardOnDemand = true;
       await persist();
     }
   }

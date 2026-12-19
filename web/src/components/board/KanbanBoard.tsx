@@ -63,6 +63,7 @@ import { AlertTriangle, CheckSquare, RefreshCw, Wrench } from 'lucide-react';
 import { Button } from '@mantine/core';
 import { ArchiveSuggestionBanner } from './ArchiveSuggestionBanner';
 import FeatureErrorBoundary from '@/components/shared/FeatureErrorBoundary';
+import { VIRTUAL_COLUMN_THRESHOLD } from '@/hooks/useVirtualColumn';
 import { LazyOnVisible } from '@/components/shared/LazyOnVisible';
 import { useLiveAnnouncer } from '@/components/shared/LiveAnnouncer';
 import { useView } from '@/contexts/ViewContext';
@@ -298,6 +299,10 @@ function InteractiveBoard({
   const { announce } = useLiveAnnouncer();
   const { isOnline } = useNetworkStatus();
   const { isDesktopClient, rightRailOpen } = useDesktopShell();
+  // Virtual columns can bring the dashboard into the initial viewport. Its
+  // attention queue reads full records, so defer that cost on large boards.
+  const largeBoard = tasks.length > VIRTUAL_COLUMN_THRESHOLD * columns.length;
+  const [dashboardOpen, setDashboardOpen] = useState(false);
   const showOperations = hasPermission('agent:read') && hasPermission('telemetry:read');
   const canWriteTasks = hasPermission('task:write');
   const isMobileLayout = useMediaQuery('(max-width: 767px)', false);
@@ -1093,20 +1098,35 @@ function InteractiveBoard({
 
         {showOperations && boardSettings.showDashboard && (
           <section aria-label="Board dashboard">
-            <LazyOnVisible
-              className="mt-6 border-t pt-4"
-              fallback={<DashboardLoadingFallback />}
-              minHeight={192}
-              rootMargin="0px 0px"
-            >
-              <Suspense fallback={<DashboardLoadingFallback />}>
-                <Dashboard
-                  onTaskClick={(taskId, target) => {
-                    void handleTaskIdClick(taskId, target);
-                  }}
-                />
-              </Suspense>
-            </LazyOnVisible>
+            {largeBoard && (
+              <Button
+                className="mt-4"
+                variant="light"
+                aria-expanded={dashboardOpen}
+                aria-controls="board-dashboard-content"
+                onClick={() => setDashboardOpen((open) => !open)}
+              >
+                {dashboardOpen ? 'Hide dashboard' : 'Show dashboard'}
+              </Button>
+            )}
+            <div id="board-dashboard-content" hidden={largeBoard && !dashboardOpen}>
+              {(!largeBoard || dashboardOpen) && (
+                <LazyOnVisible
+                  className="mt-6 border-t pt-4"
+                  fallback={<DashboardLoadingFallback />}
+                  minHeight={192}
+                  rootMargin="0px 0px"
+                >
+                  <Suspense fallback={<DashboardLoadingFallback />}>
+                    <Dashboard
+                      onTaskClick={(taskId, target) => {
+                        void handleTaskIdClick(taskId, target);
+                      }}
+                    />
+                  </Suspense>
+                </LazyOnVisible>
+              )}
+            </div>
           </section>
         )}
       </FeatureErrorBoundary>
