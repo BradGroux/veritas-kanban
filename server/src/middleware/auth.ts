@@ -1,4 +1,5 @@
 import { authAllowsLocalAgentControls } from './local-agent-capability.js';
+import { workspacePermissions } from './workspace-permissions.js';
 import { Request, Response, NextFunction } from 'express';
 import { WebSocket } from 'ws';
 import { IncomingMessage } from 'http';
@@ -175,22 +176,6 @@ function buildLocalOwnerPasswordSessionContext(
     capabilities: ['local-agent:run'],
     installationOwner: true,
   };
-}
-
-// Workspace membership is never an installation role, even for its owner.
-export function workspacePermissions(role: WorkspaceRole): AuthPermission[] {
-  const grants: AuthPermission[] = [
-    'workspace:read',
-    'task:read',
-    'workflow:read',
-    'work_product:read',
-    'report:read',
-  ];
-  if (role === 'owner' || role === 'admin') grants.push('workspace:members');
-  if (role === 'reviewer') grants.push('comment:write');
-  if (['owner', 'admin', 'member', 'agent'].includes(role))
-    grants.push('task:write', 'comment:write', 'work_product:write');
-  return grants;
 }
 
 function permissionListFor(
