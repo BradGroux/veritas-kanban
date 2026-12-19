@@ -115,8 +115,10 @@ Portable exports are partial. Keep bundles private. Older bundles and raw work r
 Stop writers and listeners. Use a trusted, standalone SQLite backup from schema 36 or 37. Preserve the original and the current installation separately. From the repository root, run the following command with paths to the snapshot and a private directory outside your installation.
 
 ```sh
-pnpm --filter @veritas-kanban/server recover-snapshot /path/to/snapshot.sqlite /path/to/private-directory
+pnpm --filter @veritas-kanban/server recover-snapshot /path/to/snapshot.sqlite /path/to/private-directory /path/to/backup/tasks
 ```
+
+Back up the storage root’s `tasks/attachments` and `tasks/archive-attachments` directories with the same writers stopped as the database. Pass their parent as the last argument. You can omit it for a database without attachments. Recovery copies referenced files into the new `tasks/` tree, checks sizes and recorded SHA-256 digests, and reads back every copy. For older rows without digests, compare the files against independent records before cutover. The count in `recovery.json` under `attachments.withoutHistoricalDigest` identifies how many need review. A missing file or mismatch stops publication. Keep the backup for any unreferenced files and derived text.
 
 The command creates a new private directory. It refuses live sidecars, unsupported schema versions, unexpected workspaces, broken references and invalid audit history. Only a successful run publishes `recovered.sqlite` alongside `recovery.json`. Keep any failed copy isolated and retry from the original. No existing database or security file is replaced.
 
