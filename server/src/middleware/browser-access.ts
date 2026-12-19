@@ -8,7 +8,7 @@ import { type BrowserSessions, normalizeLogin } from '../storage/sqlite/browser-
 import { WORKSPACE_ROLES, type WorkspaceRole } from '../storage/sqlite/identity-repository.js';
 import { disconnectSessions } from '../services/session-connections.js';
 import { workspacePermissions } from './workspace-permissions.js';
-import type { AuthContext } from './auth.js';
+import type { AuthContext, WebSocketAuthResult } from './auth.js';
 
 export const browserCookie = '__Host-veritas_browser_session';
 const cookieOptions = { secure: true, httpOnly: true, path: '/', sameSite: 'lax' } as const;
@@ -168,6 +168,29 @@ export class BrowserAccess {
       isIP(h['x-forwarded-for'].trim()) !== 0 &&
       (h.origin === undefined || h.origin === this.options.origin)
     );
+  }
+  socket(req: IncomingMessage, token: string): WebSocketAuthResult {
+    const rejected = {
+      authenticated: false,
+      isLocalhost: false,
+      error: 'Browser sign-in required',
+    };
+    if (!token || mixed(req) || !this.transport(req) || req.headers.origin !== this.options.origin)
+      return rejected;
+    const lookup = this.options.sessions.socketLookup(token);
+    const revalidateAuth = () => {
+      if (this.stopped) return null;
+      try {
+        this.options.sessions.assertSharedWorkspace();
+        const session = lookup();
+        return session ? browserContext(session) : null;
+      } catch {
+        this.fail('storage');
+        return null;
+      }
+    };
+    const auth = revalidateAuth();
+    return auth ? { ...auth, authenticated: true, revalidateAuth } : rejected;
   }
   private fail(reason: 'storage' | 'audit-pending') {
     if (reason === 'storage') {

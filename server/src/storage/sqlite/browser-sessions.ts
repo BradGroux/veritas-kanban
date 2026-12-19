@@ -198,8 +198,17 @@ export class BrowserSessions {
   }
   resolve(token: string, touch = false): Session | null {
     if (!/^[A-Za-z0-9_-]{43}$/.test(token)) return null;
-    const now = this.now();
+    return this.resolveDigest(digest(token), touch);
+  }
+  // Keep only the lookup digest on long-lived connections. Passive delivery
+  // never updates idle activity.
+  socketLookup(token: string): () => Session | null {
+    if (!/^[A-Za-z0-9_-]{43}$/.test(token)) return () => null;
     const key = digest(token);
+    return () => this.resolveDigest(key, false);
+  }
+  private resolveDigest(key: string, touch: boolean): Session | null {
+    const now = this.now();
     if (touch)
       this.db
         .prepare(

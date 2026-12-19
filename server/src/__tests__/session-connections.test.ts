@@ -59,3 +59,15 @@ it('invalidates member credentials together while leaving the installation owner
   expect(owner.ws.close).not.toHaveBeenCalled();
   expect(user.ws.close).not.toHaveBeenCalled();
 });
+it('follows a renewed browser deadline once and closes when it is no longer valid', () => {
+  vi.useFakeTimers();
+  const now = Date.now();
+  const { ws } = connect({ browserSessionId: 'example', expiresAtMs: now + 100 }, 100);
+  ws.revalidateAuth = () =>
+    Date.now() < now + 300 ? { ...ws.auth!, expiresAtMs: now + 300 } : null;
+  vi.advanceTimersByTime(299);
+  expect(ws.close).not.toHaveBeenCalled();
+  vi.advanceTimersByTime(1);
+  expect(ws.close).toHaveBeenCalledWith(4001, 'Session authority revoked');
+  expect(sendWebSocketEvent(ws, 'protected')).toBe(false);
+});

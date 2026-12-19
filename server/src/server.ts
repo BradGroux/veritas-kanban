@@ -792,6 +792,8 @@ wss.on('connection', (ws: HeartbeatWebSocket, req) => {
   // Attach auth info to WebSocket for later use
   ws.auth = {
     role: authResult.role,
+    browserSessionId: authResult.browserSessionId,
+    expiresAtMs: authResult.expiresAtMs,
     workspaceRole: authResult.workspaceRole,
     keyName: authResult.keyName,
     isLocalhost: authResult.isLocalhost,
@@ -927,6 +929,7 @@ wss.on('connection', (ws: HeartbeatWebSocket, req) => {
     }
 
     try {
+      if (ws.auth?.browserSessionId && !canReceiveWebSocketEvent(ws)) return;
       const message = JSON.parse(data.toString());
       if (!matchesWorkspace(message?.workspaceId)) {
         sendWebSocketForbidden(ws, 'workspace', [], DEFAULT_WORKSPACE_ID);

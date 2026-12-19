@@ -89,6 +89,8 @@ export function canReceiveWebSocketEvent(
       current.userId !== previous.userId ||
       current.workspaceId !== previous.workspaceId ||
       current.role !== previous.role ||
+      current.browserSessionId !== previous.browserSessionId ||
+      (previous.browserSessionId && current.workspaceRole !== previous.workspaceRole) ||
       previous.permissions?.some((grant) => !current.permissions?.includes(grant))
     ) {
       ws.revalidateAuth = () => null;
