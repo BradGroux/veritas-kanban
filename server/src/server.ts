@@ -9,6 +9,7 @@ import 'dotenv/config';
 import { validateEnv } from './config/env.js';
 validateEnv();
 
+import { DEFAULT_WORKSPACE_ID, matchesWorkspace } from './middleware/workspace-scope.js';
 import express from 'express';
 import compression from 'compression';
 import cors from 'cors';
@@ -701,12 +702,6 @@ const agentSubscriptions = new Map<string, Set<WebSocket>>();
 // Track chat subscriptions: sessionId -> Set of WebSocket clients
 const chatSubscriptions = new Map<string, Set<WebSocket>>();
 
-function getMessageWorkspaceId(message: Record<string, unknown>): string {
-  return typeof message.workspaceId === 'string' && message.workspaceId.trim()
-    ? message.workspaceId
-    : 'local';
-}
-
 function sendWebSocketForbidden(
   ws: HeartbeatWebSocket,
   requestType: string,
@@ -917,9 +912,13 @@ wss.on('connection', (ws: HeartbeatWebSocket, req) => {
 
     try {
       const message = JSON.parse(data.toString());
+      if (!matchesWorkspace(message?.workspaceId)) {
+        sendWebSocketForbidden(ws, 'workspace', [], DEFAULT_WORKSPACE_ID);
+        return;
+      }
+      const workspaceId = DEFAULT_WORKSPACE_ID;
 
       if (message.type === 'subscribe:tasks') {
-        const workspaceId = getMessageWorkspaceId(message);
         const permissions: AuthPermission[] = ['task:read'];
         if (!canReceiveWebSocketEvent(ws, { workspaceId, permissions })) {
           sendWebSocketForbidden(ws, 'subscribe:tasks', permissions, workspaceId);
@@ -938,7 +937,6 @@ wss.on('connection', (ws: HeartbeatWebSocket, req) => {
       }
 
       if (message.type === 'workflow:subscribe') {
-        const workspaceId = getMessageWorkspaceId(message);
         const permissions: AuthPermission[] = ['workflow:read'];
         if (!canReceiveWebSocketEvent(ws, { workspaceId, permissions })) {
           sendWebSocketForbidden(ws, 'workflow:subscribe', permissions, workspaceId);
@@ -957,7 +955,6 @@ wss.on('connection', (ws: HeartbeatWebSocket, req) => {
       }
 
       if (message.type === 'run-session:subscribe') {
-        const workspaceId = getMessageWorkspaceId(message);
         const permissions: AuthPermission[] = ['task:read'];
         if (!canReceiveWebSocketEvent(ws, { workspaceId, permissions })) {
           sendWebSocketForbidden(ws, 'run-session:subscribe', permissions, workspaceId);
@@ -977,7 +974,6 @@ wss.on('connection', (ws: HeartbeatWebSocket, req) => {
 
       // Handle subscription to chat session
       if (message.type === 'chat:subscribe' && message.sessionId) {
-        const workspaceId = getMessageWorkspaceId(message);
         const permissions: AuthPermission[] = ['task:read'];
         if (!canReceiveWebSocketEvent(ws, { workspaceId, permissions })) {
           sendWebSocketForbidden(ws, 'chat:subscribe', permissions, workspaceId);
@@ -1020,7 +1016,6 @@ wss.on('connection', (ws: HeartbeatWebSocket, req) => {
       }
 
       if (message.type === 'subscribe' && message.channel === 'agent:status') {
-        const workspaceId = getMessageWorkspaceId(message);
         const permissions: AuthPermission[] = ['agent:read'];
         if (!canReceiveWebSocketEvent(ws, { workspaceId, permissions })) {
           sendWebSocketForbidden(ws, 'subscribe', permissions, workspaceId);
@@ -1040,7 +1035,6 @@ wss.on('connection', (ws: HeartbeatWebSocket, req) => {
 
       // Handle subscription to agent output
       if (message.type === 'subscribe' && message.taskId) {
-        const workspaceId = getMessageWorkspaceId(message);
         const permissions: AuthPermission[] = ['task:read'];
         if (!canReceiveWebSocketEvent(ws, { workspaceId, permissions })) {
           sendWebSocketForbidden(ws, 'subscribe', permissions, workspaceId);

@@ -1,3 +1,4 @@
+import { DEFAULT_WORKSPACE_ID, matchesWorkspace } from '../middleware/workspace-scope.js';
 import type { WebSocketServer } from 'ws';
 import type {
   AnyTelemetryEvent,
@@ -23,7 +24,6 @@ let wssRef: WebSocketServer | null = null;
 // Performance: batch size for WebSocket broadcasts
 const BROADCAST_BATCH_SIZE = 50;
 const WORKFLOW_STATUS_COALESCE_MS = 100;
-const DEFAULT_WORKSPACE_ID = 'local';
 let websocketEventSequence = 0;
 let workflowStatusFlushTimer: ReturnType<typeof setTimeout> | null = null;
 const pendingWorkflowStatusEvents = new Map<string, WorkflowStatusEvent>();
@@ -36,10 +36,6 @@ export function nextWebSocketEventSequence(): number {
   websocketEventSequence =
     websocketEventSequence >= Number.MAX_SAFE_INTEGER ? 1 : websocketEventSequence + 1;
   return websocketEventSequence;
-}
-
-function normalizeWorkspaceId(workspaceId?: string): string {
-  return workspaceId && workspaceId.trim() ? workspaceId : DEFAULT_WORKSPACE_ID;
 }
 
 /**
@@ -113,7 +109,8 @@ export function broadcastTaskChange(
   options: { workspaceId?: string; operationId?: string } = {}
 ): void {
   if (!wssRef) return;
-  const workspaceId = normalizeWorkspaceId(options.workspaceId);
+  if (!matchesWorkspace(options.workspaceId)) return;
+  const workspaceId = DEFAULT_WORKSPACE_ID;
 
   const message: TaskChangeEvent = {
     type: 'task:changed',
@@ -153,13 +150,14 @@ export function broadcastChatMessage(
   options: { workspaceId?: string } = {}
 ): void {
   if (!wssRef) return;
-  const workspaceId = normalizeWorkspaceId(options.workspaceId);
+  if (!matchesWorkspace(options.workspaceId) || !matchesWorkspace(event.workspaceId)) return;
+  const workspaceId = DEFAULT_WORKSPACE_ID;
 
   const payload = JSON.stringify({
     ...event,
     timestamp: event.timestamp ?? new Date().toISOString(),
     sequence: event.sequence ?? nextWebSocketEventSequence(),
-    workspaceId: event.workspaceId ?? workspaceId,
+    workspaceId,
   });
 
   broadcastToClients(payload, {
@@ -204,7 +202,8 @@ export function broadcastSquadEvent(
   options: { workspaceId?: string } = {}
 ): void {
   if (!wssRef) return;
-  const workspaceId = normalizeWorkspaceId(options.workspaceId);
+  if (!matchesWorkspace(options.workspaceId)) return;
+  const workspaceId = DEFAULT_WORKSPACE_ID;
 
   const payloadEvent: SquadBroadcastEvent = {
     ...event,
@@ -227,7 +226,12 @@ export function broadcastTelemetryEvent(
   options: { workspaceId?: string } = {}
 ): void {
   if (!wssRef) return;
-  const workspaceId = normalizeWorkspaceId(options.workspaceId);
+  if (
+    !matchesWorkspace(options.workspaceId) ||
+    !matchesWorkspace('workspaceId' in event ? event.workspaceId : undefined)
+  )
+    return;
+  const workspaceId = DEFAULT_WORKSPACE_ID;
 
   const message: TelemetryBroadcastEvent = {
     type: 'telemetry:event',
@@ -275,7 +279,8 @@ export function broadcastRunSessionEvent(
   options: { workspaceId?: string } = {}
 ): void {
   if (!wssRef) return;
-  const workspaceId = normalizeWorkspaceId(options.workspaceId);
+  if (!matchesWorkspace(options.workspaceId) || !matchesWorkspace(event.actor.workspaceId)) return;
+  const workspaceId = DEFAULT_WORKSPACE_ID;
 
   const message: RunSessionBroadcastEvent = {
     type: 'run-session:event',
@@ -302,7 +307,8 @@ export interface RunApprovalBroadcastEvent {
 
 export function broadcastRunApprovalChange(approval: RunApprovalRequest): void {
   if (!wssRef) return;
-  const workspaceId = normalizeWorkspaceId(approval.workspaceId);
+  if (!matchesWorkspace(approval.workspaceId)) return;
+  const workspaceId = DEFAULT_WORKSPACE_ID;
   const message: RunApprovalBroadcastEvent = {
     type: 'run-approval:changed',
     approval,
@@ -327,7 +333,8 @@ export function broadcastNewMessage(
   options: { workspaceId?: string } = {}
 ): void {
   if (!wssRef) return;
-  const workspaceId = normalizeWorkspaceId(options.workspaceId);
+  if (!matchesWorkspace(options.workspaceId)) return;
+  const workspaceId = DEFAULT_WORKSPACE_ID;
 
   const message: BroadcastMessageEvent = {
     type: 'broadcast:new',
@@ -417,7 +424,8 @@ export function broadcastWorkflowStatus(
   options: { workspaceId?: string } = {}
 ): void {
   if (!wssRef) return;
-  const workspaceId = normalizeWorkspaceId(options.workspaceId);
+  if (!matchesWorkspace(options.workspaceId)) return;
+  const workspaceId = DEFAULT_WORKSPACE_ID;
 
   const message: WorkflowStatusEvent = {
     type: 'workflow:status',

@@ -948,6 +948,26 @@ describe('Auth Middleware', () => {
 
   // === authenticateWebSocket ===
   describe('authenticateWebSocket', () => {
+    it.each([
+      ['/ws?workspaceId=other', undefined, false],
+      ['/ws?workspaceId=', undefined, false],
+      ['/ws?workspaceId=local&workspaceId=local', undefined, false],
+      ['/ws?workspaceId=local', 'other', false],
+      ['/ws?workspaceId=local', 'local', true],
+      ['/ws', undefined, true],
+    ] as const)(
+      'checks the configured store before authentication on %s with header %s',
+      (url, header, expected) => {
+        process.env.VERITAS_AUTH_ENABLED = 'false';
+        const result = authenticateWebSocket({
+          url,
+          headers: { 'x-workspace-id': header },
+          socket: { remoteAddress: '127.0.0.1' },
+        } as unknown as IncomingMessage);
+        expect(result.authenticated).toBe(expected);
+        if (!expected) expect(result.error).toBe('Unsupported workspace');
+      }
+    );
     it.each(['disabled', 'localhost-bypass'])(
       'closes a pre-setup %s socket once a password is configured',
       (mode) => {
