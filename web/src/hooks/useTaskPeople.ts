@@ -70,27 +70,60 @@ export function useTaskPeople(enabled: boolean) {
       }
     return options;
   }, [workspace, members.data, members.error]);
-  return { workspace, people, loading: members.isLoading, failed: !!members.error };
+  return {
+    viewer: workspace ? profile?.user.id : undefined,
+    workspace,
+    people,
+    loading: members.isLoading,
+    failed: !!members.error,
+  };
+}
+
+export function responsibilityLabel(task: BoardTask, reviewer: string, mine: boolean) {
+  const { reviewDecision } = task.boardSummary;
+  if (task.status === 'cancelled') return 'Cancelled';
+  if (task.status === 'done') return 'Complete';
+  if (reviewDecision === 'changes-requested' || reviewDecision === 'rejected')
+    return 'Returned for changes';
+  if (reviewDecision === 'approved') return 'Review complete';
+  return mine ? 'Needs my review' : 'Waiting for ' + reviewer;
 }
 
 export function useAssignedTasks(tasks: Task[]) {
-  const { workspace, people, loading } = useTaskPeople(
-    tasks.some((task) => task.assignment?.assigneeId)
+  const { workspace, people, loading, viewer } = useTaskPeople(
+    tasks.some((task) => !!task.assignment)
   );
   return useMemo(
     () =>
       tasks.map((task) => {
         const { assignment } = task;
-        if (!assignment?.assigneeId || !('boardSummary' in task)) return task;
-        const owner = belongsHere(assignment, workspace) ? people.get(assignment.assigneeId) : null;
-        const assigneeName =
-          owner && isEligibleTaskPerson(owner.role, 'assignee')
-            ? owner.label
+        if (!assignment || !('boardSummary' in task)) return task;
+        const row = task as BoardTask;
+        const summary = { ...row.boardSummary };
+        const local = belongsHere(assignment, workspace);
+        const resolve = (id: string, kind: 'assignee' | 'reviewer' | 'watcher') => {
+          const person = local ? people.get(id) : null;
+          return person && isEligibleTaskPerson(person.role, kind) ? person.label : null;
+        };
+        if (assignment.assigneeId)
+          summary.assigneeName =
+            resolve(assignment.assigneeId, 'assignee') ??
+            (loading ? 'Loading owner…' : 'Owner unavailable');
+        if (assignment.reviewerId) {
+          const reviewer = resolve(assignment.reviewerId, 'reviewer');
+          summary.reviewLabel = reviewer
+            ? responsibilityLabel(row, reviewer, assignment.reviewerId === viewer)
             : loading
-              ? 'Loading owner…'
-              : 'Owner unavailable';
-        return { ...task, boardSummary: { ...(task as BoardTask).boardSummary, assigneeName } };
+              ? 'Loading reviewer…'
+              : 'Reviewer unavailable';
+        }
+        summary.watching = !!(
+          viewer &&
+          assignment.watcherIds?.includes(viewer) &&
+          resolve(viewer, 'watcher')
+        );
+        return { ...task, boardSummary: summary };
       }),
-    [tasks, workspace, people, loading]
+    [tasks, workspace, people, loading, viewer]
   );
 }

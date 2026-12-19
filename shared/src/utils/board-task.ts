@@ -26,6 +26,9 @@ export interface BoardTask extends Task {
     nextCheck?: string;
     /** Resolved display only. Never infer human ownership from an agent. */
     assigneeName?: string;
+    reviewDecision?: NonNullable<Task['review']>['decision'];
+    reviewLabel?: string;
+    watching?: boolean;
     execution?: TaskExecutionSummary;
     attachmentCount: number;
     deliverableCount: number;
@@ -91,6 +94,9 @@ export function toBoardTask(task: Task): BoardTask {
       nextCheck: nextBoardCheck(task),
       attachmentCount: task.attachments?.length ?? 0,
       deliverableCount: task.deliverables?.length ?? 0,
+      ...(task.assignment?.reviewerId && task.review?.decision
+        ? { reviewDecision: task.review.decision }
+        : {}),
       awaitingReview: (task.reviewComments?.length ?? 0) > 0 && !task.review?.decision,
       attempt: task.attempt
         ? { status: task.attempt.status, agent: task.attempt.agent }

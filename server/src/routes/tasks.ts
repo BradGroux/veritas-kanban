@@ -1202,6 +1202,27 @@ router.patch(
     const actor = actorFromRequest(authReq);
     input = { ...input, updatedBy: actor };
 
+    if (input.review && (oldTask.assignment?.reviewerId || input.assignment?.reviewerId)) {
+      const reviewer = oldTask.assignment?.reviewerId;
+      const auth = authReq.auth;
+      if (
+        !reviewer ||
+        auth?.userId !== reviewer ||
+        auth.workspaceId !== oldTask.assignment?.workspaceId ||
+        auth.role === 'agent' ||
+        auth.workspaceRole === 'agent' ||
+        !(
+          auth.actorType === 'user' ||
+          (auth.isLocalhost && ['disabled', 'localhost-bypass'].includes(auth.authMethod ?? ''))
+        ) ||
+        (input.assignment !== undefined && input.assignment?.reviewerId !== reviewer)
+      ) {
+        throw new ForbiddenError('Only the assigned human reviewer can record this decision.');
+      }
+      if (expectedRevision === undefined)
+        throw new ValidationError('Refresh the task before reviewing.');
+    }
+
     // Check delegation if moving to 'done'
     if (input.status === 'done' && oldTask.status !== 'done') {
       const agentName = authReq.auth?.keyName || actor;

@@ -110,6 +110,15 @@ export function BoardList({
               >
                 <span className="block font-semibold">{task.title}</span>
                 <span className="block text-xs text-muted-foreground">{progress}</span>
+                {task.boardSummary?.reviewLabel && (
+                  <span className="block text-xs font-medium">{task.boardSummary.reviewLabel}</span>
+                )}
+                {task.boardSummary?.watching && (
+                  <span className="block text-xs text-muted-foreground">Watching</span>
+                )}
+                {task.assignment && task.agent && task.agent !== 'auto' && (
+                  <span className="block text-xs text-muted-foreground">Agent · {task.agent}</span>
+                )}
                 {task.boardSummary?.execution && (
                   <ExecutionLabel execution={task.boardSummary.execution} />
                 )}
