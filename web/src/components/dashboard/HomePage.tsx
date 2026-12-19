@@ -1,3 +1,5 @@
+import { ActivePlaybooks } from './ActivePlaybooks';
+import { useAssignedTasks } from '@/hooks/useTaskPeople';
 import { HomeReports } from './HomeReports';
 import { PersonalInbox } from './PersonalInbox';
 import { useEffect, useState } from 'react';
@@ -44,6 +46,8 @@ export default function HomePage({ onBack, onTaskClick }: ViewComponentProps) {
   const canReport =
     key && identity.hasPermission('telemetry:read') && identity.hasPermission('task:read');
   const denied =
+    identity.error ||
+    !identity.hasPermission('task:read') ||
     identity.activeMembership?.disabledAt ||
     identity.activeWorkspace?.archivedAt ||
     identity.profile?.user.disabledAt ||
@@ -109,7 +113,7 @@ export default function HomePage({ onBack, onTaskClick }: ViewComponentProps) {
           ])}
           reports={!!canReport && reports}
           scope={key}
-          open={(id) => onTaskClick?.(id)}
+          open={(id, target) => onTaskClick?.(id, target)}
         />
       )}
     </PrimaryPageShell>
@@ -122,7 +126,7 @@ function HomeSession({
 }: {
   reports: boolean;
   scope: string;
-  open: (id: string) => void;
+  open: NonNullable<ViewComponentProps['onTaskClick']>;
 }) {
   const { data, error, isFetching, refetch } = useBoardSessionTasks();
   if (error || (!data && !isFetching))
@@ -133,21 +137,31 @@ function HomeSession({
     );
   if (!data) return <Text role="status">Checking your tasks…</Text>;
   if (reports) return <HomeReports tasks={data} open={open} scope={scope} />;
-  if (!data.length) return <Text>No tasks yet. Choose New Task to get started.</Text>;
-  return <Overview tasks={data} scope={scope} open={open} refreshing={isFetching} />;
+  return (
+    <>
+      <ActivePlaybooks scope={scope} visible={new Set(data.map((t) => t.id))} />
+      {!data.length ? (
+        <Text>No tasks yet. Choose New Task to get started.</Text>
+      ) : (
+        <Overview tasks={data} scope={scope} open={open} refreshing={isFetching} />
+      )}
+    </>
+  );
 }
 
 function Overview({
-  tasks,
+  tasks: source,
   scope,
   open,
   refreshing,
 }: {
   tasks: BoardTask[];
   scope: string;
-  open: (id: string) => void;
+  open: NonNullable<ViewComponentProps['onTaskClick']>;
   refreshing: boolean;
 }) {
+  const tasks = useAssignedTasks(source) as BoardTask[];
+  const { setView } = useView();
   const today = useLocalToday();
   const { authContext, activeWorkspace, activeMembership } = useIdentity();
   const approvals = usePendingAgentApprovals();
@@ -203,9 +217,9 @@ function Overview({
   function section(
     title: string,
     list: BoardTask[],
-    empty: string,
     reason?: (t: BoardTask) => string | undefined
   ) {
+    if (!list.length) return null;
     return (
       <section aria-label={title} className="min-w-0 rounded-lg border border-border bg-card p-4">
         <h2 className="mb-2 font-semibold">
@@ -214,23 +228,33 @@ function Overview({
             {list.length}
           </span>
         </h2>
-        {!list.length && (
-          <Text c="dimmed" size="sm">
-            {empty}
-          </Text>
-        )}
         <ul className="divide-y divide-border">
           {list.map((task) => {
             const pinned = pins.includes(task.id);
             const Icon = pinned ? PinOff : Pin;
-            const context = [reason?.(task), task.project, task.boardSummary.assigneeName]
+            const summary = task.boardSummary;
+            const next = title === 'Next steps';
+            const evidence =
+              next &&
+              (summary.awaitingReview ||
+                summary.attempt?.status === 'complete' ||
+                summary.attempt?.status === 'failed');
+            const context = [
+              reason?.(task),
+              task.project,
+              task.boardSummary.assigneeName,
+              next && task.agent && task.agent !== 'auto' ? 'Helper · ' + task.agent : null,
+              next && !task.agent && !summary.assigneeName ? 'Unassigned' : null,
+            ]
               .filter(Boolean)
               .join(' · ');
             return (
               <li key={task.id} className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => open(task.id)}
+                  onClick={() =>
+                    open(task.id, next ? { tab: evidence ? 'evidence' : 'details' } : undefined)
+                  }
                   className="min-w-0 flex-1 rounded-md px-1 py-2 text-left text-sm [overflow-wrap:anywhere] hover:bg-muted"
                 >
                   {context && (
@@ -238,8 +262,21 @@ function Overview({
                   )}
                   <span className="block font-semibold">{task.title}</span>
                   <span className="block text-muted-foreground">
-                    {boardProgress(task, task.status === 'in-progress' ? 'In progress' : 'To do')}
+                    {next && summary.nextStep && task.status !== 'blocked'
+                      ? summary.nextStep
+                      : boardProgress(
+                          task,
+                          task.status === 'in-progress' ? 'In progress' : 'To do'
+                        )}
                   </span>
+                  {next && summary.missingProof && (
+                    <span className="block">Check · {summary.missingProof}</span>
+                  )}
+                  {next && (
+                    <span className="block text-primary">
+                      {evidence ? 'Inspect evidence' : 'Open checklist'}
+                    </span>
+                  )}
                   {task.dueDate && <TaskDueDate date={task.dueDate} status={task.status} />}
                 </button>
                 <ActionIcon
@@ -280,7 +317,36 @@ function Overview({
         pending={refreshing || approvals.isError || approvals.isLoading}
         open={open}
       />
+      <details className="text-sm">
+        <summary className="cursor-pointer font-semibold">Work guides and delivery</summary>
+        <Group gap="xs">
+          <Button variant="subtle" onClick={() => setView('playbooks')}>
+            Playbooks
+          </Button>
+          <Button variant="subtle" onClick={() => setView('projects')}>
+            Project guides
+          </Button>
+          <Button variant="subtle" onClick={() => setView('board')}>
+            Board
+          </Button>
+        </Group>
+      </details>
       <div className="grid items-start gap-4 md:grid-cols-2">
+        {section(
+          'Next steps',
+          active
+            .filter(
+              (t) =>
+                t.boardSummary.nextStep ||
+                t.boardSummary.awaitingReview ||
+                (!t.boardSummary.reviewDecision &&
+                  ['complete', 'failed'].includes(t.boardSummary.attempt?.status ?? ''))
+            )
+            .slice(0, 8),
+          (t) =>
+            t.boardSummary.reviewLabel ??
+            (t.boardSummary.awaitingReview ? 'Awaiting review' : undefined)
+        )}
         {activeMembership &&
           !['agent', 'read-only'].includes(activeMembership.role) &&
           active.some(
@@ -295,36 +361,32 @@ function Overview({
                 t.assignment?.workspaceId === activeWorkspace?.id &&
                 t.assignment?.workspaceCreatedAt === activeWorkspace?.createdAt &&
                 !t.boardSummary.reviewDecision
-            ),
-            'No reviews waiting.'
+            )
           )}
         {section(
           'Needs attention',
           active.filter((t) => reasons.has(t.id)),
-          'No outstanding items.',
+
           (t) => reasons.get(t.id)
         )}
         {section(
           'Pinned',
-          tasks.filter((t) => pins.includes(t.id)),
-          'Use the pin beside a task to keep it here.'
+          tasks.filter((t) => pins.includes(t.id))
         )}
         {section(
           'Overdue',
-          dated.filter((t) => t.dueDate < today),
-          'Nothing overdue.'
+          dated.filter((t) => t.dueDate < today)
         )}
         {section(
           'Upcoming',
-          dated.filter((t) => t.dueDate >= today),
-          'No upcoming deadlines.'
+          dated.filter((t) => t.dueDate >= today)
         )}
         {section(
           'Agent sessions',
           active.filter((t) =>
             ['working', 'waiting', 'queued'].includes(t.boardSummary.execution?.state ?? '')
           ),
-          'No active sessions.',
+
           (t) =>
             [
               t.boardSummary.attempt?.agent,
@@ -337,7 +399,7 @@ function Overview({
         {section(
           previous ? 'Since your last visit' : 'Recent changes',
           ordered.filter((t) => changedAt(t) > previous).slice(0, 12),
-          'No changes since your last visit.',
+
           (t) => new Date(changedAt(t)).toLocaleString()
         )}
       </div>

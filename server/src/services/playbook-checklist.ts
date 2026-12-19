@@ -68,6 +68,7 @@ export async function checklistInput(
     title: plain(step.name),
     completed: false,
     created: new Date().toISOString(),
+    criteriaChecked: step.proof ? [false] : [],
     acceptanceCriteria: step.proof ? [plain(step.proof)] : [],
   }));
   if (!stripHtml(title).trim() || subtasks.some((s) => !s.title.trim()))

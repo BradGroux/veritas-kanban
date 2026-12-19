@@ -119,6 +119,53 @@ const workflowCreateSchema = z.object({
 // Playbooks use workflow permissions and storage. Imports only accept draft
 // instructions, so no external author, ACL, schedule or executable is trusted.
 router.get(
+  '/playbooks/active',
+  authorizePermission('task:read'),
+  asyncHandler(async (req: AuthenticatedRequest, res) => {
+    res.set('Cache-Control', 'private, no-store');
+    const actor = getUserId(req);
+    const pending = (
+      await Promise.all(
+        ['blocked', 'running', 'pending'].map((status) =>
+          workflowRunService.listRunsMetadata({ status })
+        )
+      )
+    ).flat();
+    const items = [];
+    for (const row of pending
+      .filter((r) => isPlaybookId(r.workflowId))
+      .sort((a, b) => b.startedAt.localeCompare(a.startedAt))) {
+      if (items.length >= 8) break;
+      if (!(await checkWorkflowPermission(row.workflowId, actor, 'view'))) continue;
+      const run = await workflowRunService.getRun(row.id);
+      if (
+        !run ||
+        !['blocked', 'running', 'pending'].includes(run.status) ||
+        run.workflowId !== row.workflowId ||
+        !run.workflowVersion
+      )
+        continue;
+      const book = await workflowService.loadWorkflow(run.workflowId, run.workflowVersion);
+      const index = book?.steps.findIndex((step) => step.id === run.currentStep) ?? -1;
+      const pinned = book?.playbook?.versions.find(
+        (v) => v.version === run.workflowVersion
+      )?.instructions;
+      const step = pinned?.steps[index];
+      if (!step || !pinned || !book?.playbook) continue;
+      items.push({
+        id: run.id,
+        taskId: run.taskId,
+        name: book.name,
+        version: run.workflowVersion,
+        step: step.name,
+        owner: step.responsibility || pinned.owner,
+        proof: step.proof,
+      });
+    }
+    res.json(items);
+  })
+);
+router.get(
   '/playbooks/helpers',
   asyncHandler(async (req: AuthenticatedRequest, res) => {
     const { checklistHelpers } = await import('../services/playbook-checklist.js');

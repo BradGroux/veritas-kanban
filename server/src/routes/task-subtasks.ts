@@ -133,7 +133,7 @@ router.patch(
         }
 
         const subtask = subtasks[subtaskIndex];
-        if (!subtask.acceptanceCriteria || !subtask.criteriaChecked) {
+        if (!subtask.acceptanceCriteria?.length) {
           throw new ValidationError('Subtask has no acceptance criteria');
         }
 
@@ -142,7 +142,10 @@ router.patch(
         }
 
         // Toggle the specific criterion
-        const newCriteriaChecked = [...subtask.criteriaChecked];
+        // Older template tasks can have criteria before any box was checked.
+        const newCriteriaChecked = subtask.acceptanceCriteria.map(
+          (_, i) => subtask.criteriaChecked?.[i] === true
+        );
         newCriteriaChecked[criteriaIndex] = !newCriteriaChecked[criteriaIndex];
 
         subtasks[subtaskIndex] = {

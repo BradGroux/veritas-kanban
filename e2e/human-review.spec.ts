@@ -27,12 +27,18 @@ test('Assigned human review leaves Home and returns after a work change', async 
   try {
     await page.goto('/home');
     const inbox = page.getByRole('region', { name: 'Review inbox' });
+    await page
+      .getByRole('region', { name: 'Next steps' })
+      .getByText('Inspect evidence')
+      .click({ timeout: 7000 });
+    await expect(page.getByText('Evidence history', { exact: true }).first()).toBeVisible();
+    await page.getByRole('button', { name: 'Close task workspace' }).click();
     await inbox.getByText('Review announcement', { exact: true }).click({ timeout: 9000 });
     await page.getByLabel(/Alternatives considered/).fill('Delay publication');
     await page.getByRole('button', { name: 'Approve work' }).click({ timeout: 7000 });
     await expect(page.getByText('Workspace review · approved')).toBeVisible();
     await page.getByRole('button', { name: 'Close task workspace' }).click();
-    await expect(inbox).toContainText('No reviews waiting');
+    await expect(inbox).toHaveCount(0);
     let replayed = false;
     page.on('request', (r) => {
       if (r.method() === 'POST' && r.url().endsWith('/human-review')) replayed = true;
