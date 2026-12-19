@@ -45,6 +45,7 @@ export function MoveRules() {
   if (!allowed) return null;
   return (
     <details
+      id="move-checks"
       className="rounded-md border border-border p-3"
       onToggle={(e) => setOpen(e.currentTarget.open)}
     >

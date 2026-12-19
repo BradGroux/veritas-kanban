@@ -55,3 +55,28 @@ test('Settings retains keyboard focus while switching sections and resizing', as
   await expect(dialog).toBeHidden();
   // Toolbar opener replacement on resize is tracked independently in #1445.
 });
+
+test('Settings preserves the previous section and search without putting search text in a link', async ({
+  page,
+}) => {
+  await bypassAuth(page);
+  await page.goto('/#settings/board');
+  const search = page.getByLabel('Search settings', { exact: true });
+  await expect(page.getByRole('combobox', { name: 'Card Density', exact: true })).toBeVisible();
+  await search.fill('scheduled reports');
+  await page.getByRole('option', { name: /Recurring work/ }).click();
+  await expect(page.locator('#scheduler-recurring')).toBeFocused();
+  await expect(page).toHaveURL(/#settings\/scheduler\/scheduler-recurring$/);
+  await page.goBack();
+  await expect(page.getByRole('tab', { name: 'Board', exact: true })).toHaveAttribute(
+    'aria-selected',
+    'true'
+  );
+  await expect(search).toHaveValue('scheduled reports');
+  await expect(search).toBeFocused();
+  await search.fill('troubleshooting');
+  await page.getByRole('option', { name: /Connection diagnostics/ }).click();
+  await expect(page.locator('#general-diagnostics summary')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('button', { name: 'Check health' })).toBeVisible();
+});

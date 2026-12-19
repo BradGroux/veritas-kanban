@@ -302,7 +302,12 @@ export function SchedulerTab() {
             </SimpleGrid>
           )}
 
-          <Stack gap="sm">
+          <Stack gap="sm" id="scheduler-recurring" tabIndex={-1}>
+            <Text fw={600}>Recurring work</Text>
+            <Text size="sm" c="dimmed">
+              Workflows, queue monitors and scheduled reports keep their own triggers. Pause a
+              single item here without changing the others.
+            </Text>
             {items.length === 0 ? (
               <SettingsGroup empty className="text-center">
                 <Text size="sm" c="dimmed">
@@ -326,7 +331,7 @@ export function SchedulerTab() {
                                 ? 'Queue'
                                 : item.kind === 'automation'
                                   ? 'Automation'
-                                  : 'Deliverable'}
+                                  : 'Scheduled report · Deliverable'}
                           </UiPill>
                           <HealthBadge item={item} />
                         </Group>
