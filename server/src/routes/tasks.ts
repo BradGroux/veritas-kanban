@@ -1,3 +1,4 @@
+import { isDirectLocalOwnerRequest } from '../utils/direct-loopback.js';
 import { assignmentSchema } from '../services/task-assignment.js';
 import { toBoardTask } from '@veritas-kanban/shared';
 import { assertLegacyAttemptEditable } from '../utils/task-attempt-edit.js';
@@ -22,7 +23,14 @@ import {
 } from '@veritas-kanban/shared';
 import { broadcastTaskChange } from '../services/broadcast-service.js';
 import { asyncHandler } from '../middleware/async-handler.js';
-import { InternalError, NotFoundError, ValidationError } from '../middleware/error-handler.js';
+import { requireLocalAgentCapability } from '../middleware/local-agent-capability.js';
+import { resolveEvidence } from '../services/commit-evidence.js';
+import {
+  ForbiddenError,
+  InternalError,
+  NotFoundError,
+  ValidationError,
+} from '../middleware/error-handler.js';
 import { sendPaginated } from '../middleware/response-envelope.js';
 import { setLastModified } from '../middleware/cache-control.js';
 import { sanitizeTaskFields } from '../utils/sanitize.js';
@@ -877,6 +885,84 @@ router.get(
       ? (await taskService.listTasks()).filter((task) => ids.has(task.id))
       : [];
     res.json(executionSummaries(tasks, reservations, queue, Date.now()));
+  })
+);
+
+router.post(
+  '/:id/commits',
+  authorizePermission('task:write'),
+  requireLocalAgentCapability,
+  asyncHandler(async (req, res) => {
+    const request = req as AuthenticatedRequest;
+    const auth = request.auth;
+    if (
+      !auth ||
+      !isDirectLocalOwnerRequest(req) ||
+      (auth.workspaceId && auth.workspaceId !== 'local')
+    )
+      throw new ForbiddenError('Use a local session to change commit evidence.');
+    const parsed = z
+      .discriminatedUnion('action', [
+        z
+          .object({
+            action: z.literal('link'),
+            id: z.string().regex(/^[a-f0-9]{4,64}$/i),
+            repo: z.string().min(1),
+          })
+          .strict(),
+        z
+          .object({
+            action: z.literal('unlink'),
+            id: z.string().regex(/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/),
+          })
+          .strict(),
+      ])
+      .safeParse(req.body);
+    if (!parsed.success) throw new ValidationError('Provide a valid commit ID and action.');
+    const input = parsed.data;
+    const taskId = req.params.id as string;
+    const task = await taskService.getTask(taskId);
+    if (!task) throw new NotFoundError('Task not found');
+    const expectedRevision = expectedRevisionFromRequest(req);
+    if (expectedRevision === undefined)
+      throw new ValidationError('Refresh the task before editing evidence.');
+    const actor = actorFromRequest(request);
+    const stamp = { actor, at: new Date().toISOString() };
+    async function resolveLink(repoName: string) {
+      if (task?.git?.repo !== repoName)
+        throw new ValidationError('Save the selected repository first.');
+      const { getConfigService } = await import('../services/config-service.js');
+      const repo = (await getConfigService().getConfig()).repos.find((r) => r.name === repoName);
+      if (!repo) throw new ValidationError('Check the repository in Settings.');
+      return resolveEvidence(repo.path, input.id);
+    }
+    const link = input.action === 'link' ? await resolveLink(input.repo) : undefined;
+    const updated = await taskService.mutateTaskChildren(
+      taskId,
+      (current) => {
+        const entries = current.commitEvidence ?? [];
+        const active = entries.find(
+          (entry) => entry.id === (link?.id ?? input.id) && !entry.unlinked
+        );
+        if (link) {
+          if (current.git?.repo !== task.git?.repo || active)
+            throw new ValidationError('Repository changed or commit already linked.');
+          return { commitEvidence: [...entries, { ...link, linked: stamp }], updatedBy: actor };
+        }
+        if (!active) throw new NotFoundError('Linked commit not found');
+        return {
+          commitEvidence: entries.map((entry) =>
+            entry === active ? { ...entry, unlinked: stamp } : entry
+          ),
+          updatedBy: actor,
+        };
+      },
+      { expectedRevision }
+    );
+    if (!updated) throw new NotFoundError('Task not found');
+    broadcastTaskChange('updated', updated.id);
+    setRevisionHeaders(res, 'task', updated.id, updated);
+    res.json(updated);
   })
 );
 

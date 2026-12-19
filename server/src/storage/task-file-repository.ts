@@ -422,6 +422,7 @@ export class FileTaskRepository {
         timeTracking: data.timeTracking,
         comments: data.comments,
         observations: data.observations,
+        commitEvidence: data.commitEvidence,
         attachments: data.attachments,
         position: data.position,
         boardRank: data.boardRank,

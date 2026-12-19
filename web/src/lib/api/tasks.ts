@@ -14,6 +14,15 @@ import type {
 import { API_BASE, apiFetch } from './helpers';
 
 export const tasksApi = {
+  changeCommit: (
+    task: Task,
+    input: { action: 'link'; id: string; repo: string } | { action: 'unlink'; id: string }
+  ) =>
+    apiFetch<Task>(API_BASE + '/tasks/' + encodeURIComponent(task.id) + '/commits', {
+      method: 'POST',
+      headers: { 'If-Match': '"task:' + task.id + ':' + (task.revision ?? 1) + '"' },
+      body: JSON.stringify(input),
+    }),
   executionSummary: (signal: AbortSignal) =>
     apiFetch<TaskExecutionSummary[]>(API_BASE + '/tasks/execution/summary', {
       cache: 'no-store',

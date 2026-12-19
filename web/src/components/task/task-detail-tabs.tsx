@@ -54,6 +54,9 @@ const EvidenceTimelinePanel = lazy(() =>
     default: mod.EvidenceTimelinePanel,
   }))
 );
+const CommitEvidencePanel = lazy(() =>
+  import('./CommitEvidencePanel').then((mod) => ({ default: mod.CommitEvidencePanel }))
+);
 const GitSection = lazy(() => import('./GitSection').then((mod) => ({ default: mod.GitSection })));
 const ObservationsSection = lazy(() =>
   import('./ObservationsSection').then((mod) => ({ default: mod.ObservationsSection }))
@@ -197,8 +200,11 @@ const TAB_RENDERERS: Record<TaskDetailTabId, (context: TaskDetailRenderContext) 
     <RunWorkflowPanel task={task} readOnly={readOnly} onOpenWorkflow={openWorkflow} />
   ),
   access: ({ task }) => <RunAccessSection task={task} />,
-  git: ({ task, updateField }) => (
-    <GitSection task={task} onGitChange={(git) => updateField('git', git as Task['git'])} />
+  git: ({ task, updateField, pendingEdits, readOnly }) => (
+    <>
+      <GitSection task={task} onGitChange={(git) => updateField('git', git as Task['git'])} />
+      <CommitEvidencePanel key={task.id} task={task} readOnly={readOnly} pending={pendingEdits} />
+    </>
   ),
   agent: ({ task, setTimelineAttemptId, setActiveTab }) => (
     <AgentPanel

@@ -78,6 +78,7 @@ export class BacklogRepository {
         timeTracking: frontmatter.timeTracking,
         comments: frontmatter.comments,
         observations: frontmatter.observations,
+        commitEvidence: frontmatter.commitEvidence,
         attachments: frontmatter.attachments,
         position: frontmatter.position,
       };
