@@ -208,6 +208,32 @@ describe('BroadcastService', () => {
       });
     });
 
+    it('keeps installation administrators and event payloads inside the configured store', () => {
+      const wss = createMockWss();
+      const local = wss.addClient(1, undefined, { subscribedChatSessionIds: new Set(['chat']) });
+      const other = wss.addClient(1, { role: 'admin', isLocalhost: true, workspaceId: 'other' });
+      const missing = wss.addClient(1, { role: 'admin', isLocalhost: true });
+      initBroadcast(asWebSocketServer(wss));
+      broadcastTaskChange('created', 'task', undefined, { workspaceId: 'other' });
+      broadcastTaskChange('created', 'task', undefined, { workspaceId: '' });
+      broadcastChatMessage(
+        'chat',
+        { type: 'chat:message', sessionId: 'chat', workspaceId: 'other' },
+        { workspaceId: 'local' }
+      );
+      const event = runSessionEvent();
+      broadcastRunSessionEvent({ ...event, actor: { ...event.actor, workspaceId: 'other' } });
+      broadcastTelemetryEvent({ ...telemetryEvent(), workspaceId: 'other' } as AnyTelemetryEvent);
+      expect(wss.sentMessages).toHaveLength(0);
+      broadcastTaskChange('created', 'task');
+      broadcastChatMessage('chat', { type: 'chat:message', sessionId: 'chat' });
+      broadcastRunSessionEvent(event);
+      broadcastTelemetryEvent(telemetryEvent());
+      expect(local.sent).toHaveLength(4);
+      expect(other.sent).toHaveLength(0);
+      expect(missing.sent).toHaveLength(0);
+    });
+
     it('should filter task events by client workspace', () => {
       const wss = createMockWss();
       wss.addClient(1, { role: 'read-only', isLocalhost: false, workspaceId: 'local' });

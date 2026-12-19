@@ -1,3 +1,4 @@
+import { DEFAULT_WORKSPACE_ID, matchesWorkspace } from './workspace-scope.js';
 import { authAllowsLocalAgentControls } from './local-agent-capability.js';
 import { workspacePermissions } from './workspace-permissions.js';
 import { Request, Response, NextFunction } from 'express';
@@ -73,7 +74,6 @@ export interface AuthenticatedRequest extends Request {
   auth?: AuthContext;
 }
 
-const DEFAULT_WORKSPACE_ID = 'local';
 const DEFAULT_USER_ID = 'local-user';
 
 export interface AuthContext {
@@ -780,7 +780,7 @@ export function authorizeWrite(req: AuthenticatedRequest, res: Response, next: N
     req.body?.workspaceId,
   ];
   if (
-    requested.some((id) => id !== undefined && id !== DEFAULT_WORKSPACE_ID) ||
+    !requested.every(matchesWorkspace) ||
     ((req.auth.workspaceRole || req.auth.apiTokenId || req.auth.deviceSessionId) &&
       !req.auth.workspaceId)
   ) {
@@ -863,6 +863,15 @@ function extractJwtFromWebSocket(req: IncomingMessage): string | null {
  * Authenticate a WebSocket connection request
  */
 export function authenticateWebSocket(req: IncomingMessage): WebSocketAuthResult {
+  const query = new URLSearchParams(req.url?.split('?').slice(1).join('?'));
+  const selectors = query.getAll('workspaceId');
+  if (
+    selectors.length > 1 ||
+    !matchesWorkspace(selectors[0]) ||
+    !matchesWorkspace(req.headers['x-workspace-id'])
+  ) {
+    return { authenticated: false, isLocalhost: false, error: 'Unsupported workspace' };
+  }
   const config = getAuthConfig();
   const securityConfig = getSecurityConfig();
   const isLocalhost = isLocalhostRequest(req);

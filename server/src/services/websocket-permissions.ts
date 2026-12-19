@@ -1,3 +1,4 @@
+import { DEFAULT_WORKSPACE_ID, matchesWorkspace } from '../middleware/workspace-scope.js';
 import type { WebSocket } from 'ws';
 import {
   hasPermission,
@@ -6,7 +7,6 @@ import {
 } from '../middleware/auth.js';
 import { closeWebSocketSafely } from '../utils/websocket-close.js';
 
-const DEFAULT_WORKSPACE_ID = 'local';
 const WEBSOCKET_OPEN = 1;
 const WS_BACKPRESSURE_LIMIT_BYTES = 1_000_000;
 
@@ -103,10 +103,8 @@ export function canReceiveWebSocketEvent(
   if (!hasChannelSubscription(client, options.channel)) return false;
   if (!hasChatSessionSubscription(client, options.chatSessionId)) return false;
 
-  const eventWorkspaceId = options.workspaceId ?? DEFAULT_WORKSPACE_ID;
-  if ((auth.workspaceRole || auth.role !== 'admin') && auth.workspaceId !== eventWorkspaceId) {
+  if (auth.workspaceId !== DEFAULT_WORKSPACE_ID || !matchesWorkspace(options.workspaceId))
     return false;
-  }
 
   const permissions = options.permissions ?? [];
   if (permissions.length === 0) return true;
