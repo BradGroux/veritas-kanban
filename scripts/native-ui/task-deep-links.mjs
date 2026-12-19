@@ -40,10 +40,14 @@ async function taskSurface(page, task, mode, section) {
   const dialog = page.getByRole('dialog', { name: `Task workspace: ${task.title}`, exact: true });
   await expect(dialog).toBeVisible();
   await expect(
-    dialog
-      .getByRole('navigation', { name: 'Task workspace modes' })
-      .getByRole('button', { name: mode, exact: true })
+    dialog.getByRole('navigation', { name: 'Task workspace modes' }).getByRole('button', {
+      name: ['Run', 'Overview'].includes(mode) ? 'More' : mode,
+      exact: true,
+    })
   ).toHaveAttribute('aria-current', 'page');
+  await expect(dialog.locator('#task-workspace-mode-heading')).toHaveText(mode);
+  await expect(dialog.locator('#task-workspace-section-heading')).toHaveText(section);
+  if (mode === 'Overview') return; // Work is the only section.
   await expect(dialog.getByRole('tab', { name: section, exact: true })).toHaveAttribute(
     'aria-selected',
     'true'
@@ -77,6 +81,33 @@ try {
   await expect(
     active.page.getByRole('dialog', { name: `Task workspace: ${task.title}`, exact: true })
   ).toHaveCount(0);
+  // Work Products above and Timeline on cold launch below cover the remaining links.
+  const destinations = [
+    ['work', 'Overview', 'Work'],
+    ['details', 'Plan', 'Details'],
+    ['progress', 'Plan', 'Progress'],
+    ['observations', 'Plan', 'Observations'],
+    ['dependencies', 'Plan', 'Dependencies'],
+    ['attachments', 'Plan', 'Attachments'],
+    ['workflow', 'Run', 'Workflow'],
+    ['access', 'Run', 'Access'],
+    ['agent', 'Run', 'Agent'],
+    ['git', 'Run', 'Git'],
+    ['review', 'Results', 'Review'],
+    ['verification', 'Results', 'Verification'],
+    ['evidence', 'Results', 'Evidence'],
+    ['edits', 'History', 'Edits'],
+    ['metrics', 'History', 'Metrics'],
+    // No worktree is attached. A link to disabled Changes must keep a usable task.
+    ['changes', 'Plan', 'Details'],
+  ];
+  for (const [tab, mode, section] of destinations) {
+    await osLink(uri + '?tab=' + tab);
+    await taskSurface(active.page, task, mode, section);
+    report.cases.push({ name: 'legacy-task-link', tab, mode, section, status: 'passed' });
+    await active.page.keyboard.press('Escape');
+    await expect(active.page.getByTestId('task-detail-panel')).toHaveCount(0);
+  }
   await osLink('veritas://task/task_native_missing_fixture');
   await expect(
     active.page.getByText(
