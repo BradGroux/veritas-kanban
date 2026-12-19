@@ -99,6 +99,7 @@ export function Header({
   onOpenDiagnostics?: () => void;
   onOpenCommandCenter?: () => void;
 } = {}) {
+  const [initialTemplateId, setInitialTemplateId] = useState<string>();
   const [createOpen, setCreateOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState<string | undefined>();
@@ -433,7 +434,11 @@ export function Header({
   );
 
   // Register the create dialog and chat panel openers with keyboard context (refs, no useEffect needed)
-  setOpenCreateDialog(openCreateDialog);
+  setOpenCreateDialog((id) => {
+    if (!canCreateTask || createOpen) return;
+    setInitialTemplateId(id);
+    openCreateDialog();
+  });
   setOpenChatPanel(openChatPanel);
 
   return (
@@ -681,7 +686,14 @@ export function Header({
 
       <Suspense fallback={null}>
         {loadedPanels.has('create') && (
-          <CreateTaskDialog open={createOpen} onOpenChange={setCreateOpen} />
+          <CreateTaskDialog
+            open={createOpen}
+            initialTemplateId={initialTemplateId}
+            onOpenChange={(open) => {
+              setCreateOpen(open);
+              if (!open) setInitialTemplateId(undefined);
+            }}
+          />
         )}
         {loadedPanels.has('settings') && (
           <SettingsDialog

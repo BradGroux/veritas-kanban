@@ -488,6 +488,9 @@ export interface ReviewState {
 // API Types
 
 export interface CreateTaskInput {
+  /** Plain text only. The server assigns fresh step identities. */
+  startingChecks?: string[];
+  requireActiveProject?: boolean;
   title: string;
   description?: string;
   type?: TaskType;

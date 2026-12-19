@@ -34,7 +34,7 @@ import {
 } from '../middleware/error-handler.js';
 import { sendPaginated } from '../middleware/response-envelope.js';
 import { setLastModified } from '../middleware/cache-control.js';
-import { sanitizeTaskFields } from '../utils/sanitize.js';
+import { sanitizeTaskFields, stripHtml } from '../utils/sanitize.js';
 import { auditLog } from '../services/audit-service.js';
 import {
   hasPermission,
@@ -215,6 +215,11 @@ const subtaskSchema = z.object({
 });
 
 const createTaskSchema = z.object({
+  startingChecks: z
+    .array(z.string().max(500).transform(stripHtml).pipe(z.string().trim().min(1)))
+    .max(50)
+    .optional(),
+  requireActiveProject: z.boolean().optional(),
   title: z.string().min(1).max(200),
   description: z.string().optional().default(''),
   type: z.string().optional().default('code'),
@@ -1101,6 +1106,11 @@ router.post(
     const authReq = req as AuthenticatedRequest;
     const actor = actorFromRequest(authReq);
     input = { ...input, createdBy: actor, updatedBy: actor };
+    if (input.requireActiveProject) {
+      const { projectService } = await import('./projects.js');
+      if (!(await projectService.list()).some((project) => project.id === input.project))
+        throw new ValidationError('Project unavailable. Choose another project or No project.');
+    }
     const task = await taskService.createTask(input);
     broadcastTaskChange('created', task.id);
 

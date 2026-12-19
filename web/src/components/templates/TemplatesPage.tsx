@@ -1,3 +1,5 @@
+import { useKeyboard } from '@/hooks/useKeyboard';
+import { useIdentity } from '@/hooks/useIdentity';
 import { UiHeading, UiSurface, UiAction, UiPill, UiIconAction } from '@/components/ui/UiVocabulary';
 /**
  * TemplatesPage - Browse, manage, and preview task templates
@@ -36,6 +38,18 @@ export function TemplatesPage({ onBack }: TemplatesPageProps) {
   const [editingTemplate, setEditingTemplate] = useState<TaskTemplate | null>(null);
   const [templateToDelete, setTemplateToDelete] = useState<TaskTemplate | null>(null);
 
+  const { openCreateDialog } = useKeyboard();
+  const { hasPermission } = useIdentity();
+  const useSelected = selectedTemplate && hasPermission('task:write') && (
+    <UiAction
+      onClick={() => {
+        setShowPreview(false);
+        openCreateDialog(selectedTemplate.id);
+      }}
+    >
+      Use template
+    </UiAction>
+  );
   const { toast } = useToast();
   const { data: templates = [], isLoading } = useTemplates();
   const deleteTemplate = useDeleteTemplate();
@@ -258,6 +272,7 @@ export function TemplatesPage({ onBack }: TemplatesPageProps) {
         {/* Preview Panel */}
         {selectedTemplate && (
           <UiSurface level="card" className="w-96 flex flex-col overflow-hidden">
+            {useSelected}
             <TemplatePreviewPanel template={selectedTemplate} />
           </UiSurface>
         )}
@@ -304,6 +319,7 @@ export function TemplatesPage({ onBack }: TemplatesPageProps) {
       >
         {selectedTemplate && (
           <Stack gap="md">
+            {useSelected}
             <TemplatePreviewPanel template={selectedTemplate} />
             <Group justify="flex-end">
               <UiAction variant="secondary" onClick={() => setShowPreview(false)}>

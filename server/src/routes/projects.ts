@@ -21,7 +21,7 @@ const updateProjectSchema = z.object({
 
 // Create service instances
 const taskService = getTaskService();
-const projectService = new ProjectService(taskService);
+export const projectService = new ProjectService(taskService);
 
 // Initialize service
 projectService.init().catch((err) => {
