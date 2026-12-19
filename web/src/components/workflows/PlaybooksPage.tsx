@@ -1,3 +1,4 @@
+import { PlaybookEditor } from './PlaybookEditor';
 import { Button, Stack, Text, Group } from '@mantine/core';
 import { PrimaryPageShell } from '@/components/layout/PrimaryPageShell';
 import { useView } from '@/contexts/ViewContext';
@@ -8,7 +9,7 @@ import type { ViewComponentProps } from '@/lib/views';
 export default function PlaybooksPage({ onBack }: ViewComponentProps) {
   const { setView } = useView();
   const { openCreateDialog } = useKeyboard();
-  const { hasPermission } = useIdentity();
+  const { hasPermission, activeWorkspaceId, authContext } = useIdentity();
   return (
     <PrimaryPageShell title="Playbooks" onBack={onBack}>
       <Stack gap="lg" className="max-w-3xl">
@@ -27,6 +28,15 @@ export default function PlaybooksPage({ onBack }: ViewComponentProps) {
             </Button>
           </Group>
         </section>
+        {hasPermission('workflow:read') && (
+          <PlaybookEditor
+            key={JSON.stringify([
+              activeWorkspaceId,
+              authContext?.userId,
+              authContext?.deviceSessionId,
+            ])}
+          />
+        )}
         {hasPermission('workflow:read') && (
           <details className="rounded-lg border border-border bg-card p-5">
             <summary className="cursor-pointer font-semibold">Automation</summary>
