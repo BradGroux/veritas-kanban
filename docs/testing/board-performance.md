@@ -2,8 +2,9 @@
 
 The board loads one compact card snapshot. Description previews are
 limited to 400 characters. Checklist progress, artifact counts, attempt status and readiness
-are calculated from the complete task on the server; transcripts, checklist text and
-artifact bodies are loaded only when a task is opened. Search still matches the complete
+are calculated from the complete task on the server. The board includes at most 160 characters
+from the first unchecked verification step or, if none remains, the first unfinished subtask.
+Full checklists, transcripts and artifact bodies load when a task opens. Search still matches the complete
 description, title and ID. The full-task API and its existing summary view remain compatible.
 
 Card projections have a separate query cache. A single snapshot preserves the complete

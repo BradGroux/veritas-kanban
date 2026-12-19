@@ -8,7 +8,8 @@ import userEvent from '@testing-library/user-event';
 import { TaskCard } from '@/components/task/TaskCard';
 import { createMockTask } from './test-utils';
 import { MantineRoot } from '@/theme/MantineRoot';
-import type { Task } from '@veritas-kanban/shared';
+import { boardProgress } from '@/lib/board-progress';
+import { toBoardTask, type Task } from '@veritas-kanban/shared';
 
 // ── Mocks ────────────────────────────────────────────────────
 
@@ -41,12 +42,13 @@ vi.mock('@/hooks/useBulkActions', () => ({
   }),
 }));
 
+const density = vi.hoisted(() => ({ current: 'normal' }));
 // Mock useFeatureSettings
 vi.mock('@/hooks/useFeatureSettings', () => ({
   useFeatureSettings: () => ({
     settings: {
       board: {
-        cardDensity: 'normal',
+        cardDensity: density.current,
         showPriorityIndicators: true,
         showProjectBadges: true,
         showSprintBadges: true,
@@ -150,6 +152,7 @@ describe('TaskCard', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
     sortableKeyDown.mockClear();
+    density.current = 'normal';
   });
 
   afterEach(() => {
@@ -167,6 +170,60 @@ describe('TaskCard', () => {
     } finally {
       scroll.mockRestore();
     }
+  });
+
+  it.each(['normal', 'compact'])('updates the secondary line without remounting in %s', (mode) => {
+    density.current = mode;
+    const first = { id: 'a', description: 'Confirm launch', checked: false };
+    const second = { id: 'b', description: 'Check access after reconnect', checked: false };
+    const task = createMockTask({
+      id: 'VK-133',
+      status: 'blocked',
+      blockedReason: { category: 'waiting-on-feedback', note: 'Waiting for approval' },
+      verificationSteps: [first, second],
+    });
+    const { rerender } = renderCard(toBoardTask(task));
+    expect(screen.getByText('Waiting for approval')).toBeDefined();
+    expect(screen.queryByText('Confirm launch')).toBeNull();
+    const update = (current: Task) =>
+      rerender(
+        <MantineRoot env="test">
+          <TaskCard task={current} />
+        </MantineRoot>
+      );
+    const moving = { ...task, status: 'in-progress' };
+    update(toBoardTask(moving));
+    expect(screen.getByText('Confirm launch').className).toContain(
+      mode === 'compact' ? 'truncate' : 'line-clamp-2'
+    );
+    expect(screen.queryByText('Waiting for approval')).toBeNull();
+    update({ ...moving, verificationSteps: [second, first] });
+    expect(screen.getByText('Check access after reconnect')).toBeDefined();
+    update(moving);
+    expect(screen.getByText('Confirm launch')).toBeDefined();
+    update(toBoardTask({ ...moving, verificationSteps: [{ ...first, checked: true }, second] }));
+    expect(screen.getByText('Check access after reconnect')).toBeDefined();
+    update(toBoardTask({ ...moving, verificationSteps: [{ ...first, checked: true }] }));
+    expect(screen.getByText('Ready for review')).toBeDefined();
+    update({ ...moving, status: 'done' });
+    expect(screen.getByText('Completed')).toBeDefined();
+    update(moving);
+    expect(screen.getByText('Confirm launch')).toBeDefined();
+  });
+
+  it('uses category, dependency and unfinished subtask fallbacks on full and projected records', () => {
+    const task = createMockTask();
+    for (const item of [task, toBoardTask(task)]) {
+      expect(boardProgress(item, 'Feature')).toBe('Feature');
+      expect(boardProgress(item, 'Feature', 'Approve the copy')).toBe('Approve the copy');
+    }
+    const sub = { id: 'sub', title: 'Invite reviewers', created: task.created, completed: false };
+    const pending = { ...task, subtasks: [sub] };
+    for (const item of [pending, toBoardTask(pending)])
+      expect(boardProgress(item, 'Feature')).toBe(sub.title);
+    expect(boardProgress({ ...task, status: 'done' }, 'Feature', 'Stale blocker')).toBe(
+      'Completed'
+    );
   });
 
   it('renders task title', () => {

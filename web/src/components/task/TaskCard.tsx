@@ -2,6 +2,7 @@ import { memo, useMemo, useState, useRef, useEffect, useCallback } from 'react';
 import { Select, Tooltip } from '@mantine/core';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
+import { boardProgress } from '@/lib/board-progress';
 import { cn } from '@/lib/utils';
 import { evaluateTaskReadiness } from '@veritas-kanban/shared';
 import type { BoardTask, Task, TaskPriority, BlockedCategory } from '@veritas-kanban/shared';
@@ -123,7 +124,8 @@ function areTaskCardPropsEqual(prev: TaskCardProps, next: TaskCardProps): boolea
     const nSubs = nt.subtasks || [];
     if (pSubs.length !== nSubs.length) return false;
     for (let i = 0; i < pSubs.length; i++) {
-      if (pSubs[i].completed !== nSubs[i].completed) return false;
+      if (pSubs[i].title !== nSubs[i].title || pSubs[i].completed !== nSubs[i].completed)
+        return false;
       const pCriteria = pSubs[i].acceptanceCriteria || [];
       const nCriteria = nSubs[i].acceptanceCriteria || [];
       if (pCriteria.length !== nCriteria.length) return false;
@@ -136,7 +138,11 @@ function areTaskCardPropsEqual(prev: TaskCardProps, next: TaskCardProps): boolea
     const nVSteps = nt.verificationSteps || [];
     if (pVSteps.length !== nVSteps.length) return false;
     for (let i = 0; i < pVSteps.length; i++) {
-      if (pVSteps[i].checked !== nVSteps[i].checked) return false;
+      if (
+        pVSteps[i].description !== nVSteps[i].description ||
+        pVSteps[i].checked !== nVSteps[i].checked
+      )
+        return false;
     }
     // Attachments — only count matters for the badge
     if ((pt.attachments?.length || 0) !== (nt.attachments?.length || 0)) return false;
@@ -303,7 +309,8 @@ export const TaskCard = memo(function TaskCard({
 
   const isAgentRunning = attempt?.status === 'running';
   const isAttemptFailed = attempt?.status === 'failed';
-  const isBlockedState = isBlocked || task.status === 'blocked';
+  const dependencyBlocked = isBlocked && task.status !== 'done' && task.status !== 'cancelled';
+  const isBlockedState = dependencyBlocked || task.status === 'blocked';
   const isAwaitingReview =
     task.status.toLowerCase().includes('review') ||
     (summary?.awaitingReview ?? ((task.reviewComments?.length ?? 0) > 0 && !task.review?.decision));
@@ -367,6 +374,14 @@ export const TaskCard = memo(function TaskCard({
   const readinessAria = readinessSummary ? `, Readiness: ${readinessSummary.percent}%` : '';
   const isVerified = allVerificationDone;
 
+  const progress = boardProgress(
+    task,
+    typeLabel,
+    dependencyBlocked ? blockerTitles?.[0] || 'Blocked' : undefined
+  );
+  // The type stamp already shows the category when there is no checklist.
+  const nextLine = progress !== typeLabel ? progress : null;
+
   // Keep card help out of drag operations and the active status menu.
   const suppressCardTooltip =
     isDragActive || isDragging || isCurrentlyDragging || tooltipDismissed || statusMenuOpen;
@@ -398,7 +413,7 @@ export const TaskCard = memo(function TaskCard({
         onMouseLeave={() => setTooltipDismissed(false)}
         role="article"
         tabIndex={0}
-        aria-label={`${isSelected ? 'Selected. ' : ''}Task: ${task.title}, Type: ${typeLabel}, Priority: ${task.priority}${readinessAria}${isBlockedState ? ', Blocked' : ''}${isAgentRunning ? ', Agent running' : ''}${isAttemptFailed ? ', Latest attempt failed' : ''}${isAwaitingReview ? ', Awaiting review' : ''}${isVerified ? ', Verified' : ''}`}
+        aria-label={`${isSelected ? 'Selected. ' : ''}Task: ${task.title}, Type: ${typeLabel}, Priority: ${task.priority}${nextLine ? ', ' + nextLine : ''}${readinessAria}${isBlockedState ? ', Blocked' : ''}${isAgentRunning ? ', Agent running' : ''}${isAttemptFailed ? ', Latest attempt failed' : ''}${isAwaitingReview ? ', Awaiting review' : ''}${isVerified ? ', Verified' : ''}`}
         data-type-color-token={typeColorToken}
         data-selected={isSelected ? 'true' : undefined}
         data-dragging={isDragging || isCurrentlyDragging ? 'true' : undefined}
@@ -443,12 +458,25 @@ export const TaskCard = memo(function TaskCard({
           </span>
           <div className="flex-1 min-w-0">
             <h3 className="text-sm font-medium leading-tight truncate">{task.title}</h3>
-            {!isCompact && task.description && (
-              <div className="mt-1">
-                <p className="text-xs text-muted-foreground line-clamp-2">
-                  {plainDescriptionPreview}
-                </p>
-              </div>
+            {nextLine ? (
+              <p
+                className={cn(
+                  'mt-1 text-xs text-foreground/80',
+                  isCompact ? 'truncate' : 'line-clamp-2'
+                )}
+                title={nextLine}
+              >
+                {nextLine}
+              </p>
+            ) : (
+              !isCompact &&
+              task.description && (
+                <div className="mt-1">
+                  <p className="text-xs text-muted-foreground line-clamp-2">
+                    {plainDescriptionPreview}
+                  </p>
+                </div>
+              )
             )}
           </div>
         </div>
@@ -488,7 +516,7 @@ export const TaskCard = memo(function TaskCard({
               Awaiting review
             </span>
           )}
-          {isBlocked && (
+          {dependencyBlocked && (
             <Tooltip
               label={
                 <div>

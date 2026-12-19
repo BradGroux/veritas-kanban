@@ -16,12 +16,25 @@ describe('board task projection', () => {
       subtasks: Array.from({ length: 1000 }, (_, i) => ({
         id: String(i),
         title: 'Checklist text '.repeat(100),
+        created: '2026-09-07',
         completed: i < 300,
       })),
       blockedBy: ['task_blocker'],
       position: 3,
     };
     const result = toBoardTask(task);
+    expect(result.boardSummary.nextCheck).toHaveLength(160);
+    const projected = toBoardTask({
+      ...task,
+      verificationSteps: [
+        { id: 'first', description: 'Already checked', checked: true },
+        { id: 'next', description: 'Check access after reconnect', checked: false },
+        { id: 'later', description: 'Keep the rest in detail', checked: false },
+      ],
+    });
+    expect(projected.boardSummary.nextCheck).toBe('Check access after reconnect');
+    expect(projected).not.toHaveProperty('verificationSteps');
+    expect(JSON.stringify(projected)).not.toContain('Keep the rest in detail');
     expect(result.description).toHaveLength(400);
     expect(result).not.toHaveProperty('subtasks');
     const readiness = evaluateTaskReadiness(task, { isCodeTask: true });
