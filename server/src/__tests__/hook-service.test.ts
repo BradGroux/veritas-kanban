@@ -46,7 +46,8 @@ describe('hook-service squad chat enforcement', () => {
       message: 'Started working on: Test task',
       tags: ['task-lifecycle', 'Setup'],
       system: true,
-      event: 'agent.status',
+      event: 'agent.spawned',
+      taskId: 'task_123',
       taskTitle: 'Test task',
     });
   });

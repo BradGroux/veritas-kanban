@@ -1,3 +1,6 @@
+import { useView } from '@/contexts/ViewContext';
+import { api } from '@/lib/api';
+import { useWebSocketStatus } from '@/contexts/WebSocketContext';
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { Badge, Popover, Select, Text, TextInput, Tooltip } from '@mantine/core';
 import {
@@ -127,7 +130,45 @@ export function SquadChatPanel({
       setSelectedAgent((prev) => (prev === 'Human' || prev === '' ? humanDisplayName : prev));
     }
   }, [humanDisplayName]);
-  const { data: messages = [], isLoading } = useSquadMessages({ limit: 50, includeSystem });
+  const feed = useSquadMessages({ limit: 50, includeSystem });
+  const { isLoading } = feed;
+  const messages = useMemo(
+    () =>
+      feed.isError || feed.isPaused
+        ? []
+        : [...new Map((feed.data ?? []).map((m) => [m.id, m])).values()].sort(
+            (a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp) || a.id.localeCompare(b.id)
+          ),
+    [feed.data, feed.isError, feed.isPaused]
+  );
+  const { isConnected } = useWebSocketStatus();
+  const connected = useRef(isConnected);
+  useEffect(() => {
+    if (open && isConnected && !connected.current) void feed.refetch();
+    connected.current = isConnected;
+  }, [open, isConnected, feed]);
+  const operation = useRef<{ signature: string; id: string } | null>(null);
+  const [failed, setFailed] = useState(false);
+  const sending = useRef(false);
+  const webhook = useFeatureSetting('squadWebhook', 'enabled');
+  const { navigateToTask } = useView();
+  const [missing, setMissing] = useState(false);
+  async function visit(id: string) {
+    setMissing(false);
+    try {
+      const hits = await api.tasks.quickFind(id);
+      if (hits.some((item) => item.id === id)) {
+        // The desktop dock owns a history entry. Leave it under the task so Back returns to the thread.
+        if (variant !== 'inline') onOpenChange(false);
+        navigateToTask(id);
+        return;
+      }
+    } catch {
+      /* Current access is required. */
+    }
+    setMissing(true);
+  }
+
   const { mutateAsync: sendMessage, isPending } = useSendSquadMessage();
   const { newMessage } = useSquadStream();
   const actorForRead = selectedAgent === humanDisplayName ? 'Human' : selectedAgent;
@@ -184,28 +225,39 @@ export function SquadChatPanel({
   };
 
   const handleSend = () => {
-    if (!message.trim() || isPending) return;
+    if (!message.trim() || isPending || sending.current || feed.isError || feed.isPaused) return;
 
     // Send "Human" to backend if user selected their display name, otherwise send the agent name
     const agentForBackend = selectedAgent === humanDisplayName ? 'Human' : selectedAgent;
 
     // Complete even when Activity has suspended the hidden channel's observer.
+    const signature = JSON.stringify([agentForBackend, message.trim(), replyTo?.id]);
+    if (operation.current?.signature !== signature)
+      operation.current = { signature, id: crypto.randomUUID() };
+    sending.current = true;
+    setFailed(false);
     void sendMessage({
+      operationId: operation.current.id,
       agent: agentForBackend,
       message: message.trim(),
       replyToId: replyTo?.id,
-    }).then(
-      () => {
-        setMessage((current) => (current === message ? '' : current));
-        setReplyTo((current) => (current?.id === replyTo?.id ? null : current));
-        setShouldAutoScroll(true);
-        // Force scroll to bottom immediately after sending
-        setTimeout(() => scrollToBottom(), 100);
-        // Re-focus the input so user can keep typing
-        requestAnimationFrame(() => inputRef.current?.focus());
-      },
-      () => undefined // Retain the draft when sending fails.
-    );
+    })
+      .then(
+        () => {
+          operation.current = null;
+          setMessage((current) => (current === message ? '' : current));
+          setReplyTo((current) => (current?.id === replyTo?.id ? null : current));
+          setShouldAutoScroll(true);
+          // Force scroll to bottom immediately after sending
+          setTimeout(() => scrollToBottom(), 100);
+          // Re-focus the input so user can keep typing
+          requestAnimationFrame(() => inputRef.current?.focus());
+        },
+        () => setFailed(true)
+      )
+      .finally(() => {
+        sending.current = false;
+      });
   };
 
   const handleKeyPress = (e: React.KeyboardEvent) => {
@@ -253,7 +305,12 @@ export function SquadChatPanel({
     for (const msg of filteredMessages) {
       if (!msg.replyToId) continue;
       const rootId = msg.threadId ?? msg.replyToId;
-      if (!visibleIds.has(rootId) || msg.id === rootId) continue;
+      if (
+        !visibleIds.has(rootId) ||
+        msg.id === rootId ||
+        filteredMessages.some((m) => m.id === rootId && m.system)
+      )
+        continue;
       nestedIds.add(msg.id);
       repliesByThread.set(rootId, [...(repliesByThread.get(rootId) ?? []), msg]);
     }
@@ -369,6 +426,12 @@ export function SquadChatPanel({
       actions={filters}
       className={className}
     >
+      {feed.isError || feed.isPaused ? (
+        <Text role="alert">
+          Squad Chat unavailable. <button onClick={() => void feed.refetch()}>Retry</button>
+        </Text>
+      ) : null}
+      {missing && <Text role="alert">Linked task unavailable.</Text>}
       <ChatTranscript onScroll={handleScroll} ref={scrollAreaRef}>
         {searchQuery.trim() && (
           <div className="rounded-md border border-border bg-background/80 p-2">
@@ -415,35 +478,72 @@ export function SquadChatPanel({
               : `No messages from ${agentFilter}`}
           </ChatEmptyState>
         )}
-        {threadedMessages.map(({ message: msg, replies }) =>
-          msg.system ? (
-            <SystemMessageDivider key={msg.id} message={msg} activeMessageId={activeMessageId} />
-          ) : (
-            <SquadMessageBubble
-              key={msg.id}
-              message={msg}
-              replies={replies}
-              humanDisplayName={humanDisplayName}
-              actor={actorForRead}
-              activeMessageId={activeMessageId}
-              onReply={setReplyTo}
-              onJump={handleJumpToMessage}
-              onTogglePin={(target) =>
-                updateMessageState({ messageId: target.id, pinned: !target.pinned })
-              }
-              onMarkDecision={(target) =>
-                updateMessageState({ messageId: target.id, decision: !target.decision })
-              }
-              onAck={(target) =>
-                addReaction({ messageId: target.id, actor: actorForRead, reaction: 'ack' })
-              }
-            />
-          )
-        )}
+        {threadedMessages.map(({ message: msg, replies }) => (
+          <div key={msg.id}>
+            {msg.system ? (
+              <SystemMessageDivider key={msg.id} message={msg} activeMessageId={activeMessageId} />
+            ) : (
+              <SquadMessageBubble
+                key={msg.id}
+                message={msg}
+                replies={replies}
+                humanDisplayName={humanDisplayName}
+                actor={actorForRead}
+                activeMessageId={activeMessageId}
+                onReply={setReplyTo}
+                onJump={handleJumpToMessage}
+                onTogglePin={(target) =>
+                  updateMessageState({ messageId: target.id, pinned: !target.pinned })
+                }
+                onMarkDecision={(target) =>
+                  updateMessageState({ messageId: target.id, decision: !target.decision })
+                }
+                onAck={(target) =>
+                  addReaction({ messageId: target.id, actor: actorForRead, reaction: 'ack' })
+                }
+              />
+            )}
+            {msg.links
+              ?.filter((link) => link.taskId)
+              .map((link) => (
+                <button
+                  key={link.taskId}
+                  className="text-xs underline"
+                  onClick={() => void visit(link.taskId!)}
+                >
+                  Open task {link.taskId}
+                </button>
+              ))}
+            {msg.delivery && (
+              <Text size="xs" c="dimmed">
+                {msg.delivery === 'failed'
+                  ? 'Saved locally. External delivery failed.'
+                  : msg.delivery === 'pending'
+                    ? 'External delivery pending'
+                    : msg.delivery === 'sent'
+                      ? 'Sent to webhook'
+                      : 'Local only'}
+              </Text>
+            )}
+          </div>
+        ))}
       </ChatTranscript>
 
       {/* Input Area */}
       <ChatComposer>
+        <Text size="xs" c="dimmed">
+          {webhook === true
+            ? 'External delivery follows the configured sender rules.'
+            : 'External delivery disabled. Messages stay in Squad Chat.'}
+        </Text>
+        {failed && (
+          <Text role="alert">
+            Send unconfirmed.{' '}
+            <button disabled={isPending} onClick={handleSend}>
+              Retry send
+            </button>
+          </Text>
+        )}
         {replyTo && (
           <div className="flex items-center justify-between gap-2 rounded-md border border-border bg-muted/40 px-2 py-1.5">
             <Text size="xs" c="dimmed" truncate>
@@ -469,7 +569,10 @@ export function SquadChatPanel({
           <TextInput
             ref={inputRef}
             value={message}
-            onChange={(e) => setMessage(e.target.value)}
+            onChange={(e) => {
+              setFailed(false);
+              setMessage(e.target.value);
+            }}
             onKeyDown={handleKeyPress}
             placeholder="Send a message to the squad..."
             aria-label="Message Squad Chat"
@@ -479,7 +582,7 @@ export function SquadChatPanel({
           />
           <UiIconAction
             onClick={handleSend}
-            disabled={!message.trim() || isPending}
+            disabled={!message.trim() || isPending || feed.isError || feed.isPaused}
             aria-label="Send squad message"
           >
             {isPending ? (
@@ -599,26 +702,28 @@ const SquadMessageBubble = React.memo(function SquadMessageBubble({
               ))}
             </div>
           )}
-          {message.links?.map((link) => {
-            const safeHref = safeSquadLinkHref(link.href);
-            return (
-              <Badge
-                key={`${link.taskId ?? ''}-${link.runId ?? ''}-${link.href ?? ''}`}
-                size="xs"
-                variant="outline"
-                {...(safeHref
-                  ? {
-                      component: 'a',
-                      href: safeHref,
-                      rel: 'noreferrer',
-                      'aria-label': link.label || 'Open linked item',
-                    }
-                  : {})}
-              >
-                {link.label || link.taskId || link.runId || 'link'}
-              </Badge>
-            );
-          })}
+          {message.links
+            ?.filter((link) => !link.taskId || link.href)
+            .map((link) => {
+              const safeHref = safeSquadLinkHref(link.href);
+              return (
+                <Badge
+                  key={`${link.taskId ?? ''}-${link.runId ?? ''}-${link.href ?? ''}`}
+                  size="xs"
+                  variant="outline"
+                  {...(safeHref
+                    ? {
+                        component: 'a',
+                        href: safeHref,
+                        rel: 'noreferrer',
+                        'aria-label': link.label || 'Open linked item',
+                      }
+                    : {})}
+                >
+                  {link.label || link.taskId || link.runId || 'link'}
+                </Badge>
+              );
+            })}
         </div>
         <div className="flex flex-wrap items-center gap-1">
           <span className="text-xs opacity-70">
@@ -784,7 +889,7 @@ const SystemMessageDivider = React.memo(function SystemMessageDivider({
         <div className="flex items-center gap-2">
           <span className="text-base">{getEventIcon()}</span>
           <span className="font-semibold text-xs uppercase tracking-wide opacity-80">
-            System Message
+            System Message · {message.agent}
           </span>
           {message.model && <span className="text-xs opacity-50 font-mono">{message.model}</span>}
           {message.tags && message.tags.length > 0 && (

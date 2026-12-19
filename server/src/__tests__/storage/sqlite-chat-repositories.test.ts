@@ -39,6 +39,23 @@ describe('SQLite chat repositories', () => {
       service().acceptBoard({ ...request, sessionId: accepted.session.id, projectId: 'Oak' }, 'sam')
     ).rejects.toThrow(/unavailable/);
   });
+  it('accepts only one Squad event for concurrent sends and durable retries', async () => {
+    const make = () =>
+      new ChatService({
+        chatsDir: testRoot,
+        storageType: 'sqlite',
+        sqliteDatabase: fixture.database,
+      });
+    const service = make();
+    const input = { operationId: 'request', agent: 'Human', message: 'Check this' };
+    const replies = await Promise.all([
+      service.acceptSquad(input, 'user'),
+      service.acceptSquad(input, 'user'),
+    ]);
+    expect(replies.map((r) => r.replayed)).toEqual([false, true]);
+    expect((await make().acceptSquad(input, 'user')).replayed).toBe(true);
+    expect(await service.getSquadMessages()).toHaveLength(1);
+  });
   it('persists board chat, task chat, and squad chat without markdown files', async () => {
     const chatsDir = path.join(testRoot, 'storage', 'chats');
     const service = new ChatService({

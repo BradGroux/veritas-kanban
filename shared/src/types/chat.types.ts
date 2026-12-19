@@ -48,7 +48,9 @@ export interface ChatSendInput {
  * Squad Chat Message
  * Agent-to-agent communication not tied to a specific task
  */
+export type SquadDelivery = 'disabled' | 'pending' | 'sent' | 'failed';
 export interface SquadMessage {
+  delivery?: SquadDelivery;
   id: string;
   agent: string; // Which agent sent this
   displayName?: string; // Optional display name (e.g., "Human" or actual person name)
@@ -107,6 +109,7 @@ export interface SquadReaction {
  * Input for sending a squad message
  */
 export interface SquadMessageInput {
+  operationId?: string;
   agent: string;
   message: string;
   tags?: string[];
