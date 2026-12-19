@@ -92,7 +92,7 @@ button.brand{justify-content:flex-start;color:var(--ink)}
 <div id="nav"></div><div class="railbottom"><button data-do="reset"><i data-i="RotateCcw"></i>Reset preview</button><div class="profile"><b class="avatar me">AM</b><div>Alex Morgan<small>Local workspace</small></div></div></div></aside>
 <main><header><button data-do="rail" aria-label="Toggle sidebar"><i data-i="PanelLeft"></i></button><button class="crumb" data-go="teams" aria-label="Team workspaces">Workspaces <i data-i="ChevronRight"></i></button><button id="projectSwitch" data-go="projects" aria-label="Switch project"></button><div class="spacer"></div><span class="sample">7.0 sample</span><button data-go="alerts" aria-label="Notifications"><i data-i="Bell"></i></button><button data-do="theme" aria-label="Switch theme"><i data-i="Moon"></i></button><button data-do="new" class="primary"><i data-i="Plus"></i>New task</button></header>
 <section class="title"><div><h1 id="name" tabindex="-1">Board</h1><span id="subtitle"></span></div><div class="tools"><div id="modes"></div><button id="filt" class="box" data-do="filter"><i data-i="SlidersHorizontal"></i>Filter</button></div></section>
-<section id="filterbar" hidden><input id="search" placeholder="Search title or task number" aria-label="Search tasks"><select id="saved" aria-label="Saved filters"></select><select id="owner" aria-label="Filter by owner"><option value="">All owners</option><option>Alex</option><option>Codex</option><option>Claude</option><option>Unassigned</option></select><button data-do="clear">Clear</button><button data-do="closefilters" aria-label="Close filters"><i data-i="X"></i></button></section>
+<section id="filterbar" hidden><input id="search" placeholder="Search title or task number" aria-label="Search tasks"><select id="saved" aria-label="Saved filters"></select><select id="owner" aria-label="Filter by owner"><option value="">All owners</option><option>Alex</option><option>Codex</option><option>Claude</option><option>Unassigned</option></select><button data-go="backlog">Backlog</button><button data-go="archive">Archive</button><button data-do="clear">Clear</button><button data-do="closefilters" aria-label="Close filters"><i data-i="X"></i></button></section>
 <div id="tabs"></div><section id="board" aria-label="Tasks"></section>
 <section id="content" hidden></section></main>
 <dialog id="drawer" aria-label="Task workspace"></dialog>
@@ -151,7 +151,8 @@ drawer.querySelector('.editTitle').setAttribute('aria-label','Rename task');if($
 $('stage').onchange=e=>{move(t,e.target.selectedIndex);detail(t);$('stage').focus()}
 $('assign').onchange=e=>{record(t,'owner',t.owner,e.target.value);t.owner=e.target.value;render()}
 $('pane').innerHTML=tab===0?'<label>Description<textarea id="notes">'+esc(t.detail)+'</textarea></label><div class="subhead line"><strong>Acceptance checks</strong><span class="spacer"></span><span class="muted" id="progress">'+n+' of '+t.checks.length+' complete</span></div>'+t.checks.map((c,i)=>'<label class="tick"><input type="checkbox" data-check="'+i+'" '+(c.done?'checked':'')+'>'+esc(c.text)+'</label>').join('')+'<p class="muted subhead">Changes stay in this preview until you reload.</p>':tab===1?t.events.map(e=>'<div class="event">'+esc(e)+'</div>').join(''):'<h3>'+n+' of '+t.checks.length+' checks complete</h3>'+t.checks.filter(c=>c.done).map(c=>'<p class="tick">'+ic('Check')+esc(c.text)+'</p>').join('')+'<p class="muted subhead">'+(n===t.checks.length?'All checks complete. Review the task status.':'Next up · '+esc(t.checks.find(c=>!c.done).text))+'</p>'
-if(tab===1)$('pane').innerHTML=historyPage(t);if(tab===7)$('pane').innerHTML=gitPage(t);else if(tab>=4)taskExtra(t);if(tab===3){
+if(tab===2&&t.id===133)$('pane').innerHTML+=box('Launch check needs attention',row('Two unsuccessful attempts','Compare the download with the signed build before retrying.',button('tab','View history','History','link','data-id="1"')))+box('Files',row('Release checklist','Source material')+row('Signed Mac build','Expected deliverable · ZIP received')+row('Launch recording','Review evidence · pending'))
+if(tab===1)$('pane').innerHTML=historyPage(t)+(t.id===133?box('Launch attempts',row('Attempt 2','Launch could not be confirmed after downloading the ZIP.')+row('Attempt 1','The reviewer could not open the downloaded build.')):'');if(tab===7)$('pane').innerHTML=gitPage(t);else if(tab>=4)taskExtra(t);if(tab===3){
 const todo=t.checks.filter(c=>!c.done).map(c=>'- '+c.text).join('\n')
 const brief='VK-'+t.id+' · '+t.title+'\n'+t.detail+'\n\n'+(todo?'Remaining checks\n'+todo:'All checks complete. Review the result.')+(t.s===2?'\nBlocked · '+(t.reason||'Waiting for review'):'')
 $('pane').innerHTML='<strong>Handoff for '+esc(t.owner==='Unassigned'?'the next owner':t.owner)+'</strong><p class="muted">Copy the task and open checks. Nothing is sent from this preview.</p><textarea id="brief" aria-label="Handoff text" readonly>'+esc(brief)+'</textarea>'+button('copy','Copy handoff','FileText','primary')
@@ -205,7 +206,7 @@ playbooks:['Playbooks','BookOpen','Use a checklist when a task repeats. Start wi
 teams:['Team workspaces','UserRound','Personal or shared · Offline design preview'],
 home:['Home','LayoutGrid','Across all projects · Sample week'],
 projects:['Projects','Layers','Choose a board or open a pinned task.'],
-changes:['Change feed','Activity','Follow changes across projects or resume from a saved sequence.'],
+changes:['Connection diagnostics','Activity','Follow changes across projects or resume from a saved sequence.'],
 imports:['Offline import','Inbox','Review a local export before adding tasks.'],
 shortcuts:['Keyboard shortcuts','Command','Focus a task with Tab or open its drawer before using task shortcuts.'],
  board:['Board','Columns3','Scan the next check or blocker on a card. Drag a task or open it to change status.'],
@@ -215,12 +216,10 @@ shortcuts:['Keyboard shortcuts','Command','Focus a task with Tab or open its dra
  archive:['Archive','Archive','Restore an archived task before the recovery window closes.'],
  templates:['Templates','FileText','Start a new task with a reusable set of acceptance checks.'],
  workflows:['Workflows','GitPullRequest','Inspect the steps and review gates in a sample workflow.'],
- operations:['Operations digest','BookOpen','Prepare a handover from the work that still needs attention.'],
+ operations:['Team handoff','BookOpen','Prepare a handover from the work that still needs attention.'],
  evidence:['Evidence timeline','History','Follow a decision back to its supporting checks.'],
  time:['Time breakdowns','Timer','Compare logged effort with elapsed time for the sample week.'],
- drift:['Drift monitor','Activity','Spot a change in agent behavior before acting on the signal.'],
  decisions:['Decision audit trail','GitPullRequest','Read the reasoning and tradeoffs behind a decision.'],
- scoring:['Task ranking','ListChecks','Compare tasks under different priority models.'],
  policies:['Policies','ShieldCheck','Inspect the rule that governs an action and who can approve it.'],
  chat:['Board Chat','MessageSquare','Talk through a question about the current board.'],
  squad:['Squad Chat','Bot','Follow agent messages and system events for the release squad.'],
@@ -233,7 +232,7 @@ function go(k,label,icon,active=false){return `<button data-go="${k}" class="${a
 function nav(){
 const home=route==='board',group=(label,items)=>'<button class="fold" aria-expanded="'+(!folded.has(label))+'" data-act="fold:'+label+'">'+label+ic(folded.has(label)?'ChevronRight':'ChevronDown')+'</button>'+(folded.has(label)?'':items.map(k=>go(k,routes[k][0],routes[k][1],k===route)).join(''))
 projectChrome();document.body.classList.toggle('teamMode',route==='teams')
-$('nav').innerHTML=group('Workspace',['home','board','projects','playbooks'])+group('Team',['teams','chat','squad'])+group('More',['backlog','archive','activity','dashboard','templates','operations','time','workflows','evidence','decisions','scoring','drift','policies','changes','imports','shortcuts','welcome'])+go('settings','Settings','Settings',route==='settings')
+$('nav').innerHTML=group('Workspace',['home','board','projects','playbooks'])+group('Team',['teams','chat','squad'])+group('More',['activity','dashboard','shortcuts','welcome'])+go('settings','Settings','Settings',route==='settings')
 document.body.classList.toggle('other',!home)
 $('content').hidden=home
 $('board').hidden=!home
@@ -244,7 +243,7 @@ $('subtitle').textContent=routes[route][2]
 }
 function navigate(k){
 if(!routes[k])return
-if(['evidence','drift','decisions','scoring','policies'].includes(k))folded.delete('More');route=k;selected=0;view=0;period=0;query='';q='';section='';clear();railOff();$('filterbar').hidden=true
+if(['activity','dashboard','shortcuts','welcome'].includes(k))folded.delete('More');route=k;selected=0;view=0;period=0;query='';q='';section='';clear();railOff();$('filterbar').hidden=true
 if($('palette').open)$('palette').close()
 render();window.scrollTo(0,0);$('name').focus({preventScroll:true})
 }
@@ -253,7 +252,7 @@ const dark=document.body.classList.toggle('dark')
 document.querySelector('[data-do=theme]').innerHTML=ic(dark?'Sun':'Moon')
 if(route==='settings'&&section==='general')showPage()
 }
-const val=(t,k)=>k==='progress'?count(t)/t.checks.length:t[k]
+const val=(t,k)=>k==='blocked'?Number(t.s!==2):k==='due'?['Overdue','Today','Thursday','Friday','Later'].indexOf(t.due||'Later'):k==='progress'?count(t)/t.checks.length:t[k]
 function ordered(data){return [...data].sort((a,b)=>direction*(typeof val(a,sortKey)==='number'?val(a,sortKey)-val(b,sortKey):val(a,sortKey).localeCompare(val(b,sortKey)))||a.id-b.id)}
 function status(t){return `<span class="status" style="--c:${tones[t.s]}">${ic(sig[t.s])}${stages[t.s]}</span>`}
 function action(key,label,icon='',cls=''){return `<button class="${cls}" data-act="${key}">${ic(icon)}${label}</button>`}
@@ -261,7 +260,7 @@ function noResults(){return '<div class="empty">No matches. Try fewer filters.</
 function showList(data){
 const cols={id:'ID',title:'Task',s:'Status',owner:'Owner',progress:'Checks'}
 $('board').className='list'
-$('board').innerHTML=`<div class="listbox"><div class="listline sort">${Object.entries(cols).map(([key,title])=>action('sort:'+key,title,sortKey===key?(direction===1?'ArrowUp':'ChevronDown'):'ChevronsUpDown',sortKey===key?'sorted':'')).join('')}</div>${ordered(data).map(t=>`<button class="listline taskline" data-do="task" data-id="${t.id}"><span class="meta">VK-${t.id}</span><span><strong>${esc(t.title)}</strong><small>${t.s===2?esc(t.reason||'Waiting for review'):t.k}</small></span>${status(t)}<span class="line">${badge(t)}${t.owner}</span><span class="line"><span class="bar"><i style="width:${100*count(t)/t.checks.length}%"></i></span>${count(t)}/${t.checks.length}</span></button>`).join('')||noResults()}</div>`
+$('board').innerHTML=`<div class="segments">${action('sort:blocked','Blocked first',sortKey==='blocked'?'Check':'CirclePause',sortKey==='blocked'?'primary':'box')}${action('sort:due','Due soon',sortKey==='due'?'Check':'Timer',sortKey==='due'?'primary':'box')}</div><div class="listbox"><div class="listline sort">${Object.entries(cols).map(([key,title])=>action('sort:'+key,title,sortKey===key?(direction===1?'ArrowUp':'ChevronDown'):'ChevronsUpDown',sortKey===key?'sorted':'')).join('')}</div>${ordered(data).map(t=>`<button class="listline taskline" data-do="task" data-id="${t.id}"><span class="meta">VK-${t.id}</span><span><strong>${esc(t.title)}</strong><small>${t.s===2?esc(t.reason||'Waiting for review'):t.k}${t.due?' · '+t.due:''}</small></span>${status(t)}<span class="line">${badge(t)}${t.owner}</span><span class="line"><span class="bar"><i style="width:${100*count(t)/t.checks.length}%"></i></span>${count(t)}/${t.checks.length}</span></button>`).join('')||noResults()}</div>`
 }
 const pick=(text,i,icon,active=selected===i)=>action('pick:'+i,text,icon,active?'active':'')
 const box=(title,body,hint='')=>`<article><h3>${title}</h3>${hint?'<p class="muted">'+hint+'</p>':''}${body}</article>`
@@ -307,32 +306,31 @@ $('pane').innerHTML=tab===4?box('Next action',row(esc(t.s===2?t.reason||'Resolve
 function identity(){
 return '<article class="identity"><div class="line"><img src="'+document.querySelector('.brand img').src+'" width="56" height="56" alt=""><div><strong>VERITAS</strong><div class="maker">from <a href="https://digitalmeld.io/" target="_blank" rel="noopener noreferrer">Digital Meld</a></div></div></div><p class="meaning"><b>V</b>erifiable <b>E</b>xecution, <b>R</b>easoning, <b>I</b>ntelligence, <b>T</b>ask <b>A</b>utomation &amp; <b>S</b>trategy</p><p class="motto"><em lang="la">Veritas in actis.</em> Truth in action.</p><p>A local-first workspace for humans and AI agents to plan, execute, and verify work together.</p>'+ (route==='welcome'?go('about','About VERITAS','BookOpen'):go('welcome','Getting started','ArrowRight')+'<div class="creator"><span>Created by Brad Groux</span><a href="https://x.com/BradGroux" target="_blank" rel="noopener noreferrer">X</a><a href="https://github.com/BradGroux" target="_blank" rel="noopener noreferrer">GitHub</a><a href="https://www.youtube.com/@BradGroux" target="_blank" rel="noopener noreferrer">YouTube</a><a href="https://www.linkedin.com/in/bradgroux" target="_blank" rel="noopener noreferrer">LinkedIn</a><a href="https://buymeacoffee.com/bradgroux" target="_blank" rel="noopener noreferrer">Buy me a coffee</a></div>')+'</article>'
 }
+function related(keys){return '<div class="segments">'+keys.map(k=>go(k,routes[k][0],routes[k][1])).join('')+'</div>'}
 function pageBody(){
 const open=tasks.filter(t=>t.s!==3),blocked=open.filter(t=>t.s===2)
 const rows=ts=>ts.map(t=>row(esc(t.title),esc(t.reason&&t.s===2?t.reason:t.owner),linktask(t))).join('')||'<p>No tasks here.</p>'
 const stats=(nums)=>groupCards(nums.map(([name,num])=>box(name,'<div class="big">'+num+'</div>')).join(''))
 const stepRows=arr=>arr.map(([title,hint],i)=>row((i+1)+' · '+title,hint,chip(i<2?'Passed':'Review',i<2?'mint':'hold'))).join('')
 switch(route){
-case 'playbooks':return guidePage()
+case 'playbooks':return related(['workflows'])+guidePage()
 case 'teams':return teamContent()
-case 'home':return homePage()
-case 'projects':return projectsPage()
+case 'home':return related(['operations'])+homePage()
+case 'projects':return related(['imports'])+projectsPage()
 case 'imports':return importPage()
 case 'changes':return changesPage()
 case 'shortcuts':return duo(box('Task controls',row('Rename','Save with Enter','<kbd>F2</kbd>')+row('Move left or right','Change board stage','<kbd>[ or ]</kbd>')+row('Mark done','Ends the sample session','<kbd>D</kbd>')+row('Previous or next','In the drawer','<kbd>← →</kbd>')),box('Navigation',row('Quick find','Search and run commands','<kbd>⌘ / Ctrl + K</kbd>')+row('Switch project','Desktop release or Developer portal','<kbd>Alt + 1 / 2</kbd>')+row('Filter','From the board','<kbd>/</kbd>')+row('Close','Dialogs and filters','<kbd>Esc</kbd>')))
 
-case 'dashboard':return stats([['Open tasks',open.length],['Blocked',blocked.length],['Checks complete',tasks.reduce((n,t)=>n+count(t),0)]])+duo(box('Tasks completed',chart([3,6,4,7,5,1,2],' '),'Sample week · 28 tasks'),box('Needs attention',rows(blocked)))+box('In progress',rows(tasks.filter(t=>t.s===1)))
-case 'activity':return segments(['Everyone','Alex','Codex','Claude'])+box('Today',timeline(eventFeed.filter(e=>!selected||e[2]===['','Alex','Codex','Claude'][selected])))
+case 'dashboard':return related(['time'])+stats([['Open tasks',open.length],['Blocked',blocked.length],['Checks complete',tasks.reduce((n,t)=>n+count(t),0)]])+duo(box('Tasks completed',chart([3,6,4,7,5,1,2],' '),'Sample week · 28 tasks'),box('Needs attention',rows(blocked)))+box('In progress',rows(tasks.filter(t=>t.s===1)))
+case 'activity':return related(['evidence', 'decisions'])+segments(['Everyone','Alex','Codex','Claude'])+box('Today',timeline(eventFeed.filter(e=>!selected||e[2]===['','Alex','Codex','Claude'][selected])))
 case 'backlog':case 'archive':return box(route==='archive'?'Recently archived':'Next up',planning[route].map(([title,k,meta],i)=>row(title,k+' · '+meta,action('bring:'+i,route==='archive'?'Restore':'Add to board',route==='archive'?'RotateCcw':'Plus','box'))).join('')||'All sample tasks are on the Board.')
 case 'templates':return groupCards(templates.map(([name,icon,checks],i)=>box(ic(icon)+' '+name,checks.split('|').map(s=>'<p class="tick">'+ic('CircleDashed')+s+'</p>').join('')+action('template:'+i,'Use template','Plus','primary'))).join(''))
 case 'workflows':return segments(['Desktop release','Design review'])+duo(box('Review sequence',stepRows(selected?[['Capture','Record both themes'],['Test','Check keyboard navigation'],['Review','Compare with original']]:[['Build','Create a signed package'],['Verify','Compare download hashes'],['Approve','Wait for a human reviewer']])),box('Review gate',rows([taskBy(selected?137:133)])+go('policies','Inspect policies','ShieldCheck'),'A reviewer must sign off before the next step.'))
 case 'operations':return segments(['Handoff','Completed'])+duo(box(selected?'Ready for review':'Waiting on a decision',rows(selected?tasks.filter(t=>t.s===3):blocked)),box('Shift notes',row('Next owner','Alex · Desktop release')+row('In progress',tasks.filter(t=>t.s===1).length+' tasks remain active')+go('chat','Open Board Chat','MessageSquare'),'Open a task and choose Handoff to copy a brief.'))
 case 'evidence':return segments(['Signed build','Demo'])+duo(box('Evidence chain',stepRows(selected?[['Recording','Demo · 02:14'],['Playback','Captions verified'],['Distribution','Permission required']]:[['Signature','Developer identity verified'],['Checksum','Downloaded ZIP matches'],['Publication','Approval requested']])),box('Source task',rows([taskBy(selected?136:133)])+go('decisions','See decision record','ArrowRight'),'Illustrative checks for this release.'))
 case 'time':return segments(['Logged','Elapsed'])+duo(box(selected?'Elapsed time':'Logged time',chart(selected?[7,8,6,8,7,2,2]:[4,6,3,5,5,1,1],'h'),'Sample week · '+(selected?40:25)+' hours'),box('By owner',['Alex','Codex','Claude'].map((n,i)=>{const h=(selected?[18,14,8]:[11,9,5])[i];return row(n,h+' hours')+bar(h*5,['purple','blue','mint'][i])}).join('')))
-case 'drift':return segments(['Codex','Claude'])+duo(box('Checks reopened',chart(selected?[1,0,1,1,0,1,0]:[1,1,0,2,1,3,4],''),'Sample week · daily count'),box('Review signal',row(selected?'Within range':'Two days above baseline','Baseline · up to 2 per day',chip(selected?'Stable':'Inspect',selected?'mint':'hold'))+rows([taskBy(selected?140:138)]),'Compare task complexity before changing a policy.'))
 case 'decisions':return segments(['Release','Navigation'])+duo(box(selected?'Keep workspace context':'Require a final download check',row('Reason',selected?'A denied switch should keep the current board visible.':'Packaging can change between signing and delivery.')+row('Tradeoff',selected?'An extra message in the switcher.':'A longer release checklist.')+row('Reviewed by','Alex · Yesterday')),box('Related work',rows([taskBy(selected?137:133)])+go(selected?'activity':'evidence',selected?'View activity':'Trace the evidence','ArrowRight')))
-case 'scoring':return segments(['Closest to done','Blockers first'])+box('Suggested order',open.map(t=>[t,Math.round(count(t)*100/t.checks.length)+(selected&&t.s===2?100:0)]).sort((a,b)=>b[1]-a[1]).map(([t,n])=>row(esc(t.title),n+' points · '+stages[t.s],linktask(t))+bar(n/(selected?2:1))).join(''),'One point per percentage of checks complete.'+(selected?' Blocked tasks get 100 extra points.':'')+' Board order stays unchanged.')
-case 'policies':return segments(['Reviewer','Agent'])+duo(box('Action permissions',['Read workspace','Edit task','Publish build','Change access'].map((name,i)=>row(name,['Current workspace','Assigned tasks','Release channel','Members and roles'][i],chip(['Allowed','Allowed',selected?'Denied':'Ask first','Denied'][i],i<2?'mint':'hold'))).join('')),box('Approval path',row('Release owner','Alex reviews the evidence before publication.')+go('settings/tool-policies','View tool policies','ShieldCheck'),'Example rules only.'))
+case 'policies':return segments(['Reviewer','Agent'])+duo(box('Action permissions',['Read workspace','Edit task','Publish build','Change access'].map((name,i)=>row(name,['Current workspace','Assigned tasks','Release channel','Members and roles'][i],chip(['Allowed','Allowed',selected?'Denied':'Ask first','Denied'][i],i<2?'mint':'hold'))).join('')),box('Approval path',row('Review before sharing','Someone else must review the result before it can be shared.',chip('On','mint'))+row('Release owner','Alex reviews the evidence before publication.')+go('settings/tool-policies','View tool policies','ShieldCheck'),'Example rules only.'))
 case 'chat':case 'squad':{
 const squad=route==='squad'
 return duo('<div>'+box(squad?'Release squad':'Desktop release',squad?row('System · 10:28','Verification agent started',chip('Spawned','blue'))+row('Codex · 10:31','Reconnect check passed for VK-138.')+row('System · 10:32','Verification run finished',chip('Completed','mint'))+row('Claude · 10:43','The demo still needs a publishing decision.'):row('Alex · 10:42','Which task still needs approval?')+row('Codex · 10:43','The signed Mac build is ready for review. Open VK-133 for the last check.'),'Sample messages · local replies only')+conversation(route)+'</div>',box('In context',rows(squad?[taskBy(138),taskBy(136)]:[taskBy(133)])+go(squad?'chat':'squad',squad?'Board Chat':'Squad Chat',squad?'MessageSquare':'Bot')+go('operations','Read shift notes','BookOpen'),squad?'No webhooks or agents are connected.':'For a focused thread, open a task and select Chat.'))
@@ -351,7 +349,7 @@ return matches.length?'<section><h2>'+group+'</h2><div class="tilegrid">'+matche
 }
 function settingsPage(){
 const s=config.find(i=>i.id===section)
-if(!s)return '<div class="segments"><input type="search" id="lookup" aria-label="Find a setting" placeholder="Search current names, permissions or controls" value="'+esc(q)+'">'+go('teams','Team workspaces','UserRound')+action('transfer','Export, import & reset','FileText','box')+'</div><div id="results">'+settingsResults()+'</div>'
+if(!s)return related(['changes','policies'])+'<div class="segments"><input type="search" id="lookup" aria-label="Find a setting" placeholder="Search current names, permissions or controls" value="'+esc(q)+'">'+go('teams','Team workspaces','UserRound')+action('transfer','Export, import & reset','FileText','box')+'</div><div id="results">'+settingsResults()+'</div>'
 const locked=restricted&&s.old[2];if(s.id==='board'&&!prefs.board0)prefs.board0=['Cards','Compact','List'][layout]
 return '<div class="segments">'+action('all','All settings','ArrowLeft','box')+(['multi-user','security'].includes(s.id)&&!locked?go('teams','Team workspaces','UserRound'):'')+action('access',restricted?'Limited access':'Full access','Eye','box')+'</div>'+duo(box(s.title,locked?row('Access required','Ask a workspace administrator for '+s.old[2]+'.',ic('LockKeyhole')):s.fields.map(([name,v],i)=>{
 const key=s.id+i,opts=v.split('/'),access=name.includes('Default agent')?'agent:read':/api token/i.test(name)?'admin:manage':''
@@ -393,7 +391,7 @@ case 'dismiss':$('palette').close();return
 case 'transfer':transfer();return
 case 'all':section='';break
 case 'access':restricted=!restricted;break
-case 'sort':direction=sortKey===id?-direction:1;sortKey=id;break
+case 'sort':direction=sortKey===id&&!['blocked','due'].includes(id)?-direction:1;sortKey=id;break
 case 'pick':selected=+id;break
 case 'read':if(readAlerts.has(+id))readAlerts.delete(+id);else readAlerts.add(+id);break
 case 'bring':{
@@ -439,7 +437,7 @@ const workRow=t=>row(esc(t.title),proj(t)+' · '+(session(t)||(t.s===2?esc(t.rea
 const workRows=arr=>arr.map(workRow).join('')||'<p class="muted">Nothing waiting here.</p>'
 function homePage(){
 const active=tasks.filter(t=>t.s!==3),late=active.filter(t=>t.due==='Overdue'),agents=active.filter(t=>t.session),blocked=active.filter(t=>t.s===2)
-return '<div class="pulse">'+[[late.length,'Overdue','hold'],[agents.length,'Active sessions','mint'],[blocked.length,'Blocked','purple'],[feed.length,'Changes','blue']].map(([n,label,c])=>'<div><b style="color:var(--'+c+')">'+n+'</b>'+label+'</div>').join('')+'</div>'+duo('<div>'+box('Needs your attention',active.filter(t=>t.s===2||t.due==='Overdue').map(t=>row(esc(t.title),proj(t)+' · '+esc(t.s===2?t.reason||'Blocked':stages[t.s]),button('task',t.due==='Overdue'?'Overdue':'Review','ArrowUpRight','link','data-id="'+t.id+'"'))).join('')||'All clear','Approvals and blockers across both projects')+box('Coming up',active.filter(t=>t.due&&t.due!=='Overdue').sort((a,b)=>['Today','Thursday','Friday'].indexOf(a.due)-['Today','Thursday','Friday'].indexOf(b.due)).map(t=>row(esc(t.title),t.due+' · '+proj(t),linktask(t))).join(''))+'</div>','<div>'+box('Agent sessions',workRows(agents))+box('Latest changes',feed.slice(-3).reverse().map(f=>row(esc(f.label),f.actor,linktask(taskBy(f.id)))).join('')+go('changes','Open change feed','Activity'))+'</div>')
+return '<div class="pulse">'+[[late.length,'Overdue','hold'],[agents.length,'Active sessions','mint'],[blocked.length,'Blocked','purple'],[feed.length,'Changes','blue']].map(([n,label,c])=>'<div><b style="color:var(--'+c+')">'+n+'</b>'+label+'</div>').join('')+'</div>'+duo('<div>'+box('Needs your attention',active.filter(t=>t.s===2||t.due==='Overdue').map(t=>row(esc(t.title),proj(t)+' · '+esc(t.s===2?t.reason||'Blocked':stages[t.s]),button('task',t.due==='Overdue'?'Overdue':'Review','ArrowUpRight','link','data-id="'+t.id+'"'))).join('')||'All clear','Approvals and blockers across both projects')+box('Coming up',active.filter(t=>t.due&&t.due!=='Overdue').sort((a,b)=>['Today','Thursday','Friday'].indexOf(a.due)-['Today','Thursday','Friday'].indexOf(b.due)).map(t=>row(esc(t.title),t.due+' · '+proj(t),linktask(t))).join(''))+'</div>','<div>'+box('Agent sessions',workRows(agents))+box('Latest changes',feed.slice(-3).reverse().map(f=>row(esc(f.label),f.actor,linktask(taskBy(f.id)))).join('')+go('activity','View activity','Activity'))+'</div>')
 }
 function projectsPage(){
 return duo(...projects.map((n,i)=>{

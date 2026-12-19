@@ -1,6 +1,6 @@
-# What can we simplify across VERITAS?
+# VERITAS 7.x simplification decisions
 
-**Recommendation for small teams.** Start with a board and a title. Let people add a person, an AI helper, checks or a file when the work needs them. Someone writing a newsletter and someone fixing a bug should recognize the same task.
+**Approved direction for small teams.** Start with a board and a title. Let people add a person, an AI helper, checks or a file when the work needs them. Someone writing a newsletter and someone fixing a bug should recognize the same task.
 
 This review compares the shipped 6.4 source, documentation and 7.x plan. It identifies duplicate decisions and places to look. The code alone cannot establish which features are unused. Nothing here retires an API, deletes data or changes an existing installation.
 
@@ -14,7 +14,7 @@ This review compares the shipped 6.4 source, documentation and 7.x plan. It iden
 | 4        | A new setup wizard for each kind of repeatable work                                                       | Start with [a saved template](../server/src/routes/templates.ts). A playbook adds steps and optional review. Open the [workflow](../server/src/routes/workflows.ts) editor only for automation.                                                                     |
 | 5        | Selecting a provider that cannot run                                                                      | Show runnable choices in the picker. Keep the six [configuration profiles](../docs/AGENT-PROVIDERS.md) available for migration or setup. Explain unavailable choices on existing tasks.                                                                             |
 
-The [prototype](Veritas-7.html) tries eight visible destinations with the rest under More. This is an intermediate test. A long More menu still makes people hunt. The next test should put Archive and Backlog on Board, time breakdowns in Reports, and imports in Projects. Keep [search aliases](../web/src/lib/command-registry.ts) and old links so experienced users can find everything.
+The [prototype](Veritas-7.html) keeps eight destinations visible. More contains only Activity, Reports, Keyboard shortcuts and Getting started. Board filters include Archive and Backlog. Time breakdowns live in Reports and imports in Projects. Home offers team handoff. Settings contains diagnostics and policy explanations. Keep [search aliases](../web/src/lib/command-registry.ts) and old links so experienced users can find everything.
 
 ## Consolidate the work people repeat
 
@@ -30,11 +30,11 @@ The [prototype](Veritas-7.html) tries eight visible destinations with the rest u
 | Twenty settings sections, onboarding, command search                                                                                                                                                           | [Five searchable groups](README.md#settings-map), contextual shortcuts to the same setting, one getting-started guide. | Keep installation controls separate from workspace membership. Backup and restore must stay discoverable alongside import and export. |
 | System health, [health checks](../server/src/routes/health.ts), alerts, raw [change polling](../server/src/routes/changes.ts)                                                                                  | One troubleshooting entry in Settings. Put the affected task and next action on Home.                                  | Keep machine probes, change clients, access checks and recovery tools working.                                                        |
 
-## Challenge these before building more
+## Scope decisions
 
-- **Drop a separate ranking page first** ([#1937](https://github.com/BradGroux/veritas-kanban/issues/1937)). Try sorting List by blocked status, due date and priority. Ask for a real decision that still requires a model. [Output evaluation](../docs/SOP-output-evaluation.md) measures the quality of completed work and serves a different purpose.
+- **Drop a separate ranking page first** ([#1937](https://github.com/BradGroux/veritas-kanban/issues/1937)). Use [List sorting](shots/list-blocked.png) for blockers and due dates. Preserve existing priority fields. Ask for a real decision that still requires a model. [Output evaluation](../docs/SOP-output-evaluation.md) measures the quality of completed work and serves a different purpose.
 - **Keep the raw feed inspector in diagnostics** ([#1940](https://github.com/BradGroux/veritas-kanban/issues/1940)). Most people need Activity and a reconnect action. Keep the underlying change contract.
-- **Defer a standalone drift monitor** ([#1936](https://github.com/BradGroux/veritas-kanban/issues/1936)) until there are comparable runs and an action someone can take. Surface repeated failures on the relevant task first.
+- **Defer a standalone drift monitor** ([#1936](https://github.com/BradGroux/veritas-kanban/issues/1936)) until there are comparable runs and an action someone can take. Show repeated failures in [task results](shots/task-results.png) with a link to the attempts in History.
 - **Use one optional review rule before designing a policy editor** ([#1986](https://github.com/BradGroux/veritas-kanban/issues/1986)). Try “Someone else must review before sharing.” Keep [transition checks](../server/src/routes/transition-hooks.ts) separate from [actions that run afterward](../server/src/routes/lifecycle-hooks.ts).
 - **Skip a separate ontology screen, graph database, organization hierarchy and mandatory SOP library.** Use ordinary task links and a small set of editable examples. Show publishing, replay and cost comparisons only where relevant.
 
