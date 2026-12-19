@@ -1,8 +1,13 @@
+import { EventEmitter } from 'node:events';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+import { PassThrough, Writable } from 'node:stream';
 import express from 'express';
 import request from 'supertest';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AuthContext, AuthenticatedRequest } from '../../middleware/auth.js';
 import { errorHandler } from '../../middleware/error-handler.js';
+import { PiHelper } from '../../services/pi-helper.js';
 
 const {
   mockStartAgent,
@@ -27,6 +32,12 @@ const {
   mockScanWorkspaceTrust,
   mockRecordWorkspaceTrustDecision,
   mockRevokeWorkspaceTrustDecision,
+  mockPiSpawn,
+  mockPiReadiness,
+  mockPiIdentity,
+  mockPiEntries,
+  mockPiRemove,
+  mockResolveMembership,
 } = vi.hoisted(() => ({
   mockStartAgent: vi.fn(),
   mockPreviewAgentLaunch: vi.fn(),
@@ -50,7 +61,47 @@ const {
   mockScanWorkspaceTrust: vi.fn(),
   mockRecordWorkspaceTrustDecision: vi.fn(),
   mockRevokeWorkspaceTrustDecision: vi.fn(),
+  mockPiSpawn: vi.fn(),
+  mockPiReadiness: vi.fn(),
+  mockPiIdentity: vi.fn(),
+  mockPiEntries: vi.fn(),
+  mockPiRemove: vi.fn(),
+  mockResolveMembership: vi.fn(),
 }));
+
+vi.mock('node:child_process', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('node:child_process')>()),
+  spawn: mockPiSpawn,
+}));
+
+vi.mock('../../services/pi-boundary.js', () => ({ piRuntimeIdentity: mockPiIdentity }));
+vi.mock('../../services/pi-readiness.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../services/pi-readiness.js')>()),
+  checkLocalPi: mockPiReadiness,
+}));
+vi.mock('../../services/identity-service.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../services/identity-service.js')>()),
+  getIdentityService: () => ({ resolveActiveMembership: mockResolveMembership }),
+}));
+
+vi.mock('../../storage/fs-helpers.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../storage/fs-helpers.js')>();
+  const authDir = join(homedir(), '.pi', 'agent');
+  return {
+    ...actual,
+    lstat: async (path: string) => ({
+      uid: process.getuid?.(),
+      mode: 0o600,
+      nlink: 1,
+      isDirectory: () => path === authDir,
+      isFile: () => path === join(authDir, 'auth.json'),
+    }),
+    realpath: async (path: string) => path,
+    readdir: mockPiEntries,
+    mkdtemp: async () => '/private/synthetic-pi-helper',
+    rm: mockPiRemove,
+  };
+});
 
 vi.mock('../../services/clawdbot-agent-service.js', () => ({
   AgentReadinessError: class AgentReadinessError extends Error {
@@ -127,6 +178,360 @@ function createApp(authContext: AuthContext | undefined) {
   app.use(errorHandler);
   return app;
 }
+
+describe('Pi helper', () => {
+  const base = '/api/agents/task_pi/pi';
+  const fixtureText = '  Synthetic prompt.\nKeep exact whitespace.  ';
+  const model = 'gpt-6-luna';
+  const owner = {
+    role: 'admin',
+    installationOwner: true,
+    authMethod: 'session',
+    authenticatedAt: '2026-12-01T12:00:00.000Z',
+    isLocalhost: true,
+    userId: 'local-user',
+    workspaceId: 'local',
+  } satisfies AuthContext;
+
+  function usePi(
+    reply?: (emit: (event: Record<string, unknown>) => void, promptId: string) => void
+  ) {
+    const sent = vi.fn();
+    const stdout = new PassThrough();
+    const child = Object.assign(new EventEmitter(), {
+      stdout,
+      stderr: new PassThrough(),
+      stdin: new Writable({
+        write(chunk, _encoding, done) {
+          const command = JSON.parse(String(chunk));
+          sent(command);
+          const emit = (event: Record<string, unknown>) =>
+            stdout.write(JSON.stringify(event) + '\n');
+          setImmediate(() => reply?.(emit, command.id));
+          done();
+        },
+      }),
+      kill: vi.fn(() => {
+        child.emit('close');
+        return true;
+      }),
+      exitCode: null,
+      signalCode: null,
+    });
+    mockPiSpawn.mockReturnValue(child);
+    return { child, sent };
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.stubEnv('TRUST_PROXY', 'false');
+    vi.stubEnv('VERITAS_REMOTE_MODE', 'false');
+    vi.stubEnv('VERITAS_STORAGE', 'file');
+    mockGetTask.mockImplementation(async (id) => ({ id, description: 'Synthetic private task' }));
+    mockPiReadiness.mockResolvedValue({ version: '1.10.0', protocol: 'compatible' });
+    mockPiIdentity.mockResolvedValue({ node: '/synthetic/node', path: '/synthetic/pi' });
+    mockPiEntries.mockResolvedValue(['auth.json']);
+  });
+
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('previews the exact text and sends it once using the pinned isolated RPC launch', async () => {
+    const { sent } = usePi((emit, id) => {
+      emit({
+        type: 'response',
+        id,
+        command: 'prompt',
+        success: true,
+        data: { disposition: 'started' },
+      });
+      emit({ type: 'agent_start' });
+      emit({
+        type: 'message_end',
+        message: {
+          role: 'assistant',
+          content: [{ type: 'text', text: 'Synthetic answer' }],
+          stopReason: 'stop',
+          usage: { input: 3, output: 5, cacheRead: 9 },
+        },
+      });
+      emit({ type: 'agent_end' });
+      emit({ type: 'agent_settled', aborted: false });
+    });
+    const app = createApp(owner);
+    const preview = await request(app)
+      .post(base + '/preview')
+      .set('Host', 'localhost:3100')
+      .set('Origin', 'http://localhost:3100')
+
+      .send({ model, text: fixtureText })
+      .expect(200);
+    const { confirmation } = preview.body;
+    expect(preview.body).toEqual({ confirmation: expect.any(String), model, prompt: fixtureText });
+    expect(preview.headers['cache-control']).toContain('no-store');
+    expect(mockPiSpawn).not.toHaveBeenCalled();
+    expect(mockPiReadiness).not.toHaveBeenCalled();
+
+    const run = await request(app)
+      .post(base + '/run')
+      .set('Host', 'localhost:3100')
+      .set('Origin', 'http://localhost:3100')
+
+      .send({ confirmation })
+      .expect(200);
+    expect(run.headers['content-type']).toContain('application/x-ndjson');
+    expect(
+      run.text
+        .trim()
+        .split('\n')
+        .map((line: string) => JSON.parse(line))
+    ).toEqual([
+      { type: 'progress', stage: 'checking' },
+      { type: 'progress', stage: 'started' },
+      { type: 'progress', stage: 'agent_end' },
+      { type: 'usage', input: 3, output: 5 },
+      { type: 'result', text: 'Synthetic answer' },
+    ]);
+    expect(sent).toHaveBeenCalledExactlyOnceWith({
+      type: 'prompt',
+      id: expect.any(String),
+      message: fixtureText,
+    });
+    expect(mockPiSpawn).toHaveBeenCalledExactlyOnceWith(
+      '/synthetic/node',
+      expect.arrayContaining([
+        '/synthetic/pi',
+        '--no-approve',
+        '--no-tools',
+        '--no-session',
+        '--no-context-files',
+        'openai-codex',
+        model,
+      ]),
+      {
+        cwd: '/private/synthetic-pi-helper',
+        shell: false,
+        stdio: 'pipe',
+        env: {
+          HOME: '/private/synthetic-pi-helper',
+          TMPDIR: '/private/synthetic-pi-helper',
+          PI_CODING_AGENT_DIR: join(homedir(), '.pi', 'agent'),
+          PI_SKIP_VERSION_CHECK: '1',
+          PI_OFFLINE: '1',
+          PATH: expect.any(String),
+        },
+      }
+    );
+    expect(mockPiRemove).toHaveBeenCalledExactlyOnceWith('/private/synthetic-pi-helper', {
+      recursive: true,
+      force: true,
+    });
+    await request(app)
+      .post(base + '/run')
+      .set('Host', 'localhost:3100')
+      .set('Origin', 'http://localhost:3100')
+
+      .send({ confirmation })
+      .expect(409);
+    expect(mockPiSpawn).toHaveBeenCalledTimes(1);
+    expect(mockStartAgent).not.toHaveBeenCalled();
+    expect(mockTelemetryEmit).not.toHaveBeenCalled();
+  });
+
+  it('rejects crossed callers, tasks, and origins and rechecks existing task and personal authority', async () => {
+    const app = createApp({ ...owner, authMethod: 'disabled', installationOwner: false });
+    const { body } = await request(app)
+      .post(base + '/preview')
+      .set('Host', 'localhost:3100')
+      .set('Origin', 'http://localhost:3100')
+
+      .send({ model, text: fixtureText })
+      .expect(200);
+    const payload = { confirmation: body.confirmation };
+    await request(app)
+      .post(base + '/preview')
+      .send({ model, text: fixtureText })
+      .expect(403);
+    await request(app)
+      .post(base + '/preview')
+      .set('Host', 'localhost:3100')
+      .set('Origin', 'http://localhost:3101')
+      .send({ model, text: fixtureText })
+      .expect(403);
+    await request(app)
+      .post(base + '/run')
+      .set('Host', 'localhost:3100')
+      .set('Origin', 'http://localhost:3100')
+      .set('Origin', 'http://localhost:3101')
+      .send(payload)
+      .expect(403);
+    await request(app)
+      .post('/api/agents/task_other/pi/run')
+      .set('Host', 'localhost:3100')
+      .set('Origin', 'http://localhost:3100')
+
+      .send(payload)
+      .expect(409);
+    await request(createApp(owner))
+      .post(base + '/run')
+      .set('Host', 'localhost:3100')
+      .set('Origin', 'http://localhost:3100')
+
+      .send(payload)
+      .expect(409);
+    await request(app)
+      .post(base + '/run')
+      .set('Host', 'localhost:3100')
+      .set('Origin', 'http://localhost:3100')
+      .set('X-Forwarded-For', '203.0.113.7')
+      .send(payload)
+      .expect(403);
+    await request(createApp({ ...owner, workspaceRole: 'owner' }))
+      .post(base + '/run')
+      .set('Host', 'localhost:3100')
+      .set('Origin', 'http://localhost:3100')
+      .send(payload)
+      .expect(403);
+    await request(createApp({ ...owner, authMethod: 'api-key' }))
+      .post(base + '/run')
+      .set('Host', 'localhost:3100')
+      .set('Origin', 'http://localhost:3100')
+      .send(payload)
+      .expect(403);
+    await request(app)
+      .post(base + '/preview')
+      .set('Host', 'localhost:3100')
+      .set('Origin', 'http://localhost:3100')
+      .send({ model, text: 'x'.repeat(4001) })
+      .expect(400);
+
+    vi.stubEnv('VERITAS_STORAGE', 'sqlite');
+    mockResolveMembership.mockReturnValue({
+      workspace: { mode: 'shared' },
+      membership: { role: 'owner' },
+    });
+    await request(app)
+      .post(base + '/preview')
+      .set('Host', 'localhost:3100')
+      .set('Origin', 'http://localhost:3100')
+      .send({ model, text: fixtureText })
+      .expect(403);
+    await request(app)
+      .post(base + '/run')
+      .set('Host', 'localhost:3100')
+      .set('Origin', 'http://localhost:3100')
+      .send(payload)
+      .expect(403);
+    mockResolveMembership.mockReturnValue({
+      workspace: { mode: 'local' },
+      membership: { role: 'owner' },
+    });
+    mockGetTask.mockResolvedValue({ id: 'task_pi', deletedAt: '2026-12-01' });
+    await request(app)
+      .post(base + '/run')
+      .set('Host', 'localhost:3100')
+      .set('Origin', 'http://localhost:3100')
+      .send(payload)
+      .expect(404);
+    expect(mockPiReadiness).not.toHaveBeenCalled();
+    expect(mockPiSpawn).not.toHaveBeenCalled();
+  });
+
+  it('terminates a retry, emits a safe error, and requires a fresh confirmation', async () => {
+    const { child } = usePi((emit, id) => {
+      emit({
+        type: 'response',
+        id,
+        command: 'prompt',
+        success: true,
+        data: { disposition: 'started' },
+      });
+      emit({ type: 'agent_start' });
+      emit({ type: 'auto_retry_start', errorMessage: 'Synthetic diagnostic detail' });
+    });
+    const app = createApp(owner);
+    const { body } = await request(app)
+      .post(base + '/preview')
+      .set('Host', 'localhost:3100')
+      .set('Origin', 'http://localhost:3100')
+
+      .send({ model, text: fixtureText })
+      .expect(200);
+    const response = await request(app)
+      .post(base + '/run')
+      .set('Host', 'localhost:3100')
+      .set('Origin', 'http://localhost:3100')
+
+      .send({ confirmation: body.confirmation })
+      .expect(200);
+    expect(response.text).not.toContain('Synthetic diagnostic detail');
+    expect(
+      response.text
+        .trim()
+        .split('\n')
+        .map((line: string) => JSON.parse(line))
+        .at(-1)
+    ).toEqual({
+      type: 'error',
+      message: 'Pi could not complete the request. Check your ChatGPT login and model access.',
+    });
+    expect(child.kill).toHaveBeenCalledWith('SIGTERM');
+    await request(app)
+      .post(base + '/run')
+      .set('Host', 'localhost:3100')
+      .set('Origin', 'http://localhost:3100')
+
+      .send({ confirmation: body.confirmation })
+      .expect(409);
+    expect(mockPiSpawn).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves execution idle when Pi is missing', async () => {
+    mockPiReadiness.mockResolvedValueOnce({ executable: 'missing' });
+    const helper = new PiHelper();
+    const scope = { caller: 'local', taskId: 'task_pi' };
+    const review = helper.preview(scope, model, fixtureText);
+    const emit = vi.fn();
+    await helper.run(scope, review.confirmation, new AbortController().signal, emit);
+    expect(emit).toHaveBeenLastCalledWith({
+      type: 'error',
+      message: expect.stringContaining('Pi 1.10.0'),
+    });
+    expect(mockPiSpawn).not.toHaveBeenCalled();
+  });
+
+  it('limits active runs, cleans up on cancellation, and rejects an expired confirmation', async () => {
+    const { child } = usePi();
+    const helper = new PiHelper();
+    const scope = { caller: 'synthetic-owner', taskId: 'task_pi' };
+    const signal = new AbortController();
+    const first = helper.preview(scope, model, fixtureText);
+    const second = helper.preview(scope, model, fixtureText);
+    const expired = helper.preview(scope, model, fixtureText);
+    const events = vi.fn();
+    const running = helper.run(scope, first.confirmation, signal.signal, events);
+    await expect(helper.run(scope, second.confirmation, signal.signal, events)).rejects.toThrow(
+      'A Pi helper run is already active.'
+    );
+    await vi.waitFor(() => expect(mockPiSpawn).toHaveBeenCalledTimes(1));
+    signal.abort();
+    await running;
+    expect(events).toHaveBeenCalledExactlyOnceWith({ type: 'progress', stage: 'checking' });
+    expect(child.kill).toHaveBeenCalledWith('SIGTERM');
+    expect(mockPiRemove).toHaveBeenCalledTimes(1);
+    await expect(helper.run(scope, second.confirmation, signal.signal, events)).rejects.toThrow(
+      'Pi confirmation expired or is unavailable.'
+    );
+    const now = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 120_001);
+    try {
+      await expect(
+        helper.run(scope, expired.confirmation, new AbortController().signal, events)
+      ).rejects.toThrow('Pi confirmation expired or is unavailable.');
+    } finally {
+      now.mockRestore();
+    }
+    expect(mockPiSpawn).toHaveBeenCalledTimes(1);
+  });
+});
 
 describe('agent local capability enforcement', () => {
   beforeEach(() => {

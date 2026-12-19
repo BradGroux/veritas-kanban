@@ -120,18 +120,18 @@ const SANDBOX_PROVIDER_OPTIONS = AGENT_PROVIDER_OPTIONS.filter(
 
 function piGuidance(r: Record<string, string>) {
   if (r.executable === 'missing')
-    return 'Pi was not found. Install Pi 1.10.0 on the computer running VERITAS, then check again. Your default agent is unchanged.';
+    return 'Pi was not found. Install Pi 1.10.0 on the computer running VERITAS, then check again.';
   if (r.executable !== 'found')
     return 'VERITAS could not start Pi. Check that the server account can run pi --version.';
   if (r.version === 'unsupported' || r.version === '1.8.0')
-    return 'For task support, install Pi 1.10.0. Other versions can have different completion behavior.';
+    return 'The Pi helper requires Pi 1.10.0. Install that version and check again.';
   if (r.protocol === 'timeout')
     return 'Pi took too long to respond. Check that pi --version finishes promptly, then try again.';
   if (r.protocol !== 'compatible' || r.version !== '1.10.0')
     return 'Pi did not return the expected replies. Check the installation of Pi 1.10.0 and retry.';
   if (r.model === 'setup required')
     return 'Pi 1.10.0 responded. This offline check cannot see your account. To set up ChatGPT on this computer, run pi auth login openai-codex in Terminal. Check the login with pi auth check --provider openai-codex.';
-  return 'Pi 1.10.0 responded. This check does not enable task execution or change your default agent.';
+  return 'Pi 1.10.0 responded. Open Pi helper from a task’s Run tab to review a text request.';
 }
 
 function PiReadinessCard() {
@@ -156,7 +156,7 @@ function PiReadinessCard() {
     <SettingsGroup>
       <div className="flex items-center justify-between gap-3">
         <div>
-          <strong>Pi RPC · Disabled</strong>
+          <strong>Pi helper installation</strong>
           <p role="status" className="text-sm text-muted-foreground">
             {message}
           </p>
