@@ -70,6 +70,15 @@ export class BrowserSessions {
       throw new Error('Session storage needs reconciliation');
     return this.database.getConnection();
   }
+  assertSharedWorkspace() {
+    if (
+      !this.db
+        .prepare("SELECT 1 FROM workspaces WHERE id=? AND mode='shared' AND archived_at IS NULL")
+        .get(this.workspaceId) ||
+      this.db.prepare('SELECT 1 FROM workspaces WHERE id<>?').get(this.workspaceId)
+    )
+      throw new Error('Expected a single active shared workspace');
+  }
   private member(db: DatabaseSync, userId: string) {
     if (db !== this.db) throw new Error('Session storage changed');
     return !!db

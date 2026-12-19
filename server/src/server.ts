@@ -11,6 +11,7 @@ validateEnv();
 
 import { DEFAULT_WORKSPACE_ID, matchesWorkspace } from './middleware/workspace-scope.js';
 import express from 'express';
+import { disabledBrowserCookie } from './middleware/browser-access.js';
 import compression from 'compression';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
@@ -358,6 +359,7 @@ app.use(requestTimeout());
 // Middleware
 app.use(cors(corsOptions));
 app.use(cookieParser());
+app.use('/api', disabledBrowserCookie);
 
 // ============================================
 // Security: Request Size Limit (1MB)
