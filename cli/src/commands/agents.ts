@@ -7,6 +7,7 @@ import { api } from '../utils/api.js';
 import { findTask } from '../utils/find.js';
 import type {
   AgentLaunchStatus,
+  AgentQueueStatus,
   AgentProfileExportResult,
   AgentProfilePackageFormat,
   AgentProfilePackageSummary,
@@ -88,6 +89,21 @@ function readPhaseEvidence(filePath: string): PhaseCapabilityEvidence {
   return JSON.parse(readFileSync(path.resolve(filePath), 'utf8')) as PhaseCapabilityEvidence;
 }
 
+function printQueuedLaunch(result: AgentQueueStatus): void {
+  console.log(chalk.yellow(`Agent queued: ${result.agent}`));
+  console.log(chalk.dim('Status: queued'));
+  console.log(chalk.dim(`Queue ID: ${result.queueId}`));
+  console.log(chalk.dim(`Attempt ID: ${result.attemptId}`));
+  console.log(chalk.dim(`Retry after: ${result.retryAfterMs} ms`));
+  console.log(
+    chalk.dim(
+      `Limiting scopes: ${result.limitingScopes.map(({ scope, scopeId }) => `${scope}:${scopeId}`).join(', ')}`
+    )
+  );
+  console.log('Veritas owns this queued launch. Do not resubmit.');
+  console.log(chalk.dim(`Inspect with vk admission queue get ${result.queueId}`));
+}
+
 function printConversationResult(
   action: string,
   result: {
@@ -150,10 +166,7 @@ function registerConversationTurnCommand(
   command.action(async (id: string, options: ConversationTurnOptions) => {
     try {
       const taskId = await resolveTaskId(id);
-      const result = await api<{
-        attemptId: string;
-        conversation?: ConversationLifecycleRecord;
-      }>(`/api/agents/${taskId}/conversation/${action}`, {
+      const result = await api<AgentLaunchStatus>(`/api/agents/${taskId}/conversation/${action}`, {
         method: 'POST',
         body: JSON.stringify({
           sourceAttemptId: options.sourceAttempt,
@@ -166,7 +179,13 @@ function registerConversationTurnCommand(
           idempotencyKey: `vk-cli:${taskId}:conversation:${action}:${randomUUID()}`,
         }),
       });
-      printConversationResult(action, result, options.json);
+      if (options.json) console.log(JSON.stringify(result, null, 2));
+      else if (result.status === 'queued') printQueuedLaunch(result);
+      else if (result.status === 'failed') {
+        console.log(chalk.red(`Conversation ${action} failed`));
+        console.log(chalk.dim(`Attempt ID: ${result.attemptId}`));
+      } else printConversationResult(action, result);
+      if (result.status === 'failed') process.exitCode = 1;
     } catch (err) {
       console.error(chalk.red(`Error: ${(err as Error).message}`));
       process.exit(1);
@@ -261,17 +280,7 @@ export function registerAgentCommands(program: Command): void {
           console.log(JSON.stringify(result, null, 2));
         } else {
           if (result.status === 'queued') {
-            console.log(chalk.yellow(`Agent queued: ${result.agent}`));
-            console.log(chalk.dim('Status: queued'));
-            console.log(chalk.dim(`Queue ID: ${result.queueId}`));
-            console.log(chalk.dim(`Attempt ID: ${result.attemptId}`));
-            console.log(chalk.dim(`Retry after: ${result.retryAfterMs} ms`));
-            console.log(
-              chalk.dim(
-                `Limiting scopes: ${result.limitingScopes.map(({ scope, scopeId }) => `${scope}:${scopeId}`).join(', ')}`
-              )
-            );
-            console.log('Veritas owns this queued launch. Do not resubmit.');
+            printQueuedLaunch(result);
           } else {
             const outcome = result.status === 'running' ? 'started' : result.status;
             const color = result.status === 'failed' ? chalk.red : chalk.green;
