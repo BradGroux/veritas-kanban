@@ -290,7 +290,7 @@ interface TableSnapshot {
 const portableWarning: SqlitePortabilityWarning = {
   entity: 'sqlite',
   message:
-    'Partial data transfer only. Review the table inventory before switching databases. Credentials, sign-in links and active invitations do not transfer.',
+    'Partial data transfer only. Review the table inventory before switching databases. Sign-in credentials, identity links and active invitations do not transfer. Keep the bundle private because application settings can contain provider keys and webhook secrets.',
 };
 
 // Apply on both sides so older bundles cannot reinstate sign-in authority.
