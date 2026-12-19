@@ -48,6 +48,9 @@ function store(key: string, value: unknown) {
   }
 }
 interface ProjectState {
+  preferenceKey: string | null;
+  startup: 'home' | 'board';
+  setStartup: (value: 'home' | 'board') => void;
   current: string | null;
   projects: ProjectConfig[];
   pins: string[];
@@ -80,7 +83,14 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
 }
 
 function Directory({ scope, children }: { scope: string | null; children: ReactNode }) {
-  const { setView } = useView();
+  const { setView, view, pendingTaskId } = useView();
+  const [startup, setStartup] = useState<'home' | 'board'>('board');
+  const initialized = useRef<string | null>(null);
+  const plainLaunch = useRef(
+    window.location.pathname === import.meta.env.BASE_URL &&
+      !window.location.search &&
+      !window.location.hash
+  );
   const { toast } = useToast();
   const { data, isLoading, isError, refetch } = useProjects();
   const projects = data ?? [];
@@ -91,6 +101,30 @@ function Directory({ scope, children }: { scope: string | null; children: ReactN
   const [navigation, setNavigation] = useState(0);
   const [pins, setPins] = useState<string[]>([]);
   const prefix = scope ? 'vk.project.v1.' + scope : null;
+  useLayoutEffect(() => {
+    if (!prefix) {
+      initialized.current = null;
+      return;
+    }
+    if (initialized.current === prefix || isLoading) return;
+    initialized.current = prefix;
+    const choice = read(prefix + '.startup', z.enum(['home', 'board'])) ?? 'board';
+    setStartup(choice);
+    const restore =
+      plainLaunch.current &&
+      view === 'board' &&
+      !pendingTaskId &&
+      !window.location.search &&
+      !window.location.hash;
+    plainLaunch.current = false;
+    if (!restore) return;
+    const last = read(prefix + '.last', z.string());
+    if (!isError && last && data?.some((p) => p.id === last)) {
+      setCurrent(last);
+      setNavigation((n) => n + 1);
+    }
+    if (choice === 'home') setView('home');
+  }, [prefix, isLoading, isError, data, view, pendingTaskId, setView]);
   const pinKey = prefix + '.pins';
   const keyFor = (id: string | null) => prefix + '.board.' + JSON.stringify(id);
   const active = useRef(true);
@@ -144,6 +178,7 @@ function Directory({ scope, children }: { scope: string | null; children: ReactN
         }
       }
 
+      if (prefix) store(prefix + '.last', id);
       setCurrent(id);
       setNavigation((n) => n + 1);
       setView('board', prefix ? read(keyFor(id), snapshot)?.scroll : 0);
@@ -171,6 +206,14 @@ function Directory({ scope, children }: { scope: string | null; children: ReactN
   return (
     <Context.Provider
       value={{
+        preferenceKey: prefix,
+        startup,
+        setStartup: (choice) => {
+          if (prefix) {
+            store(prefix + '.startup', choice);
+            setStartup(choice);
+          }
+        },
         current,
         projects,
         loading: isLoading,
@@ -184,7 +227,11 @@ function Directory({ scope, children }: { scope: string | null; children: ReactN
         saved: saved
           ? { ...saved, filters: { ...saved.filters, search: searches.current.get(current) ?? '' } }
           : undefined,
-        rememberFilter: setCurrent,
+        rememberFilter: (id) => {
+          if (prefix && id !== current && (!id || projects.some((p) => p.id === id)))
+            store(prefix + '.last', id);
+          setCurrent(id);
+        },
         save: (value) => {
           if (!prefix) return;
           const { search, ...filters } = value.filters;

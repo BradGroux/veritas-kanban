@@ -54,8 +54,12 @@ const fullDateFormat = new Intl.DateTimeFormat(undefined, {
   timeZone: 'UTC',
 });
 
+export function useLocalToday() {
+  return useSyncExternalStore(subscribe, localToday);
+}
+
 export function TaskDueDate({ date, status }: { date: string; status: Task['status'] }) {
-  const today = useSyncExternalStore(subscribe, localToday);
+  const today = useLocalToday();
   const value = new Date(date + 'T00:00:00Z');
   if (!Number.isFinite(value.getTime()) || value.toISOString().slice(0, 10) !== date) return null;
   const overdue = date < today && status !== 'done' && status !== 'cancelled';

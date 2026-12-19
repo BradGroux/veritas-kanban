@@ -16,6 +16,7 @@ import {
   FileText,
   GitBranch,
   Inbox,
+  House,
   LayoutDashboard,
   ListOrdered,
   Scale,
@@ -43,6 +44,7 @@ export const VIEW_ICONS: Record<ViewIcon, LucideIcon> = {
   FileText,
   GitBranch,
   Inbox,
+  House,
   LayoutDashboard,
   ListOrdered,
   Scale,
@@ -204,6 +206,7 @@ export function WorkspaceNavigation({
         />
       )}
       <Section label="Workspace" iconOnly={iconOnly} initiallyOpen>
+        {page('home')}
         {page('board')}
         {page('projects')}
         {(!boardOnly || (parentPage[view] ?? view) === 'playbooks') && page('playbooks')}
