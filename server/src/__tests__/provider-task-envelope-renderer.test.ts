@@ -465,6 +465,7 @@ describe('Pi RPC transport', () => {
         identity.attemptId
       );
       expect(durable?.state).toBe('cancelled');
+      expect(durable?.terminal?.completionResult?.terminalSource).toBe('operator-interruption');
       expect(durable?.terminal?.completionResult?.digest).toBe(result.digest);
       await expect(b.markTerminal(durable!.id, 'completed', 'stale')).rejects.toThrow();
       expect(opens).toBe(1);
@@ -565,6 +566,56 @@ describe('Pi RPC transport', () => {
       expect(sends).toBe(1);
     } finally {
       supervisors.forEach((s) => s.dispose());
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+  it('shuts down active Pi and fences late events after losing supervision', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'vk-pi-lease-'));
+    const supervisor = new RunSupervisorService({
+      repository: new FileRunSupervisorRepository(join(root, 'runs.jsonl')),
+    });
+    try {
+      const taskEnvelope = await envelope('pi-rpc', 'forbidden');
+      const runs = new PiAttemptService(supervisor, new ProviderCompletionService(evidenceSource));
+      let late!: (line: string) => void;
+      let closed = false;
+      let events = 0;
+      const running = runs.start({
+        task: task('pi-rpc'),
+        taskEnvelope,
+        sessionId: 'pi-active',
+        runLaunchManifestDigest: 'sha256:' + 'c'.repeat(64),
+        record: () => {
+          events++;
+        },
+        timeoutMs: 1000,
+        open: () => ({
+          stopped: Promise.resolve(true),
+          subscribe(line) {
+            late = line;
+            return () => {};
+          },
+          send() {
+            late(JSON.stringify({ type: 'agent_start' }));
+            supervisor.dispose();
+          },
+          close() {
+            closed = true;
+          },
+        }),
+      });
+      await expect(running).rejects.toThrow(/ownership lost/);
+      expect(closed).toBe(true);
+      late(JSON.stringify({ type: 'agent_end' }));
+      expect(events).toBe(1);
+      const durable = await supervisor.findByAttempt(
+        taskEnvelope.workspace.workspaceId,
+        taskEnvelope.subject.id,
+        taskEnvelope.attempt.id
+      );
+      expect(durable?.state).toBe('recovery-required');
+    } finally {
+      supervisor.dispose();
       await rm(root, { recursive: true, force: true });
     }
   });

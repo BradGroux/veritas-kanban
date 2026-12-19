@@ -54,7 +54,11 @@ export function runPiPrompt(
     function emit(kind: ProviderMappedRunEvent['kind'], payload: Record<string, unknown>) {
       record({ kind, providerEventId: id + '-' + ++sequence, payload });
     }
-    function finish(status: ProviderTerminalClaim['status'], reason: string) {
+    function finish(
+      status: ProviderTerminalClaim['status'],
+      reason: string,
+      terminalSource: ProviderTerminalClaim['terminalSource'] = 'stream'
+    ) {
       if (done) return;
       done = true;
       clearTimeout(timer);
@@ -68,13 +72,13 @@ export function runPiPrompt(
         }
       }
       resolve({
-        terminalSource: 'stream',
+        terminalSource,
         status,
         ...(status === 'success' ? { summary: reason } : { error: reason }),
       });
     }
     function cancel() {
-      finish('interrupted', 'Pi cancelled');
+      finish('interrupted', 'Pi cancelled', 'operator-interruption');
     }
     const timer = setTimeout(() => finish('interrupted', 'Pi timed out'), timeoutMs);
     if (signal?.aborted) return cancel();

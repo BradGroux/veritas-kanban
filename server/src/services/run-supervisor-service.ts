@@ -27,6 +27,7 @@ const PROCESS_STOP_GRACE_MS = 5_000;
 const PROCESS_STOP_POLL_MS = 100;
 
 export interface RegisterRunSupervisorInput {
+  onLeaseLost?: () => void;
   workspaceId?: string;
   taskId: string;
   attemptId: string;
@@ -156,6 +157,7 @@ export class RunSupervisorService {
   ) => void;
   private readonly sessionProbe?: (record: RunSupervisorRecord) => Promise<boolean>;
   private readonly sandboxCleanup: (rootPath: string) => Promise<void>;
+  private readonly leaseListeners = new Map<string, () => void>();
   private readonly heartbeatTimers = new Map<string, NodeJS.Timeout>();
 
   constructor(options: RunSupervisorServiceOptions = {}) {
@@ -256,6 +258,7 @@ export class RunSupervisorService {
       updatedAt: now.toISOString(),
     });
     const created = await this.repository.create(record);
+    if (input.onLeaseLost) this.leaseListeners.set(created.id, input.onLeaseLost);
     this.startHeartbeat(created.id);
     return created;
   }
@@ -608,7 +611,9 @@ export class RunSupervisorService {
       id,
       'in-process-state-lost',
       'The provider used process-local state without a durable process or session handle.',
-      'Record the attempt as interrupted and start a new attempt from the last durable event cursor.'
+      record.bindings.provider === 'pi-rpc'
+        ? 'Confirm Pi stopped on the original host before a fresh attempt. Do not replay this prompt.'
+        : 'Record the attempt as interrupted and start a new attempt from the last durable event cursor.'
     );
   }
 
@@ -618,7 +623,7 @@ export class RunSupervisorService {
     detail: string,
     nextAction: string
   ): Promise<RunSupervisorRecord> {
-    this.stopHeartbeat(id);
+    this.stopHeartbeat(id, true);
     return this.mutate(id, (current, now) => {
       if (
         (current.control.kind === 'local-process' || current.bindings.provider === 'pi-rpc') &&
@@ -738,7 +743,7 @@ export class RunSupervisorService {
   }
 
   dispose(): void {
-    for (const id of this.heartbeatTimers.keys()) this.stopHeartbeat(id);
+    for (const id of this.heartbeatTimers.keys()) this.stopHeartbeat(id, true);
   }
 
   private async recoveryRequiredResult(
@@ -783,11 +788,19 @@ export class RunSupervisorService {
   }
 
   private async claimRecoveryLease(record: RunSupervisorRecord): Promise<boolean> {
+    if (
+      record.bindings.provider === 'pi-rpc' &&
+      (record.lease.hostId !== this.hostId || this.leaseListeners.has(record.id))
+    )
+      return false;
     if (record.lease.ownerId === this.ownerId) return true;
     const now = this.now();
     const leaseActive = Date.parse(record.lease.expiresAt) > now.getTime();
     const ownerAlive =
-      (leaseActive || record.finalizing || Boolean(record.handoffs?.length)) &&
+      (leaseActive ||
+        record.bindings.provider === 'pi-rpc' ||
+        record.finalizing ||
+        Boolean(record.handoffs?.length)) &&
       record.lease.hostId === this.hostId &&
       this.processProbe(record.lease.processId).alive;
     const foreignLeaseActive = record.lease.hostId !== this.hostId && leaseActive;
@@ -812,13 +825,16 @@ export class RunSupervisorService {
   private startHeartbeat(id: string): void {
     if (this.heartbeatTimers.has(id)) return;
     const timer = setInterval(() => {
-      void this.heartbeat(id).catch(() => this.stopHeartbeat(id));
+      void this.heartbeat(id).catch(() => this.stopHeartbeat(id, true));
     }, this.heartbeatMs);
     timer.unref();
     this.heartbeatTimers.set(id, timer);
   }
 
-  private stopHeartbeat(id: string): void {
+  private stopHeartbeat(id: string, lost = false): void {
+    const listener = this.leaseListeners.get(id);
+    this.leaseListeners.delete(id);
+    if (lost) listener?.();
     const timer = this.heartbeatTimers.get(id);
     if (timer) clearInterval(timer);
     this.heartbeatTimers.delete(id);

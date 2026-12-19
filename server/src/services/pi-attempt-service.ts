@@ -68,8 +68,14 @@ export class PiAttemptService {
       attemptId: attempt.id,
       sessionId: input.sessionId,
     };
+    let lost = false;
+    const controller = new AbortController();
     const reservation = await this.supervisor.register({
       ...identity,
+      onLeaseLost: () => {
+        lost = true;
+        controller.abort();
+      },
       provider: 'pi-rpc',
       adapter: 'pi-rpc',
       providerRuntimeManifestDigest: launchManifest.digest,
@@ -82,7 +88,7 @@ export class PiAttemptService {
       recoveryOperations: ['status', 'stop'],
     });
     const key = this.key(identity);
-    const controller = new AbortController();
+
     const result = Promise.resolve()
       .then(async () => {
         const owned = await this.supervisor.checkpoint(reservation.id, {});
@@ -105,19 +111,21 @@ export class PiAttemptService {
           );
           if (!(await connection.stopped)) throw new Error('Pi termination unconfirmed');
         }
+        if (lost) throw new ConflictError('Pi ownership lost');
         const completionResult = await this.completion.complete({
           task: input.task,
           taskEnvelope,
           claim,
         });
         const state =
-          claim.error === 'Pi cancelled'
+          claim.terminalSource === 'operator-interruption'
             ? 'cancelled'
             : completionResult.status === 'success'
               ? 'completed'
               : completionResult.status === 'interrupted'
                 ? 'interrupted'
                 : 'failed';
+        if (lost) throw new ConflictError('Pi ownership lost');
         await this.supervisor.markTerminal(
           reservation.id,
           state,
