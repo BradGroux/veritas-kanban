@@ -24,6 +24,9 @@ import {
 import { HarnessSupportService } from '../services/harness-support-service.js';
 import { HarnessCompatibilityMatrixService } from '../services/harness-compatibility-matrix-service.js';
 
+import { requireLocalAgentCapability } from '../middleware/local-agent-capability.js';
+import { checkLocalPi } from '../services/pi-readiness.js';
+
 const router: RouterType = Router();
 const configService = new ConfigService();
 const harnessSupportService = new HarnessSupportService({ configService });
@@ -375,6 +378,14 @@ router.get(
   asyncHandler(async (_req, res) => {
     const supportStatuses = await harnessSupportService.list();
     res.json(harnessCompatibilityMatrixService.build(supportStatuses));
+  })
+);
+
+router.post(
+  '/pi/readiness',
+  requireLocalAgentCapability,
+  asyncHandler(async (_req, res) => {
+    res.json(await checkLocalPi());
   })
 );
 

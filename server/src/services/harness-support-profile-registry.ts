@@ -300,6 +300,22 @@ export function harnessToolCatalogDelivery(profileId: string): 'native' | 'verit
 
 export function normalizeHarnessSupportProfile(agent: AgentConfig): HarnessSupportProfile {
   const definition =
+    (agent.type === 'pi-rpc' &&
+    agent.name === 'Pi RPC' &&
+    !agent.enabled &&
+    !agent.provider &&
+    agent.command === 'pi' &&
+    !agent.args.length
+      ? {
+          ...unsupported(
+            'pi-rpc',
+            'Pi RPC',
+            'unsupported',
+            'Check Pi separately in Settings. Dispatch is disabled.'
+          ),
+          versionArgs: [],
+        }
+      : undefined) ??
     DEFINITIONS[agent.type] ??
     (agent.provider ? PROVIDER_DEFINITIONS[agent.provider] : undefined) ??
     unsupported(

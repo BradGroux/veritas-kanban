@@ -39,6 +39,13 @@ const DEFAULT_CONFIG: AppConfig = {
       provider: 'claude-code',
     },
     {
+      type: 'pi-rpc',
+      name: 'Pi RPC',
+      command: 'pi',
+      args: [],
+      enabled: false,
+    },
+    {
       type: 'amp',
       name: 'Amp',
       command: 'amp',
