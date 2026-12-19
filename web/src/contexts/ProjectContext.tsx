@@ -290,7 +290,10 @@ export function useRememberBoard(
   const { leftRailOpen, setLeftRailOpen, isDesktopClient } = useDesktopShell();
   const initial = useRef(project?.saved);
   useLayoutEffect(() => {
+    // Opening a compact chat changes the rail setter. Replaying the old
+    // project snapshot then would close the dock and rewind the board.
     const saved = initial.current;
+    initial.current = undefined;
     if (isDesktopClient && saved?.rail !== undefined) setLeftRailOpen(saved.rail);
     const node = document.getElementById('main-content');
     if (node && saved) node.scrollTop = saved.scroll;

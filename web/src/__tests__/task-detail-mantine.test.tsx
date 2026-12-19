@@ -1,3 +1,4 @@
+import '@testing-library/jest-dom/vitest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -93,6 +94,8 @@ vi.mock('@/hooks/useWorkProducts', () => ({
 }));
 
 vi.mock('@/hooks/useTasks', () => ({
+  useBoardTasks: () => ({ data: [], isError: false }),
+  useUpdateVerificationStep: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useAddObservation: () => ({ mutateAsync: vi.fn() }),
   useDeleteObservation: () => ({ mutateAsync: vi.fn() }),
   useDeleteTask: () => ({ mutateAsync: mocks.deleteTask }),
@@ -237,6 +240,7 @@ describe('task detail Mantine migration', () => {
   });
 
   afterEach(() => {
+    vi.unstubAllGlobals();
     cleanup();
   });
 
@@ -287,6 +291,15 @@ describe('task detail Mantine migration', () => {
 
   it('keeps Details and Evidence in the same desktop viewport scroll region', async () => {
     const user = userEvent.setup();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.endsWith('/api/tasks/task-1/result-history'))
+          return Response.json({ taskId: 'task-1', attempts: [], items: [] });
+        return new Response(null, { status: 404 });
+      })
+    );
     renderTaskDetail();
 
     const scrollRegion = screen.getByTestId('task-detail-scroll-region');
@@ -295,7 +308,8 @@ describe('task detail Mantine migration', () => {
     await user.click(screen.getByRole('button', { name: 'Results' }));
     await user.click(screen.getByRole('tab', { name: 'Evidence' }));
 
-    expect(await within(scrollRegion).findByTestId('long-evidence-content')).toBeDefined();
+    await user.click(await within(scrollRegion).findByText('More task activity'));
+    expect(await within(scrollRegion).findByTestId('long-evidence-content')).toBeVisible();
     expect(screen.getByTestId('task-detail-scroll-region')).toBe(scrollRegion);
   });
 
@@ -711,11 +725,11 @@ describe('task detail Mantine migration', () => {
       <TaskDetailPanel task={codeTask} open onOpenChange={mocks.onOpenChange} />
     );
 
-    await user.click(screen.getByRole('button', { name: 'History' }));
-    await user.click(screen.getByRole('tab', { name: 'Timeline' }));
-    expect(screen.getByRole('tab', { name: 'Timeline' }).getAttribute('aria-selected')).toBe(
-      'true'
-    );
+    // Timeline is available on all tasks. Agent requires a code task.
+    await user.click(screen.getByRole('button', { name: 'More' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Run' }));
+    await user.click(screen.getByRole('tab', { name: 'Agent' }));
+    expect(screen.getByRole('tab', { name: 'Agent' })).toHaveAttribute('aria-selected', 'true');
 
     const featureTask = {
       ...codeTask,
@@ -728,6 +742,6 @@ describe('task detail Mantine migration', () => {
       expect(screen.getByRole('button', { name: 'Plan' }).getAttribute('aria-current')).toBe('page')
     );
     expect(screen.getByRole('tab', { name: 'Details' }).getAttribute('aria-selected')).toBe('true');
-    expect(screen.queryByRole('tab', { name: 'Timeline' })).toBeNull();
+    expect(screen.queryByRole('tab', { name: 'Agent' })).toBeNull();
   });
 });

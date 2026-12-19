@@ -270,6 +270,18 @@ let socketCount = 0;
     ).status(),
     403
   );
+  if (process.argv.includes('--html')) {
+    const taskId = await page
+      .locator('[data-task-id]')
+      .filter({ hasText: title })
+      .first()
+      .getAttribute('data-task-id');
+    assert(taskId);
+    const { verifyHtmlJourney } = await import('./native-ui/html-journey.mjs');
+    await verifyHtmlJourney(page, taskId);
+    console.log('Verified authenticated HTML preview under production headers');
+    return;
+  }
   if (process.argv.includes('--invite')) {
     await page.getByRole('button', { name: 'Session menu' }).first().click();
     await page.getByRole('button', { name: 'Members & Permissions' }).click();

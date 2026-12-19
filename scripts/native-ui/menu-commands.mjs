@@ -1,4 +1,5 @@
 /* global window, setTimeout, clearTimeout */
+import { headerButton } from './navigation.mjs';
 import { nativeSettingsPage, closeNativeSettings } from './settings-window.mjs';
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
@@ -202,7 +203,7 @@ export async function verifyNativeWindowMenu(app, page) {
   const opened = app.waitForEvent('window');
   await app.evaluate(({ app }) => app.emit('activate'));
   const reopened = await opened;
-  await expect(reopened.getByRole('button', { name: 'Settings', exact: true })).toBeVisible();
+  await expect(headerButton(reopened, 'Settings')).toBeVisible();
   const after = await reopened.evaluate(() => window.veritasDesktop.getConnectionStatus());
   assert.equal(
     after.server.pid,

@@ -1,6 +1,6 @@
 // Deterministic read-only API data; the packaged renderer, preload and window stay real.
 // Text preview coverage does not certify PDF rendering (tracked separately in #1448).
-export async function installPreviewFixture(page, taskId) {
+export async function installPreviewFixture(page, taskId, html = false) {
   const createdAt = '2026-09-01T09:00:00Z';
   const artifact = {
     schemaVersion: 'work-product-artifact/v1',
@@ -22,6 +22,25 @@ export async function installPreviewFixture(page, taskId) {
     redaction: { state: 'none' },
     createdAt,
   };
+  let rendered;
+  if (html) {
+    const { WorkProductArtifactPreviewService } =
+      await import('../../server/dist/services/work-product-artifact-preview-service.js');
+    const content = Buffer.from('<h1>Weekly review</h1><p>Draft ready.</p>');
+    Object.assign(artifact, {
+      productId: 'wp_native_html',
+      id: 'wpa_native_html',
+      safeName: 'review.html',
+      mediaType: 'text/html',
+      byteSize: content.length,
+    });
+    rendered = await new WorkProductArtifactPreviewService({
+      artifacts: {
+        readPreviewSource: async () => ({ metadata: artifact, productStatus: 'active', content }),
+      },
+    }).preview({ workspaceId: 'local', productId: artifact.productId, version: 1 });
+    if (rendered.content?.kind !== 'html') throw Error('Expected sanitized HTML fixture');
+  }
   const product = {
     id: artifact.productId,
     workspaceId: 'local',
@@ -44,7 +63,7 @@ export async function installPreviewFixture(page, taskId) {
   await page.route(listPattern, (route) => route.fulfill({ json: [product] }));
   await page.route(previewPattern, (route) =>
     route.fulfill({
-      json: {
+      json: rendered ?? {
         schemaVersion: 'work-product-artifact-preview/v1',
         status: 'ready',
         renderer: 'text',

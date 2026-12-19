@@ -1,5 +1,7 @@
 #!/usr/bin/env node
 /* global document, innerWidth, innerHeight, getComputedStyle, requestAnimationFrame */
+import { verifyHtmlJourney } from './html-journey.mjs';
+import { headerButton, openRoute, verifyPicker } from './navigation.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdir, readFile, realpath, writeFile } from 'node:fs/promises';
@@ -110,7 +112,7 @@ async function configure(mode) {
       .getByRole('button', { name: 'Board', exact: true })
       .click();
   await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', mode.theme);
-  await expect(page.getByRole('button', { name: 'Settings', exact: true })).toBeVisible();
+  await expect(headerButton(page, 'Settings')).toBeVisible();
 }
 async function metrics() {
   const geometry = await page.evaluate(() => {
@@ -279,17 +281,8 @@ async function exercise(state, mode, shot) {
   } else if (state.startsWith('route-')) {
     const [, route, title] = routes.find(([id]) => state === `route-${id}`);
     // Use the actual navigation button so route transition and Back are exercised.
-    const navLabel =
-      {
-        'Task Templates': 'Templates',
-        'Behavioral Drift Monitor': 'Drift Monitor',
-        'Agent Output Scoring': 'Scoring',
-        'Agent Policies': 'Policies',
-      }[title] ?? title;
-    await page
-      .getByRole('complementary', { name: 'Desktop navigation' })
-      .getByRole('button', { name: navLabel, exact: true })
-      .click();
+    const parent = await openRoute(page, state.slice(6), title);
+
     await expect(page).toHaveURL(`${origin}${route}`);
     const shell = page.locator('[data-page-shell="primary"]');
     await expect(shell.getByRole('heading', { name: title, level: 1, exact: true })).toBeFocused();
@@ -301,11 +294,15 @@ async function exercise(state, mode, shot) {
     await expect(back).toHaveText('');
     await shot();
     await back.click();
-    await expect(page).toHaveURL(`${origin}/`);
+    await expect(page).toHaveURL(origin + parent);
+    if (parent !== '/') {
+      await shell.getByRole('button', { name: 'Back', exact: true }).click();
+      await expect(page).toHaveURL(origin + '/');
+    }
   } else if (state.startsWith('settings-')) {
     const tab = settingsSections.find((label) => state === `settings-${label.toLowerCase()}`);
     const board = page;
-    const opener = button('Settings');
+    const opener = headerButton(page, 'Settings');
     await opener.click();
     page = await nativeSettingsPage(app);
     try {
@@ -354,7 +351,10 @@ async function exercise(state, mode, shot) {
     if (state === 'task-expanded')
       await panel.getByRole('button', { name: 'Expand task workspace', exact: true }).click();
     if (state === 'task-chat') {
-      await panel.getByRole('button', { name: 'Chat', exact: true }).first().click();
+      await panel
+        .locator('.vk-task-workspace-header')
+        .getByRole('button', { name: 'Chat', exact: true })
+        .click();
       const chat = panel.getByRole('region', { name: /^Task Chat:/ });
       await chat
         .getByRole('textbox', { name: 'Message Task Chat' })
@@ -387,6 +387,7 @@ async function exercise(state, mode, shot) {
     } finally {
       await removeFixture();
     }
+    await verifyHtmlJourney(page, fixtureTask.id);
   } else if (state === 'create-template' || state === 'edit-template') {
     await page.goto(`${origin}/templates`);
     const name = `Native template ${mode.id}`;
@@ -438,7 +439,7 @@ async function exercise(state, mode, shot) {
           : header.getByRole('button', { name, exact: true });
       if (name === 'Refresh page') {
         await Promise.all([page.waitForEvent('load'), control.click()]);
-        await expect(button('Settings')).toBeVisible();
+        await expect(headerButton(page, 'Settings')).toBeVisible();
       } else if (/^(Expand|Collapse) (left|right) sidebar$/.test(name)) {
         const before = await control.getAttribute('aria-expanded');
         await control.click();
@@ -446,6 +447,16 @@ async function exercise(state, mode, shot) {
         await expect(
           button(`${before === 'true' ? 'Expand' : 'Collapse'} ${side} sidebar`)
         ).toHaveAttribute('aria-expanded', before === 'true' ? 'false' : 'true');
+      } else if (name === 'Notifications' || name.startsWith('Switch project, ')) {
+        await verifyPicker(page, control, name);
+      } else if (name === 'Team workspaces and server') {
+        await control.click();
+        const team = await nativeSettingsPage(app);
+        await expect(team.getByRole('tab', { name: 'Multi-user', exact: true })).toHaveAttribute(
+          'aria-selected',
+          'true'
+        );
+        await closeNativeSettings(app, team);
       } else if (name === 'Settings') {
         await control.click();
         await closeNativeSettings(app, await nativeSettingsPage(app));
@@ -517,13 +528,13 @@ async function exercise(state, mode, shot) {
     ).toBeVisible();
   } else if (state === 'confirmation') {
     const board = page;
-    await button('Settings').click();
+    await headerButton(page, 'Settings').click();
     page = await nativeSettingsPage(app);
     try {
       await resize(mode.width, mode.height);
-      const reset = page.getByRole('button', { name: 'Reset All', exact: true });
+      const reset = page.getByRole('button', { name: 'Reset preferences', exact: true });
       await reset.click();
-      const dialog = page.getByRole('dialog', { name: 'Reset all settings?', exact: true });
+      const dialog = page.getByRole('dialog', { name: 'Reset shared preferences?', exact: true });
       await expect(dialog.getByRole('button', { name: 'Cancel', exact: true })).toBeFocused();
       await shot({ windowRole: 'settings' });
       await dismiss(dialog, reset);
@@ -586,10 +597,7 @@ async function checkSeededRendererFailures() {
     try {
       await configure(modes[0]);
       if (id === 'heading-offset' || id === 'context-invalid-header') {
-        await page
-          .getByRole('complementary', { name: 'Desktop navigation' })
-          .getByRole('button', { name: 'Activity', exact: true })
-          .click();
+        await openRoute(page, 'activity', 'Activity');
         await expect(page.getByRole('heading', { name: 'Activity', level: 1 })).toBeFocused();
       }
       if (id === 'clipped-modal' || id === 'overlay-padding') {

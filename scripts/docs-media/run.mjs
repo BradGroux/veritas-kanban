@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 /* global window, document, innerWidth, innerHeight, getComputedStyle, requestAnimationFrame */
+import { headerButton } from '../native-ui/navigation.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { copyFile, mkdir, readFile, realpath, writeFile } from 'node:fs/promises';
@@ -324,7 +325,7 @@ try {
   await still('task-workspace.png');
   await button('Close task workspace').click();
   const boardPage = page;
-  await button('Settings').click();
+  await headerButton(page, 'Settings').click();
   page = await nativeSettingsPage(app);
   await app.evaluate(
     ({ BrowserWindow }, size) => {
