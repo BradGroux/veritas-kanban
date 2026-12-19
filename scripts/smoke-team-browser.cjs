@@ -392,7 +392,11 @@ let socketCount = 0;
     if (phone) {
       await page.setViewportSize({ width: 640, height: 240 });
       await page.locator('input[name=password]').tap();
-      assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      assert(
+        await page.evaluate(
+          () => globalThis.document.documentElement.scrollWidth <= globalThis.innerWidth
+        )
+      );
       await page.getByRole('button', { name: 'Sign in', exact: true }).tap();
       await page.setViewportSize({ width: 390, height: 844 });
     } else await page.getByRole('button', { name: 'Sign in', exact: true }).click();

@@ -1,4 +1,5 @@
 // Only used inside the disposable loopback team harness.
+const console = require('node:console');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
