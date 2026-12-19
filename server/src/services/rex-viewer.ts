@@ -1,3 +1,5 @@
+import { rexStatus } from './rex-status.js';
+import { getRunApprovalBrokerService } from './run-approval-broker-service.js';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { createServer, type Socket } from 'node:net';
@@ -97,7 +99,9 @@ export class RexViewer {
     private readonly ownership: Pick<
       WorkspaceCheckpointOwnershipService,
       'verify'
-    > = new WorkspaceCheckpointOwnershipService()
+    > = new WorkspaceCheckpointOwnershipService(),
+    private readonly pending = (workspace: string, task: string, attempt: string) =>
+      getRunApprovalBrokerService().hasPendingDecision(workspace, task, attempt)
   ) {}
   private async inspect(input: Selection) {
     const task = await this.task(input.taskId);
@@ -127,8 +131,16 @@ export class RexViewer {
       (await realpath(checked.manifest.path)) !== checked.manifest.path
     )
       throw unavailable();
+    const workspace = envelope.workspace.workspaceId;
+    const permission =
+      (await this.pending(workspace, task.id, attempt.id)) ||
+      (workspace !== 'local' && (await this.pending('local', task.id, attempt.id)));
     return {
-      state: task.status === 'blocked' ? ('blocked' as const) : ('running' as const),
+      state: permission
+        ? ('permission' as const)
+        : task.status === 'blocked'
+          ? ('blocked' as const)
+          : ('running' as const),
       cwd: checked.manifest.path,
       workspaceId: envelope.workspace.workspaceId,
     };
@@ -179,7 +191,7 @@ export class RexViewer {
           )
             throw unavailable();
           if (current.state !== previous) {
-            client.write('VERITAS · ' + current.state + '\n' + link.href + '\n');
+            client.write(rexStatus(current.state, server.api_revision >= 57) + link.href + '\n');
             previous = current.state;
           }
           if (!current.cwd) return stop();

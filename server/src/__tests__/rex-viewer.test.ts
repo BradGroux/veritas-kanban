@@ -1,3 +1,4 @@
+import { rexStatus, type ViewerState } from '../services/rex-status.js';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import * as fs from 'node:fs/promises';
@@ -82,7 +83,13 @@ it.runIf(process.env.VK_REX_QUALIFY === '1')(
           } as WorktreeManifest,
         })),
       };
-      const viewer = new RexViewer(cli, async (id) => tasks.get(id) ?? null, ownership);
+      const viewer = new RexViewer(
+        cli,
+        async (id) => tasks.get(id) ?? null,
+        ownership,
+        async (workspace, task, attempt) =>
+          workspace === 'demo' && task === 'codex' && attempt === 'attempt-codex'
+      );
       const select = (taskId: string) => ({
         taskId,
         attemptId: 'attempt-' + taskId,
@@ -118,3 +125,19 @@ it.runIf(process.env.VK_REX_QUALIFY === '1')(
   },
   20000
 );
+
+it('uses fixed status records and falls back to plain text for unsupported terminals', () => {
+  for (const [state, expected] of [
+    ['running', 'working'],
+    ['complete', 'done'],
+    ['permission', 'blocked:kind=permission'],
+    ['blocked', 'blocked'],
+    ['failed', 'error'],
+  ] as const) {
+    const report = rexStatus(state, true);
+    expect(report).toContain(']7501;state=' + expected + ':msg=');
+    expect(report.length).toBeLessThan(160);
+    expect(rexStatus(state, false)).not.toContain('\x1b');
+  }
+  expect(rexStatus('secret\x1b]malformed' as ViewerState, true)).toBe(rexStatus('pending', true));
+});
