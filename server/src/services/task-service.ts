@@ -786,7 +786,13 @@ export class TaskService {
       await this.runSqliteMutation(() => {
         if (input.assignment)
           task.assignment = validateAssignment(input.assignment, this.assignmentDirectory());
-        return sqliteTasks.create(task);
+        return Promise.resolve(
+          sqliteTasks.commitRevision(
+            task,
+            null,
+            task.createdBy ?? task.updatedBy ?? 'system:unknown'
+          )
+        );
       });
     } else {
       const fileTasks = this.requireFileTasks();
@@ -1214,7 +1220,11 @@ export class TaskService {
       };
 
       if (this.sqliteTasks) {
-        await this.sqliteTasks.replaceActive(updatedTask);
+        this.sqliteTasks.commitRevision(
+          updatedTask,
+          normalizedTaskRevision(freshTask),
+          restInput.updatedBy ?? 'system:unknown'
+        );
       } else {
         const fileTasks = this.requireFileTasks();
         const descriptor = fileTasks.describeActiveTask(updatedTask);

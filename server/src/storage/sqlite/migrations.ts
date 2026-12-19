@@ -1666,6 +1666,25 @@ export const SQLITE_BASE_MIGRATIONS: readonly SqliteMigration[] = [
       );
     `,
   },
+  {
+    version: 38,
+    name: '0038_task_changes',
+    up: `
+      CREATE TABLE task_changes (
+        sequence INTEGER PRIMARY KEY AUTOINCREMENT,
+        workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+        task_id TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+        revision INTEGER NOT NULL CHECK(revision > 0),
+        operation TEXT NOT NULL CHECK(operation IN ('create','update')),
+        actor TEXT NOT NULL,
+        attempt_id TEXT,
+        changed_at TEXT NOT NULL,
+        fields_json TEXT NOT NULL CHECK(json_valid(fields_json)),
+        UNIQUE(workspace_id,task_id,revision)
+      );
+      CREATE INDEX idx_task_changes_cursor ON task_changes(workspace_id,sequence);
+    `,
+  },
 ];
 
 export function sortedMigrations(migrations: readonly SqliteMigration[]): SqliteMigration[] {

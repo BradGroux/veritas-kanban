@@ -1,4 +1,6 @@
 import type { Attachment, Deliverable, Task } from '@veritas-kanban/shared';
+import { taskChanges } from '../task-change.js';
+import { ConflictError } from '../../middleware/error-handler.js';
 import type { TaskRepository } from '../interfaces.js';
 import type { SqliteDatabase } from './database.js';
 
@@ -204,6 +206,44 @@ export class SqliteTaskRepository implements TaskRepository {
 
   async findArchivedById(id: string): Promise<Task | null> {
     return this.findByState(id, 'archived');
+  }
+
+  /** Only service mutations create revisions. Imports, receipt repair and
+   * archive moves use save() without inventing an edit or a previous value. */
+  commitRevision(task: Task, previousRevision: number | null, actor: string): Task {
+    return this.transaction(() => {
+      const db = this.database.getConnection();
+      const previous = this.findByState(task.id, 'active');
+      if (previousRevision === null) {
+        if (db.prepare('SELECT 1 FROM tasks WHERE id=?').get(task.id))
+          throw new ConflictError('Task already exists');
+      } else if (!previous || (previous.revision ?? 1) !== previousRevision) {
+        throw new ConflictError('Task changed before commit. Reload and retry.', {
+          resourceType: 'task',
+          resourceId: task.id,
+          expectedRevision: previousRevision,
+          currentRevision: previous?.revision ?? 1,
+          current: previous,
+        });
+      }
+      if (task.revision !== (previousRevision ?? 0) + 1)
+        throw new Error('Invalid task revision sequence');
+      const fields = taskChanges(previous, task);
+      this.save(task, 'active');
+      db.prepare(
+        `INSERT INTO task_changes(workspace_id,task_id,revision,operation,actor,attempt_id,changed_at,fields_json)
+      VALUES('local',?,?,?,?,?,?,?)`
+      ).run(
+        task.id,
+        task.revision,
+        previous ? 'update' : 'create',
+        actor,
+        task.attempt?.id ?? previous?.attempt?.id ?? null,
+        task.updated,
+        JSON.stringify(fields)
+      );
+      return task;
+    });
   }
 
   async replaceActive(task: Task): Promise<Task> {
