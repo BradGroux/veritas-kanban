@@ -287,7 +287,8 @@ export class DeviceSessionService {
       role,
       clientMode
     );
-    const localAuthority = actor.installationOwner === true;
+    // Installation identity alone must not widen an explicitly limited grant.
+    const localAuthority = actor.installationOwner === true && actor.permissions?.includes('*');
     if (
       !localAuthority &&
       (clientMode === 'desktop-local' ||

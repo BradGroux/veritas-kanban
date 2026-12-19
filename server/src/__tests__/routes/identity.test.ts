@@ -218,6 +218,37 @@ describe('identity routes', () => {
     }
   });
 
+  it.each(['admin', 'agent'] as const)(
+    'keeps both pairing routes outside remote workspace %s grants',
+    async (workspaceRole) => {
+      const { app, fixture, deviceSessionService } = createApp(workspaceRole, workspaceRole);
+      try {
+        new SqliteIdentityRepository(fixture.database).updateMembershipRole(
+          'local',
+          'local-user',
+          workspaceRole
+        );
+        const create = vi.spyOn(deviceSessionService, 'createPairingCode');
+        for (const endpoint of ['device-pairing-codes', 'pairing-codes']) {
+          for (const clientMode of ['desktop-local', 'cli', 'desktop-remote']) {
+            await request(app)
+              .post('/identity/workspaces/local/' + endpoint)
+              .send({
+                deviceName: 'Team device',
+                clientMode,
+                scopes: ['task:read'],
+                capabilities: ['task:read'],
+              })
+              .expect(403);
+          }
+        }
+        expect(create).not.toHaveBeenCalled();
+      } finally {
+        fixture.cleanup();
+      }
+    }
+  );
+
   it('creates pairing codes and revokes device sessions without exposing hashes', async () => {
     const { app, fixture, deviceSessionService } = createApp('admin', undefined, true);
 
