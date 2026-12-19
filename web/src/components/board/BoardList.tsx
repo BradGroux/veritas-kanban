@@ -1,0 +1,141 @@
+import { useEffect, useRef } from 'react';
+import { ArrowDown, ArrowUp } from 'lucide-react';
+import { useTaskConfig } from '@/contexts/TaskConfigContext';
+import { useBulkActions } from '@/hooks/useBulkActions';
+import { getTaskBlockers, type TaskDependencyIndex } from '@/hooks/useTasks';
+import { boardProgress } from '@/lib/board-progress';
+import { checks, sortLabels, type ListSort, type BoardItem } from '@/lib/board-list';
+import { TaskDueDate } from '@/components/task/TaskDueDate';
+import { cn } from '@/lib/utils';
+
+interface BoardListProps {
+  tasks: BoardItem[];
+  stages: Array<{ value: string; label: string }>;
+  index: TaskDependencyIndex;
+  selected: string | null;
+  sort: ListSort;
+  onSort: (sort: ListSort) => void;
+  onOpen: (task: BoardItem) => void;
+  onMove: (id: string, status: string) => void;
+  canMove: boolean;
+}
+
+export function BoardList({
+  tasks,
+  stages,
+  index,
+  selected,
+  sort,
+  onSort,
+  onOpen,
+  onMove,
+  canMove,
+}: BoardListProps) {
+  const { taskTypes } = useTaskConfig();
+  const { isSelecting, isSelected, toggleSelect } = useBulkActions();
+  const current = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (selected && current.current && !document.querySelector('[role="dialog"]')) {
+      current.current.focus({ preventScroll: true });
+      current.current.scrollIntoView({ block: 'nearest' });
+    }
+  }, [selected]);
+  const Direction = sort.descending ? ArrowDown : ArrowUp;
+  return (
+    <div className="@container rounded-lg border border-border bg-card">
+      <div
+        role="group"
+        aria-label="Sort tasks"
+        className="flex flex-wrap gap-1 border-b border-border bg-muted/40 px-2 py-1 @3xl:grid @3xl:grid-cols-[15%_1fr_19%_16%_12%]"
+      >
+        {(Object.keys(sortLabels) as ListSort['field'][]).map((field) => {
+          const active = sort.field === field;
+          return (
+            <button
+              key={field}
+              type="button"
+              aria-pressed={active}
+              onClick={() => onSort({ field, descending: active && !sort.descending })}
+              className={cn(
+                'inline-flex min-h-10 items-center gap-1 rounded px-2 text-xs font-semibold hover:bg-muted',
+                active ? 'text-foreground' : 'text-muted-foreground'
+              )}
+            >
+              {sortLabels[field]}
+              {active && <Direction className="size-3" aria-hidden />}
+            </button>
+          );
+        })}
+      </div>
+      <p role="status" className="sr-only">
+        Sorted by {sortLabels[sort.field]}, {sort.descending ? 'descending' : 'ascending'}
+      </p>
+      {!tasks.length && <p className="p-5 text-sm text-muted-foreground">No tasks in this view.</p>}
+      <ul aria-label="Tasks" className="divide-y divide-border">
+        {tasks.map((task) => {
+          const blocker = getTaskBlockers(task, index)[0];
+          const category = taskTypes.find((type) => type.id === task.type)?.label ?? task.type;
+          const progress = boardProgress(task, category, blocker?.title);
+          const { complete, total } = checks(task);
+          const active = selected === task.id;
+          const marked = isSelected(task.id);
+          return (
+            <li
+              key={task.id}
+              className={cn(
+                'grid grid-cols-2 items-center gap-2 p-3 text-sm @3xl:grid-cols-[15%_1fr_19%_16%_12%] @3xl:gap-1 @3xl:px-2',
+                (active || marked) && 'bg-muted/70'
+              )}
+            >
+              <div className="col-span-2 flex min-w-0 items-center gap-2 @3xl:col-span-1 @3xl:px-2">
+                {isSelecting && (
+                  <input
+                    type="checkbox"
+                    aria-label={'Select ' + task.title}
+                    checked={marked}
+                    onChange={() => toggleSelect(task.id)}
+                  />
+                )}
+                <span title={task.id} className="truncate font-mono text-xs text-muted-foreground">
+                  {task.id}
+                </span>
+              </div>
+              <button
+                type="button"
+                data-task-id={task.id}
+                ref={active ? current : undefined}
+                className="col-span-2 min-w-0 rounded text-left [overflow-wrap:anywhere] hover:underline @3xl:col-span-1 @3xl:px-2"
+                onClick={() => (isSelecting ? toggleSelect(task.id) : onOpen(task))}
+              >
+                <span className="block font-semibold">{task.title}</span>
+                <span className="block text-xs text-muted-foreground">{progress}</span>
+                {task.dueDate && <TaskDueDate date={task.dueDate} status={task.status} />}
+              </button>
+              <select
+                aria-label={'Change status for ' + task.title}
+                disabled={!canMove}
+                value={task.status}
+                onChange={(e) => onMove(task.id, e.currentTarget.value)}
+                className="min-h-10 min-w-0 rounded-md border border-border bg-card px-1 text-xs"
+              >
+                {stages.map((stage) => (
+                  <option key={stage.value} value={stage.value}>
+                    {stage.label}
+                  </option>
+                ))}
+              </select>
+              <span className="break-words px-2 text-xs">
+                <span className="sr-only">Owner </span>
+                {task.boardSummary?.assigneeName || 'Unassigned'}
+              </span>
+              <span className="px-2 text-xs tabular-nums">
+                <span className="@3xl:sr-only">Checks </span>
+                {total ? complete + ' / ' + total : '—'}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}

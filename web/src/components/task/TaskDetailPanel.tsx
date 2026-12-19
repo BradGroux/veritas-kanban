@@ -21,6 +21,8 @@ import FeatureErrorBoundary from '@/components/shared/FeatureErrorBoundary';
 import { useIdentity } from '@/hooks/useIdentity';
 import { clientAllowsLocalAgentControls } from '@/lib/client-policy';
 import {
+  ChevronLeft,
+  ChevronRight,
   Archive,
   CheckCircle2,
   ClipboardList,
@@ -60,6 +62,8 @@ interface TaskDetailPanelProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   readOnly?: boolean;
+  onPrevious?: () => void;
+  onNext?: () => void;
   onRestore?: (taskId: string) => void;
   navigationTarget?: TaskDetailNavigationTarget | null;
 }
@@ -83,6 +87,8 @@ export function TaskDetailPanel({
   open,
   onOpenChange,
   readOnly = false,
+  onPrevious,
+  onNext,
   onRestore,
   navigationTarget,
 }: TaskDetailPanelProps) {
@@ -295,6 +301,26 @@ export function TaskDetailPanel({
         <header className="vk-task-workspace-header flex-shrink-0 border-b">
           <Group gap="xs" justify="space-between" wrap="wrap" className="text-muted-foreground">
             <Group gap="xs" wrap="nowrap">
+              {(onPrevious || onNext) && (
+                <>
+                  <UiIconAction
+                    variant="quiet"
+                    aria-label="Previous task"
+                    disabled={!onPrevious || isDirty || isSaving}
+                    onClick={onPrevious}
+                  >
+                    <ChevronLeft className="size-4" />
+                  </UiIconAction>
+                  <UiIconAction
+                    variant="quiet"
+                    aria-label="Next task"
+                    disabled={!onNext || isDirty || isSaving}
+                    onClick={onNext}
+                  >
+                    <ChevronRight className="size-4" />
+                  </UiIconAction>
+                </>
+              )}
               {TypeIconComponent && <TypeIconComponent className="h-4 w-4" />}
               <Text size="sm">{typeLabel} Task</Text>
             </Group>

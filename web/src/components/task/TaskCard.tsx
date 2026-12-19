@@ -62,6 +62,7 @@ const blockedCategoryInfo: Record<
 };
 
 interface TaskCardProps {
+  compact?: boolean;
   task: Task & { boardSummary?: BoardTask['boardSummary'] };
   dragEnabled?: boolean;
   isDragging?: boolean;
@@ -88,6 +89,7 @@ function areTaskCardPropsEqual(prev: TaskCardProps, next: TaskCardProps): boolea
   if (prev.dragEnabled !== next.dragEnabled) return false;
   if (prev.isDragging !== next.isDragging) return false;
   if (prev.isDragActive !== next.isDragActive) return false;
+  if (prev.compact !== next.compact) return false;
   if (prev.isSelected !== next.isSelected) return false;
   if (prev.isBlocked !== next.isBlocked) return false;
   if (prev.canChangeStatus !== next.canChangeStatus) return false;
@@ -201,6 +203,7 @@ const priorityColors: Record<TaskPriority, string> = {
 };
 
 export const TaskCard = memo(function TaskCard({
+  compact,
   task,
   dragEnabled = true,
   isDragging,
@@ -253,7 +256,7 @@ export const TaskCard = memo(function TaskCard({
   const isChecked = isBulkSelected(task.id);
   const { settings: featureSettings } = useFeatureSettings();
   const boardSettings = featureSettings.board;
-  const isCompact = boardSettings.cardDensity === 'compact';
+  const isCompact = compact ?? boardSettings.cardDensity === 'compact';
 
   const descriptionPreview = useMemo(() => {
     if (!task.description) return '';
@@ -484,6 +487,12 @@ export const TaskCard = memo(function TaskCard({
         </div>
 
         <div className="flex items-center gap-2 mt-2 flex-wrap">
+          {summary?.assigneeName && (
+            <span className="truncate text-xs">
+              <span className="sr-only">Owner </span>
+              {summary.assigneeName}
+            </span>
+          )}
           {task.dueDate && <TaskDueDate date={task.dueDate} status={task.status} />}
           {/* Agent running indicator */}
           {isAgentRunning && (

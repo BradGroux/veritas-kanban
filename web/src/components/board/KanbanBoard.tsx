@@ -1,3 +1,5 @@
+import { BoardList } from './BoardList';
+import { sortBoardList, type ListSort } from '@/lib/board-list';
 import {
   useMoveTask,
   useBoardSessionTasks,
@@ -280,6 +282,16 @@ function InteractiveBoard({ tasks, columns }: { tasks: Task[]; columns: BoardCol
   const { isDesktopClient, rightRailOpen } = useDesktopShell();
   const canWriteTasks = hasPermission('task:write');
   const isMobileLayout = useMediaQuery('(max-width: 767px)', false);
+  const [layoutOverride, setLayout] = useState<'cards' | 'compact' | 'list'>();
+  const layout = layoutOverride ?? (boardSettings.cardDensity === 'compact' ? 'compact' : 'cards');
+  const [sort, setSort] = useState<ListSort>({ field: 'id', descending: false });
+  const [stage, setStage] = useState<string | null>(null);
+  const activeStage =
+    isMobileLayout && columns.some((column) => column.id === stage) ? stage : null;
+  const visibleColumns = useMemo(
+    () => (activeStage ? columns.filter((column) => column.id === activeStage) : columns),
+    [activeStage, columns]
+  );
   const canDragTasks =
     boardSettings.enableDragAndDrop && canWriteTasks && isOnline && !isMobileLayout;
   const [selectedTask, setSelectedTask] = useState<Task | null>(null);
@@ -495,6 +507,26 @@ function InteractiveBoard({ tasks, columns }: { tasks: Task[]; columns: BoardCol
 
   // Group filtered tasks by status
   const tasksByStatus = useTasksByStatus(filteredTasks, columns);
+  const displayOrder = useMemo(() => {
+    const rows = visibleColumns.flatMap((column) => tasksByStatus[column.id] ?? []);
+    return layout === 'list'
+      ? sortBoardList(
+          rows,
+          sort,
+          columns.map((column) => column.id)
+        )
+      : rows;
+  }, [layout, sort, tasksByStatus, visibleColumns, columns]);
+  const detailIndex = selectedTask
+    ? displayOrder.findIndex((item) => item.id === selectedTask.id)
+    : -1;
+  const visitAdjacent = (offset: number) => {
+    const target = displayOrder[detailIndex + offset];
+    if (detailIndex < 0 || !target) return;
+    markTaskInHistory(target.id, true);
+    setDetailNavigationTarget(null);
+    setSelectedTask(target);
+  };
   const allTasksByStatus = useTasksByStatus(tasks ?? [], columns);
   const boardColumnGridStyle = isMobileLayout
     ? undefined
@@ -510,8 +542,8 @@ function InteractiveBoard({ tasks, columns }: { tasks: Task[]; columns: BoardCol
 
   // Register filtered tasks with keyboard context
   useEffect(() => {
-    setTasks(filteredTasks);
-  }, [filteredTasks, setTasks]);
+    setTasks(displayOrder, true);
+  }, [displayOrder, setTasks]);
 
   // Handler for opening a task
   const handleTaskClick = useCallback((task: Task, target?: TaskDetailNavigationTarget) => {
@@ -725,6 +757,33 @@ function InteractiveBoard({ tasks, columns }: { tasks: Task[]; columns: BoardCol
 
   return (
     <>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <div
+          role="group"
+          aria-label="Board layout"
+          className="inline-flex gap-1 rounded-lg border border-border bg-muted/50 p-1"
+        >
+          {(['cards', 'compact', 'list'] as const).map((mode) => (
+            <button
+              type="button"
+              key={mode}
+              aria-pressed={layout === mode}
+              onClick={() => setLayout(mode)}
+              className={cn(
+                'min-h-9 rounded-md px-3 text-sm font-medium',
+                layout === mode
+                  ? 'bg-primary-action text-white shadow-sm'
+                  : 'text-muted-foreground hover:text-foreground'
+              )}
+            >
+              {mode === 'cards' ? 'Cards' : mode === 'list' ? 'List' : 'Compact'}
+            </button>
+          ))}
+        </div>
+        <span className="text-xs tabular-nums text-muted-foreground">
+          {filteredTasks.length} {filteredTasks.length === 1 ? 'task' : 'tasks'}
+        </span>
+      </div>
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center">
         <FilterBar
           tasks={tasks || []}
@@ -772,6 +831,38 @@ function InteractiveBoard({ tasks, columns }: { tasks: Task[]; columns: BoardCol
         </div>
       )}
       <BulkActionsBar tasks={filteredTasks} />
+      {isMobileLayout && (
+        <div className="mb-3 flex gap-1 overflow-x-auto py-1" role="group" aria-label="Board stage">
+          {[{ id: null, title: 'All' }, ...columns].map((column) => (
+            <button
+              type="button"
+              key={column.id ?? 'all-stages'}
+              aria-pressed={activeStage === column.id}
+              className={cn(
+                'min-h-10 shrink-0 rounded-md px-3 text-sm',
+                activeStage === column.id
+                  ? 'bg-primary-action text-white'
+                  : 'bg-muted text-foreground'
+              )}
+              onClick={() => setStage(column.id)}
+            >
+              {column.title}{' '}
+              <span className="tabular-nums">
+                {column.id ? (tasksByStatus[column.id]?.length ?? 0) : filteredTasks.length}
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
+      {layout !== 'list' &&
+        !filteredTasks.length &&
+        tasks.length > 0 &&
+        !searchMatches.isFetching &&
+        !searchMatches.error && (
+          <p role="status" className="mb-4 text-sm text-muted-foreground">
+            No tasks match these filters.
+          </p>
+        )}
 
       {boardSettings.showArchiveSuggestions && <ArchiveSuggestionBanner />}
 
@@ -788,7 +879,19 @@ function InteractiveBoard({ tasks, columns }: { tasks: Task[]; columns: BoardCol
             className={cn('min-w-0', !isDesktopClient && 'xl:col-span-4')}
             aria-label={`Kanban board, ${filteredTasks.length} tasks`}
           >
-            {canDragTasks ? (
+            {layout === 'list' ? (
+              <BoardList
+                tasks={displayOrder}
+                stages={statusOptions}
+                index={taskIndex}
+                selected={selectedTaskId}
+                sort={sort}
+                onSort={setSort}
+                onOpen={handleTaskClick}
+                onMove={handleMoveTask}
+                canMove={canWriteTasks && isOnline && !isMovePending}
+              />
+            ) : canDragTasks ? (
               <DndContext
                 sensors={sensors}
                 collisionDetection={collisionDetection}
@@ -804,8 +907,9 @@ function InteractiveBoard({ tasks, columns }: { tasks: Task[]; columns: BoardCol
                   role="group"
                   aria-label="Kanban columns"
                 >
-                  {columns.map((column) => (
+                  {visibleColumns.map((column) => (
                     <KanbanColumn
+                      compact={layout === 'compact'}
                       key={column.id}
                       id={column.id}
                       title={column.title}
@@ -834,7 +938,12 @@ function InteractiveBoard({ tasks, columns }: { tasks: Task[]; columns: BoardCol
                       className="pointer-events-none h-full w-full rounded-md bg-card text-card-foreground shadow-2xl ring-1 ring-border"
                       style={{ contain: 'layout paint' }}
                     >
-                      <TaskCard task={activeTask} dragEnabled={false} isDragActive />
+                      <TaskCard
+                        compact={layout === 'compact'}
+                        task={activeTask}
+                        dragEnabled={false}
+                        isDragActive
+                      />
                     </div>
                   ) : null}
                 </DragOverlay>
@@ -846,8 +955,9 @@ function InteractiveBoard({ tasks, columns }: { tasks: Task[]; columns: BoardCol
                 role="group"
                 aria-label="Kanban columns"
               >
-                {columns.map((column) => (
+                {visibleColumns.map((column) => (
                   <KanbanColumn
+                    compact={layout === 'compact'}
                     key={column.id}
                     id={column.id}
                     title={column.title}
@@ -931,6 +1041,12 @@ function InteractiveBoard({ tasks, columns }: { tasks: Task[]; columns: BoardCol
             onOpenChange={handleDetailClose}
             readOnly={!canWriteTasks}
             navigationTarget={detailNavigationTarget}
+            onPrevious={detailIndex > 0 ? () => visitAdjacent(-1) : undefined}
+            onNext={
+              detailIndex >= 0 && detailIndex < displayOrder.length - 1
+                ? () => visitAdjacent(1)
+                : undefined
+            }
           />
         </Suspense>
       )}

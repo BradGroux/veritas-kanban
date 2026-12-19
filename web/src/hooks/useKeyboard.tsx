@@ -38,7 +38,7 @@ interface KeyboardContextValue {
 
   // Task list for navigation
   tasks: Task[];
-  setTasks: (tasks: Task[]) => void;
+  setTasks: (tasks: Task[], ordered?: boolean) => void;
 
   // Callbacks (using refs to avoid re-render loops)
   setOnOpenTask: (fn: ((task: Task) => void) | null) => void;
@@ -56,7 +56,9 @@ export function KeyboardProvider({ children }: { children: ReactNode }) {
   const [isHelpOpen, setIsHelpOpen] = useState(false);
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
   const [tasks, updateTasks] = useState<Task[]>([]);
-  const setTasks = useCallback((next: Task[]) => {
+  const [ordered, setOrdered] = useState(false);
+  const setTasks = useCallback((next: Task[], asDisplayed = false) => {
+    setOrdered(asDisplayed);
     updateTasks(next);
     setSelectedTaskId((id) => (id && next.some((task) => task.id === id) ? id : null));
   }, []);
@@ -108,10 +110,12 @@ export function KeyboardProvider({ children }: { children: ReactNode }) {
   // Compute once per snapshot, rather than sorting during each keystroke.
   const taskList = useMemo(
     () =>
-      columns.flatMap((column) =>
-        sortTasksByBoardPosition(tasks.filter((task) => task.status === column.id))
-      ),
-    [columns, tasks]
+      ordered
+        ? tasks
+        : columns.flatMap((column) =>
+            sortTasksByBoardPosition(tasks.filter((task) => task.status === column.id))
+          ),
+    [columns, tasks, ordered]
   );
 
   // Keyboard event handler
