@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActionIcon, Badge, Drawer, Group, Stack } from '@mantine/core';
+import { Badge } from '@mantine/core';
 import { Bell, Columns3, Files, Home, Settings, Workflow } from 'lucide-react';
-import { NeedsAttentionQueue } from '@/components/dashboard/NeedsAttentionQueue';
+import InboxDrawer from './InboxDrawer';
 import { FloatingChat } from '@/components/chat/FloatingChat';
 import { useIdentity } from '@/hooks/useIdentity';
 import { useView } from '@/contexts/ViewContext';
@@ -30,7 +30,7 @@ export function MobileShell({ showChat = true }: { showChat?: boolean }) {
   const navigationRef = useRef<HTMLDivElement>(null);
   const [boardJumpRequested, setBoardJumpRequested] = useState(false);
   const { authContext, hasPermission } = useIdentity();
-  const { navigateToTask, setView, view } = useView();
+  const { setView, view } = useView();
   const clientMode = authContext?.clientMode;
 
   // Content, chat, and toasts must clear both navigation rows and the device safe area.
@@ -194,44 +194,7 @@ export function MobileShell({ showChat = true }: { showChat?: boolean }) {
         {showChat && <FloatingChat />}
       </div>
 
-      <Drawer
-        opened={inboxOpen}
-        onClose={() => setInboxOpen(false)}
-        position="bottom"
-        size="92%"
-        title="Notifications"
-        classNames={{
-          body: 'px-3 pb-4',
-          content: 'rounded-t-xl',
-          header: 'border-b',
-        }}
-      >
-        <Stack gap="sm">
-          <Group justify="space-between" wrap="nowrap">
-            <ActionIcon
-              variant="subtle"
-              aria-label="Open workflows"
-              onClick={() => {
-                setInboxOpen(false);
-                setView('workflows');
-              }}
-            >
-              <Workflow className="h-4 w-4" />
-            </ActionIcon>
-          </Group>
-          <NeedsAttentionQueue
-            period="7d"
-            onOpenTask={(taskId, target) => {
-              setInboxOpen(false);
-              navigateToTask(taskId, target);
-            }}
-            onOpenWorkflows={() => {
-              setInboxOpen(false);
-              setView('workflows');
-            }}
-          />
-        </Stack>
-      </Drawer>
+      {inboxOpen && <InboxDrawer mobile close={() => setInboxOpen(false)} />}
     </>
   );
 }

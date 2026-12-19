@@ -15,7 +15,9 @@ const mocks = vi.hoisted(() => ({
       permissions: ['workspace:read', 'task:read', 'comment:write'],
       role: 'read-only',
     },
-    hasPermission: vi.fn((permission: string) => permission === 'settings:read'),
+    hasPermission: vi.fn((permission: string) =>
+      ['task:read', 'agent:read', 'settings:read'].includes(permission)
+    ),
   },
 }));
 

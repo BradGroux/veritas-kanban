@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Button, Group, Text, Checkbox } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
 import { z } from 'zod';
@@ -30,14 +30,30 @@ export function PersonalInbox({
   scope,
   tasks,
   open,
+  expanded = false,
 }: {
+  expanded?: boolean;
   scope: string;
   tasks: BoardTask[];
   open: (id: string) => void;
 }) {
   const { isConnected } = useWebSocketStatus();
   const [options, setOptions] = useState(() => read(scope));
-  const [temporary, setTemporary] = useState(false);
+  const [pending, retry] = useState<Partial<Preferences> | null>(null);
+  const live = useRef(false);
+  useEffect(() => {
+    live.current = true;
+    function sync() {
+      setOptions(read(scope));
+    }
+    window.addEventListener('storage', sync);
+    window.addEventListener('veritas:inbox', sync);
+    return () => {
+      live.current = false;
+      window.removeEventListener('storage', sync);
+      window.removeEventListener('veritas:inbox', sync);
+    };
+  }, [scope]);
   const [missing, setMissing] = useState(false);
   const query = useQuery({
     queryKey: ['tasks', 'personal-inbox', scope],
@@ -52,12 +68,16 @@ export function PersonalInbox({
   });
   function save(patch: Partial<Preferences>) {
     const next = { ...options, ...patch };
-    setOptions(next);
+
     try {
       localStorage.setItem(scope, JSON.stringify(next));
-      setTemporary(false);
+      setOptions(next);
+      retry(null);
+      window.dispatchEvent(new Event('veritas:inbox'));
+      return true;
     } catch {
-      setTemporary(true);
+      retry(patch);
+      return false;
     }
   }
   if (query.isError || query.isPaused)
@@ -69,7 +89,8 @@ export function PersonalInbox({
         </button>
       </Text>
     );
-  if (!query.data?.items) return null;
+  if (!query.data) return expanded ? <Text role="status">Checking notifications…</Text> : null;
+  if (!query.data.items) return expanded ? <Text>No team inbox in file storage.</Text> : null;
   const available = new Map(tasks.map((task) => [task.id, task.title]));
   const rows = query.data.items.filter(
     (item) =>
@@ -79,7 +100,7 @@ export function PersonalInbox({
   );
   const unread = rows.filter((item) => !options.read.includes(item.sequence));
   function mark(item: Item) {
-    save({
+    return save({
       read: options.read.includes(item.sequence)
         ? options.read.filter((n) => n !== item.sequence)
         : [...options.read, item.sequence].slice(-500),
@@ -87,6 +108,7 @@ export function PersonalInbox({
   }
   async function visit(item: Item) {
     const check = await query.refetch();
+    if (!live.current) return;
     if (
       check.isError ||
       !check.data?.items?.some(
@@ -96,12 +118,16 @@ export function PersonalInbox({
       setMissing(true);
       return;
     }
-    if (!options.read.includes(item.sequence)) mark(item);
+    if (!options.read.includes(item.sequence) && !mark(item)) return;
     open(item.taskId);
   }
-  if (!rows.length && !options.muted.length && options.comments) return null;
+  if (!rows.length && !options.muted.length && options.comments && !missing && !expanded)
+    return null;
   return (
-    <details className="mb-4 rounded-lg border border-border bg-card p-3">
+    <details
+      open={expanded || undefined}
+      className="mb-4 rounded-lg border border-border bg-card p-3"
+    >
       <summary className="cursor-pointer text-sm font-semibold">
         Personal inbox · {unread.length} unread
       </summary>
@@ -109,7 +135,15 @@ export function PersonalInbox({
         Read status and mutes apply on this device. Muting hides the entire conversation, including
         mentions.
       </Text>
-      {temporary && <Text role="alert">Changes will last until you leave Home.</Text>}
+      {pending && (
+        <Text role="alert">
+          Could not save on this device.{' '}
+          <button className="underline" onClick={() => save(pending)}>
+            Retry save
+          </button>
+        </Text>
+      )}
+      {!rows.length && !missing && <Text size="sm">No new notifications.</Text>}
       {missing && <Text role="status">This item is no longer available.</Text>}
       <Checkbox
         label="Include comments on tasks I follow"
