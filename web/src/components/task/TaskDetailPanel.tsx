@@ -154,9 +154,13 @@ export function TaskDetailPanel({
     }),
     [hasWorktree, isCodeTask, taskSettings.enableAttachments, taskSettings.enableDependencies]
   );
+  const canReadTelemetry = hasPermission('telemetry:read');
   const visibleTabs = useMemo(
-    () => getAvailableTaskDetailTabs(tabAvailabilityContext),
-    [tabAvailabilityContext]
+    () =>
+      getAvailableTaskDetailTabs(tabAvailabilityContext).filter(
+        (tab) => canReadTelemetry || (tab.id !== 'timeline' && tab.id !== 'metrics')
+      ),
+    [tabAvailabilityContext, canReadTelemetry]
   );
   const fallbackTab = getFallbackTaskDetailTabId(visibleTabs, defaultTab);
   const workspaceModes = useMemo(
@@ -235,7 +239,12 @@ export function TaskDetailPanel({
     }
     const targetTab = resolveTaskDetailNavigationTab(navigationTarget, visibleTabs);
     if (targetTab) setActiveTab(targetTab);
-  }, [activeTaskId, navigationTarget, visibleTabs]);
+    else if (
+      !canReadTelemetry &&
+      (navigationTarget.tab === 'timeline' || navigationTarget.tab === 'metrics')
+    )
+      setActiveTab('edits');
+  }, [activeTaskId, navigationTarget, visibleTabs, canReadTelemetry]);
 
   if (!localTask) return null;
 
@@ -291,7 +300,8 @@ export function TaskDetailPanel({
     updateField,
     onClose: () => onOpenChange(false),
     onRestore,
-    setActiveTab,
+    setActiveTab: (tab) =>
+      setActiveTab(!canReadTelemetry && (tab === 'timeline' || tab === 'metrics') ? 'edits' : tab),
     openTaskChat,
     openWorkflow: () => setWorkflowOpen(true),
     setTimelineAttemptId: setTimelineAttemptTarget,
@@ -626,6 +636,11 @@ export function TaskDetailPanel({
                 <Text id="task-workspace-section-heading" component="h3" className="sr-only">
                   {activeTabMetadata?.label ?? 'Task details'}
                 </Text>
+                {activeTab === 'edits' && !canReadTelemetry && (
+                  <Text size="sm" c="dimmed">
+                    Run timeline and metrics are unavailable with your current access.
+                  </Text>
+                )}
                 {visibleTabs.map((tab) => {
                   const tabContent = (
                     <Suspense

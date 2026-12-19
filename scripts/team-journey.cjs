@@ -99,6 +99,50 @@ async function moveTask(client, task, status) {
   await verify(stage).toHaveValue(status);
 }
 
+async function restoreTitle(owner, member, task) {
+  const page = owner.page;
+  const path = '/api/tasks/' + task.id;
+  const current = task.title + ' revised';
+  const change = await browserApi(member, path, {
+    method: 'PATCH',
+    data: { title: current, description: 'Keep the new description' },
+  });
+  assert.equal(change.status, 200);
+  const dialog = page.getByTestId('task-detail-panel');
+  async function openEdits(title) {
+    await rowTitle(page, title).click();
+    await dialog.getByRole('button', { name: 'History', exact: true }).click();
+    await verify(dialog.getByRole('tab', { name: /^(Timeline|Metrics)$/ })).toHaveCount(0);
+    await verify(dialog.getByRole('heading', { name: 'Edits', exact: true })).toBeVisible();
+    await verify(
+      dialog.getByText('Run timeline and metrics are unavailable with your current access.')
+    ).toBeVisible();
+  }
+  await openEdits(current);
+  await dialog.getByRole('button', { name: 'Review title' }).click();
+  const review = dialog.getByRole('region', { name: 'Review restoration' });
+  await verify(review).toBeFocused();
+  await verify(review.getByText(current, { exact: true })).toBeVisible();
+  await verify(review.getByText(task.title, { exact: true })).toBeVisible();
+  assert.equal((await browserApi(member, path)).body.title, current);
+  const restored = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'PATCH' && new URL(response.url()).pathname === path
+  );
+  await review.getByRole('button', { name: 'Confirm restore' }).click();
+  assert.equal((await restored).status(), 200);
+  await verify(review).toBeHidden();
+  const result = (await browserApi(member, path)).body;
+  assert.equal(result.title, task.title);
+  assert.equal(result.description, 'Keep the new description');
+  assert.equal(result.revision, change.body.revision + 1);
+  await page.reload();
+  await openEdits(task.title);
+  await verify(
+    dialog.getByText('Edited · Revision ' + result.revision, { exact: true })
+  ).toBeVisible();
+}
+
 async function runJourney(fixture) {
   const [owner, member] = await createCapacityClients(fixture, { count: 2, reviewers: 0 });
   assert.notEqual(owner.id, member.id);
@@ -194,6 +238,10 @@ async function runJourney(fixture) {
   await verify(view).toHaveValue(VIEW);
   await verify(search).toHaveValue(SEARCH);
   await verify(layout(observer, 'List')).toHaveAttribute('aria-pressed', 'true');
+  console.log('Checking single-field recovery across users and reload');
+  await restoreTitle(owner, member, dependent);
+  for (const client of clients)
+    assert.deepEqual(client.failures, [], 'Recovery API errors for ' + client.role);
   console.log(
     'Authenticated layout, filter, focus and realtime checks passed on Chromium ' +
       fixture.browser.version()
