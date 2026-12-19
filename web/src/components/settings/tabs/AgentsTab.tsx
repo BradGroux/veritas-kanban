@@ -118,6 +118,22 @@ const SANDBOX_PROVIDER_OPTIONS = AGENT_PROVIDER_OPTIONS.filter(
   (option): option is { value: AgentProvider; label: string } => option.value !== '__none__'
 );
 
+function piGuidance(r: Record<string, string>) {
+  if (r.executable === 'missing')
+    return 'Pi was not found. Install Pi 1.10.0 on the computer running VERITAS, then check again. Your default agent is unchanged.';
+  if (r.executable !== 'found')
+    return 'VERITAS could not start Pi. Check that the server account can run pi --version.';
+  if (r.version === 'unsupported' || r.version === '1.8.0')
+    return 'For task support, install Pi 1.10.0. Other versions can have different completion behavior.';
+  if (r.protocol === 'timeout')
+    return 'Pi took too long to respond. Check that pi --version finishes promptly, then try again.';
+  if (r.protocol !== 'compatible' || r.version !== '1.10.0')
+    return 'Pi did not return the expected replies. Check the installation of Pi 1.10.0 and retry.';
+  if (r.model === 'setup required')
+    return 'Pi 1.10.0 responded. This offline check cannot see your account. To set up ChatGPT on this computer, run pi auth login openai-codex in Terminal. Check the login with pi auth check --provider openai-codex.';
+  return 'Pi 1.10.0 responded. This check does not enable task execution or change your default agent.';
+}
+
 function PiReadinessCard() {
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState(
@@ -129,15 +145,7 @@ function PiReadinessCard() {
       const r = await apiFetch<Record<string, string>>(API_BASE + '/config/pi/readiness', {
         method: 'POST',
       });
-      setMessage(
-        [
-          'Executable ' + r.executable,
-          'Version ' + r.version,
-          'RPC ' + r.protocol,
-          'Isolated model ' + r.model,
-          'Policy ' + r.policy,
-        ].join(' · ')
-      );
+      setMessage(piGuidance(r));
     } catch {
       setMessage('Check Pi from the local installation with permission to manage agents.');
     } finally {
@@ -268,6 +276,7 @@ export function AgentsTab() {
             />
           )}
 
+          <PiReadinessCard />
           {isLoading ? (
             <div className="text-sm text-muted-foreground">Loading...</div>
           ) : config?.agents.length === 0 ? (
@@ -276,7 +285,6 @@ export function AgentsTab() {
             </SettingsGroup>
           ) : (
             <div className="space-y-2">
-              <PiReadinessCard />
               {config?.agents
                 .filter((agent) => agent.supportProfile?.id !== 'pi-rpc')
                 .map((agent) =>

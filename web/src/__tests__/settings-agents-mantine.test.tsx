@@ -46,6 +46,7 @@ const routingConfig: AgentRoutingConfig = {
 };
 
 const mocks = vi.hoisted(() => ({
+  piProbe: vi.fn(),
   debouncedUpdate: vi.fn(),
   refetchCodexHealth: vi.fn(),
   refetchProviderHealth: vi.fn(),
@@ -514,6 +515,11 @@ vi.mock('@/hooks/useSandboxPolicies', () => ({
   }),
 }));
 
+vi.mock('@/lib/api/helpers', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/api/helpers')>()),
+  apiFetch: mocks.piProbe,
+}));
+
 describe('Agents settings Mantine migration', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -602,6 +608,22 @@ describe('Agents settings Mantine migration', () => {
 
   afterEach(() => {
     cleanup();
+  });
+
+  it('explains missing Pi and isolated model setup without rerouting the agent', async () => {
+    mocks.piProbe.mockResolvedValueOnce({ executable: 'missing' }).mockResolvedValueOnce({
+      executable: 'found',
+      version: '1.10.0',
+      protocol: 'compatible',
+      model: 'setup required',
+    });
+    renderWithProviders(<AgentsTab />);
+    fireEvent.click(screen.getByRole('button', { name: 'Check Pi' }));
+    expect(await screen.findByText(/Pi was not found/)).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: 'Check Pi' }));
+    expect(await screen.findByText(/pi auth login openai-codex/)).toBeDefined();
+    expect(mocks.updateAgents).not.toHaveBeenCalled();
+    expect(mocks.updateRouting).not.toHaveBeenCalled();
   });
 
   it('renders installed agents, health, and routing controls through direct Mantine primitives', () => {
