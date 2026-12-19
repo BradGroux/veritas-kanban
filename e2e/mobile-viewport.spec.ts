@@ -75,7 +75,7 @@ for (const width of [320, 390, 430]) {
         await startViewportProbe(page);
         const header = page.locator('.desktop-app-header');
         for (const name of [
-          'Refresh page',
+          'VERITAS from Digital Meld, refresh page',
           'WebSocket connected',
           'New Task',
           'More views',
@@ -108,7 +108,10 @@ for (const width of [320, 390, 430]) {
           contentType: 'image/png',
         });
         await header.getByRole('button', { name: 'More views', exact: true }).click();
-        await page.getByRole('menuitem', { name: 'Activity', exact: true }).click();
+        await page
+          .getByRole('navigation', { name: 'Workspace navigation' })
+          .getByRole('button', { name: 'Activity', exact: true })
+          .click();
         await expect(page.getByRole('heading', { name: 'Activity', exact: true })).toBeVisible();
         await page.getByRole('button', { name: 'Mobile board', exact: true }).click();
         await expect(page.locator('#mobile-board-columns')).toBeVisible();
