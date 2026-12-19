@@ -76,7 +76,7 @@ interface SearchPreset {
   collections?: SearchCollection[];
 }
 
-const PRIMARY_NAVIGATION_VIEW_IDS = new Set<string>(['activity', 'playbooks']);
+const PRIMARY_NAVIGATION_VIEW_IDS = new Set<string>(['home', 'activity', 'playbooks']);
 
 const PRIMARY_NAVIGATION_VIEWS = NAVIGATION_VIEWS.filter((item) =>
   PRIMARY_NAVIGATION_VIEW_IDS.has(item.view)
