@@ -169,9 +169,9 @@ test.describe('Task Detail Panel', () => {
       await page.getByRole('article', { name: `Task: ${title}` }).click();
       const detail = page.getByTestId('task-detail-panel');
       const rail = detail.getByRole('navigation', { name: 'Task workspace modes' });
-      const modeSelector = detail.getByRole('combobox', { name: 'Task workspace mode' });
+      const more = rail.getByRole('button', { name: 'More', exact: true });
       await expect(rail).toBeVisible();
-      await expect(modeSelector).toBeHidden();
+      await expect(more).toBeVisible();
       await detail.getByRole('button', { name: 'Results', exact: true }).click();
       await detail.getByRole('tab', { name: 'Evidence', exact: true }).click();
 
@@ -183,18 +183,20 @@ test.describe('Task Detail Panel', () => {
         await page.evaluate((size) => {
           document.documentElement.style.fontSize = size;
         }, geometry.fontSize);
-        await expect(rail).toBeHidden();
-        await expect(modeSelector).toBeVisible();
-        await expect(modeSelector).toHaveValue('Results');
+        await expect(rail).toBeVisible();
+        await expect(rail.getByRole('button', { name: 'Results' })).toHaveAttribute(
+          'aria-current',
+          'page'
+        );
         await detail.getByRole('textbox', { name: 'Task title', exact: true }).focus();
         await page.keyboard.press('Tab');
-        await expect(modeSelector).toBeFocused();
+        await expect(rail.getByRole('button', { name: 'Plan' })).toBeFocused();
         const sectionSelector = detail.getByRole('combobox', { name: 'Results section' });
         await expect(sectionSelector).toHaveValue('Evidence');
-        await modeSelector.click();
-        await expect(page.getByRole('listbox')).toBeVisible();
-        await modeSelector.press('Escape');
-        await expect(page.getByRole('listbox')).toBeHidden();
+        await more.press('Enter');
+        await expect(detail.getByRole('menuitem', { name: 'Overview' })).toBeVisible();
+        await page.keyboard.press('Escape');
+        await expect(more).toBeFocused();
         await expect(detail).toBeVisible();
         await sectionSelector.click();
         await page.getByRole('option', { name: 'Review', exact: true }).click();

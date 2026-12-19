@@ -131,18 +131,19 @@ for (const width of [320, 390, 430]) {
         await page.getByRole('heading', { name: taskTitle, exact: true }).click();
         const detail = page.getByTestId('task-detail-panel');
         await expect(detail).toBeVisible();
-        const mode = detail.getByRole('combobox', { name: 'Task workspace mode', exact: true });
+        const mode = detail.getByRole('button', { name: 'More', exact: true });
         await mode.click();
-        await assertReachable(page.getByRole('option', { name: 'Plan', exact: true }));
+        await assertReachable(page.getByRole('menuitem', { name: 'Overview', exact: true }));
         await testInfo.attach('mobile-menu', {
           body: await page.screenshot(),
           contentType: 'image/png',
         });
-        await page.getByRole('option', { name: 'Plan', exact: true }).click();
+        await page.keyboard.press('Escape');
+        await detail.getByRole('button', { name: 'Plan', exact: true }).click();
         await detail.getByRole('combobox', { name: 'Plan section', exact: true }).click();
         await page.getByRole('option', { name: 'Details', exact: true }).click();
         await mode.click();
-        await page.getByRole('option', { name: 'Overview', exact: true }).click();
+        await page.getByRole('menuitem', { name: 'Overview', exact: true }).click();
         await assertReachable(detail.getByRole('button', { name: 'Close task workspace' }));
         await testInfo.attach('mobile-workspace', {
           body: await page.screenshot(),

@@ -246,9 +246,9 @@ describe('task detail Mantine migration', () => {
     expect((screen.getByLabelText('Task title') as HTMLInputElement).value).toBe(
       'Ship Mantine task detail'
     );
-    expect(screen.getByRole('button', { name: 'Overview' })).toBeDefined();
+    expect(screen.getByRole('button', { name: 'More' })).toBeDefined();
     expect(screen.getByRole('button', { name: 'Plan' }).getAttribute('aria-current')).toBe('page');
-    expect(screen.getByRole('button', { name: 'Run' }).hasAttribute('disabled')).toBe(true);
+    expect(screen.queryByRole('button', { name: 'Run' })).toBeNull();
     expect(screen.getByRole('tab', { name: 'Details' })).toBeDefined();
     expect(screen.queryByRole('tab', { name: 'Git' })).toBeNull();
     expect(screen.queryByRole('tab', { name: 'Timeline' })).toBeNull();
@@ -262,7 +262,7 @@ describe('task detail Mantine migration', () => {
     expect(screen.getByTestId('task-workspace-mode-navigation').className).toContain(
       'vk-task-workspace-navigation'
     );
-    expect(screen.getByRole('combobox', { name: 'Task workspace mode' })).toBeDefined();
+    expect(screen.getByRole('button', { name: 'History' })).toBeDefined();
     const scrollRegion = screen.getByTestId('task-detail-scroll-region');
     expect(scrollRegion.className).toContain('min-h-0');
     expect(scrollRegion.className).toContain('overflow-y-scroll');
@@ -388,6 +388,32 @@ describe('task detail Mantine migration', () => {
     expect(within(activePanel).getByText('Deliverables section')).toBeDefined();
   });
 
+  it('keeps source files separate from acceptance and retains the blocker through handoff', async () => {
+    const user = userEvent.setup();
+    const task = createMockTask({
+      status: 'blocked',
+      blockedReason: { category: 'other', note: 'Waiting for approval' },
+      verificationSteps: [{ id: 'a', description: 'Confirm launch', checked: false }],
+      deliverables: [
+        {
+          id: 'a',
+          type: 'document',
+          title: 'Release notes',
+          status: 'pending',
+          created: '2026-01-01',
+        },
+      ],
+    });
+    renderWithProviders(<TaskDetailPanel task={task} open onOpenChange={mocks.onOpenChange} />);
+    await user.click(screen.getByRole('button', { name: 'More' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Handoff' }));
+    expect(await screen.findByText('0 of 1 deliverables accepted')).toBeDefined();
+    expect(screen.getByText('Blocked · Waiting for approval')).toBeDefined();
+    expect(screen.queryByText('Confirm launch')).toBeNull();
+    await user.click(screen.getByRole('button', { name: /Source files/ }));
+    expect(await screen.findByText('Attachments section')).toBeDefined();
+  });
+
   it('remembers the selected local section when moving between modes', async () => {
     const user = userEvent.setup();
     renderTaskDetail();
@@ -456,7 +482,8 @@ describe('task detail Mantine migration', () => {
     });
     renderWithProviders(<TaskDetailPanel task={task} open onOpenChange={mocks.onOpenChange} />);
 
-    await user.click(screen.getByRole('button', { name: 'Run' }));
+    await user.click(screen.getByRole('button', { name: 'More' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Run' }));
     await user.click(screen.getByRole('tab', { name: 'Workflow' }));
     await user.click(screen.getByRole('button', { name: 'Choose workflow' }));
     expect(screen.getByRole('dialog', { name: 'Run Workflow' })).toBeDefined();
@@ -483,7 +510,8 @@ describe('task detail Mantine migration', () => {
     });
     renderWithProviders(<TaskDetailPanel task={task} open onOpenChange={mocks.onOpenChange} />);
 
-    await user.click(screen.getByRole('button', { name: 'Run' }));
+    await user.click(screen.getByRole('button', { name: 'More' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Run' }));
 
     const runSections = screen.getByRole('tablist', { name: 'Run sections' });
     expect(
@@ -567,9 +595,7 @@ describe('task detail Mantine migration', () => {
 
     renderWithProviders(<TaskDetailPanel task={task} open onOpenChange={mocks.onOpenChange} />);
 
-    expect(screen.getByRole('button', { name: 'Overview' }).getAttribute('aria-current')).toBe(
-      'page'
-    );
+    expect(screen.getByRole('button', { name: 'More' }).getAttribute('aria-current')).toBe('page');
     expect(screen.getByRole('button', { name: 'History' })).toBeDefined();
     expect(screen.queryByRole('tab', { name: 'Timeline' })).toBeNull();
     expect(screen.getByTestId('task-overview-primary')).toBeDefined();

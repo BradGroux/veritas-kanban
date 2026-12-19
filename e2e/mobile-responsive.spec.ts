@@ -119,8 +119,7 @@ test.describe('mobile responsive flows', () => {
     const detailBox = await detail.boundingBox();
     expect(detailBox?.width ?? 0).toBeLessThanOrEqual(page.viewportSize()!.width);
 
-    await detail.getByRole('combobox', { name: 'Task workspace mode' }).click();
-    await page.getByRole('option', { name: 'Results' }).click();
+    await detail.getByRole('button', { name: 'Results', exact: true }).click();
     await detail.getByRole('combobox', { name: 'Results section' }).click();
     await page.getByRole('option', { name: 'Review' }).click();
     await detail.getByRole('button', { name: 'Request Changes' }).click();
@@ -130,8 +129,7 @@ test.describe('mobile responsive flows', () => {
       detail.locator('p:visible', { hasText: 'Mobile review works.' }).first()
     ).toBeVisible();
 
-    await detail.getByRole('combobox', { name: 'Task workspace mode' }).click();
-    await page.getByRole('option', { name: 'Plan' }).click();
+    await detail.getByRole('button', { name: 'Plan', exact: true }).click();
     await detail.getByRole('combobox', { name: 'Plan section' }).click();
     await page.getByRole('option', { name: 'Details' }).click();
     await detail.getByPlaceholder(/Add a comment/).fill('Mobile comment submitted.');

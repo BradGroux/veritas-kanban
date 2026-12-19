@@ -200,14 +200,11 @@ async function openTask() {
   await expect(panel()).toBeVisible();
 }
 async function workspaceMode(name) {
-  if (mobile) {
-    await page.getByRole('combobox', { name: 'Task workspace mode', exact: true }).click();
-    await page.getByRole('option', { name, exact: true }).click();
-  } else
-    await panel()
-      .getByRole('navigation', { name: 'Task workspace modes' })
-      .getByRole('button', { name, exact: true })
-      .click();
+  const navigation = panel().getByRole('navigation', { name: 'Task workspace modes' });
+  if (name === 'Run' || name === 'Overview') {
+    await navigation.getByRole('button', { name: 'More', exact: true }).click();
+    await navigation.getByRole('menuitem', { name, exact: true }).click();
+  } else await navigation.getByRole('button', { name, exact: true }).click();
   await expect(panel().locator('#task-workspace-mode-heading')).toHaveText(name);
 }
 async function interaction(name) {
@@ -392,7 +389,9 @@ try {
   const mobileSettings = page.getByRole('dialog', { name: /^Settings(?: Board Only)?$/ });
   await expect(mobileSettings).toBeVisible();
   await expect(mobileSettings.getByRole('heading', { name: 'General', exact: true })).toBeVisible();
-  await expect(mobileSettings.getByRole('combobox', { name: 'Appearance', exact: true })).toBeVisible();
+  await expect(
+    mobileSettings.getByRole('combobox', { name: 'Appearance', exact: true })
+  ).toBeVisible();
   await still('mobile-settings.png');
   page = boardPage;
   mobile = false;

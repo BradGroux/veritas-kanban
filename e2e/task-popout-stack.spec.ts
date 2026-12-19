@@ -82,7 +82,8 @@ for (const theme of ['light', 'dark']) {
       await page.goto('/');
       await page.getByRole('article', { name: `Task: ${title}` }).click();
       const workspace = page.getByTestId('task-detail-panel');
-      await workspace.getByRole('button', { name: 'Run', exact: true }).click();
+      await workspace.getByRole('button', { name: 'More', exact: true }).click();
+      await workspace.getByRole('menuitem', { name: 'Run', exact: true }).click();
       await workspace.getByRole('tab', { name: /Git/ }).click();
       const previewOpener = workspace.getByRole('button', { name: 'Preview', exact: true });
       await previewOpener.click();

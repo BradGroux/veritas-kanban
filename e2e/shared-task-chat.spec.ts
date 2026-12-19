@@ -112,8 +112,9 @@ for (const theme of ['light', 'dark']) {
         mode: 'ask',
       });
       await chat.getByRole('button', { name: 'Close Task Chat panel' }).click();
-      await expect(detail.getByRole('combobox', { name: 'Task workspace mode' })).toHaveValue(
-        'Results'
+      await expect(detail.getByRole('button', { name: 'Results', exact: true })).toHaveAttribute(
+        'aria-current',
+        'page'
       );
     } finally {
       await deleteTask(page, taskId);

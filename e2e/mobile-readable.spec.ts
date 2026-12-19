@@ -73,8 +73,8 @@ for (const width of [320, 390, 430]) {
           });
           await page.getByRole('heading', { name: 'Readable task summary', exact: true }).click();
           const detail = page.getByTestId('task-detail-panel');
-          await detail.getByRole('combobox', { name: 'Task workspace mode', exact: true }).click();
-          await page.getByRole('option', { name: 'Overview', exact: true }).click();
+          await detail.getByRole('button', { name: 'More', exact: true }).click();
+          await page.getByRole('menuitem', { name: 'Overview', exact: true }).click();
           const card = page.getByTestId('task-overview-primary');
           await expect(card).toBeVisible();
           const title = card.getByRole('heading', { name: 'Needs preparation' });
@@ -96,8 +96,9 @@ for (const width of [320, 390, 430]) {
             contentType: 'image/png',
           });
           await action.click();
-          await expect(detail.getByRole('combobox', { name: 'Task workspace mode' })).toHaveValue(
-            'Plan'
+          await expect(detail.getByRole('button', { name: 'Plan', exact: true })).toHaveAttribute(
+            'aria-current',
+            'page'
           );
           await detail.getByRole('button', { name: 'Close task workspace' }).click();
           await expect(detail).not.toBeVisible();
