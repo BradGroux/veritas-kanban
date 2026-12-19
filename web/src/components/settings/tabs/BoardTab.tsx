@@ -109,7 +109,7 @@ export function BoardTab() {
                   ['showStatusTimeline', 'Status Timeline', 'Agent activity timeline'],
                   ['showCostPerTask', 'Cost per Task', 'Dollar cost breakdown by task'],
                   ['showAgentUtilization', 'Agent Utilization', 'Active vs idle time'],
-                  ['showWallTime', 'Wall Time', 'Wall clock time metrics'],
+                  ['showWallTime', 'Task time', 'Logged and elapsed time by owner'],
                   ['showSessionMetrics', 'Session Metrics', 'Session count and duration'],
                   ['showActivityClock', 'Activity Clock', '24-hour activity heatmap'],
                   ['showWhereTimeWent', 'Where Time Went', 'Time distribution by project'],

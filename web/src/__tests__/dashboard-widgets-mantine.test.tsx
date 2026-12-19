@@ -185,6 +185,19 @@ describe('dashboard widget Mantine migration', () => {
           },
         ];
       }
+      if (url.startsWith('/api/metrics/owner-time'))
+        return {
+          from: null,
+          to: '2026-11-01T06:30:00Z',
+          active: 1,
+          skipped: 1,
+          loggedMs: 6000000,
+          wallMs: 3600000,
+          owners: [
+            { name: 'Sam', loggedMs: 4200000, wallMs: 3600000 },
+            { name: 'Jay', loggedMs: 1800000, wallMs: 1800000 },
+          ],
+        };
       if (url.startsWith('/api/metrics/task-cost')) {
         return {
           tasks: [
@@ -223,7 +236,8 @@ describe('dashboard widget Mantine migration', () => {
     expect(await screen.findByText('Most Reliable')).toBeDefined();
     expect(screen.getByText('Historical Trends')).toBeDefined();
     expect(await screen.findByText('Activity Clock')).toBeDefined();
-    expect(await screen.findByText('Total Agent Time')).toBeDefined();
+    expect((await screen.findByLabelText('Logged time total')).textContent).toBe('1 h 40 min 0 s');
+    expect(screen.getByText('Sam')).toBeDefined();
     expect(screen.getByText('Monthly Budget')).toBeDefined();
     expect(container.querySelectorAll('.mantine-Paper-root').length).toBeGreaterThanOrEqual(8);
     expect(container.querySelectorAll('.mantine-ActionIcon-root').length).toBeGreaterThanOrEqual(3);
@@ -231,9 +245,9 @@ describe('dashboard widget Mantine migration', () => {
     expect(baseElement.querySelector('[data-slot="skeleton"]')).toBeNull();
     expect(baseElement.querySelector('[data-slot="tooltip-content"]')).toBeNull();
 
-    await user.click(screen.getByRole('button', { name: 'Total' }));
+    await user.click(screen.getByRole('button', { name: 'Wall time' }));
 
-    expect(screen.getByText('Avg Run Duration')).toBeDefined();
+    expect(screen.getByLabelText('Wall time total').textContent).toBe('1 h 0 min 0 s');
   });
 
   it('uses Mantine skeletons for dashboard widget loading states', () => {

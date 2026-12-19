@@ -1,3 +1,8 @@
+import { ownerTime } from '../services/metrics/owner-time.js';
+import { getPeriodStart } from '../services/metrics/helpers.js';
+import { getTaskService } from '../services/task-service.js';
+import { getIdentityService } from '../services/identity-service.js';
+import { authorizePermission } from '../middleware/auth.js';
 import { Router, type Router as RouterType } from 'express';
 import { getMetricsService } from '../services/metrics/index.js';
 import { asyncHandler } from '../middleware/async-handler.js';
@@ -17,6 +22,59 @@ import {
 
 const router: RouterType = Router();
 
+router.get(
+  '/owner-time',
+  authorizePermission('task:read'),
+  authorizePermission('workspace:read'),
+  validate({ query: MetricsQuerySchema }),
+  asyncHandler(async (req: ValidatedRequest<unknown, MetricsQuery>, res) => {
+    res.set('Cache-Control', 'private, no-store');
+    const { period, project, from, to } = req.validated.query;
+    const now = Date.now();
+    const since = getPeriodStart(period, from);
+    const start = period === '24h' ? now - 86400000 : since ? Date.parse(since) : null;
+    const end = period === 'custom' ? Date.parse(to ?? '') + 1 : now;
+    if (
+      (period === 'custom' && start === null) ||
+      !Number.isFinite(new Date(end).getTime()) ||
+      (start !== null && (!Number.isFinite(start) || start >= end))
+    ) {
+      res.status(400).json({ error: 'Choose a valid date range.' });
+      return;
+    }
+    const { projectService } = await import('./projects.js');
+    const [tasks, projects] = await Promise.all([
+      getTaskService().listTasks(),
+      projectService.list(true),
+    ]);
+    const hidden = new Set(projects.filter((p) => p.isHidden).map((p) => p.id));
+    const result = ownerTime(
+      tasks.filter(
+        (t) =>
+          !t.deletedAt &&
+          (!project || t.project === project) &&
+          (!t.project || !hidden.has(t.project))
+      ),
+      start,
+      end,
+      now
+    );
+    const owners = result.owners.map(({ id, ...totals }) => {
+      let name = id ? 'Former member' : 'Unassigned';
+      if (id) {
+        try {
+          name =
+            getIdentityService().resolveActiveMembership(id, 'local')?.user.displayName ?? name;
+        } catch {
+          name = 'Unavailable member';
+        }
+      }
+      return { name, ...totals };
+    });
+    res.json({ ...result, owners });
+  })
+);
+
 /**
  * GET /api/metrics/tasks
  * Get task counts by status
@@ -27,7 +85,6 @@ router.get(
   asyncHandler(async (req: ValidatedRequest<unknown, TaskMetricsQuery>, res) => {
     const metrics = getMetricsService();
     const { project, period, from } = req.validated.query;
-    const { getPeriodStart } = await import('../services/metrics/helpers.js');
     const since = getPeriodStart(period, from);
     const result = await metrics.getTaskMetrics(project, since);
     res.json(result);

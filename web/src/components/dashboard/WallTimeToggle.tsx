@@ -1,141 +1,115 @@
-/**
- * WallTimeToggle — Toggle between wall time and active time views
- * GH #60: Dashboard wall time vs active time toggle
- *
- * Wall time = total elapsed time across all runs (sum of durations)
- * Active time = average run duration (how long a typical run takes)
- */
-
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ActionIcon, Button, Group, Paper, Stack, Text, Tooltip } from '@mantine/core';
+import { Button, Paper, Stack, Text } from '@mantine/core';
 import { apiFetch } from '@/lib/api/helpers';
-import { formatDuration, type MetricsPeriod } from '@/hooks/useMetrics';
-import { Clock, Timer, ToggleLeft, ToggleRight, Info } from 'lucide-react';
+import type { MetricsPeriod } from '@/hooks/useMetrics';
 
-interface WallTimeToggleProps {
+type Totals = { loggedMs: number; wallMs: number };
+type Report = Totals & {
+  from: string | null;
+  to: string;
+  active: number;
+  skipped: number;
+  owners: (Totals & { name: string })[];
+};
+function duration(ms: number) {
+  const s = Math.floor(ms / 1000);
+  return s === 0 && ms > 0
+    ? '<1 s'
+    : Math.floor(s / 3600) + ' h ' + (Math.floor(s / 60) % 60) + ' min ' + (s % 60) + ' s';
+}
+function local(value: string) {
+  return new Date(value).toLocaleString(undefined, { dateStyle: 'short', timeStyle: 'long' });
+}
+
+export function WallTimeToggle({
+  period,
+  project,
+  from,
+  to,
+}: {
   period: MetricsPeriod;
-}
-
-interface TaskCostEntry {
-  taskId: string;
-  totalDurationMs: number;
-  runs: number;
-}
-
-interface TaskCostResult {
-  tasks: TaskCostEntry[];
-}
-
-export function WallTimeToggle({ period }: WallTimeToggleProps) {
-  const [showActive, setShowActive] = useState(false);
-
-  // Get actual duration data from task-cost (which now includes totalDurationMs)
-  const { data: taskCost } = useQuery<TaskCostResult>({
-    queryKey: ['task-cost', period],
-    queryFn: () => apiFetch<TaskCostResult>(`/api/metrics/task-cost?period=${period}`),
-    staleTime: 60_000,
+  project?: string;
+  from?: string;
+  to?: string;
+}) {
+  const [wall, setWall] = useState(false);
+  const params = new URLSearchParams({ period });
+  if (project) params.set('project', project);
+  if (period === 'custom' && from && to) {
+    params.set('from', from);
+    params.set('to', to);
+  }
+  const query = useQuery({
+    queryKey: ['owner-time', params.toString()],
+    queryFn: ({ signal }) =>
+      apiFetch<Report>('/api/metrics/owner-time?' + params, { signal, cache: 'no-store' }),
+    enabled: period !== 'custom' || Boolean(from && to),
+    gcTime: 0,
+    retry: false,
+    refetchInterval: 60000,
   });
-
-  // Wall time = sum of all run durations
-  const wallTime = taskCost?.tasks?.reduce((sum, t) => sum + (t.totalDurationMs || 0), 0) || 0;
-  const totalRuns = taskCost?.tasks?.reduce((sum, t) => sum + t.runs, 0) || 0;
-  // Active time = average per run
-  const activeTime = totalRuns > 0 ? wallTime / totalRuns : 0;
-  // Efficiency = ratio of tasks actually worked vs calendar time in period
-  const periodHours =
-    period === '24h'
-      ? 24
-      : period === '3d'
-        ? 72
-        : period === '7d'
-          ? 168
-          : period === '30d'
-            ? 720
-            : 168;
-  const efficiency = periodHours > 0 ? (wallTime / 3600000 / periodHours) * 100 : 0;
-
-  const displayTime = showActive ? activeTime : wallTime;
-  const label = showActive ? 'Avg Run Duration' : 'Total Agent Time';
-  const Icon = showActive ? Timer : Clock;
-
+  const report = query.data;
+  const metric = wall ? 'wallMs' : 'loggedMs';
+  if (query.isError || query.isPaused) return <Text>Task time unavailable.</Text>;
+  if (!report)
+    return <Text>{query.isLoading ? 'Loading task time…' : 'Choose a date range.'}</Text>;
   return (
     <Paper withBorder p="md" radius="md">
-      <Group justify="space-between" mb="sm" wrap="nowrap">
-        <Group gap="xs" wrap="nowrap">
-          <Icon className="h-4 w-4 text-muted-foreground" />
-          <Text size="sm" fw={500}>
-            {label}
-          </Text>
-          <Tooltip
-            multiline
-            w={260}
-            label={
-              <Stack gap={6}>
-                <Text size="xs">
-                  <strong>Total Agent Time:</strong> Sum of all run durations in the period.
-                </Text>
-                <Text size="xs">
-                  <strong>Avg Run Duration:</strong> Average time per agent run.
-                </Text>
-                <Text size="xs">
-                  <strong>Utilization:</strong> Percentage of calendar time with agent activity.
-                </Text>
-              </Stack>
-            }
-          >
-            <ActionIcon aria-label="Wall time help" size="sm" variant="subtle">
-              <Info className="h-4 w-4 text-muted-foreground" />
-            </ActionIcon>
-          </Tooltip>
-        </Group>
-        <Button
-          variant="subtle"
-          size="sm"
-          className="text-muted-foreground"
-          onClick={() => setShowActive(!showActive)}
-          leftSection={
-            showActive ? (
-              <ToggleRight className="h-4 w-4 text-purple-500" />
-            ) : (
-              <ToggleLeft className="h-4 w-4" />
-            )
-          }
+      <Stack gap="xs">
+        <div className="flex flex-wrap gap-1" role="group" aria-label="Task time">
+          {[false, true].map((value) => (
+            <Button
+              key={String(value)}
+              size="xs"
+              variant={wall === value ? 'filled' : 'light'}
+              aria-pressed={wall === value}
+              onClick={() => setWall(value)}
+            >
+              {value ? 'Wall time' : 'Logged time'}
+            </Button>
+          ))}
+        </div>
+        <output
+          className="text-xl font-semibold tabular-nums"
+          aria-label={wall ? 'Wall time total' : 'Logged time total'}
         >
-          {showActive ? 'Per Run' : 'Total'}
-        </Button>
-      </Group>
-
-      <Text size="xl" fw={700} mb={4}>
-        {formatDuration(displayTime)}
-      </Text>
-
-      <Stack gap={4} className="text-xs text-muted-foreground">
-        <Group justify="space-between">
-          <span>Total time</span>
-          <span className={!showActive ? 'font-medium text-foreground' : ''}>
-            {formatDuration(wallTime)}
-          </span>
-        </Group>
-        <Group justify="space-between">
-          <span>Avg per run</span>
-          <span className={showActive ? 'font-medium text-foreground' : ''}>
-            {formatDuration(activeTime)}
-          </span>
-        </Group>
-        <Group justify="space-between">
-          <span>Total runs</span>
-          <span>{totalRuns}</span>
-        </Group>
-        <Group justify="space-between" className="border-t pt-1">
-          <span>Utilization</span>
-          <span
-            className="font-medium"
-            style={{ color: efficiency > 10 ? '#22c55e' : efficiency > 3 ? '#f59e0b' : '#6b7280' }}
-          >
-            {efficiency.toFixed(1)}%
-          </span>
-        </Group>
+          {duration(report[metric])}
+        </output>
+        <Text size="xs">
+          {report.from ? local(report.from) : 'Earliest entry'} until {local(report.to)} (exclusive)
+        </Text>
+        <Text size="xs" c="dimmed">
+          {wall
+            ? 'Overlapping timers count once across everyone. Manual amounts without a time range are excluded.'
+            : 'Overlapping timers count once per current owner. Unassigned work counts as one group. Manual amounts count on the date entered.'}
+        </Text>
+        {report.owners.length ? (
+          <table className="w-full text-sm">
+            <thead>
+              <tr>
+                <th className="text-left">Current owner</th>
+                <th className="text-right">{wall ? 'Elapsed' : 'Logged'}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {report.owners.map((owner, i) => (
+                <tr key={i}>
+                  <th scope="row" className="break-all text-left font-normal">
+                    {owner.name}
+                  </th>
+                  <td className="text-right tabular-nums">{duration(owner[metric])}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : (
+          <Text size="sm">No time recorded.</Text>
+        )}
+        <Text size="xs" c="dimmed">
+          Active tasks · {report.active} running timers · {report.skipped} incomplete entries
+          skipped
+        </Text>
       </Stack>
     </Paper>
   );

@@ -45,7 +45,7 @@ export function DashboardFilterBar({
     if (customFrom && customTo) {
       // Convert to ISO format for API
       const fromISO = new Date(customFrom + 'T00:00:00').toISOString();
-      const toISO = new Date(customTo + 'T23:59:59').toISOString();
+      const toISO = new Date(customTo + 'T23:59:59.999').toISOString();
       onPeriodChange('custom', fromISO, toISO);
     }
   };
