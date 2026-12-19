@@ -306,12 +306,13 @@ export async function initStorage(
     activeProvider = null;
   }
 
+  let candidate: StorageProvider;
   switch (type) {
     case 'file':
-      activeProvider = new FileStorageProvider(options as FileStorageOptions | undefined);
+      candidate = new FileStorageProvider(options as FileStorageOptions | undefined);
       break;
     case 'sqlite':
-      activeProvider = new SqliteStorageProvider(options as SqliteStorageOptions | undefined);
+      candidate = new SqliteStorageProvider(options as SqliteStorageOptions | undefined);
       break;
     default: {
       // Exhaustive check – compile error if a new StorageType is added
@@ -321,7 +322,8 @@ export async function initStorage(
     }
   }
 
-  await activeProvider.initialize();
+  await candidate.initialize();
+  activeProvider = candidate;
 }
 
 export async function shutdownStorage(): Promise<void> {
