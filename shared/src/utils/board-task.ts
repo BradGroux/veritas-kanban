@@ -8,6 +8,7 @@ export interface BoardTask extends Task {
     subtaskCompleted: number;
     verificationTotal: number;
     verificationChecked: number;
+    nextCheck?: string;
     attachmentCount: number;
     deliverableCount: number;
     awaitingReview: boolean;
@@ -21,7 +22,18 @@ export interface BoardTask extends Task {
   };
 }
 
-/** Large descriptions, run transcripts, checklist text and artifact bodies stay in detail. */
+// Only the first outstanding step travels with the board. Recompute it from
+// the source arrays so reordering two unchecked steps also updates the preview.
+export function nextBoardCheck(
+  task: Pick<Task, 'verificationSteps' | 'subtasks'>
+): string | undefined {
+  const text =
+    task.verificationSteps?.find((step) => !step.checked)?.description ||
+    task.subtasks?.find((step) => !step.completed)?.title;
+  return text?.trim().slice(0, 160) || undefined;
+}
+
+/** Full checklists, run transcripts and artifact bodies stay in detail. */
 export function toBoardTask(task: Task): BoardTask {
   const readiness = task.type === 'code' ? evaluateTaskReadiness(task, { isCodeTask: true }) : null;
   return {
@@ -56,6 +68,7 @@ export function toBoardTask(task: Task): BoardTask {
       subtaskCompleted: task.subtasks?.filter((item) => item.completed).length ?? 0,
       verificationTotal: task.verificationSteps?.length ?? 0,
       verificationChecked: task.verificationSteps?.filter((item) => item.checked).length ?? 0,
+      nextCheck: nextBoardCheck(task),
       attachmentCount: task.attachments?.length ?? 0,
       deliverableCount: task.deliverables?.length ?? 0,
       awaitingReview: (task.reviewComments?.length ?? 0) > 0 && !task.review?.decision,
