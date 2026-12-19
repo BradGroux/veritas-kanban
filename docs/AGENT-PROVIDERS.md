@@ -38,7 +38,13 @@ When a terminal supporting [program resume](https://www.superlogical.com/rex/doc
 
 In the 7.0 preview, choose **Settings → Agents → Check Pi** on the local installation. This optional offline check uses a private home directory. A missing model here says nothing about accounts in your normal Pi installation. The probe looks in Homebrew and system binary directories, checks the version and correlates idle replies. It never sends a prompt. The compatibility fixtures cover Pi 1.8.0 and 1.10.0.
 
-Pi remains disabled for tasks. Internal qualification currently covers the Apple Silicon Homebrew installation of Pi 1.10.0 with the Codex sandbox and macOS Seatbelt. It requires a managed personal worktree, a read-only workspace, a fresh temporary directory, disabled networking, no credentials, and no tools, extensions, MCP, or project configuration. The report approval test uses a controlled broker. Live approvals, model access and shared execution are unavailable.
+Pi remains disabled for tasks. Internal qualification currently covers the Apple Silicon Homebrew installation of Pi 1.10.0 with the Codex sandbox and macOS Seatbelt. It requires a managed personal worktree, a read-only workspace, a fresh temporary directory, disabled networking, no credentials, and no tools, extensions, MCP, or project configuration. The report approval test uses a controlled broker. Live approvals, model access and shared execution are unavailable in the task runner.
+
+Maintainers can separately verify the RPC adapter with an existing Pi ChatGPT OAuth login. Only run this on a trusted checkout. The following opt-in test sends a synthetic prompt to openai-codex using gpt-6-luna and consumes account usage. It uses an empty temporary working directory, disables tools and extensions, and requires a standard Pi agent directory with only auth.json and the optional models-store.json. It also tests missing credentials and verifies that an answer without evidence stays partial.
+
+```sh
+VK_PI_CHATGPT_SMOKE=1 pnpm --filter @veritas-kanban/server exec vitest run src/__tests__/provider-task-envelope-renderer.test.ts
+```
 
 These checks apply only to Pi. Codex CLI, Codex app-server, Claude Code, ACP and Hermes can use the local filesystem wrapper when configured and verified. The Codex SDK controls its own process. Remote OpenClaw runs require controls on the remote host. An advisory preset gives no guarantee of confinement.
 
