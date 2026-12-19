@@ -12,6 +12,7 @@ import {
   Archive,
   Clock,
   ClipboardList,
+  Folder,
   FileText,
   GitBranch,
   Inbox,
@@ -38,6 +39,7 @@ export const VIEW_ICONS: Record<ViewIcon, LucideIcon> = {
   Archive,
   Clock,
   ClipboardList,
+  Folder,
   FileText,
   GitBranch,
   Inbox,
@@ -196,10 +198,11 @@ export function WorkspaceNavigation({
       )}
       <Section label="Workspace" iconOnly={iconOnly} initiallyOpen>
         {page('board')}
+        {page('projects')}
         {page('backlog')}
         {page('archive')}
         {!reports.includes(view) &&
-          !['board', 'backlog', 'archive', 'activity'].includes(view) &&
+          !['board', 'projects', 'backlog', 'archive', 'activity'].includes(view) &&
           page(view)}
       </Section>
       <Section label="Team" iconOnly={iconOnly} initiallyOpen={!boardOnly}>

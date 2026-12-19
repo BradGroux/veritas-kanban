@@ -1,3 +1,4 @@
+import { ProjectSwitcher } from '@/components/projects/ProjectSwitcher';
 import { desktopTaskLink } from '@/lib/desktop-task-links';
 import { desktopSettingsBridge } from '@/lib/desktop-settings';
 import { toast } from '@/hooks/useToast';
@@ -486,6 +487,7 @@ export function Header({
                 />
               </>
             )}
+            <ProjectSwitcher />
             <WebSocketIndicator />
           </Group>
 

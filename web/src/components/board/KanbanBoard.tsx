@@ -1,3 +1,4 @@
+import { useProjectContext, useRememberBoard } from '@/contexts/ProjectContext';
 import { useExecutionBoard } from '@/hooks/useTaskExecutions';
 import { useAssignedTasks } from '@/hooks/useTaskPeople';
 import { BoardList } from './BoardList';
@@ -291,10 +292,14 @@ function InteractiveBoard({
   const { isDesktopClient, rightRailOpen } = useDesktopShell();
   const canWriteTasks = hasPermission('task:write');
   const isMobileLayout = useMediaQuery('(max-width: 767px)', false);
-  const [layoutOverride, setLayout] = useState<'cards' | 'compact' | 'list'>();
+  const projectContext = useProjectContext();
+  const saved = projectContext?.saved;
+  const [layoutOverride, setLayout] = useState<'cards' | 'compact' | 'list' | undefined>(
+    saved?.layout
+  );
   const layout = layoutOverride ?? (boardSettings.cardDensity === 'compact' ? 'compact' : 'cards');
-  const [sort, setSort] = useState<ListSort>({ field: 'id', descending: false });
-  const [stage, setStage] = useState<string | null>(null);
+  const [sort, setSort] = useState<ListSort>(saved?.sort ?? { field: 'id', descending: false });
+  const [stage, setStage] = useState<string | null>(saved?.stage ?? null);
   const activeStage =
     isMobileLayout && columns.some((column) => column.id === stage) ? stage : null;
   const visibleColumns = useMemo(
@@ -308,7 +313,7 @@ function InteractiveBoard({
   const [detailPanelMounted, setDetailPanelMounted] = useState(false);
   const [detailNavigationTarget, setDetailNavigationTarget] =
     useState<TaskDetailNavigationTarget | null>(null);
-  const defaultSavedViewAppliedRef = useRef(false);
+  const defaultSavedViewAppliedRef = useRef(!!projectContext && projectContext.boardKey !== '0');
   const pendingMoveTaskIdsRef = useRef(new Set<string>());
   const detailFocusReturnRef = useRef<HTMLElement | null>(null);
   const detailFocusTaskIdRef = useRef<string | null>(null);
@@ -316,11 +321,20 @@ function InteractiveBoard({
 
   // Initialize filters from URL
   const [filters, setFilters] = useState<FilterState>(() => {
+    if (projectContext && projectContext.boardKey !== '0')
+      return {
+        search: '',
+        type: null,
+        agent: null,
+        ...saved?.filters,
+        project: projectContext.current,
+      };
     if (typeof window !== 'undefined') {
       return searchParamsToFilters(new URLSearchParams(window.location.search));
     }
     return { search: '', project: null, type: null, agent: null };
   });
+  useRememberBoard(filters, layout, sort, stage);
   const [selectedSavedViewId, setSelectedSavedViewId] = useState<string | null>(null);
   const searchMatches = useBoardSearch(filters.search);
   const detailQuery = useTask(selectedTask?.id ?? '');

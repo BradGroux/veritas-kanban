@@ -23,6 +23,26 @@ export class ProjectService extends ManagedListService<ProjectConfig> {
   private taskService: TaskService;
   private seeded = false;
 
+  // Preserve task-only project IDs without creating settings or reviving hidden entries.
+  async visibleDirectory(): Promise<ProjectConfig[]> {
+    const registered = await this.list(true);
+    const known = new Set(registered.map((p) => p.id));
+    const result = registered.filter((p) => !p.isHidden);
+    for (const task of await this.taskService.listTasks()) {
+      const id = task.project;
+      if (!id || known.has(id)) continue;
+      known.add(id);
+      result.push({
+        id,
+        label: id,
+        order: result.length,
+        created: task.created,
+        updated: task.updated,
+      });
+    }
+    return result;
+  }
+
   constructor(taskService: TaskService) {
     const configDir = getRuntimeDir();
 

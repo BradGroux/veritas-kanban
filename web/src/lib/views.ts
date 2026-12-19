@@ -2,6 +2,7 @@ import type { ComponentType } from 'react';
 import type { TaskDetailNavigationTarget } from '@/components/task/TaskDetailPanel';
 
 export type AppView =
+  | 'projects'
   | 'board'
   | 'activity'
   | 'backlog'
@@ -19,6 +20,7 @@ export type AppView =
 export type NavigationView = Exclude<AppView, 'board'>;
 
 export type ViewIcon =
+  | 'Folder'
   | 'Activity'
   | 'Archive'
   | 'Clock'
@@ -63,6 +65,18 @@ const VIEW_DEFINITION_LIST = [
     commandLabel: 'Go to Board',
     icon: 'LayoutDashboard',
     keywords: ['kanban', 'home', 'main'],
+  },
+  {
+    view: 'projects',
+    path: '/projects',
+    label: 'Projects',
+    order: 5,
+    showInNavigation: true,
+    commandLabel: 'Go to Projects',
+    loadingLabel: 'Loading projects…',
+    icon: 'Folder',
+    keywords: ['switch', 'pins', 'project guide'],
+    loadComponent: () => import('@/components/projects/ProjectsPage'),
   },
   {
     view: 'activity',

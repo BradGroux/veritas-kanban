@@ -78,7 +78,7 @@ function getViewFromLocation(): AppView {
 
 interface ViewContextValue {
   view: AppView;
-  setView: (view: AppView) => void;
+  setView: (view: AppView, initialScroll?: number) => void;
   /** Navigate to a specific task by opening the board and setting selectedTaskId. */
   navigateToTask: (taskId: string, target?: TaskDetailNavigationTarget) => void;
   /** Navigate to a specific workflow while preserving the originating full-page view. */
@@ -115,7 +115,7 @@ export function ViewProvider({ children }: { children: ReactNode }) {
   const [taskOriginView, setTaskOriginView] = useState<AppView | null>(null);
 
   const setView = useCallback(
-    (nextView: AppView) => {
+    (nextView: AppView, initialScroll = 0) => {
       setTaskOriginView(null);
 
       if (typeof window !== 'undefined') {
@@ -141,7 +141,7 @@ export function ViewProvider({ children }: { children: ReactNode }) {
               {
                 view: nextView,
                 originView: view,
-                scrollTop: 0,
+                scrollTop: initialScroll,
               },
               false
             ),
