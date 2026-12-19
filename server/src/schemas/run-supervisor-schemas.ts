@@ -155,6 +155,41 @@ const BindingsSchema = z
 export const RunSupervisorRecordSchema: z.ZodType<RunSupervisorRecord> = z
   .object({
     schemaVersion: z.literal(RUN_SUPERVISOR_SCHEMA_VERSION),
+    finalizing: z.boolean().optional(),
+    handoffs: z
+      .array(
+        z
+          .object({
+            id: z.string().uuid(),
+            holder: IdentifierSchema,
+            requester: IdentifierSchema,
+            expiresAt: IsoTimestampSchema,
+            events: z
+              .array(
+                z
+                  .object({
+                    action: z.enum([
+                      'requested',
+                      'approved',
+                      'cancelled',
+                      'denied',
+                      'expired',
+                      'accepted',
+                      'recovered',
+                      'finished',
+                    ]),
+                    actor: IdentifierSchema,
+                    at: IsoTimestampSchema,
+                  })
+                  .strict()
+              )
+              .min(1)
+              .max(4),
+          })
+          .strict()
+      )
+      .max(64)
+      .optional(),
     id: z.string().regex(/^runsupervisor_[A-Za-z0-9_-]{12,32}$/),
     workspaceId: IdentifierSchema,
     taskId: IdentifierSchema,

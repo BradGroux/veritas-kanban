@@ -254,7 +254,11 @@ import {
   getRunApprovalBrokerService,
   type RunApprovalBrokerService,
 } from './run-approval-broker-service.js';
-import { getRunSupervisorService, type RunSupervisorService } from './run-supervisor-service.js';
+import {
+  SupervisorOwnershipChanged,
+  getRunSupervisorService,
+  type RunSupervisorService,
+} from './run-supervisor-service.js';
 import {
   getAdmissionControlService,
   type AdmissionControlService,
@@ -3052,6 +3056,11 @@ export class ClawdbotAgentService {
     // Defer preparation to the next microtask so the ownership claim is
     // registered before a synchronous provider stop can emit `close`.
     const finalization = Promise.resolve().then(async () => {
+      // Fence the worker before preparation, journal writes or terminal cleanup.
+      if (pending.supervisorId)
+        await this.runSupervisor.checkpoint(pending.supervisorId, {
+          finalizingAttempt: pending.attemptId,
+        });
       const result = pending.preparedFinalizationResult ?? (await prepareResult());
       pending.preparedFinalizationResult = result;
       const claim = this.normalizeTerminalClaim(result, result.terminalSource ?? 'process');
@@ -3083,6 +3092,10 @@ export class ClawdbotAgentService {
     try {
       await finalization;
     } catch (error) {
+      if (error instanceof SupervisorOwnershipChanged) {
+        if (pendingAgents.get(taskId) === pending) pendingAgents.delete(taskId);
+        throw error;
+      }
       const prepared = pending.preparedFinalizationResult;
       if (prepared && pending.terminalClaimIdempotencyKey) {
         await this.releaseAdmission(

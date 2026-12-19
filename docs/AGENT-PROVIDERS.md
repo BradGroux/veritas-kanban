@@ -18,6 +18,14 @@ Fresh v6 installs use OpenAI Codex as the default agent:
 
 Existing configs keep the user's chosen default agent. Missing built-in profiles are added during config normalization without overwriting customized commands, arguments, or enabled states.
 
+## Hand off a running task
+
+Open the running task on the host as a local administrator. Check the current holder and select **Request handoff**. The current worker keeps control. Check the requester before choosing **Approve on restart**. You can deny a request or cancel your own request before transfer. Requests expire after ten minutes.
+
+During restart, a replacement worker on the same computer must verify that the old worker exited and that the original task process and run still match. Only one replacement can take ownership. The run record retains the decision and recovery history. Reattachment monitors the surviving process. It cannot restore lost output or replay a prompt.
+
+If the provider cannot reattach, confirm that the original process has stopped before starting another run. A lost connection alone does not establish that it stopped.
+
 ## Follow a local run in Rex
 
 On a Mac with the Apple Silicon Homebrew installations of Node and Rex, open the task’s **Run** view and choose **Follow in Rex**. Select an existing local session, then choose **Open read-only tab**. The local administrator needs an active managed worktree. Closing the tab leaves the task running. Open VERITAS to grant permission or review the result.

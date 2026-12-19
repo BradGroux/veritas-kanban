@@ -211,6 +211,12 @@ describe('agent local capability enforcement', () => {
     });
   });
 
+  it('requires local authority to view or change execution ownership', async () => {
+    const app = createApp(auth());
+    await request(app).get('/api/agents/task_1/handoff').expect(403);
+    await request(app).post('/api/agents/task_1/handoff').send({}).expect(403);
+    expect(mockGetTask).not.toHaveBeenCalled();
+  });
   it('denies remote Rex discovery and viewer creation before accessing tasks', async () => {
     const app = createApp(auth());
     await request(app).get('/api/agents/task_1/rex').expect(403);

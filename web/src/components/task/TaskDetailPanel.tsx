@@ -1,3 +1,4 @@
+import { ExecutionHandoff } from './ExecutionHandoff';
 import { RexViewerButton } from './RexViewerButton';
 import { TaskPresence } from './TaskPresence';
 import { ExecutionLabel } from './ExecutionLabel';
@@ -490,6 +491,17 @@ export function TaskDetailPanel({
                     </UiHeading>
                   </div>
                   <Group gap="xs" wrap="wrap">
+                    {!readOnly &&
+                      canUseLocalAgentControls &&
+                      activeMode === 'run' &&
+                      localTask.attempt?.status === 'running' &&
+                      (!timelineAttemptId || timelineAttemptId === localTask.attempt.id) && (
+                        <ExecutionHandoff
+                          key={localTask.attempt.id}
+                          taskId={localTask.id}
+                          attemptId={localTask.attempt.id}
+                        />
+                      )}
                     {activeMode === 'run' &&
                       (execution || navigationTarget?.rexViewer) &&
                       (!timelineAttemptId || timelineAttemptId === localTask.attempt?.id) && (

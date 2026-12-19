@@ -115,7 +115,28 @@ export interface RunSupervisorTerminalRecord {
   recordedAt: string;
 }
 
+export interface RunHandoff {
+  id: string;
+  holder: string;
+  requester: string;
+  expiresAt: string;
+  events: {
+    action:
+      | 'requested'
+      | 'approved'
+      | 'cancelled'
+      | 'denied'
+      | 'expired'
+      | 'accepted'
+      | 'recovered'
+      | 'finished';
+    actor: string;
+    at: string;
+  }[];
+}
 export interface RunSupervisorRecord {
+  handoffs?: RunHandoff[];
+  finalizing?: boolean;
   schemaVersion: typeof RUN_SUPERVISOR_SCHEMA_VERSION;
   id: string;
   workspaceId: string;
