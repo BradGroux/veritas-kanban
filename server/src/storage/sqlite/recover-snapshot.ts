@@ -1,3 +1,4 @@
+import { recoverAttachments } from './recover-attachments.js';
 import {
   copyFileSync,
   constants,
@@ -17,7 +18,7 @@ import { SqliteAuditRepository } from './audit-policy-repositories.js';
 
 // Offline only. A known-good, stopped-writer backup is the trust boundary.
 // The destination never aliases or replaces an existing installation.
-export function recoverSnapshot(snapshot: string, parent: string): string {
+export function recoverSnapshot(snapshot: string, parent: string, taskBackup?: string): string {
   const source = resolve(snapshot);
   const root = resolve(parent);
   if (
@@ -43,6 +44,7 @@ export function recoverSnapshot(snapshot: string, parent: string): string {
 
   // Inspect the private copy only. Never open the archive for writing.
   const db = new DatabaseSync(raw);
+  let attachments;
   try {
     const version = Number(db.prepare('PRAGMA user_version').get()?.user_version);
     if (version !== 36 && version !== 37) throw new Error('Unsupported recovery schema');
@@ -84,6 +86,7 @@ export function recoverSnapshot(snapshot: string, parent: string): string {
       throw new Error('Recovery failed integrity validation');
     const audit = new SqliteAuditRepository({ getConnection: () => db });
     if (!audit.verify().valid) throw new Error('Recovery requires a valid audit history');
+    attachments = recoverAttachments(db, directory, taskBackup);
     audit.append({
       timestamp: new Date().toISOString(),
       actor: 'operator',
@@ -101,6 +104,7 @@ export function recoverSnapshot(snapshot: string, parent: string): string {
   writeFileSync(
     join(directory, 'recovery.json'),
     JSON.stringify({
+      attachments,
       securityReconciled: true,
       access: 'disabled',
       requiresEnrollment: true,

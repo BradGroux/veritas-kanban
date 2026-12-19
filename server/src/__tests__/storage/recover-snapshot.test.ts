@@ -1,6 +1,14 @@
+import { createHash } from 'node:crypto';
 import { expect, it } from 'vitest';
 import { join, dirname } from 'node:path';
-import { readFileSync, readdirSync } from 'node:fs';
+import {
+  readFileSync,
+  readdirSync,
+  mkdirSync,
+  writeFileSync,
+  symlinkSync,
+  unlinkSync,
+} from 'node:fs';
 import { recoverSnapshot } from '../../storage/sqlite/recover-snapshot.js';
 import { createTestSqliteDatabase } from '../../storage/sqlite/test-helpers.js';
 import { SqliteDatabase } from '../../storage/sqlite/database.js';
@@ -83,6 +91,73 @@ it('keeps a failed recovery offline and never publishes an incomplete file', () 
     expect(() => new SqliteDatabase({ databasePath: join(dir, 'incomplete') }).open()).toThrow(
       'Unreconciled'
     );
+  } finally {
+    f.cleanup();
+  }
+});
+
+it('requires verified active and archived files before publishing a recovery copy', async () => {
+  const f = createTestSqliteDatabase();
+  try {
+    f.database.open();
+    const repo = new SqliteTaskRepository(f.database);
+    const tasks = join(f.rootDir, 'tasks');
+    const now = new Date().toISOString();
+    const bytes = Buffer.from('work');
+    for (const [id, tree] of [
+      ['first', 'attachments'],
+      ['second', 'archive-attachments'],
+    ]) {
+      await repo.create({
+        id,
+        title: id,
+        status: 'todo',
+        description: '',
+        priority: 'medium',
+        type: 'code',
+        created: now,
+        updated: now,
+        attachments: [
+          {
+            id: 'attachment_' + id,
+            filename: 'proof.txt',
+            originalName: 'proof.txt',
+            mimeType: 'text/plain',
+            size: 4,
+            uploaded: now,
+            sha256: id === 'first' ? createHash('sha256').update(bytes).digest('hex') : undefined,
+          },
+        ],
+      });
+      if (id === 'second') expect(await repo.archive(id)).toBe(true);
+      mkdirSync(join(tasks, tree, id), { recursive: true });
+    }
+    f.database.close();
+    const restore = () => recoverSnapshot(f.databasePath, f.rootDir, tasks);
+    expect(() => recoverSnapshot(f.databasePath, f.rootDir)).toThrow('matching offline tasks');
+    const active = join('attachments', 'first', 'proof.txt');
+    const archived = join('archive-attachments', 'second', 'proof.txt');
+    writeFileSync(join(tasks, active), bytes);
+    expect(restore).toThrow(/ENOENT/);
+    writeFileSync(join(tasks, archived), bytes);
+    writeFileSync(join(tasks, active), 'oops');
+    expect(restore).toThrow('digest mismatch');
+    writeFileSync(join(tasks, active), 'short');
+    expect(restore).toThrow('size');
+    unlinkSync(join(tasks, active));
+    symlinkSync(join(tasks, archived), join(tasks, active));
+    expect(restore).toThrow('Invalid attachment');
+    unlinkSync(join(tasks, active));
+    writeFileSync(join(tasks, active), bytes);
+    for (const dir of readdirSync(f.rootDir).filter((s) => s.startsWith('.vk-recovery-')))
+      expect(readdirSync(join(f.rootDir, dir))).not.toContain('recovered.sqlite');
+    const folder = dirname(restore());
+    for (const file of [active, archived])
+      expect(readFileSync(join(folder, 'tasks', file))).toEqual(bytes);
+    expect(JSON.parse(readFileSync(join(folder, 'recovery.json'), 'utf8')).attachments).toEqual({
+      copied: 2,
+      withoutHistoricalDigest: 1,
+    });
   } finally {
     f.cleanup();
   }

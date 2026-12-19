@@ -1,13 +1,13 @@
 import { recoverSnapshot } from '../storage/sqlite/recover-snapshot.js';
-const [source, parent, extra] = process.argv.slice(2);
+const [source, parent, tasks, extra] = process.argv.slice(2);
 if (!source || !parent || extra) {
   console.error(
-    'Usage: pnpm recover-snapshot <offline SQLite snapshot> <existing private directory>'
+    'Usage: pnpm recover-snapshot <offline SQLite snapshot> <existing private directory> [offline tasks directory]'
   );
   process.exitCode = 2;
 } else {
   try {
-    const file = recoverSnapshot(source, parent);
+    const file = recoverSnapshot(source, parent, tasks);
     console.log('Offline recovery copy created at', file);
     console.log(
       'Sign-in grants and instance configuration were removed. Keep this copy offline until operator review.'
