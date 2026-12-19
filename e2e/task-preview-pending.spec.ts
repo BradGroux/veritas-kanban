@@ -94,7 +94,8 @@ for (const operation of ['start', 'stop'] as const) {
           await page.goto('/');
           await page.getByRole('article', { name: `Task: ${title}` }).press('Enter');
           const workspace = page.getByTestId('task-detail-panel');
-          await workspace.getByRole('button', { name: 'Run', exact: true }).click();
+          await workspace.getByRole('button', { name: 'More', exact: true }).click();
+          await workspace.getByRole('menuitem', { name: 'Run', exact: true }).click();
           await workspace.getByRole('tab', { name: /Git/ }).click();
           const opener = workspace.getByRole('button', { name: 'Preview', exact: true });
           await opener.press('Enter');

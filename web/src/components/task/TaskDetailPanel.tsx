@@ -7,7 +7,9 @@ import {
 } from '@/components/ui/UiVocabulary';
 import { UiTaskSurface } from '@/components/ui/UiOverlay';
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
-import { Group, Select, Stack, Tabs, Text, TextInput } from '@mantine/core';
+import { boardProgress } from '@/lib/board-progress';
+import { checks } from '@/lib/board-list';
+import { Group, Menu, Select, Stack, Tabs, Text, TextInput } from '@mantine/core';
 import { useTaskTypes, getTypeIcon } from '@/hooks/useTaskTypes';
 import { useFeatureSettings } from '@/hooks/useFeatureSettings';
 import { useDebouncedSave } from '@/hooks/useDebouncedSave';
@@ -24,18 +26,12 @@ import {
   ChevronLeft,
   ChevronRight,
   Archive,
-  CheckCircle2,
-  ClipboardList,
   FileCode,
-  History,
-  LayoutDashboard,
   Maximize2,
   MessageSquare,
   Minimize2,
   Monitor,
-  PlayCircle,
   X,
-  type LucideIcon,
 } from 'lucide-react';
 import type { Task } from '@veritas-kanban/shared';
 import { useAddObservation, useDeleteObservation } from '@/hooks/useTasks';
@@ -48,7 +44,6 @@ import {
   getTaskWorkspaceModeTabId,
   isTaskDetailTabAvailable,
   isTaskDetailTabId,
-  isTaskWorkspaceModeId,
   resolveTaskDetailNavigationTab,
   type TaskDetailObservationInput,
   type TaskDetailNavigationTarget,
@@ -73,14 +68,6 @@ export type {
   TaskDetailTabId,
   TaskWorkspaceModeId,
 } from './task-detail-tabs';
-
-const WORKSPACE_MODE_ICONS: Record<TaskWorkspaceModeId, LucideIcon> = {
-  overview: LayoutDashboard,
-  plan: ClipboardList,
-  run: PlayCircle,
-  results: CheckCircle2,
-  history: History,
-};
 
 export function TaskDetailPanel({
   task,
@@ -116,7 +103,9 @@ export function TaskDetailPanel({
   const lastTabByModeRef = useRef<Partial<Record<TaskWorkspaceModeId, TaskDetailTabId>>>({});
   const addObservation = useAddObservation();
   const deleteObservation = useDeleteObservation();
-  const nestedOverlayOpen = previewOpen || applyTemplateOpen || taskChatOpen || workflowOpen;
+  const [moreOpen, setMoreOpen] = useState(false);
+  const nestedOverlayOpen =
+    moreOpen || previewOpen || applyTemplateOpen || taskChatOpen || workflowOpen;
   const activeTaskId = localTask?.id;
 
   useEffect(() => {
@@ -218,6 +207,7 @@ export function TaskDetailPanel({
     }
     if (lastDefaultedTaskIdRef.current === activeTaskId) return;
     lastDefaultedTaskIdRef.current = activeTaskId;
+    setMoreOpen(false);
     lastTabByModeRef.current = {};
     setTimelineAttemptId(null);
     setTimelineEventId(null);
@@ -254,7 +244,14 @@ export function TaskDetailPanel({
             : !hasWorktree
               ? { label: 'Worktree required', color: 'gray' }
               : { label: 'Decision needed', color: 'yellow' };
-  const openFindingCount = localTask.reviewComments?.length ?? 0;
+  const { complete, total } = checks(localTask);
+  const progress = boardProgress(localTask, '');
+  const openFindingCount =
+    localTask.review?.decision === 'approved' ||
+    localTask.status === 'done' ||
+    localTask.status === 'cancelled'
+      ? 0
+      : (localTask.reviewComments?.length ?? 0);
 
   const selectWorkspaceMode = (mode: TaskWorkspaceModeId) => {
     const nextTab = getTaskWorkspaceModeTabId(visibleTabs, mode, lastTabByModeRef.current[mode]);
@@ -375,6 +372,19 @@ export function TaskDetailPanel({
               />
             )}
           </div>
+          {(progress || total > 0) && (
+            <div role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
+              <span className="min-w-0 truncate" title={progress}>
+                {localTask.status === 'blocked' && progress !== 'Blocked' ? 'Blocked · ' : ''}
+                {progress}
+              </span>
+              {total > 0 && (
+                <span className="shrink-0 tabular-nums">
+                  {complete}/{total} checks
+                </span>
+              )}
+            </div>
+          )}
         </header>
 
         {conflict && (
@@ -388,35 +398,57 @@ export function TaskDetailPanel({
         )}
 
         <div className="vk-task-workspace-layout flex min-h-0 flex-1 overflow-hidden">
-          <div className="vk-task-workspace-main flex min-h-0 min-w-0 flex-1 overflow-hidden">
+          <div className="vk-task-workspace-main flex flex-col min-h-0 min-w-0 flex-1 overflow-hidden">
             <nav
               aria-label="Task workspace modes"
               data-testid="task-workspace-mode-navigation"
-              className="veritas-overlay-scroll vk-task-workspace-navigation flex-shrink-0 flex-col gap-1 overflow-y-auto border-r"
+              className="vk-task-workspace-navigation flex flex-shrink-0 flex-wrap items-center gap-1 border-b"
             >
-              <Text size="sm" c="dimmed" className="mb-1 px-2">
-                Workspace
-              </Text>
-              {workspaceModes.map((mode) => {
-                const Icon = WORKSPACE_MODE_ICONS[mode.id];
-                const active = mode.id === activeMode;
-                return (
+              {workspaceModes
+                .filter((mode) => mode.id !== 'run' && mode.id !== 'overview' && !mode.disabled)
+                .map((mode) => (
                   <UiAction
-                    variant="quiet"
                     key={mode.id}
-                    type="button"
-                    disabled={mode.disabled}
-                    aria-current={active ? 'page' : undefined}
+                    variant={activeMode === mode.id ? 'secondary' : 'quiet'}
+                    aria-current={activeMode === mode.id ? 'page' : undefined}
                     onClick={() => selectWorkspaceMode(mode.id)}
-                    className="vk-ui-nav-action w-full text-left"
                   >
-                    <Icon className="h-3.5 w-3.5 flex-shrink-0" aria-hidden="true" />
-                    <span>{mode.label}</span>
+                    {mode.label}
                   </UiAction>
-                );
-              })}
+                ))}
+              <Menu
+                opened={moreOpen}
+                onChange={setMoreOpen}
+                withinPortal={false}
+                position="bottom-end"
+                returnFocus
+              >
+                <Menu.Target>
+                  <UiAction
+                    variant={
+                      activeMode === 'run' || activeMode === 'overview' ? 'secondary' : 'quiet'
+                    }
+                    aria-current={
+                      activeMode === 'run' || activeMode === 'overview' ? 'page' : undefined
+                    }
+                  >
+                    More
+                  </UiAction>
+                </Menu.Target>
+                <Menu.Dropdown>
+                  <Menu.Item onClick={() => selectWorkspaceMode('overview')}>Overview</Menu.Item>
+                  {workspaceModes.some((mode) => mode.id === 'run' && !mode.disabled) && (
+                    <Menu.Item onClick={() => selectWorkspaceMode('run')}>Run</Menu.Item>
+                  )}
+                  {isTaskDetailTabAvailable(visibleTabs, 'work-products') && (
+                    <Menu.Item onClick={() => setActiveTab('work-products')}>Handoff</Menu.Item>
+                  )}
+                  {isTaskDetailTabAvailable(visibleTabs, 'git') && (
+                    <Menu.Item onClick={() => setActiveTab('git')}>Git</Menu.Item>
+                  )}
+                </Menu.Dropdown>
+              </Menu>
             </nav>
-
             <Tabs
               value={activeTab}
               onChange={(value) => {
@@ -425,29 +457,11 @@ export function TaskDetailPanel({
               className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
             >
               <div className="vk-task-workspace-section-header flex-shrink-0 border-b">
-                <Select
-                  label="Task workspace mode"
-                  value={activeMode}
-                  data={workspaceModes.map((mode) => ({
-                    value: mode.id,
-                    label: mode.label,
-                    disabled: mode.disabled,
-                  }))}
-                  onChange={(value) => {
-                    if (isTaskWorkspaceModeId(value)) selectWorkspaceMode(value);
-                  }}
-                  allowDeselect={false}
-                  className="vk-task-workspace-selector mb-3"
-                />
-
                 <Group justify="space-between" align="flex-start" wrap="wrap" gap="sm">
                   <div className="min-w-0">
                     <UiHeading id="task-workspace-mode-heading">
                       {activeModeMetadata?.label ?? 'Workspace'}
                     </UiHeading>
-                    <Text size="sm" c="dimmed" className="mt-0.5 max-w-xl">
-                      {activeModeMetadata?.description}
-                    </Text>
                   </div>
                   <Group gap="xs" wrap="wrap">
                     {activeMode === 'run' && (

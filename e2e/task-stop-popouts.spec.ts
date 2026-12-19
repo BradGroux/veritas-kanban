@@ -68,10 +68,12 @@ for (const family of [
           await page.getByRole('article', { name: `Task: ${title}` }).press('Enter');
           const workspace = page.getByTestId('task-detail-panel');
           if (family.name === 'agent') {
-            await workspace.getByRole('button', { name: 'Run', exact: true }).click();
+            await workspace.getByRole('button', { name: 'More', exact: true }).click();
+            await workspace.getByRole('menuitem', { name: 'Run', exact: true }).click();
             await workspace.getByRole('tab', { name: 'Agent', exact: true }).click();
           } else {
-            await workspace.getByRole('button', { name: 'Overview', exact: true }).click();
+            await workspace.getByRole('button', { name: 'More', exact: true }).click();
+            await workspace.getByRole('menuitem', { name: 'Overview', exact: true }).click();
           }
           const opener = workspace.getByRole('button', { name: family.opener, exact: true });
           await opener.press('Enter');

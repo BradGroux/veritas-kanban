@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { DesktopCommandDispatchRequest } from '@veritas-kanban/shared';
+import {
+  getAvailableTaskDetailTabMetadata,
+  getTaskWorkspaceDestination,
+  resolveTaskDetailNavigationTab,
+} from '@/lib/task-detail-tabs';
 import { desktopTaskLink } from '@/lib/desktop-task-links';
 function request(params: Record<string, unknown> = {}): DesktopCommandDispatchRequest {
   return {
@@ -11,12 +16,32 @@ function request(params: Record<string, unknown> = {}): DesktopCommandDispatchRe
   };
 }
 describe('native task navigation targets', () => {
-  it.each(['work', 'work-products', 'timeline', 'observations'])(
-    'preserves canonical %s sections',
-    (tab) => {
-      expect(desktopTaskLink(request({ tab }))).toEqual({ taskId: 'task-exact', target: { tab } });
-    }
-  );
+  it('preserves all 17 legacy task links and five workspace modes', () => {
+    const tabs = getAvailableTaskDetailTabMetadata({
+      isCodeTask: true,
+      hasWorktree: true,
+      attachmentsEnabled: true,
+      dependenciesEnabled: true,
+    });
+    const legacy = {
+      overview: ['work'],
+      plan: ['details', 'progress', 'observations', 'dependencies', 'attachments'],
+      run: ['agent', 'workflow', 'access', 'git'],
+      results: ['work-products', 'changes', 'review', 'verification', 'evidence'],
+      history: ['timeline', 'metrics'],
+    } as const;
+    for (const [mode, sections] of Object.entries(legacy))
+      for (const tab of sections) {
+        const target = desktopTaskLink(request({ tab }))?.target;
+        expect(target).toEqual({ tab });
+        expect(resolveTaskDetailNavigationTab(target ?? {}, tabs)).toBe(tab);
+        const destination = getTaskWorkspaceDestination(tab);
+        expect(destination).toEqual({ mode, section: tab });
+        expect(
+          resolveTaskDetailNavigationTab({ workspace: { version: 1, ...destination } }, tabs)
+        ).toBe(tab);
+      }
+  });
   it('preserves attempt and event targets from existing search links', () => {
     expect(
       desktopTaskLink(request({ tab: 'timeline', attempt: 'attempt-1', event: 'event-1' }))

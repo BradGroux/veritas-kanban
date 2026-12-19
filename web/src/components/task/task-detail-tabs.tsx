@@ -169,7 +169,13 @@ const TAB_RENDERERS: Record<TaskDetailTabId, (context: TaskDetailRenderContext) 
     />
   ),
   progress: ({ task }) => <ProgressTab task={task} />,
-  'work-products': ({ task }) => <TaskResultsProductsSection task={task} />,
+  'work-products': ({ task, attachmentsEnabled, setActiveTab }) => (
+    <TaskResultsProductsSection
+      task={task}
+      onOpenSources={attachmentsEnabled ? () => setActiveTab('attachments') : undefined}
+      onOpenEvidence={() => setActiveTab('evidence')}
+    />
+  ),
   observations: ({ task, addObservation, deleteObservation }) => (
     <ObservationsSection
       task={task}
