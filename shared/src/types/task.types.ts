@@ -325,6 +325,7 @@ export interface CommitEvidence {
 }
 
 export interface Task {
+  importedIssue?: import('../utils/offline-import.js').ImportedIssue;
   estimateMinutes?: number;
   commitEvidence?: CommitEvidence[];
   id: string;

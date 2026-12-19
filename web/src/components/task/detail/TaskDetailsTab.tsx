@@ -118,6 +118,15 @@ export function TaskDetailsTab({
       {/* Plan section removed (GH-66 cleanup — planning was agent-internal, not board-level) */}
 
       {/* Metadata Section */}
+      {task.importedIssue && (
+        <Text size="sm" c="dimmed" className="break-all">
+          Imported from{' '}
+          {{ jira: 'Jira', linear: 'Linear', github: 'GitHub' }[task.importedIssue.origin]} ·{' '}
+          {task.importedIssue.repository}
+          {task.importedIssue.repository ? ' #' : ''}
+          {task.importedIssue.externalId}
+        </Text>
+      )}
       <TaskMetadataSection task={task} onUpdate={onUpdate} readOnly={readOnly} />
 
       {task.delegatedWork && task.delegatedWork.length > 0 && (

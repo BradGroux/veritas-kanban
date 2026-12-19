@@ -423,6 +423,7 @@ export class FileTaskRepository {
         priority: data.priority || 'medium',
         project: data.project,
         sprint: data.sprint,
+        importedIssue: data.importedIssue,
         estimateMinutes: data.estimateMinutes,
         dueDate: data.dueDate,
         assignment: data.assignment,
