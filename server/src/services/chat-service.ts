@@ -7,6 +7,8 @@
  * - Board-level sessions: .veritas-kanban/chats/sessions/{sessionId}.md
  */
 
+import { createHash } from 'node:crypto';
+import { ConflictError, ForbiddenError } from '../middleware/error-handler.js';
 import { nanoid } from 'nanoid';
 import type {
   ChatSession,
@@ -111,14 +113,62 @@ export class ChatService {
   /**
    * List all sessions (board-level only)
    */
-  async listSessions(): Promise<ChatSession[]> {
-    return this.repository.listBoardSessions();
+  async listSessions(projectId?: string): Promise<ChatSession[]> {
+    return (await this.repository.listBoardSessions()).filter(
+      (s) => !s.taskId && s.projectId === projectId
+    );
+  }
+
+  // One server owns a workspace. Serialize first writes so two tabs can share a thread.
+  private boardTail: Promise<void> = Promise.resolve();
+  async acceptBoard(input: import('@veritas-kanban/shared').ChatSendInput, actor: string) {
+    const before = this.boardTail;
+    let release!: () => void;
+    this.boardTail = new Promise((resolve) => {
+      release = resolve;
+    });
+    await before;
+    try {
+      const messageId =
+        'msg_' +
+        createHash('sha256')
+          .update(JSON.stringify([actor, input.projectId, input.operationId]))
+          .digest('hex')
+          .slice(0, 32);
+      const sessions = await this.listSessions(input.projectId);
+      for (const session of sessions) {
+        const prior = session.messages.find((m) => m.id === messageId);
+        if (!prior) continue;
+        if (
+          (input.sessionId && input.sessionId !== session.id) ||
+          prior.content !== input.message.trim()
+        )
+          throw new ConflictError('Chat request changed');
+        return { session, userMessage: prior, replayed: true };
+      }
+      let session = input.sessionId ? sessions.find((s) => s.id === input.sessionId) : sessions[0];
+      if (input.sessionId && !session) throw new ForbiddenError('Board chat unavailable');
+      session ??= await this.createSession({
+        projectId: input.projectId,
+        agent: input.agent || 'veritas',
+        mode: input.mode,
+      });
+      const userMessage = await this.addMessage(
+        session.id,
+        { role: 'user', content: input.message.trim() },
+        messageId
+      );
+      return { session, userMessage, replayed: false };
+    } finally {
+      release();
+    }
   }
 
   /**
    * Create a new session
    */
   async createSession(input: {
+    projectId?: string;
     taskId?: string;
     agent: string;
     mode?: 'ask' | 'build';
@@ -133,6 +183,7 @@ export class ChatService {
     const session: ChatSession = {
       id: sessionId,
       taskId: input.taskId,
+      projectId: input.projectId,
       title: input.taskId ? `Task ${input.taskId}` : 'New Conversation',
       messages: [],
       agent: input.agent,
@@ -151,10 +202,11 @@ export class ChatService {
    */
   async addMessage(
     sessionId: string,
-    message: Omit<ChatMessage, 'id' | 'timestamp'>
+    message: Omit<ChatMessage, 'id' | 'timestamp'>,
+    messageId?: string
   ): Promise<ChatMessage> {
     const newMessage: ChatMessage = {
-      id: this.generateMessageId(),
+      id: messageId ?? this.generateMessageId(),
       timestamp: new Date().toISOString(),
       ...message,
     };

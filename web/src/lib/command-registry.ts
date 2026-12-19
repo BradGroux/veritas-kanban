@@ -30,6 +30,7 @@ export type CommandAction =
   | { type: 'toggle-theme' }
   | { type: 'open-search' }
   | { type: 'open-settings'; section?: string; control?: string }
+  | { type: 'open-chat'; channel: 'board' | 'squad' }
   | { type: 'show-list' }
   | { type: 'open-task'; id: string; revision: number; query: string }
   | { type: 'open-project'; id: string }
@@ -144,6 +145,20 @@ export function createCommandRegistry({
       action: { type: 'open-create-task' },
       keywords: ['create', 'add', 'task'],
       aliases: ['task new', 'create task'],
+    },
+    {
+      id: 'board-chat',
+      label: 'Board Chat',
+      icon: 'ArrowRight',
+      category: 'Navigation',
+      action: { type: 'open-chat', channel: 'board' },
+    },
+    {
+      id: 'squad-chat',
+      label: 'Squad Chat',
+      icon: 'ArrowRight',
+      category: 'Navigation',
+      action: { type: 'open-chat', channel: 'squad' },
     },
     {
       id: 'list-view',

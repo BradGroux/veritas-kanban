@@ -4,6 +4,7 @@
  * Built-in chat interface for conversing with agents.
  */
 
+import { actorFromRequest } from '../utils/concurrency.js';
 import { Router, type Router as RouterType } from 'express';
 import { z } from 'zod';
 import { getChatService } from '../services/chat-service.js';
@@ -46,11 +47,27 @@ async function checkThread(sessionId: string, taskId?: string) {
   await requireThread(taskId);
 }
 
+const projectKey = z.string().trim().min(1).max(200).optional();
+async function checkBoard(projectId?: string) {
+  if (!projectId) return;
+  const { projectService } = await import('./projects.js');
+  if (!(await projectService.visibleDirectory()).some((p) => p.id === projectId && !p.isHidden))
+    throw new ForbiddenError('Board chat unavailable');
+}
+async function validateScope(
+  session: import('@veritas-kanban/shared').ChatSession,
+  projectId?: string
+) {
+  if (session.projectId !== projectId) throw new ForbiddenError('Board chat unavailable');
+  await checkBoard(projectId);
+}
 // Validation schemas
 const chatSendSchema = z.object({
   sessionId: z.string().optional(),
+  projectId: projectKey,
+  operationId: z.string().uuid().optional(),
   taskId: z.string().optional(),
-  message: z.string().min(1, 'Message cannot be empty'),
+  message: z.string().trim().min(1, 'Message cannot be empty'),
   agent: z.string().optional(),
   model: z.string().optional(),
   mode: z.enum(['ask', 'build']).optional(),
@@ -116,58 +133,72 @@ router.post(
 
     let session: import('@veritas-kanban/shared').ChatSession | null;
     let sessionId: string;
-
-    if (input.taskId && input.sessionId && input.sessionId !== 'task_' + input.taskId)
-      throw new ForbiddenError('Task chat unavailable');
-    if (input.taskId) await requireThread(input.taskId);
-    // Get or create session
-    if (input.sessionId) {
-      session = await chatService.getSession(input.sessionId);
-      if (!session && input.taskId) {
-        // Session was deleted — recreate for task-scoped chats
-        log.info(
-          { sessionId: input.sessionId, taskId: input.taskId },
-          'Recreating deleted task chat session'
-        );
-        session = await chatService.createSession({
-          taskId: input.taskId,
-          agent: input.agent || 'veritas',
-          mode: input.mode || 'ask',
-        });
-      } else if (!session) {
-        throw new NotFoundError(`Session ${input.sessionId} not found`);
-      }
-      sessionId = input.sessionId;
-    } else if (input.taskId) {
-      // Task-scoped session
-      session = await chatService.getSessionForTask(input.taskId);
-      if (!session) {
-        // Create new task-scoped session
-        session = await chatService.createSession({
-          taskId: input.taskId,
-          agent: input.agent || 'veritas',
-          mode: input.mode || 'ask',
-        });
-      }
+    let userMessage: import('@veritas-kanban/shared').ChatMessage;
+    if (input.taskId && input.projectId) throw new ForbiddenError('Chat unavailable');
+    await checkBoard(input.projectId);
+    if (!input.taskId && input.operationId) {
+      const accepted = await chatService.acceptBoard(input, actorFromRequest(req));
+      session = accepted.session;
       sessionId = session.id;
+      userMessage = accepted.userMessage;
+      if (accepted.replayed) {
+        res.json({ sessionId, messageId: userMessage.id, message: 'Message already received' });
+        return;
+      }
     } else {
-      // Create new board-level session
-      session = await chatService.createSession({
-        agent: input.agent || 'veritas',
-        mode: input.mode || 'ask',
+      if (input.taskId && input.sessionId && input.sessionId !== 'task_' + input.taskId)
+        throw new ForbiddenError('Task chat unavailable');
+      if (input.taskId) await requireThread(input.taskId);
+      // Get or create session
+      if (input.sessionId) {
+        session = await chatService.getSession(input.sessionId);
+        if (!session && input.taskId) {
+          // Session was deleted — recreate for task-scoped chats
+          log.info(
+            { sessionId: input.sessionId, taskId: input.taskId },
+            'Recreating deleted task chat session'
+          );
+          session = await chatService.createSession({
+            taskId: input.taskId,
+            agent: input.agent || 'veritas',
+            mode: input.mode || 'ask',
+          });
+        } else if (!session) {
+          throw new NotFoundError(`Session ${input.sessionId} not found`);
+        }
+        sessionId = input.sessionId;
+      } else if (input.taskId) {
+        // Task-scoped session
+        session = await chatService.getSessionForTask(input.taskId);
+        if (!session) {
+          // Create new task-scoped session
+          session = await chatService.createSession({
+            taskId: input.taskId,
+            agent: input.agent || 'veritas',
+            mode: input.mode || 'ask',
+          });
+        }
+        sessionId = session.id;
+      } else {
+        // Create new board-level session
+        session = await chatService.createSession({
+          projectId: input.projectId,
+          agent: input.agent || 'veritas',
+          mode: input.mode || 'ask',
+        });
+        sessionId = session.id;
+      }
+
+      await checkThread(sessionId, session.taskId);
+      if (input.taskId && session.taskId !== input.taskId)
+        throw new ForbiddenError('Task chat unavailable');
+      // Add user message
+      await validateScope(session, input.projectId);
+      userMessage = await chatService.addMessage(sessionId, {
+        role: 'user',
+        content: input.message,
       });
-      sessionId = session.id;
     }
-
-    await checkThread(sessionId, session.taskId);
-    if (input.taskId && session.taskId !== input.taskId)
-      throw new ForbiddenError('Task chat unavailable');
-    // Add user message
-    const userMessage = await chatService.addMessage(sessionId, {
-      role: 'user',
-      content: input.message,
-    });
-
     log.info({ sessionId, messageId: userMessage.id, taskId: session.taskId }, 'Chat message sent');
 
     // Return immediately - agent response will arrive async
@@ -181,12 +212,19 @@ router.post(
     const gatewaySessionKey = `kanban-chat-${sessionId}`;
 
     const boundTask = session.taskId;
+    const boundProject = session.projectId;
     async function stillCurrent() {
-      if (!boundTask) return true;
+      if (!boundTask && !boundProject) return true;
       try {
-        await requireThread(boundTask);
+        if (boundTask) await requireThread(boundTask);
+        if (boundProject) await checkBoard(boundProject);
         const latest = await chatService.getSession(sessionId);
-        return latest?.taskId === boundTask && latest.messages.some((m) => m.id === userMessage.id);
+        return (
+          latest &&
+          latest.projectId === boundProject &&
+          latest.taskId === boundTask &&
+          latest.messages.some((m) => m.id === userMessage.id)
+        );
       } catch {
         return false;
       }
@@ -194,7 +232,7 @@ router.post(
 
     const agent = input.agent || session.agent || 'veritas';
     const shouldInjectContext =
-      input.includeContext !== false && agent.toLowerCase().includes('veritas');
+      !boundProject && input.includeContext !== false && agent.toLowerCase().includes('veritas');
     let gatewayMessage = input.message;
 
     if (shouldInjectContext) {
@@ -211,7 +249,7 @@ router.post(
     sendGatewayChat(gatewayMessage, gatewaySessionKey, {
       onDelta: (text) => {
         // Task replies are fetched after an authorized read. Avoid streaming partial content past archival.
-        if (boundTask) return;
+        if (boundTask || boundProject) return;
         // Broadcast streaming chunk to kanban WebSocket clients
         broadcastChatMessage(sessionId, {
           type: 'chat:delta',
@@ -235,6 +273,7 @@ router.post(
           broadcastChatMessage(sessionId, {
             type: 'chat:message',
             sessionId,
+            projectId: boundProject,
             message: assistantMessage,
           });
         } catch (err: any) {
@@ -255,6 +294,7 @@ router.post(
           broadcastChatMessage(sessionId, {
             type: 'chat:error',
             sessionId,
+            projectId: boundProject,
             error,
           });
         } catch (err: any) {
@@ -273,8 +313,11 @@ router.post(
  */
 router.get(
   '/sessions',
-  asyncHandler(async (_req, res) => {
-    const sessions = await chatService.listSessions();
+  asyncHandler(async (req, res) => {
+    res.set('Cache-Control', 'private, no-store');
+    const projectId = projectKey.parse(req.query.projectId);
+    await checkBoard(projectId);
+    const sessions = await chatService.listSessions(projectId);
     res.json(sessions);
   })
 );
@@ -290,7 +333,10 @@ router.get(
     res.set('Cache-Control', 'private, no-store');
     const session = await chatService.getSession(sessionId);
     if (!session && sessionId.startsWith('task_')) await requireThread(sessionId.slice(5));
-    if (session) await checkThread(sessionId, session.taskId);
+    if (session) {
+      await validateScope(session, projectKey.parse(req.query.projectId));
+      await checkThread(sessionId, session.taskId);
+    }
     if (!session) {
       throw new NotFoundError(`Session ${sessionId} not found`);
     }
@@ -310,7 +356,10 @@ router.get(
     res.set('Cache-Control', 'private, no-store');
     const session = await chatService.getSession(sessionId);
     if (!session && sessionId.startsWith('task_')) await requireThread(sessionId.slice(5));
-    if (session) await checkThread(sessionId, session.taskId);
+    if (session) {
+      await validateScope(session, projectKey.parse(req.query.projectId));
+      await checkThread(sessionId, session.taskId);
+    }
     if (!session) {
       throw new NotFoundError(`Session ${sessionId} not found`);
     }
@@ -328,6 +377,8 @@ router.delete(
   asyncHandler(async (req, res) => {
     const sessionId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
     if (sessionId.startsWith('task_')) await requireThread(sessionId.slice(5));
+    const existing = await chatService.getSession(sessionId);
+    if (existing) await validateScope(existing, projectKey.parse(req.query.projectId));
     await chatService.deleteSession(sessionId);
 
     log.info({ sessionId }, 'Chat session deleted');

@@ -309,6 +309,7 @@ export class FileChatRepository implements ChatRepository, SquadMetadataReposito
     return {
       id: data.id,
       taskId: data.taskId,
+      projectId: data.projectId,
       title: data.title,
       messages,
       agent: data.agent,
@@ -323,6 +324,7 @@ export class FileChatRepository implements ChatRepository, SquadMetadataReposito
     const frontmatter: Record<string, unknown> = {
       id: session.id,
       taskId: session.taskId,
+      projectId: session.projectId,
       title: session.title,
       agent: session.agent,
       model: session.model,

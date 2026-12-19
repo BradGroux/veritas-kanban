@@ -23,6 +23,22 @@ describe('SQLite chat repositories', () => {
     await fs.rm(testRoot, { recursive: true, force: true });
   });
 
+  it('replays a board send after restart without another assistant dispatch', async () => {
+    const service = () =>
+      new ChatService({
+        chatsDir: testRoot,
+        storageType: 'sqlite',
+        sqliteDatabase: fixture.database,
+      });
+    const request = { message: 'Review the plans', operationId: 'original', projectId: 'Cedar' };
+    const accepted = await service().acceptBoard(request, 'sam');
+    expect((await service().acceptBoard(request, 'sam')).replayed).toBe(true);
+    expect((await service().listSessions('Cedar'))[0].messages).toHaveLength(1);
+    expect(await service().listSessions()).toEqual([]);
+    await expect(
+      service().acceptBoard({ ...request, sessionId: accepted.session.id, projectId: 'Oak' }, 'sam')
+    ).rejects.toThrow(/unavailable/);
+  });
   it('persists board chat, task chat, and squad chat without markdown files', async () => {
     const chatsDir = path.join(testRoot, 'storage', 'chats');
     const service = new ChatService({

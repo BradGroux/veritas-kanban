@@ -1,3 +1,4 @@
+import { useProjectContext } from '@/contexts/ProjectContext';
 import { lazy, Suspense, useState, useEffect } from 'react';
 import { ActionIcon } from '@mantine/core';
 import { MessageSquare } from 'lucide-react';
@@ -16,6 +17,15 @@ const ChatPanel = lazy(() =>
  * Pulses when a new response arrives while closed.
  */
 export function FloatingChat() {
+  const project = useProjectContext();
+  return (
+    <FloatingThread
+      key={JSON.stringify([project?.preferenceKey, project?.current])}
+      projectId={project?.current ?? undefined}
+    />
+  );
+}
+function FloatingThread({ projectId }: { projectId?: string }) {
   const [open, setOpen] = useState(false);
   const [panelMounted, setPanelMounted] = useState(false);
   const [hasUnread, setHasUnread] = useState(false);
@@ -27,6 +37,7 @@ export function FloatingChat() {
       // Only pulse for board-level chat messages (no taskId in sessionId)
       if (
         !open &&
+        msg.projectId === projectId &&
         (msg.type === 'chat:message' || msg.type === 'chat:delta') &&
         msg.sessionId &&
         !msg.sessionId.includes('task_')
@@ -37,7 +48,7 @@ export function FloatingChat() {
 
     chatEventTarget.addEventListener('chat', handler);
     return () => chatEventTarget.removeEventListener('chat', handler);
-  }, [open]);
+  }, [open, projectId]);
 
   // Clear unread when opening
   const handleOpen = () => {

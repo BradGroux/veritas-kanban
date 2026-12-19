@@ -237,6 +237,11 @@ export function CommandPalette({
           case 'open-search':
             openSearchDialog();
             return;
+          case 'open-chat':
+            window.dispatchEvent(
+              new CustomEvent('veritas:open-chat', { detail: cmd.action.channel })
+            );
+            break;
           case 'open-settings':
             window.dispatchEvent(
               new CustomEvent('veritas:open-settings', {
