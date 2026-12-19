@@ -1,0 +1,46 @@
+import { test, expect } from '@playwright/test';
+import { bypassAuth, seedTestTask, deleteTask, cleanupRoutes, unwrapApiData } from './helpers/auth';
+
+// Use the owned local browser context. A service API key cannot approve work.
+test.use({ extraHTTPHeaders: {} });
+test('Assigned human review leaves Home and returns after a work change', async ({ page }) => {
+  await bypassAuth(page);
+  const profile = unwrapApiData<{
+    user: { id: string };
+    workspaces: { workspace: { id: string; createdAt: string } }[];
+  }>(
+    await (
+      await page.request.get(process.env.API_BASE_URL + '/api/identity/profile', {
+        headers: { 'X-API-Key': String(process.env.VERITAS_ADMIN_KEY) },
+      })
+    ).json()
+  );
+  const { workspace } = profile.workspaces[0];
+  const task = await seedTestTask(page, {
+    title: 'Review announcement',
+    assignment: {
+      workspaceId: workspace.id,
+      workspaceCreatedAt: workspace.createdAt,
+      reviewerId: profile.user.id,
+    },
+  });
+  try {
+    await page.goto('/home');
+    const inbox = page.getByRole('region', { name: 'Review inbox' });
+    await inbox.getByText('Review announcement', { exact: true }).click({ timeout: 9000 });
+    await page.getByRole('button', { name: 'Approve work' }).click({ timeout: 7000 });
+    await expect(page.getByText('Workspace review · approved')).toBeVisible();
+    await page.getByRole('button', { name: 'Close task workspace' }).click();
+    await expect(inbox).toContainText('No reviews waiting');
+    await page.goto('/');
+    await page.locator('[data-task-id="' + task.id + '"]').click();
+    await page.getByLabel('Task title', { exact: true }).fill('Revised announcement');
+    await expect(page.getByRole('button', { name: 'Approve work' })).toBeVisible();
+    await page.getByRole('button', { name: 'Close task workspace' }).click();
+    await page.goto('/home');
+    await expect(inbox).toContainText('Revised announcement');
+  } finally {
+    await cleanupRoutes(page);
+    await deleteTask(page, String(task.id));
+  }
+});

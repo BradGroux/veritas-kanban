@@ -1,4 +1,3 @@
-import { useIdentity } from '@/hooks/useIdentity';
 import { useEffect, useRef, useState } from 'react';
 import { UiModal as Modal, OverlayFooter } from '@/components/ui/UiOverlay';
 import { UiAction } from '@/components/ui/UiVocabulary';
@@ -52,17 +51,7 @@ export function ReviewPanel({
   onMergeComplete,
   readOnly = false,
 }: ReviewPanelProps) {
-  const { authContext, activeWorkspace } = useIdentity();
-  const assigned = task.assignment?.reviewerId;
-  const canDecide =
-    !readOnly &&
-    (!assigned ||
-      (authContext?.userId === assigned &&
-        activeWorkspace?.createdAt === task.assignment?.workspaceCreatedAt &&
-        activeWorkspace?.id === task.assignment?.workspaceId &&
-        (authContext.actorType === 'user' ||
-          authContext.authMethod === 'localhost-bypass' ||
-          authContext.authMethod === 'disabled')));
+  const canDecide = !readOnly && !task.assignment?.reviewerId;
   const [showSummary, setShowSummary] = useState(false);
   const [summary, setSummary] = useState('');
   const [pendingDecision, setPendingDecision] = useState<ReviewDecision | null>(null);
@@ -132,6 +121,7 @@ export function ReviewPanel({
 
   return (
     <Stack gap="md">
+      {task.assignment?.reviewerId && <Text size="sm">Assigned reviews are in Plan.</Text>}
       {!hasWorktree && (
         <Text ta="center" c="dimmed" className="py-4">
           Start a worktree to enable code review

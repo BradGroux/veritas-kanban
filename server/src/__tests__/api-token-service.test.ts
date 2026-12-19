@@ -43,6 +43,20 @@ function createService() {
 }
 
 describe('ApiTokenService', () => {
+  it('removes write scopes after creator demotion', async () => {
+    const { fixture, service, ownerActor, identityRepository } = createService();
+    try {
+      const result = await service.createToken(
+        { workspaceId: 'local', name: 'Editor', scopes: ['task:read', 'task:write'] },
+        ownerActor
+      );
+      identityRepository.updateMembershipRole('local', ownerActor.userId, 'read-only');
+      expect(service.validateSecret(result.secret).auth?.permissions).toEqual(['task:read']);
+    } finally {
+      fixture.cleanup();
+    }
+  });
+
   it('creates scoped tokens, stores only a hash, and validates the secret', async () => {
     const { fixture, service, tokenRepository, audit, activity, ownerActor } = createService();
 

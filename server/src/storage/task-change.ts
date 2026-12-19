@@ -23,6 +23,7 @@ const metadataOnly = [
   'attachments',
   'deliverables',
   'review',
+  'reviewHistory',
   'reviewComments',
   'attempt',
   'checkpoint',

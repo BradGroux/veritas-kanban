@@ -441,6 +441,7 @@ export class FileTaskRepository {
         reviewComments,
         reviewScores: data.reviewScores,
         review: data.review,
+        reviewHistory: data.reviewHistory,
         subtasks: data.subtasks,
         autoCompleteOnSubtasks: data.autoCompleteOnSubtasks,
         blockedBy: data.blockedBy,

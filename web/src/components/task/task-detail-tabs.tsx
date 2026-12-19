@@ -1,3 +1,4 @@
+import { ReviewHistory } from './HumanReview';
 import { lazy, type ReactNode } from 'react';
 import {
   BarChart3,
@@ -255,7 +256,10 @@ const TAB_RENDERERS: Record<TaskDetailTabId, (context: TaskDetailRenderContext) 
   ),
   verification: ({ task }) => <VerificationSection task={task} />,
   edits: ({ task, readOnly, pendingEdits }) => (
-    <TaskEdits key={task.id} task={task} readOnly={readOnly} pending={pendingEdits} />
+    <>
+      <ReviewHistory task={task} />
+      <TaskEdits key={task.id} task={task} readOnly={readOnly} pending={pendingEdits} />
+    </>
   ),
   metrics: ({ task }) => <TaskMetricsPanel task={task} />,
 };

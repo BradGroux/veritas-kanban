@@ -115,6 +115,7 @@ function Overview({
   refreshing: boolean;
 }) {
   const today = useLocalToday();
+  const { authContext, activeWorkspace, activeMembership } = useIdentity();
   const approvals = usePendingAgentApprovals();
   const changes = useActivities();
   const pinKey = scope + '.pinnedTasks';
@@ -236,6 +237,23 @@ function Overview({
         open={open}
       />
       <div className="grid items-start gap-4 md:grid-cols-2">
+        {activeMembership &&
+          !['agent', 'read-only'].includes(activeMembership.role) &&
+          active.some(
+            (t) => t.assignment?.reviewerId === authContext?.userId && !!authContext?.userId
+          ) &&
+          section(
+            'Review inbox',
+            active.filter(
+              (t) =>
+                t.assignment?.reviewerId === authContext?.userId &&
+                !!authContext?.userId &&
+                t.assignment?.workspaceId === activeWorkspace?.id &&
+                t.assignment?.workspaceCreatedAt === activeWorkspace?.createdAt &&
+                !t.boardSummary.reviewDecision
+            ),
+            'No reviews waiting.'
+          )}
         {section(
           'Needs attention',
           active.filter((t) => reasons.has(t.id)),

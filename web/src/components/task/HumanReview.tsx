@@ -1,0 +1,119 @@
+import { Button, Group, Stack, Text, Textarea } from '@mantine/core';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
+import { type Task, type ReviewDecision, isEligibleTaskPerson } from '@veritas-kanban/shared';
+import { useIdentity } from '@/hooks/useIdentity';
+import { patchTaskInCaches } from '@/hooks/useTasks';
+import { belongsHere } from '@/hooks/useTaskPeople';
+import { apiFetch } from '@/lib/api/helpers';
+
+export function ReviewHistory({ task }: { task: Task }) {
+  if (!task.reviewHistory?.length) return null;
+  return (
+    <details className="my-2 rounded-md border border-border p-3 text-sm">
+      <summary className="cursor-pointer">Review history</summary>
+      {[...task.reviewHistory].reverse().map((entry) => (
+        <div key={entry.reviewedRevision} className="mt-2 break-words">
+          <strong>
+            {entry.decision.replaceAll('-', ' ')} · revision {entry.reviewedRevision}
+          </strong>
+          <p>
+            {entry.reviewerId} · {new Date(entry.decidedAt).toLocaleString()}
+          </p>
+          {entry.attemptId && <p>Attempt {entry.attemptId}</p>}
+          {entry.summary && <p>{entry.summary}</p>}
+        </div>
+      ))}
+    </details>
+  );
+}
+export function HumanReview({ task }: { task: Task }) {
+  const { activeWorkspace, activeMembership, authContext, error, hasPermission } = useIdentity();
+  const cache = useQueryClient();
+  const [draft, setDraft] = useState<{ revision: number; summary: string }>();
+  const revision = task.revision ?? 0;
+  const decision = useMutation({
+    mutationFn: (choice: ReviewDecision) =>
+      apiFetch<Task>('/api/tasks/' + encodeURIComponent(task.id) + '/human-review', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'review-work',
+          decision: choice,
+          expectedRevision: draft?.revision ?? revision,
+          attemptId: task.attempt?.id ?? null,
+          summary: draft?.summary,
+        }),
+      }),
+    onSuccess: (saved) => {
+      setDraft(undefined);
+      patchTaskInCaches(cache, saved);
+    },
+    onSettled: () => cache.invalidateQueries({ queryKey: ['tasks'] }),
+  });
+  const assigned = task.assignment?.reviewerId;
+  if (!assigned || !task.assignment || !belongsHere(task.assignment, activeWorkspace)) return null;
+  const mine =
+    !error &&
+    !!authContext &&
+    authContext.userId === assigned &&
+    activeMembership?.userId === assigned &&
+    isEligibleTaskPerson(activeMembership.role, 'reviewer') &&
+    hasPermission('comment:write') &&
+    (authContext.actorType === 'user' ||
+      (authContext.isLocalhost &&
+        ['localhost-bypass', 'disabled'].includes(authContext.authMethod ?? '')));
+  const stale = !!draft && draft.revision !== revision;
+  const result = task.review?.decision;
+  return (
+    <Stack gap="xs" className="rounded-md border border-border p-3" aria-label="Workspace review">
+      <Text size="sm" fw={600}>
+        Workspace review ·{' '}
+        {result?.replaceAll('-', ' ') ??
+          (task.status === 'done' || task.status === 'cancelled' ? 'closed' : 'pending')}
+      </Text>
+      {task.review?.summary && <Text size="sm">{task.review.summary}</Text>}
+      {mine && !result && task.status !== 'done' && task.status !== 'cancelled' && (
+        <>
+          <Text size="xs" c="dimmed">
+            Review revision {revision}. This records a decision only. It cannot start tools, merge
+            changes or close the task.
+          </Text>
+          <Textarea
+            label="Review note"
+            maxLength={2000}
+            value={draft?.summary ?? ''}
+            disabled={stale || decision.isPending}
+            onChange={(e) => setDraft({ revision, summary: e.currentTarget.value })}
+          />
+          {stale ? (
+            <Group>
+              <Text role="alert">Work changed. Review the new revision first.</Text>
+              <Button variant="light" onClick={() => setDraft(undefined)}>
+                Discard note
+              </Button>
+            </Group>
+          ) : (
+            <Group>
+              <Button disabled={decision.isPending} onClick={() => decision.mutate('approved')}>
+                Approve work
+              </Button>
+              <Button
+                disabled={decision.isPending || !draft?.summary.trim()}
+                variant="light"
+                onClick={() => decision.mutate('changes-requested')}
+              >
+                Request changes
+              </Button>
+            </Group>
+          )}
+          {decision.isError && (
+            <Text role="alert">
+              Review unavailable. Refresh the task and check your assignment.
+            </Text>
+          )}
+        </>
+      )}
+    </Stack>
+  );
+}
