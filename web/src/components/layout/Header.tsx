@@ -7,6 +7,7 @@ import { flushSync } from 'react-dom';
 import { ActionIcon, Box, Button, Container, Divider, Group, Kbd } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
 import {
+  Bell,
   Plus,
   Settings,
   Search,
@@ -45,6 +46,7 @@ const CreateTaskDialog = lazy(() =>
   }))
 );
 
+const InboxDrawer = lazy(() => import('./InboxDrawer'));
 const SettingsDialog = lazy(() =>
   import('@/components/settings/SettingsDialog').then((mod) => ({
     default: mod.SettingsDialog,
@@ -97,6 +99,7 @@ export function Header({
 } = {}) {
   const [initialTemplateId, setInitialTemplateId] = useState<string>();
   const [createOpen, setCreateOpen] = useState(false);
+  const [inboxOpen, setInboxOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState<string | undefined>();
   const [settingsControl, setSettingsControl] = useState<string | undefined>();
@@ -524,6 +527,24 @@ export function Header({
                   </ActionIcon>
                 )}
               </Group>
+            )}
+            {(!isCompactHeader || isDesktopClient) && hasPermission('task:read') && (
+              <ActionIcon
+                variant="subtle"
+                color="gray"
+                size={32}
+                aria-label="Notifications"
+                title="Notifications"
+                aria-expanded={inboxOpen}
+                onClick={() => setInboxOpen(true)}
+              >
+                <Bell className="size-4" aria-hidden />
+              </ActionIcon>
+            )}
+            {inboxOpen && (
+              <Suspense fallback={null}>
+                <InboxDrawer close={() => setInboxOpen(false)} />
+              </Suspense>
             )}
             {compactLabels ? (
               <ActionIcon
