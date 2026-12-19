@@ -17,7 +17,7 @@ vi.mock('@dnd-kit/sortable', () => ({
 }));
 
 vi.mock('@/hooks/useFeatureSettings', () => ({
-  useFeatureSettings: () => ({ settings: { board: { showDoneMetrics: false } } }),
+  useFeatureSettings: () => ({ settings: { board: { showDoneMetrics: true } } }),
 }));
 
 vi.mock('@/hooks/useBulkActions', () => ({
@@ -28,8 +28,15 @@ vi.mock('@/hooks/useBulkActions', () => ({
   }),
 }));
 
+const { metrics, permission } = vi.hoisted(() => ({
+  metrics: vi.fn(() => ({ data: undefined })),
+  permission: vi.fn(() => false),
+}));
+vi.mock('@/hooks/useIdentity', () => ({
+  useIdentity: () => ({ authContext: {}, hasPermission: permission }),
+}));
 vi.mock('@/hooks/useBulkTaskMetrics', () => ({
-  useBulkTaskMetrics: () => ({ data: undefined }),
+  useBulkTaskMetrics: metrics,
 }));
 
 vi.mock('@/hooks/useTasks', () => ({
@@ -47,6 +54,12 @@ afterEach(() => {
 });
 
 describe('board color system', () => {
+  it.each([false, true])('only requests Done metrics when authorized (%s)', (allowed) => {
+    permission.mockReturnValue(allowed);
+    render(<KanbanColumn id="done" title="Done" tasks={[]} allTasks={[]} />);
+    expect(permission).toHaveBeenCalledWith('telemetry:write');
+    expect(metrics).toHaveBeenLastCalledWith([], allowed);
+  });
   it('uses a localized status plate instead of a full-width column rail', () => {
     render(<KanbanColumn id="in-progress" title="In Progress" tasks={[]} allTasks={[]} />);
 

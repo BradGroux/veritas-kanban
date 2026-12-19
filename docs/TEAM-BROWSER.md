@@ -10,6 +10,10 @@ In **Security Settings**, find **Browser sessions**. Match the browser, sign-in 
 
 Owners can also use **Member browser sessions** for other members. Administrators can manage ordinary member, reviewer and read-only sessions. Only an owner can end another administrator or owner's session. Signing out one session still allows a fresh login. To withdraw access, remove membership or use the operator recovery procedure below.
 
+## Plan for a small team
+
+[Local capacity measurements](testing/team-capacity.md) verified 10 simultaneous users with 100 tasks and two synthetic agents on one Apple M5 host. With 25 users, ordinary edits and reviews exceeded four seconds at the 95th percentile. Test your own workload and network before inviting a larger group.
+
 ## Set up one team server
 
 Use a dedicated machine account on a POSIX host with local SQLite storage. Keep the personal server separate. Stop any existing team process and follow [Create an isolated team workspace](architecture/REMOTE-BROWSER-PASSWORD-SESSIONS.md#create-an-isolated-team-workspace). The dry run and confirmed setup use the same HTTPS origin. Keep the returned data root private.

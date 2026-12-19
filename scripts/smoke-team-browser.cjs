@@ -1,6 +1,7 @@
 // Run from the repository root after building shared, server and web.
 // Both endpoints bind only to loopback. Fixtures and the TLS key live in a private temporary directory.
 const path = require('node:path'),
+  process = require('node:process'),
   root = process.cwd(),
   { chromium } = require('@playwright/test'),
   { spawn, execFileSync } = require('node:child_process'),
@@ -9,12 +10,20 @@ const path = require('node:path'),
   http = require('node:http'),
   https = require('node:https'),
   os = require('node:os'),
+  console = require('node:console'),
+  { setTimeout, clearTimeout } = require('node:timers'),
+  { URL } = require('node:url'),
   { once } = require('node:events'),
   assert = require('node:assert/strict'),
   key = () => require('node:crypto').randomBytes(32).toString('hex');
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vk83-')),
   host = '127.0.0.1',
   wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const capacityArg = process.argv.indexOf('--capacity');
+const recoveryMode = process.argv.includes('--recovery');
+const teamFixture = capacityArg !== -1 || recoveryMode;
+const capacity = capacityArg === -1 ? undefined : Number(process.argv[capacityArg + 1]);
+const capacityCheck = process.argv.includes('--fixture-check');
 let lock, server, browser, proxy, page;
 const tunnels = new Set();
 let socketCount = 0;
@@ -47,12 +56,20 @@ let socketCount = 0;
   await once(free, 'listening');
   const port = free.address().port;
   await new Promise((r) => free.close(r));
-  const headers = (req) => ({
-    ...req.headers,
-    'x-forwarded-for': req.socket.remoteAddress,
-    'x-forwarded-proto': 'https',
-    'x-forwarded-host': req.headers.host,
-  });
+  const headers = (req) => {
+    const forwarded = { ...req.headers };
+    const client = Number(forwarded['x-vk-fixture-client']);
+    delete forwarded['x-vk-fixture-client'];
+    return {
+      ...forwarded,
+      'x-forwarded-for':
+        teamFixture && Number.isInteger(client) && client >= 1 && client <= 254
+          ? '192.0.2.' + client
+          : req.socket.remoteAddress,
+      'x-forwarded-proto': 'https',
+      'x-forwarded-host': req.headers.host,
+    };
+  };
   proxy = https.createServer(
     { key: fs.readFileSync(dir + '/test.key'), cert: fs.readFileSync(dir + '/test.pem') },
     (req, res) => {
@@ -116,6 +133,8 @@ let socketCount = 0;
     password = key().slice(0, 24);
   const dry = await provisionTeam(plan),
     team = await provisionTeam(plan, { confirmation: dry.confirmation, password });
+  const agents =
+    capacityArg === -1 ? [] : ['load-agent-1', 'load-agent-2'].map((id) => ({ id, key: key() }));
   const env = {
     HOME: dir,
     PATH: process.env.PATH,
@@ -128,11 +147,12 @@ let socketCount = 0;
     VERITAS_SQLITE_TOPOLOGY: 'single-host',
     VERITAS_BROWSER_PASSWORD_ENABLED: 'true',
     VERITAS_PUBLIC_ORIGIN: origin,
-    TRUST_PROXY: process.argv[2] || 'loopback',
+    TRUST_PROXY: teamFixture ? 'loopback' : process.argv[2] || 'loopback',
     VERITAS_BROWSER_IDLE_SECONDS: process.argv.includes('--expire') ? '12' : '120',
     VERITAS_BROWSER_WORKSPACE_ID: 'local',
     VERITAS_ADMIN_KEY: process.env.VERITAS_ADMIN_KEY,
     VERITAS_JWT_SECRET: key(),
+    VERITAS_API_KEYS: agents.map((a) => `${a.id}:${a.key}:agent`).join(','),
     VERITAS_REMOTE_MODE: 'true',
     DOTENV_CONFIG_PATH: path.join(dir, 'absent'),
   };
@@ -146,14 +166,37 @@ let socketCount = 0;
     for (let i = 0; i < 120; i++) {
       if (server.exitCode !== null) throw Error('server exited');
       try {
-        if ((await fetch('http://' + host + ':' + port + '/', { method: 'HEAD' })).ok) return;
-      } catch {}
+        if ((await globalThis.fetch('http://' + host + ':' + port + '/', { method: 'HEAD' })).ok)
+          return;
+      } catch {
+        // The listener may still be starting.
+      }
       await wait(100);
     }
     throw Error('Team fixture failed readiness');
   }
   await start();
   browser = await chromium.launch({ headless: true });
+  if (teamFixture) {
+    const fixture = {
+      root,
+      dir,
+      team,
+      plan,
+      password,
+      origin,
+      browser,
+      start,
+      stopServer,
+      tunnels,
+      env,
+      key,
+      agents,
+    };
+    if (recoveryMode) await require('./team-recovery.cjs').runRecovery(fixture);
+    else await require('./team-capacity.cjs').runCapacity(fixture, capacity, capacityCheck);
+    return;
+  }
   const ctx = await browser.newContext({ ignoreHTTPSErrors: true });
   page = await ctx.newPage();
   page.setDefaultTimeout(6500);
@@ -237,7 +280,7 @@ let socketCount = 0;
     await page.getByRole('button', { name: 'Resend invitation for ' + email }).click();
     assert.equal((await renewed).status(), 201);
     await page.waitForFunction(
-      (old) => document.querySelector('[aria-label="Invitation code"]')?.value !== old,
+      (old) => globalThis.document.querySelector('[aria-label="Invitation code"]')?.value !== old,
       original
     );
     const code = await codeField.inputValue();
@@ -349,7 +392,11 @@ let socketCount = 0;
     if (phone) {
       await page.setViewportSize({ width: 640, height: 240 });
       await page.locator('input[name=password]').tap();
-      assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      assert(
+        await page.evaluate(
+          () => globalThis.document.documentElement.scrollWidth <= globalThis.innerWidth
+        )
+      );
       await page.getByRole('button', { name: 'Sign in', exact: true }).tap();
       await page.setViewportSize({ width: 390, height: 844 });
     } else await page.getByRole('button', { name: 'Sign in', exact: true }).click();

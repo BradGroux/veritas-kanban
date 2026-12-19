@@ -133,7 +133,11 @@ it('preflights only the selected team and drains pending audit deliveries before
   const { envSchema } = await import('../../config/env.js');
   const review = await provisionTeam(spec);
   if (!review.confirmation) throw new Error('Expected team preview');
-  const team = await provisionTeam(spec, { confirmation: review.confirmation, password });
+  await expect(
+    provisionTeam(spec, { confirmation: review.confirmation, password: 'short' })
+  ).rejects.toThrow();
+  const team = await provisionTeam(spec);
+  expect(team.state).toBe('awaiting-owner');
   const raw = {
     DATA_DIR: team.root,
     HOST: '127.0.0.1',
@@ -150,6 +154,10 @@ it('preflights only the selected team and drains pending audit deliveries before
     VERITAS_BROWSER_PASSWORD_ENABLED: 'true',
   };
   const env = envSchema.parse(raw);
+  await expect(verifyTeamRuntime(env)).rejects.toThrow(/offline before startup/);
+  expect((await provisionTeam(spec, { confirmation: review.confirmation, password })).state).toBe(
+    'created'
+  );
   for (const change of [
     { VERITAS_STORAGE: 'file' },
     { VERITAS_SQLITE_PATH: '/other' },
