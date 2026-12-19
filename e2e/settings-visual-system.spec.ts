@@ -68,7 +68,7 @@ test('Settings destinations preserve navigation and readable controls across the
   await settings.getByRole('button', { name: 'Settings actions' }).click();
   await expect(page.getByRole('menuitem', { name: 'Export Settings' })).toBeVisible();
   await expect(page.getByRole('menuitem', { name: 'Import Settings' })).toBeVisible();
-  await expect(page.getByRole('menuitem', { name: 'Reset All' })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: 'Reset preferences' })).toBeVisible();
   await page.keyboard.press('Escape');
   await cleanupRoutes(page);
 });

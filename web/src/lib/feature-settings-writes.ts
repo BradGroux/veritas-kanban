@@ -96,6 +96,36 @@ class FeatureSettingsWrites {
       this.waiters.push({ resolve, reject });
     });
 
+  // A failed transfer must never enter the ordinary retry queue. Serialize
+  // against the existing writer and publish only a confirmed server response.
+  transfer = async (
+    patch: FeatureSettingsPatch,
+    stillCurrent: (settings: FeatureSettings) => boolean
+  ) => {
+    if (this.disposed || this.snapshot.error || this.snapshot.isPending)
+      throw Error('Finish the current settings save first.');
+    this.active = {};
+    this.publish();
+    try {
+      const latest = await api.settings.getFeatures();
+      if (this.disposed || !stillCurrent(latest) || Object.keys(this.pending).length)
+        throw Error('Preferences changed. Reopen the preview.');
+      const saved = await api.settings.updateFeatures(patch as Partial<FeatureSettings>);
+      if (this.disposed) return;
+      await this.client.cancelQueries({ queryKey: FEATURE_SETTINGS_QUERY_KEY }, { revert: false });
+      if (this.disposed) return;
+      this.client.setQueryData(FEATURE_SETTINGS_QUERY_KEY, overlay(saved, this.pending));
+      if (typeof window !== 'undefined') window.dispatchEvent(new Event('veritas:settings-saved'));
+    } finally {
+      this.active = null;
+      if (!this.disposed) {
+        this.publish();
+        if (Object.keys(this.pending).length) void this.flush();
+        else this.settleWaiters.splice(0).forEach((w) => w.resolve());
+      }
+    }
+  };
+
   retry = () => {
     this.publish();
     void this.flush();

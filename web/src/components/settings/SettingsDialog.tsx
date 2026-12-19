@@ -1,7 +1,17 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useLayoutEffect } from 'react';
 import { clientAllowsLocalAgentControls } from '@/lib/client-policy';
-import { resetFeatureSettingsWrites } from '@/lib/feature-settings-writes';
+import {
+  preferences,
+  comparePreferences,
+  encodePreferences,
+  decodePreferences,
+  type Preferences,
+} from './transfer';
+import {
+  resetFeatureSettingsWrites,
+  getFeatureSettingsWrites,
+} from '@/lib/feature-settings-writes';
 import { UiModal as Modal, OverlayFooter } from '@/components/ui/UiOverlay';
 import { UiPill, UiAction, UiIconAction } from '@/components/ui/UiVocabulary';
 import { useState, useRef, useCallback, lazy, Suspense, useEffect, useMemo } from 'react';
@@ -9,11 +19,7 @@ import { useView } from '@/contexts/ViewContext';
 import { ConnectionDiagnostics } from './ConnectionDiagnostics';
 import { Button, Group, Menu, Select, Skeleton, Stack, Text } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
-import {
-  useFeatureSettings,
-  useDebouncedFeatureUpdate,
-  useUpdateFeatureSettings,
-} from '@/hooks/useFeatureSettings';
+import { useFeatureSettings, useDebouncedFeatureUpdate } from '@/hooks/useFeatureSettings';
 import { useIdentity } from '@/hooks/useIdentity';
 import { useToast } from '@/hooks/useToast';
 import { MoreHorizontal, Download, Upload, RotateCcw } from 'lucide-react';
@@ -289,14 +295,25 @@ function SettingsSurface({
       setActiveTab(TABS.find(canUseTab)?.id ?? 'general');
     }
   }, [activeTab, canUseTab]);
-  const { debouncedUpdate, error: saveError, retry: retrySave } = useDebouncedFeatureUpdate();
-  const importSettings = useUpdateFeatureSettings();
+  const {
+    error: saveError,
+    retry: retrySave,
+    isPending: pendingSave,
+  } = useDebouncedFeatureUpdate();
+  const writer = getFeatureSettingsWrites(useQueryClient());
   const settingsFileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
   const dialogContentRef = useRef<HTMLDivElement>(null);
   const contentAreaRef = useRef<HTMLDivElement>(null);
   const keyboardTabChange = useRef(false);
-  const [resetAllOpen, setResetAllOpen] = useState(false);
+  const [transfer, setTransfer] = useState<{
+    kind: 'Import' | 'Reset';
+    before: Preferences;
+    after: Preferences;
+  }>();
+  const [applying, setApplying] = useState(false);
+  const diff = transfer ? comparePreferences(transfer.before, transfer.after) : null;
+  const busy = !!pendingSave || !!saveError || applying;
 
   // Focus content area when switching tabs
   useEffect(() => {
@@ -351,7 +368,9 @@ function SettingsSurface({
 
   const handleExportSettings = () => {
     if (!canReadSettings) return;
-    const blob = new Blob([JSON.stringify(currentSettings, null, 2)], { type: 'application/json' });
+    const blob = new Blob([encodePreferences(preferences(currentSettings))], {
+      type: 'application/json',
+    });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     const date = new Date().toISOString().slice(0, 10);
@@ -365,83 +384,53 @@ function SettingsSurface({
 
   const handleImportSettings = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (!file) return;
+    e.target.value = '';
+    if (!file || !canWriteSettings || busy) return;
     try {
-      const text = await file.text();
-      if (!mounted.current || !canWriteSettings) return;
-      const imported = JSON.parse(text);
-      if (!imported || typeof imported !== 'object') {
-        toast({
-          title: 'Import failed',
-          description: 'Invalid settings file: must be a JSON object',
-          duration: Infinity,
-        });
-        return;
-      }
-      // Validate expected top-level keys
-      const validSections = [
-        'general',
-        'board',
-        'tasks',
-        'agents',
-        'telemetry',
-        'notifications',
-        'markdown',
-        'docFreshness',
-        'archive',
-        'sharedResources',
-      ];
-      const importedKeys = Object.keys(imported);
-      const unknownKeys = importedKeys.filter((k) => !validSections.includes(k));
-      if (unknownKeys.length > 0) {
-        toast({
-          title: 'Warning',
-          description: `Unknown sections will be ignored: ${unknownKeys.join(', ')}`,
-          duration: Infinity,
-        });
-      }
-      const validPatch: Record<string, unknown> = {};
-      for (const key of importedKeys) {
-        if (validSections.includes(key)) {
-          validPatch[key] = imported[key];
-        }
-      }
-      if (Object.keys(validPatch).length === 0) {
-        toast({
-          title: 'Import failed',
-          description: 'No valid settings found in file',
-          duration: Infinity,
-        });
-        return;
-      }
-      if (
-        confirm(
-          `Import ${Object.keys(validPatch).length} setting sections: ${Object.keys(validPatch).join(', ')}?\n\nThis will overwrite current values.`
-        )
-      ) {
-        await importSettings.mutateAsync(validPatch);
-        toast({
-          title: 'Import complete',
-          description: 'Settings imported successfully!',
-          duration: 3000,
-        });
-      }
-    } catch (err) {
-      console.error('[Settings] Import failed:', err);
+      if (file.size > 32768) throw Error();
+      const after = decodePreferences(await file.text());
+      if (mounted.current)
+        setTransfer({ kind: 'Import', before: preferences(currentSettings), after });
+    } catch {
       toast({
         title: 'Import failed',
-        description: err instanceof Error ? err.message : 'Invalid JSON',
-        duration: Infinity,
+        description:
+          'Choose a version 1 VERITAS preferences file up to 32 KB. Missing or unknown fields are rejected.',
+        variant: 'destructive',
       });
-    } finally {
-      if (settingsFileInputRef.current) settingsFileInputRef.current.value = '';
     }
   };
-
-  const handleResetAll = () => {
-    if (!canWriteSettings) return;
-    debouncedUpdate({ ...DEFAULT_FEATURE_SETTINGS });
-    setResetAllOpen(false);
+  const reset = () => {
+    if (canWriteSettings && !busy)
+      setTransfer({
+        kind: 'Reset',
+        before: preferences(currentSettings),
+        after: preferences(DEFAULT_FEATURE_SETTINGS),
+      });
+  };
+  const applyTransfer = async () => {
+    if (!canWriteSettings || busy || !transfer || !diff?.rows.length) return;
+    setApplying(true);
+    try {
+      await writer.transfer(
+        diff.patch,
+        (latest) =>
+          mounted.current &&
+          comparePreferences(transfer.before, preferences(latest)).rows.length === 0
+      );
+      if (!mounted.current) return;
+      setTransfer(undefined);
+      toast({ title: transfer.kind + ' complete', description: 'Shared preferences saved.' });
+    } catch (error) {
+      if (mounted.current)
+        toast({
+          title: transfer.kind + ' failed',
+          description: error instanceof Error ? error.message : 'Could not save preferences.',
+          variant: 'destructive',
+        });
+    } finally {
+      if (mounted.current) setApplying(false);
+    }
   };
 
   const handleKeyDown = useCallback(
@@ -704,11 +693,15 @@ function SettingsSurface({
 
               {/* Import/Export/Reset */}
               <Stack gap="sm" className="mt-auto shrink-0 border-t px-3 pt-3 pb-6">
+                <Text size="xs" c="dimmed">
+                  Transfer shared board display, task defaults and Markdown preferences only.
+                  Credentials and tasks stay here.
+                </Text>
                 <SettingsActionGroup label="Transfer">
                   <UiAction
                     variant="quiet"
                     type="button"
-                    disabled={!canReadSettings}
+                    disabled={!canReadSettings || busy}
                     onClick={handleExportSettings}
                     aria-label="Export settings as JSON file"
                     fullWidth
@@ -723,7 +716,7 @@ function SettingsSurface({
                     variant="quiet"
                     type="button"
                     onClick={() => settingsFileInputRef.current?.click()}
-                    disabled={!canWriteSettings}
+                    disabled={!canWriteSettings || busy}
                     aria-label="Import settings from JSON file"
                     fullWidth
                     justify="flex-start"
@@ -738,13 +731,13 @@ function SettingsSurface({
                   <UiAction
                     variant="quiet"
                     type="button"
-                    disabled={!canWriteSettings}
+                    disabled={!canWriteSettings || busy}
                     fullWidth
                     justify="flex-start"
                     leftSection={<RotateCcw className="h-3.5 w-3.5 flex-shrink-0" />}
-                    onClick={() => setResetAllOpen(true)}
+                    onClick={reset}
                   >
-                    Reset All
+                    Reset preferences
                   </UiAction>
                 </SettingsActionGroup>
               </Stack>
@@ -789,14 +782,14 @@ function SettingsSurface({
                     <Menu.Label>Transfer</Menu.Label>
                     <Menu.Item
                       leftSection={<Download size={16} />}
-                      disabled={!canReadSettings}
+                      disabled={!canReadSettings || busy}
                       onClick={handleExportSettings}
                     >
                       Export Settings
                     </Menu.Item>
                     <Menu.Item
                       leftSection={<Upload size={16} />}
-                      disabled={!canWriteSettings}
+                      disabled={!canWriteSettings || busy}
                       onClick={() => settingsFileInputRef.current?.click()}
                     >
                       Import Settings
@@ -806,10 +799,10 @@ function SettingsSurface({
                     <Menu.Item
                       color="red"
                       leftSection={<RotateCcw size={16} />}
-                      disabled={!canWriteSettings}
-                      onClick={() => setResetAllOpen(true)}
+                      disabled={!canWriteSettings || busy}
+                      onClick={reset}
                     >
-                      Reset All
+                      Reset preferences
                     </Menu.Item>
                   </Menu.Dropdown>
                 </Menu>
@@ -865,23 +858,51 @@ function SettingsSurface({
       <Modal
         variant="confirm"
         compound
-        opened={resetAllOpen && canWriteSettings}
-        onClose={() => setResetAllOpen(false)}
-        title="Reset all settings?"
+        opened={!!transfer && canWriteSettings && open}
+        onClose={() => {
+          if (!applying) setTransfer(undefined);
+        }}
+        title={transfer?.kind + ' shared preferences?'}
         centered
       >
-        <Stack gap="1rem" className="vk-overlay-scroll">
-          <Text size="sm" c="dimmed">
-            This will reset ALL feature settings across every section back to their default values.
-            This cannot be undone.
+        <Stack gap="sm" className="vk-overlay-scroll">
+          <Text size="sm">
+            These changes affect everyone on this server. Tasks, restore points, credentials,
+            automation and personal overrides stay unchanged.
           </Text>
+          <Text size="sm" c="dimmed">
+            To undo, export your current preferences before applying, then import that file.
+          </Text>
+          {diff?.rows.length ? (
+            <ul className="space-y-2 text-sm">
+              {diff.rows.map((row) => (
+                <li key={row.label}>
+                  <strong>{row.label}</strong> · {row.before} → {row.after}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <Text>No preferences would change.</Text>
+          )}
         </Stack>
         <OverlayFooter>
-          <UiAction variant="quiet" data-autofocus onClick={() => setResetAllOpen(false)}>
+          <UiAction
+            variant="quiet"
+            data-autofocus
+            disabled={applying}
+            onClick={() => setTransfer(undefined)}
+          >
             Cancel
           </UiAction>
-          <UiAction variant="destructive" onClick={handleResetAll}>
-            Reset Everything
+          <UiAction variant="quiet" disabled={busy} onClick={handleExportSettings}>
+            Export current
+          </UiAction>
+          <UiAction
+            variant="destructive"
+            disabled={busy || !diff?.rows.length}
+            onClick={() => void applyTransfer()}
+          >
+            Confirm {transfer?.kind?.toLowerCase()}
           </UiAction>
         </OverlayFooter>
       </Modal>
