@@ -54,7 +54,7 @@ export function decide(
   return recordDecision(task, input, member, directory);
 }
 
-export function requireReviewer(task: Task, auth: AuthContext | undefined, directory: Directory) {
+export function eligibleReviewer(task: Task, auth: AuthContext | undefined, directory: Directory) {
   const member = taskMember(task, 'reviewer', directory);
   if (
     !member ||
@@ -69,6 +69,13 @@ export function requireReviewer(task: Task, auth: AuthContext | undefined, direc
         (auth.authMethod === 'localhost-bypass' || auth.authMethod === 'disabled'))
     )
   )
+    return null;
+  return member;
+}
+
+export function requireReviewer(task: Task, auth: AuthContext | undefined, directory: Directory) {
+  const member = eligibleReviewer(task, auth, directory);
+  if (!member)
     throw new ForbiddenError('Only the assigned human reviewer can decide this request.');
   return member;
 }

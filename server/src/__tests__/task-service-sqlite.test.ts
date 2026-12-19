@@ -1,3 +1,4 @@
+import { explainMove } from '../services/move-policy.js';
 import { FileTransitionHooksConfigRepository } from '../storage/transition-hooks-config-repository.js';
 import { validateTransition } from '../services/transition-hooks-service.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -469,6 +470,22 @@ describe('TaskService SQLite mode', () => {
       expectedRevision: 1,
       attemptId: null,
     };
+    const preview = await service.previewMove(task, 'done');
+    for (const workspaceRole of ['agent', 'reviewer', 'member', 'admin'] as const) {
+      const session = {
+        ...auth,
+        workspaceRole,
+        userId: workspaceRole === 'reviewer' ? reviewer.id : user.id,
+      };
+      const policy = explainMove(session, preview, service.moveReviewer(task, session));
+      expect(policy).toMatchObject({
+        role: workspaceRole,
+        source: 'Workspace role',
+        move: workspaceRole === 'reviewer' ? 'denied' : 'allowed',
+        canReview: workspaceRole === 'reviewer',
+      });
+    }
+    expect(service.moveReviewer(task, { ...auth, role: 'agent' }).assigned).toBe(false);
     await expect(service.reviewWork(task.id, decision, { ...auth, role: 'agent' })).rejects.toThrow(
       /assigned/
     );

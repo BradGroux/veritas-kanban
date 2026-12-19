@@ -285,21 +285,21 @@ export function evaluateGates(
 
   // Find applicable rules
   const rules = applicable(config, task, fromStatus, toStatus);
-  // Collect all gates from applicable rules
-  const allGates: TransitionGate[] = [];
-
-  // Add default gates first (if any)
-  if (config.defaultGates) {
-    allGates.push(...config.defaultGates.filter((g: TransitionGate) => g.enabled));
+  const gateResults: GateCheckResult[] = [];
+  function evaluate(gates: TransitionGate[], source: string) {
+    for (const gate of gates)
+      if (gate.enabled) gateResults.push({ ...checkGate(gate, task), source });
   }
-
-  // Add gates from each applicable rule
+  evaluate(config.defaultGates ?? [], 'Installation default');
   for (const rule of rules) {
-    allGates.push(...rule.gates.filter((g: TransitionGate) => g.enabled));
+    const scope = [
+      rule.projects?.length ? 'project' : null,
+      rule.taskTypes?.length ? 'task type' : null,
+    ]
+      .filter(Boolean)
+      .join(' and ');
+    evaluate(rule.gates, scope ? rule.name + ' · ' + scope : rule.name);
   }
-
-  // Check all gates
-  const gateResults: GateCheckResult[] = allGates.map((gate) => checkGate(gate, task));
   for (const result of gateResults) {
     const gate = result.gate;
     // Never waive proof, approval, access or any other enforcement control.
@@ -308,7 +308,7 @@ export function evaluateGates(
       gate.type !== 'require-verification-complete' ||
       !gate.waivable ||
       gate.advisory ||
-      allGates.filter((g) => g.id === gate.id).length !== 1
+      gateResults.filter((g) => g.gate.id === gate.id).length !== 1
     )
       continue;
     result.waivable = true;

@@ -1,6 +1,7 @@
 import { requirementsChanged } from './task-proof.js';
 import {
   decide,
+  eligibleReviewer,
   requireReviewer,
   liveReview,
   taskMember,
@@ -733,6 +734,16 @@ export class TaskService {
   }
   assigneeName(task: Task) {
     return taskMember(task, 'assignee', this.assignmentDirectory())?.user.displayName;
+  }
+  moveReviewer(task: Task, auth: AuthContext | undefined) {
+    const directory = this.assignmentDirectory();
+    const member = taskMember(task, 'reviewer', directory);
+    if (!member || auth?.workspaceId !== member.workspace.id)
+      return { reviewer: null, assigned: false };
+    return {
+      reviewer: member.user.displayName || 'Assigned reviewer',
+      assigned: !!eligibleReviewer(task, auth, directory),
+    };
   }
   async previewMove(task: Task, to: TaskStatus) {
     return evaluateGates(task, task.status, to, await getTransitionHooksConfig(), {

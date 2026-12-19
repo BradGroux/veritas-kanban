@@ -1,4 +1,5 @@
 import { exceptionDecision } from '../services/task-service.js';
+import { explainMove } from '../services/move-policy.js';
 import { humanDecision } from '../services/human-review.js';
 import { workLinks } from '../services/work-links.js';
 import { isDirectLocalOwnerRequest } from '../utils/direct-loopback.js';
@@ -1808,14 +1809,17 @@ const linkEdit = z
 
 router.get(
   '/:id/transition-checks',
-  asyncHandler(async (req, res) => {
+  asyncHandler(async (req: AuthenticatedRequest, res) => {
+    res.set('Cache-Control', 'private, no-store');
     const target = z.string().max(50).regex(BOARD_COLUMN_ID_PATTERN).parse(req.query.to);
     const task = await taskService.getTask(String(req.params.id));
     if (!task) throw new NotFoundError('Task not found');
     const result = await taskService.previewMove(task, target);
     res.json({
       allowed: result.allowed,
-      checks: result.gateResults.map(({ gate, passed, message, waivable, exception }) => ({
+      policy: explainMove(req.auth, result, taskService.moveReviewer(task, req.auth)),
+      checks: result.gateResults.map(({ gate, passed, message, waivable, exception, source }) => ({
+        source,
         id: gate.id,
         waivable,
         exception,

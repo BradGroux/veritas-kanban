@@ -147,6 +147,7 @@ export interface TransitionHooksConfig {
  * Result of a single gate check.
  */
 export interface GateCheckResult {
+  source?: string;
   waivable?: boolean;
   exception?: import('./task.types.js').ChecklistException;
   gate: TransitionGate;
@@ -250,3 +251,13 @@ export const DEFAULT_TRANSITION_HOOKS_CONFIG: TransitionHooksConfig = {
     },
   ],
 };
+
+/** Read-only explanation of the current request, never an authorization token. */
+export interface MovePolicyPreview {
+  source: 'Workspace role' | 'Installation role' | 'Scoped credential';
+  role: string;
+  workspace: string;
+  move: 'denied' | 'review' | 'blocked' | 'allowed';
+  reviewer: string | null;
+  canReview: boolean;
+}
