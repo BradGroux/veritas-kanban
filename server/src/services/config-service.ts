@@ -39,6 +39,13 @@ const DEFAULT_CONFIG: AppConfig = {
       provider: 'claude-code',
     },
     {
+      type: 'pi-rpc',
+      name: 'Pi RPC',
+      command: 'pi',
+      args: [],
+      enabled: false,
+    },
+    {
       type: 'amp',
       name: 'Amp',
       command: 'amp',
@@ -208,9 +215,11 @@ function migrateLegacyAgentProvider(agent: AgentConfig): AgentConfig {
 
 function normalizeAgentConfig(agent: AgentConfig): AgentConfig {
   const migrated = migrateLegacyAgentProvider(agent);
+  const supportProfile = normalizeHarnessSupportProfile(migrated);
   return {
     ...migrated,
-    supportProfile: normalizeHarnessSupportProfile(migrated),
+    ...(supportProfile.id === 'pi-rpc' ? { enabled: false } : {}),
+    supportProfile,
   };
 }
 

@@ -84,6 +84,7 @@ export const mkdir = mkdirAsync;
 export const mkdtemp = mkdtempAsync;
 export const open = openAsync;
 export { access };
+export const executableAccess = fs.constants.X_OK;
 export const appendFile = appendFileAsync;
 export const copyFile = copyFileAsync;
 export const cp = cpAsync;

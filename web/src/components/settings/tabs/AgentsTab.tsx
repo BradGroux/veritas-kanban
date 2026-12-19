@@ -1,3 +1,4 @@
+import { API_BASE, apiFetch } from '@/lib/api/helpers';
 import { executableChoice } from '@veritas-kanban/shared';
 import { UiModal as Modal, OverlayFooter } from '@/components/ui/UiOverlay';
 import {
@@ -117,6 +118,48 @@ const SANDBOX_PROVIDER_OPTIONS = AGENT_PROVIDER_OPTIONS.filter(
   (option): option is { value: AgentProvider; label: string } => option.value !== '__none__'
 );
 
+function PiReadinessCard() {
+  const [pending, setPending] = useState(false);
+  const [message, setMessage] = useState(
+    'Checks the local installation offline without your account or project files.'
+  );
+  async function check() {
+    setPending(true);
+    try {
+      const r = await apiFetch<Record<string, string>>(API_BASE + '/config/pi/readiness', {
+        method: 'POST',
+      });
+      setMessage(
+        [
+          'Executable ' + r.executable,
+          'Version ' + r.version,
+          'RPC ' + r.protocol,
+          'Isolated model ' + r.model,
+          'Policy ' + r.policy,
+        ].join(' · ')
+      );
+    } catch {
+      setMessage('Check Pi from the local installation with permission to manage agents.');
+    } finally {
+      setPending(false);
+    }
+  }
+  return (
+    <SettingsGroup>
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <strong>Pi RPC · Disabled</strong>
+          <p role="status" className="text-sm text-muted-foreground">
+            {message}
+          </p>
+        </div>
+        <UiAction variant="secondary" disabled={pending} onClick={check}>
+          {pending ? 'Checking…' : 'Check Pi'}
+        </UiAction>
+      </div>
+    </SettingsGroup>
+  );
+}
 export function AgentsTab() {
   const { data: config, isLoading } = useConfig();
   const {
@@ -233,32 +276,37 @@ export function AgentsTab() {
             </SettingsGroup>
           ) : (
             <div className="space-y-2">
-              {config?.agents.map((agent) =>
-                editingAgent === agent.type ? (
-                  <AgentForm
-                    key={agent.type}
-                    agent={agent}
-                    existingTypes={config.agents
-                      .filter((a) => a.type !== agent.type)
-                      .map((a) => a.type)}
-                    sandboxPresets={sandboxPresets}
-                    defaultSandboxPresetId={config.defaultSandboxPresetId}
-                    onSubmit={(updated) => handleEditAgent(agent.type, updated)}
-                    onCancel={() => setEditingAgent(null)}
-                  />
-                ) : (
-                  <AgentItem
-                    key={agent.type}
-                    agent={agent}
-                    supportStatus={harnessSupport.find((status) => status.agentType === agent.type)}
-                    sandboxPresets={sandboxPresets}
-                    isDefault={isDefault(agent.type)}
-                    onToggle={() => handleToggleAgent(agent.type)}
-                    onEdit={() => setEditingAgent(agent.type)}
-                    onRemove={() => handleRemoveAgent(agent.type)}
-                  />
-                )
-              )}
+              <PiReadinessCard />
+              {config?.agents
+                .filter((agent) => agent.supportProfile?.id !== 'pi-rpc')
+                .map((agent) =>
+                  editingAgent === agent.type ? (
+                    <AgentForm
+                      key={agent.type}
+                      agent={agent}
+                      existingTypes={config.agents
+                        .filter((a) => a.type !== agent.type)
+                        .map((a) => a.type)}
+                      sandboxPresets={sandboxPresets}
+                      defaultSandboxPresetId={config.defaultSandboxPresetId}
+                      onSubmit={(updated) => handleEditAgent(agent.type, updated)}
+                      onCancel={() => setEditingAgent(null)}
+                    />
+                  ) : (
+                    <AgentItem
+                      key={agent.type}
+                      agent={agent}
+                      supportStatus={harnessSupport.find(
+                        (status) => status.agentType === agent.type
+                      )}
+                      sandboxPresets={sandboxPresets}
+                      isDefault={isDefault(agent.type)}
+                      onToggle={() => handleToggleAgent(agent.type)}
+                      onEdit={() => setEditingAgent(agent.type)}
+                      onRemove={() => handleRemoveAgent(agent.type)}
+                    />
+                  )
+                )}
             </div>
           )}
         </div>
