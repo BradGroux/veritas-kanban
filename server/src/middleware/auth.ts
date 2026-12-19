@@ -1,5 +1,6 @@
 import { DEFAULT_WORKSPACE_ID, matchesWorkspace } from './workspace-scope.js';
 import { authAllowsLocalAgentControls } from './local-agent-capability.js';
+import { browserAuthority, browserToken, requiresServiceCredential } from './browser-access.js';
 import { workspacePermissions } from './workspace-permissions.js';
 import { Request, Response, NextFunction } from 'express';
 import { WebSocket } from 'ws';
@@ -79,6 +80,7 @@ const DEFAULT_USER_ID = 'local-user';
 export interface AuthContext {
   /** Verified installation-password authority, never federated membership. */
   installationOwner?: boolean;
+  browserSessionId?: string;
   role: AuthRole;
   workspaceRole?: WorkspaceRole;
   keyName?: string;
@@ -528,23 +530,35 @@ function verifyJwtCookie(req: Request): {
  * Priority: JWT cookie > API key > localhost bypass
  */
 export function authenticate(req: AuthenticatedRequest, res: Response, next: NextFunction): void {
+  const browser = browserAuthority(req);
+  if (browser) {
+    req.auth = browser;
+    return next();
+  }
+  if (browserToken(req) !== undefined) {
+    res.status(401).json({ code: 'BROWSER_LOGIN_REQUIRED' });
+    return;
+  }
+  const serviceOnly = requiresServiceCredential(req);
   const config = getAuthConfig();
-  const securityConfig = getSecurityConfig();
-  const isLocalhost = isLocalhostRequest(req);
+  const securityConfig = serviceOnly
+    ? { authEnabled: false, passwordHash: undefined }
+    : getSecurityConfig();
+  const isLocalhost = !serviceOnly && isLocalhostRequest(req);
   let blockedPasswordSession = false;
 
   // If password auth not set up yet, check API key auth
   const passwordAuthEnabled = securityConfig.authEnabled && securityConfig.passwordHash;
 
   // Auth disabled via env var - allow all requests
-  if (!config.enabled && !passwordAuthEnabled) {
+  if (!serviceOnly && !config.enabled && !passwordAuthEnabled) {
     req.auth = buildAuthContext({ role: 'admin', isLocalhost, authMethod: 'disabled' });
     if (isDirectLocalOwnerRequest(req)) req.auth.capabilities = ['local-agent:run'];
     return next();
   }
 
   // 1. Check JWT cookie (human users)
-  if (passwordAuthEnabled) {
+  if (!serviceOnly && passwordAuthEnabled) {
     const jwtResult = verifyJwtCookie(req);
     if (jwtResult.valid) {
       const federated = allowsFederatedStore(req)
@@ -577,7 +591,7 @@ export function authenticate(req: AuthenticatedRequest, res: Response, next: Nex
         isLocalhost,
         authMethod: 'api-key',
       });
-      if (validation.role === 'admin' && isDirectLocalOwnerRequest(req))
+      if (!serviceOnly && validation.role === 'admin' && isDirectLocalOwnerRequest(req))
         req.auth.capabilities = ['local-agent:run'];
       return next();
     }
@@ -597,6 +611,7 @@ export function authenticate(req: AuthenticatedRequest, res: Response, next: Nex
 
   // 3. Localhost bypass (dev mode) — role is configurable (default: read-only)
   if (
+    !serviceOnly &&
     !passwordAuthEnabled &&
     !blockedPasswordSession &&
     config.allowLocalhostBypass &&
