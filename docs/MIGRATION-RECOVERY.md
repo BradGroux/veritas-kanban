@@ -109,3 +109,15 @@ When an existing file database needs schema changes, the server uses SQLite to c
 Allow space for a full copy. Protect the directory like the live database, including host access controls on Windows. Retain the snapshot through verification and remove it under your local retention policy. It contains historical credentials. Keep it offline. Starting the application on this copy could restore revoked access.
 
 Portable exports are partial. Keep bundles private and review application settings for provider keys and webhook secrets before importing them on another server. Read `manifest.json` for the included and excluded tables. Legacy file restore preserves the target's current `security.json` and upgrade snapshots. For a test import, use an empty destination, compare table counts and verify access separately. Full recovery of a shared server still requires offline credential reconciliation before it can accept connections.
+
+### Rehearse recovery from a trusted standalone database
+
+Stop writers and listeners. Use a trusted, standalone SQLite backup from schema 36 or 37. Preserve the original and the current installation separately. From the repository root, run the following command with paths to the snapshot and a private directory outside your installation.
+
+```sh
+pnpm --filter @veritas-kanban/server recover-snapshot /path/to/snapshot.sqlite /path/to/private-directory
+```
+
+The command creates a new private directory. It refuses live sidecars, unsupported schema versions, unexpected workspaces, broken references and invalid audit history. Only a successful run publishes `recovered.sqlite` alongside `recovery.json`. Keep any failed copy isolated and retry from the original. No existing database or security file is replaced.
+
+This operation recovers SQLite data for offline review. It removes application configuration, tokens, pairing codes, sessions and external sign-in links, disables memberships and invitations, and pauses scheduled deliverables. It leaves historical work intact. Check task counts, files stored outside SQLite, pending runs, approvals, automation and provider settings before any cutover. Retain current installation secrets separately. Never restore an old `security.json`. Access requires explicit reconciliation and fresh enrollment. The command does not activate a server.

@@ -12,7 +12,7 @@ import {
   openSync,
   readSync,
 } from 'fs';
-import { dirname, join, resolve } from 'path';
+import { basename, dirname, join, resolve } from 'path';
 import { DatabaseSync } from 'node:sqlite';
 import type { SqliteStorageDiagnostics } from '@veritas-kanban/shared';
 import { getRuntimeDir } from '../../utils/paths.js';
@@ -203,6 +203,13 @@ export class SqliteDatabase {
       return this.db;
     }
 
+    const directoryName = basename(dirname(this.databasePath));
+    if (
+      (directoryName.startsWith('.vk-recovery-') && basename(this.databasePath) === 'incomplete') ||
+      /\.before-v\d+-[a-zA-Z0-9]+$/.test(directoryName)
+    ) {
+      throw new Error('Unreconciled recovery copy. Use the offline recovery command.');
+    }
     let existingJournalPosture: ExistingSqliteJournalPosture = 'new';
     let policy: SqliteJournalPolicy | undefined;
 
@@ -330,21 +337,7 @@ export class SqliteDatabase {
   }
 
   assertCurrentSchema(): void {
-    const migrations = sortedMigrations(this.migrations);
-    const version = this.getConnection().prepare('PRAGMA user_version').get()?.user_version;
-    const applied = this.getAppliedMigrations();
-    if (
-      version !== (migrations.at(-1)?.version ?? 0) ||
-      applied.size !== migrations.length ||
-      migrations.some((migration) => {
-        const row = applied.get(migration.version);
-        return (
-          row?.name !== migration.name || row.checksum !== calculateMigrationChecksum(migration)
-        );
-      })
-    ) {
-      throw new Error('SQLite export requires a current schema');
-    }
+    assertSqliteSchema(this.getConnection(), this.migrations);
   }
 
   runMigrations(migrations: readonly SqliteMigration[] = this.migrations): void {
@@ -358,7 +351,7 @@ export class SqliteDatabase {
       .prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='schema_migrations'")
       .get();
     const appliedByVersion = hasJournal
-      ? this.getAppliedMigrations()
+      ? appliedMigrations(db)
       : new Map<number, AppliedMigrationRow>();
     this.assertSupportedAppliedMigrations(appliedByVersion, sorted, maxSupportedVersion);
 
@@ -501,21 +494,6 @@ export class SqliteDatabase {
         rolled_back_at TEXT
       );
     `);
-  }
-
-  private getAppliedMigrations(): Map<number, AppliedMigrationRow> {
-    const rows = this.getConnection()
-      .prepare(
-        `
-          SELECT version, name, checksum
-          FROM schema_migrations
-          WHERE rolled_back_at IS NULL
-          ORDER BY version ASC
-        `
-      )
-      .all() as unknown as AppliedMigrationRow[];
-
-    return new Map(rows.map((row) => [row.version, row]));
   }
 
   private assertSupportedUserVersion(maxSupportedVersion: number): void {
@@ -679,5 +657,39 @@ function inspectDatabaseFilePath(databasePath: string): SqliteFilesystemDecision
       detectionSource: 'database-path',
       reasonCode: 'database-path-inspection-failed',
     };
+  }
+}
+
+function appliedMigrations(connection: DatabaseSync): Map<number, AppliedMigrationRow> {
+  const rows = connection
+    .prepare(
+      `
+          SELECT version, name, checksum
+          FROM schema_migrations
+          WHERE rolled_back_at IS NULL
+          ORDER BY version ASC
+        `
+    )
+    .all() as unknown as AppliedMigrationRow[];
+
+  return new Map(rows.map((row) => [row.version, row]));
+}
+
+export function assertSqliteSchema(
+  connection: DatabaseSync,
+  expected: readonly SqliteMigration[]
+): void {
+  const migrations = sortedMigrations(expected);
+  const version = connection.prepare('PRAGMA user_version').get()?.user_version;
+  const applied = appliedMigrations(connection);
+  if (
+    version !== (migrations.at(-1)?.version ?? 0) ||
+    applied.size !== migrations.length ||
+    migrations.some((migration) => {
+      const row = applied.get(migration.version);
+      return row?.name !== migration.name || row.checksum !== calculateMigrationChecksum(migration);
+    })
+  ) {
+    throw new Error('SQLite export requires a current schema');
   }
 }

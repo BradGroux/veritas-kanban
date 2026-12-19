@@ -35,7 +35,7 @@ function sha256(data: string): string {
 }
 
 export class SqliteAuditRepository {
-  constructor(private readonly database: SqliteDatabase) {}
+  constructor(private readonly database: Pick<SqliteDatabase, 'getConnection'>) {}
 
   // Read the chain head and insert under the same writer lock, including when
   // an identity mutation already owns that lock on this connection.

@@ -1,0 +1,113 @@
+import {
+  copyFileSync,
+  constants,
+  existsSync,
+  lstatSync,
+  mkdtempSync,
+  renameSync,
+  writeFileSync,
+} from 'node:fs';
+import { join, resolve } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { assertSqliteSchema, getActiveSqliteConnectionCount } from './database.js';
+import { SQLITE_BASE_MIGRATIONS } from './migrations.js';
+import { inspectSqliteOwnershipLock } from './sqlite-ownership-lock.js';
+import { detectSqliteFilesystem } from './filesystem-posture.js';
+import { SqliteAuditRepository } from './audit-policy-repositories.js';
+
+// Offline only. A known-good, stopped-writer backup is the trust boundary.
+// The destination never aliases or replaces an existing installation.
+export function recoverSnapshot(snapshot: string, parent: string): string {
+  const source = resolve(snapshot);
+  const root = resolve(parent);
+  if (
+    !lstatSync(source).isFile() ||
+    !lstatSync(root).isDirectory() ||
+    detectSqliteFilesystem(root).posture !== 'supported-local'
+  )
+    throw new Error('Recovery requires a regular snapshot and local destination directory');
+  const assertOffline = () => {
+    if (
+      getActiveSqliteConnectionCount(source) ||
+      inspectSqliteOwnershipLock(source) !== 'available' ||
+      ['-wal', '-shm', '-journal'].some((suffix) => existsSync(source + suffix))
+    )
+      throw new Error('Use a standalone backup with all writers stopped');
+  };
+  assertOffline();
+  const directory = mkdtempSync(join(root, '.vk-recovery-'));
+  const raw = join(directory, 'incomplete');
+  const final = join(directory, 'recovered.sqlite');
+  copyFileSync(source, raw, constants.COPYFILE_EXCL);
+  assertOffline();
+
+  // Inspect the private copy only. Never open the archive for writing.
+  const db = new DatabaseSync(raw);
+  try {
+    const version = Number(db.prepare('PRAGMA user_version').get()?.user_version);
+    if (version !== 36 && version !== 37) throw new Error('Unsupported recovery schema');
+    assertSqliteSchema(
+      db,
+      SQLITE_BASE_MIGRATIONS.filter((m) => m.version <= version)
+    );
+    db.exec('PRAGMA foreign_keys=ON; PRAGMA synchronous=FULL; BEGIN IMMEDIATE');
+    if (
+      db.prepare('PRAGMA integrity_check').get()?.integrity_check !== 'ok' ||
+      db.prepare('PRAGMA foreign_key_check').get()
+    )
+      throw new Error('Invalid snapshot integrity');
+    if (
+      db.prepare("SELECT 1 FROM workspaces WHERE id<>'local'").get() ||
+      !db.prepare("SELECT 1 FROM workspaces WHERE id='local'").get()
+    )
+      throw new Error('Expected one workspace in this store');
+    // Every archived principal needs explicit reconciliation. No grant is inferred from an ID.
+    db.exec(`
+      DELETE FROM openai_oidc_transactions;
+      DELETE FROM api_tokens;
+      DELETE FROM device_sessions;
+      DELETE FROM device_pairing_codes;
+      DELETE FROM app_config_documents;
+      UPDATE users SET auth_subject=NULL, disabled_at=COALESCE(disabled_at, CURRENT_TIMESTAMP);
+      UPDATE workspace_memberships SET status='removed', disabled_at=COALESCE(disabled_at, CURRENT_TIMESTAMP);
+      UPDATE workspace_invitations SET token_hash='disabled:'||id, revoked_at=COALESCE(revoked_at,CURRENT_TIMESTAMP);
+      UPDATE scheduled_deliverables SET enabled=0,deliverable_json=json_set(deliverable_json,'$.enabled',json('false'));
+    `);
+    for (const table of ['browser_sessions', 'user_password_credentials']) {
+      if (db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name=?").get(table))
+        db.exec('DELETE FROM ' + table);
+    }
+    if (
+      db.prepare('PRAGMA foreign_key_check').get() ||
+      db.prepare('PRAGMA integrity_check').get()?.integrity_check !== 'ok'
+    )
+      throw new Error('Recovery failed integrity validation');
+    const audit = new SqliteAuditRepository({ getConnection: () => db });
+    if (!audit.verify().valid) throw new Error('Recovery requires a valid audit history');
+    audit.append({
+      timestamp: new Date().toISOString(),
+      actor: 'operator',
+      action: 'recovery.access_disabled',
+      resource: 'local',
+    });
+    db.exec('COMMIT');
+    if (db.prepare('PRAGMA journal_mode=WAL').get()?.journal_mode !== 'wal')
+      throw new Error('Recovery requires WAL');
+    if (db.prepare('PRAGMA wal_checkpoint(TRUNCATE)').get()?.busy !== 0)
+      throw new Error('Recovery database is busy');
+  } finally {
+    db.close();
+  }
+  writeFileSync(
+    join(directory, 'recovery.json'),
+    JSON.stringify({
+      securityReconciled: true,
+      access: 'disabled',
+      requiresEnrollment: true,
+      activated: false,
+    }) + '\n',
+    { flag: 'wx', mode: 0o600 }
+  );
+  renameSync(raw, final);
+  return final;
+}
