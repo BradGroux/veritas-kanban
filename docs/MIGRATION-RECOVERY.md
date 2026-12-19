@@ -104,6 +104,8 @@ Do not include plaintext secrets, API tokens, cookies, or private keys.
 
 ## 7.0 upgrade rehearsal
 
+Startup skips legacy SQLite files and their sidecars during runtime directory migration. If SQLite reports that recovery is required, stop all writers. Retain the original directories separately, including any WAL, SHM and journal files. Verify the intended generation offline against the latest known tasks and attachments. Never combine files from different directories. Use the recovery procedure below for an interrupted copy. After review, set `VERITAS_SQLITE_PATH` to the full path of the verified working database. Keep the backup offline. File-backed workspaces continue using file storage.
+
 When an existing file database needs schema changes, the server uses SQLite to copy the committed database including WAL changes into a private sibling directory named `<database>.before-v<target>-<suffix>`. It checks the copy and publishes it as `snapshot.sqlite` before the first migration. A failed copy stops migration. An `incomplete` file is unusable. Fresh installations and ordinary restarts skip this step.
 
 Allow space for a full copy. Protect the directory like the live database, including host access controls on Windows. Retain the snapshot through verification and remove it under your local retention policy. It contains historical credentials. Keep it offline. Starting the application on this copy could restore revoked access.

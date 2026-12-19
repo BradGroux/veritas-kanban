@@ -109,7 +109,7 @@ describe('runtime storage contract', () => {
     }
   );
 
-  it('copies a legacy SQLite family only into an empty destination family', async () => {
+  it('leaves even an empty destination free of legacy SQLite generations', async () => {
     const root = await fs.mkdtemp(path.join(os.tmpdir(), 'veritas-sqlite-migration-'));
     const legacy = path.join(root, 'legacy');
     const current = path.join(root, 'current');
@@ -118,9 +118,10 @@ describe('runtime storage contract', () => {
       for (const suffix of ['', '-wal', '-shm']) {
         await fs.writeFile(path.join(legacy, `veritas.db${suffix}`), `legacy${suffix}`);
       }
-      await expect(migrateLegacyRuntimeState([legacy], current)).resolves.toBe(3);
+      await expect(migrateLegacyRuntimeState([legacy], current)).resolves.toBe(0);
+      expect(await fs.readdir(current)).toEqual([]);
       for (const suffix of ['', '-wal', '-shm']) {
-        await expect(fs.readFile(path.join(current, `veritas.db${suffix}`), 'utf8')).resolves.toBe(
+        await expect(fs.readFile(path.join(legacy, `veritas.db${suffix}`), 'utf8')).resolves.toBe(
           `legacy${suffix}`
         );
       }
