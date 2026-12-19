@@ -470,7 +470,9 @@ export function Dashboard({ onTaskClick }: DashboardProps = {}) {
       {/* New Dashboard Widgets */}
       {(widgets.showWallTime || widgets.showSessionMetrics || widgets.showActivityClock) && (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-          {widgets.showWallTime && <WallTimeToggle period={period} />}
+          {widgets.showWallTime && (
+            <WallTimeToggle period={period} project={project} from={customFrom} to={customTo} />
+          )}
           {widgets.showSessionMetrics && <SessionMetrics period={period} />}
           {widgets.showActivityClock && <ActivityClock period={period} />}
         </div>

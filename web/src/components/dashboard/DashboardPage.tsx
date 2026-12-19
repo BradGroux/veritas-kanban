@@ -397,8 +397,8 @@ export function DashboardPage() {
       id: 'wall-time',
       visible: widgets.showWallTime,
       content: (
-        <WidgetWrapper title="Wall Time">
-          <WallTimeToggle period={period} />
+        <WidgetWrapper title="Task time">
+          <WallTimeToggle period={period} project={project} from={customFrom} to={customTo} />
         </WidgetWrapper>
       ),
     },
