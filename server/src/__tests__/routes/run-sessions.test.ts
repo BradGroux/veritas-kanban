@@ -32,7 +32,9 @@ function createApp(workspaceRole?: 'admin' | 'agent'): express.Express {
       role: workspaceRole === 'agent' ? 'agent' : 'admin',
       workspaceRole,
       workspaceId: 'workspace-a',
-      authMethod: 'api-token',
+      authMethod: 'session',
+      isLocalhost: true,
+      installationOwner: !workspaceRole,
       clientMode: req.header('x-client-mode') || undefined,
     };
     next();

@@ -1,3 +1,4 @@
+import { authAllowsLocalAgentControls } from './local-agent-capability.js';
 import { Request, Response, NextFunction } from 'express';
 import { WebSocket } from 'ws';
 import { IncomingMessage } from 'http';
@@ -196,8 +197,14 @@ function permissionListFor(
   return auth.permissions ?? permissionsForRole(auth.role);
 }
 
+const EXECUTION_PERMISSIONS = new Set<AuthPermission>([
+  'agent:write',
+  'workflow:execute',
+  'workflow:write',
+]);
+
 export function hasPermission(
-  auth: Pick<AuthContext, 'role' | 'permissions' | 'workspaceRole'> | undefined,
+  auth: (Pick<AuthContext, 'role'> & Partial<AuthContext>) | undefined,
   permission: AuthPermission
 ): boolean {
   if (!auth) return false;
@@ -206,10 +213,18 @@ export function hasPermission(
       workspacePermissions(auth.workspaceRole).includes(permission) &&
       (auth.permissions?.includes(permission) ?? true)
     );
-  if (auth.role === 'admin') return true;
+  if (EXECUTION_PERMISSIONS.has(permission) && !authAllowsLocalAgentControls(auth)) return false;
+  if (
+    ['admin:manage', 'backup:write', 'policy:write', 'settings:write'].includes(permission) &&
+    auth.role !== 'admin'
+  )
+    return false;
 
   const permissions = permissionListFor(auth);
-  return permissions.includes('*') || permissions.includes(permission);
+  return (
+    (auth.role === 'admin' && permissions.includes('*')) ||
+    (permission !== '*' && permissions.includes(permission))
+  );
 }
 
 // === Configuration ===
@@ -534,6 +549,7 @@ export function authenticate(req: AuthenticatedRequest, res: Response, next: Nex
   // Auth disabled via env var - allow all requests
   if (!config.enabled && !passwordAuthEnabled) {
     req.auth = buildAuthContext({ role: 'admin', isLocalhost, authMethod: 'disabled' });
+    if (isDirectLocalOwnerRequest(req)) req.auth.capabilities = ['local-agent:run'];
     return next();
   }
 
@@ -569,6 +585,8 @@ export function authenticate(req: AuthenticatedRequest, res: Response, next: Nex
         isLocalhost,
         authMethod: 'api-key',
       });
+      if (validation.role === 'admin' && isDirectLocalOwnerRequest(req))
+        req.auth.capabilities = ['local-agent:run'];
       return next();
     }
 
@@ -634,16 +652,11 @@ export function authorize(...allowedRoles: AuthRole[]) {
       res.status(403).json({ code: 'FORBIDDEN', message: 'Installation authority required' });
       return;
     }
-    // Admin can do everything
-    if (req.auth.role === 'admin') {
+    if (hasPermission(req.auth, 'admin:manage')) {
       return next();
     }
 
-    if (allowedRoles.includes('admin') && hasPermission(req.auth, 'admin:manage')) {
-      return next();
-    }
-
-    if (!allowedRoles.includes(req.auth.role)) {
+    if (req.auth.role === 'admin' || !allowedRoles.includes(req.auth.role)) {
       res.status(403).json({
         code: 'FORBIDDEN',
         message: 'Insufficient permissions',

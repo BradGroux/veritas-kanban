@@ -1,3 +1,5 @@
+import { authAllowsLocalAgentControls } from '../middleware/local-agent-capability.js';
+import { hasPermission } from '../middleware/auth.js';
 import { Router, type Router as RouterType } from 'express';
 import { z } from 'zod';
 import { asyncHandler } from '../middleware/async-handler.js';
@@ -18,7 +20,7 @@ import type { RunSessionActor } from '@veritas-kanban/shared';
 
 function requireDecisionAuthority(req: AuthenticatedRequest) {
   const auth = req.auth;
-  if (!auth || auth.workspaceRole || auth.role !== 'admin')
+  if (!hasPermission(auth, 'admin:manage') || !authAllowsLocalAgentControls(auth))
     throw new ForbiddenError('Installation approval authority required');
 }
 

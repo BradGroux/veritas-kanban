@@ -698,9 +698,9 @@ describe('Auth Middleware', () => {
 
   // === permission helpers ===
   describe('permission helpers', () => {
-    it('should allow admin for any permission', () => {
+    it('honors an explicit empty permission list for an admin', () => {
       expect(hasPermission({ role: 'admin' }, 'admin:manage')).toBe(true);
-      expect(hasPermission({ role: 'admin', permissions: [] }, 'task:write')).toBe(true);
+      expect(hasPermission({ role: 'admin', permissions: [] }, 'task:write')).toBe(false);
     });
 
     it('should evaluate role-derived permissions when permissions are absent', () => {
@@ -784,6 +784,9 @@ describe('Auth Middleware', () => {
       middleware(req, res, next);
       expect(next).not.toHaveBeenCalled();
       req.auth.permissions = ['workflow:execute'];
+      middleware(req, res, next);
+      expect(next).not.toHaveBeenCalled();
+      req.auth.capabilities = ['local-agent:run'];
       middleware(req, res, next);
       expect(next).toHaveBeenCalled();
     });
