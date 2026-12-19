@@ -149,6 +149,7 @@ async function runJourney(fixture) {
   const { prerequisite, dependent } = await seed(owner);
   const observer = owner.page;
   const editor = member.page;
+  await observer.emulateMedia({ reducedMotion: 'reduce' });
   await layout(observer, 'List').click();
   await layout(editor, 'Compact').click();
   await observer
@@ -192,6 +193,19 @@ async function runJourney(fixture) {
   await verify(observedRows.first()).toContainText(dependent.title);
   await verify(dependentButton).toContainText(prerequisite.title);
   await dependentButton.focus();
+  const accessibleList = await list(observer).ariaSnapshot();
+  assert(accessibleList.includes(dependent.title) && accessibleList.includes(prerequisite.title));
+  const motion = await dependentButton.evaluate((node) => {
+    const style = globalThis.getComputedStyle(node);
+    return {
+      transition: style.transitionDuration,
+      animation: style.animationDuration,
+      scroll: style.scrollBehavior,
+    };
+  });
+  assert.equal(motion.scroll, 'auto');
+  assert.equal(parseFloat(motion.transition), 0);
+  assert(parseFloat(motion.animation) <= 0.00001);
   const beforeClear = owner.events.length;
   await moveTask(member, prerequisite, 'done');
   await verify
@@ -240,6 +254,34 @@ async function runJourney(fixture) {
   await verify(layout(observer, 'List')).toHaveAttribute('aria-pressed', 'true');
   console.log('Checking single-field recovery across users and reload');
   await restoreTitle(owner, member, dependent);
+  await observer.keyboard.press('Escape');
+  await verify(observer.getByTestId('task-detail-panel')).toBeHidden();
+  console.log('Checking focus when a peer removes the focused row from the current search');
+  const rename = async (task, title) => {
+    const change = await browserApi(member, '/api/tasks/' + task.id, {
+      method: 'PATCH',
+      data: { title },
+    });
+    assert.equal(change.status, 200);
+  };
+  await dependentButton.focus();
+  await rename(dependent, 'Finished handoff');
+  await verify(observedRows).toHaveCount(1);
+  await verify(rowTitle(observer, prerequisite.title)).toBeFocused();
+  await rename(prerequisite, 'Finished package');
+  await verify(observedRows).toHaveCount(0);
+  await verify(observer.getByText('No tasks in this view.', { exact: true })).toBeFocused();
+  await rename(dependent, dependent.title);
+  await verify(dependentButton).toBeFocused();
+  await search.focus();
+  await rename(prerequisite, prerequisite.title);
+  await verify(observedRows).toHaveCount(2);
+  await verify(search).toBeFocused();
+  await verify(observedRows.last()).toContainText(prerequisite.title);
+  await rowTitle(observer, prerequisite.title).focus();
+  await rename(prerequisite, 'Finished package');
+  await verify(observedRows).toHaveCount(1);
+  await verify(dependentButton).toBeFocused();
   for (const client of clients)
     assert.deepEqual(client.failures, [], 'Recovery API errors for ' + client.role);
   console.log(

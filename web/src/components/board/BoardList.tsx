@@ -50,17 +50,25 @@ export function BoardList({
     }
   }, [selected]);
   // A moved row can lose DOM focus when it changes position or its select disables.
-  const focused = useRef<HTMLElement | null>(null);
+  const list = useRef<HTMLUListElement>(null);
+  const empty = useRef<HTMLParagraphElement>(null);
+  const focused = useRef<{ node: HTMLElement; row?: HTMLLIElement } | null>(null);
   useLayoutEffect(() => {
-    const node = focused.current;
-    if (!node?.isConnected) {
-      focused.current = null;
-      return;
-    }
-    if (document.activeElement === document.body && !document.querySelector('[role="dialog"]')) {
-      const target = node.matches(':disabled')
-        ? node.closest('li')?.querySelector<HTMLElement>('[data-task-id]')
-        : node;
+    if (!focused.current) return;
+    const { node, row } = focused.current;
+    if (!node.isConnected) focused.current = null;
+    if (
+      document.activeElement === document.body &&
+      !document.querySelector('[role="dialog"], [role="alertdialog"]')
+    ) {
+      // A peer can filter a focused row out of the list. Take the next row
+      // at its old position, or the previous row when it was last.
+      const index = Math.min(Number(row?.dataset.index ?? 0), tasks.length - 1);
+      const fallback = row?.isConnected ? row : list.current?.children[index];
+      const target =
+        node.isConnected && !node.matches(':disabled')
+          ? node
+          : (fallback?.querySelector<HTMLElement>('[data-task-id]') ?? empty.current);
       target?.focus({ preventScroll: true });
       target?.scrollIntoView({ block: 'nearest' });
     }
@@ -106,10 +114,26 @@ export function BoardList({
       <p role="status" className="sr-only">
         Sorted by {sortLabels[sort.field]}, {sort.descending ? 'descending' : 'ascending'}
       </p>
-      {!tasks.length && <p className="p-5 text-sm text-muted-foreground">No tasks in this view.</p>}
+      {!tasks.length && (
+        <p
+          ref={empty}
+          tabIndex={-1}
+          onFocus={(e) => {
+            focused.current = { node: e.currentTarget };
+          }}
+          onBlur={(e) => {
+            if (e.relatedTarget) focused.current = null;
+          }}
+          className="p-5 text-sm text-muted-foreground"
+        >
+          No tasks in this view.
+        </p>
+      )}
       <ul
+        ref={list}
         onFocusCapture={(e) => {
-          focused.current = e.target;
+          const row = e.target.closest('li');
+          focused.current = row ? { node: e.target, row } : null;
         }}
         onBlurCapture={(e) => {
           if (e.relatedTarget) focused.current = null;
@@ -117,7 +141,7 @@ export function BoardList({
         aria-label="Tasks"
         className="divide-y divide-border"
       >
-        {tasks.map((task) => {
+        {tasks.map((task, position) => {
           const blocker = getTaskBlockers(task, index)[0];
           const category = taskTypes.find((type) => type.id === task.type)?.label ?? task.type;
           const progress = boardProgress(task, category, blocker?.title);
@@ -127,6 +151,7 @@ export function BoardList({
           return (
             <li
               key={task.id}
+              data-index={position}
               className={cn(
                 'grid grid-cols-2 items-center gap-2 p-3 text-sm @3xl:grid-cols-[15%_1fr_19%_16%_12%] @3xl:gap-1 @3xl:px-2',
                 (active || marked) && 'bg-muted/70'
