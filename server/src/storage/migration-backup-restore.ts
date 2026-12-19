@@ -8,6 +8,7 @@ const runtime = '.veritas-kanban';
 const reserved = new Set([
   'backups',
   '.recovery-root',
+  '.shared-store',
   'security.json',
   'config.json',
   'sqlite-migration-journal.json',

@@ -51,7 +51,7 @@ Generate a fresh 32-byte cryptographically random session secret after each succ
 
 Normal enrollment requires an explicit existing user ID, an active membership in the configured workspace and a unique normalized login name. It does not create accounts, grant membership, change roles, bind external identities or automatically import the installation password. Normalize login names under one documented, unique rule; never normalize or silently truncate passwords. Proposed password policy: at least 15 characters and at most 72 UTF-8 bytes for the existing bcrypt implementation, with length checked before hashing. The operator command reads a password interactively or from protected stdin, never a process argument or log. Reset increments the credential version and revokes that user's browser sessions in one transaction.
 
-An explicit `--create-owner` bootstrap mode covers the missing-identity case. It runs server-side against the selected, existing SQLite workspace, with writers stopped and a backup retained. A dry-run identifies the target, existing identity state and intended inserts. After explicit operator confirmation, one write transaction rechecks eligibility and creates the new user, owner membership, personal credential and required durable bootstrap audit record. The generated browser authority still has the browser capability ceiling and never becomes installation-owner authority.
+An explicit `--action create-owner` bootstrap mode covers the missing-identity case. It runs server-side against the selected, existing SQLite workspace, with writers stopped and a backup retained. A dry-run identifies the target, existing identity state and intended inserts. After explicit operator confirmation, one write transaction rechecks eligibility and creates the new user, owner membership, personal credential and required durable bootstrap audit record. The generated browser authority still has the browser capability ceiling and never becomes installation-owner authority.
 
 Bootstrap is insert-only first-owner initialization. Eligibility requires all of: an active existing target workspace; an explicitly chosen user ID absent from `users`; an unused normalized login; no current or retained historical membership rows for that workspace; no conflicting invitation or prior bootstrap/owner-grant/revocation record; and passing integrity/foreign-key checks. The predicates are rechecked under the write transaction, including uniqueness constraints. Data that cannot establish these conditions is ambiguous and is refused. The command never uses an upsert that could promote or reactivate an identity.
 
@@ -66,6 +66,20 @@ Bootstrap is insert-only first-owner initialization. Eligibility requires all of
 Task-author strings or matching display names/emails neither confer ownership nor substitute for the persisted-history checks. No HTTP login, status or profile path invokes bootstrap or owner recovery. Repository changes under #1864 must preserve this separation; this command must not call the current broad owner-recovery helper as its eligibility test.
 
 Immediately before creating a session, recheck the credential version verified by bcrypt, user status and membership inside the write transaction. This prevents a concurrent password reset from being bypassed by an already-running password comparison. Unknown users use a dummy password verification and the same public failure response; bound attempts by client and login without a permanent remotely triggerable account lock.
+
+### Create an isolated team workspace
+
+On the intended team server, choose a private directory owned by the operator with mode `0700`. Use a separate location outside your personal data directory. No personal workspace, configuration or provider credentials are required. The command runs locally and never contacts the server address.
+
+```sh
+pnpm --filter @veritas-kanban/server team-store --parent /private/teams --server https://team.example.org --name "Design team" --owner alex --login alex --dry-run
+```
+
+Review the HTTPS origin, workspace name, owner, login and destination. Replace `--dry-run` with `--confirm` and the review digest. Pipe the password from a protected source as described below. The command creates a dedicated data root with a separate SQLite database, security settings and a marker that prevents legacy imports. Its first account uses the same offline administration transaction and retained snapshot described below. It never runs the personal owner seed.
+
+Repeat the dry run with the same details to check progress. A store awaiting its first owner can resume with the same plan. An existing active owner is reported without resetting the password or duplicating membership. Conflicting identities and removed owners require operator review. If creation stops before the new root is published, keep any private staging directory offline for inspection and rerun the dry run. Protect the returned root and backup paths.
+
+Leave this workspace offline pending the browser session integration. The team server address in Settings opens a separate origin. It never provisions a workspace or sends the personal board to the new server.
 
 ### Offline account administration
 

@@ -27,6 +27,7 @@ async function copyMissingTree(
     encoding: 'utf-8',
   });
 
+  if (entries.some((entry) => entry.name === '.shared-store')) return 0;
   await fs.mkdir(destination, { recursive: true });
   let copied = 0;
   // SQLite files belong to one database generation. Copying a missing legacy
