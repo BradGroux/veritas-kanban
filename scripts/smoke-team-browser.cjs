@@ -1,6 +1,7 @@
 // Run from the repository root after building shared, server and web.
 // Both endpoints bind only to loopback. Fixtures and the TLS key live in a private temporary directory.
 const path = require('node:path'),
+  process = require('node:process'),
   root = process.cwd(),
   { chromium } = require('@playwright/test'),
   { spawn, execFileSync } = require('node:child_process'),
@@ -9,6 +10,9 @@ const path = require('node:path'),
   http = require('node:http'),
   https = require('node:https'),
   os = require('node:os'),
+  console = require('node:console'),
+  { setTimeout, clearTimeout } = require('node:timers'),
+  { URL } = require('node:url'),
   { once } = require('node:events'),
   assert = require('node:assert/strict'),
   key = () => require('node:crypto').randomBytes(32).toString('hex');
@@ -162,8 +166,11 @@ let socketCount = 0;
     for (let i = 0; i < 120; i++) {
       if (server.exitCode !== null) throw Error('server exited');
       try {
-        if ((await fetch('http://' + host + ':' + port + '/', { method: 'HEAD' })).ok) return;
-      } catch {}
+        if ((await globalThis.fetch('http://' + host + ':' + port + '/', { method: 'HEAD' })).ok)
+          return;
+      } catch {
+        // The listener may still be starting.
+      }
       await wait(100);
     }
     throw Error('Team fixture failed readiness');
@@ -273,7 +280,7 @@ let socketCount = 0;
     await page.getByRole('button', { name: 'Resend invitation for ' + email }).click();
     assert.equal((await renewed).status(), 201);
     await page.waitForFunction(
-      (old) => document.querySelector('[aria-label="Invitation code"]')?.value !== old,
+      (old) => globalThis.document.querySelector('[aria-label="Invitation code"]')?.value !== old,
       original
     );
     const code = await codeField.inputValue();

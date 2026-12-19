@@ -6,6 +6,7 @@ import { BadgeCheck, Ban, CircleDashed, CircleDot, OctagonAlert, Play } from 'lu
 import { cn } from '@/lib/utils';
 import { TaskCard } from '@/components/task/TaskCard';
 import { getTaskBlockers, type TaskDependencyIndex } from '@/hooks/useTasks';
+import { useIdentity } from '@/hooks/useIdentity';
 import { useBulkTaskMetrics } from '@/hooks/useBulkTaskMetrics';
 import { useBulkActions } from '@/hooks/useBulkActions';
 import { useFeatureSettings } from '@/hooks/useFeatureSettings';
@@ -71,7 +72,10 @@ export const KanbanColumn = memo(function KanbanColumn({
     () => taskIndex ?? new Map(allTasks.map((task) => [task.id, task])),
     [taskIndex, allTasks]
   );
-  const showDoneMetrics = featureSettings.board.showDoneMetrics;
+  const { authContext, hasPermission } = useIdentity();
+  // The bulk telemetry lookup is a POST and requires telemetry:write.
+  const showDoneMetrics =
+    featureSettings.board.showDoneMetrics && !!authContext && hasPermission('telemetry:write');
   const statusPresentation = getStatusPresentation(id);
   const StatusIcon = statusPresentation.icon;
 

@@ -1,8 +1,11 @@
 const assert = require('node:assert/strict');
 const { execFileSync } = require('node:child_process');
+const console = require('node:console');
 const os = require('node:os');
 const path = require('node:path');
-const { pathToFileURL } = require('node:url');
+const { performance } = require('node:perf_hooks');
+const process = require('node:process');
+const { pathToFileURL, URL } = require('node:url');
 const { setTimeout: delay } = require('node:timers/promises');
 const { request } = require('@playwright/test');
 
@@ -33,8 +36,8 @@ async function browserApi(client, endpoint, { method = 'GET', data, headers = {}
   assert(endpoint.startsWith('/api/'), 'Use a relative fixture API endpoint');
   return client.page.evaluate(
     async ({ endpoint, method, data, headers, csrf }) => {
-      const started = performance.now();
-      const response = await fetch(endpoint, {
+      const started = globalThis.performance.now();
+      const response = await globalThis.fetch(endpoint, {
         method,
         cache: 'no-store',
         headers: {
@@ -50,11 +53,30 @@ async function browserApi(client, endpoint, { method = 'GET', data, headers = {}
       return {
         status: response.status,
         body: parsed?.data ?? parsed,
-        ms: performance.now() - started,
+        ms: globalThis.performance.now() - started,
       };
     },
     { endpoint, method, data, headers, csrf: client.csrf }
   );
+}
+
+async function contextApi(client, origin, endpoint, { method = 'GET', data, headers = {} } = {}) {
+  const response = await client.ctx.request.fetch(origin + endpoint, {
+    method,
+    data,
+    headers: {
+      ...fixtureHeaders(client.address),
+      ...headers,
+      ...(data === undefined ? {} : { Origin: origin, 'x-veritas-csrf': client.csrf }),
+    },
+    timeout: OBSERVATION_TIMEOUT,
+  });
+  const parsed = await response.json();
+  return {
+    status: response.status(),
+    body: parsed?.data ?? parsed,
+    retryAfter: response.headers()['retry-after'],
+  };
 }
 
 function observe(client) {
@@ -114,7 +136,7 @@ async function signIn(fixture, identity) {
   return client;
 }
 
-async function createCapacityClients(fixture, { count, reviewers }) {
+async function createCapacityClients(fixture, { count, reviewers, prepare }) {
   assert(count >= 2 && reviewers >= 0 && reviewers < count);
   const ownerIdentity = {
     id: fixture.plan.owner,
@@ -167,8 +189,17 @@ async function createCapacityClients(fixture, { count, reviewers }) {
     });
   }
   await fixture.start();
-  // Session establishment is fixture setup. Limit simultaneous launches to keep the load window explicit.
   const identities = [ownerIdentity, ...members];
+  if (prepare) {
+    const setupOwner = await signIn(fixture, { ...ownerIdentity, address: 90 });
+    await setupOwner.page.close();
+    try {
+      await prepare(setupOwner, identities);
+    } finally {
+      await setupOwner.ctx.close();
+    }
+  }
+  // Session establishment is fixture setup. Limit simultaneous launches to keep the load window explicit.
   const clients = [];
   for (let offset = 0; offset < identities.length; offset += 5) {
     clients.push(
@@ -184,31 +215,38 @@ function taskPath(id) {
   return '/api/tasks/' + encodeURIComponent(id);
 }
 
-async function setupTasks(owner, clients, agents, rounds) {
-  const create = async (index, title, status, reviewerId) =>
-    expectStatus(
-      await browserApi(owner, '/api/tasks', {
-        method: 'POST',
-        // Seed outside the measured client buckets and leave the response limits intact.
-        headers: fixtureHeaders(100 + Math.floor(index / 20)),
-        data: {
-          title,
-          description: 'Synthetic capacity fixture task',
-          status,
-          ...(reviewerId
-            ? {
-                assignment: {
-                  workspaceId: 'local',
-                  workspaceCreatedAt: owner.workspaceCreatedAt,
-                  reviewerId,
-                },
-              }
-            : {}),
-        },
-      }),
-      201,
-      `Seed task ${index} (${status})`
-    );
+async function setupTasks(fixture, owner, clients, agents, rounds) {
+  const create = async (index, title, status, reviewerId) => {
+    const options = {
+      method: 'POST',
+      data: {
+        title,
+        description: 'Synthetic capacity fixture task',
+        status,
+        ...(reviewerId
+          ? {
+              assignment: {
+                workspaceId: 'local',
+                workspaceCreatedAt: owner.workspaceCreatedAt,
+                reviewerId,
+              },
+            }
+          : {}),
+      },
+    };
+    let result = await contextApi(owner, fixture.origin, '/api/tasks', options);
+    if (result.status === 429) {
+      const seconds = Number(result.retryAfter);
+      assert(
+        Number.isSafeInteger(seconds) && seconds > 0 && seconds <= 60,
+        'Invalid setup retry interval'
+      );
+      console.error(`The seed client is waiting ${seconds}s for its regular API limit to reset`);
+      await delay(seconds * 1000 + 250);
+      result = await contextApi(owner, fixture.origin, '/api/tasks', options);
+    }
+    return expectStatus(result, 201, `Seed task ${index} (${status})`);
+  };
   const contention = await create(1, 'Capacity same revision', 'todo');
   let index = 2;
   for (const actor of [...clients, ...agents]) {
@@ -432,7 +470,7 @@ async function burst(round, clients, agents, owner, presence) {
     updates.filter((result) => result.status === 200)
   );
   for (const result of updates) {
-    const stored = await browserApi(owner, taskPath(result.id), { headers: fixtureHeaders(180) });
+    const stored = await browserApi(owner, taskPath(result.id));
     result.verified = stored.status === 200 && resultMatches(result, stored.body);
     if (stored.status === 200) {
       result.revisionDelta = stored.body.revision - result.task.revision;
@@ -598,15 +636,23 @@ async function runCapacity(fixture, count, check) {
     'Use --capacity 2, 10 or 25; --fixture-check is available for 2 only'
   );
   const { browser, root } = fixture;
-  const clients = await createCapacityClients(fixture, { count, reviewers });
+  let sample;
+  const clients = await createCapacityClients(fixture, {
+    count,
+    reviewers,
+    prepare: async (owner, identities) => {
+      sample = await setupTasks(fixture, owner, identities, fixture.agents, BURSTS + 1);
+    },
+  });
   const [owner] = clients;
   for (const client of clients)
     client.run = (endpoint, options) => browserApi(client, endpoint, options);
   const agents = [];
   try {
-    for (const [index, agent] of fixture.agents.entries())
-      agents.push(await serviceClient(fixture, agent, index));
-    const sample = await setupTasks(owner, clients, agents, BURSTS + 1);
+    for (const [index, agent] of fixture.agents.entries()) {
+      const running = await serviceClient(fixture, agent, index);
+      agents.push({ ...running, tasks: agent.tasks });
+    }
     const presence = await startPresence(clients);
     const warmup = summarizeBurst(await burst(0, clients, agents, owner, sample.presence), count);
     const rounds = [];
@@ -643,16 +689,20 @@ async function runCapacity(fixture, count, check) {
       recovery.pass &&
       browserFailures.length === 0;
     if (check) {
-      assert(
-        functional,
-        JSON.stringify({
-          failures: warmup.failures,
-          delivery: warmup.delivery,
-          contention,
-          recovery,
-          browserFailures,
-        })
-      );
+      if (!functional)
+        console.error(
+          JSON.stringify({
+            failures: warmup.failures,
+            missingDeliveries: warmup.delivery.missing,
+            duplicateDeliveries: warmup.delivery.duplicates,
+            contentionPassed: contention.pass,
+            reconnectedClients: recovery.reconverged,
+            postReconnectDeliveryPassed: recovery.live,
+            reconnectPassed: recovery.pass,
+            browserFailures,
+          })
+        );
+      assert(functional, 'Capacity fixture failed an end-to-end check');
       console.log('Verified disposable capacity fixture flows');
       return;
     }
