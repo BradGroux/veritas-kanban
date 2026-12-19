@@ -49,3 +49,21 @@ test('Activity retains actor selection on return and discards an invalidated pag
     await deleteTask(page, String(task.id));
   }
 });
+
+test('Decisions preserves the Activity origin while editing the query', async ({ page }) => {
+  await bypassAuth(page);
+  try {
+    await page.goto('/activity');
+    const shell = page.locator('[data-page-shell="primary"]');
+    await shell.getByRole('button', { name: 'Decisions', exact: true }).click();
+    await page.getByRole('textbox', { name: 'Search decisions' }).fill('example');
+    await expect(page).toHaveURL(/\/decisions\?q=example$/);
+    await shell.getByRole('button', { name: 'Back', exact: true }).click();
+    await expect(page).toHaveURL(/\/activity$/);
+    await expect(shell.getByRole('heading', { name: 'Activity', exact: true })).toBeFocused();
+    await page.goForward();
+    await expect(page.getByRole('textbox', { name: 'Search decisions' })).toHaveValue('example');
+  } finally {
+    await cleanupRoutes(page);
+  }
+});
