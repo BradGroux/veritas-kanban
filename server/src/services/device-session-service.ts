@@ -1,3 +1,4 @@
+import { disconnectSessions } from './session-connections.js';
 import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto';
 import type { AuthContext, AuthPermission, AuthRole } from '../middleware/auth.js';
 import {
@@ -488,6 +489,7 @@ export class DeviceSessionService {
     const session = this.sessionRepository.revokeSession(sessionId, actor.userId);
     if (!session) throw new ValidationError('Device session cannot be revoked');
 
+    disconnectSessions((auth) => auth.deviceSessionId === sessionId);
     await this.recordDeviceChange('identity.device_session.revoke', actor, session.workspaceId, {
       sessionId,
       deviceId: session.deviceId,
@@ -528,7 +530,11 @@ export class DeviceSessionService {
     return { session: updated, allowed: true, reason: 'session_ready_for_reconnect' };
   }
 
-  validateSecret(secret: string, ipAddress?: string | null): DeviceSessionValidationResult {
+  validateSecret(
+    secret: string,
+    ipAddress?: string | null,
+    recordUse = true
+  ): DeviceSessionValidationResult {
     if (!isDeviceSessionSecret(secret)) return { valid: false };
 
     const session = this.sessionRepository.getSessionForAuthByHash(hashDeviceSessionSecret(secret));
@@ -571,8 +577,8 @@ export class DeviceSessionService {
       currentRole !== session.role || effectiveScopes.length !== session.scopes.length
         ? 'role_downgraded'
         : null;
-    this.sessionRepository.recordSessionUse(session.id, ipAddress);
-    this.sessionRepository.recordDegradedSession(session.id, degraded);
+    if (recordUse) this.sessionRepository.recordSessionUse(session.id, ipAddress);
+    if (recordUse) this.sessionRepository.recordDegradedSession(session.id, degraded);
 
     return {
       valid: true,
@@ -587,6 +593,7 @@ export class DeviceSessionService {
         tokenName: session.deviceName,
         permissions: effectiveScopes,
         deviceSessionId: session.id,
+        expiresAtMs: Date.parse(session.expiresAt),
         deviceId: session.deviceId,
         clientId: session.clientId,
         clientMode: session.clientMode,
@@ -801,10 +808,11 @@ export function resetDeviceSessionServiceForTests(): void {
 
 export function validateDeviceSessionSecret(
   secret: string,
-  ipAddress?: string | null
+  ipAddress?: string | null,
+  recordUse = true
 ): DeviceSessionValidationResult {
   if (!isDeviceSessionSecret(secret)) return { valid: false };
-  return getDeviceSessionService().validateSecret(secret, ipAddress);
+  return getDeviceSessionService().validateSecret(secret, ipAddress, recordUse);
 }
 
 export function generateDeviceSessionSecret(): string {

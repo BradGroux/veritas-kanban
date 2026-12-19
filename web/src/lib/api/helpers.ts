@@ -1,6 +1,7 @@
 /**
  * Shared API helpers and base URL.
  */
+import { invalidateSession } from '../session-events';
 import { API_BASE } from '../config';
 
 export { API_BASE };
@@ -35,12 +36,26 @@ function isEnvelope(data: unknown): data is ApiEnvelope {
   );
 }
 
-export async function handleResponse<T>(response: Response): Promise<T> {
+export async function handleResponse<T>(response: Response, url = response.url): Promise<T> {
   if (response.status === 204) {
     return undefined as T;
   }
 
   const body: unknown = await response.json().catch(() => null);
+
+  // Login failures and status checks must never trigger another status request.
+  if (!/\/api\/auth(?:[/?]|$)/.test(url) && (response.status === 401 || response.status === 403)) {
+    const code =
+      isEnvelope(body) && !body.success
+        ? body.error?.code
+        : (body as { code?: string } | null)?.code;
+    if (
+      response.status === 401 ||
+      code === 'AUTH_REQUIRED' ||
+      code === 'PASSWORD_SESSION_LOCAL_ONLY'
+    )
+      invalidateSession();
+  }
 
   // Unwrap the standard envelope
   if (isEnvelope(body)) {
@@ -106,7 +121,7 @@ export async function apiFetch<T>(url: string, init?: RequestInit): Promise<T> {
     credentials: 'include',
     ...init,
   });
-  return handleResponse<T>(response);
+  return handleResponse<T>(response, url);
 }
 
 /**
@@ -119,7 +134,7 @@ export async function apiResponse(url: string, init?: RequestInit): Promise<Resp
     ...init,
   });
   if (!response.ok) {
-    await handleResponse<never>(response);
+    await handleResponse<never>(response, url);
   }
   return response;
 }

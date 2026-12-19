@@ -1,3 +1,5 @@
+import { disconnectSessions } from './session-connections.js';
+import { workspacePermissions } from '../middleware/workspace-permissions.js';
 import { createHash, randomBytes } from 'node:crypto';
 import type { AuthContext, AuthPermission, AuthRole } from '../middleware/auth.js';
 import { ForbiddenError, NotFoundError, ValidationError } from '../middleware/error-handler.js';
@@ -165,6 +167,7 @@ export class ApiTokenService {
     const token = this.tokenRepository.revoke(tokenId, actor.userId);
     if (!token) throw new ValidationError('API token cannot be revoked');
 
+    disconnectSessions((auth) => auth.apiTokenId === tokenId);
     await this.recordTokenChange('identity.api_token.revoke', actor, token.workspaceId, {
       tokenId,
       tokenName: token.name,
@@ -188,6 +191,7 @@ export class ApiTokenService {
 
     if (!existing.revokedAt) {
       this.tokenRepository.revoke(tokenId, actor.userId);
+      disconnectSessions((auth) => auth.apiTokenId === tokenId);
     }
 
     const result = await this.createToken(
@@ -209,7 +213,11 @@ export class ApiTokenService {
     return result;
   }
 
-  validateSecret(secret: string, ipAddress?: string | null): ScopedApiTokenValidationResult {
+  validateSecret(
+    secret: string,
+    ipAddress?: string | null,
+    recordUse = true
+  ): ScopedApiTokenValidationResult {
     if (!isScopedApiTokenSecret(secret)) return { valid: false };
 
     const token = this.tokenRepository.getForAuthByHash(hashApiTokenSecret(secret));
@@ -220,12 +228,20 @@ export class ApiTokenService {
     if (token.workspaceArchivedAt) return { valid: false };
     if (token.membershipStatus !== 'active' || token.membershipDisabledAt) return { valid: false };
 
-    this.tokenRepository.recordUse(token.id, ipAddress);
+    const role = token.membershipRole;
+    if (!role || token.workspaceId !== 'local') return { valid: false };
+    const grants = new Set(workspacePermissions(role as WorkspaceRole));
+    const scopes =
+      role === 'owner' || role === 'admin'
+        ? token.scopes
+        : token.scopes.filter((scope) => grants.has(scope));
+    if (!scopes.length) return { valid: false };
+    if (recordUse) this.tokenRepository.recordUse(token.id, ipAddress);
 
     return {
       valid: true,
       auth: {
-        role: roleForScopes(token.scopes),
+        role: roleForScopes(scopes),
         keyName: token.name,
         isLocalhost: false,
         userId: token.createdBy,
@@ -233,8 +249,9 @@ export class ApiTokenService {
         actorType: 'service',
         authMethod: 'api-key',
         tokenName: token.name,
-        permissions: token.scopes,
+        permissions: scopes,
         apiTokenId: token.id,
+        expiresAtMs: token.expiresAt ? Date.parse(token.expiresAt) : undefined,
       },
     };
   }
@@ -331,10 +348,11 @@ export function resetApiTokenServiceForTests(): void {
 
 export function validateScopedApiToken(
   secret: string,
-  ipAddress?: string | null
+  ipAddress?: string | null,
+  recordUse = true
 ): ScopedApiTokenValidationResult {
   if (!isScopedApiTokenSecret(secret)) return { valid: false };
-  return getApiTokenService().validateSecret(secret, ipAddress);
+  return getApiTokenService().validateSecret(secret, ipAddress, recordUse);
 }
 
 export function generateApiTokenSecret(): string {

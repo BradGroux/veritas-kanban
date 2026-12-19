@@ -1,3 +1,4 @@
+import { invalidateSession } from '@/lib/session-events';
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { API_BASE } from '@/lib/config';
 
@@ -233,7 +234,7 @@ export function useWebSocket(options: UseWebSocketOptions = {}): UseWebSocketRet
       }
     };
 
-    ws.onclose = () => {
+    ws.onclose = (event) => {
       if (!isCurrent()) return;
       detachSocket(ws);
       clearKeepaliveTimeout();
@@ -242,6 +243,13 @@ export function useWebSocket(options: UseWebSocketOptions = {}): UseWebSocketRet
       if (!mountedRef.current || generationRef.current !== generation || wsRef.current !== null)
         return;
 
+      if (event.code === 4001 || event.code === 4003) {
+        intentionalDisconnectRef.current = true;
+        setConnectionState('disconnected');
+        setLastMessage(null);
+        invalidateSession();
+        return;
+      }
       // Don't reconnect if disabled or the user explicitly disconnected
       if (!autoReconnect || intentionalDisconnectRef.current) {
         setConnectionState('disconnected');

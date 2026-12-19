@@ -76,8 +76,22 @@ export function canReceiveWebSocketEvent(
 ): boolean {
   const ws = client as AuthenticatedWebSocket;
   if (ws.revalidateAuth) {
-    const current = ws.revalidateAuth();
-    if (!current) {
+    const previous = ws.auth;
+    let current;
+    try {
+      current = ws.revalidateAuth();
+    } catch {
+      current = null;
+    }
+    if (
+      !previous ||
+      !current ||
+      current.userId !== previous.userId ||
+      current.workspaceId !== previous.workspaceId ||
+      current.role !== previous.role ||
+      previous.permissions?.some((grant) => !current.permissions?.includes(grant))
+    ) {
+      ws.revalidateAuth = () => null;
       ws.auth = undefined;
       closeWebSocketSafely(client, 4001, 'Session authority revoked');
       return false;

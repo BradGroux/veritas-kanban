@@ -1,3 +1,4 @@
+import { trackSessionConnection } from '../services/session-connections.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import jwt from 'jsonwebtoken';
 import type { IncomingMessage } from 'node:http';
@@ -188,7 +189,9 @@ describe('current federated authority', () => {
       } as unknown as AuthenticatedWebSocket;
       expect(canReceiveWebSocketEvent(socket, { permissions: ['task:write'] })).toBe(true);
       expect(canReceiveWebSocketEvent(socket, { workspaceId: 'other' })).toBe(false);
+      trackSessionConnection(socket);
       await service.updateMemberRole('local', member, 'read-only', owner);
+      expect(close).toHaveBeenCalledOnce();
       const req = httpRequest(session),
         res = response(),
         next = vi.fn();
@@ -201,7 +204,8 @@ describe('current federated authority', () => {
       authorizeWrite(req, res, write);
       expect(write).not.toHaveBeenCalled();
       expect(canReceiveWebSocketEvent(socket, { permissions: ['task:write'] })).toBe(false);
-      expect(canReceiveWebSocketEvent(socket, { permissions: ['task:read'] })).toBe(true);
+      expect(canReceiveWebSocketEvent(socket, { permissions: ['task:read'] })).toBe(false);
+      expect(close).toHaveBeenCalledWith(4001, 'Session authority revoked');
       await service.removeMember('local', member, owner);
       expect(sendWebSocketEvent(socket, 'protected', { permissions: ['task:read'] })).toBe(false);
       expect(send).not.toHaveBeenCalled();
