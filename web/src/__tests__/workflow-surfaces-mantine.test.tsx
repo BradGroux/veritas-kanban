@@ -514,4 +514,64 @@ describe('workflow surfaces Mantine migration', () => {
 
     await waitFor(() => expect(screen.getByText('Completed')).toBeDefined());
   });
+  it.each([true, false])(
+    'shows pinned design review with execution permission %s, cancellation and stale decisions',
+    async (canExecute) => {
+      const user = userEvent.setup();
+      const run = {
+        ...workflowRun,
+        taskId: 'design',
+        revision: 8,
+        workflowId: 'pb-design',
+        status: 'blocked',
+        currentStep: 'review-1',
+        context: { _gateBlock: { stepId: 'review-1' } },
+        steps: [
+          {
+            stepId: 'review-1',
+            retries: 1,
+            status: 'failed',
+            error: 'Check the accessible copy',
+            runRetry: { state: 'cancelled' },
+          },
+        ],
+      };
+      const writes: string[] = [];
+      globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        if (init?.method === 'POST') {
+          writes.push(url + '@' + JSON.parse(String(init.body)).expectedRevision);
+          return jsonResponse(null, false);
+        }
+        if (url.endsWith('/runs/run-1')) return jsonResponse(run);
+        if (url.endsWith('/access')) return jsonResponse({ canExecute });
+        if (url.endsWith('/export?version=3'))
+          return jsonResponse({
+            draft: { name: 'Design review', steps: [{ name: 'Check copy' }] },
+          });
+        return jsonResponse(null, false);
+      }) as typeof fetch;
+      renderWithProviders(<WorkflowRunView runId="run-1" onBack={vi.fn()} />);
+      expect(await screen.findByText('Waiting for review')).toBeDefined();
+      expect(screen.getByText('Recovery · cancelled')).toBeDefined();
+      expect(screen.getByText('Review evidence')).toBeDefined();
+      expect(screen.queryByText('Resume')).toBeNull();
+      act(() =>
+        webSocketOptions.at(-1)?.onMessage?.({
+          type: 'workflow:status',
+          payload: { ...run, status: 'completed', revision: 7 },
+        } as WebSocketMessage)
+      );
+      expect(screen.getByText('Waiting for review')).toBeDefined();
+      expect(writes).toEqual([]);
+      if (!canExecute) {
+        expect(screen.queryByText('Review this step')).toBeNull();
+        return;
+      }
+      await user.click(await screen.findByText('Review this step'));
+      await user.click(screen.getByRole('button', { name: 'Approve and continue' }));
+      expect(await screen.findByText(/Decision unavailable/)).toBeDefined();
+      expect(writes).toEqual(['/api/workflows/runs/run-1/steps/review-1/approve@8']);
+    }
+  );
 });

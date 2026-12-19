@@ -171,6 +171,37 @@ export const workflowsApi = {
     return apiFetch<WorkflowRun>(`${API_BASE}/workflows/runs/${encodeURIComponent(runId)}`);
   },
 
+  gateDecision: (runId: string, stepId: string, action: 'approve' | 'reject', revision: number) =>
+    apiFetch<WorkflowRun>(
+      API_BASE +
+        '/workflows/runs/' +
+        encodeURIComponent(runId) +
+        '/steps/' +
+        encodeURIComponent(stepId) +
+        '/' +
+        action,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ expectedRevision: revision }),
+      }
+    ),
+  publishedSteps: async (id: string, version: number) => {
+    const { draft } = await apiFetch<{ draft: PlaybookDraft }>(
+      API_BASE + '/workflows/playbooks/' + encodeURIComponent(id) + '/export?version=' + version
+    );
+    return {
+      id,
+      name: draft.name,
+      version,
+      steps: draft.steps.map((step, i) => ({
+        id: 'review-' + (i + 1),
+        name: step.name,
+        type: 'gate',
+        on_false: { escalate_to: 'human' },
+      })),
+    };
+  },
   resumeRun: async (runId: string): Promise<WorkflowRun> => {
     return apiFetch<WorkflowRun>(`${API_BASE}/workflows/runs/${encodeURIComponent(runId)}/resume`, {
       method: 'POST',
