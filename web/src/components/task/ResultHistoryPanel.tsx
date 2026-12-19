@@ -135,12 +135,18 @@ export function ResultHistoryPanel({
   children,
   reviewRevision,
   openHistory,
+  openPlan,
+  openFiles,
+  openChecks,
   selected,
   select,
 }: {
   task: Task;
   children?: ReactNode;
   reviewRevision?: number;
+  openPlan: () => void;
+  openFiles?: () => void;
+  openChecks: () => void;
   openHistory: (id: string) => void;
   selected: string | null;
   select: (id: string | null) => void;
@@ -166,6 +172,15 @@ export function ResultHistoryPanel({
       </Text>
     );
   const index = new Map(data.attempts.map((a, i) => [a.id, data.attempts.length - i]));
+  const attempt = selected
+    ? data.attempts.find((a) => a.id === selected)
+    : data.attempts.find((a) => a.current);
+  const contextId = selected ?? attempt?.id ?? null;
+  const context = data.items.filter((x) => x.attemptId === contextId);
+  const result = context.find((x) => x.kind === 'result');
+  const checks = context.filter((x) => x.kind === 'check');
+  const outstanding = checks.filter((x) => !['verified', 'recorded'].includes(x.state));
+  const review = context.find((x) => x.kind === 'review' && x.state === 'recorded');
   const rows = data.items.filter(
     (item) =>
       (!decisionsOnly || item.kind === 'review') &&
@@ -174,7 +189,74 @@ export function ResultHistoryPanel({
   return (
     <Stack key={scope} gap="sm">
       <h3 className="font-semibold">Evidence history</h3>
-      <Text size="sm">{data.objective}</Text>
+      <section
+        className="space-y-2 rounded-lg border bg-muted/30 p-3 text-sm"
+        aria-label="Work summary"
+      >
+        <button className="font-semibold underline" onClick={openPlan}>
+          {task.title} · Plan
+        </button>
+        {data.objective !== task.title && <p>{data.objective}</p>}
+        {attempt ? (
+          <div>
+            <strong>
+              Attempt {index.get(attempt.id)} · {attempt.agent}
+            </strong>{' '}
+            · {result?.state ?? 'No result recorded'}
+            {hasPermission('report:read') ? (
+              <Button size="xs" variant="subtle" onClick={() => openHistory(attempt.id)}>
+                View in History
+              </Button>
+            ) : (
+              <p>History access required.</p>
+            )}
+            <details>
+              <summary>Run details</summary>
+              <code className="break-all">{attempt.id}</code> · {attempt.provider || attempt.agent}{' '}
+              · {attempt.status}
+            </details>
+          </div>
+        ) : (
+          <p>{selected ? 'Attempt unavailable.' : 'Task records · No current run.'}</p>
+        )}
+        <p>
+          {!checks.length
+            ? 'No checks recorded for this selection.'
+            : outstanding.length
+              ? outstanding.length + ' of ' + checks.length + ' checks need attention.'
+              : contextId
+                ? 'All recorded checks verified.'
+                : 'Human checks recorded.'}
+        </p>
+        {outstanding.length > 0 && (
+          <p>
+            {outstanding[0].title} · {outstanding[0].state}
+          </p>
+        )}
+        {review?.review ? (
+          <a className="underline" href={reviewLink(task.id, review.review.revision)}>
+            {review.title} · {review.actor}
+          </a>
+        ) : (
+          <p>
+            {context.some((x) => x.kind === 'approval')
+              ? 'Waiting for a reviewer.'
+              : 'No current decision for this selection.'}
+          </p>
+        )}
+        {!selected && (
+          <div className="flex flex-wrap gap-1">
+            <Button variant="light" size="xs" onClick={openChecks}>
+              Human checks
+            </Button>
+            {openFiles && (
+              <Button variant="light" size="xs" onClick={openFiles}>
+                Documents and screenshots
+              </Button>
+            )}
+          </div>
+        )}
+      </section>
       {reviewRevision !== undefined &&
         !data.items.some((item) => item.review?.revision === reviewRevision) && (
           <Text role="alert">Review unavailable.</Text>
@@ -297,6 +379,27 @@ export function ResultHistoryPanel({
             ) : (
               item.note && <Text size="sm">{item.note}</Text>
             )}
+            {item.kind === 'result' && item.attemptId && !selected && index.has(item.attemptId) && (
+              <Button size="xs" variant="subtle" onClick={() => select(item.attemptId)}>
+                Inspect attempt {index.get(item.attemptId)}
+              </Button>
+            )}
+            {item.links?.map((url, n) => (
+              <a
+                key={url}
+                className="block text-sm underline"
+                href={url}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {item.kind === 'check'
+                  ? 'Test or build ' + (n + 1)
+                  : item.kind === 'commit'
+                    ? 'Open commit'
+                    : 'Open pull request'}{' '}
+                on GitHub
+              </a>
+            ))}
             {item.commit && (
               <details>
                 <summary>Commit details</summary>

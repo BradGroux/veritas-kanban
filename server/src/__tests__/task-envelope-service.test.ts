@@ -202,6 +202,38 @@ it('binds proof to the live attempt and check definition, independent of a human
   expect(verifiedOutput({ ...current, title: 'New scope' })).toBe(false);
   expect(verifiedOutput({ ...current, verificationSteps: [] })).toBe(false);
 });
+it('links a harness test run only to its check and keeps task links separate', async () => {
+  const t = task();
+  const contract = await envelope();
+  const result = completionResult(contract, 'success');
+  const url = 'https://github.com/example/fix/actions/runs/123';
+  const { digest: _, ...payload } = result;
+  payload.evidence[1].reference = url;
+  t.attempt = {
+    id: contract.attempt.id,
+    agent: 'openclaw',
+    status: 'complete',
+    taskEnvelope: contract,
+    completionResult: { ...payload, digest: calculateCompletionResultDigest(payload) },
+  };
+  t.git = {
+    repo: 'fix',
+    branch: 'change',
+    baseBranch: 'main',
+    prUrl: 'https://github.com/example/fix/pull/6',
+  };
+  const read = () => resultHistory(t, 'available', [], () => undefined).items;
+  expect(read().filter((x) => x.links)).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ kind: 'check', attemptId: t.attempt.id, links: [url] }),
+      expect.objectContaining({ kind: 'pull-request', attemptId: null }),
+    ])
+  );
+  t.git.prUrl += '?token=private';
+  payload.evidence[1].reference += '?token=private';
+  t.attempt.completionResult = { ...payload, digest: calculateCompletionResultDigest(payload) };
+  expect(read().some((x) => x.links)).toBe(false);
+});
 it('isolates retry evidence, refuses a mismatched task and hides restricted artifact metadata', async () => {
   const t = task();
   const contract = await envelope();

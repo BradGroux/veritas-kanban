@@ -168,8 +168,20 @@ const TAB_RENDERERS: Record<TaskDetailTabId, (context: TaskDetailRenderContext) 
       onOpenWorkflow={openWorkflow}
     />
   ),
-  details: ({ task, updateField, onClose, readOnly, onRestore }) => (
+  details: ({
+    task,
+    setActiveTab,
+    setTimelineAttemptId,
+    updateField,
+    onClose,
+    readOnly,
+    onRestore,
+  }) => (
     <TaskDetailsTab
+      onEvidence={() => {
+        setTimelineAttemptId(null);
+        setActiveTab('evidence');
+      }}
       task={task}
       onUpdate={updateField}
       onClose={onClose}
@@ -253,8 +265,18 @@ const TAB_RENDERERS: Record<TaskDetailTabId, (context: TaskDetailRenderContext) 
       onOpenWorkflow={openWorkflow}
     />
   ),
-  evidence: ({ task, reviewRevision, timelineAttemptId, setTimelineAttemptId, setActiveTab }) => (
+  evidence: ({
+    task,
+    attachmentsEnabled,
+    reviewRevision,
+    timelineAttemptId,
+    setTimelineAttemptId,
+    setActiveTab,
+  }) => (
     <ResultHistoryPanel
+      openPlan={() => setActiveTab('details')}
+      openFiles={attachmentsEnabled ? () => setActiveTab('attachments') : undefined}
+      openChecks={() => setActiveTab('verification')}
       reviewRevision={reviewRevision}
       openHistory={(id) => {
         setTimelineAttemptId(id);

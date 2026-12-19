@@ -22,6 +22,7 @@ import type { Task, BlockedReason } from '@veritas-kanban/shared';
 import { isExternalTargetHref, normalizeSafeHref } from '@veritas-kanban/shared';
 
 interface TaskDetailsTabProps {
+  onEvidence?: () => void;
   task: Task;
   onUpdate: <K extends keyof Task>(field: K, value: Task[K]) => void;
   onClose: () => void;
@@ -30,6 +31,7 @@ interface TaskDetailsTabProps {
 }
 
 export function TaskDetailsTab({
+  onEvidence,
   task,
   onUpdate,
   onClose,
@@ -124,6 +126,11 @@ export function TaskDetailsTab({
 
       {task.assignment?.reviewerId && <HumanReview key={'review-' + task.id} task={task} />}
       <OutcomeSection key={task.id} task={task} readOnly={readOnly} />
+      {onEvidence && (
+        <Button size="xs" variant="subtle" onClick={onEvidence}>
+          View checks and evidence
+        </Button>
+      )}
 
       {/* Metadata Section */}
       {task.importedIssue && (

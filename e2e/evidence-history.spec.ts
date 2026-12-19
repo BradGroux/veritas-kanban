@@ -114,3 +114,72 @@ test('Results separates manual checks from attempts and rechecks the exact file 
     await deleteTask(page, String(task.id));
   }
 });
+
+test('Software fix follows one failed test through a verified retry', async ({ page }) => {
+  await bypassAuth(page);
+  await page.setViewportSize({ width: 1500, height: 960 });
+  const task = await seedTestTask(page, { title: 'Fix CSV export', type: 'code' });
+  try {
+    const attempts = [
+      { id: 'retry', agent: 'Alex', current: true, status: 'complete' },
+      { id: 'initial', agent: 'Alex', current: false, status: 'failed' },
+    ];
+    const url = 'https://github.com/example/fix/actions/runs/123';
+    await page.route('**/api/tasks/' + task.id + '/result-history', (r) =>
+      r.fulfill({
+        json: {
+          taskId: task.id,
+          objective: 'Preserve leading zeros',
+          files: 'restricted',
+          attempts,
+          items: attempts.flatMap((a) => {
+            const base = {
+              actor: a.agent,
+              source: 'Harness',
+              attemptId: a.id,
+              state: a.current ? 'verified' : 'failed',
+            };
+            return [
+              { ...base, kind: 'result', title: 'Export test' },
+              {
+                ...base,
+                kind: 'check',
+                title: 'Check postal code',
+                checkId: 'postal',
+                links: a.current ? [url] : [],
+              },
+            ];
+          }),
+        },
+      })
+    );
+    await page.goto('/');
+    await page.locator('[data-task-id="' + task.id + '"]').click();
+    const detail = page.getByTestId('task-detail-panel');
+    await detail.getByRole('button', { name: 'Plan', exact: true }).click();
+    await detail.getByText('View checks and evidence').click({ timeout: 6000 });
+    const summary = detail.getByRole('region', { name: 'Work summary' });
+    await expect(summary).toContainText('Preserve leading zeros');
+    await expect(summary).toContainText('All recorded checks verified');
+    await expect(detail.getByText('Work product access required.')).toBeVisible();
+    await detail.getByRole('button', { name: 'Inspect attempt 1' }).click();
+    await expect(summary).toContainText('Check postal code · failed');
+    const link = detail.getByRole('link', { name: /Test or build/ });
+    await expect(link).toHaveCount(0);
+    await summary.getByText('View in History').click();
+    await detail
+      .getByRole('button', { name: 'View evidence', exact: true })
+      .click({ timeout: 6000 });
+    await expect(summary).toContainText('Check postal code · failed');
+    await detail.getByRole('combobox', { name: 'Show', exact: true }).selectOption('retry');
+    await expect(link).toHaveAttribute('href', url);
+    await expect(detail.getByRole('list', { name: 'Evidence history' })).not.toContainText(
+      'failed'
+    );
+    await summary.getByText('Fix CSV export · Plan').click();
+    await expect(detail.getByText('View checks and evidence')).toBeVisible();
+  } finally {
+    await cleanupRoutes(page);
+    await deleteTask(page, String(task.id));
+  }
+});
