@@ -98,8 +98,12 @@ export function usePromoteTask() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (id: string) => backlogApi.promote(id),
+    mutationFn: (move: string | { id: string; status: string }) =>
+      typeof move === 'string'
+        ? backlogApi.promote(move)
+        : backlogApi.promote(move.id, move.status),
     onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['projects', 'visible'] });
       // Invalidate both backlog and active tasks
       queryClient.invalidateQueries({ queryKey: ['backlog'] });
       queryClient.invalidateQueries({ queryKey: ['tasks'] });

@@ -1027,11 +1027,15 @@ migrations can normalize high-value child collections without losing data.
 
 Task storage states replace filesystem moves:
 
-| State      | Meaning                                      |
-| ---------- | -------------------------------------------- |
-| `active`   | Visible on the active board.                 |
-| `archived` | Hidden from active lists, restorable later.  |
-| `backlog`  | Reserved for the backlog provider migration. |
+| State      | Meaning                                     |
+| ---------- | ------------------------------------------- |
+| `active`   | Visible on the active board.                |
+| `archived` | Hidden from active lists, restorable later. |
+| `backlog`  | Waiting for a move to a planning column.    |
+
+The 7.0 Backlog uses the same provider as the board. A SQLite move changes storage state on the original task row and preserves the task ID, project, references and earlier revisions. A repeated promotion cannot create a second task.
+
+**Upgrade check** Before switching a used installation, keep a backup of both the database and the task directories. Earlier SQLite installations could write Backlog entries under `tasks/backlog` and promoted items under `tasks/active`. The SQLite board does not read or remove those files automatically. Compare IDs and reconcile any file-only work before cutover. Keep the original store available until the comparison is complete.
 
 `task_search` is maintained by SQLite repository writes so title/description
 search can use FTS5 in SQLite mode.

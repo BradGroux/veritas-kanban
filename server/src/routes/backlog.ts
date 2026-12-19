@@ -40,6 +40,7 @@ const createBacklogTaskSchema = z.object({
   project: z.string().optional(),
   sprint: z.string().optional(),
   dueDate: z.iso.date().nullish(),
+  estimateMinutes: z.number().int().positive().max(525600).optional(),
   agent: z.string().optional(),
   subtasks: z.array(z.any()).optional(),
   blockedBy: z.array(z.string()).optional(),
@@ -53,6 +54,7 @@ const updateBacklogTaskSchema = z.object({
   project: z.string().optional(),
   sprint: z.string().optional(),
   dueDate: z.iso.date().nullish(),
+  estimateMinutes: z.number().int().positive().max(525600).optional(),
   agent: z.string().optional(),
   subtasks: z.array(z.any()).optional(),
   verificationSteps: z.array(z.any()).optional(),
@@ -199,7 +201,15 @@ router.delete(
 router.post(
   '/:id/promote',
   asyncHandler(async (req, res) => {
-    const task = await backlogService.promoteToActive(req.params.id as string);
+    const destination = z
+      .object({ status: z.string().min(1).max(50).optional() })
+      .strict()
+      .safeParse(req.body ?? {});
+    if (!destination.success) throw new ValidationError('Invalid backlog destination');
+    const task = await backlogService.promoteToActive(
+      req.params.id as string,
+      destination.data.status
+    );
 
     // Broadcast change to websocket clients
     broadcastTaskChange('created', task.id);

@@ -529,6 +529,24 @@ export class TaskService {
     return this.requireFileTasks().getIdentityScanSources(this.backlogDir);
   }
 
+  sqliteBacklogStore() {
+    return this.sqliteTasks?.backlogStore();
+  }
+
+  async backlogDestination(status?: string) {
+    const config = await this.getBoardStatusConfig();
+    const target = status ?? config.defaultStatus;
+    this.assertConfiguredStatus(target, config);
+    if (['done', 'cancelled', 'in-progress', 'blocked'].includes(target))
+      throw new ValidationError('Move to a planning column first.');
+    return target;
+  }
+
+  async withBacklogMutation<T>(id: string, mutate: () => Promise<T>) {
+    const run = () => this.withTaskMutex(id, mutate);
+    return this.sqliteTasks ? this.runSqliteMutation(run) : run();
+  }
+
   getActiveTasksDir(): string {
     return this.fileTasks?.getActiveDirectory() ?? this.tasksDir;
   }
@@ -787,6 +805,7 @@ export class TaskService {
       dueDate: input.dueDate ?? undefined,
       agent: input.agent, // Pre-assigned agent (or "auto" for routing)
       executionPolicy: input.executionPolicy,
+      estimateMinutes: input.estimateMinutes,
       verificationSteps: input.startingChecks?.map((description) => ({
         id: 'vstep_' + randomUUID(),
         description,

@@ -19,6 +19,20 @@ export interface BacklogFilterOptions {
   page?: number;
 }
 
+// Older backlog handlers return their own result inside the standard API envelope.
+async function backlogFetch<T>(url: string, init?: RequestInit): Promise<T> {
+  const value = await apiFetch<T | { success: true; data: T }>(url, init);
+  if (
+    value &&
+    typeof value === 'object' &&
+    'success' in value &&
+    value.success === true &&
+    'data' in value
+  )
+    return value.data;
+  return value as T;
+}
+
 export const backlogApi = {
   list: async (options: BacklogFilterOptions = {}): Promise<Task[]> => {
     const params = new URLSearchParams();
@@ -29,7 +43,7 @@ export const backlogApi = {
     if (options.page) params.append('page', options.page.toString());
 
     const url = `${API_BASE}/backlog${params.toString() ? `?${params.toString()}` : ''}`;
-    return apiFetch<Task[]>(url);
+    return backlogFetch<Task[]>(url);
   },
 
   getCount: async (): Promise<number> => {
@@ -38,11 +52,11 @@ export const backlogApi = {
   },
 
   get: async (id: string): Promise<Task> => {
-    return apiFetch<Task>(`${API_BASE}/backlog/${id}`);
+    return backlogFetch<Task>(`${API_BASE}/backlog/${id}`);
   },
 
   create: async (input: CreateTaskInput): Promise<Task> => {
-    return apiFetch<Task>(`${API_BASE}/backlog`, {
+    return backlogFetch<Task>(`${API_BASE}/backlog`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(input),
@@ -50,7 +64,7 @@ export const backlogApi = {
   },
 
   update: async (id: string, updates: Partial<Task>): Promise<Task> => {
-    return apiFetch<Task>(`${API_BASE}/backlog/${id}`, {
+    return backlogFetch<Task>(`${API_BASE}/backlog/${id}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(updates),
@@ -58,27 +72,32 @@ export const backlogApi = {
   },
 
   delete: async (id: string): Promise<void> => {
-    return apiFetch<void>(`${API_BASE}/backlog/${id}`, {
+    return backlogFetch<void>(`${API_BASE}/backlog/${id}`, {
       method: 'DELETE',
     });
   },
 
-  promote: async (id: string): Promise<Task> => {
-    return apiFetch<Task>(`${API_BASE}/backlog/${id}/promote`, {
+  promote: async (id: string, status?: string): Promise<Task> => {
+    return backlogFetch<Task>(`${API_BASE}/backlog/${id}/promote`, {
       method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status }),
     });
   },
 
   bulkPromote: async (ids: string[]): Promise<{ promoted: string[]; failed: string[] }> => {
-    return apiFetch<{ promoted: string[]; failed: string[] }>(`${API_BASE}/backlog/bulk-promote`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ids }),
-    });
+    return backlogFetch<{ promoted: string[]; failed: string[] }>(
+      `${API_BASE}/backlog/bulk-promote`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids }),
+      }
+    );
   },
 
   demote: async (id: string): Promise<Task> => {
-    return apiFetch<Task>(`${API_BASE}/tasks/${id}/demote`, {
+    return backlogFetch<Task>(`${API_BASE}/tasks/${id}/demote`, {
       method: 'POST',
     });
   },
@@ -86,7 +105,7 @@ export const backlogApi = {
   bulkDemote: async (
     ids: string[]
   ): Promise<{ demoted: string[]; count: number; failed: string[] }> => {
-    return apiFetch(`${API_BASE}/backlog/bulk-demote`, {
+    return backlogFetch(`${API_BASE}/backlog/bulk-demote`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ ids }),
