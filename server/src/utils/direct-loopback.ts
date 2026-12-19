@@ -51,3 +51,8 @@ export function isDirectLocalOwnerRequest(req: IncomingMessage): boolean {
     return false;
   }
 }
+
+/** A remote federated session must never open a personal file store. */
+export function allowsFederatedStore(req: IncomingMessage): boolean {
+  return process.env.VERITAS_STORAGE?.trim() === 'sqlite' || isDirectLocalOwnerRequest(req);
+}

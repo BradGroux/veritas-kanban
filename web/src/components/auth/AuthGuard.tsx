@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState, type ReactNode } from 'react';
+import { Fragment, lazy, Suspense, useState, type ReactNode } from 'react';
 import { useAuth } from '@/hooks/useAuth';
 import { AlertTriangle, Loader2, RefreshCw, RotateCcw, Scale } from 'lucide-react';
 import { Button } from '@mantine/core';
@@ -132,5 +132,5 @@ export function AuthGuard({ children }: AuthGuardProps) {
   }
 
   // Authenticated - render the app
-  return <>{children}</>;
+  return <Fragment key={JSON.stringify(status?.team ?? null)}>{children}</Fragment>;
 }

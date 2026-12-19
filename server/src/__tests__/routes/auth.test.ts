@@ -387,6 +387,11 @@ describe('Auth Routes', () => {
           .get('/api/auth/status')
           .set('Cookie', `veritas_session=${sessionToken}`);
         expect(activeStatus.body.authenticated).toBe(true);
+        expect(activeStatus.body.team).toMatchObject({
+          workspaceId: 'local',
+          userId: 'local-user',
+          role: 'owner',
+        });
         for (const role of ['owner', 'admin'] as const) {
           identities.updateMembershipRole('local', 'local-user', role);
           const cookie = 'veritas_session=' + sessionToken;
@@ -402,6 +407,7 @@ describe('Auth Routes', () => {
           .get('/api/auth/status')
           .set('Cookie', `veritas_session=${sessionToken}`);
         expect(removedStatus.status).toBe(200);
+        expect(removedStatus.body.team).toBeUndefined();
         expect(removedStatus.body).toMatchObject({ authenticated: false, sessionExpiry: null });
       } finally {
         resetIdentityServiceForTests();

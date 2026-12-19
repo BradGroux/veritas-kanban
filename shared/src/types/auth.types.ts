@@ -13,6 +13,8 @@ export interface DesktopSetupContext {
 }
 
 export interface AuthStatus {
+  /** Resolved membership for a signed-in team browser, never a client-selected store. */
+  team?: { workspaceId: string; userId: string; role: string; createdAt: string };
   needsSetup: boolean;
   authenticated: boolean;
   sessionExpiry: string | null;

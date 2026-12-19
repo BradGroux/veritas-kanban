@@ -6,7 +6,7 @@ import { WebSocket } from 'ws';
 import { IncomingMessage } from 'http';
 import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
-import { isDirectLocalOwnerRequest } from '../utils/direct-loopback.js';
+import { allowsFederatedStore, isDirectLocalOwnerRequest } from '../utils/direct-loopback.js';
 import { getSecurityConfig, getSessionVersion, getValidJwtSecrets } from '../config/security.js';
 import { createLogger } from '../lib/logger.js';
 import { validateScopedApiToken } from '../services/api-token-service.js';
@@ -547,7 +547,9 @@ export function authenticate(req: AuthenticatedRequest, res: Response, next: Nex
   if (passwordAuthEnabled) {
     const jwtResult = verifyJwtCookie(req);
     if (jwtResult.valid) {
-      const federated = buildFederatedSessionContext(jwtResult.payload, isLocalhost);
+      const federated = allowsFederatedStore(req)
+        ? buildFederatedSessionContext(jwtResult.payload, isLocalhost)
+        : null;
       if (federated) {
         req.auth = federated;
         return next();
@@ -898,7 +900,9 @@ export function authenticateWebSocket(req: IncomingMessage): WebSocketAuthResult
     if (token) {
       const result = verifySessionJwtToken(token);
       if (result.valid) {
-        const federated = buildFederatedSessionContext(result.payload, isLocalhost);
+        const federated = allowsFederatedStore(req)
+          ? buildFederatedSessionContext(result.payload, isLocalhost)
+          : null;
         if (federated) {
           return {
             authenticated: true,

@@ -1,3 +1,4 @@
+import { TeamServerEntry } from './TeamServerEntry';
 import {
   UiPill,
   UiIconAction,
@@ -537,18 +538,27 @@ export function MultiUserTab() {
 
   if (error) {
     return (
-      <SettingsGroup className="flex items-start gap-2 text-sm">
-        <AlertTriangle className="mt-0.5 h-4 w-4 text-destructive" aria-hidden="true" />
-        <div>
-          <div className="font-medium text-destructive">Unable to load identity data</div>
-          <div className="text-muted-foreground">{error.message}</div>
-        </div>
-      </SettingsGroup>
+      <>
+        {' '}
+        <TeamServerEntry />
+        <SettingsGroup className="flex items-start gap-2 text-sm">
+          <AlertTriangle className="mt-0.5 h-4 w-4 text-destructive" aria-hidden="true" />
+          <div>
+            <div className="font-medium text-destructive">Unable to load identity data</div>
+            <div className="text-muted-foreground">{error.message}</div>
+          </div>
+        </SettingsGroup>
+      </>
     );
   }
 
   if (!activeWorkspace || !activeMembership) {
-    return <PermissionEmptyState message="No active workspace membership is available." />;
+    return (
+      <>
+        <TeamServerEntry />
+        <PermissionEmptyState message="No active workspace membership is available." />
+      </>
+    );
   }
 
   return (
@@ -570,8 +580,9 @@ export function MultiUserTab() {
       <SettingsSection
         id="multi-user-workspace"
         title="Workspace"
-        description="Choose the active workspace and review your current access role."
+        description="Review your access or open a separate team server."
       >
+        <TeamServerEntry />
         <SettingsGroup className="grid gap-3 sm:grid-cols-[1fr_auto]">
           <div className="min-w-0 space-y-1">
             <div className="flex flex-wrap items-center gap-2">
@@ -583,19 +594,21 @@ export function MultiUserTab() {
               {activeWorkspace.description ?? 'Workspace access is active.'}
             </div>
           </div>
-          <Select
-            data={workspaceSelectData}
-            value={activeWorkspace.id}
-            onChange={(value) => {
-              if (value) {
-                void switchWorkspace(value);
-              }
-            }}
-            aria-label="Active workspace"
-            className="w-full sm:w-56"
-            size="sm"
-            radius="md"
-          />
+          {workspaceSelectData.length > 1 && (
+            <Select
+              data={workspaceSelectData}
+              value={activeWorkspace.id}
+              onChange={(value) => {
+                if (value) {
+                  void switchWorkspace(value);
+                }
+              }}
+              aria-label="Active workspace"
+              className="w-full sm:w-56"
+              size="sm"
+              radius="md"
+            />
+          )}
         </SettingsGroup>
       </SettingsSection>
 

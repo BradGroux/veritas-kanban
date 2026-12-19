@@ -14,6 +14,37 @@ afterEach(() => {
 const status = (authenticated: boolean) =>
   Response.json({ authenticated, needsSetup: false, authEnabled: true });
 describe('Session invalidation', () => {
+  it('clears projects, tasks, counts and drafts when another identity replaces a live team session', async () => {
+    const signedIn = (userId: string) =>
+      Response.json({
+        authenticated: true,
+        needsSetup: false,
+        authEnabled: true,
+        team: { workspaceId: 'local', createdAt: '2026-01-01', role: 'member', userId },
+      });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValueOnce(signedIn('a')).mockResolvedValueOnce(signedIn('b'))
+    );
+    const { queryClient } = renderWithProviders(
+      <AuthProvider>
+        <AuthGuard>
+          <input aria-label="draft" />
+        </AuthGuard>
+      </AuthProvider>
+    );
+    const input = (await screen.findByLabelText('draft')) as HTMLInputElement;
+    input.value = 'private';
+    const keys = ['tasks', 'projects', 'task-counts', 'identity'];
+    for (const key of keys) queryClient.setQueryData([key], ['private']);
+    const writer = getTaskSaveWrites(queryClient);
+    await act(async () => {
+      window.dispatchEvent(new Event('focus'));
+    });
+    expect(writer.isActive()).toBe(false);
+    expect((screen.getByLabelText('draft') as HTMLInputElement).value).toBe('');
+    for (const key of keys) expect(queryClient.getQueryData([key])).toBeUndefined();
+  });
   it('shows a normal login on a fresh visit', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(status(false)));
     renderWithProviders(
