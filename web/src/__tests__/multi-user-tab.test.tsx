@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { renderWithProviders } from './test-utils';
 import { IdentityProvider } from '@/hooks/useIdentity';
 import { MultiUserTab } from '@/components/settings/tabs/MultiUserTab';
@@ -175,6 +175,22 @@ describe('MultiUserTab', () => {
     );
     expect(baseElement.querySelectorAll('[data-settings-section]')).toHaveLength(5);
     expect(screen.getByText('Local Workspace')).toBeDefined();
+    const address = screen.getByLabelText('Team server address');
+    for (const value of [
+      'http://team.example.org',
+      'https://user@team.example.org',
+      'https://team.example.org/task/secret',
+      'https://team.example.org/?key=private',
+      'https://' + window.location.hostname + ':9443',
+    ]) {
+      fireEvent.change(address, { target: { value } });
+      expect(screen.queryByRole('link', { name: /Open team server/ })).toBeNull();
+    }
+    fireEvent.change(address, { target: { value: 'https://team.example.org' } });
+    const link = screen.getByRole('link', { name: /Open team server/ });
+    expect(link.getAttribute('target')).toBe('_blank');
+    expect(link.getAttribute('rel')).toBe('noopener noreferrer');
+    expect(link.getAttribute('href')).toBe('https://team.example.org/');
     expect(await screen.findByText('Local User')).toBeDefined();
     expect(await screen.findByText('expired@example.com')).toBeDefined();
     expect(await screen.findByText('Brad phone')).toBeDefined();

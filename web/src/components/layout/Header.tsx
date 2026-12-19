@@ -470,7 +470,7 @@ export function Header({
             {!isCompactHeader && (
               <>
                 <Divider orientation="vertical" className="h-5 border-border" aria-hidden="true" />
-                <WorkspaceSwitcher />
+                <WorkspaceSwitcher openTeam={openIdentitySettings} />
                 <Divider
                   orientation="vertical"
                   className="hidden h-5 border-border lg:block"

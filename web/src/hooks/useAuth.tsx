@@ -63,11 +63,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const generation = useRef(0);
   const previouslySignedIn = useRef(false);
+  const previousIdentity = useRef<string | null>(null);
   const [sessionEnded, setSessionEnded] = useState(false);
   const refreshStatus = useCallback(async () => {
     const request = ++generation.current;
     try {
-      const data = await apiFetch<AuthStatus>('/api/auth/status');
+      const data = await apiFetch<AuthStatus>('/api/auth/status', { cache: 'no-store' });
       if (request !== generation.current) return;
       if (
         typeof data?.authenticated !== 'boolean' ||
@@ -75,7 +76,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         typeof data.needsSetup !== 'boolean'
       )
         throw new Error('Unable to verify your session.');
-      if (data.needsSetup || (data.authEnabled && !data.authenticated)) clearSession(queryClient);
+      const identity = JSON.stringify(data.team ?? null);
+      if (
+        data.needsSetup ||
+        (data.authEnabled && !data.authenticated) ||
+        (previousIdentity.current !== null && previousIdentity.current !== identity)
+      )
+        clearSession(queryClient);
+      previousIdentity.current = identity;
       if (data.needsSetup || !data.authEnabled || data.authenticated) {
         previouslySignedIn.current = data.authEnabled && data.authenticated && !data.needsSetup;
         setSessionEnded(false);

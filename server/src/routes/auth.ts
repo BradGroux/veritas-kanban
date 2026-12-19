@@ -26,7 +26,7 @@ import {
   type AuthenticatedRequest,
   type AuthPermission,
 } from '../middleware/auth.js';
-import { isDirectLocalOwnerRequest } from '../utils/direct-loopback.js';
+import { allowsFederatedStore, isDirectLocalOwnerRequest } from '../utils/direct-loopback.js';
 import { ValidationError } from '../middleware/error-handler.js';
 import { authStatusRateLimit } from '../middleware/rate-limit.js';
 import { auditLog } from '../services/audit-service.js';
@@ -262,6 +262,8 @@ router.get(
 
     // Check for existing JWT
     let authenticated = false;
+    let team: import('@veritas-kanban/shared').AuthStatus['team'];
+    res.setHeader('Cache-Control', 'private, no-store');
     let sessionExpiry: string | null = null;
 
     const token = req.cookies?.veritas_session;
@@ -269,13 +271,27 @@ router.get(
       const verified = verifySessionJwtToken(token);
       if (verified.valid && verified.payload) {
         const payload = verified.payload;
-        authenticated =
-          payload.sessionKind !== 'openai-oidc'
-            ? isDirectLocalOwnerRequest(req)
-            : typeof payload.userId === 'string' &&
-              typeof payload.workspaceId === 'string' &&
-              getIdentityService().resolveFederatedSession(payload.userId, payload.workspaceId) !==
-                null;
+        if (payload.sessionKind !== 'openai-oidc') {
+          authenticated = isDirectLocalOwnerRequest(req);
+        } else if (
+          typeof payload.userId === 'string' &&
+          typeof payload.workspaceId === 'string' &&
+          allowsFederatedStore(req)
+        ) {
+          const identity = getIdentityService().resolveFederatedSession(
+            payload.userId,
+            payload.workspaceId
+          );
+          if (identity) {
+            authenticated = true;
+            team = {
+              workspaceId: identity.workspace.id,
+              userId: identity.user.id,
+              role: identity.membership.role,
+              createdAt: identity.workspace.createdAt,
+            };
+          }
+        }
         if (authenticated && verified.payload.exp) {
           sessionExpiry = new Date(verified.payload.exp * 1000).toISOString();
         }
@@ -284,6 +300,7 @@ router.get(
 
     const operator = canInitializeOwner(req);
     res.json({
+      ...(team ? { team } : {}),
       needsSetup: needsSetup && operator,
       authenticated,
       sessionExpiry,

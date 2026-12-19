@@ -55,6 +55,7 @@ function setup() {
   });
   service.ensureOwnerSetup();
   process.env.VERITAS_SQLITE_PATH = fixture.databasePath;
+  process.env.VERITAS_STORAGE = 'sqlite';
   process.env.VERITAS_AUTH_ENABLED = 'true';
   process.env.VERITAS_AUTH_LOCALHOST_BYPASS = 'false';
   delete process.env.VERITAS_ADMIN_KEY;
@@ -105,6 +106,22 @@ async function addMember(service: IdentityService, role: 'owner' | 'admin') {
 }
 
 describe('current federated authority', () => {
+  it('keeps a personal file store unavailable to remote team sessions', async () => {
+    const { fixture, service } = setup();
+    try {
+      const session = token(await addMember(service, 'admin'));
+      process.env.VERITAS_STORAGE = 'file';
+      const req = httpRequest(session);
+      const next = vi.fn();
+      authenticate(req, response(), next);
+      expect(next).not.toHaveBeenCalled();
+      expect(req.auth).toBeUndefined();
+      expect(authenticateWebSocket(socketRequest(session)).authenticated).toBe(false);
+    } finally {
+      resetIdentityServiceForTests();
+      fixture.cleanup();
+    }
+  });
   it.each(['owner', 'admin'] as const)(
     'binds a workspace %s to the configured store for reads, writes and live delivery',
     async (role) => {

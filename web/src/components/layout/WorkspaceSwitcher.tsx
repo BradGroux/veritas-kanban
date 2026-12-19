@@ -3,7 +3,7 @@ import { Badge, Group, Select, Text } from '@mantine/core';
 import { Building2, Loader2 } from 'lucide-react';
 import { useIdentity } from '@/hooks/useIdentity';
 
-export function WorkspaceSwitcher() {
+export function WorkspaceSwitcher({ openTeam }: { openTeam?: () => void } = {}) {
   const {
     activeWorkspace,
     activeMembership,
@@ -32,6 +32,21 @@ export function WorkspaceSwitcher() {
         <Building2 className="h-4 w-4" aria-hidden="true" />
         Workspace unavailable
       </div>
+    );
+  }
+
+  if (workspaces.length === 1 && openTeam) {
+    return (
+      <button
+        type="button"
+        onClick={openTeam}
+        className="hidden md:flex max-w-[205px] flex-col text-left text-xs"
+        title={window.location.origin}
+        aria-label="Team workspaces and server"
+      >
+        <span className="max-w-full truncate font-medium">{activeWorkspace?.name}</span>
+        <span className="max-w-full truncate text-muted-foreground">{window.location.host}</span>
+      </button>
     );
   }
 
