@@ -290,8 +290,19 @@ interface TableSnapshot {
 const portableWarning: SqlitePortabilityWarning = {
   entity: 'sqlite',
   message:
-    'Partial data transfer only. Review the table inventory before switching databases. Sign-in credentials, identity links and active invitations do not transfer. Only local repository names, paths and default branches transfer from application settings. Existing destination settings take precedence. Keep bundles private because work records may contain secrets.',
+    'Partial data transfer only. Review the table inventory before switching databases. Sign-in credentials, identity links and active invitations do not transfer. Team memberships and scheduled deliverables are disabled. Task attachment bytes require a separate backup. Only local repository names, paths and default branches transfer from application settings. Existing destination settings take precedence. Keep bundles private because work records may contain secrets.',
 };
+
+function transferWarnings(snapshots: TableSnapshot[]): SqlitePortabilityWarning[] {
+  const warnings = [portableWarning];
+  const count = snapshots.find((s) => s.table === 'task_attachments')?.rows.length ?? 0;
+  if (count)
+    warnings.push({
+      entity: 'table.task_attachments',
+      message: `The bundle contains ${count} task attachment record${count === 1 ? '' : 's'} without file contents. Recover the matching active and archived files separately.`,
+    });
+  return warnings;
+}
 
 // Apply on both sides so older bundles cannot reinstate sign-in authority.
 function detachInstallationSettings(snapshots: TableSnapshot[]) {
@@ -326,6 +337,24 @@ function detachInstallationSettings(snapshots: TableSnapshot[]) {
     if (table === 'users')
       for (const row of rows) {
         if (Object.hasOwn(row, 'auth_subject')) row.auth_subject = null;
+        if (row.id !== 'local-user' && row.disabled_at === null)
+          row.disabled_at = new Date().toISOString();
+      }
+    if (table === 'workspace_memberships')
+      for (const row of rows) {
+        if (row.user_id === 'local-user' && row.workspace_id === 'local') continue;
+        if (row.status === 'active') row.status = 'removed';
+        if (row.disabled_at === null) row.disabled_at = new Date().toISOString();
+      }
+    if (table === 'scheduled_deliverables')
+      for (const row of rows) {
+        if (typeof row.deliverable_json !== 'string' || typeof row.enabled !== 'number')
+          throw new Error('Invalid schedule in bundle');
+        const deliverable = JSON.parse(row.deliverable_json);
+        if (!deliverable || typeof deliverable !== 'object' || Array.isArray(deliverable))
+          throw new Error('Invalid schedule in bundle');
+        row.enabled = 0;
+        row.deliverable_json = JSON.stringify({ ...deliverable, enabled: false });
       }
     if (table === 'workspace_invitations')
       for (const row of rows) {
@@ -521,6 +550,9 @@ export class SqlitePortabilityService {
             'device_sessions',
           ],
           excludedTables,
+          taskAttachments: { records: tableCounts.task_attachments, fileContents: false },
+          disabledTeamAccess: true,
+          pausedSchedules: true,
           applicationSettings: ['repos.name', 'repos.path', 'repos.defaultBranch'],
           disabled: ['users.auth_subject', 'workspace_invitations.token_hash'],
         },
@@ -551,7 +583,7 @@ export class SqlitePortabilityService {
         sqlitePath: database.databasePath,
         bundlePath: bundleDir,
         counts,
-        warnings: [portableWarning],
+        warnings: transferWarnings(snapshots),
       };
     } catch (error) {
       await fs.rm(staging, { recursive: true, force: true });
@@ -571,13 +603,13 @@ export class SqlitePortabilityService {
 
   async importSqliteBackup(options: SqliteBackupImportOptions): Promise<SqlitePortabilityReport> {
     const startedAt = new Date().toISOString();
-    const warnings: SqlitePortabilityWarning[] = [portableWarning];
     const bundleDir = path.resolve(options.bundleDir);
     const { snapshots, workspaceId } = await this.readBundleSnapshots(
       bundleDir,
       !!options.replaceExisting
     );
     detachInstallationSettings(snapshots);
+    const warnings = transferWarnings(snapshots);
     const { seeds, schema } = this.validateImportRows(snapshots, workspaceId);
     let preserveSettings = false;
     const database = new SqliteDatabase({
@@ -2223,6 +2255,14 @@ export class SqlitePortabilityService {
         "SELECT name FROM pragma_table_list WHERE schema='main' AND type='table' AND name NOT GLOB 'sqlite_*' AND name <> 'schema_migrations'"
       )
       .all();
+    // An empty membership table can represent a removed owner. Replacing it
+    // from a historical bundle would silently reverse that decision.
+    for (const table of ['users', 'workspace_memberships']) {
+      if (this.seedIdentity(database, table) !== seeds.get(table))
+        throw new Error(
+          `SQLite import target is not empty: ${table} differs from initial setup. Use a separate empty destination.`
+        );
+    }
     const supplied = new Set<string>(snapshots.map((s) => s.table));
     for (const { name } of tables) {
       const table = String(name);
