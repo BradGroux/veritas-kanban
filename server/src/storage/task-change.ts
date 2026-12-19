@@ -16,6 +16,7 @@ const metadataOnly = [
   'dependencies',
   'subtasks',
   'verificationSteps',
+  'outcome',
   'comments',
   'observations',
   'commitEvidence',

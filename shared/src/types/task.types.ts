@@ -138,7 +138,20 @@ export interface Subtask {
   criteriaChecked?: boolean[];
 }
 
+export interface TaskOutcome {
+  objective: string;
+  revision: number;
+  relatedTaskIds: string[];
+  previous: {
+    revision: number;
+    objective: string;
+    checks: VerificationStep[];
+    relatedTaskIds: string[];
+    changedAt: string;
+  }[];
+}
 export interface VerificationStep {
+  needsRecheck?: boolean;
   id: string;
   description: string;
   checked: boolean;
@@ -384,6 +397,7 @@ export interface Task {
   autoCompleteOnSubtasks?: boolean; // Auto-complete parent when all subtasks done
 
   // Verification checklist (done criteria)
+  outcome?: TaskOutcome;
   verificationSteps?: VerificationStep[];
 
   // Dependencies (new bidirectional graph)
@@ -642,7 +656,7 @@ export type WorkLinkV1 = {
   taskId: string;
 } & (
   | { kind: 'depends_on' | 'blocks'; targetId: string }
-  | { kind: 'attempt' | 'check' | 'commit'; targetId: string }
+  | { kind: 'requirement' | 'supports' | 'attempt' | 'check' | 'commit'; targetId: string }
 );
 export interface WorkLinksV1 {
   version: 1;

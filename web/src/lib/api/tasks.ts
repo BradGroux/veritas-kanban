@@ -216,7 +216,7 @@ export const tasksApi = {
   updateVerificationStep: async (
     taskId: string,
     stepId: string,
-    updates: { description?: string; checked?: boolean }
+    updates: { description?: string; checked?: boolean; expectedRevision?: number }
   ): Promise<Task> => {
     return apiFetch<Task>(`${API_BASE}/tasks/${taskId}/verification/${stepId}`, {
       method: 'PATCH',

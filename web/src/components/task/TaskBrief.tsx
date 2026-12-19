@@ -18,6 +18,7 @@ function briefText(
     'Owner · ' + owner,
     'Status · ' + task.status.replaceAll('-', ' '),
   ];
+  if (task.outcome) lines.push('Goal · ' + task.outcome.objective);
   if (task.dueDate) lines.push('Due · ' + task.dueDate);
   if (task.status === 'blocked') lines.push('Blocker · ' + boardProgress(task, 'Blocked'));
   if (!closed) {

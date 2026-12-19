@@ -52,7 +52,10 @@ export function VerificationSection({ task }: VerificationSectionProps) {
     await updateStep.mutateAsync({
       taskId: task.id,
       stepId: step.id,
-      updates: { checked: !step.checked },
+      updates: {
+        checked: !step.checked,
+        ...(task.outcome ? { expectedRevision: task.revision ?? 0 } : {}),
+      },
     });
   };
 

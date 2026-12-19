@@ -166,6 +166,8 @@ export class GitCompletionEvidenceSource implements CompletionEvidenceSource {
         const checkedAt = taskStep?.checkedAt ? Date.parse(taskStep.checkedAt) : Number.NaN;
         const verifiedAfterLaunch =
           taskStep?.checked === true &&
+          taskStep.description === gate.description &&
+          input.task.outcome?.revision === gate.outcomeRevision &&
           Number.isFinite(checkedAt) &&
           checkedAt >= Date.parse(input.taskEnvelope.attempt.createdAt);
         return {
@@ -351,6 +353,7 @@ export class TaskEnvelopeService {
       },
       verificationGates: (input.task.verificationSteps ?? []).slice(0, 256).map((step) => ({
         id: step.id,
+        ...(input.task.outcome ? { outcomeRevision: input.task.outcome.revision } : {}),
         description: step.description,
         required: true,
         evidenceRequired: true,

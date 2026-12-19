@@ -1511,6 +1511,7 @@ export class SqlitePortabilityService {
       review: data.review,
       subtasks: data.subtasks,
       autoCompleteOnSubtasks: data.autoCompleteOnSubtasks,
+      outcome: data.outcome,
       verificationSteps: data.verificationSteps,
       dependencies: data.dependencies,
       blockedBy: data.blockedBy,

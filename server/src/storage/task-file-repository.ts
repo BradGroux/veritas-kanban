@@ -459,6 +459,7 @@ export class FileTaskRepository {
         lessonsLearned: data.lessonsLearned,
         lessonTags: data.lessonTags,
         checkpoint: data.checkpoint,
+        outcome: data.outcome,
         verificationSteps: data.verificationSteps,
         deliverables: data.deliverables,
         dependencies: data.dependencies,

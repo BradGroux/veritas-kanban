@@ -4,118 +4,126 @@ import { z } from 'zod';
 import { getTaskService } from '../services/task-service.js';
 import { asyncHandler } from '../middleware/async-handler.js';
 import { NotFoundError, ValidationError } from '../middleware/error-handler.js';
+import { reviseOutcome, outcomeInput } from '../services/task-outcome.js';
 
 const router: RouterType = Router();
 const taskService = getTaskService();
+const description = z.string().trim().min(1).max(500);
+const revision = z.number().int().nonnegative().optional();
 
-// Validation schemas
-const addVerificationStepSchema = z.object({
-  description: z.string().min(1).max(500),
-});
+// Task outcomes are passive. Durable continuation has its own explicit API.
+router.put(
+  '/:id/outcome',
+  asyncHandler(async (req, res) => {
+    const id = String(req.params.id);
+    const input = outcomeInput.parse(req.body);
+    if (input.relatedTaskIds.length) {
+      const visible = new Set((await taskService.listTasks()).map((task) => task.id));
+      if (input.relatedTaskIds.some((target) => target === id || !visible.has(target)))
+        throw new ValidationError('Choose other active tasks in this workspace.');
+    }
+    const saved = await taskService.mutateTaskChildren(id, (t) => reviseOutcome(t, input), {
+      expectedRevision: input.expectedRevision,
+    });
+    if (!saved) throw new NotFoundError('Task not found');
+    res.json(saved);
+  })
+);
 
-const updateVerificationStepSchema = z.object({
-  description: z.string().min(1).max(500).optional(),
-  checked: z.boolean().optional(),
-});
-
-// POST /api/tasks/:id/verification - Add a verification step
 router.post(
   '/:id/verification',
   asyncHandler(async (req, res) => {
-    let description: string;
-    try {
-      ({ description } = addVerificationStepSchema.parse(req.body));
-    } catch (error) {
-      if (error instanceof z.ZodError) {
-        throw new ValidationError('Validation failed', error.issues);
-      }
-      throw error;
-    }
-
-    const task = await taskService.getTask(req.params.id as string);
-    if (!task) {
-      throw new NotFoundError('Task not found');
-    }
-
-    const step = {
-      id: `vstep_${randomUUID()}`,
-      description,
-      checked: false,
-    };
-
-    const verificationSteps = [...(task.verificationSteps || []), step];
-    const updatedTask = await taskService.updateTask(req.params.id as string, {
-      verificationSteps,
-    });
-
-    res.status(201).json(updatedTask);
+    const input = z.object({ description, expectedRevision: revision }).parse(req.body);
+    const saved = await taskService.mutateTaskChildren(
+      String(req.params.id),
+      (task) => {
+        const steps = task.verificationSteps ?? [];
+        if (steps.length >= 256) throw new ValidationError('A task supports up to 256 checks.');
+        if (task.outcome)
+          return reviseOutcome(task, {
+            ...task.outcome,
+            checks: [...steps, { description: input.description }],
+          });
+        const next = [
+          ...steps,
+          { id: 'vstep_' + randomUUID(), description: input.description, checked: false },
+        ];
+        return { verificationSteps: next };
+      },
+      { expectedRevision: input.expectedRevision }
+    );
+    if (!saved) throw new NotFoundError('Task not found');
+    res.status(201).json(saved);
   })
 );
 
-// PATCH /api/tasks/:id/verification/:stepId - Toggle or update a verification step
 router.patch(
   '/:id/verification/:stepId',
   asyncHandler(async (req, res) => {
-    let updates;
-    try {
-      updates = updateVerificationStepSchema.parse(req.body);
-    } catch (error) {
-      if (error instanceof z.ZodError) {
-        throw new ValidationError('Validation failed', error.issues);
-      }
-      throw error;
-    }
-
-    const task = await taskService.getTask(req.params.id as string);
-    if (!task) {
-      throw new NotFoundError('Task not found');
-    }
-
-    const verificationSteps = task.verificationSteps || [];
-    const stepIndex = verificationSteps.findIndex(
-      (s: { id: string; description: string; checked: boolean; checkedAt?: string }) =>
-        s.id === (req.params.stepId as string)
+    const input = z
+      .object({
+        description: description.optional(),
+        checked: z.boolean().optional(),
+        expectedRevision: revision,
+      })
+      .parse(req.body);
+    const saved = await taskService.mutateTaskChildren(
+      String(req.params.id),
+      (task) => {
+        const steps = task.verificationSteps ?? [];
+        if (task.outcome && input.checked !== undefined && input.expectedRevision === undefined)
+          throw new ValidationError(
+            'Reload the goal and supply expectedRevision before verifying it.'
+          );
+        const step = steps.find((s) => s.id === req.params.stepId);
+        if (!step) throw new NotFoundError('Verification step not found');
+        if (input.description && input.description !== step.description) {
+          const next = steps.map((s) =>
+            s.id === step.id
+              ? {
+                  id: s.id,
+                  description: input.description ?? s.description,
+                  checked: false,
+                  needsRecheck: true,
+                }
+              : s
+          );
+          return task.outcome
+            ? reviseOutcome(task, { ...task.outcome, checks: next })
+            : { verificationSteps: next };
+        }
+        const checked = input.checked ?? step.checked;
+        return {
+          verificationSteps: steps.map((s) =>
+            s.id !== step.id || checked === s.checked
+              ? s
+              : {
+                  ...s,
+                  checked,
+                  checkedAt: checked ? new Date().toISOString() : undefined,
+                  needsRecheck: checked ? undefined : s.needsRecheck,
+                }
+          ),
+        };
+      },
+      { expectedRevision: input.expectedRevision }
     );
-    if (stepIndex === -1) {
-      throw new NotFoundError('Verification step not found');
-    }
-
-    const existingStep = verificationSteps[stepIndex];
-    const updatedStep = { ...existingStep, ...updates };
-
-    // Set/clear checkedAt timestamp when checked state changes
-    if (updates.checked !== undefined && updates.checked !== existingStep.checked) {
-      updatedStep.checkedAt = updates.checked ? new Date().toISOString() : undefined;
-    }
-
-    verificationSteps[stepIndex] = updatedStep;
-
-    const updatedTask = await taskService.updateTask(req.params.id as string, {
-      verificationSteps,
-    });
-
-    res.json(updatedTask);
+    if (!saved) throw new NotFoundError('Task not found');
+    res.json(saved);
   })
 );
 
-// DELETE /api/tasks/:id/verification/:stepId - Remove a verification step
 router.delete(
   '/:id/verification/:stepId',
   asyncHandler(async (req, res) => {
-    const task = await taskService.getTask(req.params.id as string);
-    if (!task) {
-      throw new NotFoundError('Task not found');
-    }
-
-    const verificationSteps = (task.verificationSteps || []).filter(
-      (s: { id: string; description: string; checked: boolean; checkedAt?: string }) =>
-        s.id !== (req.params.stepId as string)
-    );
-    const updatedTask = await taskService.updateTask(req.params.id as string, {
-      verificationSteps,
+    const saved = await taskService.mutateTaskChildren(String(req.params.id), (task) => {
+      const next = (task.verificationSteps ?? []).filter((s) => s.id !== req.params.stepId);
+      return task.outcome
+        ? reviseOutcome(task, { ...task.outcome, checks: next })
+        : { verificationSteps: next };
     });
-
-    res.json(updatedTask);
+    if (!saved) throw new NotFoundError('Task not found');
+    res.json(saved);
   })
 );
 

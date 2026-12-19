@@ -41,7 +41,7 @@ import {
  * mutations (subtasks, comments, observations, verification steps) where
  * only one task changes and the server returns it in full.
  */
-function patchTaskInCaches(queryClient: QueryClient, task: Task): void {
+export function patchTaskInCaches(queryClient: QueryClient, task: Task): void {
   // Patch the list cache in-place (no network request)
   queryClient.setQueryData<Task[]>(['tasks'], (old) =>
     old ? old.map((t) => (t.id === task.id ? task : t)) : old
@@ -771,7 +771,7 @@ export function useUpdateVerificationStep() {
     }: {
       taskId: string;
       stepId: string;
-      updates: { description?: string; checked?: boolean };
+      updates: { description?: string; checked?: boolean; expectedRevision?: number };
     }) => api.tasks.updateVerificationStep(taskId, stepId, updates),
     onSuccess: (task) => {
       patchTaskInCaches(queryClient, task);

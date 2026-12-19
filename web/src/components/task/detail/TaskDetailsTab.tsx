@@ -1,3 +1,4 @@
+import { OutcomeSection } from '../OutcomeSection';
 import { UiModal as Modal, OverlayFooter } from '@/components/ui/UiOverlay';
 import { UiAction } from '@/components/ui/UiVocabulary';
 import { useState, useRef } from 'react';
@@ -115,7 +116,7 @@ export function TaskDetailsTab({
         )}
       </Stack>
 
-      {/* Plan section removed (GH-66 cleanup — planning was agent-internal, not board-level) */}
+      <OutcomeSection key={task.id} task={task} readOnly={readOnly} />
 
       {/* Metadata Section */}
       {task.importedIssue && (

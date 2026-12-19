@@ -38,13 +38,22 @@ export function workLinks(tasks: Task[], taskId: string): WorkLinksV1 {
   const links = new Map<string, WorkLinkV1>();
   function add(kind: WorkLinkV1['kind'], targetId: string) {
     if (!targetId) return;
-    const pair = kind === 'blocks' ? ['depends_on', targetId, taskId] : [kind, taskId, targetId];
+    const pair =
+      kind === 'supports'
+        ? ['requirement', targetId, taskId]
+        : kind === 'blocks'
+          ? ['depends_on', targetId, taskId]
+          : [kind, taskId, targetId];
     const id = 'v1.' + Buffer.from(JSON.stringify(pair)).toString('base64url');
     links.set(id, { version: 1, workspaceId: 'local', id, taskId, kind, targetId });
   }
   for (const [id, edges] of graph) {
     if (graph.get(taskId)?.has(id)) add('depends_on', id);
     if (edges.has(taskId)) add('blocks', id);
+  }
+  for (const other of tasks) {
+    if (task.outcome?.relatedTaskIds.includes(other.id)) add('requirement', other.id);
+    if (other.outcome?.relatedTaskIds.includes(taskId)) add('supports', other.id);
   }
   for (const a of task.attempts ?? []) add('attempt', a.id);
   if (task.attempt) add('attempt', task.attempt.id);

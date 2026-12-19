@@ -173,6 +173,7 @@ export const TaskEnvelopeSchema = z
             description: textSchema,
             required: z.boolean(),
             evidenceRequired: z.boolean(),
+            outcomeRevision: z.number().int().positive().optional(),
           })
           .strict()
       )
