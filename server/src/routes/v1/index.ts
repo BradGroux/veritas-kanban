@@ -1,3 +1,4 @@
+import projectGuides from '../project-guides.js';
 import offlineImport from '../offline-import.js';
 /**
  * API v1 Router
@@ -271,6 +272,7 @@ v1Router.get(
     );
   })
 );
+v1Router.use('/project-guides', taskReadAccess, projectGuides);
 v1Router.use('/projects', settingsAccess, projectRoutes);
 v1Router.use('/sprints', settingsAccess, sprintRoutes);
 v1Router.use('/activity', activityAccess, activityRoutes);

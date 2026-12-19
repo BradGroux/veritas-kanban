@@ -43,6 +43,7 @@ export interface TaskTypeConfig extends ManagedListItem {
 
 /** Project configuration with description and badge color */
 export interface ProjectConfig extends ManagedListItem {
+  guide?: ProjectGuide;
   description?: string;
   color?: string; // Tailwind bg color class for badges (e.g., "bg-blue-500/20")
 }
@@ -50,4 +51,24 @@ export interface ProjectConfig extends ManagedListItem {
 /** Sprint configuration */
 export interface SprintConfig extends ManagedListItem {
   description?: string;
+}
+
+export const guideKinds = ['Document', 'Campaign', 'Software', 'Other'] as const;
+export const guidePolicies = [
+  'Ask before sharing',
+  'Public material only',
+  'Internal use only',
+  'No personal data',
+] as const;
+export interface ProjectGuide {
+  purpose: string;
+  owner?: string;
+  kind: (typeof guideKinds)[number];
+  policy: (typeof guidePolicies)[number];
+  links?: string[];
+  repository?: string;
+  components?: string;
+  environments?: string;
+  runbook?: string;
+  dependencies: string[];
 }
