@@ -1,9 +1,11 @@
+import { useTaskPeople } from '@/hooks/useTaskPeople';
 import { UiModal as Modal, OverlayFooter } from '@/components/ui/UiOverlay';
 import { UiAction } from '@/components/ui/UiVocabulary';
 import { useState, useRef } from 'react';
 import { MessageSquare, Pencil, Trash2, X, Check } from 'lucide-react';
 import {
   ActionIcon,
+  MultiSelect,
   Avatar,
   Box,
   Button,
@@ -249,6 +251,11 @@ export function CommentsSection({ task }: CommentsSectionProps) {
   const [addError, setAddError] = useState(false);
 
   const addComment = useAddComment(task.id);
+  const { people, viewer, workspace } = useTaskPeople(true);
+  const [mentions, setMentions] = useState<string[]>([]);
+  const eligible = [...people.values()]
+    .filter((person) => person.value !== viewer)
+    .map(({ value, label }) => ({ value, label }));
 
   const comments = task.comments || [];
 
@@ -262,7 +269,9 @@ export function CommentsSection({ task }: CommentsSectionProps) {
         taskId: task.id,
         author: author.trim(),
         text: text.trim(),
+        ...(mentions.length ? { mentions } : {}),
       });
+      setMentions([]);
       setText('');
     } catch {
       setAddError(true);
@@ -312,6 +321,19 @@ export function CommentsSection({ task }: CommentsSectionProps) {
         </Stack>
       )}
 
+      {workspace && eligible.length > 0 && (
+        <MultiSelect
+          searchable
+          clearable
+          label="Mention people"
+          description="Notify these people in Home. Names are kept out of the comment text."
+          maxValues={10}
+          value={mentions}
+          data={eligible}
+          onChange={setMentions}
+          disabled={isAdding}
+        />
+      )}
       {/* Add comment form */}
       <Stack gap="xs" className="border-t pt-2">
         <Group gap="xs">

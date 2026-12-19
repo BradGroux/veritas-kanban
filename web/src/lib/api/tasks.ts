@@ -240,7 +240,8 @@ export const tasksApi = {
     taskId: string,
     author: string,
     text: string,
-    expectedRevision?: number
+    expectedRevision?: number,
+    mentions?: string[]
   ): Promise<Task> => {
     return apiFetch<Task>(`${API_BASE}/tasks/${taskId}/comments`, {
       method: 'POST',
@@ -250,7 +251,7 @@ export const tasksApi = {
           ? { 'If-Match': `"task:${taskId}:${expectedRevision}"` }
           : {}),
       },
-      body: JSON.stringify({ author, text }),
+      body: JSON.stringify({ author, text, mentions }),
     });
   },
 

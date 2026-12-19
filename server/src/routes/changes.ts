@@ -19,6 +19,27 @@ const log = createLogger('changes-routes');
 const router = Router();
 const changesService = getChangesService();
 
+router.get(
+  '/inbox',
+  asyncHandler(async (req: AuthenticatedRequest, res) => {
+    res.set('Cache-Control', 'private, no-store');
+    const auth = req.auth;
+    if (
+      !auth?.userId ||
+      auth.workspaceId !== 'local' ||
+      auth.role === 'agent' ||
+      auth.workspaceRole === 'agent' ||
+      auth.authMethod === 'api-key' ||
+      !hasPermission(auth, 'workspace:read') ||
+      !hasPermission(auth, 'task:read')
+    )
+      throw new ForbiddenError('Personal workspace access required');
+    const { projectService } = await import('./projects.js');
+    const hidden = (await projectService.list(true)).filter((p) => p.isHidden).map((p) => p.id);
+    res.json({ items: getTaskService().personalInbox(auth.userId, hidden) });
+  })
+);
+
 const pageQuery = z.strictObject({
   cursor: z
     .string()

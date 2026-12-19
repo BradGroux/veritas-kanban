@@ -38,6 +38,72 @@ describe('TaskService SQLite mode', () => {
     });
   });
 
+  it('routes once to eligible recipients, excludes the author and clears inbox access on removal', async () => {
+    const identities = new IdentityService({
+      sqliteDatabase: fixture.database,
+      audit: async () => {},
+      activity: { logActivity: vi.fn().mockResolvedValue(undefined) },
+    });
+    const { workspace, user } = identities.ensureOwnerSetup({ displayName: 'Alex' });
+    const actor = { userId: user.id, role: 'owner' as const };
+    async function invite(role: 'reviewer' | 'member') {
+      const invitation = await identities.createInvitation({ workspaceId: 'local', role }, actor);
+      return (await identities.acceptInvitation({ token: invitation.token })).user.id;
+    }
+    const reviewerId = await invite('reviewer'),
+      assigneeId = await invite('member');
+    const assignment = {
+      workspaceId: 'local',
+      workspaceCreatedAt: workspace.createdAt,
+      reviewerId,
+      assigneeId,
+      watcherIds: [user.id, assigneeId],
+    };
+    const task = await service.createTask({
+      title: 'Private copy',
+      project: 'Draft',
+      assignment,
+      createdBy: 'user:' + user.id,
+    });
+    const inbox = (id: string) => service.personalInbox(id, [])?.map((row) => row.kind);
+    expect(inbox(reviewerId)).toEqual(['review']);
+    expect(inbox(assigneeId)).toEqual(['handoff']);
+    const post = (mentions: string[]) =>
+      service.mutateTaskChildren(
+        task.id,
+        (t) => ({
+          updatedBy: 'user:' + user.id,
+          comments: [
+            ...(t.comments ?? []),
+            {
+              id: 'c' + t.revision,
+              author: 'Other',
+              text: 'secret',
+              timestamp: new Date().toISOString(),
+            },
+          ],
+        }),
+        { mentions }
+      );
+    await post([reviewerId, reviewerId, user.id]);
+    expect(inbox(user.id)).toEqual([]);
+    expect(inbox(reviewerId)).toEqual(['mention', 'review']);
+    expect(inbox(assigneeId)).toEqual(['comment', 'handoff']);
+    expect(service.personalInbox(reviewerId, ['Draft'])).toEqual([]);
+    expect(JSON.stringify(service.personalInbox(reviewerId, []))).not.toMatch(
+      /Private|secret|Other/
+    );
+    await expect(post(['foreign-user'])).rejects.toThrow(/unavailable/);
+    expect((await service.getTask(task.id))?.comments).toHaveLength(1);
+    fixture.database.close();
+    fixture.database.open();
+    expect(inbox(assigneeId)).toEqual(['comment', 'handoff']);
+    await identities.removeMember('local', reviewerId, actor);
+    expect(() => inbox(reviewerId)).toThrow(/access/);
+    await expect(post([reviewerId])).rejects.toThrow(/unavailable/);
+    await service.archiveTask(task.id);
+    expect(inbox(assigneeId)).toEqual([]);
+  });
   it('retains an active run until stopped before archive and never revives it on restore', async () => {
     const task = await service.createTask({ title: 'Release review' });
     const attempt = {

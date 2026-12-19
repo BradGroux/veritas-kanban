@@ -1,3 +1,4 @@
+import { routeInbox, inboxPage } from './personal-inbox.js';
 import { taskFeed } from './task-feed.js';
 import type {
   Attachment,
@@ -215,6 +216,12 @@ export class SqliteTaskRepository implements TaskRepository {
     return this.findByState(id, 'archived');
   }
 
+  inbox(userId: string, hidden: string[]) {
+    return this.transaction(
+      () => inboxPage(this.database.getConnection(), userId, hidden),
+      'DEFERRED'
+    );
+  }
   changePage(cursor: string, limit: number, hidden: string[]) {
     return this.transaction(
       () => taskFeed(this.database.getConnection(), cursor, limit, hidden),
@@ -255,7 +262,12 @@ export class SqliteTaskRepository implements TaskRepository {
 
   /** Only service mutations create revisions. Imports, receipt repair and
    * archive moves use save() without inventing an edit or a previous value. */
-  commitRevision(task: Task, previousRevision: number | null, actor: string): Task {
+  commitRevision(
+    task: Task,
+    previousRevision: number | null,
+    actor: string,
+    mentions: string[] = []
+  ): Task {
     return this.transaction(() => {
       const db = this.database.getConnection();
       const previous = this.findByState(task.id, 'active');
@@ -275,18 +287,21 @@ export class SqliteTaskRepository implements TaskRepository {
         throw new Error('Invalid task revision sequence');
       const fields = taskChanges(previous, task);
       this.save(task, 'active');
-      db.prepare(
-        `INSERT INTO task_changes(workspace_id,task_id,revision,operation,actor,attempt_id,changed_at,fields_json)
+      const change = db
+        .prepare(
+          `INSERT INTO task_changes(workspace_id,task_id,revision,operation,actor,attempt_id,changed_at,fields_json)
       VALUES('local',?,?,?,?,?,?,?)`
-      ).run(
-        task.id,
-        task.revision,
-        previous ? 'update' : 'create',
-        actor,
-        task.attempt?.id ?? previous?.attempt?.id ?? null,
-        task.updated,
-        JSON.stringify(fields)
-      );
+        )
+        .run(
+          task.id,
+          task.revision,
+          previous ? 'update' : 'create',
+          actor,
+          task.attempt?.id ?? previous?.attempt?.id ?? null,
+          task.updated,
+          JSON.stringify(fields)
+        );
+      routeInbox(db, change.lastInsertRowid, task, previous, actor, mentions);
       return task;
     });
   }
