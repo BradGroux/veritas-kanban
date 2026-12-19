@@ -26,7 +26,7 @@ import {
 } from 'lucide-react';
 
 import { useView } from '@/contexts/ViewContext';
-import { useBacklogCount } from '@/hooks/useBacklog';
+
 import { useIdentity } from '@/hooks/useIdentity';
 import { VIEW_BY_ID, type AppView, type ViewIcon } from '@/lib/views';
 import { cn } from '@/lib/utils';
@@ -148,7 +148,15 @@ export interface NavigationActions {
   openGuide?: () => void;
 }
 
-const reports: AppView[] = ['operations', 'evidence', 'time', 'drift', 'decisions'];
+const reports: AppView[] = ['operations', 'time', 'drift', 'scoring'];
+const parentPage: Partial<Record<AppView, AppView>> = {
+  backlog: 'board',
+  archive: 'board',
+  templates: 'playbooks',
+  workflows: 'playbooks',
+  evidence: 'activity',
+  decisions: 'activity',
+};
 
 export function WorkspaceNavigation({
   iconOnly = false,
@@ -161,7 +169,7 @@ export function WorkspaceNavigation({
   openGuide,
 }: NavigationActions & { iconOnly?: boolean; compact?: boolean; close?: () => void }) {
   const { view, setView } = useView();
-  const { data: backlogCount = 0 } = useBacklogCount();
+
   const { hasPermission } = useIdentity();
   const { settings } = useFeatureSettings();
   const { openHelpDialog } = useKeyboard();
@@ -180,8 +188,7 @@ export function WorkspaceNavigation({
         {...defaults}
         icon={VIEW_ICONS[entry.icon]}
         label={entry.title ?? entry.label}
-        active={view === id}
-        count={id === 'backlog' ? backlogCount : 0}
+        active={(parentPage[view] ?? view) === id}
         onClick={select(() => setView(id))}
       />
     );
@@ -199,11 +206,7 @@ export function WorkspaceNavigation({
       <Section label="Workspace" iconOnly={iconOnly} initiallyOpen>
         {page('board')}
         {page('projects')}
-        {page('backlog')}
-        {page('archive')}
-        {!reports.includes(view) &&
-          !['board', 'projects', 'backlog', 'archive', 'activity'].includes(view) &&
-          page(view)}
+        {(!boardOnly || (parentPage[view] ?? view) === 'playbooks') && page('playbooks')}
       </Section>
       <Section label="Team" iconOnly={iconOnly} initiallyOpen={!boardOnly}>
         {openSettings && hasPermission('workspace:read') && (
@@ -230,9 +233,12 @@ export function WorkspaceNavigation({
       <Section
         label="More"
         iconOnly={iconOnly}
-        initiallyOpen={!compact || view === 'activity' || reports.includes(view)}
+        initiallyOpen={
+          !compact || (parentPage[view] ?? view) === 'activity' || reports.includes(view)
+        }
       >
         {page('activity')}
+        {boardOnly && (parentPage[view] ?? view) !== 'playbooks' && page('playbooks')}
         <SidebarShortcut
           {...defaults}
           icon={BarChart3}

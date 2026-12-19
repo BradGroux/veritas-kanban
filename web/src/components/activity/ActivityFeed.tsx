@@ -1,7 +1,8 @@
 import { UiSurface, UiPill } from '@/components/ui/UiVocabulary';
 import { useMemo } from 'react';
 import { Activity as ActivityIcon, ArrowRight, ArrowRightLeft, Zap, Coffee } from 'lucide-react';
-import { Group, SimpleGrid, Stack, Text, ThemeIcon } from '@mantine/core';
+import { useView } from '@/contexts/ViewContext';
+import { Button, Group, SimpleGrid, Stack, Text, ThemeIcon } from '@mantine/core';
 import { useDailySummary, useStatusHistory, formatDurationMs } from '@/hooks/useStatusHistory';
 import { useActivityFeed, type Activity } from '@/hooks/useActivity';
 import { cn } from '@/lib/utils';
@@ -315,8 +316,22 @@ interface ActivityFeedProps {
 }
 
 export function ActivityFeed({ onBack, onTaskClick }: ActivityFeedProps) {
+  const { setView } = useView();
   return (
-    <PrimaryPageShell title="Activity" onBack={onBack}>
+    <PrimaryPageShell
+      title="Activity"
+      onBack={onBack}
+      actions={
+        <>
+          <Button variant="light" onClick={() => setView('evidence')}>
+            Evidence
+          </Button>
+          <Button variant="light" onClick={() => setView('decisions')}>
+            Decisions
+          </Button>
+        </>
+      }
+    >
       <Stack gap="lg">
         <DailySummaryPanel />
         <StatusHistoryPanel onTaskClick={onTaskClick} />
