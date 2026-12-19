@@ -91,8 +91,10 @@ type NavigationItem = (typeof NAVIGATION_VIEWS)[number];
 export function Header({
   onOpenDiagnostics,
   onOpenCommandCenter,
+  onOpenAbout,
   onOpenGuide,
 }: {
+  onOpenAbout?: () => void;
   onOpenGuide?: () => void;
   onOpenDiagnostics?: () => void;
   onOpenCommandCenter?: () => void;
@@ -455,9 +457,9 @@ export function Header({
                 'desktop-no-drag flex shrink-0 items-center justify-center rounded-md transition-colors',
                 isDesktopClient ? 'size-8 hover:bg-muted' : 'hover:opacity-80'
               )}
-              onClick={() => window.location.reload()}
-              aria-label={isDesktopClient ? 'Refresh page' : `${VERITAS_BRAND_NAME}, refresh page`}
-              title="Refresh page"
+              onClick={isDesktopClient ? () => window.location.reload() : onOpenAbout}
+              aria-label={isDesktopClient ? 'Refresh page' : `About ${VERITAS_BRAND_NAME}`}
+              title={isDesktopClient ? 'Refresh page' : 'About VERITAS'}
             >
               {isDesktopClient ? (
                 <RefreshCw className="size-4 text-muted-foreground" aria-hidden="true" />
@@ -569,6 +571,7 @@ export function Header({
               <NavigationDrawer
                 openCommands={onOpenCommandCenter}
                 openGuide={onOpenGuide}
+                openAbout={onOpenAbout}
                 openBoardChat={openChatPanel}
                 openSquadChat={openSquadChatPanel}
                 openSettings={canOpenSettings ? openSettingsDialog : undefined}

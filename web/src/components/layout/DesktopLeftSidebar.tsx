@@ -11,9 +11,10 @@ import {
 } from './WorkspaceNavigation';
 
 export function DesktopLeftSidebar({
+  openAbout,
   openCommands,
   openGuide,
-}: Pick<NavigationActions, 'openCommands' | 'openGuide'>) {
+}: Pick<NavigationActions, 'openCommands' | 'openGuide'> & { openAbout?: () => void }) {
   const { isDesktopClient, leftRailOpen, openBottomPanel } = useDesktopShell();
   const { hasPermission } = useIdentity();
   const canOpenSettings = hasPermission('settings:read') || hasPermission('admin:manage');
@@ -36,7 +37,14 @@ export function DesktopLeftSidebar({
             leftRailOpen ? 'px-4' : 'justify-center'
           )}
         >
-          <VeritasBrand iconOnly={!leftRailOpen} />
+          <button
+            type="button"
+            className="desktop-no-drag flex rounded-lg"
+            aria-label="About VERITAS from Digital Meld"
+            onClick={openAbout}
+          >
+            <VeritasBrand iconOnly={!leftRailOpen} />
+          </button>
         </div>
         <div className="px-2 py-2">
           <SidebarShortcut

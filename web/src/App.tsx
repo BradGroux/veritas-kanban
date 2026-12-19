@@ -5,7 +5,7 @@ import { resetTaskSaveWrites } from './lib/task-save-writes';
 import { isNativeSettingsWindow } from './lib/desktop-settings';
 import { useSettingsWindowSync } from './hooks/useSettingsWindowSync';
 import { Box } from '@mantine/core';
-import { UiModal } from './components/ui/UiOverlay';
+import { BrandDialog, type BrandPage } from './components/layout/BrandDialog';
 import { Header } from './components/layout/Header';
 import { Toaster } from './components/ui/toaster';
 import { KeyboardProvider } from './hooks/useKeyboard';
@@ -156,14 +156,15 @@ function DesktopAwareAppShell({
   setShowDesktopOnboarding: (open: boolean) => void;
 }) {
   const { isDesktopClient, bottomPanel } = useDesktopShell();
-  const [guideOpen, setGuideOpen] = useState(false);
+  const [brandPage, setBrandPage] = useState<BrandPage | null>(null);
   const [commandCenterOpen, setCommandCenterOpen] = useState(false);
 
   return (
     <Box className="desktop-app-shell min-h-screen bg-background">
       <SkipToContent />
       <Header
-        onOpenGuide={() => setGuideOpen(true)}
+        onOpenGuide={() => setBrandPage('guide')}
+        onOpenAbout={() => setBrandPage('about')}
         onOpenDiagnostics={() => setShowDesktopOnboarding(true)}
         onOpenCommandCenter={() => setCommandCenterOpen(true)}
       />
@@ -177,7 +178,8 @@ function DesktopAwareAppShell({
         <div className="desktop-workbench">
           <DesktopLeftSidebar
             openCommands={() => setCommandCenterOpen(true)}
-            openGuide={() => setGuideOpen(true)}
+            openGuide={() => setBrandPage('guide')}
+            openAbout={() => setBrandPage('about')}
           />
           <Box
             component="main"
@@ -204,24 +206,7 @@ function DesktopAwareAppShell({
       <Toaster />
       <CommandPalette nativeOpen={commandCenterOpen} onNativeOpenChange={setCommandCenterOpen} />
       <KeyboardShortcutsDialog />
-      {guideOpen && (
-        <UiModal opened onClose={() => setGuideOpen(false)} variant="form" title="Getting started">
-          <ol className="list-decimal space-y-3 pl-5 text-sm">
-            <li>
-              Open Board and choose New Task. Give it a short title and describe what done looks
-              like.
-            </li>
-            <li>
-              Open the task to change its status as you work. Move it to Done when you’ve checked
-              the result.
-            </li>
-            <li>
-              Keep future work in Backlog. Use Commands to find other views, including Templates and
-              Workflows.
-            </li>
-          </ol>
-        </UiModal>
-      )}
+      {brandPage && <BrandDialog key={brandPage} page={brandPage} onChange={setBrandPage} />}
       <Suspense fallback={null}>
         {!isDesktopClient && <MobileShell showChat={!bottomPanel} />}
       </Suspense>

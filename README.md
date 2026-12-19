@@ -2,7 +2,10 @@
 
 # ⚖️ Veritas Kanban
 
-_Veritas in actis — Truth in action._
+**VERITAS from [Digital Meld](https://digitalmeld.io/)**<br>
+Verifiable Execution, Reasoning, Intelligence, Task Automation & Strategy
+
+_Veritas in actis. Truth in action._
 
 **Local-first task management board with optional AI agent orchestration.**
 

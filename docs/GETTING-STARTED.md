@@ -1,5 +1,10 @@
 # Getting Started with Veritas Kanban
 
+**VERITAS from [Digital Meld](https://digitalmeld.io/)**<br>
+Verifiable Execution, Reasoning, Intelligence, Task Automation & Strategy
+
+_Veritas in actis. Truth in action._
+
 > **Credit:** This guide exists because **Neal (@nealmummau)** asked how to get Veritas Kanban working with AI agents in under five minutes. Thank you for pushing us to document the real workflow.
 
 Whether you are standing up the board for yourself or for a fleet of agents, this guide walks you from zero ➝ working board ➝ agents picking up work. Each section is short, copy/paste friendly, and mirrors how we run Veritas Kanban internally.
@@ -114,7 +119,9 @@ Visit [http://localhost:3000](http://localhost:3000) → follow the onboarding f
 
 - Create your admin password
 - Save the recovery key (seriously; it's the only way to regain access)
-- Log in and confirm you can see the seeded board
+- Log in and confirm you can see the board
+
+In the 7.0 preview, a fresh desktop board starts in Board Only. Choose **More setup options** for other paths. Existing data still requires review. To try a template later, select the VERITAS icon, **Getting started**, then **Browse templates**. Opening the guide leaves your tasks untouched.
 
 > 🧙 **Tip:** Run `vk setup` for the guided first-run flow and `vk doctor` when you need a deeper setup health report.
 

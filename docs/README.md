@@ -1,5 +1,10 @@
 # Veritas Kanban Documentation
 
+**VERITAS from [Digital Meld](https://digitalmeld.io/)**<br>
+Verifiable Execution, Reasoning, Intelligence, Task Automation & Strategy
+
+_Veritas in actis. Truth in action._
+
 This directory is the public documentation surface for Veritas Kanban. It contains material that users, operators, contributors, security reviewers, and release maintainers need to install, use, inspect, test, or release the application.
 
 ## Start here
