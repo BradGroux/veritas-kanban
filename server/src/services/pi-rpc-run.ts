@@ -31,7 +31,7 @@ const assistant = z.object({
 // own evidence verification and task state. No raw protocol records are journaled.
 export function runPiPrompt(
   transport: PiTransport,
-  request: ReturnType<typeof renderPiTaskEnvelope>,
+  request: Pick<ReturnType<typeof renderPiTaskEnvelope>, 'content'>,
   record: (event: ProviderMappedRunEvent) => void,
   timeoutMs = 120000,
   signal?: AbortSignal

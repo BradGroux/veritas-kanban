@@ -34,11 +34,19 @@ The viewer reports changes in status and a return link. The [Rex status protocol
 
 When a terminal supporting [program resume](https://www.superlogical.com/rex/docs/build/program-resume) restores the viewer, follow its link within two minutes and choose **Reconnect Rex viewer**. Use the same local client and account. Only the original session, window, pane and attempt qualify. A newer attempt, missing host, closed tab or lost access makes the viewer unavailable. The command restores the monitor only. The original task is never submitted again.
 
+## Ask Pi for a text reply
+
+On a personal installation, open a writable task and choose **Run → Pi helper**. Select a model, enter the text you want to share, and choose **Review prompt**. Check the exact text and model before choosing **Confirm and send**. Each confirmation expires after two minutes and works once. Only the text you enter is provided as the user prompt. Remove anything sensitive. The request uses your local Pi account’s ChatGPT allowance.
+
+Use the Apple Silicon Homebrew installation of Pi 1.10.0. Run `pi auth login openai-codex` on that computer and verify it with `pi auth check --provider openai-codex`. The helper accepts a standard Pi agent directory with only an owner-private auth.json and optional models-store.json. If your setup has other files, keep them in place and use your regular agent. The helper never changes routing or runs another provider automatically.
+
+The Pi process runs in an empty temporary folder with session persistence, tools, extensions, project discovery and MCP disabled. This is a trusted local CLI with network access for the model request. It runs outside the offline worktree sandbox. It cannot approve writes or advance your task. You can close the dialog and return to the same open task to see progress, usage and the reply. Cancelling or leaving the task stops the request. After a disconnect, review the prompt before deciding to send it again.
+
 ## Pi RPC readiness
 
 In the 7.0 preview, choose **Settings → Agents → Check Pi** on the local installation. This optional offline check uses a private home directory. A missing model here says nothing about accounts in your normal Pi installation. The probe looks in Homebrew and system binary directories, checks the version and correlates idle replies. It never sends a prompt. The compatibility fixtures cover Pi 1.8.0 and 1.10.0.
 
-Pi remains disabled for tasks. Internal qualification currently covers the Apple Silicon Homebrew installation of Pi 1.10.0 with the Codex sandbox and macOS Seatbelt. It requires a managed personal worktree, a read-only workspace, a fresh temporary directory, disabled networking, no credentials, and no tools, extensions, MCP, or project configuration. The report approval test uses a controlled broker. Live approvals, model access and shared execution are unavailable in the task runner.
+Automatic Pi execution remains disabled for tasks. Internal qualification currently covers the Apple Silicon Homebrew installation of Pi 1.10.0 with the Codex sandbox and macOS Seatbelt. It requires a managed personal worktree, a read-only workspace, a fresh temporary directory, disabled networking, no credentials, and no tools, extensions, MCP, or project configuration. The report approval test uses a controlled broker. Live approvals, model access and shared execution are unavailable in the task runner.
 
 Maintainers can separately verify the RPC adapter with an existing Pi ChatGPT OAuth login. Only run this on a trusted checkout. The following opt-in test sends a synthetic prompt to openai-codex using gpt-6-luna and consumes account usage. It uses an empty temporary working directory, disables tools and extensions, and requires a standard Pi agent directory with only auth.json and the optional models-store.json. It also tests missing credentials and verifies that an answer without evidence stays partial.
 

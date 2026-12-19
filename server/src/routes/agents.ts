@@ -22,7 +22,12 @@ import {
   TASK_VERIFICATION_STATUSES,
 } from '@veritas-kanban/shared';
 import { asyncHandler } from '../middleware/async-handler.js';
-import { ConflictError, NotFoundError, ValidationError } from '../middleware/error-handler.js';
+import {
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+  ValidationError,
+} from '../middleware/error-handler.js';
 import { requireLocalAgentCapability } from '../middleware/local-agent-capability.js';
 import { AgentBudgetPolicySchema } from '../schemas/agent-budget-schemas.js';
 import {
@@ -67,7 +72,10 @@ import { getRunSupervisorService } from '../services/run-supervisor-service.js';
 import { normalizeWorkspaceId } from '../services/task-envelope-service.js';
 import { RexCli, RexViewer } from '../services/rex-viewer.js';
 import { isDirectLocalOwnerRequest } from '../utils/direct-loopback.js';
-import { ForbiddenError } from '../middleware/error-handler.js';
+import { DEFAULT_WORKSPACE_ID } from '../middleware/workspace-scope.js';
+import { getIdentityService } from '../services/identity-service.js';
+import { PI_HELPER_MODELS, PiHelper } from '../services/pi-helper.js';
+import { getStorageTypeFromEnv } from '../storage/index.js';
 const router: RouterType = Router();
 const handoffAttempt = z.string().min(1).max(120);
 async function handoffRecord(req: AuthenticatedRequest, attemptId: string) {
@@ -132,6 +140,109 @@ router.post(
     res.json(
       await getRunSupervisorService().handoff(record.id, body.attemptId, { ...body, actor })
     );
+  })
+);
+const piHelper = new PiHelper();
+const piTaskId = z
+  .string()
+  .max(128)
+  .regex(/^task_[a-zA-Z0-9_-]+$/);
+const piPreviewBody = z
+  .object({ model: z.enum(PI_HELPER_MODELS), text: z.string().min(1).max(4000) })
+  .strict();
+const piRunBody = z.object({ confirmation: z.uuid() }).strict();
+
+async function piHelperScope(req: AuthenticatedRequest) {
+  const { auth } = req;
+  const origin = req.headers.origin;
+  if (
+    !origin ||
+    origin !== req.protocol + '://' + req.headers.host ||
+    (req.headers['sec-fetch-site'] && req.headers['sec-fetch-site'] !== 'same-origin')
+  )
+    throw new ForbiddenError('Open Pi from the local VERITAS window.');
+  const ownerSession = auth?.authMethod === 'session' && auth.installationOwner;
+  const accountFree = auth?.authMethod === 'disabled' || auth?.authMethod === 'localhost-bypass';
+  if (
+    !isDirectLocalOwnerRequest(req) ||
+    (!ownerSession && !accountFree) ||
+    auth?.role !== 'admin' ||
+    auth.workspaceId !== DEFAULT_WORKSPACE_ID ||
+    auth.workspaceRole ||
+    auth.apiTokenId ||
+    auth.deviceSessionId ||
+    !auth.userId
+  )
+    throw new ForbiddenError('Pi requires the local installation owner.');
+
+  if (getStorageTypeFromEnv() === 'sqlite') {
+    const identity = getIdentityService().resolveActiveMembership(
+      auth.userId,
+      DEFAULT_WORKSPACE_ID
+    );
+    if (identity?.workspace.mode !== 'local' || identity.membership.role !== 'owner')
+      throw new ForbiddenError('Pi requires a personal installation.');
+  }
+
+  const taskId = piTaskId.safeParse(req.params.taskId);
+  if (!taskId.success) throw new ValidationError('Invalid task ID.');
+  const task = await getTaskService().getTask(taskId.data);
+  if (!task || task.deletedAt) throw new NotFoundError('Task unavailable.');
+  return {
+    caller: JSON.stringify([
+      auth.userId,
+      auth.authMethod,
+      ownerSession ? auth.authenticatedAt : undefined,
+      auth.clientId,
+      origin,
+    ]),
+    taskId: task.id,
+  };
+}
+
+router.post(
+  '/:taskId/pi/preview',
+  requireLocalAgentCapability,
+  authorizePermission('admin:manage'),
+  authorizePermission('task:read'),
+  asyncHandler(async (req: AuthenticatedRequest, res) => {
+    const scope = await piHelperScope(req);
+    const body = piPreviewBody.safeParse(req.body);
+    if (!body.success)
+      throw new ValidationError('Choose a Pi model and enter 1 to 4000 characters.');
+    res.set('Cache-Control', 'private, no-store');
+    res.json(piHelper.preview(scope, body.data.model, body.data.text));
+  })
+);
+router.post(
+  '/:taskId/pi/run',
+  requireLocalAgentCapability,
+  authorizePermission('admin:manage'),
+  authorizePermission('task:read'),
+  asyncHandler(async (req: AuthenticatedRequest, res) => {
+    const scope = await piHelperScope(req);
+    const body = piRunBody.safeParse(req.body);
+    if (!body.success) throw new ValidationError('A Pi confirmation is required.');
+
+    const disconnect = new AbortController();
+    const onClose = () => disconnect.abort();
+    res.once('close', onClose);
+    if (res.destroyed) onClose();
+    try {
+      await piHelper.run(scope, body.data.confirmation, disconnect.signal, (event) => {
+        if (res.destroyed) return;
+        if (!res.headersSent) {
+          res.set({
+            'Cache-Control': 'private, no-store, no-transform',
+            'Content-Type': 'application/x-ndjson; charset=utf-8',
+          });
+        }
+        res.write(JSON.stringify(event) + '\n');
+      });
+    } finally {
+      res.off('close', onClose);
+      if (res.headersSent && !res.destroyed) res.end();
+    }
   })
 );
 const rex = new RexCli();

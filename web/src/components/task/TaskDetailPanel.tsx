@@ -2,6 +2,7 @@ import { ExecutionHandoff } from './ExecutionHandoff';
 import { RexViewerButton } from './RexViewerButton';
 import { TaskPresence } from './TaskPresence';
 import { ExecutionLabel } from './ExecutionLabel';
+import { PiHelper } from './PiHelper';
 import { useTaskExecutions } from '@/hooks/useTaskExecutions';
 import {
   UiPill,
@@ -86,7 +87,7 @@ export function TaskDetailPanel({
 }: TaskDetailPanelProps) {
   const { data: taskTypes = [] } = useTaskTypes();
   const { settings: featureSettings } = useFeatureSettings();
-  const { authContext } = useIdentity();
+  const { authContext, hasPermission } = useIdentity();
   const taskSettings = featureSettings.tasks;
   const agentSettings = featureSettings.agents;
   const canUseLocalAgentControls = clientAllowsLocalAgentControls(authContext);
@@ -491,6 +492,16 @@ export function TaskDetailPanel({
                     </UiHeading>
                   </div>
                   <Group gap="xs" wrap="wrap">
+                    {open &&
+                      !readOnly &&
+                      canUseLocalAgentControls &&
+                      hasPermission('agent:write') && (
+                        <PiHelper
+                          key={localTask.id}
+                          taskId={localTask.id}
+                          visible={activeMode === 'run'}
+                        />
+                      )}
                     {!readOnly &&
                       canUseLocalAgentControls &&
                       activeMode === 'run' &&
