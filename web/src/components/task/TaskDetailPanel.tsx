@@ -220,6 +220,7 @@ export function TaskDetailPanel({
 
   useEffect(() => {
     if (!activeTaskId || !navigationTarget) return;
+    if (navigationTarget.chat) setTaskChatOpen(true);
     if (navigationTarget.timelineAttemptId !== undefined) {
       setTimelineAttemptId(navigationTarget.timelineAttemptId ?? null);
       if (navigationTarget.timelineEventId === undefined) {
@@ -612,7 +613,7 @@ export function TaskDetailPanel({
           >
             <ChatPanel
               key={localTask.id}
-              open={taskChatOpen}
+              open={open && taskChatOpen && localTask.id === task?.id}
               onOpenChange={setTaskChatOpen}
               onModalOpenChange={setChatModalOpen}
               taskId={localTask.id}
