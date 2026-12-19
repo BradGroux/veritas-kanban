@@ -1,6 +1,11 @@
 import { DEFAULT_WORKSPACE_ID, matchesWorkspace } from './workspace-scope.js';
 import { authAllowsLocalAgentControls } from './local-agent-capability.js';
-import { browserAuthority, browserToken, requiresServiceCredential } from './browser-access.js';
+import {
+  type BrowserAccess,
+  browserAuthority,
+  browserToken,
+  requiresServiceCredential,
+} from './browser-access.js';
 import { workspacePermissions } from './workspace-permissions.js';
 import { Request, Response, NextFunction } from 'express';
 import { WebSocket } from 'ws';
@@ -834,6 +839,7 @@ export function authorizeWrite(req: AuthenticatedRequest, res: Response, next: N
 // === WebSocket Authentication ===
 
 export interface WebSocketAuthResult {
+  browserSessionId?: string;
   workspaceRole?: WorkspaceRole;
   revalidateAuth?: () => AuthContext | null;
   authenticated: boolean;
@@ -879,7 +885,10 @@ function extractJwtFromWebSocket(req: IncomingMessage): string | null {
 /**
  * Authenticate a WebSocket connection request
  */
-export function authenticateWebSocket(req: IncomingMessage): WebSocketAuthResult {
+export function authenticateWebSocket(
+  req: IncomingMessage,
+  browser?: BrowserAccess
+): WebSocketAuthResult {
   const query = new URLSearchParams(req.url?.split('?').slice(1).join('?'));
   const selectors = query.getAll('workspaceId');
   if (
@@ -888,6 +897,12 @@ export function authenticateWebSocket(req: IncomingMessage): WebSocketAuthResult
     !matchesWorkspace(req.headers['x-workspace-id'])
   ) {
     return { authenticated: false, isLocalhost: false, error: 'Unsupported workspace' };
+  }
+  const cookie = browserToken(req);
+  if (cookie !== undefined) {
+    if (!browser || [...query.keys()].some((key) => key !== 'workspaceId'))
+      return { authenticated: false, isLocalhost: false, error: 'Browser sign-in required' };
+    return browser.socket(req, cookie);
   }
   const config = getAuthConfig();
   const securityConfig = getSecurityConfig();

@@ -1,6 +1,8 @@
 import type { AuthenticatedWebSocket, AuthContext } from '../middleware/auth.js';
 import { closeWebSocketSafely } from '../utils/websocket-close.js';
 
+import { canReceiveWebSocketEvent } from './websocket-permissions.js';
+
 // One process owns the store. Mutations invalidate matching connections immediately.
 // Delivery-time checks still cover changes made outside this process.
 const active = new Map<AuthenticatedWebSocket, () => void>();
@@ -25,7 +27,20 @@ export function trackSessionConnection(ws: AuthenticatedWebSocket, expiresAt?: n
     if (expiresAt === undefined) return;
     const delay = expiresAt - Date.now();
     if (!Number.isFinite(delay) || delay <= 0) return deny();
-    timer = setTimeout(schedule, Math.min(delay, 2147483647));
+    timer = setTimeout(
+      () => {
+        if (!active.has(ws)) return;
+        if (ws.auth?.browserSessionId) {
+          // A confirmed HTTP action may have renewed idle expiry since connect.
+          if (!ws.revalidateAuth) return deny();
+          if (!canReceiveWebSocketEvent(ws)) return dispose();
+          expiresAt = ws.auth?.expiresAtMs;
+          if (expiresAt === undefined) return deny();
+        }
+        schedule();
+      },
+      Math.min(delay, 2147483647)
+    );
     timer.unref();
   }
   active.set(ws, deny);
