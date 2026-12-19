@@ -5,6 +5,7 @@ import { resetTaskSaveWrites } from './lib/task-save-writes';
 import { isNativeSettingsWindow } from './lib/desktop-settings';
 import { useSettingsWindowSync } from './hooks/useSettingsWindowSync';
 import { Box } from '@mantine/core';
+import { UiModal } from './components/ui/UiOverlay';
 import { Header } from './components/layout/Header';
 import { Toaster } from './components/ui/toaster';
 import { KeyboardProvider } from './hooks/useKeyboard';
@@ -155,12 +156,14 @@ function DesktopAwareAppShell({
   setShowDesktopOnboarding: (open: boolean) => void;
 }) {
   const { isDesktopClient, bottomPanel } = useDesktopShell();
+  const [guideOpen, setGuideOpen] = useState(false);
   const [commandCenterOpen, setCommandCenterOpen] = useState(false);
 
   return (
     <Box className="desktop-app-shell min-h-screen bg-background">
       <SkipToContent />
       <Header
+        onOpenGuide={() => setGuideOpen(true)}
         onOpenDiagnostics={() => setShowDesktopOnboarding(true)}
         onOpenCommandCenter={() => setCommandCenterOpen(true)}
       />
@@ -172,7 +175,10 @@ function DesktopAwareAppShell({
       </Suspense>
       <div className="desktop-workbench-container">
         <div className="desktop-workbench">
-          <DesktopLeftSidebar />
+          <DesktopLeftSidebar
+            openCommands={() => setCommandCenterOpen(true)}
+            openGuide={() => setGuideOpen(true)}
+          />
           <Box
             component="main"
             id="main-content"
@@ -198,6 +204,24 @@ function DesktopAwareAppShell({
       <Toaster />
       <CommandPalette nativeOpen={commandCenterOpen} onNativeOpenChange={setCommandCenterOpen} />
       <KeyboardShortcutsDialog />
+      {guideOpen && (
+        <UiModal opened onClose={() => setGuideOpen(false)} variant="form" title="Getting started">
+          <ol className="list-decimal space-y-3 pl-5 text-sm">
+            <li>
+              Open Board and choose New Task. Give it a short title and describe what done looks
+              like.
+            </li>
+            <li>
+              Open the task to change its status as you work. Move it to Done when you’ve checked
+              the result.
+            </li>
+            <li>
+              Keep future work in Backlog. Use Commands to find other views, including Templates and
+              Workflows.
+            </li>
+          </ol>
+        </UiModal>
+      )}
       <Suspense fallback={null}>
         {!isDesktopClient && <MobileShell showChat={!bottomPanel} />}
       </Suspense>

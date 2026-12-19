@@ -3,49 +3,26 @@ import { desktopSettingsBridge } from '@/lib/desktop-settings';
 import { toast } from '@/hooks/useToast';
 import { parseSettingsSupportHash } from '@/components/settings/settings-search-index';
 import { flushSync } from 'react-dom';
-import {
-  ActionIcon,
-  Badge,
-  Box,
-  Button,
-  Container,
-  Divider,
-  Group,
-  Kbd,
-  Menu,
-} from '@mantine/core';
+import { ActionIcon, Badge, Box, Button, Container, Divider, Group, Kbd } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
 import {
   Plus,
   Settings,
   Search,
-  Archive,
-  Clock,
-  ClipboardList,
-  Inbox,
   Sun,
   Moon,
-  FileText,
   Users,
-  Workflow,
-  Activity,
-  GitBranch,
-  LayoutDashboard,
-  ListOrdered,
-  MoreHorizontal,
   MessageSquare,
   PanelLeft,
   PanelLeftClose,
   PanelRight,
   PanelRightClose,
   RefreshCw,
-  Scale,
-  ShieldAlert,
-  type LucideIcon,
 } from 'lucide-react';
 // ActivitySidebar removed — merged into ActivityFeed (GH-66)
 // ArchiveSidebar removed — replaced with full-page ArchivePage
-import { PhoneNavigation } from './PhoneNavigation';
+import { NavigationDrawer } from './NavigationDrawer';
+import { VIEW_ICONS } from './WorkspaceNavigation';
 import { UserMenu } from './UserMenu';
 import { WorkspaceSwitcher } from './WorkspaceSwitcher';
 import { VERITAS_BRAND_NAME, VeritasBrand } from './VeritasBrand';
@@ -57,7 +34,7 @@ import { useBacklogCount } from '@/hooks/useBacklog';
 import { useTheme } from '@/hooks/useTheme';
 import { useIdentity } from '@/hooks/useIdentity';
 import type { SearchCollection } from '@/lib/api';
-import { NAVIGATION_VIEWS, type ViewIcon } from '@/lib/views';
+import { NAVIGATION_VIEWS } from '@/lib/views';
 import { cn } from '@/lib/utils';
 import { useDesktopShell } from './DesktopShellContext';
 
@@ -98,21 +75,6 @@ interface SearchPreset {
   collections?: SearchCollection[];
 }
 
-const VIEW_ICONS: Record<ViewIcon, LucideIcon> = {
-  Activity,
-  Archive,
-  Clock,
-  ClipboardList,
-  FileText,
-  GitBranch,
-  Inbox,
-  LayoutDashboard,
-  ListOrdered,
-  Scale,
-  ShieldAlert,
-  Workflow,
-};
-
 const PRIMARY_NAVIGATION_VIEW_IDS = new Set<string>([
   'activity',
   'backlog',
@@ -129,7 +91,12 @@ type NavigationItem = (typeof NAVIGATION_VIEWS)[number];
 export function Header({
   onOpenDiagnostics,
   onOpenCommandCenter,
-}: { onOpenDiagnostics?: () => void; onOpenCommandCenter?: () => void } = {}) {
+  onOpenGuide,
+}: {
+  onOpenGuide?: () => void;
+  onOpenDiagnostics?: () => void;
+  onOpenCommandCenter?: () => void;
+} = {}) {
   const [createOpen, setCreateOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState<string | undefined>();
@@ -331,29 +298,6 @@ export function Header({
           </Badge>
         )}
       </ActionIcon>
-    );
-  };
-
-  const renderNavigationMenuItem = (item: NavigationItem) => {
-    const Icon = VIEW_ICONS[item.icon];
-    const isBacklog = item.view === 'backlog';
-
-    return (
-      <Menu.Item
-        key={item.view}
-        leftSection={<Icon className="h-4 w-4" aria-hidden="true" />}
-        rightSection={
-          isBacklog && backlogCount > 0 ? (
-            <Badge variant="light" color="gray" size="xs">
-              {backlogCount > 99 ? '99+' : backlogCount}
-            </Badge>
-          ) : undefined
-        }
-        onClick={() => toggleView(item.view)}
-        aria-current={view === item.view ? 'page' : undefined}
-      >
-        {item.title ?? item.label}
-      </Menu.Item>
     );
   };
 
@@ -621,32 +565,14 @@ export function Header({
                 </Group>
               </div>
             )}
-            {isCompactHeader ? (
-              <PhoneNavigation
-                icons={VIEW_ICONS}
-                backlogCount={backlogCount}
+            {(!isDesktopClient || isCompactHeader) && (
+              <NavigationDrawer
+                openCommands={onOpenCommandCenter}
+                openGuide={onOpenGuide}
                 openBoardChat={openChatPanel}
                 openSquadChat={openSquadChatPanel}
-                openSettings={canOpenSettings ? () => openSettingsDialog() : undefined}
+                openSettings={canOpenSettings ? openSettingsDialog : undefined}
               />
-            ) : (
-              <Menu position="bottom-end" shadow="md" withinPortal>
-                <Menu.Target>
-                  <ActionIcon
-                    variant="subtle"
-                    color="gray"
-                    size={32}
-                    aria-label="More views"
-                    title="More views"
-                  >
-                    <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
-                  </ActionIcon>
-                </Menu.Target>
-                <Menu.Dropdown>
-                  <Menu.Label>Views</Menu.Label>
-                  {NAVIGATION_VIEWS.map(renderNavigationMenuItem)}
-                </Menu.Dropdown>
-              </Menu>
             )}
             <ActionIcon
               variant="subtle"
