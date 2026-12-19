@@ -35,7 +35,7 @@ export function BrowserLoginScreen() {
           </h1>
           <p className="text-muted-foreground" role={sessionEnded ? 'status' : undefined}>
             {disabled
-              ? 'Ask your server operator for the HTTPS workspace address and available sign-in options.'
+              ? 'Remote password sign-in is off. Open your personal board locally on its computer, or ask your operator for the team HTTPS address and available sign-in options.'
               : sessionEnded
                 ? 'Your session ended. Sign in again to continue.'
                 : 'Use the account provided by your workspace operator.'}

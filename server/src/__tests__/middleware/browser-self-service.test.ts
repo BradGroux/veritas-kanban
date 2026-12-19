@@ -23,6 +23,7 @@ const currentPassword = 'example fixture password';
 const newPassword = 'replacement fixture password';
 const ownerId = 'local-user';
 const memberId = 'test-member';
+const managedPath = '/api/auth/browser/member-sessions';
 const idle = 60000;
 const absolute = 300000;
 let fixture: TestSqliteDatabase;
@@ -57,18 +58,16 @@ afterEach(() => {
   fixture.cleanup();
 });
 
-async function enrollOther() {
+async function enrollOther(id = memberId, role = 'member', login = 'member') {
   new SqliteIdentityRepository(fixture.database).createUser({
-    id: memberId,
-    displayName: 'Member',
+    id,
+    displayName: login === 'member' ? 'Member' : login,
   });
   fixture.database
     .getConnection()
-    .prepare(
-      "INSERT INTO workspace_memberships(workspace_id,user_id,role) VALUES('local',?,'member')"
-    )
-    .run(memberId);
-  await sessions.enroll('operator', memberId, 'member', currentPassword);
+    .prepare("INSERT INTO workspace_memberships(workspace_id,user_id,role) VALUES('local',?,?)")
+    .run(id, role);
+  await sessions.enroll('operator', id, login, currentPassword);
 }
 
 async function signIn(login = 'owner') {
@@ -134,6 +133,7 @@ it('lists only active sessions for the authenticated user without extending idle
       {
         id: sibling.id,
         current: false,
+        clientLabel: null,
         createdAt: new Date(issuedAt).toISOString(),
         lastActivityAt: new Date(now).toISOString(),
         idleExpiresAt: new Date(now + idle).toISOString(),
@@ -142,6 +142,7 @@ it('lists only active sessions for the authenticated user without extending idle
       {
         id: current.id,
         current: true,
+        clientLabel: null,
         createdAt: new Date(issuedAt).toISOString(),
         lastActivityAt: new Date(issuedAt).toISOString(),
         idleExpiresAt: new Date(issuedAt + idle).toISOString(),
@@ -151,6 +152,120 @@ it('lists only active sessions for the authenticated user without extending idle
   });
   for (const { id } of [expired, revoked, otherUser]) expect(listed.text).not.toContain(id);
   expect(sessions.resolve(current.token)?.idleExpiresAt).toBe(issuedAt + idle);
+});
+
+it('shows a coarse browser label from sign-in without returning or persisting header metadata', async () => {
+  const marker = 'identifier-must-stay-private';
+  const login = await request(app)
+    .post('/api/auth/browser/login')
+    .set(headers)
+    .set('X-Veritas-Browser', '1')
+    .set('User-Agent', `Mozilla/5.0 (Macintosh) AppleWebKit/537.36 Chrome/130.0.0.0 ${marker}`)
+    .send({ login: 'owner', password: currentPassword })
+    .expect(204);
+  const cookie = login.headers['set-cookie'][0].split(';')[0];
+  const result = await request(app)
+    .get('/api/auth/browser/sessions')
+    .set(headers)
+    .set('Cookie', cookie)
+    .expect(200);
+  expect(result.body.sessions).toEqual([
+    expect.objectContaining({ current: true, clientLabel: 'Chrome on macOS' }),
+  ]);
+  for (const secret of [marker, cookie, '130.0.0.0']) expect(result.text).not.toContain(secret);
+
+  const reopened = new BrowserSessions(fixture.database, 'local', () => now, idle, absolute);
+  const current = reopened.resolve(cookie.slice(browserCookie.length + 1));
+  if (!current) throw new Error('Could not resolve fixture session');
+  expect(reopened.listOwnSessions(current)).toEqual([
+    expect.objectContaining({ current: true, clientLabel: null }),
+  ]);
+  const audit = fixture.database.getConnection().prepare('SELECT * FROM audit_entries').all();
+  expect(JSON.stringify(audit)).not.toContain(marker);
+});
+
+it('allows owners and admins to manage only their permitted members’ active browser sessions', async () => {
+  await enrollOther();
+  await enrollOther('admin-user', 'admin', 'admin');
+  await enrollOther('peer-admin', 'admin', 'peer');
+  const owner = await signIn();
+  const admin = await signIn('admin');
+  const peer = await signIn('peer');
+  const member = await signIn('member');
+  const unrelated = await signIn('member');
+  const noLongerActive = await signIn('member');
+  sessions.revoke(memberId, memberId, noLongerActive.id);
+  const memberClose = watchConnection(member.token);
+  const unrelatedClose = watchConnection(unrelated.token);
+  const remove = (actor: typeof owner, id: string) =>
+    request(app).delete(`${managedPath}/${id}`).set(headers).set(actor.auth);
+  const list = (actor: typeof owner) => request(app).get(managedPath).set(headers).set(actor.auth);
+
+  await request(app).get(managedPath).set(headers).expect(401);
+  await request(app).get(managedPath).set(headers).set('X-API-Key', 'fixture').expect(403);
+  await list(member).expect(403, { code: 'BROWSER_SESSION_MANAGEMENT_FORBIDDEN' });
+  const forOwner = await list(owner).expect(200);
+  expect(forOwner.headers['cache-control']).toContain('no-store');
+  expect(forOwner.body.sessions.map(({ id }: { id: string }) => id).sort()).toEqual(
+    [admin.id, peer.id, member.id, unrelated.id].sort()
+  );
+  const forAdmin = await list(admin).expect(200);
+  expect(forAdmin.body.sessions).toEqual(
+    [member.id, unrelated.id].sort().map((id) =>
+      expect.objectContaining({
+        id,
+        current: false,
+        member: { id: memberId, displayName: 'Member', role: 'member' },
+        lastActivityAt: new Date(now).toISOString(),
+        idleExpiresAt: new Date(now + idle).toISOString(),
+      })
+    )
+  );
+  for (const secret of [owner.token, admin.token, peer.token, member.token, unrelated.token])
+    expect(forOwner.text).not.toContain(secret);
+
+  await remove(admin, member.id).unset('X-Veritas-CSRF').expect(403, { code: 'INVALID_CSRF' });
+  for (const id of [owner.id, admin.id, peer.id, noLongerActive.id, randomUUID()])
+    await remove(admin, id).expect(404, { code: 'BROWSER_SESSION_NOT_FOUND' });
+  await remove(member, peer.id).expect(404, { code: 'BROWSER_SESSION_NOT_FOUND' });
+
+  const revoked = await remove(admin, member.id).expect(204);
+  expect(revoked.headers['set-cookie']).toBeUndefined();
+  expect(memberClose).toHaveBeenCalledWith(4001, 'Session authority revoked');
+  expect(unrelatedClose).not.toHaveBeenCalled();
+  expect(sessions.resolve(member.token)).toBeNull();
+  expect(sessions.resolve(unrelated.token)).toBeTruthy();
+  expect(sessions.resolve(admin.token)).toBeTruthy();
+  const audit = fixture.database
+    .getConnection()
+    .prepare(
+      "SELECT actor,resource FROM audit_entries WHERE action='identity.credential.revoke' AND actor='admin-user'"
+    )
+    .all();
+  expect(audit).toEqual([{ actor: 'admin-user', resource: memberId }]);
+
+  await remove(owner, peer.id).expect(204);
+  expect(sessions.resolve(peer.token)).toBeNull();
+});
+
+it('rechecks current roles even when the initiating browser session was resolved before the change', async () => {
+  await enrollOther();
+  await enrollOther('admin-user', 'admin', 'admin');
+  const admin = await signIn('admin');
+  const member = await signIn('member');
+  const stale = sessions.resolve(admin.token);
+  if (!stale) throw new Error('Could not resolve fixture session');
+  expect(stale.role).toBe('admin');
+  const role = fixture.database
+    .getConnection()
+    .prepare('UPDATE workspace_memberships SET role=? WHERE user_id=?');
+  role.run('admin', memberId);
+  expect(sessions.listMemberSessions(stale)).toEqual([]);
+  expect(sessions.revokeMemberSession(stale, member.id)).toBeNull();
+  role.run('member', 'admin-user');
+  expect(sessions.listMemberSessions(stale)).toBeNull();
+  expect(sessions.revokeMemberSession(stale, member.id)).toBeNull();
+  expect(sessions.resolve(member.token)).toBeTruthy();
 });
 
 it('revokes the selected owned session and hides foreign IDs, even from the workspace owner', async () => {

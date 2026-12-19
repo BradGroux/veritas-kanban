@@ -281,7 +281,12 @@ export class BrowserAccess {
           return deny(429, 'LOGIN_LIMIT');
         }
         const previous = token ? sessions.resolve(token) : null;
-        const created = await sessions.login(body.data.login, body.data.password, token);
+        const created = await sessions.login(
+          body.data.login,
+          body.data.password,
+          token,
+          req.get('User-Agent')
+        );
         if (!created || this.stopped) return deny(401, 'INVALID_LOGIN');
         if (previous) disconnectSessions((a) => a.browserSessionId === previous.id);
         res.cookie(browserCookie, created.token, {
@@ -353,11 +358,20 @@ export class BrowserAccess {
         res.json({ sessions: sessions.listOwnSessions(session) });
         return;
       }
-      const target = /^\/auth\/browser\/sessions\/([^/]+)$/.exec(path);
+      if (path === '/auth/browser/member-sessions' && req.method === 'GET') {
+        const memberSessions = sessions.listMemberSessions(session);
+        if (!memberSessions) return deny(403, 'BROWSER_SESSION_MANAGEMENT_FORBIDDEN');
+        res.json({ sessions: memberSessions });
+        return;
+      }
+      const target = /^\/auth\/browser\/(sessions|member-sessions)\/([^/]+)$/.exec(path);
       if (target && req.method === 'DELETE') {
-        const id = sessionId.safeParse(target[1]);
+        const id = sessionId.safeParse(target[2]);
         if (!id.success) return deny(404, 'BROWSER_SESSION_NOT_FOUND');
-        const outcome = sessions.revokeOwnSession(session, id.data);
+        const outcome =
+          target[1] === 'sessions'
+            ? sessions.revokeOwnSession(session, id.data)
+            : sessions.revokeMemberSession(session, id.data);
         if (!outcome) return deny(404, 'BROWSER_SESSION_NOT_FOUND');
         disconnectSessions((auth) => auth.browserSessionId === id.data);
         if (id.data === session.id) res.clearCookie(browserCookie, cookieOptions);

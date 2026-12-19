@@ -1,5 +1,5 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
-import type { DatabaseSync } from 'node:sqlite';
+import type { DatabaseSync, SQLOutputValue } from 'node:sqlite';
 import bcrypt from 'bcrypt';
 import { CredentialAudit } from './credential-audit.js';
 import type { SqliteDatabase } from './database.js';
@@ -16,6 +16,31 @@ const validSession = ` FROM browser_sessions s
   JOIN user_password_credentials c ON c.user_id=s.user_id AND c.credential_version=s.credential_version
   ${active} AND s.workspace_id=m.workspace_id AND s.revoked_at IS NULL
   AND s.last_activity_at<=? AND s.idle_expires_at>? AND s.absolute_expires_at>?`;
+const sessionSummary =
+  's.id,s.created_at,s.last_activity_at,s.idle_expires_at,s.absolute_expires_at';
+const CLIENT_LABEL_LIMIT = 2048;
+
+function browserClientLabel(userAgent: string | undefined) {
+  const ua = userAgent?.slice(0, 512) ?? '';
+  const browser = [
+    [/\bEdg(?:e|A|iOS)?\//i, 'Edge'],
+    [/\b(?:OPR|Opera)\//i, 'Opera'],
+    [/\b(?:Firefox|FxiOS)\//i, 'Firefox'],
+    [/\b(?:Chrome|CriOS|Chromium)\//i, 'Chrome'],
+    [/\bSafari\//i, 'Safari'],
+  ] as const;
+  const platform = [
+    [/\bAndroid\b/i, 'Android'],
+    [/\b(?:iPhone|iPad|iPod)\b/i, 'iOS'],
+    [/\bWindows\b/i, 'Windows'],
+    [/\bMacintosh\b/i, 'macOS'],
+    [/\bCrOS\b/i, 'ChromeOS'],
+    [/\bLinux\b/i, 'Linux'],
+  ] as const;
+  const client = browser.find(([pattern]) => pattern.test(ua))?.[1];
+  const os = platform.find(([pattern]) => pattern.test(ua))?.[1];
+  return client && os ? `${client} on ${os}` : (client ?? null);
+}
 export function normalizeLogin(value: string) {
   const login = value.trim();
   if (!/^[a-zA-Z0-9._@+-]{1,128}$/.test(login)) throw new Error('Invalid login name');
@@ -43,11 +68,14 @@ type Session = {
   version: number;
 };
 const stalePasswordChange = new Error('Browser session authority changed');
+const staleSessionRevocation = new Error('Member browser session authority changed');
 // A failed durable denial closes browser access across all handles until
 // the operator reconciles the store and restarts the process.
 const unavailableStores = new Set<string>();
 export class BrowserSessions {
   private readonly audit: CredentialAudit;
+  // Labels are only a display hint. Store neither raw headers nor durable device metadata.
+  private readonly clientLabels = new Map<string, string>();
 
   constructor(
     private readonly database: SqliteDatabase,
@@ -190,7 +218,7 @@ export class BrowserSessions {
     }
     return 'changed';
   }
-  async login(login: string, password: string, previousToken?: string) {
+  async login(login: string, password: string, previousToken?: string, userAgent?: string) {
     let name = '';
     try {
       name = normalizeLogin(login);
@@ -263,6 +291,14 @@ export class BrowserSessions {
       if (stale) return null;
       throw error;
     }
+    const client = browserClientLabel(userAgent);
+    if (client) {
+      if (this.clientLabels.size >= CLIENT_LABEL_LIMIT) {
+        const oldest = this.clientLabels.keys().next();
+        if (!oldest.done) this.clientLabels.delete(oldest.value);
+      }
+      this.clientLabels.set(id, client);
+    }
     return { id, token, expiresAt };
   }
   resolve(token: string, touch = false): Session | null {
@@ -296,18 +332,83 @@ export class BrowserSessions {
     const now = this.now();
     return this.db
       .prepare(
-        `SELECT s.id,s.created_at,s.last_activity_at,s.idle_expires_at,s.absolute_expires_at ${validSession}
+        `SELECT ${sessionSummary} ${validSession}
           AND s.user_id=? ORDER BY s.last_activity_at DESC,s.id`
       )
       .all(session.workspaceId, now, now, now, session.userId)
+      .map((row) => this.describeSession(row, session));
+  }
+  private describeSession(row: Record<string, SQLOutputValue>, session: Session) {
+    return {
+      id: String(row.id),
+      current: row.id === session.id,
+      clientLabel: this.clientLabels.get(String(row.id)) ?? null,
+      createdAt: new Date(Number(row.created_at)).toISOString(),
+      lastActivityAt: new Date(Number(row.last_activity_at)).toISOString(),
+      idleExpiresAt: new Date(Number(row.idle_expires_at)).toISOString(),
+      absoluteExpiresAt: new Date(Number(row.absolute_expires_at)).toISOString(),
+    };
+  }
+  private managedSessionRows(session: Session, sessionId?: string) {
+    const now = this.now();
+    // A single snapshot checks the actor's live browser authority and filters the targets.
+    return this.db
+      .prepare(
+        `WITH manager AS (
+          SELECT m.role,s.user_id,s.workspace_id ${validSession}
+          AND w.mode='shared' AND s.id=? AND s.user_id=? AND m.role IN ('owner','admin')
+        ), targets AS (
+          SELECT ${sessionSummary},s.user_id,u.display_name,m.role ${validSession}
+          AND (? IS NULL OR s.id=?) AND EXISTS (
+            SELECT 1 FROM manager WHERE workspace_id=s.workspace_id AND user_id<>s.user_id
+            AND (role='owner' OR m.role IN ('member','reviewer','read-only'))
+          )
+        )
+        SELECT targets.* FROM manager LEFT JOIN targets ON 1=1
+        ORDER BY lower(targets.display_name),targets.user_id,targets.last_activity_at DESC,targets.id`
+      )
+      .all(
+        session.workspaceId,
+        now,
+        now,
+        now,
+        session.id,
+        session.userId,
+        session.workspaceId,
+        now,
+        now,
+        now,
+        sessionId ?? null,
+        sessionId ?? null
+      );
+  }
+  listMemberSessions(session: Session) {
+    const rows = this.managedSessionRows(session);
+    if (!rows.length) return null;
+    return rows
+      .filter((row) => row.id !== null)
       .map((row) => ({
-        id: String(row.id),
-        current: row.id === session.id,
-        createdAt: new Date(Number(row.created_at)).toISOString(),
-        lastActivityAt: new Date(Number(row.last_activity_at)).toISOString(),
-        idleExpiresAt: new Date(Number(row.idle_expires_at)).toISOString(),
-        absoluteExpiresAt: new Date(Number(row.absolute_expires_at)).toISOString(),
+        ...this.describeSession(row, session),
+        member: {
+          id: String(row.user_id),
+          displayName: String(row.display_name),
+          role: String(row.role),
+        },
       }));
+  }
+  revokeMemberSession(session: Session, sessionId: string) {
+    const subject = this.managedSessionRows(session, sessionId)[0]?.user_id;
+    if (typeof subject !== 'string') return null;
+    try {
+      return this.revokeSessions(session.userId, subject, sessionId, () => {
+        // Recheck both sides after acquiring the write lock.
+        if (this.managedSessionRows(session, sessionId)[0]?.user_id !== subject)
+          throw staleSessionRevocation;
+      });
+    } catch (error) {
+      if (error === staleSessionRevocation) return null;
+      throw error;
+    }
   }
   revokeOwnSession(session: Session, sessionId: string) {
     const now = this.now();
@@ -320,8 +421,17 @@ export class BrowserSessions {
     return this.revoke(session.userId, session.userId, sessionId);
   }
   revoke(actorId: string, userId: string, sessionId?: string) {
+    return this.revokeSessions(actorId, userId, sessionId);
+  }
+  private revokeSessions(
+    actorId: string,
+    userId: string,
+    sessionId?: string,
+    checkAuthority?: () => void
+  ) {
     try {
-      return this.audit.revoke({ actorId, subjectId: userId }, (db) => {
+      const outcome = this.audit.revoke({ actorId, subjectId: userId }, (db) => {
+        checkAuthority?.();
         const args = [this.workspaceId, userId, sessionId ?? null, sessionId ?? null];
         const filter =
           'workspace_id=? AND user_id=? AND (? IS NULL OR id=?) AND revoked_at IS NULL';
@@ -330,8 +440,10 @@ export class BrowserSessions {
         ).run(this.now(), ...args);
         return !db.prepare('SELECT 1 FROM browser_sessions WHERE ' + filter).get(...args);
       });
+      if (sessionId) this.clientLabels.delete(sessionId);
+      return outcome;
     } catch (error) {
-      unavailableStores.add(this.database.databasePath);
+      if (error !== staleSessionRevocation) unavailableStores.add(this.database.databasePath);
       throw error;
     }
   }

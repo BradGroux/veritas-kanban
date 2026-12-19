@@ -28,6 +28,21 @@ function brokenJsonResponse(status = 200): Response {
 // ── Tests ────────────────────────────────────────────────────
 
 describe('handleResponse', () => {
+  it.each([
+    ['/api/auth/browser/member-sessions', 401, 'AUTH_REQUIRED', 1],
+    ['/api/v1/auth/browser/member-sessions/abc', 403, 'INVALID_CSRF', 1],
+    ['/api/auth/browser/member-sessions', 403, 'BROWSER_SESSION_MANAGEMENT_FORBIDDEN', 0],
+    ['/api/auth/browser/login', 401, 'AUTH_REQUIRED', 0],
+  ] as const)('handles %s with %s %s', async (path, status, code, count) => {
+    const invalidated = vi.fn();
+    window.addEventListener('veritas:session-invalidated', invalidated);
+    try {
+      await expect(handleResponse(jsonResponse({ code }, status), path)).rejects.toThrow();
+      expect(invalidated).toHaveBeenCalledTimes(count);
+    } finally {
+      window.removeEventListener('veritas:session-invalidated', invalidated);
+    }
+  });
   beforeEach(() => {
     vi.restoreAllMocks();
   });
