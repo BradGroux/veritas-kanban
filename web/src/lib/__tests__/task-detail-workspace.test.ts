@@ -29,6 +29,7 @@ describe('task workspace navigation', () => {
       evidence: 'results',
       changes: 'results',
       review: 'results',
+      edits: 'history',
       metrics: 'history',
     };
 
@@ -83,7 +84,7 @@ describe('task workspace navigation', () => {
         resolveTaskDetailNavigationTab({ workspace: { version: 1, mode: 'run', section } }, tabs)
       ).toBe(section);
     }
-    for (const section of ['timeline', 'metrics'] as const) {
+    for (const section of ['timeline', 'edits', 'metrics'] as const) {
       expect(resolveTaskDetailNavigationTab({ tab: section }, tabs)).toBe(section);
       expect(
         resolveTaskDetailNavigationTab(

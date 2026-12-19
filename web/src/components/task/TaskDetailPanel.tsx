@@ -269,6 +269,7 @@ export function TaskDetailPanel({
   const typeLabel = currentType ? currentType.label : localTask.type;
   const tabRenderContext: TaskDetailRenderContext = {
     ...tabAvailabilityContext,
+    pendingEdits: isDirty || isSaving || !!conflict,
     task: localTask,
     readOnly,
     timelineAttemptId,
@@ -567,7 +568,8 @@ export function TaskDetailPanel({
                         </Text>
                       }
                     >
-                      {tab.render(tabRenderContext)}
+                      {(tab.id !== 'edits' || (open && activeTab === 'edits')) &&
+                        tab.render(tabRenderContext)}
                     </Suspense>
                   );
 

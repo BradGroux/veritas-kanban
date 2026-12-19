@@ -11,6 +11,7 @@ export type TaskDetailTabId =
   | 'git'
   | 'agent'
   | 'verification'
+  | 'edits'
   | 'timeline'
   | 'evidence'
   | 'changes'
@@ -111,7 +112,7 @@ export const TASK_WORKSPACE_MODE_METADATA: readonly TaskWorkspaceModeMetadata[] 
     id: 'history',
     label: 'History',
     description: 'Attempt timeline and task-level metrics.',
-    sections: ['timeline', 'metrics'],
+    sections: ['timeline', 'edits', 'metrics'],
   },
 ];
 
@@ -227,6 +228,7 @@ export const TASK_DETAIL_TAB_METADATA: readonly TaskDetailTabMetadata[] = [
     fallbackTitle: 'Review panel failed to load',
     isVisible: ({ isCodeTask }) => isCodeTask,
   },
+  { id: 'edits', label: 'Edits', icon: 'History', fallbackTitle: 'Edit history failed to load' },
   {
     id: 'metrics',
     label: 'Metrics',
