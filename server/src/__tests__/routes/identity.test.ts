@@ -1,3 +1,6 @@
+import { workspacePermissions } from '../../middleware/workspace-permissions.js';
+import { identityEndpointAccess } from '../../routes/v1/permissions.js';
+import { authorizeWrite } from '../../middleware/auth.js';
 import express from 'express';
 import request from 'supertest';
 import { describe, expect, it, vi } from 'vitest';
@@ -55,11 +58,20 @@ function createApp(
       isLocalhost: false,
       userId: 'local-user',
       workspaceId: 'local',
-      permissions: role === 'admin' ? ['*'] : ['workspace:read'],
+      permissions: workspaceRole
+        ? workspacePermissions(workspaceRole)
+        : role === 'admin'
+          ? ['*']
+          : ['workspace:read'],
     };
     next();
   });
-  app.use('/identity', createIdentityRoutes(service, apiTokenService, deviceSessionService));
+  app.use(
+    '/identity',
+    authorizeWrite,
+    identityEndpointAccess,
+    createIdentityRoutes(service, apiTokenService, deviceSessionService)
+  );
   app.use(errorHandler);
 
   return { app, fixture, deviceSessionService };
@@ -80,6 +92,33 @@ describe('identity routes', () => {
       fixture.cleanup();
     }
   });
+
+  it.each(['admin', 'owner'] as const)(
+    'allows workspace %s to manage invitations without installation permissions',
+    async (workspaceRole) => {
+      const { app, fixture } = createApp('read-only', workspaceRole);
+      try {
+        new SqliteIdentityRepository(fixture.database).updateMembershipRole(
+          'local',
+          'local-user',
+          workspaceRole
+        );
+        const invitation = await request(app)
+          .post('/identity/workspaces/local/invitations')
+          .send({ role: 'member' })
+          .expect(201);
+        await request(app).get('/identity/workspaces/local/invitations').expect(200);
+        await request(app)
+          .post('/identity/invitations/' + invitation.body.invitation.id + '/revoke')
+          .expect(200);
+        await request(app).get('/identity/workspaces/local/api-tokens').expect(403);
+        await request(app).post('/identity/workspaces/local/pairing-codes').send({}).expect(403);
+        await request(app).get('/identity/workspaces/other/invitations').expect(403);
+      } finally {
+        fixture.cleanup();
+      }
+    }
+  );
 
   it('preserves the current federated admin role when checking owner grants', async () => {
     const { app, fixture } = createApp('admin', 'admin');

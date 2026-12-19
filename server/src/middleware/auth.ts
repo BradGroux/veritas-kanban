@@ -22,6 +22,7 @@ export type AuthActorType = 'user' | 'agent' | 'service' | 'device' | 'localhost
 export type AuthPermission =
   | '*'
   | 'workspace:read'
+  | 'workspace:members'
   | 'task:read'
   | 'task:write'
   | 'comment:write'
@@ -185,6 +186,7 @@ export function workspacePermissions(role: WorkspaceRole): AuthPermission[] {
     'work_product:read',
     'report:read',
   ];
+  if (role === 'owner' || role === 'admin') grants.push('workspace:members');
   if (role === 'reviewer') grants.push('comment:write');
   if (['owner', 'admin', 'member', 'agent'].includes(role))
     grants.push('task:write', 'comment:write', 'work_product:write');

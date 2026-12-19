@@ -219,8 +219,8 @@ export class IdentityService {
     },
     actor: IdentityActor
   ): Promise<CreateInvitationResult> {
-    this.assertCanManageMembers(input.workspaceId, actor);
-    this.assertAssignableRole(input.role, actor);
+    const manager = this.assertCanManageMembers(input.workspaceId, actor);
+    this.assertAssignableRole(input.role, manager);
 
     const token = randomBytes(32).toString('hex');
     const invitation = this.repository.createInvitation({
@@ -294,7 +294,8 @@ export class IdentityService {
     const existing = this.repository.getInvitation(invitationId);
     if (!existing) throw new NotFoundError('Invitation not found');
 
-    this.assertCanManageMembers(existing.workspaceId, actor);
+    const manager = this.assertCanManageMembers(existing.workspaceId, actor);
+    this.assertAssignableRole(existing.role, manager);
     const invitation = this.repository.revokeInvitation(invitationId);
     if (!invitation) throw new ValidationError('Invitation cannot be revoked');
 
@@ -311,11 +312,12 @@ export class IdentityService {
     role: WorkspaceRole,
     actor: IdentityActor
   ): Promise<WorkspaceMembership> {
-    this.assertCanManageMembers(workspaceId, actor);
-    this.assertAssignableRole(role, actor);
+    const manager = this.assertCanManageMembers(workspaceId, actor);
+    this.assertAssignableRole(role, manager);
 
     const existing = this.repository.getMembership(workspaceId, userId);
     if (!existing || existing.status !== 'active') throw new NotFoundError('Member not found');
+    this.assertAssignableRole(existing.role, manager);
     if (
       existing.role === 'owner' &&
       role !== 'owner' &&
@@ -341,10 +343,11 @@ export class IdentityService {
     userId: string,
     actor: IdentityActor
   ): Promise<WorkspaceMembership> {
-    this.assertCanManageMembers(workspaceId, actor);
+    const manager = this.assertCanManageMembers(workspaceId, actor);
 
     const existing = this.repository.getMembership(workspaceId, userId);
     if (!existing || existing.status !== 'active') throw new NotFoundError('Member not found');
+    this.assertAssignableRole(existing.role, manager);
     if (existing.role === 'owner' && this.repository.countActiveOwners(workspaceId) <= 1) {
       throw new ValidationError('Cannot remove the last workspace owner');
     }
@@ -373,20 +376,19 @@ export class IdentityService {
     }
   }
 
-  private assertCanManageMembers(workspaceId: string, actor: IdentityActor): void {
-    this.assertWorkspaceAccess(workspaceId, actor);
-    const membership = this.repository.getMembership(workspaceId, actor.userId);
-    const effectiveRole = membership?.role ?? actor.role;
-    if (!MANAGER_ROLES.has(effectiveRole)) {
+  private assertCanManageMembers(workspaceId: string, actor: IdentityActor): WorkspaceRole {
+    const current = this.resolveActiveMembership(actor.userId, workspaceId)?.membership.role;
+    if (!current || !MANAGER_ROLES.has(current) || !MANAGER_ROLES.has(actor.role)) {
       throw new ForbiddenError('Only workspace owners and admins can manage members');
     }
+    return current === 'owner' && actor.role === 'owner' ? 'owner' : 'admin';
   }
 
-  private assertAssignableRole(role: WorkspaceRole, actor: IdentityActor): void {
+  private assertAssignableRole(role: WorkspaceRole, manager: WorkspaceRole): void {
     if (!WORKSPACE_ROLES.includes(role)) {
       throw new ValidationError('Invalid workspace role');
     }
-    if (role === 'owner' && actor.role !== 'owner') {
+    if (role === 'owner' && manager !== 'owner') {
       throw new ForbiddenError('Only owners can assign the owner role');
     }
   }

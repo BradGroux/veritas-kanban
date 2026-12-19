@@ -5,6 +5,7 @@ export type ClientAuthActorType = 'user' | 'agent' | 'service' | 'device' | 'loc
 export type ClientAuthPermission =
   | '*'
   | 'workspace:read'
+  | 'workspace:members'
   | 'task:read'
   | 'task:write'
   | 'comment:write'
@@ -474,7 +475,28 @@ const ROUTE_PERMISSIONS: RoutePermissionConfig[] = [
       { methods: ['POST'], path: /^\/skill-security\/scan\/?$/, permissions: 'admin:manage' },
     ],
   },
-  { prefix: '/api/identity', read: 'workspace:read', write: 'admin:manage' },
+  {
+    prefix: '/api/identity',
+    read: 'workspace:read',
+    write: 'admin:manage',
+    overrides: [
+      {
+        methods: ['GET', 'POST'],
+        path: /^\/workspaces\/[^/]+\/invitations\/?$/,
+        permissions: 'workspace:members',
+      },
+      {
+        methods: ['POST'],
+        path: /^\/invitations\/[^/]+\/revoke\/?$/,
+        permissions: 'workspace:members',
+      },
+      {
+        methods: ['PATCH', 'DELETE'],
+        path: /^\/workspaces\/[^/]+\/members\/[^/]+\/?$/,
+        permissions: 'workspace:members',
+      },
+    ],
+  },
 ];
 
 function isPublicApiPath(path: string): boolean {

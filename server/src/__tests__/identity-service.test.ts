@@ -264,6 +264,29 @@ describe('IdentityService', () => {
     }
   });
 
+  it('uses the current membership to protect owner grants even with stale owner context', async () => {
+    const { fixture, service, ownerActor } = createService();
+    try {
+      const invitation = await service.createInvitation(
+        { workspaceId: 'local', role: 'admin' },
+        ownerActor
+      );
+      const admin = await service.acceptInvitation({ token: invitation.token });
+      const stale = { userId: admin.user.id, role: 'owner' as const };
+      await expect(
+        service.createInvitation({ workspaceId: 'local', role: 'owner' }, stale)
+      ).rejects.toBeInstanceOf(ForbiddenError);
+      await expect(
+        service.updateMemberRole('local', ownerActor.userId, 'member', stale)
+      ).rejects.toBeInstanceOf(ForbiddenError);
+      await expect(service.removeMember('local', ownerActor.userId, stale)).rejects.toBeInstanceOf(
+        ForbiddenError
+      );
+    } finally {
+      fixture.cleanup();
+    }
+  });
+
   it('protects the last owner from demotion or removal', async () => {
     const { fixture, service, ownerActor } = createService();
 
