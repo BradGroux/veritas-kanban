@@ -9,17 +9,19 @@ test('focused Policy actions activate by Enter and regain focus after Escape', a
     await action.focus();
     await expect(action).toBeFocused();
     await page.keyboard.press('Enter');
-    await expect(page.getByRole('dialog')).toContainText(
-      name === 'Edit' ? 'Edit Policy' : 'Test Policy'
-    );
-    // Intentionally do not wait for initial dialog focus or an animation timeout.
-    await page.keyboard.press('Escape');
+    const editor = page.getByRole('region', { name: new RegExp('^' + name + ' Policy') });
+    await expect(editor).toBeVisible();
     await expect(page.getByRole('dialog')).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(editor).toBeHidden();
     await expect(action).toBeFocused();
   }
   const edit = page.getByRole('button', { name: 'Edit', exact: true }).first();
   await edit.click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Cancel', exact: true }).click();
+  await page
+    .getByRole('region', { name: /^Edit Policy/ })
+    .getByRole('button', { name: 'Cancel', exact: true })
+    .click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(edit).toBeFocused();
   await cleanupRoutes(page);

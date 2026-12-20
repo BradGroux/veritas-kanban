@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { bypassAuth, cleanupRoutes } from './helpers/auth';
+import { openSettings } from './helpers/open-settings';
 
 test.describe('Settings', () => {
   test.beforeEach(async ({ page }) => {
@@ -10,82 +11,55 @@ test.describe('Settings', () => {
     await cleanupRoutes(page);
   });
 
-  test('settings dialog opens from header', async ({ page }) => {
-    await page.goto('/');
-    await expect(page.locator('header')).toBeVisible();
-
-    // Click the settings button (gear icon)
-    const settingsBtn = page.locator('header button:has(svg.lucide-settings)');
-    await settingsBtn.click();
-
-    // Settings dialog should open — verify by the dialog title heading
-    const dialog = page.locator('[role="dialog"]');
-    await expect(dialog).toBeVisible({ timeout: 5_000 });
-    await expect(dialog.locator('.mantine-Modal-title')).toHaveText('Settings');
+  test('Settings opens from the sidebar', async ({ page }) => {
+    const settings = await openSettings(page);
+    await expect(settings.getByRole('heading', { level: 1 })).toHaveText(
+      /^Settings(?: Board Only)?$/
+    );
   });
 
-  test('settings dialog shows tab navigation', async ({ page }) => {
-    await page.goto('/');
-
-    // Open settings
-    const settingsBtn = page.locator('header button:has(svg.lucide-settings)');
-    await settingsBtn.click();
-
-    const dialog = page.locator('[role="dialog"]');
-    await expect(dialog).toBeVisible({ timeout: 5_000 });
+  test('Settings shows tab navigation', async ({ page }) => {
+    const settings = await openSettings(page);
 
     // Verify tab buttons are present (they're in a sidebar nav with role="tab")
-    await expect(dialog.getByRole('tab', { name: 'General' })).toBeVisible();
-    await expect(dialog.getByRole('tab', { name: 'Board' })).toBeVisible();
-    await expect(dialog.getByRole('tab', { name: 'Tasks' })).toBeVisible();
-    await expect(dialog.getByRole('tab', { name: 'Agents' })).toBeVisible();
-    await expect(dialog.getByRole('tab', { name: 'Maintenance' })).toBeVisible();
+    await expect(settings.getByRole('tab', { name: 'General' })).toBeVisible();
+    await expect(settings.getByRole('tab', { name: 'Board' })).toBeVisible();
+    await expect(settings.getByRole('tab', { name: 'Tasks' })).toBeVisible();
+    await expect(settings.getByRole('tab', { name: 'Agents' })).toBeVisible();
+    await expect(settings.getByRole('tab', { name: 'Maintenance' })).toBeVisible();
   });
 
   test('maintenance tab renders live maintenance state', async ({ page }) => {
-    await page.goto('/');
+    const settings = await openSettings(page);
 
-    const settingsBtn = page.locator('header button:has(svg.lucide-settings)');
-    await settingsBtn.click();
+    await settings.getByRole('tab', { name: 'Maintenance' }).click();
 
-    const dialog = page.locator('[role="dialog"]');
-    await expect(dialog).toBeVisible({ timeout: 5_000 });
-
-    await dialog.getByRole('tab', { name: 'Maintenance' }).click();
-
-    await expect(dialog.getByRole('heading', { name: 'Maintenance', exact: true })).toBeVisible({
+    await expect(settings.getByRole('heading', { name: 'Maintenance', exact: true })).toBeVisible({
       timeout: 5_000,
     });
-    await expect(dialog.getByText('Health', { exact: true })).toBeVisible();
-    await expect(dialog.getByText('Storage Usage', { exact: true })).toBeVisible();
-    await expect(dialog.getByText('Cleanup Preview', { exact: true })).toBeVisible();
-    await expect(dialog.getByRole('heading', { name: 'Backup and Restore' })).toBeVisible();
-    await expect(dialog.getByLabel('Redacted log tail')).toBeVisible();
+    await expect(settings.getByText('Health', { exact: true })).toBeVisible();
+    await expect(settings.getByText('Storage Usage', { exact: true })).toBeVisible();
+    await expect(settings.getByText('Cleanup Preview', { exact: true })).toBeVisible();
+    await expect(settings.getByRole('heading', { name: 'Backup and Restore' })).toBeVisible();
+    await expect(settings.getByLabel('Redacted log tail')).toBeVisible();
   });
 
   test('switch to Board tab and toggle a setting', async ({ page }) => {
-    await page.goto('/');
-
-    // Open settings
-    const settingsBtn = page.locator('header button:has(svg.lucide-settings)');
-    await settingsBtn.click();
-
-    const dialog = page.locator('[role="dialog"]');
-    await expect(dialog).toBeVisible({ timeout: 5_000 });
+    const settings = await openSettings(page);
 
     // Click on the Board tab
-    await dialog.getByRole('tab', { name: 'Board' }).click();
+    await settings.getByRole('tab', { name: 'Board' }).click();
 
     // The Board tab should show display options
-    await expect(dialog.getByRole('heading', { name: 'Board and display' })).toBeVisible({
+    await expect(settings.getByRole('heading', { name: 'Board and display' })).toBeVisible({
       timeout: 3_000,
     });
 
     // Verify a setting exists — "Show Dashboard" toggle
-    await expect(dialog.getByText('Show Dashboard').first()).toBeVisible();
+    await expect(settings.getByText('Show Dashboard').first()).toBeVisible();
 
     // Find the "Show Dashboard" toggle switch (Switch component with aria-label)
-    const toggle = dialog.getByRole('switch', { name: 'Show Dashboard' });
+    const toggle = settings.getByRole('switch', { name: 'Show Dashboard' });
 
     // Get the current state
     const initialState = await toggle.isChecked();
@@ -102,39 +76,23 @@ test.describe('Settings', () => {
     }
   });
 
-  test('settings dialog closes on escape', async ({ page }) => {
-    await page.goto('/');
-
-    const settingsBtn = page.locator('header button:has(svg.lucide-settings)');
-    await settingsBtn.click();
-
-    const dialog = page.locator('[role="dialog"]');
-    await expect(dialog).toBeVisible({ timeout: 5_000 });
+  test('Settings closes on escape', async ({ page }) => {
+    const settings = await openSettings(page);
 
     // Press Escape to close
     await page.keyboard.press('Escape');
-    await expect(dialog).not.toBeVisible({ timeout: 3_000 });
+    await expect(settings).not.toBeVisible({ timeout: 3_000 });
   });
 
   test('card density setting has expected options', async ({ page }) => {
-    await page.goto('/');
+    const settings = await openSettings(page);
 
-    // Open settings, navigate to Board tab
-    const settingsBtn = page.locator('header button:has(svg.lucide-settings)');
-    await settingsBtn.click();
+    await settings.getByRole('tab', { name: 'Board' }).click();
+    await expect(settings.getByText('Card Density').first()).toBeVisible({ timeout: 3_000 });
 
-    const dialog = page.locator('[role="dialog"]');
-    await expect(dialog).toBeVisible({ timeout: 5_000 });
-
-    await dialog.getByRole('tab', { name: 'Board' }).click();
-    await expect(dialog.getByText('Card Density').first()).toBeVisible({ timeout: 3_000 });
-
-    // The Card Density uses a Radix Select — find the trigger within the setting row
-    // The row structure: div > div(label) + div(select trigger)
-    const cardDensityTrigger = dialog.getByRole('combobox', { name: 'Card Density' });
+    const cardDensityTrigger = settings.getByRole('combobox', { name: 'Card Density' });
     await cardDensityTrigger.click();
 
-    // Verify the dropdown options appear (Radix portals them to body)
     await expect(page.getByRole('option', { name: 'Normal' })).toBeVisible({ timeout: 3_000 });
     await expect(page.getByRole('option', { name: 'Compact' })).toBeVisible();
   });

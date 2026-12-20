@@ -48,6 +48,19 @@ export function WorkspacePage({
   }, [active, host]);
   useEffect(() => {
     const leave = () => onClose.current();
+    // Mantine collapses the control before Escape bubbles to the workspace.
+    const controlKeys = new WeakSet<KeyboardEvent>();
+    const capture = (e: KeyboardEvent) => {
+      if (
+        e.key === 'Escape' &&
+        e.target instanceof Element &&
+        e.target.closest(
+          ':is([role="combobox"], [aria-haspopup])[aria-expanded="true"], [role="listbox"], [role="menu"]'
+        )
+      ) {
+        controlKeys.add(e);
+      }
+    };
     const key = (e: KeyboardEvent) => {
       if (
         active &&
@@ -55,16 +68,18 @@ export function WorkspacePage({
         e.key === 'Escape' &&
         !e.defaultPrevented &&
         !e.isComposing &&
-        !document.querySelector('[aria-expanded="true"][role="combobox"]')
+        !controlKeys.has(e)
       ) {
         e.preventDefault();
         leave();
       }
     };
     window.addEventListener('veritas:leave-page', leave);
+    window.addEventListener('keydown', capture, true);
     window.addEventListener('keydown', key);
     return () => {
       window.removeEventListener('veritas:leave-page', leave);
+      window.removeEventListener('keydown', capture, true);
       window.removeEventListener('keydown', key);
     };
   }, [active, escape]);
