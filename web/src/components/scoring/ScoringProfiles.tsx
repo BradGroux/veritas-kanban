@@ -383,7 +383,7 @@ export function ScoringProfiles({ onBack }: ScoringProfilesProps) {
           value={activeTab}
           onChange={handleTabChange}
           keepMounted={false}
-          className="flex flex-col gap-4"
+          className="flex flex-col"
         >
           <Tabs.List className="w-full sm:w-fit">
             <Tabs.Tab value="profiles">Profiles</Tabs.Tab>
@@ -397,7 +397,7 @@ export function ScoringProfiles({ onBack }: ScoringProfilesProps) {
                 mobileView === 'detail' ? 'hidden md:flex' : 'flex'
               } w-full min-w-0 flex-col rounded-lg border bg-card md:w-[min(28%,280px)]`}
             >
-              <div className="border-b px-4 py-3">
+              <div className="panel-heading panel-inset border-b">
                 <div className="font-semibold">Scoring Profiles</div>
                 <div className="text-sm text-muted-foreground">
                   Duplicate a built-in profile to edit it.
@@ -415,7 +415,7 @@ export function ScoringProfiles({ onBack }: ScoringProfilesProps) {
                           selectedProfileId === profile.id ? selectedProfileButtonRef : undefined
                         }
                         aria-current={selectedProfileId === profile.id ? 'true' : undefined}
-                        className={`min-h-12 w-full space-y-2 p-4 text-left transition-colors hover:bg-muted/30 motion-reduce:transition-none ${
+                        className={`min-h-12 w-full space-y-2 panel-inset text-left transition-colors hover:bg-muted/30 motion-reduce:transition-none ${
                           selectedProfileId === profile.id ? 'bg-accent text-primary' : ''
                         }`}
                         onClick={() => loadProfileIntoDraft(profile)}
@@ -452,9 +452,9 @@ export function ScoringProfiles({ onBack }: ScoringProfilesProps) {
                 </UiAction>
               </div>
               <div className="grid min-w-0 grid-cols-1 gap-4 [overflow-wrap:anywhere]">
-                <UiSurface level="card" className="space-y-4 p-4">
+                <UiSurface level="card" className="space-y-4 panel-inset">
                   <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="min-w-0 flex-1 basis-56">
+                    <div className="panel-heading min-w-0 flex-1 basis-56">
                       <UiHeading
                         order={2}
                         ref={detailHeadingRef}
@@ -866,8 +866,8 @@ export function ScoringProfiles({ onBack }: ScoringProfilesProps) {
                   )}{' '}
                 </UiSurface>
 
-                <UiSurface level="card" className="space-y-4 p-4">
-                  <div>
+                <UiSurface level="card" className="space-y-4 panel-inset">
+                  <div className="panel-heading">
                     <UiHeading order={2} className="text-lg font-semibold">
                       Run Evaluation
                     </UiHeading>

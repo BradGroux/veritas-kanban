@@ -307,9 +307,9 @@ function Overview({
         pending={refreshing || approvals.isError || approvals.isLoading}
         open={open}
       />
-      <details className="text-sm">
+      <details className="mb-4 text-sm">
         <summary className="cursor-pointer font-semibold">Work guides and delivery</summary>
-        <Group gap="xs">
+        <Group gap="xs" mt="sm">
           <Button variant="subtle" onClick={() => setView('playbooks')}>
             Playbooks
           </Button>

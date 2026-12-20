@@ -1384,6 +1384,9 @@ html[data-client='desktop'] .desktop-board-with-right-rail {
 .desktop-app-shell {
   --page-inset: 24px;
   --page-gap: 16px;
+  --panel-inset: 20px;
+  --field-gap: 8px;
+  --label-gap: 4px;
   --page-title: 24px;
   --page-text: 14px;
   --page-meta: 12px;
@@ -1451,7 +1454,7 @@ html:not([data-client='desktop'], [data-workbench='wide'])
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
-  align-items: flex-start;
+  align-items: center;
   border: 0;
   height: auto;
   min-height: 0;
@@ -1491,8 +1494,39 @@ html:not([data-client='desktop'], [data-workbench='wide'])
 }
 .workspace-sheet {
   overflow: auto;
-  padding: var(--page-gap);
+  padding: var(--panel-inset);
   line-height: 1.45;
+}
+/* Keep group separation independent of margins reset by Mantine Paper. */
+.settings-section-body {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: var(--page-gap, 16px);
+}
+.settings-section-body > .settings-form,
+.settings-section-body > div > .settings-form {
+  padding: 0;
+}
+.panel-heading {
+  display: grid;
+  gap: var(--label-gap, 4px);
+}
+.panel-inset {
+  padding: var(--panel-inset, 20px);
+}
+@container (width < 680px) {
+  .primary-page-shell,
+  [data-workspace-page] {
+    --panel-inset: 16px;
+  }
+  .team-server-fields > .mantine-Button-root {
+    flex: 1 0 auto;
+  }
+  .team-section-tabs .mantine-Tabs-tab {
+    flex: 1 0 auto;
+    min-height: 44px;
+  }
 }
 .workspace-compound {
   display: flex;
@@ -1619,7 +1653,7 @@ html:not([data-client='desktop'], [data-workbench='wide'])
   font-weight: 600;
 }
 .desktop-app-shell .primary-page-content .mantine-Tabs-list {
-  margin-bottom: 16px;
+  margin-bottom: var(--page-gap);
 }
 .desktop-app-shell .primary-page-content .mantine-Tabs-panel {
   min-width: 0;
@@ -1679,7 +1713,7 @@ html:not([data-client='desktop'], [data-workbench='wide'])
   }
 }
 .desktop-app-shell .mantine-InputWrapper-label {
-  margin-bottom: 4px;
+  margin-bottom: var(--field-gap);
 }
 .desktop-app-shell .vk-ui-action[data-ui-action='secondary'] {
   border-color: var(--border);

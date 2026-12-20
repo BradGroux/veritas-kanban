@@ -95,7 +95,7 @@ export function PageHeader({
         onClick={onBack}
         aria-label="Back"
         title="Back"
-        className="mt-0.5 shrink-0"
+        className="shrink-0"
       >
         <ArrowLeft className="h-4 w-4" aria-hidden="true" />
       </ActionIcon>
@@ -116,7 +116,7 @@ export function PageHeader({
           ) : null}
         </div>
         {subtitle ? (
-          <Text component="div" size="sm" c="dimmed" lh="1.25rem" className="mt-0.5">
+          <Text component="div" size="sm" c="dimmed" lh="1.25rem" className="mt-1">
             {subtitle}
           </Text>
         ) : null}
