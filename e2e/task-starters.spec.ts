@@ -10,17 +10,19 @@ test('Getting started and New Task share independent editable checks', async ({ 
     await page.getByRole('button', { name: 'About VERITAS from Digital Meld' }).first().click();
     await page.getByRole('button', { name: 'Getting started', exact: true }).click();
     await page.getByRole('button', { name: 'Start from a template' }).click();
-    const dialog = page.getByRole('dialog', { name: 'Create New Task' });
-    const picker = dialog.getByLabel('Task template', { exact: true });
-    const checks = dialog.getByLabel('Starting checks (optional)', { exact: true });
-    const title = dialog.getByLabel('Title', { exact: true });
+    const creationPage = page.getByRole('region', { name: 'Create New Task' });
+    await expect(creationPage).toBeVisible();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    const picker = creationPage.getByLabel('Task template', { exact: true });
+    const checks = creationPage.getByLabel('Starting checks (optional)', { exact: true });
+    const title = creationPage.getByLabel('Title', { exact: true });
     const choose = async (name: string) => {
       await picker.click();
       await page.getByRole('option', { name, exact: true }).first().click();
     };
     await choose('Release review');
     await expect(checks).toHaveValue(/release notes/);
-    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await creationPage.getByRole('button', { name: 'Cancel' }).click();
     for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: 844 });
       await page.getByRole('button', { name: 'New Task', exact: true }).first().click();
@@ -33,17 +35,17 @@ test('Getting started and New Task share independent editable checks', async ({ 
       await expect(checks).toHaveValue(/reproduce/);
       await title.fill('Check form at ' + width);
       await checks.fill('Reproduce\nCheck layout at ' + width);
-      await dialog.getByLabel('Board column', { exact: true }).click();
+      await creationPage.getByLabel('Board column', { exact: true }).click();
       await page.getByRole('option', { name: 'Done', exact: true }).click();
       const write = page.waitForResponse(
         (r) => r.url().endsWith('/api/tasks') && r.request().method() === 'POST'
       );
-      await dialog.getByRole('button', { name: 'Create Task', exact: true }).click();
+      await creationPage.getByRole('button', { name: 'Create Task', exact: true }).click();
       const response = await write;
       expect(response.ok()).toBeTruthy();
       const task = unwrapApiData<Task>(await response.json());
       created.push(task);
-      await expect(dialog).toBeHidden();
+      await expect(creationPage).toBeHidden();
       expect(task.status).toBe('done');
       expect(task.verificationSteps?.map((s) => s.description)).toEqual([
         'Reproduce',
@@ -101,11 +103,13 @@ test('saved template preview opens its editable defaults without creating a task
     await page.goto('/templates');
     await page.getByText('Invitation draft', { exact: true }).first().click();
     await page.getByRole('button', { name: 'Use template' }).first().click();
-    const dialog = page.getByRole('dialog', { name: 'Create New Task' });
-    await expect(dialog.getByLabel('Description', { exact: true })).toHaveValue(
+    const creationPage = page.getByRole('region', { name: 'Create New Task' });
+    await expect(creationPage).toBeVisible();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(creationPage.getByLabel('Description', { exact: true })).toHaveValue(
       'Review the invitation copy'
     );
-    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await creationPage.getByRole('button', { name: 'Cancel' }).click();
     expect(posts).toBe(0);
   } finally {
     await cleanupRoutes(page);

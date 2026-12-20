@@ -18,6 +18,7 @@ export function WorkspacePage({
   children,
   close,
   escape,
+  backDisabled,
   task = false,
   compound = false,
 }: {
@@ -27,6 +28,7 @@ export function WorkspacePage({
   children: ReactNode;
   close: () => void;
   escape: boolean;
+  backDisabled?: boolean;
   task?: boolean;
   compound?: boolean;
 }) {
@@ -99,7 +101,12 @@ export function WorkspacePage({
         children
       ) : (
         <>
-          <PageHeader headingId={id + '-title'} title={title} onBack={close} />
+          <PageHeader
+            headingId={id + '-title'}
+            title={title}
+            onBack={close}
+            backDisabled={backDisabled}
+          />
           <div className={compound ? 'workspace-compound' : 'workspace-sheet'}>{children}</div>
         </>
       )}

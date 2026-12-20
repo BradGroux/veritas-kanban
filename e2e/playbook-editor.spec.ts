@@ -85,14 +85,16 @@ test('Blank task works when optional libraries and helpers are unavailable', asy
   try {
     await page.goto('/playbooks');
     await page.getByRole('button', { name: 'Blank task' }).click({ timeout: 5000 });
-    const dialog = page.getByRole('dialog', { name: 'Create New Task' });
-    await dialog
+    const creationPage = page.getByRole('region', { name: 'Create New Task' });
+    await expect(creationPage).toBeVisible();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await creationPage
       .getByLabel('Title', { exact: true })
       .fill('Write a short update', { timeout: 5000 });
     const response = page.waitForResponse(
       (r) => r.url().endsWith('/api/tasks') && r.request().method() === 'POST'
     );
-    await dialog.getByRole('button', { name: 'Create Task', exact: true }).click();
+    await creationPage.getByRole('button', { name: 'Create Task', exact: true }).click();
     const created = unwrapApiData<Task>(await (await response).json());
     id = created.id;
     expect(created.title).toBe('Write a short update');

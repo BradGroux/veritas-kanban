@@ -63,8 +63,9 @@ for (const mode of ['dark', 'light'] as const)
       await page.context().setOffline(true);
       await brand.focus();
       await page.keyboard.press('Enter');
-      const about = page.getByRole('dialog', { name: 'About VERITAS' });
+      const about = page.getByRole('region', { name: 'About VERITAS' });
       await checkBrand(about);
+      await expect(page.getByRole('dialog')).toHaveCount(0);
       await expect(about).toContainText('Created by Brad Groux');
       await expect(about).toContainText(
         'Verifiable Execution, Reasoning, Intelligence, Task Automation & Strategy'
@@ -81,8 +82,9 @@ for (const mode of ['dark', 'light'] as const)
         await expect(link).toBeFocused();
       }
       await about.getByRole('button', { name: 'Getting started' }).click();
-      const guide = page.getByRole('dialog', { name: 'Getting started' });
+      const guide = page.getByRole('region', { name: 'Getting started' });
       await checkBrand(guide);
+      await expect(page.getByRole('dialog')).toHaveCount(0);
       await expect(guide.getByRole('button', { name: 'Browse templates' })).toBeVisible();
       await guide.getByRole('button', { name: 'Open Board' }).click();
       await expect(guide).toHaveCount(0);

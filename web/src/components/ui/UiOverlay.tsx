@@ -216,6 +216,7 @@ export function UiModal({
         title={props.title}
         close={props.onClose}
         escape={closeOnEscape}
+        backDisabled={closeButtonProps?.disabled}
         compound={compound}
       >
         <OverlayDepth.Provider value={depth + 1}>{children}</OverlayDepth.Provider>
