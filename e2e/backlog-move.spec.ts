@@ -14,7 +14,7 @@ test('a denied move can retry and open the same task', async ({ page }) => {
     await page.goto('/backlog');
     const button = page.getByRole('button', { name: 'Promote', exact: true }).first();
     await button.click();
-    const dialog = page.getByRole('dialog', { name: 'Move to Board' });
+    const dialog = page.getByRole('region', { name: 'Move to Board' });
     await expect(dialog).toContainText('Cedar · task · 25 min');
     await page.route(
       '**/api/backlog/' + id + '/promote',

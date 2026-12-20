@@ -37,7 +37,7 @@ test('Activity retains actor selection on return and discards an invalidated pag
     await expect(page.getByText('Agent 123456', { exact: true })).toHaveCount(1);
     await link.click();
     await expect(
-      page.getByRole('dialog', { name: /Task workspace: Activity target/ })
+      page.getByRole('region', { name: /Task workspace: Activity target/ })
     ).toBeVisible();
     await page.getByRole('button', { name: 'Close task workspace' }).click();
     await expect(filter).toHaveValue('Agent activity');

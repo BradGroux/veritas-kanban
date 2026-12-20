@@ -64,7 +64,7 @@ for (const theme of ['light', 'dark']) {
     }
     await page.screenshot({ path: testInfo.outputPath(`policy-${theme}.png`) });
     const edit = page.getByRole('button', { name: 'Edit', exact: true }).first();
-    const editDialog = page.getByRole('dialog', {
+    const editDialog = page.getByRole('region', {
       name: 'Edit Policy Define when the policy applies, what it checks, and how the agent should respond.',
       exact: true,
     });
@@ -75,7 +75,7 @@ for (const theme of ['light', 'dark']) {
     await expect(editDialog).toHaveCount(0);
     await expect(edit).toBeFocused();
     const preview = page.getByRole('button', { name: 'Test', exact: true }).first();
-    const testDialog = page.getByRole('dialog', {
+    const testDialog = page.getByRole('region', {
       name: 'Test Policy Evaluation Preview how the guard engine would evaluate an action before an agent executes it.',
       exact: true,
     });

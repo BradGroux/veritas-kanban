@@ -107,7 +107,7 @@ for (const operation of ['resolve', 'abort', 'continue'] as const) {
           await workspace.getByRole('tab', { name: /Git/ }).click();
           const opener = workspace.getByRole('button', { name: 'Resolve Conflicts', exact: true });
           await opener.press('Enter');
-          const resolver = page.getByRole('dialog', { name: 'Merge Conflicts', exact: true });
+          const resolver = page.getByRole('region', { name: 'Merge Conflicts', exact: true });
           let owner = resolver;
           let submit;
           if (operation === 'resolve') {
@@ -118,7 +118,7 @@ for (const operation of ['resolve', 'abort', 'continue'] as const) {
             submit = resolver.getByRole('button', { name: 'Save Resolution' });
           } else if (operation === 'abort') {
             await resolver.getByRole('button', { name: 'Abort', exact: true }).click();
-            owner = page.getByRole('dialog', { name: 'Abort Rebase?', exact: true });
+            owner = page.getByRole('region', { name: 'Abort Rebase?', exact: true });
             submit = owner.getByRole('button', { name: 'Abort', exact: true });
           } else submit = resolver.getByRole('button', { name: 'Continue Rebase' });
           await submit.click();
@@ -151,7 +151,7 @@ for (const operation of ['resolve', 'abort', 'continue'] as const) {
                 }
                 await page.keyboard.press('Escape');
                 await owner
-                  .getByRole('button', { name: 'Close dialog' })
+                  .getByRole('button', { name: 'Back' })
                   .evaluate((element) => (element as HTMLButtonElement).click());
                 await page.mouse.click(3, 3);
                 await expect(owner).toBeVisible();

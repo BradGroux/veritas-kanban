@@ -56,7 +56,7 @@ for (const theme of ['light', 'dark']) {
       await expect(dismiss).toBeInViewport({ ratio: 1 });
       const before = await banner.boundingBox();
       await archive.click();
-      const dialog = page.getByRole('dialog');
+      const dialog = page.locator('[data-workspace-page][data-overlay-active]');
       await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
       await expect(dialog).toBeHidden();
       await expect(archive).toBeFocused();
