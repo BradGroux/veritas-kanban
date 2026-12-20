@@ -236,7 +236,12 @@ export function resultHistory(
       },
     });
   }
-  if (task.assignment?.reviewerId && !task.review?.human)
+  if (
+    task.assignment?.reviewerId &&
+    !task.review?.human &&
+    task.status !== 'done' &&
+    task.status !== 'cancelled'
+  )
     items.push({
       kind: 'approval',
       title: 'Awaiting human review',

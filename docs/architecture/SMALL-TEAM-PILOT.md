@@ -1,8 +1,14 @@
 # Can someone finish the work and find it again?
 
-[Tracking issue #1966](https://github.com/BradGroux/veritas-kanban/issues/1966) remains open for two observed comparisons and a VoiceOver walkthrough. The browser scenarios below are internal checks. There are no participant measurements in this document.
+[Tracking issue #1966](https://github.com/BradGroux/veritas-kanban/issues/1966) uses reproducible local checks for 7.0. The maintainer deferred observed comparisons and hands-on VoiceOver sessions until after 7.0. The browser scenarios below are internal checks. There are no participant measurements in this document.
 
-## Facilitator sheet
+## Local 7.0 checks
+
+Run `pnpm test:e2e e2e/pilot-starters.spec.ts e2e/first-tasks.spec.ts e2e/human-review.spec.ts` with Playwright installed. The first-use check covers a personal board without an agent. The two starter cases print elapsed milliseconds to creation and recovery. The personal review uses one local identity.
+
+After building shared, server and web, run `node scripts/smoke-team-browser.cjs --review`. The disposable loopback server enrolls a reviewer and signs in the owner and reviewer separately. The owner creates, revises and completes the task through authenticated API calls. The reviewer requests changes and approves through the interface. Both reopen the recorded decision. The timings include browser and server waits. Keep team access off on personal installations.
+
+## Facilitator sheet for after 7.0
 
 Use two disposable local boards with the same sample data. Compare [6.4.0](https://github.com/BradGroux/veritas-kanban/releases/tag/v6.4.0) and the 7.0 candidate. Give one participant the existing version first and reverse the order for the other. Record the candidate commit, browser, viewport and any assistive technology. Keep names and private work out of the report. Use a personal board without an account or an agent for first use. For shared review in 7.0, use two disposable accounts in separate browser profiles on an isolated [team board](../TEAM-BROWSER.md). Keep the packaged desktop app on a personal board. No participant needs a personal online account, paid model or real repository.
 
@@ -54,6 +60,12 @@ Use the [two scripted journeys](../../e2e/pilot-journeys.spec.ts) and [curated i
 These are single Chromium runs at 1440 × 920 using local fixtures on the pilot branch based on d0235fbb. Timing starts before loading Playbooks and includes network and rendering waits. The harness blocked external browser requests. Neither journey attempted one. No paid provider ran. The email example replaced public delivery with archiving a local draft. The checks exercise checklist state only. They do not verify actual email delivery or document contents.
 
 **Follow-up for the facilitator.** The first script looked for a Board card after closing the task. Closing returned to Playbooks, the original view. The revised check uses Quick find. Observe whether people can find the result without prompting. Ask what “Publish version” means before they press it. Record any confusion under [#1966](https://github.com/BradGroux/veritas-kanban/issues/1966).
+
+## Finding a decision after completion
+
+The [newsletter and bug fix checks](../../e2e/pilot-starters.spec.ts) start with the two named playbooks on the Playbooks page. The newsletter replaces sending and publishing with a local privacy review and archiving. The bug fix records the missing checklist state from #2073. Both scripts complete three steps, assign the local reviewer and record one decision. They move the task to Done, reload, reopen it with Quick find and follow the link to the reviewed revision. The browser blocks external HTTP requests. A local server is still required.
+
+Closing the task changes its revision. The earlier approval remains in Evidence. A closed task should never ask for another review. Check whether participants can recover the note unaided and tell which revision it covers. Record any confusion about the difference between completing a checklist and verifying a run. These scripted local decisions do not stand in for an independent reviewer.
 
 ## Evidence for a real change
 

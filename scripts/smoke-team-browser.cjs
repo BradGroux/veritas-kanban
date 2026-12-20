@@ -22,7 +22,8 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vk83-')),
 const capacityArg = process.argv.indexOf('--capacity');
 const recoveryMode = process.argv.includes('--recovery');
 const journeyMode = process.argv.includes('--journey');
-const teamFixture = capacityArg !== -1 || recoveryMode || journeyMode;
+const reviewMode = process.argv.includes('--review');
+const teamFixture = capacityArg !== -1 || recoveryMode || journeyMode || reviewMode;
 const capacity = capacityArg === -1 ? undefined : Number(process.argv[capacityArg + 1]);
 const capacityCheck = process.argv.includes('--fixture-check');
 let lock, server, browser, proxy, page;
@@ -195,6 +196,7 @@ let socketCount = 0;
       agents,
     };
     if (recoveryMode) await require('./team-recovery.cjs').runRecovery(fixture);
+    else if (reviewMode) await require('./team-review.cjs').runReview(fixture);
     else if (journeyMode) await require('./team-journey.cjs').runJourney(fixture);
     else await require('./team-capacity.cjs').runCapacity(fixture, capacity, capacityCheck);
     return;

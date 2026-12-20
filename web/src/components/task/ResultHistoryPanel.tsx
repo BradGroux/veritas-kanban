@@ -181,6 +181,9 @@ export function ResultHistoryPanel({
   const checks = context.filter((x) => x.kind === 'check');
   const outstanding = checks.filter((x) => !['verified', 'recorded'].includes(x.state));
   const review = context.find((x) => x.kind === 'review' && x.state === 'recorded');
+  const closed = task.status === 'done' || task.status === 'cancelled';
+  const pastDecision =
+    closed && context.some((item) => item.kind === 'review' && item.state === 'stale');
   const rows = data.items.filter(
     (item) =>
       (!decisionsOnly || item.kind === 'review') &&
@@ -221,7 +224,7 @@ export function ResultHistoryPanel({
         )}
         <p>
           {!checks.length
-            ? 'No checks recorded for this selection.'
+            ? 'No verification evidence recorded for this selection.'
             : outstanding.length
               ? outstanding.length + ' of ' + checks.length + ' checks need attention.'
               : contextId
@@ -241,7 +244,9 @@ export function ResultHistoryPanel({
           <p>
             {context.some((x) => x.kind === 'approval')
               ? 'Waiting for a reviewer.'
-              : 'No current decision for this selection.'}
+              : pastDecision
+                ? 'The recorded decision applies to an earlier revision.'
+                : 'No current decision for this selection.'}
           </p>
         )}
         {!selected && (
@@ -326,14 +331,20 @@ export function ResultHistoryPanel({
       <ol className="divide-y" aria-label="Evidence history">
         {rows.map((item, i) => (
           <li
-            id={item.review ? 'review-' + item.review.revision : undefined}
-            tabIndex={item.review ? -1 : undefined}
-            className="py-3 break-words focus:bg-muted"
+            className="p-3 break-words focus-within:bg-muted"
             key={JSON.stringify([item.kind, item.attemptId, item.at, item.download, i])}
           >
             <div className="flex flex-wrap items-baseline justify-between gap-1">
-              <strong>{item.title}</strong>
-              <span className="rounded bg-muted px-2 py-1 text-xs font-semibold">{item.state}</span>
+              <strong
+                id={item.review ? 'review-' + item.review.revision : undefined}
+                tabIndex={item.review ? -1 : undefined}
+                className="rounded-sm focus:outline-offset-2"
+              >
+                {item.title}
+              </strong>
+              <span className="rounded bg-muted px-2 py-1 text-xs font-semibold">
+                {item.review && item.state === 'stale' && closed ? 'Earlier revision' : item.state}
+              </span>
             </div>
             <Text size="xs" c="dimmed">
               {item.attemptId

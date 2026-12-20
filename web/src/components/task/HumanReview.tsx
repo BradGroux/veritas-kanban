@@ -87,13 +87,18 @@ export function HumanReview({ task, pendingEdits }: { task: Task; pendingEdits: 
         ['localhost-bypass', 'disabled'].includes(authContext.authMethod ?? '')));
   const stale = !!draft && draft.revision !== revision;
   const result = task.review?.decision;
+  const closed = task.status === 'done' || task.status === 'cancelled';
+  const previous = task.reviewHistory?.at(-1);
   return (
     <Stack gap="xs" className="rounded-md border border-border p-3" aria-label="Workspace review">
       <Text size="sm" fw={600}>
-        Workspace review ·{' '}
-        {result?.replaceAll('-', ' ') ??
-          (task.status === 'done' || task.status === 'cancelled' ? 'closed' : 'pending')}
+        Workspace review · {result?.replaceAll('-', ' ') ?? (closed ? 'closed' : 'pending')}
       </Text>
+      {closed && !result && previous && (
+        <a className="underline" href={reviewLink(task.id, previous.reviewedRevision)}>
+          View decision on revision {previous.reviewedRevision}
+        </a>
+      )}
       {task.exceptionHistory?.some(
         (e) => e.action === 'grant-exception' && e.revision === revision
       ) && (
@@ -103,7 +108,7 @@ export function HumanReview({ task, pendingEdits }: { task: Task; pendingEdits: 
         </Text>
       )}
       {task.review?.summary && <Text size="sm">{task.review.summary}</Text>}
-      {mine && !result && task.status !== 'done' && task.status !== 'cancelled' && (
+      {mine && !result && !closed && (
         <>
           <Text size="xs" c="dimmed">
             Review revision {revision}. This records a decision only. It cannot start tools, merge

@@ -864,3 +864,20 @@ function cleanStatus(): StatusResult {
     isClean: () => true,
   };
 }
+
+it('only requests an assigned review while the task is open', () => {
+  const t = task();
+  t.assignment = { workspaceId: 'local', workspaceCreatedAt: createdAt, reviewerId: 'reader' };
+  const requests = () =>
+    resultHistory(t, 'available', [], () => undefined).items.filter(
+      (item) => item.kind === 'approval'
+    );
+  t.status = 'todo';
+  expect(requests()).toHaveLength(1);
+  t.status = 'done';
+  expect(requests()).toHaveLength(0);
+  t.status = 'cancelled';
+  expect(requests()).toHaveLength(0);
+  t.status = 'in-progress';
+  expect(requests()).toHaveLength(1);
+});

@@ -2,6 +2,7 @@ import { useState, useCallback, useEffect, useRef } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api, AgentOutput } from '@/lib/api';
 import { apiFetch, API_BASE } from '@/lib/api/helpers';
+import { useIdentity } from './useIdentity';
 import { useWebSocket, type WebSocketMessage } from './useWebSocket';
 import type {
   AgentBudgetPolicy,
@@ -52,10 +53,12 @@ function requiredQueryParam(value: string | undefined, name: string): string {
 }
 
 export function useAgentStatus(taskId: string | undefined) {
+  const { isLoading, error, hasPermission } = useIdentity();
+  const visibleId = !isLoading && !error && hasPermission('agent:read') ? taskId : undefined;
   return useQuery({
-    queryKey: ['agent', 'status', taskId],
-    queryFn: () => api.agent.status(requiredQueryParam(taskId, 'taskId')),
-    enabled: !!taskId,
+    queryKey: ['agent', 'status', visibleId],
+    queryFn: () => api.agent.status(requiredQueryParam(visibleId, 'taskId')),
+    enabled: !!visibleId,
     refetchInterval: (query) => agentStatusRefetchInterval(query.state.data?.running),
     refetchIntervalInBackground: true,
   });
