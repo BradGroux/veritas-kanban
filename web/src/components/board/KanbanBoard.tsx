@@ -61,6 +61,8 @@ import {
 } from '@/lib/board-saved-views';
 import { AlertTriangle, CheckSquare, RefreshCw, Wrench } from 'lucide-react';
 import { Button } from '@mantine/core';
+import { UiModal } from '@/components/ui/UiOverlay';
+import { UiAction } from '@/components/ui/UiVocabulary';
 import { ArchiveSuggestionBanner } from './ArchiveSuggestionBanner';
 import FeatureErrorBoundary from '@/components/shared/FeatureErrorBoundary';
 import { VIRTUAL_COLUMN_THRESHOLD } from '@/hooks/useVirtualColumn';
@@ -180,6 +182,19 @@ export function KanbanBoard() {
 
 function BoardSession({ verified, columns }: { verified: boolean; columns: BoardColumnConfig[] }) {
   const { data: tasks, isLoading, error, refetch, isFetching } = useBoardSessionTasks();
+  const retryFromKeyboard = useRef(false);
+  const retry = (event: React.MouseEvent<HTMLButtonElement>) => {
+    retryFromKeyboard.current = event.detail === 0;
+    void refetch();
+  };
+  useLayoutEffect(() => {
+    if (isFetching || !retryFromKeyboard.current) return;
+    retryFromKeyboard.current = false;
+    if (!error && tasks && document.activeElement === document.body) {
+      document.getElementById('task-search')?.focus();
+    }
+  }, [error, isFetching, tasks]);
+
   if (isLoading) {
     return <BoardLoadingSkeleton columns={columns} />;
   }
@@ -192,9 +207,9 @@ function BoardSession({ verified, columns }: { verified: boolean; columns: Board
           className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-md border bg-muted p-3 text-sm"
         >
           <span>Board refresh failed. Showing the last synced tasks in read-only mode.</span>
-          <Button size="sm" loading={isFetching} onClick={() => void refetch()}>
+          <UiAction loading={isFetching} onClick={retry}>
             Retry
-          </Button>
+          </UiAction>
         </div>
         <ReadOnlyBoard tasks={tasks} columns={columns} />
       </>
@@ -204,32 +219,27 @@ function BoardSession({ verified, columns }: { verified: boolean; columns: Board
   if (error || !tasks) {
     return (
       <div className="flex min-h-[24rem] items-center justify-center px-4" role="alert">
-        <div className="w-full max-w-md rounded-lg border border-destructive/30 bg-destructive/5 p-6 text-center shadow-sm">
+        <div className="w-full max-w-md rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-center text-sm">
           <AlertTriangle className="mx-auto h-8 w-8 text-destructive" aria-hidden="true" />
-          <div className="mt-3 text-base font-semibold text-destructive">Task sync unavailable</div>
+          <div className="mt-3 font-semibold">Task sync unavailable</div>
           <div className="mt-2 text-sm text-muted-foreground">
             Could not load tasks. Check your access or try again.
           </div>
-          <div className="mt-5 flex flex-col justify-center gap-2 sm:flex-row">
-            <Button
-              variant="filled"
-              color="red"
-              size="sm"
+          <div className="mt-4 flex flex-col justify-center gap-2 sm:flex-row">
+            <UiAction
               loading={isFetching}
               leftSection={<RefreshCw className="h-4 w-4" aria-hidden="true" />}
-              onClick={() => void refetch()}
+              onClick={retry}
             >
               Retry
-            </Button>
-            <Button
-              variant="light"
-              color="gray"
-              size="sm"
+            </UiAction>
+            <UiAction
+              variant="secondary"
               leftSection={<Wrench className="h-4 w-4" aria-hidden="true" />}
               onClick={() => window.dispatchEvent(new CustomEvent('veritas:open-diagnostics'))}
             >
               Diagnostics
-            </Button>
+            </UiAction>
           </div>
         </div>
       </div>
@@ -1137,14 +1147,23 @@ function InteractiveBoard({
       </FeatureErrorBoundary>
 
       {detailOpen && !currentSelectedTask && (
-        <div
-          role="status"
-          className="fixed bottom-4 right-4 z-50 rounded border bg-background p-4 shadow"
+        <UiModal
+          opened
+          title="Task details"
+          returnFocus={false}
+          onClose={() => handleDetailClose(false)}
         >
-          {detailQuery.error ? 'Task details could not be loaded.' : 'Loading task details…'}
-          {detailQuery.error && <Button onClick={() => void detailQuery.refetch()}>Retry</Button>}
-          <Button onClick={() => handleDetailClose(false)}>Close</Button>
-        </div>
+          {detailQuery.error ? (
+            <div className="space-y-4">
+              <p role="alert">Task details could not be loaded.</p>
+              <UiAction loading={detailQuery.isFetching} onClick={() => void detailQuery.refetch()}>
+                Retry
+              </UiAction>
+            </div>
+          ) : (
+            <p role="status">Loading task details…</p>
+          )}
+        </UiModal>
       )}
       {detailPanelMounted && (
         <Suspense fallback={null}>
