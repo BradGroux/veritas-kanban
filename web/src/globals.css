@@ -1685,3 +1685,26 @@ html:not([data-client='desktop'], [data-workbench='wide'])
   border-color: var(--border);
   color: var(--foreground);
 }
+
+/* Keep all eight compact header actions separate at 320px, even with enlarged text. */
+@media (max-width: 479px) {
+  .desktop-app-header > .mantine-Container-root {
+    padding-inline: 8px;
+  }
+  .desktop-app-header .desktop-window-drag,
+  .desktop-app-header .desktop-header-leading,
+  .desktop-app-header [role='toolbar'] {
+    gap: 4px;
+  }
+  .desktop-app-header :is(.desktop-header-leading, [role='toolbar']) > button {
+    flex: none;
+    width: clamp(34px, 10.625vw, 40px);
+    min-width: 0;
+    height: 40px;
+    padding-inline: 0;
+    justify-content: center;
+  }
+  .desktop-header-leading > button > img {
+    max-width: 100%;
+  }
+}

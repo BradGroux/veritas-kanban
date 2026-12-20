@@ -79,10 +79,23 @@ for (const width of [320, 390, 430]) {
           'WebSocket connected',
           'New Task',
           'More views',
-          'Search',
+          'Quick find',
           'Session menu',
         ]) {
           await assertReachable(header.getByRole('button', { name, exact: true }));
+        }
+        for (const [name, title] of [
+          ['Session menu', 'Session'],
+          ['WebSocket connected', 'Connection status'],
+        ]) {
+          const opener = header.getByRole('button', { name, exact: true });
+          await opener.click();
+          const workspace = page.getByRole('region', { name: title, exact: true });
+          await expect(workspace.getByRole('heading', { level: 1 })).toBeInViewport();
+          await expect(page.getByRole('dialog')).toHaveCount(0);
+          await assertReachable(workspace.getByRole('button', { name: 'Back', exact: true }));
+          await page.keyboard.press('Escape');
+          await expect(opener).toBeFocused();
         }
         const overlaps = await header.evaluate((el) => {
           const buttons = [...el.querySelectorAll('button')]
@@ -141,6 +154,8 @@ for (const width of [320, 390, 430]) {
           contentType: 'image/png',
         });
         await page.keyboard.press('Escape');
+        await expect(detail).toBeVisible();
+        await expect(mode).toBeFocused();
         await detail.getByRole('button', { name: 'Plan', exact: true }).click();
         await detail.getByRole('combobox', { name: 'Plan section', exact: true }).click();
         await page.getByRole('option', { name: 'Details', exact: true }).click();
@@ -179,8 +194,8 @@ test.describe('wide browser Select positioning', () => {
     try {
       await page.goto('/');
       await expect(page.locator('#mobile-board-columns')).toBeVisible();
-      const header = page.locator('.desktop-app-header');
-      await assertReachable(header.getByRole('button', { name: 'Activity', exact: true }));
+      await page.getByRole('button', { name: 'More', exact: true }).click();
+      await assertReachable(page.getByRole('button', { name: 'Activity', exact: true }));
       await page
         .getByRole('heading', { name: 'Desktop dropdown positioning', exact: true })
         .click();

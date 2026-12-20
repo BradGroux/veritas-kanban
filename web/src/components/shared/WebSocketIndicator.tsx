@@ -1,4 +1,6 @@
-import { Box, Group, Popover, Text, UnstyledButton } from '@mantine/core';
+import { useState } from 'react';
+import { UiModal } from '@/components/ui/UiOverlay';
+import { Box, Group, Text, UnstyledButton } from '@mantine/core';
 import { useWebSocketStatus } from '@/contexts/WebSocketContext';
 import { Wifi, WifiOff, RefreshCw } from 'lucide-react';
 
@@ -11,6 +13,7 @@ import { Wifi, WifiOff, RefreshCw } from 'lucide-react';
  * Click to see a brief explanation of what it means.
  */
 export function WebSocketIndicator() {
+  const [open, setOpen] = useState(false);
   const { connectionState, reconnectAttempt } = useWebSocketStatus();
 
   const isConnected = connectionState === 'connected';
@@ -39,14 +42,12 @@ export function WebSocketIndicator() {
       ? `WebSocket reconnecting (attempt ${reconnectAttempt})`
       : 'WebSocket disconnected';
 
-  // Popover heading
   const heading = isConnected
     ? 'Real-time sync active'
     : isReconnecting
       ? 'Reconnecting…'
       : 'Connection lost';
 
-  // Popover body
   const body = isConnected
     ? 'Board updates are delivered instantly via WebSocket. Changes from agents and other tabs appear in real time.'
     : isReconnecting
@@ -54,29 +55,34 @@ export function WebSocketIndicator() {
       : 'Could not establish a WebSocket connection after multiple attempts. The board is polling the server every 10 seconds for updates. Refresh the page to try again.';
 
   return (
-    <Popover position="bottom-end">
-      <Popover.Target>
-        <UnstyledButton
-          className="flex min-h-8 min-w-8 items-center justify-center gap-1 rounded px-1.5 py-1 text-xs text-muted-foreground cursor-pointer select-none transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-          aria-label={label}
-        >
-          <Box component="span" className={`inline-block h-2 w-2 rounded-full ${dotClass}`} />
-          <Icon className={`h-3 w-3 ${iconClass}`} aria-hidden="true" />
-        </UnstyledButton>
-      </Popover.Target>
-      <Popover.Dropdown className="w-64 bg-popover p-3 text-popover-foreground">
-        <Box className="space-y-1.5">
+    <>
+      <UnstyledButton
+        className="flex min-h-8 min-w-8 items-center justify-center gap-1 rounded px-1.5 py-1 text-xs text-muted-foreground cursor-pointer select-none transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+        aria-label={label}
+        aria-pressed={open}
+        onClick={() => setOpen((current) => !current)}
+      >
+        <Box component="span" className={`inline-block h-2 w-2 rounded-full ${dotClass}`} />
+        <Icon className={`h-3 w-3 ${iconClass}`} aria-hidden="true" />
+      </UnstyledButton>
+      <UiModal
+        title="Connection status"
+        variant="utility"
+        opened={open}
+        onClose={() => setOpen(false)}
+      >
+        <Box className="max-w-prose space-y-2" role="status">
           <Group gap="xs" wrap="nowrap">
             <Icon className={`h-4 w-4 ${iconColor} shrink-0`} />
             <Text size="sm" fw={500}>
               {heading}
             </Text>
           </Group>
-          <Text size="xs" c="dimmed" lh="sm">
+          <Text size="sm" c="dimmed">
             {body}
           </Text>
         </Box>
-      </Popover.Dropdown>
-    </Popover>
+      </UiModal>
+    </>
   );
 }

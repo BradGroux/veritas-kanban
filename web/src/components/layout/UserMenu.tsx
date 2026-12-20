@@ -1,10 +1,5 @@
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type KeyboardEvent as ReactKeyboardEvent,
-} from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { UiModal } from '@/components/ui/UiOverlay';
 import {
   Badge,
   ActionIcon,
@@ -12,12 +7,11 @@ import {
   Button,
   Group,
   Kbd,
-  Popover,
   Stack,
   Text,
   UnstyledButton,
 } from '@mantine/core';
-import { Building2, Clock, ChevronDown, KeyRound, Lock, LogOut, Shield, User } from 'lucide-react';
+import { Building2, Clock, KeyRound, Lock, LogOut, Shield, User } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { useIdentity } from '@/hooks/useIdentity';
 
@@ -57,18 +51,6 @@ export function UserMenu({
   const [open, setOpen] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState(false);
-  const triggerRef = useRef<HTMLButtonElement>(null);
-
-  // Handle both the trigger and portaled content. Mantine's default Escape
-  // listener only sees events captured inside the dropdown.
-  const handleMenuKeyDown = (event: ReactKeyboardEvent<HTMLElement>) => {
-    if (!open || event.defaultPrevented || event.key !== 'Escape') return;
-    event.preventDefault();
-    event.stopPropagation();
-    setOpen(false);
-    triggerRef.current?.focus({ preventScroll: true });
-  };
-
   // Format session expiry
   const formatExpiry = (expiry: string | null) => {
     if (!expiry) return 'No expiry';
@@ -143,57 +125,40 @@ export function UserMenu({
   const role = activeMembership?.role ?? authContext?.role ?? 'admin';
 
   return (
-    <Popover
-      opened={open}
-      onChange={setOpen}
-      position="bottom-end"
-      offset={4}
-      radius="md"
-      shadow="md"
-      withinPortal
-      closeOnEscape={false}
-    >
-      <Popover.Target>
-        {compact ? (
-          <ActionIcon
-            ref={triggerRef}
-            onKeyDown={handleMenuKeyDown}
-            variant="subtle"
-            color="gray"
-            size={32}
-            aria-label="Session menu"
-            title="Session menu"
-            onClick={() => setOpen((current) => !current)}
-          >
-            <Lock className="h-4 w-4 text-emerald-500" aria-hidden="true" />
-          </ActionIcon>
-        ) : (
-          <Button
-            ref={triggerRef}
-            onKeyDown={handleMenuKeyDown}
-            variant="subtle"
-            color="gray"
-            size="sm"
-            aria-label="Session menu"
-            leftSection={<Lock className="h-4 w-4 text-emerald-500" aria-hidden="true" />}
-            rightSection={
-              <ChevronDown className="h-3 w-3 text-muted-foreground" aria-hidden="true" />
-            }
-            title="Session menu"
-            className="min-h-8"
-            onClick={() => setOpen((current) => !current)}
-          >
-            <Text span size="xs" c="dimmed" className="hidden sm:inline">
-              {displayName}
-            </Text>
-          </Button>
-        )}
-      </Popover.Target>
-      <Popover.Dropdown
-        className="w-72 bg-popover p-0 text-popover-foreground"
-        onKeyDown={handleMenuKeyDown}
-      >
-        <Box className="border-b border-border p-3">
+    <>
+      {compact ? (
+        <ActionIcon
+          data-overlay-focus-key="session"
+          aria-pressed={open}
+          variant="subtle"
+          color="gray"
+          size={32}
+          aria-label="Session menu"
+          title="Session menu"
+          onClick={() => setOpen((current) => !current)}
+        >
+          <Lock className="h-4 w-4 text-emerald-500" aria-hidden="true" />
+        </ActionIcon>
+      ) : (
+        <Button
+          data-overlay-focus-key="session"
+          aria-pressed={open}
+          variant="subtle"
+          color="gray"
+          size="sm"
+          aria-label="Session menu"
+          leftSection={<Lock className="h-4 w-4 text-emerald-500" aria-hidden="true" />}
+          title="Session menu"
+          className="min-h-8"
+          onClick={() => setOpen((current) => !current)}
+        >
+          <Text span size="xs" c="dimmed" className="hidden sm:inline">
+            {displayName}
+          </Text>
+        </Button>
+      )}
+      <UiModal opened={open} onClose={() => setOpen(false)} title="Session" variant="utility">
+        <Box className="border-b border-border pb-4">
           <Group align="flex-start" gap="xs" wrap="nowrap">
             <Box className="mt-0.5 rounded-full bg-primary/10 p-1.5 text-primary">
               <User className="h-4 w-4" aria-hidden="true" />
@@ -242,7 +207,7 @@ export function UserMenu({
           )}
         </Box>
 
-        <Stack gap={2} p={4}>
+        <Stack gap={4} mt="sm">
           <UnstyledButton
             onClick={handleIdentityClick}
             className="w-full flex items-center gap-2 px-3 py-2 text-sm rounded-md hover:bg-accent transition-colors"
@@ -277,7 +242,7 @@ export function UserMenu({
             <Kbd className="ml-auto text-[10px] text-muted-foreground">⌘⇧L</Kbd>
           </UnstyledButton>
         </Stack>
-      </Popover.Dropdown>
-    </Popover>
+      </UiModal>
+    </>
   );
 }
