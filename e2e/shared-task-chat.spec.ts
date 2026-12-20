@@ -69,8 +69,19 @@ for (const theme of ['light', 'dark']) {
       await executionChat.click();
       await expect(input).toHaveValue('Keep the task conversation draft');
 
-      // Tab can leave the inline chat and reach the still-visible task header.
+      // The task is in the normal tab order. Leave chat and bypass the shell via the skip link.
       await chat.getByRole('button', { name: 'Build', exact: true }).focus();
+      const skip = page.getByRole('link', { name: 'Skip to main content' });
+      await page.keyboard.press('Tab');
+      if (await page.evaluate(() => document.activeElement === document.body)) {
+        await page.keyboard.press('Tab');
+      }
+      await expect(skip).toBeFocused();
+      const taskUrl = page.url();
+      await page.keyboard.press('Enter');
+      await expect(page.getByRole('main')).toBeFocused();
+      await expect(page).toHaveURL(taskUrl);
+      await expect(input).toHaveValue('Keep the task conversation draft');
       await page.keyboard.press('Tab');
       await expect(headerChat).toBeFocused();
       await detail.getByRole('button', { name: 'Results', exact: true }).click();
@@ -79,8 +90,10 @@ for (const theme of ['light', 'dark']) {
       await headerChat.click();
 
       await chat.getByRole('button', { name: 'Clear chat' }).click();
-      const confirmation = page.getByRole('dialog', { name: 'Clear chat history?' });
+      const confirmation = page.getByRole('region', { name: 'Clear chat history?' });
       await expect(confirmation).toBeVisible();
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+      await expect(detail).toBeHidden();
       await page.keyboard.press('Escape');
       await expect(confirmation).toBeHidden();
       await expect(chat.getByRole('button', { name: 'Clear chat' })).toBeFocused();

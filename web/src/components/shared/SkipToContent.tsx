@@ -8,6 +8,13 @@ export function SkipToContent() {
   return (
     <a
       href="#main-content"
+      onClick={(event) => {
+        // Hash navigation triggers route restoration and can dismiss an open task.
+        const main = document.getElementById('main-content');
+        if (!main) return;
+        event.preventDefault();
+        main.focus();
+      }}
       className="
         sr-only focus:not-sr-only
         focus:fixed focus:top-2 focus:left-2 focus:z-[100]
