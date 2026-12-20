@@ -1,3 +1,4 @@
+import { UiModal } from '@/components/ui/UiOverlay';
 import { useEffect, useState } from 'react';
 import {
   CheckCircle2,
@@ -63,10 +64,7 @@ function SignalDot({ status }: { status: 'ok' | 'warn' | 'fail' | 'critical' }) 
 
 // ─── Component ────────────────────────────────────────────────
 
-/**
- * A thin, persistent bar below the header showing aggregated system health.
- * Click to expand a detail panel with per-signal breakdown.
- */
+/** Compact header status with diagnostics in the main workspace. */
 export function SystemHealthBar() {
   const [expanded, setExpanded] = useState(false);
   const [loadingTimedOut, setLoadingTimedOut] = useState(false);
@@ -176,14 +174,14 @@ export function SystemHealthBar() {
           {config.label}
         </span>
       </button>
-      {expanded && (
+      <UiModal opened={expanded} onClose={() => setExpanded(false)} title="System health">
         <div
           id="system-health-details"
-          className="absolute inset-x-0 top-full border-b bg-card px-4 py-3 shadow-sm"
+
           role="region"
           aria-label="System health details"
         >
-          <div className="mx-auto grid max-w-2xl grid-cols-3 gap-4 text-xs">
+          <div className="grid gap-4 sm:grid-cols-3 text-sm">
             {/* System signal */}
             <div className="space-y-1.5">
               <div className="flex items-center gap-1.5 font-medium">
@@ -224,7 +222,7 @@ export function SystemHealthBar() {
             </div>
           </div>
         </div>
-      )}
+      </UiModal>
     </>
   );
 }

@@ -1063,8 +1063,8 @@ html[data-client='desktop'] .desktop-board-with-right-rail {
 }
 
 .vk-ui-surface[data-ui-surface='inset'] {
-  border: 1px solid color-mix(in oklch, var(--border) 82%, var(--foreground));
-  background: color-mix(in oklch, var(--muted) 52%, var(--background));
+  border: 1px solid var(--border);
+  background: var(--background);
   box-shadow: none;
 }
 
@@ -1117,7 +1117,7 @@ html[data-client='desktop'] .desktop-board-with-right-rail {
    lives in status plates and signal chips, urgency owns the strongest tones,
    and interaction remains on the primary/ring tokens. */
 .vk-kanban-column {
-  border: 1px solid color-mix(in oklch, var(--border) 82%, var(--foreground));
+  border: 1px solid var(--border);
   background: color-mix(in oklch, var(--muted) 48%, var(--background));
 }
 
@@ -1421,8 +1421,9 @@ html[data-client='desktop'] .desktop-board-with-right-rail {
   margin-left: auto;
   justify-content: flex-start;
 }
-.primary-page-content {
-  padding-top: var(--page-gap);
+.primary-page-header {
+  margin-bottom: var(--page-gap);
+  flex-shrink: 0;
 }
 .desktop-main-content :is(.primary-page-header h1, [data-workspace-page] h1) {
   color: var(--foreground);
@@ -1430,7 +1431,7 @@ html[data-client='desktop'] .desktop-board-with-right-rail {
   font-size: var(--page-title);
   font-weight: 600;
   letter-spacing: -0.015em;
-  line-height: 1.2;
+  line-height: 2rem;
 }
 :is(.workspace-sheet, .workspace-compound, .vk-ui-surface[data-ui-surface='card']) {
   border: 1px solid var(--border);
@@ -1613,7 +1614,10 @@ html[data-client='desktop'] .desktop-board-with-right-rail {
   .desktop-app-shell {
     --page-inset: 16px;
   }
-  .desktop-main-content, .desktop-main-content:has(.primary-page-shell, [data-workspace-page]) { padding-bottom: calc(var(--vk-mobile-nav-height, 5rem) + 16px); }
+  .desktop-main-content,
+  .desktop-main-content:has(.primary-page-shell, [data-workspace-page]) {
+    padding-bottom: calc(var(--vk-mobile-nav-height, 5rem) + 16px);
+  }
 }
 .desktop-app-shell .mantine-InputWrapper-label {
   margin-bottom: 4px;

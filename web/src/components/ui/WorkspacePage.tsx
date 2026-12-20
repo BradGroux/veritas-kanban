@@ -7,7 +7,7 @@ import {
   type ReactNode,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowLeft } from 'lucide-react';
+import { PageHeader } from '@/components/layout/PrimaryPageShell';
 
 export const WorkspaceHost = createContext<HTMLElement | null | undefined>(undefined);
 
@@ -75,6 +75,7 @@ export function WorkspacePage({
       hidden={!active}
       tabIndex={-1}
       data-workspace-page
+      data-overlay-compound={compound || undefined}
       data-overlay-id={id}
       data-overlay-active={active || undefined}
       aria-labelledby={task ? undefined : id + '-title'}
@@ -85,20 +86,7 @@ export function WorkspacePage({
         children
       ) : (
         <>
-          <div className="flex items-center gap-3 pb-4">
-            <button
-              type="button"
-              aria-label="Back"
-              title="Back"
-              className="grid size-9 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-muted"
-              onClick={close}
-            >
-              <ArrowLeft size={18} />
-            </button>
-            <h1 id={id + '-title'} className="min-w-0">
-              {title}
-            </h1>
-          </div>
+          <PageHeader headingId={id + '-title'} title={title} onBack={close} />
           <div className={compound ? 'workspace-compound' : 'workspace-sheet'}>{children}</div>
         </>
       )}

@@ -54,54 +54,76 @@ export function PrimaryPageShell({
       data-testid={testId}
       className={cn('primary-page-shell flex min-h-full min-w-0 flex-col', 'w-full', className)}
     >
-      <header className="primary-page-header">
-        <ActionIcon
-          type="button"
-          size={40}
-          radius="md"
-          variant="subtle"
-          color="gray"
-          onClick={onBack}
-          aria-label="Back"
-          title="Back"
-          className="mt-0.5 shrink-0"
-        >
-          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-        </ActionIcon>
+      <PageHeader
+        headingId={headingId}
+        headingRef={headingRef}
+        title={title}
+        status={status}
+        subtitle={subtitle}
+        actions={actions}
+        onBack={onBack}
+      />
+      <div className={cn('primary-page-content min-w-0 flex-1', contentClassName)}>{children}</div>
+    </section>
+  );
+}
 
-        <div className="min-w-0">
-          <div className="flex min-h-8 min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-            <Title
-              ref={headingRef}
-              id={headingId}
-              order={1}
-              tabIndex={-1}
+export function PageHeader({
+  headingId,
+  headingRef,
+  title,
+  status,
+  subtitle,
+  actions,
+  onBack,
+}: Pick<PrimaryPageShellProps, 'status' | 'subtitle' | 'actions' | 'onBack'> & {
+  headingId: string;
+  headingRef?: React.Ref<HTMLHeadingElement>;
+  title: ReactNode;
+}) {
+  return (
+    <header className="primary-page-header">
+      <ActionIcon
+        type="button"
+        size={40}
+        radius="md"
+        variant="subtle"
+        color="gray"
+        onClick={onBack}
+        aria-label="Back"
+        title="Back"
+        className="mt-0.5 shrink-0"
+      >
+        <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+      </ActionIcon>
 
-              className="m-0 min-w-0 font-semibold tracking-[-0.015em] outline-none focus-visible:rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-            >
-              {title}
-            </Title>
-            {status ? (
-              <div className="primary-page-header-status flex min-w-0 items-center">{status}</div>
-            ) : null}
-          </div>
-          {subtitle ? (
-            <Text component="div" size="sm" c="dimmed" lh="1.25rem" className="mt-0.5">
-              {subtitle}
-            </Text>
+      <div className="min-w-0">
+        <div className="flex min-h-8 min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+          <Title
+            ref={headingRef}
+            id={headingId}
+            order={1}
+            tabIndex={-1}
+            className="m-0 min-w-0 font-semibold tracking-[-0.015em] outline-none focus-visible:rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          >
+            {title}
+          </Title>
+          {status ? (
+            <div className="primary-page-header-status flex min-w-0 items-center">{status}</div>
           ) : null}
         </div>
-
-        {actions ? (
-          <div className="primary-page-header-actions col-span-2 flex min-w-0 flex-wrap items-center justify-end gap-2 xl:col-span-1">
-            {actions}
-          </div>
+        {subtitle ? (
+          <Text component="div" size="sm" c="dimmed" lh="1.25rem" className="mt-0.5">
+            {subtitle}
+          </Text>
         ) : null}
-      </header>
-
-      <div className={cn('primary-page-content min-w-0 flex-1 pt-5', contentClassName)}>
-        {children}
       </div>
-    </section>
+
+      {actions ? (
+        <div className="primary-page-header-actions col-span-2 flex min-w-0 flex-wrap items-center justify-end gap-2 xl:col-span-1">
+          {actions}
+        </div>
+      ) : null}
+    </header>
   );
 }

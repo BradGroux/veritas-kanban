@@ -632,14 +632,14 @@ function SettingsSurface({
             aria-label="Import settings file"
           />
           {showSidebar && (
-            <div className="flex min-h-0 w-56 shrink-0 flex-col border-r bg-muted/25 py-4">
+            <div className="flex min-h-0 w-56 shrink-0 flex-col overflow-y-auto border-r bg-muted/25 py-4">
               <div className="px-4 pb-3">
                 <Text size="xs" c="dimmed" mt={4}>
-                  Workspace preferences and controls.
+                  Settings sections
                 </Text>
               </div>
               <nav
-                className="min-h-0 flex-1 space-y-0.5 overflow-y-auto px-2 pr-1"
+                className="shrink-0 space-y-0.5 px-2"
                 role="tablist"
                 aria-orientation="vertical"
                 onKeyDown={handleKeyDown}
@@ -711,7 +711,7 @@ function SettingsSurface({
               </nav>
 
               {/* Import/Export/Reset */}
-              <Stack gap="sm" className="mt-auto shrink-0 border-t px-3 pt-3 pb-6">
+              <Stack gap="sm" className="mt-4 shrink-0 border-t px-3 pt-3">
                 <Text size="xs" c="dimmed">
                   Transfer shared board display, task defaults and Markdown preferences only.
                   Credentials and tasks stay here.

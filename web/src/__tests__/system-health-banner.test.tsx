@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, screen } from '@testing-library/react';
+import { renderWithProviders as render } from './test-utils';
 import { SystemHealthBar } from '@/components/layout/SystemHealthBar';
 
 const mockUseSystemHealth = vi.fn();

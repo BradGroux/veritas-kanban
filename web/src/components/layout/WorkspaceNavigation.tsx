@@ -251,7 +251,11 @@ export function WorkspaceNavigation({
         label="More"
         iconOnly={iconOnly}
         initiallyOpen={
-          !compact || (parentPage[view] ?? view) === 'activity' || reports.includes(view)
+          !compact ||
+          destination === 'guide' ||
+          destination === 'shortcuts' ||
+          (parentPage[view] ?? view) === 'activity' ||
+          reports.includes(view)
         }
       >
         {page('activity')}

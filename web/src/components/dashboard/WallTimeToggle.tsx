@@ -70,12 +70,14 @@ export function WallTimeToggle({
             </Button>
           ))}
         </div>
-        <output
-          className="text-sm font-semibold tabular-nums"
-          aria-label={wall ? 'Wall time total' : 'Logged time total'}
-        >
-          {duration(report[metric])}
-        </output>
+        {report[metric] > 0 && (
+          <output
+            className="text-sm font-semibold tabular-nums"
+            aria-label={wall ? 'Wall time total' : 'Logged time total'}
+          >
+            {duration(report[metric])}
+          </output>
+        )}
         {report.owners.length ? (
           <table className="w-full text-sm">
             <thead>

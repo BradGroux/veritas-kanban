@@ -185,7 +185,6 @@ function DesktopAwareAppShell({
               component="main"
               id="main-content"
 
-              pb={bottomPanel ? 'md' : undefined}
               tabIndex={-1}
               className="desktop-main-content"
             >

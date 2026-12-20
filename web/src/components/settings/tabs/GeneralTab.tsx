@@ -248,7 +248,7 @@ export function GeneralTab() {
 function ModeDetail({ label, items }: { label: string; items: string[] }) {
   return (
     <SettingsGroup>
-      <Text size="xs" c="dimmed" tt="uppercase" fw={700}>
+      <Text size="xs" c="dimmed" tt="uppercase" fw={600}>
         {label}
       </Text>
       <Group gap={6} mt={8}>
