@@ -1,6 +1,5 @@
-import { Group, Kbd, Stack, Text } from '@mantine/core';
+import { Kbd, Stack, Text } from '@mantine/core';
 import { OverlayFooter, UiModal as Modal } from '@/components/ui/UiOverlay';
-import { Keyboard } from 'lucide-react';
 import { useKeyboard } from '@/hooks/useKeyboard';
 
 interface Shortcut {
@@ -62,12 +61,7 @@ export function KeyboardShortcutsDialog() {
       onClose={closeHelpDialog}
       variant="form"
       compound
-      title={
-        <Group gap="xs">
-          <Keyboard className="h-4 w-4" aria-hidden="true" />
-          <span>Keyboard Shortcuts</span>
-        </Group>
-      }
+      title="Keyboard Shortcuts"
     >
       <Stack gap="md" className="vk-overlay-scroll">
         <Text size="sm">
