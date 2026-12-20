@@ -36,7 +36,7 @@ const packageJson = JSON.parse(
 
 program
   .name('vk')
-  .description('Veritas Kanban CLI - Task management for AI agents')
+  .description('Veritas Kanban CLI - Manage tasks, reviews and agent runs')
   .version(packageJson.version ?? '0.0.0');
 
 // Register all command groups

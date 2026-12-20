@@ -172,6 +172,29 @@ All errors return a consistent JSON envelope:
 
 All task routes are mounted at `/api/tasks`.
 
+### Review a task before moving it
+
+Use the exact task ID returned at creation. The read routes require task read access. Neither changes the task.
+
+| Request                                        | What to inspect                                                                                                                                                                                                            |
+| ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/tasks/:id/result-history`            | Match the task revision, attempts and evidence items. An item with a null attempt ID belongs to the task. Read the review revision before relying on an approval. File access can be available, restricted or unavailable. |
+| `GET /api/tasks/:id/transition-checks?to=done` | Check the returned task ID, revision and target. The gate result in `allowed` is separate from the caller’s authority in `policy.move`. Inspect required and advisory checks before attempting a move.                     |
+
+For an assigned human reviewer, `POST /api/tasks/:id/human-review` accepts the following example for a task at revision 7 without an attempt.
+
+```json
+{
+  "action": "review-work",
+  "expectedRevision": 7,
+  "attemptId": null,
+  "decision": "changes-requested",
+  "summary": "Please correct the Saturday opening time."
+}
+```
+
+Use the current attempt ID when present. Decisions are `approved`, `changes-requested` or `rejected`. The server identifies the assigned reviewer from a user session or eligible local identity. An agent or API key cannot substitute for the reviewer. On a conflict, reload and inspect the changed work before deciding again. Approval does not complete a task or authorize an agent action.
+
 ### Task Revisions and Conflict Handling
 
 Task reads and writes include optimistic-concurrency metadata:

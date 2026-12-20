@@ -54,7 +54,7 @@ export function formatTask(task: Task, verbose = false): string {
         rejected: chalk.red,
       };
       const color = decisionColors[task.review.decision] || chalk.white;
-      line += color(`   ✓ ${task.review.decision}\n`);
+      line += color(`   Review: ${task.review.decision}\n`);
     }
   }
 
