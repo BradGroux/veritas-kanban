@@ -77,12 +77,16 @@ async function saveView(page) {
   await search.fill(SEARCH);
   await verify(list(page).getByRole('listitem')).toHaveCount(2);
   await page.getByRole('button', { name: 'Save view', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: 'Save board view' });
-  await dialog.getByRole('textbox', { name: 'View name' }).fill(VIEW);
-  await verify(dialog.getByText('Only for you in this workspace on this device.')).toBeVisible();
-  await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+  const viewEditor = page.getByRole('region', { name: 'Save board view', exact: true });
+  await verify(viewEditor.getByRole('textbox', { name: 'View name' })).toBeFocused();
+  await verify(page.getByRole('dialog')).toHaveCount(0);
+  await viewEditor.getByRole('textbox', { name: 'View name' }).fill(VIEW);
+  await verify(
+    viewEditor.getByText('Only for you in this workspace on this device.')
+  ).toBeVisible();
+  await viewEditor.getByRole('button', { name: 'Save', exact: true }).click();
 
-  await verify(dialog).toBeHidden();
+  await verify(viewEditor).toBeHidden();
 }
 
 async function moveTask(client, task, status) {
@@ -219,8 +223,12 @@ async function runJourney(fixture) {
   await observer.keyboard.press('ArrowDown');
   await verify(dependentButton).toBeFocused();
   await observer.keyboard.press('Enter');
-  const workspace = observer.getByRole('dialog', { name: 'Task workspace: ' + dependent.title });
+  const workspace = observer.getByRole('region', {
+    name: 'Task workspace: ' + dependent.title,
+    exact: true,
+  });
   await verify(workspace).toBeVisible();
+  await verify(observer.getByRole('dialog')).toHaveCount(0);
   await observer.keyboard.press('Escape');
   await verify(workspace).toBeHidden();
   await verify(dependentButton).toBeFocused();

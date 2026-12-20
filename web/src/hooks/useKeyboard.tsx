@@ -142,6 +142,10 @@ export function KeyboardProvider({ children }: { children: ReactNode }) {
         return;
       }
 
+      // The board stays mounted behind in-window pages. Let the active page
+      // handle Escape and keep shortcuts from mutating a hidden task.
+      if (document.querySelector('[data-workspace-page][data-overlay-active]')) return;
+
       // Modal surfaces own every key, including Escape. A pending submit can
       // disable the focused button and move focus to body; that must not let
       // the board shortcut clear the task behind the still-open confirmation.
