@@ -61,3 +61,41 @@ test('Assigned human review leaves Home and returns after a work change', async 
     await deleteTask(page, String(task.id));
   }
 });
+
+test('Review waits for the reviewer assignment to be saved', async ({ page }) => {
+  await bypassAuth(page);
+  const task = await seedTestTask(page, { title: 'Check welcome copy' });
+  let release = () => {};
+  const saving = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  try {
+    await page.route('**/api/tasks/' + task.id, async (route) => {
+      if (route.request().method() === 'PATCH') await saving;
+      await route.fallback();
+    });
+    await page.goto('/');
+    await page.locator('[data-task-id="' + task.id + '"]').click();
+    const panel = page.getByTestId('task-detail-panel');
+    await panel.getByText('People', { exact: true }).click();
+    await panel.getByLabel('Reviewer', { exact: true }).click();
+    const assignment = page.waitForRequest(
+      (r) => r.method() === 'PATCH' && r.url().endsWith('/tasks/' + task.id)
+    );
+    await page.getByRole('option', { name: /Local User/i }).click();
+    const note = panel.getByLabel('Review note', { exact: true });
+    const approve = panel.getByRole('button', { name: 'Approve work' });
+    await expect(note).toBeDisabled();
+    await assignment;
+    await expect(approve).toBeDisabled();
+    await expect(panel.getByRole('button', { name: 'Request changes' })).toBeDisabled();
+    release();
+    await note.fill('Reviewed the local copy.');
+    await approve.click();
+    await expect(panel.getByText('Workspace review · approved')).toBeVisible();
+  } finally {
+    release();
+    await cleanupRoutes(page);
+    await deleteTask(page, String(task.id));
+  }
+});

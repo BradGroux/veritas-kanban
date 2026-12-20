@@ -43,7 +43,7 @@ export function ReviewHistory({ task }: { task: Task }) {
     </details>
   );
 }
-export function HumanReview({ task }: { task: Task }) {
+export function HumanReview({ task, pendingEdits }: { task: Task; pendingEdits: boolean }) {
   const { activeWorkspace, activeMembership, authContext, error, hasPermission } = useIdentity();
   const cache = useQueryClient();
   const [draft, setDraft] = useState<{
@@ -72,6 +72,7 @@ export function HumanReview({ task }: { task: Task }) {
     },
     onSettled: () => cache.invalidateQueries({ queryKey: ['tasks'] }),
   });
+  const waiting = pendingEdits || decision.isPending;
   const assigned = task.assignment?.reviewerId;
   if (!assigned || !task.assignment || !belongsHere(task.assignment, activeWorkspace)) return null;
   const mine =
@@ -108,18 +109,23 @@ export function HumanReview({ task }: { task: Task }) {
             Review revision {revision}. This records a decision only. It cannot start tools, merge
             changes or close the task.
           </Text>
+          {pendingEdits && (
+            <Text role="status" size="sm">
+              Save or resolve task changes before reviewing.
+            </Text>
+          )}
           <Textarea
             label="Review note"
             maxLength={2000}
             value={draft?.summary ?? ''}
-            disabled={stale || decision.isPending}
+            disabled={stale || waiting}
             onChange={(e) => setDraft({ ...draft, revision, summary: e.currentTarget.value })}
           />
           <Textarea
             label="Alternatives considered (optional)"
             value={draft?.alternatives ?? ''}
             maxLength={1000}
-            disabled={stale || decision.isPending}
+            disabled={stale || waiting}
             onChange={(e) =>
               setDraft({
                 revision,
@@ -137,11 +143,11 @@ export function HumanReview({ task }: { task: Task }) {
             </Group>
           ) : (
             <Group>
-              <Button disabled={decision.isPending} onClick={() => decision.mutate('approved')}>
+              <Button disabled={waiting} onClick={() => decision.mutate('approved')}>
                 Approve work
               </Button>
               <Button
-                disabled={decision.isPending || !draft?.summary.trim()}
+                disabled={waiting || !draft?.summary.trim()}
                 variant="light"
                 onClick={() => decision.mutate('changes-requested')}
               >
