@@ -39,7 +39,7 @@ describe('command registry', () => {
       'Switch to Dark Mode'
     );
     expect(darkCommands.find((command) => command.id === 'open-search')?.label).toBe(
-      'Universal Search'
+      'Advanced search'
     );
     expect(darkCommands.find((command) => command.id === 'open-search')?.keywords).toEqual(
       expect.arrayContaining(['work products', 'runs', 'policies', 'notifications'])

@@ -12,21 +12,20 @@ import {
 
 export function DesktopLeftSidebar({
   openAbout,
-  openCommands,
   openGuide,
 }: Pick<NavigationActions, 'openCommands' | 'openGuide'> & { openAbout?: () => void }) {
-  const { isDesktopClient, leftRailOpen, setLeftRailOpen, openBottomPanel } = useDesktopShell();
+  const { hasSidebar, leftRailOpen, setLeftRailOpen, toggleBottomPanel } = useDesktopShell();
   const { hasPermission } = useIdentity();
   const canOpenSettings = hasPermission('settings:read') || hasPermission('admin:manage');
 
-  if (!isDesktopClient) return null;
+  if (!hasSidebar) return null;
 
   return (
     <aside
       id="desktop-navigation-sidebar"
       aria-label="Desktop navigation"
       className={cn(
-        'desktop-left-sidebar flex flex-col border-r border-border bg-card/80 transition-[width] duration-150 motion-reduce:transition-none',
+        'desktop-left-sidebar flex flex-col border-r border-border bg-card transition-[width] duration-150 motion-reduce:transition-none',
         leftRailOpen ? 'w-56' : 'w-[66px]'
       )}
     >
@@ -61,10 +60,9 @@ export function DesktopLeftSidebar({
           <WorkspaceNavigation
             compact
             iconOnly={!leftRailOpen}
-            openCommands={openCommands}
             openGuide={openGuide}
-            openBoardChat={() => openBottomPanel('board-chat')}
-            openSquadChat={() => openBottomPanel('squad-chat')}
+            openBoardChat={() => toggleBottomPanel('board-chat')}
+            openSquadChat={() => toggleBottomPanel('squad-chat')}
             openSettings={
               canOpenSettings
                 ? (section) =>

@@ -292,7 +292,7 @@ export function SearchDialog({
         <Group gap="xs">
           <span className="flex items-center gap-2 text-base font-semibold">
             <Sparkles className="h-4 w-4 text-primary" aria-hidden="true" />
-            Universal Search
+            Advanced search
           </span>
         </Group>
       }
@@ -316,14 +316,6 @@ export function SearchDialog({
               data-autofocus
             />
           </div>
-          <Select
-            value={backend}
-            onChange={(value) => setBackend((value ?? 'auto') as SearchBackend)}
-            data={BACKENDS.map((item) => ({ value: item.id, label: item.label }))}
-            aria-label="Search backend"
-            className="w-full sm:w-32"
-            allowDeselect={false}
-          />
           <Button
             type="submit"
             disabled={!canSearch}
@@ -339,17 +331,36 @@ export function SearchDialog({
           </Button>
         </form>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {COLLECTIONS.map((collection) => (
-            <Checkbox
-              key={collection.id}
-              checked={collections.includes(collection.id)}
-              onChange={(event) => toggleCollection(collection.id, event.currentTarget.checked)}
-              label={collection.label}
-              className="flex min-h-8 items-center rounded-md border px-3 py-1"
-              classNames={{ label: 'text-sm font-normal' }}
-            />
-          ))}
+        <details>
+          <summary className="cursor-pointer text-sm font-medium text-primary">
+            Filters ·{' '}
+            {collections.length === COLLECTIONS.length
+              ? 'All sources'
+              : collections.length + ' sources'}
+          </summary>
+          <div className="my-4 grid grid-cols-[repeat(auto-fit,minmax(min(100%,170px),1fr))] gap-2">
+            {COLLECTIONS.map((collection) => (
+              <Checkbox
+                key={collection.id}
+                checked={collections.includes(collection.id)}
+                onChange={(event) => toggleCollection(collection.id, event.currentTarget.checked)}
+                label={collection.label}
+                className="flex min-h-8 items-center rounded-md border px-3 py-1"
+                classNames={{ label: 'text-sm font-normal' }}
+              />
+            ))}
+          </div>{' '}
+          <Select
+            label="Search backend"
+            value={backend}
+            onChange={(value) => setBackend((value ?? 'auto') as SearchBackend)}
+            data={BACKENDS.map((item) => ({ value: item.id, label: item.label }))}
+            aria-label="Search backend"
+            className="w-full sm:w-32"
+            allowDeselect={false}
+          />
+        </details>
+        <div role="status">
           {response?.degraded && (
             <Badge
               variant="outline"
@@ -371,7 +382,7 @@ export function SearchDialog({
         <div className="rounded-md border" aria-label="Search results">
           {!response && !error ? (
             <div className="px-4 py-10 text-center text-sm text-muted-foreground">
-              No search has run yet.
+              Enter a task title, phrase or keyword to search your workspace.
             </div>
           ) : response && response.results.length === 0 ? (
             <div className="px-4 py-10 text-center text-sm text-muted-foreground">

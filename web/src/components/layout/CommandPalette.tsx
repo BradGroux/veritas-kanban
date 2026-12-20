@@ -428,7 +428,7 @@ export function CommandPalette({
         onClose={() => setOpen(false)}
         variant="form"
         compound
-        title="Command palette"
+        title="Quick find"
         onExitTransitionEnd={handoff.onExitTransitionEnd}
       >
         <Box

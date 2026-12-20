@@ -5,8 +5,6 @@ import {
   TrendingDown,
   AlertTriangle,
   AlertOctagon,
-  ChevronDown,
-  ChevronUp,
   Loader2,
   RefreshCw,
 } from 'lucide-react';
@@ -92,7 +90,7 @@ export function SystemHealthBar() {
         aria-label="Loading system health"
       >
         <Loader2 className="mr-1.5 h-3 w-3 animate-spin" aria-hidden="true" />
-        Checking system health...
+        <span className="sr-only">Checking system health...</span>
       </div>
     );
   }
@@ -162,36 +160,26 @@ export function SystemHealthBar() {
   }
   const summary = summaryParts.join(' \u00B7 ');
 
-  const ToggleIcon = expanded ? ChevronUp : ChevronDown;
-
   return (
-    <div className={`border-b border-border ${config.barClass}`}>
-      {/* Main bar */}
+    <>
       <button
-        className="flex min-h-8 w-full items-center justify-center gap-2 px-4 text-xs cursor-pointer select-none transition-colors hover:opacity-80 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset"
+        type="button"
+        className={`desktop-no-drag flex h-8 shrink-0 items-center gap-1 rounded-md px-1.5 text-xs hover:bg-muted ${config.iconClass}`}
         onClick={() => setExpanded(!expanded)}
         aria-expanded={expanded}
         aria-controls="system-health-details"
-        aria-label={`System health: ${config.label}. ${summary}. Click to ${expanded ? 'collapse' : 'expand'} details.`}
+        title={['System health', config.label, summary].filter(Boolean).join(' · ')}
+        aria-label={`System health: ${config.label}${summary ? ' · ' + summary : ''}`}
       >
-        <StatusIcon className={`h-3.5 w-3.5 ${config.iconClass}`} aria-hidden="true" />
-        <span className="font-medium">{config.label}</span>
-        {summary && (
-          <>
-            <span className="opacity-40" aria-hidden="true">
-              |
-            </span>
-            <span className="opacity-75">{summary}</span>
-          </>
-        )}
-        <ToggleIcon className="ml-1 h-3 w-3 opacity-50" aria-hidden="true" />
+        <StatusIcon className="size-4" aria-hidden="true" />
+        <span className={data.status === 'stable' ? 'sr-only' : 'hidden sm:inline'}>
+          {config.label}
+        </span>
       </button>
-
-      {/* Detail panel */}
       {expanded && (
         <div
           id="system-health-details"
-          className="border-t border-border/50 px-4 py-3"
+          className="absolute inset-x-0 top-full border-b bg-card px-4 py-3 shadow-sm"
           role="region"
           aria-label="System health details"
         >
@@ -237,6 +225,6 @@ export function SystemHealthBar() {
           </div>
         </div>
       )}
-    </div>
+    </>
   );
 }

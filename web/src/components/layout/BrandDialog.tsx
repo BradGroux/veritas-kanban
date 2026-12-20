@@ -39,7 +39,7 @@ export function BrandDialog({
       variant="form"
       title={guide ? 'Getting started' : 'About VERITAS'}
     >
-      <div className="space-y-5 text-sm">
+      <div className="space-y-6 text-sm">
         {guide ? (
           <button
             type="button"
@@ -52,8 +52,14 @@ export function BrandDialog({
           <VeritasBrand />
         )}
         <div>
-          <p className="text-lg font-semibold leading-snug">
-            Verifiable Execution, Reasoning, Intelligence, Task Automation &amp; Strategy
+          <p className="max-w-[35ch] text-[clamp(22px,3cqi,30px)] font-semibold leading-snug tracking-tight">
+            <strong className="text-primary">V</strong>erifiable{' '}
+            <strong className="text-primary">E</strong>xecution,{' '}
+            <strong className="text-primary">R</strong>easoning,{' '}
+            <strong className="text-primary">I</strong>ntelligence,{' '}
+            <strong className="text-primary">T</strong>ask{' '}
+            <strong className="text-primary">A</strong>utomation &amp;{' '}
+            <strong className="text-primary">S</strong>trategy
           </p>
           <p className="mt-1 text-muted-foreground">
             <i>Veritas in actis.</i> Truth in action.
@@ -105,7 +111,7 @@ export function BrandDialog({
                   href={url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex min-h-10 items-center gap-1 font-medium text-foreground underline decoration-current underline-offset-4 hover:text-primary focus-visible:outline-2"
+                  className="inline-flex min-h-10 items-center gap-1 font-semibold text-primary underline decoration-current underline-offset-4 hover:text-primary focus-visible:outline-2"
                 >
                   {label}
                   <ArrowUpRight aria-hidden className="size-3.5" />

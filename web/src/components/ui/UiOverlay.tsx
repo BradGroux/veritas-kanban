@@ -1,3 +1,4 @@
+import { WorkspaceHost, WorkspacePage } from './WorkspacePage';
 import {
   createContext,
   useCallback,
@@ -181,6 +182,27 @@ export function UiModal({
   const overlay = useOverlayRegistration(props.opened, returnFocus, props.onExitTransitionEnd);
   const { active, depth } = overlay;
   const definition = OVERLAY_VARIANTS[variant];
+  const host = useContext(WorkspaceHost);
+  const previouslyOpen = useRef(false);
+  useLayoutEffect(() => {
+    if (host === undefined) return;
+    const closed = previouslyOpen.current && !props.opened;
+    previouslyOpen.current = props.opened;
+    if (closed) overlay.onExitTransitionEnd();
+  }, [host, props.opened, overlay]);
+  if (host !== undefined)
+    return props.opened ? (
+      <WorkspacePage
+        active={active}
+        id={overlay.id}
+        title={props.title}
+        close={props.onClose}
+        escape={closeOnEscape}
+        compound={compound}
+      >
+        <OverlayDepth.Provider value={depth + 1}>{children}</OverlayDepth.Provider>
+      </WorkspacePage>
+    ) : null;
 
   return (
     <Modal
@@ -248,6 +270,30 @@ export function UiTaskSurface({
   children,
 }: UiTaskSurfaceProps) {
   const overlay = useOverlayRegistration(opened, true);
+  const host = useContext(WorkspaceHost);
+  if (host !== undefined)
+    return opened ? (
+      <WorkspacePage
+        task
+        active={overlay.active}
+        id={overlay.id}
+        title={label}
+        close={onClose}
+        escape={closeOnEscape}
+      >
+        <OverlayDepth.Provider value={overlay.depth + 1}>
+          <div
+            data-testid="task-detail-panel"
+            data-presentation={expanded ? 'expanded' : 'inline'}
+            data-chat-open={chatOpen || undefined}
+            className="vk-task-workspace flex min-h-0 flex-1 flex-col overflow-hidden bg-card text-sm"
+          >
+            {children}
+          </div>
+        </OverlayDepth.Provider>
+      </WorkspacePage>
+    ) : null;
+
   return (
     <OverlayDepth.Provider value={overlay.depth + 1}>
       <Drawer.Root

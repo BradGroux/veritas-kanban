@@ -18,7 +18,7 @@ import { DESKTOP_APP_ID, DESKTOP_APP_NAME, DESKTOP_MIN_WINDOW } from './app-meta
 import { registerDesktopBridge } from './bridge.js';
 import { DesktopCommandDispatcher } from './commands.js';
 import { applyTitlebarAction, resolveTitlebarAction } from './titlebar-action.js';
-import { SettingsWindowController, SETTINGS_WINDOW_COMMANDS } from './settings-window.js';
+
 import { sendAcknowledgedRendererCommand } from './renderer-commands.js';
 import { extractDeepLinkFromArgv, parseDesktopDeepLink } from './deep-links.js';
 import { DesktopDeepLinkDelivery } from './deep-link-delivery.js';
@@ -64,7 +64,7 @@ const DESKTOP_HELP_URL =
 
 let mainWindow: BrowserWindow | null = null;
 let runtime: DesktopRuntime | null = null;
-let settingsWindow: SettingsWindowController | null = null;
+
 let commandDispatcher: DesktopCommandDispatcher | null = null;
 let updateService: DesktopUpdateService | null = null;
 let windowStatePaths: ReturnType<typeof createDesktopPaths> | null = null;
@@ -342,63 +342,18 @@ async function boot(): Promise<void> {
     ),
     forceDevUpdateConfig: process.env.VERITAS_DESKTOP_UPDATER_FORCE_DEV === 'true',
     emitStatus: (status) => {
-      for (const window of [activeMainWindow(), settingsWindow?.getWindow()])
-        window?.webContents.send(DESKTOP_BRIDGE_EVENTS.updateStatus.channel, status);
+      activeMainWindow()?.webContents.send(DESKTOP_BRIDGE_EVENTS.updateStatus.channel, status);
       refreshDesktopMenu();
     },
   });
 
   const activeRuntime = runtime;
-  const nativeSettings = new SettingsWindowController({
-    ipc: ipcMain,
-    origin: () => activeRuntime.getRendererOrigin(),
-    quitting: () => quitting,
-    returnFocus: () => activeMainWindow()?.focus(),
-    createWindow: () => {
-      const area = screen.getPrimaryDisplay().workArea;
-      const window = new BrowserWindow({
-        title: 'Settings — Veritas Kanban',
-        width: Math.min(1040, area.width),
-        height: Math.min(800, area.height),
-        minWidth: Math.min(640, area.width),
-        minHeight: Math.min(480, area.height),
-        show: false,
-        backgroundColor: '#111318',
-        webPreferences: {
-          preload: path.join(__dirname, '../preload/index.cjs'),
-          nodeIntegration: false,
-          contextIsolation: true,
-          sandbox: true,
-        },
-      });
-      window.webContents.setWindowOpenHandler(({ url }) => {
-        void openValidatedExternalUrl(shell, url);
-        return { action: 'deny' };
-      });
-      window.webContents.on('will-navigate', (event, url) => {
-        const parsed = new URL(url);
-        if (
-          !hasSameOriginNavigation(url, activeRuntime.getRendererOrigin()) ||
-          parsed.searchParams.get('desktop-settings') !== '1'
-        ) {
-          event.preventDefault();
-          void openValidatedExternalUrl(shell, url);
-        }
-      });
-      return window;
-    },
-  });
-
-  settingsWindow = nativeSettings;
-
   commandDispatcher = new DesktopCommandDispatcher({
     runtime,
     shell,
     quit: () => app.quit(),
     sendRendererCommand: (command) =>
-      process.platform === 'darwin' && SETTINGS_WINDOW_COMMANDS.has(command.command)
-        ? nativeSettings.open(command)
-        : sendAcknowledgedRendererCommand(ipcMain, activeMainWindow()?.webContents, command),
+      sendAcknowledgedRendererCommand(ipcMain, activeMainWindow()?.webContents, command),
     checkForUpdates: () =>
       updateService?.checkForUpdates() ?? Promise.resolve(updateServiceFallback(packaged)),
     downloadUpdate: () =>
@@ -442,15 +397,14 @@ async function boot(): Promise<void> {
     (event) =>
       isOwnedDesktopSender(
         event,
-        [activeMainWindow()?.webContents, settingsWindow?.getWindow()?.webContents],
+        [activeMainWindow()?.webContents],
         activeRuntime.getRendererOrigin(),
         activeMainWindow()?.webContents
       )
   );
   refreshDesktopMenu();
   runtime.on('status', (status) => {
-    for (const window of [activeMainWindow(), settingsWindow?.getWindow()])
-      window?.webContents.send(DESKTOP_BRIDGE_EVENTS.serverStatus.channel, status);
+    activeMainWindow()?.webContents.send(DESKTOP_BRIDGE_EVENTS.serverStatus.channel, status);
     refreshDesktopMenu();
   });
 
@@ -504,7 +458,20 @@ app.on('before-quit', (event) => {
   preparingQuit = true;
   void (async () => {
     try {
-      if (settingsWindow && !(await settingsWindow.prepareToQuit())) {
+      const target = activeMainWindow()?.webContents;
+      if (
+        target &&
+        deepLinkDelivery.isReady(target) &&
+        !(
+          await sendAcknowledgedRendererCommand(
+            ipcMain,
+            target,
+            { command: 'open-settings', source: 'menu', payload: { flushPending: true } },
+            10000
+          )
+        ).accepted
+      ) {
+        activeMainWindow()?.show();
         await dialog.showMessageBox({
           type: 'warning',
           title: 'Settings are not saved',

@@ -1,3 +1,4 @@
+import { useDesktopShell } from './DesktopShellContext';
 import { Tooltip } from '@mantine/core';
 import {
   BarChart3,
@@ -60,6 +61,7 @@ export function SidebarShortcut({
   active,
   expanded,
   count,
+  pressed,
   compact,
   onClick,
 }: {
@@ -70,6 +72,7 @@ export function SidebarShortcut({
   active?: boolean;
   expanded?: boolean;
   count?: number;
+  pressed?: boolean;
   compact: boolean;
   onClick: () => void;
 }) {
@@ -85,11 +88,13 @@ export function SidebarShortcut({
         aria-label={label}
         aria-current={active ? 'page' : undefined}
         aria-expanded={expanded}
+        aria-pressed={pressed}
+        aria-controls={pressed ? 'workbench-right-dock' : undefined}
         data-overlay-focus-key={focusKey}
         onClick={onClick}
         className={cn(
           'desktop-no-drag flex w-full items-center gap-2 rounded-md px-2 text-left text-sm motion-safe:transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-current',
-          compact ? 'min-h-9' : 'min-h-11',
+          compact ? 'min-h-8 font-medium' : 'min-h-11',
           active
             ? 'bg-primary-action text-white hover:bg-primary-action-hover'
             : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground',
@@ -100,6 +105,11 @@ export function SidebarShortcut({
         {!iconOnly && (
           <>
             <span className="min-w-0 flex-1">{label}</span>
+            {focusKey === 'sidebar-quick-find' && (
+              <kbd aria-hidden className="text-xs">
+                ⌘ K
+              </kbd>
+            )}
             {!!count && <span className="text-xs tabular-nums">{count > 99 ? '99+' : count}</span>}
             {expanded !== undefined && (
               <ChevronDown aria-hidden className={cn('size-4', !expanded && '-rotate-90')} />
@@ -125,13 +135,13 @@ function Section({
   const [override, setOverride] = useState<boolean>();
   const open = override ?? initiallyOpen;
   return (
-    <div className="border-t border-border py-1">
+    <div className="py-1">
       {!iconOnly && (
         <button
           type="button"
           aria-expanded={open}
           onClick={() => setOverride(!open)}
-          className="desktop-no-drag flex w-full min-h-10 items-center justify-between px-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground hover:text-foreground"
+          className="desktop-no-drag flex w-full min-h-8 items-center justify-between px-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground hover:text-foreground"
         >
           {label}
           <ChevronDown aria-hidden className={cn('size-4', !open && '-rotate-90')} />
@@ -170,6 +180,7 @@ export function WorkspaceNavigation({
   openCommands,
   openGuide,
 }: NavigationActions & { iconOnly?: boolean; compact?: boolean; close?: () => void }) {
+  const { bottomPanel } = useDesktopShell();
   const { view, setView } = useView();
 
   const { hasPermission } = useIdentity();
@@ -191,7 +202,10 @@ export function WorkspaceNavigation({
         icon={VIEW_ICONS[entry.icon]}
         label={entry.title ?? entry.label}
         active={(parentPage[view] ?? view) === id}
-        onClick={select(() => setView(id))}
+        onClick={select(() => {
+          window.dispatchEvent(new CustomEvent('veritas:leave-page'));
+          setView(id);
+        })}
       />
     );
   };
@@ -224,12 +238,16 @@ export function WorkspaceNavigation({
           {...defaults}
           icon={MessageSquare}
           label="Board Chat"
+          pressed={compact ? bottomPanel === 'board-chat' : undefined}
+          focusKey="sidebar-board-chat"
           onClick={select(openBoardChat)}
         />
         <SidebarShortcut
           {...defaults}
           icon={Users}
           label="Squad Chat"
+          pressed={compact ? bottomPanel === 'squad-chat' : undefined}
+          focusKey="sidebar-squad-chat"
           onClick={select(openSquadChat)}
         />
       </Section>

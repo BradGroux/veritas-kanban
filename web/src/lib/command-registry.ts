@@ -179,7 +179,7 @@ export function createCommandRegistry({
     },
     {
       id: 'open-search',
-      label: 'Universal Search',
+      label: 'Advanced search',
       icon: 'Sparkles',
       category: 'Actions',
       action: { type: 'open-search' },

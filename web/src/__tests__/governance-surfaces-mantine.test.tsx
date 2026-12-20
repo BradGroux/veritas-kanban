@@ -603,7 +603,7 @@ describe('governance surfaces Mantine migration', () => {
     const list = screen.getByTestId('scoring-profile-list');
     const detail = screen.getByTestId('scoring-profile-detail');
     expect(list.className).toContain('w-full');
-    expect(list.className).toContain('md:w-[340px]');
+    expect(list.className).toContain('md:w-[min(28%,280px)]');
     expect(detail.className).toContain('hidden');
     expect(detail.className).toContain('md:flex');
     expect(screen.getByTestId('scoring-save-action').className).toContain('hidden');

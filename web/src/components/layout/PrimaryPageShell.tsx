@@ -52,13 +52,9 @@ export function PrimaryPageShell({
       data-page-shell="primary"
       data-page-width={width}
       data-testid={testId}
-      className={cn(
-        'primary-page-shell flex min-h-full min-w-0 flex-col',
-        width === 'standard' ? 'mx-auto w-full max-w-6xl' : 'w-full max-w-none',
-        className
-      )}
+      className={cn('primary-page-shell flex min-h-full min-w-0 flex-col', 'w-full', className)}
     >
-      <header className="primary-page-header grid min-h-20 grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-3 border-b border-border/70 pb-4 xl:h-[5.125rem] xl:min-h-[5.125rem] xl:grid-cols-[auto_minmax(0,1fr)_auto]">
+      <header className="primary-page-header">
         <ActionIcon
           type="button"
           size={40}
@@ -80,7 +76,7 @@ export function PrimaryPageShell({
               id={headingId}
               order={1}
               tabIndex={-1}
-              style={{ fontSize: '1.5rem', lineHeight: '2rem' }}
+
               className="m-0 min-w-0 font-bold tracking-[-0.012em] outline-none focus-visible:rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
             >
               {title}

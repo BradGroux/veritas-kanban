@@ -417,7 +417,7 @@ html[data-client='desktop'] #root {
   overscroll-behavior: none;
 }
 
-html[data-client='desktop'] .desktop-app-shell {
+html:is([data-client='desktop'], [data-workbench='wide']) .desktop-app-shell {
   display: flex;
   height: 100vh;
   height: 100dvh;
@@ -460,11 +460,11 @@ html[data-client='desktop'] .desktop-header-leading {
   padding-left: 6rem;
 }
 
-html:not([data-client='desktop']) .desktop-workbench-container {
+html:not([data-client='desktop'], [data-workbench='wide']) .desktop-workbench-container {
   display: contents;
 }
 
-html[data-client='desktop'] .desktop-workbench-container {
+html:is([data-client='desktop'], [data-workbench='wide']) .desktop-workbench-container {
   position: relative;
   display: flex;
   min-height: 0;
@@ -475,7 +475,7 @@ html[data-client='desktop'] .desktop-workbench-container {
   overscroll-behavior: none;
 }
 
-html[data-client='desktop'] .desktop-workbench {
+html:is([data-client='desktop'], [data-workbench='wide']) .desktop-workbench {
   display: flex;
   min-height: 0;
   min-width: 0;
@@ -483,12 +483,12 @@ html[data-client='desktop'] .desktop-workbench {
   overflow: hidden;
 }
 
-html[data-client='desktop'] .desktop-left-sidebar {
+html:is([data-client='desktop'], [data-workbench='wide']) .desktop-left-sidebar {
   min-height: 0;
   flex: 0 0 auto;
 }
 
-html[data-client='desktop'] .desktop-main-content {
+html:is([data-client='desktop'], [data-workbench='wide']) .desktop-main-content {
   min-height: 0;
   min-width: 0;
   flex: 1 1 auto;
@@ -592,7 +592,7 @@ html[data-client='desktop'] .desktop-main-content {
   border-bottom: 1px solid var(--border);
 }
 
-html[data-client='desktop'] .workbench-chat-dock--right {
+html:is([data-client='desktop'], [data-workbench='wide']) .workbench-chat-dock--right {
   position: relative;
   width: var(--workbench-right-panel-width, 420px);
   min-width: 0;
@@ -603,7 +603,7 @@ html[data-client='desktop'] .workbench-chat-dock--right {
 
 /* Reopening chat in a compact window must not consume the Board's remaining width. */
 @media (width < 1280px) {
-  html[data-client='desktop'] .workbench-chat-dock--right {
+  html:is([data-client='desktop'], [data-workbench='wide']) .workbench-chat-dock--right {
     position: absolute;
     inset: 0 0 0 auto;
     z-index: 30;
@@ -618,7 +618,7 @@ html[data-client='desktop'] .workbench-chat-dock--right {
   align-items: center;
   justify-content: center;
   border: 0 solid var(--border);
-  background: color-mix(in oklch, var(--card) 92%, var(--muted));
+  background: var(--card);
   color: var(--muted-foreground);
   touch-action: none;
   overscroll-behavior: none;
@@ -724,26 +724,26 @@ html[data-client='desktop'] .desktop-board-with-right-rail {
 /* --- VK Theme (oklch, v4-compatible) --- */
 
 :root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: #6541d5;
-  --primary-action: #6541d5;
+  --background: #f5f6fa;
+  --foreground: #1c2238;
+  --card: #fff;
+  --card-foreground: #1c2238;
+  --popover: #fff;
+  --popover-foreground: #1c2238;
+  --primary: #5544cb;
+  --primary-action: #5948d9;
   --primary-action-hover: #5132b4;
   --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
+  --secondary: #edeff5;
+  --secondary-foreground: #1c2238;
+  --muted: #edeff5;
+  --muted-foreground: #60697f;
+  --accent: #edeaff;
+  --accent-foreground: #1c2238;
   --destructive: oklch(0.58 0.22 27);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: #6541d5;
+  --border: #dee2eb;
+  --input: #dee2eb;
+  --ring: #5544cb;
   --chart-1: oklch(0.809 0.105 251.813);
   --chart-2: oklch(0.623 0.214 259.815);
   --chart-3: oklch(0.546 0.245 262.881);
@@ -801,28 +801,28 @@ html[data-client='desktop'] .desktop-board-with-right-rail {
 }
 
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.145 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.145 0 0);
-  --popover-foreground: oklch(0.985 0 0);
+  --background: #141620;
+  --foreground: #f1f2fb;
+  --card: #20232f;
+  --card-foreground: #f1f2fb;
+  --popover: #20232f;
+  --popover-foreground: #f1f2fb;
   /* Preserve bright accent text; filled actions have their own contrast pair. */
-  --primary: #8d68f8;
+  --primary: #b3a7ff;
   --primary-action: #754fe8;
   --primary-action-hover: #6541d5;
   --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
+  --secondary: #292e40;
+  --secondary-foreground: #f1f2fb;
+  --muted: #292e40;
+  --muted-foreground: #aeb6ce;
+  --accent: #353053;
+  --accent-foreground: #f1f2fb;
   --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(0.269 0 0);
-  --input: oklch(0.269 0 0);
+  --border: #343949;
+  --input: #343949;
   /* VK brand: ring matches primary */
-  --ring: #8d68f8;
+  --ring: #b3a7ff;
   --chart-1: oklch(0.588 0.158 241.966);
   --chart-2: oklch(0.593 0.127 163.054);
   --chart-3: oklch(0.688 0.153 55.934);
@@ -1063,7 +1063,7 @@ html[data-client='desktop'] .desktop-board-with-right-rail {
 
 .vk-ui-surface[data-ui-surface='card'] {
   border: 1px solid var(--border);
-  background: color-mix(in oklch, var(--card) 92%, var(--muted));
+  background: var(--card);
   box-shadow: 0 1px 2px rgb(0 0 0 / 8%);
 }
 
@@ -1369,4 +1369,142 @@ html[data-client='desktop'] .desktop-board-with-right-rail {
 .task-search-input::placeholder {
   color: light-dark(#59636d, #b3b3b3);
   opacity: 1;
+}
+
+/* The same page frame is used for routed and in-workspace destinations. */
+.desktop-app-shell {
+  --page-inset: clamp(16px, 2vw, 34px);
+  --page-gap: 20px;
+  --mantine-color-text: var(--foreground);
+  --mantine-color-dimmed: var(--muted-foreground);
+  --mantine-color-body: var(--card);
+  --mantine-color-default: var(--card);
+  --mantine-color-default-border: var(--border);
+  color: var(--foreground);
+  font: 14px/1.45 var(--font-sans);
+}
+.workspace-pages:has(> [data-overlay-active]) + .workspace-route,
+.workspace-pages:empty {
+  display: none;
+}
+.workspace-route {
+  display: contents;
+}
+.workspace-pages {
+  height: 100%;
+  min-height: 0;
+}
+[data-workspace-page]:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-width: 0;
+}
+.desktop-main-content:has(.primary-page-shell, [data-workspace-page]) {
+  padding: var(--page-inset);
+  container-type: inline-size;
+}
+.primary-page-shell,
+[data-workspace-page] {
+  width: 100%;
+  margin-inline: 0;
+  max-width: none;
+}
+.primary-page-header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-start;
+  border: 0;
+  height: auto;
+  min-height: 0;
+  padding: 0;
+}
+.primary-page-header-actions {
+  margin-left: auto;
+  justify-content: flex-start;
+}
+.primary-page-content {
+  padding-top: var(--page-gap);
+}
+.desktop-main-content :is(.primary-page-header h1, [data-workspace-page] h1) {
+  color: var(--foreground);
+  font-family: 'Avenir Next', var(--font-sans);
+  font-size: clamp(26px, 3.2cqi, 33px);
+  font-weight: 750;
+  letter-spacing: -0.04em;
+  line-height: 1.2;
+}
+:is(.workspace-sheet, .workspace-compound, .vk-ui-surface[data-ui-surface='card']) {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--card);
+  box-shadow:
+    0 2px 4px #20244908,
+    0 1px 2px #20244904;
+}
+.workspace-sheet {
+  padding: var(--page-inset);
+  line-height: 1.55;
+}
+.workspace-compound {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+  overflow: auto;
+}
+.workspace-compound:has(.settings-dialog) {
+  min-height: 26rem;
+}
+.workspace-compound .settings-dialog {
+  flex: 1;
+}
+.workspace-compound .vk-overlay-scroll {
+  flex: 1;
+  overflow: auto;
+}
+.desktop-left-sidebar [data-overlay-focus-key='sidebar-quick-find'] {
+  background: var(--background);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  min-height: 36px;
+}
+.desktop-left-sidebar button {
+  font-size: 13px;
+  font-weight: 550;
+}
+.desktop-left-sidebar button.uppercase {
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  font-weight: 700;
+}
+.desktop-left-sidebar button[aria-current='page'],
+.desktop-left-sidebar button[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--primary);
+  font-weight: 650;
+}
+.desktop-app-shell :is(.mantine-Button-root, .mantine-Input-input) {
+  border-radius: 8px;
+  font-size: 14px;
+}
+.desktop-app-shell .mantine-Input-input {
+  background: var(--background);
+  border-color: var(--border);
+  color: var(--foreground);
+}
+.desktop-app-shell .mantine-Input-input:focus {
+  border-color: var(--ring);
+}
+@media (max-width: 767px) {
+  .desktop-main-content:has(.primary-page-shell, [data-workspace-page]) {
+    padding-bottom: calc(var(--vk-mobile-nav-height, 5rem) + 16px);
+  }
+  .workspace-pages {
+    height: calc(100dvh - 11rem);
+  }
+  .primary-page-header-actions {
+    width: 100%;
+  }
 }

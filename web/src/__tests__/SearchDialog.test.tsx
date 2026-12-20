@@ -75,8 +75,9 @@ describe('SearchDialog', () => {
 
     const { baseElement } = renderWithProviders(<SearchDialog open onOpenChange={vi.fn()} />);
 
-    expect(screen.getByRole('dialog', { name: 'Universal Search' })).toBeDefined();
+    expect(screen.getByRole('dialog', { name: 'Advanced search' })).toBeDefined();
     expect(screen.getByRole('textbox', { name: 'Search Veritas' })).toBeDefined();
+    screen.getByText(/Filters ·/).click();
     expect(screen.getByRole('combobox', { name: 'Search backend' })).toBeDefined();
     expect(screen.getByRole('checkbox', { name: 'Active' })).toBeDefined();
     expect(screen.getByRole('checkbox', { name: 'Work Products' })).toBeDefined();

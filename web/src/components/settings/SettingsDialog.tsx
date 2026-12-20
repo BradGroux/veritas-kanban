@@ -596,9 +596,7 @@ function SettingsSurface({
 
   const title = (
     <Group gap="xs" wrap="nowrap">
-      <Text component="span" size="sm" fw={600}>
-        Settings
-      </Text>
+      <span>{activeTab === 'multi-user' ? 'Team workspaces' : 'Settings'}</span>
       {isBoardOnly && <UiPill>Board Only</UiPill>}
       {saveError && (
         <Group gap="xs" role="alert">

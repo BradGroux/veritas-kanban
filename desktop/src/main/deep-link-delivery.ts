@@ -31,6 +31,10 @@ export class DesktopDeepLinkDelivery {
     void this.flush();
   }
 
+  isReady(target: WebContents) {
+    return this.readyTarget === target && !target.isDestroyed();
+  }
+
   clearReady(target: WebContents) {
     if (this.readyTarget === target) this.readyTarget = null;
   }
