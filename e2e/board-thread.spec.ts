@@ -52,7 +52,7 @@ test('Quick find restores the project chat draft and reuses the request after a 
       await page.getByRole('button', { name: 'Open ' + p, exact: true }).click();
       await expect(page.getByRole('button', { name: 'Switch project, ' + p })).toBeVisible();
       if (!(await input.isVisible()))
-        await page.getByRole('button', { name: 'Open Board Chat', exact: true }).first().click();
+        await page.getByRole('button', { name: 'Board Chat', exact: true }).click();
     };
     await select('Oak');
     await expect(input).toHaveValue('');
