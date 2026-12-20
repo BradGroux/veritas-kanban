@@ -49,7 +49,7 @@ export const veritasMantineTheme = createTheme({
     "'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, ui-monospace, monospace",
   headings: {
     fontFamily: "system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
-    fontWeight: '650',
+    fontWeight: '600',
   },
   defaultRadius: 'sm',
   radius: {
@@ -68,7 +68,7 @@ export const veritasMantineTheme = createTheme({
   },
   fontSizes: {
     xs: '0.75rem',
-    sm: '0.8125rem',
+    sm: '0.875rem',
     md: '0.875rem',
     lg: '1rem',
     xl: '1.125rem',

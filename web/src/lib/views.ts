@@ -3,6 +3,8 @@ import type { TaskDetailNavigationTarget } from '@/components/task/TaskDetailPan
 
 export type AppView =
   | 'home'
+  | 'reports'
+  | 'team'
   | 'playbooks'
   | 'projects'
   | 'board'
@@ -35,6 +37,7 @@ export type ViewIcon =
   | 'ListOrdered'
   | 'Scale'
   | 'ShieldAlert'
+  | 'UsersRound'
   | 'Workflow';
 
 export interface ViewComponentProps {
@@ -79,6 +82,30 @@ const VIEW_DEFINITION_LIST = [
     loadingLabel: 'Loading Home…',
     icon: 'House',
     keywords: ['attention', 'upcoming', 'deadlines', 'recent', 'pinned'],
+    loadComponent: () => import('@/components/dashboard/HomePage'),
+  },
+  {
+    view: 'team',
+    path: '/team',
+    label: 'Team workspaces',
+    order: 3,
+    showInNavigation: true,
+    commandLabel: 'Go to Team workspaces',
+    loadingLabel: 'Loading team workspaces…',
+    icon: 'UsersRound',
+    keywords: ['members', 'invitations', 'devices', 'server'],
+    loadComponent: () => import('@/components/settings/TeamPage'),
+  },
+  {
+    view: 'reports',
+    path: '/reports',
+    label: 'Reports overview',
+    order: 4,
+    showInNavigation: true,
+    commandLabel: 'Go to Reports overview',
+    loadingLabel: 'Loading reports…',
+    icon: 'LayoutDashboard',
+    keywords: ['completed', 'pending checks', 'time'],
     loadComponent: () => import('@/components/dashboard/HomePage'),
   },
   {

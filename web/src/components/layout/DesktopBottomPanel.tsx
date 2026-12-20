@@ -37,7 +37,7 @@ const PANEL_OPTIONS = [
 
 export function DesktopBottomPanel() {
   const {
-    isDesktopClient,
+    hasSidebar,
     bottomPanel,
     rightPanelWidth,
     setRightPanelWidth,
@@ -46,7 +46,7 @@ export function DesktopBottomPanel() {
   } = useDesktopShell();
   const dragStateRef = useRef<{ startPosition: number; startSize: number } | null>(null);
 
-  if (!isDesktopClient) return null;
+  if (!hasSidebar) return null;
 
   const resizeBy = (delta: number) => {
     setRightPanelWidth(rightPanelWidth + delta);

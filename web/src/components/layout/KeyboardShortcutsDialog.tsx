@@ -58,6 +58,7 @@ export function KeyboardShortcutsDialog() {
   return (
     <Modal
       opened={isHelpOpen}
+      destination="shortcuts"
       onClose={closeHelpDialog}
       variant="form"
       compound

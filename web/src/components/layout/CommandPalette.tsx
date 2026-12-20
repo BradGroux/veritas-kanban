@@ -37,6 +37,7 @@ import {
   Activity,
   GitBranch,
   Sparkles,
+  UsersRound,
   Workflow,
   Scale,
   ShieldAlert,
@@ -73,6 +74,7 @@ const VIEW_ICONS: Record<ViewIcon, LucideIcon> = {
   ListOrdered,
   Scale,
   ShieldAlert,
+  UsersRound,
   Workflow,
 };
 
@@ -428,7 +430,8 @@ export function CommandPalette({
         onClose={() => setOpen(false)}
         variant="form"
         compound
-        title="Command palette"
+        title="Quick find"
+        destination="find"
         onExitTransitionEnd={handoff.onExitTransitionEnd}
       >
         <Box
@@ -479,7 +482,7 @@ export function CommandPalette({
               data-testid="active-command-summary"
             >
               <Group gap="xs" wrap="nowrap" className="min-w-0">
-                <Text size="xs" fw={700} c="primary" tt="uppercase" className="tracking-wider">
+                <Text size="xs" fw={600} c="primary" tt="uppercase" className="tracking-wider">
                   Ready
                 </Text>
                 <Text size="sm" fw={600} truncate>
@@ -515,7 +518,7 @@ export function CommandPalette({
                   <Group justify="space-between" gap="xs" px="xs" py={6} wrap="nowrap">
                     <Text
                       size="xs"
-                      fw={700}
+                      fw={600}
                       c="dimmed"
                       tt="uppercase"
                       className="tracking-[0.12em]"
@@ -555,7 +558,7 @@ export function CommandPalette({
                           )}
                           style={
                             isSelected && !cmd.disabledReason
-                              ? { backgroundColor: 'var(--primary)', color: 'white' }
+                              ? { backgroundColor: 'var(--primary-action)', color: 'white' }
                               : undefined
                           }
                           onClick={() => runCommand(cmd)}

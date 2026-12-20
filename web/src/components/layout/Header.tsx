@@ -1,10 +1,12 @@
+import { useQueryClient } from '@tanstack/react-query';
+import { getFeatureSettingsWrites } from '@/lib/feature-settings-writes';
 import { ProjectSwitcher } from '@/components/projects/ProjectSwitcher';
 import { desktopTaskLink } from '@/lib/desktop-task-links';
 import { desktopSettingsBridge } from '@/lib/desktop-settings';
-import { toast } from '@/hooks/useToast';
+import { SystemHealthBar } from './SystemHealthBar';
 import { parseSettingsSupportHash } from '@/components/settings/settings-search-index';
 import { flushSync } from 'react-dom';
-import { ActionIcon, Box, Button, Container, Divider, Group, Kbd } from '@mantine/core';
+import { ActionIcon, Box, Button, Container, Divider, Group } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
 import {
   Bell,
@@ -15,8 +17,6 @@ import {
   Moon,
   Users,
   MessageSquare,
-  PanelLeft,
-  PanelLeftClose,
   PanelRight,
   PanelRightClose,
   RefreshCw,
@@ -97,6 +97,7 @@ export function Header({
   onOpenDiagnostics?: () => void;
   onOpenCommandCenter?: () => void;
 } = {}) {
+  const writer = getFeatureSettingsWrites(useQueryClient());
   const [initialTemplateId, setInitialTemplateId] = useState<string>();
   const [createOpen, setCreateOpen] = useState(false);
   const [inboxOpen, setInboxOpen] = useState(false);
@@ -128,16 +129,15 @@ export function Header({
     hasPermission('workspace:read');
   const {
     isDesktopClient,
+    hasSidebar,
     resetDesktopLayout,
-    leftRailOpen,
     rightRailOpen,
     bottomPanel,
-    setLeftRailOpen,
     setRightRailOpen,
     openBottomPanel,
     toggleBottomPanel,
   } = useDesktopShell();
-  const usesWorkbenchChat = isDesktopClient;
+  const usesWorkbenchChat = hasSidebar;
   const boardChatActive = usesWorkbenchChat && bottomPanel === 'board-chat';
   const squadChatActive = usesWorkbenchChat && bottomPanel === 'squad-chat';
   const boardChatAction = !usesWorkbenchChat
@@ -176,13 +176,13 @@ export function Header({
   }, [markPanelLoaded]);
 
   const openChatPanel = useCallback(() => {
-    if (isDesktopClient) {
+    if (hasSidebar) {
       openBottomPanel('board-chat');
       return;
     }
     markPanelLoaded('chat');
     setChatOpen(true);
-  }, [isDesktopClient, markPanelLoaded, openBottomPanel]);
+  }, [hasSidebar, markPanelLoaded, openBottomPanel]);
 
   const toggleChatPanel = useCallback(() => {
     if (usesWorkbenchChat) {
@@ -202,13 +202,13 @@ export function Header({
   );
 
   const openSquadChatPanel = useCallback(() => {
-    if (isDesktopClient) {
+    if (hasSidebar) {
       openBottomPanel('squad-chat');
       return;
     }
     markPanelLoaded('squadChat');
     setSquadChatOpen(true);
-  }, [isDesktopClient, markPanelLoaded, openBottomPanel]);
+  }, [hasSidebar, markPanelLoaded, openBottomPanel]);
 
   useEffect(() => {
     const open = (event: Event) => {
@@ -236,51 +236,15 @@ export function Header({
     [markPanelLoaded]
   );
 
-  const openSettingsDialog = useCallback(
-    (section?: string, control?: string) => {
-      const bridge = desktopSettingsBridge();
-      if (!bridge?.getAppInfo || !bridge.dispatchCommand) {
-        openBrowserSettingsDialog(section, control);
-        return;
-      }
-      const dispatchSettings = bridge.dispatchCommand;
-      void bridge
-        .getAppInfo()
-        .then(async (info) => {
-          if (info.platform !== 'darwin') {
-            openBrowserSettingsDialog(section, control);
-            return;
-          }
-          const result = await dispatchSettings({
-            command: 'open-settings',
-            source: 'renderer',
-            payload: { section, control },
-          });
-          if (!result.accepted)
-            toast({
-              title: 'Settings could not open',
-              description: result.message,
-              variant: 'destructive',
-            });
-        })
-        .catch(() =>
-          toast({
-            title: 'Settings could not open',
-            description: 'The desktop window is unavailable. Try opening Settings again.',
-            variant: 'destructive',
-          })
-        );
-    },
-    [openBrowserSettingsDialog]
-  );
+  const openSettingsDialog = openBrowserSettingsDialog;
   const openSecuritySettings = useCallback(
     () => openSettingsDialog('security'),
     [openSettingsDialog]
   );
-  const openIdentitySettings = useCallback(
-    () => openSettingsDialog('multi-user'),
-    [openSettingsDialog]
-  );
+  const openIdentitySettings = useCallback(() => {
+    window.dispatchEvent(new CustomEvent('veritas:leave-page'));
+    setView('team');
+  }, [setView]);
 
   const renderNavigationAction = (item: NavigationItem) => {
     const Icon = VIEW_ICONS[item.icon];
@@ -336,6 +300,15 @@ export function Header({
     const desktop = desktopSettingsBridge();
     return desktop?.onMenuCommand?.((request) => {
       const { command } = request;
+      if (command === 'open-settings' && request.payload?.flushPending === true) {
+        return writer.settle().then(
+          () => ({ accepted: true }),
+          () => {
+            openSettingsDialog();
+            return { accepted: false, message: 'Retry the failed save in Settings.' };
+          }
+        );
+      }
       try {
         const link = desktopTaskLink(request);
         if (link) {
@@ -361,11 +334,16 @@ export function Header({
           else message = 'Task write permission is required to create a task.';
           break;
         case 'open-settings':
-          if (canOpenSettings) action = () => openBrowserSettingsDialog();
+          if (canOpenSettings)
+            action = () =>
+              openBrowserSettingsDialog(
+                typeof request.payload?.section === 'string' ? request.payload.section : undefined,
+                typeof request.payload?.control === 'string' ? request.payload.control : undefined
+              );
           else message = 'Settings read permission is required to open Settings.';
           break;
         case 'open-search':
-          action = () => openSearchDialog();
+          action = () => window.dispatchEvent(new CustomEvent('veritas:quick-find'));
           break;
         case 'open-command-center':
           action = onOpenCommandCenter;
@@ -396,6 +374,8 @@ export function Header({
       return { accepted: true };
     });
   }, [
+    writer,
+    openSettingsDialog,
     navigateToTask,
     canCreateTask,
     canOpenSettings,
@@ -453,23 +433,25 @@ export function Header({
           onDoubleClick={handleChromeDoubleClick}
         >
           <Group gap="sm" wrap="nowrap" miw={0} className="desktop-header-leading min-w-0 flex-1">
-            <Box
-              component="button"
-              type="button"
-              className={cn(
-                'desktop-no-drag flex shrink-0 items-center justify-center rounded-md transition-colors',
-                isDesktopClient ? 'size-8 hover:bg-muted' : 'hover:opacity-80'
-              )}
-              onClick={isDesktopClient ? () => window.location.reload() : onOpenAbout}
-              aria-label={isDesktopClient ? 'Refresh page' : `About ${VERITAS_BRAND_NAME}`}
-              title={isDesktopClient ? 'Refresh page' : 'About VERITAS'}
-            >
-              {isDesktopClient ? (
-                <RefreshCw className="size-4 text-muted-foreground" aria-hidden="true" />
-              ) : (
-                <VeritasBrand decorative wordmarkClassName="hidden lg:grid" />
-              )}
-            </Box>
+            {(!hasSidebar || isDesktopClient) && (
+              <Box
+                component="button"
+                type="button"
+                className={cn(
+                  'desktop-no-drag flex shrink-0 items-center justify-center rounded-md transition-colors',
+                  isDesktopClient ? 'size-8 hover:bg-muted' : 'hover:opacity-80'
+                )}
+                onClick={isDesktopClient ? () => window.location.reload() : onOpenAbout}
+                aria-label={isDesktopClient ? 'Refresh page' : `About ${VERITAS_BRAND_NAME}`}
+                title={isDesktopClient ? 'Refresh page' : 'About VERITAS'}
+              >
+                {isDesktopClient ? (
+                  <RefreshCw className="size-4 text-muted-foreground" aria-hidden="true" />
+                ) : (
+                  <VeritasBrand decorative wordmarkClassName="hidden lg:grid" />
+                )}
+              </Box>
+            )}{' '}
             {!isCompactHeader && !workspaceLocked && (
               <>
                 <Divider orientation="vertical" className="h-5 border-border" aria-hidden="true" />
@@ -483,6 +465,7 @@ export function Header({
             )}
             <ProjectSwitcher />
             <WebSocketIndicator />
+            <SystemHealthBar />
           </Group>
 
           <Group
@@ -492,7 +475,7 @@ export function Header({
             aria-label="Board actions"
             className="min-w-0 shrink-0"
           >
-            {isDesktopClient && (
+            {isDesktopClient && view === 'board' && (
               <Group
                 gap={4}
                 wrap="nowrap"
@@ -501,42 +484,24 @@ export function Header({
                 className="desktop-no-drag"
               >
                 <ActionIcon
-                  variant={leftRailOpen ? 'light' : 'subtle'}
-                  color={leftRailOpen ? 'veritas' : 'gray'}
+                  variant={rightRailOpen ? 'light' : 'subtle'}
+                  color={rightRailOpen ? 'veritas' : 'gray'}
                   size={32}
-                  onClick={() => setLeftRailOpen(!leftRailOpen)}
-                  aria-label={leftRailOpen ? 'Collapse left sidebar' : 'Expand left sidebar'}
-                  aria-controls="desktop-navigation-sidebar"
-                  aria-expanded={leftRailOpen}
-                  title={leftRailOpen ? 'Collapse left sidebar' : 'Expand left sidebar'}
+                  onClick={() => setRightRailOpen(!rightRailOpen)}
+                  aria-label={rightRailOpen ? 'Collapse right sidebar' : 'Expand right sidebar'}
+                  aria-controls="board-right-sidebar"
+                  aria-expanded={rightRailOpen}
+                  title={rightRailOpen ? 'Collapse right sidebar' : 'Expand right sidebar'}
                 >
-                  {leftRailOpen ? (
-                    <PanelLeftClose className="h-4 w-4" aria-hidden="true" />
+                  {rightRailOpen ? (
+                    <PanelRightClose className="h-4 w-4" aria-hidden="true" />
                   ) : (
-                    <PanelLeft className="h-4 w-4" aria-hidden="true" />
+                    <PanelRight className="h-4 w-4" aria-hidden="true" />
                   )}
                 </ActionIcon>
-                {view === 'board' && (
-                  <ActionIcon
-                    variant={rightRailOpen ? 'light' : 'subtle'}
-                    color={rightRailOpen ? 'veritas' : 'gray'}
-                    size={32}
-                    onClick={() => setRightRailOpen(!rightRailOpen)}
-                    aria-label={rightRailOpen ? 'Collapse right sidebar' : 'Expand right sidebar'}
-                    aria-controls="board-right-sidebar"
-                    aria-expanded={rightRailOpen}
-                    title={rightRailOpen ? 'Collapse right sidebar' : 'Expand right sidebar'}
-                  >
-                    {rightRailOpen ? (
-                      <PanelRightClose className="h-4 w-4" aria-hidden="true" />
-                    ) : (
-                      <PanelRight className="h-4 w-4" aria-hidden="true" />
-                    )}
-                  </ActionIcon>
-                )}
               </Group>
             )}
-            {(!isCompactHeader || isDesktopClient) && hasPermission('task:read') && (
+            {(!isCompactHeader || hasSidebar) && hasPermission('task:read') && (
               <ActionIcon
                 variant="subtle"
                 color="gray"
@@ -582,14 +547,14 @@ export function Header({
                 New Task
               </Button>
             )}
-            {!isDesktopClient && (
+            {!hasSidebar && (
               <div className="hidden xl:block">
                 <Group gap={4} wrap="nowrap">
                   {PRIMARY_NAVIGATION_VIEWS.map(renderNavigationAction)}
                 </Group>
               </div>
             )}
-            {(!isDesktopClient || isCompactHeader) && (
+            {!hasSidebar && (
               <NavigationDrawer
                 openCommands={onOpenCommandCenter}
                 openGuide={onOpenGuide}
@@ -599,62 +564,64 @@ export function Header({
                 openSettings={canOpenSettings ? openSettingsDialog : undefined}
               />
             )}
-            <ActionIcon
-              variant="subtle"
-              color="gray"
-              size={32}
-              onClick={() => openSearchDialog()}
-              aria-label="Search"
-              data-overlay-focus-key="header-search"
-              data-overlay-focus-fallback
-              title="Search"
-            >
-              <Search className="h-4 w-4" aria-hidden="true" />
-            </ActionIcon>
-            {!isCompactHeader && (
-              <Group gap={4} wrap="nowrap" role="group" aria-label="Chat controls">
+            {!hasSidebar && (
+              <>
                 <ActionIcon
-                  variant={boardChatActive ? 'light' : 'subtle'}
-                  color={boardChatActive ? 'veritas' : 'gray'}
-                  size={32}
-                  onClick={toggleChatPanel}
-                  aria-label={boardChatAction}
-                  data-overlay-focus-key="header-board-chat"
-                  aria-pressed={boardChatActive}
-                  aria-controls={boardChatActive ? 'workbench-right-dock' : undefined}
-                  title={boardChatAction}
+                  variant="subtle"
+                  color="gray"
+                  size={34}
+                  aria-label="Quick find"
+                  title="Quick find (⌘K)"
+                  onClick={() => window.dispatchEvent(new CustomEvent('veritas:quick-find'))}
                 >
-                  <MessageSquare className="h-4 w-4" aria-hidden="true" />
-                </ActionIcon>
-                <ActionIcon
-                  variant={squadChatActive ? 'light' : 'subtle'}
-                  color={squadChatActive ? 'veritas' : 'gray'}
-                  size={32}
-                  onClick={toggleSquadChatPanel}
-                  aria-label={squadChatAction}
-                  data-overlay-focus-key="header-squad-chat"
-                  aria-pressed={squadChatActive}
-                  aria-controls={squadChatActive ? 'workbench-right-dock' : undefined}
-                  title={squadChatAction}
-                >
-                  <Users className="h-4 w-4" aria-hidden="true" />
-                </ActionIcon>
-              </Group>
-            )}
-            {!isCompactHeader && (
-              <ActionIcon
-                variant="subtle"
-                color="gray"
-                size={32}
-                onClick={() => openSettingsDialog()}
-                disabled={!canOpenSettings}
-                aria-label="Settings"
-                data-overlay-focus-key="header-settings"
-                title={canOpenSettings ? 'Settings' : 'Settings permission required'}
-              >
-                <Settings className="h-4 w-4" aria-hidden="true" />
-              </ActionIcon>
-            )}
+                  <Search size={17} />
+                </ActionIcon>{' '}
+                {!isCompactHeader && (
+                  <Group gap={4} wrap="nowrap" role="group" aria-label="Chat controls">
+                    <ActionIcon
+                      variant={boardChatActive ? 'light' : 'subtle'}
+                      color={boardChatActive ? 'veritas' : 'gray'}
+                      size={32}
+                      onClick={toggleChatPanel}
+                      aria-label={boardChatAction}
+                      data-overlay-focus-key="header-board-chat"
+                      aria-pressed={boardChatActive}
+                      aria-controls={boardChatActive ? 'workbench-right-dock' : undefined}
+                      title={boardChatAction}
+                    >
+                      <MessageSquare className="h-4 w-4" aria-hidden="true" />
+                    </ActionIcon>
+                    <ActionIcon
+                      variant={squadChatActive ? 'light' : 'subtle'}
+                      color={squadChatActive ? 'veritas' : 'gray'}
+                      size={32}
+                      onClick={toggleSquadChatPanel}
+                      aria-label={squadChatAction}
+                      data-overlay-focus-key="header-squad-chat"
+                      aria-pressed={squadChatActive}
+                      aria-controls={squadChatActive ? 'workbench-right-dock' : undefined}
+                      title={squadChatAction}
+                    >
+                      <Users className="h-4 w-4" aria-hidden="true" />
+                    </ActionIcon>
+                  </Group>
+                )}
+                {!isCompactHeader && (
+                  <ActionIcon
+                    variant="subtle"
+                    color="gray"
+                    size={32}
+                    onClick={() => openSettingsDialog()}
+                    disabled={!canOpenSettings}
+                    aria-label="Settings"
+                    data-overlay-focus-key="header-settings"
+                    title={canOpenSettings ? 'Settings' : 'Settings permission required'}
+                  >
+                    <Settings className="h-4 w-4" aria-hidden="true" />
+                  </ActionIcon>
+                )}
+              </>
+            )}{' '}
             {!isCompactHeader && (
               <ActionIcon
                 variant="subtle"
@@ -676,24 +643,6 @@ export function Header({
               onOpenSecuritySettings={openSecuritySettings}
               onOpenIdentitySettings={openIdentitySettings}
             />
-            <Button
-              visibleFrom="lg"
-              variant="subtle"
-              color="gray"
-              size="sm"
-              leftSection={<Search className="h-4 w-4" aria-hidden="true" />}
-              onClick={() =>
-                window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', metaKey: true }))
-              }
-              aria-label="Command palette"
-              data-overlay-focus-key="header-command-palette"
-              title="Command palette (⌘K)"
-              className="hidden gap-1.5 text-muted-foreground lg:inline-flex"
-            >
-              <Kbd className="hidden h-5 items-center gap-0.5 rounded border bg-muted px-1.5 font-mono text-[10px] sm:inline-flex">
-                ⌘K
-              </Kbd>
-            </Button>
           </Group>
         </Group>
       </Container>

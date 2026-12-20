@@ -1,5 +1,6 @@
+import { UiModal as Drawer } from '@/components/ui/UiOverlay';
 import { useState } from 'react';
-import { ActionIcon, Drawer, NavLink } from '@mantine/core';
+import { ActionIcon, NavLink } from '@mantine/core';
 import { Moon, MoreHorizontal, Sun } from 'lucide-react';
 import { useTheme } from '@/hooks/useTheme';
 import { VeritasBrand } from './VeritasBrand';
@@ -31,7 +32,7 @@ export function NavigationDrawer({
       <Drawer
         opened={opened}
         onClose={close}
-        size="min(20rem, 100vw)"
+
         title={
           <button
             type="button"

@@ -35,7 +35,7 @@ export function SectionHeader({
       align="flex-start"
       gap="md"
       wrap="wrap"
-      className={contained ? 'mb-2 border-b pb-3' : 'mb-2 border-b pb-2'}
+      className={contained ? 'mb-4 border-b pb-3' : 'mb-2 border-b pb-2'}
     >
       <div className="min-w-0 flex-1">
         <Group gap="xs" wrap="wrap">

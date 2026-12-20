@@ -3,56 +3,24 @@ import assert from 'node:assert/strict';
 import { expect } from '@playwright/test';
 
 export async function nativeSettingsPage(app) {
-  let page;
-  await expect
-    .poll(() => {
-      const matches = app
-        .windows()
-        .filter(
-          (candidate) => new URL(candidate.url()).searchParams.get('desktop-settings') === '1'
-        );
-      assert(matches.length <= 1, 'More than one native Settings renderer');
-      page = matches[0];
-      return Boolean(page);
-    })
-    .toBe(true);
-  await expect(page.getByRole('main', { name: 'Settings', exact: true })).toBeVisible();
-  await expect
-    .poll(() =>
-      app.evaluate(
-        ({ BrowserWindow }, url) =>
-          BrowserWindow.getAllWindows()
-            .find((window) => window.webContents.getURL() === url)
-            ?.isVisible(),
-        page.url()
-      )
-    )
-    .toBe(true);
+  const page = await app.firstWindow();
+  await expect(
+    page.locator('[data-workspace-page][data-overlay-active] .settings-dialog')
+  ).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  assert.equal(app.windows().length, 1, 'Settings must stay in the main window');
   return page;
 }
 
 export async function closeNativeSettings(app, page) {
-  await app.evaluate(({ BrowserWindow }, url) => {
-    const window = BrowserWindow.getAllWindows().find(
-      (window) => window.webContents.getURL() === url
-    );
-    if (!window) throw new Error('Settings window disappeared');
-    window.close();
-  }, page.url());
-  await expect
-    .poll(() =>
-      app.evaluate(
-        ({ BrowserWindow }, url) =>
-          BrowserWindow.getAllWindows()
-            .find((window) => window.webContents.getURL() === url)
-            ?.isVisible(),
-        page.url()
-      )
-    )
-    .toBe(false);
+  assert.equal(await app.firstWindow(), page);
+  await page
+    .locator('[data-workspace-page][data-overlay-active]')
+    .getByRole('button', { name: 'Back', exact: true })
+    .click();
+  await expect(page.locator('.settings-dialog')).toBeHidden();
 }
 
-/** Feature journey: menu reuse, modeless board, safe synchronization and retained edits. */
 export async function verifyNativeSettingsWindow(app, board) {
   const request = { command: 'open-settings', source: 'shortcut', payload: { section: 'general' } };
   const results = await board.evaluate(
@@ -70,7 +38,8 @@ export async function verifyNativeSettingsWindow(app, board) {
   const settings = await nativeSettingsPage(app);
   await expect(board.getByRole('dialog')).toHaveCount(0);
   await board.getByRole('button', { name: 'New Task', exact: true }).click();
-  await expect(board.getByRole('dialog')).toHaveCount(1);
+  await expect(board.getByRole('region', { name: 'Create New Task' })).toBeVisible();
+  await expect(board.getByRole('dialog')).toHaveCount(0);
   await board.keyboard.press('Escape');
   const input = settings.getByRole('textbox', { name: 'Display Name (Squad Chat)', exact: true });
   await expect(input).toBeVisible();
@@ -104,8 +73,9 @@ export async function verifyNativeSettingsWindow(app, board) {
       preferences: window.webContents.getLastWebPreferences(),
     }))
   );
-  assert.equal(frames.filter((frame) => frame.settings).length, 1);
-  const preferences = frames.find((frame) => frame.settings).preferences;
+  assert.equal(frames.length, 1);
+  assert.equal(frames[0].settings, false);
+  const preferences = frames[0].preferences;
   assert.equal(preferences.nodeIntegration, false);
   assert.equal(preferences.contextIsolation, true);
   assert.equal(preferences.sandbox, true);

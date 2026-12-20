@@ -1,3 +1,4 @@
+import { useMediaQuery } from '@mantine/hooks';
 import {
   createContext,
   useCallback,
@@ -17,6 +18,7 @@ export type DesktopBottomPanel = 'board-chat' | 'squad-chat';
 interface DesktopShellContextValue {
   resetDesktopLayout: () => void;
   isDesktopClient: boolean;
+  hasSidebar: boolean;
   leftRailOpen: boolean;
   rightRailOpen: boolean;
   bottomPanel: DesktopBottomPanel | null;
@@ -46,6 +48,7 @@ export const MAX_RIGHT_PANEL_WIDTH = 640;
 const DEFAULT_CONTEXT: DesktopShellContextValue = {
   resetDesktopLayout: () => undefined,
   isDesktopClient: false,
+  hasSidebar: false,
   leftRailOpen: false,
   rightRailOpen: false,
   bottomPanel: null,
@@ -132,7 +135,9 @@ function isCompactDesktopLayout(): boolean {
 }
 
 export function DesktopShellProvider({ children }: { children: ReactNode }) {
-  const desktopClient = isDesktopClient();
+  const native = isDesktopClient();
+  const wide = useMediaQuery('(min-width: 1031px)');
+  const desktopClient = native || Boolean(wide);
   const panelTriggerRef = useRef<HTMLElement | null>(null);
   const collapsedPanelTriggerRef = useRef<HTMLElement | null>(null);
   const compactLayoutRef = useRef(isCompactDesktopLayout());
@@ -289,8 +294,14 @@ export function DesktopShellProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!desktopClient || typeof document === 'undefined') return;
-    document.documentElement.dataset.client = 'desktop';
-  }, [desktopClient]);
+    if (native) document.documentElement.dataset.client = 'desktop';
+    else {
+      document.documentElement.dataset.workbench = 'wide';
+      return () => {
+        delete document.documentElement.dataset.workbench;
+      };
+    }
+  }, [desktopClient, native]);
 
   useEffect(() => {
     removeStoredValue(BOTTOM_PANEL_STORAGE_KEY);
@@ -371,7 +382,8 @@ export function DesktopShellProvider({ children }: { children: ReactNode }) {
   const value = useMemo<DesktopShellContextValue>(
     () => ({
       resetDesktopLayout,
-      isDesktopClient: desktopClient,
+      isDesktopClient: native,
+      hasSidebar: desktopClient,
       leftRailOpen: desktopClient ? leftRailOpen : false,
       rightRailOpen: desktopClient ? rightRailOpen : false,
       bottomPanel: desktopClient ? bottomPanel : null,
@@ -388,6 +400,7 @@ export function DesktopShellProvider({ children }: { children: ReactNode }) {
       resetDesktopLayout,
       closeBottomPanel,
       desktopClient,
+      native,
       leftRailOpen,
       openBottomPanel,
       rightPanelWidth,

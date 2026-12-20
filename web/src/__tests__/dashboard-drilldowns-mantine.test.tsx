@@ -1,3 +1,4 @@
+import { WorkspaceHost } from '@/components/ui/WorkspacePage';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -174,33 +175,39 @@ describe('dashboard Mantine drilldown surfaces', () => {
     expect(onExportClick).toHaveBeenCalledTimes(1);
   });
 
-  it('renders export and drilldown overlays through Mantine modal and drawer primitives', async () => {
+  it('presents exports and drilldowns as in-window pages', async () => {
     const user = userEvent.setup();
     const onOpenChange = vi.fn();
     const onClose = vi.fn();
-
-    const { baseElement } = renderWithProviders(
-      <>
-        <ExportDialog open onOpenChange={onOpenChange} project="proj-1" projects={projects} />
-        <DrillDownPanel type="tokens" title="Token details" onClose={onClose}>
-          <p>Panel body</p>
-        </DrillDownPanel>
-      </>
-    );
-
-    expect(screen.getByRole('dialog', { name: /export metrics/i })).toBeDefined();
-    expect(screen.getByText('Token details')).toBeDefined();
-    expect(baseElement.querySelector('.mantine-Modal-content')).toBeDefined();
-    expect(baseElement.querySelector('.mantine-Drawer-content')).toBeDefined();
-    expect(baseElement.querySelectorAll('.mantine-Select-root').length).toBeGreaterThanOrEqual(3);
-    expect(baseElement.querySelector('[data-slot="dialog-content"]')).toBeNull();
-    expect(baseElement.querySelector('[data-slot="sheet-content"]')).toBeNull();
-
-    await user.click(screen.getByRole('button', { name: 'Cancel' }));
-    expect(onOpenChange).toHaveBeenCalledWith(false);
-
-    await user.click(screen.getByRole('button', { name: 'Close drilldown' }));
-    expect(onClose).toHaveBeenCalledTimes(1);
+    const host = document.createElement('main');
+    document.body.append(host);
+    try {
+      const { rerender } = renderWithProviders(
+        <WorkspaceHost.Provider value={host}>
+          <ExportDialog open onOpenChange={onOpenChange} project="proj-1" projects={projects} />
+        </WorkspaceHost.Provider>
+      );
+      const main = within(host);
+      expect(main.getByRole('heading', { level: 1, name: /export metrics/i })).toBeDefined();
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(host.querySelectorAll('.mantine-Select-root').length).toBeGreaterThanOrEqual(3);
+      await user.click(main.getByRole('button', { name: 'Cancel' }));
+      expect(onOpenChange).toHaveBeenCalledWith(false);
+      rerender(
+        <WorkspaceHost.Provider value={host}>
+          <DrillDownPanel type="tokens" title="Token details" onClose={onClose}>
+            <p>Panel body</p>
+          </DrillDownPanel>
+        </WorkspaceHost.Provider>
+      );
+      expect(main.getByRole('heading', { level: 1, name: 'Token details' })).toBeDefined();
+      expect(main.getByText('Panel body')).toBeDefined();
+      expect(screen.queryByRole('dialog')).toBeNull();
+      await user.click(main.getByRole('button', { name: 'Back' }));
+      expect(onClose).toHaveBeenCalledTimes(1);
+    } finally {
+      host.remove();
+    }
   });
 
   it('guards pending export dismissal and preserves filters after failure', async () => {

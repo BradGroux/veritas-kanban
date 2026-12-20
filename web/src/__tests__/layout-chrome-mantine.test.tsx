@@ -204,11 +204,11 @@ describe('layout chrome Mantine migration', () => {
     ).toContain('From Digital Meld');
     expect(screen.getByRole('button', { name: 'New Task' })).toBeDefined();
     expect(screen.getByRole('combobox', { name: 'Workspace' })).toBeDefined();
-    expect(screen.getByRole('button', { name: 'Search' })).toBeDefined();
-    expect(screen.getByRole('button', { name: 'Command palette' })).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Quick find' })).toBeDefined();
+    expect(screen.queryByRole('button', { name: 'Command palette' })).toBeNull();
     expect(container.querySelector('.mantine-Select-root')).toBeDefined();
     expect(container.querySelectorAll('.mantine-ActionIcon-root').length).toBeGreaterThanOrEqual(6);
-    expect(container.querySelectorAll('.mantine-Button-root').length).toBeGreaterThanOrEqual(3);
+    expect(container.querySelectorAll('.mantine-Button-root').length).toBeGreaterThanOrEqual(2);
     expect(container.querySelector('.mantine-Badge-root')).not.toBeNull();
     expect(screen.getByRole('button', { name: 'Playbooks' })).toBeDefined();
     expect(screen.queryByRole('button', { name: 'Backlog' })).toBeNull();
@@ -421,9 +421,11 @@ describe('layout chrome Mantine migration', () => {
 
     const leftRail = screen.getByRole('button', { name: 'Collapse left sidebar' });
     const rightRail = screen.getByRole('button', { name: 'Expand right sidebar' });
-    const boardChat = screen.getByRole('button', { name: 'Open Board Chat' });
-    const squadChat = screen.getByRole('button', { name: 'Open Squad Chat' });
+    const boardChat = screen.getByRole('button', { name: 'Board Chat' });
+    const squadChat = screen.getByRole('button', { name: 'Squad Chat' });
 
+    expect(leftRail.closest('aside')?.id).toBe('desktop-navigation-sidebar');
+    expect(leftRail.closest('header')).toBeNull();
     expect(leftRail.getAttribute('aria-controls')).toBe('desktop-navigation-sidebar');
     expect(leftRail.getAttribute('aria-expanded')).toBe('true');
     expect(rightRail.getAttribute('aria-controls')).toBe('board-right-sidebar');
@@ -433,7 +435,12 @@ describe('layout chrome Mantine migration', () => {
     expect(squadChat.querySelector('.lucide-users')).toBeDefined();
     expect(container.querySelectorAll('.lucide-panel-right')).toHaveLength(1);
     expect(screen.getByRole('group', { name: 'Desktop layout controls' })).toBeDefined();
-    expect(screen.getByRole('group', { name: 'Chat controls' })).toBeDefined();
+    expect(screen.queryByRole('group', { name: 'Chat controls' })).toBeNull();
+    expect(
+      within(screen.getByRole('banner')).queryByRole('button', {
+        name: /Settings|Search|Quick find/,
+      })
+    ).toBeNull();
 
     const brand = screen.getByRole('img', { name: 'VERITAS from Digital Meld' });
     expect(brand.querySelector('img[src="/icons/pwa-icon-192.png"]')).not.toBeNull();
@@ -539,13 +546,13 @@ describe('layout chrome Mantine migration', () => {
 
   it('does not render the board right-rail action on routes without that rail', () => {
     window.history.replaceState({}, '', '/activity');
-    const { container } = renderDesktopHeaderChrome();
+    const { container } = renderDesktopHeaderChrome({ withLeftSidebar: true });
 
     expect(screen.getByRole('button', { name: 'Collapse left sidebar' })).toBeDefined();
     expect(screen.queryByRole('button', { name: /right sidebar/i })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Open chat dock' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Open Board Chat' })).toBeDefined();
-    expect(screen.getByRole('button', { name: 'Open Squad Chat' })).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Board Chat' })).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Squad Chat' })).toBeDefined();
     expect(container.querySelector('.lucide-panel-right')).toBeNull();
     expect(container.querySelector('.lucide-panel-right-close')).toBeNull();
   });
@@ -556,7 +563,7 @@ describe('layout chrome Mantine migration', () => {
       window as unknown as { veritasDesktop: { performTitlebarAction: ReturnType<typeof vi.fn> } }
     ).veritasDesktop.performTitlebarAction;
     fireEvent.doubleClick(screen.getByRole('button', { name: 'New Task' }));
-    fireEvent.doubleClick(screen.getByRole('button', { name: 'Settings' }));
+    fireEvent.doubleClick(screen.getByRole('button', { name: 'Notifications' }));
     const input = document.createElement('input');
     screen.getByRole('navigation', { name: 'Main navigation' }).append(input);
     fireEvent.doubleClick(input);
@@ -591,45 +598,45 @@ describe('layout chrome Mantine migration', () => {
     expect(activeItem.className).not.toContain('bg-primary/15');
   });
 
-  it('toggles and switches the header chat controls with the right dock', async () => {
+  it('toggles and switches the sidebar chat controls with the right dock', async () => {
     const user = userEvent.setup();
-    renderDesktopHeaderChrome({ withBottomPanel: true });
+    renderDesktopHeaderChrome({ withBottomPanel: true, withLeftSidebar: true });
 
-    const openBoard = screen.getByRole('button', { name: 'Open Board Chat' });
-    const openSquad = screen.getByRole('button', { name: 'Open Squad Chat' });
+    const openBoard = screen.getByRole('button', { name: 'Board Chat' });
+    const openSquad = screen.getByRole('button', { name: 'Squad Chat' });
     expect(openBoard.getAttribute('aria-pressed')).toBe('false');
     expect(openSquad.getAttribute('aria-pressed')).toBe('false');
 
     await user.click(openBoard);
-    const closeBoard = screen.getByRole('button', { name: 'Close Board Chat' });
+    const closeBoard = screen.getByRole('button', { name: 'Board Chat' });
     expect(closeBoard.getAttribute('aria-pressed')).toBe('true');
     expect(closeBoard.getAttribute('aria-controls')).toBe('workbench-right-dock');
     expect(closeBoard.querySelector('.lucide-message-square')).toBeDefined();
-    expect(screen.getByRole('button', { name: 'Switch to Squad Chat' })).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Squad Chat' })).toBeDefined();
 
     await user.click(closeBoard);
-    expect(screen.getByRole('button', { name: 'Open Board Chat' })).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Board Chat' })).toBeDefined();
 
-    await user.click(screen.getByRole('button', { name: 'Open Board Chat' }));
-    await user.click(screen.getByRole('button', { name: 'Switch to Squad Chat' }));
-    const closeSquad = screen.getByRole('button', { name: 'Close Squad Chat' });
+    await user.click(screen.getByRole('button', { name: 'Board Chat' }));
+    await user.click(screen.getByRole('button', { name: 'Squad Chat' }));
+    const closeSquad = screen.getByRole('button', { name: 'Squad Chat' });
     expect(closeSquad.getAttribute('aria-pressed')).toBe('true');
     expect(closeSquad.getAttribute('aria-controls')).toBe('workbench-right-dock');
     expect(closeSquad.querySelector('.lucide-users')).toBeDefined();
-    expect(screen.getByRole('button', { name: 'Switch to Board Chat' })).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Board Chat' })).toBeDefined();
 
     await user.click(closeSquad);
     await waitFor(() => {
-      const board = screen.getByRole('button', { name: 'Open Board Chat' });
-      const squad = screen.getByRole('button', { name: 'Open Squad Chat' });
+      const board = screen.getByRole('button', { name: 'Board Chat' });
+      const squad = screen.getByRole('button', { name: 'Squad Chat' });
       expect([board, squad]).toContain(document.activeElement);
     });
 
-    await user.click(screen.getByRole('button', { name: 'Open Board Chat' }));
+    await user.click(screen.getByRole('button', { name: 'Board Chat' }));
     const dock = screen.getByRole('region', { name: 'Workbench right dock' });
     expect(within(dock).queryByRole('radiogroup', { name: 'Dock position' })).toBeNull();
-    await user.click(within(dock).getByRole('button', { name: 'Close Board Chat panel' }));
-    expect(screen.getByRole('button', { name: 'Open Board Chat' })).toBeDefined();
+    await user.click(await within(dock).findByRole('button', { name: 'Close Board Chat panel' }));
+    expect(screen.getByRole('button', { name: 'Board Chat' })).toBeDefined();
   });
 });
 

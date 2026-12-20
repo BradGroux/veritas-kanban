@@ -37,7 +37,7 @@ async function capture(page, name) {
   };
 }
 async function taskSurface(page, task, mode, section) {
-  const dialog = page.getByRole('dialog', { name: `Task workspace: ${task.title}`, exact: true });
+  const dialog = page.getByRole('region', { name: `Task workspace: ${task.title}`, exact: true });
   await expect(dialog).toBeVisible();
   await expect(
     dialog.getByRole('navigation', { name: 'Task workspace modes' }).getByRole('button', {
@@ -79,7 +79,7 @@ try {
   });
   await active.page.keyboard.press('Escape');
   await expect(
-    active.page.getByRole('dialog', { name: `Task workspace: ${task.title}`, exact: true })
+    active.page.getByRole('region', { name: `Task workspace: ${task.title}`, exact: true })
   ).toHaveCount(0);
   // Work Products above and Timeline on cold launch below cover the remaining links.
   const destinations = [
@@ -144,7 +144,7 @@ try {
     deepLink: `${uri}?tab=timeline`,
     beforeAuthenticate: async ({ page }) => {
       await expect(page.getByRole('button', { name: 'Login', exact: true })).toBeVisible();
-      await expect(page.getByRole('dialog', { name: /^Task workspace:/ })).toHaveCount(0);
+      await expect(page.getByRole('region', { name: /^Task workspace:/ })).toHaveCount(0);
       report.cases.push({
         name: 'cold-start-link-waits-for-login',
         screenshot: await capture(page, 'locked-cold-start'),

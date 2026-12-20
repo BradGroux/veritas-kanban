@@ -1,3 +1,4 @@
+import { WorkspaceHost } from './components/ui/WorkspacePage';
 import { PersonalProvider } from './contexts/PersonalPreferences';
 import { ProjectProvider, useProjectContext } from './contexts/ProjectContext';
 import { lazy, Suspense, useEffect, useState, useRef } from 'react';
@@ -82,12 +83,6 @@ const PwaStatusBanner = lazy(() =>
   }))
 );
 
-const SystemHealthBar = lazy(() =>
-  import('./components/layout/SystemHealthBar').then((mod) => ({
-    default: mod.SystemHealthBar,
-  }))
-);
-
 function ViewLoading({ view }: { view: AppView }) {
   return (
     <div className="flex items-center justify-center py-16">
@@ -158,70 +153,68 @@ function DesktopAwareAppShell({
   showDesktopOnboarding: boolean;
   setShowDesktopOnboarding: (open: boolean) => void;
 }) {
-  const { isDesktopClient, bottomPanel } = useDesktopShell();
+  const { hasSidebar, bottomPanel } = useDesktopShell();
+  const [host, setHost] = useState<HTMLDivElement | null>(null);
   const [brandPage, setBrandPage] = useState<BrandPage | null>(null);
   const [commandCenterOpen, setCommandCenterOpen] = useState(false);
 
   return (
-    <Box className="desktop-app-shell min-h-screen bg-background">
-      <SkipToContent />
-      <Header
-        onOpenGuide={() => setBrandPage('guide')}
-        onOpenAbout={() => setBrandPage('about')}
-        onOpenDiagnostics={() => setShowDesktopOnboarding(true)}
-        onOpenCommandCenter={() => setCommandCenterOpen(true)}
-      />
-      <Suspense fallback={<div className="h-7 border-b border-border bg-muted/30" aria-hidden />}>
-        <SystemHealthBar />
-      </Suspense>
-      <Suspense fallback={null}>
-        <PwaStatusBanner sessionExpiry={authStatus?.sessionExpiry} onRefreshAuth={refreshStatus} />
-      </Suspense>
-      <div className="desktop-workbench-container">
-        <div className="desktop-workbench">
-          <DesktopLeftSidebar
-            openCommands={() => setCommandCenterOpen(true)}
-            openGuide={() => setBrandPage('guide')}
-            openAbout={() => setBrandPage('about')}
-          />
-          <Box
-            component="main"
-            id="main-content"
-            px={isDesktopClient ? 'md' : { base: 'md', md: '3.5rem' }}
-            pt={isDesktopClient ? 'md' : 'lg'}
-            pb={
-              bottomPanel
-                ? 'md'
-                : isDesktopClient
-                  ? 'lg'
-                  : { base: 'calc(var(--vk-mobile-nav-height, 5rem) + 1rem)', md: 'lg' }
-            }
-            tabIndex={-1}
-            className="desktop-main-content"
-          >
-            <ErrorBoundary level="section">
-              <MainContent />
-            </ErrorBoundary>
-          </Box>
-        </div>
-        <DesktopBottomPanel />
-      </div>
-
-      <CommandPalette nativeOpen={commandCenterOpen} onNativeOpenChange={setCommandCenterOpen} />
-      <KeyboardShortcutsDialog />
-      {brandPage && <BrandDialog key={brandPage} page={brandPage} onChange={setBrandPage} />}
-      <Suspense fallback={null}>
-        {!isDesktopClient && <MobileShell showChat={!bottomPanel} />}
-      </Suspense>
-      {showDesktopOnboarding && (
+    <WorkspaceHost.Provider value={host}>
+      <Box className="desktop-app-shell min-h-screen bg-background">
+        <SkipToContent />
+        <Header
+          onOpenGuide={() => setBrandPage('guide')}
+          onOpenAbout={() => setBrandPage('about')}
+          onOpenDiagnostics={() => setShowDesktopOnboarding(true)}
+          onOpenCommandCenter={() => setCommandCenterOpen(true)}
+        />
         <Suspense fallback={null}>
-          <DesktopOnboardingDialog
-            open={showDesktopOnboarding}
-            onOpenChange={setShowDesktopOnboarding}
+          <PwaStatusBanner
+            sessionExpiry={authStatus?.sessionExpiry}
+            onRefreshAuth={refreshStatus}
           />
         </Suspense>
-      )}
-    </Box>
+        <div className="desktop-workbench-container">
+          <div className="desktop-workbench">
+            <DesktopLeftSidebar
+              openCommands={() => setCommandCenterOpen(true)}
+              openGuide={() => setBrandPage('guide')}
+              openAbout={() => setBrandPage('about')}
+            />
+            <Box
+              component="main"
+              id="main-content"
+
+              tabIndex={-1}
+              className="desktop-main-content"
+            >
+              <ErrorBoundary level="section">
+                <div ref={setHost} className="workspace-pages" />
+                <div className="workspace-route">
+                  <MainContent />
+                </div>
+              </ErrorBoundary>
+            </Box>
+          </div>
+          <DesktopBottomPanel />
+        </div>
+
+        <CommandPalette nativeOpen={commandCenterOpen} onNativeOpenChange={setCommandCenterOpen} />
+        <KeyboardShortcutsDialog />
+        {brandPage && <BrandDialog key={brandPage} page={brandPage} onChange={setBrandPage} />}
+        <Suspense fallback={null}>
+          {!hasSidebar && <MobileShell showChat={!bottomPanel} />}
+        </Suspense>
+        {showDesktopOnboarding && (
+          <Suspense fallback={null}>
+            <DesktopOnboardingDialog
+              open={showDesktopOnboarding}
+              onOpenChange={setShowDesktopOnboarding}
+            />
+          </Suspense>
+        )}
+      </Box>
+    </WorkspaceHost.Provider>
   );
 }
 

@@ -31,7 +31,7 @@ describe('command and shortcut dialogs Mantine migration', () => {
 
     fireEvent.keyDown(window, { key: 'k', metaKey: true });
 
-    expect(await screen.findByRole('dialog', { name: 'Command palette' })).toBeDefined();
+    expect(await screen.findByRole('dialog', { name: 'Quick find' })).toBeDefined();
     expect(screen.getByLabelText('Search commands')).toBeDefined();
     expect(screen.getByRole('button', { name: 'Close dialog' })).toBeDefined();
     expect(screen.queryByRole('button', { name: /Restart Local Server/ })).toBeNull();
@@ -125,9 +125,7 @@ describe('command and shortcut dialogs Mantine migration', () => {
     expect(screen.getByText('More commands above')).toBeDefined();
 
     fireEvent.keyDown(input, { key: 'Escape' });
-    await waitFor(() =>
-      expect(screen.queryByRole('dialog', { name: 'Command palette' })).toBeNull()
-    );
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Quick find' })).toBeNull());
     await waitFor(() => expect(document.activeElement).toBe(trigger));
   });
 

@@ -1,3 +1,4 @@
+import { WorkspaceHost, WorkspacePage } from './WorkspacePage';
 import {
   createContext,
   useCallback,
@@ -30,7 +31,9 @@ export const OVERLAY_VARIANTS = {
 } as const;
 export type OverlayVariant = keyof typeof OVERLAY_VARIANTS;
 
+type Destination = 'settings' | 'guide' | 'about' | 'shortcuts' | 'find' | 'other';
 interface Entry {
+  destination: Destination;
   id: string;
   depth: number;
   trigger: HTMLElement | null;
@@ -101,8 +104,13 @@ export function UiOverlayProvider({ children }: { children: ReactNode }) {
   return <OverlayStack.Provider value={value}>{children}</OverlayStack.Provider>;
 }
 
+export function useWorkspaceDestination() {
+  return useContext(OverlayStack)?.entries.at(-1)?.destination;
+}
+
 export type UiModalProps = Omit<ModalProps, 'variant' | 'size' | 'withinPortal'> & {
   variant?: OverlayVariant;
+  destination?: Destination;
   /** A compound layout supplies its own single scrolling body and sticky footer. */
   compound?: boolean;
 };
@@ -110,7 +118,8 @@ export type UiModalProps = Omit<ModalProps, 'variant' | 'size' | 'withinPortal'>
 function useOverlayRegistration(
   opened: boolean,
   returnFocus: boolean,
-  onExitTransitionEnd?: () => void
+  onExitTransitionEnd?: () => void,
+  destination: Destination = 'other'
 ) {
   const id = useId();
   const depth = useContext(OverlayDepth);
@@ -138,8 +147,8 @@ function useOverlayRegistration(
     }
     wasOpened.current = true;
     const trigger = returnFocus ? opener.current : null;
-    return register?.({ id, depth, trigger });
-  }, [opened, register, id, depth, returnFocus]);
+    return register?.({ id, depth, trigger, destination });
+  }, [opened, register, id, depth, returnFocus, destination]);
   const index = stack?.entries.findIndex((entry) => entry.id === id) ?? 0;
   const active = !stack || stack.entries.at(-1)?.id === id;
   return {
@@ -168,6 +177,7 @@ function useOverlayRegistration(
 }
 
 export function UiModal({
+  destination,
   variant = 'form',
   compound = false,
   children,
@@ -178,9 +188,35 @@ export function UiModal({
   returnFocus = true,
   ...props
 }: UiModalProps) {
-  const overlay = useOverlayRegistration(props.opened, returnFocus, props.onExitTransitionEnd);
+  const overlay = useOverlayRegistration(
+    props.opened,
+    returnFocus,
+    props.onExitTransitionEnd,
+    destination
+  );
   const { active, depth } = overlay;
   const definition = OVERLAY_VARIANTS[variant];
+  const host = useContext(WorkspaceHost);
+  const previouslyOpen = useRef(false);
+  useLayoutEffect(() => {
+    if (host === undefined) return;
+    const closed = previouslyOpen.current && !props.opened;
+    previouslyOpen.current = props.opened;
+    if (closed) overlay.onExitTransitionEnd();
+  }, [host, props.opened, overlay]);
+  if (host !== undefined)
+    return props.opened ? (
+      <WorkspacePage
+        active={active}
+        id={overlay.id}
+        title={props.title}
+        close={props.onClose}
+        escape={closeOnEscape}
+        compound={compound}
+      >
+        <OverlayDepth.Provider value={depth + 1}>{children}</OverlayDepth.Provider>
+      </WorkspacePage>
+    ) : null;
 
   return (
     <Modal
@@ -248,6 +284,30 @@ export function UiTaskSurface({
   children,
 }: UiTaskSurfaceProps) {
   const overlay = useOverlayRegistration(opened, true);
+  const host = useContext(WorkspaceHost);
+  if (host !== undefined)
+    return opened ? (
+      <WorkspacePage
+        task
+        active={overlay.active}
+        id={overlay.id}
+        title={label}
+        close={onClose}
+        escape={closeOnEscape}
+      >
+        <OverlayDepth.Provider value={overlay.depth + 1}>
+          <div
+            data-testid="task-detail-panel"
+            data-presentation={expanded ? 'expanded' : 'inline'}
+            data-chat-open={chatOpen || undefined}
+            className="vk-task-workspace flex min-h-0 flex-1 flex-col overflow-hidden bg-card text-sm"
+          >
+            {children}
+          </div>
+        </OverlayDepth.Provider>
+      </WorkspacePage>
+    ) : null;
+
   return (
     <OverlayDepth.Provider value={overlay.depth + 1}>
       <Drawer.Root

@@ -1,3 +1,4 @@
+import { UiModal } from '@/components/ui/UiOverlay';
 import { useEffect, useState } from 'react';
 import {
   CheckCircle2,
@@ -5,8 +6,6 @@ import {
   TrendingDown,
   AlertTriangle,
   AlertOctagon,
-  ChevronDown,
-  ChevronUp,
   Loader2,
   RefreshCw,
 } from 'lucide-react';
@@ -65,10 +64,7 @@ function SignalDot({ status }: { status: 'ok' | 'warn' | 'fail' | 'critical' }) 
 
 // ─── Component ────────────────────────────────────────────────
 
-/**
- * A thin, persistent bar below the header showing aggregated system health.
- * Click to expand a detail panel with per-signal breakdown.
- */
+/** Compact header status with diagnostics in the main workspace. */
 export function SystemHealthBar() {
   const [expanded, setExpanded] = useState(false);
   const [loadingTimedOut, setLoadingTimedOut] = useState(false);
@@ -92,7 +88,7 @@ export function SystemHealthBar() {
         aria-label="Loading system health"
       >
         <Loader2 className="mr-1.5 h-3 w-3 animate-spin" aria-hidden="true" />
-        Checking system health...
+        <span className="sr-only">Checking system health...</span>
       </div>
     );
   }
@@ -162,40 +158,30 @@ export function SystemHealthBar() {
   }
   const summary = summaryParts.join(' \u00B7 ');
 
-  const ToggleIcon = expanded ? ChevronUp : ChevronDown;
-
   return (
-    <div className={`border-b border-border ${config.barClass}`}>
-      {/* Main bar */}
+    <>
       <button
-        className="flex min-h-8 w-full items-center justify-center gap-2 px-4 text-xs cursor-pointer select-none transition-colors hover:opacity-80 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset"
+        type="button"
+        className={`desktop-no-drag flex h-8 shrink-0 items-center gap-1 rounded-md px-1.5 text-xs hover:bg-muted ${config.iconClass}`}
         onClick={() => setExpanded(!expanded)}
         aria-expanded={expanded}
         aria-controls="system-health-details"
-        aria-label={`System health: ${config.label}. ${summary}. Click to ${expanded ? 'collapse' : 'expand'} details.`}
+        title={['System health', config.label, summary].filter(Boolean).join(' · ')}
+        aria-label={`System health: ${config.label}${summary ? ' · ' + summary : ''}`}
       >
-        <StatusIcon className={`h-3.5 w-3.5 ${config.iconClass}`} aria-hidden="true" />
-        <span className="font-medium">{config.label}</span>
-        {summary && (
-          <>
-            <span className="opacity-40" aria-hidden="true">
-              |
-            </span>
-            <span className="opacity-75">{summary}</span>
-          </>
-        )}
-        <ToggleIcon className="ml-1 h-3 w-3 opacity-50" aria-hidden="true" />
+        <StatusIcon className="size-4" aria-hidden="true" />
+        <span className={data.status === 'stable' ? 'sr-only' : 'hidden sm:inline'}>
+          {config.label}
+        </span>
       </button>
-
-      {/* Detail panel */}
-      {expanded && (
+      <UiModal opened={expanded} onClose={() => setExpanded(false)} title="System health">
         <div
           id="system-health-details"
-          className="border-t border-border/50 px-4 py-3"
+
           role="region"
           aria-label="System health details"
         >
-          <div className="mx-auto grid max-w-2xl grid-cols-3 gap-4 text-xs">
+          <div className="grid gap-4 sm:grid-cols-3 text-sm">
             {/* System signal */}
             <div className="space-y-1.5">
               <div className="flex items-center gap-1.5 font-medium">
@@ -236,7 +222,7 @@ export function SystemHealthBar() {
             </div>
           </div>
         </div>
-      )}
-    </div>
+      </UiModal>
+    </>
   );
 }

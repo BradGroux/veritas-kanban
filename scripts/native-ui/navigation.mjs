@@ -1,5 +1,9 @@
 import { expect } from '@playwright/test';
 
+export const settingsButton = (page) =>
+  page
+    .getByRole('complementary', { name: 'Desktop navigation' })
+    .getByRole('button', { name: 'Settings', exact: true });
 export const headerButton = (page, name) =>
   page
     .getByRole('navigation', { name: 'Main navigation', exact: true })
@@ -45,7 +49,7 @@ export async function verifyPicker(page, control, name) {
   await control.click();
   const popup =
     name === 'Notifications'
-      ? page.getByRole('dialog', { name: 'Notifications' })
+      ? page.getByRole('region', { name: 'Notifications' })
       : page.getByRole('menu');
   await expect(popup).toBeVisible();
   if (name !== 'Notifications')

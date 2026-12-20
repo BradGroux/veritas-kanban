@@ -342,7 +342,7 @@ export function ScoringProfiles({ onBack }: ScoringProfilesProps) {
   return (
     <PrimaryPageShell
       title="Agent Output Scoring"
-      subtitle="Manage scoring profiles and inspect evaluation trends over time"
+      subtitle="Choose a profile to check an agent’s work."
       onBack={handleBackToBoard}
       width="wide"
       testId="scoring-page"
@@ -350,29 +350,31 @@ export function ScoringProfiles({ onBack }: ScoringProfilesProps) {
       contentClassName="min-h-0"
       actions={
         <div className="flex w-full gap-2 sm:w-auto">
-          <UiAction variant="secondary" className="flex-1 sm:flex-none" onClick={handleCreateNew}>
+          <UiAction variant="secondary" className="shrink-0" onClick={handleCreateNew}>
             <Plus className="mr-2 h-4 w-4" />
             New Profile
           </UiAction>
-          <div
-            data-testid="scoring-save-action"
-            className={mobileView === 'list' ? 'hidden md:block' : 'contents'}
-          >
-            <UiAction
-              variant="primary"
-              className="w-full flex-1 sm:w-auto sm:flex-none"
-              onClick={handleSave}
-              disabled={
-                !draft.name.trim() ||
-                draftReadOnly ||
-                createProfile.isPending ||
-                updateProfile.isPending
-              }
+          {!draftReadOnly && (
+            <div
+              data-testid="scoring-save-action"
+              className={mobileView === 'list' ? 'hidden md:block' : 'contents'}
             >
-              <Save className="mr-2 h-4 w-4" />
-              Save Profile
-            </UiAction>
-          </div>
+              <UiAction
+                variant="primary"
+                className="w-full flex-1 sm:w-auto sm:flex-none"
+                onClick={handleSave}
+                disabled={
+                  !draft.name.trim() ||
+                  draftReadOnly ||
+                  createProfile.isPending ||
+                  updateProfile.isPending
+                }
+              >
+                <Save className="mr-2 h-4 w-4" />
+                Save Profile
+              </UiAction>
+            </div>
+          )}
         </div>
       }
     >
@@ -393,12 +395,12 @@ export function ScoringProfiles({ onBack }: ScoringProfilesProps) {
               data-testid="scoring-profile-list"
               className={`${
                 mobileView === 'detail' ? 'hidden md:flex' : 'flex'
-              } w-full min-w-0 flex-col rounded-lg border bg-card md:w-[340px] md:min-w-[320px]`}
+              } w-full min-w-0 flex-col rounded-lg border bg-card md:w-[min(28%,280px)]`}
             >
               <div className="border-b px-4 py-3">
                 <div className="font-semibold">Scoring Profiles</div>
                 <div className="text-sm text-muted-foreground">
-                  Built-ins are read-only. Duplicate them to customize.
+                  Duplicate a built-in profile to edit it.
                 </div>
               </div>
               <div>
@@ -414,15 +416,14 @@ export function ScoringProfiles({ onBack }: ScoringProfilesProps) {
                         }
                         aria-current={selectedProfileId === profile.id ? 'true' : undefined}
                         className={`min-h-12 w-full space-y-2 p-4 text-left transition-colors hover:bg-muted/30 motion-reduce:transition-none ${
-                          selectedProfileId === profile.id ? 'bg-primary/5' : ''
+                          selectedProfileId === profile.id ? 'bg-accent text-primary' : ''
                         }`}
                         onClick={() => loadProfileIntoDraft(profile)}
                       >
-                        <div className="flex items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="font-medium">{profile.name}</div>
                           <div className="flex gap-2">
                             {profile.builtIn && <UiPill>Built-in</UiPill>}
-                            <UiPill>{profile.compositeMethod}</UiPill>
                           </div>
                         </div>
                         {profile.description && (
@@ -450,10 +451,10 @@ export function ScoringProfiles({ onBack }: ScoringProfilesProps) {
                   Back to profiles
                 </UiAction>
               </div>
-              <div className="grid gap-4 xl:grid-cols-[1.4fr_0.9fr]">
+              <div className="grid min-w-0 grid-cols-1 gap-4 [overflow-wrap:anywhere]">
                 <UiSurface level="card" className="space-y-4 p-4">
-                  <div className="flex flex-col items-stretch justify-between gap-3 sm:flex-row sm:items-center">
-                    <div className="min-w-0">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="min-w-0 flex-1 basis-56">
                       <UiHeading
                         order={2}
                         ref={detailHeadingRef}
@@ -465,7 +466,9 @@ export function ScoringProfiles({ onBack }: ScoringProfilesProps) {
                           : selectedProfile?.name || 'Scoring profile'}
                       </UiHeading>
                       <p className="text-sm text-muted-foreground">
-                        Define weighted scorers and a composite strategy.
+                        {draftReadOnly
+                          ? draft.description
+                          : 'Choose what to check and how to combine the scores.'}
                       </p>
                     </div>
                     {draftMode === 'create' ? (
@@ -477,7 +480,7 @@ export function ScoringProfiles({ onBack }: ScoringProfilesProps) {
                         <div className="flex flex-wrap gap-2">
                           <UiAction
                             variant="secondary"
-                            className="flex-1 sm:flex-none"
+                            className="shrink-0"
                             onClick={() => handleDuplicate(selectedProfile)}
                           >
                             <Copy className="mr-2 h-4 w-4" />
@@ -486,7 +489,7 @@ export function ScoringProfiles({ onBack }: ScoringProfilesProps) {
                           {!selectedProfile.builtIn && (
                             <UiAction
                               variant="destructive"
-                              className="flex-1 sm:flex-none"
+                              className="shrink-0"
                               onClick={() => handleDelete(selectedProfile)}
                             >
                               <Trash2 className="mr-2 h-4 w-4" />
@@ -497,332 +500,370 @@ export function ScoringProfiles({ onBack }: ScoringProfilesProps) {
                       )
                     )}
                   </div>
-
-                  <div className="grid gap-4 lg:grid-cols-2">
-                    <div className="space-y-2">
-                      <label className="text-sm font-medium">Name</label>
-                      <TextInput
-                        ref={nameInputRef}
-                        aria-label="Profile name"
-                        value={draft.name}
-                        onChange={(event) =>
-                          setDraft((current) => ({ ...current, name: event.target.value }))
+                  {draftReadOnly ? (
+                    <div data-testid="scoring-scorer-list">
+                      <p className="mb-2 text-sm font-medium text-primary">
+                        {
+                          compositeMethodSelectData.find((m) => m.value === draft.compositeMethod)
+                            ?.label
                         }
-                        error={!draft.name.trim() ? 'Profile name is required' : undefined}
-                        disabled={draftReadOnly}
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <label className="text-sm font-medium">Composite Method</label>
-                      <Select
-                        aria-label="Composite method"
-                        value={draft.compositeMethod}
-                        onChange={(value) =>
-                          setDraft((current) => ({
-                            ...current,
-                            compositeMethod:
-                              (value as ProfileDraft['compositeMethod'] | null) ??
-                              current.compositeMethod,
-                          }))
-                        }
-                        data={compositeMethodSelectData}
-                        disabled={draftReadOnly}
-                        allowDeselect={false}
-                      />
-                    </div>
-                  </div>
-
-                  <div className="space-y-2">
-                    <label className="text-sm font-medium">Description</label>
-                    <Textarea
-                      aria-label="Profile description"
-                      value={draft.description || ''}
-                      onChange={(event) =>
-                        setDraft((current) => ({ ...current, description: event.target.value }))
-                      }
-                      rows={3}
-                      disabled={draftReadOnly}
-                    />
-                  </div>
-
-                  <div className="space-y-3">
-                    <div className="flex items-center justify-between gap-3">
-                      <UiHeading order={3} className="font-semibold">
-                        Scorers
-                      </UiHeading>
-                      <UiAction
-                        variant="secondary"
-                        onClick={() =>
-                          setDraft((current) => ({
-                            ...current,
-                            scorers: [...current.scorers, createScorer()],
-                          }))
-                        }
-                        disabled={draftReadOnly}
-                      >
-                        <Plus className="mr-2 h-4 w-4" />
-                        Add Scorer
-                      </UiAction>
-                    </div>
-
-                    <UiSurface level="inset" data-testid="scoring-scorer-list" className="">
-                      <div className="space-y-3 p-3">
-                        {draft.scorers.map((scorer, index) => (
-                          <UiSurface level="section" key={scorer.id} className="space-y-3 p-3">
-                            <div className="flex items-center justify-between gap-3">
-                              <div className="grid flex-1 gap-3 lg:grid-cols-[1fr_180px_120px]">
-                                <TextInput
-                                  aria-label={`Scorer ${index + 1} name`}
-                                  value={scorer.name}
-                                  onChange={(event) =>
-                                    updateScorer(index, (current) => ({
-                                      ...current,
-                                      name: event.target.value,
-                                    }))
-                                  }
-                                  disabled={draftReadOnly}
-                                />
-                                <Select
-                                  aria-label={`Scorer ${index + 1} type`}
-                                  value={scorer.type}
-                                  onChange={(value) => {
-                                    if (!value) return;
-                                    updateScorer(index, () => ({
-                                      ...createScorer(value as ScorerType),
-                                      id: scorer.id,
-                                      name: scorer.name,
-                                      weight: scorer.weight,
-                                    }));
-                                  }}
-                                  data={scorerTypeSelectData}
-                                  disabled={draftReadOnly}
-                                  allowDeselect={false}
-                                />
-                                <TextInput
-                                  aria-label={`Scorer ${index + 1} weight`}
-                                  type="number"
-                                  min="0"
-                                  step="0.1"
-                                  value={String(scorer.weight)}
-                                  onChange={(event) =>
-                                    updateScorer(index, (current) => ({
-                                      ...current,
-                                      weight: Number(event.target.value) || 0,
-                                    }))
-                                  }
-                                  disabled={draftReadOnly}
-                                />
-                              </div>
-                              <UiIconAction
-                                variant="destructive"
-                                onClick={() =>
-                                  setDraft((current) => ({
-                                    ...current,
-                                    scorers: current.scorers.filter(
-                                      (_, scorerIndex) => scorerIndex !== index
-                                    ),
-                                  }))
-                                }
-                                disabled={draftReadOnly || draft.scorers.length === 1}
-                                aria-label="Remove scorer"
-                              >
-                                <Trash2 className="h-4 w-4" />
-                              </UiIconAction>
+                      </p>
+                      <ul className="divide-y border-t">
+                        {draft.scorers.map((rule) => (
+                          <li
+                            key={rule.id}
+                            className="flex flex-wrap items-baseline justify-between gap-2 py-3"
+                          >
+                            <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                              <strong>{rule.name}</strong>
+                              <p className="mt-1 text-sm text-muted-foreground">
+                                {rule.type === 'KeywordContains'
+                                  ? rule.keywords.join(', ')
+                                  : rule.type === 'RegexMatch'
+                                    ? rule.pattern
+                                    : rule.type === 'NumericRange'
+                                      ? [rule.valuePath, rule.min, rule.max].join(' · ')
+                                      : rule.type}
+                              </p>
                             </div>
-
-                            <div className="grid gap-3 lg:grid-cols-2">
-                              <div className="space-y-2">
-                                <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                                  Target
-                                </label>
-                                <Select
-                                  aria-label={`Scorer ${index + 1} target`}
-                                  value={scorer.target || 'output'}
-                                  onChange={(value) =>
-                                    updateScorer(index, (current) => ({
-                                      ...current,
-                                      target: (value as Scorer['target'] | null) ?? current.target,
-                                    }))
-                                  }
-                                  data={targetSelectData}
-                                  disabled={draftReadOnly}
-                                  allowDeselect={false}
-                                />
-                              </div>
-
-                              {'keywords' in scorer && (
-                                <div className="space-y-2">
-                                  <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                                    Keywords
-                                  </label>
-                                  <TextInput
-                                    aria-label={`Scorer ${index + 1} keywords`}
-                                    value={scorer.keywords.join(', ')}
-                                    onChange={(event) =>
-                                      updateScorer(index, (current) => ({
-                                        ...current,
-                                        keywords: event.target.value
-                                          .split(',')
-                                          .map((keyword) => keyword.trim())
-                                          .filter(Boolean),
-                                      }))
-                                    }
-                                    disabled={draftReadOnly}
-                                  />
-                                </div>
-                              )}
-
-                              {'pattern' in scorer && (
-                                <>
-                                  <div className="space-y-2">
-                                    <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                                      Regex Pattern
-                                    </label>
-                                    <TextInput
-                                      aria-label={`Scorer ${index + 1} regex pattern`}
-                                      value={scorer.pattern}
-                                      onChange={(event) =>
-                                        updateScorer(index, (current) => ({
-                                          ...current,
-                                          pattern: event.target.value,
-                                        }))
-                                      }
-                                      disabled={draftReadOnly}
-                                    />
-                                  </div>
-                                  <div className="space-y-2">
-                                    <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                                      Flags
-                                    </label>
-                                    <TextInput
-                                      aria-label={`Scorer ${index + 1} regex flags`}
-                                      value={scorer.flags || ''}
-                                      onChange={(event) =>
-                                        updateScorer(index, (current) => ({
-                                          ...current,
-                                          flags: event.target.value,
-                                        }))
-                                      }
-                                      disabled={draftReadOnly}
-                                    />
-                                  </div>
-                                </>
-                              )}
-
-                              {'valuePath' in scorer && (
-                                <>
-                                  <div className="space-y-2">
-                                    <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                                      Value Path
-                                    </label>
-                                    <TextInput
-                                      aria-label={`Scorer ${index + 1} value path`}
-                                      value={scorer.valuePath}
-                                      onChange={(event) =>
-                                        updateScorer(index, (current) => ({
-                                          ...current,
-                                          valuePath: event.target.value,
-                                        }))
-                                      }
-                                      disabled={draftReadOnly}
-                                    />
-                                  </div>
-                                  <div className="grid gap-3 sm:grid-cols-2">
-                                    <TextInput
-                                      aria-label={`Scorer ${index + 1} minimum value`}
-                                      type="number"
-                                      placeholder="Min"
-                                      value={scorer.min ?? ''}
-                                      onChange={(event) =>
-                                        updateScorer(index, (current) => ({
-                                          ...current,
-                                          min:
-                                            event.target.value === ''
-                                              ? undefined
-                                              : Number(event.target.value),
-                                        }))
-                                      }
-                                      disabled={draftReadOnly}
-                                    />
-                                    <TextInput
-                                      aria-label={`Scorer ${index + 1} maximum value`}
-                                      type="number"
-                                      placeholder="Max"
-                                      value={scorer.max ?? ''}
-                                      onChange={(event) =>
-                                        updateScorer(index, (current) => ({
-                                          ...current,
-                                          max:
-                                            event.target.value === ''
-                                              ? undefined
-                                              : Number(event.target.value),
-                                        }))
-                                      }
-                                      disabled={draftReadOnly}
-                                    />
-                                  </div>
-                                </>
-                              )}
-
-                              {scorer.type === 'OccurrenceRatio' && (
-                                <div className="space-y-2 lg:col-span-2">
-                                  <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                                    Literal values, one per line
-                                  </label>
-                                  <Textarea
-                                    aria-label={`Scorer ${index + 1} literal values`}
-                                    rows={3}
-                                    value={scorer.needles.join('\n')}
-                                    onChange={(event) =>
-                                      updateScorer(index, (current) => ({
-                                        ...current,
-                                        needles: event.target.value
-                                          .split('\n')
-                                          .map((value) => value.trim())
-                                          .filter(Boolean),
-                                      }))
-                                    }
-                                    disabled={draftReadOnly}
-                                  />
-                                  <div className="grid gap-3 sm:grid-cols-2">
-                                    <TextInput
-                                      aria-label={`Scorer ${index + 1} denominator`}
-                                      type="number"
-                                      min={1}
-                                      placeholder="Denominator"
-                                      value={scorer.denominator ?? ''}
-                                      onChange={(event) =>
-                                        updateScorer(index, (current) => ({
-                                          ...current,
-                                          denominator:
-                                            event.target.value === ''
-                                              ? undefined
-                                              : Number(event.target.value),
-                                        }))
-                                      }
-                                      disabled={draftReadOnly}
-                                    />
-                                    <TextInput
-                                      aria-label={`Scorer ${index + 1} denominator value path`}
-                                      placeholder="metadata.outputWordCount"
-                                      value={scorer.denominatorPath ?? ''}
-                                      onChange={(event) =>
-                                        updateScorer(index, (current) => ({
-                                          ...current,
-                                          denominatorPath: event.target.value || undefined,
-                                        }))
-                                      }
-                                      disabled={draftReadOnly}
-                                    />
-                                  </div>
-                                </div>
-                              )}
-                            </div>
-                          </UiSurface>
+                            {draft.compositeMethod === 'weightedAvg' && (
+                              <span className="text-sm tabular-nums text-muted-foreground">
+                                Weight {rule.weight}
+                              </span>
+                            )}
+                          </li>
                         ))}
+                      </ul>
+                    </div>
+                  ) : (
+                    <>
+                      {' '}
+                      <div className="grid gap-4 lg:grid-cols-2">
+                        <div className="space-y-2">
+                          <label className="text-sm font-medium">Name</label>
+                          <TextInput
+                            ref={nameInputRef}
+                            aria-label="Profile name"
+                            value={draft.name}
+                            onChange={(event) =>
+                              setDraft((current) => ({ ...current, name: event.target.value }))
+                            }
+                            error={!draft.name.trim() ? 'Profile name is required' : undefined}
+                            disabled={draftReadOnly}
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <label className="text-sm font-medium">Composite Method</label>
+                          <Select
+                            aria-label="Composite method"
+                            value={draft.compositeMethod}
+                            onChange={(value) =>
+                              setDraft((current) => ({
+                                ...current,
+                                compositeMethod:
+                                  (value as ProfileDraft['compositeMethod'] | null) ??
+                                  current.compositeMethod,
+                              }))
+                            }
+                            data={compositeMethodSelectData}
+                            disabled={draftReadOnly}
+                            allowDeselect={false}
+                          />
+                        </div>
                       </div>
-                    </UiSurface>
-                  </div>
+                      <div className="space-y-2">
+                        <label className="text-sm font-medium">Description</label>
+                        <Textarea
+                          aria-label="Profile description"
+                          value={draft.description || ''}
+                          onChange={(event) =>
+                            setDraft((current) => ({ ...current, description: event.target.value }))
+                          }
+                          rows={3}
+                          disabled={draftReadOnly}
+                        />
+                      </div>
+                      <div className="space-y-3">
+                        <div className="flex items-center justify-between gap-3">
+                          <UiHeading order={3} className="font-semibold">
+                            Scorers
+                          </UiHeading>
+                          <UiAction
+                            variant="secondary"
+                            onClick={() =>
+                              setDraft((current) => ({
+                                ...current,
+                                scorers: [...current.scorers, createScorer()],
+                              }))
+                            }
+                            disabled={draftReadOnly}
+                          >
+                            <Plus className="mr-2 h-4 w-4" />
+                            Add Scorer
+                          </UiAction>
+                        </div>
+
+                        <UiSurface level="inset" data-testid="scoring-scorer-list" className="">
+                          <div className="space-y-3 p-3">
+                            {draft.scorers.map((scorer, index) => (
+                              <UiSurface level="section" key={scorer.id} className="space-y-3 p-3">
+                                <div className="flex items-center justify-between gap-3">
+                                  <div className="grid min-w-0 flex-1 gap-3 grid-cols-[repeat(auto-fit,minmax(min(100%,150px),1fr))]">
+                                    <TextInput
+                                      aria-label={`Scorer ${index + 1} name`}
+                                      value={scorer.name}
+                                      onChange={(event) =>
+                                        updateScorer(index, (current) => ({
+                                          ...current,
+                                          name: event.target.value,
+                                        }))
+                                      }
+                                      disabled={draftReadOnly}
+                                    />
+                                    <Select
+                                      aria-label={`Scorer ${index + 1} type`}
+                                      value={scorer.type}
+                                      onChange={(value) => {
+                                        if (!value) return;
+                                        updateScorer(index, () => ({
+                                          ...createScorer(value as ScorerType),
+                                          id: scorer.id,
+                                          name: scorer.name,
+                                          weight: scorer.weight,
+                                        }));
+                                      }}
+                                      data={scorerTypeSelectData}
+                                      disabled={draftReadOnly}
+                                      allowDeselect={false}
+                                    />
+                                    <TextInput
+                                      aria-label={`Scorer ${index + 1} weight`}
+                                      type="number"
+                                      min="0"
+                                      step="0.1"
+                                      value={String(scorer.weight)}
+                                      onChange={(event) =>
+                                        updateScorer(index, (current) => ({
+                                          ...current,
+                                          weight: Number(event.target.value) || 0,
+                                        }))
+                                      }
+                                      disabled={draftReadOnly}
+                                    />
+                                  </div>
+                                  <UiIconAction
+                                    variant="destructive"
+                                    onClick={() =>
+                                      setDraft((current) => ({
+                                        ...current,
+                                        scorers: current.scorers.filter(
+                                          (_, scorerIndex) => scorerIndex !== index
+                                        ),
+                                      }))
+                                    }
+                                    disabled={draftReadOnly || draft.scorers.length === 1}
+                                    aria-label="Remove scorer"
+                                  >
+                                    <Trash2 className="h-4 w-4" />
+                                  </UiIconAction>
+                                </div>
+
+                                <div className="grid gap-3 grid-cols-[repeat(auto-fit,minmax(min(100%,200px),1fr))]">
+                                  <div className="space-y-2">
+                                    <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                                      Target
+                                    </label>
+                                    <Select
+                                      aria-label={`Scorer ${index + 1} target`}
+                                      value={scorer.target || 'output'}
+                                      onChange={(value) =>
+                                        updateScorer(index, (current) => ({
+                                          ...current,
+                                          target:
+                                            (value as Scorer['target'] | null) ?? current.target,
+                                        }))
+                                      }
+                                      data={targetSelectData}
+                                      disabled={draftReadOnly}
+                                      allowDeselect={false}
+                                    />
+                                  </div>
+
+                                  {'keywords' in scorer && (
+                                    <div className="space-y-2">
+                                      <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                                        Keywords
+                                      </label>
+                                      <TextInput
+                                        aria-label={`Scorer ${index + 1} keywords`}
+                                        value={scorer.keywords.join(', ')}
+                                        onChange={(event) =>
+                                          updateScorer(index, (current) => ({
+                                            ...current,
+                                            keywords: event.target.value
+                                              .split(',')
+                                              .map((keyword) => keyword.trim())
+                                              .filter(Boolean),
+                                          }))
+                                        }
+                                        disabled={draftReadOnly}
+                                      />
+                                    </div>
+                                  )}
+
+                                  {'pattern' in scorer && (
+                                    <>
+                                      <div className="space-y-2">
+                                        <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                                          Regex Pattern
+                                        </label>
+                                        <TextInput
+                                          aria-label={`Scorer ${index + 1} regex pattern`}
+                                          value={scorer.pattern}
+                                          onChange={(event) =>
+                                            updateScorer(index, (current) => ({
+                                              ...current,
+                                              pattern: event.target.value,
+                                            }))
+                                          }
+                                          disabled={draftReadOnly}
+                                        />
+                                      </div>
+                                      <div className="space-y-2">
+                                        <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                                          Flags
+                                        </label>
+                                        <TextInput
+                                          aria-label={`Scorer ${index + 1} regex flags`}
+                                          value={scorer.flags || ''}
+                                          onChange={(event) =>
+                                            updateScorer(index, (current) => ({
+                                              ...current,
+                                              flags: event.target.value,
+                                            }))
+                                          }
+                                          disabled={draftReadOnly}
+                                        />
+                                      </div>
+                                    </>
+                                  )}
+
+                                  {'valuePath' in scorer && (
+                                    <>
+                                      <div className="space-y-2">
+                                        <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                                          Value Path
+                                        </label>
+                                        <TextInput
+                                          aria-label={`Scorer ${index + 1} value path`}
+                                          value={scorer.valuePath}
+                                          onChange={(event) =>
+                                            updateScorer(index, (current) => ({
+                                              ...current,
+                                              valuePath: event.target.value,
+                                            }))
+                                          }
+                                          disabled={draftReadOnly}
+                                        />
+                                      </div>
+                                      <div className="grid gap-3 sm:grid-cols-2">
+                                        <TextInput
+                                          aria-label={`Scorer ${index + 1} minimum value`}
+                                          type="number"
+                                          placeholder="Min"
+                                          value={scorer.min ?? ''}
+                                          onChange={(event) =>
+                                            updateScorer(index, (current) => ({
+                                              ...current,
+                                              min:
+                                                event.target.value === ''
+                                                  ? undefined
+                                                  : Number(event.target.value),
+                                            }))
+                                          }
+                                          disabled={draftReadOnly}
+                                        />
+                                        <TextInput
+                                          aria-label={`Scorer ${index + 1} maximum value`}
+                                          type="number"
+                                          placeholder="Max"
+                                          value={scorer.max ?? ''}
+                                          onChange={(event) =>
+                                            updateScorer(index, (current) => ({
+                                              ...current,
+                                              max:
+                                                event.target.value === ''
+                                                  ? undefined
+                                                  : Number(event.target.value),
+                                            }))
+                                          }
+                                          disabled={draftReadOnly}
+                                        />
+                                      </div>
+                                    </>
+                                  )}
+
+                                  {scorer.type === 'OccurrenceRatio' && (
+                                    <div className="space-y-2 lg:col-span-2">
+                                      <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                                        Literal values, one per line
+                                      </label>
+                                      <Textarea
+                                        aria-label={`Scorer ${index + 1} literal values`}
+                                        rows={3}
+                                        value={scorer.needles.join('\n')}
+                                        onChange={(event) =>
+                                          updateScorer(index, (current) => ({
+                                            ...current,
+                                            needles: event.target.value
+                                              .split('\n')
+                                              .map((value) => value.trim())
+                                              .filter(Boolean),
+                                          }))
+                                        }
+                                        disabled={draftReadOnly}
+                                      />
+                                      <div className="grid gap-3 sm:grid-cols-2">
+                                        <TextInput
+                                          aria-label={`Scorer ${index + 1} denominator`}
+                                          type="number"
+                                          min={1}
+                                          placeholder="Denominator"
+                                          value={scorer.denominator ?? ''}
+                                          onChange={(event) =>
+                                            updateScorer(index, (current) => ({
+                                              ...current,
+                                              denominator:
+                                                event.target.value === ''
+                                                  ? undefined
+                                                  : Number(event.target.value),
+                                            }))
+                                          }
+                                          disabled={draftReadOnly}
+                                        />
+                                        <TextInput
+                                          aria-label={`Scorer ${index + 1} denominator value path`}
+                                          placeholder="metadata.outputWordCount"
+                                          value={scorer.denominatorPath ?? ''}
+                                          onChange={(event) =>
+                                            updateScorer(index, (current) => ({
+                                              ...current,
+                                              denominatorPath: event.target.value || undefined,
+                                            }))
+                                          }
+                                          disabled={draftReadOnly}
+                                        />
+                                      </div>
+                                    </div>
+                                  )}
+                                </div>
+                              </UiSurface>
+                            ))}
+                          </div>
+                        </UiSurface>
+                      </div>
+                    </>
+                  )}{' '}
                 </UiSurface>
 
                 <UiSurface level="card" className="space-y-4 p-4">
@@ -831,7 +872,7 @@ export function ScoringProfiles({ onBack }: ScoringProfilesProps) {
                       Run Evaluation
                     </UiHeading>
                     <p className="text-sm text-muted-foreground">
-                      Score an action/output pair against the selected profile.
+                      Enter the request and the agent’s response.
                     </p>
                   </div>
 

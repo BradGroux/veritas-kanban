@@ -26,8 +26,11 @@ describe('PrimaryPageShell', () => {
     );
 
     const heading = screen.getByRole('heading', { level: 1, name: 'Evidence Timeline' });
-    expect(heading.style.fontSize).toBe('1.5rem');
-    expect(heading.style.lineHeight).toBe('2rem');
+    // The shared stylesheet controls typography. Guard against local overrides.
+    expect(heading.closest('.primary-page-header')).not.toBeNull();
+    expect(heading.style.fontSize).toBe('');
+    expect(heading.style.lineHeight).toBe('');
+    expect(heading.classList.contains('font-semibold')).toBe(true);
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     await waitFor(() => expect(document.activeElement).toBe(heading));
     expect(screen.getByText('Chronological source-backed evidence.')).toBeTruthy();

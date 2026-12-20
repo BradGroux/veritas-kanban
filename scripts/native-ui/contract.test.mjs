@@ -78,10 +78,10 @@ function report() {
         screenshot: { path: `${id}.png`, sha256: digest },
         windowRole: id.split('/')[1]?.startsWith('settings-') ? 'settings' : 'board',
         nativeWindow: {
-          role: id.split('/')[1]?.startsWith('settings-') ? 'settings' : 'board',
+          role: 'board',
           visible: true,
           modal: false,
-          settingsWindowCount: 1,
+          settingsWindowCount: 0,
           bounds: { x: 0, y: 0, width: mode.width, height: mode.height },
           contentBounds: { x: 0, y: 0, width: mode.width, height: mode.height },
           scaleFactor: 2,

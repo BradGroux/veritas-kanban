@@ -55,7 +55,7 @@ export function WallTimeToggle({
   if (!report)
     return <Text>{query.isLoading ? 'Loading task time…' : 'Choose a date range.'}</Text>;
   return (
-    <Paper withBorder p="md" radius="md">
+    <Paper withBorder className="workspace-sheet" radius="lg">
       <Stack gap="xs">
         <div className="flex flex-wrap gap-1" role="group" aria-label="Task time">
           {[false, true].map((value) => (
@@ -70,20 +70,14 @@ export function WallTimeToggle({
             </Button>
           ))}
         </div>
-        <output
-          className="text-xl font-semibold tabular-nums"
-          aria-label={wall ? 'Wall time total' : 'Logged time total'}
-        >
-          {duration(report[metric])}
-        </output>
-        <Text size="xs">
-          {report.from ? local(report.from) : 'Earliest entry'} until {local(report.to)} (exclusive)
-        </Text>
-        <Text size="xs" c="dimmed">
-          {wall
-            ? 'Overlapping timers count once across everyone. Manual amounts without a time range are excluded.'
-            : 'Overlapping timers count once per current owner. Unassigned work counts as one group. Manual amounts count on the date entered.'}
-        </Text>
+        {report[metric] > 0 && (
+          <output
+            className="text-sm font-semibold tabular-nums"
+            aria-label={wall ? 'Wall time total' : 'Logged time total'}
+          >
+            {duration(report[metric])}
+          </output>
+        )}
         {report.owners.length ? (
           <table className="w-full text-sm">
             <thead>
@@ -106,10 +100,22 @@ export function WallTimeToggle({
         ) : (
           <Text size="sm">No time recorded.</Text>
         )}
-        <Text size="xs" c="dimmed">
-          Active tasks · {report.active} running timers · {report.skipped} incomplete entries
-          skipped
-        </Text>
+        <details className="space-y-2 text-muted-foreground">
+          <summary className="cursor-pointer font-medium">How time is calculated</summary>{' '}
+          <Text size="xs">
+            {report.from ? local(report.from) : 'Earliest entry'} until {local(report.to)}{' '}
+            (exclusive)
+          </Text>
+          <Text size="xs" c="dimmed">
+            {wall
+              ? 'Overlapping timers count once across everyone. Manual amounts without a time range are excluded.'
+              : 'Overlapping timers count once per current owner. Unassigned work counts as one group. Manual amounts count on the date entered.'}
+          </Text>
+          <Text size="xs" c="dimmed">
+            Active tasks · {report.active} running timers · {report.skipped} incomplete entries
+            skipped
+          </Text>
+        </details>
       </Stack>
     </Paper>
   );

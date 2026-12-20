@@ -29,12 +29,12 @@ export function VeritasBrand({
       />
       {!iconOnly && (
         <span aria-hidden="true" className={cn('grid whitespace-nowrap', wordmarkClassName)}>
-          <span className="flex justify-between gap-x-px text-[17px] leading-tight font-extrabold text-foreground">
+          <span className="flex justify-between gap-x-px text-sm leading-tight font-semibold text-foreground">
             {Array.from('VERITAS', (letter, index) => (
               <span key={index}>{letter}</span>
             ))}
           </span>
-          <span className="flex justify-between gap-x-1 text-[11px] leading-tight font-medium text-muted-foreground">
+          <span className="flex justify-between gap-x-1 text-xs leading-tight font-medium text-muted-foreground">
             <span>From </span>
             <span>Digital Meld</span>
           </span>

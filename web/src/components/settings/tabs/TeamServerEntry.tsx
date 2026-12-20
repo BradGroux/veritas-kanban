@@ -18,16 +18,15 @@ export function TeamServerEntry() {
   const [value, setValue] = useState('');
   const origin = teamOrigin(value, new URL(window.location.href));
   return (
-    <Stack gap="xs">
+    <Stack gap="sm" className="max-w-3xl">
       <Text fw={600}>Team server</Text>
       <Text size="sm">Current server · {window.location.origin}</Text>
       <Text size="sm" c="dimmed">
-        Open your team’s server in a separate tab and sign in there. Return to this window to
-        continue here. Tasks and drafts stay on their original server.
+        Sign in to your team’s server in a new tab. Tasks and drafts stay on their original server.
       </Text>
       <Group align="end">
         <TextInput
-          className="min-w-0 flex-1"
+          className="min-w-0 flex-1 basis-64"
           type="url"
           autoComplete="off"
           label="Team server address"

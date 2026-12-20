@@ -1,5 +1,6 @@
+import { UiModal as Modal } from '@/components/ui/UiOverlay';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Badge, Button, Modal, PasswordInput, TextInput } from '@mantine/core';
+import { Badge, Button, PasswordInput, TextInput } from '@mantine/core';
 import {
   AlertCircle,
   Bot,
@@ -755,7 +756,7 @@ export function DesktopOnboardingDialog({
       opened={open}
       onClose={() => onOpenChange(false)}
       title="Setup & Diagnostics"
-      size="xl"
+      variant="authoring"
       centered
     >
       <p className="mb-4 text-sm text-muted-foreground">

@@ -179,7 +179,7 @@ export function createCommandRegistry({
     },
     {
       id: 'open-search',
-      label: 'Universal Search',
+      label: 'Advanced search',
       icon: 'Sparkles',
       category: 'Actions',
       action: { type: 'open-search' },
@@ -286,6 +286,8 @@ type PermissionCheck = (permission: ClientAuthPermission) => boolean;
 const viewPermissions: Record<AppView, ClientAuthPermission> = {
   board: 'task:read',
   home: 'task:read',
+  reports: 'telemetry:read',
+  team: 'workspace:read',
   playbooks: 'task:read',
   projects: 'task:read',
   backlog: 'task:read',

@@ -75,7 +75,7 @@ export function overlayInsetFailures(overlay, rem) {
     errors.push('missing compound overlay scroll');
   for (const part of overlay.parts ?? []) {
     const units = {
-      header: [0.625, 1, 0.625, 1],
+      header: overlay.workspacePage ? [0, 0, 0, 0] : [0.625, 1, 0.625, 1],
       body: overlay.compound ? [0, 0, 0, 0] : [1, 1, 1, 1],
       footer: [1, 1, 1, 1],
       scroll: [1, 1, 1, 1],

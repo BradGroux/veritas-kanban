@@ -1,3 +1,4 @@
+import { UiModal as Modal } from '@/components/ui/UiOverlay';
 import { TeamServerEntry } from './TeamServerEntry';
 import {
   UiPill,
@@ -7,8 +8,8 @@ import {
 } from '@/components/ui/UiVocabulary';
 import { SettingsGroup } from '@/components/settings/shared/SettingsLayout';
 import { useMemo, useState } from 'react';
-import type { FormEvent } from 'react';
-import { Button, Group, Modal, Checkbox, Select, TextInput } from '@mantine/core';
+import type { FormEvent, ReactElement } from 'react';
+import { Button, Group, Tabs, Checkbox, Select, TextInput } from '@mantine/core';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -197,7 +198,46 @@ function PermissionEmptyState({ message }: { message: string }) {
   );
 }
 
-export function MultiUserTab() {
+function TeamSections({
+  standalone,
+  children,
+}: {
+  standalone: boolean;
+  children: ReactElement<{ id: string; title: string }>[];
+}) {
+  const items = children.map(({ props: { id, title } }) => ({
+    id,
+    label: id === 'multi-user-devices' ? 'Devices' : title,
+  }));
+  if (standalone)
+    return (
+      <Tabs defaultValue={items[0].id} keepMounted={false}>
+        <Tabs.List aria-label="Team workspace sections">
+          {items.map((item) => (
+            <Tabs.Tab key={item.id} value={item.id}>
+              {item.label}
+            </Tabs.Tab>
+          ))}
+        </Tabs.List>
+        {children.map((section) => (
+          <Tabs.Panel key={section.props.id} value={section.props.id}>
+            {section}
+          </Tabs.Panel>
+        ))}
+      </Tabs>
+    );
+  return (
+    <SettingsPage
+      title="Multi-user"
+      description="Manage workspace membership, invitations, trusted devices, and scoped API access."
+    >
+      <SettingsLocalNav label="Multi-user settings sections" items={items} />
+      {children}
+    </SettingsPage>
+  );
+}
+
+export function MultiUserTab({ standalone = false }: { standalone?: boolean } = {}) {
   const {
     activeMembership,
     activeWorkspace,
@@ -608,21 +648,7 @@ export function MultiUserTab() {
   }
 
   return (
-    <SettingsPage
-      title="Multi-user"
-      description="Manage workspace membership, invitations, trusted devices, and scoped API access."
-    >
-      <SettingsLocalNav
-        label="Multi-user settings sections"
-        items={[
-          { id: 'multi-user-workspace', label: 'Workspace' },
-          { id: 'multi-user-members', label: 'Members' },
-          { id: 'multi-user-invitations', label: 'Invitations' },
-          { id: 'multi-user-devices', label: 'Devices' },
-          { id: 'multi-user-api-access', label: 'API Access' },
-        ]}
-      />
-
+    <TeamSections standalone={standalone}>
       <SettingsSection
         id="multi-user-workspace"
         title="Workspace"
@@ -1438,6 +1464,6 @@ export function MultiUserTab() {
           )}
         </SettingsGroup>
       </SettingsSection>
-    </SettingsPage>
+    </TeamSections>
   );
 }
