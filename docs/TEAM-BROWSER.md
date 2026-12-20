@@ -1,6 +1,8 @@
 # Sign in to a team board
 
-Open the HTTPS address supplied by your team operator. Enter the username and password they issued to you. You can create or update tasks when your role permits it. Open the session menu and choose **Security Settings** to change your password or sign out a browser. Changing your password ends all your browser sessions. Paired devices and API tokens have separate controls.
+In 7.0, use a web browser to work on a shared board. The packaged desktop app runs your personal board. Its remote validation step checks whether a server is reachable and leaves the desktop board on your Mac.
+
+Open the HTTPS address supplied by your team operator in your browser. Enter the username and password they issued to you. You can create or update tasks when your role permits it. Open the session menu and choose **Security Settings** to change your password or sign out a browser. Changing your password ends all your browser sessions. Paired devices and API tokens have separate controls.
 
 If the sign-in screen says browser passwords are unavailable, check the server address with the operator. The password for a personal installation works only on that installation. A personal board works offline without a team account.
 

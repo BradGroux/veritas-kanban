@@ -1,10 +1,10 @@
 # Can someone finish the work and find it again?
 
-[Tracking issue #1966](https://github.com/BradGroux/veritas-kanban/issues/1966) remains open for two observed comparisons. The browser scenarios below are internal checks. There are no participant measurements in this document.
+[Tracking issue #1966](https://github.com/BradGroux/veritas-kanban/issues/1966) remains open for two observed comparisons and a VoiceOver walkthrough. The browser scenarios below are internal checks. There are no participant measurements in this document.
 
 ## Facilitator sheet
 
-Use two disposable local boards with the same sample data. Compare [6.4.0](https://github.com/BradGroux/veritas-kanban/releases/tag/v6.4.0) and the 7.0 candidate. Give one participant the existing version first and reverse the order for the other. Record the candidate commit, browser, viewport and any assistive technology. Keep names and private work out of the report. Do not require an account, a paid model or access to a real repository.
+Use two disposable local boards with the same sample data. Compare [6.4.0](https://github.com/BradGroux/veritas-kanban/releases/tag/v6.4.0) and the 7.0 candidate. Give one participant the existing version first and reverse the order for the other. Record the candidate commit, browser, viewport and any assistive technology. Keep names and private work out of the report. Use a personal board without an account or an agent for first use. For shared review in 7.0, use two disposable accounts in separate browser profiles on an isolated [team board](../TEAM-BROWSER.md). Keep the packaged desktop app on a personal board. No participant needs a personal online account, paid model or real repository.
 
 Read the goal aloud. Let each person choose their own route. Start the clock when they see the board. Stop the first timer when the task is saved. Stop the second when they find the saved result after leaving the task. Count intentional actions, backtracks, prompts for help and tools opened without being used. Ask which terms were unclear and which tools they expected but could not find. Record each intervention. If a step is unavailable, record where they stopped and why.
 
@@ -18,7 +18,27 @@ Read the goal aloud. Let each person choose their own route. Start the clock whe
 | Developer   | 7.0     | Pending    |       |                       |      |                        |              |                               |
 | Developer   | 6.4.0   | Pending    |       |                       |      |                        |              |                               |
 
+## VoiceOver walkthrough
+
+After the timed comparison, ask a participant who uses VoiceOver to repeat the following tasks. Keep these observations separate from the timing table. Record the build, macOS version, browser version, zoom, theme and VoiceOver settings. Use sample text only. Keep the participant’s existing preferences and restore any changes after the session.
+
+1. On the personal Mac app, start with the sidebar collapsed. Find Board, switch to List and open a task with a long next step. Read the full step, owner, date and check count. Close the task and identify the focused row.
+2. Open Board Chat and Squad Chat in turn. Open a menu, dismiss it, then close the chat. Record which control VoiceOver announces after each action.
+3. In the team browser, find a blocked task in List. Ask the second user to complete its prerequisite. Report what changed and where focus moved. Filter by a shared word and have the second user rename the focused task so it leaves the results. Repeat for the last matching task.
+4. Clear the search, reopen a renamed task and review a previous title in History. Read the current and proposed titles, cancel and verify the current title is unchanged. Return to the board. Repeat navigation with reduced motion enabled.
+
+| Client and task                   | Actual announcement | Focus after action | Lost action or help needed | Outcome and follow-up |
+| --------------------------------- | ------------------- | ------------------ | -------------------------- | --------------------- |
+| Personal sidebar and full task    | Pending             |                    |                            |                       |
+| Personal chat and menus           | Pending             |                    |                            |                       |
+| Browser blocker and filtered rows | Pending             |                    |                            |                       |
+| Browser history and return        | Pending             |                    |                            |                       |
+
+Record anything the participant could not hear or reach and the steps to reproduce it. File follow-ups against the pilot without identifying the participant. Automated accessible-name checks and keyboard tests cannot supply these observations.
+
 ## Optional phone check
+
+The maintainer accepted Chromium and WebKit emulation for [7.0 mobile qualification](https://github.com/BradGroux/veritas-kanban/issues/1946), including a reduced viewport for the software keyboard. The following device check is optional. Record it separately if performed.
 
 Use a disposable team account and record the device, OS, browser, text size and keyboard. Sign in in portrait, rotate with the keyboard open and check that both fields and Sign in remain reachable. Open List, edit a title in both orientations and verify the saved value after closing the keyboard. Open the sidebar, return to the board and check focus. Disconnect with an unsent Board Chat draft, reopen chat in the same tab and reconnect. Check that the draft remains unsent. End the session from another browser and verify a reload shows sign-in without prior content. Record any obscured controls or lost text. Keep passwords and private screenshots out of the report.
 
