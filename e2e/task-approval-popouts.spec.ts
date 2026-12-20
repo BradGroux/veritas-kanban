@@ -13,6 +13,11 @@ for (const decision of ['approved', 'rejected'] as const) {
         );
         const title = `Approval fixture ${decision} ${theme} ${reducedMotion}`;
         const task = await seedTestTask(page, { title, type: 'code' });
+        await page.route('**/api/workflows/runs', (route) =>
+          route.fulfill({
+            json: [{ id: 'run_elsewhere', taskId: 'task_other', status: 'completed' }],
+          })
+        );
         const approval = {
           schemaVersion: 'run-approval/v1',
           id: 'runapproval_fixture_001',
@@ -63,13 +68,14 @@ for (const decision of ['approved', 'rejected'] as const) {
             name: decision === 'approved' ? 'Approve once' : 'Reject',
             exact: true,
           });
+          await expect(opener).toBeEnabled();
           await opener.press('Enter');
-          const dialog = page.getByRole('dialog', {
+          const dialog = page.getByRole('region', {
             name: decision === 'approved' ? 'Approve exact action' : 'Reject action',
           });
           const submitName = decision === 'approved' ? 'Confirm approval' : 'Confirm rejection';
           await expect(dialog).toBeVisible();
-          await expect(workspace).toHaveAttribute('inert', '');
+          await expect(workspace).toBeHidden();
           for (const size of [
             { width: 1700, height: 900, fontSize: '16px' },
             { width: 1180, height: 760, fontSize: '20px' },
@@ -85,22 +91,28 @@ for (const decision of ['approved', 'rejected'] as const) {
                   requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
                 )
             );
-            await expect(dialog.getByRole('button', { name: 'Close dialog' })).toHaveCSS(
+            await expect(dialog.getByRole('button', { name: 'Back' })).toHaveCSS(
               'width',
-              size.fontSize === '20px' ? '42.5px' : '34px'
+              size.fontSize === '20px' ? '50px' : '40px'
             );
-            await dialog.evaluate(async (el) => {
+            await dialog.evaluate(async () => {
               await Promise.all(
-                el.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {}))
+                document
+                  .getAnimations()
+                  .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity)
+                  .map((a) => a.finished.catch(() => {}))
               );
             });
             const footer = dialog.locator('.vk-overlay-footer');
             const before = await footer.boundingBox();
-            await dialog.locator('.vk-overlay-scroll').evaluate((el) => {
-              el.scrollTop = el.scrollHeight;
-            });
+            await dialog
+              .locator('.workspace-sheet, .workspace-compound .vk-overlay-scroll')
+              .first()
+              .evaluate((el) => {
+                el.scrollTop = el.scrollHeight;
+              });
             expect(await footer.boundingBox()).toEqual(before);
-            for (const name of ['Close dialog', 'Cancel', submitName]) {
+            for (const name of ['Back', 'Cancel', submitName]) {
               await expect(dialog.getByRole('button', { name, exact: true })).toBeInViewport({
                 ratio: 1,
               });
@@ -111,7 +123,7 @@ for (const decision of ['approved', 'rejected'] as const) {
           await dialog.getByRole('button', { name: submitName }).click();
           await expect.poll(() => writes.length).toBe(1);
           await page.keyboard.press('Escape');
-          await dialog.getByRole('button', { name: 'Close dialog' }).click();
+          await expect(dialog.getByRole('button', { name: 'Back' })).toBeDisabled();
           await page.mouse.click(3, 3);
           await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeDisabled();
           await expect(dialog).toBeVisible();
