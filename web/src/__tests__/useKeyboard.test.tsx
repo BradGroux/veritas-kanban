@@ -367,6 +367,25 @@ describe('KeyboardProvider', () => {
     expect(screen.getByTestId('selected').textContent).toBe('none');
   });
 
+  it('leaves Escape and board actions to the active workspace page', () => {
+    const tasks = [createMockTask({ id: 'preview', title: 'Review', status: 'todo' })];
+    const { container } = renderWithProvider({ tasks });
+    fireEvent.keyDown(window, { key: 'j' });
+    const page = document.createElement('section');
+    page.dataset.workspacePage = '';
+    page.dataset.overlayActive = 'true';
+    container.appendChild(page);
+
+    expect(fireEvent.keyDown(page, { key: 'Escape' })).toBe(true);
+    expect(fireEvent.keyDown(document.body, { key: 'j' })).toBe(true);
+    expect(screen.getByTestId('selected').textContent).toBe('preview');
+
+    page.hidden = true;
+    delete page.dataset.overlayActive;
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.getByTestId('selected').textContent).toBe('none');
+  });
+
   it('leaves Escape to a visible modal when pending controls lose focus', () => {
     const tasks = [createMockTask({ id: 'pending', title: 'Pending task', status: 'todo' })];
     const { container } = renderWithProvider({ tasks });
