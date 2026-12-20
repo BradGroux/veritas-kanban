@@ -15,17 +15,7 @@ import {
   Wrench,
   Workflow,
 } from 'lucide-react';
-import {
-  Badge,
-  Button,
-  Checkbox,
-  Divider,
-  Group,
-  Select,
-  Stack,
-  Text,
-  TextInput,
-} from '@mantine/core';
+import { Badge, Button, Checkbox, Divider, Select, Stack, Text, TextInput } from '@mantine/core';
 import {
   api,
   type SearchBackend,
@@ -293,14 +283,7 @@ export function SearchDialog({
       onClose={() => onOpenChange(false)}
       variant="authoring"
       onExitTransitionEnd={handoff.onExitTransitionEnd}
-      title={
-        <Group gap="xs">
-          <span className="flex items-center gap-2 text-base font-semibold">
-            <Sparkles className="h-4 w-4 text-primary" aria-hidden="true" />
-            Advanced search
-          </span>
-        </Group>
-      }
+      title="Advanced search"
     >
       <Stack gap="md">
         <form

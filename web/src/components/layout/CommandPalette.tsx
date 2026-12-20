@@ -3,6 +3,7 @@ import {
   Suspense,
   useState,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useCallback,
@@ -183,8 +184,19 @@ export function CommandPalette({
     setSearchOpen(true);
   }, []);
 
+  // A new search supersedes selections still awaiting authorization or task refresh.
+  const session = useRef(0);
+  useLayoutEffect(() => {
+    if (open) return;
+    const next = session.current + 1;
+    return () => {
+      session.current = next;
+    };
+  }, [open]);
+
   const executeCommand = useCallback(
     async (cmd: CommandDescriptor) => {
+      const selection = session.current;
       try {
         const action = cmd.action;
         if (action.type !== 'toggle-theme') {
@@ -192,6 +204,7 @@ export function CommandPalette({
             identityApi.getAuthContext(),
             identityApi.getProfile(),
           ]);
+          if (selection !== session.current) return;
           const membership = profile.workspaces.find(
             (w) => w.workspace.id === identity.activeWorkspaceId
           );
@@ -215,6 +228,7 @@ export function CommandPalette({
           case 'open-task': {
             const { query, id, revision } = cmd.action;
             const fresh = await api.tasks.quickFind(query);
+            if (selection !== session.current) return;
             if (
               scope !== currentScope.current ||
               !fresh.some((t) => t.id === id && t.revision === revision)
@@ -261,6 +275,7 @@ export function CommandPalette({
             return;
         }
       } catch {
+        if (selection !== session.current) return;
         toast({
           title: 'This result is no longer available',
           description: 'Check access or search again.',
@@ -436,7 +451,7 @@ export function CommandPalette({
       >
         <Box
           onKeyDown={handleKeyDown}
-          className="flex min-h-0 flex-1 flex-col"
+          className="quick-find flex min-h-0 flex-1 flex-col"
           style={{ height: '34rem' }}
           data-testid="command-palette-surface"
         >
@@ -478,7 +493,7 @@ export function CommandPalette({
               px="md"
               py={8}
               wrap="wrap"
-              className="shrink-0 border-b bg-primary/5"
+              className="quick-find-summary shrink-0 border-b bg-primary/5"
               data-testid="active-command-summary"
             >
               <Group gap="xs" wrap="nowrap" className="min-w-0">
