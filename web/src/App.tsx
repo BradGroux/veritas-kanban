@@ -184,15 +184,8 @@ function DesktopAwareAppShell({
             <Box
               component="main"
               id="main-content"
-              px={hasSidebar ? 'md' : { base: 'md', md: '3.5rem' }}
-              pt={hasSidebar ? 'md' : 'lg'}
-              pb={
-                bottomPanel
-                  ? 'md'
-                  : hasSidebar
-                    ? 'lg'
-                    : { base: 'calc(var(--vk-mobile-nav-height, 5rem) + 1rem)', md: 'lg' }
-              }
+
+              pb={bottomPanel ? 'md' : undefined}
               tabIndex={-1}
               className="desktop-main-content"
             >

@@ -31,7 +31,9 @@ export const OVERLAY_VARIANTS = {
 } as const;
 export type OverlayVariant = keyof typeof OVERLAY_VARIANTS;
 
+type Destination = 'settings' | 'guide' | 'about' | 'shortcuts' | 'find' | 'other';
 interface Entry {
+  destination: Destination;
   id: string;
   depth: number;
   trigger: HTMLElement | null;
@@ -102,8 +104,13 @@ export function UiOverlayProvider({ children }: { children: ReactNode }) {
   return <OverlayStack.Provider value={value}>{children}</OverlayStack.Provider>;
 }
 
+export function useWorkspaceDestination() {
+  return useContext(OverlayStack)?.entries.at(-1)?.destination;
+}
+
 export type UiModalProps = Omit<ModalProps, 'variant' | 'size' | 'withinPortal'> & {
   variant?: OverlayVariant;
+  destination?: Destination;
   /** A compound layout supplies its own single scrolling body and sticky footer. */
   compound?: boolean;
 };
@@ -111,7 +118,8 @@ export type UiModalProps = Omit<ModalProps, 'variant' | 'size' | 'withinPortal'>
 function useOverlayRegistration(
   opened: boolean,
   returnFocus: boolean,
-  onExitTransitionEnd?: () => void
+  onExitTransitionEnd?: () => void,
+  destination: Destination = 'other'
 ) {
   const id = useId();
   const depth = useContext(OverlayDepth);
@@ -139,8 +147,8 @@ function useOverlayRegistration(
     }
     wasOpened.current = true;
     const trigger = returnFocus ? opener.current : null;
-    return register?.({ id, depth, trigger });
-  }, [opened, register, id, depth, returnFocus]);
+    return register?.({ id, depth, trigger, destination });
+  }, [opened, register, id, depth, returnFocus, destination]);
   const index = stack?.entries.findIndex((entry) => entry.id === id) ?? 0;
   const active = !stack || stack.entries.at(-1)?.id === id;
   return {
@@ -169,6 +177,7 @@ function useOverlayRegistration(
 }
 
 export function UiModal({
+  destination,
   variant = 'form',
   compound = false,
   children,
@@ -179,7 +188,12 @@ export function UiModal({
   returnFocus = true,
   ...props
 }: UiModalProps) {
-  const overlay = useOverlayRegistration(props.opened, returnFocus, props.onExitTransitionEnd);
+  const overlay = useOverlayRegistration(
+    props.opened,
+    returnFocus,
+    props.onExitTransitionEnd,
+    destination
+  );
   const { active, depth } = overlay;
   const definition = OVERLAY_VARIANTS[variant];
   const host = useContext(WorkspaceHost);

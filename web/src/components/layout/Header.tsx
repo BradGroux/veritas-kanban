@@ -241,10 +241,10 @@ export function Header({
     () => openSettingsDialog('security'),
     [openSettingsDialog]
   );
-  const openIdentitySettings = useCallback(
-    () => openSettingsDialog('multi-user'),
-    [openSettingsDialog]
-  );
+  const openIdentitySettings = useCallback(() => {
+    window.dispatchEvent(new CustomEvent('veritas:leave-page'));
+    setView('team');
+  }, [setView]);
 
   const renderNavigationAction = (item: NavigationItem) => {
     const Icon = VIEW_ICONS[item.icon];

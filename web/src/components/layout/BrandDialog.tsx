@@ -34,6 +34,7 @@ export function BrandDialog({
   };
   return (
     <UiModal
+      destination={page}
       opened
       onClose={() => onChange(null)}
       variant="form"
@@ -52,7 +53,7 @@ export function BrandDialog({
           <VeritasBrand />
         )}
         <div>
-          <p className="max-w-[35ch] text-[clamp(22px,3cqi,30px)] font-semibold leading-snug tracking-tight">
+          <p className="text-sm font-semibold leading-snug">
             <strong className="text-primary">V</strong>erifiable{' '}
             <strong className="text-primary">E</strong>xecution,{' '}
             <strong className="text-primary">R</strong>easoning,{' '}

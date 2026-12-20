@@ -287,6 +287,7 @@ const viewPermissions: Record<AppView, ClientAuthPermission> = {
   board: 'task:read',
   home: 'task:read',
   reports: 'telemetry:read',
+  team: 'workspace:read',
   playbooks: 'task:read',
   projects: 'task:read',
   backlog: 'task:read',

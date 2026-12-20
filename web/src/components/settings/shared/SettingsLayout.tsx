@@ -49,8 +49,8 @@ export function SettingsNotice({
           background: `var(--vk-semantic-${tone}-bg)`,
           border: depth < 2 ? `1px solid var(--vk-semantic-${tone}-border)` : '0',
         },
-        title: { color: 'inherit', fontSize: '0.8125rem', fontWeight: 650 },
-        message: { color: 'inherit', fontSize: '0.8125rem', lineHeight: 1.45 },
+        title: { color: 'inherit', fontSize: '0.875rem', fontWeight: 600 },
+        message: { color: 'inherit', fontSize: '0.875rem', lineHeight: 1.45 },
         icon: { color: 'inherit' },
       }}
     >
@@ -114,7 +114,7 @@ export function SettingsSection({
       component="section"
       id={id}
       aria-labelledby={headingId}
-      p={{ base: 'sm', sm: 'md' }}
+      p="lg"
       data-settings-section={tone}
       accent={tone === 'danger' ? 'error' : undefined}
       className="scroll-mt-16"
@@ -129,7 +129,7 @@ export function SettingsSection({
         contained
       />
       <SettingsDepth.Provider value={1}>
-        <div className={divided ? 'divide-y' : undefined}>{children}</div>
+        <div className={divided ? 'divide-y' : 'space-y-4'}>{children}</div>
       </SettingsDepth.Provider>
     </UiSurface>
   );
@@ -232,7 +232,7 @@ export function SettingsActionGroup({
       data-settings-actions={tone}
       className={tone === 'danger' ? 'border-t border-red-500/30 pt-2' : undefined}
     >
-      <Text size="xs" c={tone === 'danger' ? 'red' : 'dimmed'} fw={700} tt="uppercase">
+      <Text size="xs" c={tone === 'danger' ? 'red' : 'dimmed'} fw={600} tt="uppercase">
         {label}
       </Text>
       {children}

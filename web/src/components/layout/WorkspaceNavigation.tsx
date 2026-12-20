@@ -33,7 +33,7 @@ import { useIdentity } from '@/hooks/useIdentity';
 import { VIEW_BY_ID, type AppView, type ViewIcon } from '@/lib/views';
 import { cn } from '@/lib/utils';
 import { useState, type ReactNode } from 'react';
-import { useFeatureSettings } from '@/hooks/useFeatureSettings';
+import { useWorkspaceDestination } from '@/components/ui/UiOverlay';
 import { useKeyboard } from '@/hooks/useKeyboard';
 
 export const VIEW_ICONS: Record<ViewIcon, LucideIcon> = {
@@ -50,6 +50,7 @@ export const VIEW_ICONS: Record<ViewIcon, LucideIcon> = {
   ListOrdered,
   Scale,
   ShieldAlert,
+  UsersRound,
   Workflow,
 };
 
@@ -141,7 +142,7 @@ function Section({
           type="button"
           aria-expanded={open}
           onClick={() => setOverride(!open)}
-          className="desktop-no-drag flex w-full min-h-8 items-center justify-between px-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground hover:text-foreground"
+          className="desktop-no-drag flex w-full min-h-8 items-center justify-between px-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground hover:text-foreground"
         >
           {label}
           <ChevronDown aria-hidden className={cn('size-4', !open && '-rotate-90')} />
@@ -184,9 +185,9 @@ export function WorkspaceNavigation({
   const { view, setView } = useView();
 
   const { hasPermission } = useIdentity();
-  const { settings } = useFeatureSettings();
+  const destination = useWorkspaceDestination();
   const { openHelpDialog } = useKeyboard();
-  const boardOnly = settings.productMode?.selectedMode === 'board-only';
+
   const [showReports, setShowReports] = useState(false);
   const select = (action: () => void) => () => {
     close?.();
@@ -203,7 +204,7 @@ export function WorkspaceNavigation({
         {...defaults}
         icon={VIEW_ICONS[entry.icon]}
         label={entry.title ?? entry.label}
-        active={(parentPage[view] ?? view) === id}
+        active={!destination && (parentPage[view] ?? view) === id}
         onClick={select(() => {
           window.dispatchEvent(new CustomEvent('veritas:leave-page'));
           setView(id);
@@ -227,15 +228,8 @@ export function WorkspaceNavigation({
         {page('projects')}
         {page('playbooks')}
       </Section>
-      <Section label="Team" iconOnly={iconOnly} initiallyOpen={!boardOnly}>
-        {openSettings && hasPermission('workspace:read') && (
-          <SidebarShortcut
-            {...defaults}
-            icon={UsersRound}
-            label="Team workspaces"
-            onClick={select(() => openSettings('multi-user'))}
-          />
-        )}
+      <Section label="Team" iconOnly={iconOnly} initiallyOpen>
+        {hasPermission('workspace:read') && page('team')}
         <SidebarShortcut
           {...defaults}
           icon={MessageSquare}
@@ -280,6 +274,7 @@ export function WorkspaceNavigation({
           {...defaults}
           icon={Keyboard}
           label="Keyboard shortcuts"
+          active={destination === 'shortcuts'}
           onClick={select(openHelpDialog)}
         />
         {openGuide && (
@@ -287,6 +282,7 @@ export function WorkspaceNavigation({
             {...defaults}
             icon={BookOpen}
             label="Getting started"
+            active={destination === 'guide'}
             onClick={select(openGuide)}
           />
         )}
@@ -297,6 +293,7 @@ export function WorkspaceNavigation({
             {...defaults}
             icon={Settings}
             label="Settings"
+            active={destination === 'settings'}
             focusKey="sidebar-settings"
             onClick={select(() => openSettings())}
           />

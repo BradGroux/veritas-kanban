@@ -18,7 +18,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@mantine/hooks', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@mantine/hooks')>()),
-  useMediaQuery: () => mocks.showSidebar,
+  useElementSize: () => ({ ref: () => {}, width: mocks.showSidebar ? 960 : 480 }),
 }));
 
 vi.mock('@/lib/feature-settings-writes', () => ({

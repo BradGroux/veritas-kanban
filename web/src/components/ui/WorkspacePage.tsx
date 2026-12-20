@@ -47,10 +47,10 @@ export function WorkspacePage({
     }
   }, [active, host]);
   useEffect(() => {
-    if (!active) return;
     const leave = () => onClose.current();
     const key = (e: KeyboardEvent) => {
       if (
+        active &&
         escape &&
         e.key === 'Escape' &&
         !e.defaultPrevented &&
@@ -85,7 +85,7 @@ export function WorkspacePage({
         children
       ) : (
         <>
-          <div className="flex items-center gap-3 pb-5">
+          <div className="flex items-center gap-3 pb-4">
             <button
               type="button"
               aria-label="Back"

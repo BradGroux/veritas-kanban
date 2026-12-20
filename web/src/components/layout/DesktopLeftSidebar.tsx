@@ -1,3 +1,4 @@
+import { useWorkspaceDestination } from '@/components/ui/UiOverlay';
 import { ScrollArea } from '@mantine/core';
 import { PanelLeftClose, PanelLeftOpen, Search } from 'lucide-react';
 import { useIdentity } from '@/hooks/useIdentity';
@@ -15,6 +16,7 @@ export function DesktopLeftSidebar({
   openGuide,
 }: Pick<NavigationActions, 'openCommands' | 'openGuide'> & { openAbout?: () => void }) {
   const { hasSidebar, leftRailOpen, setLeftRailOpen, toggleBottomPanel } = useDesktopShell();
+  const destination = useWorkspaceDestination();
   const { hasPermission } = useIdentity();
   const canOpenSettings = hasPermission('settings:read') || hasPermission('admin:manage');
 
@@ -40,6 +42,7 @@ export function DesktopLeftSidebar({
             type="button"
             className="desktop-no-drag flex rounded-lg"
             aria-label="About VERITAS from Digital Meld"
+            aria-current={destination === 'about' ? 'page' : undefined}
             onClick={openAbout}
           >
             <VeritasBrand iconOnly={!leftRailOpen} />
@@ -50,6 +53,7 @@ export function DesktopLeftSidebar({
             compact
             icon={Search}
             label="Quick find"
+            active={destination === 'find'}
             iconOnly={!leftRailOpen}
             focusKey="sidebar-quick-find"
             onClick={() => window.dispatchEvent(new CustomEvent('veritas:quick-find'))}

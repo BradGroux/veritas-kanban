@@ -604,7 +604,7 @@ function SettingsSurface({
 
   const title = (
     <Group gap="xs" wrap="nowrap">
-      <span>{activeTab === 'multi-user' ? 'Team workspaces' : 'Settings'}</span>
+      <span>Settings</span>
       {isBoardOnly && <UiPill>Board Only</UiPill>}
       {saveError && (
         <Group gap="xs" role="alert">
@@ -656,7 +656,7 @@ function SettingsSurface({
                         id={`settings-group-${group.id}`}
                         size="xs"
                         c="dimmed"
-                        fw={700}
+                        fw={600}
                         tt="uppercase"
                         px="xs"
                         mb={3}
@@ -941,6 +941,7 @@ function SettingsSurface({
   return (
     <Modal
       variant="authoring"
+      destination="settings"
       compound
       opened={open}
       onClose={() => onOpenChange(false)}

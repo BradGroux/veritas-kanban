@@ -635,7 +635,7 @@ describe('layout chrome Mantine migration', () => {
     await user.click(screen.getByRole('button', { name: 'Board Chat' }));
     const dock = screen.getByRole('region', { name: 'Workbench right dock' });
     expect(within(dock).queryByRole('radiogroup', { name: 'Dock position' })).toBeNull();
-    await user.click(within(dock).getByRole('button', { name: 'Close Board Chat panel' }));
+    await user.click(await within(dock).findByRole('button', { name: 'Close Board Chat panel' }));
     expect(screen.getByRole('button', { name: 'Board Chat' })).toBeDefined();
   });
 });

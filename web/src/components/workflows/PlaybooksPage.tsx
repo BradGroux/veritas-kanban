@@ -12,8 +12,8 @@ export default function PlaybooksPage({ onBack }: ViewComponentProps) {
   const { hasPermission, activeWorkspaceId, authContext } = useIdentity();
   return (
     <PrimaryPageShell title="Playbooks" onBack={onBack}>
-      <Stack gap="lg" className="max-w-3xl">
-        <section className="rounded-lg border border-border bg-card p-5">
+      <Stack gap="lg">
+        <section className="workspace-sheet">
           <h2 className="font-semibold">Start a task</h2>
           <Text size="sm" c="dimmed" mt="xs">
             Start with a title or reuse a template. You can change the checks before you create the
@@ -38,7 +38,7 @@ export default function PlaybooksPage({ onBack }: ViewComponentProps) {
           />
         )}
         {hasPermission('workflow:read') && (
-          <details className="rounded-lg border border-border bg-card p-5">
+          <details className="workspace-sheet">
             <summary className="cursor-pointer font-semibold">Automation</summary>
             <Text size="sm" c="dimmed" my="sm">
               Explore guides, edit workflows or review previous runs. Opening a workflow does not
