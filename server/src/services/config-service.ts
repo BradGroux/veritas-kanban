@@ -17,6 +17,7 @@ import { getRuntimeDir } from '../utils/paths.js';
 import { normalizeHarnessSupportProfile } from './harness-support-profile-registry.js';
 import { buildOrcaRouterCodexArgs, isOrcaRouterCodexAgent } from '../utils/orcarouter-codex.js';
 import { BadRequestError } from '../middleware/error-handler.js';
+import { ProductModeTimestampSchema } from '../schemas/feature-settings-schema.js';
 import { AgentBudgetPolicySchema } from '../schemas/agent-budget-schemas.js';
 
 /** How long cached config stays valid before re-reading from disk */
@@ -163,8 +164,13 @@ export function createDefaultConfig(): AppConfig {
 
 export function normalizeAppConfig(config: AppConfig): AppConfig {
   const normalized = cloneJson(config);
+  const selectedAt = ProductModeTimestampSchema.safeParse(
+    normalized.features?.productMode?.lastSelectedAt
+  );
   const runBudget = normalized.features?.budget?.defaultRunBudget;
   normalized.features = deepMergeDefaults(normalized.features || {}, DEFAULT_FEATURE_SETTINGS);
+  // Optional selection metadata has no default key for deepMergeDefaults to copy.
+  if (selectedAt.success) normalized.features.productMode.lastSelectedAt = selectedAt.data;
   if (runBudget !== undefined) {
     // Limits are optional schema keys, not default values. Merging against the
     // empty default limits object must not erase configured enforcement bounds.
