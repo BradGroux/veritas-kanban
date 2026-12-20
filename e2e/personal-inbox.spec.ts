@@ -34,7 +34,8 @@ test('Home keeps mutes and read state across reconnect and only opens current it
     await summary.click();
     await page.getByRole('button', { name: 'Unmute Release notes' }).click();
     await page.getByRole('button', { name: /Mention · Release notes/ }).click();
-    await expect(page.getByRole('dialog', { name: /Task workspace: Release notes/ })).toBeVisible();
+    await expect(page.getByRole('region', { name: /Task workspace: Release notes/ })).toBeVisible();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
     await page.goto('/home');
     await expect(summary).toContainText('0 unread');
     await summary.click();
@@ -53,7 +54,7 @@ test('Home keeps mutes and read state across reconnect and only opens current it
     allowed = false;
     await page.getByRole('button', { name: /Mention · Release notes/ }).click();
     await expect(page.getByText(/Inbox unavailable/)).toBeVisible();
-    await expect(page.getByRole('dialog', { name: /Task workspace/ })).toHaveCount(0);
+    await expect(page.getByRole('region', { name: /Task workspace/ })).toHaveCount(0);
   } finally {
     await cleanupRoutes(page);
     await deleteTask(page, String(task.id));

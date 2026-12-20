@@ -33,10 +33,13 @@ test('the bell keeps read state on retry, rejects deleted targets and returns to
     const projects = page.getByRole('heading', { name: 'Projects', exact: true });
     await expect(projects).toBeVisible();
     const bell = page.getByRole('button', { name: 'Notifications', exact: true });
-    const panel = page.getByRole('dialog', { name: 'Notifications', exact: true });
+    const panel = page.getByRole('region', { name: 'Notifications', exact: true });
     await bell.click();
     await expect(panel.getByText('No new notifications.')).toBeVisible();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(projects).toBeHidden();
     await page.keyboard.press('Escape');
+    await expect(bell).toBeFocused();
     mode = 'error';
     await bell.click();
     await expect(panel.getByText(/Inbox unavailable/)).toBeVisible();
@@ -65,7 +68,7 @@ test('the bell keeps read state on retry, rejects deleted targets and returns to
     await bell.click();
     await expect(panel.getByText('Personal inbox · 0 unread')).toBeVisible();
     await review.click();
-    await expect(page.getByRole('dialog', { name: /Task workspace: Bell review/ })).toBeVisible();
+    await expect(page.getByRole('region', { name: /Task workspace: Bell review/ })).toBeVisible();
     await page.getByRole('button', { name: 'Close task workspace' }).click();
     await expect(projects).toBeVisible();
   } finally {
