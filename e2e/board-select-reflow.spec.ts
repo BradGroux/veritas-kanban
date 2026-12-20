@@ -57,7 +57,7 @@ for (const width of [320, 639, 640, 641, 768]) {
       await expectWithinWidth(remove);
       await expectNoOverflow();
       await remove.press('Enter');
-      const confirmation = page.getByRole('dialog', { name: 'Delete 1 task?' });
+      const confirmation = page.getByRole('region', { name: 'Delete 1 task?' });
       await expect(confirmation.getByRole('button', { name: 'Cancel', exact: true })).toBeFocused();
       await page.keyboard.press('Escape');
       await expect(confirmation).toBeHidden();
@@ -67,7 +67,9 @@ for (const width of [320, 639, 640, 641, 768]) {
 
       const newTask = page.getByRole('button', { name: 'New Task', exact: true }).first();
       await newTask.press('Enter');
-      const creation = page.getByRole('dialog', { name: 'Create New Task' });
+      const creation = page.getByRole('region', { name: 'Create New Task' });
+      await expect(creation).toBeVisible();
+      await expect(page.getByRole('dialog')).toHaveCount(0);
       await expect(creation).toBeVisible();
       await page.keyboard.press('Escape');
       await expect(creation).toBeHidden();

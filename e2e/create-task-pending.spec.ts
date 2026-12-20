@@ -61,10 +61,11 @@ for (const theme of ['light', 'dark']) {
         await page.goto('/board');
         const opener = page.getByRole('button', { name: 'New Task', exact: true });
         await opener.press('Enter');
-        const dialog = page.getByRole('dialog', { name: 'Create New Task', exact: true });
-        await expect(dialog).toBeVisible();
-        await dialog.getByLabel('Title', { exact: true }).fill('Retain this complete draft');
-        await dialog
+        const creationPage = page.getByRole('region', { name: 'Create New Task', exact: true });
+        await expect(creationPage).toBeVisible();
+        await expect(page.getByRole('dialog')).toHaveCount(0);
+        await creationPage.getByLabel('Title', { exact: true }).fill('Retain this complete draft');
+        await creationPage
           .getByLabel('Description', { exact: true })
           .fill('Do not discard this task description.');
 
@@ -83,53 +84,55 @@ for (const theme of ['light', 'dark']) {
                 requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
               )
           );
-          await dialog.evaluate(async (element) => {
+          // Resizing also animates the sidebar, which changes the available form width.
+          await page.evaluate(async () => {
             await Promise.all(
-              element
-                .getAnimations({ subtree: true })
+              document
+                .getAnimations()
+                .filter((animation) => animation.effect?.getTiming().iterations !== Infinity)
                 .map((animation) => animation.finished.catch(() => {}))
             );
           });
 
-          const footer = dialog.locator('.vk-overlay-footer');
+          const footer = creationPage.locator('.vk-overlay-footer');
           const before = await footer.boundingBox();
-          await dialog.locator('.vk-overlay-scroll').evaluate((element) => {
+          await creationPage.locator('.vk-overlay-scroll').evaluate((element) => {
             element.scrollTop = element.scrollHeight;
           });
           expect(await footer.boundingBox()).toEqual(before);
-          for (const name of ['Close dialog', 'Cancel', 'Create Task']) {
-            const action = dialog.getByRole('button', { name, exact: true });
+          for (const name of ['Back', 'Cancel', 'Create Task']) {
+            const action = creationPage.getByRole('button', { name, exact: true });
             await expect(action).toBeInViewport({ ratio: 1 });
             await action.click({ trial: true });
           }
           expect(
-            await dialog.evaluate((element) => element.scrollWidth - element.clientWidth)
+            await creationPage.evaluate((element) => element.scrollWidth - element.clientWidth)
           ).toBe(0);
         }
 
-        const submit = dialog.getByRole('button', { name: 'Create Task', exact: true });
+        const submit = creationPage.getByRole('button', { name: 'Create Task', exact: true });
         await submit.click();
         await expect.poll(() => writes.length).toBe(1);
         await page.keyboard.press('Escape');
         await page.mouse.click(3, 3);
-        await expect(dialog).toBeVisible();
-        await expect(dialog.getByRole('button', { name: 'Close dialog' })).toBeDisabled();
-        await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeDisabled();
-        await expect(dialog.getByLabel('Title', { exact: true })).toBeDisabled();
-        await expect(dialog.getByLabel('Description', { exact: true })).toBeDisabled();
-        await expect(dialog.getByLabel('Type', { exact: true })).toBeDisabled();
+        await expect(creationPage).toBeVisible();
+        await expect(creationPage.getByRole('button', { name: 'Back' })).toBeDisabled();
+        await expect(creationPage.getByRole('button', { name: 'Cancel' })).toBeDisabled();
+        await expect(creationPage.getByLabel('Title', { exact: true })).toBeDisabled();
+        await expect(creationPage.getByLabel('Description', { exact: true })).toBeDisabled();
+        await expect(creationPage.getByLabel('Type', { exact: true })).toBeDisabled();
         await submit.click({ force: true });
         expect(writes).toHaveLength(1);
 
         release();
-        const error = dialog.getByRole('alert', { name: 'Task not created' });
+        const error = creationPage.getByRole('alert', { name: 'Task not created' });
         await expect(error).toContainText('Fixture task creation failed');
         await expect(error).toBeInViewport({ ratio: 1 });
         await expect(error).toBeFocused();
-        await expect(dialog.getByLabel('Title', { exact: true })).toHaveValue(
+        await expect(creationPage.getByLabel('Title', { exact: true })).toHaveValue(
           'Retain this complete draft'
         );
-        await expect(dialog.getByLabel('Description', { exact: true })).toHaveValue(
+        await expect(creationPage.getByLabel('Description', { exact: true })).toHaveValue(
           'Do not discard this task description.'
         );
         await expect(submit).toBeEnabled();
@@ -137,7 +140,7 @@ for (const theme of ['light', 'dark']) {
 
         await submit.click();
         await expect.poll(() => writes.length).toBe(2);
-        await expect(dialog).toHaveCount(0);
+        await expect(creationPage).toHaveCount(0);
         await expect(opener).toBeFocused();
         expect(writes[0]).toEqual({
           title: 'Retain this complete draft',

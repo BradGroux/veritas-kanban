@@ -76,8 +76,10 @@ export function PageHeader({
   subtitle,
   actions,
   onBack,
+  backDisabled,
 }: Pick<PrimaryPageShellProps, 'status' | 'subtitle' | 'actions' | 'onBack'> & {
   headingId: string;
+  backDisabled?: boolean;
   headingRef?: React.Ref<HTMLHeadingElement>;
   title: ReactNode;
 }) {
@@ -89,6 +91,7 @@ export function PageHeader({
         radius="md"
         variant="subtle"
         color="gray"
+        disabled={backDisabled}
         onClick={onBack}
         aria-label="Back"
         title="Back"

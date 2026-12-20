@@ -13,8 +13,10 @@ for (const width of [390, 1440]) {
       if (width === 390) await button('Filters and views').click();
       await expect(button('Archive')).toBeVisible();
       await expect(page.getByRole('button', { name: /^Backlog/ })).toBeVisible();
-      await button('More views').click();
-      const nav = page.getByRole('navigation', { name: 'Workspace navigation' });
+      if (width === 390) await button('More views').click();
+      const nav = page.getByRole('navigation', {
+        name: width === 390 ? 'Workspace navigation' : 'Workspace views',
+      });
       await expect(
         nav.getByRole('button', { name: /Archive|Backlog|Templates|Workflows|Decisions|Evidence/ })
       ).toHaveCount(0);
@@ -26,8 +28,10 @@ for (const width of [390, 1440]) {
       await page.goto('/');
       for (const title of ['Publish a newsletter', 'Fix a bug']) {
         await button('New Task').first().click();
-        const dialog = page.getByRole('dialog', { name: 'Create New Task' });
-        await dialog.getByLabel('Title', { exact: true }).fill(title + ' ' + width);
+        const creationPage = page.getByRole('region', { name: 'Create New Task' });
+        await expect(creationPage).toBeVisible();
+        await expect(page.getByRole('dialog')).toHaveCount(0);
+        await creationPage.getByLabel('Title', { exact: true }).fill(title + ' ' + width);
         const created = page.waitForResponse(
           (r) => r.url().endsWith('/api/tasks') && r.request().method() === 'POST'
         );
