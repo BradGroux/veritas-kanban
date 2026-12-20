@@ -120,7 +120,7 @@ export function HomeReports({
   const peak = Math.max(1, ...Array.from(bins.values(), (rows) => rows.length));
   const matches = groups.get(selection) ?? bins.get(selection) ?? [];
   return (
-    <Stack gap="lg">
+    <Stack gap="var(--page-gap, 16px)">
       <Group className="report-filters">
         <label>
           Project{' '}

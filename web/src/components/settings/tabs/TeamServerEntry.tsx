@@ -18,13 +18,18 @@ export function TeamServerEntry() {
   const [value, setValue] = useState('');
   const origin = teamOrigin(value, new URL(window.location.href));
   return (
-    <Stack gap="sm" className="max-w-3xl">
-      <Text fw={600}>Team server</Text>
-      <Text size="sm">Current server · {window.location.origin}</Text>
-      <Text size="sm" c="dimmed">
-        Sign in to your team’s server in a new tab. Tasks and drafts stay on their original server.
-      </Text>
-      <Group align="end">
+    <Stack gap="var(--page-gap, 16px)" className="min-w-0 max-w-3xl">
+      <div className="panel-heading">
+        <Text fw={600}>Team server</Text>
+        <Text size="sm" className="break-all">
+          Current server · {window.location.origin}
+        </Text>
+        <Text size="sm" c="dimmed">
+          Sign in to your team’s server in a new tab. Tasks and drafts stay on their original
+          server.
+        </Text>
+      </div>
+      <Group align="end" gap="sm" className="team-server-fields">
         <TextInput
           className="min-w-0 flex-1 basis-64"
           type="url"

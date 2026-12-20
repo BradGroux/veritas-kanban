@@ -212,7 +212,7 @@ function TeamSections({
   if (standalone)
     return (
       <Tabs defaultValue={items[0].id} keepMounted={false}>
-        <Tabs.List aria-label="Team workspace sections">
+        <Tabs.List aria-label="Team workspace sections" className="team-section-tabs">
           {items.map((item) => (
             <Tabs.Tab key={item.id} value={item.id}>
               {item.label}
@@ -625,7 +625,6 @@ export function MultiUserTab({ standalone = false }: { standalone?: boolean } = 
   if (error) {
     return (
       <>
-        {' '}
         <TeamServerEntry />
         <SettingsGroup className="flex items-start gap-2 text-sm">
           <AlertTriangle className="mt-0.5 h-4 w-4 text-destructive" aria-hidden="true" />
@@ -649,13 +648,8 @@ export function MultiUserTab({ standalone = false }: { standalone?: boolean } = 
 
   return (
     <TeamSections standalone={standalone}>
-      <SettingsSection
-        id="multi-user-workspace"
-        title="Workspace"
-        description="Review your access or open a separate team server."
-      >
-        <TeamServerEntry />
-        <SettingsGroup className="grid gap-3 sm:grid-cols-[1fr_auto]">
+      <SettingsSection id="multi-user-workspace" title="Workspace">
+        <div className="grid gap-3 sm:grid-cols-[1fr_auto]">
           <div className="min-w-0 space-y-1">
             <div className="flex flex-wrap items-center gap-2">
               <div className="truncate font-medium">{activeWorkspace.name}</div>
@@ -682,7 +676,10 @@ export function MultiUserTab({ standalone = false }: { standalone?: boolean } = 
               radius="md"
             />
           )}
-        </SettingsGroup>
+        </div>
+        <div className="border-t pt-4">
+          <TeamServerEntry />
+        </div>
       </SettingsSection>
 
       <SettingsSection
@@ -690,7 +687,7 @@ export function MultiUserTab({ standalone = false }: { standalone?: boolean } = 
         title="Members"
         description="Review workspace members and manage their roles."
       >
-        <details className="mb-3 text-sm">
+        <details className="text-sm">
           <summary className="cursor-pointer font-medium">What can each role do?</summary>
           <ul className="mt-2 space-y-1 text-muted-foreground">
             <li>

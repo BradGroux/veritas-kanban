@@ -1,15 +1,6 @@
 import { TaskTemplatePicker, starters } from '../task/create/TaskTemplatePicker';
 import { useState } from 'react';
-import {
-  Button,
-  Stack,
-  Group,
-  TextInput,
-  Textarea,
-  NativeSelect,
-  Paper,
-  Text,
-} from '@mantine/core';
+import { Button, Stack, Group, TextInput, Textarea, NativeSelect, Text } from '@mantine/core';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   starterPlaybooks,
@@ -118,12 +109,14 @@ export function PlaybookEditor() {
       />
     );
   return (
-    <Paper withBorder p="lg" radius="md">
-      <Stack gap="sm">
-        <h2 className="font-semibold">Reusable checklists</h2>
-        <Text size="sm">
-          Preview the steps or adapt a copy. Nothing runs when you open a playbook.
-        </Text>
+    <section className="workspace-sheet">
+      <Stack gap="var(--page-gap, 16px)">
+        <div className="panel-heading">
+          <h2 className="font-semibold">Reusable checklists</h2>
+          <Text size="sm" c="dimmed">
+            Preview the steps or adapt a copy. Nothing runs when you open a playbook.
+          </Text>
+        </div>
         <Group>
           {examples.map((draft) => (
             <Button variant="light" key={draft.name} onClick={() => setSource({ draft })}>
@@ -168,7 +161,7 @@ export function PlaybookEditor() {
           <Text role="alert">Playbook unavailable. Check access or retirement.</Text>
         )}
       </Stack>
-    </Paper>
+    </section>
   );
 }
 
@@ -233,7 +226,7 @@ function Editor({
     setDraft({ ...draft, steps });
   }
   return (
-    <Paper p="lg" withBorder radius="md">
+    <section className="workspace-sheet">
       <Stack gap="sm">
         <Group justify="space-between">
           <h2 className="font-semibold">
@@ -432,7 +425,7 @@ function Editor({
           </>
         )}
       </Stack>
-    </Paper>
+    </section>
   );
 }
 

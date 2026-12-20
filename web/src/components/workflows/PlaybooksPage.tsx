@@ -12,10 +12,10 @@ export default function PlaybooksPage({ onBack }: ViewComponentProps) {
   const { hasPermission, activeWorkspaceId, authContext } = useIdentity();
   return (
     <PrimaryPageShell title="Playbooks" onBack={onBack}>
-      <Stack gap="lg">
+      <Stack gap="var(--page-gap, 16px)">
         <section className="workspace-sheet">
           <h2 className="font-semibold">Start a task</h2>
-          <Text size="sm" c="dimmed" mt="xs">
+          <Text size="sm" c="dimmed" mt={4}>
             Start with a title or reuse a template. You can change the checks before you create the
             task.
           </Text>

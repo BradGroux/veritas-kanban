@@ -114,7 +114,7 @@ export function SettingsSection({
       component="section"
       id={id}
       aria-labelledby={headingId}
-      p="lg"
+      p="var(--panel-inset, 20px)"
       data-settings-section={tone}
       accent={tone === 'danger' ? 'error' : undefined}
       className="scroll-mt-16"
@@ -129,7 +129,7 @@ export function SettingsSection({
         contained
       />
       <SettingsDepth.Provider value={1}>
-        <div className={divided ? 'divide-y' : 'space-y-4'}>{children}</div>
+        <div className={divided ? 'divide-y' : 'settings-section-body'}>{children}</div>
       </SettingsDepth.Provider>
     </UiSurface>
   );

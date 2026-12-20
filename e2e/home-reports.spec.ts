@@ -31,9 +31,11 @@ test('Home reports use local completion dates and restore the matching tasks', a
     await page.getByLabel('Through', { exact: true }).fill('2026-03-09');
     const row = page.getByRole('row').filter({ hasText: '2026-03-08' });
     await expect(row.getByRole('cell')).toHaveText('1');
+    // The report lists only dates with completions. The UTC date has no local entry.
+    await expect(page.getByRole('row').filter({ hasText: '2026-03-09' })).toHaveCount(0);
     await expect(
-      page.getByRole('row').filter({ hasText: '2026-03-09' }).getByRole('cell')
-    ).toHaveText('0');
+      page.getByRole('table', { name: 'Completed tasks by local date' }).getByRole('cell')
+    ).toHaveCount(1);
     await expect(row.locator('[aria-hidden=true] > div')).toHaveCSS('width', /^[1-9]/);
     await button('2026-03-08').click();
     await button('Publish').click();
