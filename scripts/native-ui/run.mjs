@@ -348,8 +348,12 @@ async function exercise(state, mode, shot) {
     await expect(dock).toBeHidden();
   } else if (['task-drawer', 'task-expanded', 'task-chat'].includes(state)) {
     const panel = await openTask();
-    if (state === 'task-expanded')
+    if (state === 'task-expanded') {
+      const width = () => panel.evaluate((element) => element.clientWidth);
+      const initialWidth = await width();
       await panel.getByRole('button', { name: 'Expand task workspace', exact: true }).click();
+      await expect.poll(width).toBeGreaterThan(initialWidth);
+    }
     if (state === 'task-chat') {
       await panel
         .locator('.vk-task-workspace-header')

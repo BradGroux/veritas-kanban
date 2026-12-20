@@ -229,6 +229,16 @@ async function runJourney(fixture) {
   });
   await verify(workspace).toBeVisible();
   await verify(observer.getByRole('dialog')).toHaveCount(0);
+  const width = () => workspace.evaluate((element) => element.clientWidth);
+  const initialWidth = await width();
+  const sidebar = observer.getByRole('complementary', { name: 'Desktop navigation' });
+  await verify(sidebar).toBeVisible();
+  await workspace.getByRole('button', { name: 'Expand task workspace', exact: true }).click();
+  await verify.poll(width).toBeGreaterThan(initialWidth);
+  await verify(sidebar).toBeHidden();
+  await workspace.getByRole('button', { name: 'Exit expanded task workspace' }).click();
+  await verify(sidebar).toBeVisible();
+  await verify.poll(width).toBe(initialWidth);
   await observer.keyboard.press('Escape');
   await verify(workspace).toBeHidden();
   await verify(dependentButton).toBeFocused();
