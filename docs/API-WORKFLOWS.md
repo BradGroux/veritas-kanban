@@ -1466,7 +1466,7 @@ curl -X POST http://localhost:3001/api/tasks/US-42/checkpoint \
     "state": {
       "current_step": 3,
       "completed": ["step1", "step2"],
-      "api_key": "sk-1234567890",
+      "api_key": "<example>",
       "context": "Working on user authentication"
     }
   }'

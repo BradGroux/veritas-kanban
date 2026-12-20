@@ -1,3 +1,4 @@
+import { requireValue } from '../helpers/require-value.js';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import fs from 'fs/promises';
 import path from 'path';
@@ -133,8 +134,8 @@ describe('FileStorageProvider', () => {
       const found = await provider.tasks.findById(created.id);
 
       expect(found).not.toBeNull();
-      expect(found!.id).toBe(created.id);
-      expect(found!.title).toBe('Findable');
+      expect(requireValue(found).id).toBe(created.id);
+      expect(requireValue(found).title).toBe('Findable');
     });
 
     it('findById returns null for non-existent ID', async () => {
@@ -166,7 +167,7 @@ describe('FileStorageProvider', () => {
 
       // Verify persistence
       const fetched = await provider.tasks.findById(created.id);
-      expect(fetched!.title).toBe('After');
+      expect(requireValue(fetched).title).toBe('After');
     });
 
     it('update throws for non-existent task', async () => {

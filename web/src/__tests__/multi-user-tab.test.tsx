@@ -122,7 +122,7 @@ describe('MultiUserTab', () => {
               id: 'token_cli',
               workspaceId: 'local',
               name: 'CLI worker',
-              tokenPrefix: 'vk_pat_abcd1234',
+              tokenPrefix: 'vk_pat_demo',
               scopes: ['workspace:read', 'task:read'],
               createdBy: 'local-user',
               createdAt: '2026-01-01T00:00:00.000Z',

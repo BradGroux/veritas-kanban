@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { realpath } from 'node:fs/promises';
+import { realpath } from '../storage/fs-helpers.js';
 import { promisify } from 'node:util';
 import type { CommitEvidence } from '@veritas-kanban/shared';
 import { ValidationError } from '../middleware/error-handler.js';

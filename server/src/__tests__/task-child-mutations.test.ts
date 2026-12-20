@@ -1,3 +1,4 @@
+import { requireValue } from './helpers/require-value.js';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -18,8 +19,8 @@ vi.mock('../services/task-service.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../services/task-service.js')>()),
   getTaskService: () => ({
     mutateTaskChildren: (...args: Parameters<TaskService['mutateTaskChildren']>) =>
-      context.service!.mutateTaskChildren(...args),
-    getTask: (id: string) => context.service!.getTask(id),
+      requireValue(context.service).mutateTaskChildren(...args),
+    getTask: (id: string) => requireValue(context.service).getTask(id),
   }),
 }));
 vi.mock('../services/activity-service.js', () => ({
@@ -152,9 +153,11 @@ function overlap() {
 }
 async function seed(collection: Collection) {
   const task = await service.createTask({ title: 'Child mutation fixture' });
-  return (await service.updateTask(task.id, {
-    [collection]: [child(collection, 'first'), child(collection, 'second')],
-  }))!;
+  return requireValue(
+    await service.updateTask(task.id, {
+      [collection]: [child(collection, 'first'), child(collection, 'second')],
+    })
+  );
 }
 function precondition(test: request.Test, task: Task, conditional: boolean) {
   return conditional ? test.set('If-Match', `"task:${task.id}:${task.revision}"`) : test;
@@ -162,7 +165,7 @@ function precondition(test: request.Test, task: Task, conditional: boolean) {
 function assertResults(results: request.Response[], conditional: boolean, successes: number[]) {
   if (conditional) {
     expect(results.filter((result) => successes.includes(result.status))).toHaveLength(1);
-    const conflict = results.find((result) => result.status === 409)!;
+    const conflict = requireValue(results.find((result) => result.status === 409));
     expect(conflict).toBeDefined();
     const error = conflict.body.error ?? conflict.body;
     expect(error.details).toMatchObject({ expectedRevision: 2, currentRevision: 3 });
@@ -206,11 +209,15 @@ describe.each(['file', 'sqlite'] as const)('%s child mutation storage', (backend
       );
       assertResults(results, conditional, [201]);
       const accepted = results.filter((result) => result.status === 201);
-      const final = (await service.getTask(task.id))!;
+      const final = requireValue(await service.getTask(task.id));
       const expected = new Set(['first', 'second']);
       for (const result of accepted)
-        for (const entry of payload(result)[collection]!) expected.add(entry.id);
-      expect(final[collection]!.map((entry) => entry.id).sort()).toEqual([...expected].sort());
+        for (const entry of requireValue(payload(result)[collection])) expected.add(entry.id);
+      expect(
+        requireValue(final[collection])
+          .map((entry) => entry.id)
+          .sort()
+      ).toEqual([...expected].sort());
       expect(final.revision).toBe(2 + accepted.length);
       expectedEffects(
         collection,
@@ -235,12 +242,20 @@ describe.each(['file', 'sqlite'] as const)('%s child mutation storage', (backend
         ),
       ]);
       assertResults(results, conditional, [200, 201]);
-      const final = (await service.getTask(task.id))!;
+      const final = requireValue(await service.getTask(task.id));
       const expected = new Set(['first', 'second']);
       if (results[0].status === 201)
-        expected.add(payload(results[0])[collection]!.find((entry) => !expected.has(entry.id))!.id);
+        expected.add(
+          requireValue(
+            requireValue(payload(results[0])[collection]).find((entry) => !expected.has(entry.id))
+          ).id
+        );
       if (results[1].status === 200) expected.delete('first');
-      expect(final[collection]!.map((entry) => entry.id).sort()).toEqual([...expected].sort());
+      expect(
+        requireValue(final[collection])
+          .map((entry) => entry.id)
+          .sort()
+      ).toEqual([...expected].sort());
       const operations = results.flatMap((result, index) =>
         result.status < 300 ? [index === 0 ? 'added' : 'deleted'] : []
       );
@@ -264,14 +279,14 @@ describe.each(['file', 'sqlite'] as const)('%s child mutation storage', (backend
           )
         );
         assertResults(results, conditional, [200]);
-        const final = (await service.getTask(task.id))!;
-        for (const [index, entry] of final[collection]!.entries()) {
+        const final = requireValue(await service.getTask(task.id));
+        for (const [index, entry] of requireValue(final[collection]).entries()) {
           expect(entry[field as keyof typeof entry]).toBe(
             results[index].status === 200 ? `edited-${entry.id}` : entry.id
           );
         }
         if (collection === 'comments') {
-          for (const [index, entry] of final.comments!.entries()) {
+          for (const [index, entry] of requireValue(final.comments).entries()) {
             expect(entry.timestamp).toBe('2026-10-23T00:00:00.000Z');
             expect(entry.revision).toBe(results[index].status === 200 ? 2 : 1);
           }
@@ -296,15 +311,15 @@ describe.each(['file', 'sqlite'] as const)('%s child mutation storage', (backend
         )
       );
       assertResults(results, conditional, [200]);
-      expect((await service.getTask(task.id))!.subtasks![0].criteriaChecked).toEqual(
-        results.map((result) => result.status === 200)
-      );
+      expect(
+        requireValue(requireValue(await service.getTask(task.id)).subtasks)[0].criteriaChecked
+      ).toEqual(results.map((result) => result.status === 200));
     });
   });
 
   it('auto-completes from current children after concurrent subtask completions', async () => {
     let task = await seed('subtasks');
-    task = (await service.updateTask(task.id, { autoCompleteOnSubtasks: true }))!;
+    task = requireValue(await service.updateTask(task.id, { autoCompleteOnSubtasks: true }));
     overlap();
     const results = await Promise.all(
       ['first', 'second'].map((id) =>
@@ -320,10 +335,15 @@ describe.each(['file', 'sqlite'] as const)('%s child mutation storage', (backend
   });
   it('keeps child completion uncommitted when the parent quality gate rejects it', async () => {
     let task = await seed('subtasks');
-    task = (await service.updateTask(task.id, {
-      autoCompleteOnSubtasks: true,
-      subtasks: task.subtasks!.map((subtask, index) => ({ ...subtask, completed: index === 0 })),
-    }))!;
+    task = requireValue(
+      await service.updateTask(task.id, {
+        autoCompleteOnSubtasks: true,
+        subtasks: requireValue(task.subtasks).map((subtask, index) => ({
+          ...subtask,
+          completed: index === 0,
+        })),
+      })
+    );
     settings.tasks.requireDeliverableForDone = true;
     const response = await request(app)
       .patch(`/api/tasks/${task.id}/subtasks/second`)
@@ -336,19 +356,21 @@ describe.each(['file', 'sqlite'] as const)('%s child mutation storage', (backend
 
   it('syncs only the committed linked comment and reports its new revision', async () => {
     const created = await service.createTask({ title: 'Child mutation fixture' });
-    const task = (await service.updateTask(created.id, {
-      github: { repo: 'fixture/disposable', issueNumber: 1 },
-    }))!;
+    const task = requireValue(
+      await service.updateTask(created.id, {
+        github: { repo: 'fixture/disposable', issueNumber: 1 },
+      })
+    );
     const response = await request(app)
       .post(`/api/tasks/${task.id}/comments`)
       .set('X-Resource-Revision', String(task.revision))
       .send({ author: 'Fixture', text: '<script>discard</script>Kept comment' });
     expect(response.status).toBe(201);
     const committed = payload(response);
-    expect(committed.comments![0].text).not.toContain('<script>');
+    expect(requireValue(committed.comments)[0].text).not.toContain('<script>');
     expect(context.sync).toHaveBeenCalledWith(
       committed,
-      `**Fixture:** ${committed.comments![0].text}`
+      `**Fixture:** ${requireValue(committed.comments)[0].text}`
     );
     const stale = await request(app)
       .post(`/api/tasks/${task.id}/comments`)
