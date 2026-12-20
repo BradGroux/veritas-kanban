@@ -15,8 +15,6 @@ import {
   Moon,
   Users,
   MessageSquare,
-  PanelLeft,
-  PanelLeftClose,
   PanelRight,
   PanelRightClose,
   RefreshCw,
@@ -129,10 +127,8 @@ export function Header({
   const {
     isDesktopClient,
     resetDesktopLayout,
-    leftRailOpen,
     rightRailOpen,
     bottomPanel,
-    setLeftRailOpen,
     setRightRailOpen,
     openBottomPanel,
     toggleBottomPanel,
@@ -492,7 +488,7 @@ export function Header({
             aria-label="Board actions"
             className="min-w-0 shrink-0"
           >
-            {isDesktopClient && (
+            {isDesktopClient && view === 'board' && (
               <Group
                 gap={4}
                 wrap="nowrap"
@@ -501,39 +497,21 @@ export function Header({
                 className="desktop-no-drag"
               >
                 <ActionIcon
-                  variant={leftRailOpen ? 'light' : 'subtle'}
-                  color={leftRailOpen ? 'veritas' : 'gray'}
+                  variant={rightRailOpen ? 'light' : 'subtle'}
+                  color={rightRailOpen ? 'veritas' : 'gray'}
                   size={32}
-                  onClick={() => setLeftRailOpen(!leftRailOpen)}
-                  aria-label={leftRailOpen ? 'Collapse left sidebar' : 'Expand left sidebar'}
-                  aria-controls="desktop-navigation-sidebar"
-                  aria-expanded={leftRailOpen}
-                  title={leftRailOpen ? 'Collapse left sidebar' : 'Expand left sidebar'}
+                  onClick={() => setRightRailOpen(!rightRailOpen)}
+                  aria-label={rightRailOpen ? 'Collapse right sidebar' : 'Expand right sidebar'}
+                  aria-controls="board-right-sidebar"
+                  aria-expanded={rightRailOpen}
+                  title={rightRailOpen ? 'Collapse right sidebar' : 'Expand right sidebar'}
                 >
-                  {leftRailOpen ? (
-                    <PanelLeftClose className="h-4 w-4" aria-hidden="true" />
+                  {rightRailOpen ? (
+                    <PanelRightClose className="h-4 w-4" aria-hidden="true" />
                   ) : (
-                    <PanelLeft className="h-4 w-4" aria-hidden="true" />
+                    <PanelRight className="h-4 w-4" aria-hidden="true" />
                   )}
                 </ActionIcon>
-                {view === 'board' && (
-                  <ActionIcon
-                    variant={rightRailOpen ? 'light' : 'subtle'}
-                    color={rightRailOpen ? 'veritas' : 'gray'}
-                    size={32}
-                    onClick={() => setRightRailOpen(!rightRailOpen)}
-                    aria-label={rightRailOpen ? 'Collapse right sidebar' : 'Expand right sidebar'}
-                    aria-controls="board-right-sidebar"
-                    aria-expanded={rightRailOpen}
-                    title={rightRailOpen ? 'Collapse right sidebar' : 'Expand right sidebar'}
-                  >
-                    {rightRailOpen ? (
-                      <PanelRightClose className="h-4 w-4" aria-hidden="true" />
-                    ) : (
-                      <PanelRight className="h-4 w-4" aria-hidden="true" />
-                    )}
-                  </ActionIcon>
-                )}
               </Group>
             )}
             {(!isCompactHeader || isDesktopClient) && hasPermission('task:read') && (

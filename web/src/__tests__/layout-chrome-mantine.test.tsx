@@ -424,6 +424,8 @@ describe('layout chrome Mantine migration', () => {
     const boardChat = screen.getByRole('button', { name: 'Open Board Chat' });
     const squadChat = screen.getByRole('button', { name: 'Open Squad Chat' });
 
+    expect(leftRail.closest('aside')?.id).toBe('desktop-navigation-sidebar');
+    expect(leftRail.closest('header')).toBeNull();
     expect(leftRail.getAttribute('aria-controls')).toBe('desktop-navigation-sidebar');
     expect(leftRail.getAttribute('aria-expanded')).toBe('true');
     expect(rightRail.getAttribute('aria-controls')).toBe('board-right-sidebar');
@@ -539,7 +541,7 @@ describe('layout chrome Mantine migration', () => {
 
   it('does not render the board right-rail action on routes without that rail', () => {
     window.history.replaceState({}, '', '/activity');
-    const { container } = renderDesktopHeaderChrome();
+    const { container } = renderDesktopHeaderChrome({ withLeftSidebar: true });
 
     expect(screen.getByRole('button', { name: 'Collapse left sidebar' })).toBeDefined();
     expect(screen.queryByRole('button', { name: /right sidebar/i })).toBeNull();
