@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /* global window, document, innerWidth, innerHeight, getComputedStyle, requestAnimationFrame */
-import { headerButton } from '../native-ui/navigation.mjs';
+import { settingsButton } from '../native-ui/navigation.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { copyFile, mkdir, readFile, realpath, writeFile } from 'node:fs/promises';
@@ -63,9 +63,10 @@ const report = {
       'native window 1180x900',
       'dark theme',
       'Overview/Plan/Run/Results/History',
-      'drawer then expanded',
+      'default then expanded task view',
     ],
     unmatched: [
+      'The historical drawer filenames now capture an inline task page.',
       'Original showcase dataset is unavailable; uses the documentation fixture.',
       'Native content capture excludes the baseline window frame and shadow.',
     ],
@@ -325,7 +326,7 @@ try {
   await still('task-workspace.png');
   await button('Close task workspace').click();
   const boardPage = page;
-  await headerButton(page, 'Settings').click();
+  await settingsButton(page).click();
   page = await nativeSettingsPage(app);
   await app.evaluate(
     ({ BrowserWindow }, size) => {
@@ -337,7 +338,7 @@ try {
     },
     { ...contentSizes.normal, url: page.url() }
   );
-  const settings = page.getByRole('main', { name: 'Settings', exact: true });
+  const settings = page.getByRole('region', { name: /^Settings(?: Board Only)?$/ });
   await expect(settings).toBeVisible();
   await expect(settings.getByRole('heading', { name: 'General', exact: true })).toBeVisible();
   await still('settings-navigation.png');
@@ -352,11 +353,11 @@ try {
   }
   await closeNativeSettings(app, page);
   page = boardPage;
-  await button('Command palette').click();
+  await button('Quick find').click();
   await expect(page.getByRole('textbox', { name: 'Search commands' })).toBeVisible();
   await still('command-palette.png');
   await page.keyboard.press('Escape');
-  await button('Open Board Chat').click();
+  await button('Board Chat').click();
   await expect(page.getByRole('region', { name: 'Workbench right dock' })).toBeVisible();
   await still('workbench-panel.png');
   await page
@@ -365,7 +366,7 @@ try {
     .click();
   await expect(page.getByRole('region', { name: 'Squad Chat', exact: true })).toBeVisible();
   await still('squad-chat.png');
-  browser = await chromium.launch();
+  browser = await chromium.launch({ chromiumSandbox: true });
   const context = await browser.newContext({
     viewport: { width: 390, height: 844 },
     deviceScaleFactor: 1,
@@ -387,13 +388,32 @@ try {
   await still('mobile-task-workspace.png');
   await button('Close task workspace').click();
   await button('Mobile settings').click();
-  const mobileSettings = page.getByRole('dialog', { name: /^Settings(?: Board Only)?$/ });
+  const mobileSettings = page.getByRole('region', { name: /^Settings(?: Board Only)?$/ });
   await expect(mobileSettings).toBeVisible();
   await expect(mobileSettings.getByRole('heading', { name: 'General', exact: true })).toBeVisible();
   await expect(
     mobileSettings.getByRole('combobox', { name: 'Appearance', exact: true })
   ).toBeVisible();
+  await expect(button('Mobile settings')).toHaveAttribute('aria-current', 'page');
+  await expect(page.locator('[data-mobile-navigation-surface] [aria-current="page"]')).toHaveCount(
+    1
+  );
+  const toolbar = await page.locator('.desktop-app-header').boundingBox();
+  const heading = await mobileSettings.getByRole('heading', { level: 1 }).boundingBox();
+  assert(
+    heading && toolbar && heading.y >= toolbar.y + toolbar.height - 1,
+    'Settings title must clear the toolbar'
+  );
+  const navigation = await page.locator('[data-mobile-navigation-surface]').boundingBox();
+  const settingsBounds = await mobileSettings.boundingBox();
+  assert(
+    navigation && settingsBounds && settingsBounds.y + settingsBounds.height <= navigation.y,
+    'Settings must clear mobile navigation'
+  );
   await still('mobile-settings.png');
+  await button('Mobile board').click();
+  await expect(mobileSettings).toBeHidden();
+  await expect(button('Mobile board')).toHaveAttribute('aria-current', 'page');
   page = boardPage;
   mobile = false;
   await openTask();
@@ -405,6 +425,10 @@ try {
   }, page.url());
   for (const presentation of ['drawer', 'expanded']) {
     if (presentation === 'expanded') await button('Expand task workspace').click();
+    await expect(panel()).toHaveAttribute(
+      'data-presentation',
+      presentation === 'drawer' ? 'inline' : 'expanded'
+    );
     for (const name of ['Overview', 'Plan', 'Run', 'Results', 'History']) {
       await workspaceMode(name);
       await still(`task-${presentation}-${name.toLowerCase()}.png`);
