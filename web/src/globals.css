@@ -1395,6 +1395,32 @@ html[data-client='desktop'] .desktop-board-with-right-rail {
   color: var(--foreground);
   font: 14px/1.45 var(--font-sans);
 }
+/* A mobile board scrolls the document. In-window pages instead scroll below
+   the toolbar, regardless of the board position when the page opened. */
+html:not([data-client='desktop'], [data-workbench='wide'])
+  .desktop-app-shell:has(.workspace-pages > [data-overlay-active]) {
+  height: 100dvh;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+
+  .desktop-app-header {
+    flex-shrink: 0;
+  }
+  .desktop-workbench,
+  .desktop-main-content {
+    flex: 1;
+    min-height: 0;
+    min-width: 0;
+  }
+  .desktop-workbench {
+    display: flex;
+  }
+  .desktop-main-content {
+    overflow: auto;
+  }
+}
 .workspace-pages:has(> [data-overlay-active]) + .workspace-route,
 .workspace-pages:empty {
   display: none;
@@ -1510,9 +1536,6 @@ html[data-client='desktop'] .desktop-board-with-right-rail {
   border-color: var(--ring);
 }
 @media (max-width: 767px) {
-  .workspace-pages {
-    height: calc(100dvh - 11rem);
-  }
   .primary-page-header-actions {
     width: 100%;
   }

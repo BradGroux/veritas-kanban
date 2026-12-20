@@ -285,6 +285,11 @@ export function SearchDialog({
   return (
     <Modal
       opened={open}
+      destination={
+        initialCollections?.length === 1 && initialCollections[0] === 'work-products'
+          ? 'work'
+          : 'find'
+      }
       onClose={() => onOpenChange(false)}
       variant="authoring"
       onExitTransitionEnd={handoff.onExitTransitionEnd}

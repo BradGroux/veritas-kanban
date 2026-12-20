@@ -3,6 +3,7 @@ import { Badge } from '@mantine/core';
 import { Bell, Columns3, Files, Home, Settings, Workflow } from 'lucide-react';
 import InboxDrawer from './InboxDrawer';
 import { FloatingChat } from '@/components/chat/FloatingChat';
+import { useWorkspaceDestination } from '@/components/ui/UiOverlay';
 import { useIdentity } from '@/hooks/useIdentity';
 import { useProjectContext } from '@/contexts/ProjectContext';
 import { useView } from '@/contexts/ViewContext';
@@ -33,6 +34,7 @@ export function MobileShell({ showChat = true }: { showChat?: boolean }) {
   const { authContext, hasPermission } = useIdentity();
   const project = useProjectContext();
   const { setView, view } = useView();
+  const destination = useWorkspaceDestination();
   const clientMode = authContext?.clientMode;
 
   // Content, chat, and toasts must clear both navigation rows and the device safe area.
@@ -116,38 +118,38 @@ export function MobileShell({ showChat = true }: { showChat?: boolean }) {
   const navItems = [
     {
       label: 'Home',
-      active: view === 'home',
+      active: !destination && view === 'home',
       icon: Home,
       onClick: openHome,
     },
     {
       label: 'Board',
-      active: view === 'board',
+      active: !destination && view === 'board',
       icon: Columns3,
       onClick: openBoardColumns,
     },
     {
       label: 'Notifications',
       compactLabel: 'Alerts',
-      active: inboxOpen,
+      active: destination === 'inbox',
       icon: Bell,
       onClick: () => setInboxOpen(true),
     },
     {
       label: 'Runs',
-      active: view === 'workflows',
+      active: !destination && view === 'workflows',
       icon: Workflow,
       onClick: openRuns,
     },
     {
       label: 'Work',
-      active: false,
+      active: destination === 'work',
       icon: Files,
       onClick: openWorkProducts,
     },
     {
       label: 'Settings',
-      active: false,
+      active: destination === 'settings',
       icon: Settings,
       onClick: openSettingsLite,
       disabled: !hasPermission('settings:read') && !hasPermission('admin:manage'),
@@ -179,7 +181,11 @@ export function MobileShell({ showChat = true }: { showChat?: boolean }) {
                   aria-label={`Mobile ${item.label.toLowerCase()}`}
                   aria-current={item.active ? 'page' : undefined}
                   disabled={item.disabled}
-                  onClick={item.onClick}
+                  onClick={() => {
+                    if (destination && item.active) return;
+                    window.dispatchEvent(new CustomEvent('veritas:leave-page'));
+                    void item.onClick();
+                  }}
                   className={[
                     'flex min-h-12 min-w-0 flex-col items-center justify-center rounded-md px-0 text-sm leading-tight text-muted-foreground transition-colors',
                     item.active
