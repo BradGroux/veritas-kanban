@@ -77,7 +77,7 @@ export function PrimaryPageShell({
               order={1}
               tabIndex={-1}
 
-              className="m-0 min-w-0 font-bold tracking-[-0.012em] outline-none focus-visible:rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              className="m-0 min-w-0 font-semibold tracking-[-0.015em] outline-none focus-visible:rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
             >
               {title}
             </Title>

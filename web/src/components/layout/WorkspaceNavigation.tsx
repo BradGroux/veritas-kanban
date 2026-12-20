@@ -160,7 +160,7 @@ export interface NavigationActions {
   openGuide?: () => void;
 }
 
-const reports: AppView[] = ['operations', 'time', 'drift', 'scoring'];
+const reports: AppView[] = ['reports', 'operations', 'time', 'drift', 'scoring'];
 const parentPage: Partial<Record<AppView, AppView>> = {
   backlog: 'board',
   archive: 'board',
@@ -194,6 +194,8 @@ export function WorkspaceNavigation({
   };
   const defaults = { iconOnly, compact };
   const page = (id: AppView) => {
+    if (id === 'reports' && (!hasPermission('telemetry:read') || !hasPermission('task:read')))
+      return null;
     const entry = VIEW_BY_ID[id];
     return (
       <SidebarShortcut
@@ -223,7 +225,7 @@ export function WorkspaceNavigation({
         {page('home')}
         {page('board')}
         {page('projects')}
-        {(!boardOnly || (parentPage[view] ?? view) === 'playbooks') && page('playbooks')}
+        {page('playbooks')}
       </Section>
       <Section label="Team" iconOnly={iconOnly} initiallyOpen={!boardOnly}>
         {openSettings && hasPermission('workspace:read') && (
@@ -259,7 +261,7 @@ export function WorkspaceNavigation({
         }
       >
         {page('activity')}
-        {boardOnly && (parentPage[view] ?? view) !== 'playbooks' && page('playbooks')}
+
         <SidebarShortcut
           {...defaults}
           icon={BarChart3}

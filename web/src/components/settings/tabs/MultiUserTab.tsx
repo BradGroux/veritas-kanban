@@ -1,3 +1,4 @@
+import { UiModal as Modal } from '@/components/ui/UiOverlay';
 import { TeamServerEntry } from './TeamServerEntry';
 import {
   UiPill,
@@ -8,7 +9,7 @@ import {
 import { SettingsGroup } from '@/components/settings/shared/SettingsLayout';
 import { useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
-import { Button, Group, Modal, Checkbox, Select, TextInput } from '@mantine/core';
+import { Button, Group, Checkbox, Select, TextInput } from '@mantine/core';
 import {
   AlertTriangle,
   CheckCircle2,

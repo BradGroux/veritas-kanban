@@ -43,12 +43,12 @@ export function WorkspaceSwitcher({ openTeam }: { openTeam?: () => void } = {}) 
       <button
         type="button"
         onClick={openTeam}
-        className="hidden md:flex max-w-[205px] flex-col text-left text-xs"
+        className="hidden md:flex max-w-[205px] items-center gap-2 text-left text-sm"
         title={window.location.origin}
         aria-label="Team workspaces and server"
       >
         <span className="max-w-full truncate font-medium">{activeWorkspace?.name}</span>
-        <span className="max-w-full truncate text-muted-foreground">{window.location.host}</span>
+        <span className="sr-only">{window.location.host}</span>
       </button>
     );
   }

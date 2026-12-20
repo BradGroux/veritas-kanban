@@ -342,7 +342,7 @@ export function ScoringProfiles({ onBack }: ScoringProfilesProps) {
   return (
     <PrimaryPageShell
       title="Agent Output Scoring"
-      subtitle="Manage scoring profiles and inspect evaluation trends over time"
+      subtitle="Choose a profile to check an agent’s work."
       onBack={handleBackToBoard}
       width="wide"
       testId="scoring-page"
@@ -350,7 +350,7 @@ export function ScoringProfiles({ onBack }: ScoringProfilesProps) {
       contentClassName="min-h-0"
       actions={
         <div className="flex w-full gap-2 sm:w-auto">
-          <UiAction variant="secondary" className="flex-1 sm:flex-none" onClick={handleCreateNew}>
+          <UiAction variant="secondary" className="shrink-0" onClick={handleCreateNew}>
             <Plus className="mr-2 h-4 w-4" />
             New Profile
           </UiAction>
@@ -400,7 +400,7 @@ export function ScoringProfiles({ onBack }: ScoringProfilesProps) {
               <div className="border-b px-4 py-3">
                 <div className="font-semibold">Scoring Profiles</div>
                 <div className="text-sm text-muted-foreground">
-                  Built-ins are read-only. Duplicate them to customize.
+                  Duplicate a built-in profile to edit it.
                 </div>
               </div>
               <div>
@@ -451,10 +451,10 @@ export function ScoringProfiles({ onBack }: ScoringProfilesProps) {
                   Back to profiles
                 </UiAction>
               </div>
-              <div className="grid min-w-0 grid-cols-1 gap-4">
+              <div className="grid min-w-0 grid-cols-1 gap-4 [overflow-wrap:anywhere]">
                 <UiSurface level="card" className="space-y-4 p-4">
-                  <div className="flex flex-col items-stretch justify-between gap-3 sm:flex-row sm:items-center">
-                    <div className="min-w-0">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="min-w-0 flex-1 basis-56">
                       <UiHeading
                         order={2}
                         ref={detailHeadingRef}
@@ -480,7 +480,7 @@ export function ScoringProfiles({ onBack }: ScoringProfilesProps) {
                         <div className="flex flex-wrap gap-2">
                           <UiAction
                             variant="secondary"
-                            className="flex-1 sm:flex-none"
+                            className="shrink-0"
                             onClick={() => handleDuplicate(selectedProfile)}
                           >
                             <Copy className="mr-2 h-4 w-4" />
@@ -489,7 +489,7 @@ export function ScoringProfiles({ onBack }: ScoringProfilesProps) {
                           {!selectedProfile.builtIn && (
                             <UiAction
                               variant="destructive"
-                              className="flex-1 sm:flex-none"
+                              className="shrink-0"
                               onClick={() => handleDelete(selectedProfile)}
                             >
                               <Trash2 className="mr-2 h-4 w-4" />
@@ -872,7 +872,7 @@ export function ScoringProfiles({ onBack }: ScoringProfilesProps) {
                       Run Evaluation
                     </UiHeading>
                     <p className="text-sm text-muted-foreground">
-                      Score an action/output pair against the selected profile.
+                      Enter the request and the agent’s response.
                     </p>
                   </div>
 

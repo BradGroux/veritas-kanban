@@ -116,16 +116,16 @@ export function HomeReports({
     }
     bins.get(dateKey(new Date(timestamp)))?.push(task);
   }
+  const completed = [...bins].reverse().filter(([, rows]) => rows.length > 0);
   const peak = Math.max(1, ...Array.from(bins.values(), (rows) => rows.length));
   const matches = groups.get(selection) ?? bins.get(selection) ?? [];
   return (
-    <Stack>
-      <h2 className="text-xl font-semibold">Reports</h2>
-      <Group>
+    <Stack gap="md">
+      <Group className="report-filters">
         <label>
           Project{' '}
           <select
-            className="rounded border bg-background p-2"
+            className="h-9 rounded-lg border border-border bg-card px-3"
             value={project}
             onChange={(e) => update({ project: e.target.value })}
           >
@@ -139,7 +139,7 @@ export function HomeReports({
         <label>
           Period{' '}
           <select
-            className="rounded border bg-background p-2"
+            className="h-9 rounded-lg border border-border bg-card px-3"
             value={days}
             onChange={(e) => update({ days: Number(e.target.value), selection: 'Open' })}
           >
@@ -151,7 +151,7 @@ export function HomeReports({
           Through{' '}
           <input
             type="date"
-            className="rounded border bg-background p-2"
+            className="h-9 rounded-lg border border-border bg-card px-3"
             max={today}
             min="1900-01-01"
             value={end}
@@ -162,10 +162,6 @@ export function HomeReports({
           />
         </label>
       </Group>
-      <Text size="sm">
-        Now · Open excludes done and cancelled tasks. Blocked is the blocked column. Pending checks
-        are unchecked verification steps on open tasks.
-      </Text>
       <Group>
         {[...groups].map(([name, rows]) => (
           <Button
@@ -178,58 +174,57 @@ export function HomeReports({
           </Button>
         ))}
       </Group>
-      <div className="grid gap-5 lg:grid-cols-2">
-        <section className="min-w-0 rounded-xl border p-4">
-          <h3 className="font-semibold">
+      <div className="report-grid grid items-start gap-4">
+        <section className="workspace-sheet min-w-0 space-y-2">
+          <h2 className="font-semibold">
             Completed tasks · {dates[0]} – {end}
-          </h3>
-          <Text size="sm">
-            Local dates ({Intl.DateTimeFormat().resolvedOptions().timeZone}). Each visible task
-            still in Done counts on its latest move to Done in the last 5,000 activity records.{' '}
-            {unknown} without a recorded date excluded.
-          </Text>
-          <div className="max-h-80 overflow-auto">
-            <table className="w-full text-sm">
-              <caption className="sr-only">Completed tasks by local date</caption>
-              <thead>
-                <tr>
-                  <th className="text-left">Date</th>
-                  <th className="text-right">Completed</th>
-                </tr>
-              </thead>
-              <tbody>
-                {[...bins].reverse().map(([date, rows]) => (
-                  <tr key={date}>
-                    <th scope="row" className="w-28 text-left">
-                      <button
-                        className="py-2 underline"
-                        aria-pressed={selection === date}
-                        onClick={() => update({ selection: date })}
-                      >
-                        {date}
-                      </button>
-                    </th>
-                    <td>
-                      <div className="flex items-center gap-2">
-                        <div aria-hidden="true" className="flex-1">
-                          <div
-                            className="h-2 rounded bg-primary"
-                            style={{ width: (100 * rows.length) / peak + '%' }}
-                          />
-                        </div>
-                        <span className="tabular-nums">{rows.length}</span>
-                      </div>
-                    </td>
+          </h2>
+          {!completed.length ? (
+            <Text c="dimmed">No completions recorded for this period.</Text>
+          ) : (
+            <div className="max-h-80 overflow-auto">
+              <table className="w-full text-sm">
+                <caption className="sr-only">Completed tasks by local date</caption>
+                <thead>
+                  <tr>
+                    <th className="text-left">Date</th>
+                    <th className="text-right">Completed</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {completed.map(([date, rows]) => (
+                    <tr key={date}>
+                      <th scope="row" className="w-28 text-left">
+                        <button
+                          className="py-2 text-primary font-medium hover:underline aria-pressed:underline"
+                          aria-pressed={selection === date}
+                          onClick={() => update({ selection: date })}
+                        >
+                          {date}
+                        </button>
+                      </th>
+                      <td>
+                        <div className="flex items-center gap-2">
+                          <div aria-hidden="true" className="flex-1">
+                            <div
+                              className="h-2 rounded bg-primary"
+                              style={{ width: (100 * rows.length) / peak + '%' }}
+                            />
+                          </div>
+                          <span className="tabular-nums">{rows.length}</span>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </section>
-        <section className="rounded-xl border p-4" aria-label="Matching tasks">
-          <h3 className="font-semibold">
-            {selection} · {matches.length} tasks
-          </h3>
+        <section className="workspace-sheet min-w-0 space-y-2" aria-label="Matching tasks">
+          <h2 className="font-semibold">
+            {selection} · {matches.length} {matches.length === 1 ? 'task' : 'tasks'}
+          </h2>
           {missing && <Text role="alert">Task unavailable.</Text>}
           {!matches.length && <Text>No matching tasks.</Text>}
           <ul className="max-h-80 overflow-auto divide-y">
@@ -237,7 +232,7 @@ export function HomeReports({
               <li key={t.id}>
                 <button
                   onClick={() => void visit(t.id)}
-                  className="break-all py-2 text-left underline"
+                  className="w-full break-words py-2 text-left text-primary hover:underline"
                 >
                   {t.title}
                 </button>
@@ -252,6 +247,18 @@ export function HomeReports({
         from={new Date(dates[0] + 'T00:00:00').toISOString()}
         to={new Date(end + 'T23:59:59.999').toISOString()}
       />
+      <details className="text-muted-foreground space-y-2">
+        <summary className="cursor-pointer font-medium">How reports are calculated</summary>{' '}
+        <Text size="sm">
+          Now · Open excludes done and cancelled tasks. Blocked is the blocked column. Pending
+          checks are unchecked verification steps on open tasks.
+        </Text>
+        <Text size="sm">
+          Local dates ({Intl.DateTimeFormat().resolvedOptions().timeZone}). Each visible task still
+          in Done counts on its latest move to Done in the last 5,000 activity records. {unknown}{' '}
+          without a recorded date excluded.
+        </Text>
+      </details>
     </Stack>
   );
 }

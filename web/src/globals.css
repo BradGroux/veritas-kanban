@@ -30,7 +30,7 @@
 [data-overlay-variant] .vk-overlay-title {
   min-width: 0;
   font-size: 0.9375rem;
-  font-weight: 650;
+  font-weight: 600;
   line-height: 1.4;
   overflow-wrap: anywhere;
 }
@@ -601,17 +601,12 @@ html:is([data-client='desktop'], [data-workbench='wide']) .workbench-chat-dock--
   border-left: 1px solid var(--border);
 }
 
-/* Reopening chat in a compact window must not consume the Board's remaining width. */
+/* Keep the dock in flow, including when navigation has collapsed to icons. */
 @media (width < 1280px) {
   html:is([data-client='desktop'], [data-workbench='wide']) .workbench-chat-dock--right {
-    position: absolute;
-    inset: 0 0 0 auto;
-    z-index: 30;
-    max-width: calc(100% - 48px);
-    box-shadow: -8px 0 24px rgb(0 0 0 / 16%);
+    max-width: clamp(280px, 30vw, 380px);
   }
 }
-
 .workbench-chat-dock-resizer {
   display: flex;
   flex: 0 0 auto;
@@ -915,7 +910,7 @@ html[data-client='desktop'] .desktop-board-with-right-rail {
   padding-block: 0.4375rem !important;
   padding-inline: 0.75rem !important;
   font-size: 0.8125rem !important;
-  font-weight: 650 !important;
+  font-weight: 600 !important;
   letter-spacing: 0 !important;
   line-height: 1.2 !important;
   white-space: normal !important;
@@ -991,7 +986,7 @@ html[data-client='desktop'] .desktop-board-with-right-rail {
   border-radius: 0.375rem !important;
   padding: 0.1875rem 0.5rem !important;
   font-size: 0.6875rem !important;
-  font-weight: 650 !important;
+  font-weight: 600 !important;
   letter-spacing: 0 !important;
   line-height: 1.2 !important;
   text-transform: none !important;
@@ -1090,7 +1085,7 @@ html[data-client='desktop'] .desktop-board-with-right-rail {
 
 .vk-ui-heading {
   font-size: 1rem !important;
-  font-weight: 650 !important;
+  font-weight: 600 !important;
   letter-spacing: -0.01em;
   line-height: 1.25 !important;
 }
@@ -1150,7 +1145,7 @@ html[data-client='desktop'] .desktop-board-with-right-rail {
   padding-left: 0.4375rem;
   font-family: var(--font-mono, ui-monospace, monospace);
   font-size: 0.6875rem;
-  font-weight: 700;
+  font-weight: 600;
   opacity: 0.82;
 }
 
@@ -1194,7 +1189,7 @@ html[data-client='desktop'] .desktop-board-with-right-rail {
   background: color-mix(in oklch, var(--vk-identity-mark) 12%, var(--card));
   box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--vk-identity-mark) 28%, transparent);
   font-size: 0.625rem;
-  font-weight: 750;
+  font-weight: 600;
   letter-spacing: 0.035em;
   line-height: 1rem;
   text-transform: uppercase;
@@ -1375,6 +1370,9 @@ html[data-client='desktop'] .desktop-board-with-right-rail {
 .desktop-app-shell {
   --page-inset: clamp(16px, 2vw, 34px);
   --page-gap: 20px;
+  --page-title: 24px;
+  --page-text: 14px;
+  --page-meta: 12px;
   --mantine-color-text: var(--foreground);
   --mantine-color-dimmed: var(--muted-foreground);
   --mantine-color-body: var(--card);
@@ -1429,10 +1427,10 @@ html[data-client='desktop'] .desktop-board-with-right-rail {
 }
 .desktop-main-content :is(.primary-page-header h1, [data-workspace-page] h1) {
   color: var(--foreground);
-  font-family: 'Avenir Next', var(--font-sans);
-  font-size: clamp(26px, 3.2cqi, 33px);
-  font-weight: 750;
-  letter-spacing: -0.04em;
+  font-family: var(--font-sans);
+  font-size: var(--page-title);
+  font-weight: 600;
+  letter-spacing: -0.015em;
   line-height: 1.2;
 }
 :is(.workspace-sheet, .workspace-compound, .vk-ui-surface[data-ui-surface='card']) {
@@ -1471,19 +1469,19 @@ html[data-client='desktop'] .desktop-board-with-right-rail {
   min-height: 36px;
 }
 .desktop-left-sidebar button {
-  font-size: 13px;
-  font-weight: 550;
+  font-size: var(--page-text);
+  font-weight: 500;
 }
 .desktop-left-sidebar button.uppercase {
-  font-size: 11px;
-  letter-spacing: 0.12em;
-  font-weight: 700;
+  font-size: var(--page-meta);
+  letter-spacing: 0.07em;
+  font-weight: 600;
 }
 .desktop-left-sidebar button[aria-current='page'],
 .desktop-left-sidebar button[aria-pressed='true'] {
   background: var(--accent);
   color: var(--primary);
-  font-weight: 650;
+  font-weight: 600;
 }
 .desktop-app-shell :is(.mantine-Button-root, .mantine-Input-input) {
   border-radius: 8px;
@@ -1506,5 +1504,105 @@ html[data-client='desktop'] .desktop-board-with-right-rail {
   }
   .primary-page-header-actions {
     width: 100%;
+  }
+}
+
+.desktop-app-shell
+  :is(
+    .primary-page-shell,
+    [data-workspace-page],
+    .desktop-app-header,
+    .desktop-left-sidebar,
+    .workbench-chat-dock
+  ) {
+  font: 400 var(--page-text)/1.45 var(--font-sans);
+}
+.desktop-app-shell
+  :is(
+    .primary-page-shell,
+    [data-workspace-page],
+    .desktop-app-header,
+    .workbench-chat-dock,
+    .desktop-left-sidebar
+  )
+  :is(
+    .text-sm,
+    .text-base,
+    .text-lg,
+    .mantine-Text-root,
+    .mantine-Button-root,
+    .mantine-Tabs-tab,
+    .mantine-Input-input,
+    .mantine-InputWrapper-label,
+    .mantine-SegmentedControl-label,
+    h2,
+    h3,
+    h4
+  ) {
+  font-size: var(--page-text);
+  line-height: 1.45;
+}
+.desktop-app-shell
+  :is(
+    .text-xs,
+    .mantine-Badge-root,
+    .vk-ui-pill,
+    .desktop-left-sidebar button.uppercase,
+    .mantine-Kbd-root
+  ) {
+  font-size: var(--page-meta) !important;
+}
+.desktop-app-shell :is(.vk-ui-heading, h2, h3, h4, strong, .font-bold, .mantine-Button-root) {
+  font-weight: 600 !important;
+}
+.desktop-app-shell .vk-ui-heading {
+  font-size: var(--page-text) !important;
+}
+.desktop-app-shell .workspace-sheet strong.text-primary {
+  font-weight: 600;
+}
+.desktop-app-shell .primary-page-content .mantine-Tabs-list {
+  margin-bottom: 16px;
+}
+.desktop-app-shell .primary-page-content .mantine-Tabs-panel {
+  min-width: 0;
+}
+.desktop-app-shell .settings-nav-action[aria-selected='true']:not(:disabled) {
+  background: var(--accent) !important;
+  color: var(--primary) !important;
+  box-shadow: none;
+}
+.desktop-app-shell .mantine-Input-input::placeholder {
+  color: var(--muted-foreground);
+  opacity: 1;
+}
+.desktop-app-shell .mantine-Button-root[data-variant='outline'] {
+  border-color: var(--border);
+  color: var(--foreground);
+  background: var(--card);
+}
+@container (width < 680px) {
+  [data-testid='scoring-profile-list'] {
+    width: 100%;
+  }
+  [data-testid='scoring-profile-list'].hidden,
+  [data-testid='scoring-profile-detail'].hidden {
+    display: none;
+  }
+  [data-testid='scoring-mobile-back'] {
+    display: block;
+  }
+}
+.report-filters label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.report-grid th {
+  font-weight: 500;
+}
+@container (width >= 700px) {
+  .report-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

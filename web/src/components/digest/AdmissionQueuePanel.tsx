@@ -1,3 +1,4 @@
+import { UiModal as Modal } from '@/components/ui/UiOverlay';
 import {
   UiHeading,
   UiSurface,
@@ -6,7 +7,7 @@ import {
   semanticToneForLegacyColor,
 } from '@/components/ui/UiVocabulary';
 import { useMemo, useState, type ReactNode } from 'react';
-import { Alert, Group, Loader, Modal, Stack, Text, Textarea } from '@mantine/core';
+import { Alert, Group, Loader, Stack, Text, Textarea } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import {
   AlertTriangle,

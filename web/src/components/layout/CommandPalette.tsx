@@ -555,7 +555,7 @@ export function CommandPalette({
                           )}
                           style={
                             isSelected && !cmd.disabledReason
-                              ? { backgroundColor: 'var(--primary)', color: 'white' }
+                              ? { backgroundColor: 'var(--primary-action)', color: 'white' }
                               : undefined
                           }
                           onClick={() => runCommand(cmd)}

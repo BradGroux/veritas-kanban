@@ -1,4 +1,5 @@
-import { Drawer, Text } from '@mantine/core';
+import { UiModal as Drawer } from '@/components/ui/UiOverlay';
+import { Text } from '@mantine/core';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useIdentity } from '@/hooks/useIdentity';
 import { useView } from '@/contexts/ViewContext';
@@ -20,13 +21,7 @@ function TeamItems({ scope, open }: { scope: string; open: (id: string) => void 
   return <PersonalInbox scope={scope} tasks={data} open={open} expanded />;
 }
 
-export default function InboxDrawer({
-  close,
-  mobile = false,
-}: {
-  close: () => void;
-  mobile?: boolean;
-}) {
+export default function InboxDrawer({ close }: { close: () => void; mobile?: boolean }) {
   const { navigateToTask, setView } = useView();
   const { activeWorkspace, activeMembership, authContext, hasPermission } = useIdentity();
   const key = usePreferenceScope();
@@ -72,8 +67,7 @@ export default function InboxDrawer({
     <Drawer
       opened
       onClose={close}
-      position={mobile ? 'bottom' : 'right'}
-      size={mobile ? '92%' : 'md'}
+
       title="Notifications"
     >
       {scope && <TeamItems scope={scope} open={visit} />}

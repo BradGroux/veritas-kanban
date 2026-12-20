@@ -36,13 +36,10 @@ function read(key: string): unknown {
 
 export default function HomePage({ onBack, onTaskClick }: ViewComponentProps) {
   const project = useProjectContext();
-  const { setView } = useView();
+  const { view, setView } = useView();
   const identity = useIdentity();
   const key = project?.preferenceKey;
-  const [reportScope, setReportScope] = useState<string | undefined>(
-    () => history.state?.homeReport?.scope
-  );
-  const reports = !!key && key === reportScope;
+  const reports = view === 'reports';
   const canReport =
     key && identity.hasPermission('telemetry:read') && identity.hasPermission('task:read');
   const denied =
@@ -57,50 +54,43 @@ export default function HomePage({ onBack, onTaskClick }: ViewComponentProps) {
       identity.authContext.workspaceId !== identity.activeWorkspaceId);
   return (
     <PrimaryPageShell
-      title="Home"
+      title={reports ? 'Reports' : 'Home'}
       subtitle="Across your projects"
       onBack={onBack}
       actions={
-        <Group gap="sm">
-          {canReport && !denied && (
-            <Button
-              variant="light"
-              aria-pressed={reports}
-              onClick={() => {
-                const next = !reports;
-                history.replaceState(
-                  { ...history.state, homeReport: next ? { scope: key } : undefined },
-                  ''
-                );
-                setReportScope(next ? key : undefined);
-              }}
-            >
-              {reports ? 'Back to Home' : 'Reports'}
+        !reports && (
+          <Group gap="sm">
+            {canReport && !denied && (
+              <Button variant="light" onClick={() => setView('reports')}>
+                Reports
+              </Button>
+            )}
+            {key && (
+              <Select
+                aria-label="Open at startup"
+                data={[
+                  { value: 'home', label: 'Start on Home' },
+                  { value: 'board', label: 'Start on last project' },
+                ]}
+                value={project.startup}
+                allowDeselect={false}
+                onChange={(v) => project.setStartup(v === 'home' ? 'home' : 'board')}
+              />
+            )}
+            <Button variant="light" onClick={() => setView('operations')}>
+              Operations digest
             </Button>
-          )}
-          {key && (
-            <Select
-              aria-label="Open at startup"
-              data={[
-                { value: 'home', label: 'Start on Home' },
-                { value: 'board', label: 'Start on last project' },
-              ]}
-              value={project.startup}
-              allowDeselect={false}
-              onChange={(v) => project.setStartup(v === 'home' ? 'home' : 'board')}
-            />
-          )}
-          <Button variant="light" onClick={() => setView('operations')}>
-            Operations digest
-          </Button>
-          <Button variant="subtle" onClick={() => setView('activity')}>
-            Activity
-          </Button>
-        </Group>
+            <Button variant="subtle" onClick={() => setView('activity')}>
+              Activity
+            </Button>
+          </Group>
+        )
       }
     >
       {identity.isLoading ? (
         <Text role="status">Checking access…</Text>
+      ) : reports && !canReport ? (
+        <Text role="alert">Reports unavailable.</Text>
       ) : !key || denied ? (
         <Text role="alert">Home needs access to this workspace.</Text>
       ) : (
@@ -221,7 +211,7 @@ function Overview({
   ) {
     if (!list.length) return null;
     return (
-      <section aria-label={title} className="min-w-0 rounded-lg border border-border bg-card p-4">
+      <section aria-label={title} className="workspace-sheet min-w-0">
         <h2 className="mb-2 font-semibold">
           {title}{' '}
           <span className="ml-1 text-sm font-normal tabular-nums text-muted-foreground">

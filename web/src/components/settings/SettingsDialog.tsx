@@ -18,7 +18,7 @@ import { useState, useRef, useCallback, lazy, Suspense, useEffect, useMemo } fro
 import { useView } from '@/contexts/ViewContext';
 import { ConnectionDiagnostics } from './ConnectionDiagnostics';
 import { Button, Group, Menu, Select, Skeleton, Stack, Text } from '@mantine/core';
-import { useMediaQuery } from '@mantine/hooks';
+import { useElementSize } from '@mantine/hooks';
 import { useFeatureSettings, useDebouncedFeatureUpdate } from '@/hooks/useFeatureSettings';
 import { useIdentity } from '@/hooks/useIdentity';
 import { useToast } from '@/hooks/useToast';
@@ -188,7 +188,8 @@ function SettingsSurface({
   );
   // Only mount the visible navigation: CSS-hidden controls are still counted
   // by the focus trap while a lazy tab has no controls of its own.
-  const showSidebar = useMediaQuery('(min-width: 40em)');
+  const { ref: measure, width } = useElementSize<HTMLDivElement>();
+  const showSidebar = width === 0 || width >= 760;
   const { setView, navigateToTask } = useView();
   const { hasPermission, authContext, workspaceLocked } = useIdentity();
   const local = clientAllowsLocalAgentControls(authContext);
@@ -304,6 +305,13 @@ function SettingsSurface({
   const settingsFileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
   const dialogContentRef = useRef<HTMLDivElement>(null);
+  const settingsRoot = useCallback(
+    (el: HTMLDivElement | null) => {
+      dialogContentRef.current = el;
+      measure(el);
+    },
+    [measure]
+  );
   const contentAreaRef = useRef<HTMLDivElement>(null);
   const keyboardTabChange = useRef(false);
   const [transfer, setTransfer] = useState<{
@@ -613,7 +621,7 @@ function SettingsSurface({
   const content = (
     <>
       <ErrorBoundary level="section">
-        <div ref={dialogContentRef} className="settings-dialog flex h-full min-h-0">
+        <div ref={settingsRoot} className="settings-dialog flex h-full min-h-0">
           <input
             ref={settingsFileInputRef}
             type="file"
@@ -823,7 +831,7 @@ function SettingsSurface({
               <div
                 id="settings-tab-content"
                 ref={contentAreaRef}
-                className="mx-auto w-full max-w-3xl focus-visible:outline-2 focus-visible:outline-primary focus-visible:-outline-offset-2"
+                className="w-full focus-visible:outline-none"
                 role="tabpanel"
                 tabIndex={-1}
                 aria-labelledby={showSidebar ? `tab-${activeTab}` : undefined}
