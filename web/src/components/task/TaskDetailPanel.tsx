@@ -244,7 +244,10 @@ export function TaskDetailPanel({
       (navigationTarget.tab === 'timeline' || navigationTarget.tab === 'metrics')
     )
       setActiveTab('edits');
-  }, [activeTaskId, navigationTarget, visibleTabs, canReadTelemetry]);
+    // The same task can stay mounted between links. A disabled target must
+    // resolve to the task default instead of retaining the previous section.
+    else if (navigationTarget.tab) setActiveTab(fallbackTab);
+  }, [activeTaskId, navigationTarget, visibleTabs, canReadTelemetry, fallbackTab]);
 
   if (!localTask) return null;
 

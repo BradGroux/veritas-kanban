@@ -708,6 +708,25 @@ describe('task detail Mantine migration', () => {
     );
   });
 
+  it('leaves the previous section when a legacy link targets unavailable Changes', async () => {
+    const task = createMockTask({ type: 'code', git: undefined });
+    const props = { task, open: true, onOpenChange: mocks.onOpenChange };
+    const { rerender } = renderWithProviders(
+      <TaskDetailPanel {...props} navigationTarget={{ tab: 'metrics' }} />
+    );
+    await waitFor(() =>
+      expect(screen.getByRole('tab', { name: 'Metrics' }).getAttribute('aria-selected')).toBe(
+        'true'
+      )
+    );
+    rerender(<TaskDetailPanel {...props} navigationTarget={{ tab: 'changes' }} />);
+    await waitFor(() =>
+      expect(screen.getByRole('tab', { name: 'Details' }).getAttribute('aria-selected')).toBe(
+        'true'
+      )
+    );
+  });
+
   it('falls back when the active tab becomes unavailable for the task data', async () => {
     const user = userEvent.setup();
     const codeTask = createMockTask({
