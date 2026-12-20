@@ -1,3 +1,4 @@
+import { requireValue } from '../helpers/require-value.js';
 import { recoverSnapshot } from '../../storage/sqlite/recover-snapshot.js';
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -89,10 +90,9 @@ describe('browser credentials behind disabled login', () => {
       const pending = sessions.login('test.user', password);
       expect(comparison).toHaveBeenCalled();
       const replacement = 'replacement fixture 42';
-      const credential = f.database
-        .getConnection()
-        .prepare('SELECT * FROM user_password_credentials')
-        .get()!;
+      const credential = requireValue(
+        f.database.getConnection().prepare('SELECT * FROM user_password_credentials').get()
+      );
       other
         .getConnection()
         .exec('UPDATE user_password_credentials SET credential_version=credential_version+1');
@@ -172,7 +172,7 @@ it('upgrades a populated schema 39 and rolls back only through its retained snap
     } finally {
       old.close();
     }
-    const folder = readdirSync(f.rootDir).find((name) => name.includes('.before-v'))!;
+    const folder = requireValue(readdirSync(f.rootDir).find((name) => name.includes('.before-v')));
     const rollback = new SqliteDatabase({
       databasePath: recoverSnapshot(join(f.rootDir, folder, 'snapshot.sqlite'), f.rootDir),
       migrations,

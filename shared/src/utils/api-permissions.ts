@@ -126,6 +126,8 @@ function routeRequirement(
 }
 
 const ROUTE_PERMISSIONS: RoutePermissionConfig[] = [
+  { prefix: '/api/task-imports', read: 'task:read', write: 'task:write' },
+  { prefix: '/api/project-guides', read: 'task:read', write: ['task:read', 'settings:write'] },
   {
     prefix: '/api/tasks',
     read: 'task:read',

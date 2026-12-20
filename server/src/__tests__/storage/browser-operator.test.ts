@@ -1,3 +1,4 @@
+import { requireValue } from '../helpers/require-value.js';
 import { existsSync, readdirSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { spawnSync } from 'node:child_process';
@@ -40,7 +41,7 @@ beforeEach(async () => {
 afterEach(() => f.cleanup());
 async function apply(action: AccountPlan, secret = password) {
   const { confirmation } = await browserAccount(action);
-  return browserAccount(action, { confirmation: confirmation!, password: secret });
+  return browserAccount(action, { confirmation: requireValue(confirmation), password: secret });
 }
 it('requires dry run, retains private backup, and inserts exactly one accountable owner with audit', async () => {
   await expect(browserAccount(plan, { confirmation: 'bogus', password })).rejects.toThrow(
@@ -49,17 +50,20 @@ it('requires dry run, retains private backup, and inserts exactly one accountabl
   const dry = await browserAccount(plan);
   expect(dry.info).toMatchObject({ login: 'boardowner', role: null, version: 0 });
   expect(readdirSync(f.rootDir).some((file) => file.includes('.before-v'))).toBe(false);
-  const result = await browserAccount(plan, { confirmation: dry.confirmation!, password });
+  const result = await browserAccount(plan, {
+    confirmation: requireValue(dry.confirmation),
+    password,
+  });
   expect(result.completed).toBe(true);
-  expect(existsSync(result.backup!)).toBe(true);
-  const snapshot = new DatabaseSync(result.backup!, { readOnly: true });
+  expect(existsSync(requireValue(result.backup))).toBe(true);
+  const snapshot = new DatabaseSync(requireValue(result.backup), { readOnly: true });
   try {
     expect(snapshot.prepare('SELECT 1 FROM users').get()).toBeUndefined();
   } finally {
     snapshot.close();
   }
   await expect(
-    browserAccount(plan, { confirmation: dry.confirmation!, password })
+    browserAccount(plan, { confirmation: requireValue(dry.confirmation), password })
   ).rejects.toThrow();
   await expect(apply({ ...plan, userId: 'another', login: 'other' })).rejects.toThrow();
   const db = f.database.open();
@@ -85,9 +89,9 @@ it('rechecks owner eligibility after review and rolls back an interrupted audit 
     "CREATE TRIGGER fail BEFORE INSERT ON audit_entries BEGIN SELECT RAISE(ABORT,'audit unavailable');END"
   );
   f.database.close();
-  await expect(browserAccount(plan, { confirmation: dry.confirmation!, password })).rejects.toThrow(
-    /audit/
-  );
+  await expect(
+    browserAccount(plan, { confirmation: requireValue(dry.confirmation), password })
+  ).rejects.toThrow(/audit/);
   const db = f.database.open();
   for (const table of ['users', 'workspace_memberships', 'user_password_credentials'])
     expect(db.prepare('SELECT 1 FROM ' + table).get()).toBeUndefined();
@@ -153,7 +157,7 @@ it.each([
   f.database.open().exec(sql);
   f.database.close();
   await expect(
-    browserAccount(plan, { confirmation: dry.confirmation!, password })
+    browserAccount(plan, { confirmation: requireValue(dry.confirmation), password })
   ).rejects.toThrow();
 });
 it('enrolls without promotion and audits reset and revoke without enabling sign-in', async () => {
@@ -172,13 +176,13 @@ it('enrolls without promotion and audits reset and revoke without enabling sign-
   const replacement = 'replacement password 24';
   await apply({ ...plan, action: 'reset', login: undefined }, replacement);
   f.database.open();
-  expect(s.resolve(first!.token)).toBeNull();
+  expect(s.resolve(requireValue(first).token)).toBeNull();
   const next = await s.login('boardowner', replacement);
-  expect(s.resolve(next!.token)?.role).toBe('member');
+  expect(s.resolve(requireValue(next).token)?.role).toBe('member');
   f.database.close();
   await apply({ ...plan, action: 'revoke', login: undefined });
   const db = f.database.open();
-  expect(s.resolve(next!.token)).toBeNull();
+  expect(s.resolve(requireValue(next).token)).toBeNull();
   expect(
     db
       .prepare('SELECT action FROM audit_entries ORDER BY id')

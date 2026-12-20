@@ -1,3 +1,4 @@
+import { requireValue } from '../helpers/require-value.js';
 import { createHash, randomBytes } from 'node:crypto';
 import {
   cpSync,
@@ -39,7 +40,7 @@ import { SqliteTaskRepository } from '../../storage/sqlite/task-repository.js';
 import { provisionTeam } from '../../storage/sqlite/team-store.js';
 
 const PRE_V7 = SQLITE_BASE_MIGRATIONS.filter(({ version }) => version <= 36);
-const SCHEMA_40 = SQLITE_BASE_MIGRATIONS.find(({ version }) => version === 40)!;
+const SCHEMA_40 = requireValue(SQLITE_BASE_MIGRATIONS.find(({ version }) => version === 40));
 const STAMP = '2026-01-01T00:00:00.000Z';
 const ATTACHMENT = Buffer.from('Synthetic board evidence\n');
 const CUSTOM_RUNNER: AgentConfig = {
@@ -122,7 +123,10 @@ function personalConfig(): AppConfig {
   return {
     ...config,
     agents: [CUSTOM_RUNNER, CUSTOM_PROVIDER, ...config.agents],
-    features: { ...config.features!, general: { humanDisplayName: 'Existing operator' } },
+    features: {
+      ...requireValue(config.features),
+      general: { humanDisplayName: 'Existing operator' },
+    },
     agentRouting: {
       enabled: true,
       defaultAgent: 'codex',
@@ -180,7 +184,7 @@ async function readPersonalConfig(config: ConfigService, task: Task) {
 }
 
 function expectAttachment(directory: string, task: Task, archived = false) {
-  const filename = task.attachments![0].filename;
+  const filename = requireValue(task.attachments)[0].filename;
   const file = archived
     ? join(directory, 'tasks', 'archive-attachments', task.id, filename)
     : new AttachmentService({
@@ -481,17 +485,17 @@ it('retains a verified schema 36 snapshot before schema 40 writes, retries after
     expect(() => recoverSnapshot(path, root, retainedTasks)).toThrow('writers stopped');
     expect(new SqliteApiTokenRepository(v7).revoke(token.id, 'local-user')?.revokedAt).toBeTruthy();
     expect(after.getInvitationByTokenHash(inviteHash)?.revokedAt).toBeNull();
-    const oldInvitation = after.getInvitationByTokenHash(inviteHash)!;
+    const oldInvitation = requireValue(after.getInvitationByTokenHash(inviteHash));
     expect(after.revokeInvitation(oldInvitation.id)?.revokedAt).toBeTruthy();
     await current.shutdown();
     expect(getActiveSqliteConnectionCount(path)).toBe(0);
 
-    expect(() => new SqliteDatabase({ databasePath: snapshot! }).open()).toThrow(
+    expect(() => new SqliteDatabase({ databasePath: requireValue(snapshot) }).open()).toThrow(
       'Unreconciled recovery copy'
     );
-    const original = readFileSync(snapshot!);
+    const original = readFileSync(requireValue(snapshot));
     const upgraded = readFileSync(path);
-    const recoveredPath = recoverSnapshot(snapshot!, root, retainedTasks);
+    const recoveredPath = recoverSnapshot(requireValue(snapshot), root, retainedTasks);
     const rollback = new SqliteDatabase({ databasePath: recoveredPath, migrations: PRE_V7 });
     try {
       const restored = rollback.open();
@@ -525,7 +529,7 @@ it('retains a verified schema 36 snapshot before schema 40 writes, retries after
     } finally {
       rollback.close();
     }
-    expect(readFileSync(snapshot!)).toEqual(original);
+    expect(readFileSync(requireValue(snapshot))).toEqual(original);
     expect(readFileSync(path)).toEqual(upgraded);
   } finally {
     previous.close();
@@ -557,7 +561,10 @@ it('keeps explicit team provisioning separate from an existing v40 personal inst
   expect(review.state).toBe('new');
   expect(existsSync(review.root)).toBe(false);
   const password = randomBytes(24).toString('hex');
-  const result = await provisionTeam(plan, { confirmation: review.confirmation!, password });
+  const result = await provisionTeam(plan, {
+    confirmation: requireValue(review.confirmation),
+    password,
+  });
   expect(result.state).toBe('created');
   expect(readFileSync(personalPath)).toEqual(existing);
   expect(() => assertPersonalStartup()).not.toThrow();
@@ -579,7 +586,7 @@ it('keeps explicit team provisioning separate from an existing v40 personal inst
     const sessions = new BrowserSessions(team, 'local');
     const session = await sessions.login(plan.login, password);
     expect(session).toBeTruthy();
-    cookie = session!.token;
+    cookie = requireValue(session).token;
     expect(sessions.resolve(cookie)).toBeTruthy();
   } finally {
     team.close();

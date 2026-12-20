@@ -1021,7 +1021,7 @@ describe('agent local capability enforcement', () => {
 
     const response = await request(app)
       .post('/api/agents/task_1/conversation/fresh')
-      .set('X-Idempotency-Key', 'conversation-fresh-123')
+      .set('X-Idempotency-Key', 'fresh-001')
       .send({
         agent: 'codex',
         message: 'Start this task through ACP',
@@ -1034,7 +1034,7 @@ describe('agent local capability enforcement', () => {
       'codex',
       expect.objectContaining({
         phase: 'plan',
-        admissionIdempotencyKey: 'conversation-fresh-123',
+        admissionIdempotencyKey: 'fresh-001',
         conversation: {
           mode: 'fresh',
           intent: 'fresh',
