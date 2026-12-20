@@ -203,8 +203,22 @@
   flex-direction: column;
 }
 
-/* The drawer, not the window behind it, owns task navigation breakpoints.
-   Section tabs adapt when the user increases text size. */
+/* Keep both rails mounted so exiting expanded mode restores their state. */
+.desktop-workbench-container:has(
+    [data-overlay-active] > .vk-task-workspace[data-presentation='expanded']
+  )
+  :is(.desktop-left-sidebar, .workbench-chat-dock--right) {
+  display: none;
+}
+
+/* Use the full width on phones too, preserving the bottom navigation inset. */
+.desktop-main-content:has(
+  [data-overlay-active] > .vk-task-workspace[data-presentation='expanded']
+) {
+  padding-inline: 0;
+}
+
+/* Task navigation follows the available workspace width. */
 .vk-task-workspace {
   container: task-shell / inline-size;
   max-width: 100vw;
