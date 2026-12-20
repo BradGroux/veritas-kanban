@@ -110,7 +110,7 @@ describe('SquadChatPanel', () => {
           id: 'msg_reply',
           agent: 'CASE',
           message: 'On it.',
-          timestamp: now,
+          timestamp: '2026-06-26T12:00:01.000Z',
           replyToId: 'msg_root',
           threadId: 'msg_root',
         },

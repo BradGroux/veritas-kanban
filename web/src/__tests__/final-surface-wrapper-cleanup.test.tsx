@@ -46,6 +46,8 @@ const templates: TaskTemplate[] = [
   },
 ];
 
+vi.mock('@/hooks/useKeyboard', () => ({ useKeyboard: () => ({ openCreateDialog: vi.fn() }) }));
+vi.mock('@/hooks/useIdentity', () => ({ useIdentity: () => ({ hasPermission: () => true }) }));
 vi.mock('@/hooks/useTemplates', async () => {
   const actual =
     await vi.importActual<typeof import('@/hooks/useTemplates')>('@/hooks/useTemplates');
