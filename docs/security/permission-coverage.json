@@ -204,6 +204,14 @@
       "denialReason": "Task event channel subscriptions require task read access in the requested workspace."
     },
     {
+      "id": "websocket-inbound:presence:update",
+      "kind": "websocket-inbound",
+      "classification": "authenticated-read",
+      "permissions": ["task:read"],
+      "source": "server/src/server.ts",
+      "denialReason": "Task presence requires task read access in the same workspace."
+    },
+    {
       "id": "websocket-inbound:workflow:subscribe",
       "kind": "websocket-inbound",
       "classification": "authenticated-read",
@@ -269,6 +277,22 @@
     },
     {
       "id": "transition-gate:require-plan",
+      "kind": "transition-gate",
+      "classification": "internal-only",
+      "permissions": [],
+      "source": "shared/src/types/transition-hooks.types.ts",
+      "justification": "Transition gates execute inside an already authorized task status change."
+    },
+    {
+      "id": "transition-gate:require-human-approval",
+      "kind": "transition-gate",
+      "classification": "internal-only",
+      "permissions": [],
+      "source": "shared/src/types/transition-hooks.types.ts",
+      "justification": "Transition gates execute inside an already authorized task status change."
+    },
+    {
+      "id": "transition-gate:require-verified-output",
       "kind": "transition-gate",
       "classification": "internal-only",
       "permissions": [],
@@ -450,6 +474,30 @@
       "permissions": ["task:read"],
       "source": "web/src/lib/views.ts",
       "denialReason": "Board navigation leads to task read APIs."
+    },
+    {
+      "id": "command-palette:go-playbooks",
+      "kind": "command-palette",
+      "classification": "authenticated-read",
+      "permissions": ["task:read"],
+      "source": "web/src/lib/views.ts",
+      "denialReason": "These workspace views require task read access."
+    },
+    {
+      "id": "command-palette:go-projects",
+      "kind": "command-palette",
+      "classification": "authenticated-read",
+      "permissions": ["task:read"],
+      "source": "web/src/lib/views.ts",
+      "denialReason": "These workspace views require task read access."
+    },
+    {
+      "id": "command-palette:go-home",
+      "kind": "command-palette",
+      "classification": "authenticated-read",
+      "permissions": ["task:read"],
+      "source": "web/src/lib/views.ts",
+      "denialReason": "These workspace views require task read access."
     },
     {
       "id": "command-palette:go-activity",
@@ -1356,6 +1404,14 @@
       "denialReason": "Task updates require task read and task write access."
     },
     {
+      "id": "cli:tasks:links",
+      "kind": "cli",
+      "classification": "authenticated-write",
+      "permissions": ["task:read", "task:write"],
+      "source": "cli/src/commands/tasks.ts",
+      "denialReason": "Task links require task read for inspection and task write for edits."
+    },
+    {
       "id": "cli:tasks:archive",
       "kind": "cli",
       "classification": "authenticated-write",
@@ -1762,6 +1818,14 @@
       "permissions": ["task:read", "task:write"],
       "source": "mcp/src/tools/tasks.ts",
       "denialReason": "Task updates require task read and task write access."
+    },
+    {
+      "id": "mcp:task_links",
+      "kind": "mcp",
+      "classification": "authenticated-write",
+      "permissions": ["task:read", "task:write"],
+      "source": "mcp/src/tools/tasks.ts",
+      "denialReason": "Task links require task read for inspection and task write for edits."
     },
     {
       "id": "mcp:archive_task",
