@@ -11,6 +11,8 @@ For a personal board from source, start with [Manual Setup](#manual-setup). For 
 
 After your first task, try [board views, chat and Settings](WORKSPACE-GUIDE.md). The [optional setup paths](SETUP-PATHS.md#readiness-levels) explain when CLI, agent and notification access are ready.
 
+[Why VK is changing in 7.0, the proposed journey map and optional practice projects](V7-DESIGN.md)
+
 ## Table of Contents
 
 1. [Prerequisites (30 seconds)](#prerequisites-30-seconds)
