@@ -1,14 +1,13 @@
 import { expect, test } from '@playwright/test';
 import { bypassAuth, cleanupRoutes } from './helpers/auth';
+import { openSettings } from './helpers/open-settings';
 
 test('Settings fields share edges regardless of units or control type', async ({
   page,
 }, testInfo) => {
   await bypassAuth(page);
   await page.setViewportSize({ width: 1180, height: 760 });
-  await page.goto('/');
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
-  const settings = page.locator('.settings-dialog-content');
+  const settings = await openSettings(page);
   await settings.getByRole('tab', { name: 'Tasks', exact: true }).click();
   const names = [
     'Max File Size',
@@ -46,6 +45,7 @@ test('Settings fields share edges regardless of units or control type', async ({
   await settings.getByLabel('Default Priority', { exact: true }).click();
   await expect(page.getByRole('option', { name: 'Critical', exact: true })).toBeVisible();
   await page.keyboard.press('Escape');
+  await expect(page.getByRole('option', { name: 'Critical', exact: true })).toBeHidden();
   await expect(settings.getByLabel('Default Priority', { exact: true })).toBeFocused();
   await expect(settings).toBeVisible();
   await settings.getByLabel('Default Priority', { exact: true }).click();

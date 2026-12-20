@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { bypassAuth, cleanupRoutes } from './helpers/auth';
+import { openSettings } from './helpers/open-settings';
 
 test('Settings destinations preserve navigation and readable controls across themes and text sizes', async ({
   page,
@@ -7,9 +8,7 @@ test('Settings destinations preserve navigation and readable controls across the
   test.setTimeout(90_000);
   await bypassAuth(page);
   await page.setViewportSize({ width: 1180, height: 760 });
-  await page.goto('/');
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
-  const settings = page.locator('.settings-dialog-content');
+  const settings = await openSettings(page);
   const tabs = settings.getByRole('tab');
   await expect(tabs).toHaveCount(20);
   const names = await tabs.allTextContents();
