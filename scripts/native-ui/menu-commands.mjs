@@ -1,5 +1,5 @@
 /* global window, setTimeout, clearTimeout */
-import { headerButton } from './navigation.mjs';
+import { settingsButton } from './navigation.mjs';
 import { nativeSettingsPage, closeNativeSettings } from './settings-window.mjs';
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
@@ -43,21 +43,20 @@ export async function verifyNativeMenuCommands(app, page) {
           settings.getByRole('button', { name: 'Debug Bundle', exact: true })
         ).toBeVisible();
       }
-      results.push({ label, surface, nativeSettingsWindow: true, mainDialogs: 0 });
+      results.push({ label, surface, nativeSettingsWindow: false, mainDialogs: 0 });
       await closeNativeSettings(app, settings);
       continue;
     }
-    const dialog = page.getByRole('dialog');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    const dialog = page.locator('[data-workspace-page][data-overlay-active]');
     await expect(dialog).toHaveCount(1);
     await expect(dialog).toBeVisible();
-    if (surface === 'Command Center') {
+    if (surface === 'Command Center' || surface === 'Search') {
       await expect(dialog.getByRole('textbox', { name: 'Search commands' })).toBeVisible();
-    } else if (surface === 'Search') {
-      await expect(dialog.getByRole('textbox', { name: 'Search Veritas' })).toBeVisible();
     } else {
       await expect(dialog.getByRole('textbox', { name: /title/i }).first()).toBeVisible();
     }
-    results.push({ label, surface, dialogs: await dialog.count() });
+    results.push({ label, surface, workspacePages: await dialog.count(), dialogs: 0 });
     await page.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
   }
@@ -203,7 +202,7 @@ export async function verifyNativeWindowMenu(app, page) {
   const opened = app.waitForEvent('window');
   await app.evaluate(({ app }) => app.emit('activate'));
   const reopened = await opened;
-  await expect(headerButton(reopened, 'Settings')).toBeVisible();
+  await expect(settingsButton(reopened)).toBeVisible();
   const after = await reopened.evaluate(() => window.veritasDesktop.getConnectionStatus());
   assert.equal(
     after.server.pid,

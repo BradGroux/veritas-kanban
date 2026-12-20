@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /* global document, innerWidth, innerHeight, getComputedStyle, requestAnimationFrame */
 import { verifyHtmlJourney } from './html-journey.mjs';
-import { headerButton, openRoute, verifyPicker } from './navigation.mjs';
+import { settingsButton, openRoute, verifyPicker } from './navigation.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdir, readFile, realpath, writeFile } from 'node:fs/promises';
@@ -103,7 +103,8 @@ async function resize(width, height) {
 }
 async function configure(mode) {
   await resize(mode.width, mode.height);
-  if (await page.getByRole('dialog').count()) await page.goto(origin);
+  if (await page.locator('[data-workspace-page][data-overlay-active]').count())
+    await page.goto(origin);
   if ((await page.locator('html').getAttribute('data-mantine-color-scheme')) !== mode.theme)
     await button('Toggle theme').click();
   if (new URL(page.url()).pathname !== '/')
@@ -112,7 +113,7 @@ async function configure(mode) {
       .getByRole('button', { name: 'Board', exact: true })
       .click();
   await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', mode.theme);
-  await expect(headerButton(page, 'Settings')).toBeVisible();
+  await expect(settingsButton(page)).toBeVisible();
 }
 async function metrics() {
   const geometry = await page.evaluate(() => {
@@ -139,17 +140,16 @@ async function metrics() {
       scrollHeight: document.documentElement.scrollHeight,
       shell: rect(shell),
       overlays: [
-        ...document.querySelectorAll(
-          '[data-overlay-active="true"] .vk-overlay-content, .vk-overlay-content[data-overlay-active="true"], [data-testid="task-detail-panel"][data-overlay-active="true"]'
-        ),
+        ...document.querySelectorAll('[data-workspace-page][data-overlay-active="true"]'),
       ].map((el) => ({
         ...rect(el),
+        workspacePage: true,
         compound: !!el.closest('[data-overlay-compound]'),
         opacity: paintedOpacity(el),
         overflow: el.scrollWidth - el.clientWidth,
         parts: [
           ...el.querySelectorAll(
-            '.vk-overlay-header, .vk-overlay-body, .vk-overlay-footer, .vk-overlay-scroll, .vk-task-workspace-header, .mantine-Drawer-body'
+            '.primary-page-header, .workspace-sheet, .workspace-compound, .vk-overlay-footer, .vk-overlay-scroll, .vk-task-workspace-header, .vk-task-workspace'
           ),
         ].map((part) => {
           const style = getComputedStyle(part);
@@ -157,16 +157,16 @@ async function metrics() {
           return {
             insetKind: part.matches('.vk-task-workspace-header')
               ? 'task-header'
-              : part.matches('.mantine-Drawer-body')
+              : part.matches('.vk-task-workspace')
                 ? 'task-body'
                 : part.matches('.vk-overlay-scroll')
                   ? 'scroll'
-                  : part.matches('.vk-overlay-header')
+                  : part.matches('.primary-page-header')
                     ? 'header'
                     : part.matches('.vk-overlay-footer')
                       ? 'footer'
                       : 'body',
-            name: part.matches('.vk-overlay-header, .vk-task-workspace-header')
+            name: part.matches('.primary-page-header, .vk-task-workspace-header')
               ? 'header'
               : part.matches('.vk-overlay-footer')
                 ? 'footer'
@@ -252,7 +252,7 @@ async function dismiss(dialog, opener) {
 }
 async function createTask(title) {
   await button('New Task').click();
-  const dialog = page.getByRole('dialog', { name: 'Create New Task', exact: true });
+  const dialog = page.getByRole('region', { name: 'Create New Task', exact: true });
   await dialog.getByRole('textbox', { name: 'Title', exact: true }).fill(title);
   await dialog
     .getByLabel('Description', { exact: true })
@@ -302,12 +302,12 @@ async function exercise(state, mode, shot) {
   } else if (state.startsWith('settings-')) {
     const tab = settingsSections.find((label) => state === `settings-${label.toLowerCase()}`);
     const board = page;
-    const opener = headerButton(page, 'Settings');
+    const opener = settingsButton(page);
     await opener.click();
     page = await nativeSettingsPage(app);
     try {
       await resize(mode.width, mode.height);
-      const settings = page.getByRole('main', { name: 'Settings', exact: true });
+      const settings = page.locator('.settings-dialog');
       await settings.getByRole('tab', { name: tab, exact: true }).click();
       await expect(settings.getByRole('tab', { name: tab, exact: true })).toHaveAttribute(
         'aria-selected',
@@ -333,7 +333,7 @@ async function exercise(state, mode, shot) {
     await expect(expand).toHaveAttribute('aria-expanded', 'false');
   } else if (state === 'board-chat' || state === 'squad-chat') {
     const channel = state === 'board-chat' ? 'Board Chat' : 'Squad Chat';
-    await button(`Open ${channel}`).click();
+    await button(channel).click();
     const dock = page.getByRole('region', { name: 'Workbench right dock' });
     await expect(dock).toBeVisible();
     if (state === 'squad-chat') {
@@ -344,7 +344,7 @@ async function exercise(state, mode, shot) {
       await expect(sender).toBeFocused();
     }
     await shot();
-    await button(`Close ${channel}`).click();
+    await button(channel).click();
     await expect(dock).toBeHidden();
   } else if (['task-drawer', 'task-expanded', 'task-chat'].includes(state)) {
     const panel = await openTask();
@@ -373,7 +373,7 @@ async function exercise(state, mode, shot) {
       await panel.getByRole('button', { name: 'Results', exact: true }).click();
       const opener = panel.getByRole('button', { name: 'Preview acceptance.txt', exact: true });
       await opener.click();
-      const dialog = page.getByRole('dialog', {
+      const dialog = page.getByRole('region', {
         name: 'Preview: Native acceptance artifact',
         exact: true,
       });
@@ -395,7 +395,7 @@ async function exercise(state, mode, shot) {
       await page.getByPlaceholder('Search templates...').fill(name);
       await button('Edit').click();
     } else await button('New Template').click();
-    const dialog = page.getByRole('dialog', {
+    const dialog = page.getByRole('region', {
       name: state === 'edit-template' ? 'Edit Template' : 'Create New Template',
       exact: true,
     });
@@ -417,7 +417,7 @@ async function exercise(state, mode, shot) {
     await page.reload();
     await page.getByPlaceholder('Search templates...').fill(name);
     await button('Edit').click();
-    const edited = page.getByRole('dialog', { name: 'Edit Template', exact: true });
+    const edited = page.getByRole('region', { name: 'Edit Template', exact: true });
     await expect(edited.getByLabel('Description Template', { exact: true })).toHaveValue(text);
     await edited.getByRole('button', { name: 'Cancel', exact: true }).click();
     await expect(edited).toBeHidden();
@@ -439,7 +439,7 @@ async function exercise(state, mode, shot) {
           : header.getByRole('button', { name, exact: true });
       if (name === 'Refresh page') {
         await Promise.all([page.waitForEvent('load'), control.click()]);
-        await expect(headerButton(page, 'Settings')).toBeVisible();
+        await expect(settingsButton(page)).toBeVisible();
       } else if (/^(Expand|Collapse) (left|right) sidebar$/.test(name)) {
         const before = await control.getAttribute('aria-expanded');
         await control.click();
@@ -451,18 +451,20 @@ async function exercise(state, mode, shot) {
         await verifyPicker(page, control, name);
       } else if (name === 'Team workspaces and server') {
         await control.click();
-        const team = await nativeSettingsPage(app);
-        await expect(team.getByRole('tab', { name: 'Multi-user', exact: true })).toHaveAttribute(
-          'aria-selected',
-          'true'
-        );
-        await closeNativeSettings(app, team);
+        await expect(
+          page.getByRole('heading', { name: 'Team workspaces', level: 1 })
+        ).toBeVisible();
+        await button('Back').click();
+      } else if (name.startsWith('System health:')) {
+        await control.click();
+        await expect(page.getByRole('region', { name: 'System health details' })).toBeVisible();
+        await button('Back').click();
       } else if (name === 'Settings') {
         await control.click();
         await closeNativeSettings(app, await nativeSettingsPage(app));
       } else if (name === 'New Task' || name === 'Search' || name === 'Command palette') {
         await control.click();
-        const dialog = page.getByRole('dialog', {
+        const dialog = page.getByRole('region', {
           name: {
             'New Task': 'Create New Task',
             Settings: /^Settings(?: Board Only)?$/,
@@ -512,7 +514,7 @@ async function exercise(state, mode, shot) {
   } else if (state === 'create-task') {
     const opener = button('New Task');
     await opener.click();
-    const dialog = page.getByRole('dialog', { name: 'Create New Task', exact: true });
+    const dialog = page.getByRole('region', { name: 'Create New Task', exact: true });
     await expect(dialog.getByRole('textbox', { name: 'Title', exact: true })).toBeFocused();
     await dialog
       .getByRole('textbox', { name: 'Title', exact: true })
@@ -528,13 +530,13 @@ async function exercise(state, mode, shot) {
     ).toBeVisible();
   } else if (state === 'confirmation') {
     const board = page;
-    await headerButton(page, 'Settings').click();
+    await settingsButton(page).click();
     page = await nativeSettingsPage(app);
     try {
       await resize(mode.width, mode.height);
       const reset = page.getByRole('button', { name: 'Reset preferences', exact: true });
       await reset.click();
-      const dialog = page.getByRole('dialog', { name: 'Reset shared preferences?', exact: true });
+      const dialog = page.getByRole('region', { name: 'Reset shared preferences?', exact: true });
       await expect(dialog.getByRole('button', { name: 'Cancel', exact: true })).toBeFocused();
       await shot({ windowRole: 'settings' });
       await dismiss(dialog, reset);
@@ -545,14 +547,14 @@ async function exercise(state, mode, shot) {
   } else if (state === 'search' || state === 'command-palette') {
     const palette = state === 'command-palette';
     if (palette) await page.keyboard.press('Meta+k');
-    else await button('Search').click();
-    const dialog = page.getByRole('dialog', {
-      name: palette ? 'Command palette' : 'Universal Search',
+    else await button('Quick find').click();
+    const dialog = page.getByRole('region', {
+      name: 'Quick find',
       exact: true,
     });
     await expect(
       dialog.getByRole('textbox', {
-        name: palette ? 'Search commands' : 'Search Veritas',
+        name: 'Search commands',
         exact: true,
       })
     ).toBeFocused();
@@ -564,7 +566,7 @@ async function exercise(state, mode, shot) {
       await button('Expand left sidebar').click();
     if (await button('Expand right sidebar').isVisible())
       await button('Expand right sidebar').click();
-    await button('Open Board Chat').click();
+    await button('Board Chat').click();
     await resize(contentSizes.minimum.width, contentSizes.minimum.height);
     await expect(page.getByRole('region', { name: 'Workbench right dock' })).toBeHidden();
     await expect(button('Expand left sidebar')).toBeVisible();
@@ -602,7 +604,7 @@ async function checkSeededRendererFailures() {
       }
       if (id === 'clipped-modal' || id === 'overlay-padding') {
         await button('New Task').click();
-        await expect(page.getByRole('dialog', { name: 'Create New Task' })).toBeVisible();
+        await expect(page.getByRole('region', { name: 'Create New Task' })).toBeVisible();
       }
       await page.evaluate((fault) => {
         if (fault === 'shell-blank')
@@ -619,12 +621,12 @@ async function checkSeededRendererFailures() {
           document.querySelector('[aria-label="Main navigation"]').append(button);
         } else if (fault === 'clipped-modal')
           document
-            .querySelector('[data-overlay-active="true"] .vk-overlay-content')
+            .querySelector('[data-workspace-page][data-overlay-active="true"]')
             .style.setProperty('transform', `translateX(${innerWidth}px)`, 'important');
         else if (fault === 'overlay-padding')
           document
-            .querySelector('[data-overlay-active="true"] .vk-overlay-header')
-            .style.setProperty('padding', '0px', 'important');
+            .querySelector('[data-overlay-active="true"] .primary-page-header')
+            .style.setProperty('padding', '16px', 'important');
         else if (fault === 'dead-header') {
           const button = [
             ...document.querySelectorAll('[aria-label="Main navigation"] button'),
@@ -639,14 +641,14 @@ async function checkSeededRendererFailures() {
           visibleBefore: await button('New Task').isVisible(),
           enabledBefore: await button('New Task').isEnabled(),
           dialogVisibleBefore: await page
-            .getByRole('dialog', { name: 'Create New Task' })
+            .getByRole('region', { name: 'Create New Task' })
             .isVisible(),
         };
         await button('New Task').click();
         entry.behavior.clickCompleted = true;
         const started = performance.now();
         try {
-          await expect(page.getByRole('dialog', { name: 'Create New Task' })).toBeVisible({
+          await expect(page.getByRole('region', { name: 'Create New Task' })).toBeVisible({
             timeout: 1000,
           });
         } catch (error) {
@@ -655,7 +657,7 @@ async function checkSeededRendererFailures() {
         }
         entry.behavior.waitedMs = performance.now() - started;
         entry.behavior.dialogVisibleAfter = await page
-          .getByRole('dialog', { name: 'Create New Task' })
+          .getByRole('region', { name: 'Create New Task' })
           .isVisible();
       }
       try {

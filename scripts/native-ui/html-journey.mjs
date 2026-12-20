@@ -18,7 +18,7 @@ export async function verifyHtmlJourney(page, taskId) {
       .click();
     const preview = panel.getByRole('button', { name: 'Preview review.html', exact: true });
     await preview.click();
-    const dialog = page.getByRole('dialog', {
+    const dialog = page.getByRole('region', {
       name: 'Preview: Native acceptance artifact',
       exact: true,
     });

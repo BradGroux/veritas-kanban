@@ -36,7 +36,7 @@ export async function createNativeSession({ packagePath, commit, version }) {
     const settings = page.getByRole('button', { name: /^(?:Settings|Mobile settings)$/ });
     const login = page.getByRole('button', { name: 'Login', exact: true });
     const authenticated = settings
-      .or(page.getByRole('dialog', { name: /^Task workspace:/ }))
+      .or(page.getByRole('region', { name: /^Task workspace:/ }))
       .first();
     await expect(setup.or(authenticated).or(login)).toBeVisible({ timeout: 30_000 });
     if (await setup.isVisible()) {

@@ -324,12 +324,12 @@ export function evidenceFailures(report, expected, now = Date.now()) {
     if (
       id.split('/')[1]?.startsWith('settings-') &&
       (entry.windowRole !== 'settings' ||
-        native?.role !== 'settings' ||
+        native?.role !== 'board' ||
         native?.visible !== true ||
         native?.modal !== false ||
-        native?.settingsWindowCount !== 1)
+        native?.settingsWindowCount !== 0)
     )
-      errors.push(`${id}: missing modeless native Settings window`);
+      errors.push(`${id}: Settings must use the main window`);
     if (requiresOverlay(id) && !entry.geometry?.overlays?.length)
       errors.push(`${id}: missing required overlay`);
     for (const overlay of entry.geometry?.overlays ?? []) {
