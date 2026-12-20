@@ -170,6 +170,7 @@ const TAB_RENDERERS: Record<TaskDetailTabId, (context: TaskDetailRenderContext) 
   ),
   details: ({
     task,
+    pendingEdits,
     setActiveTab,
     setTimelineAttemptId,
     updateField,
@@ -178,6 +179,7 @@ const TAB_RENDERERS: Record<TaskDetailTabId, (context: TaskDetailRenderContext) 
     onRestore,
   }) => (
     <TaskDetailsTab
+      pendingEdits={pendingEdits}
       onEvidence={() => {
         setTimelineAttemptId(null);
         setActiveTab('evidence');
