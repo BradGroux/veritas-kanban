@@ -1,3 +1,4 @@
+import { requireValue } from '../helpers/require-value.js';
 import { it, expect, vi, afterEach, beforeEach } from 'vitest';
 import {
   mkdtempSync,
@@ -44,9 +45,15 @@ it('creates an isolated team without a personal seed and limits discovery to act
   expect(review.state).toBe('new');
   expect(existsSync(review.root)).toBe(false);
   await expect(
-    provisionTeam({ ...spec, name: 'Another' }, { confirmation: review.confirmation!, password })
+    provisionTeam(
+      { ...spec, name: 'Another' },
+      { confirmation: requireValue(review.confirmation), password }
+    )
   ).rejects.toThrow(/Review/);
-  const result = await provisionTeam(spec, { confirmation: review.confirmation!, password });
+  const result = await provisionTeam(spec, {
+    confirmation: requireValue(review.confirmation),
+    password,
+  });
   expect(result.state).toBe('created');
   const runtime = join(result.root, '.veritas-kanban');
   const copied = join(personal, 'detached.db');
@@ -93,7 +100,7 @@ it('creates an isolated team without a personal seed and limits discovery to act
 });
 it('resumes interrupted enrollment, rejects conflicting owners and never resets the original login', async () => {
   const review = await provisionTeam(spec);
-  const confirmation = review.confirmation!;
+  const confirmation = requireValue(review.confirmation);
   await expect(provisionTeam(spec, { confirmation, password: 'short' })).rejects.toThrow();
   expect((await provisionTeam(spec)).state).toBe('awaiting-owner');
   await expect(provisionTeam({ ...spec, owner: 'someone-else' })).rejects.toThrow();
