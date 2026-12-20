@@ -320,7 +320,12 @@ export function DesktopShellProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const handleKeyDown = (event: globalThis.KeyboardEvent) => {
       if (event.key !== 'Escape' || !bottomPanel) return;
-      // Let a nested popup handle Escape before dismissing its parent Workbench.
+      // The active page or focused disclosure owns Escape before the chat dock.
+      if (
+        event.target instanceof Element &&
+        event.target.closest('[data-escape-scope], [data-workspace-page]')
+      )
+        return;
       if (
         Array.from(
           document.querySelectorAll('[role="listbox"], [role="menu"], [role="dialog"]')
