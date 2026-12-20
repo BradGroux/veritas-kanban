@@ -23,7 +23,7 @@ test.describe('Task Creation', () => {
     await cleanupRoutes(page);
   });
 
-  test('create a new task via the dialog', async ({ page }) => {
+  test('create a new task via the task page', async ({ page }) => {
     await page.goto('/');
     await expect(page.locator('header')).toBeVisible();
 
@@ -31,21 +31,21 @@ test.describe('Task Creation', () => {
     const createBtn = page.locator('header button', { hasText: /New Task|Create/ });
     await createBtn.click();
 
-    // Wait for the dialog to open
-    const dialog = page.locator('[role="dialog"]');
-    await expect(dialog).toBeVisible();
-    await expect(dialog.locator('text=Create New Task')).toBeVisible();
+    // Wait for the task page to open
+    const creationPage = page.getByRole('region', { name: 'Create New Task', exact: true });
+    await expect(creationPage).toBeVisible();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
 
     // Fill in the title
-    const titleInput = dialog.locator('#title');
+    const titleInput = creationPage.locator('#title');
     await titleInput.fill('E2E Created Task');
 
     // Fill in the description
-    const descInput = dialog.locator('#description');
+    const descInput = creationPage.locator('#description');
     await descInput.fill('This task was created by an E2E test');
 
     // Submit the form and capture the created task ID before UI assertions.
-    const submitBtn = dialog.locator('button[type="submit"]', { hasText: /Create/ });
+    const submitBtn = creationPage.locator('button[type="submit"]', { hasText: /Create/ });
     const [createResponse] = await Promise.all([
       page.waitForResponse(
         (resp) => resp.url().includes('/api/tasks') && resp.request().method() === 'POST',
@@ -60,8 +60,8 @@ test.describe('Task Creation', () => {
       createdTaskIds.push(createdFromResponse.id);
     }
 
-    // Dialog should close after the API call completes
-    await expect(dialog).not.toBeVisible({ timeout: 15_000 });
+    // Creation page should close after the API call completes
+    await expect(creationPage).not.toBeVisible({ timeout: 15_000 });
 
     // The new task should appear on the board (in the To Do column)
     const taskCard = page
@@ -80,20 +80,20 @@ test.describe('Task Creation', () => {
     }
   });
 
-  test('create dialog shows validation (empty title)', async ({ page }) => {
+  test('creation page shows validation (empty title)', async ({ page }) => {
     await page.goto('/');
     await expect(page.locator('header')).toBeVisible();
 
-    // Open create dialog
+    // Open creation page
     const createBtn = page.locator('header button', { hasText: /New Task|Create/ });
     await createBtn.click();
 
-    const dialog = page.locator('[role="dialog"]');
-    await expect(dialog).toBeVisible();
+    const creationPage = page.getByRole('region', { name: 'Create New Task', exact: true });
+    await expect(creationPage).toBeVisible();
 
     // The submit button should be disabled when the title is empty
-    const submitBtn = dialog.locator('button[type="submit"]', { hasText: /Create/ });
-    const titleInput = dialog.locator('#title');
+    const submitBtn = creationPage.locator('button[type="submit"]', { hasText: /Create/ });
+    const titleInput = creationPage.locator('#title');
 
     // Verify the title input is empty
     await expect(titleInput).toHaveValue('');
@@ -101,8 +101,8 @@ test.describe('Task Creation', () => {
     // The submit button should be disabled — preventing submission without a title
     await expect(submitBtn).toBeDisabled();
 
-    // The dialog should remain open
-    await expect(dialog).toBeVisible();
+    // The creation page should remain open
+    await expect(creationPage).toBeVisible();
 
     // Typing a title should enable the button
     await titleInput.fill('Valid Title');
@@ -113,18 +113,18 @@ test.describe('Task Creation', () => {
     await expect(submitBtn).toBeDisabled();
   });
 
-  test('create dialog can be closed with cancel', async ({ page }) => {
+  test('creation page can be closed with Escape', async ({ page }) => {
     await page.goto('/');
 
-    // Open create dialog
+    // Open creation page
     const createBtn = page.locator('header button', { hasText: /New Task|Create/ });
     await createBtn.click();
 
-    const dialog = page.locator('[role="dialog"]');
-    await expect(dialog).toBeVisible();
+    const creationPage = page.getByRole('region', { name: 'Create New Task', exact: true });
+    await expect(creationPage).toBeVisible();
 
     // Press Escape to close
     await page.keyboard.press('Escape');
-    await expect(dialog).not.toBeVisible({ timeout: 3_000 });
+    await expect(creationPage).not.toBeVisible({ timeout: 3_000 });
   });
 });

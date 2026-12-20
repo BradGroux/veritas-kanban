@@ -20,7 +20,6 @@ export function NavigationDrawer({
         color="gray"
         size={32}
         aria-label="More views"
-        aria-haspopup="dialog"
         aria-expanded={opened}
         onClick={(event) => {
           event.currentTarget.focus({ preventScroll: true });
@@ -32,7 +31,7 @@ export function NavigationDrawer({
       <Drawer
         opened={opened}
         onClose={close}
-
+        destination="navigation"
         title={
           <button
             type="button"

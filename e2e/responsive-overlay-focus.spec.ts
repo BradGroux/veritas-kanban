@@ -15,7 +15,7 @@ test.beforeEach(async ({ page }) => {
 test('Settings returns focus to its remounted desktop opener after resizing', async ({ page }) => {
   const opener = page.getByRole('button', { name: 'Settings', exact: true });
   await opener.click();
-  const settings = page.locator('.settings-dialog-content');
+  const settings = page.getByRole('region', { name: /^Settings(?: Board Only)?$/ });
   await expect(settings).toBeVisible();
   await page.setViewportSize({ width: 620, height: 650 });
   await expect(opener).toHaveCount(0);
@@ -26,12 +26,14 @@ test('Settings returns focus to its remounted desktop opener after resizing', as
   await expect(opener).toBeFocused();
 });
 
-test('Settings compact dismissal uses visible Search after nested dismissal', async ({ page }) => {
+test('Settings compact dismissal returns to mobile Settings after nested dismissal', async ({
+  page,
+}) => {
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
-  const settings = page.locator('.settings-dialog-content');
+  const settings = page.getByRole('region', { name: /^Settings(?: Board Only)?$/ });
   const reset = settings.getByRole('button', { name: 'Reset preferences', exact: true });
   await reset.click();
-  const confirmation = page.getByRole('dialog', { name: 'Reset shared preferences?', exact: true });
+  const confirmation = page.getByRole('region', { name: 'Reset shared preferences?', exact: true });
   await expect(confirmation).toBeVisible();
   await expect(confirmation.getByRole('button', { name: 'Cancel', exact: true })).toBeFocused();
   await page.keyboard.press('Escape');
@@ -41,7 +43,7 @@ test('Settings compact dismissal uses visible Search after nested dismissal', as
   await expect(page.getByRole('button', { name: 'Settings', exact: true })).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(settings).toBeHidden();
-  await expect(page.getByRole('button', { name: 'Search', exact: true })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Mobile settings', exact: true })).toBeFocused();
 });
 
 for (const finishCompact of [true, false]) {
@@ -50,7 +52,7 @@ for (const finishCompact of [true, false]) {
   }) => {
     const opener = page.getByRole('button', { name: 'New Task', exact: true });
     await opener.click();
-    const dialog = page.getByRole('dialog', { name: 'Create New Task', exact: true });
+    const dialog = page.getByRole('region', { name: 'Create New Task', exact: true });
     await expect(dialog).toBeVisible();
     await page.setViewportSize({ width: 620, height: 650 });
     await expect(opener).toHaveAttribute('aria-label', 'New Task');
@@ -65,18 +67,18 @@ for (const finishCompact of [true, false]) {
 }
 
 test('palette handoff after compact resize keeps focus inside Settings', async ({ page }) => {
-  await page.getByRole('button', { name: 'Command palette', exact: true }).click();
-  const palette = page.getByRole('dialog', { name: 'Command palette', exact: true });
+  await page.getByRole('button', { name: 'Quick find', exact: true }).click();
+  const palette = page.getByRole('region', { name: 'Quick find', exact: true });
   await page.setViewportSize({ width: 620, height: 650 });
   const input = palette.getByRole('textbox', { name: 'Search commands' });
   await input.fill('Settings');
   await input.press('Enter');
-  const settings = page.locator('.settings-dialog-content');
+  const settings = page.getByRole('region', { name: /^Settings(?: Board Only)?$/ });
   await expect(settings).toBeVisible();
   await expect
     .poll(() => settings.evaluate((el) => el.contains(document.activeElement)))
     .toBe(true);
   await page.keyboard.press('Escape');
   await expect(settings).toBeHidden();
-  await expect(page.getByRole('button', { name: 'Search', exact: true })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Quick find', exact: true })).toBeFocused();
 });

@@ -32,7 +32,7 @@ export const OVERLAY_VARIANTS = {
 export type OverlayVariant = keyof typeof OVERLAY_VARIANTS;
 
 type Destination =
-  'settings' | 'guide' | 'about' | 'shortcuts' | 'find' | 'work' | 'inbox' | 'other';
+  'settings' | 'guide' | 'about' | 'shortcuts' | 'find' | 'work' | 'inbox' | 'navigation' | 'other';
 interface Entry {
   destination: Destination;
   id: string;
@@ -106,7 +106,10 @@ export function UiOverlayProvider({ children }: { children: ReactNode }) {
 }
 
 export function useWorkspaceDestination() {
-  return useContext(OverlayStack)?.entries.at(-1)?.destination;
+  // More views shows the current destination while the navigation page is open.
+  const entries = useContext(OverlayStack)?.entries;
+  const current = entries?.at(-1)?.destination;
+  return current === 'navigation' ? entries?.at(-2)?.destination : current;
 }
 
 export type UiModalProps = Omit<ModalProps, 'variant' | 'size' | 'withinPortal'> & {

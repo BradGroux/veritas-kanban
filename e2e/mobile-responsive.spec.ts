@@ -380,7 +380,7 @@ test.describe('mobile board workspace', () => {
       await row.screenshot({ path: unblockedScreenshot });
       await testInfo.attach('unblocked List row at 290px', { path: unblockedScreenshot });
       await link.press('Enter');
-      const detail = page.getByRole('dialog', { name: `Task workspace: ${title}` });
+      const detail = page.getByRole('region', { name: `Task workspace: ${title}` });
       await detail.getByRole('button', { name: 'Plan', exact: true }).tap();
       await expect(detail.getByRole('checkbox', { name: `Mark subtask ${next}` })).toBeVisible();
       await expect(
@@ -533,7 +533,12 @@ test.describe('mobile board workspace', () => {
       await entry.tap();
       await expect(detail).toBeVisible();
       if (width <= 640) {
-        expect((await detail.boundingBox())!.width).toBeCloseTo(width, 0);
+        const bounds = (await detail.boundingBox())!;
+        expect(bounds.x).toBeCloseTo(16, 0);
+        expect(bounds.width).toBeCloseTo(width - 32, 0);
+        await detail.getByRole('button', { name: 'Expand task workspace', exact: true }).tap();
+        await expect.poll(async () => (await detail.boundingBox())!.width).toBeCloseTo(width, 0);
+        await detail.getByRole('button', { name: 'Exit expanded task workspace' }).tap();
       }
       await titleInput.tap();
       await expect(titleInput).toBeFocused();
