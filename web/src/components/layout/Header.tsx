@@ -571,6 +571,8 @@ export function Header({
                   color="gray"
                   size={34}
                   aria-label="Quick find"
+                  data-overlay-focus-key="sidebar-quick-find"
+                  data-overlay-focus-fallback
                   title="Quick find (⌘K)"
                   onClick={() => window.dispatchEvent(new CustomEvent('veritas:quick-find'))}
                 >
@@ -614,7 +616,7 @@ export function Header({
                     onClick={() => openSettingsDialog()}
                     disabled={!canOpenSettings}
                     aria-label="Settings"
-                    data-overlay-focus-key="header-settings"
+                    data-overlay-focus-key="sidebar-settings"
                     title={canOpenSettings ? 'Settings' : 'Settings permission required'}
                   >
                     <Settings className="h-4 w-4" aria-hidden="true" />

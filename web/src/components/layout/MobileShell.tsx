@@ -179,6 +179,9 @@ export function MobileShell({ showChat = true }: { showChat?: boolean }) {
                   key={item.label}
                   type="button"
                   aria-label={`Mobile ${item.label.toLowerCase()}`}
+                  data-overlay-focus-key={
+                    item.label === 'Settings' ? 'sidebar-settings' : undefined
+                  }
                   aria-current={item.active ? 'page' : undefined}
                   disabled={item.disabled}
                   onClick={() => {
