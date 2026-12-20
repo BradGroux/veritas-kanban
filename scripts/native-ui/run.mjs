@@ -466,19 +466,15 @@ async function exercise(state, mode, shot) {
       } else if (name === 'Settings') {
         await control.click();
         await closeNativeSettings(app, await nativeSettingsPage(app));
-      } else if (name === 'New Task' || name === 'Search' || name === 'Command palette') {
+      } else if (name === 'New Task' || name === 'Quick find') {
         await control.click();
-        const dialog = page.getByRole('region', {
-          name: {
-            'New Task': 'Create New Task',
-            Settings: /^Settings(?: Board Only)?$/,
-            Search: 'Universal Search',
-            'Command palette': 'Command palette',
-          }[name],
+        const target = page.getByRole('region', {
+          name: name === 'New Task' ? 'Create New Task' : 'Quick find',
           exact: true,
         });
-        await expect(dialog).toBeVisible();
-        await dismiss(dialog);
+        await expect(target).toBeVisible();
+        await expect(page.getByRole('dialog')).toHaveCount(0);
+        await dismiss(target, control);
       } else if (/^(Open|Close|Switch to) (Board|Squad) Chat$/.test(name)) {
         await control.click();
         const dock = page.getByRole('region', { name: 'Workbench right dock' });
@@ -501,15 +497,13 @@ async function exercise(state, mode, shot) {
         await expect(page.getByRole('menu')).toBeVisible();
         await page.keyboard.press('Escape');
         await expect(page.getByRole('menu')).toBeHidden();
-      } else if (name === 'Session menu') {
+      } else if (name === 'Session menu' || /^WebSocket /.test(name)) {
         await control.click();
-        await expect(page.getByRole('dialog')).toBeVisible();
-        await page.keyboard.press('Escape');
-        await expect(page.getByRole('dialog')).toBeHidden();
-      } else if (/^WebSocket /.test(name)) {
-        await control.click();
-        await expect(page.getByRole('dialog')).toBeVisible();
-        await page.keyboard.press('Escape');
+        const title = name === 'Session menu' ? 'Session' : 'Connection status';
+        const target = page.getByRole('region', { name: title, exact: true });
+        await expect(target).toBeVisible();
+        await expect(page.getByRole('dialog')).toHaveCount(0);
+        await dismiss(target, control);
       } else throw new Error(`Visible header control has no behavioral assertion: ${name}`);
       exercised.push(name);
     }

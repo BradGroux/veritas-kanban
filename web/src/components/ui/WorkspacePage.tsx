@@ -48,28 +48,26 @@ export function WorkspacePage({
   }, [active, host]);
   useEffect(() => {
     const leave = () => onClose.current();
-    // Mantine collapses the control before Escape bubbles to the workspace.
-    const controlKeys = new WeakSet<KeyboardEvent>();
+    // A nested menu can close and replace these listeners before Escape bubbles.
+    // Only handle keys captured while this page already owned dismissal.
+    const pageKeys = new WeakSet<KeyboardEvent>();
     const capture = (e: KeyboardEvent) => {
-      if (
-        e.key === 'Escape' &&
-        e.target instanceof Element &&
-        e.target.closest(
-          ':is([role="combobox"], [aria-haspopup])[aria-expanded="true"], [role="listbox"], [role="menu"]'
-        )
-      ) {
-        controlKeys.add(e);
-      }
-    };
-    const key = (e: KeyboardEvent) => {
       if (
         active &&
         escape &&
         e.key === 'Escape' &&
-        !e.defaultPrevented &&
-        !e.isComposing &&
-        !controlKeys.has(e)
+        !(
+          e.target instanceof Element &&
+          e.target.closest(
+            ':is([role="combobox"], [aria-haspopup])[aria-expanded="true"], [role="listbox"], [role="menu"]'
+          )
+        )
       ) {
+        pageKeys.add(e);
+      }
+    };
+    const key = (e: KeyboardEvent) => {
+      if (pageKeys.has(e) && !e.defaultPrevented && !e.isComposing) {
         e.preventDefault();
         leave();
       }

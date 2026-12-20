@@ -1,3 +1,6 @@
+import { useState, type ReactNode } from 'react';
+import { WorkspaceHost } from '@/components/ui/WorkspacePage';
+import { UiOverlayProvider } from '@/components/ui/UiOverlay';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, screen, waitFor, within, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -13,6 +16,28 @@ import { WorkspaceSwitcher } from '@/components/layout/WorkspaceSwitcher';
 import { WebSocketIndicator } from '@/components/shared/WebSocketIndicator';
 import type { DesktopCommandDispatchRequest } from '@veritas-kanban/shared';
 import { renderWithProviders } from './test-utils';
+
+function Workspace({ children }: { children: ReactNode }) {
+  const [host, setHost] = useState<HTMLElement | null>(null);
+  return (
+    <UiOverlayProvider>
+      <WorkspaceHost.Provider value={host}>
+        {children}
+        <main ref={setHost} />
+      </WorkspaceHost.Provider>
+    </UiOverlayProvider>
+  );
+}
+function renderInWorkspace(children: ReactNode) {
+  const view = renderWithProviders(<Workspace>{children}</Workspace>);
+  // JSDOM lacks layout. Mark the session opener as visible for focus restoration.
+  const trigger = screen.queryByRole('button', { name: 'Session menu' });
+  if (trigger)
+    vi.spyOn(trigger, 'getClientRects').mockReturnValue([
+      new DOMRect(0, 0, 32, 32),
+    ] as unknown as DOMRectList);
+  return view;
+}
 
 const mocks = vi.hoisted(() => {
   const workspaces = [
@@ -298,11 +323,11 @@ describe('layout chrome Mantine migration', () => {
     }
   });
 
-  it('renders the session popover with direct Mantine popover, badge, and key controls', async () => {
+  it('opens account actions in the main workspace', async () => {
     const user = userEvent.setup();
     const onOpenSecuritySettings = vi.fn();
     const onOpenIdentitySettings = vi.fn();
-    const { baseElement } = renderWithProviders(
+    const { baseElement } = renderInWorkspace(
       <UserMenu
         onOpenSecuritySettings={onOpenSecuritySettings}
         onOpenIdentitySettings={onOpenIdentitySettings}
@@ -314,7 +339,8 @@ describe('layout chrome Mantine migration', () => {
     expect(screen.getByText('Members & Permissions')).toBeDefined();
     expect(screen.getByText('Security Settings')).toBeDefined();
     expect(screen.getByText('Log Out')).toBeDefined();
-    expect(baseElement.querySelector('.mantine-Popover-dropdown')).toBeDefined();
+    expect(baseElement.querySelector('.mantine-Popover-dropdown')).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
     expect(baseElement.querySelectorAll('.mantine-Badge-root').length).toBeGreaterThanOrEqual(2);
     expect(baseElement.querySelector('.mantine-Kbd-root')).toBeDefined();
     expect(baseElement.querySelector('[data-slot="popover-content"]')).toBeNull();
@@ -327,33 +353,30 @@ describe('layout chrome Mantine migration', () => {
   });
 
   it('renders an icon-only session target for compact headers', () => {
-    const { container } = renderWithProviders(<UserMenu compact />);
+    const { container } = renderInWorkspace(<UserMenu compact />);
 
     const sessionMenu = screen.getByRole('button', { name: 'Session menu' });
     expect(sessionMenu.className).toContain('mantine-ActionIcon-root');
     expect(container.querySelector('.mantine-Button-root')).toBeNull();
   });
 
-  it.each([false, true])(
-    'dismisses Session menu with Escape from its trigger (compact=%s)',
-    async (compact) => {
-      const user = userEvent.setup();
-      renderWithProviders(<UserMenu compact={compact} />);
-      const trigger = screen.getByRole('button', { name: 'Session menu' });
-      await user.click(trigger);
-      expect(screen.getByRole('dialog')).toBeDefined();
-      expect(document.activeElement).toBe(trigger);
-      await user.keyboard('{Escape}');
-      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-      expect(document.activeElement).toBe(trigger);
-    }
-  );
+  it.each([false, true])('dismisses the Session page with Escape (compact=%s)', async (compact) => {
+    const user = userEvent.setup();
+    renderInWorkspace(<UserMenu compact={compact} />);
+    const trigger = screen.getByRole('button', { name: 'Session menu' });
+    await user.click(trigger);
+    expect(screen.getByRole('region', { name: 'Session' })).toBeDefined();
+    expect(document.activeElement).toBe(screen.getByRole('region', { name: 'Session' }));
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(document.activeElement).toBe(trigger));
+    expect(screen.queryByRole('region', { name: 'Session' })).toBeNull();
+  });
 
-  it('returns focus on content Escape without stealing focus on click-away or action handoff', async () => {
+  it('returns focus on Escape, allows outside focus and hands off account actions', async () => {
     const user = userEvent.setup();
     const onOpenSecuritySettings = vi.fn();
     const onOpenIdentitySettings = vi.fn();
-    renderWithProviders(
+    renderInWorkspace(
       <>
         <button>Outside</button>
         <UserMenu
@@ -365,21 +388,24 @@ describe('layout chrome Mantine migration', () => {
     const trigger = screen.getByRole('button', { name: 'Session menu' });
     await user.click(trigger);
     await user.tab();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Back' }));
+    await user.tab();
     expect(document.activeElement).toBe(
       screen.getByRole('button', { name: 'Members & Permissions' })
     );
     await user.keyboard('{Escape}');
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(document.activeElement).toBe(trigger);
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Session' })).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(trigger));
 
     await user.click(trigger);
     await user.click(trigger);
-    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Session' })).toBeNull();
     await user.click(trigger);
     await user.click(screen.getByRole('button', { name: 'Outside' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.getByRole('region', { name: 'Session' })).toBeDefined();
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Outside' }));
 
+    await user.click(trigger);
     for (const [name, callback] of [
       ['Security Settings', onOpenSecuritySettings],
       ['Members & Permissions', onOpenIdentitySettings],
@@ -387,32 +413,34 @@ describe('layout chrome Mantine migration', () => {
       await user.click(trigger);
       await user.click(screen.getByRole('button', { name }));
       expect(callback).toHaveBeenCalledOnce();
-      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(screen.queryByRole('region', { name: 'Session' })).toBeNull();
     }
   });
 
   it('lets nested content consume Escape before dismissing the Session menu', async () => {
     const user = userEvent.setup();
-    renderWithProviders(<UserMenu />);
+    renderInWorkspace(<UserMenu />);
     await user.click(screen.getByRole('button', { name: 'Session menu' }));
     const item = screen.getByRole('button', { name: 'Members & Permissions' });
     item.addEventListener('keydown', (event) => event.preventDefault(), { once: true });
     item.focus();
     await user.keyboard('{Escape}');
-    expect(screen.getByRole('dialog')).toBeDefined();
+    expect(screen.getByRole('region', { name: 'Session' })).toBeDefined();
     expect(document.activeElement).toBe(item);
     await user.keyboard('{Escape}');
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Session' })).toBeNull());
   });
 
-  it('renders WebSocket status with a direct Mantine popover', async () => {
+  it('opens WebSocket status in the main workspace', async () => {
     const user = userEvent.setup();
-    const { baseElement } = renderWithProviders(<WebSocketIndicator />);
+    const { baseElement } = renderInWorkspace(<WebSocketIndicator />);
 
     await user.click(screen.getByRole('button', { name: 'WebSocket connected' }));
 
+    expect(screen.getByRole('region', { name: 'Connection status' })).toBeDefined();
     expect(screen.getByText('Real-time sync active')).toBeDefined();
-    expect(baseElement.querySelector('.mantine-Popover-dropdown')).toBeDefined();
+    expect(baseElement.querySelector('.mantine-Popover-dropdown')).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
     expect(baseElement.querySelector('[data-slot="popover-content"]')).toBeNull();
   });
 
