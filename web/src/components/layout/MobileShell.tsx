@@ -27,7 +27,7 @@ function scrollToBoardColumns() {
   return true;
 }
 
-export function MobileShell({ showChat = true }: { showChat?: boolean }) {
+export function MobileShell() {
   const [inboxOpen, setInboxOpen] = useState(false);
   const navigationRef = useRef<HTMLDivElement>(null);
   const [boardJumpRequested, setBoardJumpRequested] = useState(false);
@@ -206,7 +206,7 @@ export function MobileShell({ showChat = true }: { showChat?: boolean }) {
             })}
           </div>
         </nav>
-        {showChat && <FloatingChat />}
+        <FloatingChat />
       </div>
 
       {inboxOpen && <InboxDrawer mobile close={() => setInboxOpen(false)} />}

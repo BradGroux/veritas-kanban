@@ -1,3 +1,4 @@
+import { useDesktopShell } from '@/components/layout/DesktopShellContext';
 import { useProjectContext } from '@/contexts/ProjectContext';
 import { lazy, Suspense, useState, useEffect } from 'react';
 import { ActionIcon } from '@mantine/core';
@@ -12,7 +13,7 @@ const ChatPanel = lazy(() =>
 );
 
 /**
- * Board chat entry: mobile navigation control, floating bubble on wider screens.
+ * Mobile Board Chat shares its open state with the wide sidebar.
  * Opens a board-level ChatPanel (no taskId).
  * Pulses when a new response arrives while closed.
  */
@@ -26,8 +27,9 @@ export function FloatingChat() {
   );
 }
 function FloatingThread({ projectId }: { projectId?: string }) {
-  const [open, setOpen] = useState(false);
-  const [panelMounted, setPanelMounted] = useState(false);
+  const { bottomPanel, openBottomPanel, closeBottomPanel } = useDesktopShell();
+  const open = bottomPanel === 'board-chat';
+  const [panelMounted, setPanelMounted] = useState(open);
   const [hasUnread, setHasUnread] = useState(false);
 
   // Listen for incoming chat messages when panel is closed
@@ -53,7 +55,7 @@ function FloatingThread({ projectId }: { projectId?: string }) {
   // Clear unread when opening
   const handleOpen = () => {
     setPanelMounted(true);
-    setOpen(true);
+    openBottomPanel('board-chat');
     setHasUnread(false);
   };
 
@@ -73,6 +75,7 @@ function FloatingThread({ projectId }: { projectId?: string }) {
           open && 'hidden'
         )}
         aria-label="Open chat"
+        data-overlay-focus-key="sidebar-board-chat"
       >
         <MessageSquare className="h-6 w-6" />
         <span className="text-sm md:hidden">Chat</span>
@@ -84,9 +87,9 @@ function FloatingThread({ projectId }: { projectId?: string }) {
       </ActionIcon>
 
       {/* Chat panel — board-level (no taskId) */}
-      {panelMounted && (
+      {(panelMounted || open) && (
         <Suspense fallback={null}>
-          <ChatPanel open={open} onOpenChange={setOpen} />
+          <ChatPanel open={open} onOpenChange={(next) => !next && closeBottomPanel()} />
         </Suspense>
       )}
     </>

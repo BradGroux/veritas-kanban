@@ -185,6 +185,7 @@ export function DesktopShellProvider({ children }: { children: ReactNode }) {
     if (!trigger) return;
     requestAnimationFrame(() => {
       if (trigger.isConnected) trigger.focus();
+      else resolveFocusTarget(trigger)?.focus();
     });
   }, []);
 
@@ -358,6 +359,8 @@ export function DesktopShellProvider({ children }: { children: ReactNode }) {
       setRightRailOpenState(false);
       writeStoredValue(LEFT_RAIL_STORAGE_KEY, 'false');
       writeStoredValue(RIGHT_RAIL_STORAGE_KEY, 'false');
+      // A browser can move Board Chat between the mobile page and the dock.
+      if (!native && bottomPanel === 'board-chat') return;
       if (bottomPanel) {
         // A layout collapse is not navigation: a task opened above the dock
         // inherits its history marker. Going Back would dismiss that task.
@@ -382,7 +385,7 @@ export function DesktopShellProvider({ children }: { children: ReactNode }) {
       window.removeEventListener('resize', handleResize);
       document.removeEventListener('fullscreenchange', handleResize);
     };
-  }, [bottomPanel, closeBottomPanel, desktopClient, restorePanelFocus]);
+  }, [bottomPanel, closeBottomPanel, desktopClient, native, restorePanelFocus]);
 
   const value = useMemo<DesktopShellContextValue>(
     () => ({
@@ -391,7 +394,7 @@ export function DesktopShellProvider({ children }: { children: ReactNode }) {
       hasSidebar: desktopClient,
       leftRailOpen: desktopClient ? leftRailOpen : false,
       rightRailOpen: desktopClient ? rightRailOpen : false,
-      bottomPanel: desktopClient ? bottomPanel : null,
+      bottomPanel: desktopClient || bottomPanel === 'board-chat' ? bottomPanel : null,
       rightPanelWidth,
       setLeftRailOpen,
       setRightRailOpen,

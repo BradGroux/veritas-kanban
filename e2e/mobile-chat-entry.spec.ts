@@ -107,24 +107,34 @@ test.describe('wide browser chat entry', () => {
     const composer = page.getByRole('textbox', { name: 'Message Board Chat', exact: true });
     await composer.fill('Unsent resizing draft');
     await page.setViewportSize({ width: 1440, height: 900 });
-    await expect(composer).toHaveValue('Unsent resizing draft');
+    const sidebar = page.getByRole('button', { name: 'Board Chat', exact: true });
+    await expect(sidebar).toBeVisible();
+    await expect(
+      page
+        .getByRole('region', { name: 'Workbench right dock' })
+        .getByRole('textbox', { name: 'Message Board Chat' })
+    ).toHaveValue('Unsent resizing draft');
     await page.getByRole('button', { name: 'Close Board Chat panel', exact: true }).click();
     await expect(composer).not.toBeVisible();
-    await expect(trigger).toBeVisible();
-    expect(await trigger.evaluate((el) => getComputedStyle(el).position)).toBe('fixed');
+    await expect(sidebar).toBeFocused();
+    await expect(trigger).toHaveCount(0);
+    await sidebar.click();
+    await expect(composer).toHaveValue('Unsent resizing draft');
     await page.setViewportSize({ width: 320, height: 844 });
-    await trigger.click();
+    await expect(sidebar).toHaveCount(0);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(composer).toHaveValue('Unsent resizing draft');
     await page.getByRole('button', { name: 'Close Board Chat panel', exact: true }).click();
     await expect(composer).not.toBeVisible();
+    await expect(trigger).toBeFocused();
   });
 
-  test('retains the floating chat control without mobile navigation', async ({ page }) => {
+  test('uses only the sidebar for wide browser chat', async ({ page }) => {
     await page.goto('/');
-    const trigger = page.getByRole('button', { name: 'Open chat', exact: true });
+    const trigger = page.getByRole('button', { name: 'Board Chat', exact: true });
     await expect(trigger).toBeVisible();
     await expect(page.getByRole('navigation', { name: 'Mobile navigation' })).not.toBeVisible();
-    expect(await trigger.evaluate((el) => getComputedStyle(el).position)).toBe('fixed');
+    await expect(page.getByRole('button', { name: 'Open chat', exact: true })).toHaveCount(0);
     await trigger.click();
     await expect(
       page.getByRole('textbox', { name: 'Message Board Chat', exact: true })

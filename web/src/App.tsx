@@ -153,7 +153,7 @@ function DesktopAwareAppShell({
   showDesktopOnboarding: boolean;
   setShowDesktopOnboarding: (open: boolean) => void;
 }) {
-  const { hasSidebar, bottomPanel } = useDesktopShell();
+  const { hasSidebar } = useDesktopShell();
   const [host, setHost] = useState<HTMLDivElement | null>(null);
   const [brandPage, setBrandPage] = useState<BrandPage | null>(null);
   const [commandCenterOpen, setCommandCenterOpen] = useState(false);
@@ -202,9 +202,7 @@ function DesktopAwareAppShell({
         <CommandPalette nativeOpen={commandCenterOpen} onNativeOpenChange={setCommandCenterOpen} />
         <KeyboardShortcutsDialog />
         {brandPage && <BrandDialog key={brandPage} page={brandPage} onChange={setBrandPage} />}
-        <Suspense fallback={null}>
-          {!hasSidebar && <MobileShell showChat={!bottomPanel} />}
-        </Suspense>
+        <Suspense fallback={null}>{!hasSidebar && <MobileShell />}</Suspense>
         {showDesktopOnboarding && (
           <Suspense fallback={null}>
             <DesktopOnboardingDialog
