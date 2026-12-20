@@ -425,6 +425,26 @@ let socketCount = 0;
       await page.reload();
       await page.getByText(title, { exact: true }).first().waitFor();
       console.log('Phone reopened after interrupted connectivity');
+      const nav = page.getByRole('navigation', { name: 'Mobile navigation' });
+      const board = nav.getByRole('button', { name: 'Mobile board' });
+      await board.tap();
+      await page.locator('#mobile-board-columns').waitFor();
+      const alerts = nav.getByRole('button', { name: 'Mobile notifications' });
+      await alerts.tap();
+      const heading = page.getByRole('heading', { name: 'Notifications', level: 1 });
+      await heading.waitFor();
+      assert.equal(await alerts.getAttribute('aria-current'), 'page');
+      assert.equal(await nav.locator('[aria-current="page"]').count(), 1);
+      const toolbar = await page.locator('.desktop-app-header').boundingBox();
+      assert(
+        (await heading.boundingBox()).y >= toolbar.y + toolbar.height - 1,
+        'Notifications title must clear the mobile toolbar'
+      );
+      await board.tap();
+      await heading.waitFor({ state: 'hidden' });
+      await page.getByText(title, { exact: true }).first().waitFor();
+      assert.equal(await board.getAttribute('aria-current'), 'page');
+      console.log('Phone returned from Notifications to Board');
     }
     await page.getByLabel('Username').waitFor({ timeout: 20000 });
     if (phone) {

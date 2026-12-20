@@ -64,12 +64,7 @@ export default function InboxDrawer({ close }: { close: () => void; mobile?: boo
     navigateToTask(id, target);
   }
   return (
-    <Drawer
-      opened
-      onClose={close}
-
-      title="Notifications"
-    >
+    <Drawer opened onClose={close} destination="inbox" title="Notifications">
       {scope && <TeamItems scope={scope} open={visit} />}
       {!scope && !operational && (
         <Text>Personal notifications require an active workspace membership.</Text>

@@ -31,7 +31,8 @@ export const OVERLAY_VARIANTS = {
 } as const;
 export type OverlayVariant = keyof typeof OVERLAY_VARIANTS;
 
-type Destination = 'settings' | 'guide' | 'about' | 'shortcuts' | 'find' | 'other';
+type Destination =
+  'settings' | 'guide' | 'about' | 'shortcuts' | 'find' | 'work' | 'inbox' | 'other';
 interface Entry {
   destination: Destination;
   id: string;
