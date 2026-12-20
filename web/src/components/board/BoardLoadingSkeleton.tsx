@@ -12,7 +12,11 @@ interface BoardLoadingSkeletonProps {
 
 export function BoardLoadingSkeleton({ columns }: BoardLoadingSkeletonProps) {
   return (
-    <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+    <div
+      role="status"
+      aria-label="Loading board"
+      className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4"
+    >
       {columns.map((column) => (
         <div key={column.id} className="vk-kanban-column flex flex-col rounded-lg">
           <div className="flex items-center justify-between px-3 py-2">
