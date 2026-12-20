@@ -25,6 +25,8 @@ const GeneralSettingsSchema = z
   .strict()
   .optional();
 
+export const ProductModeTimestampSchema = z.string().datetime();
+
 const ProductModeSettingsSchema = z
   .object({
     selectedMode: z
@@ -40,7 +42,7 @@ const ProductModeSettingsSchema = z
         'custom',
       ])
       .optional(),
-    lastSelectedAt: z.string().datetime().optional(),
+    lastSelectedAt: ProductModeTimestampSchema.optional(),
     dismissedHints: z.array(z.string().max(80)).max(50).optional(),
   })
   .strict()

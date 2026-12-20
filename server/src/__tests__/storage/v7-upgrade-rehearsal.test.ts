@@ -286,6 +286,56 @@ it('reopens a file-backed personal installation and its stopped-writer copy usin
   expect(existsSync(join(dirname(databaseFile(restore)), 'security.json'))).toBe(false);
 });
 
+// Freeze the modes shipped by 6.4, independent of future onboarding defaults.
+it.each([
+  'board-only',
+  'agent-ready',
+  'solo-coding',
+  'pm-orchestration',
+  'qa-review',
+  'research',
+  'operations',
+  'advanced',
+  'custom',
+] as const)(
+  'keeps the saved 6.4 product mode %s and dismissed hints through upgrade and reopen',
+  async (selectedMode) => {
+    vi.stubEnv('VERITAS_STORAGE', 'sqlite');
+    const databasePath = databaseFile(root);
+    const previous = new SqliteDatabase({ databasePath, migrations: PRE_V7 });
+    const productMode = { selectedMode, lastSelectedAt: STAMP, dismissedHints: ['workflow-panel'] };
+    const config = personalConfig();
+    if (!config.features) throw new Error('Missing fixture settings');
+    previous.open();
+    try {
+      const writer = new ConfigService({ sqliteDatabase: previous });
+      try {
+        await writer.saveConfig({ ...config, features: { ...config.features, productMode } });
+        expect((await writer.getConfig()).features?.productMode).toEqual(productMode);
+      } finally {
+        writer.dispose();
+      }
+    } finally {
+      previous.close();
+    }
+    for (let pass = 0; pass < 2; pass++) {
+      const current = new SqliteDatabase({ databasePath });
+      current.open();
+      try {
+        current.assertCurrentSchema();
+        const reader = new ConfigService({ sqliteDatabase: current });
+        try {
+          expect((await reader.getConfig()).features?.productMode).toEqual(productMode);
+        } finally {
+          reader.dispose();
+        }
+      } finally {
+        current.close();
+      }
+    }
+  }
+);
+
 it('retains a verified schema 36 snapshot before schema 40 writes, retries after interruption and rehearses safe rollback', async () => {
   vi.stubEnv('VERITAS_STORAGE', 'sqlite');
   const path = databaseFile(root);
