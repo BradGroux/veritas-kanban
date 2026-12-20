@@ -831,7 +831,7 @@ function SettingsSurface({
               <div
                 id="settings-tab-content"
                 ref={contentAreaRef}
-                className="w-full focus-visible:outline-none"
+                className="w-full rounded-md focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2"
                 role="tabpanel"
                 tabIndex={-1}
                 aria-labelledby={showSidebar ? `tab-${activeTab}` : undefined}

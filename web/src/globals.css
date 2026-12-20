@@ -1613,7 +1613,7 @@ html[data-client='desktop'] .desktop-board-with-right-rail {
   .desktop-app-shell {
     --page-inset: 16px;
   }
-  .desktop-main-content,
+  .desktop-main-content, .desktop-main-content:has(.primary-page-shell, [data-workspace-page]) { padding-bottom: calc(var(--vk-mobile-nav-height, 5rem) + 16px); }
 }
 .desktop-app-shell .mantine-InputWrapper-label {
   margin-bottom: 4px;
