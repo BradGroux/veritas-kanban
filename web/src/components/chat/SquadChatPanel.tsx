@@ -2,7 +2,7 @@ import { useView } from '@/contexts/ViewContext';
 import { api } from '@/lib/api';
 import { useWebSocketStatus } from '@/contexts/WebSocketContext';
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
-import { Badge, Popover, Select, Text, TextInput, Tooltip } from '@mantine/core';
+import { Badge, Select, Text, TextInput, Tooltip } from '@mantine/core';
 import {
   CheckCircle2,
   Filter,
@@ -121,6 +121,8 @@ export function SquadChatPanel({
   const [agentFilter, setAgentFilter] = useState<string>('all');
   const [replyTo, setReplyTo] = useState<SquadMessage | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
+  const filtersId = React.useId();
+  const filtersTrigger = useRef<HTMLButtonElement>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [activeMessageId, setActiveMessageId] = useState<string | null>(null);
 
@@ -274,6 +276,7 @@ export function SquadChatPanel({
   };
 
   const handleJumpToMessage = (messageId: string) => {
+    setFiltersOpen(false);
     setActiveMessageId(messageId);
     requestAnimationFrame(() => {
       const target = document.getElementById(`squad-message-${messageId}`);
@@ -327,95 +330,90 @@ export function SquadChatPanel({
   const uniqueAgents = Array.from(new Set(messages.map((m) => m.agent))).sort();
 
   const filters = (
-    <Popover
-      position="bottom-end"
-      withinPortal
-      width="min(24rem, calc(100vw - 2rem))"
-      opened={filtersOpen}
-      onChange={setFiltersOpen}
-      // Handle Escape after the nested Select, not in Popover's capture handler.
-      closeOnEscape={false}
-      returnFocus
+    <UiIconAction
+      ref={filtersTrigger}
+      data-escape-scope={filtersOpen || undefined}
+      aria-controls={filtersOpen ? filtersId : undefined}
+      aria-label="Squad filters and actions"
+      aria-expanded={filtersOpen}
+      onClick={() => setFiltersOpen((current) => !current)}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape' && filtersOpen) {
+          event.stopPropagation();
+          setFiltersOpen(false);
+        }
+      }}
     >
-      <Popover.Target>
-        <UiIconAction
-          aria-label="Squad filters and actions"
-          aria-expanded={filtersOpen}
-          onClick={() => setFiltersOpen((current) => !current)}
-          onKeyDown={(event) => {
-            if (event.key === 'Escape' && filtersOpen) {
-              event.stopPropagation();
-              setFiltersOpen(false);
-            }
-          }}
-        >
-          <Filter className="h-4 w-4" />
-        </UiIconAction>
-      </Popover.Target>
-      <Popover.Dropdown
-        aria-label="Squad filters and actions"
-        onKeyDown={(event) => {
-          if (
-            event.key === 'Escape' &&
-            !event.defaultPrevented &&
-            (event.target as HTMLElement).getAttribute('data-mantine-stop-propagation') !== 'true'
-          ) {
-            event.stopPropagation();
-            setFiltersOpen(false);
-          }
-        }}
+      <Filter className="h-4 w-4" />
+    </UiIconAction>
+  );
+
+  const toolbar = filtersOpen && (
+    <section
+      id={filtersId}
+      data-escape-scope
+      aria-label="Squad filters and actions"
+      className="vk-chat-toolbar max-h-[40%] overflow-y-auto"
+      onKeyDown={(event) => {
+        if (
+          event.key === 'Escape' &&
+          !event.defaultPrevented &&
+          (event.target as HTMLElement).getAttribute('data-mantine-stop-propagation') !== 'true'
+        ) {
+          event.stopPropagation();
+          setFiltersOpen(false);
+          filtersTrigger.current?.focus();
+        }
+      }}
+    >
+      <Select
+        value={agentFilter}
+        onChange={(value) => setAgentFilter(value ?? 'all')}
+        allowDeselect={false}
+        style={{ flex: '1 1 10rem', minWidth: 0 }}
+        leftSection={<Filter className="h-3.5 w-3.5" aria-hidden="true" />}
+        data={[
+          { value: 'all', label: 'All Agents' },
+          ...uniqueAgents.map((agent) => ({ value: agent, label: agent })),
+        ]}
+        aria-label="Filter by agent"
+      />
+      <TextInput
+        value={searchQuery}
+        onChange={(event) => setSearchQuery(event.currentTarget.value)}
+        leftSection={<Search className="h-3.5 w-3.5" />}
+        placeholder="Search"
+        aria-label="Search squad chat"
+        style={{ flex: '1 1 10rem', minWidth: 0 }}
+      />
+      <UiAction
+        variant="secondary"
+        onClick={handleMarkRead}
+        style={{ flexShrink: 0 }}
+        disabled={!latestMessageId || isMarkingRead}
+        leftSection={<CheckCircle2 className="h-3.5 w-3.5" />}
       >
-        <div className="vk-chat-toolbar">
-          <Select
-            value={agentFilter}
-            onChange={(value) => setAgentFilter(value ?? 'all')}
-            allowDeselect={false}
-            style={{ flex: '1 1 10rem', minWidth: 0 }}
-            leftSection={<Filter className="h-3.5 w-3.5" aria-hidden="true" />}
-            data={[
-              { value: 'all', label: 'All Agents' },
-              ...uniqueAgents.map((agent) => ({ value: agent, label: agent })),
-            ]}
-            aria-label="Filter by agent"
-          />
-          <TextInput
-            value={searchQuery}
-            onChange={(event) => setSearchQuery(event.currentTarget.value)}
-            leftSection={<Search className="h-3.5 w-3.5" />}
-            placeholder="Search"
-            aria-label="Search squad chat"
-            style={{ flex: '1 1 10rem', minWidth: 0 }}
-          />
-          <UiAction
-            variant="secondary"
-            onClick={handleMarkRead}
-            style={{ flexShrink: 0 }}
-            disabled={!latestMessageId || isMarkingRead}
-            leftSection={<CheckCircle2 className="h-3.5 w-3.5" />}
-          >
-            Mark read
-            {unreadState?.unreadCount ? (
-              <Badge size="xs" ml={6} variant="light">
-                {unreadState.mentionCount
-                  ? `${unreadState.unreadCount}/${unreadState.mentionCount}`
-                  : unreadState.unreadCount}
-              </Badge>
-            ) : null}
-          </UiAction>
-          <UiAction
-            variant="secondary"
-            aria-pressed={includeSystem}
-            onClick={() => setIncludeSystem(!includeSystem)}
-            className="gap-1.5"
-            style={{ flexShrink: 0 }}
-            title={includeSystem ? 'Hide system messages' : 'Show system messages'}
-            leftSection={<Settings2 className="h-3.5 w-3.5" />}
-          >
-            {includeSystem ? 'Hide' : 'Show'} System
-          </UiAction>
-        </div>
-      </Popover.Dropdown>
-    </Popover>
+        Mark read
+        {unreadState?.unreadCount ? (
+          <Badge size="xs" ml={6} variant="light">
+            {unreadState.mentionCount
+              ? `${unreadState.unreadCount}/${unreadState.mentionCount}`
+              : unreadState.unreadCount}
+          </Badge>
+        ) : null}
+      </UiAction>
+      <UiAction
+        variant="secondary"
+        aria-pressed={includeSystem}
+        onClick={() => setIncludeSystem(!includeSystem)}
+        className="gap-1.5"
+        style={{ flexShrink: 0 }}
+        title={includeSystem ? 'Hide system messages' : 'Show system messages'}
+        leftSection={<Settings2 className="h-3.5 w-3.5" />}
+      >
+        {includeSystem ? 'Hide' : 'Show'} System
+      </UiAction>
+    </section>
   );
 
   const panelContent = (
@@ -426,6 +424,7 @@ export function SquadChatPanel({
       actions={filters}
       className={className}
     >
+      {toolbar}
       {feed.isError || feed.isPaused ? (
         <Text role="alert">
           Squad Chat unavailable. <button onClick={() => void feed.refetch()}>Retry</button>
@@ -509,7 +508,7 @@ export function SquadChatPanel({
                 <button
                   key={link.taskId}
                   className="text-xs underline"
-                  onClick={() => void visit(link.taskId!)}
+                  onClick={() => link.taskId && void visit(link.taskId)}
                 >
                   Open task {link.taskId}
                 </button>

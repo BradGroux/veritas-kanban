@@ -23,12 +23,22 @@ for (const theme of ['dark', 'light']) {
     await expect(page.getByRole('button', { name: 'Expand left sidebar' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Expand right sidebar' })).toBeVisible();
     const main = page.locator('.desktop-main-content');
-    await expect.poll(() => main.evaluate((el) => el.getBoundingClientRect().width)).toBe(1132);
+    await expect
+      .poll(() => main.evaluate((el) => el.getBoundingClientRect().width))
+      .toBe(1180 - 66);
     const width = await main.evaluate((el) => el.getBoundingClientRect().width);
-    await page.getByRole('button', { name: 'Open Squad Chat' }).click();
+    await page.getByRole('button', { name: 'Squad Chat', exact: true }).click();
     const squad = page.getByRole('region', { name: 'Squad Chat', exact: true });
     await expect(squad).toBeVisible();
-    expect(await main.evaluate((el) => el.getBoundingClientRect().width)).toBe(width);
+    const dock = page.getByRole('region', { name: 'Workbench right dock' });
+    const expectDockInFlow = async () => {
+      const chat = await dock.boundingBox();
+      const content = await main.boundingBox();
+      expect(chat!.width).toBeGreaterThanOrEqual(320);
+      expect(content!.width + chat!.width).toBe(width);
+      expect(content!.x + content!.width).toBe(chat!.x);
+    };
+    await expectDockInFlow();
     const clipped = await squad
       .locator('.mantine-Button-label')
       .evaluateAll((es) =>
@@ -36,21 +46,21 @@ for (const theme of ['dark', 'light']) {
       );
     expect(clipped).toEqual([]);
     await squad.getByPlaceholder('Send a message to the squad...').fill('Keep this Squad draft');
-    await page.getByRole('button', { name: 'Switch to Board Chat' }).click();
+    await page.getByRole('button', { name: 'Board Chat', exact: true }).click();
     await page.getByPlaceholder('Type a message...').fill('Keep this Board draft');
-    await page.getByRole('button', { name: 'Switch to Squad Chat' }).click();
+    await page.getByRole('button', { name: 'Squad Chat', exact: true }).click();
     await expect(squad.getByPlaceholder('Send a message to the squad...')).toHaveValue(
       'Keep this Squad draft'
     );
     await page.getByRole('button', { name: 'Close Squad Chat panel' }).click();
-    await page.getByRole('button', { name: 'Open Board Chat' }).click();
+    await page.getByRole('button', { name: 'Board Chat', exact: true }).click();
     await expect(page.getByPlaceholder('Type a message...')).toHaveValue('Keep this Board draft');
-    const dock = page.getByRole('region', { name: 'Workbench right dock' });
+
     await page.getByRole('button', { name: 'Expand left sidebar' }).click();
     await expect(dock).toHaveCount(0);
     await page.getByRole('button', { name: 'Expand right sidebar' }).click();
     await expect(page.getByRole('button', { name: 'Expand left sidebar' })).toBeVisible();
-    await page.getByRole('button', { name: 'Open Squad Chat' }).click();
+    await page.getByRole('button', { name: 'Squad Chat', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Expand right sidebar' })).toBeVisible();
 
     // Exercise the smallest dock and enlarged text, not just the default 420px width.
@@ -66,9 +76,16 @@ for (const theme of ['dark', 'light']) {
     const filtersTrigger = squad.getByRole('button', { name: 'Squad filters and actions' });
     await filtersTrigger.focus();
     await filtersTrigger.press('Enter');
-    await expect(page.getByRole('dialog', { name: 'Squad filters and actions' })).toBeVisible();
+    await expect(squad.getByRole('region', { name: 'Squad filters and actions' })).toBeVisible();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    const filters = squad.getByRole('region', { name: 'Squad filters and actions' });
+    expect(
+      await filters.evaluate(
+        (el) => el.scrollWidth <= el.clientWidth && getComputedStyle(el).position === 'static'
+      )
+    ).toBe(true);
     await filtersTrigger.press('Escape');
-    await expect(page.getByRole('dialog', { name: 'Squad filters and actions' })).toBeHidden();
+    await expect(squad.getByRole('region', { name: 'Squad filters and actions' })).toBeHidden();
     await expect(filtersTrigger).toBeFocused();
     await expect(dock).toBeVisible();
     for (const name of ['Filter by agent', 'Sending as']) {
@@ -76,7 +93,7 @@ for (const theme of ['dark', 'light']) {
         await squad.getByRole('button', { name: 'Squad filters and actions' }).click();
       const selector = (
         name === 'Filter by agent'
-          ? page.getByRole('dialog', { name: 'Squad filters and actions', exact: true })
+          ? squad.getByRole('region', { name: 'Squad filters and actions', exact: true })
           : squad
       ).getByRole('combobox', { name, exact: true });
       await selector.click();
@@ -103,7 +120,19 @@ for (const theme of ['dark', 'light']) {
       }
     }
     await page.evaluate(() => (document.documentElement.style.fontSize = ''));
+    const newTask = page.getByRole('button', { name: 'New Task', exact: true });
+    await newTask.click();
+    const create = page.getByRole('region', { name: 'Create New Task', exact: true });
+    await expect(create).toBeVisible();
+    await create.getByRole('textbox', { name: 'Title', exact: true }).press('Escape');
+    await expect(create).toBeHidden();
+    await expect(newTask).toBeFocused();
+    await expect(dock).toBeVisible();
+    await expect(squad.getByPlaceholder('Send a message to the squad...')).toHaveValue(
+      'Keep this Squad draft'
+    );
     for (let cycle = 0; cycle < 2; cycle++) {
+      await squad.getByRole('textbox', { name: 'Message Squad Chat' }).focus();
       await page.setViewportSize({ width: 1360, height: 900 });
       await page.evaluate(
         () =>
@@ -113,18 +142,18 @@ for (const theme of ['dark', 'light']) {
       );
       await page.setViewportSize({ width: 1180, height: 760 });
       await expect(dock).toHaveCount(0);
-      await expect(page.getByRole('button', { name: 'Open Squad Chat' })).toBeFocused();
-      await page.getByRole('button', { name: 'Open Squad Chat' }).click();
+      await expect(page.getByRole('button', { name: 'Squad Chat', exact: true })).toBeFocused();
+      await page.getByRole('button', { name: 'Squad Chat', exact: true }).click();
       await expect(squad.getByPlaceholder('Send a message to the squad...')).toHaveValue(
         'Keep this Squad draft'
       );
     }
     expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(760);
-    expect(await main.evaluate((el) => el.getBoundingClientRect().width)).toBe(width);
+    await expectDockInFlow();
     // Never dispatch real chat: hold a mock response until its channel is hidden.
     for (const channel of ['Squad', 'Board']) {
       if (channel === 'Board')
-        await page.getByRole('button', { name: 'Switch to Board Chat' }).click();
+        await page.getByRole('button', { name: 'Board Chat', exact: true }).click();
       let pending!: Route;
       const ready = new Promise<void>((resolve) => {
         void page.route(
@@ -168,7 +197,7 @@ for (const theme of ['dark', 'light']) {
             requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
           )
       );
-      await page.getByRole('button', { name: `Open ${channel} Chat`, exact: true }).click();
+      await page.getByRole('button', { name: `${channel} Chat`, exact: true }).click();
       await expect(
         page.getByPlaceholder(
           channel === 'Board' ? 'Type a message...' : 'Send a message to the squad...'
