@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 
 import { ActivityFeed } from '@/components/activity/ActivityFeed';
 import { ChatPanel } from '@/components/chat/ChatPanel';
+import { DesktopShellProvider } from '@/components/layout/DesktopShellContext';
 import { FloatingChat } from '@/components/chat/FloatingChat';
 import { SquadChatPanel } from '@/components/chat/SquadChatPanel';
 import { ActivitySidebar } from '@/components/layout/ActivitySidebar';
@@ -312,7 +313,11 @@ describe('activity and chat Mantine migration', () => {
 
   it('opens the floating Board Chat trigger from the keyboard', async () => {
     const user = userEvent.setup();
-    renderWithProviders(<FloatingChat />);
+    renderWithProviders(
+      <DesktopShellProvider>
+        <FloatingChat />
+      </DesktopShellProvider>
+    );
 
     const trigger = screen.getByRole('button', { name: 'Open chat' });
     trigger.focus();

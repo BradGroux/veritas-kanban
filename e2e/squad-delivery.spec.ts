@@ -48,8 +48,8 @@ test('Squad reconnect orders events and retries only the same local post', async
       'squad-message-a'
     );
     await expect(page.getByText('local-model', { exact: true })).toBeVisible();
-    await page.getByRole('button', { name: 'Switch to Board Chat' }).click();
-    await page.getByRole('button', { name: 'Switch to Squad Chat' }).click();
+    await page.getByRole('button', { name: 'Board Chat', exact: true }).click();
+    await page.getByRole('button', { name: 'Squad Chat', exact: true }).click();
     const before = reads;
     await page.context().setOffline(true);
     await page.context().setOffline(false);
@@ -65,7 +65,7 @@ test('Squad reconnect orders events and retries only the same local post', async
     expect(sent[1]).toBe(sent[0]);
     await page.getByRole('button', { name: 'Open task ' + task.id }).click();
     await expect(
-      page.getByRole('dialog', { name: /Task workspace: Review landing page/ })
+      page.getByRole('region', { name: /Task workspace: Review landing page/ })
     ).toBeVisible();
   } finally {
     await cleanupRoutes(page);
