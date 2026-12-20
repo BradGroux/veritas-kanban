@@ -448,7 +448,7 @@ function Signal({
         {icon}
         {label}
       </div>
-      <div className="mt-2 text-xl font-semibold tabular-nums text-foreground">{value}</div>
+      <div className="mt-2 text-sm font-semibold tabular-nums text-foreground">{value}</div>
       <div className="mt-0.5 text-xs text-muted-foreground">{detail}</div>
     </UiSurface>
   );

@@ -275,12 +275,12 @@ function DriftChart({ alerts, baselines }: { alerts: DriftAlert[]; baselines: Dr
             margin={{ top: 8, right: 16, left: 24, bottom: 8 }}
           >
             <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" horizontal={false} />
-            <XAxis type="number" tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 11 }} />
+            <XAxis type="number" tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }} />
             <YAxis
               type="category"
               dataKey="label"
               width={170}
-              tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 11 }}
+              tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }}
             />
             <Tooltip
               formatter={(value) => [
@@ -422,21 +422,21 @@ export function DriftMonitor({ onBack }: DriftMonitorProps) {
               <ShieldAlert className="h-4 w-4" />
               Unacknowledged Critical
             </div>
-            <div className="text-3xl font-semibold">{topSummary.critical}</div>
+            <div className="text-sm font-semibold tabular-nums">{topSummary.critical}</div>
           </UiSurface>
           <UiSurface level="card" className="p-4">
             <div className="mb-2 flex items-center gap-2 text-sm text-muted-foreground">
               <AlertTriangle className="h-4 w-4" />
               Active Warnings
             </div>
-            <div className="text-3xl font-semibold">{topSummary.warning}</div>
+            <div className="text-sm font-semibold tabular-nums">{topSummary.warning}</div>
           </UiSurface>
           <UiSurface level="card" className="p-4">
             <div className="mb-2 flex items-center gap-2 text-sm text-muted-foreground">
               <TrendingUp className="h-4 w-4" />
               Latest Direction
             </div>
-            <div className="text-xl font-semibold">
+            <div className="text-sm font-semibold">
               {latestTrend
                 ? `${METRIC_LABELS[latestTrend.metric]} · ${TREND_LABELS[latestTrend.trend]}`
                 : `${topSummary.agents} agents tracked`}

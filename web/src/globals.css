@@ -1550,7 +1550,20 @@ html[data-client='desktop'] .desktop-board-with-right-rail {
   ) {
   font-size: var(--page-meta) !important;
 }
-.desktop-app-shell :is(.vk-ui-heading, h2, h3, h4, strong, kbd, .font-bold, .mantine-Button-root) {
+.desktop-app-shell
+  :is(
+    .vk-ui-heading,
+    h2,
+    h3,
+    h4,
+    strong,
+    kbd,
+    .font-bold,
+    .mantine-Button-root,
+    .mantine-Badge-root,
+    .mantine-Badge-label,
+    .mantine-Alert-title
+  ) {
   font-weight: 600 !important;
 }
 .desktop-app-shell .vk-ui-heading {

@@ -49,7 +49,7 @@ function DailySummaryPanel() {
               Active Time
             </Text>
           </Group>
-          <Text size="xl" fw={700} c="green">
+          <Text size="sm" fw={600} c="green">
             {formatDurationMs(summary.activeMs)}
           </Text>
         </UiSurface>
@@ -62,7 +62,7 @@ function DailySummaryPanel() {
               Idle Time
             </Text>
           </Group>
-          <Text size="xl" fw={700} c="dimmed">
+          <Text size="sm" fw={600} c="dimmed">
             {formatDurationMs(summary.idleMs)}
           </Text>
         </UiSurface>
@@ -75,7 +75,7 @@ function DailySummaryPanel() {
               Utilization
             </Text>
           </Group>
-          <Text size="xl" fw={700}>
+          <Text size="sm" fw={600}>
             {activePercent}%
           </Text>
         </UiSurface>

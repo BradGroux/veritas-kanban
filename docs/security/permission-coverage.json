@@ -500,6 +500,22 @@
       "denialReason": "These workspace views require task read access."
     },
     {
+      "id": "command-palette:go-team",
+      "kind": "command-palette",
+      "classification": "authenticated-read",
+      "permissions": ["workspace:read"],
+      "source": "web/src/lib/views.ts",
+      "denialReason": "Team workspaces requires workspace read access."
+    },
+    {
+      "id": "command-palette:go-reports",
+      "kind": "command-palette",
+      "classification": "authenticated-read",
+      "permissions": ["telemetry:read"],
+      "source": "web/src/lib/views.ts",
+      "denialReason": "Reports overview requires telemetry read access."
+    },
+    {
       "id": "command-palette:go-activity",
       "kind": "command-palette",
       "classification": "authenticated-read",
