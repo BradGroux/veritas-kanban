@@ -1,24 +1,17 @@
-# SOP: Orchestrator Pipelines
+# Rebuild a staged workflow
 
-Use workflow `pipeline` metadata when a parent agent delegates work to scoped subagents and needs a reconciled handoff.
+Reconstruct an old pipeline as an explicit procedure. The previous orchestrator configuration cannot be imported as an executable workflow.
 
-## Workflow Shape
+**Suggested owner** · Engineering lead · Review every 30 days
 
-A pipeline declares:
+## Procedure
 
-- `mode`: `orchestrated`
-- `parentAgent`: workflow agent that owns scope, handoff, and final reconciliation
-- `completion`: `all-required`, `any-success`, or `manual-review`
-- `roles`: subagent contracts with `scope`, `taskBrief`, `deliverable`, `verification`, optional `dependsOn`, and optional token/time telemetry budgets
+1. List stages, dependencies, approval points and recovery steps. Start with build, test and release as separate stages.
+2. Create an SOP with a check for each handoff. Link tasks that require independent ownership or review.
+3. Rehearse on fictional data. Deliberately fail the test stage and check that the release owner withholds publication.
 
-The workflow steps still do the execution. Roles should be referenced by normal agent steps or by `parallel.steps[]` substeps. Dry-run lint blocks missing parent agents, missing role agents, missing deliverables, missing verification, and invalid dependencies.
+## Verification and exceptions
 
-## Runtime Behavior
+Record the failed rehearsal and the successful rerun. Keep deployment credentials outside the procedure and require independent release approval.
 
-Run context stores `context.pipeline` with role status and telemetry rollups. Parallel substep output is reconciled into role status after the parent step completes. The run detail view shows role, status, scope, deliverable, dependencies, verification count, and time/token telemetry when present.
-
-Completion packets include an Orchestration Pipeline section when the task attempt has an orchestration summary.
-
-## Built-in Recipe
-
-The `.openclaw Audit` recipe fans out an audit across config, storage, security, docs, and follow-up task roles, then reconciles findings into a work product and completion packet.
+[7.0 handbook](README.md) · [Migration and recovery](MIGRATION.md) · [Original 6.4 procedure](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/SOP-orchestrator-pipelines.md)
