@@ -1,5 +1,7 @@
 # Your first task in VERITAS 7
 
+[Install on Mac with Homebrew, a GitHub download or the App Store](../README.md#install-veritas) · [Run from source](../README.md#quick-start)
+
 ## Manual setup
 
 ```mermaid
