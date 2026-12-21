@@ -1,0 +1,23 @@
+# VERITAS for Mac support
+
+For help with version 7, email [contact@digitalmeld.io](mailto:contact@digitalmeld.io). Include your macOS version, the app version and what happened. Leave out passwords, recovery keys, team addresses and private work.
+
+## Where did my tasks go?
+
+Press Command-1 to open Personal Board. The Mac app, each browser profile and each team server store work separately. If you used Veritas Kanban 6.4, reopen that app to find your earlier board. Installing version 7 leaves the earlier data in place.
+
+## How do I join a team?
+
+1. Ask your team operator for your account and the private server hostname. Connect this Mac to the team’s Tailscale network.
+2. Choose **File → Connect to Team** or press Shift-Command-K. Enter the exact hostname supplied by your operator.
+3. Check the address in the new window before signing in. If the connection fails, check that Tailscale is connected and ask the operator to verify HTTPS and the team server.
+
+## How do I sign out?
+
+In the team window, go to **Settings → Access** and sign out. Closing the window can leave your session active. For a lost account or a server restore, contact your workspace operator.
+
+## How do I clear a personal board?
+
+Save any work you need elsewhere first. Open Personal Board, choose **Workspace → Erase Personal Board** and review the confirmation. This permanently clears local work in the Mac app. It leaves team workspaces, browser boards and exported files intact.
+
+[Privacy policy](PRIVACY.md)
