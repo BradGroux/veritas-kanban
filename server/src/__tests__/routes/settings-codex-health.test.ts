@@ -85,7 +85,10 @@ describe('Settings Codex health route', () => {
     app.use((req: AuthenticatedRequest, _res, next) => {
       const permissions = permissionsFromHeader(req.header('x-test-permissions') ?? undefined);
       req.auth = {
-        role: permissions.includes('*') ? 'admin' : 'read-only',
+        role:
+          req.header('x-test-role') === 'admin' || permissions.includes('*')
+            ? 'admin'
+            : 'read-only',
         isLocalhost: false,
         permissions,
       };
@@ -126,11 +129,22 @@ describe('Settings Codex health route', () => {
     expect(JSON.stringify(response.body)).not.toContain('openclaw-gateway-token');
   });
 
+  it('keeps credentialed URLs private for readers even with a write grant', async () => {
+    mockConfigService.getFeatureSettings.mockResolvedValue(featureSettingsWithCredentialedUrls());
+    const response = await request(app)
+      .get('/api/settings/features')
+      .set('x-test-permissions', 'settings:write');
+    expect(response.status).toBe(200);
+    expect(response.body.notifications.webhookUrlRedacted).toBe(true);
+    expect(JSON.stringify(response.body)).not.toContain('notification-secret');
+  });
+
   it('returns webhook URLs to settings writers while keeping scalar secrets redacted', async () => {
     mockConfigService.getFeatureSettings.mockResolvedValue(featureSettingsWithCredentialedUrls());
 
     const response = await request(app)
       .get('/api/settings/features')
+      .set('x-test-role', 'admin')
       .set('x-test-permissions', 'settings:write');
 
     expect(response.status).toBe(200);

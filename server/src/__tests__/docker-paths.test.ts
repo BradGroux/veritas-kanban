@@ -37,6 +37,7 @@ vi.mock('node:fs', () => {
     unlink: vi.fn().mockResolvedValue(undefined),
   };
   const mockFs = {
+    constants: process.getBuiltinModule('node:fs').constants,
     existsSync: vi.fn((path: string) => {
       if (typeof path === 'string' && path.includes('pnpm-workspace.yaml')) {
         return path === '/app/pnpm-workspace.yaml';

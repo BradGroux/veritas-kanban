@@ -62,6 +62,7 @@ vi.mock('fs', () => {
     unlink: vi.fn().mockResolvedValue(undefined),
   };
   const impl = {
+    constants: process.getBuiltinModule('node:fs').constants,
     existsSync: (path: string) => path in mockFs,
     readFileSync: (path: string) => {
       if (path in mockFs) return mockFs[path];

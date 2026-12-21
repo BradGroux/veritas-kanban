@@ -307,12 +307,12 @@ describe('work product artifact routes', () => {
 describe('mounted artifact permissions', () => {
   beforeEach(() => vi.clearAllMocks());
 
-  function appFor(permissions: AuthPermission[]) {
+  function appFor(permissions: AuthPermission[], role: 'agent' | 'admin' = 'agent') {
     const app = express();
     app.use(express.json());
     app.use((req, _res, next) => {
       (req as AuthenticatedRequest).auth = {
-        role: 'agent',
+        role,
         isLocalhost: false,
         workspaceId: 'local',
         permissions,
@@ -344,7 +344,10 @@ describe('mounted artifact permissions', () => {
         expect(denied.status).toBe(403);
         expect(mocks.purge).not.toHaveBeenCalled();
         mocks.purge.mockResolvedValue({ productId, artifactsDeleted: 1, bytesDeleted: 14 });
-        const allowed = await request(appFor(['admin:manage'])).delete(path);
+        const agent = await request(appFor(['admin:manage'])).delete(path);
+        expect(agent.status).toBe(403);
+        expect(mocks.purge).not.toHaveBeenCalled();
+        const allowed = await request(appFor(['admin:manage'], 'admin')).delete(path);
         expect(allowed.status).toBe(200);
         expect(mocks.purge).toHaveBeenCalledExactlyOnceWith({
           workspaceId: 'local',
