@@ -12,6 +12,7 @@ for (const desktop of [false, true])
             value: { onMenuCommand: () => () => undefined },
           })
         );
+      const other = await seedTestTask(page, { title: 'Unrelated conversation' });
       const first = await seedTestTask(page, { title: 'First conversation' });
       const second = await seedTestTask(page, { title: 'Second conversation' });
       let release!: () => void;
@@ -44,12 +45,23 @@ for (const desktop of [false, true])
           await wait;
           await r.fulfill({ json: { sessionId: input.sessionId, messageId: 'sent' } });
         });
+        // Older cards can follow the pair, so Next being enabled does not
+        // establish which direction leads to the other conversation.
+        await page.goto('/');
+        const card = (id: unknown) => page.locator('[data-task-id="' + id + '"]').first();
+        for (const task of [first, second, other]) await expect(card(task.id)).toBeVisible();
+        const order = await page
+          .locator('[data-task-id]')
+          .evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-task-id')));
+        const offset = order.indexOf(String(second.id)) - order.indexOf(String(first.id));
+        expect(Math.abs(offset)).toBe(1);
+        const forward = offset > 0;
         await page.goto('/?taskChat=' + first.id);
         const input = page.getByRole('textbox', { name: 'Message Task Chat' });
         await expect(input).toBeEditable();
         const next = page.getByRole('button', { name: 'Next task', exact: true });
         const prev = page.getByRole('button', { name: 'Previous task', exact: true });
-        const forward = await next.isEnabled();
+        await expect(forward ? next : prev).toBeEnabled();
         const transcript = page.locator('.vk-task-chat-dock .vk-chat-transcript');
         await expect(transcript).toContainText(String(first.id) + ' item 1');
         await transcript.evaluate((e) => {
@@ -85,7 +97,7 @@ for (const desktop of [false, true])
       } finally {
         release();
         await cleanupRoutes(page);
-        for (const t of [first, second]) await deleteTask(page, String(t.id));
+        for (const t of [first, second, other]) await deleteTask(page, String(t.id));
       }
     }
   );
