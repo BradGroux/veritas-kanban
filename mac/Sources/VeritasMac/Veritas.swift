@@ -80,7 +80,23 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
     super.init()
     web.uiDelegate = self
     web.navigationDelegate = self
-    load()
+    #if DEBUG
+      if address == Address.personal,
+        ProcessInfo.processInfo.arguments.contains("--verify"),
+        ProcessInfo.processInfo.arguments.contains("--previous-client")
+      {
+        guard !configuration.websiteDataStore.isPersistent,
+          let previous = Bundle.main.url(forResource: "Previous", withExtension: "html"),
+          let html = try? String(contentsOf: previous, encoding: .utf8)
+        else { exit(9) }
+        web.loadSimulatedRequest(URLRequest(url: address), responseHTML:
+          html.replacingOccurrences(of: "vk-build", with: UUID().uuidString))
+      } else {
+        load()
+      }
+    #else
+      load()
+    #endif
     #if DEBUG
       if ProcessInfo.processInfo.arguments.contains("--verify") {
         Task { await verify() }
@@ -204,6 +220,12 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
                   guard checked as? Bool == true else {
                     print("Personal backup check failed")
                     exit(8)
+                  }
+                  if ProcessInfo.processInfo.arguments.contains("--previous-client") {
+                    guard (try? await web.evaluateJavaScript(
+                      "typeof browserBoard.estimatedBackupBytes === 'function'")) as? Bool == true
+                    else { exit(10) }
+                    print("Previous client task and history survived the client upgrade.")
                   }
                   print("Checked the offline personal backup and task history.")
                   await verifyErase()
