@@ -128,3 +128,16 @@ The monthly budget counts dispatched runs from the first day of each UTC month. 
 - Open **Activity** in a task to compare and restore an earlier field. While another teammate edits, their task may show the field name. Their unsaved text stays private.
 - If a shared board save fails offline, keep the tab open. Reconnecting retries the same save. Review competing changes before applying them. Use **Download my copy** before reloading if a change still hasn't saved.
 - On a server workspace, the owner can check daily backup status under **Settings → System**. Use **Settings → Access → Audit log → Export JSON** where available to download all matching events. Protect both files as private workspace data.
+
+## Transfer work between boards
+
+A board owner can copy projects between a personal board and a server or between separate installations. For a complete personal recovery use [personal backup](README.md#recover-a-personal-board). For a server move use [workspace restore](README.md#back-up-and-recover-a-used-workspace).
+
+1. Back up both boards. Open **Projects → Transfer work → Export projects**. Select the projects, including prerequisite projects. Descriptions are off by default. They may include private text and earlier comment transcripts.
+2. Choose **Preview export**. Inspect titles, dates, checklists and relationships. Anyone with the file can read it. Choose **Download work transfer** only when every item is appropriate for the intended audience.
+3. As the destination owner, select **Projects → Transfer work → Import work transfer** and choose the file. Review the new project names, task numbers and links. On a shared board, everyone on the board can see the copy. Cancel to leave the board unchanged.
+4. Choose **Import into new projects**. Reload and compare the tasks and dependencies. Assign people, review completed checks and confirm outstanding work. A change since preview requires a new preview. If a save is unconfirmed, check the destination before retrying.
+
+This creates independent copies. Imported projects are active. Tasks retain their archive or backlog placement, type, priority, checklist state, due date and status except that work awaiting review returns to To do. The new archive window starts at import. Every transferred parent or linked target needs to be in the file. Duplicate project names and previously imported source task IDs stop the operation. Reconcile changed work manually.
+
+The file includes the source workspace identifier. It leaves people, private messages, history, time entries, files, outputs, approval evidence, automation and Library configuration behind. Share any additional material separately with permission. Keep the original for history and the destination backup for rollback. There is no automatic merge or batch undo.

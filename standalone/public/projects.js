@@ -141,7 +141,7 @@ function showProjects() {
  <input type="search" placeholder="Find a project" aria-label="Find a project" autofocus>
  <p role="alert"></p><div class="project-results"></div>
  ${cannotEditBoard() || firstActive() < 0 ? "" : '<button type="button" class="border import-start">Import issues</button>'}
- ${db.accounts[me]?.role === "owner" ? '<button type="button" class="border migrate-start">Migrate from 6.4</button>' : ""}`;
+ ${db.accounts[me]?.role === "owner" ? '<button type="button" class="border portable-start">Transfer work</button><button type="button" class="border migrate-start">Migrate from 6.4</button>' : ""}`;
   const input = dialog.querySelector("input"),
     results = dialog.querySelector(".project-results");
   function paint() {
@@ -186,12 +186,18 @@ function showProjects() {
         "Finish or cancel your current edit first.";
       return;
     }
+    if(migrate==="transfer"){
+      const {openTransfer}=await import("./portable.js");
+      if(dialog.open){dialog.close();openTransfer()}
+      return;
+    }
     const { openImport } = await import("./import-dialog.js");
     if (!dialog.open) return;
     dialog.close();
     openImport(activeProject(p) ? p : firstActive(), migrate);
   }
   dialog.querySelector(".import-start")?.addEventListener("click", () => startImport(false));
+  dialog.querySelector(".portable-start")?.addEventListener("click", () => startImport("transfer"));
   dialog.querySelector(".migrate-start")?.addEventListener("click", () => startImport(true));
   dialog.querySelector(".icon").onclick = () => dialog.close();
   dialog.onclose = () => dialog.remove();
