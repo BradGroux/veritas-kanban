@@ -1,0 +1,50 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readdir, readFile } from 'node:fs/promises';
+import { launch } from './support.js';
+
+test('every browser demo has playback, a text alternative and handbook coverage', async (t) => {
+  const dir = new URL('../../docs/v7/demos/', import.meta.url);
+  const files = await readdir(dir);
+  const handbook = await readFile(new URL('README.md', dir), 'utf8');
+  const browser = await launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  await page.goto(new URL('../../docs/demo/index.html', import.meta.url).href);
+  const videos = await page.locator('video').evaluateAll((videos) =>
+    videos.map((video) => {
+      if (
+        !video.controls ||
+        !video.getAttribute('aria-label') ||
+        !video.closest('section')?.querySelector('p')?.textContent.trim()
+      )
+        throw Error('Missing video controls, name or transcript');
+      return video.src.split('/').pop();
+    })
+  );
+  assert.deepEqual(videos.sort(), files.filter((f) => f.endsWith('.mp4')).sort());
+  assert.ok(videos.includes('github-review.mp4'));
+  for (const file of videos) {
+    assert.ok(handbook.includes('](' + file + ')'), file);
+    await page.locator('video[src$="/' + file + '"]').evaluate(async (v) => {
+      await new Promise((resolve, reject) => {
+        v.onloadedmetadata = () => {
+          v.currentTime = v.duration / 2;
+        };
+        v.onseeked = resolve;
+        v.onerror = () => reject(Error(v.src));
+        v.load();
+      });
+      if (!v.videoWidth || !v.videoHeight || !(v.duration > 0)) throw Error(v.src);
+    });
+  }
+  for (const gif of files.filter((f) => f.endsWith('.gif'))) {
+    assert.ok(handbook.includes('](' + gif + ')'), gif);
+    await page.evaluate(async (src) => {
+      const image = new Image();
+      image.src = src;
+      await image.decode();
+    }, new URL(gif, dir).href);
+  }
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+});
