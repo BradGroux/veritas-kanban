@@ -57,7 +57,8 @@ With Git, Node.js 24 or newer and npm installed, run these commands in a termina
 
 ```sh
 git clone https://github.com/BradGroux/veritas-kanban.git
-cd veritas-kanban/standalone
+cd veritas-kanban
+cd standalone
 npm ci
 npm start
 ```
