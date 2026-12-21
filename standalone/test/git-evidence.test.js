@@ -1,0 +1,187 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { join } from "node:path";
+import { mkdtempSync, rmSync, renameSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { createHash } from "node:crypto";
+import { resolveCommit } from "../git-evidence.js";
+
+function repository(t) {
+  const dir = mkdtempSync(join(tmpdir(), "vk-git-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const root = join(dir, "private-repository");
+  const git = (args, input) =>
+    execFileSync("git", args, {
+      input,
+      encoding: "utf8",
+      cwd: dir,
+      env: {
+        PATH: process.env.PATH,
+        GIT_CONFIG_GLOBAL: "/dev/null",
+        GIT_CONFIG_NOSYSTEM: "1",
+        GIT_AUTHOR_NAME: "Demo",
+        GIT_COMMITTER_NAME: "Demo",
+        GIT_COMMITTER_EMAIL: "demo@localhost",
+        GIT_AUTHOR_EMAIL: "demo@localhost",
+        GIT_AUTHOR_DATE: "2025-06-10T18:00:00+01:00",
+        GIT_COMMITTER_DATE: "2026-01-05T17:45:20-06:00",
+      },
+    }).trim();
+  git(["init", "--quiet", "--object-format=sha1", root]);
+  git([
+    "-C",
+    root,
+    "commit",
+    "--quiet",
+    "--allow-empty",
+    "-m",
+    "private message",
+  ]);
+  const hash = git(["-C", root, "rev-parse", "HEAD"]);
+  return {
+    root,
+    hash,
+    object: (input) => git(["-C", root, "hash-object", "-w", "--stdin"], input),
+  };
+}
+test("Exact commit, original committer offset, ambiguity, wrong type and moved checkout", async (t) => {
+  const { root, hash, object } = repository(t);
+  assert.match((await resolveCommit(undefined, hash)).error, /No repository/);
+  for (const ref of [hash, hash.slice(0, 9).toUpperCase()])
+    assert.deepEqual(await resolveCommit(root, ref), {
+      hash,
+      date: "2026-01-05T17:45:20-06:00",
+    });
+  const blobs = new Map();
+  for (let i = 0; i < 65537; i++) {
+    const body = String(i),
+      id = createHash("sha1")
+        .update("blob " + body.length + "\0" + body)
+        .digest("hex")
+        .slice(0, 4);
+    if (blobs.has(id)) {
+      const full = object(body);
+      object(blobs.get(id));
+      assert.match((await resolveCommit(root, full)).error, /commit object/);
+      assert.match((await resolveCommit(root, id)).error, /Ambiguous/);
+      break;
+    }
+    blobs.set(id, body);
+  }
+  for (const ref of ["HEAD", "--help", "a", "0".repeat(40)])
+    assert.ok((await resolveCommit(root, ref)).error);
+  renameSync(root, root + "-moved");
+  const failed = await resolveCommit(root, hash);
+  assert.match(failed.error, /unavailable/);
+  assert.ok(!failed.error.includes(root));
+});
+import { launch, signup, start, synced } from "./support.js";
+import { mkdir, readFile } from "node:fs/promises";
+test("Local link, inspect, copy and audited unlink with no status or path disclosure", async (t) => {
+  const { root, hash } = repository(t);
+  const server = await start({
+    VERITAS_GIT_REPOSITORIES: JSON.stringify({
+      0: { path: root, github: "sample/project" },
+    }),
+  });
+  t.after(() => server.close());
+  const browser = await launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage({
+    permissions: ["clipboard-read", "clipboard-write"],
+  });
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  t.after(() => assert.deepEqual(errors, []));
+  await signup(page, server.url);
+  await page.click("header [data-a=new]");
+  await page.fill(".screen [name=title]", "Check release notes");
+  await page.click(".screen button.primary");
+  await synced(page);
+  await page.evaluate(() => switchSection("Git"));
+  const enter = async () => {
+    await page.fill("[name=ref]", hash.slice(0, 9));
+    await page.press("[name=ref]", "Enter");
+  };
+  await enter();
+  const copy = page.locator('[data-a="copyCommit:0"]');
+  await copy.waitFor();
+  const state = await page.evaluate(() => api("state"));
+  assert.ok(!JSON.stringify(state).includes(root));
+  assert.ok(!JSON.stringify(state).includes("private message"));
+  assert.equal(state.shared.tasks[0].s, 0);
+  assert.equal(
+    await page.locator('a[href*="github.com/sample/"]').getAttribute("href"),
+    "https://github.com/sample/project/commit/" + hash,
+  );
+  await copy.press("Enter");
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), hash);
+  assert.equal(
+    await page.evaluate(async () => {
+      const state = await api("state");
+      state.shared.tasks[0].commits = [];
+      try {
+        await api("save", {
+          ...state,
+          name: db.people[me],
+          data: { ...state.prefs, ...state.shared },
+        });
+      } catch (e) {
+        return e.status;
+      }
+    }),
+    403,
+  );
+  for (const [name, width] of [
+    ["desktop", 1440],
+    ["phone", 320],
+  ]) {
+    await page.setViewportSize({ width, height: 900 });
+    if (name === "phone") {
+      await page.evaluate(() => action("theme"));
+      await synced(page);
+    }
+    await copy.waitFor();
+    assert.equal(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth > innerWidth,
+      ),
+      false,
+    );
+    await page.evaluate(
+      await readFile("node_modules/axe-core/axe.min.js", "utf8"),
+    );
+    assert.deepEqual(
+      await page.evaluate(async () =>
+        (
+          await axe.run(document, {
+            runOnly: {
+              type: "tag",
+              values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"],
+            },
+          })
+        ).violations.map((v) => v.id),
+      ),
+      [],
+    );
+    if (process.env.GIT_SHOTS) {
+      await mkdir(process.env.GIT_SHOTS, { recursive: true });
+      await page.screenshot({
+        path: join(process.env.GIT_SHOTS, name + ".png"),
+      });
+    }
+  }
+  renameSync(root, root + "-moved");
+  await enter();
+  await page.getByText(/Repository unavailable/).waitFor();
+  await page.locator('[data-a="unlinkCommit:0"]').press("Enter");
+  await page.getByText("No commits linked.").waitFor();
+  const item = await page.evaluate(() => task());
+  assert.equal(item.s, 0);
+  assert.deepEqual(item.commits, []);
+  assert.deepEqual(
+    item.events.filter((e) => e[3] === "git").map((e) => e[1]),
+    ["Linked commit " + hash, "Unlinked commit " + hash],
+  );
+});

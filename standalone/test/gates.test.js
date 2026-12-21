@@ -1,0 +1,449 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { mkdir, readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { storage } from "../store.js";
+import { reviewEvidence } from "../public/review.js";
+import { launch, start, signup, synced, credentials } from "./support.js";
+test("Direct writes recheck proof, role and explicit human decision at each required transition", async (t) => {
+  const host = await start();
+  t.after(() => host.close());
+  const db = storage(host.dir);
+  t.after(() => db.close());
+  const owner = await db.auth("setup", credentials);
+  const { code } = db.admin(db.session(owner.key), "invite", {
+    label: "Reviewer",
+  });
+  const reviewer = await db.auth("join", {
+    ...credentials,
+    name: "Eli",
+    username: "eli",
+    code,
+  });
+  function write(auth, edit) {
+    const actor = db.session(auth.key),
+      state = db.read(actor);
+    const data = { ...state.shared, ...state.prefs };
+    edit(data.tasks?.[0], data, actor);
+    return db.write(actor, { ...state, name: actor.name, data }, false, false, [
+      "Veritas",
+    ]);
+  }
+  const task = {
+    id: 1,
+    p: 0,
+    title: "Review the helper draft",
+    s: 0,
+    owner: 0,
+    reviewer: 1,
+    type: 0,
+    minutes: 0,
+    date: "",
+    bin: "",
+    checks: [],
+    events: [],
+    executor: "Veritas",
+    output: "Draft prepared by helper",
+  };
+  write(owner, (_, data) =>
+    Object.assign(data, {
+      projects: ["Launch"],
+      templates: [],
+      tasks: [task],
+      types: ["Copy"],
+      messages: [],
+    }),
+  );
+  write(owner, (t) => (t.gate = { proof: 1, approval: true }));
+  const move = (n) => (t) => (t.s = n);
+  for (const n of [1, 2, 3])
+    assert.throws(() => write(owner, move(n)), /add a goal/);
+  assert.throws(
+    () => write(reviewer, (t) => (t.gate.proof = 0)),
+    /owner or admin/,
+  );
+  assert.throws(
+    () =>
+      write(owner, (t) => {
+        delete t.gate;
+        t.s = 3;
+      }),
+    /add a goal/,
+  );
+  assert.throws(
+    () =>
+      write(owner, (t) => {
+        t.gate.proof = 0;
+        t.s = 1;
+      }),
+    /separately/,
+  );
+  function add(kind, values, who = owner) {
+    const id = crypto.randomUUID();
+    write(who, (_, board, actor) =>
+      (board.goalEvents ??= []).push({
+        id,
+        kind,
+        actor: actor.id,
+        at: Date.now(),
+        task: 1,
+        ...values,
+      }),
+    );
+    return id;
+  }
+  const goal = add("create", { title: "Publish a useful announcement" });
+  const check = add("add", { goal, title: "Verify links", method: "Test" });
+  function proof(product, edition = 1, who = owner) {
+    return add(
+      "record",
+      {
+        goal,
+        check,
+        edition,
+        revision: 1,
+        product,
+        note: "All links reachable",
+        outcome: "Passed",
+      },
+      who,
+    );
+  }
+  proof(1, 1, reviewer);
+  db.admin(db.session(owner.key), "role", {
+    id: reviewer.actor,
+    role: "viewer",
+  });
+  assert.throws(() => write(owner, move(1)), /passing evidence/);
+  proof(1);
+  write(owner, move(1));
+  assert.throws(() => write(owner, move(2)), /active reviewer/);
+  db.admin(db.session(owner.key), "role", {
+    id: reviewer.actor,
+    role: "reviewer",
+  });
+  write(owner, (t) => {
+    t.versions = [t.output];
+    t.output = "Updated draft";
+  });
+  assert.throws(() => write(owner, move(2)), /passing evidence/);
+  assert.throws(() => proof(1), /current work product/);
+  proof(2);
+  write(owner, move(2));
+  add("edit", { goal, check, title: "Verify links and date", method: "Test" });
+  assert.throws(() => write(owner, move(3)), /passing evidence/);
+  proof(2, 2);
+  assert.throws(
+    () =>
+      write(owner, (t) => {
+        t.events.push([0, "Approved by hook", "now", "activity"]);
+        t.decision = "Approved";
+        t.s = 3;
+      }),
+    /explicitly approve/,
+  );
+  const approve = (t, _, actor) => {
+    t.events.push([
+      actor.slot,
+      "Approved",
+      "now",
+      "decision",
+      reviewEvidence(t),
+    ]);
+    t.decision = "Approved";
+    t.s = 3;
+  };
+  assert.throws(() => write(owner, approve), /explicitly approve/);
+  write(reviewer, approve);
+  const finished = db.read(db.session(owner.key)).shared.tasks[0];
+  assert.equal(finished.decision, "Approved");
+  assert.equal(finished.events.at(-1)[0], 1);
+});
+for (const phone of [true, false])
+  test(
+    "Advisory task, rejected completion and evidence retry on " +
+      (phone ? "phone" : "desktop"),
+    async (t) => {
+      const host = await start();
+      t.after(() => host.close());
+      const browser = await launch();
+      t.after(() => browser.close());
+      const page = await browser.newPage({
+        viewport: { width: phone ? 320 : 1440, height: 900 },
+        colorScheme: phone ? "dark" : "light",
+      });
+      page.setDefaultTimeout(4500);
+      const errors = [];
+      page.on("pageerror", (e) => errors.push(e.message));
+      t.after(() => assert.deepEqual(errors, []));
+      if (phone) {
+        await page.goto(host.url + "/?personal");
+        await page.waitForSelector("header");
+        await synced(page);
+      } else await signup(page, host.url);
+      const press = async (sel) => {
+        await page.locator(sel).first().press("Enter");
+        await synced(page);
+      };
+      const act = (key) => press('[data-a^="' + key + '"]:visible');
+      const submit = () => press(".screen .primary");
+      const fill = (key, text) => page.fill(".screen [name=" + key + "]", text);
+      for (const title of ["Simple task", "Check the release notes"]) {
+        await page.evaluate(() => action("new"));
+        await fill("title", title);
+        await submit();
+        if (title === "Simple task") {
+          await act("complete");
+          assert.equal(await page.evaluate(() => task().s), 3);
+        }
+      }
+      await act("taskSections");
+      await act("section:Goals");
+      await act("goal:create");
+      await fill("title", "Publish the release notes");
+      await submit();
+      await act("goal:add");
+      await fill("title", "Confirm the fixes are listed");
+      await submit();
+      await act("goal:rules");
+      await page.selectOption("[name=proof]", "3");
+      await submit();
+      await act("section:Plan");
+      await act("complete");
+      assert.equal(await page.evaluate(() => task().s), 0);
+      assert.match(await page.innerText("#toast"), /work product/);
+      await act("output");
+      await fill("text", "Fixed sign-up errors.");
+      await submit();
+      await act("complete");
+      assert.equal(await page.evaluate(() => task().s), 0);
+      await page.locator(".task-goals").evaluate((el) => el.scrollIntoView());
+      assert.match(
+        await page.locator(".task-goals").innerText(),
+        /passing evidence/,
+      );
+      if (process.env.GATE_DIR) {
+        await mkdir(process.env.GATE_DIR, { recursive: true });
+        await page.screenshot({
+          path: join(process.env.GATE_DIR, phone ? "phone.png" : "desktop.png"),
+        });
+      }
+      await page.evaluate(
+        await readFile("node_modules/axe-core/axe.min.js", "utf8"),
+      );
+      assert.deepEqual(
+        await page.evaluate(async () =>
+          (
+            await axe.run(document, {
+              runOnly: {
+                type: "tag",
+                values: [
+                  "wcag2a",
+                  "wcag2aa",
+                  "wcag21a",
+                  "wcag21aa",
+                  "wcag22aa",
+                ],
+              },
+            })
+          ).violations.map((v) => v.id),
+        ),
+        [],
+      );
+      await act("taskSections");
+      await act("section:Goals");
+      await act("goal:allow");
+      await submit();
+      await act("goal:waive");
+      await fill("note", "Printed copy verified by the organizer.");
+      await page.selectOption("[name=hours]", "4");
+      await submit();
+      await act("section:Results");
+      const exception = page.locator(".verification");
+      assert.match(
+        await exception.innerText(),
+        /Exception until.*Printed copy/,
+      );
+      assert.doesNotMatch(await exception.innerText(), /Missing result/);
+      if (process.env.EXCEPTION_DIR) {
+        await mkdir(process.env.EXCEPTION_DIR, { recursive: true });
+        await exception.scrollIntoViewIfNeeded();
+        await page.screenshot({
+          path: join(process.env.EXCEPTION_DIR, phone ? "320.png" : "1440.png"),
+        });
+      }
+      await act("taskSections");
+      await act("section:Goals");
+      await act("goal:revoke");
+      await submit();
+      await act("section:Plan");
+      await act("complete");
+      assert.equal(await page.evaluate(() => task().s), 0);
+      await act("goal:record");
+      await page.selectOption("[name=outcome]", "Passed");
+      await fill("note", "Checked against the change list.");
+      await submit();
+      await act("complete");
+      await page.reload();
+      await page.waitForSelector("header");
+      assert.equal(
+        await page.evaluate(() => db.tasks.find((t) => t.id === 2).s),
+        3,
+      );
+    },
+  );
+
+import {
+  checkScope,
+  permissionFor,
+  proofIssue,
+  stageIssue,
+} from "../public/gates.js";
+import { projectGoals } from "../public/goals.js";
+
+test("Exceptions require an owner opt-in, current authority, one grant and a matching revision", async (t) => {
+  const host = await start();
+  t.after(() => host.close());
+  const db = storage(host.dir);
+  t.after(() => db.close());
+  const owner = await db.auth("setup", credentials);
+  const { code } = db.admin(db.session(owner.key), "invite", {
+    label: "Operator",
+  });
+  const member = await db.auth("join", {
+    ...credentials,
+    username: "operator",
+    name: "Operator",
+    code,
+  });
+  function write(who, edit) {
+    const u = db.session(who.key),
+      state = db.read(u),
+      data = { ...state.shared, ...state.prefs };
+    edit(data, u);
+    return db.write(u, { ...state, name: u.name, data });
+  }
+  const read = () => db.read(db.session(owner.key));
+  const role = (role) =>
+    db.admin(db.session(owner.key), "role", { id: member.actor, role });
+  write(owner, (data) =>
+    Object.assign(data, {
+      tasks: [
+        {
+          id: 1,
+          p: 0,
+          title: "Schedule",
+          s: 0,
+          owner: 0,
+          reviewer: 1,
+          type: 0,
+          minutes: 0,
+          date: "",
+          bin: "",
+          checks: [],
+          events: [],
+          output: "Friday",
+        },
+      ],
+      projects: ["Launch"],
+      types: ["Copy"],
+      templates: [],
+      messages: [],
+    }),
+  );
+  write(owner, (data) => (data.tasks[0].gate = { proof: 1, approval: true }));
+  const add = (who, kind, props) => {
+    const id = crypto.randomUUID();
+    write(who, (data, u) =>
+      (data.goalEvents ??= []).push({
+        id,
+        kind,
+        actor: u.id,
+        at: Date.now(),
+        task: 1,
+        ...props,
+      }),
+    );
+    return id;
+  };
+  const goal = add(owner, "create", { title: "Announce event" });
+  const check = add(owner, "add", {
+    goal,
+    title: "Check date",
+    method: "Human review",
+  });
+  const scope = checkScope(read().shared.tasks[0]);
+  const allow = { goal, check, scope, product: 1, revision: 1, edition: 1 };
+  const request = {
+    goal,
+    check,
+    permission: crypto.randomUUID(),
+    expires: Date.now() + 3600000,
+    note: "Confirmed on paper",
+    role: "owner",
+  };
+  assert.throws(() => add(owner, "waive", request));
+  assert.throws(() => add(member, "allow", allow), /owner/);
+  role("admin");
+  assert.throws(() => add(member, "allow", allow), /owner/);
+  const permission = add(owner, "allow", allow);
+  const grant = { ...request, permission, role: "admin" };
+  for (const invalid of [
+    { note: " " },
+    { role: "owner" },
+    { expires: Date.now() - 1 },
+    { expires: Date.now() + 90000000 },
+  ])
+    assert.throws(() => add(member, "waive", { ...grant, ...invalid }));
+  add(member, "waive", grant);
+  assert.throws(() => add(member, "waive", grant));
+  const { shared: board, accounts } = read(),
+    task = board.tasks[0];
+  assert.equal(proofIssue(board, task, accounts), undefined);
+  assert.match(stageIssue(board, task, 3, accounts), /explicit decision/);
+  const g = projectGoals(board.goalEvents).get(goal);
+  assert.equal(
+    permissionFor(task, g, g.checks.get(check), accounts, grant.expires),
+    undefined,
+  );
+  for (const changes of [
+    { title: "Changed" },
+    { output: "Monday" },
+    { owner: 1 },
+    { reviewer: -1 },
+  ])
+    assert.match(
+      proofIssue(board, { ...task, ...changes }, accounts),
+      /passing evidence/,
+    );
+  role("member");
+  assert.throws(
+    () => write(owner, (data) => (data.tasks[0].s = 1)),
+    /passing evidence/,
+  );
+  assert.equal(read().shared.goalEvents.at(-1).kind, "revoke");
+  role("admin");
+  assert.throws(
+    () => write(owner, (data) => (data.tasks[0].s = 1)),
+    /passing evidence/,
+  );
+  assert.throws(() => add(member, "waive", grant));
+  const fresh = add(owner, "allow", allow);
+  add(owner, "waive", { ...request, permission: fresh });
+  write(owner, (data) => (data.tasks[0].s = 1));
+  add(owner, "edit", {
+    goal,
+    check,
+    title: "Confirm the room",
+    method: "Test",
+  });
+  assert.throws(
+    () => write(owner, (data) => (data.tasks[0].s = 2)),
+    /passing evidence/,
+  );
+  assert.throws(() => add(owner, "allow", { ...allow, edition: 2 }));
+  assert.equal(
+    read().shared.goalEvents.filter((x) => x.kind === "waive").length,
+    2,
+  );
+});

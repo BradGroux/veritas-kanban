@@ -1,0 +1,194 @@
+import { workflowError } from "./workflow.js";
+// Used by both storage paths. Object key order can change during schema validation.
+function same(a, b) {
+  if (a === b) return true;
+  if (
+    !a ||
+    !b ||
+    typeof a !== "object" ||
+    typeof b !== "object" ||
+    Array.isArray(a) !== Array.isArray(b)
+  )
+    return false;
+  return (
+    Object.keys(a).length === Object.keys(b).length &&
+    Object.keys(a).every((k) => Object.hasOwn(b, k) && same(a[k], b[k]))
+  );
+}
+export function starterProcedures() {
+  return [
+    {
+      name: "Release a patch",
+      owner: 0,
+      kind: 2,
+      purpose: "Ship a verified fix and keep a rollback path.",
+      steps: [
+        "Run the regression test on the release build.",
+        "Record the previous version and rollback command.",
+        "Deploy the patch and check the affected workflow.",
+        "Record the version and verification result.",
+      ],
+    },
+    {
+      name: "Send the newsletter",
+      owner: 0,
+      kind: 0,
+      purpose: "Check the final email before it reaches subscribers.",
+      steps: [
+        "Confirm dates with the event organizer.",
+        "Send a test email and open every link.",
+        "Get approval for the final copy.",
+        "Schedule the email and record the send time.",
+      ],
+    },
+    {
+      agent: true,
+      name: "Check a release brief",
+      owner: 0,
+      kind: 2,
+      trigger: "A release owner requests a readiness check.",
+      scope:
+        "Read the chosen project and supplied brief. Never edit tasks or publish.",
+      purpose: "Identify missing verification evidence before review.",
+      success:
+        "Every release requirement has a source or is flagged for review.",
+      inputs: "Project ID, release version, brief and required checks.",
+      tools: [0, 1],
+      steps: [
+        "Read the brief and match each requirement to a project record.",
+        "  IF an item is unclear THEN look up the cited policy.",
+        "  IF the source is unavailable THEN mark the item unresolved.",
+        "Return the findings to the release owner.",
+      ],
+      limits: "Read only. Omit customer data and never infer an approval.",
+      exceptions:
+        "Retry a timed-out read once. Stop immediately on access denial.",
+      escalation:
+        "Return unresolved checks to the release owner before sign-off.",
+      records:
+        "Log action → observation → feedback for each requirement in the project record. Keep for 30 days.",
+      schema: JSON.stringify(
+        {
+          type: "object",
+          properties: {
+            version: { type: "string" },
+            unresolved: { type: "array", items: { type: "string" } },
+          },
+          required: ["version", "unresolved"],
+          additionalProperties: false,
+        },
+        null,
+        2,
+      ),
+    },
+  ];
+}
+export function edition(s) {
+  const { history, ...record } = s;
+  return record;
+}
+export function playbookError(old, board, actor, slot) {
+  const starters = old && !old.sops ? starterProcedures() : [];
+  const prior = old?.sops || [],
+    list = board.sops || [];
+  if (old?.actions?.some((action, i) => !same(action, board.actions?.[i])))
+    return "Keep existing actions unchanged for published procedures.";
+  const resources = board.resources || [];
+  const refs = new Set(
+    resources.filter((r) => r.kind === "Reference").map((r) => r.id),
+  );
+  if (
+    new Set(resources.map((r) => r.id)).size !== resources.length ||
+    new Set(resources.map((r) => r.kind + ":" + r.name.toLowerCase())).size !==
+      resources.length ||
+    resources.some((r) =>
+      r.kind === "Skill"
+        ? r.sops.length ||
+          !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(r.name) ||
+          r.name.length > 64 ||
+          /anthropic|claude/.test(r.name) ||
+          /[<>]/.test(r.summary) ||
+          r.references.some((id) => !refs.has(id))
+        : r.references.length || r.sops.some((i) => !list[i]),
+    )
+  )
+    return "Check Library names and links to references and procedures.";
+  const removed = new Set(board.removedActions || []);
+  if (
+    removed.size !== (board.removedActions?.length || 0) ||
+    [...removed].some((i) => !board.actions?.[i]) ||
+    old?.removedActions?.some(
+      (i) =>
+        !removed.has(i) &&
+        board.actions?.some(
+          (a, j) =>
+            i !== j &&
+            !removed.has(j) &&
+            a.name.toLowerCase() === board.actions[i]?.name.toLowerCase(),
+        ),
+    )
+  )
+    return "Check action records and duplicate active names.";
+  if (list.length < prior.length)
+    return "Retire a procedure to keep its history.";
+  for (const [i, next] of list.entries()) {
+    // A first edit can promote the exact built-in edition on a pre-library board.
+    const before = prior[i] ?? (next.version === 2 ? starters[i] : undefined);
+    if (same(before, next)) continue;
+    // Unversioned starters are populated when the board is initialized.
+    if (!old?.sops && !next.version && !next.author && !next.history?.length)
+      continue;
+    const expected = before ? [...(before.history || []), edition(before)] : [];
+    if (
+      !same(next.history || [], expected) ||
+      next.version !== (before ? (before.version ?? 1) + 1 : 1)
+    )
+      return "Publish the next version without changing earlier versions.";
+    if (
+      next.author !== actor ||
+      typeof next.change !== "string" ||
+      !next.change.trim()
+    )
+      return "Record the publisher and change summary.";
+    if (!next.name.trim() || !next.steps.some((x) => x.trim()))
+      return "Enter a procedure name and step.";
+    if (next.retired && (!before || before.retired))
+      return "Retire an active procedure.";
+    if (
+      (next.allowed?.length || 0) !== (next.tools?.length || 0) ||
+      (next.tools || []).some(
+        (slot, j) =>
+          !board.actions?.[slot] ||
+          !same(board.actions[slot], next.allowed?.[j]),
+      )
+    )
+      return "Review the allowed actions before publishing.";
+  }
+  const tasks = new Map(old?.tasks?.map((t) => [t.id, t]));
+  for (const t of board.tasks) {
+    const before = tasks.get(t.id);
+    const issue = workflowError(before, t, slot);
+    if (issue) return issue;
+    if (before) {
+      if (!same(t.procedure, before.procedure))
+        return "The original procedure is fixed for this task.";
+      continue;
+    }
+    const snap = t.procedure;
+    if (snap?.libraryIndex == null) continue;
+    const current = list[snap.libraryIndex];
+    if (!current || current.retired) return "Choose an active procedure.";
+    const { libraryIndex, ownerName, allowed, ...record } = snap;
+    const original = edition(current);
+    delete original.allowed;
+    delete original.ownerName;
+    if (
+      !same(record, original) ||
+      !same(
+        allowed,
+        (current.tools || []).map((k) => board.actions?.[k]),
+      )
+    )
+      return "Preview the current procedure before starting a task.";
+  }
+}

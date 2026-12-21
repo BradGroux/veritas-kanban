@@ -1,0 +1,187 @@
+import { execFile } from "node:child_process";
+import { createHash, randomUUID } from "node:crypto";
+import {
+  mkdtemp,
+  rm,
+  realpath,
+  readdir,
+  readFile,
+  lstat,
+} from "node:fs/promises";
+import { dirname, join, isAbsolute } from "node:path";
+import { tmpdir } from "node:os";
+import { promisify } from "node:util";
+const exec = promisify(execFile);
+export const piProbeFlags = Object.freeze([
+  "--mode",
+  "rpc",
+  "--no-session",
+  "--offline",
+  "--no-tools",
+  "--no-extensions",
+  "--no-skills",
+  "--no-themes",
+  "--no-prompt-templates",
+  "--no-context-files",
+  "--no-mcp",
+]);
+const commands = [
+  "get_state",
+  "get_session_stats",
+  "get_available_models",
+  "abort",
+];
+
+// Only an operator-selected JS bundle runs, through the same Node binary as the host.
+// Pin all shipped chunks, including any lazy imports, across checks.
+async function identify(entry) {
+  if (!isAbsolute(entry)) throw Error();
+  const path = await realpath(entry);
+  if (!/\/cli\.(?:js|mjs)$/.test(path)) throw Error();
+  const root = dirname(path);
+  const hash = createHash("sha256").update(
+    JSON.stringify([path, piProbeFlags, commands, process.version]),
+  );
+  let count = 0,
+    total = 0;
+  async function visit(dir) {
+    const names = await readdir(dir);
+    if ((count += names.length) > 1024) throw Error();
+    for (const name of names.sort()) {
+      const file = join(dir, name);
+      const info = await lstat(file);
+      if (info.isDirectory()) {
+        await visit(file);
+        continue;
+      }
+      if (!info.isFile() || (total += info.size) > 64 * 1024 * 1024)
+        throw Error();
+      hash
+        .update(JSON.stringify([file, info.size]))
+        .update(await readFile(file));
+    }
+  }
+  await visit(root);
+  return { path, digest: hash.digest("hex") };
+}
+async function invoke(path, args, options, requests) {
+  const run = exec(process.execPath, [path, ...args], options);
+  run.child.stdin.on("error", () => {});
+  run.child.stdin.end(
+    requests?.map((r) => JSON.stringify(r) + "\n").join("") || "",
+  );
+  return (await run).stdout.trim();
+}
+function inspect(output, requests) {
+  const results = new Map();
+  for (const line of output.split("\n")) {
+    const row = JSON.parse(line);
+    if (
+      row.type !== "response" ||
+      row.success !== true ||
+      results.has(row.command) ||
+      !requests.some((r) => r.id === row.id && r.type === row.command)
+    )
+      throw Error();
+    results.set(row.command, row.data);
+  }
+  const state = results.get("get_state"),
+    stats = results.get("get_session_stats"),
+    models = results.get("get_available_models")?.models;
+  if (
+    results.size !== commands.length ||
+    state?.isStreaming !== false ||
+    state.messageCount !== 0 ||
+    state.pendingMessageCount !== 0 ||
+    stats?.totalMessages !== 0 ||
+    stats.toolCalls !== 0 ||
+    !Array.isArray(models)
+  )
+    throw Error();
+  return (
+    !!state.model?.id &&
+    !!state.model.provider &&
+    models.some(
+      (m) => m?.provider === state.model.provider && m.id === state.model.id,
+    )
+  );
+}
+export function piProfile(
+  entry = process.env.VERITAS_PI_CLI ??
+    "/opt/homebrew/opt/pi-coding-agent/libexec/bin/pi",
+  timeout = 5000,
+) {
+  let pin, active;
+  async function probe() {
+    const result = {
+      enabled: false,
+      executable: "missing",
+      version: null,
+      protocol: "unchecked",
+      model: "unchecked",
+      policy: "disabled",
+    };
+    let cwd;
+    try {
+      const initial = await identify(entry);
+      result.executable = "found";
+      if (pin && pin.digest !== initial.digest)
+        return { ...result, policy: "changed" };
+      cwd = await mkdtemp(join(tmpdir(), "veritas-pi-"));
+      const env = {
+        HOME: cwd,
+        PATH: "/usr/bin:/bin",
+        TMPDIR: cwd,
+        PI_OFFLINE: "1",
+        PI_SKIP_VERSION_CHECK: "1",
+        PI_CODING_AGENT_DIR: join(cwd, "agent"),
+      };
+      const options = {
+        cwd,
+        env,
+        timeout,
+        maxBuffer: 128 * 1024,
+        killSignal: "SIGKILL",
+        windowsHide: true,
+      };
+      const version = await invoke(initial.path, ["--version"], options);
+      if (!/^\d+\.\d+\.\d+$/.test(version)) throw Error();
+      result.version = version;
+      if (!["1.8.0", "1.10.0"].includes(version))
+        return { ...result, protocol: "unsupported" };
+      const requests = commands.map((type) => ({ type, id: randomUUID() }));
+      const ready = inspect(
+        await invoke(initial.path, piProbeFlags, options, requests),
+        requests,
+      );
+      const after = await identify(entry);
+      if (
+        initial.digest !== after.digest ||
+        (pin && (pin.ready !== ready || pin.version !== version))
+      )
+        return { ...result, policy: "changed" };
+      pin ??= { ...initial, version, ready };
+      return {
+        ...result,
+        protocol: "compatible",
+        model: ready ? "available" : "missing",
+        policy: "probe-only",
+      };
+    } catch (err) {
+      if (result.executable === "missing")
+        return err.code === "ENOENT"
+          ? result
+          : { ...result, executable: "invalid" };
+      return { ...result, protocol: err.killed ? "timeout" : "incompatible" };
+    } finally {
+      if (cwd) await rm(cwd, { recursive: true, force: true });
+    }
+  }
+  return {
+    check() {
+      return (active ??= probe().finally(() => {
+        active = null;
+      }));
+    },
+  };
+}

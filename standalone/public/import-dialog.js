@@ -1,0 +1,283 @@
+import {
+  limit,
+  parseIssues,
+  previewIssues,
+  applyIssues,
+  rollbackCandidates,
+} from "./imports.js";
+export function openImport(initial) {
+  const panel = document.createElement("dialog");
+  panel.className = "sync-warning issue-import";
+  panel.setAttribute("aria-labelledby", "issues-heading");
+  panel.innerHTML = `<div class="bar"><h2 id="issues-heading">Import issues</h2><button type="button" class="icon" aria-label="Close import">${I("X")}</button></div>
+ <div class="stack">
+ <label class="field">Destination project<select name="destination">${db.projects.map((name, i) => (activeProject(i) ? `<option value="${i}" ${initial === i ? "selected" : ""}>${esc(name)}</option>` : "")).join("")}</select></label>
+ <details open id="sources"><summary>Source</summary><div class="stack">
+ <label class="field">Export format<select name="format"><option value="jira">Jira CSV</option><option value="linear">Linear CSV</option><option value="github">GitHub JSON</option></select></label>
+ <label class="field" hidden>Default repository<input name="repo" placeholder="owner/repository"></label>
+ <p class="muted">Choose a UTF-8 file or paste up to 500 issues (1 MB). Only the reference and title are imported. Status starts at To do. Labels and assignments are skipped.</p>
+ <label class="field">Export file<input name="file" type="file" accept=".csv,.json"></label>
+ <label class="field">Paste export<textarea name="raw" rows="4"></textarea></label>
+ <div class="wrap"><button class="border" id="preview-import">Preview</button></div></div></details>
+ <div id="mapping" class="wrap"></div><div id="summary" role="status"></div>
+ <div id="rows" tabindex="0" role="region" aria-label="Import report" hidden></div>
+ <p role="alert" class="danger"></p>
+ <div class="wrap"><button id="apply-import" class="primary" hidden>Import</button><button id="cancel-import">Cancel</button></div>
+ <div class="stack" id="past"></div></div>`;
+  const find = (s) => panel.querySelector(s);
+  const [dest, format] = panel.querySelectorAll("select");
+  const repo = find("[name=repo]"),
+    file = find("[name=file]"),
+    raw = find("textarea"),
+    alert = find("[role=alert]"),
+    summary = find("#summary"),
+    list = find("#rows"),
+    mapping = find("#mapping"),
+    apply = find("#apply-import"),
+    past = find("#past"),
+    cancel = find("#cancel-import");
+  let source,
+    request,
+    receipt,
+    busy = false,
+    load = 0;
+  const project = () => Number(dest.value);
+  const columns = () =>
+    source.origin === "github"
+      ? source.mapping
+      : [...mapping.querySelectorAll("select")].map((s) =>
+          s.value === "" ? -1 : Number(s.value),
+        );
+  function reset() {
+    source = null;
+    find("#sources summary").textContent = "Source";
+    alert.textContent =
+      summary.textContent =
+      list.textContent =
+      mapping.textContent =
+        "";
+    list.hidden = apply.hidden = true;
+  }
+  function batches() {
+    past.replaceChildren();
+    const groups = new Map();
+    for (const t of db.tasks) {
+      const r = t.importRef;
+      if (!r || r.project !== project()) continue;
+      if (!groups.has(r.batch)) groups.set(r.batch, []);
+      groups.get(r.batch).push(t);
+    }
+    if (!groups.size) return;
+    past.innerHTML =
+      "<h2>Previous imports</h2><p class='muted'>Undo moves unchanged tasks to Archive. Edited or linked tasks stay in place. Archived references still count as duplicates.</p>";
+    for (const [batch, tasks] of [...groups].reverse()) {
+      const row = document.createElement("div");
+      row.className = "bar";
+      const ref = tasks[0].importRef;
+      row.innerHTML = `<span>${esc(ref.origin)} · VK-${tasks[0].id} · ${tasks.length} imported</span><button class="border">Review batch</button>`;
+      row.querySelector("button").onclick = () => {
+        reset();
+        const ids = new Set(
+          rollbackCandidates(db, batch, project()).map((t) => t.id),
+        );
+        summary.textContent =
+          ids.size +
+          " to archive · " +
+          (tasks.length - ids.size) +
+          " preserved";
+        list.hidden = false;
+        list.innerHTML = tasks
+          .map(
+            (t) =>
+              `<p>VK-${t.id} · ${esc(t.title)} · ${ids.has(t.id) ? "Archive" : "Keep"}</p>`,
+          )
+          .join("");
+        apply.textContent = "Archive " + ids.size + " tasks";
+        apply.hidden = !ids.size;
+        apply.onclick = () => write(batch);
+        find("#sources").open = false;
+        panel.scrollTop = 0;
+        list.focus({ preventScroll: true });
+      };
+      past.append(row);
+    }
+  }
+  function review() {
+    apply.hidden = list.hidden = true;
+    alert.textContent = summary.textContent = "";
+    try {
+      const rows = previewIssues(db, project(), source, columns(), repo.value);
+      const errors = rows.filter((r) => r.error).length,
+        duplicates = rows.filter((r) => r.duplicate).length;
+      const count = rows.length - errors - duplicates;
+      summary.textContent = `${count} new · ${duplicates} duplicate · ${errors} invalid`;
+      list.innerHTML = rows
+        .map(
+          (r) =>
+            `<p>Row ${r.row} · ${r.error ? esc(r.error) : `${r.duplicate ? "Duplicate" : "New"} · ${esc(r.ref.repo)} ${esc(r.ref.externalId)} · ${esc(r.title)}`}</p>`,
+        )
+        .join("");
+      list.hidden = false;
+      apply.hidden = !count;
+      apply.textContent =
+        "Import " + count + (count === 1 ? " task" : " tasks");
+      apply.onclick = () => write();
+    } catch (e) {
+      alert.textContent = e.message;
+    }
+  }
+  function preview() {
+    reset();
+    try {
+      source = parseIssues(format.value, raw.value);
+      if (source.origin === "github")
+        mapping.textContent = "number → ID · title → Task title";
+      else
+        mapping.innerHTML = ["External ID", "Task title"]
+          .map(
+            (name, i) =>
+              `<label class="field grow">${name}<select><option value="">Choose column</option>${source.headers.map((h, j) => `<option value="${j}" ${source.mapping[i] === j ? "selected" : ""}>${j + 1} · ${esc(h)}</option>`).join("")}</select></label>`,
+          )
+          .join("");
+      review();
+      find("#sources summary").textContent =
+        format.selectedOptions[0].textContent + " · Edit source";
+      find("#sources").open = false;
+      panel.scrollTop = 0;
+      (mapping.querySelector("select") || list).focus({ preventScroll: true });
+    } catch (e) {
+      alert.textContent = e.message;
+    }
+  }
+  async function write(batch) {
+    if (busy) return;
+    busy = true;
+    panel.inert = true;
+    alert.textContent = "";
+    try {
+      await savingDone;
+      if (failed || queued || saving || cannotEditBoard())
+        throw Error("Check editing access and finish saving changes first.");
+      if (!request) {
+        const data = structuredClone(db);
+        const tasks = batch
+          ? rollbackCandidates(data, batch, project())
+          : applyIssues(
+              data,
+              project(),
+              source,
+              columns(),
+              repo.value,
+              crypto.randomUUID(),
+            );
+        if (!tasks.length) throw Error("Review the batch again.");
+        if (batch) tasks.forEach(archiveTask);
+        taskLinks.prunePins(data, data);
+        request = {
+          mutation: crypto.randomUUID(),
+          revision: session.revision,
+          version: session.version,
+          name: data.people[me],
+          data,
+        };
+        receipt =
+          tasks.length +
+          (batch ? " archived" : " imported") +
+          " · VK-" +
+          tasks.map((t) => t.id).join(", VK-");
+      }
+      const updated = await api("save", request);
+      if (
+        session.revision !== request.revision ||
+        session.version !== request.version ||
+        saving ||
+        queued
+      ) {
+        panel.close();
+        toast("Import saved. Refreshing changes.");
+        return;
+      }
+      Object.assign(session, updated);
+      db = request.data;
+      acknowledged.set(session, structuredClone(db));
+      request = null;
+      summary.textContent = receipt;
+      if (batch) list.hidden = true;
+      alert.textContent = "";
+      cancel.disabled = false;
+      find(".icon").disabled = false;
+      apply.hidden = true;
+      find("#sources").hidden = mapping.hidden = true;
+      dest.disabled = true;
+      cancel.textContent = "Done";
+      batches();
+      render();
+      panel.scrollTop = 0;
+    } catch (e) {
+      if (!request || (e.status >= 400 && e.status < 500)) {
+        alert.textContent = e.message;
+        request = null;
+        apply.hidden = true;
+      } else {
+        alert.textContent =
+          "Save unconfirmed. Retry the same request or reload to check the board.";
+        for (const control of panel.querySelectorAll(
+          "button,input,select,textarea",
+        ))
+          control.disabled = control !== apply && control !== cancel;
+        apply.textContent = "Retry";
+      }
+    } finally {
+      panel.inert = false;
+      busy = false;
+    }
+  }
+  panel.oncancel = (e) => {
+    if (busy) e.preventDefault();
+  };
+  cancel.onclick = find(".icon").onclick = () => panel.close();
+  panel.onclose = () => {
+    panel.remove();
+    void syncWorkspace();
+  };
+  find("#sources").ontoggle = () => {
+    if (find("#sources").open) reset();
+  };
+  panel.onchange = (e) => e.stopPropagation();
+  panel.oninput = (e) => e.stopPropagation();
+  file.onchange = async () => {
+    const f = file.files[0];
+    if (!f) return;
+    const token = ++load;
+    reset();
+    raw.value = "";
+    try {
+      if (f.size > limit) throw Error("Use a file up to 1 MB.");
+      const text = new TextDecoder("utf-8", { fatal: true }).decode(
+        await f.arrayBuffer(),
+      );
+      if (token === load && panel.open) raw.value = text;
+    } catch {
+      if (token === load) alert.textContent = "Choose a UTF-8 file up to 1 MB.";
+    }
+  };
+  raw.oninput = () => {
+    load++;
+    file.value = "";
+    reset();
+  };
+  repo.oninput = reset;
+  format.onchange = () => {
+    reset();
+    repo.closest("label").hidden = format.value !== "github";
+  };
+  dest.onchange = () => {
+    reset();
+    batches();
+  };
+  mapping.onchange = review;
+  find("#preview-import").onclick = preview;
+  batches();
+  document.body.append(panel);
+  panel.showModal();
+}

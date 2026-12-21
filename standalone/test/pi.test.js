@@ -1,0 +1,128 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { piProfile } from "../pi.js";
+import { launch, start, signup } from "./support.js";
+
+async function bundle(t, mode = "ok") {
+  const dir = await mkdtemp(join(tmpdir(), "vk7-fixture-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const entry = join(dir, "cli.mjs");
+  await writeFile(
+    entry,
+    `
+ import assert from "node:assert/strict";
+ import {readdirSync,readFileSync} from "node:fs";
+ const mode=${JSON.stringify(mode)};
+ assert.equal(process.env.HOME,process.env.TMPDIR);
+ assert.equal(process.env.PI_OFFLINE,"1");
+ assert.deepEqual(readdirSync("."),[]);
+ assert.equal(process.env.VERITAS_HARNESS_TOKEN,undefined);
+ if(process.argv[2]==="--version"){console.log(mode==="version"?"2.0.0":"1.8.0");process.exit()}
+ assert.deepEqual(process.argv.slice(2),["--mode","rpc","--no-session","--offline","--no-tools","--no-extensions","--no-skills","--no-themes","--no-prompt-templates","--no-context-files","--no-mcp"]);
+ if(mode==="timeout")await new Promise(()=>{setInterval(()=>{},100)});
+ const requests=readFileSync(0,"utf8").trim().split("\\n").map(s=>JSON.parse(s));
+ assert.deepEqual(requests.map(r=>r.type),["get_state","get_session_stats","get_available_models","abort"]);
+ const model={id:"offline-fixture",provider:"fixture"};
+ const values=[{isStreaming:false,messageCount:0,pendingMessageCount:0,model},{toolCalls:0,totalMessages:0},{models:mode==="missing"?[]:[model]},{}];
+ for(const [i,r] of requests.entries()){
+  const row={type:"response",id:mode==="bad"?"wrong":r.id,command:r.type,data:values[i],success:true};
+  console.log(JSON.stringify(row));
+  if(mode==="duplicate")console.log(JSON.stringify(row));
+ }
+ `,
+  );
+  return entry;
+}
+test("Pi 1.8 isolated profile coalesces probes, checks model and rejects changed chunks", async (t) => {
+  const entry = await bundle(t);
+  const profile = piProfile(entry);
+  const a = profile.check();
+  assert.equal(profile.check(), a);
+  assert.deepEqual(await a, {
+    enabled: false,
+    version: "1.8.0",
+    executable: "found",
+    model: "available",
+    protocol: "compatible",
+    policy: "probe-only",
+  });
+  await writeFile(join(entry, "..", "chunk.js"), "changed");
+  assert.equal((await profile.check()).policy, "changed");
+  assert.equal(
+    (await piProfile("/missing-vk7-pi/cli.js").check()).executable,
+    "missing",
+  );
+  assert.equal(
+    (await piProfile(await bundle(t, "missing")).check()).model,
+    "missing",
+  );
+});
+test("Pi rejects mismatched responses, duplicate IDs, hangs and unqualified versions", async (t) => {
+  for (const [mode, expected] of Object.entries({
+    bad: "incompatible",
+    duplicate: "incompatible",
+    timeout: "timeout",
+    version: "unsupported",
+  })) {
+    const result = await piProfile(
+      await bundle(t, mode),
+      mode === "timeout" ? 600 : 5000,
+    ).check();
+    assert.equal(result.protocol, expected);
+    assert.equal(result.enabled, false);
+  }
+});
+test("Pi readiness is owner initiated and preserves existing local routes", async (t) => {
+  const host = await start({
+    VERITAS_PI_CLI: await bundle(t, "missing"),
+    VERITAS_HARNESS_TOKEN: "fixture-only",
+    VERITAS_HARNESS_URL: "http://127.0.0.1:1/",
+  });
+  t.after(() => host.close());
+  const browser = await launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await signup(page, host.url);
+  let probes = 0;
+  page.on("request", (r) => {
+    if (r.url().endsWith("/pi/check")) probes++;
+  });
+  await page.evaluate(() => {
+    go("settings");
+    action("directory:agents");
+  });
+  assert.equal(probes, 0);
+  const check = page.getByRole("button", { name: "Check Pi" });
+  await check.press("Enter");
+  await page.getByText(/Model setup required/).waitFor();
+  await page.getByText(/Confirm model availability/).waitFor();
+  assert.equal(probes, 1);
+  assert.deepEqual(
+    await page.locator("[name=engine] option").allTextContents(),
+    ["Board tools", "My harness"],
+  );
+  assert.equal(await page.inputValue("[name=engine]"), "");
+  assert.equal(
+    await page.evaluate(() =>
+      api("pi/check", { path: "ignore" }).then(
+        () => 0,
+        (e) => e.status,
+      ),
+    ),
+    400,
+  );
+  if (process.env.PI_DIR) {
+    await mkdir(process.env.PI_DIR, { recursive: true });
+    await page.screenshot({ path: join(process.env.PI_DIR, "readiness.png") });
+  }
+  await page.goto(host.url + "/?personal");
+  await page.waitForSelector("header");
+  await page.evaluate(() => {
+    go("settings");
+    action("directory:agents");
+  });
+  assert.equal(await check.count(), 0);
+});

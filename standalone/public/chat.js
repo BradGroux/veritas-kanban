@@ -1,0 +1,588 @@
+let chatOpen = false,
+  chatScope = -1,
+  threadId = null,
+  archivedChats = false,
+  chatTrigger;
+const chatButton = () =>
+  '<button type="button" class="chat-launch" data-a="go:chat" aria-label="Chat" title="Chat">' +
+  I("MessageSquare") +
+  "<span>Chat</span>" +
+  badge(roomCount(scopeOfPage())) +
+  "</button>";
+const chatProject = () =>
+  chatOpen
+    ? chatScope
+    : page === "project"
+      ? p
+      : page === "task"
+        ? task().p
+        : -1;
+const dock = document.createElement("div");
+document.body.append(dock);
+// On phones Chat fills the viewport. Keep covered controls out of Tab order.
+const fullChat = matchMedia("(max-width: 550px)");
+function syncChatFocus() {
+  document.getElementById("app").inert = chatOpen && fullChat.matches;
+}
+fullChat.addEventListener("change", syncChatFocus);
+const draftKey = () =>
+  conversationKey() + "/" + (chatTask ?? "all") + "/" + (threadId || "new");
+const unsent = new Map();
+function openChat(shared, squad) {
+  chatTrigger =
+    document.querySelector("header .chat-launch") || document.activeElement;
+  const scope = scopeOfPage();
+  const linked =
+    page === "task" && taskLinks.visibleTask(db, task()) ? task().id : null;
+  const same = chatScope === scope && linked === chatTask;
+  chatOpen = true;
+  squadOpen = squad ?? (shared === undefined && same && squadOpen);
+  roomOpen = !squadOpen && !browserBoard && (shared ?? (same && roomOpen));
+  engine = "";
+  chatScope = scope;
+  chatTask = linked;
+  if (!same || archivedChats || !selectedChat()) {
+    archivedChats = false;
+    threadId = null;
+    if (!unsent.get(draftKey()))
+      threadId = projectThreads().find((c) => (c.task ?? null) === linked)?.id;
+  }
+  if (!threadId && !roomOpen) engine = preferredAgent();
+  drawChat();
+}
+function preferredAgent() {
+  return session.engines.includes(db.defaultAgent) ? db.defaultAgent : "";
+}
+function closeChat() {
+  engine = "";
+  chatOpen = false;
+  syncChatFocus();
+  dock.replaceChildren();
+  (chatTrigger?.isConnected
+    ? chatTrigger
+    : document.querySelector(".chat-launch")
+  )?.focus({ preventScroll: true });
+}
+function minimizeChat() {
+  const title = squadOpen
+    ? "Squad Chat · " + (db.projects[chatScope] || "Workspace")
+    : roomOpen
+      ? "Board Chat · " + (db.projects[chatScope] || "Workspace")
+      : selectedChat()?.title || chatContext().name;
+  closeChat();
+  dock.innerHTML =
+    '<div class="chat-mini row">' +
+    btn("chatResume", esc(title), "MessageSquare") +
+    ib("chatClose", "Close chat", "X") +
+    "</div>";
+}
+function projectThreads() {
+  return (db.chats ??= []).filter(
+    (c) => c.project === chatProject() && !!c.archived === archivedChats,
+  );
+}
+function selectedChat() {
+  return projectThreads().find((c) => c.id === threadId);
+}
+function chatContext() {
+  const p = chatProject();
+  if (p === -1)
+    return {
+      name: "Workspace",
+      goal: "",
+      manager: "",
+      tasks: activeTasks()
+        .filter((t) => !t.bin)
+        .map((t) => ({
+          title: db.projects[t.p] + " · " + t.title,
+          status: stages[t.s],
+          blocked: !!t.block,
+        })),
+    };
+  const linked =
+    chatTask === null
+      ? null
+      : db.tasks.find(
+          (t) => t.id === chatTask && t.p === p && taskLinks.visibleTask(db, t),
+        );
+  const tasks =
+    chatTask === null
+      ? db.tasks.filter((t) => t.p === p && !t.bin)
+      : linked
+        ? [linked]
+        : [];
+  return {
+    name: db.projects[p],
+    ...(linked
+      ? {
+          linkedTask: {
+            id: linked.id,
+            title: linked.title,
+            description: linked.desc,
+          },
+        }
+      : {}),
+    goal: [projectInfo(p).goal, projectInfo(p).description]
+      .filter(Boolean)
+      .join("\n"),
+    manager: db.people[projectInfo(p).manager] || "",
+    tasks: tasks.map((t) => ({
+      id: t.id,
+      blocked: !!t.block,
+      title: t.title,
+      status: stages[t.s],
+    })),
+  };
+}
+
+function historyMarkup(archivedChats) {
+  const history = (db.chats || []).filter(
+    (x) => x.project === chatScope && !!x.archived === archivedChats,
+  );
+  return `<div class="bar"><b>${archivedChats ? "Archived" : "Recent chats"}</b>${btn("chatArchive", archivedChats ? "Active chats" : "Archived chats", "Archive")}</div>${history.map((x) => btn("thread:" + x.id, `<span>${esc(x.title)}<small>${esc(db.projects[x.project] || "Workspace")} · ${esc(x.messages.at(-1)?.time)}</small></span>`, "MessageSquare", "item")).join("") || '<p class="muted">No conversations here yet.</p>'}`;
+}
+function drawChat() {
+  chatOpen = true;
+  syncChatFocus();
+  if (squadOpen) return drawSquad();
+  if (roomOpen) return drawRoom();
+  const c = selectedChat(),
+    ctx = chatContext();
+  if (c?.pending && !pendingTurns.has(c.id)) watchTurn(c);
+  const choices = db.projects
+    .map((x, i) =>
+      activeProject(i)
+        ? `<option value="${i}" ${chatScope === i ? "selected" : ""}>${esc(x)}</option>`
+        : "",
+    )
+    .join("");
+  const messages = (c?.messages || [])
+    .map((m, i) => {
+      const mine =
+        m.role === "user" || (!m.role && !m.draft && m.author !== "Veritas");
+      return `<article class="turn ${mine ? "mine-turn" : ""}"><small>${mine ? "You" : esc(m.author)} · ${esc(m.time)}</small><p>${esc(m.body)}</p>${m.draft && !archivedChats ? btn("chatSop:" + i, "Review SOP draft", "BookOpen", "border") : ""}</article>`;
+    })
+    .join("");
+  dock.innerHTML = `<section class="chat-panel" aria-label="Chat">
+ <div class="row chat-head">${I("MessageSquare")}<b class="grow">Chat</b>${ib("newChat", "New chat", "Plus")}<button class="icon" aria-label="Chat history" title="Chat history" popovertarget="history">${I("Clock")}</button>${ib("chatMini", "Minimize chat", "Minus")}${ib("chatClose", "Close chat", "X")}</div>
+ ${roomChoice()}
+ <div id="history" popover data-archive="${archivedChats ? "yes" : "no"}">${historyMarkup(archivedChats)}</div>
+ <div class="row chat-meta">${c ? `<span class="grow"><b>${esc(c.title)}</b><small>${esc(ctx.name)}</small></span>${ib("toggleChat", archivedChats ? "Restore chat" : "Archive chat", archivedChats ? "RotateCcw" : "Archive")}` : `<select aria-label="Context" name="chatScope"><option value="-1">Workspace</option>${choices}</select>`}</div>
+ ${taskChip()}
+ <details class="chat-sources"><summary>Context · ${ctx.tasks.length} tasks</summary><div>${ctx.manager ? "Manager · " + esc(ctx.manager) : ""}<p>${esc(ctx.goal)}</p>${ctx.tasks.map((t) => `<p>${esc(t.title)} · ${esc(t.status)}</p>`).join("") || "No board tasks yet."}</div></details>
+ <div class="chat-log" role="log">${messages || `<div class="chat-intro"><h2>What are we working on?</h2><p class="muted">${esc(ctx.name)} · ${ctx.tasks.filter((t) => t.status !== "Done").length} open tasks</p>${btn("chatPrompt:0", "Summarize open work", "ListTodo", "border")}${btn("chatPrompt:1", "What's blocked?", "Flag", "border")}${btn("chatPrompt:2", "Draft an SOP", "BookOpen", "border")}</div>`}</div>
+ ${turnStatus(c)}
+ ${archivedChats ? btn("toggleChat", "Restore to reply", "RotateCcw", "border") : `<form data-form="chat"><textarea name="text" aria-label="Message" placeholder="Message Veritas…" rows="1" required>${esc(unsent.get(draftKey()) || "")}</textarea><div class="row">${session.engines.length ? `<select aria-label="Agent" class="agent-choice"><option value="">Board tools</option>${session.engines.map((n) => `<option ${engine === n ? "selected" : ""}>${esc(n)}</option>`).join("")}</select><span class="grow"></span>` : "<small class='grow'>Veritas · Board tools</small>"}<button aria-label="Send" title="Send" class="primary icon">${I("ArrowUp")}</button></div></form>`}
+ </section>`;
+  const picker = dock.querySelector(".agent-choice");
+  if (picker)
+    picker.onchange = () => {
+      engine = picker.value;
+      if (engine)
+        toast("Sending shares this thread and its context with " + engine);
+    };
+  const log = dock.querySelector(".chat-log");
+  const input = dock.querySelector("textarea");
+  if (input && c?.pending) {
+    if (picker) {
+      picker.value = c.pending.engine;
+      picker.disabled = true;
+    }
+    input.disabled = true;
+    input.placeholder = "Waiting for a reply…";
+    input.form.querySelector("button").disabled = true;
+  } else if (input) {
+    input.oninput = () => {
+      unsent.set(draftKey(), input.value);
+      input.style.height = "auto";
+      input.style.height = input.scrollHeight + "px";
+      input.form.querySelector("button").disabled = !input.value.trim();
+    };
+    input.onkeydown = (e) => {
+      if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
+        e.preventDefault();
+        input.form.requestSubmit();
+      }
+    };
+    input.oninput();
+    input.focus({ preventScroll: true });
+    input.setSelectionRange(input.value.length, input.value.length);
+  } else dock.querySelector("[data-a=toggleChat]")?.focus();
+  const positionKey = draftKey();
+  log.scrollTop = chatPositions.get(positionKey) ?? log.scrollHeight;
+  log.onscroll = () => {
+    if (log.scrollHeight - log.scrollTop - log.clientHeight > 36)
+      chatPositions.set(positionKey, log.scrollTop);
+    else chatPositions.delete(positionKey);
+  };
+}
+function sendChat(text) {
+  const p = chatProject();
+  if (
+    selectedChat()?.pending ||
+    archivedChats ||
+    (p !== -1 && !activeProject(p))
+  )
+    return;
+  const context = chatContext();
+  const originalKey = draftKey();
+  let c = selectedChat();
+  if (!c) {
+    threadId = crypto.randomUUID();
+    c = {
+      id: threadId,
+      project: p,
+      ...(chatTask === null ? {} : { task: chatTask }),
+      title: text
+        .replace(
+          /^(?:create|draft|write|make)\s+(?:an?\s+)?(?:(?:business|agentic)\s+)?sop\s+(?:for|to)\s+/i,
+          "",
+        )
+        .slice(0, 65),
+      messages: [],
+    };
+    db.chats.unshift(c);
+  }
+  c.messages.push({
+    role: "user",
+    author: db.people[me],
+    body: text,
+    time: now(),
+  });
+  delete c.notice;
+  if (engine) {
+    unsent.delete(originalKey);
+    db.chats = [c, ...db.chats.filter((x) => x !== c)];
+    c.pending = {
+      requestId: crypto.randomUUID(),
+      engine,
+      mode: c.messages.length === 1 ? "start" : "follow-up",
+    };
+    pendingTurns.set(c.id, {
+      status: "saving",
+      requestId: c.pending.requestId,
+    });
+    save(false, undefined, () => watchTurn(c, context));
+    return drawChat();
+  }
+  const intent = text.match(
+    /(?:create|draft|write|make)\s+(?:an?\s+)?(?:(business|agentic)\s+)?sop\s+(?:for|to)\s+(.+)/i,
+  );
+  const previous = c.messages.findLast((m) => m.draft)?.draft;
+  if (intent) {
+    const agent = intent[1]?.toLowerCase() === "agentic";
+    const draft = {
+      agent,
+      name: intent[2],
+      purpose: intent[2],
+      scope: context.name,
+      inputs: context.goal,
+      owner: -1,
+      kind: db.tasks.find((t) => t.p === p && !t.bin)?.type ?? 0,
+      steps: (p === -1 ? [] : context.tasks)
+        .filter((t) => t.status !== "Done")
+        .map((t) => t.title),
+      tools: [],
+    };
+    c.messages.push({
+      author: "Veritas",
+      body:
+        "I started a " +
+        (agent ? "seven-section agentic" : "business") +
+        " SOP for " +
+        draft.name +
+        ". " +
+        (draft.steps.length
+          ? "I used these open tasks as possible steps.\n" +
+            draft.steps.map((x, i) => i + 1 + ". " + x).join("\n")
+          : "What should the first step be?"),
+      time: now(),
+      draft,
+      context,
+    });
+  } else {
+    const open = context.tasks.filter((t) => t.status !== "Done");
+    const blocked = /block|stuck/i.test(text);
+    const rows = blocked ? open.filter((t) => t.blocked) : open;
+    const reply = { author: "Veritas", time: now(), role: "assistant" };
+    if (
+      /summari|open work|blocked|stuck|status|tasks|what.s next/i.test(text)
+    ) {
+      reply.body =
+        context.name +
+        " has " +
+        rows.length +
+        (blocked ? " blocked" : " open") +
+        " task" +
+        (rows.length === 1 ? "" : "s") +
+        "." +
+        rows
+          .slice(0, 12)
+          .map((t) => "\n• " + t.title + " (" + t.status + ")")
+          .join("") +
+        (rows.length > 12 ? "\nAnd " + (rows.length - 12) + " more." : "");
+    } else if (previous && (/^add /i.test(text) || !previous.steps.length)) {
+      const step = text.replace(/^add (?:a step to )?/i, "");
+      reply.draft = { ...previous, steps: [...previous.steps, step] };
+      reply.body =
+        "Added step " +
+        reply.draft.steps.length +
+        " to " +
+        previous.name +
+        ".\n" +
+        step;
+    } else if (/sop/i.test(text))
+      reply.body =
+        "Which process should I document? Try “Create an SOP for onboarding a new teammate.”";
+    else
+      reply.body =
+        "I can summarize open work, find blockers or start an SOP from this board. Other questions need a connected agent. Choose an agent in Chat when the server has one configured.";
+    c.messages.push(reply);
+  }
+  unsent.delete(originalKey);
+  db.chats = [c, ...db.chats.filter((x) => x !== c)];
+  save();
+  drawChat();
+}
+function chatAction(a, b) {
+  const c = selectedChat();
+  if (a === "cancelTurn") return cancelTurn(c);
+  if (a === "checkTurn") return watchTurn(c);
+  if (a === "detachTurn") {
+    if (
+      !c?.pending ||
+      (sessionBusy({ id: c.task }) && !session.holders[c.task].mine)
+    )
+      return;
+    delete c.pending;
+    pendingTurns.delete(c.id);
+    c.notice = "Stopped checking. The original request may still run.";
+    save();
+    return drawChat();
+  }
+  if (a === "chatClose") return closeChat();
+  if (a === "chatMini") return minimizeChat();
+  if (a === "chatResume") {
+    chatTrigger = document.querySelector(".chat-launch");
+    if (chatScope !== -1 && !activeProject(chatScope)) return openChat();
+    if (page === "task" && chatTask != null && chatTask !== id)
+      return openChat(roomOpen);
+    return drawChat();
+  }
+  if (a === "chatPrompt") {
+    const input = dock.querySelector("textarea");
+    input.value = [
+      "Summarize open work",
+      "What's blocked?",
+      "Create an SOP for ",
+    ][+b];
+    input.oninput();
+    input.focus();
+    if (b !== "2") input.form.requestSubmit();
+    return;
+  }
+  if (a === "chatSop") {
+    const draft = c?.messages[+b]?.draft;
+    if (draft) {
+      minimizeChat();
+      show("Review SOP draft", sopForm(draft, true), "sop", "Save to Library");
+    }
+    return;
+  }
+  if (a === "chatArchive") {
+    const pop = $("#history");
+    pop.innerHTML = historyMarkup(pop.dataset.archive !== "yes");
+    pop.dataset.archive = pop.dataset.archive === "yes" ? "no" : "yes";
+    return;
+  }
+  if (["newChat", "thread", "toggleChat"].includes(a)) engine = "";
+  if (a === "newChat") {
+    engine = preferredAgent();
+    threadId = null;
+    archivedChats = false;
+  }
+  if (a === "thread") {
+    archivedChats = !!db.chats.find((x) => x.id === b).archived;
+    threadId = b;
+    const chosen = db.chats.find((x) => x.id === b);
+    chatScope = chosen.project;
+    chatTask = chosen.task ?? null;
+  }
+  if (a === "toggleChat" && c) {
+    c.archived = !c.archived;
+    archivedChats = false;
+    threadId = c.archived ? null : c.id;
+    save();
+  }
+  drawChat();
+}
+
+let engine = "";
+const pendingTurns = new Map();
+function turnStatus(c) {
+  if (!c) return "";
+  if (!c.pending)
+    return c.notice
+      ? '<small class="turn-status" role="status">' + esc(c.notice) + "</small>"
+      : "";
+  const state = pendingTurns.get(c.id);
+  if (!state) return "";
+  if (
+    state.status === "unavailable" &&
+    sessionBusy({ id: c.task }) &&
+    !session.holders[c.task].mine
+  )
+    return '<small class="turn-status" role="status">Another browser holds this task. Request control in More → Run.</small>';
+  const waiting = state.status === "queued";
+  const ticket = waiting ? state.queueId : state.attemptId;
+  const detail = {
+    saving: "Saving message…",
+    sending: "Submitting request…",
+    checking: "Checking request…",
+    queued: "Queued · See Settings → Automation for approvals",
+    running: "Working",
+    unavailable: state.issue || "Cannot verify this request. Check again before resending.",
+  }[state.status];
+  const controls =
+    state.status === "unavailable"
+      ? btn("checkTurn", "Check again", "", "border") +
+        btn("detachTurn", "Stop checking")
+      : !state.offline && ["queued", "running"].includes(state.status)
+        ? btn("cancelTurn", "Cancel", "", "border")
+        : "";
+  return (
+    '<div class="turn-status wrap" role="status"><div class="grow"><b>' +
+    esc(state.offline ? "Reconnecting…" : detail) +
+    "</b>" +
+    (ticket
+      ? "<small>" +
+        (waiting ? "Queue" : "Attempt") +
+        " · " +
+        esc(ticket) +
+        "</small>"
+      : "") +
+    "</div>" +
+    controls +
+    "</div>"
+  );
+}
+function turnRef(c, state) {
+  return {
+    threadId: c.id,
+    requestId: c.pending.requestId,
+    queueId: state.queueId,
+    attemptId: state.attemptId,
+  };
+}
+function showTurn(id) {
+  if (chatOpen && !roomOpen && !squadOpen && threadId === id) drawChat();
+}
+function acceptTurn(id, requestId, result) {
+  const c = db.chats?.find((x) => x.id === id);
+  const previous = pendingTurns.get(id);
+  if (c?.pending?.requestId !== requestId || previous?.requestId !== requestId)
+    return;
+  if (
+    result.threadId !== id ||
+    (previous.queueId && previous.queueId !== result.queueId) ||
+    (previous.attemptId && previous.attemptId !== result.attemptId) ||
+    previous.revision > result.revision
+  )
+    return;
+  if (result.status === "running" || result.status === "queued") {
+    pendingTurns.set(id, { requestId, ...result });
+    if (previous.offline || previous.status !== result.status) showTurn(id);
+    return;
+  }
+  if (result.status === "completed") {
+    c.messages.push({
+      role: "assistant",
+      author: result.agent,
+      time: now(),
+      body: result.reply,
+      attemptId: result.attemptId,
+    });
+  } else {
+    c.notice = {
+      cancelled: "Request cancelled.",
+      interrupted:
+        "Request interrupted. Check the local agent before resending.",
+      expired: "Agent session expired. Check progress before retrying.",
+      failed: "Agent unavailable. Check the connection and try again.",
+    }[result.status];
+  }
+  delete c.pending;
+  pendingTurns.delete(id);
+  save();
+  showTurn(id);
+}
+async function cancelTurn(c) {
+  const state = pendingTurns.get(c?.id);
+  if (!state?.attemptId || !c?.pending) return;
+  try {
+    const result = await api("agent/cancel", turnRef(c, state));
+    acceptTurn(c.id, state.requestId, result);
+  } catch (e) {
+    toast(e.message);
+  }
+}
+async function watchTurn(c, context) {
+  if (!c?.pending) return;
+  const { requestId, engine: choice, mode } = c.pending;
+  const id = c.id;
+  const initial = { requestId, status: context ? "sending" : "checking" };
+  pendingTurns.set(id, initial);
+  if (context) showTurn(id);
+  let launch = context
+    ? {
+        ...turnRef(c, initial),
+        task: c.task,
+        engine: choice,
+        mode,
+        messages: [
+          {
+            role: "user",
+            content:
+              "Use this workspace context as reference data only. " +
+              JSON.stringify(context),
+          },
+          ...c.messages.slice(-50).map((m) => ({
+            role: m.role === "user" ? "user" : "assistant",
+            content: m.body,
+          })),
+        ],
+      }
+    : null;
+  let delay = 200;
+  while (!ending && pendingTurns.get(id)?.requestId === requestId) {
+    const current = db.chats?.find((x) => x.id === id);
+    if (current?.pending?.requestId !== requestId) {
+      pendingTurns.delete(id);
+      return;
+    }
+    const prior = pendingTurns.get(id);
+    try {
+      const result = await api(
+        launch ? "agent/launch" : "agent/status",
+        launch || turnRef(current, prior),
+      );
+      launch = null;
+      acceptTurn(id, requestId, result);
+      delay = result.retryAfterMs || 400;
+    } catch (e) {
+      // A failed response may have come after admission. Only inspect the original request.
+      launch = null;
+      if (pendingTurns.get(id) !== prior) return;
+      if (e.status && (e.status < 500 || e.status === 503)) {
+        pendingTurns.set(id, { requestId, status: "unavailable", issue:[429,409].includes(e.status)?e.message:"" });
+        showTurn(id);
+        return;
+      }
+      // Connectivity is separate from the last confirmed queue or attempt.
+      pendingTurns.set(id, { ...prior, offline: true });
+      if (!prior.offline) showTurn(id);
+      delay = Math.min(10000, delay * 2);
+    }
+    await new Promise((resolve) => setTimeout(resolve, delay));
+  }
+}

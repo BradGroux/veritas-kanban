@@ -1,0 +1,106 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { join } from "node:path";
+import { mkdir } from "node:fs/promises";
+import { start, launch, signup, synced } from "./support.js";
+
+for (const personal of [false, true])
+  test(
+    "Reports drill-down, timer history and return on " +
+      (personal ? "personal" : "workspace"),
+    async (t) => {
+      const host = await start();
+      t.after(() => host.close());
+      const browser = await launch();
+      t.after(() => browser.close());
+      const page = await browser.newPage({
+        viewport: { width: personal ? 320 : 1440, height: 900 },
+        timezoneId: "America/Los_Angeles",
+        colorScheme: personal ? "dark" : "light",
+      });
+      page.setDefaultTimeout(5000);
+      const errors = [];
+      page.on("pageerror", (e) => errors.push(e.message));
+      t.after(() => assert.deepEqual(errors, []));
+      if (personal) {
+        await page.goto(host.url + "/?personal");
+        await page.waitForSelector("header");
+      } else await signup(page, host.url);
+      await synced(page);
+      await page.evaluate(() => {
+        db.tasks = [1, 2, 3].map((id) => ({
+          id,
+          title: "Review issue " + id,
+          p: 0,
+          s: 1,
+          owner: id === 3 ? -1 : 0,
+          reviewer: -1,
+          type: 0,
+          minutes: 0,
+          date: "",
+          bin: "",
+          events: [],
+          checks:
+            id === 2
+              ? [
+                  ["First", false],
+                  ["Second", false],
+                ]
+              : [],
+          block: id === 2 ? "Blocked" : "",
+          started: id === 1 ? Date.now() - 3600000 : null,
+        }));
+        commit();
+      });
+      await synced(page);
+      await page.evaluate(() => {
+        stopTimer(db.tasks[0]);
+        db.tasks[0].s = 3;
+        commit();
+        go("mine");
+      });
+      await synced(page);
+      await page.locator("[data-a=myReports]").press("Enter");
+      const panel = page.locator("vk-trends");
+      await panel.locator("table").waitFor();
+      const owner = panel.locator("[name=owner]"),
+        metric = panel.locator("[name=metric]");
+      assert.equal(await owner.inputValue(), "0");
+      await panel.getByText("1 open task", { exact: true }).waitFor();
+      await panel.getByText("2 unfinished checks", { exact: true }).waitFor();
+      const inputs = panel.locator("input");
+      const end = await inputs.last().inputValue();
+      await inputs.first().fill(end);
+      await panel
+        .locator("tbody")
+        .getByText("1 task", { exact: true })
+        .waitFor();
+      assert.equal(await panel.locator("tbody tr").count(), 1);
+      await panel.locator("tbody button").press("Enter");
+      await panel.locator("[data-detail] button").press("Enter");
+      await page.locator("button.back").click();
+      await panel.locator("table").waitFor();
+      assert.equal(await inputs.first().inputValue(), end);
+      await metric.selectOption("logged");
+      await panel
+        .locator("tbody")
+        .getByText(/^1(\.00\d)? h$/)
+        .waitFor();
+      await metric.selectOption("elapsed");
+      await panel.locator("h2").filter({ hasText: "Elapsed hours" }).waitFor();
+      await owner.selectOption("-1");
+      await panel.locator("tbody").getByText("0 h").waitFor();
+      await owner.selectOption("all");
+      await panel.getByText("2 open tasks", { exact: true }).waitFor();
+      if (process.env.TRENDS_DIR) {
+        await mkdir(process.env.TRENDS_DIR, { recursive: true });
+        await page.screenshot({
+          path: join(
+            process.env.TRENDS_DIR,
+            personal ? "phone.png" : "desktop.png",
+          ),
+          fullPage: true,
+        });
+      }
+    },
+  );

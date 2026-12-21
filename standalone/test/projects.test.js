@@ -1,0 +1,570 @@
+import { DatabaseSync } from "node:sqlite";
+import test from "node:test";
+import assert from "node:assert/strict";
+import { mkdir } from "node:fs/promises";
+import { join } from "node:path";
+import { storage } from "../store.js";
+import { start, launch, credentials, synced } from "./support.js";
+
+async function fixture(t) {
+  const server = await start();
+  t.after(() => server.close());
+  const db = storage(server.dir);
+  t.after(() => db.close());
+  const owner = await db.auth("setup", credentials);
+  const { code } = db.admin(db.session(owner.key), "invite", {
+    label: "Member",
+  });
+  const member = await db.auth("join", {
+    ...credentials,
+    code,
+    name: "Alex",
+    username: "alex",
+  });
+  const read = (actor) => db.read(db.session(actor.key));
+  function write(actor, patch) {
+    const state = read(actor);
+    db.write(db.session(actor.key), {
+      ...state,
+      name: state.accounts[state.slot].name,
+      data: { ...state.shared, ...state.prefs, ...patch },
+    });
+  }
+  write(owner, {
+    projects: ["Research", "Design"],
+    types: ["Planning"],
+    messages: [],
+    templates: [],
+    tasks: Array.from({ length: 32 }, (_, i) => ({
+      id: i + 1,
+      p: i === 31 ? 1 : 0,
+      title: "Review " + (i + 1),
+      owner: 0,
+      reviewer: -1,
+      type: 0,
+      date: "",
+      s: 0,
+      minutes: 0,
+      bin: "",
+      checks: [],
+      events: [],
+    })),
+  });
+  return { server, db, owner, member, read, write };
+}
+async function open(t, server, auth, width = 1440) {
+  const browser = await launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage({
+    viewport: { width, height: 740 },
+    reducedMotion: "reduce",
+  });
+  page.setDefaultTimeout(6000);
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  t.after(() => assert.deepEqual(errors, []));
+  if (auth)
+    await page
+      .context()
+      .addCookies([{ name: "vk7", value: auth.key, url: server.url }]);
+  await page.goto(server.url + (auth ? "" : "/?personal"));
+  await page.waitForSelector("header");
+  await synced(page);
+  return page;
+}
+async function shot(page, name) {
+  assert.ok(
+    await page.evaluate(
+      () =>
+        document.documentElement.scrollWidth <= innerWidth &&
+        [...document.querySelectorAll("dialog[open]")].every(
+          (d) => d.scrollWidth <= d.clientWidth,
+        ),
+    ),
+  );
+  if (!process.env.PROJECT_DIR) return;
+  await mkdir(process.env.PROJECT_DIR, { recursive: true });
+  await page.screenshot({ path: join(process.env.PROJECT_DIR, name + ".png") });
+}
+test("Private project pins follow visibility and are pruned on move, archive and removal", async (t) => {
+  const { server, owner, member, db, read, write } = await fixture(t);
+  const pin = { id: 1, p: 0 };
+  write(member, { pins: [pin, pin, { id: 32, p: 0 }, { id: 1000, p: 1 }] });
+  assert.deepEqual(read(member).prefs.pins, [pin]);
+  assert.equal(read(owner).prefs.pins, undefined);
+  assert.equal(read(owner).shared.pins, undefined);
+  const tasks = read(owner).shared.tasks;
+  tasks[0].p = 1;
+  write(owner, { tasks });
+  assert.deepEqual(read(member).prefs.pins, []);
+  write(member, { pins: [{ id: 1, p: 1 }] });
+  tasks[0].bin = "archive";
+  write(owner, { tasks });
+  assert.deepEqual(read(member).prefs.pins, []);
+  write(member, { pins: [{ id: 2, p: 0 }] });
+  write(owner, { archived: [0] });
+  write(owner, { archived: [] });
+  assert.deepEqual(read(member).prefs.pins, []);
+  write(member, { pins: [{ id: 2, p: 0 }] });
+  db.admin(db.session(owner.key), "remove", { id: member.actor });
+  assert.ok(!db.session(member.key));
+  const sql = new DatabaseSync(join(server.dir, "veritas.sqlite"), {
+    readOnly: true,
+  });
+  try {
+    assert.equal(
+      JSON.parse(
+        sql.prepare("SELECT prefs FROM users WHERE id=?").get(member.actor)
+          .prefs,
+      ).pins,
+      undefined,
+    );
+  } finally {
+    sql.close();
+  }
+});
+test("Header and keyboard restore individual filters, layout, rail, pins and scroll after switching and reload", async (t) => {
+  const { server, owner, member, read, db } = await fixture(t);
+  const page = await open(t, server, owner);
+  const click = (key) => page.click(`[data-a="${key}"]`);
+  await click("open:1");
+  await click("more");
+  await click("pinTask");
+  await synced(page);
+  await click("back");
+  await page.waitForSelector(".pinned-tasks");
+  await click("tab:1");
+  await page.selectOption("[data-change=filter]", "1");
+  await click("sidebar");
+  await synced(page);
+  await page.evaluate(() => scrollTo(0, 580));
+  assert.equal(await page.evaluate(() => scrollY), 580);
+  await page.keyboard.press("Alt+p");
+  await page.waitForSelector(".project-picker input:focus");
+  await page.keyboard.type("des");
+  await page.keyboard.press("Enter");
+  await page.waitForSelector('.project-title:has-text("Design")');
+  assert.equal(await page.inputValue("[data-change=filter]"), "0");
+  assert.equal(await page.locator("aside.collapsed").count(), 0);
+  assert.equal(await page.evaluate(() => scrollY), 0);
+  await click("tab:4");
+  await synced(page);
+  await page.locator(".project-title").press("Enter");
+  await shot(page, "projects-desktop");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await page.waitForSelector('.project-title:has-text("Research")');
+  assert.equal(await page.evaluate(() => scrollY), 580);
+  await page.waitForSelector("aside.collapsed");
+  await page.reload();
+  await page.waitForSelector("aside.collapsed");
+  assert.equal(await page.inputValue("[data-change=filter]"), "1");
+  assert.equal(await page.innerText(".tabs .chosen"), "List");
+  await page.locator(".pinned-tasks button").waitFor();
+  await click("pr:1");
+  await page.waitForSelector('.project-title:has-text("Design")');
+  assert.equal(await page.innerText(".tabs .chosen"), "Dashboard");
+  await page.locator(".project-title").click();
+  await page.click('[data-task="1"]');
+  await page.waitForSelector(".back");
+  await click("more");
+  await click("pinTask");
+  await synced(page);
+  assert.deepEqual(read(owner).prefs.pins, []);
+  assert.equal(read(member).prefs.projectViews, undefined);
+  db.admin(db.session(owner.key), "role", { id: member.actor, role: "viewer" });
+  const other = await open(t, server, member, 320);
+  await other.click('[data-a="open:1"]');
+  await other.click('[data-a="more"]');
+  await other.click('[data-a="pinTask"]');
+  await synced(other);
+  assert.deepEqual(read(member).prefs.pins, [{ p: 0, id: 1 }]);
+  assert.deepEqual(read(owner).prefs.pins, []);
+});
+test("Project switching preserves a rename started before or during the request", async (t) => {
+  const { server, owner } = await fixture(t);
+  const page = await open(t, server, owner);
+  const card = page.locator('.card[data-a="open:1"]');
+  const input = page.locator(".rename-task input");
+  const design = page.locator('[data-a="pr:1"]');
+  await card.press("F2");
+  await input.fill("Pending title");
+  await design.click();
+  const notice = page.locator("#toast").filter({ hasText: /current edit/ });
+  await notice.waitFor({ timeout: 2000 });
+  assert.equal(await input.inputValue(), "Pending title");
+  await input.press("Escape");
+
+  // Pause only the explicit switch so a background poll cannot consume the delay.
+  await page.evaluate(() => {
+    const original = api;
+    const hold = new Promise((resolve) => (window.releaseSwitch = resolve));
+    api = async (...args) => {
+      if (args[0] !== "state" || args[2]) return original(...args);
+      api = original;
+      const state = await original(...args);
+      window.waitingForSwitch = true;
+      await hold;
+      return state;
+    };
+  });
+  await design.click();
+  await page.waitForFunction(() => window.waitingForSwitch);
+  await card.press("F2");
+  await input.fill("Late title");
+  await page.evaluate(() => window.releaseSwitch());
+  await notice.waitFor({ timeout: 2000 });
+  assert.equal(await input.inputValue(), "Late title");
+  assert.equal(await page.innerText(".project-title"), "Research");
+  await input.press("Enter");
+  await synced(page);
+  await design.click();
+  await page.waitForSelector('.project-title:has-text("Design")');
+  await page.click('[data-a="pr:0"]');
+  await card.getByText("Late title").waitFor();
+});
+
+test("Failed and stale switches leave the current board in place", async (t) => {
+  const { server, owner, write } = await fixture(t);
+  const page = await open(t, server, owner);
+  await page.click(".project-label");
+  await page.context().setOffline(true);
+  await page.click('[data-project="1"]');
+  await page.waitForSelector("dialog [role=alert]:not(:empty)");
+  assert.match(await page.innerText("dialog [role=alert]"), /connection/);
+  assert.equal(await page.innerText(".project-title"), "Research");
+  await page.context().setOffline(false);
+  write(owner, { archived: [1] });
+  await page.click('[data-project="1"]');
+  await page
+    .locator("dialog [role=alert]")
+    .filter({ hasText: "no longer available" })
+    .waitFor();
+  await page.keyboard.press("Escape");
+  assert.equal(await page.innerText(".project-title"), "Research");
+});
+test("Personal project guide and pins work offline at phone width", async (t) => {
+  const server = await start();
+  t.after(() => server.close());
+  const page = await open(t, server, null, 320);
+  const click = (key) =>
+    page.locator(`[data-a="${key}"]:visible`).first().click();
+  await page.waitForFunction(() => navigator.serviceWorker.controller);
+  await page.context().setOffline(true);
+  await click("menu");
+  await click("theme");
+  await click("menu");
+  await click("project");
+  const form = page.locator("[data-form=project]");
+  await form.locator("[name=title]").fill("Workshop");
+  await form.locator("summary").click();
+  assert.equal(await form.locator("[name=projectOwner]").inputValue(), "-1");
+  await form.locator("[name=repository]").fill("studio/workshop");
+  await form.locator("[name=environment]").fill("Local");
+  await form
+    .locator("[name=guide]")
+    .fill("Check the schedule <before> opening.");
+  await form.locator(".primary").click();
+  await synced(page);
+  await click("new");
+  await page.fill(".screen [name=title]", "Publish hours");
+  await page.click(".screen .primary");
+  await synced(page);
+  await click("more");
+  await click("pinTask");
+  await synced(page);
+  await click("back");
+  await page.reload();
+  await page.waitForSelector("header");
+  await page.locator(".project-title").click();
+  await page.click("dialog summary");
+  assert.match(await page.innerText("dialog"), /schedule <before>/);
+  await shot(page, "projects-phone-dark");
+  await page.click("dialog [data-task]");
+  await page.waitForSelector(".back");
+  assert.equal(await page.evaluate(() => task().title), "Publish hours");
+});
+
+test("Board defaults survive a browser restart, preserve overrides and stay private on shared devices", async (t) => {
+  const { server, owner, member, read, db } = await fixture(t);
+  const page = await open(t, server, owner);
+  const press = (key) =>
+    page
+      .locator('[data-a="' + key + '"]:visible')
+      .first()
+      .press("Enter");
+  await press("tab:1");
+  await press("sortTasks:1");
+  await press("sortTasks:1");
+  await press("options");
+  await page.selectOption("[data-change=taskFilter]", "2");
+  await synced(page);
+  await page
+    .getByText("No tasks match these filters.", { exact: false })
+    .first()
+    .waitFor();
+  await press("go:settings");
+  await press("directory");
+  await press("directory:board");
+  const form = page.locator("form[data-form=boardDefaults]");
+  await form.locator("[name=layout]").selectOption("list");
+  await form.locator("[type=reset]").press("Enter");
+  assert.equal(await form.locator("[name=layout]").inputValue(), "project");
+  await form.locator("[name=compact]").press("Space");
+  await form.locator("[name=owner]").press("Space");
+  await form.locator("[name=expanded]").press("Space");
+  await page.route(
+    "**/api/save",
+    (r) => r.fulfill({ status: 503, json: { error: "Retry later" } }),
+    { times: 1 },
+  );
+  await form.locator(".primary").press("Enter");
+  await page.waitForSelector("dialog.sync-warning");
+  assert.equal(read(owner).prefs.boardDefaults, undefined);
+  await page.getByRole("button", { name: "Retry", exact: true }).press("Enter");
+  await synced(page);
+  await shot(page, "preferences-desktop");
+  await page.evaluate(() => action("theme"));
+  await synced(page);
+  assert.equal(read(owner).prefs.boardDefaults.owner, false);
+  assert.equal(read(owner).shared.boardDefaults, undefined);
+  assert.equal(read(member).prefs.boardDefaults, undefined);
+  await press("pr:1");
+  await page.waitForSelector(".board.compact");
+  assert.equal(await page.locator(".card .avatar").count(), 0);
+  await press("open:32");
+  await page.waitForSelector(".back");
+  assert.equal(await page.locator(".task-context").count(), 0);
+  await press("back");
+  await synced(page);
+  const state = await page.context().storageState();
+  await page.context().browser().close();
+  const browser = await launch();
+  t.after(() => browser.close());
+  const next = await browser.newPage({
+    storageState: state,
+    viewport: { width: 390, height: 844 },
+    colorScheme: "dark",
+  });
+  next.setDefaultTimeout(5000);
+  await next.goto(server.url);
+  await next.waitForSelector(".board.compact");
+  assert.equal(await next.evaluate(() => p), 1);
+  await next.evaluate(() => switchProject(0));
+  await next.waitForSelector("[data-a=clearTasks]");
+  assert.equal(await next.innerText(".tabs .chosen"), "List");
+  assert.equal(await next.evaluate(() => projectPrefs().descending), true);
+  await next.locator("[data-a=clearTasks]").press("Enter");
+  await synced(next);
+  await next.click("[data-a=options]");
+  await next.click("[data-a=resetProjectView]");
+  await synced(next);
+  assert.equal(read(owner).prefs.projectViews[0], undefined);
+  await next.evaluate(() => visitSettings("board", ""));
+  await shot(next, "preferences-phone");
+  await next
+    .locator("form[data-form=boardDefaults] [value=reset]")
+    .press("Enter");
+  await synced(next);
+  assert.equal(read(owner).prefs.boardDefaults, undefined);
+  await next
+    .context()
+    .addCookies([{ name: "vk7", value: member.key, url: server.url }]);
+  await next.goto(server.url);
+  await next.waitForSelector(".board");
+  assert.equal(await next.evaluate(() => p), 0);
+  assert.equal(await next.locator(".compact").count(), 0);
+  db.admin(db.session(owner.key), "remove", { id: member.actor });
+  await next.reload();
+  await next.waitForSelector(".gate input");
+  assert.equal(await next.locator(".card").count(), 0);
+});
+
+test("Invalid saved views and blocked device storage fall back to accessible defaults", async (t) => {
+  const { server, owner, write } = await fixture(t);
+  const page = await open(t, server, owner);
+  await page.evaluate(() => homePreference("project", 1));
+  write(owner, { archived: [1] });
+  await page.reload();
+  await page.waitForSelector(".card");
+  assert.equal(await page.evaluate(() => p), 0);
+  write(owner, { archived: [] });
+  const result = await page.evaluate(() =>
+    cleanBoardPreferences({
+      projects: ["A"],
+      accounts: [{ role: "removed" }],
+      projectViews: {
+        0: {
+          filter: 1,
+          tasks: 66,
+          layout: 8,
+          sortBy: 77,
+          compact: true,
+          search: "private",
+        },
+        7: { layout: 1 },
+      },
+      boardDefaults: { layout: "secret", draft: "private", checks: false },
+    }),
+  );
+  assert.deepEqual(result.projectViews, { 0: { compact: true } });
+  assert.deepEqual(result.boardDefaults, { checks: false });
+  await page.addInitScript(() =>
+    Object.defineProperty(window, "localStorage", {
+      get() {
+        throw new Error("blocked");
+      },
+    }),
+  );
+  await page.reload();
+  await page.waitForSelector(".card");
+  await page.goto(server.url + "/?task=32");
+  await page.waitForSelector(".back");
+  assert.equal(await page.evaluate(() => task().id), 32);
+});
+test("Two browser profiles retain distinct layouts through a shared blocker, reconnect and archived destination", async (t) => {
+  const { server, owner, member, read } = await fixture(t);
+  const a = await open(t, server, owner),
+    b = await open(t, server, member);
+  const click = async (page, key) => {
+    await page
+      .locator('[data-a="' + key + '"]:visible')
+      .first()
+      .click();
+    await synced(page);
+  };
+  const initial = read(owner);
+  await click(a, "go:library");
+  await click(a, "tab:1");
+  await a.getByText("Send the newsletter", { exact: true }).first().waitFor();
+  await click(a, "pr:0");
+  await click(a, "tab:1");
+  await a.selectOption("[data-change=filter]", "1");
+  await synced(a);
+  assert.deepEqual(read(owner).shared, initial.shared);
+  assert.equal(read(owner).revision, initial.revision);
+  await click(b, "options");
+  await click(b, "density");
+  await b.keyboard.press("Escape");
+  await Promise.all([a.reload(), b.reload()]);
+  const layouts = async () => {
+    await a.waitForSelector(".project-title");
+    await b.waitForSelector(".project-title");
+    assert.equal(await a.innerText(".tabs .chosen"), "List");
+    assert.equal(await b.innerText(".tabs .chosen"), "Board");
+    assert.equal(await a.inputValue("[data-change=filter]"), "1");
+    assert.equal(await b.inputValue("[data-change=filter]"), "0");
+  };
+  await layouts();
+  await b.waitForSelector(".compact .card");
+  assert.equal(read(member).revision, initial.revision);
+  await click(a, "open:1");
+  await click(a, "more");
+  await click(a, "block");
+  await a.fill(".inline-editor [name=title]", "Awaiting venue");
+  await a.click(".inline-editor .primary");
+  await synced(a);
+  const card = b.locator('.card[data-a="open:1"]');
+  await card.getByText(/Awaiting venue/).waitFor();
+  await shot(b, "member-blocked");
+  await click(a, "back");
+  await b.context().setOffline(true);
+  await click(a, "open:1");
+  await click(a, "unblock");
+  await click(a, "back");
+  await b.context().setOffline(false);
+  await b.reload();
+  await card.waitFor();
+  assert.doesNotMatch(await card.innerText(), /Awaiting venue/);
+  await shot(b, "member-reconnected");
+  await layouts();
+  await click(b, "pr:1");
+  await b.waitForSelector('.project-title:has-text("Design")');
+  await click(a, "pr:1");
+  await click(a, "options");
+  await click(a, "archiveProject");
+  await b.reload();
+  await b.waitForSelector('.project-title:has-text("Research")');
+  assert.equal(await b.locator('[data-a="pr:1"]').count(), 0);
+  await click(a, "pr:0");
+  await layouts();
+});
+for (const operation of ["edit", "start"])
+  test(
+    operation + " a starter on an existing board without a saved library",
+    async (t) => {
+      const { server, owner, read } = await fixture(t);
+      const page = await open(t, server, owner);
+      const click = (key) =>
+        page
+          .locator('[data-a="' + key + '"]:visible')
+          .first()
+          .click();
+      await click("go:library");
+      await click("tab:1");
+      await click(operation === "edit" ? "sop:1" : "startSop:1");
+      await page.fill(".screen [name=title]", "December newsletter");
+      await page.click(".screen .primary");
+      if (operation === "edit")
+        await page.click("dialog.sop-save [value=publish]");
+      await synced(page);
+      const result = read(owner).shared;
+      assert.equal(result.sops.length, 3);
+      assert.equal(result.actions.length, 3);
+      if (operation === "edit") {
+        assert.equal(result.sops[1].history[0].name, "Send the newsletter");
+        assert.equal(result.sops[1].version, 2);
+      } else
+        assert.equal(result.tasks[0].procedure.name, "Send the newsletter");
+    },
+  );
+
+test("Removing an owner while a task is open clears the project and saved view filters", async (t) => {
+  const { server, db, owner, member, read, write } = await fixture(t);
+  const { code } = db.admin(db.session(owner.key), "invite", {
+    label: "Taylor",
+  });
+  await db.auth("join", {
+    ...credentials,
+    code,
+    name: "Taylor",
+    username: "taylor",
+  });
+  const tasks = read(owner).shared.tasks;
+  tasks[0].owner = 1;
+  tasks[1].owner = 2;
+  write(owner, {
+    tasks,
+    views: [{ title: "Alex's list", p: 0, view: 1, filter: 2 }],
+  });
+  const page = await open(t, server, owner);
+  const select = page.locator("[data-change=filter]");
+  await page.click('[data-a="apply:0"]');
+  await synced(page);
+  assert.equal(await select.inputValue(), "2");
+  await page.click('[data-a="open:1"]');
+  await page.waitForSelector(".detail");
+  db.admin(db.session(owner.key), "remove", { id: member.actor });
+  await page.evaluate(() => syncWorkspace());
+  await page.waitForFunction(() => db.accounts[1].role === "removed");
+  await page.click('[data-a="back"]');
+  const check = async () => {
+    assert.equal(await select.inputValue(), "0");
+    assert.equal(await select.locator('option[value="2"]').count(), 0);
+    assert.equal(await page.innerText(".tabs .chosen"), "List");
+    await page.waitForSelector('[data-a="open:2"]');
+  };
+  await check();
+  await page.click('[data-a="apply:0"]');
+  await synced(page);
+  await check();
+  await page.reload();
+  await check();
+  await select.selectOption("3");
+  await synced(page);
+  await page.reload();
+  assert.equal(await select.inputValue(), "3");
+  assert.equal(await select.locator("option:checked").innerText(), "Taylor");
+  await page.waitForSelector('[data-a="open:2"]');
+  assert.equal(await page.locator('[data-a="open:1"]').count(), 0);
+});

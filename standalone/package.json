@@ -1,0 +1,26 @@
+{
+  "name": "veritas-web",
+  "private": true,
+  "version": "7.0.0-dev",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test/*.test.js",
+    "visual": "node test/visual.js",
+    "accessibility": "node test/accessibility.js",
+    "zoom": "node test/zoom.js"
+  },
+  "devDependencies": {
+    "axe-core": "^4.14.1",
+    "playwright": "^1.66.1",
+    "pngjs": "^7.0.0",
+    "prettier": "^3.10.3"
+  },
+  "dependencies": {
+    "ws": "8.23.2",
+    "zod": "^4.6.7"
+  }
+}

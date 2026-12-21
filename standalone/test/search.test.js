@@ -1,0 +1,207 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { mkdir } from "node:fs/promises";
+import { credentials, launch, signup, start, synced } from "./support.js";
+
+async function setup(t, personal) {
+  const host = await start();
+  t.after(() => host.close());
+  const browser = await launch();
+  t.after(() => browser.close());
+  const context = await browser.newContext({
+    viewport: { width: personal ? 390 : 1280, height: 844 },
+    colorScheme: personal ? "dark" : "light",
+  });
+  const page = await context.newPage();
+  page.setDefaultTimeout(6500);
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  t.after(() => assert.deepEqual(errors, []));
+  if (personal) {
+    await page.goto(host.url + "/?personal");
+    await page.waitForSelector("header");
+  } else await signup(page, host.url);
+  await page.evaluate(() => {
+    db.tasks.push({
+      id: 1,
+      title: "Publish bulletin",
+      desc: "Autumn issue",
+      type: 0,
+      p: 0,
+      s: 0,
+      owner: -1,
+      reviewer: -1,
+      bin: "",
+      date: "",
+      minutes: 0,
+      block: "Awaiting photos",
+      checks: [["Verify layout", false]],
+      events: [],
+      output: "",
+      labels: ["Seasonal"],
+      module: "Editorial",
+    });
+    commit();
+  });
+  await synced(page);
+  return page;
+}
+for (const personal of [true, false])
+  test(
+    "Search current work, commands and previous settings labels on " +
+      (personal ? "personal" : "team") +
+      " board",
+    async (t) => {
+      const page = await setup(t, personal);
+      const query = page.locator("[name=query]");
+      const find = async (text) => {
+        await page.keyboard.press("Control+k");
+        await query.fill(text);
+      };
+      await find("photos vk-1 project issue autumn bulletin content");
+      const task = page.locator('#hits [data-a="open:1"]');
+      assert.match(await task.innerText(), /Blocked · Awaiting photos/);
+      await query.fill("seasonal editorial");
+      await task.waitFor();
+      await query.fill("verify layout");
+      assert.equal(await task.count(), 1);
+      assert.match(await task.innerText(), /Blocked · Awaiting photos/);
+      await query.fill("project");
+      if (process.env.SEARCH_DIR) {
+        await mkdir(process.env.SEARCH_DIR, { recursive: true });
+        await page.screenshot({
+          path:
+            process.env.SEARCH_DIR + (personal ? "/phone.png" : "/desktop.png"),
+          fullPage: true,
+        });
+      }
+      assert.equal(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+        true,
+      );
+      await query.press("ArrowDown");
+      assert(await task.evaluate((el) => el === document.activeElement));
+      await page.keyboard.press("ArrowUp");
+      assert(await query.evaluate((el) => el === document.activeElement));
+      await query.fill("core appearance");
+      await page.waitForSelector('#hits [data-a="directory:general"]');
+      await query.press("Escape");
+      if (!personal) {
+        await page.click('[data-a="search"]');
+        await query.press("Escape");
+        assert.equal(
+          await page.evaluate(() => document.activeElement.dataset.a),
+          "search",
+        );
+      }
+      const before = await page.evaluate(() => isDark(db));
+      await find("theme change");
+      await query.evaluate((el) => {
+        for (let i = 0; i < 2; i++)
+          el.dispatchEvent(
+            new KeyboardEvent("keydown", {
+              key: "Enter",
+              bubbles: true,
+              cancelable: true,
+            }),
+          );
+      });
+      await page.waitForFunction(
+        (expected) => isDark(db) === expected,
+        !before,
+      );
+      await synced(page);
+      assert.equal(await page.evaluate(() => isDark(db)), !before);
+      await find("list view");
+      await query.press("Enter");
+      await page.waitForSelector('.tabs .chosen:text-is("List")');
+      await synced(page);
+      await find("task create");
+      await query.press("Enter");
+      await page.waitForSelector('form[data-form^="create:"]');
+      assert.equal(await page.locator('form[data-form^="create:"]').count(), 1);
+    },
+  );
+test("Selecting a stale blocker or archived task rechecks current work", async (t) => {
+  const page = await setup(t, false);
+  const other = await page.context().newPage();
+  await other.goto(page.url());
+  await other.waitForSelector("header");
+  const query = page.locator("[name=query]");
+  await page.keyboard.press("Meta+k");
+  await query.fill("awaiting photos");
+  const hit = page.locator('#hits [data-a="open:1"]');
+  await hit.waitFor();
+  await other.evaluate(() => {
+    delete db.tasks[0].block;
+    commit();
+  });
+  await synced(other);
+  await hit.click();
+  await page.waitForSelector("#hits .empty");
+  await query.fill("verify layout");
+  await hit.waitFor();
+  await other.evaluate(() => {
+    archiveTask(db.tasks[0]);
+    commit();
+  });
+  await synced(other);
+  await hit.click();
+  await page.waitForSelector("#hits .empty");
+  await query.fill("bulletin");
+  assert.equal(await hit.count(), 0);
+  await query.fill("");
+  assert.equal(await hit.count(), 0);
+});
+test("A role change while selecting New task invalidates the pending command", async (t) => {
+  const owner = await setup(t, false);
+  const user = await owner.context().browser().newPage();
+  user.setDefaultTimeout(9000);
+  const code = await owner.evaluate(
+    async () => (await api("invite", { label: "Teammate" })).code,
+  );
+  await user.goto(owner.url());
+  await user.click("[data-mode=join]");
+  for (const [key, value] of Object.entries({
+    ...credentials,
+    name: "Eli Park",
+    username: "eli",
+    confirm: credentials.password,
+    code,
+  }))
+    await user.fill("[name=" + key + "]", value);
+  await user.click(".gate .primary");
+  await user.click("text=I saved my key");
+  await user.waitForSelector("header");
+  await synced(user);
+  const id = await user.evaluate(() => session.accounts[me].id);
+  await user.keyboard.press("Control+k");
+  await user.fill("[name=query]", "create task");
+  const button = user.locator('#hits [data-a="new"]');
+  await button.waitFor();
+  let release;
+  const delayed = new Promise((r) => (release = r));
+  await user.route("**/api/state", async (route) => {
+    await delayed;
+    await route.continue();
+  });
+  await button.click();
+  await user.waitForSelector("#hits[aria-busy]");
+  try {
+    await owner.evaluate((id) => api("role", { id, role: "viewer" }), id);
+  } finally {
+    release();
+  }
+  await user.waitForFunction(
+    () => typeof db !== "undefined" && db.accounts[me].role === "viewer",
+  );
+  assert.equal(await user.locator('form[data-form^="create:"]').count(), 0);
+  await user.keyboard.press("Control+k");
+  await user.fill("[name=query]", "create task");
+  assert.equal(await button.count(), 0);
+  await user.fill("[name=query]", "bulletin");
+  await user.click('#hits [data-a="open:1"]');
+  await user.waitForSelector("article h1");
+});

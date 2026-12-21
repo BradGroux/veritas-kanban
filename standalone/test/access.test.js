@@ -1,0 +1,570 @@
+import { request } from "node:http";
+import test from "node:test";
+import assert from "node:assert/strict";
+import { execFileSync, spawnSync } from "node:child_process";
+import { once } from "node:events";
+import { mkdtempSync, readFileSync, statSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { WebSocket } from "ws";
+import { backupWorkspace, restoreWorkspace, storage } from "../store.js";
+import { credentials, launch, signup, start, synced } from "./support.js";
+
+function temporary(t) {
+  const path = mkdtempSync(join(tmpdir(), "vk7-access-"));
+  t.after(() => rmSync(path, { recursive: true, force: true }));
+  return path;
+}
+test("Session rotation, idle and absolute expiry, recovery races and missing owner", async (t) => {
+  const dir = temporary(t);
+  let now = Date.now();
+  const db = storage(dir, () => now);
+  t.after(() => db.close());
+  const first = await db.auth("setup", credentials);
+  const next = await db.auth("login", credentials, first.key);
+  assert(!db.session(first.key));
+  const halfDay = 43200000;
+  now += halfDay;
+  assert(db.session(next.key));
+  now += halfDay;
+  assert(!db.session(next.key));
+  const busy = await db.auth("login", credentials);
+  for (let i = 1; i < 28; i++) {
+    now += halfDay;
+    assert(db.session(busy.key, true));
+  }
+  now += halfDay;
+  assert(!db.session(busy.key, true));
+  const old = await db.auth("login", credentials);
+  const results = await Promise.allSettled(
+    [1, 2].map(() =>
+      db.auth("recover", { ...credentials, code: first.recovery }),
+    ),
+  );
+  const successes = results.filter((r) => r.status === "fulfilled");
+  assert.equal(successes.length, 1);
+  assert(!db.session(old.key));
+  const key = successes[0].value.key;
+  assert(db.session(key));
+  const sql = new DatabaseSync(join(dir, "veritas.sqlite"));
+  sql.exec("DELETE FROM sessions; DELETE FROM users");
+  sql.close();
+  assert(!db.session(key));
+  assert(!db.initial());
+  await assert.rejects(db.auth("setup", credentials));
+});
+
+test(
+  "Explicit team enrollment isolates both HTTP and live connections",
+  { timeout: 15000 },
+  async (t) => {
+    const dir = join(temporary(t), "studio"),
+      host = "box.example.ts.net";
+    const cli = (action, ...args) =>
+      JSON.parse(
+        execFileSync(
+          process.execPath,
+          [
+            "workspace.js",
+            action,
+            dir,
+            host,
+            "Studio",
+            credentials.username,
+            ...args,
+          ],
+          { encoding: "utf8", stdio: "pipe" },
+        ),
+      );
+    function refused(path, domain) {
+      const r = spawnSync(process.execPath, ["server.js"], {
+        timeout: 2000,
+        env: { VERITAS_DATA: path, VERITAS_TEAM_HOST: domain, PORT: "0" },
+      });
+      assert.equal(r.signal, null);
+      assert.equal(r.status, 1);
+    }
+    const personal = await start();
+    t.after(() => personal.close());
+    const post = (url, path, body, headers = {}) =>
+      fetch(url + "/api/" + path, {
+        method: "POST",
+        headers: {
+          origin: url,
+          "content-type": "application/json",
+          ...headers,
+        },
+        body: JSON.stringify(body),
+      });
+    const account = await post(personal.url, "setup", credentials);
+    const ownCookie = account.headers.get("set-cookie").split(";")[0];
+    const own = await (
+      await fetch(personal.url + "/api/state", {
+        headers: { cookie: ownCookie },
+      })
+    ).json();
+    refused(personal.dir, host);
+    const plan = cli("plan-team");
+    assert.deepEqual(cli("plan-team"), plan);
+    assert.throws(() => cli("enroll-team", own.workspace));
+    refused(dir, host);
+    const result = cli("enroll-team", plan.workspace);
+    assert.equal(result.status, "enrolled");
+    assert.equal(statSync(result.keyFile).mode & 0o777, 0o600);
+    const code = readFileSync(result.keyFile, "utf8").trim();
+    assert(!JSON.stringify(result).includes(code));
+    assert(!readFileSync(result.backup, "utf8").includes(code));
+    assert.equal(cli("enroll-team", plan.workspace).status, "already enrolled");
+    refused(dir, "other.example.ts.net");
+    const server = await start({
+      VERITAS_DATA: dir,
+      VERITAS_TEAM_HOST: host,
+      VERITAS_MODEL_URL: "http://127.0.0.1:8888/",
+    });
+    t.after(() => server.close());
+    const url = server.url;
+    assert.equal((await fetch(url + "/api/personal")).status, 403);
+    assert.equal((await fetch(url + "/personal-worker.js")).status, 403);
+    assert.equal((await post(url, "setup", credentials)).status, 403);
+    assert.equal((await post(url, "login", credentials)).status, 403);
+    const r = await post(url, "recover", { ...credentials, code });
+    assert.equal(r.status, 200);
+    const cookie = r.headers.get("set-cookie").split(";")[0];
+    const state = await (
+      await fetch(url + "/api/state", { headers: { cookie } })
+    ).json();
+    assert.equal(state.workspace, plan.workspace);
+    assert.notEqual(state.accounts[0].id, own.accounts[0].id);
+    assert.deepEqual(state.engines, []);
+    const headers = { cookie, "x-veritas-user": state.accounts[0].id };
+    for (const path of ["agent", "tailscale"])
+      assert.equal((await post(url, path, {}, headers)).status, 403);
+    assert.equal(
+      (await post(url, "save", { workspaceId: own.workspace }, headers)).status,
+      404,
+    );
+    assert.equal(
+      (
+        await fetch(url + "/api/state", {
+          headers: { cookie, "x-veritas-workspace": own.workspace },
+        })
+      ).status,
+      404,
+    );
+    for (const [base, c] of [
+      [url, ownCookie],
+      [personal.url, cookie],
+    ])
+      assert.equal(
+        (
+          await (
+            await fetch(base + "/api/state", { headers: { cookie: c } })
+          ).json()
+        ).login,
+        true,
+      );
+    // Exercise proxy headers entirely over disposable loopback, without a network route.
+    async function proxy(path, body, extra = {}) {
+      const req = request(url + "/api/" + path, {
+        method: body ? "POST" : "GET",
+        headers: {
+          host,
+          origin: "https://" + host,
+          "x-forwarded-proto": "https",
+          "content-type": "application/json",
+          ...extra,
+        },
+      });
+      const response = once(req, "response");
+      req.end(JSON.stringify(body));
+      const [res] = await response;
+      let raw = "";
+      for await (const chunk of res) raw += chunk;
+      return {
+        status: res.statusCode,
+        cookie: res.headers["set-cookie"]?.[0],
+        body: JSON.parse(raw),
+      };
+    }
+    for (const invalid of [
+      { "x-forwarded-proto": "http" },
+      { origin: "https://wrong.invalid" },
+      { forwarded: "proto=https" },
+      { host: "wrong.example.ts.net" },
+    ])
+      assert.equal((await proxy("login", credentials, invalid)).status, 403);
+    const login = await proxy("login", credentials);
+    assert.equal(login.status, 200);
+    assert(
+      login.cookie.includes("; Secure") &&
+        login.cookie.includes("; HttpOnly") &&
+        login.cookie.includes("; SameSite=Lax"),
+    );
+    const remote = { ...headers, cookie: login.cookie.split(";")[0] };
+    assert.equal((await proxy("state", undefined, remote)).body.local, false);
+    assert.equal((await proxy("agent", {}, remote)).status, 403);
+    assert.equal((await proxy("git", {}, remote)).status, 403);
+    assert.equal((await proxy("logout", {}, remote)).status, 200);
+    assert.equal((await proxy("state", undefined, remote)).body.login, true);
+    const backup = join(dir, "team-backup.json"),
+      recovered = join(dir, "rehearsal");
+    backupWorkspace(dir, backup);
+    restoreWorkspace(backup, recovered);
+    const restored = storage(recovered);
+    try {
+      assert.deepEqual(restored.team, { host, name: "Studio" });
+      assert.equal(restored.workspace, plan.workspace);
+      assert(!restored.session(cookie.split("=")[1]));
+      await assert.rejects(restored.auth("login", credentials));
+      await assert.rejects(restored.auth("setup", credentials));
+    } finally {
+      restored.close();
+    }
+    const connect = (workspace, c, origin) =>
+      new WebSocket(url.replace("http:", "ws:") + "/live/" + workspace, {
+        headers: { cookie: c, origin },
+      });
+    async function rejected(...args) {
+      const client = connect(...args);
+      const [, response] = await once(client, "unexpected-response");
+      response.resume();
+      assert.equal(response.statusCode, 403);
+    }
+    await rejected(own.workspace, cookie, url);
+    await rejected(plan.workspace, ownCookie, url);
+    await rejected(plan.workspace, cookie, "https://wrong.invalid");
+    const client = connect(plan.workspace, cookie, url);
+    const [message] = await once(client, "message");
+    assert.deepEqual(JSON.parse(message), {
+      revision: state.revision,
+      version: state.version,
+    });
+    const closed = once(client, "close");
+    const sql = new DatabaseSync(join(dir, "veritas.sqlite"));
+    sql.exec("UPDATE sessions SET idle=0");
+    sql.close();
+    assert.equal((await closed)[0], 4401);
+    await rejected(plan.workspace, cookie, url);
+  },
+);
+
+test("Open browsers receive assignments and lose access after removal or password change", async (t) => {
+  const server = await start();
+  t.after(() => server.close());
+  const browser = await launch();
+  t.after(() => browser.close());
+  const a = await browser.newPage(),
+    b = await browser.newPage(),
+    other = await browser.newPage();
+  for (const page of [a, b, other]) page.setDefaultTimeout(5000);
+  await signup(a, server.url);
+  async function enter(page, fields) {
+    await page.goto(server.url);
+    if (fields.code) await page.click("[data-mode=join]");
+    for (const [k, v] of Object.entries(fields))
+      await page.fill("[name=" + k + "]", v);
+    await page.click(".gate .primary");
+    if (fields.code) await page.click("text=I saved my key");
+    await page.waitForSelector("header");
+    await page.waitForFunction(() => live?.readyState === 1);
+    await synced(page);
+  }
+  await enter(other, {
+    username: credentials.username,
+    password: credentials.password,
+  });
+  await a.evaluate(() => go("settings", 2));
+  await a.click("[data-a=invite]");
+  await a.fill("[name=title]", "Eli Park");
+  await a.click(".screen .primary");
+  const code = await a.innerText(".screen code");
+  await enter(b, {
+    username: "elipark",
+    name: "Eli Park",
+    code,
+    password: credentials.password,
+    confirm: credentials.password,
+  });
+  await a.reload();
+  await a.click("header [data-a=new]");
+  await a.fill("[name=title]", "Check release notes");
+  await a.selectOption("[name=assignee]", "1");
+  await a.click(".screen .primary");
+  await synced(a);
+  await b.waitForSelector("text=Check release notes", { timeout: 3000 });
+  await a.evaluate(() => go("settings", 2));
+  await a.selectOption('[data-change="role:1"]', "1");
+  await a.click("dialog .primary");
+  await b.waitForFunction(() => session.accounts[me].role === "viewer");
+  await b.waitForFunction(() => live?.readyState === 1);
+  await a.waitForSelector('small[data-presence="1"][data-state="Online"]');
+  await a.click('[data-a="removeMember:1"]');
+  await a.click("dialog .danger");
+  await b.waitForSelector(".gate");
+  assert.equal(await b.locator("main").count(), 0);
+  await a.evaluate(() => go("settings", 7));
+  await a.click("[data-a=password]");
+  for (const [k, v] of Object.entries({
+    current: credentials.password,
+    password: "new password for test",
+    confirm: "new password for test",
+  }))
+    await a.fill("[name=" + k + "]", v);
+  await a.click(".screen .primary");
+  await other.waitForSelector(".gate");
+  await a.waitForSelector(".screen", { state: "detached" });
+  await a.waitForSelector("header");
+  await a.reload();
+  await a.waitForSelector("header");
+});
+
+test("Browser management restricts session visibility and sign-out across roles and restarts", async (t) => {
+  const dir = temporary(t);
+  let db = storage(dir);
+  const owner = await db.auth("setup", credentials);
+  db.close();
+  const sql = new DatabaseSync(join(dir, "veritas.sqlite"));
+  sql.exec(
+    "ALTER TABLE invites DROP COLUMN accepted; ALTER TABLE invites DROP COLUMN role; ALTER TABLE invites DROP COLUMN recipient; ALTER TABLE invites DROP COLUMN username; ALTER TABLE sessions DROP COLUMN client; PRAGMA user_version=7",
+  );
+  sql.close();
+  db = storage(dir);
+  t.after(() => db.close());
+  const adminUser = db.session(owner.key);
+  const joinUser = async (username) =>
+    db.auth("join", {
+      ...credentials,
+      username,
+      code: db.admin(adminUser, "invite", { label: username }).code,
+    });
+  const admin = await joinUser("alex"),
+    member = await joinUser("eli");
+  db.admin(adminUser, "role", { id: admin.actor, role: "admin" });
+  const list = db.browsers(owner.key);
+  assert.equal(list.length, 3);
+  assert.equal(list.find((row) => row.current).client, "Browser");
+  assert.equal(db.browsers(admin.key).length, 2);
+  assert.equal(db.browsers(member.key).length, 1);
+  const ownerId = list.find((row) => row.current).id;
+  for (const row of list) {
+    assert.ok(row.expires > row.last);
+    assert.deepEqual(Object.keys(row).sort(), [
+      "client",
+      "current",
+      "expires",
+      "id",
+      "last",
+      "user",
+      "username",
+    ]);
+  }
+  for (const key of [admin.key, member.key])
+    assert.throws(() => db.browsers(key, ownerId), { status: 404 });
+  assert.throws(() => db.browsers(owner.key, ownerId), { status: 409 });
+  const target = list.find((r) => r.user === member.actor).id;
+  db.browsers(admin.key, target);
+  assert.throws(() => db.browsers(admin.key, target), { status: 404 });
+  assert.equal(db.session(member.key), undefined);
+  assert.ok(db.session(owner.key));
+  backupWorkspace(dir, join(dir, "after-revoke.json"));
+});
+
+test("Confirmed sign-out clears only the chosen connected browser", async (t) => {
+  const server = await start(),
+    browser = await launch();
+  t.after(async () => {
+    await browser.close();
+    await server.close();
+  });
+  const primary = await browser.newPage({
+    viewport: { width: 320, height: 900 },
+    colorScheme: "dark",
+  });
+  const other = await browser.newPage({
+    viewport: { width: 1440, height: 900 },
+    colorScheme: "light",
+  });
+  other.setDefaultTimeout(7000);
+  await signup(primary, server.url);
+  await primary.keyboard.press("n");
+  await primary.fill(".screen [name=title]", "Weekend plan");
+  await primary.press(".screen .primary", "Enter");
+  await synced(primary);
+  await other.goto(server.url);
+  await other.fill("[name=username]", credentials.username);
+  await other.fill("[name=password]", credentials.password);
+  await other.press("[name=password]", "Enter");
+  await other.waitForSelector("header");
+  for (const [page, width] of [
+    [other, 1440],
+    [primary, 320],
+  ]) {
+    await page.waitForFunction(() => live?.readyState === 1);
+    await page.evaluate((dark) => {
+      if (isDark(db) !== dark) action("theme");
+    }, width === 320);
+    await synced(page);
+    await page.evaluate(() => go("settings", 7));
+    await page.press("vk-browsers summary", "Enter");
+    await page.waitForSelector("[data-end]");
+    assert.match(
+      await page.innerText("vk-browsers"),
+      /This browser[\s\S]*Expires/,
+    );
+    assert.ok(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
+    if (process.env.BROWSER_DIR) {
+      const { mkdir } = await import("node:fs/promises");
+      await mkdir(process.env.BROWSER_DIR, { recursive: true });
+      await page.locator("vk-browsers summary").scrollIntoViewIfNeeded();
+      await page.screenshot({
+        path: join(process.env.BROWSER_DIR, width + ".png"),
+        fullPage: true,
+      });
+    }
+  }
+  await other.evaluate(() => openTask(db.tasks[0].id));
+  await primary.press("[data-end]", "Enter");
+  await primary.keyboard.press("Escape");
+  await primary.waitForSelector("dialog", { state: "detached" });
+  assert.equal(await other.evaluate(() => live.readyState), 1);
+  const connections = [];
+  other.on("websocket", (ws) => connections.push(ws.url()));
+  await primary.press("[data-end]", "Enter");
+  await primary.press("[data-confirm-exit]", "Enter");
+  await other.waitForSelector(".gate [name=username]");
+  assert.doesNotMatch(await other.innerText("body"), /Weekend plan/);
+  await new Promise((resolve) => setTimeout(resolve, 1400));
+  assert.equal(connections.length, 0);
+  assert.equal(await primary.evaluate(() => live.readyState), 1);
+  assert.equal(await primary.locator("[data-end]").count(), 0);
+});
+
+test(
+  "Demotion closes both live sessions before the next revision and invalidates the issuer's token",
+  { timeout: 15000 },
+  async (t) => {
+    const server = await start();
+    t.after(() => server.close());
+    const origin = server.url;
+    async function requestAs(user, action, data, expected = 200) {
+      const response = await fetch(origin + "/api/" + action, {
+        method: data ? "POST" : "GET",
+        headers: {
+          origin,
+          cookie: user.cookie || "",
+          "x-veritas-user": user.actor || "",
+          "content-type": "application/json",
+        },
+        body: JSON.stringify(data),
+      });
+      assert.equal(response.status, expected, action);
+      const result = await response.json();
+      if (result.actor) {
+        user.actor = result.actor;
+        user.cookie = response.headers.get("set-cookie").split(";")[0];
+      }
+      return result;
+    }
+    const owner = {},
+      first = {},
+      second = {};
+    await requestAs(owner, "setup", credentials);
+    const account = { ...credentials, username: "coordinator", name: "Alex" };
+    const { code } = await requestAs(owner, "invite", { label: account.name });
+    await requestAs(first, "join", { ...account, code });
+    await requestAs(second, "login", account);
+    assert.equal(first.actor, second.actor);
+    assert.ok(first.cookie && second.cookie && first.cookie !== second.cookie);
+    const id = first.actor;
+    await requestAs(owner, "role", { id, role: "admin" });
+    const { workspace, revision } = await requestAs(first, "state");
+    const token = await requestAs(first, "issueToken", {
+      revision,
+      label: "Team totals",
+    });
+    async function totals(expected) {
+      const response = await fetch(origin + "/api/agent/summary", {
+        headers: { authorization: "Bearer " + token.code },
+      });
+      assert.equal(response.status, expected);
+      return response.json();
+    }
+    assert.ok((await totals(200)).agent);
+    const liveURL = origin.replace("http:", "ws:") + "/live/" + workspace;
+    // Agent tokens are HTTP-only, even while the issuer is an admin.
+    const agent = new WebSocket(liveURL, {
+      headers: { origin, authorization: "Bearer " + token.code },
+    });
+    const [request, response] = await once(agent, "unexpected-response");
+    response.resume();
+    assert.equal(response.statusCode, 403);
+    request.destroy();
+    const connect = async (user) => {
+      const ws = new WebSocket(liveURL, {
+        headers: { origin, cookie: user.cookie },
+      });
+      t.after(() => ws.terminate());
+      const [initial] = await once(ws, "message");
+      const seen = JSON.parse(initial).revision;
+      assert.equal(seen, (await requestAs(user, "state")).revision);
+      const frames = [];
+      ws.on("message", (frame) => frames.push(JSON.parse(frame)));
+      return { ws, frames, closed: once(ws, "close"), seen };
+    };
+    const observer = await connect(owner);
+    const admins = await Promise.all([first, second].map(connect));
+    const changed = once(observer.ws, "message");
+    await requestAs(owner, "role", { id, role: "viewer" });
+    assert.ok(JSON.parse((await changed)[0]).revision > observer.seen);
+    for (const socket of admins) {
+      assert.equal((await socket.closed)[0], 4403);
+      assert.deepEqual(socket.frames, []);
+    }
+    await totals(401);
+    for (const viewer of [first, second]) {
+      const state = await requestAs(viewer, "state");
+      assert.equal(state.accounts[state.slot].role, "viewer");
+      assert.equal(state.agentTokens, undefined);
+      await requestAs(
+        viewer,
+        "issueToken",
+        { revision: state.revision, label: "Team totals" },
+        403,
+      );
+    }
+    const viewers = await Promise.all([first, second].map(connect));
+    const [other] = (await requestAs(first, "browsers", {})).filter(
+      (row) => !row.current,
+    );
+    await requestAs(first, "revoke-browser", { id: other.id });
+    assert.equal((await viewers[1].closed)[0], 4401);
+    assert.equal((await requestAs(second, "state")).expired, true);
+    const promoted = once(observer.ws, "message");
+    await requestAs(owner, "role", { id, role: "admin" });
+    assert.ok(JSON.parse((await promoted)[0]).revision > viewers[0].seen);
+    assert.equal((await viewers[0].closed)[0], 4403);
+    for (const socket of viewers) assert.deepEqual(socket.frames, []);
+    await totals(401);
+    const restored = await connect(first);
+    const removed = once(observer.ws, "message");
+    await requestAs(owner, "remove", { id });
+    assert.ok(JSON.parse((await removed)[0]).revision > restored.seen);
+    assert.equal((await restored.closed)[0], 4401);
+    assert.deepEqual(restored.frames, []);
+    assert.equal((await requestAs(first, "state")).expired, true);
+    assert.equal(observer.ws.readyState, WebSocket.OPEN);
+    observer.frames.length = 0;
+    await requestAs(owner, "password", {
+      current: credentials.password,
+      password: "new test passphrase 77",
+    });
+    assert.equal((await observer.closed)[0], 4401);
+    assert.deepEqual(observer.frames, []);
+    assert.equal((await requestAs(owner, "state")).expired, true);
+  },
+);

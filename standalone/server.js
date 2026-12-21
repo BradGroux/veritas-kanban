@@ -1,0 +1,718 @@
+import { automaticBackups } from "./automatic-backups.js";
+import { gitChange } from "./git-evidence.js";
+import { piProfile } from "./pi.js";
+import { admission } from "./admission.js";
+import { openWorkspaceReader } from "./recovery.js";
+import { attachLive } from "./live.js";
+import { createServer } from "node:http";
+import { createHash, randomUUID } from "node:crypto";
+import { writeFileSync, readFileSync, existsSync, readdirSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { join } from "node:path";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { ZodError } from "zod";
+import { check, storage } from "./store.js";
+
+process.umask(0o077);
+const root = fileURLToPath(new URL(".", import.meta.url));
+const port = Number(process.env.PORT || 7030);
+const host = "127.0.0.1";
+const domain = process.env.VERITAS_TEAM_HOST;
+if (domain && !/^[a-z0-9-]+\.[a-z0-9-]+\.ts\.net$/.test(domain))
+  throw Error("Expected a private Tailscale hostname");
+const dir = process.env.VERITAS_DATA || join(root, ".data");
+if (
+  (domain || existsSync(join(dir, "team-plan.json"))) &&
+  !existsSync(join(dir, "veritas.sqlite"))
+)
+  throw Error("Complete operator setup first.");
+// Reject a mismatched proxy configuration before opening a personal store for migration.
+if (domain) {
+  const db = openWorkspaceReader(dir);
+  try {
+    if (db.prepare("SELECT host FROM installation").get()?.host !== domain)
+      throw Error("Team hostname differs from operator enrollment.");
+  } finally {
+    db.close();
+  }
+}
+const store = storage(dir);
+const checkBackup = automaticBackups(dir, store);
+if (
+  (domain && store.team?.host !== domain) ||
+  ((store.team || existsSync(join(dir, "team-plan.json"))) && !store.ready())
+)
+  throw Error(
+    "Team server, directory or owner does not match operator enrollment.",
+  );
+const cookieName = store.team ? "vk7_" + store.workspace : "vk7";
+let notify = () => {};
+const origins = new Set([
+  "http://" + host + ":" + port,
+  "http://localhost:" + port,
+]);
+if (domain) origins.add("https://" + domain);
+const types = {
+  css: "text/css",
+  html: "text/html",
+  js: "text/javascript",
+  png: "image/png",
+};
+const pi = store.team ? null : piProfile();
+const engines = {};
+for (const [name, key] of [
+  ["Veritas", "MODEL"],
+  ["My harness", "HARNESS"],
+]) {
+  const url = process.env["VERITAS_" + key + "_URL"];
+  if (!url || store.team) continue;
+  const target = new URL(url);
+  if (
+    !["localhost", "127.0.0.1", "[::1]"].includes(target.hostname) ||
+    !["http:", "https:"].includes(target.protocol) ||
+    target.username ||
+    target.password
+  )
+    throw Error("Use a loopback model or harness endpoint.");
+  engines[name] = {
+    target,
+    model: process.env["VERITAS_" + key + "_NAME"] || "local",
+    secret: process.env["VERITAS_" + key + "_TOKEN"],
+  };
+}
+let dispatcher;
+async function complete({ engine, messages }, signal, _ticket, waiting) {
+  const deadline = AbortSignal.timeout(90000);
+  check(
+    Object.hasOwn(engines, engine) &&
+      Array.isArray(messages) &&
+      messages.length > 0 &&
+      messages.length <= 60,
+  );
+  const { target, secret, model } = engines[engine];
+  const turns = messages.map(({ role, content }) => {
+    check(["user", "assistant"].includes(role) && typeof content === "string");
+    return { role, content };
+  });
+  check(
+    JSON.stringify(turns).length <= 100000,
+    "Conversation too long. Start a new thread.",
+  );
+  try {
+    const r = await fetch(target, {
+      method: "POST",
+      redirect: "error",
+      signal: AbortSignal.any([signal, deadline]),
+      headers: {
+        "content-type": "application/json",
+        ...(secret ? { authorization: "Bearer " + secret } : {}),
+      },
+      body: JSON.stringify({ model, messages: turns, stream: false }),
+    });
+    if (r.ok) {
+      waiting();
+      const reply = (await r.json()).choices?.[0]?.message?.content;
+      if (typeof reply === "string" && reply.trim())
+        return { reply: reply.slice(0, 50000) };
+    }
+  } catch {
+    deadline.throwIfAborted();
+  }
+  check(false, "Agent unavailable. Check the connection and retry.", 502);
+}
+async function tailscale() {
+  const binary = [
+    "/Applications/Tailscale.app/Contents/MacOS/Tailscale",
+    "/opt/homebrew/bin/tailscale",
+    "/usr/bin/tailscale",
+    "/usr/local/bin/tailscale",
+  ].find(existsSync);
+  if (!binary) return { message: "Tailscale CLI not found on this host." };
+  const read = async (...args) =>
+    JSON.parse(
+      (
+        await promisify(execFile)(binary, [...args, "--json"], {
+          env: {
+            PATH: process.env.PATH,
+            HOME: process.env.HOME,
+            TAILSCALE_BE_CLI: "1",
+          },
+          timeout: 6000,
+          maxBuffer: 8388608,
+        })
+      ).stdout,
+    );
+  try {
+    const state = await read("status");
+    if (state.BackendState !== "Running" || !state.Self?.Online)
+      return { message: "Host disconnected. Check the Tailscale client." };
+    const name = state.Self.DNSName?.toLowerCase().replace(/\.$/, "");
+    const config = (await read("serve", "status")) || {};
+    if (
+      [
+        config,
+        ...Object.values(config.Foreground || {}),
+        ...Object.values(config.Services || {}),
+      ].some((c) => Object.values(c.AllowFunnel || {}).some(Boolean))
+    )
+      return {
+        message:
+          "Public Funnel detected. Review host sharing before inviting anyone.",
+      };
+    const proxy = config.Web?.[name + ":443"]?.Handlers?.["/"]?.Proxy;
+    if (!store.team)
+      return {
+        message:
+          proxy?.replace(/\/$/, "") === "http://" + host + ":" + port
+            ? "Personal port targeted by Serve. Remove this route and use a separate team server."
+            : "Host connected. Use a separate team server for private sharing.",
+      };
+    const configured =
+      config.TCP?.[443]?.HTTPS &&
+      proxy?.replace(/\/$/, "") === "http://" + host + ":" + port;
+    return {
+      message: !configured
+        ? "Host connected · Private Serve route missing for this app."
+        : !domain || name !== domain
+          ? "Host connected · Set VERITAS_TEAM_HOST to the host’s private DNS name."
+          : "Host connected · Private Serve route configured. Verify sign-in from another team device.",
+    };
+  } catch {
+    return {
+      message: "Unable to read Tailscale status. Check host permissions.",
+    };
+  }
+}
+const limits = new Map();
+function limit(key, n) {
+  const now = Date.now();
+  for (const [k, v] of limits) if (v.until < now) limits.delete(k);
+  const window = limits.get(key) || { until: now + 60000, count: 0 };
+  limits.set(key, window);
+  check(++window.count <= n, "Too many attempts. Try again in a minute.", 429);
+}
+async function body(req) {
+  check(req.headers["content-type"] === "application/json");
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += chunk.length;
+    check(size <= 8 * 1024 * 1024, "Workspace exceeds 8 MB.", 413);
+    chunks.push(chunk);
+  }
+  let value;
+  try {
+    value = JSON.parse(Buffer.concat(chunks));
+  } catch {}
+  check(value && typeof value === "object" && !Array.isArray(value));
+  return value;
+}
+// Retain a coarse description only. The client label never conveys authority.
+function browserLabel(req) {
+  const ua = req.headers["user-agent"] || "";
+  const browser = /Edg/.test(ua)
+    ? "Edge"
+    : /Firefox|FxiOS/.test(ua)
+      ? "Firefox"
+      : /Chrome|CriOS/.test(ua)
+        ? "Chrome"
+        : /Safari/.test(ua)
+          ? "Safari"
+          : "Browser";
+  const platform = /iPhone|iPad/.test(ua)
+    ? "iOS"
+    : /Android/.test(ua)
+      ? "Android"
+      : /Macintosh/.test(ua)
+        ? "Mac"
+        : /Windows/.test(ua)
+          ? "Windows"
+          : /Linux/.test(ua)
+            ? "Linux"
+            : "";
+  return platform ? browser + " on " + platform : browser;
+}
+function authorize(req, upgrade = false) {
+  const remote = !!domain && req.headers.host === domain;
+  check(
+    remote ||
+      !Object.keys(req.headers).some(
+        (k) =>
+          k === "forwarded" ||
+          k.startsWith("x-forwarded-") ||
+          k.startsWith("tailscale-"),
+      ),
+    "Configure the team host before connecting through a proxy.",
+    403,
+  );
+  const origin = (remote ? "https://" : "http://") + req.headers.host;
+  check(
+    origins.has(origin) &&
+      (!req.headers.origin || req.headers.origin === origin),
+    "Unrecognized origin.",
+    403,
+  );
+  if (remote)
+    check(
+      req.headers["x-forwarded-proto"] === "https" && !req.headers.forwarded,
+      "Private HTTPS required.",
+      403,
+    );
+  if (req.headers.authorization !== undefined)
+    check(
+      !upgrade && req.method === "GET" && req.url === "/api/agent/summary",
+      "Agent access is limited to board totals.",
+      403,
+    );
+  if (upgrade) check(req.headers.origin === origin, "Invalid origin.", 403);
+  const key =
+    (req.headers.cookie || "")
+      .split(/; */)
+      .find((c) => c.startsWith(cookieName + "="))
+      ?.slice(cookieName.length + 1) || "";
+  return { key, remote, origin };
+}
+function personalWorker() {
+  const files = readdirSync(join(root, "public"))
+    .filter((name) => /^[a-z0-9-]+\.(css|js|png)$/.test(name))
+    .sort();
+  const source = readFileSync(join(root, "personal-worker.js"), "utf8");
+  const hash = createHash("sha256").update(source);
+  for (const name of ["index.html", ...files])
+    hash.update(name).update(readFileSync(join(root, "public", name)));
+  return (
+    `const revision="${hash.digest("hex")}", assets=${JSON.stringify(files.map((name) => "/" + name))};\n` +
+    source
+  );
+}
+async function handle(req, res) {
+  res.setHeader(
+    "Content-Security-Policy",
+    "default-src 'self'; img-src 'self' data:; script-src 'self'; style-src 'self' 'unsafe-inline'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'self'",
+  );
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("Referrer-Policy", "no-referrer");
+  res.setHeader("Cache-Control", "no-store");
+  const { key, remote, origin } = authorize(req);
+  const path = req.url.split("?")[0];
+  // Resolve published task paths after sign-in, within the selected workspace.
+  const taskPath = /^\/tasks?\/((?:VK-)?[0-9]+|task_[A-Za-z0-9_-]+)\/?$/i.exec(
+    path,
+  );
+  if (req.method === "GET" && taskPath) {
+    const query = new URLSearchParams(req.url.slice(path.length));
+    const target = new URLSearchParams();
+    for (const key of [
+      "tab",
+      "mode",
+      "event",
+      "attempt",
+      "check",
+      "decision",
+      "proof",
+    ])
+      if (query.has(key)) target.set(key, query.get(key));
+    res.writeHead(302, {
+      Location:
+        "/" +
+        (query.has("personal") ? "?personal" : "") +
+        "#task/" +
+        taskPath[1] +
+        (target.size ? "?" + target : ""),
+    });
+    return res.end();
+  }
+  if (req.url === "/personal-worker.js" && req.method === "GET") {
+    check(
+      !remote && !store.team,
+      "Personal boards are only available on the local app.",
+      403,
+    );
+    res.setHeader("content-type", types.js);
+    return res.end(personalWorker());
+  }
+  if (!path.startsWith("/api/")) {
+    const file = path === "/" ? "index.html" : path.slice(1);
+    check(
+      req.method === "GET" &&
+        /^[a-z0-9-]+\.(css|html|js|png)$/.test(file) &&
+        existsSync(join(root, "public", file)),
+      "Page not found.",
+      404,
+    );
+    res.setHeader("content-type", types[file.split(".").pop()]);
+    return res.end(readFileSync(join(root, "public", file)));
+  }
+  const action = path.slice(5);
+  check(
+    (path === req.url || action === "changes") &&
+      (!req.headers["x-veritas-workspace"] ||
+        req.headers["x-veritas-workspace"] === store.workspace),
+    "Unknown workspace.",
+    404,
+  );
+  res.on("finish", () => {
+    if (
+      req.method === "POST" &&
+      res.statusCode === 200 &&
+      action !== "browsers" &&
+      action !== "pi/check" &&
+      action !== "metrics" &&
+      action !== "activity" &&
+      action !== "audit" &&
+      action !== "squad" &&
+      action !== "room" &&
+      action !== "agent" &&
+      !action.startsWith("agent/")
+    )
+      notify();
+  });
+  const json = (o) => {
+    res.setHeader("content-type", "application/json");
+    res.end(JSON.stringify(o));
+  };
+  const cookie = (value) =>
+    res.setHeader(
+      "Set-Cookie",
+      cookieName +
+        "=" +
+        value +
+        "; HttpOnly; Path=/; SameSite=Lax; Max-Age=" +
+        (value ? 1209600 : 0) +
+        (remote ? "; Secure" : ""),
+    );
+  if (action === "agent/summary") {
+    const code = /^Bearer ([A-Za-z0-9_-]{43})$/.exec(
+      req.headers.authorization || "",
+    )?.[1];
+    check(code, "Agent token required.", 401);
+    return json(store.agentSummary(code));
+  }
+  if (action === "changes" && req.method === "GET") {
+    const reader = store.session(key);
+    check(reader, "Sign in again.", 401);
+    check(
+      !req.headers["x-veritas-user"] ||
+        req.headers["x-veritas-user"] === reader.id,
+      "Account changed. Sign in again.",
+      401,
+    );
+    const { result, etag } = store.feed(
+      new URLSearchParams(req.url.slice(path.length)),
+    );
+    res.setHeader("ETag", etag);
+    if (req.headers["if-none-match"] === etag) {
+      res.statusCode = 304;
+      return res.end();
+    }
+    return json(result);
+  }
+  if (action === "personal" && req.method === "GET") {
+    check(
+      !remote && !store.team,
+      "Personal boards are only available on the local app.",
+      403,
+    );
+    return json({ available: true });
+  }
+  if (action === "state" && req.method === "GET") {
+    const u = store.session(key, req.headers["x-veritas-activity"] === "1");
+    if (!u)
+      return json({
+        login: true,
+        personalAvailable: !remote && !store.team,
+        teamInvite: !!store.team,
+        setup: store.initial() && !remote && !store.team,
+        ...(key ? { expired: true } : {}),
+      });
+    return json({
+      ...store.read(u),
+      ...(!remote && u.role === "owner" && dispatcher
+        ? { holders: dispatcher.holders(u, key) }
+        : {}),
+      engines:
+        !remote && !store.team && u.role === "owner"
+          ? Object.keys(engines)
+          : [],
+      local: !remote && !store.team,
+      remoteLogin: !!domain && !!store.team,
+    });
+  }
+  check(
+    req.method === "POST" && req.headers.origin === origin,
+    "Local request required.",
+    403,
+  );
+  const data = await body(req);
+  check(
+    !["workspace", "workspaceId"].some(
+      (k) => Object.hasOwn(data, k) && data[k] !== store.workspace,
+    ),
+    "Unknown workspace.",
+    404,
+  );
+  if (["setup", "join", "login", "recover"].includes(action)) {
+    check(
+      action !== "setup" || (!remote && !store.team),
+      "Create the owner on the host.",
+      403,
+    );
+    limit("auth", 50);
+    limit("user:" + String(data.username).toLowerCase(), 12);
+    const {
+      key: newKey,
+      accepted,
+      recovery,
+      actor,
+    } = await store.auth(action, data, key, browserLabel(req));
+    if (newKey) cookie(newKey);
+    return json({ recovery, actor, accepted });
+  }
+
+  const u = store.session(
+    key,
+    action !== "metrics" &&
+      action !== "activity" &&
+      action !== "audit" &&
+      action !== "squad" &&
+      action !== "agent/status" &&
+      action !== "agent/capacity" &&
+      action !== "agent/attempts" &&
+      (action !== "room" || data.action === "send"),
+  );
+  check(u, "Sign in again.", 401);
+  check(
+    req.headers["x-veritas-user"] === u.id,
+    "Account changed. Reload before continuing.",
+    409,
+  );
+  if (action === "backups") {
+    check(u.role === "owner", "Owner access required.", 403);
+    return json(checkBackup(new Date(), data.verify === true));
+  }
+  if (action === "recurring")
+    return json({ changed: store.recurring(u, data) });
+  if (action === "save-inbox") return json(store.saveInbox(u, data));
+  if (action === "transfer-settings")
+    return json(store.transferSettings(u, data));
+  if (action === "defaultAgent") {
+    check(!remote, "Local agent access required.", 403);
+    return json(store.setDefaultAgent(u, data, Object.keys(engines)));
+  }
+  if (action === "browsers") return json(store.browsers(key));
+  if (action === "revoke-browser") {
+    check(typeof data.id === "string", "Choose a browser session.");
+    return json(store.browsers(key, data.id));
+  }
+  if (action === "logout") {
+    store.logout(key);
+    cookie("");
+    return json({});
+  }
+  if (action === "password") {
+    limit("password:" + u.id, 8);
+    cookie(await store.password(key, data, browserLabel(req)));
+    return json({});
+  }
+  if (action === "room") {
+    const result = store.discussion.action(u, data);
+    if (data.action === "send") notify();
+    return json(result);
+  }
+  if (action === "git") {
+    check(
+      !remote && !store.team && u.role === "owner" && u.slot === 0,
+      "Local owner required.",
+      403,
+    );
+    limit("git:" + u.id, 30);
+    return json(await gitChange(store, u, key, data, check));
+  }
+  if (["links", "assignments", "tasks"].includes(action))
+    return json(store.taskOperation(u, data, action));
+  if (action === "squad") {
+    const chats = JSON.parse(u.prefs).chats || [];
+    const threads = chats
+      .filter(
+        (c) =>
+          !c.archived && (data.project === -1 || c.project === data.project),
+      )
+      .map((c) => c.id);
+    return json(
+      !remote && !store.team && u.role === "owner" && dispatcher
+        ? dispatcher.recent(key, u, threads)
+        : [],
+    );
+  }
+  if (action === "agent/controls") {
+    check(
+      !remote && !store.team && u.role === "owner" && dispatcher,
+      "Local owner required.",
+      403,
+    );
+    return json(dispatcher.oversight(key, data));
+  }
+  if (action === "agent/capacity" || action === "agent/attempts") {
+    check(
+      !remote && !store.team && u.role === "owner" && dispatcher,
+      "Local agent access required.",
+      403,
+    );
+    if (action === "agent/attempts") {
+      check(Number.isSafeInteger(data.task), "Choose a task.");
+      return json(dispatcher.attempts(key, u, data.task, data.ref));
+    }
+    return json(dispatcher.capacity());
+  }
+  if (action === "metrics") return json(store.metrics());
+  if (action === "activity") return json(store.activity(data));
+  if (action === "audit") return json(store.auditLog(u, data));
+  if (action === "history") return json(store.history(data));
+  if (action === "restore-field") return json(store.write(u, data, true));
+  if (action === "save")
+    return json(
+      store.write(
+        u,
+        data,
+        false,
+        false,
+        remote ? [] : Object.keys(engines),
+        dispatcher && {
+          ...dispatcher.capacity(),
+          reserved: dispatcher.reservations(),
+          mayCite: (task, ref) =>
+            !remote &&
+            !store.team &&
+            dispatcher.attempts(key, u, task, ref).current?.status ===
+              "completed",
+        },
+      ),
+    );
+  if (action === "pi/check") {
+    check(
+      pi && !remote && u.role === "owner" && u.slot === 0,
+      "Local owner required.",
+      403,
+    );
+    check(Object.keys(data).length === 0, "No probe parameters allowed.");
+    limit("pi-check", 6);
+    const report = await pi.check();
+    const current = store.session(key, false);
+    check(
+      current?.id === u.id && current.role === "owner",
+      "Sign in again.",
+      401,
+    );
+    return json(report);
+  }
+  if (action === "tailscale") {
+    check(
+      !store.team && !remote && u.role === "owner",
+      "Check from the host as owner.",
+      403,
+    );
+    limit("tailscale", 10);
+    return json(await tailscale());
+  }
+  if (
+    [
+      "agent",
+      "agent/launch",
+      "agent/status",
+      "agent/cancel",
+      "agent/handoff",
+    ].includes(action)
+  ) {
+    check(
+      !store.team && !remote && u.role === "owner",
+      "Personal owner required.",
+      403,
+    );
+    check(dispatcher, "No local agent configured.", 503);
+    if (action === "agent/status" || action === "agent/cancel")
+      return json(dispatcher.inspect(key, data, action === "agent/cancel"));
+    limit("agent:" + u.id, 20);
+    if (action === "agent/handoff") return json(dispatcher.handoff(key, data));
+    const legacy = action === "agent";
+    const input = legacy
+      ? {
+          ...data,
+          requestId: data.requestId ?? randomUUID(),
+          threadId: data.threadId ?? randomUUID(),
+        }
+      : data;
+    let result = dispatcher.submit(key, input, legacy);
+    if (!legacy) {
+      if (result.status === "queued") res.statusCode = 201;
+      return json(result);
+    }
+    // Keep the original reply-only contract for one-shot clients.
+    while (result.status === "running" || result.status === "queued") {
+      if (res.destroyed) return;
+      await new Promise((resolve) => setTimeout(resolve, 120));
+      result = dispatcher.inspect(key, input);
+    }
+    check(
+      result.status === "completed",
+      "Agent unavailable. Check the connection and retry.",
+      502,
+    );
+    return json({ reply: result.reply });
+  }
+  return json(store.admin(u, action, data));
+}
+if (process.argv[2] === "reset") {
+  const keyFile = join(dir, "reset-" + randomUUID() + ".key");
+  store.operatorReset(process.argv[3], (code) =>
+    writeFileSync(keyFile, code + "\n", {
+      flag: "wx",
+      mode: 0o600,
+      flush: true,
+    }),
+  );
+  console.log(JSON.stringify({ keyFile }));
+  store.close();
+} else if (process.argv[2] === "check-tailnet") {
+  console.log((await tailscale()).message);
+  store.close();
+} else {
+  const server = createServer((req, res) =>
+    handle(req, res).catch((e) => {
+      const status = e.status || (e instanceof ZodError ? 400 : 500);
+      if (e instanceof ZodError)
+        console.error(
+          "Invalid fields",
+          e.issues.map((i) => i.path.join(".")),
+        );
+      res.writeHead(status, { "Content-Type": "application/json" });
+      res.end(
+        JSON.stringify({
+          error: e.status ? e.message : "Could not process this request.",
+        }),
+      );
+    }),
+  );
+  notify = attachLive(server, store, (req) => authorize(req, true));
+  server.listen(port, host, () => {
+    if (
+      !store.team &&
+      (Object.keys(engines).length || existsSync(join(dir, "admission.sqlite")))
+    )
+      dispatcher = admission(dir, store, engines, complete, () => notify(true));
+    function checkSchedules() {
+      try {
+        if (store.recurring()) notify();
+      } catch {
+        console.error(
+          "Recurring work could not be saved. Retrying on the next check.",
+        );
+      }
+    }
+    checkSchedules();
+    checkBackup();
+    setInterval(() => checkBackup(), 900000).unref();
+    setInterval(checkSchedules, 15000).unref();
+    console.log("VERITAS listening at http://" + host + ":" + port);
+  });
+}

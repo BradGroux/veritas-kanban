@@ -1,0 +1,340 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { webkit } from "playwright";
+import { start, launch, signup, synced } from "./support.js";
+
+async function setup(t, personal = true, width = 1100) {
+  const server = await start();
+  t.after(() => server.close());
+  const browser = process.env.TEST_WEBKIT
+    ? await webkit.launch({ executablePath: process.env.TEST_WEBKIT })
+    : await launch();
+  t.after(() => browser.close());
+  const context = await browser.newContext({
+    viewport: { width, height: 710 },
+  });
+  const url = server.url + (personal ? "/?personal" : "");
+  const errors = [];
+  t.after(() => assert.deepEqual(errors, []));
+  const open = async (first = false) => {
+    const page = await context.newPage();
+    page.setDefaultTimeout(5500);
+    page.on("pageerror", (e) => errors.push(e.message));
+    if (first && !personal) await signup(page, url);
+    else await page.goto(url);
+    await page.waitForSelector("header");
+    await synced(page);
+    return page;
+  };
+  return { page: await open(true), open };
+}
+const click = (p, key) =>
+  p
+    .locator('[data-a="' + key + '"]:visible')
+    .first()
+    .click();
+const shelf = async (p) => {
+  await click(p, "go:mine");
+  await click(p, "tab:4");
+};
+const button = (p, name) =>
+  p.getByRole("button", { name, exact: true }).first();
+async function reference(p) {
+  await click(p, "go:library");
+  await click(p, "tab:4");
+  await click(p, "editReference");
+  await p.fill(".screen [name=title]", "Notes");
+  await p.fill(".screen [name=summary]", "Before shipping");
+  await p.fill(".screen [name=body]", "Draft content");
+}
+for (const personal of [true, false])
+  test(
+    "Back, navigation, crash recovery and acknowledged save on " +
+      (personal ? "personal" : "shared") +
+      " board",
+    async (t) => {
+      const { page: p, open } = await setup(t, personal);
+      await reference(p);
+      await p
+        .locator("[name=body]")
+        .evaluate((el) => el.setSelectionRange(2, 6));
+      await p.locator("#save-status", { hasText: "Draft saved" }).waitFor();
+      await p.click("header [data-a=close]");
+      await shelf(p);
+      assert.equal(await p.locator(".draft-row").count(), 1);
+      await button(p, "Resume").click();
+      assert.deepEqual(
+        await p.evaluate(() => [
+          document.activeElement.name,
+          document.activeElement.selectionStart,
+          document.activeElement.selectionEnd,
+        ]),
+        ["body", 2, 6],
+      );
+      await p.fill("[name=body]", "Recovered content");
+      await click(p, "go:mine");
+      await click(p, "tab:4");
+      await button(p, "Resume").click();
+      await p.fill("[name=body]", "Latest change");
+      await p.locator("#save-status", { hasText: "Draft saved" }).waitFor();
+      const other = await open();
+      await shelf(other);
+      await button(other, "Resume").click();
+      assert.equal(await other.inputValue("[name=body]"), "Latest change");
+      await other.click(".screen button.primary");
+      await synced(other);
+      await other.locator("#save-status", { hasText: /^Saved$/ }).waitFor();
+      await shelf(other);
+      assert.equal(await other.locator(".draft-row").count(), 0);
+    },
+  );
+test("Cancel, discard and Undo keep independent drafts separate", async (t) => {
+  const { page: p } = await setup(t);
+  await reference(p);
+  await button(p, "Cancel").click();
+  await shelf(p);
+  assert.equal(await p.locator(".draft-row").count(), 0);
+  await reference(p);
+  await p.keyboard.press("Escape");
+  await click(p, "editReference");
+  await p.fill("[name=title]", "Separate");
+  await shelf(p);
+  assert.equal(await p.locator(".draft-row").count(), 2);
+  await button(p, "Discard").click();
+  assert.equal(await p.locator(".draft-row").count(), 1);
+  await button(p, "Undo").click();
+  assert.equal(await p.locator(".draft-row").count(), 2);
+});
+test("Reload and resume preserve checklist caret, expanded section and scroll", async (t) => {
+  const { page: p } = await setup(t);
+  await click(p, "new");
+  await p.fill(".compose-title", "Draft task");
+  await p.locator("[data-adapt] summary").click();
+  await p.fill(".step-value", "Verify state");
+  await p.locator(".step-value").evaluate((el) => {
+    el.setSelectionRange(4, 4);
+    scrollTo(0, 160);
+  });
+  await synced(p);
+  const before = await p.evaluate(() => scrollY);
+  assert.ok(before > 0);
+  await p.reload();
+  await p.waitForSelector(".step-value");
+  assert.deepEqual(
+    await p.evaluate(() => [
+      document.activeElement.selectionStart,
+      document.querySelector("[data-adapt]").open,
+      scrollY,
+    ]),
+    [4, true, before],
+  );
+  await shelf(p);
+  await button(p, "Resume").click();
+  assert.equal(await p.inputValue(".step-value"), "Verify state");
+  assert.equal(await p.locator("[data-adapt]").evaluate((d) => d.open), true);
+  await p.click(".task-actions .primary");
+  await synced(p);
+  await shelf(p);
+  assert.equal(await p.locator(".draft-row").count(), 0);
+});
+test("Archived task undo keeps both history entries and Library removal can be undone", async (t) => {
+  const { page: p } = await setup(t, false);
+  await click(p, "new");
+  await p.fill(".compose-title", "Archive this");
+  await p.click(".task-actions .primary");
+  await synced(p);
+  await click(p, "more");
+  await click(p, "archive");
+  await synced(p);
+  assert.equal(await p.evaluate(() => db.tasks[0].bin), "archive");
+  await button(p, "Undo").click();
+  await synced(p);
+  await p.reload();
+  await p.waitForSelector("header");
+  assert.equal(await p.evaluate(() => db.tasks[0].bin), "");
+  assert.match(
+    await p.evaluate(() => JSON.stringify(db.tasks[0].events)),
+    /Archived from.*Restored from/,
+  );
+  await reference(p);
+  await p.click(".screen button.primary");
+  await synced(p);
+  await button(p, "Remove").click();
+  await p.click(".screen button.primary");
+  await synced(p);
+  await button(p, "Undo").click();
+  await synced(p);
+  assert.equal(
+    await p.evaluate(() => resourcesOf("Reference")[0].name),
+    "Notes",
+  );
+});
+test("Chat drafts resume only in the intended conversation", async (t) => {
+  const { page: p, open } = await setup(t, false);
+  await click(p, "go:chat");
+  await p.fill("[data-form=chat] textarea", "Private draft");
+  await click(p, "room");
+  await p.fill("[data-form=room] textarea", "Shared draft");
+  await p.locator("#save-status", { hasText: "Draft saved" }).waitFor();
+  const other = await open();
+  await shelf(other);
+  assert.equal(await other.locator(".draft-row").count(), 2);
+  await other
+    .locator(".draft-row", { hasText: "Private chat" })
+    .getByText("Resume")
+    .click();
+  assert.equal(
+    await other.inputValue("[data-form=chat] textarea"),
+    "Private draft",
+  );
+  await click(other, "chatClose");
+  await shelf(other);
+  await other
+    .locator(".draft-row", { hasText: "Board chat" })
+    .getByText("Resume")
+    .click();
+  assert.equal(
+    await other.inputValue("[data-form=room] textarea"),
+    "Shared draft",
+  );
+});
+
+test("No false save indication on a failed write, retry clears the draft only after acknowledgement", async (t) => {
+  const { page: p } = await setup(t);
+  await reference(p);
+  await p.evaluate(() => {
+    const real = browserBoard.api.bind(browserBoard);
+    browserBoard.api = (path, data) => {
+      if (path === "save") {
+        browserBoard.api = real;
+        throw Error("Unavailable");
+      }
+      return real(path, data);
+    };
+  });
+  await p.click(".screen button.primary");
+  await button(p, "Retry").waitFor();
+  assert.equal(await p.evaluate(() => draftShelf.records().length), 1);
+  assert.match(await p.textContent("#save-status"), /not saved/);
+  await button(p, "Retry").click();
+  await synced(p);
+  assert.equal(await p.evaluate(() => draftShelf.records().length), 0);
+  await p.context().setOffline(true);
+  await p.locator("#save-status", { hasText: "Offline" }).waitFor();
+});
+
+test("Drafts stay separate between tabs, and discarded passwords never enter the shelf", async (t) => {
+  const { page: p, open } = await setup(t, false);
+  await reference(p);
+  await shelf(p);
+  const other = await open();
+  await shelf(other);
+  await button(other, "Resume").click();
+  await button(p, "Resume").click();
+  await other.fill("[name=body]", "From other tab");
+  await shelf(other);
+  await p.fill("[name=body]", "From this tab");
+  await shelf(p);
+  assert.equal(await p.locator(".draft-row").count(), 2);
+  await p.evaluate(() => action("password"));
+  await p.fill("[name=current]", "secret-test-field");
+  await p.click("header [data-a=close]");
+  assert.equal(
+    await p.evaluate(() =>
+      JSON.stringify(localStorage).includes("secret-test-field"),
+    ),
+    false,
+  );
+});
+
+test("Narrow screens keep My work, draft controls and Undo in bounds", async (t) => {
+  const { page: p } = await setup(t, true, 320);
+  await p.click("header [data-a=menu]");
+  await click(p, "go:library");
+  await click(p, "tab:4");
+  await click(p, "editReference");
+  await p.fill(".screen [name=title]", "Review".repeat(15));
+  await p.click("header [data-a=close]");
+  await p.click("header [data-a=menu]");
+  await shelf(p);
+  assert.equal(
+    await p.evaluate(() => document.documentElement.scrollWidth),
+    320,
+  );
+  await button(p, "Discard").click();
+  await button(p, "Undo").waitFor();
+  assert.equal(
+    await p.evaluate(() => document.documentElement.scrollWidth),
+    320,
+  );
+});
+
+test("Bulk undo restores both tasks and a changed board invalidates undo", async (t) => {
+  const { page: p } = await setup(t);
+  for (const title of ["First", "Second"]) {
+    await click(p, "new");
+    await p.fill(".compose-title", title);
+    await p.click(".task-actions .primary");
+    await synced(p);
+    await click(p, "back");
+  }
+  await click(p, "options");
+  await click(p, "bulk");
+  await p.locator('[data-change^="pick:"]').first().click();
+  await p.locator('[data-change^="pick:"]').last().click();
+  await click(p, "archiveMany");
+  await p.click('[data-form="archiveMany"] .primary');
+  await synced(p);
+  assert.deepEqual(await p.evaluate(() => db.tasks.map((t) => t.bin)), [
+    "archive",
+    "archive",
+  ]);
+  await button(p, "Undo").click();
+  await synced(p);
+  assert.deepEqual(await p.evaluate(() => db.tasks.map((t) => t.bin)), [
+    "",
+    "",
+  ]);
+  await click(p, "open:1");
+  await click(p, "more");
+  await click(p, "archive");
+  await synced(p);
+  await p.evaluate(() => {
+    db.tasks[0].title = "Newer title";
+    save();
+  });
+  await synced(p);
+  await button(p, "Undo").click();
+  assert.equal(
+    await p.evaluate(() => db.tasks.find((t) => t.id === 1).bin),
+    "archive",
+  );
+  assert.equal(await p.evaluate(() => db.tasks[0].title), "Newer title");
+});
+test("Shared sign-out removes recovery copies for that workspace", async (t) => {
+  const { page: p } = await setup(t, false);
+  await reference(p);
+  await shelf(p);
+  assert.equal(await p.locator(".draft-row").count(), 1);
+  await p.evaluate(() => teamAction("logout"));
+  await p.waitForSelector(".gate");
+  assert.equal(
+    await p.evaluate(() =>
+      Object.keys(localStorage).some((k) => k.includes(".draft.")),
+    ),
+    false,
+  );
+});
+test("Settings directory drafts reopen in the right editor", async (t) => {
+  const { page: p } = await setup(t);
+  await p.evaluate(() => visitSettings("board", ""));
+  const layout = p.locator("[data-form=boardDefaults] select");
+  await layout.selectOption({ index: 1 });
+  const chosen = await layout.inputValue();
+  await shelf(p);
+  await button(p, "Resume").click();
+  assert.equal(await layout.inputValue(), chosen);
+  await button(p, "Cancel").click();
+  await shelf(p);
+  assert.equal(await p.locator(".draft-row").count(), 0);
+});

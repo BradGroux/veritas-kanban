@@ -1,0 +1,355 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { mkdir, readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { storage } from "../store.js";
+import { start, launch, synced, credentials } from "./support.js";
+
+async function fixture(t) {
+  const host = await start();
+  t.after(() => host.close());
+  const db = storage(host.dir);
+  t.after(() => db.close());
+  const sam = await db.auth("setup", credentials);
+  const user = (auth) => db.session(auth.key);
+  const join = async (username, name) => {
+    const { code } = db.admin(user(sam), "invite", { label: name });
+    return db.auth("join", { ...credentials, username, name, code });
+  };
+  const eli = await join("eli.park", "Eli Park");
+  const reader = await join("reader", "Eli Park");
+  db.admin(user(sam), "role", { id: reader.actor, role: "viewer" });
+  function read(auth) {
+    return db.read(user(auth));
+  }
+  function save(auth, edit) {
+    const actor = user(auth),
+      s = db.read(actor),
+      data = { ...s.shared, ...s.prefs };
+    edit(data, data.tasks?.[0]);
+    const request = {
+      revision: s.revision,
+      version: s.version,
+      mutation: crypto.randomUUID(),
+      name: actor.name,
+      data,
+    };
+    const result = db.write(actor, request);
+    return () => assert.deepEqual(db.write(user(auth), request), result);
+  }
+  save(sam, (d) =>
+    Object.assign(d, {
+      projects: ["Launch"],
+      types: ["Writing"],
+      messages: [],
+      templates: [],
+      actions: [],
+      sops: [],
+      tasks: [1, 2].map((id) => ({
+        id,
+        p: 0,
+        title: id === 1 ? "Review release notes" : "Check the schedule",
+        s: 0,
+        minutes: 0,
+        checks: [],
+        owner: 0,
+        reviewer: -1,
+        date: "",
+        type: 0,
+        bin: "",
+        events: [],
+      })),
+    }),
+  );
+  return { host, db, sam, eli, reader, user, read, save };
+}
+
+test("Inbox saves tolerate unrelated board edits but reject stale accounts and other workspaces", async (t) => {
+  const { db, sam, eli, user, read, save } = await fixture(t);
+  const request = {
+    workspace: db.workspace,
+    version: read(eli).version,
+    alerts: [99],
+    quiet: ["updates"],
+    mutedTasks: [1],
+  };
+  save(sam, (_, task) => (task.title = "Revised"));
+  const latest = read(sam);
+  assert.throws(() =>
+    db.saveInbox(user(eli), { ...request, workspace: crypto.randomUUID() }),
+  );
+  const result = db.saveInbox(user(eli), request);
+  assert.deepEqual(db.saveInbox(user(eli), request), result);
+  assert.throws(() => db.saveInbox(user(eli), { ...request, quiet: [] }));
+  assert.deepEqual(read(eli).prefs.alerts, []);
+  assert.deepEqual(read(eli).prefs.quiet, ["updates"]);
+  assert.deepEqual(read(eli).shared, latest.shared);
+  assert.equal(read(eli).revision, latest.revision);
+});
+
+test("Notifications deduplicate task edits and chat retries and stay within access boundaries", async (t) => {
+  const { db, sam, eli, reader, user, read, save } = await fixture(t);
+  const inbox = (auth) => read(auth).prefs;
+  const comment = (body) =>
+    save(sam, (_, task) => task.events.push([0, body, "Today", "comment"]));
+  comment("mail@eli.park and @eli.park-extra");
+  assert.deepEqual(inbox(eli).alerts, []);
+  const replay = comment("Please review @ELI.PARK. @eli.park @samlee");
+  replay();
+  assert.deepEqual(inbox(eli).alerts, [1]);
+  assert.deepEqual(inbox(sam).alerts, []);
+  assert.deepEqual(inbox(reader).alerts, []);
+  assert.equal(inbox(eli).notices[0].reason, "mention");
+  assert.doesNotMatch(JSON.stringify(inbox(eli)), /Please review/);
+  save(eli, (d) => {
+    d.alerts = [];
+    d.quiet = ["mentions"];
+  });
+  comment("Hello @eli.park");
+  assert.deepEqual(inbox(eli).alerts, []);
+  save(sam, (_, task) => {
+    task.watchers = [reader.actor];
+    task.reviewer = 1;
+    task.s = 2;
+  });
+  assert.equal(inbox(eli).notices[0].reason, "review");
+  assert.deepEqual(inbox(reader).alerts, [1]);
+  save(sam, (_, task) => {
+    task.handoff = "Check copy";
+  });
+  assert.equal(inbox(eli).notices[0].reason, "handoff");
+  const chat = {
+    workspace: read(sam).workspace,
+    project: 0,
+    task: 1,
+    action: "send",
+    request: crypto.randomUUID(),
+    body: "Private text @reader",
+  };
+  const send = (body) => db.discussion.action(user(sam), body);
+  assert.throws(() => send({ ...chat, workspace: crypto.randomUUID() }));
+  send(chat);
+  assert.equal(inbox(reader).notices[0].reason, "mention");
+  assert.equal(inbox(eli).notices[0].reason, "chat");
+  save(reader, (d) => (d.alerts = []));
+  send(chat);
+  assert.deepEqual(inbox(reader).alerts, []);
+  save(reader, (d) => (d.mutedTasks = [1]));
+  send({ ...chat, request: crypto.randomUUID() });
+  comment("@reader");
+  assert.deepEqual(inbox(reader).alerts, []);
+  save(sam, (d) => (d.archived = [0]));
+  assert.deepEqual(inbox(eli).alerts, []);
+  assert.deepEqual(inbox(eli).notices, []);
+  assert.throws(() => send({ ...chat, request: crypto.randomUUID() }));
+  save(sam, (d) => (d.archived = []));
+  db.admin(user(sam), "remove", { id: reader.actor });
+  comment("@reader");
+  assert.ok(!user(reader));
+  assert.deepEqual(inbox(sam).alerts, []);
+});
+async function capture(page, name) {
+  await page.evaluate(
+    await readFile("node_modules/axe-core/axe.min.js", "utf8"),
+  );
+  assert.deepEqual(
+    await page.evaluate(async () =>
+      (
+        await axe.run(document, {
+          runOnly: {
+            type: "tag",
+            values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"],
+          },
+        })
+      ).violations.map((v) => [v.id, v.nodes[0].target]),
+    ),
+    [],
+  );
+  assert.ok(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  );
+  if (process.env.NOTICE_DIR) {
+    await mkdir(process.env.NOTICE_DIR, { recursive: true });
+    await page.screenshot({
+      path: join(process.env.NOTICE_DIR, name + ".png"),
+    });
+  }
+}
+test("Mention picker, offline recipient, source task, mute and private delivery settings", async (t) => {
+  const { host, db, sam, eli, reader, user, read } = await fixture(t);
+  const browser = await launch();
+  t.after(() => browser.close());
+  async function login(username, width) {
+    const page = await browser.newPage({ viewport: { width, height: 900 } });
+    page.setDefaultTimeout(6500);
+    await page.goto(host.url);
+    await page.fill("[name=username]", username);
+    await page.fill("[name=password]", credentials.password);
+    await page.click(".gate .primary");
+    await page.waitForSelector("header");
+    await synced(page);
+    return page;
+  }
+  const a = await login(credentials.username, 1440),
+    b = await login("eli.park", 320);
+  await a.evaluate(() => openTask(1));
+  await b.evaluate(() => {
+    action("theme");
+    go("inbox");
+  });
+  await synced(b);
+  assert.equal(await a.evaluate(() => session.revision), read(sam).revision);
+  const picker = a.getByRole("combobox", { name: "Mention a teammate" });
+  assert.equal(await picker.locator("option").count(), 3);
+  await b.context().setOffline(true);
+  await a.fill("[data-form=comment] input", "Please check");
+  await picker.selectOption(eli.actor);
+  assert.equal(
+    await a.inputValue("[data-form=comment] input"),
+    "Please check @eli.park ",
+  );
+  await capture(a, "desktop");
+  await a.press("[data-form=comment] input", "Enter");
+  await synced(a);
+  assert.deepEqual(read(eli).prefs.alerts, [1]);
+  await b.context().setOffline(false);
+  await b.reload();
+  await b.waitForSelector("header");
+  await b.evaluate(() => go("inbox"));
+  await b.waitForSelector(".task-alert");
+  assert.match(await b.innerText(".task-alert"), /Mentioned you/);
+  assert.doesNotMatch(await b.innerText(".task-alert"), /Please check/);
+  await capture(b, "phone");
+  await b.getByText("Snooze 1h", { exact: true }).click();
+  assert.deepEqual(
+    await b.evaluate(() => [unread().length, unread(true).length]),
+    [0, 1],
+  );
+  assert.deepEqual(read(eli).prefs.alerts, [1]);
+  await b.getByText("Unsnooze", { exact: true }).click();
+  assert.equal(await b.evaluate(() => unread().length), 1);
+  await b.press(".task-alert", "Enter");
+  await b.waitForSelector("article h1");
+  await synced(b);
+  assert.match(await b.innerText("article h1"), /Review release notes/);
+  assert.deepEqual(read(eli).prefs.alerts, []);
+  await b.click("[data-a=taskSections]");
+  await b.click('[data-a="section:Overview"]');
+  await b.check("[data-change=muteTask]");
+  await synced(b);
+  await a.fill("[data-form=comment] input", "@eli.park again");
+  await a.press("[data-form=comment] input", "Enter");
+  await synced(a);
+  assert.deepEqual(read(eli).prefs.alerts, []);
+  await b.goto(host.url + "/#settings/notifications");
+  await b.uncheck('[data-change="delivery:updates"]');
+  await synced(b);
+  assert.deepEqual(read(eli).prefs.quiet, ["updates"]);
+  assert.equal(read(sam).prefs.quiet, undefined);
+  db.admin(user(sam), "remove", { id: reader.actor });
+  await a.reload();
+  await a.waitForSelector("header");
+  await a.evaluate(() => openTask(1));
+  assert.equal(await picker.locator("option").count(), 2);
+});
+
+test("Header Inbox restores a task, retries lost acknowledgements and checks stale targets", async (t) => {
+  const { host, eli, sam, read, save } = await fixture(t);
+  const browser = await launch();
+  t.after(() => browser.close());
+  const b = await browser.newPage({ viewport: { width: 320, height: 850 } });
+  b.setDefaultTimeout(5000);
+  await b.goto(host.url);
+  await b.fill("[name=username]", "eli.park");
+  await b.fill("[name=password]", credentials.password);
+  await b.click(".gate .primary");
+  await b.press(".bell", "Enter");
+  assert.match(await b.innerText(".alert-panel"), /caught up/);
+  await b.keyboard.press("Escape");
+  await synced(b);
+  save(sam, (_, t) => t.events.push([0, "@eli.park", "Today", "comment"]));
+  await b.reload();
+  await b.waitForSelector(".bell .chat-unread");
+  await b.evaluate(() => {
+    openTask(2);
+    switchSection("History");
+  });
+  await b.press(".bell", "Enter");
+  await capture(b, "bell-phone");
+  await b.route(
+    "**/api/save-inbox",
+    async (route) => {
+      await route.fetch();
+      await route.abort();
+    },
+    { times: 1 },
+  );
+  await b.click('[data-a="readNotice:1"]');
+  await b.click(".sync-warning .primary");
+  await synced(b);
+  assert.deepEqual(read(eli).prefs.alerts, []);
+  await b.click('[data-a="unreadNotice:1"]');
+  await synced(b);
+  assert.deepEqual(read(eli).prefs.alerts, [1]);
+  await b.route("**/api/state", (route) => route.abort());
+  await b.press(".alert-panel .task-alert", "Enter");
+  await b.waitForSelector(".alert-panel [role=status]:not(:empty)");
+  await b.unrouteAll({ behavior: "wait" });
+  // Keep the stale snapshot stable across the alert check and background refresh.
+  const response = await b.request.get(host.url + "/api/state");
+  const state = await response.json();
+  state.shared.tasks = state.shared.tasks.filter((t) => t.id !== 1);
+  await b.route("**/api/state", (route) => route.fulfill({ json: state }));
+  await b.press(".alert-panel .task-alert", "Enter");
+  await b.waitForSelector("#toast:text('no longer available')");
+  assert.deepEqual(read(eli).prefs.alerts, [1]);
+  assert.equal(await b.evaluate(() => id), 2);
+  await b.unrouteAll({ behavior: "wait" });
+  await b.click(".bell");
+  await b.press(".alert-panel .task-alert", "Enter");
+  await b.waitForSelector("article h1:text('Review release notes')");
+  await synced(b);
+  await b.click("[data-a=back]");
+  assert.equal(await b.evaluate(() => taskSection), "History");
+  assert.match(await b.innerText("article h1"), /Check the schedule/);
+  await b.setViewportSize({ width: 1440, height: 900 });
+  await b.evaluate(() => action("theme"));
+  await synced(b);
+  await b.reload();
+  await b.click(".bell");
+  await capture(b, "bell-desktop");
+  await b.click('[data-a="unreadNotice:1"]');
+  await synced(b);
+  save(sam, (d) => (d.archived = [0]));
+  await b.press(".alert-panel .task-alert", "Enter");
+  await b.waitForSelector("#toast:text('no longer available')");
+  assert.equal(await b.locator(".bell .chat-unread").count(), 0);
+  assert.deepEqual(read(eli).prefs.alerts, []);
+  assert.deepEqual(read(sam).prefs.alerts, []);
+});
+
+test("Clearing the final prerequisite alerts the owner once and blocks early advances", async (t) => {
+  const { sam, eli, read, save } = await fixture(t);
+  save(sam, (_, task) => {
+    task.owner = 1;
+    task.links = [{ v: 1, kind: "dependsOn", target: 2 }];
+  });
+  save(eli, (d) => {
+    d.alerts = [];
+  });
+  assert.throws(() => save(sam, (_, task) => (task.s = 1)), /VK-2/);
+  save(sam, (d) => {
+    d.tasks[1].s = 3;
+  });
+  assert.deepEqual(read(eli).prefs.alerts, [1]);
+  assert.equal(read(eli).prefs.notices[0].reason, "unblocked");
+  save(eli, (d) => {
+    d.alerts = [];
+  });
+  save(sam, (d) => {
+    d.tasks[1].title = "Done";
+  });
+  assert.deepEqual(read(eli).prefs.alerts, []);
+});

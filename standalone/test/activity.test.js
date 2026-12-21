@@ -1,0 +1,283 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { mkdir, readdir } from "node:fs/promises";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import {
+  legacyRoomReads,
+  credentials,
+  launch,
+  signup,
+  start,
+  synced,
+} from "./support.js";
+import { storage, restoreWorkspace } from "../store.js";
+
+async function fixture(t, personal = false) {
+  const host = await start();
+  t.after(() => host.close());
+  const browser = await launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage({
+    viewport: personal
+      ? { width: 320, height: 812 }
+      : { width: 1280, height: 860 },
+    colorScheme: personal ? "dark" : "light",
+  });
+  page.setDefaultTimeout(8000);
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  t.after(() => assert.deepEqual(errors, []));
+  if (personal) {
+    await page.goto(host.url + "/?personal");
+    await page.waitForSelector("header");
+  } else await signup(page, host.url);
+  await synced(page);
+  await page.evaluate(() => {
+    for (let id = 1; id <= 54; id++)
+      db.tasks.push({
+        id,
+        title: "Review draft " + id,
+        desc: "Never display this",
+        owner: -1,
+        reviewer: -1,
+        p: 0,
+        type: 0,
+        minutes: 0,
+        bin: "",
+        s: 0,
+        checks: [],
+        date: "",
+        events: [],
+        output: "",
+      });
+    commit();
+  });
+  await synced(page);
+  return { host, page, browser };
+}
+async function open(page) {
+  await page.evaluate(() => go("inbox", 2));
+  await page.waitForSelector("vk-activity a");
+}
+const seq = (page) =>
+  page
+    .locator("vk-activity a")
+    .evaluateAll((rows) => rows.map((x) => Number(x.dataset.seq)));
+const range = (start, n) => Array.from({ length: n }, (_, i) => start - i);
+for (const personal of [false, true])
+  test(
+    "Activity order, actor, keyboard, paging and return on " +
+      (personal ? "personal" : "shared") +
+      " board",
+    async (t) => {
+      const { page } = await fixture(t, personal);
+      if (personal) await page.context().setOffline(true);
+      await open(page);
+      const entries = await page.evaluate(() => api("activity", {}));
+      assert.equal(new Set(entries.rows.map((r) => r.at)).size, 1);
+      assert.doesNotMatch(
+        JSON.stringify(entries),
+        /Never display|Review draft/,
+      );
+      assert.deepEqual(await seq(page), range(54, 25));
+      const actor = page.locator("vk-activity select");
+      await actor.selectOption({ index: 1 });
+      const chosen = await actor.inputValue();
+      await page.press("vk-activity [data-older]", "Enter");
+      await page.waitForSelector('[data-seq="29"]');
+      assert.deepEqual(await seq(page), range(29, 25));
+      assert.equal(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+        true,
+      );
+      if (process.env.ACTIVITY_DIR) {
+        await mkdir(process.env.ACTIVITY_DIR, { recursive: true });
+        await page.screenshot({
+          path: join(
+            process.env.ACTIVITY_DIR,
+            personal ? "phone.png" : "desktop.png",
+          ),
+        });
+      }
+      await page.press('[data-seq="28"]', "Enter");
+      await page.waitForSelector("article h1");
+      assert.equal(await page.innerText("article h1"), "Review draft 28");
+      await page.goBack();
+      await page.waitForSelector('[data-seq="28"]');
+      assert.equal(await actor.inputValue(), chosen);
+      assert.equal(
+        await page.evaluate(() => document.activeElement.dataset.seq),
+        "28",
+      );
+      await page.click('[data-seq="26"]');
+      await page.click('[data-a="back"]');
+      await page.waitForSelector('[data-seq="26"]');
+      assert.equal(await actor.inputValue(), chosen);
+      await page.click("vk-activity [data-older]");
+      await page.waitForSelector('[data-seq="1"]');
+      assert.deepEqual(await seq(page), range(4, 4));
+      await page.click("vk-activity [data-newer]");
+      await page.waitForSelector('[data-seq="29"]');
+      assert.deepEqual(await seq(page), range(29, 25));
+      await actor.selectOption("system");
+      await page.waitForSelector('vk-activity p:text("No matching")');
+      await page.click("vk-activity [data-reset]");
+      await page.waitForSelector('[data-seq="54"]');
+      assert.equal(await actor.inputValue(), "");
+    },
+  );
+test("Activity reconnect replaces rows and revocation clears previous links", async (t) => {
+  const { host, page: owner, browser } = await fixture(t);
+  const user = await browser.newPage();
+  user.setDefaultTimeout(10000);
+  const code = await owner.evaluate(
+    async () => (await api("invite", { label: "Eli" })).code,
+  );
+  await user.goto(host.url);
+  await user.click("[data-mode=join]");
+  for (const [key, value] of Object.entries({
+    ...credentials,
+    name: "Eli Park",
+    username: "elipark",
+    confirm: credentials.password,
+    code,
+  }))
+    await user.fill("[name=" + key + "]", value);
+  await user.click(".gate .primary");
+  await user.click("text=I saved my key");
+  await user.waitForSelector("header");
+  await synced(user);
+  const id = await user.evaluate(() => db.accounts[me].id);
+  await user.evaluate(() => {
+    db.tasks[1].title = "Eli edit";
+    commit();
+  });
+  await synced(user);
+  await open(user);
+  await user.selectOption("vk-activity select", id);
+  await user.waitForFunction(
+    () => document.querySelectorAll("vk-activity a").length === 1,
+  );
+  assert.deepEqual(await seq(user), [55]);
+  await user.context().setOffline(true);
+  await user.click("vk-activity [data-reset]");
+  await user.waitForSelector("vk-activity [data-retry]");
+  await owner.reload();
+  await owner.waitForSelector("header");
+  await owner.evaluate(() => {
+    archiveTask(db.tasks[1]);
+    db.tasks[0].title = "Updated";
+    commit();
+  });
+  await synced(owner);
+  await user.context().setOffline(false);
+  await user.waitForSelector('vk-activity a:text("Updated")');
+  const rows = await seq(user);
+  assert.equal(rows.length, 25);
+  assert.equal(new Set(rows).size, 25);
+  assert.equal(await user.locator('vk-activity [data-task="2"]').count(), 0);
+  await owner.evaluate((id) => api("remove", { id }), id);
+  await user.waitForSelector(".gate [name=password]");
+  assert.equal(await user.locator("vk-activity").count(), 0);
+  assert.equal(
+    (
+      await user.request.post(host.url + "/api/activity", {
+        headers: { origin: host.url, "X-Veritas-User": id },
+        data: {},
+      })
+    ).status(),
+    401,
+  );
+});
+test("Version five migration retains account attribution and restores the previous journal", async (t) => {
+  const { host } = await fixture(t);
+  await host.stop();
+  const sql = new DatabaseSync(join(host.dir, "veritas.sqlite"));
+  legacyRoomReads(sql);
+  sql.exec(
+    "DROP INDEX journal_time; ALTER TABLE journal DROP COLUMN origin; PRAGMA user_version=5",
+  );
+  sql.close();
+  const upgraded = storage(host.dir);
+  const rows = upgraded.activity({}).rows;
+  assert.equal(rows[0].origin, "account");
+  upgraded.close();
+  const file = (await readdir(host.dir)).find((f) =>
+    f.startsWith("before-v6-"),
+  );
+  const dest = join(host.dir, "restored");
+  restoreWorkspace(join(host.dir, file), dest);
+  const restored = storage(dest);
+  assert.deepEqual(restored.activity({}).rows, rows);
+  restored.close();
+});
+test("Origin filters use trusted journal metadata rather than display names or task input", async (t) => {
+  const { page, host } = await fixture(t);
+  // Read-only agents cannot write tasks. Seed only the isolated test journal.
+  const sql = new DatabaseSync(join(host.dir, "veritas.sqlite"));
+  sql.exec(
+    "UPDATE journal SET origin='agent' WHERE seq=5;UPDATE journal SET origin='system' WHERE seq=8",
+  );
+  sql.close();
+  await page.evaluate(() => {
+    db.tasks[0].origin = "agent";
+    db.tasks[0].title = "System";
+    commit();
+  });
+  await synced(page);
+  await open(page);
+  const actor = page.locator("vk-activity select");
+  for (const [key, number, label] of [
+    ["agent", 5, "Agent"],
+    ["system", 8, "System"],
+  ]) {
+    await actor.selectOption(key);
+    await page.waitForSelector('vk-activity small:text-is("' + label + '")');
+    assert.deepEqual(await seq(page), [number]);
+  }
+  await actor.selectOption({ index: 1 });
+  await page.waitForSelector('[data-seq="55"]');
+  assert.equal(
+    (await page.evaluate(() => api("activity", {}))).rows[0].origin,
+    "human",
+  );
+});
+
+test("Squad Chat keyboard search, ordered journal, channels and task access", async (t) => {
+  const { page, host } = await fixture(t);
+  const sql = new DatabaseSync(join(host.dir, "veritas.sqlite"));
+  sql.exec(
+    "UPDATE journal SET origin='agent' WHERE seq=8;UPDATE journal SET origin='system', at=(SELECT at FROM journal WHERE seq=8) WHERE seq=5",
+  );
+  sql.close();
+  await page.keyboard.press("Control+k");
+  await page.fill("[name=query]", "Squad Chat");
+  await page.locator('#hits [data-a="go:squad"]').press("Enter");
+  const pane = page.locator("vk-squad");
+  await pane.locator("article").first().waitFor();
+  assert.deepEqual(await pane.locator("article b").allTextContents(), [
+    "Agent",
+    "System",
+  ]);
+  assert.equal(await pane.locator("time[datetime]").count(), 2);
+  assert.equal(await pane.locator("[data-task]").count(), 2);
+  if (process.env.SQUAD_DIR) {
+    await mkdir(process.env.SQUAD_DIR, { recursive: true });
+    await page.screenshot({ path: join(process.env.SQUAD_DIR, "desktop.png") });
+    await page.evaluate(() => action("theme"));
+    await page.setViewportSize({ width: 320, height: 812 });
+    await page.screenshot({ path: join(process.env.SQUAD_DIR, "phone.png") });
+  }
+  await pane.locator("select").selectOption("system");
+  assert.deepEqual(await pane.locator("article b").allTextContents(), [
+    "System",
+  ]);
+  await pane.locator("[data-task]").press("Enter");
+  await page.waitForSelector(".chat-mini");
+  assert.equal(await page.evaluate(() => page), "task");
+  await page.click("[data-a=chatResume]");
+  await pane.locator("article").first().waitFor();
+});
