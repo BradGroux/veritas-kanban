@@ -47,6 +47,10 @@ Choose one installation method for VERITAS 7 on each Mac. Both Intel and Apple s
 - **GitHub** — Open [Releases](https://github.com/BradGroux/veritas-kanban/releases), select **v7.0.0** and download `VERITAS-7.0.0-mac.zip` from Assets. Expand the ZIP, drag `VERITAS.app` into Applications and open it from Finder.
 - **Mac App Store** — Search for **VERITAS by Digital Meld**, confirm the publisher and version, then install and open the app. Use the App Store for updates.
 
+### Docker Compose
+
+For a local server with persistent storage, follow the [container installation and recovery guide](docs/v7/CONTAINERS.md). Existing 6.4 installations need a separate volume and a reviewed export.
+
 ## Quick start
 
 With Git, Node.js 24 or newer and npm installed, run these commands in a terminal.

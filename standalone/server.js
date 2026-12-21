@@ -717,7 +717,7 @@ if (process.argv[2] === "reset") {
     }),
   );
   notify = attachLive(server, store, (req) => authorize(req, true));
-  server.listen(port, host, () => {
+  server.listen(port, process.argv[2] === "--container" ? "0.0.0.0" : host, () => {
     if (
       !store.team &&
       (Object.keys(engines).length || existsSync(join(dir, "admission.sqlite")))
