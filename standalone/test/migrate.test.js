@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { planMigration } from "../public/migrate.js";
+import { createHash } from "node:crypto";
+import { attachSelected, planMigration } from "../public/migrate.js";
 import { launch, start, signup, synced } from "./support.js";
 const board = { projects: ["Private"], types: ["Work"], order: [0], tasks: [] };
 function row(id, details = {}, storage_state = "active") {
@@ -30,6 +31,16 @@ const rows = [
     comments: [{ author: "Sam", text: "Reproduced", timestamp: "2026-12-10" }],
     subtasks: [{ title: "Test", completed: true }],
     timeTracking: { totalSeconds: 121 },
+    attachments: [
+      {
+        filename: "att_1_note.txt",
+        originalName: "note.txt",
+        size: 3,
+        validationStatus: "valid",
+        retentionStatus: "active",
+        sha256: createHash("sha256").update("abc").digest("hex"),
+      },
+    ],
     attempt: { secret: "EXCLUDED" },
   }),
   row(2, {}, "backlog"),
@@ -42,7 +53,7 @@ test("conversion preserves source, records exceptions and rejects collisions or 
   assert.equal(board.tasks.length, 0);
   assert.equal(tasks.length, 3);
   assert.equal(report.length, 4);
-  assert.deepEqual(report[0].backupFields, ["attempt"]);
+  assert.deepEqual(report[0].backupFields, ["attachments", "attempt"]);
   assert.ok(!JSON.stringify(data).includes("EXCLUDED"));
   assert.deepEqual(
     tasks.map((t) => t.bin),
@@ -90,10 +101,19 @@ for (const personal of [true, false])
           () =>
             document.querySelector(".issue-import textarea").value.length > 0,
         );
+        await page.setInputFiles(".issue-import [name=attachments]", {
+          name: "att_1_note.txt",
+          mimeType: "text/plain",
+          buffer: Buffer.from("abc"),
+        });
         await page.click("#preview-import");
       }
       await preview();
-      assert.match(await page.innerText("#summary"), /3 tasks/);
+      await page.waitForSelector("#apply-import:visible");
+      assert.match(
+        await page.innerText("#summary"),
+        /1 of 1 attachments selected.*3 tasks/,
+      );
       await page.click("#cancel-import");
       assert.equal(await page.evaluate(() => db.tasks.length), 0);
       await preview();
@@ -111,6 +131,7 @@ for (const personal of [true, false])
       const tasks = await page.evaluate(() => db.tasks);
       assert.equal(tasks.length, 3);
       assert.match(tasks[0].desc, /Reproduced/);
+      assert.deepEqual(tasks[0].sources, [{ name: "note.txt", bytes: "YWJj" }]);
       assert.equal(tasks[0].legacyId, "task_1");
       assert.equal(tasks[0].links[0].target, 2);
       await preview();
@@ -143,7 +164,38 @@ test("format 3 rehearsal reads every exported table, rejects count drift and doe
   const result = inspectBundle(folder);
   assert.equal(Object.keys(result.inventory).length, 40);
   assert.equal(result.tasks, 3);
+  assert.equal(result.workspaceExclusions.length, 6);
+  assert.equal(result.attachmentMetadata, 1);
+  assert.equal(result.filesVerified, false);
   assert.deepEqual(result, inspectBundle(folder));
   writeFileSync(join(root, "work_product_versions.json"), "[{}]");
   assert.throws(() => inspectBundle(folder), /count mismatch/);
+});
+
+test("attachment preview rejects unsafe or ambiguous selections without partial copies", async () => {
+  const file = new File(["abc"], "att_1_note.txt");
+  for (const patch of [
+    { sha256: null },
+    { validationStatus: "quarantined" },
+    { retentionStatus: "deleted" },
+    { originalName: "../note" },
+  ]) {
+    const plan = planMigration(board, raw);
+    Object.assign(plan.attachments[0].metadata, patch);
+    await assert.rejects(attachSelected(plan, [file]));
+  }
+  const plan = planMigration(board, raw);
+  await assert.rejects(
+    attachSelected(plan, [new File(["bad"], file.name)]),
+    /checksum/,
+  );
+  await assert.rejects(attachSelected(plan, [file, file]));
+  assert.equal(plan.tasks[0].sources, undefined);
+  const big = new File([new Uint8Array(262145)], file.name);
+  plan.attachments[0].metadata.size = big.size;
+  await assert.rejects(attachSelected(plan, [big]));
+  plan.attachments.push(plan.attachments[0]);
+  await assert.rejects(attachSelected(plan, [file]), /Ambiguous/);
+  await attachSelected(plan, []);
+  assert.equal(plan.tasks[0].sources, undefined);
 });

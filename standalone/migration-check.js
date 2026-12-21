@@ -94,6 +94,20 @@ export function inspectBundle(dir) {
   }
   return {
     inventory,
+    workspaceExclusions:
+      manifest.scope.type === "workspace"
+        ? [
+            "app_config_documents",
+            "managed_list_items",
+            "task_templates",
+            "prompt_templates",
+            "prompt_versions",
+            "prompt_usage",
+          ]
+        : [],
+    attachmentMetadata: plan?.attachments.length ?? 0,
+    attachmentRows: inventory.task_attachments.rows,
+    filesVerified: false,
     workspace: plan?.workspace,
     projects: plan?.projects ?? 0,
     tasks: plan?.tasks.length ?? 0,

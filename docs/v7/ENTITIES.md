@@ -6,6 +6,9 @@ The ERDs show declared foreign keys. A dotted relationship is optional at the ch
 
 ## 6.4 source
 
+**Database export only** marks the six global tables for which [workspace exports always return zero rows](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/server/src/services/sqlite-portability-service.ts#L1935-L1975). Compare these against the database-wide backup. Workspace exports select one workspace and its member users. The remaining scoped tables filter by `workspace_id`.
+
+
 ```mermaid
 erDiagram
   workspaces ||--o{ activity_events : workspace_id
@@ -106,7 +109,7 @@ erDiagram
 | `admission_reservations` | Reserved provider capacity and execution lineage | Original only | Stop, reconcile and start fresh if needed |
 | `agent_policies` | Agent execution restrictions | Format 3 + original | Recreate and review manually |
 | `api_tokens` | Programmatic access credentials and revocations | Original only | Expire or revoke. Issue fresh access |
-| `app_config_documents` | Application settings documents | Format 3 + original | Recreate and review manually |
+| `app_config_documents` | Application settings documents | Database export only + original | Recreate and review manually |
 | `audit_entries` | Recorded operations and actors | Format 3 + original | Retain in protected archive |
 | `chat_messages` | Messages within a conversation | Format 3 + original | Retain in protected archive |
 | `chat_sessions` | Conversation headers | Format 3 + original | Retain in protected archive |
@@ -124,13 +127,13 @@ erDiagram
 | `knowledge_integrity_findings` | Detected knowledge consistency problems | Original only | Retain in protected archive |
 | `knowledge_pages` | Stored knowledge pages | Original only | Retain in protected archive |
 | `knowledge_sources` | Sources used to populate collections | Original only | Retain in protected archive |
-| `managed_list_items` | Named ordered items such as projects and types | Format 3 + original | Recreate and review manually |
+| `managed_list_items` | Named ordered items such as projects and types | Database export only + original | Recreate and review manually |
 | `notifications` | Per-recipient notifications | Format 3 + original | Retain in protected archive |
 | `openai_oidc_transactions` | Short-lived identity sign-in exchanges | Original only | Expire or revoke. Issue fresh access |
 | `phase_transitions` | Phase changes during execution | Original only | Retain in protected archive |
-| `prompt_templates` | Reusable prompt definitions | Format 3 + original | Recreate and review manually |
-| `prompt_usage` | Prompt invocation history | Format 3 + original | Retain in protected archive |
-| `prompt_versions` | Immutable editions of prompts | Format 3 + original | Retain in protected archive |
+| `prompt_templates` | Reusable prompt definitions | Database export only + original | Recreate and review manually |
+| `prompt_usage` | Prompt invocation history | Database export only + original | Retain in protected archive |
+| `prompt_versions` | Immutable editions of prompts | Database export only + original | Retain in protected archive |
 | `reflection_extraction_jobs` | Pending extraction of lessons from work | Original only | Stop, reconcile and start fresh if needed |
 | `run_approvals` | Authorization decisions for earlier runs | Original only | Stop, reconcile and start fresh if needed |
 | `run_events` | Execution events and progress | Original only | Retain in protected archive |
@@ -144,10 +147,10 @@ erDiagram
 | `scoring_profiles` | Rubrics used for assessment | Format 3 + original | Retain in protected archive |
 | `squad_messages` | Shared agent conversation entries | Format 3 + original | Retain in protected archive |
 | `status_history` | Task stage changes | Format 3 + original | Retain in protected archive |
-| `task_attachments` | Attachment metadata, paths and checksums | Format 3 + original | Retain in protected archive |
+| `task_attachments` | Attachment metadata, paths and checksums | Format 3 + original | Reconcile with task JSON. [Select verified originals](../MIGRATION.md#reconcile-every-attachment) for task sources and archive original metadata |
 | `task_deliverables` | Expected or delivered task outputs | Format 3 + original | Retain in protected archive |
 | `task_search` | Derived task full-text index | Original only | Rebuild through the destination app |
-| `task_templates` | Reusable starting tasks | Format 3 + original | Recreate and review manually |
+| `task_templates` | Reusable starting tasks | Database export only + original | Recreate and review manually |
 | `tasks` | Current task snapshots and storage state | Format 3 + original | Convert eligible rows |
 | `telemetry_events` | Usage, cost and execution measurements | Format 3 + original | Retain in protected archive |
 | `thread_subscriptions` | Agent subscriptions to task conversations | Format 3 + original | Retain in protected archive |
