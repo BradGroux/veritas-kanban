@@ -34,6 +34,7 @@ export function planMigration(board, raw) {
     Array.isArray(rows) && rows.length,
     "Choose the nonempty data/sqlite/tasks.json file.",
   );
+  const attachments = [];
   const data = structuredClone(board),
     tasks = [],
     report = [],
@@ -161,6 +162,10 @@ export function planMigration(board, raw) {
     )
       task.block = "Review 6.4 status · " + status;
     ids.set(t.id, task);
+    for (const metadata of list(t.attachments)) {
+      requireValue(metadata && typeof metadata === "object");
+      attachments.push({ task, metadata });
+    }
     tasks.push(task);
     edges.set(task, {
       needs: [...list(t.blockedBy), ...list(t.dependencies?.depends_on)],
@@ -208,9 +213,81 @@ export function planMigration(board, raw) {
   );
   return {
     data,
+    attachments,
     tasks,
     report,
     workspace: [...scopes][0],
     projects: projects.size,
   };
+}
+
+// File handles come only from the user's selection. Never resolve an exported path.
+export async function attachSelected(plan, files) {
+  if (!files.length) return;
+  requireValue(
+    globalThis.crypto?.subtle,
+    "Use HTTPS or localhost to verify attachments.",
+  );
+  const byName = new Map();
+  for (const { task, metadata } of plan.attachments) {
+    const { filename } = metadata;
+    requireValue(
+      typeof filename === "string" && !byName.has(filename),
+      "Ambiguous attachment name. Reconcile the backup.",
+    );
+    byName.set(filename, { task, metadata });
+  }
+  let total = plan.data.tasks.reduce(
+    (sum, t) => sum + (t.sources ?? []).reduce((n, f) => n + f.bytes.length, 0),
+    0,
+  );
+  const approved = [];
+  for (const file of files) {
+    const entry = byName.get(file.name);
+    requireValue(
+      entry,
+      "Choose each original stored attachment once, using its stored filename.",
+    );
+    const { task, metadata: m } = entry;
+    byName.delete(file.name);
+    requireValue(
+      m.validationStatus === "valid" &&
+        ["active", "archived"].includes(m.retentionStatus ?? "active") &&
+        file.size === m.size &&
+        file.size > 0 &&
+        file.size <= 262144 &&
+        typeof m.originalName === "string" &&
+        m.originalName.length > 0 &&
+        m.originalName.length <= 512 &&
+        !/[\/\\\0]/.test(m.originalName),
+      "Only verified attachments up to 256 KiB can move. Retain other files in the backup.",
+    );
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const hash = Array.from(
+      new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)),
+      (n) => n.toString(16).padStart(2, "0"),
+    ).join("");
+    requireValue(
+      hash === m.sha256,
+      "Attachment checksum mismatch. Check your original files.",
+    );
+    let binary = "";
+    for (let i = 0; i < bytes.length; i += 8192)
+      binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
+    const encoded = btoa(binary);
+    total += encoded.length;
+    requireValue(total <= 2796204, "The board attachment allowance is full.");
+    approved.push({ task, file: { name: m.originalName, bytes: encoded } });
+  }
+  const extra = approved.reduce(
+    (size, { file }) =>
+      size + new TextEncoder().encode(JSON.stringify(file)).length + 16,
+    0,
+  );
+  requireValue(
+    new TextEncoder().encode(JSON.stringify(plan.data)).length + extra <
+      8 * 1024 * 1024 - 1024,
+    "Board too large with attachments.",
+  );
+  for (const { task, file } of approved) (task.sources ??= []).push(file);
 }

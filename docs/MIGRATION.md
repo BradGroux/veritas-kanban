@@ -40,6 +40,21 @@ For [Mac installation](../README.md#install-veritas), the 6.4 cask is `bradgroux
 
 In the isolated 6.4 instance open **Settings → Maintenance → Backup and Restore**. Select the copied **SQLite path**, provide a new **Output directory**, set **Workspace scope** and choose **Export Backup**. Keep the report. The bundle contains raw private data. Protect it like the original database.
 
+**Keep a database-wide backup as well as one scoped export per workspace.** The [6.4 export query](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/server/src/services/sqlite-portability-service.ts#L1935-L1975) writes empty arrays for six tables in workspace mode. These cover application settings, managed lists, task templates, prompt templates, prompt versions and prompt usage. Zero rows in those files tell you nothing about the database totals. Only an authorized operator should handle the database-wide copy. Never upload it to a shared board.
+
+```mermaid
+flowchart TD
+  A[Verified isolated copy] --> B[Database backup and original files]
+  A --> C[One export per workspace]
+  B --> D[Reconcile six global tables and original-only records]
+  C --> E[Check manifest and all 40 arrays]
+  E --> F[Preview tasks and selected files]
+  D --> G{All records accounted for?}
+  F --> G
+  G -->|No| H[Keep 6.4 authoritative and investigate]
+  G -->|Yes| I[Rehearse import on a disposable board]
+```
+
 A format 3 export has `manifest.json` and 40 JSON arrays in `data/sqlite/`. The [entity dictionary](v7/ENTITIES.md) identifies 25 additional tables or indexes outside this export. In particular, retain the original files behind attachment paths and the original installation for knowledge collections, run state and external configuration.
 
 With Node.js 24 or newer, run this read-only check from the 7.0 source root. Use a private directory outside the checkout. Change the example path to your export.
@@ -52,14 +67,16 @@ node standalone/migration-check.js "$bundle" > "$report_dir/rehearsal.json" &&
   printf 'Review %s/rehearsal.json\n' "$report_dir"
 ```
 
-A nonzero exit means stop. The checker compares all 40 filenames and row counts to the manifest, calculates SHA-256 for each file and rehearses task conversion against an empty board. It does not authenticate the original export, verify referenced files or write to a board. Compare hashes with an independently protected inventory. The report contains private titles and IDs. Never post it publicly.
+Run the checker on each scoped export. A multi-workspace task array fails the single-workspace check. Use the isolated 6.4 installation to reconcile database-wide counts separately. A nonzero exit means stop. The checker compares all 40 filenames and row counts to the manifest, calculates SHA-256 for each file and rehearses task conversion against an empty board. It does not authenticate the original export, verify referenced files or write to a board. Compare hashes with an independently protected inventory. The report contains private titles and IDs. Never post it publicly.
 
 The browser can preview `tasks.json` alone. It cannot check sibling files. Have the operator complete the bundle check before proceeding. A 6.4 `vk list --json` result lacks the storage and workspace columns. Do not substitute it for the export.
+
+For a synthetic rehearsal, run `node standalone/test/rehearse-64.js` in a checkout containing the 6.4.0 Git history. It creates an in-memory database from all 36 tagged schema migrations and constructs 40 workspace arrays with fictional active, backlog and archived tasks. It checks the six exclusions against the schema and repeats the read-only inspection. This fixture exercises the schema and checker. A real export and restore rehearsal is still required.
 
 ## 3. Preview and import
 
 1. Open a fresh personal board or sign in as the destination owner. On a shared server, review access first. Task descriptions and copied comments become visible to everyone with board access.
-2. Open **Projects → Migrate from 6.4**. Select **data/sqlite/tasks.json** and choose **Preview**. Never select a live database. The preview is local. Check the source workspace, project names, original IDs, proposed VK numbers, stages and excluded fields. Cancel leaves the board unchanged.
+2. Open **Projects → Migrate from 6.4**. Select **data/sqlite/tasks.json**. Optionally select approved originals under **Original attachment files**, then choose **Preview**. Never select a live database. The preview is local. Check the source workspace, project names, original IDs, proposed VK numbers, stages and excluded fields. Cancel leaves the board unchanged.
 3. Compare the preview with the independent 6.4 inventory. Verify that eligible tasks plus excluded soft-deleted rows equal the source task count. Resolve ambiguous projects, malformed data, missing dependencies, cycles or repeated IDs in the source copy and export again. Do not delete records to make validation pass.
 4. Choose **Import** only after reviewing the exceptions. Wait for confirmation, close the dialog and reload. The normal board save applies revision checks. If a response is lost use **Retry** on the same operation or reopen and check IDs. Never create a new request blindly. Existing legacy IDs or destination project names block a second import.
 5. Save the final ID mapping. A rehearsal assumes an empty board. Existing destination IDs change assigned numbers. The input limit is 64 MiB and the converted board must fit the 8 MiB save limit. For larger boards stop and retain 6.4. Splitting files can break dependencies and duplicate projects.
@@ -69,6 +86,9 @@ The browser can preview `tasks.json` alone. It cannot check sibling files. Have 
 ```mermaid
 erDiagram
   SOURCE_WORKSPACE ||--o{ SOURCE_TASK : contains
+  SOURCE_TASK ||--o{ ATTACHMENT_METADATA : lists
+  ATTACHMENT_METADATA ||..o| SOURCE_FILE : verified_copy
+  TARGET_TASK ||--o{ SOURCE_FILE : embeds
   SOURCE_TASK ||--o{ SOURCE_COMMENT : embeds
   SOURCE_TASK ||--o{ SOURCE_CHECK : embeds
   SOURCE_TASK }o--o{ SOURCE_TASK : prerequisites
@@ -94,9 +114,18 @@ This is a logical model. A row in 6.4 stores its indexed columns alongside a JSO
 | agent, agents, executionPolicy, delegatedWork, automation, attempt, attempts, checkpoint, runMode | Review each unfinished job, configure a permitted replacement and start a new request only after reconciling effects. Never resume an old lease or checkpoint. |
 | git, github, externalWorkItems | Retain repository and tracker references. Verify each external ID and commit before attaching evidence. Tracker imports are one-time copies. |
 | reviewComments, reviewScores, review, qaGate | Retain evidence in 6.4. Select a new reviewer and repeat open reviews. A completed imported task does not prove an approval. |
-| attachments, deliverables, observations | Keep files and metadata in the protected archive. Verify every hash and task association. Reattach approved files manually and recreate outstanding deliverables. |
+| attachments, deliverables, observations | Selected verified attachments become task source files. Retain original metadata, omitted files and observations in the protected archive. Recreate outstanding deliverables. |
 | costPrediction, actualCost, lessonsLearned, lessonTags | Preserve accounting and lessons. Reconcile spend separately. Curate reusable guidance into Library references. |
 | Any other property | Keep the raw export and inspect the preview’s backup-only fields. Unknown values never authorize execution. |
+
+### Reconcile every attachment
+
+Compare the checker’s `attachmentMetadata` count from undeleted tasks with `attachmentRows` from the separate attachment table. Inspect each record by workspace, task, filename, size and checksum even when totals agree. The checker reads JSON only. It reports `filesVerified` as false. Resolve discrepancies against the original installation before continuing.
+
+1. Use a protected copy of the original files. Select by stored `filename` from each task’s attachment directory. The importer never follows exported paths. It matches against attachments embedded in `task_json`. A table-only record requires manual reconciliation.
+2. Use HTTPS or localhost for checksum verification. Each selected file must have a unique match, valid status, active or archived retention (missing retention defaults to active), matching size and SHA-256, and a safe original display name. Empty files and files larger than 256 KiB are excluded. The board allows 2,796,204 encoded characters across all task files, subject to the overall board limit.
+3. Check every selected name beneath its task before importing. Everyone who can see the board may see the files. A matching hash establishes byte equality only. Confirm content and sharing permissions separately.
+4. If verification fails, the selection is rejected as a group. Clear the selection to rehearse tasks alone. Record every excluded file, its owner and its protected location. Keep quarantined material isolated. Never rename a different file to force a match. After import, download each source file and compare it with the original before signing off.
 
 ## 4. Reconcile related entities
 

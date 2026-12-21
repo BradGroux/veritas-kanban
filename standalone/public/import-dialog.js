@@ -1,4 +1,4 @@
-import { planMigration, migrationLimit } from "./migrate.js";
+import { planMigration, migrationLimit, attachSelected } from "./migrate.js";
 import {
   limit,
   parseIssues,
@@ -45,6 +45,13 @@ export function openImport(initial, migrate = false) {
       raw.closest("label").hidden =
         true;
     file.accept = ".json";
+    file
+      .closest("label")
+      .insertAdjacentHTML(
+        "afterend",
+        '<label class="field">Original attachment files (optional, up to 256 KiB each)<input name="attachments" type="file" multiple></label>',
+      );
+    find("[name=attachments]").onchange = reset;
     find("#sources .muted").textContent =
       "Choose data/sqlite/tasks.json from a verified 6.4 export (up to 64 MiB). Preview stays on this device. Import creates new projects visible to everyone on this board. Comments become description text. Reassign people manually. Keep your complete backup for attachments, history and other records. There is no batch undo.";
   }
@@ -139,17 +146,33 @@ export function openImport(initial, migrate = false) {
       alert.textContent = e.message;
     }
   }
-  function preview() {
+  async function preview() {
     reset();
     try {
       if (migrate) {
-        plan = {
+        const proposed = {
           ...planMigration(db, raw.value),
           revision: session.revision,
           version: session.version,
         };
+        const selected = Array.from(find("[name=attachments]").files);
+        busy = panel.inert = true;
+        try {
+          await attachSelected(proposed, selected);
+        } finally {
+          busy = panel.inert = false;
+        }
+        plan = {
+          ...proposed,
+          tasksById: new Map(proposed.tasks.map((t) => [t.legacyId, t])),
+        };
         summary.textContent =
           plan.workspace +
+          " · " +
+          selected.length +
+          " of " +
+          plan.attachments.length +
+          " attachments selected" +
           " · " +
           plan.projects +
           " new projects · " +
@@ -177,7 +200,12 @@ export function openImport(initial, migrate = false) {
                       r.to +
                       " · " +
                       r.area +
-                      " · Backup only: " +
+                      " · Selected files: " +
+                      (plan.tasksById
+                        .get(r.source)
+                        ?.sources?.map((f) => f.name)
+                        .join(", ") || "none") +
+                      " · Original metadata in backup: " +
                       (r.backupFields.join(", ") || "none")),
               ) +
               "</p>",
@@ -316,10 +344,11 @@ export function openImport(initial, migrate = false) {
   panel.oninput = (e) => e.stopPropagation();
   file.onchange = async () => {
     const f = file.files[0];
-    if (!f) return;
+    if (migrate) find("[name=attachments]").value = "";
     const token = ++load;
     reset();
     raw.value = "";
+    if (!f) return;
     try {
       if (f.size > (migrate ? migrationLimit : limit)) throw Error();
       const text = new TextDecoder("utf-8", { fatal: true }).decode(
