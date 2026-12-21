@@ -206,11 +206,6 @@ export function planMigration(board, raw) {
   data.tasks.push(...tasks);
   const error = linkError(data);
   requireValue(!error, error);
-  requireValue(
-    new TextEncoder().encode(JSON.stringify(data)).length <
-      8 * 1024 * 1024 - 1024,
-    "Converted board exceeds the save limit. Keep the original workspace.",
-  );
   return {
     data,
     attachments,
@@ -279,16 +274,6 @@ export async function attachSelected(plan, files) {
     requireValue(total <= 2796204, "The board attachment allowance is full.");
     approved.push({ task, file: { name: m.originalName, bytes: encoded } });
   }
-  const extra = approved.reduce(
-    (size, { file }) =>
-      size + new TextEncoder().encode(JSON.stringify(file)).length + 16,
-    0,
-  );
-  requireValue(
-    new TextEncoder().encode(JSON.stringify(plan.data)).length + extra <
-      8 * 1024 * 1024 - 1024,
-    "Board too large with attachments.",
-  );
   for (const { task, file } of approved) (task.sources ??= []).push(file);
 }
 
@@ -297,17 +282,15 @@ export function reconciliation(plan, phase, revision) {
   const files = new Map();
   for (const { task, metadata } of plan.attachments) {
     if (!files.has(task.id)) files.set(task.id, []);
-    files
-      .get(task.id)
-      .push({
-        id: metadata.id ?? null,
-        storedName: metadata.filename,
-        name: metadata.originalName,
-        sha256: metadata.sha256,
-        disposition: plan.selected.has(metadata.filename)
-          ? "selected"
-          : "backup only",
-      });
+    files.get(task.id).push({
+      id: metadata.id ?? null,
+      storedName: metadata.filename,
+      name: metadata.originalName,
+      sha256: metadata.sha256,
+      disposition: plan.selected.has(metadata.filename)
+        ? "selected"
+        : "backup only",
+    });
   }
   return {
     format: "veritas-64-reconciliation",
@@ -317,6 +300,7 @@ export function reconciliation(plan, phase, revision) {
     destination: plan.destination,
     baseRevision: plan.revision,
     committedRevision: revision ?? null,
+    capacity: plan.capacity,
     scope:
       "Tasks and selected files only. Compare other records with the private bundle inventory.",
     rows: plan.report.map((row) => {
@@ -331,4 +315,18 @@ export function reconciliation(plan, phase, revision) {
       };
     }),
   };
+}
+
+// Count UTF-8 bytes of the save envelope, including existing work and selected files.
+export function capacity(plan, name, limit) {
+  const bytes = new TextEncoder().encode(
+    JSON.stringify({
+      mutation: "00000000-0000-0000-0000-000000000000",
+      revision: plan.revision,
+      version: plan.version,
+      name,
+      data: plan.data,
+    }),
+  ).length;
+  return { bytes, limit, fits: bytes <= limit };
 }

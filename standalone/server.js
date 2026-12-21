@@ -17,6 +17,11 @@ import { check, storage } from "./store.js";
 process.umask(0o077);
 const root = fileURLToPath(new URL(".", import.meta.url));
 const port = Number(process.env.PORT || 7030);
+const defaultBytes = 8 * 1024 * 1024;
+const saveMiB = Number(process.env.VERITAS_SAVE_MIB ?? 8);
+if (!Number.isInteger(saveMiB) || saveMiB < 8 || saveMiB > 64)
+  throw Error("VERITAS_SAVE_MIB must be an integer from 8 to 64.");
+const saveBytes = saveMiB * 1024 * 1024;
 const host = "127.0.0.1";
 const domain = process.env.VERITAS_TEAM_HOST;
 if (domain && !/^[a-z0-9-]+\.[a-z0-9-]+\.ts\.net$/.test(domain))
@@ -197,13 +202,13 @@ function limit(key, n) {
   limits.set(key, window);
   check(++window.count <= n, "Too many attempts. Try again in a minute.", 429);
 }
-async function body(req) {
+async function body(req, maximum = defaultBytes) {
   check(req.headers["content-type"] === "application/json");
   const chunks = [];
   let size = 0;
   for await (const chunk of req) {
     size += chunk.length;
-    check(size <= 8 * 1024 * 1024, "Workspace exceeds 8 MB.", 413);
+    check(size <= maximum, `Workspace exceeds ${maximum / 1048576} MiB.`, 413);
     chunks.push(chunk);
   }
   let value;
@@ -428,6 +433,7 @@ async function handle(req, res) {
       });
     return json({
       ...store.read(u),
+      saveBytes,
       ...(!remote && u.role === "owner" && dispatcher
         ? { holders: dispatcher.holders(u, key) }
         : {}),
@@ -444,7 +450,9 @@ async function handle(req, res) {
     "Local request required.",
     403,
   );
-  const data = await body(req);
+  // Larger payloads are restricted to authenticated board saves.
+  const largeSave = action === "save" && saveBytes > defaultBytes && store.session(key);
+  const data = await body(req, largeSave ? saveBytes : defaultBytes);
   check(
     !["workspace", "workspaceId"].some(
       (k) => Object.hasOwn(data, k) && data[k] !== store.workspace,
