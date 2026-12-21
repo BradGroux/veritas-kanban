@@ -1,0 +1,99 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { join } from 'node:path';
+import { start, credentials } from './support.js';
+import { operations } from '../operations.js';
+import { resources } from '../workspace-api.js';
+test('vk shares the HTTP directory, permissions and optimistic workspace transaction', async (t) => {
+  const s = await start();
+  t.after(() => s.close());
+  const session = join(s.dir, 'vk');
+  async function vk(command, body = '', expected = 0) {
+    const p = spawn(process.execPath, ['vk.js', ...command.split(' ')], {
+      env: {
+        PATH: process.env.PATH,
+        PORT: new URL(s.url).port,
+        VERITAS_LINK_SESSION: session,
+      },
+    });
+    let out = '',
+      err = '';
+    p.stdout.on('data', (b) => (out += b));
+    p.stderr.on('data', (b) => (err += b));
+    p.stdin.end(typeof body === 'string' ? body : JSON.stringify(body));
+    const [code] = await once(p, 'close');
+    assert.equal(code, expected, command + ' ' + err);
+    assert.doesNotMatch(out + err, /vk7=|test passphrase/);
+    return out ? JSON.parse(out) : null;
+  }
+  assert.deepEqual(await vk('api'), { operations, resources });
+  await vk('api ../../unknown --stdin', {}, 1);
+  await vk('api setup --stdin', credentials);
+  assert.equal((await vk('api state')).setup, undefined);
+  await vk('logout');
+  await vk('login ' + credentials.username, credentials.password);
+  await vk('api password --stdin', {
+    current: credentials.password,
+    password: 'changed fictional passphrase 98',
+  });
+  assert.equal((await vk('api state')).slot, 0);
+  assert.deepEqual(await vk('api operations'), { operations, resources });
+  function write({ version, revision, workspace }) {
+    return { version, revision, workspace, mutation: crypto.randomUUID() };
+  }
+  const init = write(await vk('list'));
+  await vk('initialize', { ...init, project: 'Library' });
+  const create = {
+    ...write(await vk('list')),
+    project: 0,
+    title: 'Saturday',
+    checks: ['Check schedule'],
+  };
+  await vk('create', create);
+  await vk('create', create);
+  await vk('create', { ...create, mutation: crypto.randomUUID() }, 3);
+  const tasks = await vk('list');
+  assert.equal(tasks.data.tasks.length, 1);
+  assert.equal((await vk('show 1')).title, 'Saturday');
+  for (const resource of Object.keys(resources))
+    assert.equal((await vk('read ' + resource)).resource, resource);
+  await vk('replace', { ...write(tasks), resource: 'projects', patch: { tasks: [] } }, 1);
+  await vk('replace', { ...write(tasks), resource: 'tasks', patch: { tasks: null } }, 1);
+  await vk('replace', {
+    ...write(tasks),
+    resource: 'projects',
+    patch: { projects: ['Library', 'Science'] },
+  });
+  for (const action of ['backlog', 'board', 'archive', 'restore'])
+    await vk(action, { ...write(await vk('list')), task: 1 });
+  assert.equal((await vk('list')).data.tasks[0].bin, '');
+  assert.ok((await vk('api changes since=0 limit=1')).events.length);
+  await vk('logout');
+  await vk('list', '', 1);
+});
+
+test('HTTP handlers, vk directory and documented routes agree', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const source = await readFile('server.js', 'utf8');
+  const admin = (await readFile('store.js', 'utf8'))
+    .split('function admin(')[1]
+    .split('\n  function ')[0];
+  const docs = await readFile('../docs/API-REFERENCE.md', 'utf8');
+  const handlers = new Set();
+  for (const [, name] of (source + admin).matchAll(/(?<![.\w])action === "([\w/-]+)"/g))
+    handlers.add(name);
+  for (const [, names] of source.matchAll(/\[([\s"\w,/-]+)\]\.includes\(action\)/g))
+    for (const [, name] of names.matchAll(/"([\w/-]+)"/g)) handlers.add(name);
+  assert.deepEqual(handlers, new Set(Object.values(operations).flatMap(Object.keys)));
+  const routes = Object.entries(operations).flatMap(([method, paths]) =>
+    Object.keys(paths).map((path) => method + ' ' + path)
+  );
+  assert.deepEqual(
+    [...docs.matchAll(/^\| (GET|POST) \| `\/api\/([\w/-]+)` \|/gm)]
+      .map(([, method, path]) => method + ' ' + path)
+      .sort(),
+    routes.sort()
+  );
+});

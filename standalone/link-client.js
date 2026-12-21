@@ -1,14 +1,17 @@
 // Local, authenticated task operations over the same HTTP contract used by workspace members.
 import { createInterface } from "node:readline";
 import { stdin, stdout, env, argv } from "node:process";
-import { open, unlink } from "node:fs/promises";
-import { constants } from "node:fs";
+import { open, unlink, rename } from "node:fs/promises";
+import { pathToFileURL } from "node:url";
+import { constants, realpathSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { list, edit, assign, taskEdit } from "./link-contract.js";
 
 const file = env.VERITAS_LINK_SESSION;
-const origin =
+const host=env.VERITAS_TEAM_HOST;
+if(host && !/^[a-z0-9-]+\.[a-z0-9-]+\.ts\.net$/.test(host)) throw Error("Invalid team hostname.");
+const origin = host ? "https://"+host :
   "http://127.0.0.1:" +
   z.coerce
     .number()
@@ -67,8 +70,9 @@ const session = z.strictObject({
   actor: z.uuid(),
   workspace: z.uuid(),
 });
-async function request(path, body, auth) {
+export async function request(path, body, auth, token) {
   const headers = { origin, "content-type": "application/json" };
+  if (token) headers.authorization = "Bearer " + token;
   if (auth)
     Object.assign(headers, {
       cookie: auth.cookie,
@@ -92,29 +96,38 @@ async function request(path, body, auth) {
 async function login(username) {
   if (!username || stdin.isTTY)
     throw Error("Pipe a password from a password manager into login USERNAME.");
-  const handle = await open(file, "wx", 0o600);
-  let complete = false;
-  try {
-    const password = (await Array.fromAsync(stdin.setEncoding("utf8")))
-      .join("")
-      .replace(/\r?\n$/, "");
-    const { data, headers } = await request("login", { username, password });
-    const auth = {
-      origin,
-      actor: data.actor,
-      cookie: headers.get("set-cookie").split(";")[0],
-    };
-    const { workspace } = (await request("state", undefined, auth)).data;
-    await handle.writeFile(
-      JSON.stringify(session.parse({ ...auth, workspace })),
-    );
-    complete = true;
-  } finally {
-    await handle.close();
-    if (!complete) await unlink(file);
-  }
+  const password=(await Array.fromAsync(stdin.setEncoding("utf8"))).join("").replace(/\r?\n$/,"");
+  await startSession("login",{username,password});
 }
-async function load() {
+export async function startSession(action,input,previous){
+ if(!file)throw Error("Set VERITAS_LINK_SESSION to a private session file.");
+ const target=previous?file+"."+randomUUID():file;
+ const handle=await open(target,"wx",0o600);
+ let complete=false,auth;
+ try{
+  const {data,headers}=await request(action,input,previous);
+  const cookie=headers.get("set-cookie")?.split(";")[0];
+  if(!cookie){
+    if(data.accepted)return data;
+    throw Error("No session issued. Sign in again.");
+  }
+  auth={origin,actor:data.actor??previous?.actor,cookie};
+  const {workspace}= (await request("state",undefined,auth)).data;
+  await handle.writeFile(JSON.stringify(session.parse({...auth,workspace})));
+  await handle.sync();
+  if(previous)await rename(target,file);
+  complete=true;
+  return data;
+ }finally{
+  await handle.close();
+  if(!complete){
+    await unlink(target);
+    if(auth)await request("logout",{},auth).catch(()=>{});
+  }
+ }
+}
+export async function load() {
+  if (!file) throw Error("Set VERITAS_LINK_SESSION to a private session file.");
   const handle = await open(file, constants.O_RDONLY | constants.O_NOFOLLOW);
   try {
     const stat = await handle.stat();
@@ -245,7 +258,7 @@ async function serve(auth) {
     }
   }
 }
-async function main([command, task, ...args]) {
+export async function main([command, task, ...args]) {
   if (!file)
     throw Error(
       "Set VERITAS_LINK_SESSION to a new private file outside the project.",
@@ -357,7 +370,7 @@ async function main([command, task, ...args]) {
     ),
   );
 }
-main(argv.slice(2)).catch((e) => {
+if (argv[1] && import.meta.url === pathToFileURL(realpathSync(argv[1])).href) main(argv.slice(2)).catch((e) => {
   console.error(
     e instanceof z.ZodError ? "Invalid arguments or session." : e.message,
   );

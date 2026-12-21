@@ -6,7 +6,9 @@
   "engines": {
     "node": ">=24"
   },
+  "bin": { "vk": "./vk.js" },
   "scripts": {
+    "vk": "node vk.js",
     "start": "node server.js",
     "test": "node --test test/*.test.js",
     "visual": "node test/visual.js",

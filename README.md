@@ -157,6 +157,7 @@ Select **Read skill → Download SKILL.md**. Share linked references separately.
 | Find a task, recover a draft or use the keyboard | [Everyday workflows](standalone/GUIDE.md) · [Shortcuts](standalone/README.md#keyboard-controls) |
 | Investigate a shared change | [Audit log](standalone/README.md#workspace-audit-log) · [History](standalone/README.md#task-history) |
 | Protect a server | [Backup and restore](standalone/README.md#back-up-and-recover-a-used-workspace) · [Capacity](standalone/CAPACITY.md) |
+| Automate a shared workspace | [HTTP API](docs/API-REFERENCE.md) · [vk CLI](docs/CLI-GUIDE.md) · [Port 6.4 scripts](docs/API-WORKFLOWS.md) |
 | Build and test a change | [Contributor instructions](AGENTS.md) · [Architecture and standards](docs/v7/STANDARDS.md) |
 
 **Upgrading from 6.4?** [Follow the migration guide](docs/MIGRATION.md) to preview tasks, check what stays in the archive and rehearse rollback. Keep the earlier installation and a verified backup. Version 7 uses separate storage and cannot open a 6.4 database. Use the [6.4 documentation](https://github.com/BradGroux/veritas-kanban/tree/v6.4.0/docs) for existing installations.

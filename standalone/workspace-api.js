@@ -1,0 +1,141 @@
+import { z } from "zod";
+
+// A resource is one atomic slice of shared state. Exclude private preferences,
+// server-owned recurring schedules and all account credentials.
+export const resources = Object.freeze({
+  projects: ["projects", "projectInfo", "archived", "demoIds"],
+  types: ["types", "order", "swatches"],
+  tasks: ["tasks"],
+  goals: ["goalEvents"],
+  templates: ["templates", "templateArchive"],
+  procedures: ["sops"],
+  actions: ["actions", "removedActions"],
+  references: ["resources", "resourceArchive"],
+  automation: ["helperProfiles"],
+  messages: ["messages"],
+});
+const index = z.int().nonnegative();
+const selection = z.strictObject({
+  resource: z.enum(Object.keys(resources)),
+  action: z.literal("read"),
+  workspace: z.uuid(),
+});
+const write = z.strictObject({
+  workspace: z.uuid(),
+  revision: index,
+  version: index,
+  mutation: z.uuid(),
+});
+const taskId = { task: index };
+const command = z.discriminatedUnion("action", [
+  write.extend({
+    action: z.literal("initialize"),
+    project: z.string().trim().min(1),
+    type: z.string().trim().min(1).default("Work"),
+  }),
+  write.extend({
+    action: z.literal("replace"),
+    resource: selection.shape.resource,
+    patch: z.record(z.string(), z.unknown()),
+  }),
+  write.extend({
+    action: z.literal("create"),
+    title: z.string().trim().min(1).max(500),
+    project: index,
+    type: index.default(0),
+    backlog: z.boolean().default(false),
+    priority: index.max(3).default(2),
+    desc: z.string().max(16000).default(""),
+    date: z.union([z.literal(""), z.iso.date()]).default(""),
+    checks: z.array(z.string().trim().min(1)).default([]),
+  }),
+  write.extend({
+    action: z.enum(["archive", "restore", "backlog", "board"]),
+    ...taskId,
+  }),
+]);
+export function readResource(input, state) {
+  const { resource } = selection.parse(input);
+  const { workspace, revision, version, shared } = state;
+  return {
+    workspace,
+    revision,
+    version,
+    resource,
+    data: Object.fromEntries(
+      resources[resource]
+        .filter((k) => shared?.[k] !== undefined)
+        .map((k) => [k, shared[k]]),
+    ),
+  };
+}
+export function parseCommand(input) {
+  return command.parse(input);
+}
+
+// Called only after checking the actor, mutation receipt and both revisions,
+// inside the same transaction that validates, journals and saves browser edits.
+export function applyCommand(data, change, check) {
+  check(data, "Initialize the workspace before editing.", 409);
+  if (change.action === "replace") {
+    const keys = Object.keys(change.patch);
+    check(
+      keys.length && keys.every((k) => resources[change.resource].includes(k)),
+      "Choose fields from one resource.",
+    );
+    Object.assign(data, change.patch);
+    return;
+  }
+  if (change.action === "create") {
+    const {
+      title,
+      project: p,
+      type,
+      priority,
+      date,
+      desc,
+      checks,
+      backlog,
+    } = change;
+    check(
+      data.projects[p] && !data.archived?.includes(p) && data.types[type],
+      "Choose an active project and task type.",
+    );
+    const id = data.tasks.reduce((max, t) => Math.max(max, t.id), 0) + 1;
+    check(Number.isSafeInteger(id), "Task IDs exhausted.");
+    data.tasks.unshift({
+      id,
+      title,
+      p,
+      type,
+      priority,
+      date,
+      desc,
+      checks: checks.map((c) => [c, false]),
+      bin: backlog ? "backlog" : "",
+      s: 0,
+      owner: -1,
+      reviewer: -1,
+      events: [],
+      minutes: 0,
+      output: "",
+    });
+    return;
+  }
+  const row = data.tasks.find((t) => t.id === change.task);
+  check(row && !data.archived?.includes(row.p), "Task unavailable.", 404);
+  const allowed = {
+    archive: ["", "backlog"],
+    restore: ["archive"],
+    backlog: [""],
+    board: ["backlog"],
+  };
+  check(
+    allowed[change.action].includes(row.bin),
+    "Invalid task transition.",
+    409,
+  );
+  row.bin = { archive: "archive", restore: "", backlog: "backlog", board: "" }[
+    change.action
+  ];
+}

@@ -154,7 +154,7 @@ These are application relationships. IDs in board JSON are separate from account
 | Templates, prompts, workflow rules and policies | Recreate templates and SOPs from reviewed text. Compare each step, expected evidence and approval. Test with fictional inputs. Leave unsupported rules disabled. |
 | Chats, alerts, subscriptions, audit and decisions | Preserve the restricted original records. Copy only an approved handoff into the new task. Keep private chats private. Rebuild notification preferences separately. |
 | Knowledge and execution | Keep the source index and documents. Review visibility before creating references. Reconcile run artifacts and charges. Reauthorize providers separately. Never replay jobs to recreate history. |
-| API, CLI, MCP and integrations | Inventory every caller, route, payload, output parser and permission. Keep 6.4 scripts pointed only at their isolated source. Port each script against the 7.0 contract, test stale writes and retries, and switch one writer at a time. Block cutover for any required missing operation. |
+| API, CLI, MCP and integrations | [Port 6.4 scripts](API-WORKFLOWS.md) before enabling writes. Inventory every caller, route, payload, output parser and permission. Keep 6.4 scripts pointed only at their isolated source. Port each script against the 7.0 contract, test stale writes and retries, and switch one writer at a time. Block cutover for any required missing operation. |
 
 ## 5. Acceptance and handoff
 
