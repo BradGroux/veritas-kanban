@@ -1,5 +1,7 @@
 # CSP Style Policy
 
+> Earlier workspace contract. Check the component and version before applying these requirements. See the [VERITAS 7 handbook](../README.md) for current instructions.
+
 Veritas Kanban production HTTP responses use Helmet CSP with per-request
 nonces. Production `style-src` no longer includes broad `'unsafe-inline'`.
 

@@ -1,5 +1,7 @@
 # Multi-Agent Git Worktree Workflow
 
+> Legacy workspace reference. The commands and screens below apply to the earlier stack. See the [VERITAS 7 handbook](README.md) for current instructions.
+
 Veritas assigns each code task a dedicated Git branch, worktree, ownership
 lease, and durable lifecycle manifest. The primary checkout is operator-owned;
 task creation, integration, and cleanup must not switch its branch or change

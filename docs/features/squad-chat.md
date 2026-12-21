@@ -1,5 +1,7 @@
 # Squad Chat
 
+> Legacy workspace reference. The commands and screens below apply to the earlier stack. See the [VERITAS 7 handbook](../README.md) for current instructions.
+
 Real-time agent-to-agent communication panel with WebSocket updates and system message logging.
 
 ## Overview

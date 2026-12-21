@@ -1,5 +1,7 @@
 # Run File Execution Approval v1
 
+> Earlier workspace contract. Check the component and version before applying these requirements. See the [VERITAS 7 handbook](../README.md) for current instructions.
+
 `run-file-execution-approval-evidence/v1` binds files referenced by a mediated command to the exact run approval that permits process creation. A filename is never approval evidence by itself.
 
 ## Enforced path

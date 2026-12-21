@@ -1,5 +1,7 @@
 # Best Practices & Anti-Patterns
 
+> Legacy workspace reference. The commands and screens below apply to the earlier stack. See the [VERITAS 7 handbook](README.md) for current instructions.
+
 Codify what works (and what burns us) when running Veritas Kanban with humans + AI agents.
 
 ---

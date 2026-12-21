@@ -1,5 +1,7 @@
 # Task workspace information architecture
 
+> Earlier workspace contract. Check the component and version before applying these requirements. See the [VERITAS 7 handbook](../README.md) for current instructions.
+
 This document records the reviewed design direction for issue #1299. It accounts for the current task-detail surfaces and defines the destination contract for the progressive task workspace before application code changes.
 
 The accompanying [interactive prototype](../prototypes/task-workspace/index.html) compares the two navigation candidates and demonstrates representative task lifecycle states. It is a design artifact only. It does not read or mutate task data.

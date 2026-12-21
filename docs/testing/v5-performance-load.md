@@ -1,5 +1,7 @@
 # v5.0 Performance and Load Test Notes
 
+> Earlier workspace contract. Check the component and version before applying these requirements. See the [VERITAS 7 handbook](../README.md) for current instructions.
+
 Review date: 2026-06-03
 
 This note records the v5.0 performance/load evidence for SQLite-backed local

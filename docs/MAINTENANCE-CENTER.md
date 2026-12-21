@@ -1,5 +1,7 @@
 # v5.0 Maintenance Center
 
+> Legacy workspace reference. The commands and screens below apply to the earlier stack. See the [VERITAS 7 handbook](README.md) for current instructions.
+
 The Maintenance Center is the operator surface for local-first upkeep. It lives
 in Settings -> Maintenance and is backed by `/api/v1/maintenance`.
 

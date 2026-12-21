@@ -1,5 +1,7 @@
 # Board color system
 
+> Earlier workspace contract. Check the component and version before applying these requirements. See the [VERITAS 7 handbook](../README.md) for current instructions.
+
 This contract defines how the board uses color. Color is never the only signal: every identity and state also has a label, icon, shape, border, or focus treatment.
 
 The 24-task comparison surface is [BOARD-COLOR-EXPLORATION-1301.html](./BOARD-COLOR-EXPLORATION-1301.html). It renders the same tasks and representative normal, selected, focused, dragged, running, blocked, failed, awaiting-review, verified, and drop-target states for all three concepts in dark and light themes.

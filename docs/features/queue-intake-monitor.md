@@ -1,5 +1,7 @@
 # Queue Intake Monitor
 
+> Legacy workspace reference. The commands and screens below apply to the earlier stack. See the [VERITAS 7 handbook](../README.md) for current instructions.
+
 Queue intake monitors scan bounded GitHub issue and pull request queues, build an inspectable candidate packet, and decide the next safe action under Veritas policy gates.
 
 The first adapter is GitHub-backed. Monitor state is stored in `.veritas-kanban/queue-monitors.json`, and the default monitor scans open high-priority items in `BradGroux/veritas-kanban` in `dry-run` mode.

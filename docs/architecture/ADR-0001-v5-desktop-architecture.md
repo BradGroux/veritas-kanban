@@ -1,5 +1,7 @@
 # ADR 0001: v5 Desktop Architecture
 
+> Earlier workspace contract. Check the component and version before applying these requirements. See the [VERITAS 7 handbook](../README.md) for current instructions.
+
 ## Status
 
 Accepted for v5.0 Mac GA.

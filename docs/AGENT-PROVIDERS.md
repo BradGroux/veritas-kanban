@@ -1,5 +1,7 @@
 # Agent Providers
 
+> Legacy workspace reference. The commands and screens below apply to the earlier stack. See the [VERITAS 7 handbook](README.md) for current instructions.
+
 Veritas works as a board without any agent runner. When you do enable agents, provider profiles are configured in **Settings -> Agents** and are stored in the same app config for the web app and the macOS desktop app.
 
 ![Agent provider settings](assets/v6.4.0/agent-providers.png)
@@ -44,7 +46,7 @@ The Pi process runs in an empty temporary folder with session persistence, tools
 
 ## Pi RPC readiness
 
-In the 7.0 preview, choose **Settings → Agents → Check Pi** on the local installation. This optional offline check uses a private home directory. A missing model here says nothing about accounts in your normal Pi installation. The probe looks in Homebrew and system binary directories, checks the version and correlates idle replies. It never sends a prompt. The compatibility fixtures cover Pi 1.8.0 and 1.10.0.
+In the earlier provider preview, choose **Settings → Agents → Check Pi** on the local installation. This optional offline check uses a private home directory. A missing model here says nothing about accounts in your normal Pi installation. The probe looks in Homebrew and system binary directories, checks the version and correlates idle replies. It never sends a prompt. The compatibility fixtures cover Pi 1.8.0 and 1.10.0.
 
 Automatic Pi execution remains disabled for tasks. Internal qualification currently covers the Apple Silicon Homebrew installation of Pi 1.10.0 with the Codex sandbox and macOS Seatbelt. It requires a managed personal worktree, a read-only workspace, a fresh temporary directory, disabled networking, no credentials, and no tools, extensions, MCP, or project configuration. The report approval test uses a controlled broker. Live approvals, model access and shared execution are unavailable in the task runner.
 

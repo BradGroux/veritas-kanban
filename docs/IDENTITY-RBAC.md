@@ -1,5 +1,7 @@
 # v5 Identity, Workspace, and RBAC Model
 
+> Legacy workspace reference. The commands and screens below apply to the earlier stack. See the [VERITAS 7 handbook](README.md) for current instructions.
+
 Status: implemented and maintained in v6
 Issue: [#334](https://github.com/BradGroux/veritas-kanban/issues/334)
 

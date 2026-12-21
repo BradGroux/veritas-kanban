@@ -1,8 +1,10 @@
 # Features
 
-This reference includes historical v6 surfaces. For the 7.0 source tree, see the [workspace guide](WORKSPACE-GUIDE.md).
+> Legacy workspace reference. The commands and screens below apply to the earlier stack. See the [VERITAS 7 handbook](README.md) for current instructions.
 
-For a quick overview, see the [README](../README.md#what-makes-vk-different).
+This reference includes historical v6 surfaces. For the 7.0 source tree, see the [handbook](README.md).
+
+For a quick overview, see the [README](https://github.com/BradGroux/veritas-kanban/tree/v6.4.0).
 For the maintained screenshots, GIFs and their exact build identity, see the
 [v6 Visual Tour](V6-VISUAL-TOUR.md). For troubleshooting, see
 [TROUBLESHOOTING.md](TROUBLESHOOTING.md).

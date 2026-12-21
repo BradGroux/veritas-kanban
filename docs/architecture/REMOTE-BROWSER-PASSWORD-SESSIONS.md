@@ -1,6 +1,8 @@
 # Remote browser password sessions
 
-For setup and rollback, follow [Sign in to a team board](../TEAM-BROWSER.md). The 7.0 implementation requires an explicitly provisioned shared store and a single HTTPS origin. Personal mode remains separate. The design below records the original scope, acceptance matrix and delivery sequence for [#1765](https://github.com/BradGroux/veritas-kanban/issues/1765).
+> Earlier workspace contract. Check the component and version before applying these requirements. See the [VERITAS 7 handbook](../README.md) for current instructions.
+
+For setup and rollback, follow [Sign in to a team board](../TEAM-BROWSER.md). The earlier server implementation requires an explicitly provisioned shared store and a single HTTPS origin. Personal mode remains separate. The design below records the original scope, acceptance matrix and delivery sequence for [#1765](https://github.com/BradGroux/veritas-kanban/issues/1765).
 
 ## Security prerequisites and ownership
 
@@ -216,7 +218,7 @@ The maintainer confirmed the insert-only bootstrap direction, 24-hour idle/14-da
 
 This design PR proposes maintainer ownership of the general #1864/#1865 corrections, with the session stack consuming those interfaces rather than duplicating the fixes in PR 4. Before implementation, confirm owners and interfaces for #1866/#1867 and the strict security-audit behavior under #1874. Track evidence against the acceptance-to-prerequisite matrix as each stack change lands. Implementation, merge and production activation are subsequent steps; the v7.0 target does not establish a delivery deadline.
 
-## 7.0 integration decisions
+## Historical integration decisions
 
 [Tracking issue #1877](https://github.com/BradGroux/veritas-kanban/issues/1877) records the handoff for [design PR #1876](https://github.com/BradGroux/veritas-kanban/pull/1876). Use the [acceptance matrix](#acceptance-to-prerequisite-matrix) for evidence. Each self-hosted server owns one shared SQLite workspace. The personal board stays in a separate store. A workspace ID in a request never selects a database. The server resolves membership against its configured store. Remote password access stays disabled until [#1765](https://github.com/BradGroux/veritas-kanban/issues/1765) passes.
 

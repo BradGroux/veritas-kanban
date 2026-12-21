@@ -1,5 +1,7 @@
 # Harness Conformance v1
 
+> Earlier workspace contract. Check the component and version before applying these requirements. See the [VERITAS 7 handbook](../README.md) for current instructions.
+
 `harness-conformance-suite/v1` is the provider-neutral contract for repeating
 the same seeded scenario across provider, model, profile, policy, and sandbox
 combinations. It complements unit, integration, E2E, load, and security tests;

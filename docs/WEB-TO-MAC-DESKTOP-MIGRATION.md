@@ -1,5 +1,7 @@
 # Web To Mac Desktop Migration
 
+> Legacy workspace reference. The commands and screens below apply to the earlier stack. See the [VERITAS 7 handbook](README.md) for current instructions.
+
 This guide moves an existing Veritas Kanban board from a source checkout or an
 already-populated desktop SQLite database into the signed macOS app.
 

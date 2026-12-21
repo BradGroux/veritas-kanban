@@ -1,0 +1,31 @@
+# Engineering and operating standards for VERITAS 7
+
+## Select the implementation first
+
+| Change | Source | Verify |
+| --- | --- | --- |
+| Personal browser storage and offline reopening | standalone/public and standalone/personal-worker.js | Reopen at the same origin offline. Check a second profile stays separate. |
+| Server data and collaboration | standalone/server.js, store.js, journal.js and live.js | Use two identities, stale revisions, disconnect and restart. Compare the saved revision with History. |
+| Library and assignments | standalone/public, standalone/TERMS.md | Exercise read-only access, edit, removal and restoration. Reopen a pinned task after changing the source. |
+| Agent requests | standalone/admission.js and provider modules | Verify owner scope, approval, cancellation and retry after a lost response. Use synthetic local responses. |
+| Mac menus, sandbox and bundled client | mac/ and standalone/public | Run the [Mac checks](../../mac/README.md). Test the actual signed packages separately. |
+
+## Data and access
+
+Keep personal work scoped to its storage origin. Use separate data directories and ports for local accounts, team hosts and tests. Authenticate every shared change on the server. Treat browser controls as presentation. Preserve stable account IDs across name changes. Check active membership and role at the point of use. Revoke sessions independently of API tokens.
+
+Use the [change contract](../../standalone/README.md#change-api) for writes. Keep the original revision and request identity through a retry. Verify a repeated identical request cannot add a second event. Require a comparison before applying competing edits. Preserve older work products and pinned procedures. Check a restored workspace with new credentials, counts and a known review record.
+
+## UI and accessibility
+
+Use the product’s existing labels, selected surfaces, switches and checkboxes. Keep focus visible. Test keyboard activation, Escape, Back, focus return, zoom, narrow layouts and long labels. Check error, empty, offline and permission states. A local draft, a submitted request and a confirmed server revision need distinct messages. Review [the settings inventory](../../standalone/GUIDE.md#find-settings) when navigation changes.
+
+## Agents and reusable instructions
+
+Start with [the example instruction file](examples/AGENTS.md). Specify the input, allowed actions, expected evidence, stopping conditions and reviewer. Treat uploaded files and remote content as untrusted input. Never copy credentials into a skill, reference or recording. Follow the [skill authoring standards](../../standalone/docs/agent-skills.md). Test a normal case, a missing prerequisite and a request beyond scope. Review the exported file independently because linked references stay in the workspace.
+
+## Verification and release
+
+From standalone, use Node 24 or newer and the package lock. Run the relevant test files with Node’s test runner. At integration, follow [the complete verification procedure](../../standalone/README.md#verification) including accessibility, zoom and the local walkthrough. Record browser, version, viewport, data source and actual result. Distinguish simulated providers, emulated phones and private HTTPS fixtures from live service checks.
+
+For UI changes, update the relevant journey, transcript and media together. Use fictional work in fresh profiles and leave authentication outside the capture. Verify playback and links. Preserve the [media contract](../design/DOCUMENTATION-MEDIA-CONTRACT.md), [Mac distribution checks](../../mac/README.md) and [Store review checklist](../../mac/STORE.md). Keep review credentials out of source control. Coordinate the web, direct download and Store release only after approval and validation.

@@ -1,5 +1,7 @@
 # Mobile tooltip geometry
 
+> Earlier workspace contract. Check the component and version before applying these requirements. See the [VERITAS 7 handbook](../README.md) for current instructions.
+
 Tracking: #1463 and #1467. Portaled tooltips must stay within the viewport without changing the document's layout width or displacing mobile navigation and Chat controls.
 
 Use fixed positioning for tooltips, constrain their width to the viewport minus one rem, and wrap both ordinary text and unbroken references. Keep tooltip content and opening behavior intact. Do not hide overflowing content, shrink text, force clicks, or compensate with a higher navigation z-index.

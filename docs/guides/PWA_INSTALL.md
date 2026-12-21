@@ -1,5 +1,7 @@
 # Veritas Kanban PWA Install
 
+> Legacy workspace reference. The commands and screens below apply to the earlier stack. See the [VERITAS 7 handbook](../README.md) for current instructions.
+
 Veritas can be installed from a trusted remote/server host as a browser PWA. Use this only with HTTPS, auth enabled, localhost bypass disabled, and the web app, `/api`, `/ws`, manifest, icons, and service worker served from the same public origin or subpath.
 
 ## Install On iPhone Or iPad

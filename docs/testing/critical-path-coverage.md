@@ -1,5 +1,7 @@
 # Critical-path coverage ratchets
 
+> Earlier workspace contract. Check the component and version before applying these requirements. See the [VERITAS 7 handbook](../README.md) for current instructions.
+
 Veritas measures risk-weighted execution boundaries instead of presenting one repository-wide
 percentage as a quality claim. The governed policy is
 [`critical-path-coverage.json`](critical-path-coverage.json).

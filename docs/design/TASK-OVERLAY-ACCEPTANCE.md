@@ -1,5 +1,7 @@
 # Task overlay family acceptance
 
+> Earlier workspace contract. Check the component and version before applying these requirements. See the [VERITAS 7 handbook](../README.md) for current instructions.
+
 Tracking: #1444, parent #1383. Status: accepted for the v6.1.7 packaged release candidate and the separately verified Homebrew-installed app.
 
 ## Implementation

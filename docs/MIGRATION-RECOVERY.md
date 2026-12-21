@@ -1,5 +1,7 @@
 # v5 SQLite Migration Recovery
 
+> Legacy workspace reference. The commands and screens below apply to the earlier stack. See the [VERITAS 7 handbook](README.md) for current instructions.
+
 This document defines the v5 file-to-SQLite rollback and failed-upgrade drill.
 
 For a complete packaged Mac cutover, including the already-populated desktop
@@ -102,7 +104,9 @@ When support is needed, preserve:
 
 Do not include plaintext secrets, API tokens, cookies, or private keys.
 
-## 7.0 upgrade rehearsal
+## Legacy upgrade rehearsal
+
+This rehearsal targets the previous server. Never use this process to convert data into the standalone application.
 
 Startup skips legacy SQLite files and their sidecars during runtime directory migration. If SQLite reports that recovery is required, stop all writers. Retain the original directories separately, including any WAL, SHM and journal files. Verify the intended generation offline against the latest known tasks and attachments. Never combine files from different directories. Use the recovery procedure below for an interrupted copy. After review, set `VERITAS_SQLITE_PATH` to the full path of the verified working database. Keep the backup offline. File-backed workspaces continue using file storage.
 

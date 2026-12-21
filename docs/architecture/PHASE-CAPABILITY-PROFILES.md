@@ -1,5 +1,7 @@
 # Phase Capability Profiles
 
+> Earlier workspace contract. Check the component and version before applying these requirements. See the [VERITAS 7 handbook](../README.md) for current instructions.
+
 Issue #1034 establishes the provider-neutral authority contract for execution
 phases. It defines what a phase may request and how Veritas computes the
 effective result. Issue #1035 adds durable active-run transitions and operator

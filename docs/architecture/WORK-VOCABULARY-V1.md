@@ -1,5 +1,7 @@
 # Work vocabulary v1
 
+> Design history. Proposed behavior can differ from the shipped interface. See the [VERITAS 7 handbook](../README.md) for current instructions.
+
 This glossary defines the shared language for the 7.0 work experience. It describes existing contracts and proposed extensions. It adds no required fields to a task. A title is enough to start. Use links to existing records when more context is useful.
 
 The current task model stores helper assignments in `agent` and `agents` and a project name in `project`. The optional `assignment` field records human responsibility separately. #1957 tracks the optional project guide.

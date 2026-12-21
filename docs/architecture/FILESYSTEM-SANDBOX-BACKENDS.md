@@ -1,5 +1,7 @@
 # Run-scoped filesystem sandbox backends
 
+> Earlier workspace contract. Check the component and version before applying these requirements. See the [VERITAS 7 handbook](../README.md) for current instructions.
+
 This document defines the filesystem enforcement contract for local Veritas
 Kanban agent runs. It is the implementation contract for
 [issue #862](https://github.com/BradGroux/veritas-kanban/issues/862).

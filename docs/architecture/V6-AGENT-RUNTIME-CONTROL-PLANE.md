@@ -1,5 +1,7 @@
 # Veritas Kanban v6 Agent Runtime Control Plane
 
+> Earlier workspace contract. Check the component and version before applying these requirements. See the [VERITAS 7 handbook](../README.md) for current instructions.
+
 This document defines the v6.4.0 source architecture for executable agent
 harnesses and Buzz integration. It is the version-level composition of the
 individual contract documents for

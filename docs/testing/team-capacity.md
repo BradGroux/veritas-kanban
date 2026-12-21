@@ -1,5 +1,7 @@
 # Team capacity test plan
 
+> Earlier workspace contract. Check the component and version before applying these requirements. See the [VERITAS 7 handbook](../README.md) for current instructions.
+
 Recorded before sampling for #1910. This measures a single authoritative server. Use a Mac17,4 with 10 logical processors, 32 GiB memory, macOS 27.2.1 and Node 26.15.0. Use production server and web builds with local SQLite WAL and a disposable loopback TLS proxy. Record exact revision and Chromium build. Use distinct synthetic forwarded client addresses. Results cannot establish performance behind a shared address, across a WAN, on slower hosts or with live model execution.
 
 For each profile provision a fresh team with 100 tasks, one Chromium process and 2, 10 or 25 isolated, signed-in contexts. Use one owner, respectively 1, 3 or 8 reviewers and ordinary members for remaining places. Keep boards connected and verify presence. Include two concurrent synthetic agents. Record which operations they can perform. Run a full warm-up and three measured synchronized bursts per profile. Issue a read and a unique task change or review per user per burst, verify durable outcomes, compare dispatch time to cross-client event receipt, interrupt sockets and verify presence and fresh events after reconnect.

@@ -1,5 +1,7 @@
 # 7.0 journey reference
 
+> Design history. Proposed behavior can differ from the shipped interface. See the [VERITAS 7 handbook](../README.md) for current instructions.
+
 [Design rationale and current paths](../V7-DESIGN.md)
 
 These proposed transitions describe design intent. The recovery column includes behavior still to implement. Use the first column to find a familiar feature. In particular, Evidence in Reports spans tasks, while Evidence history belongs to one task.

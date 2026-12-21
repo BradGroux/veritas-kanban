@@ -1,5 +1,7 @@
 # v5.0 Data Lifecycle, Retention, and Privacy Controls
 
+> Legacy workspace reference. The commands and screens below apply to the earlier stack. See the [VERITAS 7 handbook](README.md) for current instructions.
+
 This document defines the durable data classes introduced or expanded in v5.0
 and the rules that Maintenance Center, backup/export, workspace deletion, and
 support bundles must follow.

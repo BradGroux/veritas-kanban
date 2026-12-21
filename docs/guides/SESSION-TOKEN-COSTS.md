@@ -1,5 +1,7 @@
 # Session token costs
 
+> Legacy workspace reference. The commands and screens below apply to the earlier stack. See the [VERITAS 7 handbook](../README.md) for current instructions.
+
 Run `scripts/get-session-tokens.sh <sessionKey> <taskId> [agent]` with Bash, jq and a configured Clawdbot CLI. Add `--emit` before the session key to post one `run.tokens` event through `scripts/emit-telemetry.sh`. The helper always prints the session result as JSON. A missing session or failed lookup produces an error field and no event.
 
 The optional `cost` field is in USD. Read `costSource` alongside it.

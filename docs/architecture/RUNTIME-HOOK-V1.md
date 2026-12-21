@@ -1,5 +1,7 @@
 # Runtime Hook v1
 
+> Earlier workspace contract. Check the component and version before applying these requirements. See the [VERITAS 7 handbook](../README.md) for current instructions.
+
 `runtime-hook/v1` is the provider-neutral in-process extension seam for ordered
 runtime decisions and passive observations. It exists so features such as Buzz
 workflow triggers can use one governed contract instead of adding

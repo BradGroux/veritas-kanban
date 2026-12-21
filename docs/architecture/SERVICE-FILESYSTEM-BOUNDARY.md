@@ -1,5 +1,7 @@
 # Service Filesystem Boundary
 
+> Earlier workspace contract. Check the component and version before applying these requirements. See the [VERITAS 7 handbook](../README.md) for current instructions.
+
 Service modules must use the storage abstraction instead of importing Node's
 filesystem APIs directly. The current exceptions are tracked in
 [`service-filesystem-boundary.json`](service-filesystem-boundary.json) so the

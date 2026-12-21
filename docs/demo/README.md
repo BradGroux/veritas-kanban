@@ -1,4 +1,8 @@
-# Demo Video Hosting
+# VERITAS demonstrations
+
+[Watch the 7.0 journeys and read the transcripts](../v7/demos/README.md).
+
+## Earlier recordings
 
 Use the [tagged 6.4.0 video](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/assets/demo-overview.mp4) for this historical walkthrough. The [Pages player](https://bradgroux.github.io/veritas-kanban/demo/) may lag the repository while hosted Actions are disabled. Check its bytes before sharing it as release evidence. The two repository copies in `docs/assets` and `assets` match the 6.4.0 tag.
 

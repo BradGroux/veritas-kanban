@@ -1,5 +1,7 @@
 # Setup Paths
 
+> Legacy workspace reference. The commands and screens below apply to the earlier stack. See the [VERITAS 7 handbook](README.md) for current instructions.
+
 > Credit: `@cob-ai` helped surface the setup friction that led to this guide.
 
 Veritas Kanban starts as a local board. The agent, MCP, OpenClaw, Squad Chat, notification, workflow, and governance layers are optional. Add them only when you need that capability.

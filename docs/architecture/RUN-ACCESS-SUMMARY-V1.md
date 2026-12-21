@@ -1,5 +1,7 @@
 # Run Access Summary v1
 
+> Earlier workspace contract. Check the component and version before applying these requirements. See the [VERITAS 7 handbook](../README.md) for current instructions.
+
 `run-access-summary/v1` is the read-only projection of the authority Veritas actually recorded for one task attempt. It does not recalculate policy or grant access. It joins the immutable launch manifest, current or historical phase evidence, provider capability manifest, tool catalog, credential broker metadata, and admission reservation into one redacted operator view.
 
 ## Read the summary

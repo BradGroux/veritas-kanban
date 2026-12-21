@@ -1,5 +1,7 @@
 # Tips & Tricks - Power User Features
 
+> Legacy workspace reference. The commands and screens below apply to the earlier stack. See the [VERITAS 7 handbook](README.md) for current instructions.
+
 Little things that keep Veritas Kanban fast when you live in it all day.
 
 ---

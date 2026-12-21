@@ -1,5 +1,7 @@
 # Lint Warning Debt
 
+> Earlier workspace contract. Check the component and version before applying these requirements. See the [VERITAS 7 handbook](../README.md) for current instructions.
+
 Review date: 2026-08-24
 
 The repository still allows lint warnings, but warning debt is now managed with a

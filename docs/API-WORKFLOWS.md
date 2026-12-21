@@ -1,5 +1,7 @@
 # Veritas Kanban Workflow Engine — API Reference
 
+> Legacy workspace reference. The commands and screens below apply to the earlier stack. See the [VERITAS 7 handbook](README.md) for current instructions.
+
 **Version**: v3.3  
 **Last Updated**: 2026-02-15  
 **Base URL**: `http://localhost:3001/api`

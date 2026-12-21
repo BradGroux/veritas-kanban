@@ -1,5 +1,7 @@
 # Enforcement Gates
 
+> Legacy workspace reference. The commands and screens below apply to the earlier stack. See the [VERITAS 7 handbook](README.md) for current instructions.
+
 Veritas Kanban includes optional enforcement gates that can harden your workflow by
 blocking task transitions or automating run/telemetry behavior. All enforcement
 gates are **disabled by default** and must be explicitly enabled via the Settings API.

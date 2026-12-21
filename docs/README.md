@@ -1,47 +1,24 @@
-# Veritas Kanban Documentation
+# VERITAS 7 handbook
 
-**VERITAS from [Digital Meld](https://digitalmeld.io/)**<br>
-Verifiable Execution, Reasoning, Intelligence, Task Automation & Strategy
+Start with [your first task](GETTING-STARTED.md) or [watch a workflow](v7/demos/README.md). If you already use 6.4, keep the old installation and a verified backup. Version 7 starts with separate storage. It cannot open a 6.4 database.
 
-_Veritas in actis. Truth in action._
+| I want to… | Follow this guide |
+| --- | --- |
+| Choose Mac, browser or server | [Setup](GETTING-STARTED.md) · [Mac support](mac/README.md) · [Privacy](mac/PRIVACY.md) |
+| Invite a teammate, sign in or recover access | [Private team setup](TEAM-BROWSER.md) · [Session controls](../standalone/README.md#access-in-settings) |
+| Run a project from intake to review | [Journeys and recovery](v7/JOURNEYS.md) · [Workshop](../standalone/GUIDE.md#run-a-workshop) · [Keyboard](../standalone/README.md#keyboard-controls) |
+| Reuse procedures and teach an agent | [Worked examples](v7/examples/README.md) · [Skill standards](../standalone/docs/agent-skills.md) · [SOP versions](../standalone/README.md#versioned-procedures) |
+| Resolve a collision or trace a decision | [Shared edits](../standalone/GUIDE.md#review-shared-changes) · [Audit log](../standalone/README.md#workspace-audit-log) · [Task history](../standalone/README.md#task-history) |
+| Find settings or change my avatar | [Settings directory](../standalone/GUIDE.md#find-settings) · [Profile](../standalone/GUIDE.md#update-your-profile) |
+| Operate a server | [Configuration](../standalone/README.md) · [Recovery](../standalone/README.md#scheduled-workspace-recovery) · [Capacity](../standalone/CAPACITY.md) |
+| Fix a problem | [Troubleshooting](TROUBLESHOOTING.md) · [Private security reporting](../SECURITY.md) |
+| Build, test or release | [AGENTS.md](../AGENTS.md) · [Engineering standards](v7/STANDARDS.md) · [Mac builds](../mac/README.md) · [Store](../mac/STORE.md) |
+| Check terminology and scope | [Glossary](../standalone/TERMS.md) · [Roadmap](../standalone/ROADMAP.md) · [7.0 notes](releases/v7.0.0.md) |
 
-This directory is the public documentation surface for Veritas Kanban. It contains material that users, operators, contributors, security reviewers, and release maintainers need to install, use, inspect, test, or release the application.
+## Earlier versions
 
-## Start here
+Use the [6.4 tree](https://github.com/BradGroux/veritas-kanban/tree/v6.4.0/docs) for the earlier Electron, React, CLI and MCP stack. The [design map](design/V7-JOURNEYS.md) records proposals. The journeys above describe the redesigned application. [Historical release notes](releases/) retain their original links.
 
-- [Why VK is changing in 7.0, the proposed journey map and optional practice projects](V7-DESIGN.md)
+## Documentation maintenance
 
-- [Personal setup](GETTING-STARTED.md#manual-setup)
-- [Team access and recovery](TEAM-BROWSER.md)
-- [Board views, imports, agents and Settings](WORKSPACE-GUIDE.md)
-- [Features](FEATURES.md)
-- [Work vocabulary v1](architecture/WORK-VOCABULARY-V1.md)
-- [Desktop UI Contract](UI-CONTRACT.md)
-- [CLI Guide](CLI-GUIDE.md)
-- [API Reference](API-REFERENCE.md)
-- [Agent Providers](AGENT-PROVIDERS.md)
-- [Self-Hosting](guides/SELF_HOST.md)
-- [Troubleshooting](TROUBLESHOOTING.md)
-- [Security Guide](security.md)
-
-## Planned architecture
-
-- [Team browser sign-in](TEAM-BROWSER.md) covers HTTPS setup, sign-in, recovery and rollback. See the [session design](architecture/REMOTE-BROWSER-PASSWORD-SESSIONS.md) for the acceptance matrix.
-
-## Publication boundary
-
-The public repository keeps five documentation classes:
-
-| Class                                  | Location                                                                                           | Purpose                                                             |
-| -------------------------------------- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| Product and operator guides            | `docs/`, `docs/features/`, `docs/guides/`, `docs/mcp/`                                             | Current behavior, setup, APIs, operations, and troubleshooting      |
-| Contributor and architecture contracts | `AGENTS.md`, `CLAUDE.md`, `CONTRIBUTING.md`, `docs/architecture/`, `docs/design/`, `docs/testing/` | Maintained implementation and verification contracts                |
-| Release sources and evidence           | `CHANGELOG.md`, `docs/releases/`, maintained version guides and checklists                         | Reviewed inputs required to validate and publish supported releases |
-| Runtime examples and templates         | `prompt-registry/`, `tasks/examples/`                                                              | Product data loaded or presented by Veritas Kanban                  |
-| Repository and test fixtures           | `.github/`, package readmes, `server/src/contracts/`, `server/src/__fixtures__/`                   | Contribution workflows and executable test or protocol fixtures     |
-
-Do not publish execution goal prompts, private advisory notes, one-time implementation handoffs, raw learnings, dated working audits, generated reports, or scratch files. Track actionable work in GitHub issues or Veritas tasks. Keep local working artifacts under `.veritas-kanban/internal/`, which is ignored by Git.
-
-The prompt templates under `prompt-registry/` are application content, not internal execution prompts. They remain versioned because Veritas Kanban loads and exposes them as product functionality.
-
-Run `pnpm check:public-docs` after changing documentation. The check rejects known internal-artifact patterns, verifies that every tracked Markdown file belongs to a public class, and validates relative Markdown targets.
+Keep public guides, versioned release sources, runtime templates, contributor policies and test fixtures in their respective directories. Preserve historical links. Keep private reports, credentials, raw audits and temporary handoffs outside the public tree. Run `node scripts/check-public-docs.mjs` after staging to verify categories, relative links and heading targets. Follow the [media contract](design/DOCUMENTATION-MEDIA-CONTRACT.md) for release captures.

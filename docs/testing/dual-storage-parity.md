@@ -1,5 +1,7 @@
 # Dual-storage parity tests
 
+> Earlier workspace contract. Check the component and version before applying these requirements. See the [VERITAS 7 handbook](../README.md) for current instructions.
+
 The v5 SQLite rollout keeps file storage and SQLite behavior under the same test fixture until SQLite becomes the default backend.
 
 ## Fixture
