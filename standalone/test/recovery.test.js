@@ -23,7 +23,7 @@ import {
   restoreWorkspace,
   digest,
 } from "../store.js";
-import { credentials } from "./support.js";
+import { credentials, readPrivateFixture } from "./support.js";
 
 function fixture(t) {
   const root = mkdtempSync(join(tmpdir(), "vk7-recovery-"));
@@ -113,12 +113,11 @@ test("CLI restores shared and private data to a new store with no previous acces
   const metadata = cli(dir, "backup", file);
   assert.equal(metadata.counts.tasks, 1);
   assert.equal(metadata.counts.accounts, 2);
-  assert.equal(statSync(file).mode & 0o777, 0o600);
-  const backup = readFileSync(file, "utf8");
+  const backup = readPrivateFixture(file);
   const missing = join(root, "unused");
   const verified = cli(missing, "verify", file);
   assert.equal(existsSync(missing), false);
-  assert.equal(readFileSync(file, "utf8"), backup);
+  assert.equal(readPrivateFixture(file), backup);
   assert.equal(verified.sha256, metadata.sha256);
   assert.equal(verified.revision, before.revision);
   assert.deepEqual(verified.inventory.attachments, {
@@ -182,8 +181,7 @@ test("CLI restores shared and private data to a new store with no previous acces
       encoding: "utf8",
     }),
   );
-  assert.equal(statSync(keyFile).mode & 0o777, 0o600);
-  const reset = readFileSync(keyFile, "utf8").trim();
+  const reset = readPrivateFixture(keyFile).trim();
   rmSync(keyFile);
   const fresh = await restored.auth("recover", {
     ...credentials,

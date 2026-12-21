@@ -49,17 +49,11 @@ Clients can authenticate using any of these methods:
 
 ### 1. Authorization Header (Recommended)
 
-```bash
-curl -H "Authorization: Bearer your-api-key" \
-  http://localhost:3001/api/tasks
-```
+For the legacy tasks endpoint, set the `Authorization` header to the Bearer scheme followed by the key. Use a client that can read the key from a secret store. Keep credentials out of shell history.
 
 ### 2. X-API-Key Header
 
-```bash
-curl -H "X-API-Key: your-api-key" \
-  http://localhost:3001/api/tasks
-```
+The legacy server also accepts the key in the `X-API-Key` header.
 
 ### 3. Query Parameter (WebSocket)
 

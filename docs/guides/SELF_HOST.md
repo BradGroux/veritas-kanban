@@ -691,11 +691,7 @@ curl http://localhost:3001/health
 # → {"status":"ok","timestamp":"..."}
 ```
 
-Auth diagnostics (requires admin key):
-
-```bash
-curl -H "X-API-Key: your-admin-key" http://localhost:3001/api/auth/diagnostics
-```
+For legacy authentication diagnostics, request `GET /api/auth/diagnostics` using an admin key in the `X-API-Key` header. Keep the key out of shell history.
 
 ---
 

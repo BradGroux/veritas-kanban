@@ -5,8 +5,8 @@ import {
   rm,
   realpath,
   readdir,
-  readFile,
-  lstat,
+  open,
+  constants,
 } from "node:fs/promises";
 import { dirname, join, isAbsolute } from "node:path";
 import { tmpdir } from "node:os";
@@ -45,20 +45,33 @@ async function identify(entry) {
   let count = 0,
     total = 0;
   async function visit(dir) {
-    const names = await readdir(dir);
+    const names = await readdir(dir, { withFileTypes: true });
     if ((count += names.length) > 1024) throw Error();
-    for (const name of names.sort()) {
+    const entries = new Map(names.map(item => [item.name, item]));
+    for (const name of [...entries.keys()].sort()) {
       const file = join(dir, name);
-      const info = await lstat(file);
-      if (info.isDirectory()) {
+      const entry = entries.get(name);
+      if (entry.isDirectory()) {
         await visit(file);
         continue;
       }
-      if (!info.isFile() || (total += info.size) > 64 * 1024 * 1024)
-        throw Error();
-      hash
-        .update(JSON.stringify([file, info.size]))
-        .update(await readFile(file));
+      if (!entry.isFile()) throw Error();
+      const handle = await open(file, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+      try {
+        const info = await handle.stat();
+        if (!info.isFile() || (total += info.size) > 64 * 1024 * 1024) throw Error();
+        const data = Buffer.alloc(info.size);
+        let offset = 0;
+        while (offset < data.length) {
+          const { bytesRead } = await handle.read(data, offset, data.length - offset);
+          if (!bytesRead) throw Error();
+          offset += bytesRead;
+        }
+        if ((await handle.stat()).size !== info.size) throw Error();
+        hash.update(JSON.stringify([file, info.size])).update(data);
+      } finally {
+        await handle.close();
+      }
     }
   }
   await visit(root);

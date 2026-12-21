@@ -76,7 +76,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     validateCaptureRun(run, repository);
     const root = path.resolve(import.meta.dirname, '../..');
     const version = JSON.parse(
-      await readFile(path.join(root, 'desktop/package.json'), 'utf8')
+      await readFile(path.join(root, 'standalone/package.json'), 'utf8')
     ).version;
     const download = path.join(temp, 'retained-macos-download');
     const output = path.join(temp, 'retained-macos-candidate');

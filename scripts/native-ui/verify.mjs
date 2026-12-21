@@ -55,7 +55,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     const git = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' });
     if (git.status !== 0) throw new Error('Cannot resolve candidate commit');
     const version = JSON.parse(
-      await readFile(path.join(root, 'desktop/package.json'), 'utf8')
+      await readFile(path.join(root, 'standalone/package.json'), 'utf8')
     ).version;
     const errors = await verifyNativeEvidence({
       evidencePath,

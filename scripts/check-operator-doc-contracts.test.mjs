@@ -13,27 +13,13 @@ test('removed headings no longer satisfy fragments and fenced examples do not co
   assert.equal(ids.has('removed'), false);
 });
 
-test('documented local Linux and Windows preview commands cannot publish', () => {
-  const commands = read('docs/DESKTOP-RELEASE.md')
-    .split('## Local Commands')[1]
-    .split('### External preview publication')[0];
+test('documented commands build the standalone client and Mac app independently', () => {
   const root = JSON.parse(read('package.json')).scripts;
-  const desktop = JSON.parse(read('desktop/package.json')).scripts;
-  const previews = [...commands.matchAll(/^pnpm (desktop:\S+(?:linux|windows)\S*)$/gm)].map(
-    (m) => m[1]
-  );
-  assert.deepEqual(previews.sort(), [
-    'desktop:package:linux:unsigned',
-    'desktop:package:windows:unsigned',
-  ]);
-  for (const command of previews) {
-    const forwarded = /&& pnpm --filter @veritas-kanban\/desktop (\S+)$/.exec(root[command]);
-    assert.ok(forwarded, command);
-    assert.deepEqual(
-      [...desktop[forwarded[1]].matchAll(/--publish (\w+)/g)].map((m) => m[1]),
-      ['never']
-    );
-  }
+  assert.match(root.start, /standalone && node server.js$/);
+  assert.match(root['verify:mac'], /build_and_run.sh --verify$/);
+  assert.match(read('mac/README.md'), /build_and_run.sh --verify/);
+  assert.match(read('README.md'), /cd standalone\nnpm ci\nnpm start/);
+  assert.doesNotMatch(read('mac/script/build_and_run.sh'), /desktop\//);
 });
 
 test('heading labels retain visible text and disambiguate repeated headings', () => {

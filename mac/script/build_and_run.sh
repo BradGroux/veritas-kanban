@@ -37,7 +37,7 @@ node script/assemble.mjs "$app/Contents/Resources/Personal.html"
 mkdir -p "$app/Contents/Resources/Help"
 cp ../docs/mac/{index.html,privacy.html,style.css} "$app/Contents/Resources/Help/"
 cp ../standalone/LUCIDE-LICENSE "$app/Contents/Resources/"
-cp ../desktop/resources/icon.icns "$app/Contents/Resources/Veritas.icns"
+cp Veritas.icns "$app/Contents/Resources/Veritas.icns"
 cp Info.plist "$app/Contents/"
 if [[ "$mode" == --release ]]; then
   [[ "$revision" == "$(git rev-parse HEAD)" && -z "$(git status --porcelain)" ]] ||

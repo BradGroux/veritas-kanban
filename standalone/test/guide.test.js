@@ -19,7 +19,7 @@ test("Web guide follows the settings directory, release version and local instru
   );
   for (const file of [guide, home]) {
     assert.ok(file.includes("VERITAS from Digital Meld"));
-    assert.ok(file.includes("https://digitalmeld.io"));
+    assert.ok(file.includes("[Digital Meld](https://digitalmeld.io)"));
     for (const [, path, anchor] of file.matchAll(
       /\]\(((?:docs\/)?[\w-]+\.md)(?:#([\w-]+))?\)/g,
     )) {

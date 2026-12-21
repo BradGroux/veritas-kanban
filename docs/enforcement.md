@@ -538,7 +538,7 @@ This happens if both `autoTelemetry` is enabled AND your agent manually emits ev
 
 - [Agent Task Workflow SOP](SOP-agent-task-workflow.md) — Full task lifecycle for agents
 - [Task Lifecycle Hooks](SOP-lifecycle-hooks.md) — Custom automation via hooks
-- [Settings API Reference](../server/src/routes/settings.ts) — Full settings schema
+- [Settings API Reference](https://github.com/BradGroux/veritas-kanban/blob/4a72f7af945529eb6d6ea79640d2b9b99f5415e5/server/src/routes/settings.ts) — Full settings schema
 
 ---
 

@@ -1229,13 +1229,13 @@ bounded historical results without traversing workflow-run directories.
 
 ## Migration Numbering
 
-Register each new migration in [SQLITE_BASE_MIGRATIONS](../server/src/storage/sqlite/migrations.ts). Append the next consecutive version and a unique numbered name. The following example shows the registry shape with a disposable example table.
+Register each new migration in [SQLITE_BASE_MIGRATIONS](https://github.com/BradGroux/veritas-kanban/blob/4a72f7af945529eb6d6ea79640d2b9b99f5415e5/server/src/storage/sqlite/migrations.ts). Append the next consecutive version and a unique numbered name. The following example shows the registry shape with a disposable example table.
 
 ```ts
 { version: 37, name: '0037_example_records', up: 'CREATE TABLE example_records (id TEXT PRIMARY KEY);' }
 ```
 
-Keep shipped SQL immutable. The [database bootstrap](../server/src/storage/sqlite/database.ts) checks stored checksums and applies each pending SQL body and its migration record in a transaction. Runtime filesystem posture and governed policy select the journal mode before normal operation. Leave that decision to the database owner.
+Keep shipped SQL immutable. The [database bootstrap](https://github.com/BradGroux/veritas-kanban/blob/4a72f7af945529eb6d6ea79640d2b9b99f5415e5/server/src/storage/sqlite/database.ts) checks stored checksums and applies each pending SQL body and its migration record in a transaction. Runtime filesystem posture and governed policy select the journal mode before normal operation. Leave that decision to the database owner.
 
 Before an upgrade, retain a complete stopped-writer backup. Start and stop the new build against a disposable copy, inspect `schema_migrations` and `PRAGMA user_version`, restart and verify the new version occurs exactly once with the same checksum. Check integrity and representative application records. Rehearse rollback with the matching pre-upgrade backup and binary in a new location.
 

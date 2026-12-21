@@ -36,6 +36,6 @@ Open [the local app](http://127.0.0.1:7030/?personal). Press **N**, enter **Conf
 
 ## Coming from 6.4
 
-Keep the earlier app and a verified backup. Version 7 starts separately. It does not convert a 6.4 database or sync personal boards. The root pnpm workspace, Electron app, CLI and MCP instructions describe the earlier stack. Use the [6.4 documentation](https://github.com/BradGroux/veritas-kanban/tree/v6.4.0/docs) and [6.4 checklist](docs/V6-GA-CHECKLIST.md) for that release.
+Keep the earlier app and a verified backup. Version 7 starts separately. It does not convert a 6.4 database or sync personal boards. Electron, the legacy CLI and MCP belong to the earlier stack. Use the [6.4 documentation](https://github.com/BradGroux/veritas-kanban/tree/v6.4.0/docs) and [6.4 checklist](docs/V6-GA-CHECKLIST.md) for that release.
 
 [Contributor instructions](AGENTS.md) · [Security reporting](SECURITY.md) · [Privacy](docs/mac/PRIVACY.md) · [License](LICENSE)

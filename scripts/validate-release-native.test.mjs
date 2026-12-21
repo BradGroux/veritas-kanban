@@ -177,56 +177,16 @@ test('full validator delegates to candidate, freshness, and matrix validation', 
     assert(result.output.includes(reason), reason);
 });
 
-test('macOS publication stages without upload and verifies the distribution before upload', async () => {
-  const workflow = await readFile(path.join(root, '.github/workflows/desktop-release.yml'), 'utf8');
-  const desktop = JSON.parse(await readFile(path.join(root, 'desktop/package.json'), 'utf8'));
-  assert.match(desktop.scripts['release:mac'], /--publish never$/);
-  assert.doesNotMatch(workflow, /--publish (?:always|onTag)/);
-  const steps = workflow.split(/(?=^ {6}- (?:name:|uses:))/m);
-  const native = steps.find((step) => step.includes('id: native-ui'));
-  const upload = steps.find((step) => step.includes('name: Upload macOS release assets'));
-  const retention = steps.find((step) => step.includes('name: Retain native macOS evidence'));
-  const media = steps.find((step) =>
-    step.includes('name: Capture candidate documentation media once')
-  );
-  assert(native && upload && retention && media);
-  assert(workflow.indexOf(native) < workflow.indexOf(media));
-  assert(workflow.indexOf(media) < workflow.indexOf(upload));
-  assert.match(media, /node scripts\/docs-media\/run.mjs.* capture/);
-  assert.doesNotMatch(media, /--source-only|continue-on-error| prepare/);
-  assert.match(retention, /documentation-media/);
-  assert(
-    workflow.indexOf('node scripts/finalize-macos-release-assets.mjs') < workflow.indexOf(native)
-  );
-  assert(workflow.indexOf(native) < workflow.indexOf(upload));
-  assert.match(native, /ditto -x -k "\$\{zip\}" "\$\{candidate_dir\}"/);
-  assert.match(native, /codesign --verify --deep --strict/);
-  assert.match(native, /spctl --assess --type execute/);
-  assert.match(native, /node scripts\/native-ui\/run.mjs/);
-  assert.match(native, /node scripts\/native-ui\/verify.mjs/);
-  assert.match(native, /native-distribution.sha256/);
-  assert.match(retention, /if: always\(\)/);
-  assert.match(retention, /native-ui-evidence/);
-  assert.doesNotMatch(native + upload, /continue-on-error|if:|\|\| true|--source-only/);
-  const checksum = upload.indexOf('shasum -a 256 -c');
-  const verification = upload.indexOf(
-    'scripts/validate-release.mjs" --skip-build-output --native-evidence'
-  );
-  const publication = upload.indexOf('gh release upload');
-  assert(checksum >= 0 && verification > checksum && publication > verification);
-  assert.match(upload, /--native-app "\$\{VERIFIED_NATIVE_APP\}"/);
-  assert.match(
-    upload,
-    /--native-app "\$\{VERIFIED_NATIVE_APP\}" --media-evidence "\$\{RUNNER_TEMP\}\/retained-macos-candidate\/documentation-media\/publication.json" --github/
-  );
-  assert.match(workflow, /fetch-depth: 0/);
-  const [captureJob, promotionJob] = workflow.split('  promote-mac:');
-  assert.match(captureJob, /if: inputs.promote_run_id == ''/);
-  assert.match(promotionJob, /if: inputs.promote_run_id != ''/);
-  assert.doesNotMatch(captureJob, /gh release upload/);
-  assert.doesNotMatch(promotionJob, /docs-media\/run.mjs|electron-builder|pnpm build/);
-  assert.match(promotionJob, /docs-media\/restore-candidate.mjs/);
-  assert.match(promotionJob, /docs-media\/publish.mjs/);
+test('Mac packaging stages independent artifacts without publishing them', async () => {
+  const packaging = await readFile(path.join(root, 'mac/script/package.sh'), 'utf8');
+  assert.match(packaging, /Use a fresh release build for each channel/);
+  assert.match(packaging, /codesign --verify --strict/);
+  assert.match(packaging, /productbuild/);
+  assert.match(packaging, /submission\.zip/);
+  assert.doesNotMatch(packaging, /gh release|altool|iTMSTransporter|notarytool submit/);
+  const verifier = await readFile(path.join(root, 'mac/script/verify-distribution.sh'), 'utf8');
+  assert.match(verifier, /pkgutil/);
+  assert.match(verifier, /stapler validate/);
 });
 
 test('settings captures wait for rendered page content instead of the loading skeleton', async () => {

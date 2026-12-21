@@ -178,7 +178,7 @@ GET /api/settings/codex/health
 
 The response reports Codex CLI install/version/auth state, the installed Codex
 SDK version and import availability, Codex agent profile readiness, enabled
-Codex profiles, and recommendations. The [server manifest](../server/package.json) pins `@openai/codex-sdk` to 0.163.0. Check adapter readiness on the actual host before dispatch.
+Codex profiles, and recommendations. The [server manifest](https://github.com/BradGroux/veritas-kanban/blob/4a72f7af945529eb6d6ea79640d2b9b99f5415e5/server/package.json) pins `@openai/codex-sdk` to 0.163.0. Check adapter readiness on the actual host before dispatch.
 
 ## MCP And Project Instructions
 

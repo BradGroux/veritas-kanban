@@ -1783,7 +1783,8 @@ export function storage(dir, clock = Date.now) {
         content?.tasks.filter((t) => visibleTask(content, t)).map((t) => t.id),
       );
     },
-    async password(key, b, client) {
+    async changePassword(key, b, client, onSession) {
+      check(typeof onSession === "function");
       const current = session(key);
       check(current?.password, "Sign in again.", 401);
       const old = await hash(b.current, current.password.split(".")[0]);
@@ -1793,7 +1794,7 @@ export function storage(dir, clock = Date.now) {
         403,
       );
       const next = await hash(b.password);
-      return transaction(() => {
+      const replacement = transaction(() => {
         check(
           session(key)?.credential === current.credential,
           "Sign in again.",
@@ -1808,6 +1809,8 @@ export function storage(dir, clock = Date.now) {
         run("DELETE FROM sessions WHERE user=?", current.id);
         return issue(current.id, undefined, client);
       });
+      // Only deliver the new opaque session after the credential change commits.
+      onSession(replacement);
     },
     async auth(action, b, oldKey, client) {
       try {

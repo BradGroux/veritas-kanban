@@ -106,10 +106,7 @@ function editSelected() {
   const option = (label, name, list) =>
     field(
       label,
-      select(name, list, -2, label).replace(
-        ">",
-        '><option value="" selected>Keep current</option>',
-      ),
+      select(name, list, -2, label, '<option value="" selected>Keep current</option>'),
     );
   show(
     "Edit " + selected.length + " selected tasks",

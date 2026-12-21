@@ -111,7 +111,7 @@ In the second log, check for a cached dependency install, both compilers running
 
 ### Production Compose configuration
 
-The [production Compose file](../compose.production.yaml) reads `server/.env`, requires an administrator credential, binds to loopback and mounts a project-scoped volume at `/app/data`. Set `VERITAS_HOST_PORT` to select another host port. Use `docker compose --env-file server/.env -f compose.production.yaml config --quiet` to validate without printing secrets. Preserve the same project name for every operation on an installation.
+The [production Compose file](https://github.com/BradGroux/veritas-kanban/blob/4a72f7af945529eb6d6ea79640d2b9b99f5415e5/compose.production.yaml) reads `server/.env`, requires an administrator credential, binds to loopback and mounts a project-scoped volume at `/app/data`. Set `VERITAS_HOST_PORT` to select another host port. Use `docker compose --env-file server/.env -f compose.production.yaml config --quiet` to validate without printing secrets. Preserve the same project name for every operation on an installation.
 
 ### Exposed Ports
 
