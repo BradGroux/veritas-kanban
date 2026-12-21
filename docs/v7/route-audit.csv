@@ -1,0 +1,96 @@
+6.4 module,7.0 treatment
+server/src/routes/activity.ts,New audit and history only. Retain original evidence and decision logs
+server/src/routes/admission.ts,"Local agent controls only. Stop old jobs and review provider, capacity, delegation and approvals"
+server/src/routes/agent-permissions.ts,No policy transfer. Reauthorize separately or keep privileged integrations disabled
+server/src/routes/agent-registry.ts,"Local agent controls only. Stop old jobs and review provider, capacity, delegation and approvals"
+server/src/routes/agent-routing.ts,"Local agent controls only. Stop old jobs and review provider, capacity, delegation and approvals"
+server/src/routes/agent-status.ts,"Local agent controls only. Stop old jobs and review provider, capacity, delegation and approvals"
+server/src/routes/agents.ts,"Local agent controls only. Stop old jobs and review provider, capacity, delegation and approvals"
+server/src/routes/analytics.ts,Reconcile reports against source. No transfer of historical spend or metrics
+server/src/routes/attachments.ts,Archive binaries and versions. Reattach approved files and recreate requirements manually
+server/src/routes/audit.ts,New audit and history only. Retain original evidence and decision logs
+server/src/routes/auth.ts,"Create users, reverify roles and reissue access. No session or identity migration"
+server/src/routes/automation.ts,Rebuild procedures and recurring tasks manually. No workflow runner or hook replay
+server/src/routes/backlog.ts,"Task import and board controls. Verify legacy IDs, links, comments, timers and stages manually"
+server/src/routes/broadcasts.ts,Recreate alerts and handoffs. Keep original conversations and subscriptions private
+server/src/routes/ceremonies.ts,"Replan manually. No sprint, ceremony or digest transfer"
+server/src/routes/changes.ts,"Task import and board controls. Verify legacy IDs, links, comments, timers and stages manually"
+server/src/routes/chat.ts,Recreate alerts and handoffs. Keep original conversations and subscriptions private
+server/src/routes/config.ts,Reconfigure settings manually on each client
+server/src/routes/conflicts.ts,"Task import and board controls. Verify legacy IDs, links, comments, timers and stages manually"
+server/src/routes/cost-prediction.ts,Reconcile reports against source. No transfer of historical spend or metrics
+server/src/routes/credential-broker.ts,No policy transfer. Reauthorize separately or keep privileged integrations disabled
+server/src/routes/decisions.ts,New audit and history only. Retain original evidence and decision logs
+server/src/routes/delegation.ts,"Local agent controls only. Stop old jobs and review provider, capacity, delegation and approvals"
+server/src/routes/diff.ts,Check Git evidence or use offline imports. No live integration migration
+server/src/routes/digest.ts,"Replan manually. No sprint, ceremony or digest transfer"
+server/src/routes/doc-freshness.ts,Keep original stores. Review permissions before copying to References
+server/src/routes/docs.ts,Keep original stores. Review permissions before copying to References
+server/src/routes/drift.ts,Archive evaluations and learning records. Curate reviewed guidance manually
+server/src/routes/error-learning.ts,Archive evaluations and learning records. Curate reviewed guidance manually
+server/src/routes/evidence.ts,New audit and history only. Retain original evidence and decision logs
+server/src/routes/external-trackers.ts,Check Git evidence or use offline imports. No live integration migration
+server/src/routes/feedback.ts,Archive evaluations and learning records. Curate reviewed guidance manually
+server/src/routes/github.ts,Check Git evidence or use offline imports. No live integration migration
+server/src/routes/goals.ts,Recreate goals and templates. Adapt prompts to tested skills
+server/src/routes/governance-traces.ts,New audit and history only. Retain original evidence and decision logs
+server/src/routes/health.ts,Replace probes and monitoring clients before cutover
+server/src/routes/identity.ts,"Create users, reverify roles and reissue access. No session or identity migration"
+server/src/routes/integrations.ts,Check Git evidence or use offline imports. No live integration migration
+server/src/routes/knowledge-collections.ts,Keep original stores. Review permissions before copying to References
+server/src/routes/lessons.ts,Archive evaluations and learning records. Curate reviewed guidance manually
+server/src/routes/lifecycle-hooks.ts,Rebuild procedures and recurring tasks manually. No workflow runner or hook replay
+server/src/routes/maintenance.ts,Use format 3 rehearsal and new backup commands
+server/src/routes/managed-list-routes.ts,"Task import and board controls. Verify legacy IDs, links, comments, timers and stages manually"
+server/src/routes/metrics.ts,Reconcile reports against source. No transfer of historical spend or metrics
+server/src/routes/notifications.ts,Recreate alerts and handoffs. Keep original conversations and subscriptions private
+server/src/routes/policies.ts,No policy transfer. Reauthorize separately or keep privileged integrations disabled
+server/src/routes/preview.ts,Archive binaries and versions. Reattach approved files and recreate requirements manually
+server/src/routes/projects.ts,"Task import and board controls. Verify legacy IDs, links, comments, timers and stages manually"
+server/src/routes/prometheus.ts,Replace probes and monitoring clients before cutover
+server/src/routes/prompt-registry.ts,Recreate goals and templates. Adapt prompts to tested skills
+server/src/routes/queue-monitors.ts,"Local agent controls only. Stop old jobs and review provider, capacity, delegation and approvals"
+server/src/routes/reflections.ts,Archive evaluations and learning records. Curate reviewed guidance manually
+server/src/routes/reports.ts,Reconcile reports against source. No transfer of historical spend or metrics
+server/src/routes/run-approvals.ts,"Local agent controls only. Stop old jobs and review provider, capacity, delegation and approvals"
+server/src/routes/run-sessions.ts,"Local agent controls only. Stop old jobs and review provider, capacity, delegation and approvals"
+server/src/routes/run-terminals.ts,Archive traces and stop active tools. No live handoff
+server/src/routes/run-tool-bridge.ts,Archive traces and stop active tools. No live handoff
+server/src/routes/sandbox-policies.ts,No policy transfer. Reauthorize separately or keep privileged integrations disabled
+server/src/routes/scheduled-deliverables.ts,Rebuild procedures and recurring tasks manually. No workflow runner or hook replay
+server/src/routes/scheduler.ts,Rebuild procedures and recurring tasks manually. No workflow runner or hook replay
+server/src/routes/scoring.ts,Archive evaluations and learning records. Curate reviewed guidance manually
+server/src/routes/search.ts,Use new search. Retain original for historic queries
+server/src/routes/settings.ts,Reconfigure settings manually on each client
+server/src/routes/shared-resources.ts,Keep original stores. Review permissions before copying to References
+server/src/routes/skill-capabilities.ts,No policy transfer. Reauthorize separately or keep privileged integrations disabled
+server/src/routes/skill-security.ts,No policy transfer. Reauthorize separately or keep privileged integrations disabled
+server/src/routes/sprints.ts,"Replan manually. No sprint, ceremony or digest transfer"
+server/src/routes/sqlite-portability.ts,Use format 3 rehearsal and new backup commands
+server/src/routes/status-history.ts,"Task import and board controls. Verify legacy IDs, links, comments, timers and stages manually"
+server/src/routes/summary.ts,Reconcile reports against source. No transfer of historical spend or metrics
+server/src/routes/system-health.ts,Replace probes and monitoring clients before cutover
+server/src/routes/task-archive.ts,"Task import and board controls. Verify legacy IDs, links, comments, timers and stages manually"
+server/src/routes/task-comments.ts,"Task import and board controls. Verify legacy IDs, links, comments, timers and stages manually"
+server/src/routes/task-deliverables.ts,Archive binaries and versions. Reattach approved files and recreate requirements manually
+server/src/routes/task-observations.ts,Archive evaluations and learning records. Curate reviewed guidance manually
+server/src/routes/task-subtasks.ts,"Task import and board controls. Verify legacy IDs, links, comments, timers and stages manually"
+server/src/routes/task-time.ts,"Task import and board controls. Verify legacy IDs, links, comments, timers and stages manually"
+server/src/routes/task-types.ts,"Task import and board controls. Verify legacy IDs, links, comments, timers and stages manually"
+server/src/routes/task-verification.ts,"Task import and board controls. Verify legacy IDs, links, comments, timers and stages manually"
+server/src/routes/tasks.ts,"Task import and board controls. Verify legacy IDs, links, comments, timers and stages manually"
+server/src/routes/telemetry.ts,Reconcile reports against source. No transfer of historical spend or metrics
+server/src/routes/templates.ts,Recreate goals and templates. Adapt prompts to tested skills
+server/src/routes/time-breakdowns.ts,Reconcile reports against source. No transfer of historical spend or metrics
+server/src/routes/tool-control-plane.ts,No policy transfer. Reauthorize separately or keep privileged integrations disabled
+server/src/routes/tool-policies.ts,No policy transfer. Reauthorize separately or keep privileged integrations disabled
+server/src/routes/traces.ts,Archive traces and stop active tools. No live handoff
+server/src/routes/transcripts.ts,Recreate alerts and handoffs. Keep original conversations and subscriptions private
+server/src/routes/transition-hooks.ts,Rebuild procedures and recurring tasks manually. No workflow runner or hook replay
+server/src/routes/v1/index.ts,Rebuild API clients against the new server
+server/src/routes/v1/permissions.ts,No policy transfer. Reauthorize separately or keep privileged integrations disabled
+server/src/routes/watcher-policies.ts,Recreate alerts and handoffs. Keep original conversations and subscriptions private
+server/src/routes/webhook-n8n.ts,Check Git evidence or use offline imports. No live integration migration
+server/src/routes/work-products.ts,Archive binaries and versions. Reattach approved files and recreate requirements manually
+server/src/routes/workflows.ts,Rebuild procedures and recurring tasks manually. No workflow runner or hook replay
+server/src/routes/workspace-capabilities.ts,No policy transfer. Reauthorize separately or keep privileged integrations disabled
