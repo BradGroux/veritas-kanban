@@ -79,7 +79,31 @@ export function inspectBundle(dir) {
     const { rows, sha256 } = read(join(root, name + ".json"));
     if (!Array.isArray(rows) || rows.length !== manifest.tables[name])
       throw Error("Row count mismatch for " + name);
-    inventory[name] = { rows: rows.length, sha256 };
+    const records = rows.map((row, index) => {
+      if (!row || typeof row !== "object" || Array.isArray(row))
+        throw Error("Invalid record in " + name);
+      if (
+        manifest.scope.type === "workspace" &&
+        ((Object.hasOwn(row, "workspace_id") &&
+          row.workspace_id !== manifest.scope.workspaceId) ||
+          (name === "workspaces" && row.id !== manifest.scope.workspaceId))
+      )
+        throw Error("Workspace mismatch in " + name);
+      const entry = {
+        index,
+        fields: Object.keys(row),
+        disposition: "archive and reconcile",
+      };
+      if (name === "tasks") {
+        const task = JSON.parse(row.task_json);
+        entry.source = row.id;
+        entry.disposition =
+          row.deleted_at != null ? "deleted, archive only" : "see task mapping";
+        entry.taskFields = Object.keys(task);
+      }
+      return entry;
+    });
+    inventory[name] = { rows: rows.length, sha256, records };
     if (name === "tasks" && rows.length) {
       plan = planMigration(
         { projects: [], types: [], tasks: [] },
