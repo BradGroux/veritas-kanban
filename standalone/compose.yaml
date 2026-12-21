@@ -1,0 +1,17 @@
+services:
+  web:
+    build: .
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    environment:
+      PORT: "${VERITAS_PORT:-7030}"
+    ports:
+      - "127.0.0.1:${VERITAS_PORT:-7030}:${VERITAS_PORT:-7030}"
+    volumes:
+      - data:/data
+    tmpfs:
+      - /tmp
+volumes:
+  data:
