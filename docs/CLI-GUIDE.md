@@ -64,3 +64,5 @@ The CLI prints JSON on standard output and diagnostics on standard error. Exit 3
 ## GitHub Sync
 
 Use a reviewed GitHub JSON export with **Projects → Import issues**. Repeated previews detect duplicates in the same project and repository. [Try the two-repository example](v7/demos/README.md#review-a-github-import). This is a file import. Leave old polling and bidirectional jobs disabled until you have verified a supported replacement.
+
+See [MCP client migration](v7/MCP-MIGRATION.md) for the supported tools, opt-in flags and all 42 previous tool names.
