@@ -2,7 +2,7 @@
 import { readFileSync, lstatSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
-import { planMigration } from "./public/migrate.js";
+import { planMigration, capacity } from "./public/migrate.js";
 import { pathToFileURL } from "node:url";
 export const tables = [
   "workspaces",
@@ -94,6 +94,9 @@ export function inspectBundle(dir) {
   }
   return {
     inventory,
+    estimatedEmptyBoardSave: plan
+      ? capacity({ ...plan, revision: 1, version: 0 }, "You", 8388608)
+      : null,
     workspaceExclusions:
       manifest.scope.type === "workspace"
         ? [

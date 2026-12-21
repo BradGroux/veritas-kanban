@@ -220,3 +220,67 @@ test("attachment preview rejects unsafe or ambiguous selections without partial 
   await attachSelected(plan, []);
   assert.equal(plan.tasks[0].sources, undefined);
 });
+
+test("oversized linked projects stay together and import only with enough capacity", async (t) => {
+  const a = row(10, {
+    description: "é".repeat(4200000),
+    blockedBy: ["task_11"],
+  });
+  const b = row(11, { project: "API" });
+  b.project = "API";
+  const buffer = Buffer.from(JSON.stringify([a, b]));
+  const browser = await launch();
+  t.after(() => browser.close());
+  for (const size of [8, 12]) {
+    const host = await start(
+      size === 8 ? {} : { VERITAS_SAVE_MIB: String(size) },
+    );
+    t.after(() => host.close());
+    const page = await browser.newPage();
+    page.setDefaultTimeout(12000);
+    await signup(page, host.url);
+    await page.keyboard.press("Alt+p");
+    await page.click(".migrate-start");
+    await page.setInputFiles(".issue-import [name=file]", {
+      name: "tasks.json",
+      mimeType: "application/json",
+      buffer,
+    });
+    await page.waitForFunction(
+      () => document.querySelector(".issue-import textarea").value.length > 0,
+    );
+    await page.click("#preview-import");
+    await page.waitForSelector("#download-map:visible");
+    assert.equal(await page.isVisible("#apply-import"), size > 8);
+    if (size === 8) {
+      assert.match(
+        await page.innerText(".issue-import [role=alert]"),
+        /Over the save limit/,
+      );
+      assert.equal(
+        await page.evaluate(
+          async () => (await api("state")).shared.tasks.length,
+        ),
+        0,
+      );
+    } else {
+      await page.check("#backup-ready");
+      await page.click("#apply-import");
+      await page
+        .locator("#cancel-import")
+        .filter({ hasText: "Done" })
+        .waitFor();
+      await page.reload();
+      await page.waitForSelector("header");
+      await synced(page);
+      const result = await page.evaluate(() =>
+        db.tasks.map((t) => [t.p, t.links?.[0]?.target ?? null, t.desc.length]),
+      );
+      assert.equal(result.length, 2);
+      assert.notEqual(result[0][0], result[1][0]);
+      assert.equal(result[0][1], 2);
+      assert.ok(result[0][2] > 4200000);
+    }
+    await page.context().close();
+  }
+});

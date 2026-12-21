@@ -3,6 +3,7 @@ import {
   migrationLimit,
   attachSelected,
   reconciliation,
+  capacity,
 } from "./migrate.js";
 import {
   limit,
@@ -200,12 +201,22 @@ export function openImport(initial, migrate = false) {
           selected: new Set(selected.map((f) => f.name)),
           tasksById: new Map(proposed.tasks.map((t) => [t.legacyId, t])),
         };
+        plan.capacity = capacity(
+          plan,
+          db.people[me],
+          session.personal ? migrationLimit : (session.saveBytes ?? 8388608),
+        );
+        const { bytes, limit: maximum, fits } = plan.capacity;
         phase = "preview";
         find("#sources").open = false;
         find("#sources summary").textContent = "Change selected files";
         find("#reconciliation").hidden = false;
         migrationStep("2. Review changes");
         summary.textContent =
+          bytes.toLocaleString() +
+          " of " +
+          maximum.toLocaleString() +
+          " bytes · " +
           "New projects and files will be visible to everyone on this board. Comments become description text. Reassign people manually. There is no batch undo. " +
           plan.workspace +
           " · " +
@@ -251,7 +262,14 @@ export function openImport(initial, migrate = false) {
               "</p>",
           )
           .join("");
-        apply.hidden = !plan.tasks.length;
+        find("#backup-ready").closest("label").hidden = !fits;
+        if (!fits)
+          alert.textContent =
+            "Over the save limit. Keep all projects together. Omit optional files or ask the host to check VERITAS_SAVE_MIB. Keep 6.4 until verified.";
+        else if (bytes >= maximum * 0.8)
+          alert.textContent =
+            "This import would use at least 80% of the save limit. Leave room for future edits.";
+        apply.hidden = !plan.tasks.length || !fits;
         apply.textContent = "Import " + plan.tasks.length + " tasks";
         apply.onclick = () => write();
         list.focus({ preventScroll: true });
@@ -290,6 +308,7 @@ export function openImport(initial, migrate = false) {
         if (
           migrate &&
           (!plan ||
+            !plan.capacity.fits ||
             !find("#backup-ready").checked ||
             plan.destination !== session.workspace ||
             session.revision !== plan.revision ||
