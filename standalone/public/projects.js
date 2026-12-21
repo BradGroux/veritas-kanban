@@ -140,7 +140,8 @@ function showProjects() {
   dialog.innerHTML = `<div class="bar"><h2 id="project-heading">Projects</h2><button type="button" class="icon" aria-label="Close projects">${I("X")}</button></div>
  <input type="search" placeholder="Find a project" aria-label="Find a project" autofocus>
  <p role="alert"></p><div class="project-results"></div>
- ${cannotEditBoard() || firstActive() < 0 ? "" : '<button type="button" class="border import-start">Import issues</button>'}`;
+ ${cannotEditBoard() || firstActive() < 0 ? "" : '<button type="button" class="border import-start">Import issues</button>'}
+ ${db.accounts[me]?.role === "owner" ? '<button type="button" class="border migrate-start">Migrate from 6.4</button>' : ""}`;
   const input = dialog.querySelector("input"),
     results = dialog.querySelector(".project-results");
   function paint() {
@@ -179,7 +180,7 @@ function showProjects() {
         Number(button.dataset.task),
       );
   });
-  dialog.querySelector(".import-start")?.addEventListener("click", async () => {
+  async function startImport(migrate) {
     if (screens.length || bulk || projectEditOpen()) {
       dialog.querySelector("[role=alert]").textContent =
         "Finish or cancel your current edit first.";
@@ -188,8 +189,10 @@ function showProjects() {
     const { openImport } = await import("./import-dialog.js");
     if (!dialog.open) return;
     dialog.close();
-    openImport(activeProject(p) ? p : firstActive());
-  });
+    openImport(activeProject(p) ? p : firstActive(), migrate);
+  }
+  dialog.querySelector(".import-start")?.addEventListener("click", () => startImport(false));
+  dialog.querySelector(".migrate-start")?.addEventListener("click", () => startImport(true));
   dialog.querySelector(".icon").onclick = () => dialog.close();
   dialog.onclose = () => dialog.remove();
   document.body.append(dialog);

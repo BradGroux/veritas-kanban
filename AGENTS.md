@@ -21,6 +21,12 @@ Read the [handbook](docs/README.md), [standards](docs/v7/STANDARDS.md) and [curr
 - Protect the distinction between local drafts and committed work. Exercise collisions with separate profiles. Use disposable directories and fictional accounts. Keep provider secrets, signing material and recovery data outside the repository.
 - Update journeys, worked examples and transcripts with behavior changes. Report actual coverage and unverified environments separately. The [sample AGENTS.md](docs/v7/examples/AGENTS.md) is for a newsletter project.
 
+## Migrating an existing workspace
+
+Read the [migration runbook](docs/MIGRATION.md) and [entity dictionary](docs/v7/ENTITIES.md) before touching data. Use only authorized, isolated copies. Check every manifest table, task and dependency, plus the original-only entities and file hashes. Keep source and destination separately restorable. Use the same reviewed conversion as the app. Never bypass version, role or history checks with direct writes.
+
+For each missing mapping, record the source ID, affected count, protected archive location, workaround, owner and verification status in a private reconciliation log. Stop cutover for any unresolved requirement. Never transfer secrets, replay jobs, invent approvals, publish private records or infer consent to discard unsupported data. Report missing coverage on the release issue with sanitized totals. Test cancellation, collisions, repeated requests, offline reopening and restoration before marking migration complete.
+
 ## Runtime requirements
 
 Use Node 24 or newer with the pinned pnpm for root checks. The standalone and Mac packages have independent npm locks. For the earlier workspace use the [previous checkout](https://github.com/BradGroux/veritas-kanban/tree/4a72f7af945529eb6d6ea79640d2b9b99f5415e5).

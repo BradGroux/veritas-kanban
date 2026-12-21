@@ -6,6 +6,7 @@ Start with [your first task](GETTING-STARTED.md) or [watch a workflow](v7/demos/
 
 | I want to… | Follow this guide |
 | --- | --- |
+| Move from 6.4 | [Migration runbook](MIGRATION.md) · [Data dictionary and ERDs](v7/ENTITIES.md) |
 | Choose Mac, browser or server | [Setup](GETTING-STARTED.md) · [Mac support](mac/README.md) · [Privacy](mac/PRIVACY.md) |
 | Invite a teammate, sign in or recover access | [Private team setup](TEAM-BROWSER.md) · [Session controls](../standalone/README.md#access-in-settings) |
 | Run a project from intake to review | [Journeys and recovery](v7/JOURNEYS.md) · [Workshop](../standalone/GUIDE.md#run-a-workshop) · [Keyboard](../standalone/README.md#keyboard-controls) |
