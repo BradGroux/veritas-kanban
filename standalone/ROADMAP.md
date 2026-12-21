@@ -8,6 +8,33 @@ Block publication on [workspace migration and recovery](https://github.com/BradG
 
 Keep the 6.4 app, data and updater separate. Verify a fresh installation and coexistence with a populated 6.4 installation. Check recovery, offline relaunch, private team sign-in over Tailscale and concurrent changes on the same task. Test both Mac packages and confirm Store approval before publishing.
 
+## Release checklist in priority order
+
+All rows block publication. The linked issues carry the current evidence and outstanding checks. A merged implementation still needs verification on the final build.
+
+| Priority | Acceptance check | Issue |
+| --- | --- | --- |
+| P0 | Recover a complete personal board in a fresh profile | [#2167](https://github.com/BradGroux/veritas-kanban/issues/2167) |
+| P0 | Guide the upgrade and download a record of every conversion and exception | [#2168](https://github.com/BradGroux/veritas-kanban/issues/2168) |
+| P0 | Check capacity and handle large workspaces without losing relationships | [#2169](https://github.com/BradGroux/veritas-kanban/issues/2169) |
+| P0 | Transfer approved work between personal and team boards with a visibility preview | [#2170](https://github.com/BradGroux/veritas-kanban/issues/2170) |
+| P0 | Verify discovery, installation, migration, rollback and recovery with real 6.4 installations | [#2159](https://github.com/BradGroux/veritas-kanban/issues/2159) |
+| P0 | Cover redesigned workflows in HTTP and vk, with tested 6.4 script replacements | [#2152](https://github.com/BradGroux/veritas-kanban/issues/2152) |
+| P1 | Map all 42 historical MCP tools and verify the supported set | [#2171](https://github.com/BradGroux/veritas-kanban/issues/2171) |
+| P1 | Restore Docker and Compose delivery, persistence and recovery | [#2164](https://github.com/BradGroux/veritas-kanban/issues/2164) |
+| P1 | Report backup health and warn before storage limits | [#2172](https://github.com/BradGroux/veritas-kanban/issues/2172) |
+| P1 | Preview and download sanitized support diagnostics | [#2173](https://github.com/BradGroux/veritas-kanban/issues/2173) |
+| P1 | Provide offline release history and upgrade guidance | [#2174](https://github.com/BradGroux/veritas-kanban/issues/2174) |
+| P1 | Rehearse Mac upgrades and distribution changes | [#2175](https://github.com/BradGroux/veritas-kanban/issues/2175) |
+| P1 | Retire obsolete documentation and update pinned SOPs | [#2141](https://github.com/BradGroux/veritas-kanban/issues/2141) |
+| P1 | Synchronize the demo gallery, handbook, examples and verified recordings | [#2142](https://github.com/BradGroux/veritas-kanban/issues/2142) |
+| P1 | Reconcile changed behavior and every legacy entry point | [#2160](https://github.com/BradGroux/veritas-kanban/issues/2160) |
+| Release | Verify Homebrew alongside 6.4 | [#2156](https://github.com/BradGroux/veritas-kanban/issues/2156) |
+| Release | Verify clean builds, dependencies, accessibility, web, native and media evidence against the final revision | [#1950](https://github.com/BradGroux/veritas-kanban/issues/1950) |
+| Release | Confirm Store approval and coordinate the signed downloads and web release | [#2130](https://github.com/BradGroux/veritas-kanban/issues/2130) |
+
+Keep private backups and real user data out of issues and recordings. For every supported path, verify cancellation, interrupted writes, a second attempt, recovery on a fresh destination and agreement with the source inventory. Report unsupported paths explicitly. Keep hosted Actions disabled. Record any checks that can only happen after publication separately from preflight evidence.
+
 ## Future chat
 Voice support is planned. Start with explicit recording, cancellation and an editable transcript before sending in the current project thread. Decide on spoken responses and two-way voice separately.
 
