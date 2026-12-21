@@ -1,0 +1,634 @@
+let accessPolicy,
+  settingsTransfer,
+  gates,
+  goalModel,
+  workflow,
+  starterProcedures,
+  catalog,
+  assignments,
+  reportMath,
+  taskLinks,
+  archivePolicy,
+  recurrence;
+let historyModel,
+  reviewEvidence,
+  ending = false,
+  active = false;
+function settingsAccessChanged() {
+  if (ending) return;
+  sessionStorage.setItem("vk-access-change", "1");
+  leaveSession();
+}
+function leaveSession() {
+  if (ending) return;
+  ending = true;
+  if (session && !session.login && !session.personal) draftShelf.clearAccount();
+  document.body.replaceChildren();
+  location.reload();
+}
+let browserBoard;
+let session,
+  me,
+  queued,
+  saving = false,
+  failed = false;
+async function api(path, data, signal) {
+  if (browserBoard)
+    return browserBoard.api(
+      path,
+      data && { ...data, workspace: session.workspace },
+    );
+  const res = await fetch("/api/" + path, {
+    method: data ? "POST" : "GET",
+    headers: {
+      ...(session?.workspace
+        ? { "X-Veritas-Workspace": session.workspace }
+        : {}),
+      ...(active ? { "X-Veritas-Activity": "1" } : {}),
+      ...(path.startsWith("changes?")
+        ? { "X-Veritas-User": session.accounts[me].id }
+        : {}),
+      ...(data
+        ? {
+            "Content-Type": "application/json",
+            "X-Veritas-User": session?.accounts?.[me]?.id || "",
+          }
+        : {}),
+    },
+    signal,
+    body: data && JSON.stringify(data),
+    cache: "no-store",
+  });
+  const result = await res.json();
+  if (!res.ok) {
+    if (res.status === 401) leaveSession();
+    throw Object.assign(new Error(result.error), { status: res.status });
+  }
+  return result;
+}
+const gate = document.getElementById("app");
+function credentials(mode) {
+  const signup = ["join", "setup"].includes(mode),
+    reset = mode === "recover";
+  const title = {
+    setup: "Create your workspace",
+    join: "Join workspace",
+    login: "Sign in",
+    recover: "Reset password",
+  }[mode];
+  gate.innerHTML = `<div class="gate stack">${aboutButton}
+ <h1>${title}</h1>
+ ${mode === "join" && session.teamInvite ? "<p>Use the username and code your operator gave you. Choose a password for a new account or enter your existing password. Accept first, then sign in separately. Existing names and roles stay the same.</p>" : ""}
+ ${session.personalAvailable && ["setup", "login"].includes(mode) ? '<a class="personal-choice" href="/?personal">Open personal board</a><small>No account required. Saved only in this browser profile. Anyone using this profile can open it.</small><h2 class="sectionhead">Password-protected workspace</h2>' : ""}
+ <form class="stack">
+ ${signup ? '<label class="field">Display name<input name="name" required maxlength="100" autocomplete="name"></label>' : ""}
+ <label class="field">Username<input required name="username" minlength="2" maxlength="48" autocomplete="username" autocapitalize="off"></label>
+ ${reset || mode === "join" ? '<label class="field">' + (reset ? "Recovery key" : "Invitation code") + '<input name="code" required autocomplete="off"></label>' : ""}
+ <label class="field">${reset ? "New password" : "Password"}<input name="password" required type="password" autocomplete="${mode === "login" ? "current" : "new"}-password" minlength="12" maxlength="256"></label>
+ ${mode === "login" ? "" : '<small>Use at least 12 characters.</small><label class="field">Confirm password<input name="confirm" type="password" autocomplete="new-password" required></label>'}
+ <p role="alert" class="danger"></p><button class="primary">${title}</button></form>
+ ${mode === "login" ? '<div class="bar"><button data-mode="recover">Forgot password?</button><button data-mode="join">Join workspace</button></div>' : mode === "setup" ? "<small>Set up the first owner on this device.</small>" : '<button data-mode="login">Back to sign in</button>'}</div>`;
+  for (const button of gate.querySelectorAll("[data-mode]"))
+    button.onclick = () => credentials(button.dataset.mode);
+  if (mode === "login" && session.expired)
+    gate.querySelector("[role=alert]").textContent =
+      "Your session ended. Sign in again.";
+  gate.querySelector("input").focus();
+  gate.querySelector("form").onsubmit = async (e) => {
+    e.preventDefault();
+    const form = e.currentTarget,
+      values = Object.fromEntries(new FormData(form)),
+      submit = form.querySelector("button");
+    submit.disabled = true;
+    try {
+      if (values.confirm !== undefined && values.confirm !== values.password)
+        throw Error("Passwords do not match.");
+      const result = await api(mode, values);
+      if (result.accepted && !result.recovery) {
+        credentials("login");
+        gate
+          .querySelector("h1")
+          .insertAdjacentHTML(
+            "afterend",
+            "<p>Invitation accepted. Sign in with your existing password.</p>",
+          );
+        return;
+      }
+      if (!result.recovery) return location.reload();
+      gate.innerHTML =
+        '<div class="gate stack"><h1>Save your recovery key</h1><p>Keep this key somewhere private. It is shown once. Resetting your password replaces it and signs out all other sessions. There is no email recovery.</p><code class="note"></code><button class="primary">I saved my key</button></div>';
+      if (result.accepted)
+        gate
+          .querySelector("h1")
+          .insertAdjacentHTML(
+            "afterend",
+            "<p>Invitation accepted. Save your key, then sign in.</p>",
+          );
+      gate.querySelector("code").textContent = result.recovery;
+      gate.querySelector("button").onclick = () => location.reload();
+    } catch (error) {
+      form.querySelector("[role=alert]").textContent = error.message;
+      submit.disabled = false;
+    }
+  };
+}
+const acknowledged = new WeakMap();
+let planTasks;
+function workspace(s) {
+  const board = cleanBoardPreferences({
+    ...s.shared,
+    ...s.prefs,
+    people: s.accounts.map((x) => x.name),
+    accounts: s.accounts,
+    invites: s.invites,
+  });
+  acknowledged.set(s, structuredClone(board));
+  return board;
+}
+let offlineStatus = "Preparing this board for offline use…";
+async function prepareOffline() {
+  const unavailable =
+    "Leave this tab open to work offline. This browser couldn’t save the app for reopening.";
+  function status(text) {
+    offlineStatus = text;
+    const indicator = document.getElementById("offline-status");
+    if (indicator) indicator.textContent = text;
+  }
+  try {
+    const registration = await navigator.serviceWorker.register(
+      "/personal-worker.js",
+      { scope: "/?personal", updateViaCache: "none" },
+    );
+    const ready =
+      "Ready to reopen offline. Bookmark this personal board in this browser.";
+    if (
+      registration.active &&
+      !registration.installing &&
+      !registration.waiting
+    )
+      await registration.update();
+    const worker =
+      registration.installing || registration.waiting || registration.active;
+    if (!worker) return status(unavailable);
+    function update() {
+      if (worker.state === "activated") status(ready);
+      if (worker.state === "redundant") status(unavailable);
+    }
+    worker.addEventListener("statechange", update);
+    update();
+  } catch {
+    status(unavailable);
+  }
+}
+async function boot() {
+  if (new URLSearchParams(location.search).has("personal")) {
+    if (!document.documentElement.hasAttribute("data-personal-offline")) {
+      const available = await fetch("/api/personal", { credentials: "omit" });
+      if (!available.ok) {
+        gate.innerHTML =
+          '<div class="gate stack">Open your personal board on your local installation.<a href="/">Return to sign in</a></div>';
+        return;
+      }
+      prepareOffline();
+    } else offlineStatus = "Opened from this browser’s offline copy.";
+    const { openPersonal } = await import("./personal.js");
+    browserBoard = await openPersonal();
+  }
+  session = await api("state");
+  if (session.login) return credentials(session.setup ? "setup" : "login");
+  paintMode(session.prefs);
+  me = session.slot;
+  settingsTransfer = await import("./transfer.js");
+  gates = await import("./gates.js");
+  goalModel = await import("./goals.js");
+  workflow = await import("./workflow.js");
+  ({ starterProcedures } = await import("./playbooks.js"));
+  catalog = await import("./catalog.js");
+  accessPolicy = await import("./access.js");
+  assignments = await import("./assignments.js");
+  reportMath = await import("./metrics.js");
+  recurrence = await import("./recurrence.js");
+  archivePolicy = await import("./archive.js");
+  taskLinks = await import("./links.js");
+  ({ planTasks } = await import("./reconcile.js"));
+  historyModel = await import("./history.js");
+  ({ reviewEvidence } = await import("./review.js"));
+  const script = document.createElement("script");
+  script.src = "app.js";
+  document.body.append(script);
+}
+boot().catch(() => {
+  gate.innerHTML =
+    '<div class="gate stack">Cannot reach the workspace.<a href="/">Try again</a></div>';
+});
+// Keep submitted transitions in order. Only successive draft keystrokes may coalesce.
+const pending = [];
+let savingDone = Promise.resolve();
+function persist(draft = false, beforeMove, afterSave) {
+  if (draft === true && pending.at(-1)?.draft) pending.pop();
+  taskLinks.prunePins(db, db);
+  queued = structuredClone(db);
+  pending.push({
+    data: queued,
+    draft: draft === true,
+    inbox: draft === "inbox" && !browserBoard,
+    mutation: crypto.randomUUID(),
+    afterSave,
+    savedDraft: draft === false ? draftShelf.onSave() : null,
+    beforeMove,
+  });
+  if (!saving && !failed) savingDone = flush();
+}
+async function flush() {
+  saving = true;
+  while (queued) {
+    const entry = pending.shift();
+    const data = entry.data;
+    queued = pending.at(-1)?.data;
+    try {
+      const updated = entry.inbox
+        ? await api("save-inbox", {
+            workspace: session.workspace,
+            version: session.version,
+            alerts: data.alerts,
+            quiet: data.quiet,
+            mutedTasks: data.mutedTasks,
+          })
+        : await api("save", {
+            mutation: entry.mutation,
+            revision: session.revision,
+            version: session.version,
+            name: data.people[me],
+            data,
+          });
+      if (ending) break;
+      Object.assign(session, updated);
+      acknowledged.set(session, data);
+      entry.savedDraft?.();
+      if (entry.afterSave) queueMicrotask(entry.afterSave);
+    } catch (error) {
+      // A session exit has already cleared the page. Never present that draft again.
+      if (ending) break;
+      let review;
+      if (error.status === 409 && !entry.inbox && !entry.draft) {
+        try {
+          review = await prepareConflict(entry);
+          if (ending) break;
+          if (review?.automatic) {
+            review.accept(review.plan.changes);
+            continue;
+          }
+        } catch (readError) {
+          if (ending) break;
+          if (review) review = {plan:{blocked:readError.message}};
+          else error = readError;
+        }
+      }
+      // A definitive rejection with no dependent edits can be undone locally.
+      if (
+        !review &&
+        entry.beforeMove &&
+        !pending.length &&
+        error.status >= 400 &&
+        error.status < 500 &&
+        !ending
+      ) {
+        const previous = entry.beforeMove;
+        const current = db.tasks.findIndex((t) => t.id === previous.id);
+        if (current >= 0) db.tasks[current] = previous;
+        if (!screens.length && !chatOpen) renderBoardUpdate({ rejectedMove: true });
+        toast("Move rejected. " + error.message);
+        if (error.status === 409) void syncWorkspace();
+        break;
+      }
+      pending.unshift(entry);
+      queued = queued || data;
+      failed = true;
+      draftShelf.notice("Changes not saved", 0);
+      const warning = document.createElement("dialog");
+      warning.className = "stack sync-warning";
+      warning.oncancel = (e) => e.preventDefault();
+      warning.innerHTML =
+        '<h2>Changes not saved</h2><p></p><div class="wrap"><button class="border">Download my copy</button><button>Reload</button></div>';
+      warning.querySelector("p").textContent = error.message;
+      const [download, reload] = warning.querySelectorAll("button");
+      download.onclick = () => exportCopy(queued);
+      reload.onclick = () => {
+        queued = null;
+        location.reload();
+      };
+      if (!error.status || error.status >= 500) {
+        const retry = document.createElement("button");
+        retry.textContent = "Retry";
+        retry.className = "primary";
+        const reconnect=()=>{if(warning.isConnected) retry.click()};
+        if(!error.status && !entry.inbox){
+          if(!navigator.onLine)warning.querySelector("p").textContent="Offline. Keep this tab open to retry when you reconnect.";
+          window.addEventListener("online",reconnect,{once:true});
+        }
+        retry.onclick = () => {
+          window.removeEventListener("online",reconnect);
+          failed = false;
+          warning.remove();
+          savingDone = flush();
+        };
+        warning.lastChild.append(retry);
+      }
+      document.body.append(warning);
+      warning.showModal();
+      if (review) compareConflict(warning, review);
+      break;
+    }
+  }
+  saving = false;
+}
+window.addEventListener("beforeunload", (e) => {
+  if (!ending && (saving || queued)) {
+    e.preventDefault();
+    e.returnValue = true;
+  }
+});
+function exportCopy(data) {
+  const { invites, ...content } = data;
+  const manifest = {
+    format: "veritas-personal-copy",
+    version: 1,
+    complete: false,
+    includes: [
+      "shared workspace",
+      "member directory",
+      "own preferences and chats",
+    ],
+    excludes: [
+      "other members’ private data",
+      "shared Board Chat and read positions",
+      "credentials",
+      "sessions",
+      "invitations",
+      "access audit",
+    ],
+    restorable: false,
+  };
+  downloadJSON(
+    { manifest, content },
+    "Veritas-" + new Date().toISOString().slice(0, 10) + ".json",
+  );
+}
+function downloadJSON(value, name) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(
+    new Blob([JSON.stringify(value, null, 2)], {
+      type: "application/json",
+    }),
+  );
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+// Stop background state reads when the document leaves. Writes and explicit
+// actions have their own lifecycle. A restored page revalidates via pageshow.
+const refreshLifetime = new AbortController();
+window.addEventListener("pagehide", () => refreshLifetime.abort(), {
+  once: true,
+});
+async function syncWorkspace() {
+  if (refreshLifetime.signal.aborted) return;
+  try {
+    await refresh();
+  } catch {
+    if (
+      ending ||
+      refreshLifetime.signal.aborted ||
+      document.querySelector(".refresh-notice")
+    )
+      return;
+    const notice = document.createElement("div");
+    notice.className = "wrap refresh-notice";
+    notice.setAttribute("role", "status");
+    notice.innerHTML =
+      'Updates paused. Showing saved work. <button type="button" class="border">Retry</button>';
+    const retry = notice.querySelector("button");
+    retry.onclick = async () => {
+      retry.disabled = true;
+      retry.textContent = "Checking…";
+      await syncWorkspace();
+      retry.textContent = "Retry";
+      retry.disabled = false;
+    };
+    document.body.append(notice);
+    document.querySelector("vk-diagnostics")?.drawStatus();
+  }
+}
+let refreshSequence = 0,
+  latestResponse = 0;
+async function refresh() {
+  if (document.hidden || ((saving || queued) && !failed)) return;
+  const rev = session.revision,
+    version = session.version;
+  const sequence = ++refreshSequence;
+  const state = await api("state", undefined, refreshLifetime.signal);
+  if (refreshLifetime.signal.aborted || sequence < latestResponse) return;
+  latestResponse = sequence;
+  document.querySelector(".refresh-notice")?.remove();
+  document.querySelector("vk-diagnostics")?.drawStatus();
+  active = false;
+  if (
+    state.login ||
+    state.workspace !== session.workspace ||
+    state.accounts[state.slot].id !== session.accounts[me].id
+  )
+    return leaveSession();
+  if (state.holders && state.accounts[me].role === session.accounts[me].role)
+    updateHolders(state.holders);
+  // Task comments are already buffered per task. Keep editing through assignment updates.
+  const editor = document.activeElement;
+  const comment =
+    page === "task" && editor.matches("[data-form=comment] input")
+      ? {
+          id: task().id,
+          start: editor.selectionStart,
+          end: editor.selectionEnd,
+          direction: editor.selectionDirection,
+        }
+      : null;
+  const actorFocus = document.activeElement.matches("vk-activity select");
+  const directoryFocus =
+    document.activeElement.id === "settings-search"
+      ? document.activeElement.selectionStart
+      : null;
+  const roleControl = document.activeElement.matches(
+    'select[data-change^="role:"],input[data-change^="schedule:"]',
+  )
+    ? document.activeElement.dataset.change
+    : null;
+  // Revoked permissions take precedence over focus and in-progress editors.
+  const changedRole = state.accounts[me].role !== session.accounts[me].role;
+  if (changedRole && page === "settings") return settingsAccessChanged();
+  if (
+    changedRole &&
+    (screens.length ||
+      chatOpen ||
+      saving ||
+      queued ||
+      bulk ||
+      drag ||
+      document.querySelector("dialog[open]"))
+  )
+    return leaveSession();
+  if (!browserBoard && state.roomUnread && state.version === session.version) {
+    session.roomUnread = state.roomUnread;
+    session.taskUnread = state.taskUnread;
+    updateBadges();
+  }
+  if (
+    saving ||
+    queued ||
+    version !== session.version ||
+    rev !== session.revision ||
+    screens.length ||
+    chatOpen ||
+    bulk ||
+    drag ||
+    (!changedRole &&
+      (document.querySelector(
+        "#actions,.inline-editor,#edit-type,dialog[open],.type-editor,.schedule-editor[open],vk-helpers details[open]",
+      ) ||
+        (!actorFocus &&
+          !editor.matches("vk-policy select") &&
+          !comment &&
+          !roleControl &&
+          directoryFocus === null &&
+          document.activeElement.matches("input,select,textarea"))))
+  )
+    return;
+  if (
+    state.revision === rev &&
+    state.version === version &&
+    JSON.stringify(state.agentTokens) === JSON.stringify(session.agentTokens) &&
+    JSON.stringify(state.invites) === JSON.stringify(session.invites)
+  )
+    return;
+  session = state;
+  db = workspace(state);
+  if (page === "project" || (page === "task" && origin === "project"))
+    filter = projectOwnerFilter(filter);
+  if (!activeProject(p)) {
+    p = firstActive();
+    if (page === "project") loadProjectView(p);
+  }
+  if (page === "task" && (!task() || !activeProject(task().p))) {
+    page = "project";
+    loadProjectView(p);
+    clearTaskLink();
+  }
+  if (page === "project" && p < 0) page = "archive";
+  const policySelection = document.querySelector("vk-policy")?.selection();
+  const guideOpen = document.querySelector(".role-guide")?.open;
+  const restoreAudit = document.querySelector("vk-audit-log")?.preserveView();
+  renderBoardUpdate();
+  restoreAudit?.();
+  if (comment && page === "task" && task().id === comment.id) {
+    const input = document.querySelector("[data-form=comment] input:enabled");
+    input?.focus({ preventScroll: true });
+    input?.setSelectionRange(comment.start, comment.end, comment.direction);
+  }
+  if (actorFocus)
+    document
+      .querySelector("vk-activity select")
+      ?.focus({ preventScroll: true });
+  if (directoryFocus !== null) {
+    const search = document.querySelector("#settings-search");
+    search?.focus({ preventScroll: true });
+    search?.setSelectionRange(directoryFocus, directoryFocus);
+  }
+  if (policySelection)
+    document.querySelector("vk-policy")?.restore(policySelection);
+  if (guideOpen && document.querySelector(".role-guide"))
+    document.querySelector(".role-guide").open = true;
+  if (roleControl)
+    app
+      .querySelector(`[data-change="${CSS.escape(roleControl)}"]`)
+      ?.focus({ preventScroll: true });
+}
+let live;
+function trackUpdates() {
+  for (const event of ["pointerdown", "keydown"])
+    document.addEventListener(event, (e) => {
+      if (e.isTrusted) active = true;
+    });
+  let timer,
+    delay = 1000;
+  const sync = syncWorkspace;
+  function connect() {
+    if (ending) return;
+    live = new WebSocket(
+      (location.protocol === "https:" ? "wss://" : "ws://") +
+        location.host +
+        "/live/" +
+        session.workspace,
+    );
+    live.onopen = () => {
+      delay = 1000;
+      presence.open();
+    };
+    live.onmessage = (event) => {
+      const change = JSON.parse(event.data);
+      if (change.presence) return presence.receive(change.presence);
+      if (change.chat) roomChanged();
+      if (
+        !change.attempts &&
+        change.revision === session.revision &&
+        change.version === session.version
+      )
+        return;
+      clearTimeout(timer);
+      timer = setTimeout(sync, 120);
+    };
+    live.onclose = (event) => {
+      if (ending) return;
+      presence.receive([]);
+      if (event.code === 4401) return leaveSession();
+      if (event.code === 4403 && page === "settings")
+        return settingsAccessChanged();
+      if (event.code === 4403 || event.code === 1006) sync();
+      setTimeout(connect, delay);
+      delay = Math.min(30000, delay * 2);
+    };
+  }
+  if (browserBoard) {
+    browserBoard.channel.onmessage = sync;
+    const tick = async () => {
+      if (
+        !db.recurring?.length ||
+        saving ||
+        queued ||
+        failed ||
+        document.hidden
+      )
+        return;
+      try {
+        const result = await api("tick", { revision: session.revision });
+        if (result.changed !== false) await sync();
+      } catch (e) {
+        if (e.status === 409) return sync();
+        toast("Could not check recurring work. Retrying shortly.");
+      }
+    };
+    setInterval(tick, 15000);
+    document.addEventListener("visibilitychange", tick);
+    void tick();
+  } else {
+    presence.start();
+    connect();
+  }
+  window.addEventListener("pageshow", (e) => {
+    if (e.persisted) leaveSession();
+  });
+
+  if (!browserBoard)
+    setInterval(() => {
+      void syncWorkspace();
+      if (chatOpen && roomOpen) roomChanged();
+    }, 6000);
+  document.addEventListener("visibilitychange", sync);
+}

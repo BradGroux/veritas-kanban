@@ -1,0 +1,641 @@
+const roles = ["member", "viewer", "admin", "reviewer"];
+const roleLabels = {
+  owner: "Owner",
+  admin: "Admin",
+  member: "Member",
+  reviewer: "Reviewer",
+  viewer: "Read-only",
+  removed: "Removed",
+};
+const responsibilities = {
+  owner:
+    "Manage access, member recovery and invitations, and edit all projects.",
+  admin: "Manage invitations and edit all projects.",
+  member: "Edit shared work, discuss tasks and review work.",
+  reviewer: "Comment, use board chat and decide reviews assigned to you.",
+  viewer: "Read shared work and manage your own preferences.",
+};
+function confirmAccess(i, next) {
+  const account = db.accounts[i];
+  const remove = next === "removed";
+  const panel = document.createElement("dialog");
+  panel.className = "sync-warning stack compare";
+  panel.setAttribute("aria-labelledby", "access-title");
+  panel.innerHTML = `<h2 id="access-title">${remove ? "Remove access?" : "Change role?"}</h2>
+  <p>${esc(account.name)} · @${esc(account.username)}</p>
+  <p>${roleLabels[account.role]} → ${roleLabels[next]}</p>
+  <p>${remove ? "This signs them out and disables their password and recovery key. Their work stays in the workspace." : responsibilities[next]}</p>
+  <div class="wrap"><button class="${remove ? "danger border" : "primary"}">${remove ? "Remove access" : "Change role"}</button><button autofocus>Cancel</button></div>`;
+  document.body.append(panel);
+  panel.onclose = () => {
+    panel.remove();
+    if (document.activeElement === document.body)
+      $(".bell")?.focus({ preventScroll: true });
+  };
+  const [confirm, cancel] = panel.querySelectorAll("button");
+  cancel.onclick = () => panel.close();
+  confirm.onclick = async () => {
+    if (confirm.disabled) return;
+    confirm.disabled = cancel.disabled = true;
+    panel.oncancel = (e) => e.preventDefault();
+    await teamAction(remove ? "remove" : "role", {
+      id: account.id,
+      previous: account.role,
+      ...(remove ? {} : { role: next }),
+    });
+    panel.close();
+    app.querySelector('[data-change="role:' + i + '"]')?.focus();
+  };
+  panel.showModal();
+}
+function roleGuide() {
+  return `<details class="role-guide"><summary>Role responsibilities</summary>${Object.entries(
+    responsibilities,
+  )
+    .map(([role, text]) => `<p><b>${roleLabels[role]}</b> · ${text}</p>`)
+    .join("")}</details>`;
+}
+function peoplePage(includePolicy = false) {
+  if (session.personal)
+    return (
+      '<div class="stack"><h2>Personal board</h2><p>Only this browser profile has this board. Open a team workspace to collaborate.</p>' +
+      btn("workspaces", "Switch workspace", "", "border") +
+      "</div>"
+    );
+  const owner = me === 0,
+    manage = owner || db.accounts[me].role === "admin";
+  return `<div class="stack"><div class="bar"><h2>Local members</h2>${manage ? btn("invite", "Add member", "UserPlus", "border") : ""}</div>
+ ${db.accounts
+   .map(
+     (account, i) =>
+       `<div class="row ${i ? "team-person" : ""}">${av(i)}<span class="grow">${esc(db.people[i])} <small>@${esc(account.username)}</small>${db.accounts.length > 1 && account.role !== "removed" ? ` <small data-presence="${i}"></small>` : ""}</span>${
+         i && owner && account.role !== "removed"
+           ? select(
+               "role:" + i,
+               roles.map((role) => roleLabels[role]),
+               roles.indexOf(account.role),
+               "Role for " + esc(db.people[i]),
+             )
+           : "<small>" + roleLabels[account.role] + "</small>"
+       }${owner && i && account.role !== "removed" ? ib("resetMember:" + i, "Reset access for " + esc(db.people[i]), "LockKeyhole") + ib("removeMember:" + i, "Remove access for " + esc(db.people[i]), "X") : ""}</div>`,
+   )
+   .join("")}
+ ${db.accounts.length > 1 ? roleGuide() : ""}
+ ${includePolicy || db.accounts.length > 1 || session.agentTokens?.length ? "<vk-policy></vk-policy>" : ""}
+ ${
+   manage
+     ? `<div class="bar sectionhead"><h2>Invitations</h2>${btn("invite", "New invitation", "UserPlus", "border")}</div>${
+         db.invites
+           .map((x, i) => {
+             const recipient = x.username
+               ? " · @" + esc(x.username) + " · " + roleLabels[x.role]
+               : "";
+             const state = x.accepted
+               ? "Accepted · " + esc(new Date(x.accepted).toLocaleString())
+               : session.team && !x.username
+                 ? "Revoke and issue a verified invitation"
+                 : "Pending · expires " +
+                   esc(new Date(x.expires).toLocaleString());
+             return `<div class="wrap"><span class="grow">${esc(x.label)}${recipient}<br><small>${state}</small></span>${x.accepted ? "" : (x.username ? btn("resendInvite:" + x.id, "Replace code", "", "border") : "") + btn("revoke:" + (session.team ? x.id : i), "Revoke", "", "danger")}</div>`;
+           })
+           .join("") || '<p class="muted">No pending invitations.</p>'
+       }`
+     : ""
+ }</div>`;
+}
+function accessSettings() {
+  if (session.personal)
+    return (
+      '<div class="stack"><h2>Personal board</h2><p>This board is stored in this browser profile without a password. Clearing site data will erase it. Switching workspaces keeps your board here.</p><p role="status" id="offline-status">' +
+      offlineStatus +
+      '</p><div class="wrap">' +
+      btn("workspaces", "Switch workspace", "", "border") +
+      btn("export", "Download my copy", "FileText", "border") +
+      "</div></div>"
+    );
+  const user = db.accounts[me];
+  return `<div class="stack access"><div class="bar"><h2>${session.team ? "Team account" : "Local account"}</h2><div class="wrap">${btn("workspaces", "Switch workspace", "", "border")}${btn("logout", "Sign out", "", "border")}</div></div><p>${esc(db.people[me])} · @${esc(user.username)}</p><small>Member ID · ${esc(user.id)}</small><p>Changing your display name keeps your username and member ID.</p>
+ ${tokenManager() ? "<vk-audit-log></vk-audit-log>" : ""}
+ <vk-browsers></vk-browsers>
+ <h2 class="sectionhead">Sign-in and recovery</h2><p>Each team member signs in with a username and password.</p>
+ ${btn("password", "Change password", "", "border")}<details><summary>Forgot your password?</summary><p>Sign out, select Forgot password and use your single-use recovery key. Resetting signs you out on every device and replaces your old key. Save the new key offline.</p><p>Lost your key? Ask the owner for a reset. The server operator can reset the owner’s access locally. Recovery does not use email.</p></details>
+ <h2 class="sectionhead">Tailscale</h2>${session.local && me === 0 ? `<div class="row">${btn("network", "Check Tailscale", "Laptop", "border")}</div><p role="status" id="network-status">Check the host and its private Serve route.</p>` : "<p>Connect to your team's tailnet and open the HTTPS address supplied by the owner.</p>"}</div>`;
+}
+async function teamAction(action, data) {
+  try {
+    if (action === "network") {
+      const el = $("#network-status");
+      el.textContent = "Checking…";
+      el.textContent = (await api("tailscale", {})).message;
+      return;
+    }
+    if (action === "export") return exportCopy(db);
+    if (action === "logout") {
+      if (saving || queued) return toast("Wait for changes to save.");
+      await api("logout", {});
+      return leaveSession();
+    }
+    if (action === "password") {
+      if (saving || queued) return toast("Wait for changes to save.");
+      await api(action, data);
+      return leaveSession();
+    }
+    const result = await api(action, data);
+    const updated = await api("state");
+    if (action === "role" || action === "remove") {
+      session = updated;
+      db = workspace(updated);
+    }
+    db.invites = session.invites = updated.invites;
+    render();
+    if (result.code)
+      show(
+        action === "invite" ? "Invitation code" : "Recovery key",
+        `<p>Share this single-use code privately. ${action === "invite" ? "It expires in 24 hours. Choose Join workspace at sign-in. Replacing a code invalidates the previous one." : "The previous sessions and key have been revoked. Choose Forgot password at sign-in."}</p><code class="note" style="user-select:all;overflow-wrap:anywhere">${esc(result.code)}</code>${btn("close", "Done", "", "primary")}`,
+      );
+  } catch (err) {
+    if (action === "role") render();
+    toast(err.message);
+  }
+}
+
+function switchWorkspace() {
+  if (saving || queued || failed)
+    return toast("Finish saving before switching workspaces.");
+  if (
+    screens.length ||
+    [...unsent.values()].some((s) => s.trim()) ||
+    document.querySelector("#edit-type,.inline-editor,.type-editor")
+  )
+    return toast(
+      "Finish or close the editor and clear any chat draft before switching.",
+    );
+  const picker = document.createElement("dialog");
+  picker.className = "stack sync-warning";
+  picker.setAttribute("aria-label", "Switch workspace");
+  document.body.append(picker);
+  picker.onclose = () => picker.remove();
+  if ([...commentDrafts.values()].some((text) => text.trim())) {
+    picker.innerHTML = `<h2>Switch workspace</h2>
+      <p id="comment-warning">You have unposted comments. Check My work → Drafts before leaving this workspace.</p>
+      <div class="wrap"><button type="button" class="border" autofocus>Stay here</button>
+      <button type="button" class="ghost">Continue</button></div>`;
+    picker.setAttribute("aria-describedby", "comment-warning");
+    const [stay, proceed] = picker.querySelectorAll("button");
+    stay.onclick = () => picker.close();
+    proceed.onclick = () => {
+      picker.removeAttribute("aria-describedby");
+      workspaceChoices(picker);
+      picker.querySelector("a, input").focus();
+    };
+  } else workspaceChoices(picker);
+  picker.showModal();
+}
+function workspaceChoices(picker) {
+  picker.innerHTML = `<div class="bar"><h2>Switch workspace</h2><button type="button" aria-label="Close">Close</button></div>
+ <p>Each workspace keeps its own tasks, preferences and conversations.</p>
+ ${session.personal ? '<a href="/">Open password-protected workspace</a>' : session.local ? '<a href="/?personal">Open personal board in this browser</a>' : "<small>Use your local installation for personal work.</small>"}
+ <form class="stack"><label class="field">Team address<input name="host" required autocomplete="off" placeholder="machine.example.ts.net"></label>
+ <small>Use the private address provided by your team owner. You’ll sign in there.</small>
+ <p role="alert" class="danger"></p><button class="primary">Open team workspace</button></form>`;
+  picker.querySelector("button").onclick = () => picker.close();
+  picker.querySelector("form").onsubmit = (e) => {
+    e.preventDefault();
+    const host = e.target.elements.host.value
+      .trim()
+      .toLowerCase()
+      .replace(/^https:\/\//, "")
+      .replace(/\/$/, "");
+    if (
+      !/^[a-z0-9-]+\.[a-z0-9-]+\.ts\.net$/.test(host) ||
+      host === location.host
+    ) {
+      picker.querySelector("[role=alert]").textContent =
+        "Enter a different private Tailscale hostname.";
+      return;
+    }
+    location.assign("https://" + host + "/");
+  };
+}
+
+function mentionControl() {
+  if (!teamBoard() || viewer()) return "";
+  const people = db.accounts.filter(
+    (a, i) => i !== me && a.username && assignments.eligible(a, "watchers"),
+  );
+  if (!people.length) return "";
+  return `<select class="mention" aria-label="Mention a teammate" data-change="mention"><option value="">@ Mention</option>${people.map((a) => `<option value="${esc(a.id)}">${esc(a.name)} · @${esc(a.username)}</option>`).join("")}</select>`;
+}
+function insertMention(select) {
+  const person = db.accounts.find((a) => a.id === select.value);
+  select.value = "";
+  if (!person || viewer() || !assignments.eligible(person, "watchers")) return;
+  const input = select
+    .closest("section")
+    .querySelector("[data-form=comment] input");
+  const prefix = input.value.slice(0, input.selectionStart);
+  input.setRangeText(
+    (prefix && !/\s$/.test(prefix) ? " " : "") + "@" + person.username + " ",
+    input.selectionStart,
+    input.selectionEnd,
+    "end",
+  );
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+  input.focus();
+}
+function notificationPreferences() {
+  if (!teamBoard()) return "";
+  const groups = {
+    mentions: "Mentions",
+    assignments: "Assignments, handoffs and review requests",
+    updates: "Comments, task chat and other updates",
+  };
+  return `<section class="stack"><h3>Task notifications</h3><p>Choose which updates appear in your Inbox. Mute an individual task in its Overview. These choices leave existing notifications and chat read markers alone.</p>
+  ${Object.entries(groups)
+    .map(
+      ([key, label]) =>
+        `<label class="check"><input type="checkbox" role="switch" data-change="delivery:${key}" ${db.quiet?.includes(key) ? "" : "checked"}>${label}</label>`,
+    )
+    .join("")}</section>`;
+}
+const noticeLabels = {
+  mention: "Mentioned you",
+  unblocked: "Dependencies cleared",
+  assignment: "Assignment",
+  review: "Review requested",
+  handoff: "Handoff updated",
+  comment: "New comment",
+  chat: "Task chat",
+  update: "Task updated",
+};
+function notificationRows(tasks, read = false, snoozed=false) {
+  const notices = new Map(db.notices?.map((n) => [n.task, n]));
+  return tasks
+    .map((t) => {
+      const notice = notices.get(t.id);
+      const actor = db.accounts.find(
+        (a) => a.id === notice?.actor && a.role !== "removed",
+      );
+      const reason = noticeLabels[notice?.reason] || "Task updated";
+      return (
+        '<div class="alert-row">' +
+        btn(
+          "notice:" + t.id,
+          `<span class="grow"><b>${esc(t.title)}</b><small>${esc(reason)}${actor ? " · " + esc(actor.name) : ""}</small><small>VK-${t.id} · ${esc(db.projects[t.p])}</small></span>`,
+          "",
+          "item task-alert",
+        ) +
+        (read?"":btn("snooze:"+t.id,snoozed?"Unsnooze":"Snooze 1h","","muted"))+
+        ib(
+          (read ? "unreadNotice:" : "readNotice:") + t.id,
+          (read ? "Mark unread" : "Mark read") + " · VK-" + t.id,
+          read ? "Undo2" : "Check",
+        ) +
+        "</div>"
+      );
+    })
+    .join("");
+}
+let notificationOrigin;
+function inboxButton() {
+  if (!teamBoard()) return "";
+  const count = unread().length;
+  return (
+    '<button class="icon bell" data-a="bell" aria-haspopup="dialog" aria-label="Inbox, ' +
+    count +
+    ' unread" title="Inbox">' +
+    I("Bell") +
+    (count
+      ? '<b aria-hidden="true" class="chat-unread">' + count + "</b>"
+      : "") +
+    "</button>"
+  );
+}
+function inboxContent() {
+  const fresh = unread(), later=unread(true);
+  const seen = (db.notices ?? [])
+    .filter((n) => !db.alerts.includes(n.task))
+    .map((n) =>
+      db.tasks.find(
+        (t) =>
+          t.id === n.task && t.p === n.project && taskLinks.visibleTask(db, t),
+      ),
+    )
+    .filter(Boolean);
+  return (
+    (fresh.length
+      ? btn("read", "Mark all read", "CheckCheck", "blue") +
+        notificationRows(fresh)
+      : empty("You’re all caught up.")) +
+    (later.length?"<h3>Snoozed</h3>"+notificationRows(later,false,true):"")+
+    (seen.length ? "<h3>Read</h3>" + notificationRows(seen, true) : "")
+  );
+}
+function showInbox() {
+  const panel = document.createElement("dialog");
+  panel.className = "alert-panel";
+  panel.setAttribute("aria-labelledby", "alert-heading");
+  panel.innerHTML =
+    '<div class="bar"><h2 id="alert-heading" class="grow">Inbox</h2>' +
+    ib("dismissInbox", "Close Inbox", "X") +
+    '</div><div role="status"></div><div class="alert-list">' +
+    inboxContent() +
+    "</div>";
+  panel.onclose = () => {
+    panel.remove();
+    if (document.activeElement === document.body)
+      $(".bell")?.focus({ preventScroll: true });
+  };
+  document.body.append(panel);
+  panel.showModal();
+}
+function updateRead(id, read) {
+  const ids = new Set(db.alerts);
+  if (id === null) for (const t of unread()) ids.delete(t.id);
+  else if (read) ids.delete(id);
+  else ids.add(id);
+  db.alerts = [...ids];
+  save("inbox");
+  render();
+  const panel = $(".alert-panel[open] .alert-list");
+  if (panel) panel.innerHTML = inboxContent();
+  if (id === null) return (panel || app).querySelector(".task-alert")?.focus();
+  (panel || app).querySelector('[data-a="notice:' + id + '"]')?.focus();
+}
+async function followNotice(n) {
+  const trigger =
+      document.querySelector(".alert-panel[open]") ||
+      app.querySelector(".task-alert"),
+    source = page,
+    start = id;
+  const project = db.tasks.find((t) => t.id === n)?.p;
+  await savingDone;
+  if (failed || !trigger?.isConnected) return;
+  let state;
+  try {
+    state = await api("state");
+  } catch {
+    const panel = $(".alert-panel[open]");
+    if (panel)
+      panel.querySelector("[role=status]").textContent =
+        "Cannot check this task. Try again.";
+    else toast("Cannot check this task. Try again.");
+    return;
+  }
+  if (trigger instanceof HTMLDialogElement && !trigger.open) return;
+  if (!trigger?.isConnected || source !== page || start !== id) return;
+  if (
+    state.login ||
+    state.workspace !== session.workspace ||
+    state.accounts[state.slot]?.id !== session.accounts[me].id ||
+    state.slot !== me
+  )
+    return leaveSession();
+  const target = state.shared?.tasks.find((t) => t.id === n);
+  const allowed =
+    taskLinks.visibleTask(state.shared, target) &&
+    target.p === project &&
+    (state.prefs.alerts.includes(n) ||
+      state.prefs.notices?.some((r) => r.task === n && r.project === project));
+  const panel = $(".alert-panel[open]");
+  panel?.close();
+  if (
+    !allowed ||
+    state.revision !== session.revision ||
+    state.version !== session.version
+  ) {
+    await syncWorkspace();
+    return toast(
+      allowed
+        ? "Inbox changed. Open the notification again."
+        : "This task is no longer available.",
+    );
+  }
+  if (panel && page === "task" && n !== id && !notificationOrigin)
+    notificationOrigin = {
+      id,
+      taskSection,
+      drawerExpanded,
+      props,
+      scroll: scrollY,
+    };
+  openTask(n);
+}
+function returnFromNotice() {
+  const prior = notificationOrigin;
+  notificationOrigin = null;
+  if (
+    !taskLinks.visibleTask(
+      db,
+      db.tasks.find((t) => t.id === prior.id),
+    )
+  )
+    return action("back");
+  ({ id, taskSection, drawerExpanded, props } = prior);
+  render();
+  $(".bell")?.focus({ preventScroll: true });
+  scrollTo(0, prior.scroll);
+}
+
+customElements.define(
+  "vk-policy",
+  class extends HTMLElement {
+    connectedCallback() {
+      const accounts = db.accounts
+        .map((a, i) =>
+          a.role === "removed"
+            ? ""
+            : '<option value="' +
+              i +
+              '">' +
+              esc(a.name + " · @" + a.username + " · " + roleLabels[a.role]) +
+              "</option>",
+        )
+        .join("");
+      const actions = Object.entries(accessPolicy.actions)
+        .map(([k, v]) => '<option value="' + k + '">' + esc(v) + "</option>")
+        .join("");
+      const tasks = activeTasks()
+        .filter((t) => !t.bin)
+        .map(
+          (t) =>
+            '<option value="' +
+            t.id +
+            '">' +
+            esc("VK-" + t.id + " · " + t.title + " · " + db.projects[t.p]) +
+            "</option>",
+        )
+        .join("");
+      this.innerHTML =
+        '<details class="policy-preview"><summary>Compare permissions</summary><div class="stack"><p>Preview only. Changing a selection here leaves access and task assignments unchanged.</p>' +
+        '<label class="field">Action<select data-operation>' +
+        actions +
+        "</select></label>" +
+        '<label class="field">Task<select data-target>' +
+        (tasks || '<option value="">No active tasks</option>') +
+        "</select></label>" +
+        '<label class="field">Compare with<select data-actor>' +
+        accounts +
+        '<option value="agent">Agent token</option></select></label>' +
+        '<div class="stack" aria-live="polite"></div></div></details>';
+      const actor = this.querySelector("[data-actor]");
+      actor.value = "agent";
+      this.onchange = () => this.draw();
+      this.draw();
+    }
+    selection() {
+      if (!this.querySelector("details").open) return;
+      const fields = [...this.querySelectorAll("select")];
+      return {
+        values: fields.map((el) => el.value),
+        focus: fields.indexOf(document.activeElement),
+      };
+    }
+    restore({ values, focus }) {
+      const fields = [...this.querySelectorAll("select")];
+      if (
+        fields.some(
+          (el, i) => ![...el.options].some((opt) => opt.value === values[i]),
+        )
+      ) {
+        toast("The selection changed. Choose a task and account again.");
+        return;
+      }
+      fields.forEach((el, i) => (el.value = values[i]));
+      this.querySelector("details").open = true;
+      this.draw();
+      fields[focus]?.focus({ preventScroll: true });
+    }
+    draw() {
+      const action = this.querySelector("[data-operation]").value;
+      const taskField = this.querySelector("[data-target]");
+      const scoped = action === "approve" || action === "complete";
+      taskField.parentElement.hidden = !scoped;
+      const t = scoped
+        ? db.tasks.find((t) => String(t.id) === taskField.value)
+        : null;
+      const choice = this.querySelector("[data-actor]").value;
+      const slot = choice === "agent" ? "agent" : Number(choice);
+      const row = (i) => {
+        const result = accessPolicy.policyFor(db, i, action, t);
+        const who =
+          i === "agent"
+            ? "Agent token"
+            : (i === me ? "You" : db.accounts[i].name) +
+              " · " +
+              roleLabels[db.accounts[i].role];
+        return (
+          '<div data-verdict="' +
+          i +
+          '"><b>' +
+          esc(who + " · " + result.decision) +
+          "</b><br><small>" +
+          esc(result.source) +
+          "</small><p>" +
+          esc(result.reason) +
+          "</p></div>"
+        );
+      };
+      const scope = t
+        ? esc(db.projects[t.p]) +
+          " · VK-" +
+          t.id +
+          "<br>Eligible reviewer · " +
+          esc(accessPolicy.reviewerLabel(db, t))
+        : scoped
+          ? "No active task"
+          : "Current workspace";
+      const link = t
+        ? btn("open:" + t.id, "Open task", "ArrowUpRight", "border")
+        : !scoped &&
+            action !== "summary" &&
+            accessPolicy.workspaceActionAllowed(db.accounts[me].role, action)
+          ? btn(
+              "policySettings:" + action,
+              action === "issueToken"
+                ? "API token settings"
+                : "Member settings",
+              "ArrowUpRight",
+              "border",
+            )
+          : "";
+      this.querySelector("[aria-live]").innerHTML =
+        "<div>" +
+        scope +
+        "</div>" +
+        row(me) +
+        (slot !== me ? row(slot) : "") +
+        (link ? "<div>" + link + "</div>" : "");
+    }
+  },
+);
+
+function confirmBrowserExit(record, list) {
+  const panel = document.createElement("dialog");
+  panel.className = "sync-warning stack compare";
+  panel.setAttribute("aria-labelledby", "exit-title");
+  panel.innerHTML = `<h2 id="exit-title">${record ? "End browser session?" : "Sign out here?"}</h2>
+  <p>${record ? esc(record.client) + " · @" + esc(record.username) + " · " + esc(new Date(record.last).toLocaleString()) : "You’ll need your password to return."}</p>
+  <p>Other sessions will stay signed in.</p>
+  <div class="wrap"><button class="danger border" data-confirm-exit>${record ? "End session" : "Sign out"}</button><button autofocus>Cancel</button></div>`;
+  (list || document.body).append(panel);
+  panel.onclose = () => panel.remove();
+  const [yes, no] = panel.querySelectorAll("button");
+  no.onclick = () => panel.close();
+  yes.onclick = async () => {
+    yes.disabled = true;
+    if (record) {
+      try {
+        await api("revoke-browser", { id: record.id });
+        toast("Browser signed out.");
+      } catch (error) {
+        toast(error.message);
+      }
+      if (list.isConnected) await list.refresh();
+    } else await teamAction("logout");
+    panel.close();
+  };
+  panel.showModal();
+}
+class BrowserList extends HTMLElement {
+  connectedCallback() {
+    this.innerHTML = `<details><summary>Browser sessions</summary><div class="stack">
+   <p>${session.remoteLogin ? "Private HTTPS sign-in is enabled for this team." : "Remote sign-in is disabled. Use the host browser at the local address."} Paired devices and API tokens are separate.</p>
+   <div class="wrap"><button class="border">Refresh sessions</button></div>
+   <div class="stack" data-list></div></div></details>`;
+    const panel = this.querySelector("details");
+    panel.ontoggle = () => {
+      if (panel.open) this.refresh();
+    };
+    this.querySelector("button").onclick = () => this.refresh();
+  }
+  async refresh() {
+    const token = (this.token = {});
+    const list = this.querySelector("[data-list]");
+    list.textContent = "Checking sessions…";
+    try {
+      const rows = await api("browsers", {});
+      if (this.token !== token || !this.isConnected) return;
+      list.innerHTML = rows
+        .sort((a, b) => Number(b.current) - Number(a.current))
+        .map(
+          (r, i) => `<div class="note">
+      <strong>${esc(r.client)}${r.current ? " · This browser" : ""}</strong>
+      <span>@${esc(r.username)}</span>
+      <small>Last active · ${esc(new Date(r.last).toLocaleString())}</small>
+      <small>Expires · ${esc(new Date(r.expires).toLocaleString())}</small>
+      ${r.current ? "" : `<div><button class="border" data-end="${i}">End session</button></div>`}</div>`,
+        )
+        .join("");
+      list
+        .querySelectorAll("button")
+        .forEach(
+          (b) =>
+            (b.onclick = () => confirmBrowserExit(rows[b.dataset.end], this)),
+        );
+    } catch (error) {
+      if (this.token === token) list.textContent = error.message;
+    }
+  }
+}
+customElements.define("vk-browsers", BrowserList);

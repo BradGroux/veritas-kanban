@@ -1,0 +1,118 @@
+# VERITAS from Digital Meld
+
+Verifiable Execution, Reasoning, Intelligence, Task Automation & Strategy · [Digital Meld](https://digitalmeld.io)
+
+This guide covers the standalone 7.0 development web app. Use the [local setup](README.md#run-locally) for one computer, the [operator instructions](README.md#separate-team-installation) for an approved private HTTPS host or the [invitation instructions](README.md#small-teams) to join an existing team.
+
+## Choose where work lives
+
+A personal board belongs to one browser profile and address. Open it once while connected, then reopen the same address offline. Clearing browser data can remove your board. Download a private copy before changing profiles. A local owner creates a password-protected SQLite workspace. Team members sign in separately with a permanent account ID behind their username. Renaming the display label leaves ownership in place.
+
+Keep your recovery key offline. For a lost password, use **Forgot password** and replace the key after recovery. There is no email recovery.
+
+### Who can connect and run work?
+
+- **Team members** sign in from each browser. A device connected to the private network still needs a VERITAS login. This web build has no device pairing. To sign out one browser, choose **Settings → Access → Browser sessions**. To end membership, the owner can remove the person in **People**.
+- **The local owner** can start a configured agent on the password-protected local installation. **Request control** transfers a run between that owner’s browsers after confirmation and restarts the saved request. Team members can review task results without gaining control of a terminal.
+- **API tokens** let a client read task counts by stage. A token cannot sign in, edit work, or approve a run. Owners and admins can revoke a token under **Members & API access**. Ending a browser session leaves separately issued tokens in place.
+
+See [permissions and revocation](README.md#access-in-settings).
+
+## Run a workshop
+
+1. Create a project and choose a project manager. Put tentative ideas in **Backlog**. Move confirmed work to **Board**, where each card shows its next step. Use **Compact** to scan more cards.
+2. Open **List**, sort by date and open the next assignment. In **Plan**, check off completed work. Use **Dashboard** for the project summary. Recover an accidentally archived task from **Archive** within 30 days.
+3. Use top-right **Chat**. Draft an agenda in **Private**, coordinate setup in **Board Chat**, or open Chat on a task to keep a link to that task. Use **Squad Chat** for team discussion where available. Confirm the audience before sending. Browser-only boards have no shared chat.
+4. Keep the task owner accountable for the work. A configured local agent can draft a reply. The assigned human reviewer evaluates the evidence in Results. Expand **Preview HTML** to read an attached page or compare saved HTML versions offline. A reply alone never approves a task. See [agent ownership](README.md#waiting-for-a-local-agent) and [handoff](README.md#task-handoff).
+5. To bring in existing work, review an export under **Projects → Import issues**. [Offline imports](README.md#offline-issue-imports) copy selected items into the board once. They require no tracker credentials. There is no background tracker sync or upstream write-back. Browser updates on a shared workspace apply only to that server.
+
+## Return to your work
+
+Refresh the same tab to return to the current page and task section. For example, open a link to Results, select History and refresh. History reopens. Opening the original link again takes you to Results.
+
+**Draft saved** means this browser has a recovery copy. Use Back, Escape or another page to leave an editor. After a browser restart or a navigation change, open **My work → Drafts** and choose **Resume**. The editor restores the cursor, scroll position and expanded details where possible. Comments and chat messages stay unsent. If a teammate changed the same fields, copy your draft and compare it with the latest version.
+
+Use **Save** to apply your edits. Wait for **Saved** before signing out. **Offline** reports the browser’s connectivity. On a shared board, sign-out clears local recovery copies for that account. Reattach files and enter passwords again when needed.
+
+Choose **Discard** to remove a recovery copy. For a discarded draft, archived task or project, or removed Library action, skill or reference, **Undo** appears for ten seconds. A newer board change can prevent Undo. Check Archive for older task and project removals.
+
+## Review shared changes
+
+When two people save the same task, the first save takes effect. VERITAS checks the second edit against the latest board. It can combine independent changes, such as an assignment and a due date, or comments from both writers. It can also combine updates to different checklist rows when the original labels and order still match.
+
+If the edits compete, **Review changes** compares the latest values with your draft. Fields marked **Changed by both** keep the latest value unless you select your own. For example, leave **Use my title** unchecked and select **Use my description** to keep a teammate’s title. Choose **Apply selected edits** or **Use latest**. If you choose your work product, the current one becomes an earlier version. An intervening edit can trigger another review.
+
+A decision applies to the work you reviewed. If that work changes, check the latest evidence and decide again. Verify the destination again when planning or restoring a task after a change. A second task-linked agent session waits until the first finishes or is canceled before it can start.
+
+If a task is archived, a timer or workflow has changed, or a pending operation cannot be combined safely, follow the prompt. Choose **Download my copy** before reloading to retain a separate copy. For supported editors you can also recover text from **My work → Drafts**.
+
+Owners and admins can open **Settings → Access → Audit log** on a shared workspace. To investigate a change, choose **Tasks** under **Event type**, filter by **Actor** and find the task number and revision. Open that task’s History for details. Use **Refresh log** for recent events or **Older events** for the next page.
+
+The [workspace audit log](README.md#workspace-audit-log) covers shared changes and access events. It excludes private conversations, field values and individual clicks. On a personal board, use the task’s History.
+
+## Save a procedure
+
+In **Library → SOPs → New SOP**, start from scratch or browse the catalog. Enter a name and at least one step. **Save SOP** opens the review. Choose **Save private draft** or **Publish SOP** to finish. To change the procedure before saving, choose **Back to editing**.
+
+## Share an agent skill
+
+Open **Library → Skills → New skill** and choose **Blank skill** or **Start with an example**. Describe when the agent should use it, give instructions and include a test. After saving, select **Read skill → Download SKILL.md**. Linked references stay in the workspace. Check that the recipient has the material they need. See the [skill authoring recommendations](docs/agent-skills.md).
+
+## Update your profile
+
+In **Settings → Personal → Profile**, edit your display name and select **Save**. Choose **Add photo** or **Change photo** to pick a JPG, PNG or WebP up to 5 MB. The browser crops the center to a square and saves a small JPEG immediately. **Remove photo** restores your initials. A personal photo stays on that browser’s board. On a shared workspace other members can see your photo.
+
+## Find settings
+
+Open **Settings → Find settings**. The directory includes search terms for older features. Board only hides optional sections. Access depends on your role and workspace. The table uses the full directory names.
+
+| Section | What you can do |
+| --- | --- |
+| General | Change appearance, highlight and product mode. |
+| Board layout | Choose defaults and open project layout controls. |
+| Task behavior | Locate editor settings and task controls. |
+| Notifications | Choose in-app events and open Inbox. |
+| Members & API access | Review members. Authorized admins can manage read-only tokens. |
+| Sign-in & recovery | Check connectivity and diagnostics. Use Access for passwords and browsers. |
+| Workspace connections | Switch workspaces. |
+| Shared resources | Unavailable. |
+| Providers & routing | Local owner can choose a configured provider and check Pi. |
+| Delegation | Unavailable here. Use task handoff. |
+| Schedules | Configure recurring work where permitted. |
+| Queue monitors | Review recurring work queues. |
+| Lessons & reflections | Unavailable. |
+| Issue trackers | Direct sync unavailable. Import files from Projects. |
+| Tool permissions | Unavailable. |
+| Completion gates | Use task checks. No global gate editor here. |
+| Document freshness | Unavailable here. |
+| Retention & budgets | Check archive recovery and open workspace data. |
+| Backups & maintenance | Transfer settings and download your copy. Operators can verify a workspace backup and test a restore in a new directory. |
+| Projects & cleanup | Open Projects, task types or Library. |
+
+## Provider and release limits
+
+The [Pi check](README.md#optional-pi-readiness-check) runs offline for the local owner. Live Pi dispatch and Rex launch are unavailable in this web build. Development fixtures exercise isolated processes and read-only terminal status. The Mac app, voice chat and external publication are outside this preview. Use [local verification](README.md#verification). Hosted CI is disabled. A local result does not authorize a release.
+
+## Plan work with a small team
+
+Choose a priority when creating a task or in Properties. Normal is the default. To change several tasks, open Project options, choose **Select tasks**, check the rows and choose **Edit selected**. Leave a field at **Keep current** to preserve its value. **Calendar** uses task due dates and your current filters. On a phone it lists dates with deadlines.
+
+Use **Add subtask** for work with a separate owner or deadline. A subtask can belong to one top-level task. Finish visible subtasks before completing their parent. Use **Depends on** to hold a task at its current stage until its prerequisites are done. The final prerequisite clearing generates an Inbox update for eligible recipients who have updates enabled. The person making the change skips that notification.
+
+## Manage local agent work
+
+With a local agent configured, the owner can open **Settings → Automation**. Expand a profile, add instructions or copy a skill, then save. Review the text before saving. Future requests send that copy to the provider. Editing the Library skill leaves the saved profile unchanged.
+
+Turn on **Require approval before dispatch** to review the latest message in the submitting browser session. Approve or cancel under Queue. Turning approval off releases pending work. **Pause all agents** requests cancellation of running work and holds the queue. Check the provider before retrying anything that could have taken effect.
+
+The monthly budget counts dispatched runs from the first day of each UTC month. Failed, canceled and interrupted runs count once dispatched. The warning starts at 80%. Select **Stop at the budget** to enforce the limit. A zero budget is unlimited. This count cannot predict provider charges. Execution history shows the latest 50 runs.
+
+## Find and recover work
+
+- **My work → Home** shows upcoming deadlines, blockers, reviews, recently opened items and recent completions. Configured agents appear when running, paused, waiting for approval or near budget.
+- Search includes comments, checklist steps, attachment names, current work products and Library items. Save a project view to reuse the owner and task filters.
+- **Snooze 1h** moves a task’s unread notifications to Snoozed. Use **Unsnooze** to bring them back early. Snoozes, recently opened items and Library favorites are specific to this browser, workspace and account.
+- Open **Archive** on the relevant Library tab to restore a template, action, skill or reference. Retired SOPs keep their own restore control. Open a skill to compare versions and restore one as an editable draft. Saving creates another version. Previous work products can also be reopened as drafts.
+- Open **Activity** in a task to compare and restore an earlier field. While another teammate edits, their task may show the field name. Their unsaved text stays private.
+- If a shared board save fails offline, keep the tab open. Reconnecting retries the same save. Review competing changes before applying them. Use **Download my copy** before reloading if a change still hasn't saved.
+- On a server workspace, the owner can check daily backup status under **Settings → System**. Use **Settings → Access → Audit log → Export JSON** where available to download all matching events. Protect both files as private workspace data.

@@ -1,0 +1,334 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { mkdir, readFile } from "node:fs/promises";
+import { start, launch, signup, synced, credentials } from "./support.js";
+
+for (const personal of [false, true])
+  test(
+    "Draft, publish, retire and restore " +
+      (personal ? "personal" : "shared") +
+      " playbooks",
+    async (t) => {
+      const host = await start();
+      t.after(() => host.close());
+      const browser = await launch();
+      t.after(() => browser.close());
+      const page = await browser.newPage({
+        colorScheme: personal ? "dark" : "light",
+        viewport: { width: personal ? 390 : 1440, height: 880 },
+      });
+      page.setDefaultTimeout(5000);
+      const errors = [];
+      page.on("pageerror", (e) => errors.push(e.message));
+      t.after(() => assert.deepEqual(errors, []));
+      if (personal) {
+        await page.goto(host.url + "/?personal");
+        await page.waitForSelector("header");
+        await synced(page);
+      } else await signup(page, host.url);
+      const click = async (action) => {
+        await page
+          .locator('[data-a="' + action + '"]:visible')
+          .first()
+          .click();
+        await synced(page);
+      };
+      const open = async () => {
+        await page.reload();
+        await page.waitForSelector("header");
+        if (personal) await click("menu");
+        await click("go:library");
+        await click("tab:1");
+      };
+      const fill = (name, value) =>
+        page.fill(".screen [name=" + name + "]:visible", value);
+      const submit = async (draft = false) => {
+        await page.click(
+          draft ? ".screen [value=draft]" : ".screen button.primary",
+        );
+        await synced(page);
+      };
+      const capture = async (name) => {
+        if (!process.env.PLAYBOOK_DIR) return;
+        await mkdir(process.env.PLAYBOOK_DIR, { recursive: true });
+        await page.screenshot({
+          path:
+            process.env.PLAYBOOK_DIR +
+            "/" +
+            name +
+            (personal ? "-phone" : "-desktop") +
+            ".png",
+          fullPage: true,
+        });
+      };
+      await open();
+      await click("newSop");
+      await page.keyboard.press("Escape");
+      assert.equal(
+        await page.evaluate(() => document.activeElement.dataset.a),
+        "newSop",
+      );
+      await click("newSop");
+      await click("sop");
+      assert.equal(
+        await page.evaluate(() => document.activeElement.name),
+        "title",
+      );
+      const review = async () => {
+        await page
+          .getByRole("button", { name: "Save SOP", exact: true })
+          .press("Enter");
+        await page.locator("dialog.sop-save[open]").waitFor();
+      };
+      const decide = async (value) => {
+        await page.click('dialog.sop-save [value="' + value + '"]');
+        await synced(page);
+      };
+      await page.selectOption(".screen [name=format]", "agent");
+      await fill("title", "Prepare event");
+      await fill("text", "Confirm the venue");
+      await review();
+      await fill("proof", "Attach the receipt");
+      await page.keyboard.press("Escape");
+      assert.equal(
+        await page.evaluate(() => db.procedureDrafts?.length ?? 0),
+        0,
+      );
+      await page.selectOption(".screen [name=format]", "business");
+      await review();
+      assert.equal(
+        await page.inputValue(".screen [name=proof]:visible"),
+        "Attach the receipt",
+      );
+      await fill("proof", "");
+      await decide("draft");
+      await open();
+      assert.equal(await page.locator('[data-a="startSop:3"]').count(), 0);
+      await click("resumeSop:0");
+      assert.equal(
+        await page.inputValue(".screen [name=title]"),
+        "Prepare event",
+      );
+      const details = page.getByRole("button", { name: "Review details" });
+      assert.equal(await details.getAttribute("aria-expanded"), "false");
+      await details.press("Enter");
+      await fill("trigger", "Venue selected");
+      await fill("proof", "Receipt from venue");
+      await details.press("Space");
+      assert.equal(
+        await page.locator(".sop-review").first().isVisible(),
+        false,
+      );
+      await fill("roles", "Coordinator confirms");
+      await fill("reviewDate", "2027-07-01");
+      await fill("change", "Initial event checklist");
+      await submit();
+      await open();
+      assert.equal(await page.locator('[data-a="resumeSop:0"]').count(), 0);
+      assert.equal(await page.evaluate(() => db.tasks.length), 0);
+      await click("startSop:3");
+      await submit();
+      await page.waitForSelector("article h1");
+      await open();
+      await click("sop:3");
+      await review();
+      assert.equal(
+        await page.inputValue(".screen [name=proof]"),
+        "Receipt from venue",
+      );
+      await capture("review");
+      await page.getByRole("button", { name: "Back to editing" }).click();
+      await fill("text", "This draft will become stale");
+      await review();
+      await decide("draft");
+      await click("sop:3");
+      await fill("text", "Confirm the stage");
+      await fill("change", "Change meeting place");
+      await review();
+      await decide("publish");
+      await click("resumeSop:0");
+      await submit();
+      assert.match(await page.innerText("#toast"), /changed/);
+      await click("close");
+      await click("readSop:3");
+      await capture("history");
+      await click("revision:3:0");
+      await click("restoreSop:3:0");
+      await submit();
+      await click("readSop:3");
+      await click("sopActions:3");
+      await click("retireSop:3");
+      await submit();
+      await open();
+      assert.equal(await page.locator('[data-a="startSop:3"]').count(), 0);
+      await click("readSop:3");
+      await click("sopActions:3");
+      await click("retireSop:3");
+      await submit();
+      await open();
+      const state = await page.evaluate(() => ({
+        snapshot: db.tasks[0].procedure,
+        sop: db.sops[3],
+        author: db.accounts[me].id,
+      }));
+      assert.equal(state.snapshot.version, 1);
+      assert.equal(state.snapshot.proof, "Receipt from venue");
+      assert.equal(state.sop.version, 5);
+      assert.equal(state.sop.author, state.author);
+      assert.equal(state.sop.retired, false);
+      assert.deepEqual(
+        state.sop.history.map((s) => s.version),
+        [1, 2, 3, 4],
+      );
+      assert.deepEqual(state.sop.steps, ["Confirm the venue"]);
+      assert.deepEqual(state.sop.history[1].steps, ["Confirm the stage"]);
+      assert.equal(state.sop.trigger, "Venue selected");
+      assert.equal(state.sop.reviewDate, "2027-07-01");
+      assert.equal(state.sop.roles, "Coordinator confirms");
+      const rejected = await page.evaluate(async () => {
+        const save = async (edit) => {
+          const data = structuredClone(db);
+          edit(data);
+          try {
+            await api("save", {
+              name: db.people[me],
+              data,
+              version: session.version,
+              revision: session.revision,
+            });
+            return false;
+          } catch {
+            return true;
+          }
+        };
+        return [
+          await save((d) => (d.sops[3].history[0].name = "Changed")),
+          await save((d) => (d.sops[3].steps = ["Edited in place"])),
+          await save((d) => (d.tasks[0].procedure.steps = [])),
+          await save((d) => d.sops.pop()),
+        ];
+      });
+      assert.deepEqual(rejected, [true, true, true, true]);
+      await click("readSop:2");
+      const menu = page.getByRole("button", { name: "SOP actions" });
+      await menu.press("Enter");
+      await page.keyboard.press("Escape");
+      assert.ok(await menu.evaluate((el) => document.activeElement === el));
+      await menu.press("Enter");
+      const download = page.waitForEvent("download");
+      await click("exportSop:2");
+      const file = JSON.parse(
+        await readFile(await (await download).path(), "utf8"),
+      );
+      assert.equal(file.format, "veritas-playbook");
+      file.procedure.allowed.push({
+        name: "Remote publisher",
+        usage: "Unavailable",
+      });
+      await click("close");
+      await click("newSop");
+      await click("catalog");
+      const chooser = page.waitForEvent("filechooser");
+      await page.getByRole("button", { name: "Import SOP" }).press("Enter");
+      await (
+        await chooser
+      ).setFiles({
+        name: "procedure.json",
+        mimeType: "application/json",
+        buffer: Buffer.from(JSON.stringify(file)),
+      });
+      await page.waitForSelector(".screen [role=alert]");
+      assert.match(
+        await page.innerText(".screen [role=alert]"),
+        /Remote publisher/,
+      );
+      assert.equal(await page.inputValue(".screen [name=assignee]"), "-1");
+      await submit();
+      await open();
+      assert.deepEqual(
+        await page.evaluate(() => [
+          db.tasks.length,
+          db.sops[4].tools,
+          db.sops[4].version,
+        ]),
+        [1, [0, 1], 1],
+      );
+    },
+  );
+
+import { storage } from "../store.js";
+
+test("Drafts are private and concurrent publishers must reload", async (t) => {
+  const host = await start();
+  t.after(() => host.close());
+  const db = storage(host.dir);
+  t.after(() => db.close());
+  const owner = await db.auth("setup", credentials);
+  const user = (account) => db.session(account.key);
+  const { code } = db.admin(user(owner), "invite", { label: "Writer" });
+  const writer = await db.auth("join", {
+    ...credentials,
+    username: "writer",
+    code,
+  });
+  const read = (account) => db.read(user(account));
+  const save = (account, state, fields) =>
+    db.write(user(account), {
+      ...state,
+      name: credentials.name,
+      data: { ...state.prefs, ...state.shared, ...fields },
+    });
+  const initial = { name: "One", steps: ["First"] };
+  save(owner, read(owner), {
+    projects: ["One"],
+    types: ["Work"],
+    messages: [],
+    templates: [],
+    tasks: [],
+    sops: [initial],
+    procedureDrafts: [{ name: "Private", steps: ["Secret"] }],
+  });
+  const stale = read(writer);
+  assert.equal(read(owner).prefs.procedureDrafts[0].name, "Private");
+  assert.doesNotMatch(JSON.stringify(stale), /Secret/);
+  const publish = (author) => ({
+    sops: [
+      {
+        ...initial,
+        steps: ["Next"],
+        history: [initial],
+        version: 2,
+        author,
+        change: "Replace first step",
+      },
+    ],
+  });
+  assert.throws(
+    () => save(writer, stale, publish(user(owner).id)),
+    /publisher/,
+  );
+  save(owner, read(owner), publish(user(owner).id));
+  assert.throws(
+    () => save(writer, stale, publish(user(writer).id)),
+    (e) => e.status === 409,
+  );
+  assert.equal(read(writer).shared.sops[0].author, user(owner).id);
+});
+
+test("Initial publication can only reference the original starter history", async () => {
+  const { playbookError, starterProcedures } =
+    await import("../public/playbooks.js");
+  const old = { tasks: [] };
+  const initial = starterProcedures()[0];
+  const edition = {
+    ...initial,
+    version: 2,
+    history: [initial],
+    author: "owner",
+    change: "Update schedule",
+  };
+  const board = { tasks: [], sops: [edition] };
+  assert.ok(!playbookError(old, board, "owner", 0));
+  initial.name = "Changed earlier title";
+  assert.match(playbookError(old, board, "owner", 0), /earlier versions/);
+});

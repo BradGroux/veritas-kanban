@@ -1,0 +1,220 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { mkdir } from "node:fs/promises";
+import { join } from "node:path";
+import { credentials, launch, signup, start, synced } from "./support.js";
+
+async function capture(page, file) {
+  if (!process.env.DIAGNOSTICS_DIR) return;
+  await mkdir(process.env.DIAGNOSTICS_DIR, { recursive: true });
+  await page.screenshot({
+    path: join(process.env.DIAGNOSTICS_DIR, file + ".png"),
+    fullPage: true,
+  });
+}
+async function inspect(page) {
+  await page.evaluate(() => go("settings"));
+  await page.click("[data-a=directory]");
+  await page.fill("#settings-search", "connection diagnostics");
+  await page.click('[data-a="directory:security"]');
+  await page.press(".diagnostic-panel summary", "Enter");
+  await page.waitForSelector("[data-seq]");
+}
+async function addTasks(page, count) {
+  await page.evaluate((n) => {
+    const offset = db.tasks.length;
+    for (let i = 1; i <= n; i++)
+      db.tasks.push({
+        id: i + offset,
+        title: "Review draft " + (i + offset),
+        desc: "Private text",
+        owner: -1,
+        reviewer: -1,
+        minutes: 0,
+        type: 0,
+        date: "",
+        bin: "",
+        p: 0,
+        s: 0,
+        events: [],
+        checks: [],
+        output: "",
+      });
+    commit();
+  }, count);
+  await synced(page);
+}
+for (const personal of [false, true])
+  test(
+    "Cursor paging, restart, recovery and task links on " +
+      (personal ? "personal" : "signed-in") +
+      " board",
+    async (t) => {
+      const host = await start();
+      t.after(() => host.close());
+      const browser = await launch();
+      t.after(() => browser.close());
+      const page = await browser.newPage({
+        colorScheme: personal ? "dark" : "light",
+        viewport: personal
+          ? { width: 390, height: 844 }
+          : { width: 1280, height: 850 },
+      });
+      const errors = [];
+      page.on("pageerror", (e) => errors.push(e.message));
+      page.setDefaultTimeout(8000);
+      if (personal) {
+        await page.goto(host.url + "/?personal");
+        await page.waitForSelector("header");
+        await synced(page);
+      } else await signup(page, host.url);
+      await addTasks(page, 1);
+      await inspect(page);
+      const cursor = page.locator("vk-diagnostics [readonly]");
+      const first = await cursor.inputValue();
+      assert.match(first, /\.1$/);
+      const toggle = page.locator("[data-pause]");
+      await toggle.press("Space");
+      await addTasks(page, 60);
+      assert.equal(await cursor.inputValue(), first);
+      assert.equal(await page.locator("[data-seq]").count(), 1);
+      await toggle.press("Space");
+      await page.waitForSelector('[data-seq="61"]');
+      const sequence = () =>
+        page
+          .locator("[data-seq]")
+          .evaluateAll((rows) => rows.map((el) => Number(el.dataset.seq)));
+      assert.deepEqual(
+        await sequence(),
+        Array.from({ length: 61 }, (_, i) => i + 1),
+      );
+      assert.doesNotMatch(
+        await page.innerText("vk-diagnostics"),
+        /Private text|Review draft/,
+      );
+      const apply = async (value) => {
+        await page.fill("[name=cursor]", value);
+        await page.press("[name=cursor]", "Enter");
+      };
+      await apply(first);
+      await page.waitForSelector('[data-seq="61"]');
+      assert.deepEqual(
+        await sequence(),
+        Array.from({ length: 60 }, (_, i) => i + 2),
+      );
+      await apply(first.slice(0, -1) + "invalid");
+      await page.waitForSelector('vk-diagnostics b:text("Invalid position")');
+      await apply("old-workspace.1");
+      await page.waitForSelector('vk-diagnostics b:text("Position expired")');
+      await page.click("[data-reset]");
+      await page.waitForSelector('[data-seq="61"]');
+      await toggle.click();
+      assert(
+        await cursor.evaluate(
+          (el) =>
+            el.scrollHeight <= el.clientHeight &&
+            el.scrollWidth <= el.clientWidth,
+        ),
+      );
+      await capture(page, personal ? "phone" : "desktop");
+      assert.equal(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+        true,
+      );
+      await page.click('[data-seq="1"] a');
+      await page.waitForSelector("article h1");
+      assert.equal(await page.innerText("article h1"), "Review draft 1");
+      await page.goBack();
+      await page.waitForSelector('vk-diagnostics b:text("Paused")');
+      await page.evaluate(() => {
+        db.tasks[0].bin = "archive";
+        commit();
+      });
+      await synced(page);
+      await toggle.click();
+      await page.waitForSelector('[data-seq="62"]');
+      assert.equal(await page.locator('[data-seq="1"] a').count(), 0);
+      assert.equal(await page.locator('[data-seq="62"] a').count(), 0);
+      await toggle.click();
+      await addTasks(page, 50);
+      await toggle.click();
+      await page.waitForSelector('[data-seq="112"]');
+      assert.deepEqual(
+        await sequence(),
+        Array.from({ length: 100 }, (_, i) => i + 13),
+      );
+      assert.match(
+        await page.innerText("vk-diagnostics"),
+        /Showing 100 of 112/,
+      );
+      assert.deepEqual(errors, []);
+    },
+  );
+
+test("A paused connection survives disconnect, catches up once and clears on removal", async (t) => {
+  const host = await start();
+  t.after(() => host.close());
+  const browser = await launch();
+  t.after(() => browser.close());
+  const owner = await browser.newPage(),
+    user = await browser.newPage();
+  await signup(owner, host.url);
+  await addTasks(owner, 1);
+  const code = await owner.evaluate(
+    async () => (await api("invite", { label: "Reader" })).code,
+  );
+  user.setDefaultTimeout(9500);
+  await user.goto(host.url);
+  await user.click("[data-mode=join]");
+  for (const [k, v] of Object.entries({
+    ...credentials,
+    name: "Reader",
+    username: "reader",
+    confirm: credentials.password,
+    code,
+  }))
+    await user.fill("[name=" + k + "]", v);
+  await user.click(".gate .primary");
+  await user.click("text=I saved my key");
+  await user.waitForSelector("header");
+  await synced(user);
+  await inspect(user);
+  assert.equal(
+    (
+      await user.request.get(host.url + "/api/changes", {
+        headers: { "X-Veritas-User": "previous-account" },
+      })
+    ).status(),
+    401,
+  );
+  const id = await user.evaluate(() => db.accounts[me].id);
+  await owner.reload();
+  await owner.waitForSelector("header");
+  await user.click("[data-pause]");
+  await user.context().setOffline(true);
+  await user.waitForSelector('vk-diagnostics b:text("Paused · Disconnected")');
+  await addTasks(owner, 2);
+  await user.context().setOffline(false);
+  await user.waitForFunction(
+    () => document.querySelector("vk-diagnostics b")?.textContent === "Paused",
+  );
+  assert.equal(await user.locator("[data-seq]").count(), 1);
+  await user.click("[data-pause]");
+  await user.waitForSelector('[data-seq="3"]');
+  await user.context().setOffline(true);
+  await user.waitForSelector('vk-diagnostics b:text("Disconnected")');
+  await addTasks(owner, 1);
+  await user.context().setOffline(false);
+  await user.waitForSelector('[data-seq="4"]');
+  assert.equal(await user.locator("[data-seq]").count(), 4);
+  await user.click("[data-pause]");
+  await owner.evaluate((id) => api("remove", { id }), id);
+  await user.waitForSelector(".gate [name=password]");
+  assert.equal(await user.locator("vk-diagnostics,[data-seq]").count(), 0);
+  assert.equal(
+    (await user.request.get(host.url + "/api/changes")).status(),
+    401,
+  );
+});

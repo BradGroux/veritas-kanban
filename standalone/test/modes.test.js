@@ -1,0 +1,192 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { launch, signup, start, synced } from "./support.js";
+import { mkdir } from "node:fs/promises";
+
+async function setup(t, width, colorScheme) {
+  const host = await start();
+  t.after(() => host.close());
+  const browser = await launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage({
+    viewport: { width, height: 850 },
+    colorScheme,
+  });
+  page.setDefaultTimeout(5000);
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  t.after(() => assert.deepEqual(errors, []));
+  const click = (a) =>
+    page
+      .locator('[data-a="' + a + '"]:visible')
+      .first()
+      .click();
+  return { page, click, url: host.url };
+}
+for (const width of [390, 1440])
+  for (const color of ["light", "dark"])
+    test("Fresh personal board " + width + " " + color, async (t) => {
+      const { page, click, url } = await setup(t, width, color);
+      await page.goto(url + "/?personal");
+      await page.waitForSelector("header");
+      for (const title of [
+        "Confirm volunteer shifts",
+        "Fix duplicate registrations",
+      ]) {
+        await page.keyboard.press("n");
+        const input = page.locator(".screen [name=title]");
+        await input.waitFor();
+        assert.equal(await page.locator(".screen [required]").count(), 1);
+        await input.fill(title);
+        if (title.startsWith("Fix"))
+          await page.selectOption("[name=kind]", { label: "Engineering" });
+        await page.click(".screen button.primary");
+        await click("edit");
+        await input.fill(title + " today");
+        await page.click(".screen button.primary");
+        await click("complete");
+        await synced(page);
+        if (process.env.MODES_DIR) {
+          await mkdir(process.env.MODES_DIR, { recursive: true });
+          await page.screenshot({
+            path:
+              process.env.MODES_DIR +
+              "/" +
+              width +
+              "-" +
+              color +
+              "-" +
+              title.split(" ")[0] +
+              ".png",
+          });
+        }
+        await click("back");
+      }
+      await page.reload();
+      await page.waitForSelector("header");
+      assert.deepEqual(
+        await page.evaluate(() => db.tasks.map((t) => [t.title, t.s]).sort()),
+        [
+          ["Confirm volunteer shifts today", 3],
+          ["Fix duplicate registrations today", 3],
+        ],
+      );
+    });
+test("Recover the nine saved modes and temporarily simplify a shared board", async (t) => {
+  const { page, click, url } = await setup(t, 1440, "dark");
+  await signup(page, url);
+  await click("go:settings");
+  await click("directory");
+  await click("directory:general");
+  const mode = page.locator("[data-change=productMode]");
+  const file = page.locator("[data-change=restoreMode]");
+  const board = page.locator("[data-change=boardOnly]");
+  const before = await page.evaluate(() => [
+    db.accounts,
+    db.templates,
+    db.projects,
+    db.automation,
+  ]);
+  for (const selectedMode of [
+    "board-only",
+    "agent-ready",
+    "solo-coding",
+    "pm-orchestration",
+    "qa-review",
+    "research",
+    "operations",
+    "advanced",
+    "custom",
+  ]) {
+    const productMode = {
+      selectedMode,
+      dismissedHints: ["welcome"],
+      lastSelectedAt: "2026-01-01T00:00:00Z",
+    };
+    await file.setInputFiles({
+      name: "settings.json",
+      mimeType: "application/json",
+      buffer: Buffer.from(
+        JSON.stringify({
+          productMode,
+          accounts: [],
+          automation: true,
+          projects: [],
+        }),
+      ),
+    });
+    await page.getByRole("button", { name: "Restore mode" }).press("Enter");
+    await page.waitForFunction(
+      (id) => db.productMode?.selectedMode === id,
+      selectedMode,
+    );
+    await synced(page);
+    await page.reload();
+    assert.equal(await mode.inputValue(), selectedMode);
+    assert.deepEqual(await page.evaluate(() => db.productMode), productMode);
+    assert.equal(await board.isChecked(), selectedMode === "board-only");
+  }
+  await file.setInputFiles({
+    name: "bad.json",
+    mimeType: "application/json",
+    buffer: Buffer.from('{"selectedMode":"unknown"}'),
+  });
+  await page.waitForFunction(() =>
+    document.querySelector("#toast").textContent.includes("valid product mode"),
+  );
+  assert.equal(await mode.inputValue(), "custom");
+  await mode.selectOption("research");
+  await board.press("Space");
+  await synced(page);
+  await page.reload();
+  assert.equal(await mode.inputValue(), "board-only");
+  assert.equal(await page.locator('aside [data-a="go:reports"]').count(), 0);
+  await click("moreTools");
+  await click("directory:general");
+  await board.press("Space");
+  await synced(page);
+  assert.equal(await mode.inputValue(), "research");
+  assert.deepEqual(
+    await page.evaluate(() => [
+      db.accounts,
+      db.templates,
+      db.projects,
+      db.automation,
+    ]),
+    before,
+  );
+  await click("go:reports");
+});
+
+test("Personal Board only preserves hidden settings and recovers their links on a narrow screen", async (t) => {
+  const { page, click, url } = await setup(t, 320, "dark");
+  await page.goto(url + "/?personal#settings/general");
+  const mode = page.locator("[data-change=productMode]");
+  await mode.selectOption("operations");
+  await synced(page);
+  await click("directory:scheduler");
+  const board = page.locator("[data-change=boardOnly]");
+  await board.press("Space");
+  await synced(page);
+  await page.reload();
+  await page.getByText("Section unavailable.", { exact: false }).waitFor();
+  await board.press("Space");
+  await page
+    .getByRole("heading", { name: "Recurring work", exact: true })
+    .first()
+    .waitFor();
+  await synced(page);
+  await page.goto(url + "/?personal#settings/general");
+  assert.equal(await mode.inputValue(), "operations");
+  await page.locator(".setting-index summary").first().click();
+  assert.ok(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  );
+  if (process.env.MODES_DIR)
+    await page.screenshot({
+      path: process.env.MODES_DIR + "/mode.png",
+      fullPage: true,
+    });
+});
