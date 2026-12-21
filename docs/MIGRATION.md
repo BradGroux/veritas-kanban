@@ -2,7 +2,7 @@
 
 **Keep 6.4, its complete workspace and a tested backup.** Version 7 creates a separate installation. It can import task data from a 6.4 SQLite export. An import does **not** move your entire installation. If you need editable historical results, original approvals, automation or an integration that has no equivalent, keep 6.4 as the working system until the gap is resolved.
 
-[Entity dictionary and physical ERDs](v7/ENTITIES.md) · [Task mapping](#task-field-map) · [Recovery](#roll-back) · [Support](https://github.com/BradGroux/veritas-kanban/discussions/categories/q-a)
+[Upgrade audit](v7/UPGRADE-AUDIT.md) · [Entity dictionary and physical ERDs](v7/ENTITIES.md) · [Task mapping](#task-field-map) · [Recovery](#roll-back) · [Support](https://github.com/BradGroux/veritas-kanban/discussions/categories/q-a)
 
 ## Decide what to move
 

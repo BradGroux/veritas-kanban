@@ -1,0 +1,86 @@
+# 6.4 to 7.0 upgrade audit
+
+**Hold cutover for installations that depend on an unmapped feature.** This review compares [6.4.0](https://github.com/BradGroux/veritas-kanban/tree/206b89fa5ca35675a117c2de03b879c5774bd080) with [7.0 source after the task importer](https://github.com/BradGroux/veritas-kanban/tree/7d34dcea97d9a39eca5bb4c5b901f042d64293b0). Use the [migration runbook](../MIGRATION.md) and [entity dictionary](ENTITIES.md) before switching. Installing the Mac app does not transfer data.
+
+## Scope and evidence
+
+The comparison enumerated both Git trees recursively and read every blob, including binary assets, fixtures, tests, generated files and configuration. It recomputed Git object IDs and compared path, mode and content. No path filters or sampling were used for the tree comparison. An unchanged path can still be obsolete. A removed path can have a replacement elsewhere.
+
+| Evidence | Inventory | Interpretation |
+| --- | --- | --- |
+| [Tree comparison](tree-audit.csv) | 2,455 old paths, 766 new paths, 2,678 distinct paths | 405 unchanged, 138 modified, 1,912 removed and 223 introduced |
+| [HTTP recovery map](route-audit.csv) | All 95 source route modules, including shared registration and permission code | Migration treatment by module |
+| [Interface declarations](surface-audit.csv) | 2,701 matches across both trees | 686 HTTP method registrations, 94 middleware and router mounts, 158 CLI commands, 17 aliases, 390 options, 42 MCP tool declarations, 681 React declarations, 86 Electron functions, 451 browser functions, 61 action comparisons and 35 Swift declarations |
+| [Test declarations](test-audit.csv) | 5,702 literal test and suite declarations | Search by file and line for the original acceptance criteria. These are declarations, not execution results. |
+| [Storage entities](ENTITIES.md) | 65 source tables and indexes, 13 destination workspace tables and 5 admission tables | 40 tables appear in a 6.4 format 3 bundle. Original-only data requires independent retention. |
+
+The source indexes use static declaration matching. A router may be mounted more than once. Options and aliases repeat under different parents. Computed paths, generated tests and inline callbacks need inspection in their containing file. Counts do not establish distinct endpoints, UI parity, performance, or test passage. The release checkout, installed packages, external services and real workspace exports require separate verification. Later branches are outside this snapshot.
+
+## Upgrade decisions
+
+```mermaid
+flowchart TD
+  A[Inventory each dependency] --> B{Has a 7.0 counterpart?}
+  B -->|Yes| C{Can the data move?}
+  C -->|Mapped| D[Rehearse and compare every record]
+  C -->|Manual| E[Recreate with the owner and verify]
+  B -->|No| F{Still required?}
+  F -->|Yes| G[Block the switch and retain 6.4]
+  F -->|No| H[Document retirement and preserve the archive]
+  D --> I[Collect verification evidence]
+  E --> I
+  H --> I
+```
+
+### Individuals and teams
+
+| 6.4 area | 7.0 counterpart | What still needs attention |
+| --- | --- | --- |
+| Board, backlog, columns, bulk edits and task list | Board, List, Plan, Calendar, Backlog and Archive | Imported task stages are normalized. Recreate custom views, filters, ordering, empty projects and unused types. Verify board moves and archived deadlines. |
+| Task detail, comments, checks, dependencies, blockers, selection and conflicts | Task editor, checklists, links, drafts and field comparison | Imported comments lose native authorship and individual comment IDs. Nested acceptance criteria, timer entries, old move receipts and prior edit versions remain in 6.4. |
+| Recycle bin, archive, cleanup | Archive and restore | Deleted records stay excluded. Old purge dates cannot be enforced by copying a task. Check retention before moving. |
+| Reviews, QA gates, artifacts, work products and decisions | Results, version history, expected outputs and review | No automatic artifact, approval, score or historical decision import. Preserve source evidence. Reattach or repeat work only with approval. |
+| Task templates, session templates and prompt versions | Library tasks, SOPs, references, actions and skills | Recreate each useful template manually. An SOP can describe steps without executing the old workflow. |
+| Sprints, planning ceremonies, velocity, digest and configurable dashboard widgets | Project planning, My work and Reports | No direct sprint or digest migration. Preserve sprint membership and historical reports. Avoid introducing a replacement planning system solely to import data. |
+| Account onboarding, identity providers, device sessions and multi-user settings | Local owner, team invitation, password, browser sessions and recovery key | No automatic user mapping or session reuse. Private networking alone grants no workspace access. Verify sign-out and revocation with each role. |
+| Chat, shared resources, broadcasts, reader state and notifications | Private chat, project rooms, task threads and Inbox | No conversation, broadcast history, external subscription or read-state conversion. Review confidentiality before manually sharing handoffs. |
+| Search, documentation, knowledge collections and lessons | Search, Library references and help | No knowledge ingestion history, index or proposal migration. Recheck visibility and source links. |
+| Theme, shortcuts, dialogs, dashboard layout and desktop notifications | Settings, keyboard controls, responsive browser and Mac menus | Retest focus, zoom, narrow screens, screen readers and native notifications. Old preferences, window layouts and popouts are not restored. |
+
+### Agent and integration boundaries
+
+| Earlier capability | Decision before switching |
+| --- | --- |
+| Agent registry, profiles, routing, delegated work and squad control | Check the specific adapter, role and host against local agent support. Team access does not imply permission to run host tools. Recreate allowed profiles and budgets with minimal access. |
+| Run sessions, terminals, streams, recovery, attempts and supervision | Stop jobs and retain transcripts and artifacts. No live process, terminal, attempt lease, checkpoint or approval transfer. Reconcile side effects before restarting. |
+| Worktrees, diffs, GitHub sync, external trackers, Buzz, webhooks and n8n | Verify repository state externally. Local Git evidence and offline issue imports do not supply upstream synchronization, branch switching, rollback or webhooks. Disable duplicate writers. |
+| Automation, workflow designer, step execution, scheduled deliverables, hooks and monitors | Inventory every timer, trigger, conditional branch, callback and retry. Rebuild simple recurring tasks or procedures. Retain the old runner if a required step cannot be expressed. |
+| Skill risk and capability profiles, policy engines, sandbox controls, tool servers, credential broker | No direct permission translation. Treat skills as instructions. Do not restore an old trust decision, tool grant or token from a backup. Keep unsupported privileged work disabled. |
+| Scoring, drift, feedback, reflections, lessons, goals and cost prediction | Keep original history for accountability. Recreate ongoing goals, evaluate current work independently and reconcile billing outside the app. |
+| Activity, governance, reporting, traces, telemetry, Prometheus and system health | Verify alert destinations, health checks, report definitions and audit retention separately. Board history and workspace audit cannot stand in for provider telemetry or old decision traces. |
+
+### Every command family
+
+The [interface index](surface-audit.csv) records the parent source file, line and declaration. Use the original parent command and options together. Treat all scripts as incompatible until tested.
+
+| 6.4 command modules | Migration treatment |
+| --- | --- |
+| tasks, backlog, projects, comments, time, work-products | Map IDs through legacyId. Verify new role, revision, output shape, field constraints and task history. Rebuild comment or time reports from the original archive. |
+| setup, workspaces, sqlite, snapshot, doctor | Replace port, host, storage, authentication and diagnostic assumptions. Use the format 3 checker and the 7.0 backup commands for their respective formats. |
+| agents, agent-status, admission, queue-monitors, automation, scheduler, workflow | Verify each engine and operation separately. No pending work may be replayed automatically. |
+| acp, tool-servers, github | Reconfigure integrations separately. No automatic stdio server, provider credential, live GitHub or tool configuration migration. |
+| prompts, goals, notifications, summary, usage, sprints | Recreate active instructions and goals, rebuild reports and alerts and keep sprint history separately. |
+
+The nine earlier MCP tool modules cover agents, automation, comments, notifications, projects, sprints, summary, tasks and tool control. The 7.0 link client exposes task links and optional assignment and field tools. Re-enumerate tools and schemas for each client before granting access. No older tool name should be treated as an alias based on similar wording.
+
+### Distribution and operations
+
+| Area | Required action |
+| --- | --- |
+| Electron, bundled server, updater, deep links and Homebrew | Keep 6.4. Use the separate SwiftUI and WebKit app. Check all shortcuts, links, login flows, erased-data isolation, updates and installed bundle identity on each distribution. Do not repoint the old updater. |
+| Dockerfile, Compose files, volumes and image checks | The 6.4 container definitions were removed. There is no equivalent production image in this snapshot. Keep existing deployments on their working image until a tested replacement handles persistence, health, restart, backup and rollback. |
+| Server alias paths, private network, websocket and browser offline cache | Reconfigure for one private host, correct origin, port and proxy headers. Recheck session expiry, offline reload and edits after disconnect. Preserve old browser storage until recovery is verified. |
+| E2E, benchmarks, packaging and release evidence | Run the new suite and reconcile old test intent against it. Electron-specific native and documentation-media verification cannot prove Swift package acceptance. Keep release blocked pending matching evidence. |
+| Docs, examples, agent profiles and catalog | Use the 7.0 handbook. Preserve historical sources and hashes until dependent catalog entries have been replaced. Treat old script and API examples as 6.4-only. |
+
+[Migration blocker](https://github.com/BradGroux/veritas-kanban/issues/2159) · [Script coverage](https://github.com/BradGroux/veritas-kanban/issues/2152) · [Audit follow-up](https://github.com/BradGroux/veritas-kanban/issues/2160) · [Launch](https://github.com/BradGroux/veritas-kanban/issues/2130)
