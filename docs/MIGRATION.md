@@ -67,7 +67,7 @@ node standalone/migration-check.js "$bundle" > "$report_dir/rehearsal.json" &&
   printf 'Review %s/rehearsal.json\n' "$report_dir"
 ```
 
-Run the checker on each scoped export. A multi-workspace task array fails the single-workspace check. Use the isolated 6.4 installation to reconcile database-wide counts separately. A nonzero exit means stop. The checker compares all 40 filenames and row counts to the manifest, calculates SHA-256 for each file and rehearses task conversion against an empty board. It does not authenticate the original export, verify referenced files or write to a board. Compare hashes with an independently protected inventory. The report contains private titles and IDs. Never post it publicly.
+Run the checker on each scoped export. A multi-workspace task array fails the single-workspace check. Use the isolated 6.4 installation to reconcile database-wide counts separately. A nonzero exit means stop. The checker compares all 40 filenames and row counts to the manifest, calculates SHA-256 for each file and rehearses task conversion against an empty board. It does not authenticate the original export, verify referenced files or write to a board. Compare hashes with an independently protected inventory. For each table the report lists every zero-based row index, its column names and disposition. Use the file hash and row index together to locate records even in tables without simple primary keys. Task rows also list the original JSON field names. Keep nested values in the original export and use the field map below to check transformations. The report contains private titles and IDs. Never post it publicly.
 
 The browser can preview `tasks.json` alone. It cannot check sibling files. Have the operator complete the bundle check before proceeding. A 6.4 `vk list --json` result lacks the storage and workspace columns. Do not substitute it for the export.
 
@@ -177,3 +177,16 @@ flowchart TD
 ```
 
 There is no automatic downgrade or migration batch undo. Keep the new copy for investigation. Never overwrite an existing workspace, clear site data, point 6.4 at 7.0 storage or erase the Mac board to undo an import. For a failed rehearsal, discard only the disposable destination after confirming the recovery copy. For help use [GitHub Q&A](https://github.com/BradGroux/veritas-kanban/discussions/categories/q-a) with sanitized counts and error messages only.
+
+## Rehearse with the installed Mac exporter
+
+On a Mac with the 6.4.0 app installed, Chrome and the 7.0 dependencies, run the following from the repository root.
+
+```sh
+cd standalone
+node --test test/installed-64.js
+```
+
+The test asks Launch Services to locate the older bundle and checks its version. It runs that installation’s server modules in a temporary home with a new SQLite database. Four fictional tasks cover editorial and software projects, an archive, a backlog and a dependency. The test exports both scopes, restores the full bundle into another 6.4 database and compares all 40 exported arrays. It imports the scoped tasks through the 7.0 interface on an offline personal board and a disposable server, then checks the reloaded IDs, titles, placement and relationship.
+
+This verifies the installed exporter and a controlled rollback. It does not launch the old GUI, migrate personal files from the Mac, exercise the Store sandbox or verify every historical feature. Repeat the acceptance checklist for your own authorized recovery copy.

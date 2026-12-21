@@ -185,6 +185,12 @@ test("format 3 rehearsal reads every exported table, rejects count drift and doe
   const result = inspectBundle(folder);
   assert.equal(Object.keys(result.inventory).length, 40);
   assert.equal(result.tasks, 3);
+  assert.equal(
+    result.inventory.tasks.records[3].disposition,
+    "deleted, archive only",
+  );
+  assert.ok(result.inventory.tasks.records[0].taskFields.includes("attempt"));
+  assert.ok(!JSON.stringify(result).includes("EXCLUDED"));
   assert.equal(result.workspaceExclusions.length, 6);
   assert.equal(result.attachmentMetadata, 1);
   assert.equal(result.filesVerified, false);
