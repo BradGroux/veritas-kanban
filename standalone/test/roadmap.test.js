@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFile, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { automaticBackups } from "../automatic-backups.js";
-import { restoreWorkspace, verifyWorkspaceBackup } from "../store.js";
+import { storage, restoreWorkspace, verifyWorkspaceBackup } from "../store.js";
 import { linkError, dependencyError } from "../public/links.js";
 import { start, launch, signup, synced } from "./support.js";
 test("Dependencies include subtask completion edges", () => {
@@ -167,10 +167,22 @@ for (const personal of [true, false])
       await page.waitForFunction(() =>
         document.querySelector("vk-backups")?.textContent.includes("Verified"),
       );
+      await page.evaluate(() => {
+        session.saveBytes = 1024;
+        visitSettings("maintenance", "");
+      });
+      await page.waitForSelector("vk-storage-status:has-text('Close to')");
+      await page.waitForSelector("vk-backups:has-text('No verified database restore')");
       const folder = join(server.dir, "automatic-backups");
       const copy = join(folder, (await readdir(folder))[0]);
       verifyWorkspaceBackup(copy);
       restoreWorkspace(copy, join(server.dir, "restored"));
+      const recovered = storage(join(server.dir, "restored"));
+      try {
+        assert.ok(recovered.lastRestore() > 0);
+      } finally {
+        recovered.close();
+      }
       const run = automaticBackups(server.dir, { initial: () => false });
       for (let n = 1; n <= 9; n++)
         assert.equal(run(new Date(Date.UTC(2099, 0, n))).error, false);

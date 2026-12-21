@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdir } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { credentials, launch, signup, start, synced } from "./support.js";
 
@@ -73,6 +73,17 @@ for (const personal of [false, true])
       const cursor = page.locator("vk-diagnostics [readonly]");
       const first = await cursor.inputValue();
       assert.match(first, /\.1$/);
+      assert.equal(await page.isVisible("[data-download]"), false);
+      await page.click("[data-preview]");
+      const preview = await page.textContent("[data-report] pre");
+      const download = page.waitForEvent("download");
+      await page.click("[data-download]");
+      assert.equal(await readFile(await (await download).path(), "utf8"), preview);
+      assert.deepEqual(JSON.parse(preview), {
+        version: "7.0.0", mode: personal ? "personal" : "server",
+        browserOnline: true, changeFeed: "connected", savePending: false, saveFailed: false,
+      });
+      assert.ok(!preview.includes(first) && !preview.includes("Private text"));
       const toggle = page.locator("[data-pause]");
       await toggle.press("Space");
       await addTasks(page, 60);

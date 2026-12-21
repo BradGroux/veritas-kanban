@@ -23,11 +23,22 @@ function creatorLink(i, icon) {
   const [label, url] = creatorLinks[i];
   return `<a href="${url}" aria-label="${label === "X" ? "@BradGroux on X" : label}" target="_blank" rel="noopener noreferrer">${icon ? icons[icon] : `<svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="currentColor">${socialMarks[label]}</svg>`}${label === "X" ? "@BradGroux" : label}</a>`;
 }
-function about() {
+const clientVersion = "7.0.0";
+function about(showHistory = false) {
   return `<div class="about">
           ${brand}
           <div><p>Verifiable Execution, Reasoning, Intelligence, Task Automation &amp; Strategy</p>
           <p class="muted"><i>Veritas in actis.</i> Truth in action.</p></div>
+          ${showHistory ? `<details class="stack" data-history>
+            <summary>Version ${clientVersion} · Release history</summary>
+            <h3>7.0 · Personal and team boards</h3>
+            <p>Work offline on a personal board or sign in to a shared server. Review conflicting edits, reuse Library skills and references, and inspect task history.</p>
+            <h3>Upgrading from 6.4</h3>
+            <p>Keep the 6.4 app and data. Create and verify a workspace export in 6.4. Preview it on a fresh board and review every exception before importing. Compare tasks and links against the report.</p>
+            <p>Accounts, credentials and running agents need separate review. Keep the original archive and update scripts before switching.</p>
+            <h3>Recovery</h3>
+            <p>Open Backups &amp; maintenance. Check a saved personal backup and restore only in a fresh profile. For a server, have the operator restore to a new directory and recover the owner account. Compare both boards before resuming work.</p>
+          </details>` : ""}
           <div class="creator"><h2>Created by Brad Groux</h2>${creatorLink(0, "Globe")}</div>
           <nav class="social" aria-label="Brad Groux on social media">${[1, 2, 3, 4].map((i) => creatorLink(i)).join("")}</nav>
           ${creatorLink(5, "Coffee")}

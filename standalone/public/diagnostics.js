@@ -28,8 +28,33 @@
       <button class="border">Apply cursor</button></form>
       <div class="wrap"><button type="button" class="border" data-copy>Copy position</button><button type="button" class="border" data-reset>Read from beginning</button><button type="button" class="border" data-retry>Retry connection</button></div>
       <p class="muted" data-note></p>
+      <section class="stack"><h3>Support report</h3>
+      <div><button type="button" class="border" data-preview>Preview report</button></div>
+      <div data-report hidden>
+        <pre></pre>
+        <p>Review these details before sharing them in <a href="https://github.com/BradGroux/veritas-kanban/discussions/categories/q-a" target="_blank" rel="noopener noreferrer">GitHub Q&amp;A</a>. Nothing is sent automatically.</p>
+        <button type="button" class="border" data-download>Download report</button>
+      </div></section>
       <ol aria-label="Change sequence"></ol>
       </section></details>`;
+      this.querySelector("[data-preview]").onclick = () => {
+        // Only fixed labels and booleans. Never serialize session, errors or feed rows.
+        const report = {
+          version: clientVersion,
+          mode: session.personal ? "personal" : "server",
+          browserOnline: navigator.onLine,
+          changeFeed: this.current.paused ? "paused" :
+            this.current.disconnected ? "disconnected" :
+            this.current.cursor ? "connected" : "waiting",
+          savePending: Boolean(saving || queued),
+          saveFailed: Boolean(failed),
+        };
+        const preview = this.querySelector("[data-report]");
+        preview.querySelector("pre").textContent = JSON.stringify(report, null, 2);
+        preview.hidden = false;
+        preview.querySelector("button").onclick = () =>
+          downloadJSON(report, "VERITAS-support.json");
+      };
       this.panel = this.querySelector("details");
       this.draft = this.querySelector("[name=cursor]");
       this.draft.value = state.draft;

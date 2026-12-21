@@ -1555,6 +1555,7 @@ export function storage(dir, clock = Date.now) {
   }
   return {
     initial,
+    lastRestore: () => get("SELECT MAX(at) AS at FROM audit WHERE action='restore' AND actor='operator' AND workspace=?", workspace).at,
     recurring,
     saveInbox(u, b) {
       return transaction(() => {

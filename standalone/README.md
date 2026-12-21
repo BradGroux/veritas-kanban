@@ -585,3 +585,9 @@ Agent profiles, approvals, pause state and run counts live in the local dispatch
 A board save sends the entire snapshot. The migration preview counts UTF-8 bytes and includes existing work and selected attachments. Test capacity using an isolated copy before changing production. Keep enough room for edits, test simultaneous saves and rehearse a full backup and restore. Larger boards increase memory use, transfer time and backup size.
 
 For authenticated board saves and workspace requests the host can set `VERITAS_SAVE_MIB` to an integer from 8 through 64. For example, run `VERITAS_SAVE_MIB=16 npm start` from this directory with the correct data directory configured. Restart the host and reload clients before previewing again. Keep the setting in the service configuration and recovery instructions. Reducing it below the saved board size can prevent future edits. Verify proxy limits separately. Other requests retain the 8 MiB limit. Individual and aggregate attachment limits still apply.
+
+### Check storage and recovery
+
+Open Settings → Backups & maintenance. At 80% of the configured save limit, personal backup limit or estimated browser quota, make a checked copy before adding more files. Browser quota covers all storage at this origin and can change. An unavailable estimate means capacity is unknown.
+
+For a personal board, select the downloaded file to verify it. This browser records the creation date of the last file checked for this board. A download request alone cannot confirm a saved file. A fresh destination shows its own restore time. On the server, owners can verify the daily copy and see the latest verified database restoration recorded in the audit log. A successful database restore still requires account recovery and comparison of the restored board with the source.

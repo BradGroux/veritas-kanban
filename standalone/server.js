@@ -506,7 +506,7 @@ async function handle(req, res) {
   );
   if (action === "backups") {
     check(u.role === "owner", "Owner access required.", 403);
-    return json(checkBackup(new Date(), data.verify === true));
+    return json({ ...checkBackup(new Date(), data.verify === true), restoredAt: store.lastRestore() });
   }
   if (action === "recurring")
     return json({ changed: store.recurring(u, data) });
