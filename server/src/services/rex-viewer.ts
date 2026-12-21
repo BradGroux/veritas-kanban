@@ -85,6 +85,7 @@ type Selection = {
   client: string;
 };
 export class RexViewer {
+  private readonly resuming = new Set<string>();
   private readonly watchers = new Map<string, Binding | null>();
   constructor(
     private readonly cli = new RexCli(),
@@ -99,6 +100,10 @@ export class RexViewer {
     private readonly records = new ViewerRecords()
   ) {}
   async resume(request: Omit<Selection, 'sessionId'> & { viewerId: string }) {
+    // Reserve before I/O so a later read cannot win the same resume request.
+    const key = JSON.stringify([request.taskId, request.attemptId]);
+    if (this.resuming.has(key)) throw unavailable();
+    this.resuming.add(key);
     try {
       const saved = await this.records.load(request.taskId);
       if (
@@ -112,6 +117,8 @@ export class RexViewer {
       return await this.attach(saved, saved);
     } catch {
       throw unavailable();
+    } finally {
+      this.resuming.delete(key);
     }
   }
   private async inspect(input: Selection) {
