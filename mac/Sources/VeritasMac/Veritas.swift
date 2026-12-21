@@ -38,6 +38,35 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
   @Published var connecting = false
   @Published var enteredHost = ""
   @Published var failure: String?
+  @Published var confirmingErase = false
+  @Published private(set) var erasing = false
+
+  func erasePersonalBoard() async {
+    guard address == Address.personal, !erasing else { return }
+    erasing = true
+    defer { erasing = false }
+    // Close the old page and its IndexedDB connection before clearing storage.
+    web.loadSimulatedRequest(URLRequest(url: address), responseHTML: "<body id='resetting'></body>")
+    for _ in 0..<80 {
+      try? await Task.sleep(for: .milliseconds(100))
+      if (try? await web.evaluateJavaScript("document.body?.id === 'resetting'")) as? Bool == true {
+        let store = web.configuration.websiteDataStore
+        let types = WKWebsiteDataStore.allWebsiteDataTypes()
+        let domains = ["veritas.invalid", Address.personal.host!]
+        let records = await store.dataRecords(ofTypes: types).filter {
+          domains.contains($0.displayName)
+        }
+        guard !records.isEmpty else { break }
+        await store.removeData(ofTypes: types, for: records)
+        let remaining = await store.dataRecords(ofTypes: types)
+        guard !remaining.contains(where: { domains.contains($0.displayName) }) else { break }
+        load()
+        return
+      }
+    }
+    failure =
+      "Could not confirm removal of the personal board. Reopen the board to check its contents."
+  }
   init(address: URL) {
     self.address = address
     let configuration = WKWebViewConfiguration()
@@ -58,6 +87,44 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
     #endif
   }
   #if DEBUG
+    private func verifyErase() async {
+      guard !web.configuration.websiteDataStore.isPersistent else { exit(5) }
+      let other = WKWebView(frame: .zero, configuration: web.configuration)
+      let request = URLRequest(url: URL(string: "https://workspace.example.org/")!)
+      other.loadSimulatedRequest(
+        request,
+        responseHTML:
+          "<script>localStorage.keep = 'yes';document.cookie='session=keep; Secure; SameSite=Strict'</script>"
+      )
+      for _ in 0..<50 {
+        try? await Task.sleep(for: .milliseconds(100))
+        if (try? await other.evaluateJavaScript("localStorage.keep")) as? String == "yes" { break }
+      }
+      guard (try? await other.evaluateJavaScript("localStorage.keep")) as? String == "yes" else {
+        exit(6)
+      }
+      guard
+        (try? await web.evaluateJavaScript(
+          "localStorage.eraseTest = sessionStorage.eraseTest = 'draft'; true")) as? Bool == true
+      else { exit(8) }
+      await erasePersonalBoard()
+      other.loadSimulatedRequest(request, responseHTML: "<body id='check'></body>")
+      for _ in 0..<80 {
+        try? await Task.sleep(for: .milliseconds(100))
+        if (try? await other.evaluateJavaScript(
+          "document.body.id==='check' && localStorage.keep==='yes' && document.cookie.includes('session=keep')"
+        )) as? Bool == true,
+          (try? await web.evaluateJavaScript(
+            "document.querySelector('[data-a=new]')!==null && !localStorage.eraseTest && !sessionStorage.eraseTest && !db.tasks.some(t=>t.title==='Mac recovery check')"
+          )) as? Bool == true
+        {
+          print("Personal erase and isolation of other website data passed.")
+          return
+        }
+      }
+      print(failure ?? "Failed to verify personal erase and origin isolation")
+      exit(7)
+    }
     private func verify() async {
       guard Address.team("board.example.ts.net")?.absoluteString == "https://board.example.ts.net/",
         Address.team("http://a.b.ts.net") == nil,
@@ -126,6 +193,7 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
                   address == Address.personal
                     ? "Offline personal board, save and reload passed."
                     : "Server sign-in, live socket, save and reload passed.")
+                if address == Address.personal { await verifyErase() }
                 exit(0)
               }
             }
@@ -242,6 +310,40 @@ struct ClientView: NSViewRepresentable {
   func updateNSView(_ view: WKWebView, context: Context) {}
 }
 
+struct HelpPage: NSViewRepresentable {
+  let name: String
+  func makeNSView(context: Context) -> WKWebView {
+    let config = WKWebViewConfiguration()
+    config.websiteDataStore = .nonPersistent()
+    config.defaultWebpagePreferences.allowsContentJavaScript = false
+    let view = WKWebView(frame: .zero, configuration: config)
+    view.navigationDelegate = context.coordinator
+    if let url = Bundle.main.url(forResource: name, withExtension: "html", subdirectory: "Help") {
+      view.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent())
+    } else {
+      view.loadHTMLString("<p>Contact contact@digitalmeld.io for help.</p>", baseURL: nil)
+    }
+    return view
+  }
+  func updateNSView(_ view: WKWebView, context: Context) {}
+  func makeCoordinator() -> Coordinator { Coordinator() }
+  final class Coordinator: NSObject, WKNavigationDelegate {
+    func webView(
+      _ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
+      decisionHandler: @escaping @MainActor @Sendable (WKNavigationActionPolicy) -> Void
+    ) {
+      if action.navigationType == .linkActivated, let url = action.request.url,
+        url.scheme == "mailto"
+      {
+        decisionHandler(.cancel)
+        NSWorkspace.shared.open(url)
+      } else {
+        decisionHandler(.allow)
+      }
+    }
+  }
+}
+
 struct ActiveWorkspace: FocusedValueKey {
   typealias Value = Workspace
 }
@@ -263,6 +365,10 @@ struct BoardCommands: Commands {
       Button("Connect to Team…") { workspace?.connecting = true }
         .keyboardShortcut("k", modifiers: [.command, .shift]).disabled(workspace == nil)
     }
+    CommandGroup(replacing: .help) {
+      Button("VERITAS Support") { openWindow(id: "support") }
+      Button("Privacy Policy") { openWindow(id: "privacy") }
+    }
     CommandMenu("Workspace") {
       ForEach(["My Work", "Inbox", "Library", "Reports", "Settings"], id: \.self) { title in
         Button(title) {
@@ -271,6 +377,9 @@ struct BoardCommands: Commands {
             "document.querySelector('aside [data-a=\(action)]')?.click()")
         }.disabled(workspace == nil)
       }
+      Divider()
+      Button("Erase Personal Board…", role: .destructive) { workspace?.confirmingErase = true }
+        .disabled(workspace?.address != Address.personal || workspace?.erasing == true)
     }
   }
 }
@@ -299,6 +408,16 @@ struct Board: View {
         ? "VERITAS — Personal" : workspace.address.host ?? "VERITAS"
     )
     .focusedSceneValue(\.activeWorkspace, workspace)
+    .alert("Erase the personal board on this Mac?", isPresented: $workspace.confirmingErase) {
+      Button("Cancel", role: .cancel) {}
+      Button("Erase Personal Board", role: .destructive) {
+        Task { await workspace.erasePersonalBoard() }
+      }
+    } message: {
+      Text(
+        "This permanently removes all personal projects, tasks, chats, drafts and settings in this app. Team workspaces and exported files stay intact. You can’t undo this."
+      )
+    }
     .toolbar {
       Button {
         workspace.connecting = true
@@ -351,6 +470,12 @@ struct Veritas: App {
       Board(workspace: Workspace(address: Address.initial))
     }.defaultSize(width: 1240, height: 800)
       .commands { BoardCommands() }
+    Window("VERITAS Support", id: "support") {
+      HelpPage(name: "index").frame(minWidth: 360, minHeight: 320)
+    }.defaultSize(width: 720, height: 660)
+    Window("Privacy Policy", id: "privacy") {
+      HelpPage(name: "privacy").frame(minWidth: 360, minHeight: 320)
+    }.defaultSize(width: 720, height: 660)
     WindowGroup("Team", id: "team", for: String.self) { $host in
       if let host, let url = Address.team(host) {
         Board(workspace: Workspace(address: url))

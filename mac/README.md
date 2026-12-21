@@ -35,3 +35,9 @@ Run `./script/build_and_run.sh --release` for each channel. It produces an optim
 - For the Store, set `STORE_PROFILE` to the local Mac App Store distribution profile path and `STORE_APPLICATION` and `STORE_INSTALLER` to the matching signing identities. Run `./script/package.sh store "$app"` using full identity names. Verify the signed VERITAS.pkg using Apple's upload validation before submission. Use manual release in App Store Connect. Supply review instructions for offline Personal Board and an accessible review workspace for any sign-in features. Never expose an existing production workspace or include customer data in review materials. Keep its profile and signing material out of the repository.
 
 Hold both channels until the joint release gates pass and the Store build is approved for manual release.
+
+## Privacy and support
+
+Open Help → Privacy Policy or Help → VERITAS Support to read the bundled pages offline. The source is in [docs/mac](../docs/mac). The Workspace → Erase Personal Board command requires confirmation and clears the personal WebKit origin only. Team sign-out remains a separate action in Settings → Access.
+
+The debug verification uses a nonpersistent WebKit store, creates a temporary personal task and checks removal while a different origin retains its cookie and local storage. Never test deletion on a real workspace.
