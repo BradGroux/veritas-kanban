@@ -885,6 +885,7 @@ export function AgentPanel({
           compound
           opened={readinessOverrideOpen}
           onClose={closeReadinessOverride}
+          closeButtonProps={{ disabled: isStarting }}
           title="Start with readiness override?"
           centered
         >

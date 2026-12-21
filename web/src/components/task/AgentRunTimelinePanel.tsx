@@ -935,6 +935,7 @@ function getRunOptions(
     addAttempt(sourceRunId, `${sourceRunId} (notification)`);
   }
   for (const run of workflowRuns) {
+    if (workflowTaskId(run) !== task.id) continue;
     addAttempt(run.id, `${run.id} (workflow run)`);
     const sourceRunId = safeString(run.context?.attemptId) ?? safeString(run.context?.runId);
     addAttempt(sourceRunId, `${sourceRunId} (workflow)`);
@@ -1432,6 +1433,7 @@ export function AgentRunTimelinePanel({
         compound
         opened={pendingDecision !== null}
         onClose={closeDecision}
+        closeButtonProps={{ disabled: isDeciding }}
         title={pendingDecision?.decision === 'approved' ? 'Approve exact action' : 'Reject action'}
         centered
       >

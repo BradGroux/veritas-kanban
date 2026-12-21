@@ -24,6 +24,11 @@ for (const theme of ['light', 'dark']) {
           worktreePath: '/tmp/task-overlay-fixture',
         },
       });
+      await page.route('**/api/tasks/*/helper-context', (route) =>
+        route.fulfill({
+          json: { signals: [{ agent: 'codex', registry: 'online', working: 0, demonstrated: 0 }] },
+        })
+      );
       await page.route('**/api/agents/route', (route) =>
         route.fulfill({
           json: { agent: 'codex', model: 'sonnet', reason: 'Fixture routing only' },
@@ -54,12 +59,13 @@ for (const theme of ['light', 'dark']) {
         await workspace.getByRole('button', { name: 'More', exact: true }).click();
         await workspace.getByRole('menuitem', { name: 'Run', exact: true }).click();
         await workspace.getByRole('tab', { name: 'Agent', exact: true }).click();
-        await expect(workspace.locator('[title="Fixture routing only"]')).toBeVisible();
+        await expect(workspace.getByRole('combobox', { name: 'Agent', exact: true })).toBeVisible();
         const opener = workspace.getByRole('button', { name: 'Start', exact: true });
+        await expect(opener).toBeEnabled();
         await opener.press('Enter');
-        const dialog = page.getByRole('dialog', { name: 'Start with readiness override?' });
+        const dialog = page.getByRole('region', { name: 'Start with readiness override?' });
         await expect(dialog).toBeVisible();
-        await expect(workspace).toHaveAttribute('inert', '');
+        await expect(workspace).toBeHidden();
         const reason = dialog.getByLabel('Override reason');
         const submit = dialog.getByRole('button', { name: 'Start Anyway' });
         await reason.fill('short');
@@ -80,22 +86,28 @@ for (const theme of ['light', 'dark']) {
                 requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
               )
           );
-          await expect(dialog.getByRole('button', { name: 'Close dialog' })).toHaveCSS(
+          await expect(dialog.getByRole('button', { name: 'Back' })).toHaveCSS(
             'width',
-            size.fontSize === '20px' ? '42.5px' : '34px'
+            size.fontSize === '20px' ? '50px' : '40px'
           );
-          await dialog.evaluate(async (el) => {
+          await dialog.evaluate(async () => {
             await Promise.all(
-              el.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {}))
+              document
+                .getAnimations()
+                .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity)
+                .map((a) => a.finished.catch(() => {}))
             );
           });
           const footer = dialog.locator('.vk-overlay-footer');
           const before = await footer.boundingBox();
-          await dialog.locator('.vk-overlay-scroll').evaluate((el) => {
-            el.scrollTop = el.scrollHeight;
-          });
+          await dialog
+            .locator('.workspace-sheet, .workspace-compound .vk-overlay-scroll')
+            .first()
+            .evaluate((el) => {
+              el.scrollTop = el.scrollHeight;
+            });
           expect(await footer.boundingBox()).toEqual(before);
-          for (const name of ['Close dialog', 'Cancel', 'Start Anyway']) {
+          for (const name of ['Back', 'Cancel', 'Start Anyway']) {
             await expect(dialog.getByRole('button', { name, exact: true })).toBeInViewport({
               ratio: 1,
             });
@@ -109,7 +121,7 @@ for (const theme of ['light', 'dark']) {
         await expect.poll(() => writes.length).toBe(1);
         await expect(reason).toBeDisabled();
         await page.keyboard.press('Escape');
-        await dialog.getByRole('button', { name: 'Close dialog' }).click();
+        await expect(dialog.getByRole('button', { name: 'Back' })).toBeDisabled();
         await page.mouse.click(3, 3);
         await expect(dialog).toBeVisible();
         await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeDisabled();
