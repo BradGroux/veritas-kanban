@@ -31,7 +31,11 @@ for (const [source, target, footer] of [
       return { h1: '# ', h2: '## ', p: '' }[tag] + value + '\n\n';
     })
     .join('');
-  const contents = body + footer + '\n';
+  const recovery = source === 'index.html'
+    ? '\n[Personal backup and restore](../../standalone/README.md#recover-a-personal-board)\n\n' +
+      "```mermaid\nflowchart LR\n  A[Saved personal board] --> B[Private backup file]\n  B --> C{File checks pass?}\n  C -->|No| D[Keep original and retry]\n  C -->|Yes| E[Preview in fresh profile]\n  E --> F[Confirm restore]\n  F --> G[Reload and compare history and files]\n```\n"
+    : '';
+  const contents = body.replaceAll('&amp;', '&') + footer + '\n' + recovery;
   const dest = new URL(target, docs);
   if (process.argv.includes('--check')) {
     if (readFileSync(dest, 'utf8') !== contents) throw Error('Refresh ' + target);
