@@ -1,9 +1,9 @@
-export const sourceRevision = "155e6b5c7bd7eca14e1c59e93236e5a63b5694b2";
-export const checkedOn = "2026-12-20";
+export const sourceRevision = "87e50bcfb981ffe408173539a6afdc20aeebeb99";
+export const checkedOn = "2026-12-21";
 export const guidance = [
   {
     file: "SOP-agent-policy-engine.md",
-    revision: "5a0acfb1756288bc1d9af41a0a9018435fd293e3",
+    revision: "a9519387e7b0607a851e18db60523f246f27160f",
     title: "Agent policy checks",
     owner: "Security lead",
     days: 30,
@@ -12,7 +12,7 @@ export const guidance = [
   },
   {
     file: "SOP-agent-task-workflow.md",
-    revision: "e6a2b265df1ffe6329ddec6f2f00c37276a69959",
+    revision: "b30dc1d083aa4400ffee73ebac05af738796812a",
     title: "Agent task workflow",
     owner: "Project manager",
     days: 90,
@@ -21,8 +21,8 @@ export const guidance = [
   },
   {
     file: "SOP-behavioral-drift-detection.md",
-    revision: "4b5f118088690c8a3626ec4d66540477029ca59b",
-    title: "Changes in agent behavior",
+    revision: "71c6f1676f31550fe72145b622a52f319d478c68",
+    title: "Review changes in agent behavior",
     owner: "Operations lead",
     days: 30,
     topics: "incidents learning",
@@ -30,7 +30,7 @@ export const guidance = [
   },
   {
     file: "SOP-broadcasts.md",
-    revision: "3166f89e97c9067796c3f7c0787c927f6eb075fa",
+    revision: "a001a71d90966ff55fdb129fd1110bfe4d587670",
     title: "Team announcements",
     owner: "Communications lead",
     days: 90,
@@ -39,8 +39,8 @@ export const guidance = [
   },
   {
     file: "SOP-codex-integration.md",
-    revision: "ceb4f23aca84b5358462d1a2e39319f6eb5e7095",
-    title: "Codex integration",
+    revision: "f85516da782426d3795409840d4af5599ff334a5",
+    title: "Use Codex with a task",
     owner: "Engineering lead",
     days: 30,
     topics: "implementation agent use",
@@ -48,8 +48,8 @@ export const guidance = [
   },
   {
     file: "SOP-decision-audit-trail.md",
-    revision: "73cd9e5ccbb43ed2e2666ceaffc19b4dcbd04996",
-    title: "Decision history",
+    revision: "ecf36e2176326d43db9822c3f8863168d5b3d70c",
+    title: "Trace a decision",
     owner: "Project manager",
     days: 90,
     topics: "exceptions security",
@@ -57,8 +57,8 @@ export const guidance = [
   },
   {
     file: "SOP-delegation.md",
-    revision: "e91abf1d31ec929fc50d6e4babf78ec21a3ab4b2",
-    title: "Delegating work",
+    revision: "2a25fff90e73a8bcec6127dc1f87e14d33bc78d3",
+    title: "Delegate work",
     owner: "Project manager",
     days: 90,
     topics: "intake agent use",
@@ -66,8 +66,8 @@ export const guidance = [
   },
   {
     file: "SOP-deliverables.md",
-    revision: "39f2f5b18dd9420f78a4c49fc02e90507cb6af78",
-    title: "Task deliverables",
+    revision: "39f7ad5a4e61307cc825c06d04e5d8606f9784b8",
+    title: "Prepare a task deliverable",
     owner: "Project manager",
     days: 90,
     topics: "design implementation testing",
@@ -75,8 +75,8 @@ export const guidance = [
   },
   {
     file: "SOP-documentation-freshness.md",
-    revision: "0ddc71aaddb938c6b99289fe8746fb45a7aafe3b",
-    title: "Documentation updates",
+    revision: "b25f88f6e72de83e382b20fa37e450f4d3241a16",
+    title: "Keep procedures current",
     owner: "Documentation lead",
     days: 30,
     topics: "learning publishing",
@@ -84,8 +84,8 @@ export const guidance = [
   },
   {
     file: "SOP-lifecycle-hooks.md",
-    revision: "75c48730d9bc58d6109db4f7f830f95e9ed37698",
-    title: "Task lifecycle hooks",
+    revision: "e267b895ac2c87ee077cd52123516c8287494945",
+    title: "Review task transitions",
     owner: "Engineering lead",
     days: 30,
     topics: "implementation incidents",
@@ -93,8 +93,8 @@ export const guidance = [
   },
   {
     file: "SOP-multi-agent-orchestration.md",
-    revision: "a5397f76df1949ba27aa69b4ab2a5fae704a6b3b",
-    title: "Coordinating multiple agents",
+    revision: "5449e5ea99b8e3af2453e08ba59686a4fd377122",
+    title: "Coordinate agent handoffs",
     owner: "Project manager",
     days: 30,
     topics: "agent use implementation",
@@ -102,8 +102,8 @@ export const guidance = [
   },
   {
     file: "SOP-orchestrator-pipelines.md",
-    revision: "09f3691263668e483f865c540bc0ae851135d8d7",
-    title: "Workflow pipelines",
+    revision: "2491f6122a5461d79c96bbe99e7f40656a297057",
+    title: "Rebuild a staged workflow",
     owner: "Engineering lead",
     days: 30,
     topics: "implementation testing",
@@ -111,8 +111,8 @@ export const guidance = [
   },
   {
     file: "SOP-output-evaluation.md",
-    revision: "64896bd05ac18c13b711bd6a44e2c25f0fc4ac60",
-    title: "Evaluating agent output",
+    revision: "cab797e49d834910eebf1457b2b71faf0388b1ca",
+    title: "Evaluate agent output",
     owner: "Review lead",
     days: 30,
     topics: "testing learning",
@@ -120,8 +120,8 @@ export const guidance = [
   },
   {
     file: "SOP-prompt-registry.md",
-    revision: "2315e88437af5b30f5c1bd5196a94ae44ce6c2ae",
-    title: "Prompt templates",
+    revision: "281266e4e678ec18f5e41b1d411516b8bbb108fd",
+    title: "Move prompt templates into skills",
     owner: "Agent lead",
     days: 90,
     topics: "agent use learning",
@@ -129,8 +129,8 @@ export const guidance = [
   },
   {
     file: "SOP-shared-resources.md",
-    revision: "3f8e0dbb84e078246d87fe1e8ecede84e3288358",
-    title: "Shared resources",
+    revision: "e0a00e97358b5dccb4eb5adfb40cd80dbcb63269",
+    title: "Share reference material",
     owner: "Workspace owner",
     days: 90,
     topics: "security design",
@@ -138,8 +138,8 @@ export const guidance = [
   },
   {
     file: "SOP-sprint-planning.md",
-    revision: "3e5263d28c739b6a53fdf72ce256703db7fff1e9",
-    title: "Sprint planning",
+    revision: "2f3a5416f473635f90c5e700af885c6ccaaf6330",
+    title: "Plan a backlog review",
     owner: "Project manager",
     days: 90,
     topics: "intake design",
@@ -147,8 +147,8 @@ export const guidance = [
   },
   {
     file: "SOP-squad-chat.md",
-    revision: "d02cef25632ca561de7c225a96aa76bb65098a31",
-    title: "Squad Chat",
+    revision: "14ece757ccf64f5ff8b1c1102dfce60627b4788a",
+    title: "Review agent conversations",
     owner: "Project manager",
     days: 90,
     topics: "agent use exceptions",
@@ -156,8 +156,8 @@ export const guidance = [
   },
   {
     file: "SOP-system-health-monitoring.md",
-    revision: "b2b8f648053b57f572f299e94e4a0bbb74c1280b",
-    title: "System health checks",
+    revision: "a79bc6b66bac0b1b9f505fb98d7cd0470cc9b47a",
+    title: "Check workspace health",
     owner: "Operations lead",
     days: 30,
     topics: "incidents testing",
@@ -165,8 +165,8 @@ export const guidance = [
   },
   {
     file: "SOP-user-feedback.md",
-    revision: "3b8fe92867ce47d22ca1b1a965ef54bc5b4f28b0",
-    title: "User feedback",
+    revision: "93b11c7f395eb68eb308b975e38c7812f92e5012",
+    title: "Turn feedback into a task",
     owner: "Product lead",
     days: 90,
     topics: "intake learning",
@@ -177,7 +177,7 @@ export const guidance = [
 export const starters = [
   {
     id: "intake",
-    version: 1,
+    version: 2,
     name: "Turn feedback into a task",
     type: "Planning",
     purpose: "Give one person a clear problem to investigate.",
@@ -199,7 +199,7 @@ export const starters = [
   },
   {
     id: "delivery",
-    version: 1,
+    version: 2,
     name: "Review a change",
     type: "Design",
     purpose: "Check the result against the request before accepting it.",
@@ -223,7 +223,7 @@ export const starters = [
   },
   {
     id: "release",
-    version: 1,
+    version: 2,
     name: "Prepare a release decision",
     type: "Engineering",
     purpose:
