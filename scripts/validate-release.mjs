@@ -185,6 +185,8 @@ Options:
   --skip-build-output      Skip local dist artifact checks.
   --native-evidence <file> Candidate-bound packaged macOS evidence report.
   --native-app <path>      Exact .app verified by that report.
+  --direct-zip <file>      7.x notarized GitHub download ZIP.
+  --store-pkg <file>       7.x signed Mac App Store installer.
   --media-evidence <file>  Build-bound documentation publication manifest.
   --source-only           Source preflight only; never release acceptance.
   --docker-build           Build the production Docker image as part of validation.
@@ -231,7 +233,13 @@ function parseArgs(argv) {
       options.sourceOnly = true;
       continue;
     }
-    if (arg === '--native-evidence' || arg === '--native-app' || arg === '--media-evidence') {
+    if (
+      arg === '--direct-zip' ||
+      arg === '--store-pkg' ||
+      arg === '--native-evidence' ||
+      arg === '--native-app' ||
+      arg === '--media-evidence'
+    ) {
       const value = argv[++index];
       if (!value || value.startsWith('--')) {
         fail('CLI options', `${arg} requires a path`);
@@ -240,6 +248,8 @@ function parseArgs(argv) {
       const key = {
         '--native-evidence': 'nativeEvidence',
         '--native-app': 'nativeApp',
+        '--store-pkg': 'storePkg',
+        '--direct-zip': 'directZip',
         '--media-evidence': 'mediaEvidence',
       }[arg];
       options[key] = value;
@@ -536,15 +546,23 @@ async function main() {
       'mac/script/build_and_run.sh',
       'mac/script/assemble.mjs',
       'mac/script/package.sh',
+      'mac/script/verify-distribution.sh',
       'mac/Sources/VeritasMac/Veritas.swift',
     ]) {
       check(`Joint release input: ${file}`, await exists(file));
     }
   }
+  if (joint && !options.sourceOnly && (!options.directZip || !options.storePkg)) {
+    fail('Joint Mac delivery', 'Both --direct-zip and --store-pkg are required');
+  }
   if (options.sourceOnly) {
     check(
       'Source-only preflight does not consume candidate evidence',
-      !options.nativeEvidence && !options.nativeApp && !options.mediaEvidence,
+      !options.nativeEvidence &&
+        !options.nativeApp &&
+        !options.mediaEvidence &&
+        !options.directZip &&
+        !options.storePkg,
       'Remove --source-only to validate a packaged candidate'
     );
     skip('Packaged macOS evidence', 'source-only preflight is not release acceptance');
@@ -572,6 +590,21 @@ async function main() {
             publicationCommit: head.stdout,
           })
         : undefined;
+      if (joint && options.directZip && options.storePkg) {
+        const result = run('bash', [
+          'mac/script/verify-distribution.sh',
+          path.resolve(options.nativeApp),
+          path.resolve(options.directZip),
+          path.resolve(options.storePkg),
+          media?.capture.commit ?? head.stdout,
+          expectedVersion,
+        ]);
+        check(
+          'Joint Mac delivery',
+          result.ok,
+          result.ok ? result.stdout : result.stderr || 'Package verification failed'
+        );
+      }
       const errors = await verifyNativeEvidence({
         evidencePath: path.resolve(options.nativeEvidence),
         appPath: path.resolve(options.nativeApp),

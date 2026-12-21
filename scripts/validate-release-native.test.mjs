@@ -271,3 +271,14 @@ test('joint 7.0 still requires exact native and media evidence', () => {
   assert.match(result.output, /FAIL Packaged macOS evidence/);
   assert.match(result.output, /FAIL Documentation media freshness/);
 });
+
+test('7.0 requires both Mac deliveries even when skipping build outputs', () => {
+  for (const flag of ['--direct-zip', '--store-pkg']) {
+    const result = validate(['--version', '7.0.0', flag, '/unused']);
+    assert.equal(result.code, 1);
+    assert.match(result.output, /FAIL Joint Mac delivery/);
+    const preflight = validate(['--version', '7.0.0', '--source-only', flag, '/unused']);
+    assert.equal(preflight.code, 1);
+    assert.match(preflight.output, /FAIL Source-only preflight/);
+  }
+});

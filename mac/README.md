@@ -41,3 +41,13 @@ Hold both channels until the joint release gates pass and the Store build is app
 Open Help → Privacy Policy or Help → VERITAS Support to read the bundled pages offline. The source is in [docs/mac](../docs/mac). The Workspace → Erase Personal Board command requires confirmation and clears the personal WebKit origin only. Team sign-out remains a separate action in Settings → Access.
 
 The debug verification uses a nonpersistent WebKit store, creates a temporary personal task and checks removal while a different origin retains its cookie and local storage. Never test deletion on a real workspace.
+
+## Verify both deliveries
+
+Build from a clean Git checkout. The signed Info.plist records the source commit. Keep the notarized app used for the native walkthrough and the final ZIP and Store package together. For a rehearsal on the build commit run the following from the repository root.
+
+```sh
+bash mac/script/verify-distribution.sh "$app" "$zip" "$pkg" "$(git rev-parse HEAD)" 7.0.0
+```
+
+For 7.0 publication add `--direct-zip "$zip" --store-pkg "$pkg"` to the repository release validation command alongside the required native app, native evidence and media evidence. The verifier checks the original capture revision even after a permitted documentation-only publication commit. Preserve both printed checksums. Apple upload validation, review and public download checks are separate.
