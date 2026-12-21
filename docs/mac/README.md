@@ -1,6 +1,6 @@
 # VERITAS for Mac support
 
-For help with version 7, ask a question in [GitHub Q&amp;A](https://github.com/BradGroux/veritas-kanban/discussions/categories/q-a). Include your macOS version, the app version and what happened. Leave out passwords, recovery keys, team addresses and private work.
+For help with version 7, ask a question in [GitHub Q&A](https://github.com/BradGroux/veritas-kanban/discussions/categories/q-a). Include your macOS version, the app version and what happened. Leave out passwords, recovery keys, team addresses and private work.
 
 ## Where did my tasks go?
 
@@ -16,15 +16,21 @@ Press Command-1 to open Personal Board. The Mac app, each browser profile and ea
 
 In the team window, go to **Settings → Access** and sign out. Closing the window can leave your session active. For a lost account or a server restore, contact your workspace operator.
 
+## How do I upgrade from 6.4?
+
+Leave the earlier app and database intact. Read the [migration runbook](https://github.com/BradGroux/veritas-kanban/blob/main/docs/MIGRATION.md). Export from the earlier installation, verify the copy, preview the conversion in a separate board and review exceptions before importing. Compare records before switching.
+
+## Move a personal board to another device
+
+Open **Settings → Backups & maintenance**. Download a personal backup and select the saved file to check it. Keep a private copy. On a fresh personal board, select the file, compare the preview and confirm restoration. Reload offline and compare history and files before retiring the original.
+
 ## How do I clear a personal board?
 
 Save any work you need elsewhere first. Open Personal Board, choose **Workspace → Erase Personal Board** and review the confirmation. This permanently clears local work in the Mac app. It leaves team workspaces, browser boards and exported files intact.
 
 [Privacy policy](PRIVACY.md)
 
-### Move a personal board to another device
-
-Use [personal backup and restore](../../standalone/README.md#recover-a-personal-board) before changing browser profiles or Macs. Check the saved file, restore into a fresh personal board and compare work offline before retiring the original.
+[Personal backup and restore](../../standalone/README.md#recover-a-personal-board)
 
 ```mermaid
 flowchart LR
