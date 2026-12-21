@@ -83,3 +83,17 @@ flowchart LR
   E --> F[Confirm restore]
   F --> G[Reload and compare history and files]
 ```
+
+### Hand off a project without sharing private conversations
+
+Follow the [transfer steps](../../standalone/GUIDE.md#transfer-work-between-boards) using a fictional API project and a web project that depends on it. Confirm that selecting the web project alone fails. Include both projects, keep descriptions off and check that private text is absent. Cancel the first preview, then import and verify the remapped dependency. Try the same file again and verify that no duplicate appears.
+
+```mermaid
+flowchart LR
+  A[Select projects] --> B[Inspect outgoing fields]
+  B --> C[Private transfer file]
+  C --> D[Review audience and new IDs]
+  D -->|Cancel or conflict| E[Destination unchanged]
+  D -->|Confirm| F[New projects]
+  F --> G[Check links and reassign work]
+```

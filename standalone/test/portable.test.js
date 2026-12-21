@@ -1,0 +1,110 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { launch, start, signup, synced } from "./support.js";
+import { portable, prepareTransfer } from "../public/portable.js";
+const task = {
+  title: "Patch",
+  type: 0,
+  priority: 2,
+  checks: [["Retest", true]],
+  bin: "",
+  date: "",
+  s: 2,
+  desc: "PRIVATE",
+  owner: 1,
+  events: ["PRIVATE"],
+};
+const original = {
+  projects: ["API", "Web"],
+  types: ["Development"],
+  tasks: [
+    { ...task, id: 1, p: 0, links: [{ kind: "dependsOn", target: 2, v: 1 }] },
+    { ...task, id: 2, p: 1 },
+  ],
+};
+test("portable export excludes private content and remaps all project and task references", () => {
+  assert.throws(() => portable(original, "old", [0], false), /Include/);
+  const file = portable(original, "old", [0, 1], false);
+  assert.doesNotMatch(JSON.stringify(file), /PRIVATE/);
+  const { data, mapped } = prepareTransfer(original, file, "new");
+  assert.equal(mapped[0].links[0].target, 4);
+  assert.equal(mapped[0].s, 0);
+  assert.equal(mapped[0].owner, -1);
+  assert.throws(() => prepareTransfer(data, file, "new"), /already exists/);
+  data.projects[2] = "Changed";
+  data.projects[3] = "Other";
+  assert.throws(
+    () => prepareTransfer(data, file, "new"),
+    /Previously imported/,
+  );
+  assert.throws(() => prepareTransfer(data, file, "old"), /current board/);
+  assert.equal(original.tasks.length, 2);
+});
+test("transfer personal to server and back through the preview with no private draft", async (t) => {
+  const host = await start();
+  t.after(() => host.close());
+  const browser = await launch();
+  t.after(() => browser.close());
+  const personal = await browser.newPage(),
+    team = await browser.newPage(),
+    other = await browser.newPage();
+  for (const p of [personal, team, other]) {
+    p.setDefaultTimeout(6500);
+    p.on("pageerror", (e) => console.error(e.message));
+    if (p === team) await signup(p, host.url);
+    else {
+      await p.goto(host.url + "/?personal");
+      await p.waitForSelector("header");
+      await synced(p);
+    }
+  }
+  await personal.keyboard.press("n");
+  await personal.fill(".screen [name=title]", "Check totals");
+  await personal.click(".screen button.primary");
+  await synced(personal);
+  await personal.evaluate(() => {
+    db.draft = "PRIVATE";
+    db.tasks[0].desc = "PRIVATE";
+    save();
+  });
+  await synced(personal);
+  async function open(p) {
+    await p.keyboard.press("Alt+p");
+    await p.click(".portable-start");
+  }
+  async function send(p, index) {
+    await open(p);
+    await p.click(".issue-import summary");
+    await p.check('#choices input[value="' + index + '"]');
+    await p.click("#export-plan");
+    const dl = p.waitForEvent("download");
+    await p.click(".issue-import .primary");
+    const buffer = await readFile(await (await dl).path());
+    assert.doesNotMatch(buffer.toString(), /PRIVATE/);
+    await p.click("#exit-transfer");
+    return { name: "work.json", mimeType: "application/json", buffer };
+  }
+  async function receive(p, file) {
+    await open(p);
+    await p.setInputFiles(".issue-import input[type=file]", file);
+    await p.waitForSelector(".issue-import .primary:visible");
+    assert.equal(await p.evaluate(() => db.tasks.length), 0);
+    assert.match(await p.innerText(".issue-import #rows"), /Check totals/);
+    assert.doesNotMatch(await p.innerText(".issue-import #rows"), /PRIVATE/);
+    await p.click("#exit-transfer");
+    await open(p);
+    await p.setInputFiles(".issue-import input[type=file]", file);
+    await p.click(".issue-import .primary");
+    await p.waitForSelector(".issue-import", { state: "detached" });
+    await p.reload();
+    await p.waitForSelector("header");
+    await synced(p);
+    assert.deepEqual(
+      await p.evaluate(() => db.tasks.map((t) => [t.title, t.desc])),
+      [["Check totals", ""]],
+    );
+  }
+  await receive(team, await send(personal, 0));
+  await receive(other, await send(team, 1));
+});
