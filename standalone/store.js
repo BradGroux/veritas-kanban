@@ -1,3 +1,4 @@
+import { applyCommand } from "./workspace-api.js";
 import {auditPage,recordWorkspace} from "./audit.js";
 import { notifyTasks, noticePrefs, pruneInbox } from "./notifications.js";
 import { proposed as settingsUpdate } from "./public/transfer.js";
@@ -941,6 +942,7 @@ export function storage(dir, clock = Date.now) {
     engines = [],
     queue = {},
     gitChange = false,
+    maximumBytes = 8388608,
   ) {
     return transaction(() => {
       const state = board();
@@ -984,8 +986,15 @@ export function storage(dir, clock = Date.now) {
         409,
       );
       if (taskChange) {
-        const data = JSON.parse(state.data);
-        if (b.action === "edit") {
+        let data = JSON.parse(state.data);
+        if (taskChange === "workspace" && b.action === "initialize") {
+          check(!data && u.role === "owner", "Owner and empty workspace required.", 403);
+          data = {projects:[b.project],types:[b.type],tasks:[],messages:[],templates:[]};
+        } else if (taskChange === "workspace") {
+          if (b.action === "replace")
+            b.patch = z.strictObject(shared.shape).partial().parse(b.patch);
+          applyCommand(data, b, check);
+        } else if (b.action === "edit") {
           const task = activeTask(data, b.task);
           check(task.s !== 3, "Reopen the task before editing.");
           const changed = Object.keys(b.patch).filter(
@@ -1205,6 +1214,8 @@ export function storage(dir, clock = Date.now) {
       const archiveError = validateArchive(old, content, clock());
       check(!archiveError, archiveError);
       const json = JSON.stringify(content);
+      if(taskChange==="workspace")
+        check(Buffer.byteLength(json)<maximumBytes-1024,"Leave room for subsequent board saves.",413);
       check(
         u.role !== "viewer" || json === state.data,
         "Viewer access is read-only.",

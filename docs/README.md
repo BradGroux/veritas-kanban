@@ -13,6 +13,7 @@ Start with [your first task](GETTING-STARTED.md) or [watch a workflow](v7/demos/
 | Reuse procedures and teach an agent | [Worked examples](v7/examples/README.md) · [Skill standards](../standalone/docs/agent-skills.md) · [SOP versions](../standalone/README.md#versioned-procedures) |
 | Resolve a collision or trace a decision | [Shared edits](../standalone/GUIDE.md#review-shared-changes) · [Audit log](../standalone/README.md#workspace-audit-log) · [Task history](../standalone/README.md#task-history) |
 | Find settings or change my avatar | [Settings directory](../standalone/GUIDE.md#find-settings) · [Profile](../standalone/GUIDE.md#update-your-profile) |
+| Automate a shared workspace | [HTTP API](API-REFERENCE.md) · [vk CLI](CLI-GUIDE.md) · [Port 6.4 scripts](API-WORKFLOWS.md) |
 | Operate a server | [Configuration](../standalone/README.md) · [Recovery](../standalone/README.md#scheduled-workspace-recovery) · [Capacity](../standalone/CAPACITY.md) |
 | Fix a problem | [Troubleshooting](TROUBLESHOOTING.md) · [Private security reporting](../SECURITY.md) |
 | Build, test or release | [AGENTS.md](../AGENTS.md) · [Engineering standards](v7/STANDARDS.md) · [Mac builds](../mac/README.md) · [Store](../mac/STORE.md) |

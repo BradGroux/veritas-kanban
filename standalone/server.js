@@ -1,3 +1,5 @@
+import { operations } from "./operations.js";
+import { parseCommand, readResource, resources } from "./workspace-api.js";
 import { automaticBackups } from "./automatic-backups.js";
 import { gitChange } from "./git-evidence.js";
 import { piProfile } from "./pi.js";
@@ -357,10 +359,12 @@ async function handle(req, res) {
     "Unknown workspace.",
     404,
   );
+  let readingWorkspace = false;
   res.on("finish", () => {
     if (
       req.method === "POST" &&
       res.statusCode === 200 &&
+      !readingWorkspace &&
       action !== "browsers" &&
       action !== "pi/check" &&
       action !== "metrics" &&
@@ -387,6 +391,11 @@ async function handle(req, res) {
         (value ? 1209600 : 0) +
         (remote ? "; Secure" : ""),
     );
+  if (action === "operations" && req.method === "GET") {
+    const user = store.session(key, false);
+    check(user && req.headers["x-veritas-user"] === user.id, "Sign in again.", 401);
+    return json({ operations, resources });
+  }
   if (action === "agent/summary") {
     const code = /^Bearer ([A-Za-z0-9_-]{43})$/.exec(
       req.headers.authorization || "",
@@ -451,7 +460,7 @@ async function handle(req, res) {
     403,
   );
   // Larger payloads are restricted to authenticated board saves.
-  const largeSave = action === "save" && saveBytes > defaultBytes && store.session(key);
+  const largeSave = ["save","workspace"].includes(action) && saveBytes > defaultBytes && store.session(key);
   const data = await body(req, largeSave ? saveBytes : defaultBytes);
   check(
     !["workspace", "workspaceId"].some(
@@ -578,13 +587,17 @@ async function handle(req, res) {
   if (action === "audit") return json(store.auditLog(u, data));
   if (action === "history") return json(store.history(data));
   if (action === "restore-field") return json(store.write(u, data, true));
-  if (action === "save")
+  if (action === "workspace" && data.action === "read") {
+    readingWorkspace = true;
+    return json(readResource(data, store.read(u)));
+  }
+  if (action === "save" || action === "workspace")
     return json(
       store.write(
         u,
-        data,
+        action === "workspace" ? parseCommand(data) : data,
         false,
-        false,
+        action === "workspace" ? "workspace" : false,
         remote ? [] : Object.keys(engines),
         dispatcher && {
           ...dispatcher.capacity(),
@@ -595,6 +608,8 @@ async function handle(req, res) {
             dispatcher.attempts(key, u, task, ref).current?.status ===
               "completed",
         },
+        false,
+        saveBytes,
       ),
     );
   if (action === "pi/check") {
