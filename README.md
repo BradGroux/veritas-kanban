@@ -4,7 +4,9 @@
 
 [Install](#install-veritas) · [Homebrew](#homebrew) · [Web](#quick-start) · [Mac](#run-on-mac) · [Team setup](#invite-a-teammate) · [Demos](docs/v7/demos/README.md) · [Handbook](docs/README.md) · [Support Q&A](https://github.com/BradGroux/veritas-kanban/discussions/categories/q-a)
 
-![Creating, saving and completing “Confirm the library hours” in the browser](docs/v7/demos/first-task.gif)
+![Fixing the N shortcut, recording the regression check and approving the patch](docs/v7/demos/fix-shortcut.gif)
+
+[Watch the development demo](docs/v7/demos/fix-shortcut.mp4) · Pressing **N** used to insert an extra letter in a new task. Follow the fix from reproduction through a regression check and a second person’s approval.
 
 ## Install VERITAS
 
@@ -58,6 +60,8 @@ npm start
 2. Press **N** or click **New task**. Type **Confirm the library hours** and save. A title is enough.
 3. Open the task, add a due date and save. Find it in **Calendar**. Once you’ve checked the hours, mark it complete.
 4. Refresh and search for the title to check the result. Bookmark this exact address. **Settings → Access** shows when you can reopen it offline.
+
+![Creating and completing a task from the keyboard](docs/v7/demos/first-task.gif)
 
 **Keep your board safe.** Browser data belongs to this profile and address. Changing the port or switching to localhost can make the board look empty. Clearing site data can erase it. [Troubleshoot a missing board](docs/TROUBLESHOOTING.md).
 
