@@ -63,7 +63,7 @@ test('task details explain recovery, cancel safely, and allow restoring from Arc
     };
 
     const trigger = await openConfirmation();
-    const dialog = page.getByRole('dialog', { name: 'Delete this task?' });
+    const dialog = page.getByRole('region', { name: 'Delete this task?' });
     await expect(dialog).toContainText('You can restore this task from Archive for 30 days');
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
@@ -109,7 +109,7 @@ test('bulk deletion explains the recovery window for the selected tasks', async 
     const trigger = toolbar.getByRole('button', { name: 'Delete', exact: true });
     await trigger.click();
 
-    const dialog = page.getByRole('dialog', { name: 'Delete 2 tasks?' });
+    const dialog = page.getByRole('region', { name: 'Delete 2 tasks?' });
     await expect(dialog).toContainText('You can restore these tasks from Archive for 30 days');
     await expect(dialog.getByRole('link', { name: 'Archive', exact: true })).toHaveAttribute(
       'href',

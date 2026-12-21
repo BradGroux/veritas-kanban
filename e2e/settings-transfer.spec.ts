@@ -21,15 +21,13 @@ test('Transfer preferences previews changes and writes only confirmed difference
         writes.push(request.postDataJSON());
     });
     const choose = () =>
-      page
-        .getByLabel('Import settings file')
-        .setInputFiles({
-          name: 'preferences.json',
-          mimeType: 'application/json',
-          buffer: Buffer.from(JSON.stringify(file)),
-        });
+      page.getByLabel('Import settings file').setInputFiles({
+        name: 'preferences.json',
+        mimeType: 'application/json',
+        buffer: Buffer.from(JSON.stringify(file)),
+      });
     await choose();
-    const preview = page.getByRole('dialog', { name: 'Import shared preferences?' });
+    const preview = page.getByRole('region', { name: 'Import shared preferences?' });
     await expect(preview).toContainText(
       String(initial) + ' → ' + file.settings.tasks.autoSaveDelayMs
     );
@@ -41,7 +39,7 @@ test('Transfer preferences previews changes and writes only confirmed difference
     await expect(preview).toBeHidden();
     expect(writes).toEqual([{ tasks: { autoSaveDelayMs: file.settings.tasks.autoSaveDelayMs } }]);
     await page.getByRole('button', { name: 'Reset preferences', exact: true }).click();
-    const reset = page.getByRole('dialog', { name: 'Reset shared preferences?' });
+    const reset = page.getByRole('region', { name: 'Reset shared preferences?' });
     await reset.getByRole('button', { name: 'Confirm reset' }).click();
     await expect(reset).toBeHidden();
     expect(writes[1]).toEqual({ tasks: { autoSaveDelayMs: initial } });

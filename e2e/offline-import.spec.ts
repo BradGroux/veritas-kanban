@@ -17,7 +17,7 @@ test('preview, cancel, apply and undo a local export with no tracker calls', asy
     await page.goto('/projects');
     const open = async () => {
       await page.getByRole('button', { name: 'Offline import' }).click();
-      const dialog = page.getByRole('dialog', { name: 'Offline issue import' });
+      const dialog = page.getByRole('region', { name: 'Offline issue import' });
       await dialog.getByRole('combobox', { name: 'Destination project' }).click();
       await page.getByRole('option', { name: 'Letters' }).click();
       await dialog.locator('input[type=file]').setInputFiles({

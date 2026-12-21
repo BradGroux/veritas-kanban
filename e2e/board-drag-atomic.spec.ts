@@ -348,7 +348,7 @@ test.describe('Atomic board drag', () => {
         await page.getByLabel('Search tasks').blur();
         const secondCard = page.locator(`[data-task-id="${secondId}"]`);
         await secondCard.click();
-        const detail = page.locator('[role="dialog"]');
+        const detail = page.locator('[data-workspace-page][data-overlay-active]');
         await expect(detail).toBeVisible();
         const titleInput = detail.locator('input').first();
         await expect(titleInput).toHaveValue('Consecutive drag second');

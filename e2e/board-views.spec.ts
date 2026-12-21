@@ -74,9 +74,9 @@ for (const width of [390, 1440]) {
       await row.click();
       const previous = page.getByRole('button', { name: 'Previous task', exact: true });
       await previous.click();
-      await expect(page.getByRole('dialog', { name: /Task workspace: Zulu/ })).toBeVisible();
+      await expect(page.getByRole('region', { name: /Task workspace: Zulu/ })).toBeVisible();
       await page.getByRole('button', { name: 'Next task', exact: true }).click();
-      await expect(page.getByRole('dialog', { name: /Task workspace: Alpha/ })).toBeVisible();
+      await expect(page.getByRole('region', { name: /Task workspace: Alpha/ })).toBeVisible();
       await page.getByRole('button', { name: 'Close task workspace' }).click();
       await expect(row).toBeFocused();
       await page.getByRole('button', { name: 'Select', exact: true }).click();

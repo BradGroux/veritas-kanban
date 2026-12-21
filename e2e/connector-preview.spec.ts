@@ -61,7 +61,7 @@ test('diagnostics follows a connector, pauses and rechecks access before opening
     await resume.click();
     await events.getByRole('button', { name: String(task.id) }).click();
     await expect(
-      page.getByRole('dialog', { name: /Task workspace: Connector proof/ })
+      page.getByRole('region', { name: /Task workspace: Connector proof/ })
     ).toBeVisible();
   } finally {
     await cleanupRoutes(page);

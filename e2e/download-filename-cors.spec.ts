@@ -44,7 +44,7 @@ test('cross-origin metrics downloads retain server filenames and the absent-head
     await workspace.getByRole('tab', { name: 'Metrics', exact: true }).click();
     for (const format of ['csv', 'json'] as const) {
       await workspace.getByRole('button', { name: 'Export', exact: true }).click();
-      const dialog = page.getByRole('dialog', { name: 'Export Metrics' });
+      const dialog = page.getByRole('region', { name: 'Export Metrics' });
       await dialog.getByLabel('Format', { exact: true }).click();
       await page
         .getByRole('option', {
@@ -76,7 +76,7 @@ test('cross-origin metrics downloads retain server filenames and the absent-head
     await workspace.getByRole('button', { name: 'Export', exact: true }).click();
     const downloadEvent = page.waitForEvent('download');
     await page
-      .getByRole('dialog', { name: 'Export Metrics' })
+      .getByRole('region', { name: 'Export Metrics' })
       .getByRole('button', { name: 'Export', exact: true })
       .click();
     const download = await downloadEvent;
