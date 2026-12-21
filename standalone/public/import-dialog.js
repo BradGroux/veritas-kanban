@@ -1,4 +1,9 @@
-import { planMigration, migrationLimit, attachSelected } from "./migrate.js";
+import {
+  planMigration,
+  migrationLimit,
+  attachSelected,
+  reconciliation,
+} from "./migrate.js";
 import {
   limit,
   parseIssues,
@@ -37,9 +42,30 @@ export function openImport(initial, migrate = false) {
     apply = find("#apply-import"),
     past = find("#past"),
     cancel = find("#cancel-import");
-  let plan;
+  let plan, phase, committedRevision;
+  function migrationStep(step) {
+    find("h2").textContent = step;
+    panel.scrollTop = 0;
+  }
   if (migrate) {
-    find("h2").textContent = "Migrate tasks from 6.4";
+    migrationStep("1. Prepare your 6.4 export");
+    find("#sources summary").textContent = "Select files";
+
+    find("#sources").insertAdjacentHTML(
+      "afterend",
+      `<section id="reconciliation" class="stack" hidden>
+    <div><button type="button" class="border" id="download-map">Download preview report</button></div>
+    <p class="muted">Keep this report private. It includes task titles, file names and IDs.</p>
+    <label class="wrap"><input type="checkbox" id="backup-ready">I verified my 6.4 backup and reviewed who can see these tasks and files.</label></section>`,
+    );
+    find("#backup-ready").onchange = (e) => {
+      apply.disabled = !e.target.checked;
+    };
+    find("#download-map").onclick = () =>
+      downloadJSON(
+        reconciliation(plan, phase, committedRevision),
+        "VERITAS-migration-" + phase + ".json",
+      );
     dest.closest("label").hidden =
       format.closest("label").hidden =
       raw.closest("label").hidden =
@@ -53,7 +79,7 @@ export function openImport(initial, migrate = false) {
       );
     find("[name=attachments]").onchange = reset;
     find("#sources .muted").textContent =
-      "Choose data/sqlite/tasks.json from a verified 6.4 export (up to 64 MiB). Preview stays on this device. Import creates new projects visible to everyone on this board. Comments become description text. Reassign people manually. Keep your complete backup for attachments, history and other records. There is no batch undo.";
+      "Back up the database and original files. Export one workspace and check the bundle. Choose data/sqlite/tasks.json (up to 64 MiB). Preview runs on this device. Keep 6.4 for records outside this import.";
   }
   let source,
     request,
@@ -69,7 +95,13 @@ export function openImport(initial, migrate = false) {
         );
   function reset() {
     source = plan = null;
-    find("#sources summary").textContent = "Source";
+    if (migrate) {
+      migrationStep("1. Prepare your 6.4 export");
+      find("#reconciliation").hidden = true;
+      find("#backup-ready").checked = false;
+      find("#sources summary").textContent = "Select files";
+      apply.disabled = true;
+    } else find("#sources summary").textContent = "Source";
     alert.textContent =
       summary.textContent =
       list.textContent =
@@ -164,9 +196,17 @@ export function openImport(initial, migrate = false) {
         }
         plan = {
           ...proposed,
+          destination: session.workspace,
+          selected: new Set(selected.map((f) => f.name)),
           tasksById: new Map(proposed.tasks.map((t) => [t.legacyId, t])),
         };
+        phase = "preview";
+        find("#sources").open = false;
+        find("#sources summary").textContent = "Change selected files";
+        find("#reconciliation").hidden = false;
+        migrationStep("2. Review changes");
         summary.textContent =
+          "New projects and files will be visible to everyone on this board. Comments become description text. Reassign people manually. There is no batch undo. " +
           plan.workspace +
           " · " +
           selected.length +
@@ -214,6 +254,7 @@ export function openImport(initial, migrate = false) {
         apply.hidden = !plan.tasks.length;
         apply.textContent = "Import " + plan.tasks.length + " tasks";
         apply.onclick = () => write();
+        list.focus({ preventScroll: true });
         return;
       }
       source = parseIssues(format.value, raw.value);
@@ -249,6 +290,8 @@ export function openImport(initial, migrate = false) {
         if (
           migrate &&
           (!plan ||
+            !find("#backup-ready").checked ||
+            plan.destination !== session.workspace ||
             session.revision !== plan.revision ||
             session.version !== plan.version ||
             db.accounts[me]?.role !== "owner")
@@ -284,12 +327,28 @@ export function openImport(initial, migrate = false) {
           tasks.map((t) => t.id).join(", VK-");
       }
       const updated = await api("save", request);
+      if (migrate) {
+        phase = "committed";
+        committedRevision = updated.revision;
+        find("#download-map").disabled = false;
+        find("#download-map").textContent = "Download import report";
+        find("#backup-ready").closest("label").hidden = true;
+        migrationStep("3. Save your ID map");
+      }
       if (
         session.revision !== request.revision ||
         session.version !== request.version ||
         saving ||
         queued
       ) {
+        if (migrate) {
+          apply.hidden = true;
+          find("#sources").hidden = true;
+          cancel.textContent = "Done";
+          summary.textContent =
+            "Saved. Download the report before closing, then reload to see other changes.";
+          return;
+        }
         panel.close();
         toast("Import saved. Refreshing changes.");
         return;
@@ -322,6 +381,12 @@ export function openImport(initial, migrate = false) {
           "button,input,select,textarea",
         ))
           control.disabled = control !== apply && control !== cancel;
+        if (migrate) {
+          phase = "unconfirmed";
+          find("#sources").hidden = true;
+          find("#download-map").disabled = false;
+          find("#download-map").textContent = "Download unconfirmed report";
+        }
         apply.textContent = "Retry";
       }
     } finally {
