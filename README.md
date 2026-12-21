@@ -1,41 +1,125 @@
-# VERITAS from Digital Meld
+# VERITAS 7
 
-Plan a project, hand work to a teammate and keep the evidence behind each decision. A title is enough to start. Add a checklist, a due date or a reviewer when the task needs one.
+**A personal Kanban board and a private workspace for small teams.** Plan work offline on your Mac or in a browser. On a shared project, put the brief, the finished work and the reviewer’s decision on the same task. When someone asks what changed, open the revision they reviewed.
 
-**7.0 release candidate** · [Start here](docs/GETTING-STARTED.md) · [Handbook](docs/README.md) · [Watch the journeys](docs/v7/demos/README.md) · [Mac support](docs/mac/README.md)
+[Quick start](#quick-start) · [Mac](#run-on-mac) · [Team setup](#invite-a-teammate) · [Demos](docs/v7/demos/README.md) · [Handbook](docs/README.md) · [Support Q&A](https://github.com/BradGroux/veritas-kanban/discussions/categories/q-a)
 
-![A completed newsletter task with its checklist and saved draft](docs/v7/demos/offline-newsletter.png)
+![Creating, saving and completing “Confirm the library hours” in the browser](docs/v7/demos/first-task.gif)
 
-## Choose a workspace
+## Quick start
 
-| Where you work | Start here | Where your work stays |
-| --- | --- | --- |
-| On one Mac | Open Personal Board with ⌘1 | This app’s local storage |
-| In one browser | [Open a personal board](docs/GETTING-STARTED.md#manual-setup) | This browser profile and address |
-| On a password-protected local server | Create the first owner on loopback | The server’s SQLite database |
-| With teammates | [Join a private server](docs/TEAM-BROWSER.md) from Mac or a browser | The team server |
-
-## Run the web app
-
-From the repository root with Node.js 24 or newer, run the following in the standalone package.
+With Git, Node.js 24 or newer and npm installed, run these commands in a terminal.
 
 ```sh
-cd standalone
+git clone https://github.com/BradGroux/veritas-kanban.git
+cd veritas-kanban/standalone
 npm ci
 npm start
 ```
 
-Open [the local app](http://127.0.0.1:7030/?personal). Press **N**, enter **Confirm the library hours**, save and mark it complete. Refresh to check your work. To build the Mac app locally, follow the [Mac build guide](mac/README.md).
+1. Leave the server running and open [Personal board](http://127.0.0.1:7030/?personal). You can start without an account.
+2. Press **N** or click **New task**. Type **Confirm the library hours** and save. A title is enough.
+3. Open the task, add a due date and save. Find it in **Calendar**. Once you’ve checked the hours, mark it complete.
+4. Refresh and search for the title to check the result. Bookmark this exact address. **Settings → Access** shows when you can reopen it offline.
 
-## Try a real workflow
+**Keep your board safe.** Browser data belongs to this profile and address. Changing the port or switching to localhost can make the board look empty. Clearing site data can erase it. [Troubleshoot a missing board](docs/TROUBLESHOOTING.md).
 
-- [Run a workshop](standalone/GUIDE.md#run-a-workshop) using a backlog, subtasks and deadlines.
-- [Prepare a newsletter](docs/v7/JOURNEYS.md) from an SOP and verify the reviewer’s decision.
-- [Copy sample inputs](docs/v7/examples/README.md) to try an import or write a reusable skill.
-- [Protect shared work](standalone/README.md#back-up-and-recover-a-used-workspace) and rehearse recovery before switching hosts.
+### Run on Mac
 
-## Coming from 6.4
+Open **File → Personal Board** (⌘1) to work offline. The Mac app keeps its own copy of the web client and starts without a local server. To build from source, start in the repository root on macOS 14 or later with Swift 6 and Node.js 24 or newer.
 
-Keep the earlier app and a verified backup. Version 7 starts separately. It does not convert a 6.4 database or sync personal boards. Electron, the legacy CLI and MCP belong to the earlier stack. Use the [6.4 documentation](https://github.com/BradGroux/veritas-kanban/tree/v6.4.0/docs) and [6.4 checklist](docs/V6-GA-CHECKLIST.md) for that release.
+```sh
+(cd standalone && npm ci --ignore-scripts)
+cd mac
+npm ci --ignore-scripts
+./script/build_and_run.sh
+```
 
-[Contributor instructions](AGENTS.md) · [Security reporting](SECURITY.md) · [Privacy](docs/mac/PRIVACY.md) · [License](LICENSE)
+[Mac build and verification](mac/README.md) · [Mac help](docs/mac/README.md) · [Privacy](docs/mac/PRIVACY.md)
+
+### Choose where your work lives
+
+| I want to… | Open | Where tasks live |
+| --- | --- | --- |
+| Work offline in a browser | [Personal board](http://127.0.0.1:7030/?personal) | This browser’s IndexedDB |
+| Work offline on Mac | **File → Personal Board** | The Mac app’s local storage |
+| Require a password on one computer | [Local workspace](http://127.0.0.1:7030/) and create the owner | Local server database |
+| Share work across devices | The team’s private HTTPS address | Team server database |
+
+Personal boards stay separate. To see the same task on a phone and a Mac, sign in to the same team workspace on both.
+
+## Plan a project
+
+Start a **Community library** project. Put tentative ideas in **Backlog** and move **Publish Saturday hours** to **Board** when the date is confirmed. Add **Check the events desk closing time** as a subtask if someone else owns that check. Use **Depends on** when a separate task must finish first.
+
+Already tracking work elsewhere? Download a [Jira CSV](docs/v7/examples/jira.csv), [Linear CSV](docs/v7/examples/linear.csv) or [GitHub JSON](docs/v7/examples/github.json). In **Projects → Import issues**, select the project and source, preview the two rows and apply. Preview the same file again to see duplicates skipped. This is a one-time import.
+
+<details>
+<summary>Watch a task being added on a phone</summary>
+
+<img src="docs/v7/demos/phone.gif" width="280" alt="Opening New task on a narrow screen and saving Reserve the workshop room">
+
+</details>
+
+## Turn a checklist into a repeatable procedure
+
+1. Open **Library → SOPs → Send the newsletter → Start SOP**. Give the task a date and a title.
+2. Replace the checklist with three checks. Confirm branch hours, verify the events desk hours and save the draft.
+3. In **Results**, write “Central is open Saturday from 10 am to 4 pm. The events desk closes at 3 pm.” Compare both times with the [sample schedule](docs/v7/examples/README.md).
+4. Tick each check, complete the task and refresh. The draft stays with the task. Sending the newsletter is a separate step.
+
+![Starting the newsletter procedure, saving the draft and reopening it offline](docs/v7/demos/offline-newsletter.gif)
+
+For a shorter starting point, choose **Library → Tasks → Use template**. For instructions that need a version history, publish an SOP. [Watch an earlier task keep its original instructions](docs/v7/demos/version-history.mp4).
+
+## Invite a teammate
+
+On a [dedicated team server](docs/TEAM-BROWSER.md), an owner or admin opens **Settings → People → New invitation**. Reserve a username, choose the role and share the address and single-use code privately. The code expires in 24 hours.
+
+Connect to the team’s Tailscale network. In a browser, open the private HTTPS address. On Mac, press **⇧⌘K** and enter just the hostname. Choose **Join workspace**, set a password and store the recovery key offline. Sign in and check the workspace name before adding work.
+
+### Review the actual draft
+
+```mermaid
+flowchart LR
+  A[Save draft and finish checks] --> B[Request review]
+  B --> C{Reviewer checks this revision}
+  C -->|Request changes| D[Save corrected draft]
+  D --> B
+  C -->|Approve| E[Record decision and reason]
+```
+
+Assign Eli as reviewer before saving a new newsletter task. Submit the draft. Eli opens **My work**, compares the two closing times and records a reason. If the hours are wrong, save a correction and request review again. Expand both decisions in **History** to see which draft Eli checked each time.
+
+[Watch the change request](docs/v7/demos/request-changes.mp4) · [Resubmit](docs/v7/demos/resubmit.mp4) · [Approve the fix](docs/v7/demos/accept-revision.mp4) · [Compare revisions](docs/v7/demos/decisions.mp4)
+
+![The original review and the decision on the revised work in task history](docs/v7/demos/review-history.png)
+
+**Editing together?** Independent changes can merge automatically. For competing edits, open **Review changes**, check each field marked **Changed by both** and apply only the edits you want. **Draft saved** means a local recovery copy exists. Wait for **Saved** before signing out. [Resolve a conflict](standalone/GUIDE.md#review-shared-changes).
+
+## Write a reusable agent skill
+
+Open **Library → Skills → New skill → Start with an example**. Describe when the skill applies, give it a procedure and add a test. Try the [library hours skill](docs/v7/examples/SKILL.md) with a wrong closing time and then a missing schedule. In the second case, the agent should ask for the source.
+
+![Opening the New skill menu, saving the example and inspecting the skill](docs/v7/demos/skills.gif)
+
+Select **Read skill → Download SKILL.md**. Share linked references separately. A skill supplies instructions. An action describes an operation and its limits. Adding either to the Library grants no service access.
+
+[Skill authoring guide](standalone/docs/agent-skills.md) · [Example AGENTS.md](docs/v7/examples/AGENTS.md) · [Library examples](docs/v7/examples/README.md)
+
+## Operate and extend VERITAS
+
+| Goal | Guide |
+| --- | --- |
+| Find a task, recover a draft or use the keyboard | [Everyday workflows](standalone/GUIDE.md) · [Shortcuts](standalone/README.md#keyboard-controls) |
+| Investigate a shared change | [Audit log](standalone/README.md#workspace-audit-log) · [History](standalone/README.md#task-history) |
+| Protect a server | [Backup and restore](standalone/README.md#back-up-and-recover-a-used-workspace) · [Capacity](standalone/CAPACITY.md) |
+| Build and test a change | [Contributor instructions](AGENTS.md) · [Architecture and standards](docs/v7/STANDARDS.md) |
+
+**Upgrading from 6.4?** Keep the earlier installation and a verified backup. Version 7 uses separate storage and cannot open a 6.4 database. Use the [6.4 documentation](https://github.com/BradGroux/veritas-kanban/tree/v6.4.0/docs) for existing installations.
+
+## Get help
+
+[Ask a support question in GitHub Q&A](https://github.com/BradGroux/veritas-kanban/discussions/categories/q-a). Include your version, platform, workspace type and steps to reproduce. Remove personal data, private hostnames and credentials. [Report security issues privately](SECURITY.md).
+
+Built by [Digital Meld](https://digitalmeld.io) · [License](LICENSE)

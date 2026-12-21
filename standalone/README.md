@@ -2,7 +2,7 @@
 
 Verifiable Execution, Reasoning, Intelligence, Task Automation & Strategy · [Digital Meld](https://digitalmeld.io)
 
-[![Version](https://img.shields.io/badge/version-7.0.0-blue.svg)](../CHANGELOG.md) **Standalone web · release candidate** · [First project and settings guide](GUIDE.md) · [Capacity test plan](CAPACITY.md) · [Agent skill recommendations](docs/agent-skills.md)
+[![Version](https://img.shields.io/badge/version-7.0.0-blue.svg)](../CHANGELOG.md) [Support Q&A](https://github.com/BradGroux/veritas-kanban/discussions/categories/q-a) · [First project and settings guide](GUIDE.md) · [Capacity test plan](CAPACITY.md) · [Agent skill recommendations](docs/agent-skills.md)
 
 This standalone application has its own Node server, SQLite database, browser client and tests. The visual baseline is the approved Veritas design prototype. There are no runtime dependencies on the prototype, the existing web app or the existing Mac app. The database starts empty and no accounts or work are imported.
 

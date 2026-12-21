@@ -12,6 +12,25 @@
 
 ## Data and access
 
+```mermaid
+sequenceDiagram
+  participant A as Editor
+  participant B as Server
+  participant D as SQLite
+  A->>B: Session, workspace, versions and mutation ID
+  B->>B: Check identity and permission
+  B->>D: Check receipt and current versions
+  alt Identical retry
+    D-->>B: Original receipt
+    B-->>A: Already committed
+  else Stale write
+    B-->>A: 409 conflict, compare current state
+  else Valid task change
+    B->>D: Commit board, journal and receipt together
+    B-->>A: Confirm saved revision
+  end
+```
+
 Keep personal work scoped to its storage origin. Use separate data directories and ports for local accounts, team hosts and tests. Authenticate every shared change on the server. Treat browser controls as presentation. Preserve stable account IDs across name changes. Check active membership and role at the point of use. Revoke sessions independently of API tokens.
 
 Use the [change contract](../../standalone/README.md#change-api) for writes. Keep the original revision and request identity through a retry. Verify a repeated identical request cannot add a second event. Require a comparison before applying competing edits. Preserve older work products and pinned procedures. Check a restored workspace with new credentials, counts and a known review record.

@@ -8,6 +8,18 @@ In **Projects → Import issues**, choose [Jira CSV](jira.csv), [Linear CSV](lin
 
 ## Fill the Library
 
+```mermaid
+flowchart LR
+  S[Saturday schedule] -->|Reference| P[Newsletter SOP]
+  S -->|Reference| K[Hours checking skill]
+  L[Look up hours action] -->|Allowed operation| A[Agentic SOP]
+  P -->|Start| T[Newsletter task]
+  A -->|Prepare| U[Copy review task]
+  T --> D[Draft]
+  D --> U
+  U --> H[Human review]
+```
+
 | Item | Sample fields | Check |
 | --- | --- | --- |
 | Reference | Saturday schedule, effective 1 May 2027. Central branch opens at 10 am and closes at 4 pm. Events desk closes at 3 pm. | Link to the newsletter SOP. Open it from the procedure. |

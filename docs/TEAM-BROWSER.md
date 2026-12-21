@@ -21,6 +21,15 @@ Use **Forgot password** with the recovery key and store its replacement. The own
 
 ## Set up one team server
 
+```mermaid
+flowchart LR
+  A[Mac team window] --> C[Private HTTPS over Tailscale]
+  B[Team browser] --> C
+  C --> D[Proxy with WebSocket forwarding]
+  D --> E[Team server on loopback]
+  E --> F[(Team SQLite database)]
+```
+
 Follow the [enrollment commands](../standalone/README.md#separate-team-installation) on the host. Reserve a separate empty data directory and loopback port. Compare the planned hostname, workspace ID, name and owner before enrollment. Finish owner recovery on loopback and verify the workspace before exposing the team endpoint.
 
 ### Connect the proxy

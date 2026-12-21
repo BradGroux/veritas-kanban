@@ -1,5 +1,8 @@
 blank_issues_enabled: true
 contact_links:
+  - name: Get support in Q&A
+    url: https://github.com/BradGroux/veritas-kanban/discussions/categories/q-a
+    about: Ask for help with setup, workflows or troubleshooting
   - name: Discussions
     url: https://github.com/BradGroux/veritas-kanban/discussions
-    about: Ask questions and share ideas
+    about: Share ideas and show your work
