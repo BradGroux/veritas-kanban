@@ -1,10 +1,10 @@
 # Veritas 7.0
 
-## Web first
-Build the standalone web product here, using the approved vk-redesign prototype as the visual and interaction baseline. The existing web app is outside this project. Keep its data and code intact. Compare all views at matching sizes and themes, then review the web design with Brad.
+## Joint 7.0 release
 
-## Mac after web approval
-Wait for Brad to finalize the web look and feel. Build an entirely new Mac app from the ground up in its own project. Leave the existing Mac application and its data intact.
+Ship the [standalone web client and server](README.md) and the [SwiftUI Mac client](../mac/README.md) together. Release the Mac app on GitHub and the Mac App Store together. [Launch tracking](https://github.com/BradGroux/veritas-kanban/issues/2130) and [release acceptance](https://github.com/BradGroux/veritas-kanban/issues/1950) remain open.
+
+Keep the 6.4 app, data and updater separate. Verify a fresh installation and coexistence with a populated 6.4 installation. Check recovery, offline relaunch, private team sign-in over Tailscale and concurrent changes on the same task. Test both Mac packages and confirm Store approval before publishing.
 
 ## Future chat
 Voice support is planned. Start with explicit recording, cancellation and an editable transcript before sending in the current project thread. Decide on spoken responses and two-way voice separately.
