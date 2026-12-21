@@ -201,6 +201,7 @@ it('reconnects a stored completed attempt once and prints only a viewer resume c
     async () => false,
     records
   );
+  const reads = vi.spyOn(records, 'load');
   const child = spawn(
     process.execPath,
     [
@@ -222,6 +223,7 @@ it('reconnects a stored completed attempt once and prints only a viewer resume c
   try {
     const pending = restarted.resume(saved);
     await expect(restarted.resume(saved)).rejects.toThrow('unavailable');
+    expect(reads).toHaveBeenCalledOnce();
     expect(await pending).toMatchObject({ attemptId: 'one', instanceId: 'new' });
     await done;
     expect(output).toContain('VERITAS · Finished');
