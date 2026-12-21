@@ -2,6 +2,15 @@
 
 ## Manual setup
 
+```mermaid
+flowchart TD
+  A{Sharing across devices?} -->|Yes| B[Join the same team server]
+  A -->|No| C{Where will you work?}
+  C -->|Mac app| D[Personal Board in the app]
+  C -->|Browser without a login| E[Bookmark the personal address]
+  C -->|Local login| F[Create an owner and save the recovery key]
+```
+
 For Mac, open VERITAS and choose **Personal Board**. No server is required. Use [Mac support](mac/README.md) for keyboard shortcuts and data removal.
 
 For the browser, install Node.js 24 or newer. From a copy of the 7.0 source tree, run these commands in a terminal.

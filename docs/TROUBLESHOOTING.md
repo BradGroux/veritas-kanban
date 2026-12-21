@@ -1,5 +1,15 @@
 # Troubleshoot VERITAS 7
 
+```mermaid
+flowchart TD
+  A[Missing work] --> B{Did you see Saved?}
+  B -->|Draft saved| C[Open My work and check Drafts on the original device]
+  B -->|Saved| D[Check workspace, profile and address]
+  D --> E[Clear filters and search by title]
+  E --> F[Check Backlog and Archive]
+  B -->|Unsure| G[Keep the editor open and download a copy before retrying]
+```
+
 | Symptom | First check | Safe recovery |
 | --- | --- | --- |
 | Empty board after an upgrade | Verify app version, profile, port and selected workspace. | Reopen 6.4 for earlier work. Use the original browser address for browser data. Avoid clearing storage. |
@@ -14,4 +24,4 @@
 | A previous result is missing | Expand the corresponding decision in History. | Reopen the previous result as a draft and review before saving. |
 | An archived item is missing | Check the original project and Library category. | Use Undo promptly. For server recovery, restore a verified backup separately. |
 
-Include the version, platform, workspace type and repeatable steps in a report. Remove private task content, keys, cookies and hostnames. [Security reporting](../SECURITY.md) covers confidential issues.
+[Ask for support in GitHub Q&A](https://github.com/BradGroux/veritas-kanban/discussions/categories/q-a). Include the version, platform, workspace type and repeatable steps in a report. Remove private task content, keys, cookies and hostnames. [Security reporting](../SECURITY.md) covers confidential issues.

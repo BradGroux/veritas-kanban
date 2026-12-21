@@ -18,6 +18,18 @@ Completing this procedure records the work. Sending an actual email is a separat
 
 ## 3. Work with a reviewer
 
+```mermaid
+sequenceDiagram
+  participant S as Sam
+  participant T as Task history
+  participant E as Eli
+  S->>T: Submit first draft
+  E->>T: Request changes with a reason
+  S->>T: Save corrected result and resubmit
+  E->>T: Approve the revised result
+  T-->>S: Both decisions retain their own revision
+```
+
 On the shared server, [invite Eli](../TEAM-BROWSER.md). Start a fresh newsletter from the SOP and select Eli as reviewer before saving. Add the work product, complete the checks and request review. Sam should see the pending review. Eli opens **My work**, finds the review, reads the submitted revision and records an approval with a reason. Refresh Sam’s page to verify the decision.
 
 For a failed keyboard check, request changes with a reproducible observation. Sam opens the returned task, saves a revised result and requests review again. Eli checks the new revision before approving. Expand both decisions in History. The failed attempt should still describe the original result. If the result changed while open, reload and check the latest revision before deciding.

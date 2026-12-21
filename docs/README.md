@@ -1,5 +1,7 @@
 # VERITAS 7 handbook
 
+[Ask for support in GitHub Q&A](https://github.com/BradGroux/veritas-kanban/discussions/categories/q-a) · [Troubleshooting](TROUBLESHOOTING.md)
+
 Start with [your first task](GETTING-STARTED.md) or [watch a workflow](v7/demos/README.md). If you already use 6.4, keep the old installation and a verified backup. Version 7 starts with separate storage. It cannot open a 6.4 database.
 
 | I want to… | Follow this guide |

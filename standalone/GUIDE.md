@@ -38,6 +38,18 @@ Choose **Discard** to remove a recovery copy. For a discarded draft, archived ta
 
 ## Review shared changes
 
+```mermaid
+flowchart TD
+  A[Save an edit] --> B{Has the board changed?}
+  B -->|No| C[Validate and save]
+  B -->|Yes| D{Can the browser combine the edits?}
+  D -->|Independent fields| C
+  D -->|Same field| E[Review changes]
+  E --> F[Choose which values to keep]
+  F --> A
+  D -->|Workflow needs a fresh decision| G[Keep a copy and reopen the latest task]
+```
+
 When two people save the same task, the first save takes effect. VERITAS checks the second edit against the latest board. It can combine independent changes, such as an assignment and a due date, or comments from both writers. It can also combine updates to different checklist rows when the original labels and order still match.
 
 If the edits compete, **Review changes** compares the latest values with your draft. Fields marked **Changed by both** keep the latest value unless you select your own. For example, leave **Use my title** unchecked and select **Use my description** to keep a teammate’s title. Choose **Apply selected edits** or **Use latest**. If you choose your work product, the current one becomes an earlier version. An intervening edit can trigger another review.
