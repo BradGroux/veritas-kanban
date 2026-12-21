@@ -1,0 +1,7 @@
+{
+  "name": "veritas-mac-assets",
+  "private": true,
+  "devDependencies": {
+    "esbuild": "0.28.1"
+  }
+}

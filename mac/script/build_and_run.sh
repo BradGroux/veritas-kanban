@@ -1,0 +1,45 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+app="$PWD/dist/VERITAS.app"
+mode="${1:-run}"
+export ESBUILD="$PWD/node_modules/.bin/esbuild"
+[[ -x "$ESBUILD" ]] || npm ci --ignore-scripts
+case "$mode" in
+--release)
+  mkdir -p dist
+  output="$(mktemp -d "$PWD/dist/release.XXXXXXXX")"
+  app="$output/VERITAS.app"
+  for arch in arm64 x86_64; do
+    triple="$arch-apple-macosx14.0"
+    swift build -c release --triple "$triple"
+    cp "$(swift build -c release --triple "$triple" --show-bin-path)/VeritasMac" "$output/$arch"
+  done
+  bin="$output/VeritasMac"
+  lipo -create "$output/arm64" "$output/x86_64" -output "$bin"
+  case "$(lipo -archs "$bin")" in
+    "x86_64 arm64"|"arm64 x86_64") ;;
+    *) echo "Missing architecture" >&2; exit 1 ;;
+  esac
+  ;;
+--verify|--build|run)
+  swift build
+  bin="$(swift build --show-bin-path)/VeritasMac"
+  ;;
+*) exit 2 ;;
+esac
+mkdir -p "$app/Contents/"{MacOS,Resources}
+install -m755 "$bin" "$app/Contents/MacOS/VeritasMac"
+node script/assemble.mjs "$app/Contents/Resources/Personal.html"
+cp ../standalone/LUCIDE-LICENSE "$app/Contents/Resources/"
+cp ../desktop/resources/icon.icns "$app/Contents/Resources/Veritas.icns"
+cp Info.plist "$app/Contents/"
+codesign --sign - --options runtime --force --entitlements Veritas.entitlements "$app"
+codesign --verify --strict "$app"
+case "$mode" in
+--verify) "$app/Contents/MacOS/VeritasMac" --verify; node script/server-smoke.mjs ;;
+--build) ;;
+--release) echo "$app" ;;
+run) open "$app" ;;
+*) exit 2 ;;
+esac
