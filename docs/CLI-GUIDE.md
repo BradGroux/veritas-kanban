@@ -218,6 +218,15 @@ vk list --json                    # JSON output
 
 ---
 
+#### Inspect results and preview a move
+
+```bash
+vk history task_20260201_abc123
+vk checks task_20260201_abc123 done
+```
+
+Both commands take an exact ID and print JSON. Use `history` to find a decision and the revision it covers. Use `checks` with a stage ID to inspect the proposed move. A successful request can return a blocked move. Check `policy.move` and the individual checks before making changes. Repeat the preview if the revision changes. Only the assigned human can decide a review. See [API details](API-REFERENCE.md#review-a-task-before-moving-it).
+
 #### `vk show <id>`
 
 Show detailed information for a task.

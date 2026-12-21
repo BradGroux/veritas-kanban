@@ -1903,6 +1903,7 @@ router.get(
 );
 router.get(
   '/:id/transition-checks',
+  authorizePermission('task:read'),
   asyncHandler(async (req: AuthenticatedRequest, res) => {
     res.set('Cache-Control', 'private, no-store');
     const target = z.string().max(50).regex(BOARD_COLUMN_ID_PATTERN).parse(req.query.to);
@@ -1910,6 +1911,9 @@ router.get(
     if (!task) throw new NotFoundError('Task not found');
     const result = await taskService.previewMove(task, target);
     res.json({
+      taskId: task.id,
+      revision: task.revision ?? 0,
+      target,
       allowed: result.allowed,
       policy: explainMove(req.auth, result, taskService.moveReviewer(task, req.auth)),
       checks: result.gateResults.map(({ gate, passed, message, waivable, exception, source }) => ({

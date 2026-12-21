@@ -2,7 +2,7 @@ import type { WorkLinksV1, DependencyEditV1 } from '@veritas-kanban/shared';
 import { Command } from 'commander';
 import chalk from 'chalk';
 import { api } from '../utils/api.js';
-import { formatApiError } from '@veritas-kanban/shared';
+import { formatApiError, isValidBoardColumnId } from '@veritas-kanban/shared';
 import { findTask } from '../utils/find.js';
 import { formatTask, formatTaskJson, formatTasksJson } from '../utils/format.js';
 import type { Task } from '../utils/types.js';
@@ -35,6 +35,33 @@ export function registerTaskCommands(program: Command): void {
         process.exitCode = 1;
       }
     });
+  async function inspectTask(id: string, target?: string) {
+    try {
+      if (!/^task_[a-zA-Z0-9_-]+$/.test(id)) throw new Error('Supply an exact task ID');
+      if (target !== undefined && !isValidBoardColumnId(target))
+        throw new Error('Invalid target stage');
+      const endpoint =
+        target === undefined
+          ? 'result-history'
+          : 'transition-checks?to=' + encodeURIComponent(target);
+      const result = await api('/api/tasks/' + encodeURIComponent(id) + '/' + endpoint);
+      console.log(JSON.stringify(result, null, 2));
+    } catch (error) {
+      console.error(formatApiError(error));
+      process.exitCode = 1;
+    }
+  }
+
+  program
+    .command('history <taskId>')
+    .description('Show results, checks and review decisions for an exact task ID as JSON')
+    .action((id: string) => inspectTask(id));
+
+  program
+    .command('checks <taskId> <stage>')
+    .description('Preview a move to a stage without changing the task (JSON)')
+    .action((id: string, target: string) => inspectTask(id, target));
+
   // List tasks
   program
     .command('list')
