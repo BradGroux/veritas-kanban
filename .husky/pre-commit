@@ -2,4 +2,5 @@ pnpm check:security-artifacts
 pnpm check:actions-pinned
 pnpm check:tracked-ignore
 node scripts/check-delivery-cadence.mjs
-npx lint-staged
+node scripts/check-public-docs.mjs
+git diff --cached --check

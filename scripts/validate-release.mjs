@@ -10,50 +10,15 @@ import { loadMediaPublication, verifyPublishedMedia } from './docs-media/publica
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-const packageFiles = [
-  { label: 'root', file: 'package.json' },
-  { label: 'shared', file: 'shared/package.json' },
-  { label: 'server', file: 'server/package.json' },
-  { label: 'web', file: 'web/package.json' },
-  { label: 'cli', file: 'cli/package.json' },
-  { label: 'mcp', file: 'mcp/package.json' },
-  { label: 'desktop', file: 'desktop/package.json' },
-];
-
+const packageFiles = [{ label: 'root', file: 'package.json' }];
 const requiredFiles = [
-  'CHANGELOG.md',
-  'Dockerfile',
-  'README.md',
-  'package.json',
-  'pnpm-lock.yaml',
-  'pnpm-workspace.yaml',
+  'CHANGELOG.md', 'README.md', 'package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml',
+  'mac/Veritas.icns', 'docs/README.md', 'docs/v7/JOURNEYS.md', 'docs/v7/STANDARDS.md',
+  'docs/v7/demos/README.md', 'docs/v7/examples/AGENTS.md', 'docs/v7/examples/SKILL.md',
 ];
-
 const requiredScripts = [
-  'audit',
-  'build',
-  'desktop:test:readiness',
-  'desktop:wait:ready',
-  'lint',
-  'lint:budget',
-  'qa:mantine',
-  'smoke:cli-mcp',
-  'test:e2e',
-  'test:load',
-  'test:load:smoke',
-  'test:release-format',
-  'test:release-native',
-  'test:unit',
-  'typecheck',
-];
-
-const buildOutputs = [
-  { label: 'shared build output', file: 'shared/dist/index.js' },
-  { label: 'server build output', file: 'server/dist/index.js' },
-  { label: 'web build output', file: 'web/dist/index.html' },
-  { label: 'CLI build output', file: 'cli/dist/index.js' },
-  { label: 'MCP build output', file: 'mcp/dist/index.js' },
-  { label: 'desktop build output', file: 'desktop/out/main/index.js' },
+  'start', 'test', 'build:mac', 'verify:mac', 'test:release-format', 'test:release-native',
+  'check:public-docs', 'check:catalog', 'check:security-gates', 'check:gitleaks', 'validate:release',
 ];
 
 function releaseDocsForVersion(version) {
@@ -83,93 +48,6 @@ function releaseDocsForVersion(version) {
     ];
   }
 
-  if (major === 6) {
-    return [
-      {
-        label: 'v6 compatibility and release policy',
-        file: 'docs/V6-COMPATIBILITY-AND-RELEASE-POLICY.md',
-        terms: [
-          'Harness Support Tiers',
-          'Compatibility Matrix',
-          'Release Channels',
-          'Rollback Policy',
-        ],
-      },
-      {
-        label: 'v6 upgrade install admin guide',
-        file: 'docs/V6-UPGRADE-INSTALL-ADMIN-GUIDE.md',
-        terms: [
-          'Fresh Mac Desktop Install',
-          'v5 To v6 Upgrade',
-          'Harness Installation And Authentication',
-          'Backup And Recovery',
-        ],
-      },
-      {
-        label: 'v6 release notes',
-        file: 'docs/V6-RELEASE-NOTES.md',
-        terms: [
-          'Breaking Changes And Migration Warnings',
-          'Known Limitations',
-          'Release Artifacts',
-        ],
-      },
-      {
-        label: 'v6 GA checklist',
-        file: 'docs/V6-GA-CHECKLIST.md',
-        terms: [
-          'Provider Certification',
-          'Final Release Validation Commands',
-          'Distribution And Post-Publication',
-        ],
-      },
-      {
-        label: 'v6 release candidate evidence packet',
-        file: 'docs/V6-RC-EVIDENCE-PACKET.md',
-        terms: [
-          'Issue And Pull Request Traceability',
-          'Verification Matrix',
-          'Publication Evidence',
-        ],
-      },
-      {
-        label: 'v6 visual tour',
-        file: 'docs/V6-VISUAL-TOUR.md',
-        terms: ['Provider Support', 'Buzz Integration', 'Approval And Run Evidence'],
-      },
-      {
-        label: 'v6 agent runtime architecture',
-        file: 'docs/architecture/V6-AGENT-RUNTIME-CONTROL-PLANE.md',
-        terms: ['Authority Model', 'Adapter Boundaries', 'Run Lifecycle', 'Security Boundaries'],
-      },
-    ];
-  }
-
-  if (major === 5) {
-    return [
-      {
-        label: 'v5 compatibility and release policy',
-        file: 'docs/V5-COMPATIBILITY-AND-RELEASE-POLICY.md',
-        terms: ['Compatibility Matrix', 'Release Channels', 'Rollback Policy'],
-      },
-      {
-        label: 'v5 upgrade install admin guide',
-        file: 'docs/V5-UPGRADE-INSTALL-ADMIN-GUIDE.md',
-        terms: ['Fresh Mac Desktop Install', 'v4 To v5 Upgrade', 'Multi-User Admin'],
-      },
-      {
-        label: 'v5 release notes',
-        file: 'docs/V5-RELEASE-NOTES.md',
-        terms: ['Breaking Changes And Migration Warnings', 'Release Artifacts'],
-      },
-      {
-        label: 'v5 GA checklist',
-        file: 'docs/V5-GA-CHECKLIST.md',
-        terms: ['Final Release Validation Commands', 'Post-GA backlog'],
-      },
-    ];
-  }
-
   throw new Error(`Release document validation is not defined for major version ${major}.`);
 }
 
@@ -189,14 +67,12 @@ Options:
   --store-pkg <file>       7.x signed Mac App Store installer.
   --media-evidence <file>  Build-bound documentation publication manifest.
   --source-only           Source preflight only; never release acceptance.
-  --docker-build           Build the production Docker image as part of validation.
   --help                   Show this help text.
 `);
 }
 
 function parseArgs(argv) {
   const options = {
-    dockerBuild: false,
     github: false,
     repo: undefined,
     skipBuildOutput: false,
@@ -253,11 +129,6 @@ function parseArgs(argv) {
         '--media-evidence': 'mediaEvidence',
       }[arg];
       options[key] = value;
-      continue;
-    }
-
-    if (arg === '--docker-build') {
-      options.dockerBuild = true;
       continue;
     }
 
@@ -689,26 +560,7 @@ async function main() {
     releaseBodyIssues.slice(0, 3).join('; ') || releaseBodyFile
   );
 
-  // The legacy monorepo ships independently of the standalone web and Swift app.
-  const legacyVersion = joint ? rootPackage.version : expectedVersion;
-  for (const pkg of packages) {
-    check(
-      `${pkg.label} package version matches ${legacyVersion}`,
-      pkg.json.version === legacyVersion,
-      `found ${pkg.json.version}`
-    );
-  }
-
-  const desktopPackage = packages.find((pkg) => pkg.label === 'desktop')?.json;
-  if (desktopPackage) {
-    for (const scriptName of ['package:mac:unsigned', 'release:mac']) {
-      check(
-        `Desktop release script exists: ${scriptName}`,
-        typeof desktopPackage.scripts?.[scriptName] === 'string',
-        desktopPackage.scripts?.[scriptName] ?? 'missing'
-      );
-    }
-  }
+  check('Root version matches release', rootPackage.version === expectedVersion);
 
   check(
     'packageManager pins pnpm',
@@ -717,8 +569,8 @@ async function main() {
   );
 
   check(
-    'Node engine targets Node 22 or newer',
-    /^>=22\b/.test(rootPackage.engines?.node ?? ''),
+    'Node engine targets Node 24 or newer',
+    /^>=24\b/.test(rootPackage.engines?.node ?? ''),
     rootPackage.engines?.node ?? 'not declared'
   );
 
@@ -775,10 +627,6 @@ async function main() {
         Boolean(options.nativeApp) &&
           (await exists(path.relative(rootDir, path.resolve(options.nativeApp, file))))
       );
-    }
-  } else {
-    for (const artifact of buildOutputs) {
-      check(`${artifact.label} exists`, await exists(artifact.file), artifact.file);
     }
   }
 
@@ -855,16 +703,6 @@ async function main() {
     }
   } else {
     skip('Git tag and GitHub release validation', 'pass --github to verify remote release state');
-  }
-
-  if (options.dockerBuild) {
-    const dockerTag = `veritas-kanban:validate-${expectedVersion.replace(/[^0-9A-Za-z_.-]/g, '-')}`;
-    const result = run('docker', ['build', '--target', 'production', '-t', dockerTag, '.'], {
-      stdio: 'inherit',
-    });
-    check('Production Docker image builds', result.ok, dockerTag);
-  } else {
-    skip('Production Docker image build', 'pass --docker-build to verify the image');
   }
 
   const labels = {

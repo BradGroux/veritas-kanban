@@ -2,15 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-const packagePaths = [
-  'package.json',
-  'server/package.json',
-  'web/package.json',
-  'shared/package.json',
-  'cli/package.json',
-  'mcp/package.json',
-  'desktop/package.json',
-];
+const packagePaths = ['package.json', 'standalone/package.json', 'mac/package.json'];
 
 const failures = [];
 

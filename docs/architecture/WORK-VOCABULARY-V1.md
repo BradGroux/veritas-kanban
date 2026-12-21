@@ -52,14 +52,14 @@ A team creates “Fix sign-in redirect” in the portal project. Alex owns the t
 
 ## Contract references
 
-- [Task, attempts, checks and review](../../shared/src/types/task.types.ts)
-- [Task envelope and completion evidence](../../shared/src/types/task-envelope.types.ts)
-- [Agent registry](../../shared/src/types/agent-registry.types.ts)
-- [Durable goals](../../shared/src/types/durable-goal.types.ts)
-- [Workflow definitions](../../shared/src/types/workflow.ts)
-- [Run approvals](../../shared/src/types/run-approval.types.ts)
-- [Work products](../../shared/src/types/work-product.types.ts)
-- [Evidence timeline](../../shared/src/types/evidence.types.ts)
+- [Task, attempts, checks and review](https://github.com/BradGroux/veritas-kanban/blob/4a72f7af945529eb6d6ea79640d2b9b99f5415e5/shared/src/types/task.types.ts)
+- [Task envelope and completion evidence](https://github.com/BradGroux/veritas-kanban/blob/4a72f7af945529eb6d6ea79640d2b9b99f5415e5/shared/src/types/task-envelope.types.ts)
+- [Agent registry](https://github.com/BradGroux/veritas-kanban/blob/4a72f7af945529eb6d6ea79640d2b9b99f5415e5/shared/src/types/agent-registry.types.ts)
+- [Durable goals](https://github.com/BradGroux/veritas-kanban/blob/4a72f7af945529eb6d6ea79640d2b9b99f5415e5/shared/src/types/durable-goal.types.ts)
+- [Workflow definitions](https://github.com/BradGroux/veritas-kanban/blob/4a72f7af945529eb6d6ea79640d2b9b99f5415e5/shared/src/types/workflow.ts)
+- [Run approvals](https://github.com/BradGroux/veritas-kanban/blob/4a72f7af945529eb6d6ea79640d2b9b99f5415e5/shared/src/types/run-approval.types.ts)
+- [Work products](https://github.com/BradGroux/veritas-kanban/blob/4a72f7af945529eb6d6ea79640d2b9b99f5415e5/shared/src/types/work-product.types.ts)
+- [Evidence timeline](https://github.com/BradGroux/veritas-kanban/blob/4a72f7af945529eb6d6ea79640d2b9b99f5415e5/shared/src/types/evidence.types.ts)
 
 ## Task assignment in 7.0
 

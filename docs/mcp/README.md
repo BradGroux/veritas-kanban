@@ -898,7 +898,7 @@ An exact ID takes precedence over suffix matches. A suffix is accepted only when
 
 ---
 
-The [MCP package manifest](../../mcp/package.json) declares supported dependencies. Install the frozen workspace lockfile and build shared code before building MCP. Stdio needs no separate transport service.
+The [MCP package manifest](https://github.com/BradGroux/veritas-kanban/blob/4a72f7af945529eb6d6ea79640d2b9b99f5415e5/mcp/package.json) declares supported dependencies. Install the frozen workspace lockfile and build shared code before building MCP. Stdio needs no separate transport service.
 
 ### API deadlines and errors
 

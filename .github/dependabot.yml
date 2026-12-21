@@ -3,7 +3,7 @@ version: 2
 updates:
   # npm dependencies
   - package-ecosystem: 'npm'
-    directory: '/'
+    directories: ['/', '/standalone', '/mac']
     schedule:
       interval: 'weekly'
       day: 'monday'
@@ -12,20 +12,7 @@ updates:
       - 'BradGroux'
     labels:
       - 'dependencies'
-    ignore:
-      # jsdom 30 requires Node >=22.22.2 and currently breaks the Mantine UI suite.
-      # Keep receiving jsdom 29 patches until the runtime floor is deliberately raised.
-      - dependency-name: 'jsdom'
-        update-types:
-          - 'version-update:semver-major'
     groups:
-      # Electron ships in the desktop app despite being a devDependency.
-      desktop-runtime:
-        patterns:
-          - 'electron'
-        update-types:
-          - 'minor'
-          - 'patch'
       production-dependencies:
         dependency-type: 'production'
         patterns:
@@ -38,8 +25,6 @@ updates:
         dependency-type: 'development'
         patterns:
           - '*'
-        exclude-patterns:
-          - 'electron'
         update-types:
           - 'minor'
           - 'patch'
