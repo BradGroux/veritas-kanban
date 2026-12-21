@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [7.0.0]
+
+The [7.0.0 release notes](docs/releases/v7.0.0.md) describe the standalone web workspace, new Mac client, private team connections and separate data from 6.4.
+
 ## [6.4.0]
 
 The [6.4.0 release notes](docs/releases/v6.4.0.md) explain upgrade and rollback, SQLite import checks and how to read partial cost totals.

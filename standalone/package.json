@@ -1,7 +1,7 @@
 {
   "name": "veritas-web",
   "private": true,
-  "version": "7.0.0-dev",
+  "version": "7.0.0",
   "type": "module",
   "engines": {
     "node": ">=24"
