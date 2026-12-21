@@ -59,6 +59,30 @@ const buildOutputs = [
 function releaseDocsForVersion(version) {
   const major = Number.parseInt(version.split('.')[0] ?? '', 10);
 
+  if (major === 7) {
+    return [
+      {
+        label: '7 web and team setup',
+        file: 'standalone/README.md',
+        terms: [
+          '## Run locally',
+          '### Separate team installation',
+          '## Scheduled workspace recovery',
+        ],
+      },
+      {
+        label: '7 Mac distribution',
+        file: 'mac/README.md',
+        terms: ['## Connect to a team', '## Distribution', 'Mac App Store', 'Developer ID'],
+      },
+      {
+        label: '7 release notes',
+        file: `docs/releases/v${version}.md`,
+        terms: ['Coming from 6.4', 'Tailscale', 'Personal Board'],
+      },
+    ];
+  }
+
   if (major === 6) {
     return [
       {
@@ -479,6 +503,44 @@ async function main() {
 
   const rootPackage = packages.find((pkg) => pkg.label === 'root').json;
   const expectedVersion = options.version ?? rootPackage.version;
+  const joint = expectedVersion.startsWith('7.');
+  if (joint) {
+    const web = await readJson('standalone/package.json');
+    const lock = await readJson('standalone/package-lock.json');
+    check(
+      'Web package and frozen install match release',
+      web.version === expectedVersion &&
+        lock.version === expectedVersion &&
+        lock.packages?.['']?.version === expectedVersion
+    );
+    check('Standalone web requires Node 24', web.engines?.node === '>=24');
+    for (const script of ['start', 'test', 'accessibility', 'zoom']) {
+      check(`Standalone web script exists: ${script}`, Boolean(web.scripts?.[script]));
+    }
+    const info = await readText('mac/Info.plist');
+    check(
+      'Mac app version matches release',
+      info.match(/<key>CFBundleShortVersionString<\/key>\s*<string>([^<]+)<\/string>/)?.[1] ===
+        expectedVersion
+    );
+    check(
+      'Mac app has a separate bundle identifier',
+      /<key>CFBundleIdentifier<\/key>\s*<string>io\.digitalmeld\.veritas\.mac<\/string>/.test(info)
+    );
+    for (const file of [
+      'standalone/server.js',
+      'standalone/public/index.html',
+      'mac/Package.swift',
+      'mac/Veritas.entitlements',
+      'mac/package-lock.json',
+      'mac/script/build_and_run.sh',
+      'mac/script/assemble.mjs',
+      'mac/script/package.sh',
+      'mac/Sources/VeritasMac/Veritas.swift',
+    ]) {
+      check(`Joint release input: ${file}`, await exists(file));
+    }
+  }
   if (options.sourceOnly) {
     check(
       'Source-only preflight does not consume candidate evidence',
@@ -594,10 +656,12 @@ async function main() {
     releaseBodyIssues.slice(0, 3).join('; ') || releaseBodyFile
   );
 
+  // The legacy monorepo ships independently of the standalone web and Swift app.
+  const legacyVersion = joint ? rootPackage.version : expectedVersion;
   for (const pkg of packages) {
     check(
-      `${pkg.label} package version matches ${expectedVersion}`,
-      pkg.json.version === expectedVersion,
+      `${pkg.label} package version matches ${legacyVersion}`,
+      pkg.json.version === legacyVersion,
       `found ${pkg.json.version}`
     );
   }
@@ -633,7 +697,7 @@ async function main() {
     );
   }
 
-  const readme = await readText('README.md');
+  const readme = await readText(joint ? 'standalone/README.md' : 'README.md');
   check(
     'README version badge matches release version',
     new RegExp(`version-${escapeRegex(expectedVersion)}-blue\\.svg`).test(readme),
@@ -667,6 +731,18 @@ async function main() {
 
   if (options.skipBuildOutput) {
     skip('Local build output validation', 'skipped by --skip-build-output');
+  } else if (joint) {
+    for (const file of [
+      'Contents/MacOS/VeritasMac',
+      'Contents/Resources/Personal.html',
+      'Contents/Info.plist',
+    ]) {
+      check(
+        `Packaged 7.0 output: ${file}`,
+        Boolean(options.nativeApp) &&
+          (await exists(path.relative(rootDir, path.resolve(options.nativeApp, file))))
+      );
+    }
   } else {
     for (const artifact of buildOutputs) {
       check(`${artifact.label} exists`, await exists(artifact.file), artifact.file);

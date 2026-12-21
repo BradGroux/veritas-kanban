@@ -252,3 +252,22 @@ test('settings captures wait for rendered page content instead of the loading sk
   );
   assert(selectedTab >= 0 && selectedTab < renderedHeading && renderedHeading < settingsShot);
 });
+
+test('joint 7.0 source preflight checks the standalone web and Mac inputs', () => {
+  const result = validate(['--version', '7.0.0', '--source-only']);
+  assert.equal(result.code, 0, result.output);
+  assert.match(result.output, /PASS Web package and frozen install match release/);
+  assert.match(result.output, /PASS Mac app version matches release/);
+  assert.match(result.output, /Source preflight passed/);
+  const wrong = validate(['--version', '7.0.1', '--source-only']);
+  assert.equal(wrong.code, 1);
+  assert.match(wrong.output, /FAIL Web package and frozen install match release/);
+  assert.match(wrong.output, /FAIL Mac app version matches release/);
+});
+
+test('joint 7.0 still requires exact native and media evidence', () => {
+  const result = validate(['--version', '7.0.0']);
+  assert.equal(result.code, 1);
+  assert.match(result.output, /FAIL Packaged macOS evidence/);
+  assert.match(result.output, /FAIL Documentation media freshness/);
+});
