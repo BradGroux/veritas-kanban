@@ -1,3 +1,4 @@
+import { planMigration, migrationLimit } from "./migrate.js";
 import {
   limit,
   parseIssues,
@@ -5,7 +6,7 @@ import {
   applyIssues,
   rollbackCandidates,
 } from "./imports.js";
-export function openImport(initial) {
+export function openImport(initial, migrate = false) {
   const panel = document.createElement("dialog");
   panel.className = "sync-warning issue-import";
   panel.setAttribute("aria-labelledby", "issues-heading");
@@ -36,6 +37,17 @@ export function openImport(initial) {
     apply = find("#apply-import"),
     past = find("#past"),
     cancel = find("#cancel-import");
+  let plan;
+  if (migrate) {
+    find("h2").textContent = "Migrate tasks from 6.4";
+    dest.closest("label").hidden =
+      format.closest("label").hidden =
+      raw.closest("label").hidden =
+        true;
+    file.accept = ".json";
+    find("#sources .muted").textContent =
+      "Choose data/sqlite/tasks.json from a verified 6.4 export (up to 64 MiB). Preview stays on this device. Import creates new projects visible to everyone on this board. Comments become description text. Reassign people manually. Keep your complete backup for attachments, history and other records. There is no batch undo.";
+  }
   let source,
     request,
     receipt,
@@ -49,7 +61,7 @@ export function openImport(initial) {
           s.value === "" ? -1 : Number(s.value),
         );
   function reset() {
-    source = null;
+    source = plan = null;
     find("#sources summary").textContent = "Source";
     alert.textContent =
       summary.textContent =
@@ -60,6 +72,7 @@ export function openImport(initial) {
   }
   function batches() {
     past.replaceChildren();
+    if (migrate) return;
     const groups = new Map();
     for (const t of db.tasks) {
       const r = t.importRef;
@@ -129,6 +142,52 @@ export function openImport(initial) {
   function preview() {
     reset();
     try {
+      if (migrate) {
+        plan = {
+          ...planMigration(db, raw.value),
+          revision: session.revision,
+          version: session.version,
+        };
+        summary.textContent =
+          plan.workspace +
+          " · " +
+          plan.projects +
+          " new projects · " +
+          plan.tasks.length +
+          " tasks · " +
+          (plan.report.length - plan.tasks.length) +
+          " deleted rows skipped";
+        list.hidden = false;
+        list.innerHTML = plan.report
+          .map(
+            (r) =>
+              "<p>" +
+              esc(
+                r.source +
+                  " → " +
+                  (r.disposition ||
+                    r.target +
+                      " · " +
+                      r.project +
+                      " · " +
+                      r.title +
+                      " · " +
+                      r.from +
+                      " → " +
+                      r.to +
+                      " · " +
+                      r.area +
+                      " · Backup only: " +
+                      (r.backupFields.join(", ") || "none")),
+              ) +
+              "</p>",
+          )
+          .join("");
+        apply.hidden = !plan.tasks.length;
+        apply.textContent = "Import " + plan.tasks.length + " tasks";
+        apply.onclick = () => write();
+        return;
+      }
       source = parseIssues(format.value, raw.value);
       if (source.origin === "github")
         mapping.textContent = "number → ID · title → Task title";
@@ -159,17 +218,27 @@ export function openImport(initial) {
       if (failed || queued || saving || cannotEditBoard())
         throw Error("Check editing access and finish saving changes first.");
       if (!request) {
-        const data = structuredClone(db);
-        const tasks = batch
-          ? rollbackCandidates(data, batch, project())
-          : applyIssues(
-              data,
-              project(),
-              source,
-              columns(),
-              repo.value,
-              crypto.randomUUID(),
-            );
+        if (
+          migrate &&
+          (!plan ||
+            session.revision !== plan.revision ||
+            session.version !== plan.version ||
+            db.accounts[me]?.role !== "owner")
+        )
+          throw Error("Workspace changed. Preview again.");
+        const data = migrate ? plan.data : structuredClone(db);
+        const tasks = migrate
+          ? plan.tasks
+          : batch
+            ? rollbackCandidates(data, batch, project())
+            : applyIssues(
+                data,
+                project(),
+                source,
+                columns(),
+                repo.value,
+                crypto.randomUUID(),
+              );
         if (!tasks.length) throw Error("Review the batch again.");
         if (batch) tasks.forEach(archiveTask);
         taskLinks.prunePins(data, data);
@@ -252,13 +321,16 @@ export function openImport(initial) {
     reset();
     raw.value = "";
     try {
-      if (f.size > limit) throw Error("Use a file up to 1 MB.");
+      if (f.size > (migrate ? migrationLimit : limit)) throw Error();
       const text = new TextDecoder("utf-8", { fatal: true }).decode(
         await f.arrayBuffer(),
       );
       if (token === load && panel.open) raw.value = text;
     } catch {
-      if (token === load) alert.textContent = "Choose a UTF-8 file up to 1 MB.";
+      if (token === load)
+        alert.textContent = migrate
+          ? "Choose tasks.json up to 64 MiB."
+          : "Choose a UTF-8 file up to 1 MB.";
     }
   };
   raw.oninput = () => {

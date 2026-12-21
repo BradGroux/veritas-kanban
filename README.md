@@ -2,7 +2,7 @@
 
 **A personal Kanban board and a private workspace for small teams.** Plan work offline on your Mac or in a browser. On a shared project, put the brief, the finished work and the reviewer’s decision on the same task. When someone asks what changed, open the revision they reviewed.
 
-[Install](#install-veritas) · [Homebrew](#homebrew) · [Web](#quick-start) · [Mac](#run-on-mac) · [Team setup](#invite-a-teammate) · [Demos](docs/v7/demos/README.md) · [Handbook](docs/README.md) · [Support Q&A](https://github.com/BradGroux/veritas-kanban/discussions/categories/q-a)
+[Migrate from 6.4](docs/MIGRATION.md) · [Install](#install-veritas) · [Homebrew](#homebrew) · [Web](#quick-start) · [Mac](#run-on-mac) · [Team setup](#invite-a-teammate) · [Demos](docs/v7/demos/README.md) · [Handbook](docs/README.md) · [Support Q&A](https://github.com/BradGroux/veritas-kanban/discussions/categories/q-a)
 
 ![Fixing the N shortcut, recording the regression check and approving the patch](docs/v7/demos/fix-shortcut.gif)
 
@@ -157,7 +157,7 @@ Select **Read skill → Download SKILL.md**. Share linked references separately.
 | Protect a server | [Backup and restore](standalone/README.md#back-up-and-recover-a-used-workspace) · [Capacity](standalone/CAPACITY.md) |
 | Build and test a change | [Contributor instructions](AGENTS.md) · [Architecture and standards](docs/v7/STANDARDS.md) |
 
-**Upgrading from 6.4?** Keep the earlier installation and a verified backup. Version 7 uses separate storage and cannot open a 6.4 database. Use the [6.4 documentation](https://github.com/BradGroux/veritas-kanban/tree/v6.4.0/docs) for existing installations.
+**Upgrading from 6.4?** [Follow the migration guide](docs/MIGRATION.md) to preview tasks, check what stays in the archive and rehearse rollback. Keep the earlier installation and a verified backup. Version 7 uses separate storage and cannot open a 6.4 database. Use the [6.4 documentation](https://github.com/BradGroux/veritas-kanban/tree/v6.4.0/docs) for existing installations.
 
 ## Get help
 

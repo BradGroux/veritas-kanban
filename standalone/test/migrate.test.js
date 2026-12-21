@@ -1,0 +1,149 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { planMigration } from "../public/migrate.js";
+import { launch, start, signup, synced } from "./support.js";
+const board = { projects: ["Private"], types: ["Work"], order: [0], tasks: [] };
+function row(id, details = {}, storage_state = "active") {
+  const base = {
+    id: "task_" + id,
+    title: "Fix " + id,
+    project: "Shop",
+    priority: "high",
+    type: "bug",
+    status: "todo",
+  };
+  return {
+    ...base,
+    workspace_id: "local",
+    storage_state,
+    deleted_at: null,
+    task_json: JSON.stringify({
+      ...base,
+      description: "Check title",
+      ...details,
+    }),
+  };
+}
+const rows = [
+  row(1, {
+    blockedBy: ["task_2"],
+    comments: [{ author: "Sam", text: "Reproduced", timestamp: "2026-12-10" }],
+    subtasks: [{ title: "Test", completed: true }],
+    timeTracking: { totalSeconds: 121 },
+    attempt: { secret: "EXCLUDED" },
+  }),
+  row(2, {}, "backlog"),
+  row(3, {}, "archived"),
+  { ...row(4), deleted_at: "yesterday" },
+];
+const raw = JSON.stringify(rows);
+test("conversion preserves source, records exceptions and rejects collisions or broken dependencies", () => {
+  const { data, tasks, report } = planMigration(board, raw);
+  assert.equal(board.tasks.length, 0);
+  assert.equal(tasks.length, 3);
+  assert.equal(report.length, 4);
+  assert.deepEqual(report[0].backupFields, ["attempt"]);
+  assert.ok(!JSON.stringify(data).includes("EXCLUDED"));
+  assert.deepEqual(
+    tasks.map((t) => t.bin),
+    ["", "backlog", "archive"],
+  );
+  assert.equal(tasks[0].minutes, 2);
+  assert.equal(tasks[0].links[0].target, tasks[1].id);
+  assert.deepEqual(data.order, [0, 1]);
+  assert.throws(() => planMigration(data, raw), /Already imported/);
+  for (const input of [
+    [row(1), row(1)],
+    [rows[0]],
+    [rows[0], row(2, { blockedBy: ["task_1"] })],
+    [row(1), { ...row(2), workspace_id: "another" }],
+    [{ ...row(1), title: "different" }],
+  ])
+    assert.throws(() => planMigration(board, JSON.stringify(input)));
+});
+for (const personal of [true, false])
+  test(
+    "6.4 migration preview, cancellation and reload " +
+      (personal ? "personal" : "server"),
+    async (t) => {
+      const host = await start();
+      t.after(() => host.close());
+      const browser = await launch();
+      t.after(() => browser.close());
+      const page = await browser.newPage();
+      page.setDefaultTimeout(4500);
+      page.on("pageerror", (e) => console.error(e));
+      if (personal) {
+        await page.goto(host.url + "/?personal");
+        await page.waitForSelector("header");
+        await synced(page);
+      } else await signup(page, host.url);
+      async function preview() {
+        await page.keyboard.press("Alt+p");
+        await page.click(".migrate-start");
+        await page.setInputFiles(".issue-import [name=file]", {
+          name: "tasks.json",
+          mimeType: "application/json",
+          buffer: Buffer.from(raw),
+        });
+        await page.waitForFunction(
+          () =>
+            document.querySelector(".issue-import textarea").value.length > 0,
+        );
+        await page.click("#preview-import");
+      }
+      await preview();
+      assert.match(await page.innerText("#summary"), /3 tasks/);
+      await page.click("#cancel-import");
+      assert.equal(await page.evaluate(() => db.tasks.length), 0);
+      await preview();
+      await page.click("#apply-import");
+      await page.waitForFunction(
+        () =>
+          document.querySelector("#cancel-import").textContent === "Done" ||
+          document.querySelector(".issue-import [role=alert]").textContent,
+      );
+      assert.equal(await page.innerText(".issue-import [role=alert]"), "");
+      await page.click("#cancel-import");
+      await page.reload();
+      await page.waitForSelector("header");
+      await synced(page);
+      const tasks = await page.evaluate(() => db.tasks);
+      assert.equal(tasks.length, 3);
+      assert.match(tasks[0].desc, /Reproduced/);
+      assert.equal(tasks[0].legacyId, "task_1");
+      assert.equal(tasks[0].links[0].target, 2);
+      await preview();
+      assert.match(
+        await page.innerText(".issue-import [role=alert]"),
+        /Already imported/,
+      );
+    },
+  );
+import { inspectBundle, tables } from "../migration-check.js";
+import { mkdirSync, mkdtempSync, writeFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+test("format 3 rehearsal reads every exported table, rejects count drift and does not change files", (t) => {
+  const folder = mkdtempSync(join(tmpdir(), "vk64-"));
+  t.after(() => rmSync(folder, { recursive: true }));
+  const root = join(folder, "data", "sqlite");
+  mkdirSync(root, { recursive: true });
+  const manifest = {
+    formatVersion: 3,
+    scope: { type: "workspace", workspaceId: "local" },
+    tables: {},
+  };
+  for (const name of tables) {
+    const items = name === "tasks" ? rows : [];
+    manifest.tables[name] = items.length;
+    writeFileSync(join(root, name + ".json"), JSON.stringify(items));
+  }
+  writeFileSync(join(folder, "manifest.json"), JSON.stringify(manifest));
+  const result = inspectBundle(folder);
+  assert.equal(Object.keys(result.inventory).length, 40);
+  assert.equal(result.tasks, 3);
+  assert.deepEqual(result, inspectBundle(folder));
+  writeFileSync(join(root, "work_product_versions.json"), "[{}]");
+  assert.throws(() => inspectBundle(folder), /count mismatch/);
+});

@@ -1,0 +1,146 @@
+# Moving from Veritas Kanban 6.4 to VERITAS 7
+
+**Keep 6.4, its complete workspace and a tested backup.** Version 7 creates a separate installation. It can import task data from a 6.4 SQLite export. An import does **not** move your entire installation. If you need editable historical results, original approvals, automation or an integration that has no equivalent, keep 6.4 as the working system until the gap is resolved.
+
+[Entity dictionary and physical ERDs](v7/ENTITIES.md) · [Task mapping](#task-field-map) · [Recovery](#roll-back) · [Support](https://github.com/BradGroux/veritas-kanban/discussions/categories/q-a)
+
+## Decide what to move
+
+```mermaid
+flowchart TD
+  A[Inventory every workspace and integration] --> B[Freeze writes and verify a complete backup]
+  B --> C[Export one workspace from 6.4]
+  C --> D[Check the manifest and preview locally]
+  D --> E{All required data accounted for?}
+  E -->|No| F[Keep 6.4 active and reconcile gaps]
+  E -->|Yes| G[Import into a disposable 7 board]
+  G --> H{Counts, permissions and relationships verified?}
+  H -->|No| F
+  H -->|Yes| I[Repeat on a clean destination and switch writers]
+```
+
+| Starting point | Destination and first action |
+| --- | --- |
+| Electron on Mac, including Homebrew | Keep **Veritas Kanban.app** installed. Open **VERITAS.app** separately. On launch it checks the registered bundle identifier for the earlier app and offers this guide. Detection cannot establish the database location or which version last wrote it. |
+| 6.4 browser, Docker or source server | Identify the actual server, storage root, database, container volumes and backup owner. Paths entered in 6.4 refer to its host. A browser cannot discover installations elsewhere. |
+| Team | Rehearse in an isolated owner-only workspace. For cutover enroll a separate [team server](TEAM-BROWSER.md). Verify every member’s role before sharing. A personal board will not sync into it. |
+| File-based installation or an older backup | Use a matching older installation on a separate copy to reach a verified 6.4 SQLite workspace. Follow the [6.4 upgrade guide](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/V6-UPGRADE-INSTALL-ADMIN-GUIDE.md). Stop if the copy cannot be restored or counts disagree. |
+| Several workspaces | Export and rehearse each scope separately. Use a distinct 7.0 board or installation for each security boundary. Never combine unrelated scopes to work around a rejected import. |
+
+For [Mac installation](../README.md#install-veritas), the 6.4 cask is `bradgroux/tap/veritas-kanban`. The separate 7.0 cask is `bradgroux/tap/veritas` once published. A Homebrew upgrade of the earlier cask does not migrate your board. Do not uninstall with zap or erase personal data.
+
+## 1. Freeze and protect the source
+
+1. Record the app version, workspace IDs, database path, file roots, current members and owner. Record counts by project, state and task status. Record pending reviews, uncommitted work, timers, active runs, external jobs and last successful sync.
+2. Save drafts and stop writers. Pause schedules, agents, webhooks and tracker sync. Finish or explicitly cancel active jobs. Capture their final outcomes. Leave only one system authorized to make external changes.
+3. Shut down the original app and server cleanly. Keep a protected, dated copy of the **entire** workspace, including the SQLite database and any sidecars, attachment directories, artifacts, configuration and external volumes. Retain access to required keys through the original secure store. Copying a running database file can lose committed work.
+4. Verify the copy in an isolated 6.4 installation with outbound jobs disabled. Check database integrity, all task IDs and counts, file lengths and hashes, result versions and decisions. Keep an untouched recovery copy in addition to the working copy. Never point either app at the other version’s live directory.
+
+## 2. Export and check every table
+
+In the isolated 6.4 instance open **Settings → Maintenance → Backup and Restore**. Select the copied **SQLite path**, provide a new **Output directory**, set **Workspace scope** and choose **Export Backup**. Keep the report. The bundle contains raw private data. Protect it like the original database.
+
+A format 3 export has `manifest.json` and 40 JSON arrays in `data/sqlite/`. The [entity dictionary](v7/ENTITIES.md) identifies 25 additional tables or indexes outside this export. In particular, retain the original files behind attachment paths and the original installation for knowledge collections, run state and external configuration.
+
+With Node.js 24 or newer, run this read-only check from the 7.0 source root. Use a private directory outside the checkout. Change the example path to your export.
+
+```sh
+umask 077
+bundle="$HOME/Private/veritas-64-export"
+report_dir=$(mktemp -d)
+node standalone/migration-check.js "$bundle" > "$report_dir/rehearsal.json" &&
+  printf 'Review %s/rehearsal.json\n' "$report_dir"
+```
+
+A nonzero exit means stop. The checker compares all 40 filenames and row counts to the manifest, calculates SHA-256 for each file and rehearses task conversion against an empty board. It does not authenticate the original export, verify referenced files or write to a board. Compare hashes with an independently protected inventory. The report contains private titles and IDs. Never post it publicly.
+
+The browser can preview `tasks.json` alone. It cannot check sibling files. Have the operator complete the bundle check before proceeding. A 6.4 `vk list --json` result lacks the storage and workspace columns. Do not substitute it for the export.
+
+## 3. Preview and import
+
+1. Open a fresh personal board or sign in as the destination owner. On a shared server, review access first. Task descriptions and copied comments become visible to everyone with board access.
+2. Open **Projects → Migrate from 6.4**. Select **data/sqlite/tasks.json** and choose **Preview**. Never select a live database. The preview is local. Check the source workspace, project names, original IDs, proposed VK numbers, stages and excluded fields. Cancel leaves the board unchanged.
+3. Compare the preview with the independent 6.4 inventory. Verify that eligible tasks plus excluded soft-deleted rows equal the source task count. Resolve ambiguous projects, malformed data, missing dependencies, cycles or repeated IDs in the source copy and export again. Do not delete records to make validation pass.
+4. Choose **Import** only after reviewing the exceptions. Wait for confirmation, close the dialog and reload. The normal board save applies revision checks. If a response is lost use **Retry** on the same operation or reopen and check IDs. Never create a new request blindly. Existing legacy IDs or destination project names block a second import.
+5. Save the final ID mapping. A rehearsal assumes an empty board. Existing destination IDs change assigned numbers. The input limit is 64 MiB and the converted board must fit the 8 MiB save limit. For larger boards stop and retain 6.4. Splitting files can break dependencies and duplicate projects.
+
+## Task field map
+
+```mermaid
+erDiagram
+  SOURCE_WORKSPACE ||--o{ SOURCE_TASK : contains
+  SOURCE_TASK ||--o{ SOURCE_COMMENT : embeds
+  SOURCE_TASK ||--o{ SOURCE_CHECK : embeds
+  SOURCE_TASK }o--o{ SOURCE_TASK : prerequisites
+  SOURCE_TASK ||..o| TARGET_TASK : legacyId
+  TARGET_PROJECT ||--o{ TARGET_TASK : contains
+  TARGET_TYPE ||--o{ TARGET_TASK : classifies
+  TARGET_TASK ||--o{ TARGET_CHECK : embeds
+  TARGET_TASK }o--o{ TARGET_TASK : dependsOn
+```
+
+This is a logical model. A row in 6.4 stores its indexed columns alongside a JSON task. The new shared board stores projects, types and tasks together in `board.data`. Personal boards use IndexedDB. The import assigns fresh numeric IDs and keeps the old string as `legacyId`. It never replays earlier activity under the importing owner’s identity.
+
+| Source fields | 7.0 behavior and required checks |
+| --- | --- |
+| id, workspace_id, storage_state, deleted_at | One source scope per file. Active tasks go to Board, backlog to Backlog and archived to Archive. Soft-deleted rows remain in the backup. Archive recovery uses the new app’s rules. |
+| title, description, project, type | Preserve title and description, prefix description with source ID and status. Create a project per source name with a 6.4 prefix. Missing project becomes Unassigned. Reuse matching types or append new ones. Recreate empty projects, project settings and unused types manually. |
+| priority, status | Critical → Urgent, high → High, medium → Normal, low → Low. Todo → To do, in-progress → In progress, done with finished checks → Done. Blocked, cancelled, unfamiliar states and incomplete done tasks are flagged for review in To do. Do not restart cancelled work. |
+| subtasks, verificationSteps, autoCompleteOnSubtasks | Carry labels and check states into one checklist. Keep subtask IDs, acceptance criteria, timestamps and automatic behavior in the archive. Recreate independently assigned work as separate tasks. |
+| dependencies.depends_on, dependencies.blocks, blockedBy, blockedReason | Resolve both directions into deduplicated Depends on links. The original reason stays in the archive. Verify every endpoint and blocker manually before resuming. |
+| timeTracking, comments | Whole minutes from total seconds. Comment time, author label and text become description text. Entry precision, running timers, comment IDs and author identity remain historical. |
+| created, updated, revision, createdBy, updatedBy, deletedAt, deletedBy, purgeAfter | Preserve original provenance in the protected source. The 7 journal starts at import. Never fabricate a user, deletion deadline or earlier revision. |
+| sprint, position, boardRank, lastBoardMove | Retain the ordering and sprint plan in the archive. Replan open work manually. |
+| agent, agents, executionPolicy, delegatedWork, automation, attempt, attempts, checkpoint, runMode | Review each unfinished job, configure a permitted replacement and start a new request only after reconciling effects. Never resume an old lease or checkpoint. |
+| git, github, externalWorkItems | Retain repository and tracker references. Verify each external ID and commit before attaching evidence. Tracker imports are one-time copies. |
+| reviewComments, reviewScores, review, qaGate | Retain evidence in 6.4. Select a new reviewer and repeat open reviews. A completed imported task does not prove an approval. |
+| attachments, deliverables, observations | Keep files and metadata in the protected archive. Verify every hash and task association. Reattach approved files manually and recreate outstanding deliverables. |
+| costPrediction, actualCost, lessonsLearned, lessonTags | Preserve accounting and lessons. Reconcile spend separately. Curate reusable guidance into Library references. |
+| Any other property | Keep the raw export and inspect the preview’s backup-only fields. Unknown values never authorize execution. |
+
+## 4. Reconcile related entities
+
+```mermaid
+erDiagram
+  INSTALLATION ||--|| BOARD : owns
+  BOARD ||--o{ TASK : embeds
+  TASK ||--o{ JOURNAL_ENTRY : recorded_as
+  ACCOUNT ||--o{ MUTATION_RECEIPT : submits
+  ACCOUNT ||--o{ AUDIT_ENTRY : acts
+  TASK ||--o{ RESULT_VERSION : retains
+  TASK ||--o{ REVIEW_DECISION : receives
+  PROCEDURE_VERSION |o--o{ TASK : pinned_by
+```
+
+These are application relationships. IDs in board JSON are separate from account slots and SQLite keys. For every source entity record the old ID, target ID or archive location, reason, responsible person and verification result. Use the [full per-table dictionary](v7/ENTITIES.md) to reconcile even empty tables.
+
+| Domain | Recovery where no automatic conversion exists |
+| --- | --- |
+| People, invitations, roles and identity | Create a new owner and save recovery material offline. Reinvite members, recheck visibility and reassign tasks. Reissue tokens with minimum scope. Never import credentials, browser sessions or identity bindings. |
+| Outputs, versions and artifacts | Retain all versions with original hashes. Reopen each result in the source. Copy approved content to Results, associate the correct task and require a fresh decision when needed. Stop if historical versions must remain editable. |
+| Templates, prompts, workflow rules and policies | Recreate templates and SOPs from reviewed text. Compare each step, expected evidence and approval. Test with fictional inputs. Leave unsupported rules disabled. |
+| Chats, alerts, subscriptions, audit and decisions | Preserve the restricted original records. Copy only an approved handoff into the new task. Keep private chats private. Rebuild notification preferences separately. |
+| Knowledge and execution | Keep the source index and documents. Review visibility before creating references. Reconcile run artifacts and charges. Reauthorize providers separately. Never replay jobs to recreate history. |
+| API, CLI, MCP and integrations | Inventory every caller, route, payload, output parser and permission. Keep 6.4 scripts pointed only at their isolated source. Port each script against the 7.0 contract, test stale writes and retries, and switch one writer at a time. Block cutover for any required missing operation. |
+
+## 5. Acceptance and handoff
+
+For **every** task verify the original ID, target number, project, status, priority, bin, type, description, complete checklist and dependency set. Compare counts by project and state, including deleted rows. Verify the comment transcript, minute totals and every backup-only field. Verify every attachment and version against the archive. Confirm each role using its own sign-in. Confirm old jobs cannot run concurrently. Record each discrepancy and keep the old system authoritative until the owner accepts the reconciliation.
+
+For a shared server, [back up and restore](../standalone/README.md#back-up-and-recover-a-used-workspace) the new workspace into a separate directory. For local personal boards, verify reopening the same app or browser profile offline. A server backup excludes personal boards. Rehearse rollback before allowing new writes. Retain the original installation and its verified archive for as long as any historical record depends on them.
+
+## Roll back
+
+```mermaid
+flowchart TD
+  A{Has the new board been written?} -->|No| B[Cancel preview and reopen 6.4]
+  A -->|Yes| C[Stop writers and protect both copies]
+  C --> D{Any new work after import?}
+  D -->|Yes| E[Reconcile each new edit and external effect]
+  D -->|No| F[Verify the isolated 6.4 restore]
+  E --> F
+  F --> G[Return clients to the verified 6.4 workspace]
+  G --> H[Enable one set of jobs after verification]
+```
+
+There is no automatic downgrade or migration batch undo. Keep the new copy for investigation. Never overwrite an existing workspace, clear site data, point 6.4 at 7.0 storage or erase the Mac board to undo an import. For a failed rehearsal, discard only the disposable destination after confirming the recovery copy. For help use [GitHub Q&A](https://github.com/BradGroux/veritas-kanban/discussions/categories/q-a) with sanitized counts and error messages only.

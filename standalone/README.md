@@ -532,7 +532,7 @@ Run `node --test --test-name-pattern="Phone recovery" test/board.test.js` for Ch
 
 ### Rehearse an upgrade on a disposable copy
 
-Keep 6.4 data and custom provider configuration in their original location. The standalone web server has no automatic importer for that installation. Use a dedicated directory owned by the service account, mode 0700 on Unix. Choose an empty directory for first use. A nonempty directory without the standalone database, a linked database or an incomplete recovery stops startup.
+Keep 6.4 data and custom provider configuration in their original location. Use the [6.4 migration guide](../docs/MIGRATION.md) for a reviewed task import and a full inventory of exceptions. Use a dedicated directory owned by the service account, mode 0700 on Unix. Choose an empty directory for first use. A nonempty directory without the standalone database, a linked database or an incomplete recovery stops startup.
 
 Before upgrading a populated standalone workspace, stop writers, retain the prior application and a protected offline copy, then use the backup and restore commands above with fresh destinations. Check the restored workspace before switching writers. Automatic migration compares the flushed snapshot against the serialized source before proceeding. After interruption, leave damaged snapshots untouched, keep writers stopped and verify the prior schema and the last known good backup in isolation. Restore content into a new directory with a compatible build, reissue access and confirm ownership and work products before resuming. Never start an older binary against a newer schema. Never serve the raw offline copy with old sessions.
 

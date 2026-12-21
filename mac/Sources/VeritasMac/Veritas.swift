@@ -39,6 +39,7 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
   @Published var enteredHost = ""
   @Published var failure: String?
   @Published var confirmingErase = false
+  @Published var offerMigration = false
   @Published private(set) var erasing = false
 
   func erasePersonalBoard() async {
@@ -387,6 +388,7 @@ struct BoardCommands: Commands {
 }
 struct Board: View {
   @StateObject var workspace: Workspace
+  @AppStorage("legacyMigrationNoticeSeen") private var migrationNoticeSeen = false
   @Environment(\.openWindow) private var openWindow
 
   var body: some View {
@@ -410,6 +412,24 @@ struct Board: View {
         ? "VERITAS — Personal" : workspace.address.host ?? "VERITAS"
     )
     .focusedSceneValue(\.activeWorkspace, workspace)
+    .onAppear {
+      guard workspace.address == Address.personal, !migrationNoticeSeen,
+        !ProcessInfo.processInfo.arguments.contains("--verify"),
+        NSWorkspace.shared.urlForApplication(withBundleIdentifier: "io.digitalmeld.veritas-kanban") != nil
+      else { return }
+      workspace.offerMigration = true
+    }
+    .alert("Earlier Veritas Kanban installation found", isPresented: $workspace.offerMigration) {
+      Button("Review migration guide") {
+        if let url = URL(string: "https://github.com/BradGroux/veritas-kanban/blob/main/docs/MIGRATION.md") {
+          NSWorkspace.shared.open(url)
+        }
+      }
+      Button("Don’t remind me") { migrationNoticeSeen = true }
+      Button("Later", role: .cancel) {}
+    } message: {
+      Text("Your earlier workspace stays separate. Back it up in 6.4, then choose Projects → Migrate from 6.4 to preview tasks. Keep the original for history, attachments and settings.")
+    }
     .alert("Erase the personal board on this Mac?", isPresented: $workspace.confirmingErase) {
       Button("Cancel", role: .cancel) {}
       Button("Erase Personal Board", role: .destructive) {
