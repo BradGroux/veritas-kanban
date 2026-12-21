@@ -38,7 +38,7 @@ Created by **Brad Groux** — CEO of [Digital Meld](https://digitalmeld.io), and
 
 ## ⚡ Quickstart
 
-Choose where your work will live. The 7.0 guides describe the development branch. The packaged app and recordings above are from the 6.4 release line.
+The [standalone web client and server](standalone/README.md) and [SwiftUI Mac app](mac/README.md) are in development for [7.0](standalone/ROADMAP.md). They start with separate data and leave existing workspaces intact. The published downloads, recordings and setup links below cover the earlier product.
 
 - **On a Mac** — get the [published app](https://github.com/BradGroux/veritas-kanban/releases/latest) or follow the [desktop install and upgrade guide](docs/V6-UPGRADE-INSTALL-ADMIN-GUIDE.md#routine-mac-desktop-upgrade). Check the [Homebrew cask version](https://github.com/BradGroux/homebrew-tap/blob/main/Casks/veritas-kanban.rb) before installing.
 - **Personal board from source** — follow [local setup](docs/GETTING-STARTED.md#manual-setup). Start with a title and add tools when you need them.
