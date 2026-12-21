@@ -51,3 +51,20 @@ bash mac/script/verify-distribution.sh "$app" "$zip" "$pkg" "$(git rev-parse HEA
 ```
 
 For 7.0 publication add `--direct-zip "$zip" --store-pkg "$pkg"` to the repository release validation command alongside the required native app, native evidence and media evidence. The verifier checks the original capture revision even after a permitted documentation-only publication commit. Preserve both printed checksums. Apple upload validation, review and public download checks are separate.
+
+### Rehearse a change of distribution channel
+
+Run `./script/verify-upgrade.sh /absolute/path/to/VERITAS.app` from mac with a trusted earlier signed 7.x app. The script checks the signing team and bundle ID. A temporary debug app loads the previous personal client in an isolated WebKit session, saves a fictional task, loads the new client at the same origin, checks history and backup integrity and tests erasure. This covers client data compatibility only. The production app never loads the fixture.
+
+For the installed test, use a disposable macOS account per starting channel. Keep the 6.4 installation and its independent export. Follow the [migration runbook](../docs/MIGRATION.md) for 6.4. Record starting and ending build numbers, signatures, artifact digests and outcomes for each direction.
+
+| Starting installation | Switch to | Verify |
+| --- | --- | --- |
+| GitHub download | Homebrew, then back | Check the cask hash against the signed ZIP. Avoid simultaneous apps at the same path. |
+| GitHub download | Store, then back | Confirm the Store receipt, sandbox access and personal data after each restart. |
+| Homebrew | Store, then back | Preserve the profile. Avoid zap or deleting container data. Verify which channel owns the installed app. |
+
+1. Save a fictional task with an attached file and a review decision. Export and check a personal backup. Sign in to a test team and verify a separate shared task from another profile.
+2. Quit fully. Replace the app through the destination channel. Open offline, check personal IDs, attachments and history, then reconnect. Confirm the server identity and account before writing. Reauthenticate if prompted.
+3. If the board is empty or unexpected, stop. Preserve both profiles. Test restoration into a fresh profile and compare the source before continuing. Never overwrite new edits with the previous backup.
+4. Repeat in reverse, verify 6.4 still opens independently, and record any missing state. Store or TestFlight installation, notarization and signed package verification are separate release checks.
