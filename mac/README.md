@@ -1,0 +1,37 @@
+# VERITAS for Mac
+
+This SwiftPM project builds a SwiftUI window and menu system around WebKit. The personal workspace is bundled from the redesigned web client and runs offline. It starts no Node server, Electron runtime or local agent. The app uses its own sandbox and identifier, io.digitalmeld.veritas.mac. It does not open a 6.4 workspace or import browser data.
+
+## Build and check
+
+Use macOS 14 or newer, Swift 6, Node 24 or newer and the npm lockfiles. Run these commands from mac/ in the repository.
+
+```sh
+(cd ../standalone && npm ci --ignore-scripts)
+npm ci --ignore-scripts
+./script/build_and_run.sh --verify
+./script/build_and_run.sh
+```
+
+Verification runs a disposable WebKit session on a personal board, then starts a separate disposable server on loopback. It signs in with a test account, waits for the live connection and saves and reloads a task. The server check uses debug-only code. The default build is ad hoc signed for development. Never distribute this debug build.
+
+## Connect to a team
+
+1. Connect the Mac to the team’s Tailscale network. Use the team operator’s private HTTPS hostname. See [team server setup](../standalone/README.md#separate-team-installation).
+2. Choose **File → Connect to Team** or press Shift-Command-K. Enter a hostname like `board.example.ts.net`. Check it against the address from the team owner before signing in.
+3. Sign in to VERITAS in the team window. Tailscale provides the network path. Workspace membership determines access. Use **File → Personal Board** to return to your offline work.
+
+The Mac does not configure Tailscale, publish a port, copy a personal board into the team or bypass TLS validation. Closing a window does not sign out of the server. Use the workspace sign-out control before sharing a Mac.
+
+## Distribution
+
+Direct distribution requires a clean release build, Developer ID signature, notarization, Gatekeeper verification and launch checks. The Mac App Store needs its own distribution profile and submission. Do not point 6.4 automatic updates at this separate app.
+
+### Prepare independent packages
+
+Run `./script/build_and_run.sh --release` for each channel. It produces an optimized universal binary for Intel and Apple silicon and prints a fresh bundle path. Keep the two builds separate. Use the printed absolute path as `$app` below.
+
+- For GitHub, set `DEVELOPER_ID` to the Developer ID Application identity. Run `./script/package.sh direct "$app"`. Send the adjacent `submission.zip` to Apple using `xcrun notarytool submit "$out/submission.zip" --keychain-profile "$APPLE_KEYCHAIN_PROFILE" --wait` with `out=$(dirname "$app")`. Require Accepted. Run `xcrun stapler staple "$app"`, `xcrun stapler validate "$app"` and `spctl -a -vv -t execute "$app"`. Create a fresh ZIP with `ditto -c -k --keepParent "$app" "$out/VERITAS-7.0.0-mac.zip"`, then extract, verify and launch that archive before recording its checksum. Never distribute submission.zip.
+- For the Store, set `STORE_PROFILE` to the local Mac App Store distribution profile path and `STORE_APPLICATION` and `STORE_INSTALLER` to the matching signing identities. Run `./script/package.sh store "$app"`. The package still needs validation, upload and review through App Store Connect. Keep its profile and signing material out of the repository.
+
+Hold both channels until the joint release gates pass and the Store build is approved for manual release.
