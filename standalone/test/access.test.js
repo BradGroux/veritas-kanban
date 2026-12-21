@@ -3,13 +3,13 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { once } from "node:events";
-import { mkdtempSync, readFileSync, statSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { WebSocket } from "ws";
 import { backupWorkspace, restoreWorkspace, storage } from "../store.js";
-import { credentials, launch, signup, start, synced } from "./support.js";
+import { readPrivateFixture, credentials, launch, signup, start, synced } from "./support.js";
 
 function temporary(t) {
   const path = mkdtempSync(join(tmpdir(), "vk7-access-"));
@@ -87,8 +87,10 @@ test(
     }
     const personal = await start();
     t.after(() => personal.close());
-    const post = (url, path, body, headers = {}) =>
-      fetch(url + "/api/" + path, {
+    const post = (url, path, body, headers = {}) => {
+      assert.match(url, /^http:\/\/127\.0\.0\.1:\d+$/);
+      return fetch(url + "/api/" + path, {
+        redirect: "error",
         method: "POST",
         headers: {
           origin: url,
@@ -97,6 +99,7 @@ test(
         },
         body: JSON.stringify(body),
       });
+    };
     const account = await post(personal.url, "setup", credentials);
     const ownCookie = account.headers.get("set-cookie").split(";")[0];
     const own = await (
@@ -111,8 +114,12 @@ test(
     refused(dir, host);
     const result = cli("enroll-team", plan.workspace);
     assert.equal(result.status, "enrolled");
-    assert.equal(statSync(result.keyFile).mode & 0o777, 0o600);
-    const code = readFileSync(result.keyFile, "utf8").trim();
+    const keys = readdirSync(dir).filter(name => /^enrollment-[0-9a-f-]{36}\.key$/.test(name));
+    assert.equal(keys.length, 1);
+    const fixture = join(dir, keys[0]);
+    assert.equal(result.keyFile, fixture);
+    const code = readPrivateFixture(fixture).trim();
+    assert.match(code, /^[a-zA-Z0-9_-]{43}$/);
     assert(!JSON.stringify(result).includes(code));
     assert(!readFileSync(result.backup, "utf8").includes(code));
     assert.equal(cli("enroll-team", plan.workspace).status, "already enrolled");
@@ -128,8 +135,24 @@ test(
     assert.equal((await fetch(url + "/personal-worker.js")).status, 403);
     assert.equal((await post(url, "setup", credentials)).status, 403);
     assert.equal((await post(url, "login", credentials)).status, 403);
-    const r = await post(url, "recover", { ...credentials, code });
-    assert.equal(r.status, 200);
+    // Consume the private enrollment file locally. Only the newly issued
+    // recovery key belongs in the browser recovery exercise.
+    const enrolled = storage(dir);
+    let r;
+    try {
+      const first = await enrolled.auth("recover", { ...credentials, code });
+      assert.notEqual(first.recovery, code);
+      assert(enrolled.session(first.key));
+      await assert.rejects(
+        enrolled.auth("recover", { ...credentials, code }),
+        { status: 403 },
+      );
+      r = await post(url, "recover", { ...credentials, code: first.recovery });
+      assert.equal(r.status, 200);
+      assert(!enrolled.session(first.key));
+    } finally {
+      enrolled.close();
+    }
     const cookie = r.headers.get("set-cookie").split(";")[0];
     const state = await (
       await fetch(url + "/api/state", { headers: { cookie } })
@@ -304,6 +327,9 @@ test("Open browsers receive assignments and lose access after removal or passwor
   await b.waitForSelector(".gate");
   assert.equal(await b.locator("main").count(), 0);
   await a.evaluate(() => go("settings", 7));
+  const sessionCookie = async () =>
+    (await a.context().cookies(server.url)).find(c => c.name === "vk7");
+  const before = await sessionCookie();
   await a.click("[data-a=password]");
   for (const [k, v] of Object.entries({
     current: credentials.password,
@@ -313,6 +339,13 @@ test("Open browsers receive assignments and lose access after removal or passwor
     await a.fill("[name=" + k + "]", v);
   await a.click(".screen .primary");
   await other.waitForSelector(".gate");
+  const after = await sessionCookie();
+  assert.equal(after.httpOnly, true);
+  assert.equal(after.sameSite, "Lax");
+  assert.match(after.value, /^[A-Za-z0-9_-]{43}$/);
+  assert.notEqual(after.value, before.value);
+  assert.notEqual(after.value, credentials.password);
+  assert.notEqual(after.value, "new password for test");
   await a.waitForSelector(".screen", { state: "detached" });
   await a.waitForSelector("header");
   await a.reload();

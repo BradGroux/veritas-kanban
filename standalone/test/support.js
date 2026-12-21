@@ -1,3 +1,4 @@
+import { constants, openSync, fstatSync, readFileSync, closeSync } from "node:fs";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { mkdtemp, rm } from "node:fs/promises";
@@ -51,6 +52,17 @@ export async function start(extra = {}) {
     },
   };
 }
+export function readPrivateFixture(path) {
+  const fd = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW);
+  try {
+    const stat = fstatSync(fd);
+    if (!stat.isFile() || (stat.mode & 0o777) !== 0o600) throw Error("Expected private file");
+    return readFileSync(fd, "utf8");
+  } finally {
+    closeSync(fd);
+  }
+}
+
 export const credentials = {
   username: "samlee",
   name: "Sam Lee",

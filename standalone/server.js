@@ -53,6 +53,11 @@ const origins = new Set([
   "http://localhost:" + port,
 ]);
 if (domain) origins.add("https://" + domain);
+const publicFiles = new Map(
+  readdirSync(join(root, "public"), { withFileTypes: true })
+    .filter(entry => entry.isFile() && /^[a-z0-9-]+\.(css|html|js|png)$/.test(entry.name))
+    .map(entry => [entry.name, join(root, "public", entry.name)])
+);
 const types = {
   css: "text/css",
   html: "text/html",
@@ -334,15 +339,10 @@ async function handle(req, res) {
   }
   if (!path.startsWith("/api/")) {
     const file = path === "/" ? "index.html" : path.slice(1);
-    check(
-      req.method === "GET" &&
-        /^[a-z0-9-]+\.(css|html|js|png)$/.test(file) &&
-        existsSync(join(root, "public", file)),
-      "Page not found.",
-      404,
-    );
+    const asset = publicFiles.get(file);
+    check(req.method === "GET" && asset, "Page not found.", 404);
     res.setHeader("content-type", types[file.split(".").pop()]);
-    return res.end(readFileSync(join(root, "public", file)));
+    return res.end(readFileSync(asset));
   }
   const action = path.slice(5);
   check(
@@ -512,7 +512,7 @@ async function handle(req, res) {
   }
   if (action === "password") {
     limit("password:" + u.id, 8);
-    cookie(await store.password(key, data, browserLabel(req)));
+    await store.changePassword(key, data, browserLabel(req), cookie);
     return json({});
   }
   if (action === "room") {

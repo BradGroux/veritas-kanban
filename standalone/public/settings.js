@@ -297,7 +297,7 @@ function matchingSettings(query = "") {
   return settingsMap.map(visibleSetting).filter((item) => {
     if (db.boardOnly && item.optional) return false;
     const terms = [
-      item.group.replace("&", "and"),
+      item.group.replaceAll("&", "and"),
       item.group,
       item.id,
       item.title,

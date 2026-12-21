@@ -1,13 +1,8 @@
 const $ = (s) => document.querySelector(s),
   app = $("#app"),
   screens = [];
-const esc = (v) =>
-  String(v ?? "")
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#39;");
+const entities = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, c => entities[c]);
 const I = (n) => icons[n] || "",
   btn = (a, label, icon = "", cls = "") =>
     `<button type="button" class="${cls}" data-a="${a}">${I(icon)}${label}</button>`;
@@ -89,8 +84,8 @@ const av = (i, status = false) =>
     : `<span title="${esc(db.people[i])}" class="avatar" ${status ? `data-presence="${i}"` : ""} style="--c:${["#cbdcff", "#f9d6b9", "#bfe7dc", "#e2d5fa"][i % 4]}">${profilePicture(i)}</span>`;
 const tag = (t) =>
   `<span class="tag" style="--c:${typeColor(t.type)}">${esc(db.types[t.type])}</span>`;
-const select = (a, list, val, label) =>
-  `<select aria-label="${label}" data-change="${a}" name="${a}">${list === db.people ? `<option value="-1" ${val === -1 ? "selected" : ""}>Unassigned</option>` : ""}${(list ===
+const select = (a, list, val, label, firstOption = "") =>
+  `<select aria-label="${label}" data-change="${a}" name="${a}">${firstOption}${list === db.people ? `<option value="-1" ${val === -1 ? "selected" : ""}>Unassigned</option>` : ""}${(list ===
     db.types && db.order
     ? db.order
     : list.map((_, i) => i)
@@ -1319,7 +1314,7 @@ function bindSteps(form) {
 }
 function checklistTools(s, index) {
   const warning = s && catalog.starterWarning(s);
-  return `${s ? `<input type="hidden" name="procedure" value="${index}"><input type="hidden" name="edition" value="${sopVersion(s)}">${warning ? `<p class="danger">${esc(warning)}</p>` : ""}<p class="muted">Version ${sopVersion(s)} · Manual checklist. No actions will run.</p><details><summary>Procedure and policy</summary>${sopDocument(s)}</details>` : ""}
+  return `${s ? `<input type="hidden" name="procedure" value="${esc(index)}"><input type="hidden" name="edition" value="${sopVersion(s)}">${warning ? `<p class="danger">${esc(warning)}</p>` : ""}<p class="muted">Version ${sopVersion(s)} · Manual checklist. No actions will run.</p><details><summary>Procedure and policy</summary>${sopDocument(s)}</details>` : ""}
  <details data-adapt><summary>Save as template</summary>
  <div class="stack">
  <p class="muted">Copies keep the title, description, checks and assignments. Dates, procedure links and automation stay out of the copy.</p>
@@ -1410,7 +1405,12 @@ function checklistPicker(stage, chosen) {
  <label class="field">Column<select name="column">${stages.map((label, i) => `<option value="${i}" ${stage === i ? "selected" : ""}>${label}</option>`).join("")}</select></label>`;
 }
 function chooseChecklist(form, chosen) {
-  const [source, index] = String(chosen).split(":");
+  const [source, rawIndex] = String(chosen).split(":");
+  const index = Number(rawIndex);
+  if (source === "sop" || source === "copy") {
+    if (!Number.isSafeInteger(index) || index < 0 || chosen !== source + ":" + index) return;
+    if (source === "sop" ? !procedures()[index] : !db.checklistDrafts[index]) return;
+  } else if (String(chosen) !== "-1" && !/^\d+$/.test(String(chosen))) return;
   const s = source === "sop" ? procedures()[index] : null;
   const item = s
     ? [
@@ -1468,7 +1468,8 @@ function taskFields(
     : editing
       ? -1
       : p;
-  const projectSelect = select("projectId", db.projects, project, "Project");
+  const projectSelect = select("projectId", db.projects, project, "Project",
+    editing ? `<option value="-1" ${project === -1 ? "selected" : ""}>Any project</option>` : "");
   const days = values.days ?? "";
   let date = values.due || "";
   if (!editing && days !== "") {
@@ -1481,7 +1482,7 @@ function taskFields(
     ].join("-");
   }
   const properties = `
- ${field(editing ? "Project (optional)" : "Project", editing ? projectSelect.replace(">", `><option value="-1" ${project === -1 ? "selected" : ""}>Any project</option>`) : projectSelect)}
+ ${field(editing ? "Project (optional)" : "Project", projectSelect)}
  ${field("Type", select("kind", db.types, values.kind ?? (name === "Fix a bug" ? 2 : 0), "Type"))}
  ${field("Owner", select("assignee", db.people, values.assignee ?? -1, "Owner"))}
  ${field("Reviewer", select("reviewBy", db.people, values.reviewBy ?? -1, "Reviewer"))}

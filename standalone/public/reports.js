@@ -24,8 +24,8 @@
         first.setDate(first.getDate() - 6);
         range ??= [reportMath.localDate(first), reportMath.localDate(today)];
         this.innerHTML = `<div class="wrap report-controls">
-  <label>From<input type="date" value="${range[0]}"></label>
-  <label>Through<input type="date" value="${range[1]}"></label>
+  <label>From<input type="date" value="${esc(range[0])}"></label>
+  <label>Through<input type="date" value="${esc(range[1])}"></label>
   <label>Owner<select name="owner"><option value="all">All owners</option>${[-1, ...db.people.keys()].map((i) => `<option value="${i}">${esc(ownerLabel(i))}</option>`).join("")}</select></label>
   <label>Metric<select name="metric"><option value="done">Throughput</option><option value="logged">Logged hours</option><option value="elapsed">Elapsed hours</option></select></label>
   <button class="border">Refresh</button></div>
@@ -108,7 +108,7 @@
     ${drill("checks", plural(count, "unfinished check"), checks)}
    </div><p class="muted">Open includes all unfinished board tasks. Blocked counts open tasks with a blocker. Checks count individual unfinished items.</p></section>
    <section class="report"><h2>${esc(this.querySelector("[name=metric] option:checked").textContent)} · ${format(total)}</h2>
-   <p class="muted">${range[0]} through ${range[1]} · ${esc(Intl.DateTimeFormat().resolvedOptions().timeZone)} · Current project and owner assignments</p>
+   <p class="muted">${esc(range[0])} through ${esc(range[1])} · ${esc(Intl.DateTimeFormat().resolvedOptions().timeZone)} · Current project and owner assignments</p>
    <p>${time ? "Logged hours merge overlaps per owner, including one unassigned group. Elapsed hours merge overlaps across all owners. Running timers count through refresh." : "Each task still Done counts once on its latest recorded completion date."}</p>
    ${time ? [...owners].map(([i, ms]) => `<p>${esc(ownerLabel(i))} · ${duration(ms)} logged</p>`).join("") : ""}
    ${time && undated.length ? drill("undated", plural(undated.length, "task") + " with undated minutes", undated) : ""}

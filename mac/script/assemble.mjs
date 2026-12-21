@@ -4,7 +4,15 @@ import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
 const dir = resolve('../standalone/public');
 const read = (file) => readFileSync(resolve(dir, file), 'utf8');
-const names = [...read('index.html').matchAll(/<script src="([^"]+)"/g)].map((m) => m[1]);
+const entry = read('index.html');
+const names = [];
+const shell = entry.split('\n').filter((line) => {
+  const tag = /^<script src="([a-z0-9-]+\.js)"><\/script>$/.exec(line.trim());
+  if (!tag) return true;
+  names.push(tag[1]);
+  return false;
+}).join('\n');
+if (!names.length) throw Error('Missing web entry scripts');
 const sources = names.map(read);
 const modules = new Set(
   sources.flatMap((s) => [...s.matchAll(/import\("(\.\/[^"]+)"\)/g)].map((m) => m[1]))
@@ -41,7 +49,7 @@ sources[sources.length - 1] = session
   );
 const policy =
   "default-src 'none'; script-src 'nonce-vk-build'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; base-uri 'none'; form-action 'none'";
-const page = read('index.html')
+const page = shell
   .replace('<html', '<html data-personal-offline')
   .replace(
     '<meta charset="utf-8" />',
@@ -52,7 +60,6 @@ const page = read('index.html')
     () => '<style>' + read('style.css') + '</style>'
   )
   .replace('favicon.png', img('favicon.png'))
-  .replace(/<script src="[^"]+"><\/script>/g, '')
   .replace(
     '</body>',
     () =>
