@@ -1,5 +1,7 @@
 # Interrupted overlay exit and opener ownership
 
+> Earlier workspace contract. Check the component and version before applying these requirements. See the [VERITAS 7 handbook](../README.md) for current instructions.
+
 Tracking: #1459, discovered during the packaged task-family acceptance for #1444.
 
 A mounted confirmation can be reused before its previous exit animation finishes. The approval and rejection actions share one such dialog. On candidate `88c2b998361a6dcbcce3f37e8abe85d0ef8804bc`, opening Approve once, closing it, then immediately opening and closing Reject returned focus to Approve once. The native reproduction failed twice; inserting a 250ms delay between the actions avoided the failure across eight theme/motion/window combinations. That timing probe is diagnostic evidence, not an accepted workaround.

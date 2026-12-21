@@ -1,5 +1,7 @@
 # File-Backed Work Products v1
 
+> Earlier workspace contract. Check the component and version before applying these requirements. See the [VERITAS 7 handbook](../README.md) for current instructions.
+
 File-backed Work Products are finished user deliverables such as PDFs, spreadsheets, images, office documents, and generated web pages. They are distinct from repository changes, user attachments, and oversized run-output spill artifacts.
 
 ## Authority and registration

@@ -9,6 +9,8 @@
 
 ---
 
+For 7.0 use [the current instructions](AGENTS.md) and [standards](docs/v7/STANDARDS.md). The historical notes below apply to the older workspace.
+
 ## What changed in v2.1
 
 `AGENTS.md` is now the canonical project instruction file. It supersedes the duplicate context

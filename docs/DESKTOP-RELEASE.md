@@ -1,5 +1,7 @@
 # Veritas Kanban Desktop Release
 
+> Legacy workspace reference. The commands and screens below apply to the earlier stack. See the [VERITAS 7 handbook](README.md) for current instructions.
+
 > The 6.4.0 release uses local verification, signing, and retained package/media evidence. GitHub Actions and third-party CI must remain disabled. Publishing the release follows the reviewed local promotion path; installed-app replacement remains a separate decision.
 
 This guide covers desktop packaging paths for macOS GA artifacts and

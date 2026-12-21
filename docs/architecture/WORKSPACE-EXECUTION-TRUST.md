@@ -1,5 +1,7 @@
 # Workspace Execution Trust
 
+> Earlier workspace contract. Check the component and version before applying these requirements. See the [VERITAS 7 handbook](../README.md) for current instructions.
+
 Veritas treats repository-controlled agent instructions and executable
 configuration as an execution boundary. A task worktree is scanned before
 launch, the exact inventory is evaluated against an operator decision, and the

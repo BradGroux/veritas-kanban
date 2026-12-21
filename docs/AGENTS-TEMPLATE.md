@@ -1,5 +1,7 @@
 # Agent Guide and `AGENTS.md` Template
 
+> Legacy workspace reference. The commands and screens below apply to the earlier stack. See the [VERITAS 7 handbook](README.md) for current instructions.
+
 Use this guide when an agent needs to work through Veritas Kanban. Start by
 choosing the correct integration mode. Managed harnesses and external
 self-reporting agents have different lifecycle responsibilities.

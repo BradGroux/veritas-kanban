@@ -1,216 +1,76 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Veritas Kanban Demo Video</title>
-    <meta name="description" content="Watch the Veritas Kanban 6.4.0 overview demo." />
-    <meta property="og:title" content="Veritas Kanban Demo Video" />
-    <meta
-      property="og:description"
-      content="A browser-playable overview demo for Veritas Kanban."
-    />
-    <meta property="og:type" content="video.other" />
-    <meta property="og:url" content="https://bradgroux.github.io/veritas-kanban/demo/" />
-    <meta
-      property="og:video"
-      content="https://bradgroux.github.io/veritas-kanban/assets/demo-overview.mp4"
-    />
-    <meta property="og:video:type" content="video/mp4" />
-    <meta name="twitter:card" content="player" />
-    <meta name="twitter:title" content="Veritas Kanban Demo Video" />
-    <meta
-      name="twitter:description"
-      content="Watch the Veritas Kanban overview demo in the browser."
-    />
-    <style>
-      :root {
-        color-scheme: dark;
-        --bg: #06060b;
-        --panel: #11111a;
-        --panel-2: #171724;
-        --text: #f4f4f6;
-        --muted: #a0a0b5;
-        --border: #242437;
-        --accent: #8b5cf6;
-        --accent-2: #06b6d4;
-      }
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Browser demos · VERITAS</title>
+<meta name="description" content="Watch a task, newsletter, review and skill take shape.">
+<meta property="og:image" content="https://raw.githubusercontent.com/BradGroux/veritas-kanban/main/docs/v7/demos/offline-newsletter.png">
+<meta property="og:image:alt" content="Completed newsletter task on a VERITAS 7 personal board in Chrome">
+<style>
+:root {
+  color-scheme: light dark;
+  --accent: light-dark(#6434b4, #c4a9ff);
+  --rule: light-dark(#dad9df, #494750);
+  font: 106.25%/1.62 system-ui, sans-serif;
+  color: light-dark(#24212a, #f2f1f6);
+  background: light-dark(#fff, #19181e);
+}
+body { max-width: 43rem; margin: auto; padding: 0 1.25rem 4rem; }
+header, footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .5rem; padding: 1.2rem 0; font-size: .9rem; }
+header { border-bottom: 1px solid var(--rule); }
+header strong { letter-spacing: .12em; }
+footer { margin-top: 3rem; border-top: 1px solid var(--rule); }
+a { color: var(--accent); text-underline-offset: .2em; overflow-wrap: anywhere; }
+a:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
+h1, h2 { line-height: 1.2; letter-spacing: -.025em; }
+h1 { margin: 2.5rem 0 1rem; font-size: clamp(2rem, 6vw, 2.8rem); }
+h2 { margin: 2rem 0 .5rem; font-size: 1.3rem; }
+p { margin: .7rem 0; }
+li { margin: .5rem 0; }
 
-      * {
-        box-sizing: border-box;
-      }
-
-      html,
-      body {
-        margin: 0;
-        min-height: 100%;
-        background: var(--bg);
-        color: var(--text);
-        font-family:
-          Inter,
-          ui-sans-serif,
-          system-ui,
-          -apple-system,
-          BlinkMacSystemFont,
-          'Segoe UI',
-          sans-serif;
-      }
-
-      body {
-        display: grid;
-        place-items: center;
-        padding: 40px 18px;
-      }
-
-      main {
-        width: min(1120px, 100%);
-      }
-
-      .eyebrow {
-        margin: 0 0 10px;
-        color: var(--accent-2);
-        font-size: 0.78rem;
-        font-weight: 700;
-        letter-spacing: 0;
-        text-transform: uppercase;
-      }
-
-      h1 {
-        margin: 0;
-        font-size: 4rem;
-        line-height: 1;
-        letter-spacing: 0;
-      }
-
-      .intro {
-        max-width: 760px;
-        margin: 18px 0 28px;
-        color: var(--muted);
-        font-size: 1.05rem;
-      }
-
-      .player {
-        overflow: hidden;
-        border: 1px solid var(--border);
-        border-radius: 8px;
-        background: var(--panel);
-        box-shadow: 0 30px 90px rgba(0, 0, 0, 0.4);
-      }
-
-      video {
-        display: block;
-        width: 100%;
-        aspect-ratio: 16 / 9;
-        background: #000;
-      }
-
-      .meta {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 12px;
-        align-items: center;
-        justify-content: space-between;
-        padding: 16px 18px;
-        border-top: 1px solid var(--border);
-        background: var(--panel-2);
-        color: var(--muted);
-        font-size: 0.92rem;
-      }
-
-      .actions {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 10px;
-      }
-
-      a {
-        color: var(--text);
-        text-decoration: none;
-      }
-
-      .button {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        min-height: 38px;
-        padding: 0 14px;
-        border: 1px solid var(--border);
-        border-radius: 8px;
-        background: #1d1d2d;
-        color: var(--text);
-        font-weight: 700;
-      }
-
-      .button.primary {
-        border-color: transparent;
-        background: linear-gradient(135deg, var(--accent), var(--accent-2));
-        color: #fff;
-      }
-
-      .note {
-        margin-top: 18px;
-        color: var(--muted);
-        font-size: 0.86rem;
-      }
-
-      @media (max-width: 720px) {
-        h1 {
-          font-size: 2.25rem;
-        }
-      }
-    </style>
-  </head>
-  <body>
-    <main>
-      <p class="eyebrow">Veritas Kanban</p>
-      <h1>Demo Video</h1>
-      <p class="intro">
-        A short overview of the local-first Kanban board, agent coordination surfaces, and workflow
-        tooling.
-      </p>
-
-      <section class="player" aria-label="Veritas Kanban demo video player">
-        <video controls preload="metadata">
-          <source src="../assets/demo-overview.mp4" type="video/mp4" />
-          Your browser does not support HTML5 video.
-        </video>
-        <div class="meta">
-          <span>Hosted on GitHub Pages from the repository's <code>/docs</code> source.</span>
-          <div class="actions">
-            <a class="button" href="../">Docs Home</a>
-            <a class="button primary" href="https://github.com/BradGroux/veritas-kanban"
-              >View Repo</a
-            >
-          </div>
-        </div>
-      </section>
-
-      <section aria-labelledby="demo-description">
-        <h2 id="demo-description">Video text alternative</h2>
-        <p>This 6.4.0 recording is silent and lasts about seven seconds.</p>
-        <ol>
-          <li>
-            <strong>0:00–0:02:</strong> A Kanban board shows To Do, In Progress, Blocked, and Done
-            columns. The “Prepare the release candidate” task is selected.
-          </li>
-          <li>
-            <strong>0:02–0:04:</strong> The task panel opens on Plan, showing its description and
-            fields including status, type, priority, project, sprint, and agent.
-          </li>
-          <li>
-            <strong>0:04–0:06:</strong> The Overview shows that the task needs preparation and
-            displays a readiness checklist.
-          </li>
-          <li><strong>0:06–0:07:</strong> The task panel closes, returning to the board.</li>
-        </ol>
-      </section>
-
-      <p class="note">
-        Source asset: <code>docs/assets/demo-overview.mp4</code>. Update steps live in
-        <a href="https://github.com/BradGroux/veritas-kanban/blob/main/docs/demo/README.md"
-          >docs/demo/README.md</a
-        >.
-      </p>
-    </main>
-  </body>
-</html>
+body {max-width:60rem}
+p {max-width:64ch}
+img,video {display:block;width:100%;height:auto;border:1px solid var(--rule);border-radius:12px;margin:1.5rem auto;box-sizing:border-box}
+nav {display:flex;gap:1.2rem;flex-wrap:wrap}
+section {border-top:1px solid var(--rule);margin-top:2rem}
+</style>
+</head>
+<body>
+<header><strong>VERITAS / 7.0</strong><nav><a href="https://github.com/BradGroux/veritas-kanban/blob/main/docs/README.md">Handbook</a><a href="https://github.com/BradGroux/veritas-kanban/blob/main/docs/mac/README.md">Mac support</a><a href="https://github.com/BradGroux/veritas-kanban">GitHub</a></nav></header>
+<main><h1>Browser walkthroughs</h1><p>Silent recordings from a disposable VERITAS 7 workspace. Each clip has a text alternative below it. The phone example uses an emulated viewport.</p><section><h2>First task</h2>
+<video controls playsinline preload="none" aria-label="First task" style="max-height:70vh" src="../v7/demos/first-task.mp4"><a href="../v7/demos/first-task.mp4">Download First task</a></video>
+<p>Press N, type “Confirm the library hours”, save and complete the task. The title is the only required input.</p></section>
+<section><h2>Phone</h2>
+<video controls playsinline preload="none" aria-label="Phone" style="max-height:70vh" src="../v7/demos/phone.mp4"><a href="../v7/demos/phone.mp4">Download Phone</a></video>
+<p>Open New task, type “Reserve the workshop room” and save. The task opens on the narrow screen.</p></section>
+<section><h2>Offline newsletter</h2>
+<video controls playsinline preload="none" aria-label="Offline newsletter" style="max-height:70vh" src="../v7/demos/offline-newsletter.mp4"><a href="../v7/demos/offline-newsletter.mp4">Download Offline newsletter</a></video>
+<p>Choose the newsletter SOP, replace its checks, save the Saturday hours, check three steps and complete. Refresh offline to see the saved draft.</p></section>
+<section><h2>Submit for review</h2>
+<video controls playsinline preload="none" aria-label="Submit for review" style="max-height:70vh" src="../v7/demos/submit-review.mp4"><a href="../v7/demos/submit-review.mp4">Download Submit for review</a></video>
+<p>Sam starts the newsletter with Eli as reviewer. Sam saves the draft and completes the checks. The task goes to review.</p></section>
+<section><h2>Approval</h2>
+<video controls playsinline preload="none" aria-label="Approval" style="max-height:70vh" src="../v7/demos/approval.mp4"><a href="../v7/demos/approval.mp4">Download Approval</a></video>
+<p>Eli opens the review and verifies both times. The saved decision records the reason.</p></section>
+<section><h2>Original instructions</h2>
+<video controls playsinline preload="none" aria-label="Original instructions" style="max-height:70vh" src="../v7/demos/version-history.mp4"><a href="../v7/demos/version-history.mp4">Download Original instructions</a></video>
+<p>Sam publishes updated instructions and reopens the earlier task. The task still shows version 1.</p></section>
+<section><h2>Request changes</h2>
+<video controls playsinline preload="none" aria-label="Request changes" style="max-height:70vh" src="../v7/demos/request-changes.mp4"><a href="../v7/demos/request-changes.mp4">Download Request changes</a></video>
+<p>Eli returns a patch because the task title failed to receive keyboard focus. The reason identifies the field and retest.</p></section>
+<section><h2>Resubmit</h2>
+<video controls playsinline preload="none" aria-label="Resubmit" style="max-height:70vh" src="../v7/demos/resubmit.mp4"><a href="../v7/demos/resubmit.mp4">Download Resubmit</a></video>
+<p>Sam saves the corrected result and checks each step before requesting another review.</p></section>
+<section><h2>Approve the fix</h2>
+<video controls playsinline preload="none" aria-label="Approve the fix" style="max-height:70vh" src="../v7/demos/accept-revision.mp4"><a href="../v7/demos/accept-revision.mp4">Download Approve the fix</a></video>
+<p>Eli confirms both starters pass the keyboard test and approves the new revision.</p></section>
+<section><h2>Compare revisions</h2>
+<video controls playsinline preload="none" aria-label="Compare revisions" style="max-height:70vh" src="../v7/demos/decisions.mp4"><a href="../v7/demos/decisions.mp4">Download Compare revisions</a></video>
+<p>Sam expands both review records after restart. Each shows the corresponding attempt.</p></section>
+<section><h2>Write a skill</h2>
+<video controls playsinline preload="none" aria-label="Write a skill" style="max-height:70vh" src="../v7/demos/skills.mp4"><a href="../v7/demos/skills.mp4">Download Write a skill</a></video>
+<p>Choose Library → Skills → New skill → Start with an example. Save and read the new entry.</p></section>
+</main>
+<footer>Digital Meld <a href="https://github.com/BradGroux/veritas-kanban/blob/main/docs/mac/PRIVACY.md">Mac privacy</a><a href="https://github.com/BradGroux/veritas-kanban/tree/v6.4.0/docs">6.4 documentation</a></footer>
+</body></html>

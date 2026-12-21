@@ -32,9 +32,9 @@ If applicable, add screenshots to help explain your problem.
 ## Environment
 
 - **OS:** [e.g., macOS 14.1, Windows 11, Ubuntu 22.04]
-- **Node.js version:** [e.g., 22.13.0]
+- **Node.js version:** [e.g., 24.x for the v7 web server]
 - **Browser:** [e.g., Chrome 120, Safari 17]
-- **Veritas Kanban version:** [e.g., 4.0.1]
+- **Veritas Kanban version:** [e.g., 7.0.0]
 
 ## Desktop verification boundary
 

@@ -1,5 +1,7 @@
 # Credential Broker
 
+> Legacy workspace reference. The commands and screens below apply to the earlier stack. See the [VERITAS 7 handbook](README.md) for current instructions.
+
 Veritas Kanban keeps task credentials out of provider processes by separating
 metadata, leases, and value resolution.
 

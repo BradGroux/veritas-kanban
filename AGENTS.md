@@ -1,19 +1,30 @@
 # AGENTS.md — Canonical Agent Instructions for Veritas Kanban
 
 > **Canonical source.** Contributors and harnesses with repository-instruction discovery read
-> this file first. Every Veritas-managed run also receives an immutable task envelope; do not
+> this file first. Every legacy Veritas-managed run also receives an immutable task envelope; do not
 > assume a provider that disables custom instructions reads repository files implicitly.
 > Harness-specific supplements (for example `CLAUDE.md`) extend, never duplicate or contradict,
 > these rules. See `docs/AGENTS-TEMPLATE.md` for the managed-run and external-agent protocols.
 >
-> **Version:** 6.4.0
+> **Version:** 7.0.0
 > **Freshness policy:** update within two working days of any toolchain or architecture change.
 > Stale fields (package manager, Node version, provider list, test commands) are caught by
 > `pnpm check:pnpm-settings` and local release checks.
 
 ---
 
+## VERITAS 7 comes first
+
+Read the [handbook](docs/README.md), [standards](docs/v7/STANDARDS.md) and [current workspace contracts](standalone/README.md). The redesigned browser and server live in standalone/. The SwiftUI and WebKit client lives in mac/. Neither uses the root Electron build. Preserve the existing GitHub, cadence, security and publication rules below across both stacks.
+
+- Use Node 24 or newer for v7. Only standalone/ and mac/ use their own npm lockfiles. From standalone/ use `npm ci`, `npm start` and focused `node --test test/guide.test.js` checks as applicable. Run the full verification plan at release.
+- Use [Mac build instructions](mac/README.md) for Swift 6 and macOS 14 or later. Validate direct and Store packages independently. Include `--direct-zip` and `--store-pkg` with absolute paths in the full 7.0 release validation command below.
+- Protect the distinction between local drafts and committed work. Exercise collisions with separate profiles. Use disposable directories and fictional accounts. Keep provider secrets, signing material and recovery data outside the repository.
+- Update journeys, worked examples and transcripts with behavior changes. Report actual coverage and unverified environments separately. The [sample AGENTS.md](docs/v7/examples/AGENTS.md) is for a newsletter project.
+
 ## Runtime requirements
+
+The pnpm tooling, managed task envelopes, provider adapters, Express, React and Electron guidance in this file applies to the retained earlier workspace. Its package manager restrictions apply to the root workspace and its members.
 
 | Tool    | Required version | How to verify    |
 | ------- | ---------------- | ---------------- |
@@ -26,7 +37,7 @@ or yarn. Do not up-rev the pin without updating this file.
 
 ---
 
-## Repository layout
+## Repository layout for the legacy workspace
 
 ```
 veritas-kanban/
@@ -45,7 +56,7 @@ Workspaces are declared in `pnpm-workspace.yaml`.
 
 ---
 
-## Essential commands
+## Essential commands for the legacy workspace
 
 ```bash
 # Install

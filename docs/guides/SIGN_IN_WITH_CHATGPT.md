@@ -1,5 +1,7 @@
 # Sign in with ChatGPT (identity only)
 
+> Legacy workspace reference. The commands and screens below apply to the earlier stack. See the [VERITAS 7 handbook](../README.md) for current instructions.
+
 Veritas Kanban includes an optional, disabled-by-default OpenID Connect integration for
 **Continue with ChatGPT**. It adds a sign-in method; it does not replace password, API-key, device,
 or localhost authentication.

@@ -1,5 +1,7 @@
 # Frontend Chunk Budget
 
+> Earlier workspace contract. Check the component and version before applying these requirements. See the [VERITAS 7 handbook](../README.md) for current instructions.
+
 Veritas uses Vite's production chunk warning as the first-line bundle guard.
 
 ## Budget

@@ -1,5 +1,7 @@
 # Broadcasts
 
+> Legacy workspace reference. The commands and screens below apply to the earlier stack. See the [VERITAS 7 handbook](../README.md) for current instructions.
+
 Persistent, system-wide messages for agent coordination and operator visibility.
 
 ## Overview

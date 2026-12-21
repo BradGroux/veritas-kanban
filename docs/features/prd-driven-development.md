@@ -1,5 +1,7 @@
 # PRD-Driven Autonomous Development
 
+> Legacy workspace reference. The commands and screens below apply to the earlier stack. See the [VERITAS 7 handbook](../README.md) for current instructions.
+
 A systematic approach to autonomous AI-driven feature development that transforms product requirements into working code through iterative, quality-gated execution.
 
 > 👤 **For human users:** This guide shows you how to set up PRD-driven autonomous development with your own AI agents.

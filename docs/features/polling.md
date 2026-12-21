@@ -1,5 +1,7 @@
 # Following task changes
 
+> Legacy workspace reference. The commands and screens below apply to the earlier stack. See the [VERITAS 7 handbook](../README.md) for current instructions.
+
 Use `GET /api/changes` with your existing authenticated client. Choose a cursor for an ordered stream of SQLite task revisions, or a timestamp for a snapshot of recent activity. Both require current task read access. Keep separate checkpoints for each installation, workspace and account.
 
 ## Start a connector

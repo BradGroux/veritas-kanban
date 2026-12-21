@@ -2,6 +2,10 @@
 
 Thanks for your interest in contributing! This guide will help you get started.
 
+## Contributing to 7.0
+
+Read [AGENTS.md](AGENTS.md) and the [engineering standards](docs/v7/STANDARDS.md). Follow the [standalone setup](standalone/README.md#run-locally) or the [Mac build](mac/README.md#build-and-check). Keep verification local. Document the user journey, including error recovery. The root pnpm and agent integration examples below describe the earlier stack.
+
 ## Prerequisites
 
 - **Node.js** 22 or later

@@ -1,5 +1,7 @@
 # Desktop UI contract
 
+> Legacy workspace reference. The commands and screens below apply to the earlier stack. See the [VERITAS 7 handbook](README.md) for current instructions.
+
 The React/Electron UI uses Mantine with a small product vocabulary in `web/src/components/ui/UiVocabulary.tsx`. Inspect the actual production components at `/?ui-gallery=1` in either the desktop app or development server. This diagnostic gallery is read-only and uses the normal authentication boundary.
 
 ## Actions

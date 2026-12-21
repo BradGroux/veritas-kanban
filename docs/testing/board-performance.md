@@ -1,5 +1,7 @@
 # Large-board performance
 
+> Earlier workspace contract. Check the component and version before applying these requirements. See the [VERITAS 7 handbook](../README.md) for current instructions.
+
 The board loads one compact card snapshot. Description previews are
 limited to 400 characters. Checklist progress, artifact counts, attempt status and readiness
 are calculated from the complete task on the server. The board includes at most 160 characters

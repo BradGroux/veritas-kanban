@@ -2,7 +2,7 @@
 
 Verifiable Execution, Reasoning, Intelligence, Task Automation & Strategy · [Digital Meld](https://digitalmeld.io)
 
-This guide covers the standalone 7.0 development web app. Use the [local setup](README.md#run-locally) for one computer, the [operator instructions](README.md#separate-team-installation) for an approved private HTTPS host or the [invitation instructions](README.md#small-teams) to join an existing team.
+This guide covers the standalone 7.0 web app. Use the [local setup](README.md#run-locally) for one computer, the [operator instructions](README.md#separate-team-installation) for an approved private HTTPS host or the [invitation instructions](README.md#small-teams) to join an existing team.
 
 ## Choose where work lives
 
@@ -91,7 +91,7 @@ Open **Settings → Find settings**. The directory includes search terms for old
 
 ## Provider and release limits
 
-The [Pi check](README.md#optional-pi-readiness-check) runs offline for the local owner. Live Pi dispatch and Rex launch are unavailable in this web build. Development fixtures exercise isolated processes and read-only terminal status. The Mac app, voice chat and external publication are outside this preview. Use [local verification](README.md#verification). Hosted CI is disabled. A local result does not authorize a release.
+The [Pi check](README.md#optional-pi-readiness-check) runs offline for the local owner. Live Pi dispatch and Rex launch are unavailable in this web build. Development fixtures exercise isolated processes and read-only terminal status. For offline Mac work and private team connections see [Mac support](../docs/mac/README.md). Voice chat and external publication are outside this web workflow. Use [local verification](README.md#verification). Hosted CI is disabled. A local result does not authorize a release.
 
 ## Plan work with a small team
 

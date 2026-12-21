@@ -1,5 +1,7 @@
 # Why we’re simplifying Veritas Kanban for 7.0
 
+> Design history. Proposed behavior can differ from the shipped interface. See the [VERITAS 7 handbook](README.md) for current instructions.
+
 A year into building VK, the interface had become cumbersome. Every new capability seemed to add another place to look. Someone checking a newsletter approval had to know to open Results, choose Evidence, find the decision and work out which draft it covered. A simple question was turning into a tour of the application.
 
 The models and tools people use have also changed dramatically since we started. A team may use one model to draft, another to check the work and a person to decide whether it’s ready. The same team might do the whole job by hand tomorrow. Building navigation around each tool makes people relearn VK whenever their setup changes.

@@ -1,5 +1,7 @@
 # ADR 0002: v5 Remote Server Mode and Network Security Posture
 
+> Earlier workspace contract. Check the component and version before applying these requirements. See the [VERITAS 7 handbook](../README.md) for current instructions.
+
 ## Status
 
 Accepted for v5.0 remote foundation.

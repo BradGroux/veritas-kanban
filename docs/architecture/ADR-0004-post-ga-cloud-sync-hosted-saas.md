@@ -1,5 +1,7 @@
 # ADR 0004: Post-GA Cloud Sync And Hosted SaaS Model
 
+> Earlier workspace contract. Check the component and version before applying these requirements. See the [VERITAS 7 handbook](../README.md) for current instructions.
+
 ## Status
 
 Accepted for post-GA planning.

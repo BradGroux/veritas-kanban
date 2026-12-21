@@ -1,5 +1,7 @@
 # Recurring Work Scheduler
 
+> Legacy workspace reference. The commands and screens below apply to the earlier stack. See the [VERITAS 7 handbook](../README.md) for current instructions.
+
 The recurring work scheduler gives operators one place to inspect and control scheduled Veritas work.
 
 It currently surfaces:

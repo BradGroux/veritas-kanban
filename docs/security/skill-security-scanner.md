@@ -1,5 +1,7 @@
 # Skill Security Scanner
 
+> Earlier workspace contract. Check the component and version before applying these requirements. See the [VERITAS 7 handbook](../README.md) for current instructions.
+
 The v5 skill security scanner is a static first-pass review for local skills. It
 accepts a skill directory or a single `SKILL.md`, returns structured JSON, and
 persists JSON plus Markdown reports under

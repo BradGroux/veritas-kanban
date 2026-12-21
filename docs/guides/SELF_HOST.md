@@ -1,5 +1,7 @@
 # Self-Hosting Veritas Kanban
 
+> Legacy workspace reference. The commands and screens below apply to the earlier stack. See the [VERITAS 7 handbook](../README.md) for current instructions.
+
 This is a historical deployment reference. For 7.0 use [personal setup](../GETTING-STARTED.md#manual-setup) or [team HTTPS setup](../TEAM-BROWSER.md). Keep older proxy and authentication examples separate from a team deployment.
 
 > **Credit:** This guide was originally contributed by [@xechehot](https://github.com/xechehot) in [PR #126](https://github.com/BradGroux/veritas-kanban/pull/126). It has been expanded here to cover additional deployment patterns.

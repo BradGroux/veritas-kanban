@@ -1,5 +1,7 @@
 # Deployment Guide
 
+> Legacy workspace reference. The commands and screens below apply to the earlier stack. See the [VERITAS 7 handbook](README.md) for current instructions.
+
 This guide covers deploying Veritas Kanban in production using Docker (recommended) or bare metal.
 
 ---

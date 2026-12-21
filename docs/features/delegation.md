@@ -1,5 +1,7 @@
 # Approval Delegation
 
+> Legacy workspace reference. The commands and screens below apply to the earlier stack. See the [VERITAS 7 handbook](../README.md) for current instructions.
+
 Vacation mode with scoped approval delegation and automatic routing for seamless team continuity.
 
 ## Overview

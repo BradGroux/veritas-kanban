@@ -1,5 +1,7 @@
 # CLI Guide
 
+> Legacy workspace reference. The commands and screens below apply to the earlier stack. See the [VERITAS 7 handbook](README.md) for current instructions.
+
 Comprehensive guide to the `vk` command-line tool for Veritas Kanban.
 
 > 📋 Back to [README](../README.md) · [Features](FEATURES.md) · [Changelog](../CHANGELOG.md)

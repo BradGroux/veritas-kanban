@@ -1,5 +1,7 @@
 # Phase Transition Journal
 
+> Earlier workspace contract. Check the component and version before applying these requirements. See the [VERITAS 7 handbook](../README.md) for current instructions.
+
 Issue #1035 adds the durable state machine that moves one active run between
 compiled phase capability profiles. It builds on the
 [Phase Capability Profiles](PHASE-CAPABILITY-PROFILES.md) contract without

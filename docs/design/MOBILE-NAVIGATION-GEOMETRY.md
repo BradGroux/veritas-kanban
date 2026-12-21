@@ -1,5 +1,7 @@
 # Mobile Board navigation geometry
 
+> Earlier workspace contract. Check the component and version before applying these requirements. See the [VERITAS 7 handbook](../README.md) for current instructions.
+
 Tracking: #1462. Home returns to the top of the board page; Board positions the columns immediately below the sticky toolbar after their content mounts.
 
 Measure the toolbar at activation, including enlarged text. Round the resulting scroll offset down to a whole CSS pixel: browsers can round fractional offsets upward and obscure the top of a column. This intentionally permits less than one pixel of clearance instead of any overlap.

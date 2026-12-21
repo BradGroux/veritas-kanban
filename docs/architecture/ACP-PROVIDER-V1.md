@@ -1,5 +1,7 @@
 # ACP Provider v1
 
+> Earlier workspace contract. Check the component and version before applying these requirements. See the [VERITAS 7 handbook](../README.md) for current instructions.
+
 Issue: [#870](https://github.com/BradGroux/veritas-kanban/issues/870)
 
 ## Boundary

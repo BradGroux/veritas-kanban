@@ -4,6 +4,10 @@
 
 ## Local 7.0 checks
 
+Follow the [standalone acceptance walkthrough](../../standalone/README.md#local-acceptance-walkthrough). Check the [recorded browser journeys](../v7/demos/README.md) against the expected results. Verify signed Mac behavior separately.
+
+## Earlier workspace pilot
+
 Run `pnpm test:e2e e2e/pilot-starters.spec.ts e2e/first-tasks.spec.ts e2e/human-review.spec.ts` with Playwright installed. The first-use check covers a personal board without an agent. The two starter cases print elapsed milliseconds to creation and recovery. The personal review uses one local identity.
 
 After building shared, server and web, run `node scripts/smoke-team-browser.cjs --review`. The disposable loopback server enrolls a reviewer and signs in the owner and reviewer separately. The owner creates, revises and completes the task through authenticated API calls. The reviewer requests changes and approves through the interface. Both reopen the recorded decision. The timings include browser and server waits. Keep team access off on personal installations.

@@ -1,0 +1,59 @@
+# From an idea to a reviewed result
+
+Use a disposable project named **Community library**. Personal work needs only one profile. For review, use a password-protected server and two accounts in separate profiles. Use Sam as the author and Eli as the reviewer. [Recordings and transcripts](demos/README.md) follow this example.
+
+## 1. Capture and prioritize
+
+Open **New task**, enter **Confirm the library hours** and save. Open the task, verify the hours and complete it. Check the result after refresh. On a small screen, return to List and find the title. If the board looks empty, verify the address and workspace, then clear filters and check Backlog and Archive.
+
+Create **Prepare the library newsletter** for Saturday. Set a due date, priority and owner. Give **Confirm events desk hours** its own owner as a subtask. Use **Depends on** for a separate prerequisite. Finish the prerequisite and remaining subtasks before attempting completion. In Calendar, confirm the due date. To change several priorities, choose **Project options → Select tasks → Edit selected**. Leave unrelated properties at **Keep current**. Reopen one task to verify the edit.
+
+For a repeating task, review the [recurrence rules](../../standalone/README.md#recurring-work) before choosing the interval. Confirm the next task appears only once. For a backlog imported from another tracker, [preview the mapping](../GETTING-STARTED.md#import-issues-in-70) first.
+
+## 2. Prepare a newsletter offline
+
+On a personal board, wait for offline readiness before disconnecting. Open **Library → SOPs → Send the newsletter → Start SOP**. Name the task, replace the checklist with the [three checks](examples/README.md) and save. Add the local draft in Results. Check each item against the reference. Complete the task and refresh offline. Confirm both the draft and status survived. Reconnect to the original server if the browser has evicted the app cache.
+
+Completing this procedure records the work. Sending an actual email is a separate action.
+
+## 3. Work with a reviewer
+
+On the shared server, [invite Eli](../TEAM-BROWSER.md). Start a fresh newsletter from the SOP and select Eli as reviewer before saving. Add the work product, complete the checks and request review. Sam should see the pending review. Eli opens **My work**, finds the review, reads the submitted revision and records an approval with a reason. Refresh Sam’s page to verify the decision.
+
+For a failed keyboard check, request changes with a reproducible observation. Sam opens the returned task, saves a revised result and requests review again. Eli checks the new revision before approving. Expand both decisions in History. The failed attempt should still describe the original result. If the result changed while open, reload and check the latest revision before deciding.
+
+![Two decisions with their corresponding revisions](demos/review-history.png)
+
+## 4. Coordinate work and leave a handoff
+
+Choose the audience before entering a message. Use Private for a personal draft, Board Chat for project discussion and a task conversation for linked context. Mention a teammate by username. Have the recipient open the alert from Inbox and return with Back. Check Snoozed and notification preferences if the alert is missing. A shared server operator with access to backups can read stored conversations.
+
+Open **More → Handoff** on the task. Compare owner, blocker, remaining checks, deadline and result links. Copy the brief only after checking its audience. If the task changes during copying, review the refreshed brief. For several tasks, use **My work → Home → Team handoff** on a signed-in board. Copying leaves delivery to you.
+
+## 5. Recover a draft or reconcile edits
+
+Start editing a title. Wait for **Draft saved**, then refresh the same tab. Use **My work → Drafts → Resume** if needed. Check unsent text before sending and reattach files. On a shared board, a local draft does not prove the server accepted the edit. Keep the tab open after a connection failure and download your copy before reloading.
+
+Have Sam and Eli edit different fields, then reopen the task to check both. Next edit the same title in both profiles. Save Sam’s first. Eli opens **Review changes**, compares both values and chooses **Use latest** or selects the intended changes and chooses **Apply selected edits**. Check the saved revision. If someone edits again, repeat the comparison. For a previous value, open task Activity and review the field restore before applying it.
+
+## 6. Build a reusable Library
+
+- **Tasks**. Use a template, change its checks in the new task and save. Reopen the template to confirm the original stayed intact. Edit in Library when everyone should get the change.
+- **Actions**. Add the read-only lookup in the [examples](examples/README.md). Edit it and review affected procedures. Remove hides it from future selections after confirmation. Existing copies retain their original instructions.
+- **References**. Enter the hours and link the newsletter SOP. Open the linked reference to check the material. Inspect affected items before removing it.
+- **Skills**. Choose **New skill → Start with an example**, inspect its tests and save. Read the skill before downloading SKILL.md. Linked material stays in VERITAS. Restore an older skill as a draft and save to create a new version.
+- **SOPs**. Create a private draft, review its steps and proof, then publish. Start a task and publish an updated edition. Reopen the first task’s procedure to verify it still shows the original edition. If another editor publishes first, review their version before publishing again. Use SOP actions to export, retire or restore. Importing opens a draft.
+
+In Plan, open Workflow to check the first unfinished step. Record why a step failed or stopped. Retry or resume and verify completed checks remain. These controls document manual progress.
+
+## 7. Supervise an agent
+
+Use the password-protected local installation as its owner. Configure a [local provider](../../standalone/README.md#chat). In **Settings → Automation**, review the profile instructions, copy a reviewed skill and enable approval before dispatch. Send a test request with fictional material. Inspect Queue in the submitting browser. Cancel a bad request or approve the correct one. Validate the response against the source and record your own decision. Editing a Library skill leaves the profile copy unchanged.
+
+Pause agents if the provider appears stuck. Check the last confirmed attempt and provider outcome before retrying. Turning approval off releases pending work. A run budget counts dispatches, including failures after dispatch. Use [the supervision guide](../../standalone/GUIDE.md#manage-local-agent-work) for pause, cancellation and budget behavior.
+
+## 8. Investigate and recover
+
+Open Reports and check the selected project and time range before interpreting trends. Compare a known completed task with its History. An owner or admin can filter **Settings → Access → Audit log** by actor and event type, then match task number and revision. Protect exported JSON. The audit log excludes private message text and individual clicks.
+
+For accidental removal, try Undo immediately, then check Archive. For a server loss, [restore into a separate directory](../../standalone/README.md#back-up-and-recover-a-used-workspace). Verify counts, recover the owner privately and inspect a known decision and its pinned SOP. Preserve the original until the recovered copy is verified. A server backup cannot restore a browser or Mac personal board.

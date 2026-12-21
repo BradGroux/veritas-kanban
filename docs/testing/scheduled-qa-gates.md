@@ -1,5 +1,7 @@
 # Scheduled QA Gates
 
+> Earlier workspace contract. Check the component and version before applying these requirements. See the [VERITAS 7 handbook](../README.md) for current instructions.
+
 Review date: 2026-08-24
 
 The scheduled QA workflow runs heavier browser and load-test coverage outside

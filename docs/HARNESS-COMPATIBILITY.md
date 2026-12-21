@@ -1,5 +1,7 @@
 # Harness Compatibility
 
+> Legacy workspace reference. The commands and screens below apply to the earlier stack. See the [VERITAS 7 handbook](README.md) for current instructions.
+
 Veritas publishes one reviewed compatibility record for Buzz, Grok Build,
 OpenAI Codex app-server, Claude Code, and GitHub Copilot CLI. The canonical
 machine-readable form is:

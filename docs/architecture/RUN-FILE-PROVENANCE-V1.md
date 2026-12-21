@@ -1,5 +1,7 @@
 # Run File Provenance v1
 
+> Earlier workspace contract. Check the component and version before applying these requirements. See the [VERITAS 7 handbook](../README.md) for current instructions.
+
 `run-file-provenance/v1` records where run-produced bytes came from without treating a mutable filename as evidence. Records live in the existing append-only `run-event/v1` journal, so file and SQLite storage use the same causal ordering, idempotency, restart replay, redaction, and retention boundary.
 
 ## Record boundary

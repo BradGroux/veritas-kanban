@@ -1,5 +1,7 @@
 # Task Deliverables
 
+> Legacy workspace reference. The commands and screens below apply to the earlier stack. See the [VERITAS 7 handbook](../README.md) for current instructions.
+
 First-class deliverable objects with type/status tracking for code, documentation, data, and more.
 
 ## Overview

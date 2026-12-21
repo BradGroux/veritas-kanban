@@ -1,5 +1,7 @@
 # Buzz Communication Adapter
 
+> Legacy workspace reference. The commands and screens below apply to the earlier stack. See the [VERITAS 7 handbook](README.md) for current instructions.
+
 Veritas Kanban can map a Buzz community channel to Squad Chat and move signed
 root messages and replies in both directions. The integration uses Buzz's
 native Nostr HTTP and WebSocket contracts. It does not spawn `buzz`,

@@ -1,5 +1,7 @@
 # Governed Artifact Previews v1
 
+> Earlier workspace contract. Check the component and version before applying these requirements. See the [VERITAS 7 handbook](../README.md) for current instructions.
+
 `work-product-artifact-preview/v1` lets an authenticated operator inspect passive file content without serving a host path, mounting the artifact store, or weakening the existing download boundary. Task Work, the Run Timeline, and the Work Products tab consume the same server-owned contract in local desktop and remote-client modes.
 
 ## Authorization and identity

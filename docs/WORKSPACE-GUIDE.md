@@ -1,5 +1,7 @@
 # Veritas Kanban workspace guide
 
+> Legacy workspace reference. The commands and screens below apply to the earlier stack. See the [VERITAS 7 handbook](README.md) for current instructions.
+
 **VERITAS from [Digital Meld](https://digitalmeld.io/)**
 
 Verifiable Execution, Reasoning, Intelligence, Task Automation & Strategy

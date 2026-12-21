@@ -1,5 +1,7 @@
 # Tool Control Plane v1
 
+> Earlier workspace contract. Check the component and version before applying these requirements. See the [VERITAS 7 handbook](../README.md) for current instructions.
+
 Status: implemented for Veritas Kanban 6.0
 
 Issue: [#857](https://github.com/BradGroux/veritas-kanban/issues/857)
