@@ -380,6 +380,11 @@ test("Command line and initialized MCP process share the web revision, access ch
     [...lines.slice(1, 4), ...calls]
       .map((x) => JSON.stringify({ jsonrpc: "2.0", ...x }))
       .join("\n") + "\n";
+  const combined = await run(["mcp", "--tasks", "--assignments"], conversation());
+  assert.deepEqual(combined[1].result.tools.map((tool) => tool.name).sort(), [
+    "change_task_assignments", "change_task_fields", "change_task_link",
+    "get_task_assignments", "get_task_fields", "list_task_links",
+  ]);
   const inspect = call(3, "get_task_assignments", { task: 1 });
   const disabled = await run(["mcp"], conversation(inspect));
   assert.equal(disabled[2].error.code, -32602);
