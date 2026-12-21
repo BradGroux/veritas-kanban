@@ -164,6 +164,9 @@ export function recovery(storage, channel) {
     });
   }
   return {
+    // Reserve the same envelope allowance as makeBackup, without hashing the board.
+    estimatedBackupBytes: async (expected) =>
+      new Blob([JSON.stringify(await transaction(expected))]).size + 256,
     backup: async (expected) => makeBackup(await transaction(expected)),
     preview: async (file, expected) => {
       const data = await readBackup(file);
@@ -173,6 +176,7 @@ export function recovery(storage, channel) {
       };
       const { shared, journal } = data.state;
       return {
+        sourceWorkspace: data.state.workspace,
         created: data.created,
         projects: shared.projects.length,
         tasks: shared.tasks.length,

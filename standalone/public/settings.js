@@ -416,7 +416,10 @@ function settingsDetail(id) {
     case "maintenance":
       return (
         transferControls() +
-        (session.personal ? "<vk-backup></vk-backup>" : "") +
+        "<vk-storage-status></vk-storage-status>" +
+        (session.personal ? "<vk-backup></vk-backup>" :
+          db.accounts[me].role === "owner" ? "<vk-backups></vk-backups>" :
+          "<p>Only the owner can check server backup and restore history.</p>") +
         "<h3>Workspace data</h3><p>This copy includes tasks and your private conversations. Keep it private.</p>" +
         btn("export", "Download my copy", "FileText", "border") +
         (session.personal
@@ -1261,6 +1264,8 @@ customElements.define(
           restore.hidden = true;
           plan = null;
           plan = await browserBoard.preview(input.files[0], session);
+          if (plan.sourceWorkspace === session.workspace)
+            this.parentElement.querySelector("vk-storage-status")?.checked(plan.created);
           note.textContent =
             "Backup checked · " +
             new Date(plan.created).toLocaleString() +
@@ -1288,3 +1293,48 @@ customElements.define(
     }
   },
 );
+
+customElements.define("vk-storage-status", class extends HTMLElement {
+  connectedCallback() {
+    this.innerHTML = '<section class="stack"><h3>Storage and recovery</h3><p data-size></p><p data-copy></p><p data-restore></p></section>';
+    const size = this.querySelector("[data-size]");
+    const report = (label, used, limit) => {
+      const warning = used >= limit * 0.8;
+      const line = document.createElement("span");
+      if (warning) line.setAttribute("role", "alert");
+      line.textContent = (warning ? "Close to the limit. Back up before adding files. " : "") +
+        label + " · " + Math.ceil(100 * used / limit) + "% of " +
+        (limit / 1048576).toFixed(1) + " MiB. ";
+      size.append(line);
+    };
+    if (!session.personal) {
+      const data = { workspace: session.workspace, revision: session.revision,
+        version: session.version, mutation: crypto.randomUUID(), name: db.people[me], data: db };
+      report("Estimated save size", new Blob([JSON.stringify(data)]).size, session.saveBytes ?? 8388608);
+      return;
+    }
+    this.key = "vk.checkedBackup." + session.workspace;
+    this.checked();
+    this.querySelector("[data-restore]").textContent = session.restoredAt
+      ? "Restored on " + new Date(session.restoredAt).toLocaleString()
+      : "No restore recorded in this profile.";
+    browserBoard.estimatedBackupBytes(session).then(bytes => {
+      report("Estimated personal backup", bytes, 128 * 1048576);
+    }).catch(e => size.append(e.message + " "));
+    const unknown = () => size.append("Browser storage estimate unavailable.");
+    if (!navigator.storage?.estimate) return unknown();
+    navigator.storage.estimate().then(({usage, quota}) => {
+      if (quota && Number.isFinite(usage)) report("Estimated site storage", usage, quota);
+      else unknown();
+    }).catch(unknown);
+  }
+  checked(created) {
+    try {
+      if (created) localStorage.setItem(this.key, created);
+      else created = localStorage.getItem(this.key);
+    } catch {}
+    this.querySelector("[data-copy]").textContent = created
+      ? "Last checked backup for this board was created " + new Date(created).toLocaleString()
+      : "No checked backup recorded for this board. Select a saved file below to verify it.";
+  }
+});

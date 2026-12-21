@@ -1071,7 +1071,7 @@ function settings() {
       `<div class="stack">${session.engines.length&&view===3?"<vk-oversight></vk-oversight>":""}<label class="check"><input type="checkbox" role="switch" data-change="auto" ${db.automation ? "checked" : ""}>Show agent options on all tasks</label><p class="muted">${session.engines.length ? "Available in Chat · " + esc(session.engines.join(", ")) : "Local board tools are available in Chat. Configure a local model or harness on the server to enable agent replies."}</p></div>`,
       `<div class="stack"><h2>Workspace data</h2>${!session.personal&&db.accounts[me].role==="owner"&&view===4?"<vk-backups></vk-backups>":""}<p>${session.personal ? "Download this browser’s board and chat history as JSON." : "Download shared work and your private conversations as JSON."} Store the file privately.</p>${btn("export", "Download my copy", "FileText", "border")}${session.personal ? btn("workspaces", "Switch workspace", "", "border") : btn("logout", "Sign out", "", "border")}</div>`,
       view === 5 ? helpPage() : "",
-      view === 6 ? about() : "",
+      view === 6 ? about(true) : "",
       view === 7 ? accessSettings() : "",
     ][view]
   );

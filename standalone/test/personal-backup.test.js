@@ -75,9 +75,14 @@ test("personal backup restores saved work offline, preserves history and protect
   await p.waitForSelector(
     "vk-backup [role=status]:has-text('Use a new browser')",
   );
+  await p.waitForSelector("vk-storage-status:has-text('Last checked backup')");
   const dest = await fresh();
   await settings(dest);
   await dest.context().setOffline(true);
+  await dest.evaluate(() => go("settings", 6));
+  await dest.click("[data-history] summary");
+  assert.match(await dest.innerText("[data-history]"), /Upgrading from 6.4/);
+  await settings(dest);
   await dest.setInputFiles("vk-backup input", file);
   await dest.waitForSelector("vk-backup button.primary:visible");
   await Promise.all([
@@ -89,6 +94,8 @@ test("personal backup restores saved work offline, preserves history and protect
   const restored = await dest.evaluate(
     async () => await browserBoard.backup(session),
   );
+  await settings(dest);
+  await dest.waitForSelector("vk-storage-status:has-text('Restored on')");
   assert.notEqual(restored.state.workspace, backup.state.workspace);
   for (const key of ["shared", "prefs", "accounts", "journal"])
     assert.deepEqual(restored.state[key], backup.state[key]);

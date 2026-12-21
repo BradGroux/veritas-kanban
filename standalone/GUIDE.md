@@ -141,3 +141,11 @@ A board owner can copy projects between a personal board and a server or between
 This creates independent copies. Imported projects are active. Tasks retain their archive or backlog placement, type, priority, checklist state, due date and status except that work awaiting review returns to To do. The new archive window starts at import. Every transferred parent or linked target needs to be in the file. Duplicate project names and previously imported source task IDs stop the operation. Reconcile changed work manually.
 
 The file includes the source workspace identifier. It leaves people, private messages, history, time entries, files, outputs, approval evidence, automation and Library configuration behind. Share any additional material separately with permission. Keep the original for history and the destination backup for rollback. There is no automatic merge or batch undo.
+
+## Check your version and get help
+
+Use Settings → About → Release history even when the personal board is offline. Read the [migration runbook](../docs/MIGRATION.md) before moving existing data.
+
+Find Connection diagnostics in Settings. Open the panel, choose Preview report, then Download report. The JSON contains the client version, board mode, browser network indicator, change feed state and two save status flags. The download matches the preview at the time you requested it. Preview again to refresh the values. The network indicator alone cannot confirm server access.
+
+Ask in [GitHub Q&A](https://github.com/BradGroux/veritas-kanban/discussions/categories/q-a) with steps to reproduce and the expected behavior. Only share the reviewed values. Keep cursor strings, task content, session files, backups and private hostnames out of public discussions.

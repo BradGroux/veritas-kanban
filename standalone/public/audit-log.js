@@ -191,10 +191,13 @@ customElements.define(
       const check = async (verify) => {
         button.disabled = true;
         try {
-          const { last, error } = await api("backups", { verify });
+          const { last, error, restoredAt } = await api("backups", { verify });
           status.textContent = error
             ? "Backup check failed. Check server storage and permissions."
-            : "Verified " + last + " (UTC)";
+            : last ? "Verified daily backup · " + last + " (UTC)" : "No daily backup recorded.";
+          status.textContent += restoredAt
+            ? " Last verified database restore · " + new Date(restoredAt).toLocaleString()
+            : " No verified database restore recorded.";
         } catch (e) {
           status.textContent = e.message;
         } finally {
