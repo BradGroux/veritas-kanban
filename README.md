@@ -4,9 +4,11 @@
 
 [Migrate from 6.4](docs/MIGRATION.md) · [Install](#install-veritas) · [Homebrew](#homebrew) · [Web](#quick-start) · [Mac](#run-on-mac) · [Team setup](#invite-a-teammate) · [Demos](docs/v7/demos/README.md) · [Handbook](docs/README.md) · [Support Q&A](https://github.com/BradGroux/veritas-kanban/discussions/categories/q-a)
 
-![Fixing the N shortcut, recording the regression check and approving the patch](docs/v7/demos/fix-shortcut.gif)
+**What happens when two repositories both have issue #42?** Sam imports the API and web tickets, checks that a second import creates no duplicates, and sends the results to Eli for review.
 
-[Watch the development demo](docs/v7/demos/fix-shortcut.mp4) · Pressing **N** used to insert an extra letter in a new task. Follow the fix from reproduction through a regression check and a second person’s approval.
+![Two GitHub issues become separate tasks. A repeat import detects both duplicates. Eli reviews the checks and approves the work.](docs/v7/demos/github-review.gif)
+
+[Watch the captioned demo](docs/v7/demos/github-review.mp4) · [Try it with the same GitHub export](docs/v7/demos/README.md#review-a-github-import)
 
 ## Install VERITAS
 
