@@ -35,3 +35,10 @@ test('documented local Linux and Windows preview commands cannot publish', () =>
     );
   }
 });
+
+test('heading labels retain visible text and disambiguate repeated headings', () => {
+  const ids = markdownHeadingIds(
+    '# <em>Plan</em> [review](guide.md) ###\n## Plan review\n### ![Photo](image.png) notes'
+  );
+  assert.deepEqual([...ids], ['plan-review', 'plan-review-1', 'photo-notes']);
+});
