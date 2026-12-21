@@ -1,3 +1,4 @@
+import { recovery } from "./personal-backup.js";
 import { proposed as settingsUpdate } from "./transfer.js";
 import { gateError } from "./gates.js";
 import { goalError } from "./goals.js";
@@ -271,5 +272,5 @@ export async function openPersonal() {
       };
     });
   }
-  return { api, channel };
+  return { api, channel, ...recovery(storage, channel) };
 }

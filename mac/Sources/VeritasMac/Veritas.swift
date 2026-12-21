@@ -194,7 +194,20 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
                   address == Address.personal
                     ? "Offline personal board, save and reload passed."
                     : "Server sign-in, live socket, save and reload passed.")
-                if address == Address.personal { await verifyErase() }
+                if address == Address.personal {
+                  let checked = try? await web.callAsyncJavaScript(
+                    """
+                    const file = await browserBoard.backup(session);
+                    const plan = await browserBoard.preview(new Blob([JSON.stringify(file)]),session);
+                    return plan.tasks === 1 && plan.changes > 0;
+                    """, arguments: [:], in: nil, contentWorld: .page)
+                  guard checked as? Bool == true else {
+                    print("Personal backup check failed")
+                    exit(8)
+                  }
+                  print("Checked the offline personal backup and task history.")
+                  await verifyErase()
+                }
                 exit(0)
               }
             }

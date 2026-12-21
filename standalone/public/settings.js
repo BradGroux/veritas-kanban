@@ -259,7 +259,7 @@ const settingsAliases = {
   security:
     "Troubleshooting health connections Tailscale offline access change password connection diagnostics last seen position change cursor feed pause resume updates connector Apply cursor Copy position Read from beginning Retry connection Resume after cursor",
   maintenance:
-    "System download my copy export import reset preferences recovery backups restore",
+    "System download my copy export import reset preferences recovery backups restore personal backup check",
   manage: "Workspace administration library",
   data: "Workspace data",
   agents: "Automation show agent options on all tasks",
@@ -271,13 +271,17 @@ function settingActions(id) {
   switch (id) {
     case "multi-user":
       if (!tokenManager()) return "";
-      return "Add member New invitation Agent name Create token Revoke token" +
-        (me === 0 ? " Reset access Remove access" : "");
+      return (
+        "Add member New invitation Agent name Create token Revoke token" +
+        (me === 0 ? " Reset access Remove access" : "")
+      );
     case "security":
       if (session.personal) return "Personal board Download my copy";
-      return "Check workspace Sign out Forgot your password Member ID Username" +
+      return (
+        "Check workspace Sign out Forgot your password Member ID Username" +
         (tokenManager() ? " Audit log events" : "") +
-        (session.local && me === 0 ? " Check Tailscale" : "");
+        (session.local && me === 0 ? " Check Tailscale" : "")
+      );
     case "agents":
       return localProviderOwner() ? "Check Pi" : "";
     case "scheduler":
@@ -412,10 +416,11 @@ function settingsDetail(id) {
     case "maintenance":
       return (
         transferControls() +
+        (session.personal ? "<vk-backup></vk-backup>" : "") +
         "<h3>Workspace data</h3><p>This copy includes tasks and your private conversations. Keep it private.</p>" +
         btn("export", "Download my copy", "FileText", "border") +
         (session.personal
-          ? "<p>Keep your downloaded copy private. Browser storage has no automatic restore.</p>"
+          ? "<p>This partial copy cannot restore a board. Use the personal backup above for recovery.</p>"
           : me !== 0
             ? "<p>Ask your workspace owner for a full backup or restore.</p>"
             : `<p>For a complete backup, ask the host operator to run these commands from the application directory with the workspace data path configured. Restore into a new directory and verify it before switching.</p><code>node workspace.js backup ~/veritas-backup.json</code><code>node workspace.js verify ~/veritas-backup.json</code><code>node workspace.js restore ~/veritas-backup.json ~/veritas-recovered</code>`)
@@ -1208,3 +1213,78 @@ document.addEventListener("change", async (event) => {
   }
   if (input.isConnected && db === board) applyPhoto(photo);
 });
+
+customElements.define(
+  "vk-backup",
+  class extends HTMLElement {
+    connectedCallback() {
+      if (!browserBoard) return;
+      this.innerHTML = `<section class="stack"><h3>Personal backup</h3>
+ <p>Save your board, files, Library, conversations, settings and task history. Keep this unencrypted file private. Unsaved forms and device preferences stay here.</p>
+ <div><button type="button" class="border">Download personal backup</button></div>
+ <label class="field">Check a backup<input type="file" accept=".json"></label>
+ <p role="status"></p><div><button class="primary" type="button" hidden>Restore on this fresh board</button></div></section>`;
+      const [download, restore] = this.querySelectorAll("button"),
+        input = this.querySelector("input"),
+        note = this.querySelector("[role=status]");
+      let plan;
+      const run = async (action) => {
+        input.disabled = download.disabled = restore.disabled = true;
+        note.textContent = "Checking saved data…";
+        try {
+          await savingDone;
+          if (saving || queued || failed || !this.isConnected)
+            throw Error("Finish saving changes first.");
+          await action();
+        } catch (e) {
+          note.textContent = e.message;
+          restore.hidden = true;
+        } finally {
+          input.disabled = download.disabled = restore.disabled = false;
+        }
+      };
+      download.onclick = () =>
+        run(async () => {
+          restore.hidden = true;
+          input.value = "";
+          const file = await browserBoard.backup(session);
+          downloadJSON(
+            file,
+            "VERITAS-personal-" + file.created.slice(0, 10) + ".json",
+            0,
+          );
+          note.textContent =
+            "Download requested. Select the saved file below to check it.";
+        });
+      input.onchange = () =>
+        run(async () => {
+          restore.hidden = true;
+          plan = null;
+          plan = await browserBoard.preview(input.files[0], session);
+          note.textContent =
+            "Backup checked · " +
+            new Date(plan.created).toLocaleString() +
+            " · " +
+            plan.projects +
+            " projects · " +
+            plan.tasks +
+            " tasks · " +
+            plan.changes +
+            " history entries. ";
+          if (session.revision !== 1 || session.restoredAt)
+            note.textContent +=
+              "Use a new browser profile or a fresh personal installation to restore.";
+          else {
+            note.textContent +=
+              "Restore only a file you trust. This replaces the starter board and reloads the app.";
+            restore.hidden = false;
+          }
+        });
+      restore.onclick = () =>
+        run(async () => {
+          await plan.restore();
+          leaveSession();
+        });
+    }
+  },
+);

@@ -65,7 +65,7 @@ npm start
 
 ![Creating and completing a task from the keyboard](docs/v7/demos/first-task.gif)
 
-**Keep your board safe.** Browser data belongs to this profile and address. Changing the port or switching to localhost can make the board look empty. Clearing site data can erase it. [Troubleshoot a missing board](docs/TROUBLESHOOTING.md).
+**Keep your board safe.** [Download and rehearse a personal backup](standalone/README.md#recover-a-personal-board) before changing devices. Browser data belongs to this profile and address. Changing the port or switching to localhost can make the board look empty. Clearing site data can erase it. [Troubleshoot a missing board](docs/TROUBLESHOOTING.md).
 
 ### Run on Mac
 

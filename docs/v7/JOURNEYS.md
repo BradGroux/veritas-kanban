@@ -69,3 +69,17 @@ Pause agents if the provider appears stuck. Check the last confirmed attempt and
 Open Reports and check the selected project and time range before interpreting trends. Compare a known completed task with its History. An owner or admin can filter **Settings → Access → Audit log** by actor and event type, then match task number and revision. Protect exported JSON. The audit log excludes private message text and individual clicks.
 
 For accidental removal, try Undo immediately, then check Archive. For a server loss, [restore into a separate directory](../../standalone/README.md#back-up-and-recover-a-used-workspace). Verify counts, recover the owner privately and inspect a known decision and its pinned SOP. Preserve the original until the recovered copy is verified. A server backup cannot restore a browser or Mac personal board.
+
+### Move a personal board to another device
+
+Use [personal backup and restore](../../standalone/README.md#recover-a-personal-board) before changing browser profiles or Macs. Check the saved file, restore into a fresh personal board and compare work offline before retiring the original.
+
+```mermaid
+flowchart LR
+  A[Saved personal board] --> B[Private backup file]
+  B --> C{File checks pass?}
+  C -->|No| D[Keep original and retry]
+  C -->|Yes| E[Preview in fresh profile]
+  E --> F[Confirm restore]
+  F --> G[Reload and compare history and files]
+```

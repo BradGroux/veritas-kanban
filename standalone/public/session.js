@@ -374,10 +374,10 @@ function exportCopy(data) {
     "Veritas-" + new Date().toISOString().slice(0, 10) + ".json",
   );
 }
-function downloadJSON(value, name) {
+function downloadJSON(value, name, spaces = 2) {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(
-    new Blob([JSON.stringify(value, null, 2)], {
+    new Blob([JSON.stringify(value, null, spaces)], {
       type: "application/json",
     }),
   );

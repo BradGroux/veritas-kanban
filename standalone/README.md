@@ -117,6 +117,15 @@ The dispatcher binds each provider callback to the original queue ID, attempt ID
 
 The server uses .data by default. Settings → System downloads a partial personal JSON copy. Its manifest lists omissions and it cannot restore the server.
 
+### Recover a personal board
+
+1. Wait for saving to finish. In **Settings → Find settings → Backups & maintenance**, choose **Download personal backup**. Save the file in private storage outside this browser or app. The file is unencrypted. Keep it away from public repositories, tickets and chats.
+2. Choose **Check a backup** and select the saved JSON. Review its date, projects, tasks and history count. A checksum catches accidental changes. Only restore a file you trust. A download request alone cannot prove the file was saved.
+3. Use a fresh browser profile or a new personal installation. Open the personal board once and allow the app to finish preparing offline access. Before changing anything, open the same settings, check the file and choose **Restore on this fresh board**. If someone edits the destination after preview, start again on a fresh board.
+4. After reload, check every project including Archive and Backlog. Compare task history, dependencies, source files, conversations, Library versions and preferences. Test offline reopening. The original and restored boards are independent. Keep the original until the restored copy is verified.
+
+The version 1 personal backup stores the saved personal board and its journal, including private content, up to 128 MiB of compact JSON. Temporary forms, per-device browser storage, retry receipts and the offline app cache stay on the old device. Restore creates a new workspace ID while preserving the owner and task IDs. If the file is incomplete, too large or rejected, keep the original profile intact. **Download my copy**, settings exports and server backups use different formats. For earlier versions follow the [6.4 migration guide](../docs/MIGRATION.md).
+
 ### Back up and recover a used workspace
 
 Run these commands from this application directory. Use the installation's VERITAS_DATA setting when the source is outside .data. Choose new paths for both the file and recovery directory. Keep backups private. They contain shared work, account identities, every member’s preferences, drafts and private chats, and workspace audit records. Anyone who can read the file can read those contents.

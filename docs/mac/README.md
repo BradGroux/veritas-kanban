@@ -21,3 +21,17 @@ In the team window, go to **Settings → Access** and sign out. Closing the wind
 Save any work you need elsewhere first. Open Personal Board, choose **Workspace → Erase Personal Board** and review the confirmation. This permanently clears local work in the Mac app. It leaves team workspaces, browser boards and exported files intact.
 
 [Privacy policy](PRIVACY.md)
+
+### Move a personal board to another device
+
+Use [personal backup and restore](../../standalone/README.md#recover-a-personal-board) before changing browser profiles or Macs. Check the saved file, restore into a fresh personal board and compare work offline before retiring the original.
+
+```mermaid
+flowchart LR
+  A[Saved personal board] --> B[Private backup file]
+  B --> C{File checks pass?}
+  C -->|No| D[Keep original and retry]
+  C -->|Yes| E[Preview in fresh profile]
+  E --> F[Confirm restore]
+  F --> G[Reload and compare history and files]
+```
