@@ -12,8 +12,9 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { Server } from 'node:net';
+import * as paths from '../../utils/paths.js';
 import { tmpdir } from 'node:os';
-import { basename, dirname, join } from 'node:path';
+import { basename, dirname, join, sep } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { AgentConfig, AppConfig, Task } from '@veritas-kanban/shared';
@@ -69,6 +70,11 @@ beforeEach(() => {
   vi.stubEnv('VERITAS_DATA_DIR', undefined);
   vi.stubEnv('VERITAS_STORAGE', undefined);
   vi.stubEnv('VERITAS_SQLITE_PATH', undefined);
+  // Keep legacy discovery inside this rehearsal, away from sibling suites and operator data.
+  const discover = paths.getLegacyRuntimeDirs;
+  vi.spyOn(paths, 'getLegacyRuntimeDirs').mockImplementation(() =>
+    discover().filter((dir) => dir === root || dir.startsWith(root + sep))
+  );
   listen = vi.spyOn(Server.prototype, 'listen').mockImplementation(() => {
     throw new Error('Upgrade rehearsal must run offline');
   });

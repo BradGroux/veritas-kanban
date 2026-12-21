@@ -79,11 +79,16 @@ describe('Codex review route', () => {
 describe('mounted review permissions', () => {
   beforeEach(() => vi.clearAllMocks());
 
-  function appFor(permissions: AuthPermission[]) {
+  function appFor(permissions: AuthPermission[], local = false) {
     const app = express();
     app.use(express.json());
     app.use((req, _res, next) => {
-      (req as AuthenticatedRequest).auth = { role: 'agent', isLocalhost: false, permissions };
+      (req as AuthenticatedRequest).auth = {
+        role: 'agent',
+        isLocalhost: false,
+        permissions,
+        capabilities: local ? ['agent:run:local'] : [],
+      };
       next();
     });
     app.use(['/api/diff', '/api/v1/diff'], diffAccess, diffRoutes);
@@ -102,7 +107,12 @@ describe('mounted review permissions', () => {
         expect(denied.status).toBe(403);
         expect(mockCodexReviewService.reviewTask).not.toHaveBeenCalled();
         mockCodexReviewService.reviewTask.mockResolvedValue({ taskId, decision: 'approved' });
-        const allowed = await request(appFor(['workflow:execute']))
+        const remote = await request(appFor(['workflow:execute']))
+          .post(path)
+          .send({});
+        expect(remote.status).toBe(403);
+        expect(mockCodexReviewService.reviewTask).not.toHaveBeenCalled();
+        const allowed = await request(appFor(['workflow:execute'], true))
           .post(path)
           .send({});
         expect(allowed.status).toBe(201);
