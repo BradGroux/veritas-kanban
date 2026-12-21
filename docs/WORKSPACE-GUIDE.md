@@ -6,6 +6,8 @@ Verifiable Execution, Reasoning, Intelligence, Task Automation & Strategy
 
 A personal board runs on your computer and works offline for local task tracking. A team board lives on the server your operator manages. Start with [Getting Started](GETTING-STARTED.md) for your first board or [Sign in to a team board](TEAM-BROWSER.md) for shared access.
 
+[Why VK is changing in 7.0, the proposed journey map and optional practice projects](V7-DESIGN.md)
+
 ## Plan work on the board
 
 Open **Board** and select **New Task**. Give the task an action and a way to tell when it is complete. For example, create “Review the welcome email” in the **Launch** project and add a verification step to check the sign-up link. Open the task to update its details or move it. You can change its stage with a labeled control when dragging is unavailable or inconvenient.

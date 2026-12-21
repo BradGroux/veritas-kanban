@@ -9,6 +9,8 @@ This directory is the public documentation surface for Veritas Kanban. It contai
 
 ## Start here
 
+- [Why VK is changing in 7.0, the proposed journey map and optional practice projects](V7-DESIGN.md)
+
 - [Personal setup](GETTING-STARTED.md#manual-setup)
 - [Team access and recovery](TEAM-BROWSER.md)
 - [Board views, imports, agents and Settings](WORKSPACE-GUIDE.md)
