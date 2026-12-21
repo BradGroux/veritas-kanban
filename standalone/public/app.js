@@ -3123,7 +3123,10 @@ document.addEventListener("keydown", (e) => {
     if (menu) action("menu");
     else if (page === "task") action("back");
   }
-  if (!e.metaKey && !e.ctrlKey && !e.altKey && e.key === "n") action("new");
+  if (!e.metaKey && !e.ctrlKey && !e.altKey && e.key === "n") {
+    e.preventDefault();
+    action("new");
+  }
 });
 document.addEventListener("dragstart", (e) => {
   drag = e.target.closest(".card");

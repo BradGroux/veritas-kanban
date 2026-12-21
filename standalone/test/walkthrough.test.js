@@ -82,11 +82,12 @@ async function walkthrough(t, engine) {
     await user.waitForSelector(".screen [name=title]:focus");
     assert.equal(await user.locator(".screen [required]").count(), 1);
     assert.equal(await user.locator(".screen .agent-choice").count(), 0);
+    assert.equal(await user.inputValue(".screen [name=title]"), "");
     await user.keyboard.type("Confirm the library hours");
     await submit(user);
     assert.match(
       await user.innerText("article h1"),
-      /Confirm the library hours/,
+      /^Confirm the library hours$/,
     );
     await click(user, "complete");
     assert.equal(await user.evaluate(() => task().s), 3);

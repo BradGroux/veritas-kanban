@@ -4,6 +4,7 @@ These silent recordings use fictional work on a disposable server. Each row desc
 
 | Recording | Text walkthrough |
 | --- | --- |
+| [Fix the N shortcut](fix-shortcut.mp4) · [GIF](fix-shortcut.gif) | Reproduce the extra letter, record the fix and test result, then switch accounts to verify and approve. |
 | [First task](first-task.mp4) · [GIF](first-task.gif) | Press N, type “Confirm the library hours”, save and complete the task. The title is the only required input. |
 | [Phone](phone.mp4) · [GIF](phone.gif) | Open New task, type “Reserve the workshop room” and save. The task opens on the narrow screen. |
 | [Offline newsletter](offline-newsletter.mp4) · [GIF](offline-newsletter.gif) | Choose the newsletter SOP, replace its checks, save the Saturday hours, check three steps and complete. Refresh offline to see the saved draft. |
