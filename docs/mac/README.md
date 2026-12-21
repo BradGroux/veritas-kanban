@@ -1,6 +1,6 @@
 # VERITAS for Mac support
 
-For help with version 7, email [contact@digitalmeld.io](mailto:contact@digitalmeld.io). Include your macOS version, the app version and what happened. Leave out passwords, recovery keys, team addresses and private work.
+For help with version 7, ask a question in [GitHub Q&amp;A](https://github.com/BradGroux/veritas-kanban/discussions/categories/q-a). Include your macOS version, the app version and what happened. Leave out passwords, recovery keys, team addresses and private work.
 
 ## Where did my tasks go?
 

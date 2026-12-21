@@ -321,7 +321,9 @@ struct HelpPage: NSViewRepresentable {
     if let url = Bundle.main.url(forResource: name, withExtension: "html", subdirectory: "Help") {
       view.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent())
     } else {
-      view.loadHTMLString("<p>Contact contact@digitalmeld.io for help.</p>", baseURL: nil)
+      view.loadHTMLString(
+        "<p>Get support in <a href='https://github.com/BradGroux/veritas-kanban/discussions/categories/q-a'>GitHub Q&amp;A</a>.</p>",
+        baseURL: nil)
     }
     return view
   }
@@ -333,7 +335,7 @@ struct HelpPage: NSViewRepresentable {
       decisionHandler: @escaping @MainActor @Sendable (WKNavigationActionPolicy) -> Void
     ) {
       if action.navigationType == .linkActivated, let url = action.request.url,
-        url.scheme == "mailto"
+        url.scheme == "mailto" || url.absoluteString == "https://github.com/BradGroux/veritas-kanban/discussions/categories/q-a"
       {
         decisionHandler(.cancel)
         NSWorkspace.shared.open(url)

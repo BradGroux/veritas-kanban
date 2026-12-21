@@ -18,7 +18,7 @@ for (const [source, target, footer] of [
         .trim()
         .replaceAll('<strong>', '**')
         .replaceAll('</strong>', '**')
-        .replace(/<a href="(mailto:[^"]+)">([^<]+)<\/a>/g, '[$2]($1)');
+        .replace(/<a href="((?:mailto:|https:\/\/github\.com\/)[^"]+)">([^<]+)<\/a>/g, '[$2]($1)');
       if (text === '<ol>') {
         item = 0;
         return '';

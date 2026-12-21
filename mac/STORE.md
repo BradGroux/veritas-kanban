@@ -34,7 +34,7 @@ If the Store build fails review, keep both channels on hold. Increment the build
 
 ## Public listing links
 
-- [Support URL](https://github.com/BradGroux/veritas-kanban/blob/main/docs/mac/README.md)
+- [Support URL](https://github.com/BradGroux/veritas-kanban/discussions/categories/q-a)
 - [Privacy policy URL](https://github.com/BradGroux/veritas-kanban/blob/main/docs/mac/PRIVACY.md)
 
 The Mac Help menu opens the same information offline. Edit the HTML in `docs/mac`, run `node mac/script/store-pages.mjs` from the repository root and commit both formats. Run `node mac/script/store-pages.mjs --check` before packaging. Verify anonymous access to both rendered pages before submission.
