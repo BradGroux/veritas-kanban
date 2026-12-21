@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
@@ -114,9 +115,26 @@ for (const personal of [true, false])
         await page.innerText("#summary"),
         /1 of 1 attachments selected.*3 tasks/,
       );
+      async function report(phase) {
+        const download = page.waitForEvent("download");
+        await page.click("#download-map");
+        const raw = await readFile(await (await download).path(), "utf8");
+        assert.doesNotMatch(raw, /Reproduced|EXCLUDED|YWJj/);
+        const map = JSON.parse(raw);
+        assert.equal(map.phase, phase);
+        assert.equal(map.rows.length, 4);
+        assert.equal(map.rows[0].attachments[0].disposition, "selected");
+        assert.deepEqual(map.rows[0].dependencies, ["VK-2"]);
+        assert.match(map.rows[3].disposition, /Deleted/);
+        return map;
+      }
+      assert.equal(await page.isDisabled("#apply-import"), true);
+      const before = await report("preview");
+      assert.equal(before.committedRevision, null);
       await page.click("#cancel-import");
       assert.equal(await page.evaluate(() => db.tasks.length), 0);
       await preview();
+      await page.check("#backup-ready");
       await page.click("#apply-import");
       await page.waitForFunction(
         () =>
@@ -124,6 +142,9 @@ for (const personal of [true, false])
           document.querySelector(".issue-import [role=alert]").textContent,
       );
       assert.equal(await page.innerText(".issue-import [role=alert]"), "");
+      const after = await report("committed");
+      assert.ok(after.committedRevision > before.baseRevision);
+      assert.equal(after.rows[0].target, before.rows[0].target);
       await page.click("#cancel-import");
       await page.reload();
       await page.waitForSelector("header");

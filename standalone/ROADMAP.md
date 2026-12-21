@@ -35,6 +35,10 @@ All rows block publication. The linked issues carry the current evidence and out
 
 Keep private backups and real user data out of issues and recordings. For every supported path, verify cancellation, interrupted writes, a second attempt, recovery on a fresh destination and agreement with the source inventory. Report unsupported paths explicitly. Keep hosted Actions disabled. Record any checks that can only happen after publication separately from preflight evidence.
 
+### Earlier acceptance checks
+
+Use the offline writing project and shared software project from [#1978](https://github.com/BradGroux/veritas-kanban/issues/1978) and [#1987](https://github.com/BradGroux/veritas-kanban/issues/1987) to rehearse 6.4 upgrades, rollback, denied access and preservation of evidence. Apply the stable identity, duplicate handling, read-only preview and human conflict review checks from [#1972](https://github.com/BradGroux/veritas-kanban/issues/1972) and [#1973](https://github.com/BradGroux/veritas-kanban/issues/1973) to imports and transfers in 7.0. Keep future delivery management, live connectors, incident tracking and impact analysis on their existing milestones.
+
 ## Future chat
 Voice support is planned. Start with explicit recording, cancellation and an editable transcript before sending in the current project thread. Decide on spoken responses and two-way voice separately.
 

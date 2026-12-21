@@ -291,3 +291,44 @@ export async function attachSelected(plan, files) {
   );
   for (const { task, file } of approved) (task.sources ??= []).push(file);
 }
+
+// Deliberately exclude descriptions, transcripts, file bodies and arbitrary legacy fields.
+export function reconciliation(plan, phase, revision) {
+  const files = new Map();
+  for (const { task, metadata } of plan.attachments) {
+    if (!files.has(task.id)) files.set(task.id, []);
+    files
+      .get(task.id)
+      .push({
+        id: metadata.id ?? null,
+        storedName: metadata.filename,
+        name: metadata.originalName,
+        sha256: metadata.sha256,
+        disposition: plan.selected.has(metadata.filename)
+          ? "selected"
+          : "backup only",
+      });
+  }
+  return {
+    format: "veritas-64-reconciliation",
+    version: 1,
+    phase,
+    sourceWorkspace: plan.workspace,
+    destination: plan.destination,
+    baseRevision: plan.revision,
+    committedRevision: revision ?? null,
+    scope:
+      "Tasks and selected files only. Compare other records with the private bundle inventory.",
+    rows: plan.report.map((row) => {
+      const task = plan.tasksById.get(row.source);
+      if (!task) return row;
+      return {
+        ...row,
+        disposition: phase === "committed" ? "imported" : phase,
+        dependencies: (task.links ?? []).map((link) => "VK-" + link.target),
+        attachments: files.get(task.id) ?? [],
+        reviewStatus: task.block || null,
+      };
+    }),
+  };
+}
