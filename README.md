@@ -2,9 +2,46 @@
 
 **A personal Kanban board and a private workspace for small teams.** Plan work offline on your Mac or in a browser. On a shared project, put the brief, the finished work and the reviewer’s decision on the same task. When someone asks what changed, open the revision they reviewed.
 
-[Quick start](#quick-start) · [Mac](#run-on-mac) · [Team setup](#invite-a-teammate) · [Demos](docs/v7/demos/README.md) · [Handbook](docs/README.md) · [Support Q&A](https://github.com/BradGroux/veritas-kanban/discussions/categories/q-a)
+[Install](#install-veritas) · [Homebrew](#homebrew) · [Web](#quick-start) · [Mac](#run-on-mac) · [Team setup](#invite-a-teammate) · [Demos](docs/v7/demos/README.md) · [Handbook](docs/README.md) · [Support Q&A](https://github.com/BradGroux/veritas-kanban/discussions/categories/q-a)
 
 ![Creating, saving and completing “Confirm the library hours” in the browser](docs/v7/demos/first-task.gif)
+
+## Install VERITAS
+
+**Today you can [run the web app](#quick-start) or [build the Mac app](#run-on-mac) from source.** The [latest published release](https://github.com/BradGroux/veritas-kanban/releases/latest) is 6.4.0. The packaged 7.0 options below apply once the corresponding downloads are live.
+
+### Homebrew
+
+On macOS 14 or newer, install [Homebrew](https://brew.sh/) if needed. Add the tap and check which builds it offers.
+
+```sh
+brew tap bradgroux/tap
+brew update
+brew search --casks veritas
+```
+
+**For 7.0**, wait until the tap lists `bradgroux/tap/veritas`. Install the universal Mac app and open it.
+
+```sh
+brew install --cask bradgroux/tap/veritas
+open -a "VERITAS"
+```
+
+Choose **File → Personal Board** for offline work or **File → Connect to Team** for a private server. Check **About VERITAS** for version 7.0.0. For later updates, quit the app and run `brew update` followed by `brew upgrade --cask bradgroux/tap/veritas`.
+
+**For 6.4** on Apple silicon, the existing [Veritas Kanban cask](https://github.com/BradGroux/homebrew-tap/blob/main/Casks/veritas-kanban.rb) uses a different name. Keep it if you need your previous workspace.
+
+```sh
+brew install --cask bradgroux/tap/veritas-kanban
+open -a "Veritas Kanban"
+```
+
+### GitHub download or Mac App Store
+
+Choose one installation method for VERITAS 7 on each Mac. Both Intel and Apple silicon Macs require macOS 14 or newer.
+
+- **GitHub** — Open [Releases](https://github.com/BradGroux/veritas-kanban/releases), select **v7.0.0** and download `VERITAS-7.0.0-mac.zip` from Assets. Expand the ZIP, drag `VERITAS.app` into Applications and open it from Finder.
+- **Mac App Store** — Search for **VERITAS by Digital Meld**, confirm the publisher and version, then install and open the app. Use the App Store for updates.
 
 ## Quick start
 
