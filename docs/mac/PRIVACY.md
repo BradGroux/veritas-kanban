@@ -10,7 +10,15 @@ The app stores your profile, tasks, messages, drafts, settings and any material 
 
 Local data stays until cleared. To delete it, open Personal Board and choose **Workspace → Erase Personal Board**. This cannot be undone. Separately remove exported files and any backup copies you control.
 
-## Local server and AI agents
+## AI on Personal Board
+
+On this Mac processes requests on the device. VERITAS does not send a failed local request to another provider. The board saves messages and replies locally and includes them in personal backups.
+
+If you select OpenAI, review the request before every send. It can include board or task details, up to 50 recent messages and the selected skill. Linked reference files stay on your Mac. Sending shares the displayed content with OpenAI under your API account. Canceling after dispatch cannot recall submitted data.
+
+VERITAS keeps your API key in memory outside the board. Choose **Workspace → Disconnect OpenAI** or quit to clear it. Only enter the key in the native OpenAI prompt.
+
+## Optional local server
 
 Connect to Local Server opens an HTTP connection to 127.0.0.1 on the port you choose. Only connect to a service you trust. The server stores its work separately from Personal Board. Sign out under Settings → Access to end the session.
 

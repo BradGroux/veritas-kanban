@@ -8,9 +8,13 @@ Press Command-1 to open Personal Board. The Mac app, each browser profile and ea
 
 ## How do I use AI agents on my Mac?
 
-Start your local VERITAS server with a compatible provider configured. Press Command-2 and enter the VERITAS server port, usually 7030. Sign in as owner, open a task and choose Run or Chat. Select your provider before sending. Manage approvals in Settings → Automation.
+Press Command-1 for Personal Board. Open a task and choose **Run → Ask AI in Chat**, or press Shift-Command-J. Choose a provider and an optional Library skill. Edit the message and press Send.
 
-Press Command-1 to return to your offline board. Connecting does not move tasks between boards. The local server keeps its own data and must stay running for agent requests.
+Choose **On this Mac** when Apple Intelligence is available. To use **OpenAI**, enter your API key and review what will be sent. Neither option needs a VERITAS server.
+
+## How do I use an existing local server?
+
+Press Command-2 and enter the VERITAS port, usually 7030. Sign in as owner for configured providers and queue controls under Settings → Automation. Personal Board stays separate.
 
 ## How do I join a team?
 

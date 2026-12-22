@@ -29,6 +29,7 @@ enum Address {
 final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelegate,
   WKDownloadDelegate
 {
+  let personalAgent = PersonalAgent()
   let web: WKWebView
   let address: URL
   var localPort: Int? {
@@ -45,6 +46,7 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
 
   func erasePersonalBoard() async {
     guard address == Address.personal, !erasing else { return }
+    personalAgent.reset()
     erasing = true
     defer { erasing = false }
     // Close the old page and its IndexedDB connection before clearing storage.
@@ -85,6 +87,9 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
     #endif
     if Rehearsal.active {
       configuration.websiteDataStore = Rehearsal.address == Address.personal ? WKWebsiteDataStore(forIdentifier: Rehearsal.store) : .nonPersistent()
+    }
+    if self.address == Address.personal {
+      personalAgent.install(configuration.userContentController)
     }
     web = WKWebView(frame: .zero, configuration: configuration)
     super.init()
@@ -189,6 +194,8 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
           "document.querySelector('[data-a=new]') !== null") as? Bool, ready
         {
           if address != Address.personal {
+            guard (try? await web.evaluateJavaScript("!window.webkit?.messageHandlers?.personalAgent")) as? Bool == true
+            else { exit(14) }
             guard submitted,
               (try? await web.evaluateJavaScript("live?.readyState === 1")) as? Bool == true
             else { continue }
@@ -246,6 +253,49 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
                     print("Previous client task and history survived the client upgrade.")
                   }
                   print("Checked the offline personal backup and task history.")
+                  if ProcessInfo.processInfo.arguments.contains("--verify-ai") {
+                    let response = try? await web.callAsyncJavaScript(
+                      """
+                      openTask(db.tasks.find(t=>t.title==='Mac recovery check').id);
+                      switchSection('Run');
+                      document.querySelector('[data-a=askTask]').click();
+                      const picker = document.querySelector('.agent-choice');
+                      if (!picker) return "Missing picker";
+                      picker.value = "On this Mac";
+                      if (!picker.value) return "On-device model unavailable";
+                      picker.dispatchEvent(new Event('change', {bubbles:true}));
+                      const form = picker.form;
+                      form.elements.text.value = "What is the title of the linked task? Answer with its title.";
+                      form.elements.text.dispatchEvent(new Event('input', {bubbles:true}));
+                      form.requestSubmit();
+                      for(let i=0; i<900; i++){
+                        await new Promise(resolve=>setTimeout(resolve,100));
+                        const c = selectedChat();
+                        if(c?.notice) return c.notice;
+                        if(c?.messages.at(-1)?.role === 'assistant') return c.messages.at(-1).body;
+                      }
+                      return "timeout";
+                      """, arguments: [:], in: nil, contentWorld: .page)
+                    guard let text = response as? String, text.localizedCaseInsensitiveContains("Mac recovery check")
+                    else { print("On-device task check failed", response ?? "script error"); exit(13) }
+                    print("On-device task context and response passed.")
+                    let checks = try? await web.callAsyncJavaScript(
+                      """
+                      await savingDone;
+                      const stored = await api("state");
+                      const chat = stored.shared.chats.find(c=>c.id===selectedChat().id);
+                      if(chat.pending || chat.messages.at(-1)?.role !== "assistant") return false;
+                      const bridge = window.webkit.messageHandlers.personalAgent;
+                      const id = crypto.randomUUID();
+                      const job = bridge.postMessage({id,action:"send",provider:"On this Mac",prompt:"Explain how to plan a project."});
+                      await bridge.postMessage({id,action:"cancel"});
+                      if ((await job).status !== "cancelled") return false;
+                      const approval = await bridge.postMessage({id:crypto.randomUUID(),action:"send",provider:"OpenAI",prompt:"Cancel this test request."});
+                      return approval.status === "cancelled";
+                      """, arguments: [:], in: nil, contentWorld: .page)
+                    guard checks as? Bool == true else { print("Agent checks failed"); exit(15) }
+                    print("Stored reply, cancellation and OpenAI consent cancellation passed.")
+                  }
                   await verifyErase()
                 } else {
                   let replied = try? await web.callAsyncJavaScript(
@@ -288,6 +338,7 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
   #endif
   func load() {
     failure = nil
+    personalAgent.reset()
     let request = URLRequest(url: address)
     if address == Address.personal {
       guard let path = Bundle.main.url(forResource: "Personal", withExtension: "html"),
@@ -464,6 +515,12 @@ struct BoardCommands: Commands {
         }.disabled(workspace == nil)
       }
       Divider()
+      Button("Ask AI…") {
+        workspace?.web.evaluateJavaScript("openPersonalAgent()")
+      }.keyboardShortcut("j", modifiers: [.command, .shift])
+        .disabled(workspace?.address != Address.personal)
+      Button("Disconnect OpenAI") { workspace?.personalAgent.disconnect() }
+        .disabled(workspace?.address != Address.personal)
       Button("Erase Personal Board…", role: .destructive) { workspace?.confirmingErase = true }
         .disabled(workspace?.address != Address.personal || workspace?.erasing == true)
     }

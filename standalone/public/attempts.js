@@ -24,6 +24,7 @@ function runPreview(t) {
     .find((x) => x.agent && x.key === agent);
   const reason =
     next ||
+    (macAgent() && "Choose " + chatProviders().join(" or ") + " in Chat.") ||
     (agent
       ? provider
         ? provider.limits.join(" · ")
@@ -32,10 +33,10 @@ function runPreview(t) {
         ? "Choose a provider in Chat."
         : "No agent connected.");
   return `<div class="note">
-  <strong>${esc(agent || "No provider selected")}</strong> · ${esc(reason || "Ready for preview")}
+  <strong>${esc(agent || (macAgent() ? "AI agents" : "No provider selected"))}</strong> · ${esc(reason || "Ready for preview")}
   <p>${esc(session.personal ? "Personal board" : session.team?.name || "Local workspace")} / ${esc(db.projects[t.p])}${repository ? " · " + esc(repository) : ""}</p>
   <small>Text only · No worktree access</small>
-  ${next ? "" : `<p>Review the draft in Chat. Sending it to a provider starts the session. Approval rules still apply.</p>${btn("askTask", "Ask in chat", "MessageSquare", "border")}`}
+  ${next ? "" : macAgent() ? btn("askTask", "Ask AI in Chat", "MessageSquare", "border") : `<p>Review the draft in Chat. Sending it to a provider starts the session. Approval rules still apply.</p>${btn("askTask", "Ask in chat", "MessageSquare", "border")}`}
   </div>`;
 }
 class TaskAttempts extends HTMLElement {

@@ -1,6 +1,6 @@
 # VERITAS for Mac
 
-This SwiftPM project builds a SwiftUI window and menu system around WebKit. The personal workspace is bundled from the redesigned web client and runs offline. It starts no Node server, Electron runtime or local agent. The app uses its own sandbox and identifier, io.digitalmeld.veritas.mac. It does not open a 6.4 workspace or import browser data.
+This SwiftPM project builds a SwiftUI window and menu system around WebKit. The personal workspace is bundled from the redesigned web client and runs offline. Personal Board can use Apple’s on-device model or contact OpenAI directly. The app starts no Node server or Electron runtime. The app uses its own sandbox and identifier, io.digitalmeld.veritas.mac. It does not open a 6.4 workspace or import browser data.
 
 ## Build and check
 
@@ -14,6 +14,27 @@ npm ci --ignore-scripts
 ```
 
 Verification runs a disposable WebKit session on a personal board, then starts a separate disposable server on loopback. It signs in with a test account, waits for the live connection and saves and reloads a task. The test signs in through WebKit and verifies that one task message produces exactly one request to a disposable provider and displays the reply. The default build is ad hoc signed for development. Never distribute this debug build.
+
+## Ask AI on Personal Board
+
+Open a task and choose **Run → Ask AI in Chat**, or use **Workspace → Ask AI** (Shift-Command-J). Edit the draft, select a provider and optionally choose a Library skill. Send the message. Find the saved reply in the task’s chat history. Replies are text and cannot execute shell commands, change tasks or grant approval.
+
+- **On this Mac** appears when Apple Intelligence makes its on-device model available. This requires a compatible Mac running macOS 26 or later with the model downloaded. No API key or server is needed. If a long conversation exceeds the model’s context, try a fresh task chat.
+- **OpenAI** connects directly to the Chat Completions API using GPT-4.1 mini. Enter your own API key in the native prompt. Inspect the request before each send. API usage can incur charges. Choose **Workspace → Disconnect OpenAI** to clear the in-memory key and cancel active OpenAI requests.
+- **Board tools** keeps the existing built-in summaries and SOP drafts. Switching providers on a conversation can share earlier replies with the newly selected provider. The app never switches to a cloud provider after an on-device failure.
+
+The optional server workspace below adds shared server state, agent profiles, queue management and budgets. Its credentials and providers stay separate from Personal Board.
+
+### Verify on-device execution
+
+On a compatible Mac with Apple Intelligence available, run the following from `mac/` with no server running. The debug check uses disposable WebKit storage and cancels the OpenAI confirmation before dispatch.
+
+```sh
+./script/build_and_run.sh --build
+dist/VERITAS.app/Contents/MacOS/VeritasMac --verify --verify-ai
+```
+
+Check that the model returns the saved task title, the reply persists, cancellation succeeds and the personal erase check passes. Compile with the macOS 26 SDK or later to include Foundation Models.
 
 ## Connect to a local server
 
@@ -29,7 +50,7 @@ Verification runs a disposable WebKit session on a personal board, then starts a
 
 | Workspace | Mac and web behavior |
 | --- | --- |
-| Personal | Offline client, Library and skill exports. Each app or browser has independent storage. |
+| Personal | Offline client, Library and skill exports. Mac also supports direct AI chat. Each app or browser has independent storage. |
 | Local server | Same served client and owner permissions, including server backups and configured agent sessions. Browser cookies and drafts remain separate from the Mac app. |
 | Team | Same server roles and collaboration features. Both clients use Tailscale. Local owner agent controls are unavailable to remote sessions. |
 

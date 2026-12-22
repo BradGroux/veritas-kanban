@@ -2496,7 +2496,10 @@ function action(str) {
       render();
       openChat(false);
       chatAction("newChat");
-      if (t.executor) {
+      if (macAgent()) {
+        engine = chatProviders()[0];
+        drawChat();
+      } else if (t.executor) {
         const selected = assignments
           .helperChoices(
             db,

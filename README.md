@@ -89,7 +89,7 @@ npm ci --ignore-scripts
 
 [Mac build and verification](mac/README.md) · [Mac help](docs/mac/README.md) · [Privacy](docs/mac/PRIVACY.md)
 
-To use AI agents from the Mac app, [configure a provider on your local server](mac/README.md#connect-to-a-local-server), press **⌘2**, and enter the VERITAS port. Open a task and choose **Run** or **Chat**.
+On Personal Board, choose **Workspace → Ask AI** (⇧⌘J). Choose **On this Mac** when Apple Intelligence is available, or **OpenAI** with your own API key. Neither option requires a VERITAS server. [Using AI on Mac](mac/README.md#ask-ai-on-personal-board)
 
 ### Choose where your work lives
 
