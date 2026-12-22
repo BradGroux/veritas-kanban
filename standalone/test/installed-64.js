@@ -1,4 +1,4 @@
-// Explicit macOS rehearsal using the installed 6.4 server modules with fictional data only.
+// Explicit rehearsal using the installed Mac app or a pinned container with fictional data.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -8,35 +8,10 @@ import { pathToFileURL } from "node:url";
 import { inspectBundle, tables } from "../migration-check.js";
 import { start, launch, synced, signup } from "./support.js";
 import { test } from "node:test";
-test("Installed 6.4 export, rollback and 7.0 personal and team imports", async (t) => {
+const image = process.env.VERITAS_TEST_64_IMAGE;
+test(`${image ? "Container" : "Installed"} 6.4 export, rollback and 7.0 personal and team imports`, async (t) => {
   const root = mkdtempSync(join(tmpdir(), "veritas-upgrade-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
-  const app = execFileSync(
-    "swift",
-    [
-      "-e",
-      'import AppKit; print(NSWorkspace.shared.urlForApplication(withBundleIdentifier:"io.digitalmeld.veritas-kanban")?.path ?? "")',
-    ],
-    { encoding: "utf8" },
-  ).trim();
-  assert.ok(
-    app.endsWith(".app"),
-    "Install the 6.4.0 Mac app before running this explicit rehearsal.",
-  );
-  assert.equal(
-    execFileSync(
-      "plutil",
-      [
-        "-extract",
-        "CFBundleShortVersionString",
-        "raw",
-        join(app, "Contents/Info.plist"),
-      ],
-      { encoding: "utf8" },
-    ).trim(),
-    "6.4.0",
-  );
-  const dist = pathToFileURL(join(app, "Contents/Resources/server/dist")).href;
   const fixture = async (base) => {
     const { SqliteDatabase } = await import(
       base + "/storage/sqlite/database.js"
@@ -90,25 +65,84 @@ test("Installed 6.4 export, rollback and 7.0 personal and team imports", async (
       outputDir: "restored",
     });
   };
-  execFileSync(
-    process.execPath,
-    [
+  if (image) {
+    // A new anonymous volume supplies WAL-compatible storage. Never attach a user volume.
+    assert.match(image, /^sha256:[0-9a-f]{64}$/);
+    const docker = (...args) =>
+      execFileSync("docker", args, { encoding: "utf8", timeout: 60000 }).trim();
+    const id = docker(
+      "create",
+      "--network=none",
+      "-v",
+      "/app/data",
+      "-w",
+      "/app/data",
+      "-e",
+      "HOME=/app/data",
+      "-e",
+      "VERITAS_DATA_DIR=/app/data",
+      "-e",
+      "NODE_ENV=test",
+      image,
+      "node",
       "--input-type=module",
       "-e",
-      "await (" + fixture.toString() + ")(" + JSON.stringify(dist) + ")",
-    ],
-    {
-      cwd: root,
-      env: {
-        HOME: root,
-        TMPDIR: root,
-        DATA_DIR: root,
-        VERITAS_DATA_DIR: root,
-        NODE_ENV: "test",
+      "await (" + fixture.toString() + ")('file:///app/server/dist')",
+    );
+    t.after(() => docker("rm", "-fv", id));
+    docker("start", "-a", id);
+    assert.equal(docker("inspect", "--format", "{{.State.ExitCode}}", id), "0");
+    for (const dir of ["scope", "full", "restored"])
+      docker("cp", id + ":/app/data/" + dir, join(root, dir));
+  } else {
+    const app = execFileSync(
+      "swift",
+      [
+        "-e",
+        'import AppKit; print(NSWorkspace.shared.urlForApplication(withBundleIdentifier:"io.digitalmeld.veritas-kanban")?.path ?? "")',
+      ],
+      { encoding: "utf8" },
+    ).trim();
+    assert.ok(
+      app.endsWith(".app"),
+      "Install the 6.4.0 Mac app before running this explicit rehearsal.",
+    );
+    assert.equal(
+      execFileSync(
+        "plutil",
+        [
+          "-extract",
+          "CFBundleShortVersionString",
+          "raw",
+          join(app, "Contents/Info.plist"),
+        ],
+        { encoding: "utf8" },
+      ).trim(),
+      "6.4.0",
+    );
+    const dist = pathToFileURL(
+      join(app, "Contents/Resources/server/dist"),
+    ).href;
+    execFileSync(
+      process.execPath,
+      [
+        "--input-type=module",
+        "-e",
+        "await (" + fixture.toString() + ")(" + JSON.stringify(dist) + ")",
+      ],
+      {
+        cwd: root,
+        env: {
+          HOME: root,
+          TMPDIR: root,
+          DATA_DIR: root,
+          VERITAS_DATA_DIR: root,
+          NODE_ENV: "test",
+        },
+        timeout: 30000,
       },
-      timeout: 30000,
-    },
-  );
+    );
+  }
   const scoped = inspectBundle(join(root, "scope"));
   assert.equal(scoped.tasks, 4);
   for (const item of Object.values(scoped.inventory)) {
