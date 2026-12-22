@@ -89,13 +89,15 @@ npm ci --ignore-scripts
 
 [Mac build and verification](mac/README.md) · [Mac help](docs/mac/README.md) · [Privacy](docs/mac/PRIVACY.md)
 
+To use AI agents from the Mac app, [configure a provider on your local server](mac/README.md#connect-to-a-local-server), press **⌘2**, and enter the VERITAS port. Open a task and choose **Run** or **Chat**.
+
 ### Choose where your work lives
 
 | I want to… | Open | Where tasks live |
 | --- | --- | --- |
 | Work offline in a browser | [Personal board](http://127.0.0.1:7030/?personal) | This browser’s IndexedDB |
 | Work offline on Mac | **File → Personal Board** | The Mac app’s local storage |
-| Require a password on one computer | [Local workspace](http://127.0.0.1:7030/) and create the owner | Local server database |
+| Require a password on one computer | [Local workspace](http://127.0.0.1:7030/) or **File → Connect to Local Server** | Local server database |
 | Share work across devices | The team’s private HTTPS address | Team server database |
 
 Personal boards stay separate. To see the same task on a phone and a Mac, sign in to the same team workspace on both.

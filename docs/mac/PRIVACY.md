@@ -10,6 +10,12 @@ The app stores your profile, tasks, messages, drafts, settings and any material 
 
 Local data stays until cleared. To delete it, open Personal Board and choose **Workspace → Erase Personal Board**. This cannot be undone. Separately remove exported files and any backup copies you control.
 
+## Local server and AI agents
+
+Connect to Local Server opens an HTTP connection to 127.0.0.1 on the port you choose. Only connect to a service you trust. The server stores its work separately from Personal Board. Sign out under Settings → Access to end the session.
+
+When you send an agent request, the server shares your message, recent conversation and board context with the configured provider. That provider may send data to another service. Review its settings before sharing sensitive information.
+
 ## When you connect to a team
 
 The app connects over HTTPS to the server you choose. The operator receives network and session information, sign-in requests and content you submit. The server uses these to authenticate you, synchronize changes and record activity. The app can retain the server address and session on your Mac. Opening a team window leaves your personal board separate.

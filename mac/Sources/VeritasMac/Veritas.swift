@@ -3,17 +3,13 @@ import WebKit
 
 enum Address {
   static let personal = URL(string: "https://personal.veritas.invalid/?personal")!
-  static var initial: URL {
-    #if DEBUG
-      if ProcessInfo.processInfo.arguments.contains("--verify"),
-        let value = ProcessInfo.processInfo.environment["VK_VERIFY_PORT"], let port = UInt16(value),
-        port > 1024
-      {
-        return URL(string: "http://127.0.0.1:\(port)/")!
-      }
-    #endif
-    return personal
+  static func local(_ input: String) -> URL? {
+    guard input.wholeMatch(of: /[1-9][0-9]{0,4}/) != nil,
+      let port = UInt16(input)
+    else { return nil }
+    return URL(string: "http://127.0.0.1:\(port)/")
   }
+
   static func team(_ input: String) -> URL? {
     var host = input.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
     if host.hasPrefix("https://") { host.removeFirst(8) }
@@ -35,6 +31,11 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
 {
   let web: WKWebView
   let address: URL
+  var localPort: Int? {
+    address.host == "127.0.0.1" ? address.port : nil
+  }
+  @Published var enteredPort = "7030"
+  @Published var connectingLocal = false
   @Published var connecting = false
   @Published var enteredHost = ""
   @Published var failure: String?
@@ -70,7 +71,13 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
   }
   init(address: URL) {
     self.address = Rehearsal.active ? Rehearsal.address : address
+    if address.host == "127.0.0.1", let port = address.port { enteredPort = String(port) }
     let configuration = WKWebViewConfiguration()
+    // HTTP cookies are host-scoped. Keep separate local servers in separate stores.
+    if self.address.host == "127.0.0.1", let port = self.address.port {
+      let identifier = UUID(uuidString: String(format: "3B33628A-A7EC-4C68-97E7-5B880000%04X", port))!
+      configuration.websiteDataStore = WKWebsiteDataStore(forIdentifier: identifier)
+    }
     #if DEBUG
       if ProcessInfo.processInfo.arguments.contains("--verify") {
         configuration.websiteDataStore = .nonPersistent()
@@ -106,7 +113,9 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
     #endif
     #if DEBUG
       if ProcessInfo.processInfo.arguments.contains("--verify") {
-        Task { await verify() }
+        if address != Address.personal || ProcessInfo.processInfo.environment["VK_VERIFY_PORT"] == nil {
+          Task { await verify() }
+        }
       }
     #endif
   }
@@ -150,7 +159,9 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
       exit(7)
     }
     private func verify() async {
-      guard Address.team("board.example.ts.net")?.absoluteString == "https://board.example.ts.net/",
+      guard Address.local("7030")?.absoluteString == "http://127.0.0.1:7030/",
+        ["0", "65536", "-1", "7030/path", "7030@host", " 7030", "07030"].allSatisfy({ Address.local($0) == nil }),
+        Address.team("board.example.ts.net")?.absoluteString == "https://board.example.ts.net/",
         Address.team("http://a.b.ts.net") == nil,
         Address.team("https://a.b.ts.net@bad.example") == nil,
         Address.team("a.b.ts.net/path") == nil
@@ -236,6 +247,30 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
                   }
                   print("Checked the offline personal backup and task history.")
                   await verifyErase()
+                } else {
+                  let replied = try? await web.callAsyncJavaScript(
+                    """
+                    const task = db.tasks.find(t => t.title === 'Mac recovery check');
+                    openTask(task.id);
+                    document.querySelector('header .chat-launch').click();
+                    const wait = () => new Promise(resolve => setTimeout(resolve, 50));
+                    for (let i=0; i<80 && !document.querySelector('.agent-choice'); i++) await wait();
+                    const picker = document.querySelector('.agent-choice');
+                    if (!picker || chatTask !== task.id) return 'Missing task provider';
+                    picker.value = 'My harness';
+                    picker.dispatchEvent(new Event('change', {bubbles:true}));
+                    const form = picker.form;
+                    form.elements.text.value = 'Mac agent check';
+                    form.elements.text.dispatchEvent(new Event('input', {bubbles:true}));
+                    form.requestSubmit();
+                    for (let i=0; i<120; i++) {
+                      if (document.querySelector('.chat-log')?.innerText.includes('Mac provider reply')) return true;
+                      await wait();
+                    }
+                    return false;
+                    """, arguments: [:], in: nil, contentWorld: .page)
+                  guard replied as? Bool == true else { print("Task agent chat failed", replied ?? "script error"); exit(12) }
+                  print("Task-linked agent request and reply passed.")
                 }
                 exit(0)
               }
@@ -411,6 +446,8 @@ struct BoardCommands: Commands {
         workspace?.web.evaluateJavaScript("document.querySelector('header [data-a=new]')?.click()")
       }.keyboardShortcut("n").disabled(workspace == nil)
       Button("Personal Board") { openWindow(id: "personal") }.keyboardShortcut("1")
+      Button("Connect to Local Server…") { workspace?.connectingLocal = true }
+        .keyboardShortcut("2").disabled(workspace == nil)
       Button("Connect to Team…") { workspace?.connecting = true }
         .keyboardShortcut("k", modifiers: [.command, .shift]).disabled(workspace == nil)
     }
@@ -444,7 +481,12 @@ struct Board: View {
           Label("Cannot open workspace", systemImage: "network.slash")
         } description: {
           Text(failure)
-          Text("For a team workspace, check Tailscale and the server address.")
+          if let port = workspace.localPort {
+            Text("Check that your VERITAS server is running on this Mac on port \(port).")
+            Button("Change port") { workspace.connectingLocal = true }
+          } else if workspace.address != Address.personal {
+            Text("Check Tailscale and the team server address.")
+          }
         } actions: {
           Button("Try again") { workspace.load() }
         }
@@ -455,10 +497,21 @@ struct Board: View {
     .frame(minWidth: 720, minHeight: 480)
     .navigationTitle(
       workspace.address == Address.personal
-        ? "VERITAS — Personal" : workspace.address.host ?? "VERITAS"
+        ? "VERITAS — Personal"
+        : workspace.localPort.map { "VERITAS — Local server · \($0)" } ?? workspace.address.host ?? "VERITAS"
     )
     .focusedSceneValue(\.activeWorkspace, workspace)
     .onAppear {
+      #if DEBUG
+        if workspace.address == Address.personal,
+          ProcessInfo.processInfo.arguments.contains("--verify"),
+          let port = ProcessInfo.processInfo.environment["VK_VERIFY_PORT"],
+          Address.local(port) != nil
+        {
+          openWindow(id: "local", value: port)
+          return
+        }
+      #endif
       guard !Rehearsal.active, workspace.address == Address.personal, !migrationNoticeSeen,
         !ProcessInfo.processInfo.arguments.contains("--verify"),
         NSWorkspace.shared.urlForApplication(withBundleIdentifier: "io.digitalmeld.veritas-kanban") != nil
@@ -488,6 +541,12 @@ struct Board: View {
     }
     .toolbar {
       Button {
+        workspace.connectingLocal = true
+      } label: {
+        Label("Connect to local server", systemImage: "desktopcomputer")
+      }
+      .help("Open a local VERITAS server and its AI agents")
+      Button {
         workspace.connecting = true
       } label: {
         Label("Connect to team", systemImage: "network")
@@ -502,6 +561,28 @@ struct Board: View {
         workspace.enteredHost = host
         workspace.connecting = true
       }
+    }
+    .sheet(isPresented: $workspace.connectingLocal) {
+      VStack(alignment: .leading, spacing: 16) {
+        Label("Connect to local server", systemImage: "desktopcomputer").font(.title2.bold())
+        Text("Start VERITAS on this Mac, then enter its port. Sign in as the server owner to use configured AI agents in Chat and Run.")
+        TextField("Port", text: $workspace.enteredPort).textFieldStyle(.roundedBorder)
+        if let url = Address.local(workspace.enteredPort) {
+          Text(url.absoluteString).font(.body.monospaced())
+        } else {
+          Text("Enter a port from 1 to 65535.").foregroundStyle(.secondary)
+        }
+        Text("Only connect to a server you trust. Your offline board stays separate.")
+        HStack {
+          Spacer()
+          Button("Cancel") { workspace.connectingLocal = false }.keyboardShortcut(.cancelAction)
+          Button("Connect") {
+            guard Address.local(workspace.enteredPort) != nil else { return }
+            workspace.connectingLocal = false
+            openWindow(id: "local", value: workspace.enteredPort)
+          }.keyboardShortcut(.defaultAction).disabled(Address.local(workspace.enteredPort) == nil)
+        }
+      }.padding(24).frame(width: 440)
     }
     .sheet(isPresented: $workspace.connecting) {
       VStack(alignment: .leading, spacing: 16) {
@@ -535,7 +616,7 @@ extension Notification.Name {
 struct Veritas: App {
   var body: some Scene {
     Window("VERITAS", id: "personal") {
-      Board(workspace: Workspace(address: Address.initial))
+      Board(workspace: Workspace(address: Address.personal))
     }.defaultSize(width: 1240, height: 800)
       .commands { BoardCommands() }
     Window("VERITAS Support", id: "support") {
@@ -544,6 +625,13 @@ struct Veritas: App {
     Window("Privacy Policy", id: "privacy") {
       HelpPage(name: "privacy").frame(minWidth: 360, minHeight: 320)
     }.defaultSize(width: 720, height: 660)
+    WindowGroup("Local Server", id: "local", for: String.self) { $port in
+      if !Rehearsal.active, let port, let url = Address.local(port) {
+        Board(workspace: Workspace(address: url))
+      } else {
+        Text("Choose File → Connect to Local Server.")
+      }
+    }.defaultSize(width: 1240, height: 800)
     WindowGroup("Team", id: "team", for: String.self) { $host in
       if !Rehearsal.active, let host, let url = Address.team(host) {
         Board(workspace: Workspace(address: url))
