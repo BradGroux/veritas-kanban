@@ -132,7 +132,7 @@ flowchart LR
   C -->|Approve| E[Record decision and reason]
 ```
 
-Eli owns **Fix duplicate charges** and assigns Sam as reviewer. The double-click test passes, but the payment timeout case is still open. Sam requests a retry test. Eli attaches the result showing a single charge and a single receipt, checks off the remaining steps and requests review again. Open **History** to see which revision Sam approved.
+Open **My work → Review requests** and choose the checkout fix. If a test is missing, select **Request changes** and say what you need. When the task comes back, compare the results in **History** before you approve it.
 
 [Watch a change request](docs/v7/demos/request-changes.mp4) · [Resubmit](docs/v7/demos/resubmit.mp4) · [Approve the fix](docs/v7/demos/accept-revision.mp4) · [Compare revisions](docs/v7/demos/decisions.mp4)
 
@@ -140,7 +140,7 @@ Eli owns **Fix duplicate charges** and assigns Sam as reviewer. The double-click
 
 ## Write a reusable agent skill
 
-Open **Library → Skills → New skill → Start with an example**. For **Verify launch claims**, have the agent match each claim in the pricing page to a completed task. If the page promises one-click upgrades while the checkout fix is still open, flag the claim and cite the task. Test with both missing and complete evidence. Give the launch owner the final publishing decision.
+Open **Library → Skills → New skill → Start with an example**. Edit the release notes skill and add a test case. If the checkout fix is still open, the agent should flag the claim that the fix shipped and include the task ID. Save the skill and inspect the Markdown preview.
 
 ![Opening the New skill menu, saving the example and inspecting the skill](docs/v7/demos/skills.gif)
 

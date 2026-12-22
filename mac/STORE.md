@@ -18,21 +18,39 @@ Tasks for small teams
 
 **Description**
 
-VERITAS brings your projects, the people working on them and the AI agents you use into one Kanban workspace. Plan on your Mac, work offline and bring your team into a private workspace when you’re ready.
+VERITAS is a Kanban app for individuals and small teams. You can use it on your Mac without an account, work offline, and connect to a server you run yourself.
 
-See what needs your attention
-Start your day in My Work. See what’s due, which tasks are waiting on someone else and what’s ready for your review. Switch between a board, a list and a calendar to plan around deadlines and dependencies.
+Open a task six months after you finished it and you can still see what changed, who signed off on it, and why.
 
-Keep the work with the task
-A card holds the plan, files, discussion and finished work. Break a big task into smaller steps, give each step an owner and track time as you go. When you come back to a project, the history shows what changed and who made the decision.
+Getting started
 
-Give people and agents clear instructions
-Build a shared library of templates, step-by-step procedures and reference material. Write reusable skills for AI agents, include examples and tests, and export them as SKILL.md for a compatible agent.
+Press Command-N, give your task a name, and save it. You can fill in the details later.
 
-Know exactly what you approved
-Review the work attached to a specific revision. Ask for changes or record your decision and the reason behind it. When two people edit the same task, VERITAS can combine independent changes and show competing edits side by side.
+Keep ideas in the backlog until you’re ready to work on them. On the board, you can see what’s in progress, what’s waiting on someone else, and what’s ready for review. If a task has a checklist, the next thing to do is right there on the card.
 
-Your personal board works without an account and stays on your Mac. You can export and restore a backup. Shared work requires a team account, a self-hosted VERITAS server and Tailscale access.
+When you’re working on several projects, My Work gives you one place to see everything assigned to you, including work that needs your review. You can also switch to a calendar, see who’s working on what, and track how much time you’re spending on each project.
+
+Working with a team
+
+Assign a task to a teammate and choose who’ll review it. Everyone working on the task can see the original request, the conversation, the files, and the work submitted for review.
+
+If you ask for changes, your reason stays with the version you reviewed. When the work comes back, you can pull up the previous version and compare the two. You don’t have to dig through chat history to figure out which file everyone agreed on.
+
+You can edit a task while a teammate has it open. If you change the due date and they update the description, VERITAS keeps both changes. If you both change the due date, you get to pick which one to keep.
+
+Your Library
+
+If you’re copying the same checklist from one task to the next, save it as a template. If the order matters, or someone needs instructions to do the job, write a procedure and link the reference material. You can update the procedure without changing the instructions on tasks you’ve already started.
+
+The Library also includes skills for AI agents. You can write the instructions, add examples and test cases, and preview the actual SKILL.md file before you download it. Use it with a compatible agent you’ve set up separately. Linked references stay in VERITAS unless you share them yourself.
+
+Where your data lives
+
+Your personal board lives on your Mac. You can back it up to a file and check what’s in it before restoring it on a new Mac.
+
+Your team’s workspace lives on your own VERITAS server. Connect to your team’s Tailscale network, choose Connect to Team from the File menu, and sign in with your team account. It opens in a separate window. Connecting to a team doesn’t share your personal board.
+
+You can also bring in issues from GitHub, Jira, or Linear using an export file. VERITAS shows you what it’ll add and which issues you’ve already imported before you make any changes.
 
 ## Reviewer walkthrough
 
