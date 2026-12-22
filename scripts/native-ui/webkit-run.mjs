@@ -24,7 +24,7 @@ const clean = () => {
     '--verify',
     '--strict',
     '-R',
-    'anchor apple generic and certificate leaf[subject.OU] = "RLBHD62MPW"',
+    '=anchor apple generic and certificate leaf[subject.OU] = "RLBHD62MPW"',
     app,
   ]);
 };
