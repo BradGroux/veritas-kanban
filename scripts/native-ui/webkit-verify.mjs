@@ -18,6 +18,11 @@ export function checkMatrix(report, expected, now = Date.now()) {
     'missing or duplicate scenario'
   );
   assert.ok(report.capture);
+  assert.equal(
+    new Set(report.entries.map((e) => e.sha256)).size,
+    requiredEntries.length,
+    'repeated screenshot'
+  );
   for (const row of report.entries) {
     assert.equal(row.capture, report.capture, 'mixed sessions');
     const [id, state] = row.id.split('/');
@@ -91,6 +96,7 @@ export async function verifyWebKit({ root, app, version, commit, native, media }
     assert.deepEqual(data.docs, await inventory(root), 'documentation changed');
     for (const ext of movies) {
       const demo = await regular(directory, 'pagination.' + ext);
+      assert.equal(data[ext], report.movies[ext], 'mixed demo');
       assert.equal(data[ext], await fileDigest(demo));
       decode(demo);
     }

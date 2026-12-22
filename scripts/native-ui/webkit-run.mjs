@@ -82,11 +82,12 @@ for (const mode of modes) {
 const report = { ...identity, entries, completedAt: new Date().toISOString() };
 checkMatrix(report, identity);
 const native = path.join(out, 'native.json');
-await writeFile(native, JSON.stringify(report, null, 2));
-const media = { native: await fileDigest(native), docs: await inventory(root) };
+
+const media = { docs: await inventory(root) };
 const frames = [
   'create-task',
   'board',
+  'left-rail',
   'right-rail',
   'task-drawer',
   'task-expanded',
@@ -107,6 +108,9 @@ for (const ext of movies) {
   run('ffmpeg', ['-nostdin', '-v', 'error', '-f', 'concat', '-i', input, ...options, file]);
   media[ext] = await fileDigest(file);
 }
+report.movies = Object.fromEntries(movies.map((ext) => [ext, media[ext]]));
+await writeFile(native, JSON.stringify(report, null, 2));
+media.native = await fileDigest(native);
 clean();
 assert.equal(identity.packageDigest, await packageDigest(app));
 await writeFile(path.join(out, 'media.json'), JSON.stringify(media, null, 2));

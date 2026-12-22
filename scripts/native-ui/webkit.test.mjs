@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { checkMatrix, schema } from './webkit-verify.mjs';
@@ -20,7 +21,7 @@ const fixture = () => ({
       h: mode.height,
       dark: mode.theme === 'dark',
       heading: 'Project',
-      sha256: 'e'.repeat(64),
+      sha256: createHash('sha256').update(mode.id + '/' + state).digest('hex'),
       seeds: state === 'route-activity' ? seededCases.map(([id]) => id) : [],
     }))
   ),
@@ -33,6 +34,7 @@ test('WebKit requires all 144 scenario and display pairs', () => {
 for (const [name, change] of Object.entries({
   mixed: (r) => (r.entries[0].capture = 'another'),
   incomplete: (r) => r.entries.pop(),
+  repeatedImage: (r) => (r.entries[0].sha256 = r.entries[1].sha256),
   duplicate: (r) => (r.entries[0] = r.entries[1]),
   theme: (r) => (r.entries[0].dark = true),
   geometry: (r) => r.entries[0].w--,

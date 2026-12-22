@@ -101,15 +101,15 @@ const steps = resume
           act('sidebar');
           await sleep(320);
           need(document.querySelector('aside').offsetWidth < before, 'collapse');
-          act('sidebar');
-          await sleep(320);
-          act('pr:0');
-          need(page === 'project', 'project');
         },
       ],
       [
         'right-rail',
         async () => {
+          act('sidebar');
+          await sleep(320);
+          act('pr:0');
+          need(page === 'project', 'project');
           open();
           if (!q('[data-change=priority]')) act('props');
           set('[data-change=priority]', '3');
@@ -125,6 +125,7 @@ const steps = resume
           need(page === 'project', 'return');
           act('open:' + target().id);
           need(task() === target() && !drawerExpanded, 'drawer');
+          act('section:Results');
         },
       ],
       [
@@ -136,12 +137,12 @@ const steps = resume
           } else need(!q('.task-context') && innerWidth === 1180, 'compact task');
           act('section:History');
           need(taskSection === 'History', 'sections');
-          act('section:Plan');
         },
       ],
       [
         'route-activity',
         async () => {
+          act('section:Plan');
           click('.activity-history');
           await wait(
             () => q('dialog[open]')?.innerText.toLowerCase().includes('priority'),
