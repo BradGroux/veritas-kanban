@@ -102,27 +102,18 @@ Personal boards stay separate. To see the same task on a phone and a Mac, sign i
 
 ## Plan a project
 
-Start a **Community library** project. Put tentative ideas in **Backlog** and move **Publish Saturday hours** to **Board** when the date is confirmed. Add **Check the events desk closing time** as a subtask if someone else owns that check. Use **Depends on** when a separate task must finish first.
+Create **Atlas Pro launch**. Give engineering the checkout fix, marketing the product tour and operations the rollback rehearsal. Use **Depends on** to keep **Enable the Pro upgrade** waiting on **Fix duplicate charges**. Put ideas for the next release in **Backlog**.
 
 Already tracking work elsewhere? Download a [Jira CSV](docs/v7/examples/jira.csv), [Linear CSV](docs/v7/examples/linear.csv) or [GitHub JSON](docs/v7/examples/github.json). In **Projects → Import issues**, select the project and source, preview the two rows and apply. Preview the same file again to see duplicates skipped. This is a one-time import.
 
-<details>
-<summary>Watch a task being added on a phone</summary>
+## Reuse a project checklist
 
-<img src="docs/v7/demos/phone.gif" width="280" alt="Opening New task on a narrow screen and saving Reserve the workshop room">
+1. Open **Library → Tasks → New template**. Name it **Rehearse rollback**.
+2. Enter one check per line. Restore the previous build, check existing subscriptions and record recovery time.
+3. Choose **Use template**, select **Atlas Pro launch** and set a deadline before the rollout.
+4. Run the checks in staging. Record the build number, elapsed time and subscription test results on the task.
 
-</details>
-
-## Turn a checklist into a repeatable procedure
-
-1. Open **Library → SOPs → Send the newsletter → Start SOP**. Give the task a date and a title.
-2. Replace the checklist with three checks. Confirm branch hours, verify the events desk hours and save the draft.
-3. In **Results**, write “Central is open Saturday from 10 am to 4 pm. The events desk closes at 3 pm.” Compare both times with the [sample schedule](docs/v7/examples/README.md).
-4. Tick each check, complete the task and refresh. The draft stays with the task. Sending the newsletter is a separate step.
-
-![Starting the newsletter procedure, saving the draft and reopening it offline](docs/v7/demos/offline-newsletter.gif)
-
-For a shorter starting point, choose **Library → Tasks → Use template**. For instructions that need a version history, publish an SOP. [Watch an earlier task keep its original instructions](docs/v7/demos/version-history.mp4).
+Use **Library → SOPs** when a procedure needs a version history. Each task keeps the instructions it started with.
 
 ## Invite a teammate
 
@@ -141,17 +132,15 @@ flowchart LR
   C -->|Approve| E[Record decision and reason]
 ```
 
-Assign Eli as reviewer before saving a new newsletter task. Submit the draft. Eli opens **My work**, compares the two closing times and records a reason. If the hours are wrong, save a correction and request review again. Expand both decisions in **History** to see which draft Eli checked each time.
+Open **My work → Review requests** and choose the checkout fix. If a test is missing, select **Request changes** and say what you need. When the task comes back, compare the results in **History** before you approve it.
 
-[Watch the change request](docs/v7/demos/request-changes.mp4) · [Resubmit](docs/v7/demos/resubmit.mp4) · [Approve the fix](docs/v7/demos/accept-revision.mp4) · [Compare revisions](docs/v7/demos/decisions.mp4)
-
-![The original review and the decision on the revised work in task history](docs/v7/demos/review-history.png)
+[Watch a change request](docs/v7/demos/request-changes.mp4) · [Resubmit](docs/v7/demos/resubmit.mp4) · [Approve the fix](docs/v7/demos/accept-revision.mp4) · [Compare revisions](docs/v7/demos/decisions.mp4)
 
 **Editing together?** Independent changes can merge automatically. For competing edits, open **Review changes**, check each field marked **Changed by both** and apply only the edits you want. **Draft saved** means a local recovery copy exists. Wait for **Saved** before signing out. [Resolve a conflict](standalone/GUIDE.md#review-shared-changes).
 
 ## Write a reusable agent skill
 
-Open **Library → Skills → New skill → Start with an example**. Describe when the skill applies, give it a procedure and add a test. Try the [library hours skill](docs/v7/examples/SKILL.md) with a wrong closing time and then a missing schedule. In the second case, the agent should ask for the source.
+Open **Library → Skills → New skill → Start with an example**. Edit the release notes skill and add a test case. If the checkout fix is still open, the agent should flag the claim that the fix shipped and include the task ID. Save the skill and inspect the Markdown preview.
 
 ![Opening the New skill menu, saving the example and inspecting the skill](docs/v7/demos/skills.gif)
 

@@ -18,15 +18,43 @@ Tasks for small teams
 
 **Description**
 
-Organize your own projects offline or work with a small team on a private server. Start with a task title, add a checklist and due date, and see what needs attention in My Work.
+VERITAS is a Kanban app for individuals and small teams. You can use it on your Mac without an account, work offline, and connect to a server you run yourself.
 
-Save a recurring procedure in the Library. Reuse it for your next newsletter or release review. When teammates edit the same task, review competing changes before choosing what to keep.
+Open a task six months after you finished it and you can still see what changed, who signed off on it, and why.
 
-Personal boards stay on this Mac. Shared work requires a separately configured VERITAS team server, Tailscale access and a team account.
+Getting started
+
+Press Command-N, give your task a name, and save it. You can fill in the details later.
+
+Keep ideas in the backlog until you’re ready to work on them. On the board, you can see what’s in progress, what’s waiting on someone else, and what’s ready for review. If a task has a checklist, the next thing to do is right there on the card.
+
+When you’re working on several projects, My Work gives you one place to see everything assigned to you, including work that needs your review. You can also switch to a calendar, see who’s working on what, and track how much time you’re spending on each project.
+
+Working with a team
+
+Assign a task to a teammate and choose who’ll review it. Everyone working on the task can see the original request, the conversation, the files, and the work submitted for review.
+
+If you ask for changes, your reason stays with the version you reviewed. When the work comes back, you can pull up the previous version and compare the two. You don’t have to dig through chat history to figure out which file everyone agreed on.
+
+You can edit a task while a teammate has it open. If you change the due date and they update the description, VERITAS keeps both changes. If you both change the due date, you get to pick which one to keep.
+
+Your Library
+
+If you’re copying the same checklist from one task to the next, save it as a template. If the order matters, or someone needs instructions to do the job, write a procedure and link the reference material. You can update the procedure without changing the instructions on tasks you’ve already started.
+
+The Library also includes skills for AI agents. You can write the instructions, add examples and test cases, and preview the actual SKILL.md file before you download it. Use it with a compatible agent you’ve set up separately. Linked references stay in VERITAS unless you share them yourself.
+
+Where your data lives
+
+Your personal board lives on your Mac. You can back it up to a file and check what’s in it before restoring it on a new Mac.
+
+Your team’s workspace lives on your own VERITAS server. Connect to your team’s Tailscale network, choose Connect to Team from the File menu, and sign in with your team account. It opens in a separate window. Connecting to a team doesn’t share your personal board.
+
+You can also bring in issues from GitHub, Jira, or Linear using an export file. VERITAS shows you what it’ll add and which issues you’ve already imported before you make any changes.
 
 ## Reviewer walkthrough
 
-Launch VERITAS without a network connection. No account is needed for Personal Board. Press Command-N, enter “Draft the June newsletter” and save. Reopen the app and confirm the task remains. Open Library and choose SOPs to inspect the newsletter procedure. Use File → Connect to Team for the separately provisioned review workspace. Press Command-1 to return to Personal Board.
+Launch VERITAS without a network connection. No account is needed for Personal Board. Press Command-N, enter “Review launch readiness” and save. Reopen the app and confirm the task remains. Open Library and choose Skills → New skill → Start with an example to inspect the instructions. Use File → Connect to Team for the separately provisioned review workspace. Press Command-1 to return to Personal Board.
 
 ## Release recovery
 
