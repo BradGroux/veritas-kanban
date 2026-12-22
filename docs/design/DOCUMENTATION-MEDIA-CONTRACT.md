@@ -1,8 +1,18 @@
 # Documentation media capture contract
 
+## VERITAS 7
+
+Follow the [signed Mac capture procedure](../v7/mac-acceptance.md) and [browser walkthroughs](../v7/demos/README.md). Record the source revision and package digests with the evidence. Run the release validator against both packages and the original native and media manifests. Recapture after a build or revision change.
+
+Check all four Mac appearance and size combinations. Review each screenshot for clipping, unexpected data and incorrect state. Play both timed snapshot sequences through the final frame and compare each transition to the task history. Keep them labeled as snapshot sequences. For each browser recording, repeat the steps in a fresh workspace and compare the visible controls, example text and final state. Replace stale recordings before approval. Hash and decoding checks alone cannot establish that a journey still works.
+
+## Earlier Electron releases
+
+The remaining sections describe the earlier Electron capture pipeline. Use them only when maintaining those releases.
+
 Release media must show the candidate that will ship. Keep historical version directories unchanged, write maintained captures under `docs/assets/v<version>/`, and update maintained README and documentation references, including index metadata. Historical release notes retain their original links.
 
-## Capture inventory
+### Capture inventory
 
 `scripts/docs-media/verify.mjs` owns the 14 maintained filenames. Every filename needs an explicit `keep`, `replace`, or `retire` decision and a reason. Both `keep` and `replace` require a current capture; `keep` is not permission to relabel old bytes. Retirement removes maintained references and cannot retire the required Board-to-workspace or mobile-flow interaction GIFs.
 
@@ -12,7 +22,7 @@ Desktop media comes from the actual packaged macOS application. Mobile media use
 
 Use deterministic public-safe data. Inspect cropping, padding, focus, labels, active/hover state, theme accuracy, readable scale, and each GIF's playback. Check that maintained visuals contain no retired bottom chat dock, duplicate header controls, Advanced settings badges, or superseded task/template UI.
 
-## Evidence schema
+### Evidence schema
 
 The original external JSON capture manifest has schema `documentation-media-capture/v1`, status `captured`, `mode: "capture"`, and `dirty: false`. That status means capture finished, not that visual acceptance passed. It records the exact build `commit`, `version`, whole-app `packageDigest`, ISO `completedAt`, and `assets` array. Keep it unchanged beside the original captured files, outside public documentation.
 
@@ -24,7 +34,7 @@ Full release validation takes `--media-evidence <publication-manifest>` alongsid
 
 This verifier checks freshness and declared provenance, not image decoding, visual quality, or semantic playback. Those acceptance checks require inspection of the actual media. A manifest is not a substitute for a real capture runner or native conformance evidence. Capture and publication must preserve exact candidate identity; committing source changes requires a new build and new capture evidence, never rewritten identity fields on an older run.
 
-## Capture once, verify for publication
+### Capture once, verify for publication
 
 First complete the application/version changes and build the clean candidate. Run `pnpm docs:capture-media /absolute/path/veritas-kanban.app /absolute/path/new-external-directory` on macOS with `ffmpeg` and the pinned Playwright Chromium browser installed. The shared native session launcher verifies the real packaged app, build identity, version, and isolated profile, then authenticates through the production UI. Public-safe tasks are created through that isolated server's authenticated API. Desktop capture uses the actual native window; mobile capture has no injected desktop bridge. Capture waits for fonts and settled overlays for stills, uses reduced motion, and suppresses only the blinking text caret, not focus rings or application layout.
 
@@ -36,7 +46,7 @@ From the clean documentation commit, run `pnpm docs:verify-media /absolute/path/
 
 Permitted post-build changes are regular, non-executable README/documentation Markdown, `docs/index.json`, `docs/index.html`, the demo player at `docs/demo/index.html`, the 14 versioned maintained media files, the ten explicitly named task-mode comparison PNGs with their complete capture evidence, the optional verified `board-5000.png`, and the two demo MP4 paths. Source, dependency, build, version, executable, or other changes require a new clean build and fresh captures. A documentation-only commit cannot justify rewriting an older manifest, changing recorded bytes, or reusing a different app package. Historical preparation/recapture reports remain diagnostic and cannot be promoted to publication evidence by editing their mode or identity.
 
-### Focused large-board comparison
+#### Focused large-board comparison
 
 The optional `focusedBoardAssets` capture list permits only `board-5000.png`, at 1360×900 native content pixels. It has the same build, app digest, timestamp, byte-hash and committed-file requirements as the maintained captures. A published focused image requires its original capture entry.
 

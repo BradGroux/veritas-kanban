@@ -25,4 +25,4 @@ Use the [6.4 tree](https://github.com/BradGroux/veritas-kanban/tree/v6.4.0/docs)
 
 ## Documentation maintenance
 
-Keep public guides, versioned release sources, runtime templates, contributor policies and test fixtures in their respective directories. Preserve historical links. Keep private reports, credentials, raw audits and temporary handoffs outside the public tree. Run `node scripts/check-public-docs.mjs` after staging to verify categories, relative links and heading targets. Follow the [media contract](design/DOCUMENTATION-MEDIA-CONTRACT.md) for release captures.
+Keep public guides, versioned release sources, runtime templates, contributor policies and test fixtures in their respective directories. Preserve historical links. Keep private reports, credentials, raw audits and temporary handoffs outside the public tree. Run `node scripts/check-public-docs.mjs` after staging to verify categories, relative links and heading targets. Follow the [media contract](design/DOCUMENTATION-MEDIA-CONTRACT.md#veritas-7) for release captures.
