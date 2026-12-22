@@ -42,6 +42,14 @@ spctl -a -vv -t execute "$direct"
 pkgutil --check-signature "$pkg" | grep -F "1. 3rd Party Mac Developer Installer: Digital Meld, Inc. ($team)"
 pkgutil --expand-full "$pkg" "$work/store"
 store="$work/store/$id.pkg/Payload/VERITAS.app"
+# The installer writes root-owned files. Test other-user permission bits,
+# not access by the signing user (Transporter 90255).
+unreadable=$(find "$store" \( -type d ! -perm -005 \) -o \( -type f ! -perm -004 \))
+if [[ -n "$unreadable" ]] ||
+  [[ -z "$(find "$store/Contents/MacOS/VeritasMac" -perm -005)" ]]; then
+  echo "Store payload inaccessible to standard users (90255) $unreadable" >&2
+  exit 1
+fi
 check_bundle "$store" "3rd Party Mac Developer Application"
 security cms -D -i "$store/Contents/embedded.provisionprofile" > "$work/profile.plist"
 [[ "$(/usr/libexec/PlistBuddy -c 'Print :Entitlements:com.apple.application-identifier' "$work/profile.plist")" == "$team.$id" ]]
