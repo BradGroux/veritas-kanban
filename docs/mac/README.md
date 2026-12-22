@@ -18,7 +18,7 @@ Install Git, Node.js 24 or newer and your coding client. Sign in to the client. 
 
 On Personal Board, open a task and choose **Run → Assign coding work**. Choose an agent and a test command. Select a clean Git repository and confirm the assignment. Open **Results → Source files** for the patch and test log.
 
-The picker includes Codex CLI, SDK and app-server, GitHub Copilot, Grok Build, Claude Code, Hermes, OpenClaw, Buzz Agent and custom ACP. Check [provider setup and verification by build](https://github.com/BradGroux/veritas-kanban/blob/main/docs/v7/PROVIDERS.md) before choosing a client.
+The picker includes Codex CLI, SDK and app-server, GitHub Copilot, Grok Build, Claude Code, Hermes, OpenClaw, Buzz Desktop (Goose with Codex), Buzz Agent CLI and custom ACP. Check [provider setup and verification by build](https://github.com/BradGroux/veritas-kanban/blob/main/docs/v7/PROVIDERS.md) before choosing a client.
 
 ## How do I use an existing local server?
 

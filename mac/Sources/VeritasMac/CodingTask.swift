@@ -10,7 +10,7 @@ final class CodingTask: NSObject, WKScriptMessageHandlerWithReply {
   private var cancelled = false
   private let providers = [
     "codex-cli", "codex-sdk", "codex-app-server", "claude-code", "copilot",
-    "grok-build", "buzz-agent", "acp-stdio", "hermes-cli", "openclaw",
+    "grok-build", "buzz-agent", "buzz-goose", "acp-stdio", "hermes-cli", "openclaw",
   ]
   private let tests = [
     "node": "node --test", "npm": "npm test", "swift": "swift test",

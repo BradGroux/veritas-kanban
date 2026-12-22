@@ -5,7 +5,7 @@ To get a patch, open a task on the Mac Personal Board and choose **Run → Assig
 ## Set up a coding agent
 
 1. Install Git, Node.js 24 or newer with npm, and a coding client from the table below. Sign in to the client under the macOS account that runs VERITAS. For GitHub Copilot, start `copilot` in Terminal and use `/login` if prompted. For Codex, use `codex login`. For Grok, use `grok login --oauth`.
-2. From a trusted checkout matching the Mac build, inspect [the user action](../../mac/runner/) and run `bash mac/runner/install.sh`. This installs a separate user script with a pinned SDK dependency. It starts on demand and exits after the job. The Mac app does not bundle or install the script. The action looks in Homebrew, standard system directories, `~/.local/bin` and `~/.grok/bin`. Shell aliases and variables in your interactive terminal may be unavailable.
+2. From a trusted checkout matching the Mac build, inspect [the user action](../../mac/runner/) and run `bash mac/runner/install.sh`. This installs a separate user script with a pinned SDK dependency. It starts on demand and exits after the job. The Mac app does not bundle or install the script. The action looks in Homebrew, standard system directories, `~/.local/bin`, `~/.grok/bin` and `~/.npm-global/bin`. Shell aliases and variables in your interactive terminal may be unavailable.
 3. Open Personal Board with Command-1. Create a task with the title “Calculate order totals for multiple units” and put “In price.cjs multiply unit price by quantity. Keep the existing tests.” in the description. Select **GitHub Copilot** and **node --test** under Run. Choose a clean Git repository containing those files and tests.
 4. Read the native confirmation. Check the repository, provider, test command and task text. Choose **Assign and run**. Keep the app open. To stop, choose **Cancel run**. A stopped run does not resume automatically.
 5. Open **Results → Source files**. Download the patch and test log. Compare the recorded base with `git rev-parse HEAD`. Inspect the changes, including any edits to tests. On a clean review branch at the same revision, run `git apply --check /path/to/change.patch` before `git apply /path/to/change.patch`. Run the tests again before approving.
@@ -23,13 +23,34 @@ The table records live runs of a disposable two-test project through Mac task as
 | Grok Build `grok-build` | `grok agent` in stdio mode | Passed | Passed | Pending |
 | Claude Code `claude-code` | Signed-in `claude` CLI with file tools and no shell tool | Needs account | Pending | Pending |
 | Hermes `hermes-cli` | Configured `hermes` CLI with a model provider | Needs client and provider | Pending | Pending |
-| OpenClaw `openclaw` | Local `openclaw agent --local` with a temporary workspace configuration | Needs local provider access | Pending | Pending |
-| Buzz Agent `buzz-agent` | `buzz-agent` speaking Agent Client Protocol (ACP) over stdio | Needs executable | Pending | Pending |
+| OpenClaw `openclaw` | Local `openclaw agent --local` with a temporary workspace configuration | Pending | Passed with isolated Codex profile | Pending |
+| Buzz Desktop `buzz-goose` | Bundled Goose ACP with Codex GPT-5.5 | Pending | Passed via custom ACP, named picker pending | Pending |
+| Buzz Agent CLI `buzz-agent` | `buzz-agent` speaking Agent Client Protocol (ACP) over stdio | Needs executable | Pending | Pending |
 | Custom ACP `acp-stdio` | User-supplied `veritas-acp` implementing ACP v1 over stdio | Pending | Passed with Copilot | Pending |
 
 Developer ID results use build 5, source `5b7810ed`, before notarization. The custom ACP run used a temporary `veritas-acp` wrapper that launched Copilot in ACP mode. This verifies the adapter path with one client. The Store package passed signature checks. macOS rejected a direct launch because it found no eligible provisioning profile. Store results require a TestFlight installation.
 
 OpenClaw runs on the machine hosting the action. An installation on a different Mac does not automatically become available over Tailscale. For ACP, the action can grant a single file edit inside the checkout. Requests for extra permissions can stop a run.
+
+### Buzz Desktop
+
+Install Buzz in /Applications and sign in to Codex on that Mac. Choose **Buzz Desktop · Goose with Codex (GPT-5.5)** to use its bundled goose-acp executable with the developer extension. This path uses the Codex account and can incur usage. It does not send a message to a Buzz channel. Choose **Buzz Agent CLI** only if you separately installed the buzz-agent executable. The Buzz relay CLI and buzz-agent-command serve other purposes.
+
+### OpenClaw with Codex
+
+By default the action runs OpenClaw locally with a temporary workspace and a restricted tool list. To opt into the signed-in native Codex account, install the official Codex plugin matching OpenClaw in a dedicated state directory. The example uses the 2026.12.10 release tested on the mini. Run it from the checkout on the Mac that will execute the task.
+
+```sh
+export VERITAS_OPENCLAW_CODEX_STATE="$HOME/Library/Application Support/VERITAS/OpenClaw"
+mkdir -p "$VERITAS_OPENCLAW_CODEX_STATE"
+OPENCLAW_STATE_DIR="$VERITAS_OPENCLAW_CODEX_STATE" \
+OPENCLAW_CONFIG_PATH="$VERITAS_OPENCLAW_CODEX_STATE/openclaw.json" \
+openclaw plugins install npm:@openclaw/codex@2026.12.10
+export VERITAS_OPENCLAW_CODEX_MODEL=openai/gpt-6.2-sol
+bash mac/runner/install.sh
+```
+
+Choose an OpenAI model available to your account. The installer records these two non-secret settings in the user action. The dedicated profile lets OpenClaw use your native Codex home. Keep the main gateway configuration separate. To revert, unset both variables and reinstall the action. No API keys belong in the script.
 
 ### Try the example in a temporary repository
 

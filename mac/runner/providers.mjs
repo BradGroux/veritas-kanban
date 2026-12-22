@@ -17,6 +17,11 @@ const acp = {
   ],
   'grok-build': ['grok', 'agent', '--no-leader', 'stdio'],
   'buzz-agent': ['buzz-agent'],
+  'buzz-goose': [
+    '/Applications/Buzz.app/Contents/Resources/bin/goose-acp',
+    '--with-builtin',
+    'developer',
+  ],
   'acp-stdio': ['veritas-acp'],
 };
 export const profiles = [
@@ -230,25 +235,40 @@ export async function dispatch({ profile, cwd, prompt, launch, run, progress, si
     );
   if (profile === 'hermes-cli') return run('hermes', ['-z', prompt]);
   if (profile === 'openclaw') {
+    // Only the user-installed action can opt into a separate Codex-backed profile.
+    const state = process.env.VERITAS_OPENCLAW_CODEX_STATE;
+    const primary = process.env.VERITAS_OPENCLAW_CODEX_MODEL;
+    const options = openClawOptions(cwd, state, primary);
     const config = join(base, 'openclaw.json');
-    await writeFile(
-      config,
-      JSON.stringify({
-        agents: { defaults: { workspace: cwd, skipBootstrap: true } },
-        tools: { fs: { workspaceOnly: true }, allow: ['read', 'write', 'edit'] },
-      }),
-      { mode: 0o600 }
-    );
+    await writeFile(config, JSON.stringify(options), { mode: 0o600 });
     return run(
       'openclaw',
       ['agent', '--local', '--session-id', randomUUID(), '--message', prompt, '--json'],
       null,
-      { OPENCLAW_CONFIG_PATH: config }
+      { OPENCLAW_CONFIG_PATH: config, ...(state ? { OPENCLAW_STATE_DIR: state } : {}) }
     );
   }
   const codex = profile === 'codex-app-server';
   const [cmd, ...args] = codex
     ? ['codex', 'app-server', '--stdio', '--strict-config']
     : acp[profile];
-  await protocol(launch(cmd, args), cwd, prompt, codex, progress);
+  const extra = profile === 'buzz-goose' ? { GOOSE_PROVIDER: 'codex', GOOSE_MODEL: 'gpt-5.5' } : {};
+  await protocol(launch(cmd, args, extra), cwd, prompt, codex, progress);
+}
+
+export function openClawOptions(cwd, state, primary) {
+  const defaults = { workspace: cwd, skipBootstrap: true };
+  const options = {
+    agents: { defaults },
+    tools: { fs: { workspaceOnly: true }, allow: ['read', 'write', 'edit'] },
+  };
+  if (state === undefined && primary === undefined) return options;
+  if (!state || !isAbsolute(state) || !/^openai\/[a-zA-Z0-9_.-]+$/.test(primary || ''))
+    throw Error('Provider requires both a dedicated OpenClaw state directory and an OpenAI model.');
+  defaults.model = { primary };
+  defaults.models = { [primary]: { agentRuntime: { id: 'codex' } } };
+  options.plugins = {
+    entries: { codex: { enabled: true, config: { appServer: { homeScope: 'user' } } } },
+  };
+  return options;
 }

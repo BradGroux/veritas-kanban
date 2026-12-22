@@ -4,7 +4,7 @@ import { readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fixture } from './fixture.mjs';
 import { execute } from './run.mjs';
-import { profiles } from './providers.mjs';
+import { profiles, openClawOptions } from './providers.mjs';
 
 function sample(t) {
   const job = { ...fixture(), profile: 'codex-cli' };
@@ -72,4 +72,17 @@ test('every profile is documented and available in native and web selectors', as
     const body = await readFile(new URL(file, import.meta.url), 'utf8');
     for (const profile of profiles) assert.ok(body.includes(profile), file + ' lacks ' + profile);
   }
+});
+test('OpenClaw native Codex account requires explicit state and model', () => {
+  const plain = openClawOptions('/work');
+  assert.equal(plain.plugins, undefined);
+  assert.equal(plain.agents.defaults.workspace, '/work');
+  assert.throws(() => openClawOptions('/work', '/state'));
+  assert.throws(() => openClawOptions('/work', undefined, 'openai/model'));
+  assert.throws(() => openClawOptions('/work', 'relative', 'openai/model'));
+  assert.throws(() => openClawOptions('/work', '/state', 'not-openai/model'));
+  const opt = openClawOptions('/work', '/state', 'openai/model');
+  assert.equal(opt.plugins.entries.codex.config.appServer.homeScope, 'user');
+  assert.equal(opt.agents.defaults.models['openai/model'].agentRuntime.id, 'codex');
+  assert.equal(opt.tools.fs.workspaceOnly, true);
 });

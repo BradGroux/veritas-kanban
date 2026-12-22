@@ -21,7 +21,9 @@ const env = {
     '/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:' +
     join(home, '.local/bin') +
     ':' +
-    join(home, '.grok/bin'),
+    join(home, '.grok/bin') +
+    ':' +
+    join(home, '.npm-global/bin'),
   GIT_TERMINAL_PROMPT: '0',
   GIT_CONFIG_NOSYSTEM: '1',
   GIT_CONFIG_GLOBAL: '/dev/null',
