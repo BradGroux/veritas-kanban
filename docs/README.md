@@ -10,6 +10,7 @@ Start with [your first task](GETTING-STARTED.md) or [watch a workflow](v7/demos/
 | Choose Mac, browser or server | [Setup](GETTING-STARTED.md) · [Mac support](mac/README.md) · [Privacy](mac/PRIVACY.md) |
 | Invite a teammate, sign in or recover access | [Private team setup](TEAM-BROWSER.md) · [Session controls](../standalone/README.md#access-in-settings) |
 | Run a project from intake to review | [Journeys and recovery](v7/JOURNEYS.md) · [Workshop](../standalone/GUIDE.md#run-a-workshop) · [Keyboard](../standalone/README.md#keyboard-controls) |
+| Assign coding work or connect chat | [Provider setup, permissions and build verification](v7/PROVIDERS.md) |
 | Reuse procedures and teach an agent | [Worked examples](v7/examples/README.md) · [Skill standards](../standalone/docs/agent-skills.md) · [SOP versions](../standalone/README.md#versioned-procedures) |
 | Resolve a collision or trace a decision | [Shared edits](../standalone/GUIDE.md#review-shared-changes) · [Audit log](../standalone/README.md#workspace-audit-log) · [Task history](../standalone/README.md#task-history) |
 | Find settings or change my avatar | [Settings directory](../standalone/GUIDE.md#find-settings) · [Profile](../standalone/GUIDE.md#update-your-profile) |

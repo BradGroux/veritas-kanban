@@ -1,0 +1,68 @@
+# AI providers and coding assignments
+
+To get a patch, open a task on the Mac Personal Board and choose **Run → Assign coding work**. To discuss a task or draft text, choose **Run → Ask AI in Chat**. Both work without starting a VERITAS server. Cloud services still need network access and may charge for usage.
+
+## Set up a coding agent
+
+1. Install Git, Node.js 24 or newer with npm, and a coding client from the table below. Sign in to the client under the macOS account that runs VERITAS. For GitHub Copilot, start `copilot` in Terminal and use `/login` if prompted. For Codex, use `codex login`. For Grok, use `grok login --oauth`.
+2. From a trusted checkout matching the Mac build, inspect [the user action](../../mac/runner/) and run `bash mac/runner/install.sh`. This installs a separate user script with a pinned SDK dependency. It starts on demand and exits after the job. The Mac app does not bundle or install the script. The action looks in Homebrew, standard system directories, `~/.local/bin` and `~/.grok/bin`. Shell aliases and variables in your interactive terminal may be unavailable.
+3. Open Personal Board with Command-1. Create a task with the title “Calculate order totals for multiple units” and put “In price.cjs multiply unit price by quantity. Keep the existing tests.” in the description. Select **GitHub Copilot** and **node --test** under Run. Choose a clean Git repository containing those files and tests.
+4. Read the native confirmation. Check the repository, provider, test command and task text. Choose **Assign and run**. Keep the app open. To stop, choose **Cancel run**. A stopped run does not resume automatically.
+5. Open **Results → Source files**. Download the patch and test log. Compare the recorded base with `git rev-parse HEAD`. Inspect the changes, including any edits to tests. On a clean review branch at the same revision, run `git apply --check /path/to/change.patch` before `git apply /path/to/change.patch`. Run the tests again before approving.
+
+## Coding clients
+
+The table records live runs of a disposable two-test project through Mac task assignment. A pass requires a saved patch for the implementation, unchanged test file and passing test log on the same task. Pending means no verified result for that build. An entry in the picker does not establish that the client is installed or signed in.
+
+| Client and profile | What the action starts | Mac debug | Developer ID | Store |
+| --- | --- | --- | --- | --- |
+| Codex CLI `codex-cli` | `codex exec` in an ephemeral session | Passed | Pending | Pending |
+| Codex SDK `codex-sdk` | OpenAI Codex SDK using the installed Codex executable | Passed | Pending | Pending |
+| Codex app-server `codex-app-server` | A temporary `codex app-server` process over standard input and output | Passed | Pending | Pending |
+| GitHub Copilot `copilot` | GitHub Copilot CLI in ACP mode | Passed | Pending | Pending |
+| Grok Build `grok-build` | `grok agent` in stdio mode | Passed | Pending | Pending |
+| Claude Code `claude-code` | Signed-in `claude` CLI with file tools and no shell tool | Needs account | Pending | Pending |
+| Hermes `hermes-cli` | Configured `hermes` CLI with a model provider | Needs client and provider | Pending | Pending |
+| OpenClaw `openclaw` | Local `openclaw agent --local` with a temporary workspace configuration | Needs local provider access | Pending | Pending |
+| Buzz Agent `buzz-agent` | `buzz-agent` speaking Agent Client Protocol (ACP) over stdio | Needs executable | Pending | Pending |
+| Custom ACP `acp-stdio` | User-supplied `veritas-acp` implementing ACP v1 over stdio | Depends on adapter | Pending | Pending |
+
+OpenClaw runs on the machine hosting the action. An installation on a different Mac does not automatically become available over Tailscale. For ACP, the action can grant a single file edit inside the checkout. Requests for extra permissions can stop a run.
+
+## What runs and what gets saved
+
+```mermaid
+sequenceDiagram
+    participant Board as Personal Board
+    participant User
+    participant Action as User action
+    participant Agent as Coding client
+    Board->>User: Confirm task, repository and test
+    User->>Action: Authorize one run
+    Action->>Agent: Task title and description in temporary Git clone
+    Agent-->>Action: File edits
+    Action->>Action: Compare with HEAD and run selected tests
+    Action-->>Board: Base revision, patch, exit code and test log
+    Board->>User: Review Results
+```
+
+Only use repositories, scripts and clients you trust. The action runs outside the app sandbox with your account permissions. The clone separates edits from the original checkout. It cannot contain malicious code. The client may send source, Git history and task text to its provider. Tests execute code from the modified checkout. Check for secrets before sharing task attachments or backups. Provider history may remain after you erase the board.
+
+Choose `node --test`, `npm test`, `swift test` or `python3 -m unittest discover`. The action does not install project dependencies. Tracked dependencies and files are available in the clone, ignored files such as node_modules are absent. A failing command still returns a patch and log for review. Exit zero alone cannot tell you whether the right tests ran. No assignment automatically approves, merges or pushes work.
+
+If the task or original checkout changes, retry against the latest revision. Split patches over 200 KB. The action keeps the last 6,000 characters of test output and times out after ten minutes. To disable it, remove `veritas-run` from `~/Library/Application Scripts/io.digitalmeld.veritas.mac/`. Remove only the associated runner directories you installed.
+
+## Chat, built-in tools and server connections
+
+| Choice | Setup and scope |
+| --- | --- |
+| Board tools | Built-in summaries and procedure drafts. No model account. |
+| On this Mac | Apple Intelligence on a compatible Mac with macOS 26 or later and the model downloaded. Processing stays on device. |
+| OpenAI | Personal Board uses GPT-4.1 mini. Enter an API key in the native prompt and review each request. A Codex subscription does not configure this connection. |
+| Model and harness | [Server setup](../../standalone/README.md) uses loopback OpenAI-compatible Chat Completions endpoints. Set VERITAS_MODEL_URL and VERITAS_MODEL_NAME or VERITAS_HARNESS_URL and VERITAS_HARNESS_NAME. Keep optional tokens on the server. |
+
+A v6.4 configuration for AMP, Gemini, Codex Cloud, Ollama (local or cloud) or LM Studio does not register a Mac coding client. Check a local service's Chat Completions compatibility separately. An exported SKILL.md supplies instructions and grants no tool access.
+
+## Reproduce the checks
+
+Run `node --test mac/runner/runner.test.mjs` for offline checks. After installing dependencies in mac/runner, run `node mac/runner/live.mjs copilot` to exercise only the client and runner. For a complete Mac check launch the build's executable with `--rehearse-release --coding-check --provider=copilot`. Confirm the disposable assignment in the app. This resets the dedicated rehearsal board. Record the result separately for each signed build. Live checks use the selected provider account.

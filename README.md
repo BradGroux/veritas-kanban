@@ -140,6 +140,12 @@ Open **My work → Review requests** and choose the checkout fix. If a test is m
 
 **Editing together?** Independent changes can merge automatically. For competing edits, open **Review changes**, check each field marked **Changed by both** and apply only the edits you want. **Draft saved** means a local recovery copy exists. Wait for **Saved** before signing out. [Resolve a conflict](standalone/GUIDE.md#review-shared-changes).
 
+## Assign a coding task on your Mac
+
+Open a task on **Personal Board → Run**, select a coding agent such as GitHub Copilot, Codex or Grok, and choose a test command. Review the repository and task before you start. The optional user action works in a temporary Git checkout and saves the patch and test log under **Results**. You can review the changes without running a VERITAS server.
+
+[Install the action and check provider support for each Mac build](docs/v7/PROVIDERS.md)
+
 ## Write a reusable agent skill
 
 Open **Library → Skills → New skill → Start with an example**. Edit the release notes skill and add a test case. If the checkout fix is still open, the agent should flag the claim that the fix shipped and include the task ID. Save the skill and inspect the Markdown preview.

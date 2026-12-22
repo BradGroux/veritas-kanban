@@ -15,6 +15,10 @@ npm ci --ignore-scripts
 
 Verification runs a disposable WebKit session on a personal board, then starts a separate disposable server on loopback. It signs in with a test account, waits for the live connection and saves and reloads a task. The test signs in through WebKit and verifies that one task message produces exactly one request to a disposable provider and displays the reply. The default build is ad hoc signed for development. Never distribute this debug build.
 
+## Assign coding work
+
+Follow the [provider guide](../docs/v7/PROVIDERS.md) for user action installation, credentials, task assignment, supported commands and the live verification matrix.
+
 ## Ask AI on Personal Board
 
 Open a task and choose **Run → Ask AI in Chat**, or use **Workspace → Ask AI** (Shift-Command-J). Edit the draft, select a provider and optionally choose a Library skill. Send the message. Find the saved reply in the task’s chat history. Replies are text and cannot execute shell commands, change tasks or grant approval.

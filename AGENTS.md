@@ -21,6 +21,10 @@ Read the [handbook](docs/README.md), [standards](docs/v7/STANDARDS.md) and [curr
 - Protect the distinction between local drafts and committed work. Exercise collisions with separate profiles. Use disposable directories and fictional accounts. Keep provider secrets, signing material and recovery data outside the repository.
 - Update journeys, worked examples and transcripts with behavior changes. Report actual coverage and unverified environments separately. The [sample AGENTS.md](docs/v7/examples/AGENTS.md) is for a newsletter project.
 
+## Mac agent checks
+
+Keep the [provider matrix](docs/v7/PROVIDERS.md) in sync with the picker and action. Run `node --test mac/runner/runner.test.mjs`. Record live runner, Mac debug, Developer ID and Store evidence separately. Use only disposable repositories for rehearsals. Never place provider credentials in tasks or logs.
+
 ## Migrating an existing workspace
 
 Read the [migration runbook](docs/MIGRATION.md) and [entity dictionary](docs/v7/ENTITIES.md) before touching data. Use only authorized, isolated copies. Check every manifest table, task and dependency, plus the original-only entities and file hashes. Keep source and destination separately restorable. Use the same reviewed conversion as the app. Never bypass version, role or history checks with direct writes.

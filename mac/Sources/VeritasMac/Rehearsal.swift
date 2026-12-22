@@ -4,6 +4,9 @@ import WebKit
 // This dedicated data store is never used for normal app windows.
 @MainActor enum Rehearsal {
   static let active = CommandLine.arguments.contains("--rehearse-release")
+  static var codingCheck: Bool {
+    active && address == Address.personal && CommandLine.arguments.contains("--coding-check")
+  }
   static let store = UUID(uuidString: "80E131EC-0438-458E-A2E5-E6B433680F0A")!
   static var address: URL {
     if let raw = ProcessInfo.processInfo.environment["VK_REHEARSAL_PORT"], let port = UInt16(raw),
@@ -58,6 +61,47 @@ import WebKit
           break
         }
         try await Task.sleep(for: .milliseconds(100))
+      }
+      if codingCheck {
+        let agent =
+          args.first(where: { $0.hasPrefix("--provider=") }).map { String($0.dropFirst(11)) }
+          ?? "codex-cli"
+        let row = try await web.callAsyncJavaScript(
+          """
+          const wait = () => new Promise(r=>setTimeout(r,100));
+          document.querySelector('[data-a=new]').click();
+          await wait();
+          const title = document.querySelector('.screen [name=title]');
+          title.value = 'In price.cjs multiply unit price by quantity. Do not change tests.';
+          title.dispatchEvent(new Event('input',{bubbles:true}));
+          document.querySelector('.screen .primary').click();
+          for(let i=0;i<100;i++){
+            await wait();
+            if(!saving && !queued && !failed && db.tasks.some(t=>t.title===title.value)) break;
+          }
+          const task = db.tasks.find(t=>t.title===title.value);
+          openTask(task.id);
+          switchSection('Run');
+          const picker = document.querySelector('#coding-provider');
+          if(!picker) return {error:'Missing provider picker'};
+          picker.value = agent;
+          if(!picker.value) return {error:'Unknown profile'};
+          document.querySelector('[data-a=assignCoding]').click();
+          await wait();
+          while(codingJob || saving || queued) await wait();
+          const saved = (await api('state')).shared.tasks.find(t=>t.id===task.id);
+          const patch = saved.sources?.find(f=>f.name.endsWith('.patch'));
+          const log = saved.sources?.find(f=>f.name.endsWith('.txt'));
+          if(!patch || !log) return {error:codingOutcome || 'Missing attachments'};
+          const changes = atob(patch.bytes), output=atob(log.bytes);
+          return {agent,passed:patch.name.startsWith(agent+'-') && changes.includes('price.cjs')
+            && !changes.includes('price.test.cjs') && output.includes('node --test') &&
+            output.includes('exit 0') && output.includes('multiple units') && output.includes('empty order')
+            && saved.output.includes(patch.name) && !failed};
+          """, arguments: ["agent": agent], in: nil, contentWorld: .page)
+        guard let result = row as? [String: Any] else { exit(30) }
+        try emit(result)
+        exit(result["passed"] as? Bool == true ? 0 : 31)
       }
       for step in 0..<60 {
         guard web.url?.host == workspace.address.host, web.url?.port == workspace.address.port

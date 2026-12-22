@@ -12,6 +12,14 @@ Press Command-1 for Personal Board. Open a task and choose **Run → Ask AI in C
 
 Choose **On this Mac** when Apple Intelligence is available. To use **OpenAI**, enter your API key and review what will be sent. Neither option needs a VERITAS server.
 
+## Coding agents
+
+Install Git, Node.js 24 or newer and your coding client. Sign in to the client. Review the optional user action and run bash mac/runner/install.sh from the matching source checkout. The app does not install this action for you.
+
+On Personal Board, open a task and choose **Run → Assign coding work**. Choose an agent and a test command. Select a clean Git repository and confirm the assignment. Open **Results → Source files** for the patch and test log.
+
+The picker includes Codex CLI, SDK and app-server, GitHub Copilot, Grok Build, Claude Code, Hermes, OpenClaw, Buzz Agent and custom ACP. Check [provider setup and verification by build](https://github.com/BradGroux/veritas-kanban/blob/main/docs/v7/PROVIDERS.md) before choosing a client.
+
 ## How do I use an existing local server?
 
 Press Command-2 and enter the VERITAS port, usually 7030. Sign in as owner for configured providers and queue controls under Settings → Automation. Personal Board stays separate.

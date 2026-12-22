@@ -1,0 +1,7 @@
+{
+  "name": "veritas-user-runner",
+  "private": true,
+  "type": "module",
+  "engines": {"node": ">=24"},
+  "dependencies": {"@openai/codex-sdk": "0.163.0"}
+}

@@ -29,6 +29,7 @@ enum Address {
 final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelegate,
   WKDownloadDelegate
 {
+  let codingTask = CodingTask()
   let personalAgent = PersonalAgent()
   let web: WKWebView
   let address: URL
@@ -46,6 +47,7 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
 
   func erasePersonalBoard() async {
     guard address == Address.personal, !erasing else { return }
+    codingTask.cancel()
     personalAgent.reset()
     erasing = true
     defer { erasing = false }
@@ -89,6 +91,7 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
       configuration.websiteDataStore = Rehearsal.address == Address.personal ? WKWebsiteDataStore(forIdentifier: Rehearsal.store) : .nonPersistent()
     }
     if self.address == Address.personal {
+      configuration.userContentController.addScriptMessageHandler(codingTask, contentWorld: .page, name: "codingTask")
       personalAgent.install(configuration.userContentController)
     }
     web = WKWebView(frame: .zero, configuration: configuration)
@@ -194,7 +197,7 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
           "document.querySelector('[data-a=new]') !== null") as? Bool, ready
         {
           if address != Address.personal {
-            guard (try? await web.evaluateJavaScript("!window.webkit?.messageHandlers?.personalAgent")) as? Bool == true
+            guard (try? await web.evaluateJavaScript("!window.webkit?.messageHandlers?.personalAgent && !window.webkit?.messageHandlers?.codingTask")) as? Bool == true
             else { exit(14) }
             guard submitted,
               (try? await web.evaluateJavaScript("live?.readyState === 1")) as? Bool == true
@@ -338,6 +341,7 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
   #endif
   func load() {
     failure = nil
+    codingTask.cancel()
     personalAgent.reset()
     let request = URLRequest(url: address)
     if address == Address.personal {

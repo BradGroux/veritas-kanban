@@ -2492,6 +2492,15 @@ function action(str) {
       return commit();
     case "run":
       return switchSection(db.boardOnly ? "Overview" : "Run");
+    case "assignCoding":
+      return assignCoding(t);
+    case "cancelCoding":
+      if (codingJob) {
+        codingJob.cancelled = true;
+        codingProgress("Cancelling…");
+        return window.webkit.messageHandlers.codingTask.postMessage({action:"cancel"});
+      }
+      return;
     case "askTask": {
       render();
       openChat(false);

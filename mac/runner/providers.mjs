@@ -1,0 +1,254 @@
+import { createInterface } from 'node:readline';
+import { randomUUID } from 'node:crypto';
+import { join, dirname, relative, isAbsolute } from 'node:path';
+import { writeFile, realpath, lstat } from 'node:fs/promises';
+import { Codex } from '@openai/codex-sdk';
+
+const acp = {
+  copilot: [
+    'copilot',
+    '--acp',
+    '--stdio',
+    '--no-auto-update',
+    '--disable-builtin-mcps',
+    '--no-custom-instructions',
+    '--no-ask-user',
+    '--no-experimental',
+  ],
+  'grok-build': ['grok', 'agent', '--no-leader', 'stdio'],
+  'buzz-agent': ['buzz-agent'],
+  'acp-stdio': ['veritas-acp'],
+};
+export const profiles = [
+  ...Object.keys(acp),
+  'codex-cli',
+  'codex-sdk',
+  'codex-app-server',
+  'claude-code',
+  'hermes-cli',
+  'openclaw',
+];
+
+// The native approval covers a single edit inside this checkout, never a command.
+async function editOption(params, cwd, session) {
+  const tool = params.toolCall;
+  if (!session || params.sessionId !== session || tool?.kind !== 'edit') return;
+  const raw = tool.rawInput;
+  const name = raw?.fileName ?? raw?.file_path;
+  if (typeof name !== 'string' || !name || name.split('/').includes('..')) return;
+  const file = isAbsolute(name) ? name : join(cwd, name);
+  if (
+    typeof file !== 'string' ||
+    !isAbsolute(file) ||
+    file.split('/').some((part) => ['..', '.git'].includes(part.toLowerCase()))
+  )
+    return;
+  if (raw.fileName && raw.file_path && raw.fileName !== raw.file_path) return;
+  if (
+    !tool.locations?.length &&
+    !(raw.file_path && typeof raw.old_string === 'string' && typeof raw.new_string === 'string')
+  )
+    return;
+  if (tool.locations?.some((l) => l.path !== file && l.path !== name)) return;
+  const root = await realpath(cwd);
+  const path = relative(root, join(await realpath(dirname(file)), file.split('/').at(-1)));
+  if (!path || path.startsWith('..') || path.split('/').includes('.git')) return;
+  try {
+    if (!(await lstat(file)).isFile()) return;
+  } catch (err) {
+    if (err.code !== 'ENOENT') throw err;
+  }
+  return params.options.find((o) => o.kind === 'allow_once')?.optionId;
+}
+
+// Stdio only. A permission prompt cannot grant additional rights silently.
+async function protocol(child, cwd, prompt, codex, progress) {
+  let seq = 0,
+    session,
+    done,
+    fail;
+  const pending = new Map();
+  const completed = new Promise((yes, no) => {
+    done = yes;
+    fail = no;
+  });
+  completed.catch(() => {});
+  const send = (msg) => child.stdin.write(JSON.stringify({ jsonrpc: '2.0', ...msg }) + '\n');
+  const call = (method, params) =>
+    new Promise((yes, no) => {
+      const id = ++seq;
+      pending.set(id, { yes, no });
+      send({ id, method, params });
+    });
+  function stop() {
+    const err = Error('Provider closed the connection. Check installation and sign-in.');
+    for (const p of pending.values()) p.no(err);
+    pending.clear();
+    fail(err);
+  }
+  child.on('error', stop);
+  child.on('close', stop);
+  const lines = createInterface({ input: child.stdout });
+  lines.on('line', async (line) => {
+    let msg;
+    try {
+      msg = JSON.parse(line);
+    } catch {
+      return;
+    }
+    const { id, method, params } = msg;
+    if (!method) {
+      const p = pending.get(id);
+      if (!p) return;
+      pending.delete(id);
+      if (msg.error)
+        p.no(
+          Error(
+            msg.error.code === -32000
+              ? 'Provider requires authentication.'
+              : 'Provider rejected a request. Check version and sign-in.'
+          )
+        );
+      else p.yes(msg.result);
+    } else if (id != null) {
+      if (method === 'session/request_permission') {
+        const optionId = await editOption(params, cwd, session).catch(() => null);
+        if (!optionId)
+          progress('Additional permission denied. Only isolated file edits are authorized.');
+        send({
+          id,
+          result: {
+            outcome: optionId ? { outcome: 'selected', optionId } : { outcome: 'cancelled' },
+          },
+        });
+      } else send({ id, error: { code: -32601, message: 'Unsupported client capability' } });
+    } else if (codex && method === 'turn/completed' && params.threadId === session) {
+      if (params.turn.status === 'completed') done();
+      else fail(Error('Codex did not complete the turn.'));
+    } else if (method === 'item/started' || params?.update?.sessionUpdate === 'tool_call') {
+      progress('Agent is working in the isolated checkout.');
+    }
+  });
+  try {
+    const clientInfo = { name: 'veritas', version: '7.0.0' };
+    if (codex) {
+      await call('initialize', { clientInfo, capabilities: {} });
+      send({ method: 'initialized' });
+      const result = await call('thread/start', {
+        cwd,
+        ephemeral: true,
+        approvalPolicy: 'never',
+        sandbox: 'workspace-write',
+      });
+      session = result.thread.id;
+      await call('turn/start', {
+        threadId: session,
+        input: [{ type: 'text', text: prompt, text_elements: [] }],
+      });
+      await completed;
+    } else {
+      const init = await call('initialize', {
+        protocolVersion: 1,
+        clientCapabilities: {},
+        clientInfo,
+      });
+      if (init.protocolVersion !== 1) throw Error('Unsupported ACP version.');
+      const result = await call('session/new', { cwd, mcpServers: [] });
+      session = result.sessionId;
+      const turn = await call('session/prompt', {
+        sessionId: session,
+        prompt: [{ type: 'text', text: prompt }],
+      });
+      if (turn.stopReason !== 'end_turn') throw Error('ACP did not finish the task.');
+    }
+  } finally {
+    lines.close();
+  }
+}
+
+export async function dispatch({ profile, cwd, prompt, launch, run, progress, signal, env, base }) {
+  if (!profiles.includes(profile)) throw Error('Unknown provider.');
+  if (profile === 'codex-cli')
+    return run(
+      'codex',
+      [
+        'exec',
+        '--ephemeral',
+        '--ignore-user-config',
+        '--sandbox',
+        'workspace-write',
+        '--json',
+        '-',
+      ],
+      prompt
+    );
+  if (profile === 'codex-sdk') {
+    const sdk = new Codex({ codexPathOverride: 'codex', env, config: { mcp_servers: {} } });
+    const thread = sdk.startThread({
+      workingDirectory: cwd,
+      sandboxMode: 'workspace-write',
+      approvalPolicy: 'never',
+      networkAccessEnabled: false,
+    });
+    const stream = await thread.runStreamed(prompt, { signal });
+    let completed = false;
+    for await (const event of stream.events) {
+      if (event.type === 'turn.failed') throw Error('SDK turn failed.');
+      if (event.type === 'turn.completed') completed = true;
+      if (event.type === 'item.started') progress('Codex SDK started work.');
+    }
+    if (!completed) throw Error('SDK returned no completed turn.');
+    return;
+  }
+  if (profile === 'claude-code')
+    return run(
+      'claude',
+      [
+        '--setting-sources',
+        'user',
+        '--strict-mcp-config',
+        '--mcp-config',
+        '{"mcpServers":{}}',
+        '--settings',
+        '{"disableAllHooks":true}',
+        '--print',
+        '--output-format',
+        'stream-json',
+        '--verbose',
+        '--permission-mode',
+        'dontAsk',
+        '--disable-slash-commands',
+        '--no-chrome',
+        '--max-turns',
+        '25',
+        '--allowedTools',
+        'Read,Glob,Grep,Edit,Write',
+        '--disallowedTools',
+        'Bash,WebFetch,WebSearch',
+      ],
+      prompt
+    );
+  if (profile === 'hermes-cli') return run('hermes', ['-z', prompt]);
+  if (profile === 'openclaw') {
+    const config = join(base, 'openclaw.json');
+    await writeFile(
+      config,
+      JSON.stringify({
+        agents: { defaults: { workspace: cwd, skipBootstrap: true } },
+        tools: { fs: { workspaceOnly: true }, allow: ['read', 'write', 'edit'] },
+      }),
+      { mode: 0o600 }
+    );
+    return run(
+      'openclaw',
+      ['agent', '--local', '--session-id', randomUUID(), '--message', prompt, '--json'],
+      null,
+      { OPENCLAW_CONFIG_PATH: config }
+    );
+  }
+  const codex = profile === 'codex-app-server';
+  const [cmd, ...args] = codex
+    ? ['codex', 'app-server', '--stdio', '--strict-config']
+    : acp[profile];
+  await protocol(launch(cmd, args), cwd, prompt, codex, progress);
+}

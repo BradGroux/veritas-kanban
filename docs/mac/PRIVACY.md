@@ -10,6 +10,10 @@ The app stores your profile, tasks, messages, drafts, settings and any material 
 
 Local data stays until cleared. To delete it, open Personal Board and choose **Workspace → Erase Personal Board**. This cannot be undone. Separately remove exported files and any backup copies you control.
 
+## Coding assignments
+
+After confirmation, your installed action runs outside the sandbox with your account permissions. The coding client can read task text and repository contents and may send them to its provider. Tests run code from the modified checkout. Use trusted code and clients. The board stores patches and test output locally and includes them in backups. Erasing the board leaves separate client and provider records intact.
+
 ## AI on Personal Board
 
 On this Mac processes requests on the device. VERITAS does not send a failed local request to another provider. The board saves messages and replies locally and includes them in personal backups.

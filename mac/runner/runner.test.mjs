@@ -1,0 +1,75 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile, rm, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { fixture } from './fixture.mjs';
+import { execute } from './run.mjs';
+import { profiles } from './providers.mjs';
+
+function sample(t) {
+  const job = { ...fixture(), profile: 'codex-cli' };
+  t.after(() => rm(job.repository, { recursive: true, force: true }));
+  const controller = new AbortController();
+  const run = (provider) => execute(job, () => {}, controller.signal, provider);
+  return { job, run, controller };
+}
+const edit = ({ cwd }) => writeFile(join(cwd, 'price.cjs'), 'module.exports = (p,q) => p*q;\n');
+test('patch and passing tests leave the original unchanged', async (t) => {
+  const { job, run } = sample(t);
+  const result = await run(edit);
+  assert.equal(result.exit, 0);
+  assert.match(result.diff, /p\*q/);
+  assert.match(result.log, /multiple units/);
+  assert.match(await readFile(join(job.repository, 'price.cjs'), 'utf8'), /price \+ quantity/);
+});
+test('failing checks return evidence with nonzero exit', async (t) => {
+  const { run } = sample(t);
+  const result = await run(({ cwd }) =>
+    writeFile(join(cwd, 'price.cjs'), 'module.exports = () => 0;')
+  );
+  assert.notEqual(result.exit, 0);
+  assert.match(result.log, /multiple units/);
+});
+test('no patch and unsupported commands fail closed', async (t) => {
+  const { job, run } = sample(t);
+  await assert.rejects(
+    run(async () => {}),
+    /no file changes/
+  );
+  job.test = 'constructor';
+  await assert.rejects(run(edit), /Invalid assignment/);
+  job.test = 'node';
+  job.profile = 'other';
+  await assert.rejects(run(edit), /Invalid assignment/);
+});
+test('reject a dirty repository and changes made during a run', async (t) => {
+  const { job, run } = sample(t);
+  await assert.rejects(
+    run(async (ctx) => {
+      await edit(ctx);
+      await writeFile(join(job.repository, 'extra'), 'user work');
+    }),
+    /original checkout changed/
+  );
+  await assert.rejects(run(edit), /unsaved changes/);
+});
+test('abort does not deliver a partial patch', async (t) => {
+  const { controller, run } = sample(t);
+  await assert.rejects(
+    run(async (ctx) => {
+      await edit(ctx);
+      controller.abort();
+    }),
+    { name: 'AbortError' }
+  );
+});
+test('every profile is documented and available in native and web selectors', async () => {
+  for (const file of [
+    '../../docs/v7/PROVIDERS.md',
+    '../Sources/VeritasMac/CodingTask.swift',
+    '../../standalone/public/attempts.js',
+  ]) {
+    const body = await readFile(new URL(file, import.meta.url), 'utf8');
+    for (const profile of profiles) assert.ok(body.includes(profile), file + ' lacks ' + profile);
+  }
+});
