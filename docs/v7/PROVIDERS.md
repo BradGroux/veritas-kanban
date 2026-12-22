@@ -16,18 +16,30 @@ The table records live runs of a disposable two-test project through Mac task as
 
 | Client and profile | What the action starts | Mac debug | Developer ID | Store |
 | --- | --- | --- | --- | --- |
-| Codex CLI `codex-cli` | `codex exec` in an ephemeral session | Passed | Pending | Pending |
-| Codex SDK `codex-sdk` | OpenAI Codex SDK using the installed Codex executable | Passed | Pending | Pending |
-| Codex app-server `codex-app-server` | A temporary `codex app-server` process over standard input and output | Passed | Pending | Pending |
-| GitHub Copilot `copilot` | GitHub Copilot CLI in ACP mode | Passed | Pending | Pending |
-| Grok Build `grok-build` | `grok agent` in stdio mode | Passed | Pending | Pending |
+| Codex CLI `codex-cli` | `codex exec` in an ephemeral session | Passed | Passed | Pending |
+| Codex SDK `codex-sdk` | OpenAI Codex SDK using the installed Codex executable | Passed | Passed | Pending |
+| Codex app-server `codex-app-server` | A temporary `codex app-server` process over standard input and output | Passed | Passed | Pending |
+| GitHub Copilot `copilot` | GitHub Copilot CLI in ACP mode | Passed | Passed | Pending |
+| Grok Build `grok-build` | `grok agent` in stdio mode | Passed | Passed | Pending |
 | Claude Code `claude-code` | Signed-in `claude` CLI with file tools and no shell tool | Needs account | Pending | Pending |
 | Hermes `hermes-cli` | Configured `hermes` CLI with a model provider | Needs client and provider | Pending | Pending |
 | OpenClaw `openclaw` | Local `openclaw agent --local` with a temporary workspace configuration | Needs local provider access | Pending | Pending |
 | Buzz Agent `buzz-agent` | `buzz-agent` speaking Agent Client Protocol (ACP) over stdio | Needs executable | Pending | Pending |
-| Custom ACP `acp-stdio` | User-supplied `veritas-acp` implementing ACP v1 over stdio | Depends on adapter | Pending | Pending |
+| Custom ACP `acp-stdio` | User-supplied `veritas-acp` implementing ACP v1 over stdio | Pending | Passed with Copilot | Pending |
+
+Developer ID results use build 5, source `5b7810ed`, before notarization. The custom ACP run used a temporary `veritas-acp` wrapper that launched Copilot in ACP mode. This verifies the adapter path with one client. The Store package passed signature checks. macOS rejected a direct launch because it found no eligible provisioning profile. Store results require a TestFlight installation.
 
 OpenClaw runs on the machine hosting the action. An installation on a different Mac does not automatically become available over Tailscale. For ACP, the action can grant a single file edit inside the checkout. Requests for extra permissions can stop a run.
+
+### Try the example in a temporary repository
+
+Run this from the repository root with Node.js 24 installed. It prints the path to a new project containing the example and two tests.
+
+```sh
+node --input-type=module -e 'import {fixture} from "./mac/runner/fixture.mjs"; console.log(fixture().repository)'
+```
+
+In the Mac folder picker, press Command-Shift-G and paste the printed path. The tests expect three units at 125 to total 375, and an empty order to total zero. Before applying the patch, both tests should fail in the original repository. After applying it, run `node --test` in that directory and check that both pass. Delete the temporary project when finished.
 
 ## What runs and what gets saved
 

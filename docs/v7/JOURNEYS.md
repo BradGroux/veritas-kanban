@@ -64,6 +64,10 @@ Use the password-protected local installation as its owner. Configure a [local p
 
 Pause agents if the provider appears stuck. Check the last confirmed attempt and provider outcome before retrying. Turning approval off releases pending work. A run budget counts dispatches, including failures after dispatch. Use [the supervision guide](../../standalone/GUIDE.md#manage-local-agent-work) for pause, cancellation and budget behavior.
 
+### Assign a code change on Mac Personal Board
+
+Follow the [provider setup and disposable order example](PROVIDERS.md). Choose **Run → Assign coding work**, select GitHub Copilot and choose the sample repository. Cancel at the confirmation first. Check that Results contains no new files. Repeat the assignment, confirm and wait for the patch and test log. Reopen the task, compare the base revision and rerun the tests on a review branch after applying the patch. Check that the task still needs your review.
+
 ## 8. Investigate and recover
 
 Open Reports and check the selected project and time range before interpreting trends. Compare a known completed task with its History. An owner or admin can filter **Settings → Access → Audit log** by actor and event type, then match task number and revision. Protect exported JSON. The audit log excludes private message text and individual clicks.

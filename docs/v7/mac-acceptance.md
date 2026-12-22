@@ -2,6 +2,10 @@
 
 The 7.0 runner uses the signed SwiftUI app and its bundled WebKit exercises. The 6.4 runner remains available for Electron packages. Scenario IDs preserve the old inventory. The table explains the behavior each ID checks in the redesign.
 
+## Coding assignments
+
+Use the [live provider matrix and test commands](PROVIDERS.md) for both distributions. Read the saved task after each run and check the base revision, patch and test output. Cancel a second run, then edit a task while another run is active and verify that the newer task survives. Keep client-only tests and signing checks separate from completed assignments.
+
 ## Reproduce the evidence
 
 On a Mac with Node 24+, Chrome, ffmpeg, both app dependency sets installed and room for a 1700 × 760 content area, start from the clean release commit. Keep the desktop available for menu and sheet interactions. Use a fresh output path outside this repository.
