@@ -1,0 +1,166 @@
+import WebKit
+
+// No remote control, injected code, caller-selected profile or file output.
+// This dedicated data store is never used for normal app windows.
+@MainActor enum Rehearsal {
+  static let active = CommandLine.arguments.contains("--rehearse-release")
+  static let store = UUID(uuidString: "80E131EC-0438-458E-A2E5-E6B433680F0A")!
+  static var address: URL {
+    if let raw = ProcessInfo.processInfo.environment["VK_REHEARSAL_PORT"], let port = UInt16(raw),
+      port > 1024
+    {
+      return URL(string: "http://127.0.0.1:\(port)/")!
+    }
+    return Address.personal
+  }
+  static func emit(_ data: [String: Any]) throws {
+    var bytes = try JSONSerialization.data(withJSONObject: data)
+    bytes.append(10)
+    try FileHandle.standardOutput.write(contentsOf: bytes)
+  }
+  static func run(_ workspace: Workspace) async {
+    do {
+      let web = workspace.web
+      let profile = web.configuration.websiteDataStore
+      let args = CommandLine.arguments
+      let dark = args.contains("--dark")
+      let size = NSSize(width: args.contains("--minimum") ? 1180 : 1700, height: 760)
+      let server = workspace.address != Address.personal
+      guard server ? !profile.isPersistent : profile.identifier == store,
+        let script = Bundle.main.url(forResource: "Rehearsal", withExtension: "js")
+      else { exit(20) }
+      let source = try String(contentsOf: script, encoding: .utf8)
+      let resume = args.contains("--resume-rehearsal")
+      if !resume {
+        await profile.removeData(
+          ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast)
+      }
+      for _ in 0..<100 where web.window == nil { try await Task.sleep(for: .milliseconds(50)) }
+      guard let window = web.window else { exit(21) }
+      window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+      window.setContentSize(size)
+      try await Task.sleep(for: .milliseconds(200))
+      window.setContentSize(
+        NSSize(width: size.width, height: size.height + size.height - web.bounds.height))
+      if server {
+        guard let token = ProcessInfo.processInfo.environment["VK_REHEARSAL_SESSION"],
+          let cookie = HTTPCookie(properties: [
+            .domain: "127.0.0.1", .path: "/", .name: "vk7", .value: token,
+          ])
+        else { exit(27) }
+        await profile.httpCookieStore.setCookie(cookie)
+      }
+      workspace.load()
+      for _ in 0..<150 {
+        if (try? await web.evaluateJavaScript(
+          "!!document.querySelector('main header') && typeof db !== 'undefined'")) as? Bool == true
+        {
+          break
+        }
+        try await Task.sleep(for: .milliseconds(100))
+      }
+      for step in 0..<60 {
+        guard web.url?.host == workspace.address.host, web.url?.port == workspace.address.port
+        else { exit(22) }
+        let result = try await web.callAsyncJavaScript(
+          source,
+          arguments: ["step": step, "dark": dark, "resume": resume, "server": server], in: nil,
+          contentWorld: .page)
+        guard let row = result as? [String: Any] else { exit(23) }
+        if row["done"] as? Bool == true {
+          if resume && !server {
+            try await controls(workspace, window, size, dark)
+          }
+          if server {
+            _ = try await web.evaluateJavaScript(
+              "action('logout');document.querySelector('[data-confirm-exit]').click()")
+            for _ in 0..<80 {
+              if (try? await web.evaluateJavaScript(
+                "!!document.querySelector('.gate [name=password]')")) as? Bool == true
+              {
+                try emit(row)
+                exit(0)
+              }
+              try await Task.sleep(for: .milliseconds(100))
+            }
+            exit(30)
+          }
+          try emit(row)
+          exit(0)
+        }
+        if let error = row["error"] {
+          print(error)
+          exit(24)
+        }
+        try await snapshot(web, window, size, row)
+      }
+    } catch { print(error) }
+    exit(26)
+  }
+  static func controls(_ workspace: Workspace, _ window: NSWindow, _ size: NSSize, _ dark: Bool)
+    async throws
+  {
+    let web = workspace.web
+    let args: [String: Any] = ["w": Int(size.width), "h": Int(size.height), "dark": dark]
+    window.makeKeyAndOrderFront(nil)
+    NSApp.activate(ignoringOtherApps: true)
+    window.makeFirstResponder(web)
+    try await Task.sleep(for: .milliseconds(650))
+    // SwiftUI validates dynamic command enablement when File opens.
+    if let file = NSApp.mainMenu?.item(withTitle: "File")?.submenu {
+      RunLoop.main.add(
+        Timer(timeInterval: 0.25, repeats: false) { _ in
+          MainActor.assumeIsolated {
+            NSApp.mainMenu?.item(withTitle: "File")?.submenu?.cancelTracking()
+          }
+        }, forMode: .common)
+      file.popUp(positioning: nil, at: .zero, in: web)
+    }
+    _ = try await web.evaluateJavaScript("go('project');true")
+    guard
+      let key = NSEvent.keyEvent(
+        with: .keyDown, location: .zero, modifierFlags: .command, timestamp: 0,
+        windowNumber: window.windowNumber, context: nil, characters: "n",
+        charactersIgnoringModifiers: "n",
+        isARepeat: false, keyCode: 45), NSApp.mainMenu?.performKeyEquivalent(with: key) == true
+    else { exit(31) }
+    try await Task.sleep(for: .milliseconds(500))
+    guard
+      try await web.evaluateJavaScript("!!document.querySelector('.screen [name=title]')") as? Bool
+        == true
+    else {
+      print("New Task did not open", window.isKeyWindow, NSApp.isActive)
+      exit(32)
+    }
+    var info = args
+    info["state"] = "header-controls"
+    info["heading"] = "New task"
+    try await snapshot(web, window, size, info)
+    _ = try await web.evaluateJavaScript("action('close');true")
+    workspace.confirmingErase = true
+    try await Task.sleep(for: .milliseconds(500))
+    guard let sheet = window.attachedSheet else { exit(33) }
+    sheet.cancelOperation(nil)
+    try await Task.sleep(for: .milliseconds(450))
+    guard window.attachedSheet == nil, !workspace.erasing,
+      try await web.evaluateJavaScript(
+        "db.tasks.some(t=>t.title==='Check pagination on the final page')") as? Bool == true
+    else { exit(34) }
+    info["state"] = "confirmation"
+    info["heading"] = "Erase cancelled"
+    try await snapshot(web, window, size, info)
+  }
+  static func snapshot(
+    _ web: WKWebView, _ window: NSWindow, _ size: NSSize, _ fields: [String: Any]
+  ) async throws {
+    var row = fields
+    let config = WKSnapshotConfiguration()
+    config.snapshotWidth = NSNumber(value: Double(size.width / window.backingScaleFactor))
+    let image = try await web.takeSnapshot(configuration: config)
+    guard let tiff = image.tiffRepresentation,
+      let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:])
+    else { exit(25) }
+    row["image"] = png.base64EncodedString()
+    try emit(row)
+  }
+}

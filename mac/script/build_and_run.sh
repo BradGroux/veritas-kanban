@@ -34,6 +34,7 @@ esac
 mkdir -p "$app/Contents/"{MacOS,Resources}
 install -m755 "$bin" "$app/Contents/MacOS/VeritasMac"
 node script/assemble.mjs "$app/Contents/Resources/Personal.html"
+cp script/rehearsal.js "$app/Contents/Resources/Rehearsal.js"
 mkdir -p "$app/Contents/Resources/Help"
 cp ../docs/mac/{index.html,privacy.html,style.css} "$app/Contents/Resources/Help/"
 cp ../standalone/LUCIDE-LICENSE "$app/Contents/Resources/"

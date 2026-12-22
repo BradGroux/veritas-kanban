@@ -1,0 +1,85 @@
+# Mac acceptance crosswalk
+
+The 7.0 runner uses the signed SwiftUI app and its bundled WebKit exercises. The 6.4 runner remains available for Electron packages. Scenario IDs preserve the old inventory. The table explains the behavior each ID checks in the redesign.
+
+## Reproduce the evidence
+
+On a Mac with Node 24+, Chrome, ffmpeg, both app dependency sets installed and room for a 1700 × 760 content area, start from the clean release commit. Keep the desktop available for menu and sheet interactions. Use a fresh output path outside this repository.
+
+```sh
+node scripts/native-ui/webkit-run.mjs "$app" "$out"
+node scripts/validate-release.mjs --version 7.0.0 --native-app "$app" \
+  --direct-zip "$zip" --store-pkg "$pkg" \
+  --native-evidence "$out/native.json" --media-evidence "$out/media.json"
+```
+
+Use the verified direct app for `$app`. The validator compares the ZIP with that app and checks the Store package separately. Repeat capture after any commit or build change and within 24 hours of validation. The runner clears only its dedicated rehearsal profile and uses temporary loopback workspaces for team checks. Each mode starts a separate process to reopen the test board.
+
+Review the PNG files and the pagination MP4 and GIF. The two demos are timed sequences of native snapshots. Existing documentation movies show web journeys. The manifest binds their checked-in bytes to the run and ffmpeg checks decoding. It cannot prove the content of an earlier web recording matches every current screen.
+
+## Scenario inventory
+
+| Existing scenario | Verified behavior required for each interaction |
+| --- | --- |
+| board | Project board · Move a card, then reopen it and verify its status |
+| left-rail | Sidebar · Collapse and expand, then open a project |
+| right-rail | Task properties · Change priority and confirm persistence |
+| board-chat | Board Chat · Send from a team member and verify receipt by a second member |
+| squad-chat | Squad Chat · Inspect a shared conversation and check private messages stay out |
+| task-chat | Task chat · Open two tasks and verify unsent drafts stay scoped |
+| route-activity | Task History · Edit a field and inspect the new entry |
+| route-backlog | Project Backlog · Move an item to the board |
+| route-archive | Project Archive · Restore a task and confirm it returns once |
+| route-templates | Library Tasks · Use a template without changing its source |
+| route-workflows | Library SOPs · Start a newsletter and verify its ordered checks |
+| route-operations | Reports Overview · Validate blocker counts for one project |
+| route-evidence | Task Results · Save and inspect a result on the selected task |
+| route-time | Reports Time · Record a stopped interval and verify the total |
+| route-drift | Reports Trends · Change the reporting period and inspect dated completions. No behavioral analysis claim |
+| route-decisions | Reports Decisions · Verify reviewer decisions and requests for changes |
+| route-scoring | Agent review · Compare recorded outcomes and supporting evidence. No automated score claim |
+| route-policies | Settings Automation · Check viewer denial for reading and pausing agent controls |
+| settings-general | Settings Personal · Change appearance and restore it |
+| settings-tasks | Settings Task types · Create and edit a task type |
+| settings-notifications | Inbox and unread preferences · Mark an item read and verify count |
+| settings-scheduler | Scheduling · Review a recurring task and its next occurrence |
+| settings-security | Settings Access · Inspect a session and verify sign-out |
+| settings-maintenance | Settings System · Check the backup status as a team operator |
+| create-task | New task · Save a title only and verify the board |
+| create-template | Library · Create a checklist template and find it by name |
+| edit-template | Library · Edit the saved template and verify the revision |
+| search | Search · Find and open a matching task |
+| command-palette | Command-K · Navigate to a named destination without a mouse |
+| task-drawer | Task drawer · Open from a board and return to selection |
+| task-expanded | Task detail · Inspect sections and check expansion where supported |
+| preview | Library · Review the generated SKILL.md before download |
+| confirmation | Erase Personal Board · Cancel and verify that the disposable task remains |
+| header-controls | Native menus · Open New Task with Command-N and cancel |
+| responsive-collapse | Responsive sidebar · Verify keyboard navigation at minimum width |
+| relaunch | Quit and reopen · Recover a saved personal task without a server |
+
+## Required display modes
+
+- light-normal · 1700 × 760
+- light-minimum · 1180 × 760
+- dark-normal · 1700 × 760
+- dark-minimum · 1180 × 760
+
+## Renderer checks that must detect injected failures
+
+- shell-blank · shell does not fill viewport
+- clipped-modal · clipped overlay
+- heading-offset · inconsistent primary heading/Back geometry
+- context-invalid-header · context-invalid board rail control
+- overlay-padding · inconsistent overlay header padding
+- dead-header · dead header control
+
+## Separate release checks outside the matrix
+
+- Inspect both offline Help windows and their links.
+- Validate a private team hostname, reject an invalid address and verify team identity at sign-in.
+- Inspect a skill example, reference links and edits to an action used by an SOP.
+- Cancel navigation from a dirty form. Verify recovery and save feedback.
+- Resolve concurrent edits from two sessions with stale decisions and confirm history.
+- Check the personal reset on a disposable board while the team session remains usable.
+- Verify an installed 6.4 board remains separate from both delivery channels.
