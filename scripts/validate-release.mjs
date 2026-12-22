@@ -4,6 +4,7 @@ import { constants } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { verifyWebKit } from './native-ui/webkit-verify.mjs';
 import { verifyNativeEvidence } from './native-ui/verify.mjs';
 import { packageDigest } from './native-ui/contract.mjs';
 import { loadMediaPublication, verifyPublishedMedia } from './docs-media/publication.mjs';
@@ -454,7 +455,7 @@ async function main() {
       if (!head.ok) throw new Error('Cannot resolve candidate commit');
       // Media may be committed after capture, but only a verified docs-only
       // delta may reuse native evidence for the original, unchanged app build.
-      const media = options.mediaEvidence
+      const media = !joint && options.mediaEvidence
         ? await loadMediaPublication({
             evidencePath: path.resolve(options.mediaEvidence),
             root: rootDir,
@@ -476,7 +477,18 @@ async function main() {
           result.ok ? result.stdout : result.stderr || 'Package verification failed'
         );
       }
-      const errors = await verifyNativeEvidence({
+      // Keep historical diagnostics, but never accept Electron evidence for SwiftUI.
+      if (joint && JSON.parse(await readFile(options.nativeEvidence, 'utf8')).schema === 'packaged-macos-ui-conformance/v1') {
+        const diagnostics = await verifyNativeEvidence({
+          evidencePath: path.resolve(options.nativeEvidence), appPath: path.resolve(options.nativeApp),
+          commit: head.stdout, version: expectedVersion,
+        });
+        throw new Error(['SwiftUI capture required', ...diagnostics].join('; '));
+      }
+      const errors = joint ? await verifyWebKit({
+        root: rootDir, native: options.nativeEvidence, app: path.resolve(options.nativeApp),
+        commit: head.stdout, version: expectedVersion,
+      }) : await verifyNativeEvidence({
         evidencePath: path.resolve(options.nativeEvidence),
         appPath: path.resolve(options.nativeApp),
         commit: media?.capture.commit ?? head.stdout,
@@ -497,6 +509,14 @@ async function main() {
   } else {
     try {
       const head = run('git', ['rev-parse', 'HEAD']);
+      if (joint) {
+        if (!head.ok || !options.nativeEvidence) throw new Error('Missing documentation publication manifest or native capture');
+        await verifyWebKit({
+          root: rootDir, native: options.nativeEvidence, app: path.resolve(options.nativeApp),
+          media: options.mediaEvidence, commit: head.stdout, version: expectedVersion,
+        });
+        check('Documentation media freshness', true, head.stdout);
+      } else {
       const tracked = run('git', ['ls-files', '-z', '--', 'README.md', 'docs']);
       if (!head.ok || !tracked.ok)
         throw new Error('Cannot resolve candidate commit or maintained documentation inventory');
@@ -522,6 +542,7 @@ async function main() {
         maintainedContents,
       });
       check('Documentation media freshness', errors.length === 0, errors.join('; ') || head.stdout);
+      }
     } catch (error) {
       fail('Documentation media freshness', error.message);
     }

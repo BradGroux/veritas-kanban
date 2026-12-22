@@ -69,17 +69,24 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
       "Could not confirm removal of the personal board. Reopen the board to check its contents."
   }
   init(address: URL) {
-    self.address = address
+    self.address = Rehearsal.active ? Rehearsal.address : address
     let configuration = WKWebViewConfiguration()
     #if DEBUG
       if ProcessInfo.processInfo.arguments.contains("--verify") {
         configuration.websiteDataStore = .nonPersistent()
       }
     #endif
+    if Rehearsal.active {
+      configuration.websiteDataStore = Rehearsal.address == Address.personal ? WKWebsiteDataStore(forIdentifier: Rehearsal.store) : .nonPersistent()
+    }
     web = WKWebView(frame: .zero, configuration: configuration)
     super.init()
     web.uiDelegate = self
     web.navigationDelegate = self
+    if Rehearsal.active {
+      Task { await Rehearsal.run(self) }
+      return
+    }
     #if DEBUG
       if address == Address.personal,
         ProcessInfo.processInfo.arguments.contains("--verify"),
@@ -268,6 +275,10 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
       decisionHandler(.cancel)
       return
     }
+    if Rehearsal.active && (url.host != address.host || url.port != address.port || url.scheme != address.scheme) {
+      decisionHandler(.cancel)
+      return
+    }
     if action.shouldPerformDownload && url.scheme == "blob" {
       decisionHandler(.download)
       return
@@ -448,7 +459,7 @@ struct Board: View {
     )
     .focusedSceneValue(\.activeWorkspace, workspace)
     .onAppear {
-      guard workspace.address == Address.personal, !migrationNoticeSeen,
+      guard !Rehearsal.active, workspace.address == Address.personal, !migrationNoticeSeen,
         !ProcessInfo.processInfo.arguments.contains("--verify"),
         NSWorkspace.shared.urlForApplication(withBundleIdentifier: "io.digitalmeld.veritas-kanban") != nil
       else { return }
@@ -534,7 +545,7 @@ struct Veritas: App {
       HelpPage(name: "privacy").frame(minWidth: 360, minHeight: 320)
     }.defaultSize(width: 720, height: 660)
     WindowGroup("Team", id: "team", for: String.self) { $host in
-      if let host, let url = Address.team(host) {
+      if !Rehearsal.active, let host, let url = Address.team(host) {
         Board(workspace: Workspace(address: url))
       } else {
         Text("Open a team from your personal board.")

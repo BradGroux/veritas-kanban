@@ -240,7 +240,7 @@ function openResource(a, id, version) {
  ]
    .map(([heading, v]) => (v ? `<h2>${heading}</h2><p>${esc(v)}</p>` : ""))
    .join("")}
- ${skill ? skillHistory(r) + referenceLinks(r) + "<small>Download includes instructions, examples and tests. Linked references stay in this workspace.</small><div>" + btn("exportSkill:" + id, "Download SKILL.md", "", "border") + "</div>" : ""}</div>`,
+ ${skill ? skillHistory(r) + referenceLinks(r) + `<details class="skill-preview"><summary>Preview SKILL.md</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(skillFile(r))}</pre></details>` + "<small>Download includes instructions, examples and tests. Linked references stay in this workspace.</small><div>" + btn("exportSkill:" + id, "Download SKILL.md", "", "border") + "</div>" : ""}</div>`,
     );
   if (cannotEditBoard()) return;
   if (a.startsWith("remove"))
