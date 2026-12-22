@@ -24,11 +24,11 @@ The table records live runs of a disposable two-test project through Mac task as
 | Claude Code `claude-code` | Signed-in `claude` CLI with file tools and no shell tool | Needs account | Pending | Pending |
 | Hermes `hermes-cli` | Configured `hermes` CLI with a model provider | Needs client and provider | Pending | Pending |
 | OpenClaw `openclaw` | Local `openclaw agent --local` with a temporary workspace configuration | Pending | Passed with isolated Codex profile | Pending |
-| Buzz Desktop `buzz-goose` | Bundled Goose ACP with Codex GPT-5.5 | Pending | Passed via custom ACP, named picker pending | Pending |
+| Buzz Desktop `buzz-goose` | Bundled Goose ACP with Codex GPT-5.5 | Pending | Passed with Codex | Pending |
 | Buzz Agent CLI `buzz-agent` | `buzz-agent` speaking Agent Client Protocol (ACP) over stdio | Needs executable | Pending | Pending |
-| Custom ACP `acp-stdio` | User-supplied `veritas-acp` implementing ACP v1 over stdio | Pending | Passed with Copilot | Pending |
+| Custom ACP `acp-stdio` | User-supplied `veritas-acp` implementing ACP v1 over stdio | Pending | Passed with Buzz Goose | Pending |
 
-Developer ID results use build 5, source `5b7810ed`, before notarization. The custom ACP run used a temporary `veritas-acp` wrapper that launched Copilot in ACP mode. This verifies the adapter path with one client. The Store package passed signature checks. macOS rejected a direct launch because it found no eligible provisioning profile. Store results require a TestFlight installation.
+The Developer ID checks ran before notarization. Build 6 (`caf4bae1`) passed OpenClaw on a Mac mini using an isolated Codex profile and Buzz Desktop on a second Mac through its named picker. The same build passed all three Codex paths, GitHub Copilot, Grok Build and custom ACP. The temporary `veritas-acp` wrapper launched Buzz’s Goose with Codex on build 6 and Copilot on build 5. These results cover those clients only. Both build 6 packages passed signature checks. On build 5, macOS rejected a direct Store launch because it found no eligible provisioning profile. Store results require a TestFlight installation.
 
 OpenClaw runs on the machine hosting the action. An installation on a different Mac does not automatically become available over Tailscale. For ACP, the action can grant a single file edit inside the checkout. Requests for extra permissions can stop a run.
 
