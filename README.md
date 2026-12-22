@@ -113,16 +113,14 @@ Already tracking work elsewhere? Download a [Jira CSV](docs/v7/examples/jira.csv
 
 </details>
 
-## Turn a checklist into a repeatable procedure
+## Reuse a project checklist
 
-1. Open **Library → SOPs → Send the newsletter → Start SOP**. Give the task a date and a title.
-2. Replace the checklist with three checks. Confirm branch hours, verify the events desk hours and save the draft.
-3. In **Results**, write “Central is open Saturday from 10 am to 4 pm. The events desk closes at 3 pm.” Compare both times with the [sample schedule](docs/v7/examples/README.md).
-4. Tick each check, complete the task and refresh. The draft stays with the task. Sending the newsletter is a separate step.
+1. Open **Library → Tasks → New template**. Name it **Open workshop registration**.
+2. Enter one check per line. Set the booking limit, test the form on a phone and verify the confirmation email.
+3. Save and choose **Use template**. Select the workshop project, set the registration deadline and save the task.
+4. Open the task and tick each check as you go. Record the outcome in **Results** so the next person can see how many places are available.
 
-![Starting the newsletter procedure, saving the draft and reopening it offline](docs/v7/demos/offline-newsletter.gif)
-
-For a shorter starting point, choose **Library → Tasks → Use template**. For instructions that need a version history, publish an SOP. [Watch an earlier task keep its original instructions](docs/v7/demos/version-history.mp4).
+Use **Library → SOPs** when a procedure needs a version history. Each task keeps the instructions it started with.
 
 ## Invite a teammate
 
@@ -141,11 +139,9 @@ flowchart LR
   C -->|Approve| E[Record decision and reason]
 ```
 
-Assign Eli as reviewer before saving a new newsletter task. Submit the draft. Eli opens **My work**, compares the two closing times and records a reason. If the hours are wrong, save a correction and request review again. Expand both decisions in **History** to see which draft Eli checked each time.
+Assign Eli as reviewer for the registration task. The venue holds 24 people, but four places are for walk-ins. If the form accepts 24 online bookings, Eli can request a change and explain why. Set the online limit to 20, attach the new test result and request another review. Open **History** to see which version Eli approved.
 
-[Watch the change request](docs/v7/demos/request-changes.mp4) · [Resubmit](docs/v7/demos/resubmit.mp4) · [Approve the fix](docs/v7/demos/accept-revision.mp4) · [Compare revisions](docs/v7/demos/decisions.mp4)
-
-![The original review and the decision on the revised work in task history](docs/v7/demos/review-history.png)
+[Watch a team review an import and verify the result](docs/v7/demos/github-review.mp4)
 
 **Editing together?** Independent changes can merge automatically. For competing edits, open **Review changes**, check each field marked **Changed by both** and apply only the edits you want. **Draft saved** means a local recovery copy exists. Wait for **Saved** before signing out. [Resolve a conflict](standalone/GUIDE.md#review-shared-changes).
 

@@ -18,15 +18,25 @@ Tasks for small teams
 
 **Description**
 
-Organize your own projects offline or work with a small team on a private server. Start with a task title, add a checklist and due date, and see what needs attention in My Work.
+VERITAS brings your projects, the people working on them and the AI agents you use into one Kanban workspace. Plan on your Mac, work offline and bring your team into a private workspace when you’re ready.
 
-Save a recurring procedure in the Library. Reuse it for your next newsletter or release review. When teammates edit the same task, review competing changes before choosing what to keep.
+See what needs your attention
+Start your day in My Work. See what’s due, which tasks are waiting on someone else and what’s ready for your review. Switch between a board, a list and a calendar to plan around deadlines and dependencies.
 
-Personal boards stay on this Mac. Shared work requires a separately configured VERITAS team server, Tailscale access and a team account.
+Keep the work with the task
+A card holds the plan, files, discussion and finished work. Break a big task into smaller steps, give each step an owner and track time as you go. When you come back to a project, the history shows what changed and who made the decision.
+
+Give people and agents clear instructions
+Build a shared library of templates, step-by-step procedures and reference material. Write reusable skills for AI agents, include examples and tests, and export them as SKILL.md for a compatible agent.
+
+Know exactly what you approved
+Review the work attached to a specific revision. Ask for changes or record your decision and the reason behind it. When two people edit the same task, VERITAS can combine independent changes and show competing edits side by side.
+
+Your personal board works without an account and stays on your Mac. You can export and restore a backup. Shared work requires a team account, a self-hosted VERITAS server and Tailscale access.
 
 ## Reviewer walkthrough
 
-Launch VERITAS without a network connection. No account is needed for Personal Board. Press Command-N, enter “Draft the June newsletter” and save. Reopen the app and confirm the task remains. Open Library and choose SOPs to inspect the newsletter procedure. Use File → Connect to Team for the separately provisioned review workspace. Press Command-1 to return to Personal Board.
+Launch VERITAS without a network connection. No account is needed for Personal Board. Press Command-N, enter “Plan a workshop” and save. Reopen the app and confirm the task remains. Open Library and choose Skills → New skill → Start with an example to inspect the instructions. Use File → Connect to Team for the separately provisioned review workspace. Press Command-1 to return to Personal Board.
 
 ## Release recovery
 
