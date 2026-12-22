@@ -42,6 +42,11 @@ spctl -a -vv -t execute "$direct"
 pkgutil --check-signature "$pkg" | grep -F "1. 3rd Party Mac Developer Installer: Digital Meld, Inc. ($team)"
 pkgutil --expand-full "$pkg" "$work/store"
 store="$work/store/$id.pkg/Payload/VERITAS.app"
+attributes=$(xattr -r "$store")
+if [[ "$attributes" == *": com.apple.quarantine"* ]]; then
+  echo "Store payload contains download metadata (91109)" >&2
+  exit 1
+fi
 # The installer writes root-owned files. Test other-user permission bits,
 # not access by the signing user (Transporter 90255).
 unreadable=$(find "$store" \( -type d ! -perm -005 \) -o \( -type f ! -perm -004 \))
