@@ -18,11 +18,17 @@ Tasks for small teams
 
 **Description**
 
-VERITAS is a Kanban app for individuals and small teams. You can use it on your Mac without an account, work offline, and connect to a server you run yourself.
+VERITAS is a Kanban app for managing projects on your own, with your team, and with AI agents. You can write skills for your agents, keep the work they deliver with the original request, and see who approved each version. Your personal board works offline without an account.
 
-Open a task six months after you finished it and you can still see what changed, who signed off on it, and why.
+Working with AI agents
 
-Getting started
+If you keep giving an agent the same instructions, save them as a skill in your Library. Describe when to use it, include an example of what you want back, and add a test case. Start with the built-in example or write your own. Preview the skill on your Mac and download it as SKILL.md for your agent. Linked references stay in VERITAS unless you share them separately.
+
+For work that needs someone’s approval, set up a procedure. Spell out what the agent should do, what it needs to show you when it’s done, and who gets the final say. Use that procedure to prepare a task. You’ll still see who owns the task and who’s reviewing it.
+
+If you run the VERITAS web server locally, you can connect a compatible AI provider and open Chat from a task in your browser. See which requests are waiting, follow the one in progress, and come back to the conversation later. You can also review each request before it goes out. The Mac app itself doesn’t run an agent.
+
+Planning your day
 
 Press Command-N, give your task a name, and save it. You can fill in the details later.
 
@@ -38,11 +44,9 @@ If you ask for changes, your reason stays with the version you reviewed. When th
 
 You can edit a task while a teammate has it open. If you change the due date and they update the description, VERITAS keeps both changes. If you both change the due date, you get to pick which one to keep.
 
-Your Library
+Reusable checklists and procedures
 
 If you’re copying the same checklist from one task to the next, save it as a template. If the order matters, or someone needs instructions to do the job, write a procedure and link the reference material. You can update the procedure without changing the instructions on tasks you’ve already started.
-
-The Library also includes skills for AI agents. You can write the instructions, add examples and test cases, and preview the actual SKILL.md file before you download it. Use it with a compatible agent you’ve set up separately. Linked references stay in VERITAS unless you share them yourself.
 
 Where your data lives
 
