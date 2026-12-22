@@ -26,7 +26,9 @@ If you keep giving an agent the same instructions, save them as a skill in your 
 
 For work that needs someone’s approval, set up a procedure. Spell out what the agent should do, what it needs to show you when it’s done, and who gets the final say. Use that procedure to prepare a task. You’ll still see who owns the task and who’s reviewing it.
 
-If you run the VERITAS web server locally, you can connect a compatible AI provider and open Chat from a task in your browser. See which requests are waiting, follow the one in progress, and come back to the conversation later. You can also review each request before it goes out. The Mac app itself doesn’t run an agent.
+Open a task and choose Run → Ask AI in Chat. Pick a skill from your Library, edit the message, and send it. You can come back to the reply in the task’s chat history.
+
+Choose On this Mac to work offline with Apple Intelligence on a supported Mac running macOS 26 or later. You can also use your own OpenAI API key. VERITAS shows you what it will send to OpenAI and asks you to confirm each time. API charges may apply. Neither option requires a VERITAS server.
 
 Planning your day
 
