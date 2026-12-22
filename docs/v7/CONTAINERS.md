@@ -53,3 +53,23 @@ docker compose -p recovered7 up -d --wait
 Use Forgot password in a fresh browser profile, then compare tasks, permissions and history. Re-enroll other accounts individually. To roll back, reconcile any later edits, stop recovered7 with down, and restart veritas7 using its original image and volume. Preserve both until reconciled.
 
 Run `sh test/container.sh` from standalone with Node 24+, jq and a free port (default 17981) to rehearse creation, recreation, backup, restore, owner recovery and rollback on disposable 7.0 volumes. This drill does not convert a 6.4 database.
+
+## Rehearse a 6.4 container upgrade
+
+Use an isolated Docker host with Git history, Node 24 or later, Chrome and a checkout containing the 6.4.0 tag. From the repository root, build the original production image. The archive must include the whole tree.
+
+```sh
+set -eu
+test "$(git rev-parse 'v6.4.0^{commit}')" = 206b89fa5ca35675a117c2de03b879c5774bd080
+git archive v6.4.0 | docker build -t vk-rehearsal:206b89fa -
+image=$(docker image inspect --format '{{.Id}}' vk-rehearsal:206b89fa)
+cd standalone
+npm ci
+VERITAS_TEST_64_IMAGE="$image" node --test test/installed-64.js
+```
+
+The test runs the old server modules without network access and attaches a new anonymous volume at `/app/data`. The 6.4 SQLite safety check can reject the container overlay because locking is unverified. Use a Docker volume on a supported local filesystem. Leave the check enabled.
+
+The rehearsal creates four fictional tasks, exports a scoped workspace and a full backup, restores the backup to a separate database and compares each exported table. It checks the titles, locations and dependency in offline personal and signed-in team imports. The test removes its own container and anonymous volume on completion. Run the same test without the environment variable on macOS to exercise an installed 6.4 app separately.
+
+For real data, follow the [migration runbook](../MIGRATION.md). Keep the original image, volume and validated full backup until reconciliation and rollback are complete.
