@@ -1,0 +1,91 @@
+import { readFileSync } from 'node:fs';
+import { createContext, runInContext } from 'node:vm';
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+const ui = readFileSync(new URL('../../standalone/public/attempts.js', import.meta.url), 'utf8');
+
+function board() {
+  const result = Promise.withResolvers();
+  const task = { id: 7, title: 'Update price', output: 'original' };
+  const ctx = createContext({
+    HTMLElement: class {},
+    customElements: { define() {} },
+    session: { workspace: 'personal' },
+    browserBoard: true,
+    db: { tasks: [task] },
+    window: { webkit: { messageHandlers: { codingTask: { postMessage: () => result.promise } } } },
+    document: {
+      querySelector: (id) => ({ value: id === '#coding-provider' ? 'copilot' : 'node' }),
+    },
+    saving: false,
+    failed: false,
+    queued: false,
+    savingDone: Promise.resolve(),
+    sessionBusy: () => false,
+    workflow: { stop: () => false },
+    cannotEditBoard: () => false,
+    render() {},
+    page: 'task',
+    taskSection: 'Run',
+    log() {},
+    changeWork() {},
+    save() {
+      ctx.saves++;
+    },
+    saves: 0,
+    toast(message) {
+      ctx.message = message;
+    },
+    TextEncoder,
+    btoa,
+    crypto,
+  });
+  runInContext(ui, ctx);
+  const finished = ctx.assignCoding(task);
+  const complete = async (data = {}) => {
+    result.resolve({
+      profile: 'copilot',
+      command: 'node --test',
+      revision: 'a'.repeat(40),
+      diff: 'diff --git a/price b/price',
+      exit: 0,
+      log: 'two tests',
+      ...data,
+    });
+    await finished;
+  };
+  return { task, ctx, complete };
+}
+for (const [name, change] of Object.entries({
+  'task edited': ({ task }) => (task.title = 'new title'),
+  'task deleted': ({ ctx }) => (ctx.db.tasks = []),
+  'workspace changed': ({ ctx }) => (ctx.session.workspace = 'other'),
+  cancelled: ({ ctx }) => runInContext('codingJob.cancelled=true', ctx),
+  'lost edit rights': ({ ctx }) => (ctx.cannotEditBoard = () => true),
+})) {
+  test(name + ' while the provider was working', async () => {
+    const b = board();
+    change(b);
+    await b.complete();
+    assert.equal(b.ctx.saves, 0);
+    assert.equal(b.task.output, 'original');
+    assert.equal(b.task.sources, undefined);
+    assert.match(b.ctx.message, /No work was overwritten/);
+  });
+}
+test('wrong provider cannot attach work', async () => {
+  const b = board();
+  await b.complete({ profile: 'codex-cli' });
+  assert.equal(b.ctx.saves, 0);
+  assert.match(b.ctx.message, /Invalid run evidence/);
+});
+test('failed checks preserve previous output and include a log', async () => {
+  const b = board();
+  await b.complete({ exit: 1 });
+  assert.equal(b.ctx.saves, 1);
+  assert.equal(b.task.versions[0], 'original');
+  assert.equal(b.task.sources.length, 2);
+  assert.match(atob(b.task.sources[1].bytes), /exit 1/);
+  assert.match(b.ctx.message, /Tests failed/);
+});
