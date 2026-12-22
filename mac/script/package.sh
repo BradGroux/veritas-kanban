@@ -40,7 +40,7 @@ store)
   cp Veritas.entitlements "$out/store.plist"
   /usr/libexec/PlistBuddy -c "Add :com.apple.application-identifier string $identifier" \
     -c "Add :com.apple.developer.team-identifier string $team" "$out/store.plist"
-  cp "$STORE_PROFILE" "$app/Contents/embedded.provisionprofile"
+  install -m 0644 "$STORE_PROFILE" "$app/Contents/embedded.provisionprofile"
   codesign --force --options runtime --entitlements "$out/store.plist" --sign "$STORE_APPLICATION" "$app"
   codesign --verify --strict "$app"
   productbuild --component "$app" /Applications --sign "$STORE_INSTALLER" "$out/VERITAS.pkg"

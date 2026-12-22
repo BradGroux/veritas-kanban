@@ -52,6 +52,8 @@ bash mac/script/verify-distribution.sh "$app" "$zip" "$pkg" "$(git rev-parse HEA
 
 For 7.0 publication add `--direct-zip "$zip" --store-pkg "$pkg"` to the repository release validation command alongside the required native app, native evidence and media evidence. The verifier checks the original capture revision even after a permitted documentation-only publication commit. Preserve both printed checksums. Apple upload validation, review and public download checks are separate.
 
+Transporter error 90255 indicates a package that standard users cannot read. The Store build installs only the embedded copy of the distribution profile with mode 0644. Keep the original private. The distribution check expands the payload and verifies read access to files and traversal of directories for other users. If it fails, rebuild and sign a fresh package. Never change a signed bundle in place.
+
 ### Rehearse a change of distribution channel
 
 Run `./script/verify-upgrade.sh /absolute/path/to/VERITAS.app` from mac with a trusted earlier signed 7.x app. The script checks the signing team and bundle ID. A temporary debug app loads the previous personal client in an isolated WebKit session, saves a fictional task, loads the new client at the same origin, checks history and backup integrity and tests erasure. This covers client data compatibility only. The production app never loads the fixture.
