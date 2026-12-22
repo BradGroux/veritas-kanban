@@ -36,7 +36,7 @@ Your personal board works without an account and stays on your Mac. You can expo
 
 ## Reviewer walkthrough
 
-Launch VERITAS without a network connection. No account is needed for Personal Board. Press Command-N, enter “Plan a workshop” and save. Reopen the app and confirm the task remains. Open Library and choose Skills → New skill → Start with an example to inspect the instructions. Use File → Connect to Team for the separately provisioned review workspace. Press Command-1 to return to Personal Board.
+Launch VERITAS without a network connection. No account is needed for Personal Board. Press Command-N, enter “Review launch readiness” and save. Reopen the app and confirm the task remains. Open Library and choose Skills → New skill → Start with an example to inspect the instructions. Use File → Connect to Team for the separately provisioned review workspace. Press Command-1 to return to Personal Board.
 
 ## Release recovery
 

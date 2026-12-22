@@ -102,23 +102,16 @@ Personal boards stay separate. To see the same task on a phone and a Mac, sign i
 
 ## Plan a project
 
-Start a **Community library** project. Put tentative ideas in **Backlog** and move **Publish Saturday hours** to **Board** when the date is confirmed. Add **Check the events desk closing time** as a subtask if someone else owns that check. Use **Depends on** when a separate task must finish first.
+Create **Atlas Pro launch**. Give engineering the checkout fix, marketing the product tour and operations the rollback rehearsal. Use **Depends on** to keep **Enable the Pro upgrade** waiting on **Fix duplicate charges**. Put ideas for the next release in **Backlog**.
 
 Already tracking work elsewhere? Download a [Jira CSV](docs/v7/examples/jira.csv), [Linear CSV](docs/v7/examples/linear.csv) or [GitHub JSON](docs/v7/examples/github.json). In **Projects → Import issues**, select the project and source, preview the two rows and apply. Preview the same file again to see duplicates skipped. This is a one-time import.
 
-<details>
-<summary>Watch a task being added on a phone</summary>
-
-<img src="docs/v7/demos/phone.gif" width="280" alt="Opening New task on a narrow screen and saving Reserve the workshop room">
-
-</details>
-
 ## Reuse a project checklist
 
-1. Open **Library → Tasks → New template**. Name it **Open workshop registration**.
-2. Enter one check per line. Set the booking limit, test the form on a phone and verify the confirmation email.
-3. Save and choose **Use template**. Select the workshop project, set the registration deadline and save the task.
-4. Open the task and tick each check as you go. Record the outcome in **Results** so the next person can see how many places are available.
+1. Open **Library → Tasks → New template**. Name it **Rehearse rollback**.
+2. Enter one check per line. Restore the previous build, check existing subscriptions and record recovery time.
+3. Choose **Use template**, select **Atlas Pro launch** and set a deadline before the rollout.
+4. Run the checks in staging. Record the build number, elapsed time and subscription test results on the task.
 
 Use **Library → SOPs** when a procedure needs a version history. Each task keeps the instructions it started with.
 
@@ -139,15 +132,15 @@ flowchart LR
   C -->|Approve| E[Record decision and reason]
 ```
 
-Assign Eli as reviewer for the registration task. The venue holds 24 people, but four places are for walk-ins. If the form accepts 24 online bookings, Eli can request a change and explain why. Set the online limit to 20, attach the new test result and request another review. Open **History** to see which version Eli approved.
+Eli owns **Fix duplicate charges** and assigns Sam as reviewer. The double-click test passes, but the payment timeout case is still open. Sam requests a retry test. Eli attaches the result showing a single charge and a single receipt, checks off the remaining steps and requests review again. Open **History** to see which revision Sam approved.
 
-[Watch a team review an import and verify the result](docs/v7/demos/github-review.mp4)
+[Watch a change request](docs/v7/demos/request-changes.mp4) · [Resubmit](docs/v7/demos/resubmit.mp4) · [Approve the fix](docs/v7/demos/accept-revision.mp4) · [Compare revisions](docs/v7/demos/decisions.mp4)
 
 **Editing together?** Independent changes can merge automatically. For competing edits, open **Review changes**, check each field marked **Changed by both** and apply only the edits you want. **Draft saved** means a local recovery copy exists. Wait for **Saved** before signing out. [Resolve a conflict](standalone/GUIDE.md#review-shared-changes).
 
 ## Write a reusable agent skill
 
-Open **Library → Skills → New skill → Start with an example**. Describe when the skill applies, give it a procedure and add a test. Try the [library hours skill](docs/v7/examples/SKILL.md) with a wrong closing time and then a missing schedule. In the second case, the agent should ask for the source.
+Open **Library → Skills → New skill → Start with an example**. For **Verify launch claims**, have the agent match each claim in the pricing page to a completed task. If the page promises one-click upgrades while the checkout fix is still open, flag the claim and cite the task. Test with both missing and complete evidence. Give the launch owner the final publishing decision.
 
 ![Opening the New skill menu, saving the example and inspecting the skill](docs/v7/demos/skills.gif)
 
