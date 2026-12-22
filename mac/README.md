@@ -54,6 +54,8 @@ For 7.0 publication add `--direct-zip "$zip" --store-pkg "$pkg"` to the reposito
 
 Transporter error 90255 indicates a package that standard users cannot read. The Store build installs only the embedded copy of the distribution profile with mode 0644. Keep the original private. The distribution check expands the payload and verifies read access to files and traversal of directories for other users. If it fails, rebuild and sign a fresh package. Never change a signed bundle in place.
 
+App Store Connect can reject an upload during processing even after Transporter verification succeeds. For error 91109, inspect the expanded installer for download metadata. Recreate the embedded profile from its validated bytes in a fresh build directory. Keep the source file intact. Increment CFBundleVersion for a replacement and confirm processing completes in TestFlight.
+
 ### Rehearse a change of distribution channel
 
 Run `./script/verify-upgrade.sh /absolute/path/to/VERITAS.app` from mac with a trusted earlier signed 7.x app. The script checks the signing team and bundle ID. A temporary debug app loads the previous personal client in an isolated WebKit session, saves a fictional task, loads the new client at the same origin, checks history and backup integrity and tests erasure. This covers client data compatibility only. The production app never loads the fixture.

@@ -40,7 +40,15 @@ store)
   cp Veritas.entitlements "$out/store.plist"
   /usr/libexec/PlistBuddy -c "Add :com.apple.application-identifier string $identifier" \
     -c "Add :com.apple.developer.team-identifier string $team" "$out/store.plist"
-  install -m 0644 "$STORE_PROFILE" "$app/Contents/embedded.provisionprofile"
+  # Apple 91109. Copy the signed CMS bytes without Finder download metadata.
+  embedded="$app/Contents/embedded.provisionprofile"
+  (umask 022; cat "$STORE_PROFILE" > "$embedded")
+  cmp "$STORE_PROFILE" "$embedded"
+  attributes=$(xattr -r "$app")
+  if [[ "$attributes" == *": com.apple.quarantine"* ]]; then
+    echo "Store staging contains download metadata (91109)" >&2
+    exit 1
+  fi
   codesign --force --options runtime --entitlements "$out/store.plist" --sign "$STORE_APPLICATION" "$app"
   codesign --verify --strict "$app"
   productbuild --component "$app" /Applications --sign "$STORE_INSTALLER" "$out/VERITAS.pkg"
