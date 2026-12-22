@@ -1,5 +1,9 @@
 # VERITAS 7
 
+**V**erifiable **E**xecution, **R**easoning, **I**ntelligence, **T**ask **A**utomation & **S**trategy
+
+*Veritas in actis.* Truth in action.
+
 **A personal Kanban board and a private workspace for small teams.** Plan work offline on your Mac or in a browser. On a shared project, put the brief, the finished work and the reviewer’s decision on the same task. When someone asks what changed, open the revision they reviewed.
 
 [Migrate from 6.4](docs/MIGRATION.md) · [Install](#install-veritas) · [Homebrew](#homebrew) · [Web](#quick-start) · [Mac](#run-on-mac) · [Team setup](#invite-a-teammate) · [Demos](docs/v7/demos/README.md) · [Handbook](docs/README.md) · [Support Q&A](https://github.com/BradGroux/veritas-kanban/discussions/categories/q-a)
