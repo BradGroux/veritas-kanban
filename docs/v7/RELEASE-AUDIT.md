@@ -18,12 +18,12 @@ Across the 117 milestone PRs, 183 distinct test paths were added or changed. Onl
 
 The [acceptance worksheet](release-criteria.csv) covers all 100 milestone issues. It retains the 364 original checkbox positions. Five more entries have a zero body line because they had no checkbox. The three substituted examples under #1963, #1959 and #1953 use launch pricing. The original issue and line identify the source. Later corrections, prose requirements and the separate distribution checks still apply.
 
-## Acceptance review of f53187b5
+## Acceptance review of f2588ce6
 
 | Review | Checkbox lines | Meaning |
 | --- | ---: | --- |
-| Supported | 95 | The recorded checks support the requirement on the indicated target. Final integrated acceptance remains open. |
-| Partial | 245 | A related check ran, or an implementation exists, but some conditions still need proof. |
+| Supported | 96 | The recorded checks support the requirement on the indicated target. Final integrated acceptance remains open. |
+| Partial | 244 | A related check ran, or an implementation exists, but some conditions still need proof. |
 | Open | 22 | Missing evidence, prerequisites or historical review. |
 | Mismatch | 1 | The sidebar changed during the redesign. The old navigation contract in #1884 still needs a decision. |
 | After publication | 1 | Verify the hosted player under #1950 after publication. |
@@ -41,7 +41,7 @@ test -x "$TEST_REX" || exit 1
 node --test --test-timeout=125000 --test-concurrency=6 --test-reporter ../scripts/replay-release-cases.mjs test/*.test.js
 ```
 
-The reporter rejects missing, skipped, unexpected, repeated and failed tests. When tests move or change, review the corresponding assertions and update the index with a fresh run. Keep evidence from superseded revisions separate. The walkthrough rejected a run when the CSV module changed during capture. A later onboarding worker stalled. All four onboarding cases passed in isolation. Two subsequent full runs with six workers and bounded timeouts passed 295 of 295 cases. The index records the second run, including the navigation changes.
+The reporter rejects missing, skipped, unexpected, repeated and failed tests. When tests move or change, review the corresponding assertions and update the index with a fresh run. Keep evidence from superseded revisions separate. The walkthrough rejected a run when the CSV module changed during capture. A later onboarding worker stalled. All four onboarding cases passed in isolation. Two subsequent full runs with six workers and bounded timeouts passed 295 of 295 cases. The latest index records all 296 cases passing on the standalone source at f2588ce6. Case 296 restores an empty filtered List after reload, checks each persisted field, resets with the keyboard and checks a second account in the same browser.
 
 ### Changes found by checking individual requirements
 
@@ -85,9 +85,19 @@ The 7.0 validator checks the frozen issue numbers, line numbers and requirement 
 
 ## Visual and media checks
 
-The launch pricing run compared 56 screens at nine widths in both themes. Of 1,008 comparisons, 316 matched exactly and 48 were within tolerance. Another 540 differed on screens the test already excludes from pixel failures. Review those separately. Backlog, Archive, Dashboard, About and the demo list each failed all 18 comparisons. The welcome page failed 14 more, bringing the total to 104. Keep the original prototype unchanged. A functional change needs its own recorded design decision and regression coverage.
+The earlier f53187b5 launch pricing run compared 56 screens at nine widths in both themes. Of 1,008 comparisons, 316 matched exactly and 48 were within tolerance. Another 540 differed on screens the test already excludes from pixel failures. Review those separately. Backlog, Archive, Dashboard, About and the demo list each failed all 18 comparisons. The welcome page failed 14 more, bringing the total to 104. Keep the original prototype unchanged. A functional change needs its own recorded design decision and regression coverage.
 
 The [per-screen comparison](visual-comparison.csv) also counts differences in browser text and controls across every case. A second pass compared body text as a multiset of lines and the ordered list of visible button, input, select and textarea elements, including their labels and disabled state. The 54 project failures add Calendar, 18 About failures add version history, and 18 demo failures change the example name and purpose. This explains the text changes only. Pixel equality cannot establish keyboard or screen reader parity. The welcome screen now includes creator credit. Its text and control lists differed in all 18 cases, including four within pixel tolerance. Across the matrix, 648 text comparisons and 848 control comparisons differed. Inspect those separately from pixel changes.
+
+### Rechecking all 1,008 comparisons at f2588ce6
+
+The [case-by-case log](visual-review.csv) links every original result to a fresh browser capture by width, theme and screen. We checked all 104 failures and 540 excluded differences plus the four other welcome variants. The 36 [screen descriptions](../../standalone/test/visual-review.js) explain the changes. The original prototype is untouched. No product feature was removed to reproduce an obsolete screen.
+
+The original gallery was reviewed in contact sheets alongside text and control comparisons. A browser pass across the matrix found no horizontal page overflow, out-of-bounds controls without a scroll container, or unexpected button content overflow. These checks cannot establish visual quality at every zoom level or validate assistive technology.
+
+The repeated capture fixes the clock, locale, time zone and fictional member ID. Two phone cases exceeded the budget when the comparison charged 64 pixels per changed tile. Smaller tiles at widths through 768 reduce overcounting. The 0.05% limit stays the same. Independent replay accepted all 648 recorded pairs. Regression tests deliberately changed and removed a feature and altered a previously unchanged region. Each mutation exceeded the limit.
+
+The fresh full run had 315 exact matches. 602 exceeded the raw prototype tolerance. All 1,008 passed the [current comparison](../../standalone/test/visual.js) with zero whole-screen exclusions. Every changed tile counts at its full area against the budget. Use the [reproduction instructions](../../standalone/README.md#verification) to inspect the paired images. This is an engineering assessment on Chrome for macOS, with separate final design approval and signed-app testing outstanding.
 
 The demo gallery test plays each local movie through the end. The media inventory decodes all tracked PNG, GIF, WebM and MP4 files under docs. These checks cannot certify editorial accuracy, provenance or production playback. Review the recordings against the release build and separately check the hosted player after publication.
 

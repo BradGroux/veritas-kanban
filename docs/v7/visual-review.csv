@@ -1,0 +1,1009 @@
+Viewport-theme-screen,Previous result,Original pixels,Pinned pixels,Residual upper bound,Budget,Visible controls,Control flags,Reviewed change
+320-light-editProject,Excluded,164483,164483,0,336,49,0,Project guide fields above the board.
+320-light-selection,Excluded,19863,19863,0,150,27,0,Multi-edit toolbar above List ordering controls.
+320-light-saveView,Identical,0,0,0,150,6,0,Direct comparison
+320-light-taskActions,Excluded,43153,43153,0,154,33,0,Contextual linking and task actions in the detail view.
+320-light-block,Identical,0,0,0,150,6,0,Direct comparison
+320-light-output,Identical,0,0,0,150,6,0,Direct comparison
+320-light-check,Identical,0,0,0,150,6,0,Direct comparison
+320-light-requestChanges,Identical,0,0,0,150,6,0,Direct comparison
+320-light-properties,Excluded,107312,107312,0,201,35,0,Task context alongside editable properties.
+320-light-welcome,Failed,4230,4230,0,150,8,0,Creator credit and one responsive VERITAS wordmark.
+320-light-board,Excluded,161284,161284,0,176,25,0,"Calendar, stage counts and the next action on each card."
+320-light-list,Excluded,22919,22919,0,150,24,0,"Calendar, urgency sorts, sortable columns and mobile task rows."
+320-light-backlog,Failed,4227,4227,0,150,13,0,Calendar joins the project tabs above the empty backlog.
+320-light-archive,Failed,4216,4216,0,150,13,0,Calendar joins the project tabs above the empty archive.
+320-light-dashboard,Failed,46177,46177,0,159,15,0,Calendar joins the tabs above project progress.
+320-light-options,Excluded,180295,180295,0,216,33,0,"Density, task filters and reset over the current board."
+320-light-rail,Excluded,161284,161284,0,176,25,0,Sidebar state alongside the updated stage and task controls.
+320-light-newProject,Excluded,26177,26177,0,161,27,0,Optional guide in the project creation form.
+320-light-newTask,Excluded,150299,150299,0,180,21,0,"Template choice, priority, checklist and task properties."
+320-light-search,Identical,0,0,0,165,23,0,Direct comparison
+320-light-demo,Failed,2762,2762,0,150,9,0,Launch pricing replaces the old sample project and its summary.
+320-light-task,Excluded,25771,25771,0,150,26,0,"Task context, section navigation and editable checklist."
+320-light-editTask,Identical,0,0,0,150,7,0,Direct comparison
+320-light-chat,Excluded,73271,73271,0,176,14,0,Active conversation replaces preview copy over the board.
+320-light-history,Excluded,63032,63032,0,176,15,0,Conversation history with the current Chat and board controls.
+320-light-mini,Excluded,167948,167948,0,188,27,0,Minimized Chat leaves the updated board visible.
+320-light-template,Identical,0,0,0,150,14,0,Direct comparison
+320-light-editTemplate,Identical,0,0,0,150,14,0,Direct comparison
+320-light-newSop,Identical,0,0,0,410,24,0,Direct comparison
+320-light-business,Within tolerance,27,27,27,155,4,0,Direct comparison
+320-light-agentic,Within tolerance,27,27,27,313,4,0,Direct comparison
+320-light-editSop,Identical,0,0,0,412,23,0,Direct comparison
+320-light-addAction,Excluded,63144,63144,0,172,13,0,"Effect, approval, inputs, output and failure handling."
+320-light-editType,Within tolerance,10,10,10,150,36,0,Direct comparison
+320-light-addType,Identical,0,0,0,150,38,0,Direct comparison
+320-light-projectArchive,Identical,0,0,0,150,3,0,Direct comparison
+320-light-settings0,Excluded,31711,31711,0,150,26,0,"Profile photo controls, settings search and system appearance."
+320-light-settings1,Identical,0,0,0,150,20,0,Direct comparison
+320-light-settings2,Identical,0,0,0,150,13,0,Direct comparison
+320-light-settings3,Excluded,6066,6066,0,150,12,0,Available agent controls replace simulated run instructions.
+320-light-settings4,Excluded,13859,13859,0,150,14,0,Backup and recovery status replaces the demo reset.
+320-light-settings5,Excluded,249263,249263,0,403,22,0,"Getting started, launch pricing, Trends and shortcut help."
+320-light-settings6,Failed,10678,10678,0,150,18,0,About links the installed version to release history.
+320-light-settings7,Excluded,38162,38389,48,150,18,0,"Workspace, sessions, password, audit log and Tailscale controls."
+320-light-inbox0,Identical,0,0,0,150,6,0,Direct comparison
+320-light-inbox1,Identical,0,0,0,150,9,0,Direct comparison
+320-light-inbox2,Excluded,15975,13899,32,150,14,0,Actor filter and dated task activity in the journal.
+320-light-mine0,Excluded,16134,16134,0,150,12,0,"Home, drafts and report navigation for assignments."
+320-light-mine1,Excluded,2740,2740,0,150,9,0,"Home, drafts and report navigation for review requests."
+320-light-mine2,Excluded,2740,2740,0,150,9,0,"Home, drafts and report navigation for completed work."
+320-light-library0,Excluded,82803,82803,0,180,25,0,"Tasks label, Skills and References alongside templates."
+320-light-library1,Excluded,22342,22342,0,150,21,0,"Tasks, Skills and References alongside SOPs."
+320-light-library2,Excluded,25165,25165,0,150,18,0,"Expanded Library tabs, action scope, edit and removal controls."
+320-light-reports0,Excluded,270,270,0,150,8,0,Trends next to the overview tab.
+320-light-reports1,Excluded,270,270,0,150,8,0,Trends next to the decisions tab.
+320-light-reports2,Excluded,270,270,0,150,8,0,Trends next to time reporting.
+320-dark-editProject,Excluded,164383,164383,0,336,49,0,Project guide fields above the board.
+320-dark-selection,Excluded,20566,20566,64,150,27,0,Multi-edit toolbar above List ordering controls.
+320-dark-saveView,Identical,0,0,0,150,6,0,Direct comparison
+320-dark-taskActions,Excluded,42816,42816,0,154,33,0,Contextual linking and task actions in the detail view.
+320-dark-block,Identical,0,0,0,150,6,0,Direct comparison
+320-dark-output,Identical,0,0,0,150,6,0,Direct comparison
+320-dark-check,Identical,0,0,0,150,6,0,Direct comparison
+320-dark-requestChanges,Identical,0,0,0,150,6,0,Direct comparison
+320-dark-properties,Excluded,107059,107059,0,201,35,0,Task context alongside editable properties.
+320-dark-welcome,Failed,4203,4203,0,150,8,0,Creator credit and one responsive VERITAS wordmark.
+320-dark-board,Excluded,161279,161279,0,176,25,0,"Calendar, stage counts and the next action on each card."
+320-dark-list,Excluded,22736,22736,0,150,24,0,"Calendar, urgency sorts, sortable columns and mobile task rows."
+320-dark-backlog,Failed,4195,4195,0,150,13,0,Calendar joins the project tabs above the empty backlog.
+320-dark-archive,Failed,4184,4184,0,150,13,0,Calendar joins the project tabs above the empty archive.
+320-dark-dashboard,Failed,45988,45988,0,159,15,0,Calendar joins the tabs above project progress.
+320-dark-options,Excluded,180123,180123,0,216,33,0,"Density, task filters and reset over the current board."
+320-dark-rail,Excluded,161279,161279,0,176,25,0,Sidebar state alongside the updated stage and task controls.
+320-dark-newProject,Excluded,26220,26220,0,161,27,0,Optional guide in the project creation form.
+320-dark-newTask,Excluded,150125,150125,0,180,21,0,"Template choice, priority, checklist and task properties."
+320-dark-search,Identical,0,0,0,165,23,0,Direct comparison
+320-dark-demo,Failed,2742,2742,0,150,9,0,Launch pricing replaces the old sample project and its summary.
+320-dark-task,Excluded,25472,25472,0,150,26,0,"Task context, section navigation and editable checklist."
+320-dark-editTask,Identical,0,0,0,150,7,0,Direct comparison
+320-dark-chat,Excluded,73186,73186,0,176,14,0,Active conversation replaces preview copy over the board.
+320-dark-history,Excluded,62967,62967,0,176,15,0,Conversation history with the current Chat and board controls.
+320-dark-mini,Excluded,167957,167957,0,188,27,0,Minimized Chat leaves the updated board visible.
+320-dark-template,Identical,0,0,0,150,14,0,Direct comparison
+320-dark-editTemplate,Identical,0,0,0,150,14,0,Direct comparison
+320-dark-newSop,Identical,0,0,0,410,24,0,Direct comparison
+320-dark-business,Within tolerance,27,27,27,155,4,0,Direct comparison
+320-dark-agentic,Within tolerance,27,27,27,313,4,0,Direct comparison
+320-dark-editSop,Identical,0,0,0,412,23,0,Direct comparison
+320-dark-addAction,Excluded,63002,63002,0,172,13,0,"Effect, approval, inputs, output and failure handling."
+320-dark-editType,Within tolerance,7,7,7,150,36,0,Direct comparison
+320-dark-addType,Identical,0,0,0,150,38,0,Direct comparison
+320-dark-projectArchive,Identical,0,0,0,150,3,0,Direct comparison
+320-dark-settings0,Excluded,31627,31627,0,150,26,0,"Profile photo controls, settings search and system appearance."
+320-dark-settings1,Identical,0,0,0,150,20,0,Direct comparison
+320-dark-settings2,Identical,0,0,0,150,13,0,Direct comparison
+320-dark-settings3,Excluded,5985,5985,0,150,12,0,Available agent controls replace simulated run instructions.
+320-dark-settings4,Excluded,13664,13664,0,150,14,0,Backup and recovery status replaces the demo reset.
+320-dark-settings5,Excluded,248280,248280,0,403,22,0,"Getting started, launch pricing, Trends and shortcut help."
+320-dark-settings6,Failed,10589,10589,0,150,18,0,About links the installed version to release history.
+320-dark-settings7,Excluded,37697,37948,48,150,18,0,"Workspace, sessions, password, audit log and Tailscale controls."
+320-dark-inbox0,Identical,0,0,0,150,6,0,Direct comparison
+320-dark-inbox1,Identical,0,0,0,150,9,0,Direct comparison
+320-dark-inbox2,Excluded,15759,13701,32,150,14,0,Actor filter and dated task activity in the journal.
+320-dark-mine0,Excluded,16014,16014,0,150,12,0,"Home, drafts and report navigation for assignments."
+320-dark-mine1,Excluded,2716,2716,0,150,9,0,"Home, drafts and report navigation for review requests."
+320-dark-mine2,Excluded,2716,2716,0,150,9,0,"Home, drafts and report navigation for completed work."
+320-dark-library0,Excluded,82569,82569,0,180,25,0,"Tasks label, Skills and References alongside templates."
+320-dark-library1,Excluded,22075,22075,0,150,21,0,"Tasks, Skills and References alongside SOPs."
+320-dark-library2,Excluded,24878,24878,0,150,18,0,"Expanded Library tabs, action scope, edit and removal controls."
+320-dark-reports0,Excluded,259,259,0,150,8,0,Trends next to the overview tab.
+320-dark-reports1,Excluded,259,259,0,150,8,0,Trends next to the decisions tab.
+320-dark-reports2,Excluded,259,259,0,150,8,0,Trends next to time reporting.
+390-light-editProject,Excluded,196026,196026,0,390,49,0,Project guide fields above the board.
+390-light-selection,Excluded,20553,20553,48,183,27,0,Multi-edit toolbar above List ordering controls.
+390-light-saveView,Identical,0,0,0,183,6,0,Direct comparison
+390-light-taskActions,Excluded,35855,35855,0,183,33,0,Contextual linking and task actions in the detail view.
+390-light-block,Identical,0,0,0,183,6,0,Direct comparison
+390-light-output,Identical,0,0,0,183,6,0,Direct comparison
+390-light-check,Identical,0,0,0,183,6,0,Direct comparison
+390-light-requestChanges,Identical,0,0,0,183,6,0,Direct comparison
+390-light-properties,Excluded,123484,123484,0,246,35,0,Task context alongside editable properties.
+390-light-welcome,Failed,5311,5311,0,183,8,0,Creator credit and one responsive VERITAS wordmark.
+390-light-board,Excluded,194880,194880,0,210,25,0,"Calendar, stage counts and the next action on each card."
+390-light-list,Excluded,23142,23142,0,183,24,0,"Calendar, urgency sorts, sortable columns and mobile task rows."
+390-light-backlog,Failed,4387,4387,0,183,13,0,Calendar joins the project tabs above the empty backlog.
+390-light-archive,Failed,4376,4376,0,183,13,0,Calendar joins the project tabs above the empty archive.
+390-light-dashboard,Failed,51397,51397,0,190,15,0,Calendar joins the tabs above project progress.
+390-light-options,Excluded,219401,219401,0,250,33,0,"Density, task filters and reset over the current board."
+390-light-rail,Excluded,194880,194880,0,210,25,0,Sidebar state alongside the updated stage and task controls.
+390-light-newProject,Excluded,9229,9229,0,183,27,0,Optional guide in the project creation form.
+390-light-newTask,Excluded,122714,122714,0,198,21,0,"Template choice, priority, checklist and task properties."
+390-light-search,Identical,0,0,0,201,23,0,Direct comparison
+390-light-demo,Failed,2762,2762,0,183,9,0,Launch pricing replaces the old sample project and its summary.
+390-light-task,Excluded,26397,26397,0,183,26,0,"Task context, section navigation and editable checklist."
+390-light-editTask,Within tolerance,8,8,8,183,7,0,Direct comparison
+390-light-chat,Excluded,81410,81410,0,210,14,0,Active conversation replaces preview copy over the board.
+390-light-history,Excluded,68992,68992,0,210,15,0,Conversation history with the current Chat and board controls.
+390-light-mini,Excluded,210874,210874,0,225,27,0,Minimized Chat leaves the updated board visible.
+390-light-template,Identical,0,0,0,183,14,0,Direct comparison
+390-light-editTemplate,Identical,0,0,0,183,14,0,Direct comparison
+390-light-newSop,Identical,0,0,0,499,24,0,Direct comparison
+390-light-business,Within tolerance,27,27,27,183,4,0,Direct comparison
+390-light-agentic,Within tolerance,27,27,27,362,4,0,Direct comparison
+390-light-editSop,Identical,0,0,0,499,23,0,Direct comparison
+390-light-addAction,Excluded,73648,73648,0,209,13,0,"Effect, approval, inputs, output and failure handling."
+390-light-editType,Within tolerance,10,10,10,183,36,0,Direct comparison
+390-light-addType,Identical,0,0,0,183,38,0,Direct comparison
+390-light-projectArchive,Identical,0,0,0,183,3,0,Direct comparison
+390-light-settings0,Excluded,32318,32318,0,183,26,0,"Profile photo controls, settings search and system appearance."
+390-light-settings1,Identical,0,0,0,183,20,0,Direct comparison
+390-light-settings2,Identical,0,0,0,183,13,0,Direct comparison
+390-light-settings3,Excluded,6082,6082,0,183,12,0,Available agent controls replace simulated run instructions.
+390-light-settings4,Excluded,13879,13879,0,183,14,0,Backup and recovery status replaces the demo reset.
+390-light-settings5,Excluded,278547,278547,0,454,22,0,"Getting started, launch pricing, Trends and shortcut help."
+390-light-settings6,Failed,10694,10694,0,183,18,0,About links the installed version to release history.
+390-light-settings7,Excluded,39693,39982,80,183,18,0,"Workspace, sessions, password, audit log and Tailscale controls."
+390-light-inbox0,Identical,0,0,0,183,6,0,Direct comparison
+390-light-inbox1,Identical,0,0,0,183,9,0,Direct comparison
+390-light-inbox2,Excluded,16154,14102,0,183,14,0,Actor filter and dated task activity in the journal.
+390-light-mine0,Excluded,16939,16939,0,183,12,0,"Home, drafts and report navigation for assignments."
+390-light-mine1,Excluded,2887,2887,0,183,9,0,"Home, drafts and report navigation for review requests."
+390-light-mine2,Excluded,2887,2887,0,183,9,0,"Home, drafts and report navigation for completed work."
+390-light-library0,Excluded,2939,2939,0,185,25,0,"Tasks label, Skills and References alongside templates."
+390-light-library1,Excluded,5349,5349,0,183,21,0,"Tasks, Skills and References alongside SOPs."
+390-light-library2,Excluded,25312,25312,0,183,18,0,"Expanded Library tabs, action scope, edit and removal controls."
+390-light-reports0,Excluded,270,270,0,183,8,0,Trends next to the overview tab.
+390-light-reports1,Excluded,270,270,0,183,8,0,Trends next to the decisions tab.
+390-light-reports2,Excluded,270,270,0,183,8,0,Trends next to time reporting.
+390-dark-editProject,Excluded,195907,195907,0,390,49,0,Project guide fields above the board.
+390-dark-selection,Excluded,21237,21237,48,183,27,0,Multi-edit toolbar above List ordering controls.
+390-dark-saveView,Identical,0,0,0,183,6,0,Direct comparison
+390-dark-taskActions,Excluded,35507,35507,0,183,33,0,Contextual linking and task actions in the detail view.
+390-dark-block,Identical,0,0,0,183,6,0,Direct comparison
+390-dark-output,Identical,0,0,0,183,6,0,Direct comparison
+390-dark-check,Identical,0,0,0,183,6,0,Direct comparison
+390-dark-requestChanges,Identical,0,0,0,183,6,0,Direct comparison
+390-dark-properties,Excluded,123231,123231,0,246,35,0,Task context alongside editable properties.
+390-dark-welcome,Failed,5278,5278,0,183,8,0,Creator credit and one responsive VERITAS wordmark.
+390-dark-board,Excluded,194882,194882,0,210,25,0,"Calendar, stage counts and the next action on each card."
+390-dark-list,Excluded,22969,22969,0,183,24,0,"Calendar, urgency sorts, sortable columns and mobile task rows."
+390-dark-backlog,Failed,4355,4355,0,183,13,0,Calendar joins the project tabs above the empty backlog.
+390-dark-archive,Failed,4344,4344,0,183,13,0,Calendar joins the project tabs above the empty archive.
+390-dark-dashboard,Failed,51206,51206,0,190,15,0,Calendar joins the tabs above project progress.
+390-dark-options,Excluded,219205,219205,0,250,33,0,"Density, task filters and reset over the current board."
+390-dark-rail,Excluded,194882,194882,0,210,25,0,Sidebar state alongside the updated stage and task controls.
+390-dark-newProject,Excluded,9317,9317,16,183,27,0,Optional guide in the project creation form.
+390-dark-newTask,Excluded,122540,122540,0,198,21,0,"Template choice, priority, checklist and task properties."
+390-dark-search,Identical,0,0,0,201,23,0,Direct comparison
+390-dark-demo,Failed,2742,2742,0,183,9,0,Launch pricing replaces the old sample project and its summary.
+390-dark-task,Excluded,26097,26097,0,183,26,0,"Task context, section navigation and editable checklist."
+390-dark-editTask,Within tolerance,6,6,6,183,7,0,Direct comparison
+390-dark-chat,Excluded,81319,81319,0,210,14,0,Active conversation replaces preview copy over the board.
+390-dark-history,Excluded,68927,68927,0,210,15,0,Conversation history with the current Chat and board controls.
+390-dark-mini,Excluded,210878,210878,0,225,27,0,Minimized Chat leaves the updated board visible.
+390-dark-template,Identical,0,0,0,183,14,0,Direct comparison
+390-dark-editTemplate,Identical,0,0,0,183,14,0,Direct comparison
+390-dark-newSop,Identical,0,0,0,499,24,0,Direct comparison
+390-dark-business,Within tolerance,27,27,27,183,4,0,Direct comparison
+390-dark-agentic,Within tolerance,27,27,27,362,4,0,Direct comparison
+390-dark-editSop,Identical,0,0,0,499,23,0,Direct comparison
+390-dark-addAction,Excluded,73504,73504,0,209,13,0,"Effect, approval, inputs, output and failure handling."
+390-dark-editType,Within tolerance,7,7,7,183,36,0,Direct comparison
+390-dark-addType,Identical,0,0,0,183,38,0,Direct comparison
+390-dark-projectArchive,Identical,0,0,0,183,3,0,Direct comparison
+390-dark-settings0,Excluded,32238,32238,0,183,26,0,"Profile photo controls, settings search and system appearance."
+390-dark-settings1,Identical,0,0,0,183,20,0,Direct comparison
+390-dark-settings2,Identical,0,0,0,183,13,0,Direct comparison
+390-dark-settings3,Excluded,6016,6016,0,183,12,0,Available agent controls replace simulated run instructions.
+390-dark-settings4,Excluded,13675,13675,0,183,14,0,Backup and recovery status replaces the demo reset.
+390-dark-settings5,Excluded,277535,277535,0,454,22,0,"Getting started, launch pricing, Trends and shortcut help."
+390-dark-settings6,Failed,10605,10605,0,183,18,0,About links the installed version to release history.
+390-dark-settings7,Excluded,39191,39513,0,183,18,0,"Workspace, sessions, password, audit log and Tailscale controls."
+390-dark-inbox0,Identical,0,0,0,183,6,0,Direct comparison
+390-dark-inbox1,Identical,0,0,0,183,9,0,Direct comparison
+390-dark-inbox2,Excluded,15943,13906,0,183,14,0,Actor filter and dated task activity in the journal.
+390-dark-mine0,Excluded,16821,16821,0,183,12,0,"Home, drafts and report navigation for assignments."
+390-dark-mine1,Excluded,2865,2865,0,183,9,0,"Home, drafts and report navigation for review requests."
+390-dark-mine2,Excluded,2865,2865,0,183,9,0,"Home, drafts and report navigation for completed work."
+390-dark-library0,Excluded,2922,2922,0,185,25,0,"Tasks label, Skills and References alongside templates."
+390-dark-library1,Excluded,5311,5311,0,183,21,0,"Tasks, Skills and References alongside SOPs."
+390-dark-library2,Excluded,25037,25037,0,183,18,0,"Expanded Library tabs, action scope, edit and removal controls."
+390-dark-reports0,Excluded,259,259,0,183,8,0,Trends next to the overview tab.
+390-dark-reports1,Excluded,259,259,0,183,8,0,Trends next to the decisions tab.
+390-dark-reports2,Excluded,259,259,0,183,8,0,Trends next to time reporting.
+640-light-editProject,Excluded,213568,213568,0,501,44,0,Project guide fields above the board.
+640-light-selection,Excluded,19264,19264,0,300,27,0,Multi-edit toolbar above List ordering controls.
+640-light-saveView,Identical,0,0,0,300,6,0,Direct comparison
+640-light-taskActions,Excluded,39230,39230,0,300,33,0,Contextual linking and task actions in the detail view.
+640-light-block,Identical,0,0,0,300,6,0,Direct comparison
+640-light-output,Identical,0,0,0,300,6,0,Direct comparison
+640-light-check,Identical,0,0,0,300,6,0,Direct comparison
+640-light-requestChanges,Identical,0,0,0,300,6,0,Direct comparison
+640-light-properties,Excluded,163513,163513,0,393,35,0,Task context alongside editable properties.
+640-light-welcome,Failed,637,637,0,300,8,0,Creator credit and one responsive VERITAS wordmark.
+640-light-board,Excluded,91256,91256,0,300,20,0,"Calendar, stage counts and the next action on each card."
+640-light-list,Excluded,23796,23796,0,300,24,0,"Calendar, urgency sorts, sortable columns and mobile task rows."
+640-light-backlog,Failed,2077,2077,0,300,13,0,Calendar joins the project tabs above the empty backlog.
+640-light-archive,Failed,2061,2061,0,300,13,0,Calendar joins the project tabs above the empty archive.
+640-light-dashboard,Failed,2204,2204,0,300,15,0,Calendar joins the tabs above project progress.
+640-light-options,Excluded,177641,177641,0,300,28,0,"Density, task filters and reset over the current board."
+640-light-rail,Excluded,91256,91256,0,300,20,0,Sidebar state alongside the updated stage and task controls.
+640-light-newProject,Excluded,9161,9161,0,300,27,0,Optional guide in the project creation form.
+640-light-newTask,Excluded,264938,264938,0,334,21,0,"Template choice, priority, checklist and task properties."
+640-light-search,Identical,0,0,0,330,23,0,Direct comparison
+640-light-demo,Failed,2762,2762,0,300,9,0,Launch pricing replaces the old sample project and its summary.
+640-light-task,Excluded,32068,32068,0,300,26,0,"Task context, section navigation and editable checklist."
+640-light-editTask,Identical,0,0,0,300,7,0,Direct comparison
+640-light-chat,Excluded,61629,61629,0,300,33,0,Active conversation replaces preview copy over the board.
+640-light-history,Excluded,48695,48695,0,300,34,0,Conversation history with the current Chat and board controls.
+640-light-mini,Excluded,91256,91256,0,300,22,0,Minimized Chat leaves the updated board visible.
+640-light-template,Identical,0,0,0,300,14,0,Direct comparison
+640-light-editTemplate,Identical,0,0,0,300,14,0,Direct comparison
+640-light-newSop,Identical,0,0,0,820,24,0,Direct comparison
+640-light-business,Within tolerance,27,27,27,300,4,0,Direct comparison
+640-light-agentic,Within tolerance,27,27,27,533,4,0,Direct comparison
+640-light-editSop,Identical,0,0,0,806,23,0,Direct comparison
+640-light-addAction,Excluded,99628,99628,0,338,13,0,"Effect, approval, inputs, output and failure handling."
+640-light-editType,Identical,0,0,0,300,36,0,Direct comparison
+640-light-addType,Identical,0,0,0,300,38,0,Direct comparison
+640-light-projectArchive,Identical,0,0,0,300,3,0,Direct comparison
+640-light-settings0,Excluded,35570,35570,0,300,26,0,"Profile photo controls, settings search and system appearance."
+640-light-settings1,Identical,0,0,0,300,20,0,Direct comparison
+640-light-settings2,Identical,0,0,0,300,13,0,Direct comparison
+640-light-settings3,Excluded,6031,6031,0,300,12,0,Available agent controls replace simulated run instructions.
+640-light-settings4,Excluded,13883,13883,0,300,14,0,Backup and recovery status replaces the demo reset.
+640-light-settings5,Excluded,355898,355898,0,584,22,0,"Getting started, launch pricing, Trends and shortcut help."
+640-light-settings6,Failed,10737,10737,0,300,18,0,About links the installed version to release history.
+640-light-settings7,Excluded,40875,41164,0,300,18,0,"Workspace, sessions, password, audit log and Tailscale controls."
+640-light-inbox0,Identical,0,0,0,300,6,0,Direct comparison
+640-light-inbox1,Identical,0,0,0,300,9,0,Direct comparison
+640-light-inbox2,Excluded,16904,14852,0,300,14,0,Actor filter and dated task activity in the journal.
+640-light-mine0,Excluded,1189,1189,0,300,12,0,"Home, drafts and report navigation for assignments."
+640-light-mine1,Excluded,1189,1189,0,300,9,0,"Home, drafts and report navigation for review requests."
+640-light-mine2,Excluded,1189,1189,0,300,9,0,"Home, drafts and report navigation for completed work."
+640-light-library0,Excluded,2939,2939,0,300,25,0,"Tasks label, Skills and References alongside templates."
+640-light-library1,Excluded,5350,5350,0,300,21,0,"Tasks, Skills and References alongside SOPs."
+640-light-library2,Excluded,27505,27505,0,300,18,0,"Expanded Library tabs, action scope, edit and removal controls."
+640-light-reports0,Excluded,270,270,0,300,8,0,Trends next to the overview tab.
+640-light-reports1,Excluded,270,270,0,300,8,0,Trends next to the decisions tab.
+640-light-reports2,Excluded,270,270,0,300,8,0,Trends next to time reporting.
+640-dark-editProject,Excluded,213482,213482,0,501,44,0,Project guide fields above the board.
+640-dark-selection,Excluded,19997,19997,0,300,27,0,Multi-edit toolbar above List ordering controls.
+640-dark-saveView,Identical,0,0,0,300,6,0,Direct comparison
+640-dark-taskActions,Excluded,38871,38871,0,300,33,0,Contextual linking and task actions in the detail view.
+640-dark-block,Identical,0,0,0,300,6,0,Direct comparison
+640-dark-output,Identical,0,0,0,300,6,0,Direct comparison
+640-dark-check,Identical,0,0,0,300,6,0,Direct comparison
+640-dark-requestChanges,Identical,0,0,0,300,6,0,Direct comparison
+640-dark-properties,Excluded,163228,163228,0,393,35,0,Task context alongside editable properties.
+640-dark-welcome,Failed,628,628,0,300,8,0,Creator credit and one responsive VERITAS wordmark.
+640-dark-board,Excluded,91205,91205,0,300,20,0,"Calendar, stage counts and the next action on each card."
+640-dark-list,Excluded,23618,23618,0,300,24,0,"Calendar, urgency sorts, sortable columns and mobile task rows."
+640-dark-backlog,Failed,2057,2057,0,300,13,0,Calendar joins the project tabs above the empty backlog.
+640-dark-archive,Failed,2041,2041,0,300,13,0,Calendar joins the project tabs above the empty archive.
+640-dark-dashboard,Failed,2183,2183,0,300,15,0,Calendar joins the tabs above project progress.
+640-dark-options,Excluded,177472,177472,0,300,28,0,"Density, task filters and reset over the current board."
+640-dark-rail,Excluded,91205,91205,0,300,20,0,Sidebar state alongside the updated stage and task controls.
+640-dark-newProject,Excluded,9261,9261,0,300,27,0,Optional guide in the project creation form.
+640-dark-newTask,Excluded,264791,264791,0,334,21,0,"Template choice, priority, checklist and task properties."
+640-dark-search,Identical,0,0,0,330,23,0,Direct comparison
+640-dark-demo,Failed,2742,2742,0,300,9,0,Launch pricing replaces the old sample project and its summary.
+640-dark-task,Excluded,31733,31733,0,300,26,0,"Task context, section navigation and editable checklist."
+640-dark-editTask,Identical,0,0,0,300,7,0,Direct comparison
+640-dark-chat,Excluded,61510,61510,0,300,33,0,Active conversation replaces preview copy over the board.
+640-dark-history,Excluded,48596,48596,0,300,34,0,Conversation history with the current Chat and board controls.
+640-dark-mini,Excluded,91205,91205,0,300,22,0,Minimized Chat leaves the updated board visible.
+640-dark-template,Identical,0,0,0,300,14,0,Direct comparison
+640-dark-editTemplate,Identical,0,0,0,300,14,0,Direct comparison
+640-dark-newSop,Identical,0,0,0,820,24,0,Direct comparison
+640-dark-business,Within tolerance,27,27,27,300,4,0,Direct comparison
+640-dark-agentic,Within tolerance,27,27,27,533,4,0,Direct comparison
+640-dark-editSop,Identical,0,0,0,806,23,0,Direct comparison
+640-dark-addAction,Excluded,99484,99484,0,338,13,0,"Effect, approval, inputs, output and failure handling."
+640-dark-editType,Identical,0,0,0,300,36,0,Direct comparison
+640-dark-addType,Identical,0,0,0,300,38,0,Direct comparison
+640-dark-projectArchive,Identical,0,0,0,300,3,0,Direct comparison
+640-dark-settings0,Excluded,35524,35524,0,300,26,0,"Profile photo controls, settings search and system appearance."
+640-dark-settings1,Identical,0,0,0,300,20,0,Direct comparison
+640-dark-settings2,Identical,0,0,0,300,13,0,Direct comparison
+640-dark-settings3,Excluded,5965,5965,0,300,12,0,Available agent controls replace simulated run instructions.
+640-dark-settings4,Excluded,13689,13689,0,300,14,0,Backup and recovery status replaces the demo reset.
+640-dark-settings5,Excluded,354872,354872,0,584,22,0,"Getting started, launch pricing, Trends and shortcut help."
+640-dark-settings6,Failed,10653,10653,0,300,18,0,About links the installed version to release history.
+640-dark-settings7,Excluded,40373,40695,64,300,18,0,"Workspace, sessions, password, audit log and Tailscale controls."
+640-dark-inbox0,Identical,0,0,0,300,6,0,Direct comparison
+640-dark-inbox1,Identical,0,0,0,300,9,0,Direct comparison
+640-dark-inbox2,Excluded,16693,14656,0,300,14,0,Actor filter and dated task activity in the journal.
+640-dark-mine0,Excluded,1175,1175,0,300,12,0,"Home, drafts and report navigation for assignments."
+640-dark-mine1,Excluded,1175,1175,0,300,9,0,"Home, drafts and report navigation for review requests."
+640-dark-mine2,Excluded,1175,1175,0,300,9,0,"Home, drafts and report navigation for completed work."
+640-dark-library0,Excluded,2922,2922,0,300,25,0,"Tasks label, Skills and References alongside templates."
+640-dark-library1,Excluded,5311,5311,0,300,21,0,"Tasks, Skills and References alongside SOPs."
+640-dark-library2,Excluded,27211,27211,0,300,18,0,"Expanded Library tabs, action scope, edit and removal controls."
+640-dark-reports0,Excluded,259,259,0,300,8,0,Trends next to the overview tab.
+640-dark-reports1,Excluded,259,259,0,300,8,0,Trends next to the decisions tab.
+640-dark-reports2,Excluded,259,259,0,300,8,0,Trends next to time reporting.
+768-light-editProject,Excluded,321909,321909,0,636,44,0,Project guide fields above the board.
+768-light-selection,Excluded,20047,20047,0,360,27,0,Multi-edit toolbar above List ordering controls.
+768-light-saveView,Identical,0,0,0,360,6,0,Direct comparison
+768-light-taskActions,Excluded,41726,41726,0,360,33,0,Contextual linking and task actions in the detail view.
+768-light-block,Identical,0,0,0,360,6,0,Direct comparison
+768-light-output,Identical,0,0,0,360,6,0,Direct comparison
+768-light-check,Identical,0,0,0,360,6,0,Direct comparison
+768-light-requestChanges,Identical,0,0,0,360,6,0,Direct comparison
+768-light-properties,Excluded,192960,192960,0,503,35,0,Task context alongside editable properties.
+768-light-welcome,Failed,637,637,0,360,8,0,Creator credit and one responsive VERITAS wordmark.
+768-light-board,Excluded,118675,118675,0,360,20,0,"Calendar, stage counts and the next action on each card."
+768-light-list,Excluded,24952,24952,0,360,24,0,"Calendar, urgency sorts, sortable columns and mobile task rows."
+768-light-backlog,Failed,2077,2077,0,360,13,0,Calendar joins the project tabs above the empty backlog.
+768-light-archive,Failed,2061,2061,0,360,13,0,Calendar joins the project tabs above the empty archive.
+768-light-dashboard,Failed,2204,2204,0,360,15,0,Calendar joins the tabs above project progress.
+768-light-options,Excluded,140067,140067,0,360,28,0,"Density, task filters and reset over the current board."
+768-light-rail,Excluded,118675,118675,0,360,20,0,Sidebar state alongside the updated stage and task controls.
+768-light-newProject,Excluded,9161,9161,0,360,27,0,Optional guide in the project creation form.
+768-light-newTask,Excluded,322947,322947,0,407,21,0,"Template choice, priority, checklist and task properties."
+768-light-search,Identical,0,0,0,407,23,0,Direct comparison
+768-light-demo,Failed,2762,2762,0,360,9,0,Launch pricing replaces the old sample project and its summary.
+768-light-task,Excluded,32953,32953,0,360,26,0,"Task context, section navigation and editable checklist."
+768-light-editTask,Identical,0,0,0,360,7,0,Direct comparison
+768-light-chat,Excluded,85777,85777,0,360,33,0,Active conversation replaces preview copy over the board.
+768-light-history,Excluded,73427,73427,0,360,34,0,Conversation history with the current Chat and board controls.
+768-light-mini,Excluded,118675,118675,0,360,22,0,Minimized Chat leaves the updated board visible.
+768-light-template,Identical,0,0,0,360,14,0,Direct comparison
+768-light-editTemplate,Identical,0,0,0,360,14,0,Direct comparison
+768-light-newSop,Identical,0,0,0,791,24,0,Direct comparison
+768-light-business,Within tolerance,27,27,27,360,4,0,Direct comparison
+768-light-agentic,Within tolerance,27,27,27,641,4,0,Direct comparison
+768-light-editSop,Identical,0,0,0,811,23,0,Direct comparison
+768-light-addAction,Excluded,28253,28253,0,360,13,0,"Effect, approval, inputs, output and failure handling."
+768-light-editType,Identical,0,0,0,360,36,0,Direct comparison
+768-light-addType,Identical,0,0,0,360,38,0,Direct comparison
+768-light-projectArchive,Identical,0,0,0,360,3,0,Direct comparison
+768-light-settings0,Excluded,37034,37034,0,360,26,0,"Profile photo controls, settings search and system appearance."
+768-light-settings1,Identical,0,0,0,360,20,0,Direct comparison
+768-light-settings2,Identical,0,0,0,360,13,0,Direct comparison
+768-light-settings3,Excluded,6036,6036,0,360,12,0,Available agent controls replace simulated run instructions.
+768-light-settings4,Excluded,13984,13984,0,360,14,0,Backup and recovery status replaces the demo reset.
+768-light-settings5,Excluded,396017,396017,0,690,22,0,"Getting started, launch pricing, Trends and shortcut help."
+768-light-settings6,Failed,10807,10807,0,360,18,0,About links the installed version to release history.
+768-light-settings7,Excluded,41080,41369,0,360,18,0,"Workspace, sessions, password, audit log and Tailscale controls."
+768-light-inbox0,Identical,0,0,0,360,6,0,Direct comparison
+768-light-inbox1,Identical,0,0,0,360,9,0,Direct comparison
+768-light-inbox2,Excluded,17240,15188,0,360,14,0,Actor filter and dated task activity in the journal.
+768-light-mine0,Excluded,1302,1302,0,360,12,0,"Home, drafts and report navigation for assignments."
+768-light-mine1,Excluded,1302,1302,0,360,9,0,"Home, drafts and report navigation for review requests."
+768-light-mine2,Excluded,1302,1302,0,360,9,0,"Home, drafts and report navigation for completed work."
+768-light-library0,Excluded,2935,2935,0,360,25,0,"Tasks label, Skills and References alongside templates."
+768-light-library1,Excluded,5346,5346,0,360,21,0,"Tasks, Skills and References alongside SOPs."
+768-light-library2,Excluded,27911,27911,0,360,18,0,"Expanded Library tabs, action scope, edit and removal controls."
+768-light-reports0,Excluded,270,270,0,360,8,0,Trends next to the overview tab.
+768-light-reports1,Excluded,270,270,0,360,8,0,Trends next to the decisions tab.
+768-light-reports2,Excluded,270,270,0,360,8,0,Trends next to time reporting.
+768-dark-editProject,Excluded,321843,321843,0,636,44,0,Project guide fields above the board.
+768-dark-selection,Excluded,20782,20782,0,360,27,0,Multi-edit toolbar above List ordering controls.
+768-dark-saveView,Identical,0,0,0,360,6,0,Direct comparison
+768-dark-taskActions,Excluded,41338,41338,0,360,33,0,Contextual linking and task actions in the detail view.
+768-dark-block,Identical,0,0,0,360,6,0,Direct comparison
+768-dark-output,Identical,0,0,0,360,6,0,Direct comparison
+768-dark-check,Identical,0,0,0,360,6,0,Direct comparison
+768-dark-requestChanges,Identical,0,0,0,360,6,0,Direct comparison
+768-dark-properties,Excluded,192661,192661,0,503,35,0,Task context alongside editable properties.
+768-dark-welcome,Failed,628,628,0,360,8,0,Creator credit and one responsive VERITAS wordmark.
+768-dark-board,Excluded,118645,118645,0,360,20,0,"Calendar, stage counts and the next action on each card."
+768-dark-list,Excluded,24769,24769,0,360,24,0,"Calendar, urgency sorts, sortable columns and mobile task rows."
+768-dark-backlog,Failed,2057,2057,0,360,13,0,Calendar joins the project tabs above the empty backlog.
+768-dark-archive,Failed,2041,2041,0,360,13,0,Calendar joins the project tabs above the empty archive.
+768-dark-dashboard,Failed,2183,2183,0,360,15,0,Calendar joins the tabs above project progress.
+768-dark-options,Excluded,139946,139946,0,360,28,0,"Density, task filters and reset over the current board."
+768-dark-rail,Excluded,118645,118645,0,360,20,0,Sidebar state alongside the updated stage and task controls.
+768-dark-newProject,Excluded,9261,9261,0,360,27,0,Optional guide in the project creation form.
+768-dark-newTask,Excluded,322779,322779,0,407,21,0,"Template choice, priority, checklist and task properties."
+768-dark-search,Identical,0,0,0,407,23,0,Direct comparison
+768-dark-demo,Failed,2742,2742,0,360,9,0,Launch pricing replaces the old sample project and its summary.
+768-dark-task,Excluded,32621,32621,0,360,26,0,"Task context, section navigation and editable checklist."
+768-dark-editTask,Identical,0,0,0,360,7,0,Direct comparison
+768-dark-chat,Excluded,85656,85656,0,360,33,0,Active conversation replaces preview copy over the board.
+768-dark-history,Excluded,73319,73319,0,360,34,0,Conversation history with the current Chat and board controls.
+768-dark-mini,Excluded,118645,118645,0,360,22,0,Minimized Chat leaves the updated board visible.
+768-dark-template,Identical,0,0,0,360,14,0,Direct comparison
+768-dark-editTemplate,Identical,0,0,0,360,14,0,Direct comparison
+768-dark-newSop,Identical,0,0,0,791,24,0,Direct comparison
+768-dark-business,Within tolerance,27,27,27,360,4,0,Direct comparison
+768-dark-agentic,Within tolerance,27,27,27,641,4,0,Direct comparison
+768-dark-editSop,Identical,0,0,0,811,23,0,Direct comparison
+768-dark-addAction,Excluded,28124,28124,0,360,13,0,"Effect, approval, inputs, output and failure handling."
+768-dark-editType,Identical,0,0,0,360,36,0,Direct comparison
+768-dark-addType,Identical,0,0,0,360,38,0,Direct comparison
+768-dark-projectArchive,Identical,0,0,0,360,3,0,Direct comparison
+768-dark-settings0,Excluded,36990,36990,0,360,26,0,"Profile photo controls, settings search and system appearance."
+768-dark-settings1,Identical,0,0,0,360,20,0,Direct comparison
+768-dark-settings2,Identical,0,0,0,360,13,0,Direct comparison
+768-dark-settings3,Excluded,5969,5969,0,360,12,0,Available agent controls replace simulated run instructions.
+768-dark-settings4,Excluded,13785,13785,0,360,14,0,Backup and recovery status replaces the demo reset.
+768-dark-settings5,Excluded,394936,394936,0,690,22,0,"Getting started, launch pricing, Trends and shortcut help."
+768-dark-settings6,Failed,10723,10723,0,360,18,0,About links the installed version to release history.
+768-dark-settings7,Excluded,40597,40919,112,360,18,0,"Workspace, sessions, password, audit log and Tailscale controls."
+768-dark-inbox0,Identical,0,0,0,360,6,0,Direct comparison
+768-dark-inbox1,Identical,0,0,0,360,9,0,Direct comparison
+768-dark-inbox2,Excluded,17029,14992,0,360,14,0,Actor filter and dated task activity in the journal.
+768-dark-mine0,Excluded,1289,1289,0,360,12,0,"Home, drafts and report navigation for assignments."
+768-dark-mine1,Excluded,1289,1289,0,360,9,0,"Home, drafts and report navigation for review requests."
+768-dark-mine2,Excluded,1289,1289,0,360,9,0,"Home, drafts and report navigation for completed work."
+768-dark-library0,Excluded,2919,2919,0,360,25,0,"Tasks label, Skills and References alongside templates."
+768-dark-library1,Excluded,5309,5309,0,360,21,0,"Tasks, Skills and References alongside SOPs."
+768-dark-library2,Excluded,27625,27625,0,360,18,0,"Expanded Library tabs, action scope, edit and removal controls."
+768-dark-reports0,Excluded,259,259,0,360,8,0,Trends next to the overview tab.
+768-dark-reports1,Excluded,259,259,0,360,8,0,Trends next to the decisions tab.
+768-dark-reports2,Excluded,259,259,0,360,8,0,Trends next to time reporting.
+1001-light-editProject,Excluded,355635,355635,0,807,61,0,Project guide fields above the board.
+1001-light-selection,Excluded,20108,20108,0,470,44,0,Multi-edit toolbar above List ordering controls.
+1001-light-saveView,Identical,0,0,0,470,23,0,Direct comparison
+1001-light-taskActions,Excluded,53365,53365,0,470,58,0,Contextual linking and task actions in the detail view.
+1001-light-block,Identical,0,0,0,470,23,0,Direct comparison
+1001-light-output,Identical,0,0,0,470,23,0,Direct comparison
+1001-light-check,Identical,0,0,0,470,23,0,Direct comparison
+1001-light-requestChanges,Identical,0,0,0,470,23,0,Direct comparison
+1001-light-properties,Excluded,42024,42024,0,470,51,0,Task context alongside editable properties.
+1001-light-welcome,Failed,647,647,0,470,24,0,Creator credit and one responsive VERITAS wordmark.
+1001-light-board,Excluded,120048,120048,0,470,37,0,"Calendar, stage counts and the next action on each card."
+1001-light-list,Excluded,25015,25015,0,470,41,0,"Calendar, urgency sorts, sortable columns and mobile task rows."
+1001-light-backlog,Failed,2077,2077,0,470,30,0,Calendar joins the project tabs above the empty backlog.
+1001-light-archive,Failed,2061,2061,0,470,30,0,Calendar joins the project tabs above the empty archive.
+1001-light-dashboard,Failed,2204,2204,0,470,32,0,Calendar joins the tabs above project progress.
+1001-light-options,Excluded,141516,141516,0,470,45,0,"Density, task filters and reset over the current board."
+1001-light-rail,Excluded,144126,144126,0,470,32,0,Sidebar state alongside the updated stage and task controls.
+1001-light-newProject,Excluded,9161,9161,0,470,44,0,Optional guide in the project creation form.
+1001-light-newTask,Excluded,353687,353687,0,531,38,0,"Template choice, priority, checklist and task properties."
+1001-light-search,Identical,0,0,0,531,40,0,Direct comparison
+1001-light-demo,Failed,2762,2762,0,470,26,0,Launch pricing replaces the old sample project and its summary.
+1001-light-task,Excluded,42024,42024,0,470,51,0,"Task context, section navigation and editable checklist."
+1001-light-editTask,Identical,0,0,0,470,24,0,Direct comparison
+1001-light-chat,Excluded,87462,87462,0,470,50,0,Active conversation replaces preview copy over the board.
+1001-light-history,Excluded,75112,75112,0,470,51,0,Conversation history with the current Chat and board controls.
+1001-light-mini,Excluded,120048,120048,0,470,39,0,Minimized Chat leaves the updated board visible.
+1001-light-template,Identical,0,0,0,470,31,0,Direct comparison
+1001-light-editTemplate,Identical,0,0,0,470,31,0,Direct comparison
+1001-light-newSop,Identical,0,0,0,1032,41,0,Direct comparison
+1001-light-business,Within tolerance,27,27,27,470,21,0,Direct comparison
+1001-light-agentic,Within tolerance,27,27,27,836,21,0,Direct comparison
+1001-light-editSop,Identical,0,0,0,1057,40,0,Direct comparison
+1001-light-addAction,Excluded,28418,28418,0,470,30,0,"Effect, approval, inputs, output and failure handling."
+1001-light-editType,Identical,0,0,0,470,53,0,Direct comparison
+1001-light-addType,Identical,0,0,0,470,55,0,Direct comparison
+1001-light-projectArchive,Identical,0,0,0,470,20,0,Direct comparison
+1001-light-settings0,Excluded,37077,37077,0,470,43,0,"Profile photo controls, settings search and system appearance."
+1001-light-settings1,Identical,0,0,0,470,37,0,Direct comparison
+1001-light-settings2,Identical,0,0,0,470,30,0,Direct comparison
+1001-light-settings3,Excluded,6019,6019,0,470,29,0,Available agent controls replace simulated run instructions.
+1001-light-settings4,Excluded,13984,13984,0,470,31,0,Backup and recovery status replaces the demo reset.
+1001-light-settings5,Excluded,463514,463514,0,890,38,0,"Getting started, launch pricing, Trends and shortcut help."
+1001-light-settings6,Failed,10807,10807,0,470,35,0,About links the installed version to release history.
+1001-light-settings7,Excluded,41080,41369,0,470,35,0,"Workspace, sessions, password, audit log and Tailscale controls."
+1001-light-inbox0,Identical,0,0,0,470,23,0,Direct comparison
+1001-light-inbox1,Identical,0,0,0,470,26,0,Direct comparison
+1001-light-inbox2,Excluded,17267,15215,0,470,31,0,Actor filter and dated task activity in the journal.
+1001-light-mine0,Excluded,1302,1302,0,470,29,0,"Home, drafts and report navigation for assignments."
+1001-light-mine1,Excluded,1302,1302,0,470,26,0,"Home, drafts and report navigation for review requests."
+1001-light-mine2,Excluded,1302,1302,0,470,26,0,"Home, drafts and report navigation for completed work."
+1001-light-library0,Excluded,2935,2935,0,470,42,0,"Tasks label, Skills and References alongside templates."
+1001-light-library1,Excluded,5346,5346,0,470,38,0,"Tasks, Skills and References alongside SOPs."
+1001-light-library2,Excluded,27965,27965,0,470,35,0,"Expanded Library tabs, action scope, edit and removal controls."
+1001-light-reports0,Excluded,270,270,0,470,25,0,Trends next to the overview tab.
+1001-light-reports1,Excluded,270,270,0,470,25,0,Trends next to the decisions tab.
+1001-light-reports2,Excluded,270,270,0,470,25,0,Trends next to time reporting.
+1001-dark-editProject,Excluded,355567,355567,0,807,61,0,Project guide fields above the board.
+1001-dark-selection,Excluded,20834,20834,0,470,44,0,Multi-edit toolbar above List ordering controls.
+1001-dark-saveView,Identical,0,0,0,470,23,0,Direct comparison
+1001-dark-taskActions,Excluded,52968,52968,0,470,58,0,Contextual linking and task actions in the detail view.
+1001-dark-block,Identical,0,0,0,470,23,0,Direct comparison
+1001-dark-output,Identical,0,0,0,470,23,0,Direct comparison
+1001-dark-check,Identical,0,0,0,470,23,0,Direct comparison
+1001-dark-requestChanges,Identical,0,0,0,470,23,0,Direct comparison
+1001-dark-properties,Excluded,41712,41712,0,470,51,0,Task context alongside editable properties.
+1001-dark-welcome,Failed,636,636,0,470,24,0,Creator credit and one responsive VERITAS wordmark.
+1001-dark-board,Excluded,120013,120013,0,470,37,0,"Calendar, stage counts and the next action on each card."
+1001-dark-list,Excluded,24832,24832,0,470,41,0,"Calendar, urgency sorts, sortable columns and mobile task rows."
+1001-dark-backlog,Failed,2057,2057,0,470,30,0,Calendar joins the project tabs above the empty backlog.
+1001-dark-archive,Failed,2041,2041,0,470,30,0,Calendar joins the project tabs above the empty archive.
+1001-dark-dashboard,Failed,2183,2183,0,470,32,0,Calendar joins the tabs above project progress.
+1001-dark-options,Excluded,141384,141384,0,470,45,0,"Density, task filters and reset over the current board."
+1001-dark-rail,Excluded,144099,144099,0,470,32,0,Sidebar state alongside the updated stage and task controls.
+1001-dark-newProject,Excluded,9261,9264,128,470,44,0,Optional guide in the project creation form.
+1001-dark-newTask,Excluded,353521,353521,0,531,38,0,"Template choice, priority, checklist and task properties."
+1001-dark-search,Identical,0,0,0,531,40,0,Direct comparison
+1001-dark-demo,Failed,2742,2742,0,470,26,0,Launch pricing replaces the old sample project and its summary.
+1001-dark-task,Excluded,41712,41712,0,470,51,0,"Task context, section navigation and editable checklist."
+1001-dark-editTask,Identical,0,0,0,470,24,0,Direct comparison
+1001-dark-chat,Excluded,87329,87329,0,470,50,0,Active conversation replaces preview copy over the board.
+1001-dark-history,Excluded,74992,74992,0,470,51,0,Conversation history with the current Chat and board controls.
+1001-dark-mini,Excluded,120013,120013,0,470,39,0,Minimized Chat leaves the updated board visible.
+1001-dark-template,Within tolerance,10,0,0,470,31,0,Direct comparison
+1001-dark-editTemplate,Identical,0,10,10,470,31,0,Direct comparison
+1001-dark-newSop,Identical,0,0,0,1032,41,0,Direct comparison
+1001-dark-business,Within tolerance,27,27,27,470,21,0,Direct comparison
+1001-dark-agentic,Within tolerance,27,27,27,836,21,0,Direct comparison
+1001-dark-editSop,Identical,0,0,0,1057,40,0,Direct comparison
+1001-dark-addAction,Excluded,28277,28277,0,470,30,0,"Effect, approval, inputs, output and failure handling."
+1001-dark-editType,Identical,0,0,0,470,53,0,Direct comparison
+1001-dark-addType,Identical,0,0,0,470,55,0,Direct comparison
+1001-dark-projectArchive,Identical,0,0,0,470,20,0,Direct comparison
+1001-dark-settings0,Excluded,37033,37033,0,470,43,0,"Profile photo controls, settings search and system appearance."
+1001-dark-settings1,Identical,0,0,0,470,37,0,Direct comparison
+1001-dark-settings2,Identical,0,0,0,470,30,0,Direct comparison
+1001-dark-settings3,Excluded,5952,5952,0,470,29,0,Available agent controls replace simulated run instructions.
+1001-dark-settings4,Excluded,13785,13785,0,470,31,0,Backup and recovery status replaces the demo reset.
+1001-dark-settings5,Excluded,462482,462482,0,890,38,0,"Getting started, launch pricing, Trends and shortcut help."
+1001-dark-settings6,Failed,10723,10723,0,470,35,0,About links the installed version to release history.
+1001-dark-settings7,Excluded,40601,40923,0,470,35,0,"Workspace, sessions, password, audit log and Tailscale controls."
+1001-dark-inbox0,Identical,0,0,0,470,23,0,Direct comparison
+1001-dark-inbox1,Identical,0,0,0,470,26,0,Direct comparison
+1001-dark-inbox2,Excluded,17056,15019,0,470,31,0,Actor filter and dated task activity in the journal.
+1001-dark-mine0,Excluded,1289,1289,0,470,29,0,"Home, drafts and report navigation for assignments."
+1001-dark-mine1,Excluded,1289,1289,0,470,26,0,"Home, drafts and report navigation for review requests."
+1001-dark-mine2,Excluded,1289,1289,0,470,26,0,"Home, drafts and report navigation for completed work."
+1001-dark-library0,Excluded,2919,2919,0,470,42,0,"Tasks label, Skills and References alongside templates."
+1001-dark-library1,Excluded,5309,5309,0,470,38,0,"Tasks, Skills and References alongside SOPs."
+1001-dark-library2,Excluded,27679,27679,0,470,35,0,"Expanded Library tabs, action scope, edit and removal controls."
+1001-dark-reports0,Excluded,259,259,0,470,25,0,Trends next to the overview tab.
+1001-dark-reports1,Excluded,259,259,0,470,25,0,Trends next to the decisions tab.
+1001-dark-reports2,Excluded,259,259,0,470,25,0,Trends next to time reporting.
+1040-light-editProject,Excluded,371770,371770,0,838,61,0,Project guide fields above the board.
+1040-light-selection,Excluded,20381,20381,0,488,44,0,Multi-edit toolbar above List ordering controls.
+1040-light-saveView,Identical,0,0,0,488,23,0,Direct comparison
+1040-light-taskActions,Excluded,53718,53718,0,488,58,0,Contextual linking and task actions in the detail view.
+1040-light-block,Identical,0,0,0,488,23,0,Direct comparison
+1040-light-output,Identical,0,0,0,488,23,0,Direct comparison
+1040-light-check,Identical,0,0,0,488,23,0,Direct comparison
+1040-light-requestChanges,Identical,0,0,0,488,23,0,Direct comparison
+1040-light-properties,Excluded,42376,42376,0,488,51,0,Task context alongside editable properties.
+1040-light-welcome,Failed,637,637,0,488,24,0,Creator credit and one responsive VERITAS wordmark.
+1040-light-board,Excluded,125900,125900,0,488,37,0,"Calendar, stage counts and the next action on each card."
+1040-light-list,Excluded,25288,25288,0,488,41,0,"Calendar, urgency sorts, sortable columns and mobile task rows."
+1040-light-backlog,Failed,2077,2077,0,488,30,0,Calendar joins the project tabs above the empty backlog.
+1040-light-archive,Failed,2061,2061,0,488,30,0,Calendar joins the project tabs above the empty archive.
+1040-light-dashboard,Failed,2204,2204,0,488,32,0,Calendar joins the tabs above project progress.
+1040-light-options,Excluded,282940,282940,0,488,45,0,"Density, task filters and reset over the current board."
+1040-light-rail,Excluded,149978,149978,0,488,32,0,Sidebar state alongside the updated stage and task controls.
+1040-light-newProject,Excluded,9161,9161,0,488,44,0,Optional guide in the project creation form.
+1040-light-newTask,Excluded,369603,369603,0,551,38,0,"Template choice, priority, checklist and task properties."
+1040-light-search,Identical,0,0,0,552,40,0,Direct comparison
+1040-light-demo,Failed,2762,2762,0,488,26,0,Launch pricing replaces the old sample project and its summary.
+1040-light-task,Excluded,42376,42376,0,488,51,0,"Task context, section navigation and editable checklist."
+1040-light-editTask,Identical,0,0,0,488,24,0,Direct comparison
+1040-light-chat,Excluded,93736,93736,0,488,50,0,Active conversation replaces preview copy over the board.
+1040-light-history,Excluded,81386,81386,0,488,51,0,Conversation history with the current Chat and board controls.
+1040-light-mini,Excluded,125900,125900,0,488,39,0,Minimized Chat leaves the updated board visible.
+1040-light-template,Identical,0,0,0,488,31,0,Direct comparison
+1040-light-editTemplate,Identical,0,0,0,488,31,0,Direct comparison
+1040-light-newSop,Identical,0,0,0,1072,41,0,Direct comparison
+1040-light-business,Within tolerance,27,27,27,488,21,0,Direct comparison
+1040-light-agentic,Within tolerance,27,27,27,868,21,0,Direct comparison
+1040-light-editSop,Identical,0,0,0,1098,40,0,Direct comparison
+1040-light-addAction,Excluded,28732,28732,64,488,30,0,"Effect, approval, inputs, output and failure handling."
+1040-light-editType,Identical,0,0,0,488,53,0,Direct comparison
+1040-light-addType,Identical,0,0,0,488,55,0,Direct comparison
+1040-light-projectArchive,Identical,0,0,0,488,20,0,Direct comparison
+1040-light-settings0,Excluded,37323,37323,0,488,43,0,"Profile photo controls, settings search and system appearance."
+1040-light-settings1,Identical,0,0,0,488,37,0,Direct comparison
+1040-light-settings2,Identical,0,0,0,488,30,0,Direct comparison
+1040-light-settings3,Excluded,6019,6019,0,488,29,0,Available agent controls replace simulated run instructions.
+1040-light-settings4,Excluded,13984,13984,0,488,31,0,Backup and recovery status replaces the demo reset.
+1040-light-settings5,Excluded,453765,453765,0,881,38,0,"Getting started, launch pricing, Trends and shortcut help."
+1040-light-settings6,Failed,10807,10807,0,488,35,0,About links the installed version to release history.
+1040-light-settings7,Excluded,41080,41369,320,488,35,0,"Workspace, sessions, password, audit log and Tailscale controls."
+1040-light-inbox0,Identical,0,0,0,488,23,0,Direct comparison
+1040-light-inbox1,Identical,0,0,0,488,26,0,Direct comparison
+1040-light-inbox2,Excluded,17384,15332,0,488,31,0,Actor filter and dated task activity in the journal.
+1040-light-mine0,Excluded,1302,1302,0,488,29,0,"Home, drafts and report navigation for assignments."
+1040-light-mine1,Excluded,1302,1302,0,488,26,0,"Home, drafts and report navigation for review requests."
+1040-light-mine2,Excluded,1302,1302,0,488,26,0,"Home, drafts and report navigation for completed work."
+1040-light-library0,Excluded,13888,13888,0,488,42,0,"Tasks label, Skills and References alongside templates."
+1040-light-library1,Excluded,5346,5346,0,488,38,0,"Tasks, Skills and References alongside SOPs."
+1040-light-library2,Excluded,28199,28199,0,488,35,0,"Expanded Library tabs, action scope, edit and removal controls."
+1040-light-reports0,Excluded,270,270,0,488,25,0,Trends next to the overview tab.
+1040-light-reports1,Excluded,270,270,0,488,25,0,Trends next to the decisions tab.
+1040-light-reports2,Excluded,270,270,0,488,25,0,Trends next to time reporting.
+1040-dark-editProject,Excluded,371701,371701,0,838,61,0,Project guide fields above the board.
+1040-dark-selection,Excluded,21107,21107,0,488,44,0,Multi-edit toolbar above List ordering controls.
+1040-dark-saveView,Identical,0,0,0,488,23,0,Direct comparison
+1040-dark-taskActions,Excluded,53329,53329,0,488,58,0,Contextual linking and task actions in the detail view.
+1040-dark-block,Identical,0,0,0,488,23,0,Direct comparison
+1040-dark-output,Identical,0,0,0,488,23,0,Direct comparison
+1040-dark-check,Identical,0,0,0,488,23,0,Direct comparison
+1040-dark-requestChanges,Identical,0,0,0,488,23,0,Direct comparison
+1040-dark-properties,Excluded,42064,42064,0,488,51,0,Task context alongside editable properties.
+1040-dark-welcome,Failed,628,628,0,488,24,0,Creator credit and one responsive VERITAS wordmark.
+1040-dark-board,Excluded,125862,125862,0,488,37,0,"Calendar, stage counts and the next action on each card."
+1040-dark-list,Excluded,25105,25105,0,488,41,0,"Calendar, urgency sorts, sortable columns and mobile task rows."
+1040-dark-backlog,Failed,2057,2057,0,488,30,0,Calendar joins the project tabs above the empty backlog.
+1040-dark-archive,Failed,2041,2041,0,488,30,0,Calendar joins the project tabs above the empty archive.
+1040-dark-dashboard,Failed,2183,2183,0,488,32,0,Calendar joins the tabs above project progress.
+1040-dark-options,Excluded,282742,282742,0,488,45,0,"Density, task filters and reset over the current board."
+1040-dark-rail,Excluded,149952,149952,0,488,32,0,Sidebar state alongside the updated stage and task controls.
+1040-dark-newProject,Excluded,9261,9261,0,488,44,0,Optional guide in the project creation form.
+1040-dark-newTask,Excluded,369436,369436,0,551,38,0,"Template choice, priority, checklist and task properties."
+1040-dark-search,Identical,0,0,0,552,40,0,Direct comparison
+1040-dark-demo,Failed,2742,2742,0,488,26,0,Launch pricing replaces the old sample project and its summary.
+1040-dark-task,Excluded,42064,42064,0,488,51,0,"Task context, section navigation and editable checklist."
+1040-dark-editTask,Identical,0,0,0,488,24,0,Direct comparison
+1040-dark-chat,Excluded,93589,93589,0,488,50,0,Active conversation replaces preview copy over the board.
+1040-dark-history,Excluded,81252,81252,0,488,51,0,Conversation history with the current Chat and board controls.
+1040-dark-mini,Excluded,125862,125862,0,488,39,0,Minimized Chat leaves the updated board visible.
+1040-dark-template,Identical,0,0,0,488,31,0,Direct comparison
+1040-dark-editTemplate,Identical,0,10,10,488,31,0,Direct comparison
+1040-dark-newSop,Identical,0,0,0,1072,41,0,Direct comparison
+1040-dark-business,Within tolerance,27,27,27,488,21,0,Direct comparison
+1040-dark-agentic,Within tolerance,27,27,27,868,21,0,Direct comparison
+1040-dark-editSop,Identical,0,0,0,1098,40,0,Direct comparison
+1040-dark-addAction,Excluded,28603,28603,0,488,30,0,"Effect, approval, inputs, output and failure handling."
+1040-dark-editType,Identical,0,0,0,488,53,0,Direct comparison
+1040-dark-addType,Identical,0,0,0,488,55,0,Direct comparison
+1040-dark-projectArchive,Identical,0,0,0,488,20,0,Direct comparison
+1040-dark-settings0,Excluded,37278,37278,0,488,43,0,"Profile photo controls, settings search and system appearance."
+1040-dark-settings1,Identical,0,0,0,488,37,0,Direct comparison
+1040-dark-settings2,Identical,0,0,0,488,30,0,Direct comparison
+1040-dark-settings3,Excluded,5952,5952,0,488,29,0,Available agent controls replace simulated run instructions.
+1040-dark-settings4,Excluded,13785,13785,0,488,31,0,Backup and recovery status replaces the demo reset.
+1040-dark-settings5,Excluded,452766,452766,0,881,38,0,"Getting started, launch pricing, Trends and shortcut help."
+1040-dark-settings6,Failed,10723,10723,0,488,35,0,About links the installed version to release history.
+1040-dark-settings7,Excluded,40601,40923,0,488,35,0,"Workspace, sessions, password, audit log and Tailscale controls."
+1040-dark-inbox0,Identical,0,0,0,488,23,0,Direct comparison
+1040-dark-inbox1,Identical,0,0,0,488,26,0,Direct comparison
+1040-dark-inbox2,Excluded,17173,15136,0,488,31,0,Actor filter and dated task activity in the journal.
+1040-dark-mine0,Excluded,1289,1289,0,488,29,0,"Home, drafts and report navigation for assignments."
+1040-dark-mine1,Excluded,1289,1289,0,488,26,0,"Home, drafts and report navigation for review requests."
+1040-dark-mine2,Excluded,1289,1289,0,488,26,0,"Home, drafts and report navigation for completed work."
+1040-dark-library0,Excluded,13801,13801,0,488,42,0,"Tasks label, Skills and References alongside templates."
+1040-dark-library1,Excluded,5309,5309,0,488,38,0,"Tasks, Skills and References alongside SOPs."
+1040-dark-library2,Excluded,27913,27913,0,488,35,0,"Expanded Library tabs, action scope, edit and removal controls."
+1040-dark-reports0,Excluded,259,259,0,488,25,0,Trends next to the overview tab.
+1040-dark-reports1,Excluded,259,259,0,488,25,0,Trends next to the decisions tab.
+1040-dark-reports2,Excluded,259,259,0,488,25,0,Trends next to time reporting.
+1280-light-editProject,Excluded,327591,327591,0,835,61,0,Project guide fields above the board.
+1280-light-selection,Excluded,22264,22264,0,601,44,0,Multi-edit toolbar above List ordering controls.
+1280-light-saveView,Identical,0,0,0,601,23,0,Direct comparison
+1280-light-taskActions,Excluded,245299,245299,0,601,62,0,Contextual linking and task actions in the detail view.
+1280-light-block,Identical,0,0,0,601,23,0,Direct comparison
+1280-light-output,Identical,0,0,0,601,23,0,Direct comparison
+1280-light-check,Identical,0,0,0,601,23,0,Direct comparison
+1280-light-requestChanges,Identical,0,0,0,601,23,0,Direct comparison
+1280-light-properties,Excluded,235128,235128,0,601,55,0,Task context alongside editable properties.
+1280-light-welcome,Failed,637,637,0,601,24,0,Creator credit and one responsive VERITAS wordmark.
+1280-light-board,Excluded,28780,28780,0,601,37,0,"Calendar, stage counts and the next action on each card."
+1280-light-list,Excluded,26895,26895,0,601,41,0,"Calendar, urgency sorts, sortable columns and mobile task rows."
+1280-light-backlog,Failed,2077,2077,0,601,30,0,Calendar joins the project tabs above the empty backlog.
+1280-light-archive,Failed,2061,2061,0,601,30,0,Calendar joins the project tabs above the empty archive.
+1280-light-dashboard,Failed,2204,2204,0,601,32,0,Calendar joins the tabs above project progress.
+1280-light-options,Excluded,140936,140936,0,601,45,0,"Density, task filters and reset over the current board."
+1280-light-rail,Excluded,31612,31612,0,601,32,0,Sidebar state alongside the updated stage and task controls.
+1280-light-newProject,Excluded,9161,9161,0,601,44,0,Optional guide in the project creation form.
+1280-light-newTask,Excluded,132017,132017,0,601,38,0,"Template choice, priority, checklist and task properties."
+1280-light-search,Identical,0,0,0,679,40,0,Direct comparison
+1280-light-demo,Failed,2762,2762,0,601,26,0,Launch pricing replaces the old sample project and its summary.
+1280-light-task,Excluded,235128,235128,0,601,55,0,"Task context, section navigation and editable checklist."
+1280-light-editTask,Identical,0,0,0,601,24,0,Direct comparison
+1280-light-chat,Excluded,123425,123425,0,601,50,0,Active conversation replaces preview copy over the board.
+1280-light-history,Excluded,111075,111075,0,601,51,0,Conversation history with the current Chat and board controls.
+1280-light-mini,Excluded,28780,28780,0,601,39,0,Minimized Chat leaves the updated board visible.
+1280-light-template,Identical,0,0,0,601,31,0,Direct comparison
+1280-light-editTemplate,Identical,0,0,0,601,31,0,Direct comparison
+1280-light-newSop,Identical,0,0,0,1068,41,0,Direct comparison
+1280-light-business,Within tolerance,27,27,27,601,21,0,Direct comparison
+1280-light-agentic,Within tolerance,27,27,27,1069,21,0,Direct comparison
+1280-light-editSop,Identical,0,0,0,1153,40,0,Direct comparison
+1280-light-addAction,Excluded,29899,29899,0,601,30,0,"Effect, approval, inputs, output and failure handling."
+1280-light-editType,Identical,0,0,0,601,53,0,Direct comparison
+1280-light-addType,Identical,0,0,0,601,55,0,Direct comparison
+1280-light-projectArchive,Identical,0,0,0,601,20,0,Direct comparison
+1280-light-settings0,Excluded,38698,38698,0,601,43,0,"Profile photo controls, settings search and system appearance."
+1280-light-settings1,Identical,0,0,0,601,37,0,Direct comparison
+1280-light-settings2,Identical,0,0,0,601,30,0,Direct comparison
+1280-light-settings3,Excluded,6019,6019,0,601,29,0,Available agent controls replace simulated run instructions.
+1280-light-settings4,Excluded,13984,13984,0,601,31,0,Backup and recovery status replaces the demo reset.
+1280-light-settings5,Excluded,505680,505680,0,821,38,0,"Getting started, launch pricing, Trends and shortcut help."
+1280-light-settings6,Failed,10807,10807,0,601,35,0,About links the installed version to release history.
+1280-light-settings7,Excluded,41080,41369,0,601,35,0,"Workspace, sessions, password, audit log and Tailscale controls."
+1280-light-inbox0,Identical,0,0,0,601,23,0,Direct comparison
+1280-light-inbox1,Identical,0,0,0,601,26,0,Direct comparison
+1280-light-inbox2,Excluded,18054,16002,192,601,31,0,Actor filter and dated task activity in the journal.
+1280-light-mine0,Excluded,1302,1302,0,601,29,0,"Home, drafts and report navigation for assignments."
+1280-light-mine1,Excluded,1302,1302,0,601,26,0,"Home, drafts and report navigation for review requests."
+1280-light-mine2,Excluded,1302,1302,0,601,26,0,"Home, drafts and report navigation for completed work."
+1280-light-library0,Excluded,2935,2935,0,601,42,0,"Tasks label, Skills and References alongside templates."
+1280-light-library1,Excluded,5346,5346,0,601,38,0,"Tasks, Skills and References alongside SOPs."
+1280-light-library2,Excluded,29543,29543,0,601,35,0,"Expanded Library tabs, action scope, edit and removal controls."
+1280-light-reports0,Excluded,270,270,0,601,25,0,Trends next to the overview tab.
+1280-light-reports1,Excluded,270,270,0,601,25,0,Trends next to the decisions tab.
+1280-light-reports2,Excluded,270,270,0,601,25,0,Trends next to time reporting.
+1280-dark-editProject,Excluded,327506,327506,0,835,61,0,Project guide fields above the board.
+1280-dark-selection,Excluded,22999,22999,0,601,44,0,Multi-edit toolbar above List ordering controls.
+1280-dark-saveView,Identical,0,0,0,601,23,0,Direct comparison
+1280-dark-taskActions,Excluded,249499,249499,0,601,62,0,Contextual linking and task actions in the detail view.
+1280-dark-block,Identical,0,0,0,601,23,0,Direct comparison
+1280-dark-output,Identical,0,0,0,601,23,0,Direct comparison
+1280-dark-check,Identical,0,0,0,601,23,0,Direct comparison
+1280-dark-requestChanges,Identical,0,0,0,601,23,0,Direct comparison
+1280-dark-properties,Excluded,239353,239353,0,601,55,0,Task context alongside editable properties.
+1280-dark-welcome,Failed,628,628,0,601,24,0,Creator credit and one responsive VERITAS wordmark.
+1280-dark-board,Excluded,28695,28695,0,601,37,0,"Calendar, stage counts and the next action on each card."
+1280-dark-list,Excluded,26712,26712,0,601,41,0,"Calendar, urgency sorts, sortable columns and mobile task rows."
+1280-dark-backlog,Failed,2057,2057,0,601,30,0,Calendar joins the project tabs above the empty backlog.
+1280-dark-archive,Failed,2041,2041,0,601,30,0,Calendar joins the project tabs above the empty archive.
+1280-dark-dashboard,Failed,2183,2183,0,601,32,0,Calendar joins the tabs above project progress.
+1280-dark-options,Excluded,140714,140714,0,601,45,0,"Density, task filters and reset over the current board."
+1280-dark-rail,Excluded,31531,31531,0,601,32,0,Sidebar state alongside the updated stage and task controls.
+1280-dark-newProject,Excluded,9261,9261,0,601,44,0,Optional guide in the project creation form.
+1280-dark-newTask,Excluded,131869,131869,0,601,38,0,"Template choice, priority, checklist and task properties."
+1280-dark-search,Identical,0,0,0,679,40,0,Direct comparison
+1280-dark-demo,Failed,2742,2742,0,601,26,0,Launch pricing replaces the old sample project and its summary.
+1280-dark-task,Excluded,239353,239353,0,601,55,0,"Task context, section navigation and editable checklist."
+1280-dark-editTask,Identical,0,0,0,601,24,0,Direct comparison
+1280-dark-chat,Excluded,123310,123310,0,601,50,0,Active conversation replaces preview copy over the board.
+1280-dark-history,Excluded,110973,110973,0,601,51,0,Conversation history with the current Chat and board controls.
+1280-dark-mini,Excluded,28695,28695,0,601,39,0,Minimized Chat leaves the updated board visible.
+1280-dark-template,Identical,0,0,0,601,31,0,Direct comparison
+1280-dark-editTemplate,Identical,0,0,0,601,31,0,Direct comparison
+1280-dark-newSop,Identical,0,0,0,1068,41,0,Direct comparison
+1280-dark-business,Within tolerance,27,27,27,601,21,0,Direct comparison
+1280-dark-agentic,Within tolerance,27,27,27,1069,21,0,Direct comparison
+1280-dark-editSop,Identical,0,0,0,1153,40,0,Direct comparison
+1280-dark-addAction,Excluded,29764,29764,64,601,30,0,"Effect, approval, inputs, output and failure handling."
+1280-dark-editType,Identical,0,0,0,601,53,0,Direct comparison
+1280-dark-addType,Identical,0,0,0,601,55,0,Direct comparison
+1280-dark-projectArchive,Identical,0,0,0,601,20,0,Direct comparison
+1280-dark-settings0,Excluded,38646,38646,0,601,43,0,"Profile photo controls, settings search and system appearance."
+1280-dark-settings1,Identical,0,0,0,601,37,0,Direct comparison
+1280-dark-settings2,Identical,0,0,0,601,30,0,Direct comparison
+1280-dark-settings3,Excluded,5952,5952,0,601,29,0,Available agent controls replace simulated run instructions.
+1280-dark-settings4,Excluded,13785,13785,0,601,31,0,Backup and recovery status replaces the demo reset.
+1280-dark-settings5,Excluded,505053,505053,0,821,38,0,"Getting started, launch pricing, Trends and shortcut help."
+1280-dark-settings6,Failed,10723,10723,0,601,35,0,About links the installed version to release history.
+1280-dark-settings7,Excluded,40597,40919,320,601,35,0,"Workspace, sessions, password, audit log and Tailscale controls."
+1280-dark-inbox0,Identical,0,0,0,601,23,0,Direct comparison
+1280-dark-inbox1,Identical,0,0,0,601,26,0,Direct comparison
+1280-dark-inbox2,Excluded,17846,15809,192,601,31,0,Actor filter and dated task activity in the journal.
+1280-dark-mine0,Excluded,1289,1289,0,601,29,0,"Home, drafts and report navigation for assignments."
+1280-dark-mine1,Excluded,1289,1289,0,601,26,0,"Home, drafts and report navigation for review requests."
+1280-dark-mine2,Excluded,1289,1289,0,601,26,0,"Home, drafts and report navigation for completed work."
+1280-dark-library0,Excluded,2919,2919,0,601,42,0,"Tasks label, Skills and References alongside templates."
+1280-dark-library1,Excluded,5309,5309,0,601,38,0,"Tasks, Skills and References alongside SOPs."
+1280-dark-library2,Excluded,29257,29257,0,601,35,0,"Expanded Library tabs, action scope, edit and removal controls."
+1280-dark-reports0,Excluded,259,259,0,601,25,0,Trends next to the overview tab.
+1280-dark-reports1,Excluded,259,259,0,601,25,0,Trends next to the decisions tab.
+1280-dark-reports2,Excluded,259,259,0,601,25,0,Trends next to time reporting.
+1440-light-editProject,Excluded,371046,371046,0,939,61,0,Project guide fields above the board.
+1440-light-selection,Excluded,23408,23408,0,676,44,0,Multi-edit toolbar above List ordering controls.
+1440-light-saveView,Identical,0,0,0,676,23,0,Direct comparison
+1440-light-taskActions,Excluded,265170,265170,0,676,62,0,Contextual linking and task actions in the detail view.
+1440-light-block,Identical,0,0,0,676,23,0,Direct comparison
+1440-light-output,Identical,0,0,0,676,23,0,Direct comparison
+1440-light-check,Identical,0,0,0,676,23,0,Direct comparison
+1440-light-requestChanges,Identical,0,0,0,676,23,0,Direct comparison
+1440-light-properties,Excluded,260761,260761,0,676,55,0,Task context alongside editable properties.
+1440-light-welcome,Within tolerance,637,637,0,676,24,0,Creator credit and one responsive VERITAS wordmark.
+1440-light-board,Excluded,31612,31612,0,676,37,0,"Calendar, stage counts and the next action on each card."
+1440-light-list,Excluded,27987,27987,0,676,41,0,"Calendar, urgency sorts, sortable columns and mobile task rows."
+1440-light-backlog,Failed,2077,2077,0,676,30,0,Calendar joins the project tabs above the empty backlog.
+1440-light-archive,Failed,2061,2061,0,676,30,0,Calendar joins the project tabs above the empty archive.
+1440-light-dashboard,Failed,2204,2204,0,676,32,0,Calendar joins the tabs above project progress.
+1440-light-options,Excluded,158297,158297,0,676,45,0,"Density, task filters and reset over the current board."
+1440-light-rail,Excluded,34332,34332,0,676,32,0,Sidebar state alongside the updated stage and task controls.
+1440-light-newProject,Excluded,9161,9161,0,676,44,0,Optional guide in the project creation form.
+1440-light-newTask,Excluded,133308,133308,0,676,38,0,"Template choice, priority, checklist and task properties."
+1440-light-search,Identical,0,0,0,764,40,0,Direct comparison
+1440-light-demo,Failed,2755,2755,0,676,26,0,Launch pricing replaces the old sample project and its summary.
+1440-light-task,Excluded,260761,260761,0,676,55,0,"Task context, section navigation and editable checklist."
+1440-light-editTask,Identical,0,0,0,676,24,0,Direct comparison
+1440-light-chat,Excluded,147505,147505,0,676,50,0,Active conversation replaces preview copy over the board.
+1440-light-history,Excluded,135155,135155,0,676,51,0,Conversation history with the current Chat and board controls.
+1440-light-mini,Excluded,31612,31612,0,676,39,0,Minimized Chat leaves the updated board visible.
+1440-light-template,Within tolerance,7,0,0,676,31,0,Direct comparison
+1440-light-editTemplate,Identical,0,0,0,676,31,0,Direct comparison
+1440-light-newSop,Identical,0,0,0,1202,41,0,Direct comparison
+1440-light-business,Within tolerance,27,27,27,676,21,0,Direct comparison
+1440-light-agentic,Within tolerance,27,27,27,1203,21,0,Direct comparison
+1440-light-editSop,Identical,0,0,0,1297,40,0,Direct comparison
+1440-light-addAction,Excluded,30539,30539,0,676,30,0,"Effect, approval, inputs, output and failure handling."
+1440-light-editType,Identical,0,0,0,676,53,0,Direct comparison
+1440-light-addType,Identical,0,0,0,676,55,0,Direct comparison
+1440-light-projectArchive,Identical,0,0,0,676,20,0,Direct comparison
+1440-light-settings0,Excluded,39656,39656,0,676,43,0,"Profile photo controls, settings search and system appearance."
+1440-light-settings1,Identical,0,0,0,676,37,0,Direct comparison
+1440-light-settings2,Identical,0,0,0,676,30,0,Direct comparison
+1440-light-settings3,Excluded,6019,6019,0,676,29,0,Available agent controls replace simulated run instructions.
+1440-light-settings4,Excluded,13984,13984,0,676,31,0,Backup and recovery status replaces the demo reset.
+1440-light-settings5,Excluded,473294,473294,0,879,38,0,"Getting started, launch pricing, Trends and shortcut help."
+1440-light-settings6,Failed,10807,10807,0,676,35,0,About links the installed version to release history.
+1440-light-settings7,Excluded,41080,41369,0,676,35,0,"Workspace, sessions, password, audit log and Tailscale controls."
+1440-light-inbox0,Identical,0,0,0,676,23,0,Direct comparison
+1440-light-inbox1,Identical,0,0,0,676,26,0,Direct comparison
+1440-light-inbox2,Excluded,18534,16482,0,676,31,0,Actor filter and dated task activity in the journal.
+1440-light-mine0,Excluded,1302,1302,0,676,29,0,"Home, drafts and report navigation for assignments."
+1440-light-mine1,Excluded,1302,1302,0,676,26,0,"Home, drafts and report navigation for review requests."
+1440-light-mine2,Excluded,1302,1302,0,676,26,0,"Home, drafts and report navigation for completed work."
+1440-light-library0,Excluded,5791,5791,0,676,42,0,"Tasks label, Skills and References alongside templates."
+1440-light-library1,Excluded,5346,5346,0,676,38,0,"Tasks, Skills and References alongside SOPs."
+1440-light-library2,Excluded,30488,30488,0,676,35,0,"Expanded Library tabs, action scope, edit and removal controls."
+1440-light-reports0,Excluded,270,270,0,676,25,0,Trends next to the overview tab.
+1440-light-reports1,Excluded,270,270,0,676,25,0,Trends next to the decisions tab.
+1440-light-reports2,Excluded,270,270,0,676,25,0,Trends next to time reporting.
+1440-dark-editProject,Excluded,370979,370979,0,939,61,0,Project guide fields above the board.
+1440-dark-selection,Excluded,24136,24136,0,676,44,0,Multi-edit toolbar above List ordering controls.
+1440-dark-saveView,Identical,0,0,0,676,23,0,Direct comparison
+1440-dark-taskActions,Excluded,270691,270691,0,676,62,0,Contextual linking and task actions in the detail view.
+1440-dark-block,Identical,0,0,0,676,23,0,Direct comparison
+1440-dark-output,Identical,0,0,0,676,23,0,Direct comparison
+1440-dark-check,Identical,0,0,0,676,23,0,Direct comparison
+1440-dark-requestChanges,Identical,0,0,0,676,23,0,Direct comparison
+1440-dark-properties,Excluded,264985,264985,0,676,55,0,Task context alongside editable properties.
+1440-dark-welcome,Within tolerance,628,628,0,676,24,0,Creator credit and one responsive VERITAS wordmark.
+1440-dark-board,Excluded,31531,31531,0,676,37,0,"Calendar, stage counts and the next action on each card."
+1440-dark-list,Excluded,27823,27823,0,676,41,0,"Calendar, urgency sorts, sortable columns and mobile task rows."
+1440-dark-backlog,Failed,2057,2057,0,676,30,0,Calendar joins the project tabs above the empty backlog.
+1440-dark-archive,Failed,2041,2041,0,676,30,0,Calendar joins the project tabs above the empty archive.
+1440-dark-dashboard,Failed,2183,2183,0,676,32,0,Calendar joins the tabs above project progress.
+1440-dark-options,Excluded,158087,158087,0,676,45,0,"Density, task filters and reset over the current board."
+1440-dark-rail,Excluded,34251,34251,0,676,32,0,Sidebar state alongside the updated stage and task controls.
+1440-dark-newProject,Excluded,9261,9261,0,676,44,0,Optional guide in the project creation form.
+1440-dark-newTask,Excluded,133222,133222,0,676,38,0,"Template choice, priority, checklist and task properties."
+1440-dark-search,Identical,0,0,0,764,40,0,Direct comparison
+1440-dark-demo,Failed,2744,2744,0,676,26,0,Launch pricing replaces the old sample project and its summary.
+1440-dark-task,Excluded,264985,264985,0,676,55,0,"Task context, section navigation and editable checklist."
+1440-dark-editTask,Identical,0,0,0,676,24,0,Direct comparison
+1440-dark-chat,Excluded,147389,147389,0,676,50,0,Active conversation replaces preview copy over the board.
+1440-dark-history,Excluded,135052,135052,0,676,51,0,Conversation history with the current Chat and board controls.
+1440-dark-mini,Excluded,31531,31531,0,676,39,0,Minimized Chat leaves the updated board visible.
+1440-dark-template,Identical,0,7,7,676,31,0,Direct comparison
+1440-dark-editTemplate,Identical,0,0,0,676,31,0,Direct comparison
+1440-dark-newSop,Identical,0,0,0,1202,41,0,Direct comparison
+1440-dark-business,Within tolerance,27,27,27,676,21,0,Direct comparison
+1440-dark-agentic,Within tolerance,27,27,27,1203,21,0,Direct comparison
+1440-dark-editSop,Identical,0,0,0,1297,40,0,Direct comparison
+1440-dark-addAction,Excluded,30404,30404,0,676,30,0,"Effect, approval, inputs, output and failure handling."
+1440-dark-editType,Identical,0,0,0,676,53,0,Direct comparison
+1440-dark-addType,Identical,0,0,0,676,55,0,Direct comparison
+1440-dark-projectArchive,Identical,0,0,0,676,20,0,Direct comparison
+1440-dark-settings0,Excluded,39600,39600,0,676,43,0,"Profile photo controls, settings search and system appearance."
+1440-dark-settings1,Identical,0,0,0,676,37,0,Direct comparison
+1440-dark-settings2,Identical,0,0,0,676,30,0,Direct comparison
+1440-dark-settings3,Excluded,5952,5952,0,676,29,0,Available agent controls replace simulated run instructions.
+1440-dark-settings4,Excluded,13785,13785,0,676,31,0,Backup and recovery status replaces the demo reset.
+1440-dark-settings5,Excluded,472706,472706,0,879,38,0,"Getting started, launch pricing, Trends and shortcut help."
+1440-dark-settings6,Failed,10723,10723,0,676,35,0,About links the installed version to release history.
+1440-dark-settings7,Excluded,40597,40919,320,676,35,0,"Workspace, sessions, password, audit log and Tailscale controls."
+1440-dark-inbox0,Identical,0,0,0,676,23,0,Direct comparison
+1440-dark-inbox1,Identical,0,0,0,676,26,0,Direct comparison
+1440-dark-inbox2,Excluded,18326,16289,0,676,31,0,Actor filter and dated task activity in the journal.
+1440-dark-mine0,Excluded,1289,1289,0,676,29,0,"Home, drafts and report navigation for assignments."
+1440-dark-mine1,Excluded,1289,1289,0,676,26,0,"Home, drafts and report navigation for review requests."
+1440-dark-mine2,Excluded,1289,1289,0,676,26,0,"Home, drafts and report navigation for completed work."
+1440-dark-library0,Excluded,5775,5775,0,676,42,0,"Tasks label, Skills and References alongside templates."
+1440-dark-library1,Excluded,5309,5309,0,676,38,0,"Tasks, Skills and References alongside SOPs."
+1440-dark-library2,Excluded,30205,30205,0,676,35,0,"Expanded Library tabs, action scope, edit and removal controls."
+1440-dark-reports0,Excluded,259,259,0,676,25,0,Trends next to the overview tab.
+1440-dark-reports1,Excluded,259,259,0,676,25,0,Trends next to the decisions tab.
+1440-dark-reports2,Excluded,259,259,0,676,25,0,Trends next to time reporting.
+1710-light-editProject,Excluded,444252,444252,0,1115,61,0,Project guide fields above the board.
+1710-light-selection,Excluded,25280,25280,0,803,44,0,Multi-edit toolbar above List ordering controls.
+1710-light-saveView,Identical,0,0,0,803,23,0,Direct comparison
+1710-light-taskActions,Excluded,309041,309041,0,803,62,0,Contextual linking and task actions in the detail view.
+1710-light-block,Identical,0,0,0,803,23,0,Direct comparison
+1710-light-output,Identical,0,0,0,803,23,0,Direct comparison
+1710-light-check,Identical,0,0,0,803,23,0,Direct comparison
+1710-light-requestChanges,Identical,0,0,0,803,23,0,Direct comparison
+1710-light-properties,Excluded,304080,304080,0,803,55,0,Task context alongside editable properties.
+1710-light-welcome,Within tolerance,637,637,0,803,24,0,Creator credit and one responsive VERITAS wordmark.
+1710-light-board,Excluded,36225,36225,0,803,37,0,"Calendar, stage counts and the next action on each card."
+1710-light-list,Excluded,29874,29874,0,803,41,0,"Calendar, urgency sorts, sortable columns and mobile task rows."
+1710-light-backlog,Failed,2077,2077,0,803,30,0,Calendar joins the project tabs above the empty backlog.
+1710-light-archive,Failed,2061,2061,0,803,30,0,Calendar joins the project tabs above the empty archive.
+1710-light-dashboard,Failed,2204,2204,0,803,32,0,Calendar joins the tabs above project progress.
+1710-light-options,Excluded,56687,56687,0,803,45,0,"Density, task filters and reset over the current board."
+1710-light-rail,Excluded,38945,38945,0,803,32,0,Sidebar state alongside the updated stage and task controls.
+1710-light-newProject,Excluded,9161,9161,0,803,44,0,Optional guide in the project creation form.
+1710-light-newTask,Excluded,134836,134836,0,803,38,0,"Template choice, priority, checklist and task properties."
+1710-light-search,Identical,0,0,0,908,40,0,Direct comparison
+1710-light-demo,Failed,2762,2762,0,803,26,0,Launch pricing replaces the old sample project and its summary.
+1710-light-task,Excluded,304080,304080,0,803,55,0,"Task context, section navigation and editable checklist."
+1710-light-editTask,Identical,0,0,0,803,24,0,Direct comparison
+1710-light-chat,Excluded,56545,56545,0,803,50,0,Active conversation replaces preview copy over the board.
+1710-light-history,Excluded,44195,44195,0,803,51,0,Conversation history with the current Chat and board controls.
+1710-light-mini,Excluded,36225,36225,0,803,39,0,Minimized Chat leaves the updated board visible.
+1710-light-template,Identical,0,0,0,803,31,0,Direct comparison
+1710-light-editTemplate,Identical,0,0,0,803,31,0,Direct comparison
+1710-light-newSop,Identical,0,0,0,1359,41,0,Direct comparison
+1710-light-business,Within tolerance,27,27,27,803,21,0,Direct comparison
+1710-light-agentic,Within tolerance,27,27,27,1428,21,0,Direct comparison
+1710-light-editSop,Identical,0,0,0,1472,40,0,Direct comparison
+1710-light-addAction,Excluded,31619,31619,64,803,30,0,"Effect, approval, inputs, output and failure handling."
+1710-light-editType,Identical,0,0,0,803,53,0,Direct comparison
+1710-light-addType,Identical,0,0,0,803,55,0,Direct comparison
+1710-light-projectArchive,Identical,0,0,0,803,20,0,Direct comparison
+1710-light-settings0,Excluded,41274,41274,0,803,43,0,"Profile photo controls, settings search and system appearance."
+1710-light-settings1,Identical,0,0,0,803,37,0,Direct comparison
+1710-light-settings2,Identical,0,0,0,803,30,0,Direct comparison
+1710-light-settings3,Excluded,6019,6019,0,803,29,0,Available agent controls replace simulated run instructions.
+1710-light-settings4,Excluded,13984,13984,0,803,31,0,Backup and recovery status replaces the demo reset.
+1710-light-settings5,Excluded,515634,515634,0,1026,38,0,"Getting started, launch pricing, Trends and shortcut help."
+1710-light-settings6,Failed,10807,10807,0,803,35,0,About links the installed version to release history.
+1710-light-settings7,Excluded,41080,41369,0,803,35,0,"Workspace, sessions, password, audit log and Tailscale controls."
+1710-light-inbox0,Identical,0,0,0,803,23,0,Direct comparison
+1710-light-inbox1,Identical,0,0,0,803,26,0,Direct comparison
+1710-light-inbox2,Excluded,19344,17292,0,803,31,0,Actor filter and dated task activity in the journal.
+1710-light-mine0,Excluded,1302,1302,0,803,29,0,"Home, drafts and report navigation for assignments."
+1710-light-mine1,Excluded,1302,1302,0,803,26,0,"Home, drafts and report navigation for review requests."
+1710-light-mine2,Excluded,1302,1302,0,803,26,0,"Home, drafts and report navigation for completed work."
+1710-light-library0,Excluded,2935,2935,0,803,42,0,"Tasks label, Skills and References alongside templates."
+1710-light-library1,Excluded,5346,5346,0,803,38,0,"Tasks, Skills and References alongside SOPs."
+1710-light-library2,Excluded,32123,32123,0,803,35,0,"Expanded Library tabs, action scope, edit and removal controls."
+1710-light-reports0,Excluded,270,270,0,803,25,0,Trends next to the overview tab.
+1710-light-reports1,Excluded,270,270,0,803,25,0,Trends next to the decisions tab.
+1710-light-reports2,Excluded,270,270,0,803,25,0,Trends next to time reporting.
+1710-dark-editProject,Excluded,444188,444188,0,1115,61,0,Project guide fields above the board.
+1710-dark-selection,Excluded,26018,26018,0,803,44,0,Multi-edit toolbar above List ordering controls.
+1710-dark-saveView,Identical,0,0,0,803,23,0,Direct comparison
+1710-dark-taskActions,Excluded,314419,314419,0,803,62,0,Contextual linking and task actions in the detail view.
+1710-dark-block,Identical,0,0,0,803,23,0,Direct comparison
+1710-dark-output,Identical,0,0,0,803,23,0,Direct comparison
+1710-dark-check,Identical,0,0,0,803,23,0,Direct comparison
+1710-dark-requestChanges,Identical,0,0,0,803,23,0,Direct comparison
+1710-dark-properties,Excluded,308167,308167,0,803,55,0,Task context alongside editable properties.
+1710-dark-welcome,Within tolerance,628,628,0,803,24,0,Creator credit and one responsive VERITAS wordmark.
+1710-dark-board,Excluded,36146,36146,0,803,37,0,"Calendar, stage counts and the next action on each card."
+1710-dark-list,Excluded,29700,29700,0,803,41,0,"Calendar, urgency sorts, sortable columns and mobile task rows."
+1710-dark-backlog,Failed,2057,2057,0,803,30,0,Calendar joins the project tabs above the empty backlog.
+1710-dark-archive,Failed,2041,2041,0,803,30,0,Calendar joins the project tabs above the empty archive.
+1710-dark-dashboard,Failed,2183,2183,0,803,32,0,Calendar joins the tabs above project progress.
+1710-dark-options,Excluded,56603,56603,0,803,45,0,"Density, task filters and reset over the current board."
+1710-dark-rail,Excluded,38866,38866,0,803,32,0,Sidebar state alongside the updated stage and task controls.
+1710-dark-newProject,Excluded,9261,9261,0,803,44,0,Optional guide in the project creation form.
+1710-dark-newTask,Excluded,134750,134750,0,803,38,0,"Template choice, priority, checklist and task properties."
+1710-dark-search,Identical,0,0,0,908,40,0,Direct comparison
+1710-dark-demo,Failed,2742,2742,0,803,26,0,Launch pricing replaces the old sample project and its summary.
+1710-dark-task,Excluded,308167,308167,0,803,55,0,"Task context, section navigation and editable checklist."
+1710-dark-editTask,Identical,0,0,0,803,24,0,Direct comparison
+1710-dark-chat,Excluded,56374,56374,0,803,50,0,Active conversation replaces preview copy over the board.
+1710-dark-history,Excluded,44037,44037,0,803,51,0,Conversation history with the current Chat and board controls.
+1710-dark-mini,Excluded,36146,36146,0,803,39,0,Minimized Chat leaves the updated board visible.
+1710-dark-template,Identical,0,0,0,803,31,0,Direct comparison
+1710-dark-editTemplate,Identical,0,0,0,803,31,0,Direct comparison
+1710-dark-newSop,Identical,0,0,0,1359,41,0,Direct comparison
+1710-dark-business,Within tolerance,27,27,27,803,21,0,Direct comparison
+1710-dark-agentic,Within tolerance,27,27,27,1428,21,0,Direct comparison
+1710-dark-editSop,Identical,0,0,0,1472,40,0,Direct comparison
+1710-dark-addAction,Excluded,31484,31484,0,803,30,0,"Effect, approval, inputs, output and failure handling."
+1710-dark-editType,Identical,0,0,0,803,53,0,Direct comparison
+1710-dark-addType,Identical,0,0,0,803,55,0,Direct comparison
+1710-dark-projectArchive,Identical,0,0,0,803,20,0,Direct comparison
+1710-dark-settings0,Excluded,41221,41221,0,803,43,0,"Profile photo controls, settings search and system appearance."
+1710-dark-settings1,Identical,0,0,0,803,37,0,Direct comparison
+1710-dark-settings2,Identical,0,0,0,803,30,0,Direct comparison
+1710-dark-settings3,Excluded,5952,5952,0,803,29,0,Available agent controls replace simulated run instructions.
+1710-dark-settings4,Excluded,13785,13785,0,803,31,0,Backup and recovery status replaces the demo reset.
+1710-dark-settings5,Excluded,515010,515010,0,1026,38,0,"Getting started, launch pricing, Trends and shortcut help."
+1710-dark-settings6,Failed,10723,10723,0,803,35,0,About links the installed version to release history.
+1710-dark-settings7,Excluded,40597,40919,0,803,35,0,"Workspace, sessions, password, audit log and Tailscale controls."
+1710-dark-inbox0,Identical,0,0,0,803,23,0,Direct comparison
+1710-dark-inbox1,Identical,0,0,0,803,26,0,Direct comparison
+1710-dark-inbox2,Excluded,19136,17099,0,803,31,0,Actor filter and dated task activity in the journal.
+1710-dark-mine0,Excluded,1289,1289,0,803,29,0,"Home, drafts and report navigation for assignments."
+1710-dark-mine1,Excluded,1289,1289,0,803,26,0,"Home, drafts and report navigation for review requests."
+1710-dark-mine2,Excluded,1289,1289,0,803,26,0,"Home, drafts and report navigation for completed work."
+1710-dark-library0,Excluded,2919,2919,0,803,42,0,"Tasks label, Skills and References alongside templates."
+1710-dark-library1,Excluded,5309,5309,0,803,38,0,"Tasks, Skills and References alongside SOPs."
+1710-dark-library2,Excluded,31837,31837,0,803,35,0,"Expanded Library tabs, action scope, edit and removal controls."
+1710-dark-reports0,Excluded,259,259,0,803,25,0,Trends next to the overview tab.
+1710-dark-reports1,Excluded,259,259,0,803,25,0,Trends next to the decisions tab.
+1710-dark-reports2,Excluded,259,259,0,803,25,0,Trends next to time reporting.
