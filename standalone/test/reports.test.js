@@ -4,10 +4,19 @@ import { join } from "node:path";
 import { mkdir } from "node:fs/promises";
 import { start, launch, signup, synced } from "./support.js";
 
-for (const personal of [false, true])
+// The server timestamps timer events. Keep both ends of the live hour
+// in today's report, even when running near local midnight.
+const daytime =
+  new Date().getUTCHours() < 12 ? "Asia/Tokyo" : "America/Los_Angeles";
+for (const { personal, midnight } of [
+  { personal: false },
+  { personal: true },
+  { personal: true, midnight: true },
+])
   test(
     "Reports drill-down, timer history and return on " +
-      (personal ? "personal" : "workspace"),
+      (personal ? "personal" : "workspace") +
+      (midnight ? " across midnight" : ""),
     async (t) => {
       const host = await start();
       t.after(() => host.close());
@@ -15,7 +24,7 @@ for (const personal of [false, true])
       t.after(() => browser.close());
       const page = await browser.newPage({
         viewport: { width: personal ? 320 : 1440, height: 900 },
-        timezoneId: "America/Los_Angeles",
+        timezoneId: midnight ? "America/Los_Angeles" : daytime,
         colorScheme: personal ? "dark" : "light",
       });
       page.setDefaultTimeout(5000);
@@ -27,6 +36,13 @@ for (const personal of [false, true])
         await page.waitForSelector("header");
       } else await signup(page, host.url);
       await synced(page);
+      if (midnight) {
+        // Only the last 15 minutes of this hour fall on the selected day.
+        const instant = await page.evaluate(() =>
+          Date.parse(reportMath.localDate(new Date()) + "T00:15:00"),
+        );
+        await page.clock.setFixedTime(new Date(instant));
+      }
       await page.evaluate(() => {
         db.tasks = [1, 2, 3].map((id) => ({
           id,
@@ -84,7 +100,7 @@ for (const personal of [false, true])
       await metric.selectOption("logged");
       await panel
         .locator("tbody")
-        .getByText(/^1(\.00\d)? h$/)
+        .getByText(midnight ? /^0\.25 h$/ : /^1(\.00\d)? h$/)
         .waitFor();
       await metric.selectOption("elapsed");
       await panel.locator("h2").filter({ hasText: "Elapsed hours" }).waitFor();
@@ -92,7 +108,7 @@ for (const personal of [false, true])
       await panel.locator("tbody").getByText("0 h").waitFor();
       await owner.selectOption("all");
       await panel.getByText("2 open tasks", { exact: true }).waitFor();
-      if (process.env.TRENDS_DIR) {
+      if (process.env.TRENDS_DIR && !midnight) {
         await mkdir(process.env.TRENDS_DIR, { recursive: true });
         await page.screenshot({
           path: join(
