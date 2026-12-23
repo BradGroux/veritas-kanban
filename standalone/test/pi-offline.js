@@ -80,9 +80,9 @@ for (const mode of ["success", "failure", "cancel", "tool"])
         );
         return res.end(event({}, "tool_calls") + "data: [DONE]\n\n");
       }
-      res.write(event({ role: "assistant", content: "Library " }));
+      res.write(event({ role: "assistant", content: "Launch " }));
       if (mode === "cancel") return;
-      res.write(event({ content: "hours confirmed." }));
+      res.write(event({ content: "pricing confirmed." }));
       res.end(
         event({}, "stop", {
           prompt_tokens: 11,
@@ -161,7 +161,7 @@ for (const mode of ["success", "failure", "cancel", "tool"])
     });
     const identity = {
       workspace: "test",
-      task: "hours",
+      task: "pricing",
       session: "local",
       attempt: randomUUID(),
     };

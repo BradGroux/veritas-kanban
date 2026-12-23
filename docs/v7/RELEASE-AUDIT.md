@@ -45,3 +45,29 @@ The demo gallery test plays each local movie through the end. The media inventor
 2. Integrate the reviewed PRs, freeze the source and repeat dependency, migration, accessibility, visual, provider, signing, clean-install and upgrade checks. Bind evidence to the exact revision and package hashes.
 3. Verify Homebrew, notarization, TestFlight, privacy disclosures, review access, Store approval and rollback. Follow the [Mac acceptance procedure](mac-acceptance.md). Keep hosted Actions disabled.
 4. Record human pilot comparisons and hands-on VoiceOver as deferred under #1950. Keep post-publication tag, tap, download and hosted playback checks separate.
+
+## Engineering results before integration
+
+The launch-pricing changes in `ce56fbdd` passed 291 standalone tests on the second full run. The first run exposed the old gallery references and two navigation tests that depended on a particular task title. The separate Pi fixture still sent the previous scenario in two streamed fragments. After correcting that fixture, all four Pi 1.10.0 loopback cases passed. The additional run of every suite with a WebKit option passed 58 tests across Chromium and WebKit 27.2. These counts overlap.
+
+| Check | Observed result | Boundary |
+| --- | --- | --- |
+| Source preflight | The standalone flag now passes. Full validation still rejects missing packages. | No release approval |
+| Runner, release, native and media tests | 94 passed | Includes synthetic fixtures |
+| Accessibility and zoom | 1,072 automated accessibility cases and 1,056 zoom cases with no reported failures | Human VoiceOver deferred |
+| Docker | Persistence, restore and rollback passed on a disposable Compose project | Local Colima |
+| 6.4 export | Installed Mac exporter and Docker image built from the 6.4.0 tag each passed export, rollback and both browser imports | Fictional data, no native import sheet |
+| Mac debug | Server smoke, offline persistence, on-device response, cancellation, consent boundaries and isolated Keychain save, replace and removal passed | No signed relaunch proof |
+| Action installation | Installed into a temporary home and rejected an invalid assignment | The host already had Node and Git. No provider invoked by this check |
+
+### Local capacity rehearsal
+
+Run `node test/capacity.js` from `standalone/`. The test used Node 26.15.0 on Apple M5 with ten cores and 32 GiB. The configured limits in milliseconds were 500 for reads, 750 for writes, 1,500 for lag and 3,000 for reconnection. The test restores two approvals per tier and exercises a competing review, restart, stale writes and role demotion. Each tier reported zero lost or duplicate operations and zero unexpected denials.
+
+| Clients | Unique writes | Read p95 (ms) | Write p95 (ms) | Max lag (ms) | Reconnect (ms) |
+| --- | --- | --- | --- | --- | --- |
+| 2 | 10 | 16 | 27 | 28 | 992 |
+| 10 | 50 | 15 | 35 | 40 | 998 |
+| 25 | 125 | 17 | 62 | 78 | 1,000 |
+
+The largest local tier exercised 25 clients. Deployment latency, hardware, datasets and network conditions can differ.
