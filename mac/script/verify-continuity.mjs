@@ -1,42 +1,10 @@
 // All launches use the fixed rehearsal store. Never open a user's board.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { statSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { inspect } from './inspect-signed.mjs';
 
 const run = (command, args, options = {}) =>
   execFileSync(command, args, { encoding: 'utf8', timeout: 90000, ...options }).trim();
-
-function inspect(path, beta) {
-  const app = resolve(path);
-  const contents = app + '/Contents';
-  const identity = beta
-    ? 'certificate leaf[field.1.2.840.113635.100.6.1.25.1] exists and entitlement["com.apple.developer.team-identifier"] = "RLBHD62MPW"'
-    : 'certificate leaf[field.1.2.840.113635.100.6.1.13] exists and certificate leaf[subject.OU] = "RLBHD62MPW"';
-  run('codesign', [
-    '--verify',
-    '--deep',
-    '--strict',
-    '--all-architectures',
-    '-R',
-    '=anchor apple generic and identifier "io.digitalmeld.veritas.mac" and ' + identity,
-    app,
-  ]);
-  const entitlements = run('codesign', ['-d', '--entitlements', '-', '--xml', app]);
-  for (const key of ['com.apple.security.app-sandbox', ...(beta ? ['beta-reports-active'] : [])]) {
-    assert.equal(
-      run('plutil', ['-extract', key.replaceAll('.', '\\.'), 'raw', '-'], { input: entitlements }),
-      'true'
-    );
-  }
-  if (beta) assert.ok(statSync(contents + '/_MASReceipt/receipt').size);
-  const read = (key) => run('plutil', ['-extract', key, 'raw', contents + '/Info.plist']);
-  return {
-    binary: contents + '/MacOS/VeritasMac',
-    build: Number(read('CFBundleVersion')),
-    commit: read('VeritasSourceRevision'),
-  };
-}
 
 function launch(app, dark, resume = false) {
   const args = ['--rehearse-release'];

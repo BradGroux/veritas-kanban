@@ -4,8 +4,14 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 previous="${1:?Supply a previous signed VERITAS 7 app by absolute path}"
 [[ "$previous" == /*.app ]]
-codesign --verify --deep --strict --all-architectures \
-  -R '=anchor apple generic and identifier "io.digitalmeld.veritas.mac" and certificate leaf[subject.OU] = "RLBHD62MPW"' "$previous"
+node --input-type=module - "$previous" <<'JS'
+import { existsSync } from 'node:fs';
+import { inspect } from './script/inspect-signed.mjs';
+const app = process.argv[2];
+const beta = existsSync(app + '/Contents/_MASReceipt/receipt');
+const { build, commit } = inspect(app, beta);
+console.log('Previous client', beta ? 'TestFlight' : 'Developer ID', build, commit);
+JS
 ./script/build_and_run.sh --build
 temp="$(mktemp -d "$PWD/dist/upgrade.XXXXXXXX")"
 trap 'rm -rf "$temp"' EXIT
