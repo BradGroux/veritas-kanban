@@ -327,7 +327,7 @@ const personal = z.object({
         layout: index.max(6).optional(),
         tasks: index.max(3).optional(),
         compact: z.boolean().optional(),
-        sortBy: index.max(4).optional(),
+        sortBy: index.max(6).optional(),
         descending: z.boolean().optional(),
         stage: z.number().int().min(-1).max(3).optional(),
         filter: index.optional(),

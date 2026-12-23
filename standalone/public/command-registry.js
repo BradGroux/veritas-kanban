@@ -55,7 +55,7 @@ function commandResults(query) {
       add("Library", item.action, item.name, item.terms, item.kind);
     add("Pages", "go:squad", "Squad Chat", ["agent system events"]);
     if (activeProject(p))
-      add("Commands", "showList", "List", ["open switch project view"]);
+      add("Commands", "showList", "List", ["open switch project view ranking rank"]);
     for (const item of matchingSettings(query))
       if (settingsAccess(item.id) !== "Unavailable")
         rows.push({

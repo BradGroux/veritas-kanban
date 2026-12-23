@@ -324,3 +324,85 @@ test("Issue import ignores foreign people, agent routes and task relationships",
     assert(!Object.hasOwn(task, field));
   assert.deepEqual(local.tasks[0], { id: 1, p: 0, owner: 0 });
 });
+
+for (const [origin, source, references] of [
+  [
+    "linear",
+    "\uFEFFID,Title,Status,Labels\nDEV-3,Déploiement,Done,live",
+    [["DEV-3", ""]],
+  ],
+  [
+    "github",
+    JSON.stringify([
+      { number: 3, title: "Release", repository: "Org/Web" },
+      { number: 3, title: "Release", repository: "Org/Mac" },
+    ]),
+    [
+      ["3", "org/web"],
+      ["3", "org/mac"],
+    ],
+  ],
+])
+  test(
+    origin + " offline import retains provenance across retry and rollback",
+    async (t) => {
+      const host = await start();
+      t.after(() => host.close());
+      const browser = await launch();
+      t.after(() => browser.close());
+      const page = await browser.newPage();
+      page.setDefaultTimeout(5000);
+      await page.goto(host.url + "/?personal");
+      await page.waitForSelector("header");
+      await synced(page);
+      await page.evaluate(async () => {
+        await navigator.serviceWorker.ready;
+      });
+      await page.context().setOffline(true);
+      const q = (s) => page.locator(".issue-import " + s);
+      const review = async () => {
+        await page.reload();
+        await page.waitForSelector("header");
+        await page.keyboard.press("Alt+p");
+        await page.click(".import-start");
+        await q("[name=format]").selectOption(origin);
+        await q("textarea").fill(source);
+        await q("#preview-import").click();
+        return q("#summary").innerText();
+      };
+      const apply = async () => {
+        await q("#apply-import").click();
+        await q("#cancel-import").filter({ hasText: "Done" }).waitFor();
+        await synced(page);
+      };
+      const check = async (bin) =>
+        assert.deepEqual(
+          await page.evaluate(() =>
+            db.tasks.map((t) => [
+              t.importRef.externalId,
+              t.importRef.repo,
+              t.s,
+              t.bin,
+            ]),
+          ),
+          references.map((ref) => [...ref, 0, bin]),
+        );
+      assert.equal(
+        await review(),
+        references.length + " new · 0 duplicate · 0 invalid",
+      );
+      await apply();
+      const repeated =
+        "0 new · " + references.length + " duplicate · 0 invalid";
+      assert.equal(await review(), repeated);
+      await check("");
+      await q("#past button").click();
+      assert.equal(
+        await q("#summary").innerText(),
+        references.length + " to archive · 0 preserved",
+      );
+      await apply();
+      assert.equal(await review(), repeated);
+      await check("archive");
+    },
+  );
