@@ -22,7 +22,11 @@ VERITAS is a Kanban app for managing projects on your own, with your team, and w
 
 Working with AI agents
 
-If you keep giving an agent the same instructions, save them as a skill in your Library. Describe when to use it, include an example of what you want back, and add a test case. Start with the built-in example or write your own. Preview the skill on your Mac and download it as SKILL.md for your agent. Linked references stay in VERITAS unless you share them separately.
+Choose Run → Assign coding work, pick a repository and a test command, and review the request. Your agent works on a separate copy. The patch and test results go back on the task so you can review the changes before applying them.
+
+Coding requires Git, Node.js 24 or later, the VERITAS user script and a compatible client such as Codex or GitHub Copilot. Your provider may charge for usage.
+
+If you keep giving an agent the same instructions, save them as a skill in your Library. Describe when to use it, include an example of what you want back, and add a test case. Preview the skill on your Mac and download it as SKILL.md for your agent. Linked references stay in VERITAS unless you share them separately.
 
 For work that needs someone’s approval, set up a procedure. Spell out what the agent should do, what it needs to show you when it’s done, and who gets the final say. Use that procedure to prepare a task. You’ll still see who owns the task and who’s reviewing it.
 
@@ -61,6 +65,8 @@ You can also bring in issues from GitHub, Jira, or Linear using an export file. 
 ## Reviewer walkthrough
 
 Launch VERITAS without a network connection. No account is needed for Personal Board. Press Command-N, enter “Review launch readiness” and save. Reopen the app and confirm the task remains. Open Library and choose Skills → New skill → Start with an example to inspect the instructions. Use File → Connect to Team for the separately provisioned review workspace. Press Command-1 to return to Personal Board.
+
+For coding assignments, install the separate user action from `mac/runner/` and follow the provider walkthrough in `docs/v7/PROVIDERS.md` in a disposable repository. Check the confirmation before allowing the action to run outside the sandbox. The signed app includes no coding client. Use a test account for a live run and keep credentials out of review notes and task text.
 
 ## Release recovery
 
