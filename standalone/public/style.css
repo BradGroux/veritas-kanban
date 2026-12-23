@@ -2650,3 +2650,15 @@ body:has(.undo-notice) #save-status { bottom: 78px; }
   overflow: auto;
   max-height: 20dvh;
 }
+
+/* Keep one visible wordmark when the welcome header or rail already shows it. */
+.guide-credit { margin-top: 16px; gap: 14px }
+@media (min-width: 1001px) {
+  aside:not(.collapsed) ~ main .guide-credit .brand-link { display: none }
+}
+@media (min-width: 431px) and (max-width: 1000px) {
+  header.welcome ~ * .guide-credit .brand-link { display: none }
+}
+@media (max-width: 430px) {
+  header.welcome .mobile-brand { display: none }
+}

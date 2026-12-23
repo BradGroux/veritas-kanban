@@ -138,6 +138,7 @@ test("Private HTTPS sign-in, browser save and live revocation through a loopback
       (c) => c.name === "vk7_" + workspace,
     );
     assert.ok(cookie?.secure && cookie.httpOnly);
+    assert.equal(cookie.sameSite, "Lax");
     assert.equal(await page.evaluate(() => session.local), false);
     return page;
   }

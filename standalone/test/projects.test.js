@@ -441,6 +441,10 @@ test("Two browser profiles retain distinct layouts through a shared blocker, rec
   await click(a, "tab:1");
   await a.selectOption("[data-change=filter]", "1");
   await synced(a);
+  await click(a, "sortTasks:5");
+  await click(b, "tab:1");
+  await click(b, "sortTasks:6");
+  await click(b, "tab:0");
   assert.deepEqual(read(owner).shared, initial.shared);
   assert.equal(read(owner).revision, initial.revision);
   await click(b, "options");
@@ -451,6 +455,7 @@ test("Two browser profiles retain distinct layouts through a shared blocker, rec
     await a.waitForSelector(".project-title");
     await b.waitForSelector(".project-title");
     assert.equal(await a.innerText(".tabs .chosen"), "List");
+    assert.equal(await a.getAttribute('[data-a="sortTasks:5"]', "aria-pressed"), "true");
     assert.equal(await b.innerText(".tabs .chosen"), "Board");
     assert.equal(await a.inputValue("[data-change=filter]"), "1");
     assert.equal(await b.inputValue("[data-change=filter]"), "0");
@@ -488,6 +493,8 @@ test("Two browser profiles retain distinct layouts through a shared blocker, rec
   assert.equal(await b.locator('[data-a="pr:1"]').count(), 0);
   await click(a, "pr:0");
   await layouts();
+  await click(b, "tab:1");
+  assert.equal(await b.getAttribute('[data-a="sortTasks:6"]', "aria-pressed"), "true");
 });
 for (const operation of ["edit", "start"])
   test(

@@ -372,7 +372,8 @@ function guide(inHelp = false) {
     <li><b>Choose who’s responsible.</b> Set the owner and due date when you create the task or later in Properties.</li>
     <li><b>Finish the work.</b> Check off each item, then choose Complete. If someone needs to sign off, choose Send to review instead.</li>
   </ol>
-  <div class="wrap">${btn("new", "Create a task", "Plus", "primary")}${inHelp ? "" : btn("demos", "Explore demo projects", "BookOpen", "border")}${btn("browseTemplates", "Browse templates", "ListChecks", "blue")}</div>`;
+  <div class="wrap">${btn("new", "Create a task", "Plus", "primary")}${inHelp ? "" : btn("demos", "Explore demo projects", "BookOpen", "border")}${btn("browseTemplates", "Browse templates", "ListChecks", "blue")}</div>
+  <footer class="guide-credit wrap">${aboutButton}<small class="muted">Created by Brad Groux</small></footer>`;
 }
 function shortcuts() {
   return `<dl class="keys">${[

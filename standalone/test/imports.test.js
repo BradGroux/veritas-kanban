@@ -10,10 +10,10 @@ const board = { projects: ["First", "Second"], tasks: [] };
 test("Jira CSV headers, quoted text, missing keys, explicit remapping and repeated exports", () => {
   const src = parseIssues(
     "jira",
-    '\uFEFFSummary,Issue key\r\n"Fix ""A"",\nthen B",OPS-1\r\nMissing,\r\nAgain,OPS-1\r\nInvalid',
+    '\uFEFFSummary,Issue key\r\n"Fix ""A"",\nthen B ☕",OPS-1\r\nMissing,\r\nAgain,OPS-1\r\nInvalid',
   );
   const rows = previewIssues(board, 0, src);
-  assert.equal(rows[0].title, 'Fix "A",\nthen B');
+  assert.equal(rows[0].title, 'Fix "A",\nthen B ☕');
   assert.equal(rows[0].ref.externalId, "OPS-1");
   assert.match(rows[1].error, /ID/);
   assert.equal(rows[2].duplicate, true);

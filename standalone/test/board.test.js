@@ -741,60 +741,73 @@ test("Phone stage filters keep all five choices together above the board", async
   }
 });
 
-for (const width of [320, 1440]) {
-  test("List urgency, live unblock, saved order and reset at " + width, async (t) => {
-    const { page, context, server } = await setup(t, width);
-    page.setDefaultTimeout(7000);
-    await page.evaluate(() => {
-      db.dark = innerWidth === 320;
-      db.tasks[0].date = "2099-01-10";
-      const copy = { ...db.tasks[2], s: 0 };
-      db.tasks.push(
-        { ...copy, id: 140 },
-        { ...copy, id: 150, date: "" },
-        { ...copy, id: 155, date: "2019-01-01", s: 3 },
-      );
-      commit();
-    });
-    await synced(page);
-    const snapshot = () => page.evaluate(() => JSON.stringify(db.tasks));
-    const original = await snapshot();
-    await page.click('[data-a="tab:1"]');
-    const order = async (...ids) => assert.deepEqual(
-      await page.locator(".task-number").allTextContents(),
-      ids.map(id => "VK-" + id),
+for (const engine of process.env.TEST_WEBKIT ? [null, webkit] : [null])
+  for (const width of [320, 1440]) {
+    test(
+      "List urgency, live unblock, saved order and reset at " +
+        width +
+        (engine ? " WebKit" : ""),
+      async (t) => {
+        const { page, context, server } = await setup(t, width, engine);
+        page.setDefaultTimeout(7000);
+        await page.evaluate(() => {
+          db.dark = innerWidth === 320;
+          db.tasks[0].date = "2099-01-10";
+          const copy = { ...db.tasks[2], s: 0 };
+          db.tasks.push(
+            { ...copy, id: 140 },
+            { ...copy, id: 150, date: "" },
+            { ...copy, id: 155, date: "2019-01-01", s: 3 },
+          );
+          commit();
+        });
+        await synced(page);
+        const snapshot = () => page.evaluate(() => JSON.stringify(db.tasks));
+        const original = await snapshot();
+        await page.click('[data-a="tab:1"]');
+        const order = async (...ids) =>
+          assert.deepEqual(
+            await page.locator(".task-number").allTextContents(),
+            ids.map((id) => "VK-" + id),
+          );
+        const choose = async (name) => {
+          const button = page.getByRole("button", { name, exact: true });
+          await button.press("Enter");
+          await synced(page);
+          assert.equal(await button.getAttribute("aria-pressed"), "true");
+          assert.ok(
+            await button.evaluate((el) => document.activeElement === el),
+          );
+          assert.ok(
+            await page.evaluate(
+              () => document.documentElement.scrollWidth <= innerWidth,
+            ),
+          );
+        };
+        await choose("Due soon");
+        await order(140, 145, 138, 133, 150, 155);
+        await page.reload();
+        await page.waitForSelector('[data-a="sortTasks:6"][aria-pressed=true]');
+        await order(140, 145, 138, 133, 150, 155);
+        await choose("Original order");
+        await order(133, 138, 145, 140, 150, 155);
+        await choose("Blocked first");
+        await order(133, 140, 145, 138, 150, 155);
+        const after = JSON.parse(await snapshot());
+        assert.deepEqual(after, JSON.parse(original));
+        await page.reload();
+        await page.waitForSelector('[data-a="sortTasks:5"][aria-pressed=true]');
+        await order(133, 140, 145, 138, 150, 155);
+        const other = await context.newPage();
+        await other.goto(server.url);
+        await taskRow(other, 133).click();
+        const row = taskRow(page, 133);
+        await row.focus();
+        await other.click("[data-a=unblock]");
+        await synced(other);
+        await row.getByText("Confirm launch").waitFor();
+        await order(140, 145, 138, 133, 150, 155);
+        assert.ok(await row.evaluate((el) => document.activeElement === el));
+      },
     );
-    const choose = async name => {
-      const button = page.getByRole("button", { name, exact: true });
-      await button.press("Enter");
-      await synced(page);
-      assert.equal(await button.getAttribute("aria-pressed"), "true");
-      assert.ok(await button.evaluate(el => document.activeElement === el));
-      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-    };
-    await choose("Due soon");
-    await order(140, 145, 138, 133, 150, 155);
-    await page.reload();
-    await page.waitForSelector('[data-a="sortTasks:6"][aria-pressed=true]');
-    await order(140, 145, 138, 133, 150, 155);
-    await choose("Original order");
-    await order(133, 138, 145, 140, 150, 155);
-    await choose("Blocked first");
-    await order(133, 140, 145, 138, 150, 155);
-    const after = JSON.parse(await snapshot());
-    assert.deepEqual(after, JSON.parse(original));
-    await page.reload();
-    await page.waitForSelector('[data-a="sortTasks:5"][aria-pressed=true]');
-    await order(133, 140, 145, 138, 150, 155);
-    const other = await context.newPage();
-    await other.goto(server.url);
-    await taskRow(other, 133).click();
-    const row = taskRow(page, 133);
-    await row.focus();
-    await other.click("[data-a=unblock]");
-    await synced(other);
-    await row.getByText("Confirm launch").waitFor();
-    await order(140, 145, 138, 133, 150, 155);
-    assert.ok(await row.evaluate(el => document.activeElement === el));
-  });
-}
+  }
