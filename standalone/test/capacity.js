@@ -335,6 +335,7 @@ async function tier(n) {
     const contentionMs = elapsed(contentionStart);
     assert.deepEqual(statuses.toSorted(), [200, 409]);
     const winner = changes[statuses.indexOf(200)].data.tasks[0].title;
+    const unsent = await edit(owner, "Unsent draft across recovery");
     const held = await edit(owner, "Pending review");
     disconnect();
     const restart = now();
@@ -369,6 +370,19 @@ async function tier(n) {
     restoreWorkspace(file, dest);
     db = storage(dest);
     for (const c of clients) assert.equal(db.session(c.key), undefined);
+    const renewed = await db.auth("recover", {
+      ...credentials,
+      password: "replacement test phrase 52",
+      code: db.operatorReset(credentials.username),
+    });
+    const actor = db.session(renewed.key);
+    const restored = db.read(actor);
+    assert.equal(restored.shared.tasks[0].title, "Pending review");
+    assert.throws(() => db.write(actor, unsent), { status: 409 });
+    assert.equal(unsent.data.tasks[0].title, "Unsent draft across recovery");
+    const latest = db.read(actor);
+    assert.equal(latest.revision, restored.revision);
+    assert.deepEqual(latest.shared, restored.shared);
     db.close();
     db = null;
     for (const location of [dir, dest]) {
@@ -391,6 +405,7 @@ async function tier(n) {
     const metrics = {
       clients: n,
       interruptedEnrollmentRecovered: true,
+      staleDraftRejectedAfterRestore: true,
       reads: summary([...reads, ...agentReads]),
       agentReads: summary(agentReads),
       reviewWrites: summary(reviewWrites),
