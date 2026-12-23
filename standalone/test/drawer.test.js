@@ -41,7 +41,7 @@ async function setup(t, width = 1440, personal = false) {
           ? []
           : [
               ["Confirm dates", false],
-              ["Send newsletter", false],
+              ["Send pricing", false],
             ],
       events: [],
       block: i === 0 ? "Waiting on approval" : "",
@@ -192,7 +192,7 @@ test("Source bytes never satisfy deliverables, prior products and approval evide
   await click("open:3");
   await click("section:Results");
   await click("requirement");
-  await page.fill(".screen [name=title]", "Newsletter");
+  await page.fill(".screen [name=title]", "Pricing");
   await page.click(".screen button.primary");
   await synced(page);
   const [chooser] = await Promise.all([
@@ -213,7 +213,7 @@ test("Source bytes never satisfy deliverables, prior products and approval evide
     click("source:0"),
   ]);
   assert.equal(await readFile(await download.path(), "utf8"), "Notes only");
-  for (const text of ["Draft", "Final newsletter"]) {
+  for (const text of ["Draft", "Final pricing"]) {
     await click("output");
     await page.fill(".screen textarea", text);
     await page.click(".screen button.primary");
@@ -236,7 +236,7 @@ test("Source bytes never satisfy deliverables, prior products and approval evide
   await page.locator(".detail summary").last().click();
   assert.match(
     await page.innerText(".detail details"),
-    /Newsletter · Version 2/,
+    /Pricing · Version 2/,
   );
   await capture(page, "drawer-results");
 });
@@ -573,7 +573,7 @@ for (const width of [320, 1440])
       await click("taskSections");
       await section("Goals");
       await click("goal:create");
-      await page.fill(".screen [name=title]", "Publish a newsletter");
+      await page.fill(".screen [name=title]", "Update the pricing page");
       await submit();
       await page.locator('[data-a^="goal:add:"]').first().click();
       await page.fill(".screen [name=title]", "Check the date");

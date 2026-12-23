@@ -38,7 +38,7 @@ for (const mode of ["success", "failure", "cancel", "tool"])
       if (
         req.url !== "/v1/chat/completions" ||
         req.method !== "POST" ||
-        !JSON.stringify(body.messages).includes("Confirm library hours.") ||
+        !JSON.stringify(body.messages).includes("Confirm launch pricing.") ||
         !body.stream ||
         body.model !== "smoke" ||
         body.tools?.length
@@ -165,7 +165,7 @@ for (const mode of ["success", "failure", "cancel", "tool"])
       session: "local",
       attempt: randomUUID(),
     };
-    const turn = piTurn(proc, identity, "Confirm library hours.", {
+    const turn = piTurn(proc, identity, "Confirm launch pricing.", {
       timeout: 8000,
       grace: 1200,
       onStatus(kind) {
@@ -193,7 +193,7 @@ for (const mode of ["success", "failure", "cancel", "tool"])
     assert.equal(result.status, mode === "success" ? "review" : "failed");
     assert.equal(
       result.reply,
-      mode === "success" ? "Library hours confirmed." : "",
+      mode === "success" ? "Launch pricing confirmed." : "",
     );
     assert.equal(result.events.at(-1), "settled");
     if (mode === "success") {

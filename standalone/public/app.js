@@ -19,8 +19,8 @@ function newBoard() {
     types: ["Content", "Design", "Engineering", "Planning"],
     templates: [
       [
-        "Publish a newsletter",
-        "Draft the update\nCheck links and dates\nGet editorial approval",
+        "Update the pricing page",
+        "Update staging\nTest both billing options\nGet approval from finance",
       ],
       [
         "Fix a bug",

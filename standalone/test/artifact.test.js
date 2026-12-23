@@ -44,7 +44,7 @@ for (const engine of process.env.TEST_WEBKIT
       await page.click(".gate .primary");
       await page.waitForSelector("header");
       await page.keyboard.press("n");
-      await page.fill(".screen [name=title]", "Publish newsletter");
+      await page.fill(".screen [name=title]", "Publish pricing");
       async function save() {
         await page.click(".screen button.primary");
         await synced(page);
@@ -78,7 +78,7 @@ for (const engine of process.env.TEST_WEBKIT
       }
       await page.reload();
       await page.waitForSelector(".detail");
-      assert.equal(await page.evaluate(() => task().title), "Publish newsletter");
+      assert.equal(await page.evaluate(() => task().title), "Publish pricing");
       await click("section:Results");
       for (const [label, title] of [
         ["Schedule.HTML", "Schedule"],

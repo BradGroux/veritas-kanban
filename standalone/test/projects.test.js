@@ -436,7 +436,7 @@ test("Two browser profiles retain distinct layouts through a shared blocker, rec
   const initial = read(owner);
   await click(a, "go:library");
   await click(a, "tab:1");
-  await a.getByText("Send the newsletter", { exact: true }).first().waitFor();
+  await a.getByText("Review launch pricing", { exact: true }).first().waitFor();
   await click(a, "pr:0");
   await click(a, "tab:1");
   await a.selectOption("[data-change=filter]", "1");
@@ -503,7 +503,7 @@ for (const operation of ["edit", "start"])
       await click("go:library");
       await click("tab:1");
       await click(operation === "edit" ? "sop:1" : "startSop:1");
-      await page.fill(".screen [name=title]", "December newsletter");
+      await page.fill(".screen [name=title]", "December pricing");
       await page.click(".screen .primary");
       if (operation === "edit")
         await page.click("dialog.sop-save [value=publish]");
@@ -512,10 +512,10 @@ for (const operation of ["edit", "start"])
       assert.equal(result.sops.length, 3);
       assert.equal(result.actions.length, 3);
       if (operation === "edit") {
-        assert.equal(result.sops[1].history[0].name, "Send the newsletter");
+        assert.equal(result.sops[1].history[0].name, "Review launch pricing");
         assert.equal(result.sops[1].version, 2);
       } else
-        assert.equal(result.tasks[0].procedure.name, "Send the newsletter");
+        assert.equal(result.tasks[0].procedure.name, "Review launch pricing");
     },
   );
 

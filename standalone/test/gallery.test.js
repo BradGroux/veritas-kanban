@@ -28,12 +28,15 @@ test('every browser demo has playback, a text alternative and handbook coverage'
     assert.ok(handbook.includes('](' + file + ')'), file);
     await page.locator('video[src$="/' + file + '"]').evaluate(async (v) => {
       await new Promise((resolve, reject) => {
-        v.onloadedmetadata = () => {
-          v.currentTime = v.duration / 2;
+        const timeout = setTimeout(() => reject(Error("Playback stalled: " + v.src)), 90000);
+        v.onended = () => {
+          clearTimeout(timeout);
+          resolve();
         };
-        v.onseeked = resolve;
-        v.onerror = () => reject(Error(v.src));
-        v.load();
+        v.onerror = () => reject(Error("Failed to play " + v.src));
+        v.muted = true;
+        v.playbackRate = 4;
+        v.play().catch(reject);
       });
       if (!v.videoWidth || !v.videoHeight || !(v.duration > 0)) throw Error(v.src);
     });

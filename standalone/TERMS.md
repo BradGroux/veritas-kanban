@@ -21,7 +21,7 @@ A project’s objective is descriptive text. A [tracked goal](public/goals.js) h
 
 Each recorded result has its own UUID, author, timestamp, task, goal revision, check edition, note and outcome of Passed, Failed or Cancelled. Results retain their original wording. The attempt number counts results for one task and check in the order recorded. A result may cite one chat session. Task history shows the result’s position in the workspace evidence log and the first ten characters of any session reference. Use the full reference in the record for identity. The display prefix can repeat.
 
-For example, a writer might record a failed link test, fix the newsletter and record a pass. The evidence trail shows attempts 1 and 2 for that check, even if both tests were manual. A reviewer can still request changes.
+For example, a writer might record a failed link test, fix the link on staging and record a pass. The evidence trail shows attempts 1 and 2 for that check, even if both tests were manual. A reviewer can still request changes.
 
 ## Task relationships
 
@@ -33,7 +33,7 @@ Use task descriptions for service and component context and SOP instructions for
 
 ## Verified examples
 
-The [browser walkthrough](test/walkthrough.test.js) tests title-only capture and a one-person newsletter with three checks, local output and completion. It changes the SOP and checks that the task retains the prior procedure. A second browser profile requests changes to a keyboard focus fix and then approves the revised work. The author cannot approve for that reviewer.
+The [browser walkthrough](test/walkthrough.test.js) tests title-only capture and a solo pricing review with three checks, local output and completion. It changes the SOP and checks that the task retains the prior procedure. A second browser profile requests changes to a keyboard focus fix and then approves the revised work. The author cannot approve for that reviewer.
 
 ## Assignment migration
 

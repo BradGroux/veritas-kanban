@@ -35,7 +35,7 @@ Review the PNG files and the pagination MP4 and GIF. The two demos are timed seq
 | route-backlog | Project Backlog · Move an item to the board |
 | route-archive | Project Archive · Restore a task and confirm it returns once |
 | route-templates | Library Tasks · Use a template without changing its source |
-| route-workflows | Library SOPs · Start a newsletter and verify its ordered checks |
+| route-workflows | Library SOPs · Start a pricing review and verify its ordered checks |
 | route-operations | Reports Overview · Validate blocker counts for one project |
 | route-evidence | Task Results · Save and inspect a result on the selected task |
 | route-time | Reports Time · Record a stopped interval and verify the total |

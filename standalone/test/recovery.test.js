@@ -61,7 +61,7 @@ test("CLI restores shared and private data to a new store with no previous acces
   const task = {
     id: 1,
     p: 0,
-    title: "Library hours",
+    title: "Launch pricing",
     watchers: [member.actor],
     s: 0,
     owner: 1,
@@ -70,7 +70,7 @@ test("CLI restores shared and private data to a new store with no previous acces
     minutes: 0,
     date: "",
     bin: "archive",
-    sources: [{ name: "newsletter.bin", bytes: "AP+A" }],
+    sources: [{ name: "pricing.bin", bytes: "AP+A" }],
     checks: [["Check date", false]],
     events: [[0, "Draft", "today", "comment"]],
   };
@@ -78,7 +78,7 @@ test("CLI restores shared and private data to a new store with no previous acces
     projects: ["Launch"],
     tasks: [task],
     types: ["Content"],
-    templates: [["Newsletter", "Check dates"]],
+    templates: [["Pricing", "Check dates"]],
     messages: [[0, "Hello", "today", 0]],
     sops: [{ name: "Mail", steps: ["Check dates"] }],
   };
@@ -137,7 +137,7 @@ test("CLI restores shared and private data to a new store with no previous acces
   );
   assert.doesNotMatch(
     JSON.stringify(verified),
-    /newsletter.bin|Library hours|Private draft|samlee/,
+    /pricing.bin|Launch pricing|Private draft|samlee/,
   );
   for (const value of [
     credentials.password,
@@ -203,7 +203,7 @@ test("CLI restores shared and private data to a new store with no previous acces
     );
   assert.doesNotMatch(
     JSON.stringify(recovered),
-    /Shared rehearsal note|Private draft|Library hours/,
+    /Shared rehearsal note|Private draft|Launch pricing/,
   );
   assert.deepEqual(after.shared, before.shared);
   assert.deepEqual(after.prefs, before.prefs);

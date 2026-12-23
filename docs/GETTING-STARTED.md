@@ -29,8 +29,8 @@ For a local account, open [the root address](http://127.0.0.1:7030/) instead and
 
 ## Finish a task
 
-1. Press **N** or choose **New task**. Enter **Confirm the library hours**. Leave optional fields empty and save.
-2. Check that the title opens in the task. Verify the hours, then complete the task.
+1. Press **N** or choose **New task**. Enter **Verify checkout on Safari**. Leave optional fields empty and save.
+2. Check that the title opens in the task. Test checkout in Safari, then complete the task.
 3. Refresh. Open the same project or search for the title. Verify the completed state. If the task disappears, check the workspace and filters before recreating it.
 
 ## Import issues in 7.0

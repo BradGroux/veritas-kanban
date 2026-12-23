@@ -340,8 +340,8 @@ test("Review requires the assigned account and preserves the work it decided on"
   const a = await author("state");
   const task = {
     id: 1,
-    title: "Approve newsletter",
-    procedure: { name: "Newsletter workflow", version: 1, steps: ["Read"] },
+    title: "Approve pricing",
+    procedure: { name: "Pricing workflow", version: 1, steps: ["Read"] },
     p: 0,
     type: 0,
     owner: 0,
@@ -384,7 +384,7 @@ test("Review requires the assigned account and preserves the work it decided on"
     author,
     (t) => {
       t.sources = [{ name: "reference.txt", bytes: "SGVsbG8=" }];
-      t.requirements = [{ title: "Newsletter", version: null }];
+      t.requirements = [{ title: "Pricing", version: null }];
     },
     200,
   );

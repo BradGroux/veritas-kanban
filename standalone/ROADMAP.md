@@ -14,6 +14,8 @@ All rows block publication. The linked issues carry the current evidence and out
 
 | Priority | Acceptance check | Issue |
 | --- | --- | --- |
+| P0 | [Reconcile release claims](../docs/v7/RELEASE-AUDIT.md) against the integrated build | [#2211](https://github.com/BradGroux/veritas-kanban/issues/2211) |
+| P0 | Verify local server access, Mac chat, coding assignments and consent on both signed builds | [#2203](https://github.com/BradGroux/veritas-kanban/issues/2203), [#2205](https://github.com/BradGroux/veritas-kanban/issues/2205), [#2207](https://github.com/BradGroux/veritas-kanban/issues/2207), [#2209](https://github.com/BradGroux/veritas-kanban/issues/2209) |
 | P0 | Recover a complete personal board in a fresh profile | [#2167](https://github.com/BradGroux/veritas-kanban/issues/2167) |
 | P0 | Guide the upgrade and download a record of every conversion and exception | [#2168](https://github.com/BradGroux/veritas-kanban/issues/2168) |
 | P0 | Check capacity and handle large workspaces without losing relationships | [#2169](https://github.com/BradGroux/veritas-kanban/issues/2169) |

@@ -217,12 +217,12 @@ for (const personal of [false, true])
         await page.click('[data-a="' + a + '"]:visible');
         await synced(page);
       };
-      for (const title of ["Confirm Saturday hours", "Prepare newsletter"]) {
+      for (const [index, title] of ["Check the monthly rate", "Update the pricing page"].entries()) {
         await page.click("header [data-a=new]");
         await page.fill(".screen [name=title]", title);
         await page.click(".screen .primary");
         await synced(page);
-        if (title.startsWith("Confirm")) await click("back");
+        if (index === 0) await click("back");
       }
       async function shot(label) {
         assert(
@@ -248,7 +248,7 @@ for (const personal of [false, true])
       await synced(page);
       assert.equal(
         await page.innerText(".linked-title"),
-        "Confirm Saturday hours",
+        "Check the monthly rate",
       );
       await page.reload();
       await page.waitForSelector("header");

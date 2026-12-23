@@ -635,7 +635,9 @@ async function main() {
     }
   }
 
-  if (options.skipBuildOutput) {
+  if (joint && options.sourceOnly) {
+    skip('Local build output validation', 'source-only preflight accepts no packaged app');
+  } else if (options.skipBuildOutput) {
     skip('Local build output validation', 'skipped by --skip-build-output');
   } else if (joint) {
     for (const file of [

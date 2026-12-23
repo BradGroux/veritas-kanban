@@ -19,7 +19,7 @@ Read the [handbook](docs/README.md), [standards](docs/v7/STANDARDS.md) and [curr
 - Use Node 24 or newer for v7. Only standalone/ and mac/ use their own npm lockfiles. From standalone/ use `npm ci`, `npm start` and focused `node --test test/guide.test.js` checks as applicable. Run the full verification plan at release.
 - Use [Mac build instructions](mac/README.md) for Swift 6 and macOS 14 or later. Validate direct and Store packages independently. Include `--direct-zip` and `--store-pkg` with absolute paths in the full 7.0 release validation command below.
 - Protect the distinction between local drafts and committed work. Exercise collisions with separate profiles. Use disposable directories and fictional accounts. Keep provider secrets, signing material and recovery data outside the repository.
-- Update journeys, worked examples and transcripts with behavior changes. Report actual coverage and unverified environments separately. The [sample AGENTS.md](docs/v7/examples/AGENTS.md) is for a newsletter project.
+- Update journeys, worked examples and transcripts with behavior changes. Report actual coverage and unverified environments separately. The [sample AGENTS.md](docs/v7/examples/AGENTS.md) is for a product launch.
 
 ## Mac agent checks
 
@@ -58,7 +58,7 @@ Run `pnpm check:public-docs`, `pnpm check:catalog` and `pnpm check:security-gate
 - Prefer compact, natural paragraphs over bullet-per-sentence formatting. Use lists only for
   genuinely parallel items. Keep rendered prose blocks concise so they do not become walls of
   text on GitHub's release index.
-- Run `pnpm validate:release -- --version X.Y.Z --native-evidence /absolute/path/evidence.json --native-app /absolute/path/veritas-kanban.app --media-evidence /absolute/path/capture/publication.json` against the clean publication checkout. The publication manifest must bind the untouched capture from the exact packaged build; only the documented regular documentation/media paths may change afterward. Source or dependency changes require a fresh build and capture. The post-publication `--github` form also requires the published GitHub body and tag to match the reviewed publication commit. `--source-only` is a separate source preflight, not release acceptance; `--skip-build-output` does not bypass native or documentation-media evidence.
+- For 7.0, use `node scripts/validate-release.mjs --version 7.0.0 --source-only` for source checks. For release acceptance, run the [packaged verification command](docs/v7/mac-acceptance.md#reproduce-the-evidence) on the clean publication checkout with both distributions and fresh native and media manifests. Rebuild and recapture after a revision change. The source preflight cannot certify a package. The `--skip-build-output` flag cannot bypass native or media evidence. After publication use `--github` to compare the tag and release body with the reviewed revision.
 - After publication, inspect both the releases index and tag page. Raw Markdown validation does
   not replace a rendered-format check.
 

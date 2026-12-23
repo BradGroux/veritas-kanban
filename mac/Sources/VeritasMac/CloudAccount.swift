@@ -4,7 +4,18 @@ import Security
 @MainActor
 enum CloudAccount {
   #if DEBUG
-  private static let service = "io.digitalmeld.veritas.mac.openai.debug"
+  private static let service = ProcessInfo.processInfo.arguments.contains("--verify-ai")
+    ? "io.digitalmeld.veritas.mac.openai.test." + UUID().uuidString
+    : "io.digitalmeld.veritas.mac.openai.debug"
+
+  static func verifyStorage() -> Bool {
+    guard ProcessInfo.processInfo.arguments.contains("--verify-ai"), load() == nil else { return false }
+    let first = UUID().uuidString
+    let second = UUID().uuidString
+    defer { _ = store(nil) }
+    return store(first) && load() == first && store(second) && load() == second
+      && store(nil) && load() == nil
+  }
   #else
   private static let service = "io.digitalmeld.veritas.mac.openai"
   #endif

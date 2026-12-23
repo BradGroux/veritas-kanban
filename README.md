@@ -68,8 +68,8 @@ npm start
 ```
 
 1. Leave the server running and open [Personal board](http://127.0.0.1:7030/?personal). You can start without an account.
-2. Press **N** or click **New task**. Type **Confirm the library hours** and save. A title is enough.
-3. Open the task, add a due date and save. Find it in **Calendar**. Once you’ve checked the hours, mark it complete.
+2. Press **N** or click **New task**. Type **Verify checkout on Safari** and save. A title is enough.
+3. Open the task, add a due date and save. Find it in **Calendar**. Once you’ve tested checkout, mark it complete.
 4. Refresh and search for the title to check the result. Bookmark this exact address. **Settings → Access** shows when you can reopen it offline.
 
 ![Creating and completing a task from the keyboard](docs/v7/demos/first-task.gif)

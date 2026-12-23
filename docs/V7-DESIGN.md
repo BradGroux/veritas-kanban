@@ -2,7 +2,7 @@
 
 > Design history. Proposed behavior can differ from the shipped interface. See the [VERITAS 7 handbook](README.md) for current instructions.
 
-A year into building VK, the interface had become cumbersome. Every new capability seemed to add another place to look. Someone checking a newsletter approval had to know to open Results, choose Evidence, find the decision and work out which draft it covered. A simple question was turning into a tour of the application.
+A year into building VK, the interface had become cumbersome. Every new capability seemed to add another place to look. Someone checking who approved a price change had to know to open Results, choose Evidence, find the decision and work out which draft it covered. A simple question was turning into a tour of the application.
 
 The models and tools people use have also changed dramatically since we started. A team may use one model to draft, another to check the work and a person to decide whether it’s ready. The same team might do the whole job by hand tomorrow. Building navigation around each tool makes people relearn VK whenever their setup changes.
 
@@ -12,7 +12,7 @@ The models and tools people use have also changed dramatically since we started.
 
 Start with [one task](GETTING-STARTED.md) on a personal board. You can work locally without setting up an agent. For shared work, use a separate [team workspace](TEAM-BROWSER.md). See the [workspace guide](WORKSPACE-GUIDE.md) for the current controls.
 
-For a newsletter, open **Playbooks**, preview the newsletter starter and create a task. Check the copy, dates and links. If you assign a reviewer, have them inspect the text and record a decision. Return through **Quick find** and open **Results → Evidence** to see which revision they reviewed. Completing the task does not send the newsletter.
+For a pricing review, open **Library → SOPs → Review launch pricing** and start a task. Check the plan, monthly price and annual total. If you assign a reviewer, have them inspect the text and record a decision. Reopen the task and expand the review history to see which revision they reviewed. Completing the task does not publish the page.
 
 For a bug fix, agree on a reproduction and expected outcome before starting. Attach the test result to the work. If a helper retries, compare the attempts separately. A passing check, permission to perform a specific action and a person’s approval of the finished work answer different questions. Merging a pull request remains a separate action.
 
@@ -31,7 +31,7 @@ The following navigation and practice projects describe the standalone prototype
 | Compare projects             | Reports           | Reuse filters and drill into the underlying tasks.                                            |
 | Manage access                | Settings → People | Group team membership, invitations and device access.                                         |
 
-A person returning to the newsletter should see who approved it and which draft they read. If the text changes, keep the original decision visible and identify the earlier version. An author can ask for another review without losing the original feedback.
+A person returning to the pricing review should see who approved it and which draft they read. If the text changes, keep the original decision visible and identify the earlier version. An author can ask for another review without losing the original feedback.
 
 ## Learn with an optional project
 
@@ -41,7 +41,7 @@ Start with an empty project or choose **Explore demo projects**. Select one to l
 | ----------------------- | -------------------------------------------------------------- | --------------------------------------------- |
 | Sign-up bug             | Reproduce a sign-up error and verify a repair.                 | A regression check another person can follow. |
 | CSV export              | Define CSV fields, resolve a blocker and prepare notes.        | Clear scope and a rollback plan.              |
-| June library newsletter | Request a correction and review the revised draft.             | Earlier feedback remains available.           |
+| Launch pricing | Request a correction and review the revised draft.             | Earlier feedback remains available.           |
 | Friday potluck          | Confirm the hall and hand off shifts.                          | A named owner and a clear next step.          |
 | Internet for the shop   | Weigh fictional quotes against a budget and weekend support.   | A recommendation backed by the quotes.        |
 | Workshop sign-ups       | Draft an invitation, then compare registrations with the goal. | A measurable result and a follow-up action.   |

@@ -1,20 +1,20 @@
 # From an idea to a reviewed result
 
-Use a disposable project named **Community library**. Personal work needs only one profile. For review, use a password-protected server and two accounts in separate profiles. Use Sam as the author and Eli as the reviewer. [Recordings and transcripts](demos/README.md) follow this example.
+Use a disposable project named **Product launch**. Personal work needs only one profile. For review, use a password-protected server and two accounts in separate profiles. Use Sam as the author and Eli as the reviewer. [Recordings and transcripts](demos/README.md) follow this example.
 
 ## 1. Capture and prioritize
 
-Open **New task**, enter **Confirm the library hours** and save. Open the task, verify the hours and complete it. Check the result after refresh. On a small screen, return to List and find the title. If the board looks empty, verify the address and workspace, then clear filters and check Backlog and Archive.
+Open **New task**, enter **Verify checkout on Safari** and save. Open the task, test checkout in Safari and complete it. Check the result after refresh. On a small screen, return to List and find the title. If the board looks empty, verify the address and workspace, then clear filters and check Backlog and Archive.
 
-Create **Prepare the library newsletter** for Saturday. Set a due date, priority and owner. Give **Confirm events desk hours** its own owner as a subtask. Use **Depends on** for a separate prerequisite. Finish the prerequisite and remaining subtasks before attempting completion. In Calendar, confirm the due date. To change several priorities, choose **Project options → Select tasks → Edit selected**. Leave unrelated properties at **Keep current**. Reopen one task to verify the edit.
+Create **Update the pricing page** for Saturday. Set a due date, priority and owner. Give **Verify annual billing** its own owner as a subtask. Use **Depends on** for a separate prerequisite. Finish the prerequisite and remaining subtasks before attempting completion. In Calendar, confirm the due date. To change several priorities, choose **Project options → Select tasks → Edit selected**. Leave unrelated properties at **Keep current**. Reopen one task to verify the edit.
 
 For a repeating task, review the [recurrence rules](../../standalone/README.md#recurring-work) before choosing the interval. Confirm the next task appears only once. For a backlog imported from another tracker, [preview the mapping](../GETTING-STARTED.md#import-issues-in-70) first.
 
-## 2. Prepare a newsletter offline
+## 2. Prepare a pricing review offline
 
-On a personal board, wait for offline readiness before disconnecting. Open **Library → SOPs → Send the newsletter → Start SOP**. Name the task, replace the checklist with the [three checks](examples/README.md) and save. Add the local draft in Results. Check each item against the reference. Complete the task and refresh offline. Confirm both the draft and status survived. Reconnect to the original server if the browser has evicted the app cache.
+On a personal board, wait for offline readiness before disconnecting. Open **Library → SOPs → Review launch pricing → Start SOP**. Name the task, replace the checklist with the [three checks](examples/README.md) and save. Add the local draft in Results. Check each item against the reference. Complete the task and refresh offline. Confirm both the draft and status survived. Reconnect to the original server if the browser has evicted the app cache.
 
-Completing this procedure records the work. Sending an actual email is a separate action.
+Completing this procedure records the work. Publishing the new prices is a separate step.
 
 ## 3. Work with a reviewer
 
@@ -30,7 +30,7 @@ sequenceDiagram
   T-->>S: Both decisions retain their own revision
 ```
 
-On the shared server, [invite Eli](../TEAM-BROWSER.md). Start a fresh newsletter from the SOP and select Eli as reviewer before saving. Add the work product, complete the checks and request review. Sam should see the pending review. Eli opens **My work**, finds the review, reads the submitted revision and records an approval with a reason. Refresh Sam’s page to verify the decision.
+On the shared server, [invite Eli](../TEAM-BROWSER.md). Start a fresh pricing review from the SOP and select Eli as reviewer before saving. Add the work product, complete the checks and request review. Sam should see the pending review. Eli opens **My work**, finds the review, reads the submitted revision and records an approval with a reason. Refresh Sam’s page to verify the decision.
 
 For a failed keyboard check, request changes with a reproducible observation. Sam opens the returned task, saves a revised result and requests review again. Eli checks the new revision before approving. Expand both decisions in History. The failed attempt should still describe the original result. If the result changed while open, reload and check the latest revision before deciding.
 
@@ -52,7 +52,7 @@ Have Sam and Eli edit different fields, then reopen the task to check both. Next
 
 - **Tasks**. Use a template, change its checks in the new task and save. Reopen the template to confirm the original stayed intact. Edit in Library when everyone should get the change.
 - **Actions**. Add the read-only lookup in the [examples](examples/README.md). Edit it and review affected procedures. Remove hides it from future selections after confirmation. Existing copies retain their original instructions.
-- **References**. Enter the hours and link the newsletter SOP. Open the linked reference to check the material. Inspect affected items before removing it.
+- **References**. Enter the approved rates and link the pricing SOP. Open the linked reference to check the material. Inspect affected items before removing it.
 - **Skills**. Choose **New skill → Start with an example**, inspect its tests and save. Read the skill before downloading SKILL.md. Linked material stays in VERITAS. Restore an older skill as a draft and save to create a new version.
 - **SOPs**. Create a private draft, review its steps and proof, then publish. Start a task and publish an updated edition. Reopen the first task’s procedure to verify it still shows the original edition. If another editor publishes first, review their version before publishing again. Use SOP actions to export, retire or restore. Importing opens a draft.
 

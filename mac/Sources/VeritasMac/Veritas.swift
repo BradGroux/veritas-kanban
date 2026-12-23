@@ -257,6 +257,11 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
                   }
                   print("Checked the offline personal backup and task history.")
                   if ProcessInfo.processInfo.arguments.contains("--verify-ai") {
+                    guard CloudAccount.verifyStorage() else {
+                      print("Temporary Keychain round trip failed.")
+                      exit(15)
+                    }
+                    print("Temporary Keychain storage, replacement and removal passed.")
                     var consent = ChatApproval()
                     let thread = UUID()
                     guard !consent.covers(thread, context: "task") else { exit(15) }
