@@ -35,6 +35,8 @@ The [acceptance worksheet](release-criteria.csv) maps all 100 milestone issues t
 
 The launch pricing run compared 56 screens at nine widths in both themes. Of 1,008 comparisons, 335 matched exactly and 43 were within tolerance. Another 540 differed on screens the test already excludes from pixel failures. Review those separately. Backlog, Archive, Dashboard, About and the demo list each failed all 18 comparisons. Keep the original prototype unchanged. A functional change needs its own recorded design decision and regression coverage.
 
+The [per-screen comparison](visual-comparison.csv) also counts differences in browser text and controls across every case. A second pass compared body text as a multiset of lines and the ordered list of visible button, input, select and textarea elements, including their labels and disabled state. The 54 project failures add Calendar, 18 About failures add version history, and 18 demo failures change the example name and purpose. This explains the text changes only. Pixel equality cannot establish keyboard or screen reader parity. For instance, the welcome screen had eight text differences even though its pixels matched in all cases.
+
 The demo gallery test plays each local movie through the end. The media inventory decodes all tracked PNG, GIF, WebM and MP4 files under docs. These checks cannot certify editorial accuracy, provenance or production playback. Review the recordings against the release build and separately check the hosted player after publication.
 
 ## Before sign-off
