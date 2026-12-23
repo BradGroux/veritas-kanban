@@ -113,6 +113,14 @@ For the installed test, use a disposable macOS account per starting channel. Kee
 | GitHub download | Store, then back | Confirm the Store receipt, sandbox access and personal data after each restart. |
 | Homebrew | Store, then back | Preserve the profile. Avoid zap or deleting container data. Verify which channel owns the installed app. |
 
+Before testing an installed profile, run the signed continuity check on a Mac with a foreground desktop. Supply the older Developer ID app, the current Developer ID app and the current installed TestFlight app in that order. Run it separately from other rehearsals. It resets the dedicated rehearsal store.
+
+```sh
+node mac/script/verify-continuity.mjs "$previous" "$direct" /Applications/VERITAS.app
+```
+
+The check verifies signing identities, sandbox entitlements, TestFlight receipt presence and matching build numbers and source revisions for the current pair. It reopens a fictional task across the upgrade and both channel switches. Opposite appearance settings distinguish the source workspace from an older copy with the same task title. The check covers task priority, backup preview counts, keyboard controls and canceling an erase. Use a disposable macOS account for the remaining checks below.
+
 1. Save a fictional task with an attached file and a review decision. Export and check a personal backup. Sign in to a test team and verify a separate shared task from another profile.
 2. Quit fully. Replace the app through the destination channel. Open offline, check personal IDs, attachments and history, then reconnect. Confirm the server identity and account before writing. Reauthenticate if prompted.
 3. If the board is empty or unexpected, stop. Preserve both profiles. Test restoration into a fresh profile and compare the source before continuing. Never overwrite new edits with the previous backup.
