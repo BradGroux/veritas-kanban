@@ -127,9 +127,9 @@ The launch-pricing changes in `ce56fbdd` passed 291 standalone tests on the seco
 
 ### Installed action checks
 
-The updated script ran eight of eleven routes through the [installed action test](PROVIDERS.md#updating-and-checking-the-installed-action). Codex CLI, SDK and app server, Copilot, Grok Build, OpenClaw, Buzz Desktop and custom ACP each returned a patch that applied to the original revision and passed both tests. Custom ACP used Buzz Desktop’s Goose with Codex. This checks the wrapper protocol twice with one backend.
+The updated script passed nine of eleven routes through the [installed action test](PROVIDERS.md#updating-and-checking-the-installed-action). Codex CLI, SDK and app server, Copilot, Grok Build, OpenClaw, Buzz Desktop and custom ACP each returned a patch that applied to the original revision and passed both tests. Custom ACP used Buzz Desktop’s Goose with Codex. Hermes v2026.9.24 also passed twice through Copilot ACP when the test wrapper allowed writes to the exact absolute path of the disposable implementation file. These routes share backends.
 
-The remaining three routes failed. Claude Code 2.1.357 reported no login. Hermes v2026.9.24 with Copilot ACP read the fixture but returned no patch. Its Codex configuration required separate authentication. Buzz Agent built from block/buzz revision `710ed9fff57878a1d69f809b80a6ee0416c53fc4` exited without configured credentials. These are installed action results on a configured host. Repeat the assignments from each signed app, including confirmation and attachment checks.
+The remaining two routes failed. Claude Code 2.1.357 reported no login. Buzz Agent built from block/buzz revision `710ed9fff57878a1d69f809b80a6ee0416c53fc4` exited without configured credentials. These are installed action results on a configured host. Repeat the assignments from each signed app, including confirmation and attachment checks.
 
 ### Local capacity rehearsal
 

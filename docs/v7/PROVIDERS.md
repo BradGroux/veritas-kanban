@@ -49,6 +49,10 @@ node mac/runner/live.mjs --installed copilot
 
 Replace `copilot` with any ID in the table. Use `--installed --all` to run every route in sequence. Each assignment gets a fresh disposable Git repository. The check verifies the original commit and working tree, applies the returned patch, checks that only `price.cjs` changed and runs both tests again. A missing client, an empty patch or a failed test makes the command fail. The native confirmation, task history and saved attachments still need checks in each signed app.
 
+### Hermes with Copilot
+
+Hermes needs a working model provider and permission to edit the checkout. A reply that describes the fix without changing a file fails the assignment. In our installed action test, Hermes v2026.9.24 with Copilot ACP read the repository but declined the edit by default. We repeated the test twice with Copilot allowed to write only the absolute path of `price.cjs` inside each temporary checkout. Both patches passed. This was a test-specific wrapper. The signed Mac builds still need verification with a user-configured Hermes client.
+
 ### Buzz Agent CLI
 
 The standalone `buzz-agent` client needs a provider, a model and credentials in its launch environment. For OpenAI use `BUZZ_AGENT_PROVIDER=openai`, `OPENAI_COMPAT_MODEL` and `OPENAI_COMPAT_API_KEY`. For Anthropic use `BUZZ_AGENT_PROVIDER=anthropic`, `ANTHROPIC_MODEL` and `ANTHROPIC_API_KEY`. A configured `BUZZ_AGENT_MODEL` overrides either model. The action forwards only the selected provider’s key. The installer does not save those values. Terminal exports alone may be unavailable when Finder launches VERITAS. Keep keys out of scripts, task text and repositories.
