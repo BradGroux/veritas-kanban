@@ -258,8 +258,6 @@ Hosted CI is disabled. Run `npm test` locally with Google Chrome installed and t
 WIDTHS=320,390,640,768,1001,1040,1280,1440,1710 npm run visual
 ```
 
-The prototype predates two controls. For Backlog, Archive and Dashboard the test inserts the Calendar tab into the reference page in memory. For About it inserts the collapsed version history. The original prototype file stays unchanged. Compare the unmodified reference in `artifacts/<width>-<theme>-<screen>-original.png` with the actual capture. All four screens retain the same pixel threshold as the other matched views.
-
 Open artifacts/index.html to switch between web and reference images. The JSON report records RGB differences and layout errors. The comparison uses the same fixture in both pages. The `changes` list in [the visual test](test/visual.js) identifies screens that have changed since the prototype, including the Library, task drawer and profile. Review those screenshots separately. The report marks them with `functionalDifference` and records the pixel count without enforcing a match. For other screens, differences above 0.05% of pixels fail the comparison. Horizontal overflow and page errors fail the run for every view.
 
 Run `npm run accessibility` for automated axe-core checks on the 88 screen fixtures (including the open New skill menu and populated audit log) and the four account screens. The report in `artifacts/accessibility.json` retains rules that need follow-up. The test checks contrast separately for select text beside the arrow, dashboard text inside the solid center of the ring, and Chat mode labels. An unhandled result fails the run.

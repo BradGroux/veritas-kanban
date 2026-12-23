@@ -55,29 +55,7 @@ const routes = {
   inbox: ["Notifications", "Discussions", "Activity"],
   archive: ["Archived projects"],
 };
-// The original design predates Calendar and version history. Project only
-// those controls onto the in-memory reference, keeping full RGB comparison.
-function referenceControls(key) {
-  if (["archive", "backlog", "dashboard"].includes(key)) {
-    const tabs = document.querySelector(".tabs");
-    if (!tabs.querySelector('[data-a="tab:6"]')) {
-      tabs.querySelector('[data-a="tab:1"]').insertAdjacentHTML(
-        "afterend",
-        '<button type="button" data-a="tab:6">Calendar</button>',
-      );
-    }
-  } else if (key === "settings6" && !document.querySelector(".about [data-history]")) {
-    document.querySelector(".about .creator").insertAdjacentHTML(
-      "beforebegin",
-      '<details class="stack" data-history><summary>Version 7.0.0 · Release history</summary></details>',
-    );
-  }
-}
 const reviewNotes = {
-  archive: "Reference includes the Calendar tab.",
-  backlog: "Reference includes the Calendar tab.",
-  dashboard: "Reference includes the Calendar tab.",
-  settings6: "Reference includes the collapsed version history.",
   newSop: "Check the blank form and Save SOP action.",
   editSop: "Check the version, fields and Save SOP action.",
   library1: "Check the New SOP action and procedure list.",
@@ -110,15 +88,6 @@ try {
               fixture: key === "welcome" ? empty : data,
               dark,
             });
-            if (index === 1 && ["archive", "backlog", "dashboard", "settings6"].includes(key)) {
-              await page.screenshot({
-                path: "artifacts/" + name + "-original.png",
-                animations: "disabled",
-                caret: "hide",
-                fullPage: true,
-              });
-              await page.evaluate(referenceControls, key);
-            }
             if (overflow > 0) errors.push([name, index, overflow]);
             // Wait for sticky headers and resized layers to repaint before capture.
             await page.evaluate(
