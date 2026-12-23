@@ -6,7 +6,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { inspectBundle, tables } from "../migration-check.js";
-import { start, launch, synced, signup } from "./support.js";
+import { storage } from "../store.js";
+import { start, launch, synced, signup, credentials, readPrivateFixture } from "./support.js";
 import { test } from "node:test";
 import { webkit } from "playwright";
 const image = process.env.VERITAS_TEST_64_IMAGE;
@@ -310,4 +311,42 @@ test(`${image ? "Container" : "Installed"} 6.4 export, rollback and 7.0 personal
     );
     await p.context().close();
   }
+
+  // Recover the actual imported workspace, including the new IDs and history.
+  await host.stop();
+  const original = storage(host.dir);
+  const login = await original.auth("login", credentials);
+  const before = original.read(original.session(login.key));
+  original.close();
+  const cli = (dir, ...args) =>
+    JSON.parse(
+      execFileSync(process.execPath, args, {
+        env: { VERITAS_DATA: dir },
+        encoding: "utf8",
+      }),
+    );
+  const file = join(root, "after-import.json");
+  const dest = join(root, "recovered-7");
+  const backup = cli(host.dir, "workspace.js", "backup", file);
+  const verified = cli(host.dir, "workspace.js", "verify", file);
+  assert.equal(verified.sha256, backup.sha256);
+  assert.equal(verified.counts.tasks, scoped.tasks);
+  assert.equal(verified.revision, before.revision);
+  const report = cli(host.dir, "workspace.js", "restore", file, dest);
+  assert.equal(report.locked, 1);
+  const recovered = storage(dest);
+  t.after(() => recovered.close());
+  assert.equal(recovered.session(login.key), undefined);
+  await assert.rejects(recovered.auth("login", credentials), { status: 403 });
+  const { keyFile } = cli(dest, "server.js", "reset", report.owner);
+  const code = readPrivateFixture(keyFile).trim();
+  rmSync(keyFile);
+  const fresh = await recovered.auth("recover", {
+    ...credentials,
+    code,
+    password: "replacement test phrase 52",
+  });
+  const after = recovered.read(recovered.session(fresh.key));
+  assert.deepEqual(after.shared, before.shared);
+  assert.deepEqual(after.prefs, before.prefs);
 });
