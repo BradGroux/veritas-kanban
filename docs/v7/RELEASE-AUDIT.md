@@ -23,13 +23,17 @@ The [acceptance worksheet](release-criteria.csv) covers all 100 milestone issues
 | Review | Checkbox lines | Meaning |
 | --- | ---: | --- |
 | Supported | 4 | The recorded checks support the requirement on the indicated target. Final integrated acceptance remains open. |
-| Verified | 107 | Four historical decisions, [ten checks on enrollment, workflow, account switching, Rex and sessions](https://github.com/BradGroux/veritas-kanban/issues/2211#issuecomment-8008152883), [85 application and documentation checks](https://github.com/BradGroux/veritas-kanban/issues/2211#issuecomment-8007923711), [four signed rehearsal checks](https://github.com/BradGroux/veritas-kanban/issues/2190#issuecomment-8007858260) and [four capacity checks](https://github.com/BradGroux/veritas-kanban/issues/1910#issuecomment-8007864523) including [recovery with pending work](https://github.com/BradGroux/veritas-kanban/issues/1910#issuecomment-8007897655). |
-| Partial | 234 | A related check ran, or an implementation exists, but some conditions still need proof. |
+| Verified | 103 | Four historical decisions, [seven checks on enrollment, workflow, account switching and sessions](https://github.com/BradGroux/veritas-kanban/issues/2211#issuecomment-8008152883), [84 application and documentation checks](https://github.com/BradGroux/veritas-kanban/issues/2211#issuecomment-8007923711), [four signed rehearsal checks](https://github.com/BradGroux/veritas-kanban/issues/2190#issuecomment-8007858260) and [four capacity checks](https://github.com/BradGroux/veritas-kanban/issues/1910#issuecomment-8007864523) including [recovery with pending work](https://github.com/BradGroux/veritas-kanban/issues/1910#issuecomment-8007897655). |
+| Partial | 238 | A related check ran, or an implementation exists, but some conditions still need proof. |
 | Open | 17 | Missing evidence, prerequisites or historical review. |
 | Mismatch | 1 | The sidebar changed during the redesign. The old navigation contract in #1884 still needs a decision. |
 | After publication | 1 | Verify the hosted player under #1950 after publication. |
 
 These counts exclude the five additional records. The counts do not certify distribution readiness. The gate includes the five additional records and allows one hosted check after publication. A row can cite a related passing test while its most important condition remains untested. The [case index](release-cases.csv) identifies each test by file, line, runtime title and revision. A dash means no standalone case is cited. The index mixes browser interactions, HTTP and storage tests, local calculations and controlled provider fixtures. Case 64 substitutes a browser message handler for the native bridge. It cannot establish a live cloud response.
+
+### Missing task controls
+
+[Four Rex checks remain partial](https://github.com/BradGroux/veritas-kanban/issues/2211#issuecomment-8008183998). Cases 249–252 exercise the monitor with controlled attempts. The current Run view has no way to select a Rex session or reconnect a viewer. Test those paths with concurrent live attempts before sign-off. Pi exposes an installation check. Its turn tests do not establish that a user can submit a task to Pi on web or Mac.
 
 ### Repeat the standalone run
 
