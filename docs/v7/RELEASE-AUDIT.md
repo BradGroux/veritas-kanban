@@ -22,14 +22,37 @@ The [acceptance worksheet](release-criteria.csv) covers all 100 milestone issues
 
 | Review | Checkbox lines | Meaning |
 | --- | ---: | --- |
-| Supported | 4 | The recorded checks support the requirement on the indicated target. Final integrated acceptance remains open. |
-| Verified | 106 | Four historical decisions, [two keyboard regression and review checks](https://github.com/BradGroux/veritas-kanban/issues/2211#issuecomment-8009308686), [one business walkthrough](https://github.com/BradGroux/veritas-kanban/issues/1950#issuecomment-8009226388), [seven checks on enrollment, workflow, account switching and sessions](https://github.com/BradGroux/veritas-kanban/issues/2211#issuecomment-8008152883), [84 application and documentation checks](https://github.com/BradGroux/veritas-kanban/issues/2211#issuecomment-8007923711), [four signed rehearsal checks](https://github.com/BradGroux/veritas-kanban/issues/2190#issuecomment-8007858260) and [four capacity checks](https://github.com/BradGroux/veritas-kanban/issues/1910#issuecomment-8007864523) including [recovery with pending work](https://github.com/BradGroux/veritas-kanban/issues/1910#issuecomment-8007897655). |
-| Partial | 235 | A related check ran, or an implementation exists, but some conditions still need proof. |
+| Supported | 3 | The recorded checks support the requirement on the indicated target. Final integrated acceptance remains open. |
+| Verified | 116 | [Six phone, List and timing checks](https://github.com/BradGroux/veritas-kanban/issues/2211#issuecomment-8009516110), [four Library checks](https://github.com/BradGroux/veritas-kanban/issues/1959#issuecomment-8009597410), four historical decisions, [two keyboard regression and review checks](https://github.com/BradGroux/veritas-kanban/issues/2211#issuecomment-8009308686), [one business walkthrough](https://github.com/BradGroux/veritas-kanban/issues/1950#issuecomment-8009226388), [seven checks on enrollment, workflow, account switching and sessions](https://github.com/BradGroux/veritas-kanban/issues/2211#issuecomment-8008152883), [84 application and documentation checks](https://github.com/BradGroux/veritas-kanban/issues/2211#issuecomment-8007923711), [four signed rehearsal checks](https://github.com/BradGroux/veritas-kanban/issues/2190#issuecomment-8007858260) and [four capacity checks](https://github.com/BradGroux/veritas-kanban/issues/1910#issuecomment-8007864523) including [recovery with pending work](https://github.com/BradGroux/veritas-kanban/issues/1910#issuecomment-8007897655). |
+| Partial | 226 | A related check ran, or an implementation exists, but some conditions still need proof. |
 | Open | 17 | Missing evidence, prerequisites or historical review. |
 | Mismatch | 1 | The sidebar changed during the redesign. The old navigation contract in #1884 still needs a decision. |
 | After publication | 1 | Verify the hosted player under #1950 after publication. |
 
 These counts exclude the five additional records. The counts do not certify distribution readiness. The gate includes the five additional records and allows one hosted check after publication. A row can cite a related passing test while its most important condition remains untested. The [case index](release-cases.csv) identifies each test by file, line, runtime title and revision. A dash means no standalone case is cited. The index mixes browser interactions, HTTP and storage tests, local calculations and controlled provider fixtures. Case 64 substitutes a browser message handler for the native bridge. It cannot establish a live cloud response.
+
+### Scripted journey timings
+
+Case 284 at cd2ebd95 recorded cumulative milliseconds from the same starting point within each run. The clock includes setup, waiting for the server and recording screenshots. Both manifests passed the case 193 integrity checks for 89 files and 12 screenshots each. These are automated observations. Human completion times, confusion and hands-on VoiceOver results remain unmeasured.
+
+| Step | Chrome (ms) | WebKit (ms) |
+| --- | ---: | ---: |
+| Open personal welcome | 1493 | 1795 |
+| Press N, type a title and finish the task | 1705 | 2027 |
+| Stop the server and finish the pricing checklist offline | 2272 | 2559 |
+| Reload offline and check the same completed task | 2422 | 2644 |
+| Open team welcome | 3178 | 3342 |
+| Complete a title-only task in the team account | 3372 | 3569 |
+| Send pricing work to a reviewer | 5006 | 5150 |
+| Approve in a separate profile | 5379 | 5475 |
+| Restart after editing the SOP and reopen the approved version | 6116 | 6206 |
+| Request changes on the first keyboard fix | 6963 | 6993 |
+| Approve the retry and inspect both decisions | 7902 | 8205 |
+| Restore the backup and check the original procedure | 9024 | 9532 |
+
+- **Personal board.** A server outage could look like lost work. The task kept its ID and completed state after an offline reload. Enter opened the board and N focused the sole required field. No browser errors or unexpected requests were recorded.
+- **Shared pricing.** The author could not approve their own work. The reviewer approved in another profile. After the procedure changed and the server restarted, the task still showed version 1. Escape returned focus to the procedure button.
+- **Software change.** A hidden field took focus on both starters at ae93656. The [historical replay](https://github.com/BradGroux/veritas-kanban/issues/2211#issuecomment-8009308686) passed both starters in both engines at ddd8a2a. The walkthrough recorded the failure and retry as separate attempts. Enter expanded each decision without mixing their outputs. The restored backup retained both decisions.
 
 ### Missing task controls
 
@@ -46,7 +69,7 @@ test -x "$TEST_REX" || exit 1
 node --test --test-timeout=125000 --test-concurrency=6 --test-reporter ../scripts/replay-release-cases.mjs test/*.test.js
 ```
 
-The reporter rejects missing, skipped, unexpected, repeated and failed tests. When tests move or change, review the corresponding assertions and update the index with a fresh run. Keep evidence from superseded revisions separate. The walkthrough rejected a run when the CSV module changed during capture. A later onboarding worker stalled. All four onboarding cases passed in isolation. Two subsequent full runs with six workers and bounded timeouts passed 295 of 295 cases. The build 7 replay passed all 296 cases at d2fd32aa. The latest index records 298 passing cases at cd2ebd95. Case 284 adds publication and completion of a launch briefing from a blank SOP. Cases 297 and 298 advance each session deadline independently in a disposable database and check the sign-in message and reconnect behavior in an idle browser. Case 296 restores an empty filtered List after reload, checks each persisted field, resets with the keyboard and checks a second account in the same browser.
+The reporter rejects missing, skipped, unexpected, repeated and failed tests. When tests move or change, review the corresponding assertions and update the index with a fresh run. Keep evidence from superseded revisions separate. The walkthrough rejected a run when the CSV module changed during capture. A later onboarding worker stalled. All four onboarding cases passed in isolation. Two subsequent full runs with six workers and bounded timeouts passed 295 of 295 cases. The build 7 replay passed all 296 cases at d2fd32aa. The latest index records 298 passing cases at e6ba3135. Case 284 adds publication and completion of a launch briefing from a blank SOP. Cases 297 and 298 advance each session deadline independently in a disposable database and check the sign-in message and reconnect behavior in an idle browser. Case 296 restores an empty filtered List after reload, checks each persisted field, resets with the keyboard and checks a second account in the same browser.
 
 ### Changes found by checking individual requirements
 
