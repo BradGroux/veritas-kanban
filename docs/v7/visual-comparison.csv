@@ -53,5 +53,5 @@ settings6,0,0,0,18,18,10
 settings7,0,0,18,0,18,18
 task,0,0,18,0,18,18
 taskActions,0,0,18,0,18,18
-template,17,1,0,0,0,10
-welcome,18,0,0,0,8,18
+template,16,2,0,0,0,10
+welcome,0,4,0,14,18,18

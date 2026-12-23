@@ -18,13 +18,13 @@ Across the 117 milestone PRs, 183 distinct test paths were added or changed. Onl
 
 The [acceptance worksheet](release-criteria.csv) covers all 100 milestone issues. It retains the 364 original checkbox positions. Five more entries have a zero body line because they had no checkbox. The three substituted examples under #1963, #1959 and #1953 use launch pricing. The original issue and line identify the source. Later corrections, prose requirements and the separate distribution checks still apply.
 
-## Acceptance review of cad9f9d9
+## Acceptance review of f53187b5
 
 | Review | Checkbox lines | Meaning |
 | --- | ---: | --- |
 | Supported | 95 | The recorded checks support the requirement on the indicated target. Final integrated acceptance remains open. |
-| Partial | 236 | A related check ran, or an implementation exists, but some conditions still need proof. |
-| Open | 31 | Missing evidence, prerequisites or historical review. |
+| Partial | 245 | A related check ran, or an implementation exists, but some conditions still need proof. |
+| Open | 22 | Missing evidence, prerequisites or historical review. |
 | Mismatch | 1 | The sidebar changed during the redesign. The old navigation contract in #1884 still needs a decision. |
 | After publication | 1 | Verify the hosted player under #1950 after publication. |
 
@@ -38,16 +38,33 @@ Use a clean checkout with the same standalone source as the case index. Install 
 cd standalone
 export TEST_REX="$(command -v rex)"
 test -x "$TEST_REX" || exit 1
-node --test --test-reporter ../scripts/replay-release-cases.mjs test/*.test.js
+node --test --test-timeout=125000 --test-concurrency=6 --test-reporter ../scripts/replay-release-cases.mjs test/*.test.js
 ```
 
-The reporter rejects missing, skipped, unexpected, repeated and failed tests. When tests move or change, review the corresponding assertions and update the index with a fresh run. Keep evidence from superseded revisions separate. The walkthrough rejected a run when the CSV module changed during capture. The case index uses a complete rerun after that change.
+The reporter rejects missing, skipped, unexpected, repeated and failed tests. When tests move or change, review the corresponding assertions and update the index with a fresh run. Keep evidence from superseded revisions separate. The walkthrough rejected a run when the CSV module changed during capture. A later onboarding worker stalled. All four onboarding cases passed in isolation. Two subsequent full runs with six workers and bounded timeouts passed 295 of 295 cases. The index records the second run, including the navigation changes.
 
 ### Changes found by checking individual requirements
 
 - **List order, #1937.** The original five column sorts omitted Blocked first and Due soon. The new controls include Original order. The tests compare tasks before and after sorting, restore two distinct user choices, and clear a blocker from a second tab while the row has focus.
 - **Imports, #1943 and #1944.** The original browser test undid only the Jira batch. Separate offline Linear and GitHub cases check source IDs, repeated previews, selective archive and duplicate counts after reload. The quoted Jira fixture now includes Unicode.
 - **Getting started, #1885.** The old test rejected creator credit. The new welcome page includes the credit and exposes one wordmark through the sidebar, header or guide. Keyboard checks open About and verify all six link targets in both appearances.
+- **Command search, #1884.** Home opens My work, Playbooks opens Library SOPs, Activity opens Inbox and Team workspaces opens the workspace picker. The requested sidebar grouping is still unresolved.
+
+### Distribution rehearsal at f53187b5
+
+The direct and Store builds used build number 6 locally. They differ from the earlier build 6 in TestFlight. Do not upload these packages or use the earlier receipt to certify them. Build the integrated revision with a new number.
+
+A clean source archive passed the root frozen pnpm install, npm ci, dependency tree checks and npm audit in standalone, mac and mac/runner. All three audits reported zero advisories. This checks the selected trees on Apple silicon. Recheck the final revision and historical alert resolutions.
+
+Apple accepted the direct build for notarization. Stapling changed the digest, so the second rehearsal repeated all 36 scenarios in both appearances at both sizes. All 144 passed. The combined validator accepted the matching native and media reports and checked the two packages, including installer readability and architecture UUIDs. The acceptance review blocked release with 368 unsigned records. No Store runtime result follows from an installer check.
+
+| Local artifact | SHA-256 |
+| --- | --- |
+| Direct ZIP | `faa0f0f6fb13a89d98c4d58e9c9df93d6b7e8ffc97c6c8ca49d579774fb7e067` |
+| Store PKG | `22a99226bb26bdce098050656f2d5cf88c6253c7a7d75d7bef5014bcb182293b` |
+| Stapled app using the native report digest algorithm | `aabe37053fe6b0a43fc25cb04403909ca65fa7da9de223a556f66d2b1a592392` |
+
+An isolated upgrade rehearsal preserved a task and its history from the previous build 6 client. The receiving app was a debug build. The file picker, new Store receipt and installed upgrade paths still require verification.
 
 ### Release decision
 
@@ -68,9 +85,9 @@ The 7.0 validator checks the frozen issue numbers, line numbers and requirement 
 
 ## Visual and media checks
 
-The launch pricing run compared 56 screens at nine widths in both themes. Of 1,008 comparisons, 335 matched exactly and 43 were within tolerance. Another 540 differed on screens the test already excludes from pixel failures. Review those separately. Backlog, Archive, Dashboard, About and the demo list each failed all 18 comparisons. Keep the original prototype unchanged. A functional change needs its own recorded design decision and regression coverage.
+The launch pricing run compared 56 screens at nine widths in both themes. Of 1,008 comparisons, 316 matched exactly and 48 were within tolerance. Another 540 differed on screens the test already excludes from pixel failures. Review those separately. Backlog, Archive, Dashboard, About and the demo list each failed all 18 comparisons. The welcome page failed 14 more, bringing the total to 104. Keep the original prototype unchanged. A functional change needs its own recorded design decision and regression coverage.
 
-The [per-screen comparison](visual-comparison.csv) also counts differences in browser text and controls across every case. A second pass compared body text as a multiset of lines and the ordered list of visible button, input, select and textarea elements, including their labels and disabled state. The 54 project failures add Calendar, 18 About failures add version history, and 18 demo failures change the example name and purpose. This explains the text changes only. Pixel equality cannot establish keyboard or screen reader parity. For instance, the welcome screen had eight text differences even though its pixels matched in all cases.
+The [per-screen comparison](visual-comparison.csv) also counts differences in browser text and controls across every case. A second pass compared body text as a multiset of lines and the ordered list of visible button, input, select and textarea elements, including their labels and disabled state. The 54 project failures add Calendar, 18 About failures add version history, and 18 demo failures change the example name and purpose. This explains the text changes only. Pixel equality cannot establish keyboard or screen reader parity. The welcome screen now includes creator credit. Its text and control lists differed in all 18 cases, including four within pixel tolerance. Across the matrix, 648 text comparisons and 848 control comparisons differed. Inspect those separately from pixel changes.
 
 The demo gallery test plays each local movie through the end. The media inventory decodes all tracked PNG, GIF, WebM and MP4 files under docs. These checks cannot certify editorial accuracy, provenance or production playback. Review the recordings against the release build and separately check the hosted player after publication.
 
