@@ -692,6 +692,14 @@ extension Notification.Name {
 }
 @main
 struct Veritas: App {
+  #if DEBUG
+  init() {
+    if ProcessInfo.processInfo.arguments.contains("--verify-keychain") {
+      exit(CloudAccount.verifyRestart() ? 0 : 1)
+    }
+  }
+  #endif
+
   var body: some Scene {
     Window("VERITAS", id: "personal") {
       Board(workspace: Workspace(address: Address.personal))

@@ -4,9 +4,29 @@ import Security
 @MainActor
 enum CloudAccount {
   #if DEBUG
-  private static let service = ProcessInfo.processInfo.arguments.contains("--verify-ai")
+  private static let rehearsalID: UUID? = {
+    let args = ProcessInfo.processInfo.arguments
+    guard args.count == 4, args[1] == "--verify-keychain" else { return nil }
+    return UUID(uuidString: args[2])
+  }()
+  private static let service = rehearsalID.map { "io.digitalmeld.veritas.mac.openai.restart." + $0.uuidString }
+    ?? (ProcessInfo.processInfo.arguments.contains("--verify-ai")
     ? "io.digitalmeld.veritas.mac.openai.test." + UUID().uuidString
-    : "io.digitalmeld.veritas.mac.openai.debug"
+    : "io.digitalmeld.veritas.mac.openai.debug")
+
+  // Separate app launches. No production account or network access.
+  static func verifyRestart() -> Bool {
+    guard let id = rehearsalID else { return false }
+    let marker = "fictional-" + id.uuidString
+    switch ProcessInfo.processInfo.arguments[3] {
+    case "remember": return load() == nil && store(marker)
+    case "replace": return load() == marker && store(marker + "-replacement")
+    case "disconnect": return load() == marker + "-replacement" && PersonalAgent().disconnect()
+    case "empty": return load() == nil
+    case "cleanup": return store(nil)
+    default: return false
+    }
+  }
 
   static func verifyStorage() -> Bool {
     guard ProcessInfo.processInfo.arguments.contains("--verify-ai"), load() == nil else { return false }

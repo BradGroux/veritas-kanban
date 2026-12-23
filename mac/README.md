@@ -42,6 +42,8 @@ dist/VERITAS.app/Contents/MacOS/VeritasMac --verify --verify-ai
 
 Check that the model returns the saved task title, the reply persists, cancellation succeeds and the personal erase check passes. Compile with the macOS 26 SDK or later to include Foundation Models.
 
+Run `bash script/verify-keychain.sh` from `mac/` to check a remembered value across four separate debug launches. Each run generates an isolated Keychain service and a fictional marker. The app remembers it, reads and replaces it, disconnects through PersonalAgent and confirms it is gone after another launch. The script also attempts cleanup on exit. This verifies local persistence only. Check the actual Settings checkbox, consent preview and live request on both signed channels separately.
+
 ## Connect to a local server
 
 1. Start the [standalone server](../standalone/README.md) on this Mac. To use agents, set the [provider environment variables](../standalone/README.md#waiting-for-a-local-agent) before starting it. For example, if your own compatible provider already listens on port 8080, run this from `standalone/` after installing dependencies.
