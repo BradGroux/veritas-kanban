@@ -4,7 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
-import { start, launch, signup, synced } from "./support.js";
+import { credentials, start, launch, signup, synced } from "./support.js";
 
 async function setup(t, width = 1440, engine) {
   const server = await start();
@@ -544,13 +544,12 @@ for (const engine of process.env.TEST_WEBKIT ? [null, webkit] : [null])
       const after = await measure(false);
       assert.deepEqual(after, before);
       await page.setViewportSize({ width: 320, height: 750 });
-      await page.evaluate(() => {
-        filter = 99;
-        render();
-      });
+      await page.evaluate(() => { filter = 99; render(); });
+      assert.equal(await page.locator(".task-row").count(), 0);
       await page.tap("[data-a=clearOwner]");
       await synced(page);
       await row.waitFor();
+      await page.waitForSelector('[data-a="sortTasks:1"][aria-pressed=true]');
       const long =
         "Confirm the full delivery address with the volunteer responsible for setting up the Friday workshop before sharing the invitation.";
       await page.evaluate((long) => {
@@ -600,6 +599,7 @@ for (const engine of process.env.TEST_WEBKIT ? [null, webkit] : [null])
       );
       await page.reload();
       await page.waitForSelector(".gate [name=username]");
+      await phoneSignIn(context, server);
       assert.equal(await page.locator(".task-row").count(), 0);
     },
   );
@@ -811,3 +811,63 @@ for (const engine of process.env.TEST_WEBKIT ? [null, webkit] : [null])
       },
     );
   }
+
+async function phoneSignIn(context, server) {
+  for (const [width, height] of [
+    [320, 430],
+    [430, 280],
+    [640, 280],
+  ]) {
+    const phone = await context.browser().newPage({
+      viewport: { width, height },
+      hasTouch: true,
+      reducedMotion: "reduce",
+    });
+    phone.setDefaultTimeout(5500);
+    const errors = [];
+    phone.on("pageerror", (e) => errors.push(e.message));
+    try {
+      await phone.goto(server.url);
+      await phone.fill("[name=username]", credentials.username);
+      await phone.fill("[name=password]", credentials.password);
+      await phone.tap(".gate .primary");
+      await phone.tap("header [data-a=menu]");
+      await phone.tap('aside.open [data-a="pr:0"]');
+      await phone.tap('[data-a="tab:0"]');
+      if (width < 464) {
+        await phone.tap('[data-a="column:0"]');
+        await card(phone, 133).waitFor();
+        await phone.tap('[data-a="column:1"]');
+        await card(phone, 133).waitFor({ state: "hidden" });
+      } else {
+        await card(phone, 133).waitFor();
+      }
+      await card(phone, 138).waitFor();
+      await phone.tap('[data-a="tab:1"]');
+      const item = taskRow(phone, 138);
+      assert.ok(
+        await item.evaluate(
+          (el) =>
+            el.querySelector(".task-owner").getBoundingClientRect().top >=
+            el.querySelector(".task-name").getBoundingClientRect().bottom,
+        ),
+      );
+      await item.press("F2");
+      const input = phone.locator(".rename-task input");
+      const title = "Reconnect at " + width;
+      await input.fill(title);
+      await input.press("Enter");
+      await synced(phone);
+      await phone.reload();
+      await item.getByText(title, { exact: true }).waitFor();
+      assert.ok(
+        await phone.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      );
+      assert.deepEqual(errors, []);
+    } finally {
+      await phone.close();
+    }
+  }
+}

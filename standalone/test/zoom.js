@@ -22,6 +22,7 @@ try {
   browser = await chromium.launchPersistentContext(profile, {
     channel: process.env.TEST_BROWSER || "chrome",
     viewport: { width: 1440, height: 960 },
+    hasTouch: true,
     reducedMotion: "reduce",
   });
   const page = browser.pages()[0];
@@ -40,6 +41,23 @@ try {
       visualViewport.scale,
     ]);
     assert.deepEqual(scale, [width, 480, 2, 1]);
+    await showWebScreen(page, "list", data, false);
+    const row = page.locator(".task-row[data-a]").first();
+    const id = await row.getAttribute("data-a");
+    await row.tap();
+    await page.waitForSelector("button.back");
+    assert.ok(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
+    await page.tap("button.back");
+    await page.waitForSelector(`.task-row[data-a="${id}"]:focus`);
+    assert.ok(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
     for (const dark of [false, true]) {
       for (const name of Object.keys(cases)) {
         const overflow = await showWebScreen(
