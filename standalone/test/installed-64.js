@@ -8,6 +8,7 @@ import { pathToFileURL } from "node:url";
 import { inspectBundle, tables } from "../migration-check.js";
 import { start, launch, synced, signup } from "./support.js";
 import { test } from "node:test";
+import { webkit } from "playwright";
 const image = process.env.VERITAS_TEST_64_IMAGE;
 test(`${image ? "Container" : "Installed"} 6.4 export, rollback and 7.0 personal and team imports`, async (t) => {
   const root = mkdtempSync(join(tmpdir(), "veritas-upgrade-"));
@@ -27,22 +28,31 @@ test(`${image ? "Container" : "Installed"} 6.4 export, rollback and 7.0 personal
     db.open();
     const repo = new SqliteTaskRepository(db);
     const date = "2026-01-01T00:00:00Z";
-    for (const [id, title, project] of [
+    for (const [index, [id, title, project]] of [
       ["task_article", "Check accessibility", "Editorial"],
       ["task_api", "Verify pagination", "Software"],
       ["task_web", "Test infinite scroll", "Software"],
       ["task_old", "Review outline", "Editorial"],
-    ]) {
+    ].entries()) {
       await repo.create({
         id,
         title,
         project,
-        status: "todo",
+        status: ["in-progress", "todo", "blocked", "done"][index],
         type: "task",
-        priority: "medium",
+        priority: ["critical", "high", "medium", "low"][index],
         created: date,
         updated: date,
-        description: "Fictional upgrade check",
+        description:
+          "Fictional upgrade check · " + id + "\nConfirm café pricing",
+        subtasks: [{ id: "s1", title: "Prepare " + title, completed: true }],
+        verificationSteps: [
+          { id: "v1", description: "Verify " + title, checked: index === 3 },
+        ],
+        timeTracking: { totalSeconds: 61 * (index + 1), entries: [] },
+        comments: [
+          { id: "c1", timestamp: date, author: "Sam", text: "Check " + id },
+        ],
         ...(id === "task_web" ? { blockedBy: ["task_api"] } : {}),
       });
     }
@@ -161,7 +171,9 @@ test(`${image ? "Container" : "Installed"} 6.4 export, rollback and 7.0 personal
     assert.deepEqual(rows("full", table), rows("restored", table), table);
   const host = await start();
   t.after(() => host.close());
-  const browser = await launch();
+  const browser = process.env.TEST_WEBKIT
+    ? await webkit.launch({ executablePath: process.env.TEST_WEBKIT })
+    : await launch();
   t.after(() => browser.close());
   for (const personal of [true, false]) {
     const p = await browser.newPage();
@@ -185,17 +197,106 @@ test(`${image ? "Container" : "Installed"} 6.4 export, rollback and 7.0 personal
       () => document.querySelector(".issue-import textarea").value.length > 0,
     );
     await p.click("#preview-import");
+    async function downloadMap(phase) {
+      const download = p.waitForEvent("download");
+      await p.click("#download-map");
+      const map = JSON.parse(
+        readFileSync(await (await download).path(), "utf8"),
+      );
+      assert.equal(map.phase, phase);
+      assert.equal(map.sourceWorkspace, "local");
+      assert.equal(map.rows.length, scoped.tasks);
+      assert.equal(new Set(map.rows.map((r) => r.source)).size, scoped.tasks);
+      assert.equal(new Set(map.rows.map((r) => r.target)).size, scoped.tasks);
+      return map;
+    }
+    const preview = await downloadMap("preview");
+    assert.equal(await p.isDisabled("#apply-import"), true);
     await p.check("#backup-ready");
     await p.click("#apply-import");
     await p.locator("#cancel-import").filter({ hasText: "Done" }).waitFor();
+    const committed = await downloadMap("committed");
+    assert.deepEqual(
+      committed.rows,
+      preview.rows.map((row) => {
+        assert.equal(row.disposition, "preview");
+        return { ...row, disposition: "imported" };
+      }),
+    );
+    assert.ok(committed.committedRevision > preview.baseRevision);
     await p.reload();
     await p.waitForSelector("header");
     await synced(p);
-    const tasks = await p.evaluate(() => db.tasks);
+    const { tasks, projects, types } = await p.evaluate(() => ({
+      tasks: db.tasks,
+      projects: db.projects,
+      types: db.types,
+    }));
     assert.equal(tasks.length, 4);
     for (const row of rows("scope", "tasks")) {
       const task = tasks.find((t) => t.legacyId === row.id);
+      const source = JSON.parse(row.task_json);
+      const report = committed.rows.find((r) => r.source === row.id);
+      assert.equal(report.target, "VK-" + task.id);
       assert.equal(task.title, row.title);
+      assert.equal(report.title, row.title);
+      assert.equal(projects[task.p], "6.4 · " + row.project);
+      assert.equal(report.project, projects[task.p]);
+      assert.equal(types[task.type].toLowerCase(), row.type.toLowerCase());
+      assert.equal(
+        task.priority,
+        { critical: 0, high: 1, medium: 2, low: 3 }[row.priority],
+      );
+      assert.equal(
+        task.s,
+        { "in-progress": 1, todo: 0, blocked: 0, done: 3 }[row.status],
+      );
+      assert.equal(report.from, row.status);
+      assert.equal(
+        report.to,
+        {
+          "in-progress": "In progress",
+          todo: "To do",
+          blocked: "To do · blocked",
+          done: "Done",
+        }[row.status],
+      );
+      assert.equal(report.area, task.bin || "board");
+      assert.equal(
+        task.block || "",
+        row.status === "blocked" ? "Review 6.4 status · blocked" : "",
+      );
+      assert.equal(
+        task.minutes,
+        Math.floor(source.timeTracking.totalSeconds / 60),
+      );
+      assert.equal(
+        task.desc,
+        [
+          "6.4 · " + row.id + " · " + row.status,
+          source.description,
+          ...source.comments.map(
+            (c) => c.timestamp + " · " + c.author + "\n" + c.text,
+          ),
+        ].join("\n\n"),
+      );
+      assert.equal(report.comments, source.comments.length);
+      assert.deepEqual(task.checks, [
+        ...source.subtasks.map((c) => [c.title, c.completed]),
+        ...source.verificationSteps.map((c) => [c.description, c.checked]),
+      ]);
+      assert.equal(report.checks, task.checks.length);
+      const targets = (source.blockedBy || []).map(
+        (id) => tasks.find((t) => t.legacyId === id).id,
+      );
+      assert.deepEqual(
+        task.links || [],
+        targets.map((target) => ({ v: 1, kind: "dependsOn", target })),
+      );
+      assert.deepEqual(
+        report.dependencies,
+        targets.map((id) => "VK-" + id),
+      );
       assert.equal(
         task.bin,
         { active: "", backlog: "backlog", archived: "archive" }[
