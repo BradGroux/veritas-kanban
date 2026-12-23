@@ -114,6 +114,23 @@ for (const personal of [true, false])
       );
       await synced(page);
       assert.equal(await page.evaluate(() => isDark(db)), !before);
+      for (const [label, command, destination] of [
+        ["Home", "go:mine", "mine"],
+        ["Playbooks", "homePlaybooks", "library"],
+        ["Activity", "allActivity", "inbox"],
+      ]) {
+        await find(label);
+        await page.locator('#hits [data-a="' + command + '"]').press("Enter");
+        await page.waitForFunction(target => page === target, destination);
+        if (destination === "library")
+          assert.equal(await page.evaluate(() => view), 1);
+        if (destination === "inbox")
+          assert.equal(await page.evaluate(() => view), 2);
+      }
+      await find("Team workspaces");
+      await page.locator('#hits [data-a="workspaces"]').press("Enter");
+      await page.getByRole("dialog", { name: "Switch workspace" }).waitFor();
+      await page.keyboard.press("Escape");
       await find("ranking");
       await page.waitForSelector('#hits [data-a="showList"]');
       await query.fill("list view");

@@ -40,6 +40,7 @@ function commandResults(query) {
       "Pages",
       "go:" + key,
       key === "chat" && !browserBoard && query.trim() ? "Board Chat" : name,
+      key === "mine" ? ["Home"] : [],
     );
   if (activeProject(p) && !restrictedAction("new"))
     add("Commands", "new", "New task", ["create task add task"]);
@@ -51,6 +52,9 @@ function commandResults(query) {
   add("Commands", "about", "About VERITAS");
   add("Commands", "help", "Keyboard shortcuts");
   if (query.trim()) {
+    add("Pages", "homePlaybooks", "Library · SOPs", ["Playbooks"]);
+    add("Pages", "allActivity", "Activity", ["Inbox"]);
+    add("Commands", "workspaces", "Switch workspace", ["Team workspaces"]);
     for (const item of libraryEntries())
       add("Library", item.action, item.name, item.terms, item.kind);
     add("Pages", "go:squad", "Squad Chat", ["agent system events"]);
@@ -176,6 +180,8 @@ async function selectCommand(button) {
       input.focus();
       return toast("This result is no longer available.");
     }
+    if (command === "workspaces" && screens.at(-1)?.nav === "search")
+      returnFromScreen();
     action(command);
   } finally {
     hits.removeAttribute("aria-busy");
