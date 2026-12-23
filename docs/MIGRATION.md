@@ -156,6 +156,18 @@ These are application relationships. IDs in board JSON are separate from account
 | Knowledge and execution | Keep the source index and documents. Review visibility before creating references. Reconcile run artifacts and charges. Reauthorize providers separately. Never replay jobs to recreate history. |
 | API, CLI, MCP and integrations | [Port 6.4 scripts](API-WORKFLOWS.md) before enabling writes. Inventory every caller, route, payload, output parser and permission. Keep 6.4 scripts pointed only at their isolated source. Port each script against the 7.0 contract, test stale writes and retries, and switch one writer at a time. Block cutover for any required missing operation. |
 
+### Replace paired devices and automation credentials
+
+VERITAS 7.0 has no device pairing exchange. Keep the 6.4 `device_pairing_codes` and `device_sessions` records in the protected source. Expire unused codes and revoke old device sessions at cutover. Record which clients need replacement access without copying the secrets into a task.
+
+| Previous use | Replacement | Check before handoff |
+| --- | --- | --- |
+| A person using a paired device | Enroll the team server, invite the person and have them sign in on each device. | Check the workspace name and role. Sign out on one device and confirm the session ends there. |
+| An agent reading board totals | Issue a new summary token for that client. | Check aggregate counts through `/api/agent/summary`. The token provides no interactive session or task editing rights. |
+| A remote client controlling a local agent | There is no equivalent device grant. Leave the old automation stopped. | Have the machine owner review the local provider and working directory before starting a fresh assignment. A team sign-in cannot authorize that local run. |
+
+For an agent or Claude Code assisting with migration, list every former device, its accountable person, intended operation and replacement in the private handoff record. Mark unsupported operations as blocked. Never turn a device code into an owner login, copy an existing session or substitute an unrelated API key.
+
 ## 5. Acceptance and handoff
 
 For **every** task verify the original ID, target number, project, status, priority, bin, type, description, complete checklist and dependency set. Compare counts by project and state, including deleted rows. Verify the comment transcript, minute totals and every backup-only field. Verify every attachment and version against the archive. Confirm each role using its own sign-in. Confirm old jobs cannot run concurrently. Record each discrepancy and keep the old system authoritative until the owner accepts the reconciliation.
