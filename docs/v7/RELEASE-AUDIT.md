@@ -69,7 +69,9 @@ Apple accepted the Developer ID build for notarization. Gatekeeper accepted the 
 | Store PKG | `91588565f0c6e1442a3b42ae6f85a9ce344113cd2bc856627015b058059242c8` |
 | Stapled app using the native report digest algorithm | `7cbc0ed9a57c54498be2e8506b8b93e40b7e9b053203dcffd1b2cb90a9cd8948` |
 
-Store processing, installed channel upgrades, signed cloud chat and live assignments across all clients remain open. Keep the direct download and tap private.
+The [signed upgrade checks](https://github.com/BradGroux/veritas-kanban/issues/2130#issuecomment-8008249854) reopened a saved rehearsal task from two Developer ID build 6 revisions and the installed TestFlight build 6 in Developer ID build 7. Each run used a different appearance in the destination before opening the source task.
+
+All eleven [coding routes](PROVIDERS.md#coding-clients) ran through the signed Developer ID app. Nine produced a patch and passing test log. Claude Code lacked a signed-in account and Buzz Agent disconnected. Store processing, continuity between both build 7 channels, signed cloud chat and the remaining live assignments stay open. Keep the direct download and tap private.
 
 ### Earlier distribution rehearsal at f53187b5
 

@@ -14,21 +14,23 @@ To get a patch, open a task on the Mac Personal Board and choose **Run → Assig
 
 The table records live runs of a disposable two-test project through Mac task assignment. A pass requires a saved patch for the implementation, unchanged test file and passing test log on the same task. Pending means no verified result for that build. An entry in the picker does not establish that the client is installed or signed in.
 
-| Client and profile | What the action starts | Mac debug | Developer ID | TestFlight 7.0.0 (6) |
-| --- | --- | --- | --- | --- |
-| Codex CLI `codex-cli` | `codex exec` in an ephemeral session | Passed | Passed | Passed |
-| Codex SDK `codex-sdk` | OpenAI Codex SDK using the installed Codex executable | Passed | Passed | Passed |
-| Codex app-server `codex-app-server` | A temporary `codex app-server` process over standard input and output | Passed | Passed | Passed |
-| GitHub Copilot `copilot` | GitHub Copilot CLI in ACP mode | Passed | Passed | Passed |
-| Grok Build `grok-build` | `grok agent` in stdio mode | Passed | Passed | Passed on retry |
-| Claude Code `claude-code` | Signed-in `claude` CLI with file tools and no shell tool | Needs account | Pending | Pending |
-| Hermes `hermes-cli` | Configured `hermes` CLI with a model provider | Needs client and provider | Pending | Pending |
-| OpenClaw `openclaw` | Local `openclaw agent --local` with a temporary workspace configuration | Pending | Passed with isolated Codex profile | Passed with isolated Codex profile |
-| Buzz Desktop `buzz-goose` | Bundled Goose ACP with Codex GPT-5.5 | Pending | Passed with Codex | Passed with Codex |
-| Buzz Agent CLI `buzz-agent` | `buzz-agent` speaking Agent Client Protocol (ACP) over stdio | Needs executable | Pending | Pending |
-| Custom ACP `acp-stdio` | User-supplied `veritas-acp` implementing ACP v1 over stdio | Pending | Passed with Buzz Goose | Passed with Buzz Goose |
+| Client and profile | What the action starts | Mac debug | Developer ID (6) | TestFlight (6) | Developer ID (7) | TestFlight (7) |
+| --- | --- | --- | --- | --- | --- | --- |
+| Codex CLI `codex-cli` | `codex exec` in an ephemeral session | Passed | Passed | Passed | Passed | Pending |
+| Codex SDK `codex-sdk` | OpenAI Codex SDK using the installed Codex executable | Passed | Passed | Passed | Passed | Pending |
+| Codex app-server `codex-app-server` | A temporary `codex app-server` process over standard input and output | Passed | Passed | Passed | Passed | Pending |
+| GitHub Copilot `copilot` | GitHub Copilot CLI in ACP mode | Passed | Passed | Passed | Passed | Pending |
+| Grok Build `grok-build` | `grok agent` in stdio mode | Passed | Passed | Passed on retry | Passed | Pending |
+| Claude Code `claude-code` | Signed-in `claude` CLI with file tools and no shell tool | Needs account | Pending | Pending | Signed out | Pending |
+| Hermes `hermes-cli` | Configured `hermes` CLI with a model provider | Needs client and provider | Pending | Pending | Passed | Pending |
+| OpenClaw `openclaw` | Local `openclaw agent --local` with a temporary workspace configuration | Pending | Passed with isolated Codex profile | Passed with isolated Codex profile | Passed | Pending |
+| Buzz Desktop `buzz-goose` | Bundled Goose ACP with Codex GPT-5.5 | Pending | Passed with Codex | Passed with Codex | Passed | Pending |
+| Buzz Agent CLI `buzz-agent` | `buzz-agent` speaking Agent Client Protocol (ACP) over stdio | Needs executable | Pending | Pending | Connection closed | Pending |
+| Custom ACP `acp-stdio` | User-supplied `veritas-acp` implementing ACP v1 over stdio | Pending | Passed with Buzz Goose | Passed with Buzz Goose | Passed | Pending |
 
-The Developer ID checks ran before notarization. On that build, OpenClaw ran on a Mac mini and Buzz Desktop ran on a second Mac. Both build 6 packages came from `caf4bae1`.
+**Build 7** used the stapled Developer ID app from `d2fd32aa` with a freshly installed action. Each run created a new task on the isolated rehearsal board. The app checked the patch name, the implementation and test paths in the diff, the saved output and both test results. The assignments ran directly through the installed Mac action without a VERITAS server. Custom ACP used the same Goose executable as Buzz Desktop. Hermes used Copilot ACP with permission to edit only `price.cjs`. Claude Code 2.1.357 had no signed-in account. Buzz Agent closed its connection before returning a patch. OpenClaw 2026.9.4 with its matching plugin passed on retry using the isolated Codex profile and an available model. The older example model and a second model were unavailable to this account. The installed TestFlight build is still 6.
+
+**Build 6** Developer ID checks ran before notarization. On that build, OpenClaw ran on a Mac mini and Buzz Desktop ran on a second Mac. Both build 6 packages came from `caf4bae1`.
 
 On December 23, 2026, we verified the installed TestFlight app’s signature and checked for its Store receipt. We assigned the same pricing fix through each of the eight paths marked passed above, without starting a VERITAS server. Each task saved a patch and a passing `node --test` log covering multiple units and an empty order. OpenClaw used an isolated local Codex profile. Custom ACP used a temporary `veritas-acp` wrapper around Buzz Desktop’s Goose with Codex. Other ACP clients need their own checks.
 
@@ -71,11 +73,13 @@ mkdir -p "$VERITAS_OPENCLAW_CODEX_STATE"
 OPENCLAW_STATE_DIR="$VERITAS_OPENCLAW_CODEX_STATE" \
 OPENCLAW_CONFIG_PATH="$VERITAS_OPENCLAW_CODEX_STATE/openclaw.json" \
 openclaw plugins install npm:@openclaw/codex@2026.12.10
-export VERITAS_OPENCLAW_CODEX_MODEL=openai/gpt-6.2-sol
+printf 'Model ID shown in Codex (without openai/): '
+read -r model
+export VERITAS_OPENCLAW_CODEX_MODEL="openai/$model"
 bash mac/runner/install.sh
 ```
 
-Choose an OpenAI model available to your account. The installer records these two non-secret settings in the user action. The dedicated profile lets OpenClaw use your native Codex home. Keep the main gateway configuration separate. To revert, unset both variables and reinstall the action. No API keys belong in the script.
+Check the model picker in Codex on the same Mac before running the installer. If OpenClaw reports an unknown model, check the linked account and reinstall the action with an available model ID. The installer records these two non-secret settings in the user action. The dedicated profile lets OpenClaw use your native Codex home. Keep the main gateway configuration separate. To revert, unset both variables and reinstall the action. No API keys belong in the script.
 
 ### Try the example in a temporary repository
 
