@@ -18,7 +18,7 @@ import { check, storage } from "./store.js";
 
 process.umask(0o077);
 const root = fileURLToPath(new URL(".", import.meta.url));
-const port = Number(process.env.PORT || 7030);
+let port = Number(process.env.PORT || 7030);
 const defaultBytes = 8 * 1024 * 1024;
 const saveMiB = Number(process.env.VERITAS_SAVE_MIB ?? 8);
 if (!Number.isInteger(saveMiB) || saveMiB < 8 || saveMiB > 64)
@@ -55,10 +55,7 @@ if (
   );
 const cookieName = store.team ? "vk7_" + store.workspace : "vk7";
 let notify = () => {};
-const origins = new Set([
-  "http://" + host + ":" + port,
-  "http://localhost:" + port,
-]);
+const origins = new Set();
 if (domain) origins.add("https://" + domain);
 const publicFiles = new Map(
   readdirSync(join(root, "public"), { withFileTypes: true })
@@ -718,6 +715,9 @@ if (process.argv[2] === "reset") {
   );
   notify = attachLive(server, store, (req) => authorize(req, true));
   server.listen(port, process.argv[2] === "--container" ? "0.0.0.0" : host, () => {
+    port = server.address().port;
+    origins.add("http://" + host + ":" + port);
+    origins.add("http://localhost:" + port);
     if (
       !store.team &&
       (Object.keys(engines).length || existsSync(join(dir, "admission.sqlite")))

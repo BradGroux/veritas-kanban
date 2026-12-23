@@ -4,7 +4,7 @@ import { once } from "node:events";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createServer } from "node:net";
+import { createInterface } from "node:readline";
 import { chromium } from "playwright";
 export const launch = () =>
   chromium.launch({
@@ -13,12 +13,8 @@ export const launch = () =>
   });
 export async function start(extra = {}) {
   const dir = await mkdtemp(join(tmpdir(), "vk7-test-"));
-  const tcp = createServer().listen(0, "127.0.0.1");
-  await once(tcp, "listening");
-  const port = tcp.address().port;
-  tcp.close();
-  await once(tcp, "close");
-  const url = "http://127.0.0.1:" + port;
+  // Let the server claim a free port atomically. Keep that origin on restart.
+  let port = 0;
   let child;
   async function run() {
     child = spawn(process.execPath, ["server.js"], {
@@ -30,7 +26,21 @@ export async function start(extra = {}) {
       },
       stdio: ["ignore", "pipe", "inherit"],
     });
-    await once(child.stdout, "data");
+    const output = createInterface({ input: child.stdout });
+    try {
+      for await (const line of output) {
+        const match = /^VERITAS listening at http:\/\/127\.0\.0\.1:([1-9]\d*)$/.exec(line);
+        if (!match || (port && Number(match[1]) !== port)) break;
+        port = Number(match[1]);
+        return;
+      }
+      throw Error("Expected a bound loopback port from VERITAS");
+    } catch (error) {
+      await stop();
+      throw error;
+    } finally {
+      output.close();
+    }
   }
   async function stop() {
     if (child.exitCode !== null || child.signalCode !== null) return;
@@ -39,7 +49,7 @@ export async function start(extra = {}) {
   }
   await run();
   return {
-    url,
+    url: "http://127.0.0.1:" + port,
     dir,
     stop,
     async restart() {
