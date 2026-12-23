@@ -86,3 +86,16 @@ test('OpenClaw native Codex account requires explicit state and model', () => {
   assert.equal(opt.agents.defaults.models['openai/model'].agentRuntime.id, 'codex');
   assert.equal(opt.tools.fs.workspaceOnly, true);
 });
+
+test('Grok receives file-only instructions and VERITAS runs verification', async (t) => {
+  const { job, run } = sample(t);
+  job.profile = 'grok-build';
+  const result = await run(async ({ prompt, cwd }) => {
+    assert.match(prompt, /SearchReplace/);
+    assert.match(prompt, /Never request Bash/);
+    assert.ok(prompt.includes(job.title) && prompt.includes(job.description));
+    await edit({ cwd });
+  });
+  assert.equal(result.command, 'node --test');
+  assert.equal(result.exit, 0);
+});

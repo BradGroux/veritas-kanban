@@ -124,6 +124,9 @@ export async function execute(input, progress, signal, provider = dispatch) {
     git(cwd, 'remote', 'remove', 'origin');
     git(cwd, 'checkout', '--detach', revision);
     const prompt =
+      (profile === 'grok-build'
+        ? 'Use only the file reader and SearchReplace tools. Never request Bash or other command execution, even for verification. After editing, finish the turn with a brief summary. VERITAS runs verification separately.\n'
+        : '') +
       'Complete this task in the current checkout only. Edit the required files. Do not commit, push, modify tests, or access other folders. VERITAS will run the tests.\n' +
       title +
       '\n' +

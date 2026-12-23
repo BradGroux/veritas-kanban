@@ -14,21 +14,25 @@ To get a patch, open a task on the Mac Personal Board and choose **Run → Assig
 
 The table records live runs of a disposable two-test project through Mac task assignment. A pass requires a saved patch for the implementation, unchanged test file and passing test log on the same task. Pending means no verified result for that build. An entry in the picker does not establish that the client is installed or signed in.
 
-| Client and profile | What the action starts | Mac debug | Developer ID | Store |
+| Client and profile | What the action starts | Mac debug | Developer ID | TestFlight 7.0.0 (6) |
 | --- | --- | --- | --- | --- |
-| Codex CLI `codex-cli` | `codex exec` in an ephemeral session | Passed | Passed | Pending |
-| Codex SDK `codex-sdk` | OpenAI Codex SDK using the installed Codex executable | Passed | Passed | Pending |
-| Codex app-server `codex-app-server` | A temporary `codex app-server` process over standard input and output | Passed | Passed | Pending |
-| GitHub Copilot `copilot` | GitHub Copilot CLI in ACP mode | Passed | Passed | Pending |
-| Grok Build `grok-build` | `grok agent` in stdio mode | Passed | Passed | Pending |
+| Codex CLI `codex-cli` | `codex exec` in an ephemeral session | Passed | Passed | Passed |
+| Codex SDK `codex-sdk` | OpenAI Codex SDK using the installed Codex executable | Passed | Passed | Passed |
+| Codex app-server `codex-app-server` | A temporary `codex app-server` process over standard input and output | Passed | Passed | Passed |
+| GitHub Copilot `copilot` | GitHub Copilot CLI in ACP mode | Passed | Passed | Passed |
+| Grok Build `grok-build` | `grok agent` in stdio mode | Passed | Passed | Passed on retry |
 | Claude Code `claude-code` | Signed-in `claude` CLI with file tools and no shell tool | Needs account | Pending | Pending |
 | Hermes `hermes-cli` | Configured `hermes` CLI with a model provider | Needs client and provider | Pending | Pending |
-| OpenClaw `openclaw` | Local `openclaw agent --local` with a temporary workspace configuration | Pending | Passed with isolated Codex profile | Pending |
-| Buzz Desktop `buzz-goose` | Bundled Goose ACP with Codex GPT-5.5 | Pending | Passed with Codex | Pending |
+| OpenClaw `openclaw` | Local `openclaw agent --local` with a temporary workspace configuration | Pending | Passed with isolated Codex profile | Passed with isolated Codex profile |
+| Buzz Desktop `buzz-goose` | Bundled Goose ACP with Codex GPT-5.5 | Pending | Passed with Codex | Passed with Codex |
 | Buzz Agent CLI `buzz-agent` | `buzz-agent` speaking Agent Client Protocol (ACP) over stdio | Needs executable | Pending | Pending |
-| Custom ACP `acp-stdio` | User-supplied `veritas-acp` implementing ACP v1 over stdio | Pending | Passed with Buzz Goose | Pending |
+| Custom ACP `acp-stdio` | User-supplied `veritas-acp` implementing ACP v1 over stdio | Pending | Passed with Buzz Goose | Passed with Buzz Goose |
 
-The Developer ID checks ran before notarization. Build 6 (`caf4bae1`) passed OpenClaw on a Mac mini using an isolated Codex profile and Buzz Desktop on a second Mac through its named picker. The same build passed all three Codex paths, GitHub Copilot, Grok Build and custom ACP. The temporary `veritas-acp` wrapper launched Buzz’s Goose with Codex on build 6 and Copilot on build 5. These results cover those clients only. Both build 6 packages passed signature checks. On build 5, macOS rejected a direct Store launch because it found no eligible provisioning profile. Store results require a TestFlight installation.
+The Developer ID checks ran before notarization. On that build, OpenClaw ran on a Mac mini and Buzz Desktop ran on a second Mac. Both build 6 packages came from `caf4bae1`.
+
+On December 23, 2026, we verified the installed TestFlight app’s signature and checked for its Store receipt. We assigned the same pricing fix through each of the eight paths marked passed above, without starting a VERITAS server. Each task saved a patch and a passing `node --test` log covering multiple units and an empty order. OpenClaw used an isolated local Codex profile. Custom ACP used a temporary `veritas-acp` wrapper around Buzz Desktop’s Goose with Codex. Other ACP clients need their own checks.
+
+Grok Build edited the file on its first attempt, then stopped when the runner denied a shell request. An unchanged retry passed. We updated the separate user action to tell Grok to finish after editing and leave tests to VERITAS. Two consecutive assignments passed with that change and the same permissions. To pick up the change, rerun `bash mac/runner/install.sh` from the updated checkout.
 
 OpenClaw runs on the machine hosting the action. An installation on a different Mac does not automatically become available over Tailscale. For ACP, the action can grant a single file edit inside the checkout. Requests for extra permissions can stop a run.
 
