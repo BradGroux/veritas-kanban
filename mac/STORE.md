@@ -32,7 +32,7 @@ For work that needs someone’s approval, set up a procedure. Spell out what the
 
 Open a task and choose Run → Ask AI in Chat. Pick a skill from your Library, edit the message, and send it. You can come back to the reply in the task’s chat history.
 
-Choose On this Mac to work offline with Apple Intelligence on a supported Mac running macOS 26 or later. You can also use your own OpenAI API key. VERITAS shows you what it will send to OpenAI and asks you to confirm each time. API charges may apply. Neither option requires a VERITAS server.
+Choose On this Mac to work offline with Apple Intelligence on a supported Mac running macOS 26 or later. You can also use your own OpenAI API key. Preview the messages and project details before you send them. You can approve a single message or allow follow-ups in the same chat until the context changes or you close it. API charges may apply. Neither option requires a VERITAS server.
 
 Planning your day
 
