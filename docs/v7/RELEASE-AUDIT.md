@@ -16,7 +16,42 @@ The [path comparison](release-paths.csv) covers all 202 included merges in the i
 
 Across the 117 milestone PRs, 183 distinct test paths were added or changed. Only one remains at its original path. None of the other 182 had a byte-identical file elsewhere in the comparison tree. In 110 PRs every such test path disappeared. Six had no test paths by this rule. In 69 PRs all the added or changed files disappeared from their original paths. A replacement can still cover the behavior. Verify that by reading and running the replacement test.
 
-The [acceptance worksheet](release-criteria.csv) maps all 100 milestone issues to the original body line and relevant current suites under `standalone/test/`. A zero line denotes an issue without a checkbox. The three replaced business scenarios use launch pricing and retain the original references. The suite column points to tests to inspect. An open row requires evidence or a documented disposition even if the suite passed. The checklist is only one part of the review. Check prose requirements and later corrections as well.
+The [acceptance worksheet](release-criteria.csv) covers all 100 milestone issues. It retains the 364 original checkbox positions. Five more entries have a zero body line because they had no checkbox. The three substituted examples under #1963, #1959 and #1953 use launch pricing. The original issue and line identify the source. Later corrections, prose requirements and the separate distribution checks still apply.
+
+## Acceptance review of cad9f9d9
+
+| Review | Checkbox lines | Meaning |
+| --- | ---: | --- |
+| Supported | 95 | The recorded checks support the requirement on the indicated target. Final integrated acceptance remains open. |
+| Partial | 236 | A related check ran, or an implementation exists, but some conditions still need proof. |
+| Open | 31 | Missing evidence, prerequisites or historical review. |
+| Mismatch | 1 | The sidebar changed during the redesign. The old navigation contract in #1884 still needs a decision. |
+| After publication | 1 | Verify the hosted player under #1950 after publication. |
+
+These counts exclude the five additional records. None of the counts certify the signed Mac apps. A row can cite a related passing test while its most important condition remains untested. The [case index](release-cases.csv) identifies each test by file, line, runtime title and revision. A dash means no standalone case is cited. The index mixes browser interactions, HTTP and storage tests, local calculations and controlled provider fixtures. Case 64 substitutes a browser message handler for the native bridge. It cannot establish a live cloud response.
+
+### Repeat the standalone run
+
+Use a clean checkout with the same standalone source as the case index. Install the dependencies and browsers described in the [web instructions](../../standalone/README.md). The full run needs the Rex executable. From the repository root run the following commands.
+
+```sh
+cd standalone
+export TEST_REX="$(command -v rex)"
+test -x "$TEST_REX" || exit 1
+node --test --test-reporter ../scripts/replay-release-cases.mjs test/*.test.js
+```
+
+The reporter rejects missing, skipped, unexpected, repeated and failed tests. When tests move or change, review the corresponding assertions and update the index with a fresh run. Keep evidence from superseded revisions separate. The walkthrough rejected a run when the CSV module changed during capture. The case index uses a complete rerun after that change.
+
+### Changes found by checking individual requirements
+
+- **List order, #1937.** The original five column sorts omitted Blocked first and Due soon. The new controls include Original order. The tests compare tasks before and after sorting, restore two distinct user choices, and clear a blocker from a second tab while the row has focus.
+- **Imports, #1943 and #1944.** The original browser test undid only the Jira batch. Separate offline Linear and GitHub cases check source IDs, repeated previews, selective archive and duplicate counts after reload. The quoted Jira fixture now includes Unicode.
+- **Getting started, #1885.** The old test rejected creator credit. The new welcome page includes the credit and exposes one wordmark through the sidebar, header or guide. Keyboard checks open About and verify all six link targets in both appearances.
+
+### Release decision
+
+The 7.0 validator checks the frozen issue numbers, line numbers and requirement text. Source preflight checks the worksheet structure only. Full validation rejects unresolved rows, including locally supported rows awaiting integrated review. Record **Verified** with an evidence reference or **Rescoped** with a maintainer decision. The note links to the corresponding GitHub issue or PR comment. A single review can cover multiple rows. The validator checks the reference format. Reviewers still need to check the linked evidence. Only the hosted media check can wait until publication.
 
 ## Release notes and limits of evidence
 

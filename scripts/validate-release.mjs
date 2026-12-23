@@ -424,6 +424,24 @@ async function main() {
       check(`Joint release input: ${file}`, await exists(file));
     }
   }
+  if (expectedVersion === '7.0.0') {
+    try {
+      const { reviewCriteria } = await import('./release-criteria.mjs');
+      const count = reviewCriteria(
+        await readFile(relativePath('docs/v7/release-criteria.csv'), 'utf8'),
+        await readFile(relativePath('docs/v7/release-cases.csv'), 'utf8')
+      );
+      const detail = count + ' records still require sign-off';
+      if (options.sourceOnly) {
+        pass('7.0 acceptance inventory structure', detail);
+        skip('7.0 acceptance review', 'source preflight only');
+      } else {
+        check('7.0 acceptance review', count === 0, detail);
+      }
+    } catch (error) {
+      fail('7.0 acceptance review', error.message);
+    }
+  }
   if (joint && !options.sourceOnly && (!options.directZip || !options.storePkg)) {
     fail('Joint Mac delivery', 'Both --direct-zip and --store-pkg are required');
   }
