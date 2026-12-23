@@ -575,3 +575,32 @@ test("Removing an owner while a task is open clears the project and saved view f
   await page.waitForSelector('[data-a="open:2"]');
   assert.equal(await page.locator('[data-a="open:1"]').count(), 0);
 });
+
+test("An empty restored List resets without leaking filters or private fields to another account", async (t) => {
+  const { server, owner, member, read } = await fixture(t);
+  const page = await open(t, server, owner, 390);
+  await page.click('[data-a="tab:1"]');
+  await page.click("[data-a=options]");
+  await page.selectOption("[data-change=taskFilter]", "2");
+  await synced(page);
+  const saved = read(owner).prefs.projectViews[0];
+  assert.equal(saved.layout, 1);
+  assert.equal(saved.tasks, 2);
+  assert.deepEqual(Object.keys(saved).sort(), ["filter", "layout", "tasks"]);
+  assert.equal(read(owner).shared.projectViews, undefined);
+  assert.equal(read(member).prefs.projectViews, undefined);
+  await page.reload();
+  await page.getByText("No tasks match these filters.", { exact: false }).first().waitFor();
+  await page.locator("[data-a=options]").press("Enter");
+  await page.locator("[data-a=resetProjectView]").press("Enter");
+  await synced(page);
+  await page.waitForSelector(".card");
+  assert.equal(read(owner).prefs.projectViews[0], undefined);
+  await page.reload();
+  await page.waitForSelector(".card");
+  assert.equal(await page.locator("[data-a=clearTasks]").count(), 0);
+  await page.context().addCookies([{ name: "vk7", value: member.key, url: server.url }]);
+  await page.goto(server.url);
+  await page.waitForSelector(".card");
+  assert.equal(await page.evaluate(() => Object.keys(projectPrefs()).length), 0);
+});
