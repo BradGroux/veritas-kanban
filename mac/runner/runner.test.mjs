@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fixture } from './fixture.mjs';
-import { execute } from './run.mjs';
+import { execute, providerSettings } from './run.mjs';
 import { profiles, openClawOptions } from './providers.mjs';
 
 function sample(t) {
@@ -98,4 +98,24 @@ test('Grok receives file-only instructions and VERITAS runs verification', async
   });
   assert.equal(result.command, 'node --test');
   assert.equal(result.exit, 0);
+});
+
+test('Buzz receives the selected model and only its provider key', () => {
+  const openai = { OPENAI_COMPAT_MODEL: 'example', OPENAI_COMPAT_API_KEY: 'one' };
+  const anthropic = { ANTHROPIC_MODEL: 'other', ANTHROPIC_API_KEY: 'two' };
+  const source = { ...openai, ...anthropic, OPENAI_COMPAT_BASE_URL: 'https://example.invalid' };
+  for (const [provider, settings] of [
+    ['openai', openai],
+    ['openai-compat', openai],
+    ['anthropic', anthropic],
+    ['unknown', {}],
+  ]) {
+    const selected = { BUZZ_AGENT_PROVIDER: provider, BUZZ_AGENT_MODEL: 'override' };
+    assert.deepEqual(providerSettings('buzz-agent', { ...source, ...selected }), {
+      ...selected,
+      ...settings,
+    });
+  }
+  assert.deepEqual(providerSettings('buzz-agent', source), {});
+  assert.deepEqual(providerSettings('codex-cli', source), {});
 });

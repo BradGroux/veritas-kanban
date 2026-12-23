@@ -31,10 +31,20 @@ const env = {
 const auth = {
   'claude-code': ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN'],
   'hermes-cli': ['HERMES_API_KEY', 'ANTHROPIC_API_KEY'],
-  'buzz-agent': ['BUZZ_AGENT_PROVIDER', 'ANTHROPIC_API_KEY', 'OPENAI_COMPAT_API_KEY'],
   'grok-build': ['XAI_API_KEY'],
   copilot: ['COPILOT_GITHUB_TOKEN'],
 };
+export function providerSettings(profile, source) {
+  let keys = auth[profile] || [];
+  if (profile === 'buzz-agent') {
+    keys = ['BUZZ_AGENT_PROVIDER', 'BUZZ_AGENT_MODEL'];
+    const provider = source.BUZZ_AGENT_PROVIDER?.trim().toLowerCase();
+    if (provider === 'anthropic') keys.push('ANTHROPIC_MODEL', 'ANTHROPIC_API_KEY');
+    if (provider === 'openai' || provider === 'openai-compat')
+      keys.push('OPENAI_COMPAT_MODEL', 'OPENAI_COMPAT_API_KEY', 'OPENAI_COMPAT_API');
+  }
+  return Object.fromEntries(keys.filter((key) => source[key]).map((key) => [key, source[key]]));
+}
 function git(dir, ...args) {
   return execFileSync(
     '/usr/bin/git',
@@ -83,8 +93,7 @@ export async function execute(input, progress, signal, provider = dispatch) {
     }
   }
   signal.addEventListener('abort', stop, { once: true });
-  const agentEnv = { ...env };
-  for (const k of auth[profile] || []) if (process.env[k]) agentEnv[k] = process.env[k];
+  const agentEnv = { ...env, ...providerSettings(profile, process.env) };
   function launch(cmd, args, extra = {}, isTest = false) {
     signal.throwIfAborted();
     const child = spawn(cmd, args, {

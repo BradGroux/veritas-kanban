@@ -85,8 +85,12 @@ async function protocol(child, cwd, prompt, codex, progress) {
       pending.set(id, { yes, no });
       send({ id, method, params });
     });
-  function stop() {
-    const err = Error('Provider closed the connection. Check installation and sign-in.');
+  function stop(cause) {
+    const err = Error(
+      cause?.code === 'ENOENT'
+        ? 'Could not start ' + child.spawnfile + '. Check installation.'
+        : 'Provider closed the connection. Check installation and sign-in.'
+    );
     for (const p of pending.values()) p.no(err);
     pending.clear();
     fail(err);

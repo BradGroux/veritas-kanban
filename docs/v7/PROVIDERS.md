@@ -36,6 +36,23 @@ Grok Build edited the file on its first attempt, then stopped when the runner de
 
 OpenClaw runs on the machine hosting the action. An installation on a different Mac does not automatically become available over Tailscale. For ACP, the action can grant a single file edit inside the checkout. Requests for extra permissions can stop a run.
 
+### Updating and checking the installed action
+
+After a runner update, close any active assignments and rerun `bash mac/runner/install.sh` from the matching checkout. Existing actions keep their original code until you reinstall. The installer now keeps the Node path returned by `command -v node`, so a stable Homebrew symlink keeps working across upgrades. If you move Node, reinstall the action. A failed dependency install or invalid OpenClaw configuration leaves the previous action in place.
+
+To test the installed script with a real provider, run the following from the repository root. This uses the selected account and can incur charges.
+
+```sh
+(cd mac/runner && npm ci --ignore-scripts --omit=optional)
+node mac/runner/live.mjs --installed copilot
+```
+
+Replace `copilot` with any ID in the table. Use `--installed --all` to run every route in sequence. Each assignment gets a fresh disposable Git repository. The check verifies the original commit and working tree, applies the returned patch, checks that only `price.cjs` changed and runs both tests again. A missing client, an empty patch or a failed test makes the command fail. The native confirmation, task history and saved attachments still need checks in each signed app.
+
+### Buzz Agent CLI
+
+The standalone `buzz-agent` client needs a provider, a model and credentials in its launch environment. For OpenAI use `BUZZ_AGENT_PROVIDER=openai`, `OPENAI_COMPAT_MODEL` and `OPENAI_COMPAT_API_KEY`. For Anthropic use `BUZZ_AGENT_PROVIDER=anthropic`, `ANTHROPIC_MODEL` and `ANTHROPIC_API_KEY`. A configured `BUZZ_AGENT_MODEL` overrides either model. The action forwards only the selected provider’s key. The installer does not save those values. Terminal exports alone may be unavailable when Finder launches VERITAS. Keep keys out of scripts, task text and repositories.
+
 ### Buzz Desktop
 
 Install Buzz in /Applications and sign in to Codex on that Mac. Choose **Buzz Desktop · Goose with Codex (GPT-5.5)** to use its bundled goose-acp executable with the developer extension. This path uses the Codex account and can incur usage. It does not send a message to a Buzz channel. Choose **Buzz Agent CLI** only if you separately installed the buzz-agent executable. The Buzz relay CLI and buzz-agent-command serve other purposes.

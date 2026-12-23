@@ -123,7 +123,13 @@ The launch-pricing changes in `ce56fbdd` passed 291 standalone tests on the seco
 | Docker | Persistence, restore and rollback passed on a disposable Compose project | Local Colima |
 | 6.4 export | Installed Mac exporter and Docker image built from the 6.4.0 tag each passed export, rollback and both browser imports | Fictional data, no native import sheet |
 | Mac debug | Server smoke, offline persistence, on-device response, cancellation, consent boundaries and isolated Keychain save, replace and removal passed | No signed relaunch proof |
-| Action installation | Installed into a temporary home and rejected an invalid assignment | The host already had Node and Git. No provider invoked by this check |
+| Action installation | Installed into fresh home directories with real npm. An invalid reinstall preserved the action checksum and removed the staged directory. | Existing host with Node and Git. Clean account checks remain open |
+
+### Installed action checks
+
+The updated script ran eight of eleven routes through the [installed action test](PROVIDERS.md#updating-and-checking-the-installed-action). Codex CLI, SDK and app server, Copilot, Grok Build, OpenClaw, Buzz Desktop and custom ACP each returned a patch that applied to the original revision and passed both tests. Custom ACP used Buzz Desktop’s Goose with Codex. This checks the wrapper protocol twice with one backend.
+
+The remaining three routes failed. Claude Code 2.1.357 reported no login. Hermes v2026.9.24 with Copilot ACP read the fixture but returned no patch. Its Codex configuration required separate authentication. Buzz Agent built from block/buzz revision `710ed9fff57878a1d69f809b80a6ee0416c53fc4` exited without configured credentials. These are installed action results on a configured host. Repeat the assignments from each signed app, including confirmation and attachment checks.
 
 ### Local capacity rehearsal
 
