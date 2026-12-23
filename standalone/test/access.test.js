@@ -124,6 +124,7 @@ test(
     assert(!readFileSync(result.backup, "utf8").includes(code));
     assert.equal(cli("enroll-team", plan.workspace).status, "already enrolled");
     refused(dir, "other.example.ts.net");
+    await checkOwnerProtection(dir, host, plan.workspace, personal.url, ownCookie, own);
     const server = await start({
       VERITAS_DATA: dir,
       VERITAS_TEAM_HOST: host,
@@ -601,3 +602,17 @@ test(
     assert.equal((await requestAs(owner, "state")).expired, true);
   },
 );
+
+async function checkOwnerProtection(dir, host, id, url, cookie, before) {
+  const { prepareTeam } = await import("../store.js");
+  assert.throws(() => prepareTeam(dir, host, "Studio", "differentowner", id));
+  assert.equal(
+    prepareTeam(dir, host, "Studio", credentials.username, id).status,
+    "already enrolled",
+  );
+  const state = await fetch(url + "/api/state", { headers: { cookie } });
+  assert.equal(state.status, 200);
+  const after = await state.json();
+  for (const field of ["workspace", "accounts", "revision", "shared", "prefs"])
+    assert.deepEqual(after[field], before[field]);
+}

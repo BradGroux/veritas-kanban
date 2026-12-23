@@ -83,7 +83,9 @@ for (const personal of [false, true])
         await synced(page);
       };
       await control("reopen");
-      assert.match(await page.innerText(".workflow"), /Running/);
+      const started = await page.innerText(".workflow");
+      assert.match(started, /Running/);
+      assert.match(started, /Waiting/);
       await press("section:Plan");
       await page.locator(".check-line input").first().press("Space");
       await synced(page);

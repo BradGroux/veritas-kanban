@@ -589,6 +589,13 @@ test("An empty restored List resets without leaking filters or private fields to
   assert.deepEqual(Object.keys(saved).sort(), ["filter", "layout", "tasks"]);
   assert.equal(read(owner).shared.projectViews, undefined);
   assert.equal(read(member).prefs.projectViews, undefined);
+  // Switch while the empty filter is active, before the owner clears it.
+  await page.context().addCookies([{ name: "vk7", value: member.key, url: server.url }]);
+  await page.reload();
+  await page.waitForSelector(".card");
+  assert.equal(await page.evaluate(() => Object.keys(projectPrefs()).length), 0);
+  assert.deepEqual(read(owner).prefs.projectViews[0], saved);
+  await page.context().addCookies([{ name: "vk7", value: owner.key, url: server.url }]);
   await page.reload();
   await page.getByText("No tasks match these filters.", { exact: false }).first().waitFor();
   await page.locator("[data-a=options]").press("Enter");
