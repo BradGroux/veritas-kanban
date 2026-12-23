@@ -22,9 +22,10 @@ The [acceptance worksheet](release-criteria.csv) covers all 100 milestone issues
 
 | Review | Checkbox lines | Meaning |
 | --- | ---: | --- |
-| Supported | 96 | The recorded checks support the requirement on the indicated target. Final integrated acceptance remains open. |
+| Supported | 97 | The recorded checks support the requirement on the indicated target. Final integrated acceptance remains open. |
+| Verified | 4 | [Design feedback reconciliation](https://github.com/BradGroux/veritas-kanban/issues/1952#issuecomment-7997778631) and historical stage 1 design, ownership and merge evidence for [#1877](https://github.com/BradGroux/veritas-kanban/issues/1877#issuecomment-7997715659). Current deployed login remains a separate check. |
 | Partial | 244 | A related check ran, or an implementation exists, but some conditions still need proof. |
-| Open | 22 | Missing evidence, prerequisites or historical review. |
+| Open | 17 | Missing evidence, prerequisites or historical review. |
 | Mismatch | 1 | The sidebar changed during the redesign. The old navigation contract in #1884 still needs a decision. |
 | After publication | 1 | Verify the hosted player under #1950 after publication. |
 
@@ -49,6 +50,8 @@ The reporter rejects missing, skipped, unexpected, repeated and failed tests. Wh
 - **Imports, #1943 and #1944.** The original browser test undid only the Jira batch. Separate offline Linear and GitHub cases check source IDs, repeated previews, selective archive and duplicate counts after reload. The quoted Jira fixture now includes Unicode.
 - **Getting started, #1885.** The old test rejected creator credit. The new welcome page includes the credit and exposes one wordmark through the sidebar, header or guide. Keyboard checks open About and verify all six link targets in both appearances.
 - **Command search, #1884.** Home opens My work, Playbooks opens Library SOPs, Activity opens Inbox and Team workspaces opens the workspace picker. The requested sidebar grouping is still unresolved.
+
+The eight standalone suites with a WebKit option passed 62 checks across Chrome and WebKit. Those tests overlap the 296-case run. For the additional overdue check, open VK-133 in a second tab using the board test fixture. Clear the blocker and check off both steps. In the first tab, confirm the card shows Ready for review and Overdue. Complete in the other tab, then check for Completed and the absence of both Overdue and the danger style on the date. Reopen, confirm both the next step and warning return, then repeat in Compact. Both engines passed this sequence.
 
 ### Distribution rehearsal at f53187b5
 
