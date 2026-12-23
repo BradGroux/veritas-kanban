@@ -16,19 +16,19 @@ The table records live runs of a disposable two-test project through Mac task as
 
 | Client and profile | What the action starts | Mac debug | Developer ID (6) | TestFlight (6) | Developer ID (7) | TestFlight (7) |
 | --- | --- | --- | --- | --- | --- | --- |
-| Codex CLI `codex-cli` | `codex exec` in an ephemeral session | Passed | Passed | Passed | Passed | Pending |
-| Codex SDK `codex-sdk` | OpenAI Codex SDK using the installed Codex executable | Passed | Passed | Passed | Passed | Pending |
-| Codex app-server `codex-app-server` | A temporary `codex app-server` process over standard input and output | Passed | Passed | Passed | Passed | Pending |
-| GitHub Copilot `copilot` | GitHub Copilot CLI in ACP mode | Passed | Passed | Passed | Passed | Pending |
-| Grok Build `grok-build` | `grok agent` in stdio mode | Passed | Passed | Passed on retry | Passed | Pending |
-| Claude Code `claude-code` | Signed-in `claude` CLI with file tools and no shell tool | Needs account | Pending | Pending | Signed out | Pending |
-| Hermes `hermes-cli` | Configured `hermes` CLI with a model provider | Needs client and provider | Pending | Pending | Passed | Pending |
-| OpenClaw `openclaw` | Local `openclaw agent --local` with a temporary workspace configuration | Pending | Passed with isolated Codex profile | Passed with isolated Codex profile | Passed | Pending |
-| Buzz Desktop `buzz-goose` | Bundled Goose ACP with Codex GPT-5.5 | Pending | Passed with Codex | Passed with Codex | Passed | Pending |
-| Buzz Agent CLI `buzz-agent` | `buzz-agent` speaking Agent Client Protocol (ACP) over stdio | Needs executable | Pending | Pending | Connection closed | Pending |
-| Custom ACP `acp-stdio` | User-supplied `veritas-acp` implementing ACP v1 over stdio | Pending | Passed with Buzz Goose | Passed with Buzz Goose | Passed | Pending |
+| Codex CLI `codex-cli` | `codex exec` in an ephemeral session | Passed | Passed | Passed | Passed | Passed |
+| Codex SDK `codex-sdk` | OpenAI Codex SDK using the installed Codex executable | Passed | Passed | Passed | Passed | Passed |
+| Codex app-server `codex-app-server` | A temporary `codex app-server` process over standard input and output | Passed | Passed | Passed | Passed | Passed |
+| GitHub Copilot `copilot` | GitHub Copilot CLI in ACP mode | Passed | Passed | Passed | Passed | Passed |
+| Grok Build `grok-build` | `grok agent` in stdio mode | Passed | Passed | Passed on retry | Passed | Passed |
+| Claude Code `claude-code` | Signed-in `claude` CLI with file tools and no shell tool | Needs account | Pending | Pending | Signed out | Signed out |
+| Hermes `hermes-cli` | Configured `hermes` CLI with a model provider | Needs client and provider | Pending | Pending | Passed | Passed |
+| OpenClaw `openclaw` | Local `openclaw agent --local` with a temporary workspace configuration | Pending | Passed with isolated Codex profile | Passed with isolated Codex profile | Passed | Passed |
+| Buzz Desktop `buzz-goose` | Bundled Goose ACP with Codex GPT-5.5 | Pending | Passed with Codex | Passed with Codex | Passed | Passed |
+| Buzz Agent CLI `buzz-agent` | `buzz-agent` speaking Agent Client Protocol (ACP) over stdio | Needs executable | Pending | Pending | Connection closed | Connection closed |
+| Custom ACP `acp-stdio` | User-supplied `veritas-acp` implementing ACP v1 over stdio | Pending | Passed with Buzz Goose | Passed with Buzz Goose | Passed | Passed |
 
-**Build 7** used the stapled Developer ID app from `d2fd32aa` with a freshly installed action. Each run created a new task on the isolated rehearsal board. The app checked the patch name, the implementation and test paths in the diff, the saved output and both test results. The assignments ran directly through the installed Mac action without a VERITAS server. Custom ACP used the same Goose executable as Buzz Desktop. Hermes used Copilot ACP with permission to edit only `price.cjs`. Claude Code 2.1.357 had no signed-in account. Buzz Agent closed its connection before returning a patch. OpenClaw 2026.9.4 with its matching plugin passed on retry using the isolated Codex profile and an available model. The older example model and a second model were unavailable to this account. The installed TestFlight build is still 6.
+**Build 7** used both the stapled Developer ID app and the installed TestFlight app with an Apple receipt from `d2fd32aa` with a freshly installed action. Each run created a new task on the isolated rehearsal board. The app checked the patch name, the implementation and test paths in the diff, the saved output and both test results. The assignments ran directly through the installed Mac action without a VERITAS server. Custom ACP used the same Goose executable as Buzz Desktop. Hermes used Copilot ACP with permission to edit only `price.cjs`. Claude Code 2.1.357 had no signed-in account. Buzz Agent closed its connection before returning a patch. OpenClaw 2026.9.4 with its matching plugin passed on retry in the Developer ID app using the isolated Codex profile and an available model. The older example model and a second model were unavailable to this account. TestFlight passed OpenClaw on the first attempt.
 
 **Build 6** Developer ID checks ran before notarization. On that build, OpenClaw ran on a Mac mini and Buzz Desktop ran on a second Mac. Both build 6 packages came from `caf4bae1`.
 

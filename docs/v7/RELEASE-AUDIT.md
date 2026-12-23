@@ -71,7 +71,7 @@ Apple accepted the Developer ID build for notarization. Gatekeeper accepted the 
 
 The [signed upgrade checks](https://github.com/BradGroux/veritas-kanban/issues/2130#issuecomment-8008249854) reopened a saved rehearsal task from two Developer ID build 6 revisions and the installed TestFlight build 6 in Developer ID build 7. Each run used a different appearance in the destination before opening the source task.
 
-All eleven [coding routes](PROVIDERS.md#coding-clients) ran through the signed Developer ID app. Nine produced a patch and passing test log. Claude Code lacked a signed-in account and Buzz Agent disconnected. Signed cloud chat and the remaining live assignments stay open.
+All eleven [coding routes](PROVIDERS.md#coding-clients) ran on both Developer ID and receipt-backed TestFlight build 7. On each build, nine produced a patch and passing test log. Claude Code lacked a signed-in account and Buzz Agent disconnected. Signed cloud chat and the remaining live assignments stay open.
 
 [Apple processed build 7](https://github.com/BradGroux/veritas-kanban/issues/2130#issuecomment-8009198726) and the internal group had one tester after assignment. [Package and receipt checks](https://github.com/BradGroux/veritas-kanban/issues/2130#issuecomment-8009242153) resolved the two additional installer records, #2194 and #2196. The installed TestFlight client and notarized app share revision d2fd32aa. The isolated task and saved appearance survived the upgrade from direct build 6 to TestFlight 7, then a switch to direct 7 and back to TestFlight 7. Keep the direct download and tap private.
 
