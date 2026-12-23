@@ -189,6 +189,39 @@ async function walkthrough(t, engine) {
     return user.evaluate(() => task().id);
   }
 
+  // Publish a business procedure from scratch in a separate first-use profile.
+  const operations = await profile();
+  await operations.goto(server.url + "/?personal");
+  await operations.waitForSelector("header");
+  await synced(operations);
+  await click(operations, "go:library");
+  await click(operations, "tab:1");
+  await click(operations, "newSop");
+  await click(operations, "sop");
+  await operations.selectOption(".screen [name=format]", "business");
+  const name = "Prepare the launch briefing";
+  const agenda = ["Confirm speakers", "Check the guest list", "Share the agenda"];
+  await operations.fill(".screen [name=title]", name);
+  await operations.fill(".screen [name=text]", agenda.join("\n"));
+  await operations.getByRole("button", { name: "Save SOP", exact: true }).click();
+  await operations.fill(".screen [name=change]", "First briefing checklist");
+  await operations.locator('dialog.sop-save [value="publish"]').click();
+  await synced(operations);
+  await reload(operations);
+  assert.equal(await operations.evaluate(() => db.tasks.length), 0);
+  await starter(operations, 3);
+  assert.equal(await operations.inputValue(".screen [name=title]"), name);
+  await submit(operations);
+  await operations.waitForSelector("article h1");
+  assert.deepEqual(await operations.locator(".check-line").allInnerTexts(), agenda);
+  await checks(operations);
+  await click(operations, "complete");
+  await reload(operations);
+  assert.equal(await operations.evaluate(() => task().s), 3);
+  await click(operations, "taskSop");
+  assert.match(await operations.innerText(".screen"), /Version 1/);
+  await operations.close();
+
   const personal = await profile();
   await personal.goto(server.url);
   await personal.locator(".personal-choice").press("Enter");
