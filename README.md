@@ -1,5 +1,7 @@
 # VERITAS 7
 
+[VERITAS from Digital Meld](https://digitalmeld.io) · Created by Brad Groux
+
 **V**erifiable **E**xecution, **R**easoning, **I**ntelligence, **T**ask **A**utomation & **S**trategy
 
 *Veritas in actis.* Truth in action.

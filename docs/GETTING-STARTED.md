@@ -1,5 +1,7 @@
 # Your first task in VERITAS 7
 
+[VERITAS from Digital Meld](https://digitalmeld.io) was created by Brad Groux. VERITAS stands for Verifiable Execution, Reasoning, Intelligence, Task Automation & Strategy. *Veritas in actis.* Truth in action.
+
 [Install on Mac with Homebrew, a GitHub download or the App Store](../README.md#install-veritas) · [Run from source](../README.md#quick-start)
 
 ## Manual setup

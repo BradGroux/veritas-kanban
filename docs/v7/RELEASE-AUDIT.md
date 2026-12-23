@@ -10,6 +10,14 @@ The SHA-256 covers the title, a newline and the body with an empty string for a 
 
 All 117 milestone PR merge commits are ancestors of the intake revision. All 100 milestone issues reference or are referenced by at least one included PR. Of 364 checklist lines in the milestone, 352 were unchecked at intake. Ninety closed records have unchecked lines. Neither closing an issue nor merging a PR proves the behavior still works. A branch-only row means the head commit is present but GitHub has no merge. The Store listing was on a separate branch.
 
+## What survived the redesign
+
+The [path comparison](release-paths.csv) covers all 202 included merges in the inventory. For each merge, compare the first parent with the merge result. Count added, copied, modified, renamed and type-changed paths. Deleted paths are excluded from this particular comparison. For each resulting file compare its Git blob with the file at the same path in `ce56fbdd`. The test subset uses test and spec filenames plus the test, tests, __tests__ and e2e directories.
+
+Across the 117 milestone PRs, 183 distinct test paths were added or changed. Only one remains at its original path. None of the other 182 had a byte-identical file elsewhere in the comparison tree. In 110 PRs every such test path disappeared. Six had no test paths by this rule. In 69 PRs all the added or changed files disappeared from their original paths. A replacement can still cover the behavior. Verify that by reading and running the replacement test.
+
+The [acceptance worksheet](release-criteria.csv) maps all 100 milestone issues to the original body line and relevant current suites under `standalone/test/`. A zero line denotes an issue without a checkbox. The three replaced business scenarios use launch pricing and retain the original references. The suite column points to tests to inspect. An open row requires evidence or a documented disposition even if the suite passed. The checklist is only one part of the review. Check prose requirements and later corrections as well.
+
 ## Release notes and limits of evidence
 
 | Claim in the [release notes](../releases/v7.0.0.md) | Evidence to reproduce | Outstanding acceptance |
