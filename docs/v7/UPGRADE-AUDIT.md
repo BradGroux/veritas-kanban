@@ -16,6 +16,17 @@ The comparison enumerated both Git trees recursively and read every blob, includ
 
 The source indexes use static declaration matching. A router may be mounted more than once. Options and aliases repeat under different parents. Computed paths, generated tests and inline callbacks need inspection in their containing file. Counts do not establish distinct endpoints, UI parity, performance, or test passage. The release checkout, installed packages, external services and real workspace exports require separate verification. Later branches are outside this snapshot.
 
+## Build 6 comparison
+
+The CSV inventories above preserve the original comparison. On December 23, 2026 we also read and verified every Git blob against the same 2,455 paths from 6.4.0. The counts below compare path, file mode and blob identity.
+
+| Revision | Current paths | Distinct paths across both trees | Unchanged | Changed | Removed | Added |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| [Mac build 6](https://github.com/BradGroux/veritas-kanban/tree/caf4bae1) | 809 | 2,721 | 375 | 168 | 1,912 | 266 |
+| [Runner and test updates](https://github.com/BradGroux/veritas-kanban/tree/f25bc1ce) | 810 | 2,722 | 375 | 168 | 1,912 | 267 |
+
+All 95 legacy route modules have a recorded disposition. A disposition can require retaining the original workspace. Check the [migration guide](../MIGRATION.md) before moving data. Both build 6 bundled clients passed the nine browser checks for migration, backup and project transfer. Track native file selection separately in [#2175](https://github.com/BradGroux/veritas-kanban/issues/2175).
+
 ## Upgrade decisions
 
 ```mermaid
@@ -78,7 +89,7 @@ The nine earlier MCP tool modules cover agents, automation, comments, notificati
 | Area | Required action |
 | --- | --- |
 | Electron, bundled server, updater, deep links and Homebrew | Keep 6.4. Use the separate SwiftUI and WebKit app. Check all shortcuts, links, login flows, erased-data isolation, updates and installed bundle identity on each distribution. Do not repoint the old updater. |
-| Dockerfile, Compose files, volumes and image checks | The 6.4 container definitions were removed. There is no equivalent production image in this snapshot. Keep existing deployments on their working image until a tested replacement handles persistence, health, restart, backup and rollback. |
+| Dockerfile, Compose files, volumes and image checks | Keep the old volume separate. Follow the [7.0 Compose guide](CONTAINERS.md) to create a local server with a new volume. Test health, restart, backup and rollback before switching. |
 | Server alias paths, private network, websocket and browser offline cache | Reconfigure for one private host, correct origin, port and proxy headers. Recheck session expiry, offline reload and edits after disconnect. Preserve old browser storage until recovery is verified. |
 | E2E, benchmarks, packaging and release evidence | Run the new suite and reconcile old test intent against it. Electron-specific native and documentation-media verification cannot prove Swift package acceptance. Keep release blocked pending matching evidence. |
 | Docs, examples, agent profiles and catalog | Use the 7.0 handbook. Preserve historical sources and hashes until dependent catalog entries have been replaced. Treat old script and API examples as 6.4-only. |
