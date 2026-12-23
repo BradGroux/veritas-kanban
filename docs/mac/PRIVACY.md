@@ -18,9 +18,9 @@ After confirmation, your installed action runs outside the sandbox with your acc
 
 On this Mac processes requests on the device. VERITAS does not send a failed local request to another provider. The board saves messages and replies locally and includes them in personal backups.
 
-If you select OpenAI, review the request before every send. It can include board or task details, up to 50 recent messages and the selected skill. Linked reference files stay on your Mac. Sending shares the displayed content with OpenAI under your API account. Canceling after dispatch cannot recall submitted data.
+In OpenAI chat, expand the preview to see the request. VERITAS asks before sending. You can allow follow-ups in the same open conversation. Changing the board details included in the request or the selected skill requires another review. It can include board or task details, up to 50 recent messages and the selected skill. Linked reference files stay on your Mac. Sending shares the displayed content with OpenAI under your API account. Canceling after dispatch cannot recall submitted data.
 
-VERITAS keeps your API key in memory outside the board. Choose **Workspace → Disconnect OpenAI** or quit to clear it. Only enter the key in the native OpenAI prompt.
+Enter your key in the Mac dialog under **Settings → Personal → OpenAI**. The key stays out of your board and its backups. By default, quitting clears it. If you choose Save in Keychain, the key remains on this Mac across restarts. Choose **Workspace → Disconnect OpenAI** to cancel active requests and remove the key from memory and Keychain.
 
 ## Optional local server
 

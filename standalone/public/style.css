@@ -1896,7 +1896,7 @@ input[role="switch"]:checked::before {
   width: 100%;
   margin-bottom: 6px;
 }
-.chat-panel form button {
+.chat-panel form button.icon {
   border-radius: 50%;
 }
 .chat-panel form button:disabled {
@@ -2638,3 +2638,15 @@ body:has(.undo-notice) #save-status { bottom: 78px; }
 .deadline-grid>div{min-height:92px}
 .deadline-grid button{width:100%;white-space:normal;overflow-wrap:anywhere;justify-content:start;text-align:left;padding:4px}
 @media(max-width:760px){.deadline-grid{display:block;border:0;background:none}.deadline-grid>:not(.scheduled){display:none}.deadline-grid>div{min-height:0;border-bottom:1px solid var(--line)}}
+
+.cloud-preview {
+  font-size: 13px;
+  margin-bottom: 8px;
+}
+.cloud-preview summary { cursor: pointer; color: var(--blue) }
+.cloud-preview pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  overflow: auto;
+  max-height: 20dvh;
+}

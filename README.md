@@ -89,7 +89,7 @@ npm ci --ignore-scripts
 
 [Mac build and verification](mac/README.md) · [Mac help](docs/mac/README.md) · [Privacy](docs/mac/PRIVACY.md)
 
-On Personal Board, choose **Workspace → Ask AI** (⇧⌘J). Choose **On this Mac** when Apple Intelligence is available, or **OpenAI** with your own API key. Neither option requires a VERITAS server. [Using AI on Mac](mac/README.md#ask-ai-on-personal-board)
+On Personal Board, choose **Workspace → Ask AI** (⇧⌘J). Choose **On this Mac** when Apple Intelligence is available, or add your own API key in **Settings → Personal → OpenAI**. Expand the preview in chat to check what you’ll share before sending. Neither option requires a VERITAS server. [Using AI on Mac](mac/README.md#ask-ai-on-personal-board)
 
 ### Choose where your work lives
 

@@ -1718,6 +1718,8 @@ function changeWork(t) {
   if (t.decision) t.decision = "Earlier decision · review updated work";
 }
 function action(str) {
+  if (str === "cloudKey:configure" || str === "cloudKey:disconnect")
+    return manageCloud(str.split(":")[1]);
   let [a, b] = str.split(":"),
     n = Number(b),
     t = task();

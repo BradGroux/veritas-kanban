@@ -95,7 +95,7 @@ If the task or original checkout changes, retry against the latest revision. Spl
 | --- | --- |
 | Board tools | Built-in summaries and procedure drafts. No model account. |
 | On this Mac | Apple Intelligence on a compatible Mac with macOS 26 or later and the model downloaded. Processing stays on device. |
-| OpenAI | Personal Board uses GPT-4.1 mini. Enter an API key in the native prompt and review each request. A Codex subscription does not configure this connection. |
+| OpenAI | Personal Board uses GPT-4.1 mini. Add your API key under Settings → Personal → OpenAI. Keychain storage is optional. Preview the request in chat and approve one send or follow-ups with unchanged context in the same open chat. A Codex subscription does not configure this connection. |
 | Model and harness | [Server setup](../../standalone/README.md) uses loopback OpenAI-compatible Chat Completions endpoints. Set VERITAS_MODEL_URL and VERITAS_MODEL_NAME or VERITAS_HARNESS_URL and VERITAS_HARNESS_NAME. Keep optional tokens on the server. |
 
 A v6.4 configuration for AMP, Gemini, Codex Cloud, Ollama (local or cloud) or LM Studio does not register a Mac coding client. Check a local service's Chat Completions compatibility separately. An exported SKILL.md supplies instructions and grants no tool access.

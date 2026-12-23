@@ -1,0 +1,82 @@
+import AppKit
+import Security
+
+@MainActor
+enum CloudAccount {
+  #if DEBUG
+  private static let service = "io.digitalmeld.veritas.mac.openai.debug"
+  #else
+  private static let service = "io.digitalmeld.veritas.mac.openai"
+  #endif
+  private static let query: [String: Any] = [
+    kSecClass as String: kSecClassGenericPassword,
+    kSecAttrService as String: service,
+    kSecAttrAccount as String: "Personal Board",
+    kSecAttrSynchronizable as String: false,
+  ]
+
+  static func load() -> String? {
+    var request = query
+    request[kSecReturnData as String] = true
+    var result: CFTypeRef?
+    guard SecItemCopyMatching(request as CFDictionary, &result) == errSecSuccess,
+          let bytes = result as? Data else { return nil }
+    return String(data: bytes, encoding: .utf8)
+  }
+
+  static func store(_ value: String?) -> Bool {
+    let status: OSStatus
+    if let value {
+      let data = [kSecValueData as String: Data(value.utf8)]
+      let update = SecItemUpdate(query as CFDictionary, data as CFDictionary)
+      status = update == errSecItemNotFound
+        ? SecItemAdd(query.merging(data) { _, new in new } as CFDictionary, nil) : update
+    } else {
+      status = SecItemDelete(query as CFDictionary)
+    }
+    if status == errSecSuccess || (value == nil && status == errSecItemNotFound) { return true }
+    let error = NSAlert()
+    error.messageText = "Couldn’t update the OpenAI key in Keychain."
+    error.informativeText = "Check Keychain Access before trying again. The stored key may still be present."
+    error.runModal()
+    return false
+  }
+
+  static func configure() -> String? {
+    let alert = NSAlert()
+    alert.messageText = "OpenAI API key"
+    alert.informativeText = "Use your own API account for Personal Board chat. Saving a key sends nothing to OpenAI."
+    let field = NSSecureTextField()
+    field.placeholderString = "Enter a new API key"
+    let remember = NSButton(checkboxWithTitle: "Save in Keychain on this Mac", target: nil, action: nil)
+    let note = NSTextField(wrappingLabelWithString: "Leave unchecked to use this key until you quit and remove any previously saved key.")
+    let box = NSStackView(views: [field, remember, note])
+    box.orientation = .vertical
+    box.alignment = .leading
+    box.frame = NSRect(x: 0, y: 0, width: 360, height: 100)
+    field.widthAnchor.constraint(equalToConstant: 360).isActive = true
+    note.widthAnchor.constraint(equalToConstant: 360).isActive = true
+    alert.accessoryView = box
+    alert.addButton(withTitle: "Save key")
+    alert.addButton(withTitle: "Cancel")
+    alert.window.initialFirstResponder = field
+    while alert.runModal() == .alertFirstButtonReturn {
+      let key = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+      guard !key.isEmpty else { alert.messageText = "Enter an OpenAI API key."; continue }
+      return store(remember.state == .on ? key : nil) ? key : nil
+    }
+    return nil
+  }
+}
+
+struct ChatApproval {
+  private var thread: UUID?
+  private var context = ""
+  mutating func allow(_ id: UUID, context: String) {
+    thread = id
+    self.context = context
+  }
+  func covers(_ id: UUID, context: String) -> Bool {
+    thread == id && !context.isEmpty && self.context == context
+  }
+}

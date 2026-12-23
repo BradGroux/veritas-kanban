@@ -257,6 +257,18 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
                   }
                   print("Checked the offline personal backup and task history.")
                   if ProcessInfo.processInfo.arguments.contains("--verify-ai") {
+                    var consent = ChatApproval()
+                    let thread = UUID()
+                    guard !consent.covers(thread, context: "task") else { exit(15) }
+                    consent.allow(thread, context: "task")
+                    guard consent.covers(thread, context: "task"),
+                      !consent.covers(UUID(), context: "task"),
+                      !consent.covers(thread, context: "updated task"),
+                      !consent.covers(thread, context: "skill + task")
+                    else { exit(15) }
+                    consent.allow(thread, context: "")
+                    guard !consent.covers(thread, context: "") else { exit(15) }
+                    print("Checked follow-up approval boundaries.")
                     let response = try? await web.callAsyncJavaScript(
                       """
                       openTask(db.tasks.find(t=>t.title==='Mac recovery check').id);

@@ -1158,7 +1158,12 @@ function profileControls() {
         <small>JPG, PNG or WebP · Up to 5 MB${session.personal ? "" : " · Visible to workspace members"}</small>
       </div>
     </div>
-  </div>`;
+  </div>
+  ${macAgent() ? `<h2 class="sectionhead">OpenAI</h2><div class="wrap">
+    ${btn("cloudKey:configure", "Set or replace API key", "", "border")}
+    ${btn("cloudKey:disconnect", "Disconnect and forget key")}
+    <small>Only used for OpenAI chat. Provider charges may apply.</small>
+  </div>` : ""}`;
 }
 function applyPhoto(value) {
   const draft = $('.profile-settings input[name="title"]').value;

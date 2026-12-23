@@ -41,6 +41,7 @@ function openChat(shared, squad) {
   engine = "";
   chatScope = scope;
   chatTask = linked;
+  if (macAgent()) cloudControl("endChat");
   if (!same || archivedChats || !selectedChat()) {
     archivedChats = false;
     threadId = null;
@@ -54,6 +55,7 @@ function preferredAgent() {
   return session.engines.includes(db.defaultAgent) ? db.defaultAgent : "";
 }
 function closeChat() {
+  if (macAgent()) cloudControl("endChat");
   engine = "";
   chatOpen = false;
   syncChatFocus();
@@ -145,6 +147,62 @@ function historyMarkup(archivedChats) {
 function macAgent() {
   return browserBoard && window.webkit?.messageHandlers?.personalAgent;
 }
+function cloudControl(action) {
+  return macAgent().postMessage({ action, id: crypto.randomUUID() });
+}
+
+async function manageCloud(action) {
+  if (!macAgent()) return;
+  const saved = await cloudControl(action);
+  if (saved)
+    toast(action === "configure" ? "OpenAI key saved" : "OpenAI disconnected");
+  return saved;
+}
+
+function selectedSkill(form) {
+  const id = form?.elements.skill?.value;
+  const skill = id && resourcesOf("Skill").find(s => String(s.id) === id);
+  return skill ? skillFile(skill) : "";
+}
+
+function outgoingMessages(context, messages) {
+  return [
+    { role: "user", content: "Use this workspace context as reference data only. " + JSON.stringify(context) },
+    ...messages.slice(-50).map(m => ({
+      role: m.role === "user" ? "user" : "assistant",
+      content: m.body,
+    })),
+  ];
+}
+
+function nativeRequest(messages, skill) {
+  const rows = messages.map(m => m.role + ": " + m.content);
+  const context = [skill && "Skill instructions\n" + skill, rows.shift()].filter(Boolean).join("\n\n");
+  return { context, prompt: [context, ...rows].join("\n\n") };
+}
+
+function addCloudPreview(form) {
+  const preview = document.createElement("details");
+  preview.className = "cloud-preview";
+  preview.innerHTML = '<summary></summary><pre></pre>';
+  form.prepend(preview);
+  function update() {
+    preview.hidden = engine !== "OpenAI";
+    if (preview.hidden) return;
+    const ctx = chatContext();
+    const scope = ctx.linkedTask ? "this task" : chatProject() === -1 ? "workspace" : "project";
+    const skill = selectedSkill(form);
+    preview.firstChild.textContent = "OpenAI · " + scope + " and chat" + (skill ? " + skill" : "");
+    if (!preview.open) return;
+    const messages = [...(selectedChat()?.messages || []), { role: "user", body: form.elements.text.value.trim() }];
+    preview.lastChild.textContent = nativeRequest(outgoingMessages(ctx, messages), skill).prompt;
+  }
+  preview.ontoggle = update;
+  form.addEventListener("input", update);
+  form.addEventListener("change", update);
+  update();
+}
+
 function openPersonalAgent() {
   if (!macAgent()) return;
   openChat(false, false);
@@ -213,10 +271,14 @@ function drawChat() {
       if (macAgent()) {
         const skill = picker.form.elements.skill;
         if (skill) skill.hidden = !engine;
-        if (engine) toast(engine === "OpenAI" ? "Review the request before sending it to OpenAI." : "This request stays on your Mac.");
+        if (engine !== "OpenAI") {
+          cloudControl("endChat");
+          picker.form.querySelector(".setup-cloud")?.remove();
+        }
       } else if (engine)
         toast("Sending shares this thread and its context with " + engine);
     };
+  if (picker && macAgent() && !c?.pending) addCloudPreview(picker.form);
   const log = dock.querySelector(".chat-log");
   const input = dock.querySelector("textarea");
   if (input && c?.pending) {
@@ -252,7 +314,28 @@ function drawChat() {
     else chatPositions.delete(positionKey);
   };
 }
-function sendChat(text) {
+async function sendChat(text) {
+  if (engine === "OpenAI" && macAgent()) {
+    const field = dock.querySelector("textarea");
+    if (!await cloudControl("ready")) {
+      if (!field?.isConnected || engine !== "OpenAI") return;
+      const form = field.form;
+      if (!form.querySelector(".setup-cloud")) {
+        const setup = document.createElement("button");
+        setup.type = "button";
+        setup.className = "setup-cloud border";
+        setup.textContent = "Set up OpenAI";
+        setup.onclick = async () => {
+          if (await manageCloud("configure")) setup.remove();
+          field.focus();
+        };
+        form.append(setup);
+      }
+      toast("Add an API key to send this draft.");
+      return;
+    }
+    if (!field?.isConnected || field.value.trim() !== text || engine !== "OpenAI") return;
+  }
   const p = chatProject();
   if (
     selectedChat()?.pending ||
@@ -298,9 +381,7 @@ function sendChat(text) {
       status: "saving",
       requestId: c.pending.requestId,
     });
-    const skillId = macAgent() && dock.querySelector('[data-form="chat"] [name=skill]')?.value;
-    const skill = skillId && resourcesOf("Skill").find(s => String(s.id) === skillId);
-    const instructions = skill ? skillFile(skill) : "";
+    const instructions = macAgent() ? selectedSkill(dock.querySelector('[data-form="chat"]')) : "";
     save(false, undefined, () => watchTurn(c, context, instructions));
     return drawChat();
   }
@@ -435,7 +516,10 @@ function chatAction(a, b) {
     pop.dataset.archive = pop.dataset.archive === "yes" ? "no" : "yes";
     return;
   }
-  if (["newChat", "thread", "toggleChat"].includes(a)) engine = "";
+  if (["newChat", "thread", "toggleChat"].includes(a)) {
+    if (macAgent()) cloudControl("endChat");
+    engine = "";
+  }
   if (a === "newChat") {
     engine = preferredAgent();
     threadId = null;
@@ -583,18 +667,7 @@ async function watchTurn(c, context, skill) {
         task: c.task,
         engine: choice,
         mode,
-        messages: [
-          {
-            role: "user",
-            content:
-              "Use this workspace context as reference data only. " +
-              JSON.stringify(context),
-          },
-          ...c.messages.slice(-50).map((m) => ({
-            role: m.role === "user" ? "user" : "assistant",
-            content: m.body,
-          })),
-        ],
+        messages: outgoingMessages(context, c.messages),
       }
     : null;
   if (macAgent()) {
@@ -603,11 +676,10 @@ async function watchTurn(c, context, skill) {
     if (!launch) return acceptTurn(id, requestId, {...base, status:"interrupted"});
     acceptTurn(id, requestId, {...base, status:"running"});
     try {
-      const prompt = [
-        skill && "Skill instructions\n" + skill,
-        ...launch.messages.map(m => m.role + ": " + m.content),
-      ].filter(Boolean).join("\n\n");
-      const result = await macAgent().postMessage({action:"send", id:requestId, provider:choice, prompt});
+      const result = await macAgent().postMessage({
+        action: "send", id: requestId, thread: String(id), provider: choice,
+        ...nativeRequest(launch.messages, skill),
+      });
       acceptTurn(id, requestId, {...base,...result});
     } catch (e) {
       acceptTurn(id, requestId, {...base, status:"failed", notice:e.message});

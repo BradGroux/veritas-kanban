@@ -24,7 +24,9 @@ Follow the [provider guide](../docs/v7/PROVIDERS.md) for user action installatio
 Open a task and choose **Run → Ask AI in Chat**, or use **Workspace → Ask AI** (Shift-Command-J). Edit the draft, select a provider and optionally choose a Library skill. Send the message. Find the saved reply in the task’s chat history. Replies are text and cannot execute shell commands, change tasks or grant approval.
 
 - **On this Mac** appears when Apple Intelligence makes its on-device model available. This requires a compatible Mac running macOS 26 or later with the model downloaded. No API key or server is needed. If a long conversation exceeds the model’s context, try a fresh task chat.
-- **OpenAI** connects directly to the Chat Completions API using GPT-4.1 mini. Enter your own API key in the native prompt. Inspect the request before each send. API usage can incur charges. Choose **Workspace → Disconnect OpenAI** to clear the in-memory key and cancel active OpenAI requests.
+- **OpenAI** connects directly to the Chat Completions API using GPT-4.1 mini. Add your API key under **Settings → Personal → OpenAI**. Leave **Save in Keychain** off for a session key. Saving with it off also removes a previously stored key. API charges may apply.
+
+Expand the OpenAI preview above the message to check the task or project, selected skill and recent messages. The first send asks for approval. To skip repeated prompts, check **Allow follow-ups in this chat until I close it**. Closing or switching chats, switching providers or changing the shared context requires approval again. **Workspace → Disconnect OpenAI** cancels active requests and forgets the key, including any saved copy in Keychain. It cannot recall data already sent.
 - **Board tools** keeps the existing built-in summaries and SOP drafts. Switching providers on a conversation can share earlier replies with the newly selected provider. The app never switches to a cloud provider after an on-device failure.
 
 The optional server workspace below adds shared server state, agent profiles, queue management and budgets. Its credentials and providers stay separate from Personal Board.

@@ -14,6 +14,7 @@ private final class NoRedirects: NSObject, URLSessionTaskDelegate {
 /// Registered only on the bundled Personal Board. The page cannot specify a URL or read the key.
 @MainActor
 final class PersonalAgent: NSObject, WKScriptMessageHandlerWithReply {
+  private var canRestore = true
   private var key = ""
   private var jobs: [String: Task<String, Error>] = [:]
   private var cloudJobs = Set<String>()
@@ -36,25 +37,34 @@ final class PersonalAgent: NSObject, WKScriptMessageHandlerWithReply {
       injectionTime: .atDocumentStart, forMainFrameOnly: true))
   }
 
-  func disconnect() {
+  private var approval = ChatApproval()
+  private func clearSession() {
+    approval = ChatApproval()
     key = ""
     for id in cloudJobs { jobs[id]?.cancel() }
   }
 
+  @discardableResult func disconnect() -> Bool {
+    clearSession()
+    canRestore = false
+    return CloudAccount.store(nil)
+  }
+
   func reset() {
+    approval = ChatApproval()
     key = ""
     for job in jobs.values { job.cancel() }
     jobs.removeAll()
     cloudJobs.removeAll()
   }
 
-  private func approve(_ prompt: String) -> Bool {
+  private func approve(_ prompt: String, thread: UUID?, context: String) -> Bool {
     guard !reviewing else { return false }
     reviewing = true
     defer { reviewing = false }
     let alert = NSAlert()
     alert.messageText = "Send this request to OpenAI?"
-    alert.informativeText = "Review the board details and chat below. Your OpenAI API account may be charged. The key stays in memory until you disconnect or quit."
+    alert.informativeText = "Review the board details and chat below. Your OpenAI API account may be charged. Changes to shared task details or skill instructions require another review."
     let preview = NSScrollView(frame: NSRect(x: 0, y: 0, width: 440, height: 190))
     preview.hasVerticalScroller = true
     let text = NSTextView(frame: preview.bounds)
@@ -62,26 +72,24 @@ final class PersonalAgent: NSObject, WKScriptMessageHandlerWithReply {
     text.isVerticallyResizable = true
     text.string = prompt
     preview.documentView = text
-    let field = NSSecureTextField()
-    field.placeholderString = key.isEmpty ? "OpenAI API key" : "Using saved key for this session. Enter a new key to replace it."
-    let box = NSStackView(views: [preview, field])
+    let follow = NSButton(checkboxWithTitle: "Allow follow-ups in this chat until I close it", target: nil, action: nil)
+    follow.isEnabled = thread != nil && !context.isEmpty
+    let box = NSStackView(views: [preview, follow])
     box.orientation = .vertical
+    box.alignment = .leading
     box.frame = NSRect(x: 0, y: 0, width: 440, height: 226)
-    field.widthAnchor.constraint(equalToConstant: 440).isActive = true
     preview.heightAnchor.constraint(equalToConstant: 190).isActive = true
     preview.widthAnchor.constraint(equalToConstant: 440).isActive = true
     alert.accessoryView = box
     alert.addButton(withTitle: "Cancel")
     alert.addButton(withTitle: "Send to OpenAI")
-    alert.window.initialFirstResponder = field
     #if DEBUG
       if ProcessInfo.processInfo.arguments.contains("--verify-ai") {
         DispatchQueue.main.async { alert.buttons[0].performClick(nil) }
       }
     #endif
     guard alert.runModal() == .alertSecondButtonReturn else { return false }
-    let entered = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-    if !entered.isEmpty { key = entered }
+    if follow.state == .on, let thread { approval.allow(thread, context: context) }
     return true
   }
 
@@ -120,6 +128,31 @@ final class PersonalAgent: NSObject, WKScriptMessageHandlerWithReply {
       message.frameInfo.securityOrigin.protocol == "https",
       let body = message.body as? [String: String], let id = body["id"], UUID(uuidString: id) != nil
     else { replyHandler(nil, "Invalid personal board request."); return }
+    if body["action"] == "ready" {
+      if key.isEmpty && canRestore { key = CloudAccount.load() ?? "" }
+      replyHandler(!key.isEmpty, nil)
+      return
+    }
+    if body["action"] == "endChat" {
+      approval = ChatApproval()
+      replyHandler(true, nil)
+      return
+    }
+    if body["action"] == "configure" {
+      guard !reviewing else { replyHandler(false, nil); return }
+      reviewing = true
+      defer { reviewing = false }
+      guard let replacement = CloudAccount.configure() else { replyHandler(false, nil); return }
+      clearSession()
+      canRestore = true
+      key = replacement
+      replyHandler(true, nil)
+      return
+    }
+    if body["action"] == "disconnect" {
+      replyHandler(disconnect(), nil)
+      return
+    }
     if body["action"] == "cancel" {
       jobs[id]?.cancel()
       replyHandler(true, nil)
@@ -130,8 +163,24 @@ final class PersonalAgent: NSObject, WKScriptMessageHandlerWithReply {
       jobs[id] == nil, jobs.count < 4, prompt.utf8.count <= 100_000
     else { replyHandler(nil, "Shorten the request or finish another agent session first."); return }
     if provider == "OpenAI" {
-      guard approve(prompt) else { replyHandler(["status": "cancelled"], nil); return }
-      guard !key.isEmpty else { replyHandler(nil, "Enter an OpenAI API key to send a request."); return }
+      let thread = body["thread"].flatMap(UUID.init(uuidString:))
+      let context = body["context"] ?? ""
+      guard prompt.hasPrefix(context) else { replyHandler(nil, "Review your message again."); return }
+      if thread.map({ approval.covers($0, context: context) }) != true {
+        approval = ChatApproval()
+        guard approve(prompt, thread: thread, context: context) else {
+          replyHandler(["status": "cancelled"], nil)
+          return
+        }
+      }
+      if key.isEmpty && canRestore { key = CloudAccount.load() ?? "" }
+      guard !key.isEmpty else {
+        approval = ChatApproval()
+        replyHandler(nil, "Set up OpenAI in Settings → Personal before sending.")
+        return
+      }
+    } else {
+      approval = ChatApproval()
     }
     let job = Task<String, Error> { [key] in
       try Task.checkCancellation()
