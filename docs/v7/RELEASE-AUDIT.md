@@ -18,18 +18,18 @@ Across the 117 milestone PRs, 183 distinct test paths were added or changed. Onl
 
 The [acceptance worksheet](release-criteria.csv) covers all 100 milestone issues. It retains the 364 original checkbox positions. Five more entries have a zero body line because they had no checkbox. The three substituted examples under #1963, #1959 and #1953 use launch pricing. The original issue and line identify the source. Later corrections, prose requirements and the separate distribution checks still apply.
 
-## Acceptance review of f2588ce6
+## Acceptance review of build 7
 
 | Review | Checkbox lines | Meaning |
 | --- | ---: | --- |
-| Supported | 97 | The recorded checks support the requirement on the indicated target. Final integrated acceptance remains open. |
-| Verified | 4 | [Design feedback reconciliation](https://github.com/BradGroux/veritas-kanban/issues/1952#issuecomment-7997778631) and historical stage 1 design, ownership and merge evidence for [#1877](https://github.com/BradGroux/veritas-kanban/issues/1877#issuecomment-7997715659). Current deployed login remains a separate check. |
-| Partial | 244 | A related check ran, or an implementation exists, but some conditions still need proof. |
+| Supported | 13 | The recorded checks support the requirement on the indicated target. Final integrated acceptance remains open. |
+| Verified | 97 | Four historical decisions, [85 application and documentation checks](https://github.com/BradGroux/veritas-kanban/issues/2211#issuecomment-8007923711), [four signed rehearsal checks](https://github.com/BradGroux/veritas-kanban/issues/2190#issuecomment-8007858260) and [four capacity checks](https://github.com/BradGroux/veritas-kanban/issues/1910#issuecomment-8007864523) including [recovery with pending work](https://github.com/BradGroux/veritas-kanban/issues/1910#issuecomment-8007897655). |
+| Partial | 235 | A related check ran, or an implementation exists, but some conditions still need proof. |
 | Open | 17 | Missing evidence, prerequisites or historical review. |
 | Mismatch | 1 | The sidebar changed during the redesign. The old navigation contract in #1884 still needs a decision. |
 | After publication | 1 | Verify the hosted player under #1950 after publication. |
 
-These counts exclude the five additional records. None of the counts certify the signed Mac apps. A row can cite a related passing test while its most important condition remains untested. The [case index](release-cases.csv) identifies each test by file, line, runtime title and revision. A dash means no standalone case is cited. The index mixes browser interactions, HTTP and storage tests, local calculations and controlled provider fixtures. Case 64 substitutes a browser message handler for the native bridge. It cannot establish a live cloud response.
+These counts exclude the five additional records. The counts do not certify distribution readiness. The gate includes the five additional records and allows one hosted check after publication. A row can cite a related passing test while its most important condition remains untested. The [case index](release-cases.csv) identifies each test by file, line, runtime title and revision. A dash means no standalone case is cited. The index mixes browser interactions, HTTP and storage tests, local calculations and controlled provider fixtures. Case 64 substitutes a browser message handler for the native bridge. It cannot establish a live cloud response.
 
 ### Repeat the standalone run
 
@@ -42,7 +42,7 @@ test -x "$TEST_REX" || exit 1
 node --test --test-timeout=125000 --test-concurrency=6 --test-reporter ../scripts/replay-release-cases.mjs test/*.test.js
 ```
 
-The reporter rejects missing, skipped, unexpected, repeated and failed tests. When tests move or change, review the corresponding assertions and update the index with a fresh run. Keep evidence from superseded revisions separate. The walkthrough rejected a run when the CSV module changed during capture. A later onboarding worker stalled. All four onboarding cases passed in isolation. Two subsequent full runs with six workers and bounded timeouts passed 295 of 295 cases. The latest index records all 296 cases passing on the standalone source at f2588ce6. Case 296 restores an empty filtered List after reload, checks each persisted field, resets with the keyboard and checks a second account in the same browser.
+The reporter rejects missing, skipped, unexpected, repeated and failed tests. When tests move or change, review the corresponding assertions and update the index with a fresh run. Keep evidence from superseded revisions separate. The walkthrough rejected a run when the CSV module changed during capture. A later onboarding worker stalled. All four onboarding cases passed in isolation. Two subsequent full runs with six workers and bounded timeouts passed 295 of 295 cases. The latest index records all 296 cases passing on the standalone source at d2fd32aa. Case 296 restores an empty filtered List after reload, checks each persisted field, resets with the keyboard and checks a second account in the same browser.
 
 ### Changes found by checking individual requirements
 
@@ -53,7 +53,21 @@ The reporter rejects missing, skipped, unexpected, repeated and failed tests. Wh
 
 The eight standalone suites with a WebKit option passed 62 checks across Chrome and WebKit. Those tests overlap the 296-case run. For the additional overdue check, open VK-133 in a second tab using the board test fixture. Clear the blocker and check off both steps. In the first tab, confirm the card shows Ready for review and Overdue. Complete in the other tab, then check for Completed and the absence of both Overdue and the danger style on the date. Reopen, confirm both the next step and warning return, then repeat in Compact. Both engines passed this sequence.
 
-### Distribution rehearsal at f53187b5
+### Signed build 7 at d2fd32aa
+
+All 100 issues in the original milestone inventory matched the GitHub title and body hashes. The later tracking issue is #2211. The exact replay matched 296 cases, the additional browser run passed 62 tests and 102 tooling tests passed. The test added at 205c147d held a draft across recovery without changing application code.
+
+Apple accepted the Developer ID build for notarization. Gatekeeper accepted the stapled app. We repeated every native scenario after stapling. All 144 passed, and the validator accepted both packages and the native and media evidence together. Acceptance review still blocked publication. A new commit or new package needs fresh evidence.
+
+| Artifact | SHA-256 |
+| --- | --- |
+| Direct ZIP | `44ae59185cc074c30d712548f51056e960e4568b038f57e087ab5adbddfe470a` |
+| Store PKG | `91588565f0c6e1442a3b42ae6f85a9ce344113cd2bc856627015b058059242c8` |
+| Stapled app using the native report digest algorithm | `7cbc0ed9a57c54498be2e8506b8b93e40b7e9b053203dcffd1b2cb90a9cd8948` |
+
+Store processing, installed channel upgrades, signed cloud chat and live assignments across all clients remain open. Keep the direct download and tap private.
+
+### Earlier distribution rehearsal at f53187b5
 
 The direct and Store builds used build number 6 locally. They differ from the earlier build 6 in TestFlight. Do not upload these packages or use the earlier receipt to certify them. Build the integrated revision with a new number.
 
