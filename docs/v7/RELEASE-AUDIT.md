@@ -22,9 +22,9 @@ The [acceptance worksheet](release-criteria.csv) covers all 100 milestone issues
 
 | Review | Checkbox lines | Meaning |
 | --- | ---: | --- |
-| Supported | 13 | The recorded checks support the requirement on the indicated target. Final integrated acceptance remains open. |
-| Verified | 97 | Four historical decisions, [85 application and documentation checks](https://github.com/BradGroux/veritas-kanban/issues/2211#issuecomment-8007923711), [four signed rehearsal checks](https://github.com/BradGroux/veritas-kanban/issues/2190#issuecomment-8007858260) and [four capacity checks](https://github.com/BradGroux/veritas-kanban/issues/1910#issuecomment-8007864523) including [recovery with pending work](https://github.com/BradGroux/veritas-kanban/issues/1910#issuecomment-8007897655). |
-| Partial | 235 | A related check ran, or an implementation exists, but some conditions still need proof. |
+| Supported | 4 | The recorded checks support the requirement on the indicated target. Final integrated acceptance remains open. |
+| Verified | 107 | Four historical decisions, [ten checks on enrollment, workflow, account switching, Rex and sessions](https://github.com/BradGroux/veritas-kanban/issues/2211#issuecomment-8008152883), [85 application and documentation checks](https://github.com/BradGroux/veritas-kanban/issues/2211#issuecomment-8007923711), [four signed rehearsal checks](https://github.com/BradGroux/veritas-kanban/issues/2190#issuecomment-8007858260) and [four capacity checks](https://github.com/BradGroux/veritas-kanban/issues/1910#issuecomment-8007864523) including [recovery with pending work](https://github.com/BradGroux/veritas-kanban/issues/1910#issuecomment-8007897655). |
+| Partial | 234 | A related check ran, or an implementation exists, but some conditions still need proof. |
 | Open | 17 | Missing evidence, prerequisites or historical review. |
 | Mismatch | 1 | The sidebar changed during the redesign. The old navigation contract in #1884 still needs a decision. |
 | After publication | 1 | Verify the hosted player under #1950 after publication. |
@@ -42,7 +42,7 @@ test -x "$TEST_REX" || exit 1
 node --test --test-timeout=125000 --test-concurrency=6 --test-reporter ../scripts/replay-release-cases.mjs test/*.test.js
 ```
 
-The reporter rejects missing, skipped, unexpected, repeated and failed tests. When tests move or change, review the corresponding assertions and update the index with a fresh run. Keep evidence from superseded revisions separate. The walkthrough rejected a run when the CSV module changed during capture. A later onboarding worker stalled. All four onboarding cases passed in isolation. Two subsequent full runs with six workers and bounded timeouts passed 295 of 295 cases. The latest index records all 296 cases passing on the standalone source at d2fd32aa. Case 296 restores an empty filtered List after reload, checks each persisted field, resets with the keyboard and checks a second account in the same browser.
+The reporter rejects missing, skipped, unexpected, repeated and failed tests. When tests move or change, review the corresponding assertions and update the index with a fresh run. Keep evidence from superseded revisions separate. The walkthrough rejected a run when the CSV module changed during capture. A later onboarding worker stalled. All four onboarding cases passed in isolation. Two subsequent full runs with six workers and bounded timeouts passed 295 of 295 cases. The build 7 replay passed all 296 cases at d2fd32aa. The latest index records 298 passing cases at 13fdc837. Cases 297 and 298 advance each session deadline independently in a disposable database and check the sign-in message and reconnect behavior in an idle browser. Case 296 restores an empty filtered List after reload, checks each persisted field, resets with the keyboard and checks a second account in the same browser.
 
 ### Changes found by checking individual requirements
 
