@@ -515,3 +515,31 @@ test("Restoring a board retires viewer approvals and withdraws pending reviews",
   assert.deepEqual(task.events, prior.shared.tasks[0].events);
   assert.equal(read(eli).shared.tasks[0].decision, "Approved");
 });
+
+test("Shared reviews require an assigned account for either decision", async t => {
+  const { sam, eli, read, save } = await fixture(t);
+  const { reviewEvidence } = await import("../public/review.js");
+  const { policyFor } = await import("../public/access.js");
+  save(sam, (_, task) => { task.s = 2; });
+  const before = read(eli);
+  for (const actor of [sam, eli]) {
+    const slot = read(actor).slot;
+    const board = { ...before.shared, accounts: before.accounts };
+    assert.equal(policyFor(board, slot, "approve", board.tasks[0]).decision, "Denied");
+    for (const label of ["Approved", "Changes requested"]) {
+      assert.throws(() => save(actor, (_, task) => {
+        task.events.push([slot, label, "today", "decision", reviewEvidence(task)]);
+        task.decision = label;
+        task.s = label === "Approved" ? 3 : 1;
+      }), /Only the assigned reviewer/);
+    }
+  }
+  assert.equal(read(sam).revision, before.revision);
+  save(sam, (_, task) => { task.reviewer = 1; });
+  save(eli, (_, task) => {
+    task.events.push([1, "Approved", "today", "decision", reviewEvidence(task)]);
+    task.decision = "Approved";
+    task.s = 3;
+  });
+  assert.equal(read(sam).shared.tasks[0].decision, "Approved");
+});

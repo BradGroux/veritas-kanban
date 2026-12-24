@@ -396,7 +396,7 @@ function verifyReviewer(old, board, user) {
   );
 }
 
-function verifyHistory(old, board, user, gitChange) {
+function verifyHistory(old, board, user, gitChange, directory) {
   const tasks = new Map(board.tasks.map((t) => [t.id, t]));
   const prefix = (before, after) =>
     check(
@@ -471,7 +471,7 @@ function verifyHistory(old, board, user, gitChange) {
         "Send this task to review first.",
       );
       check(
-        assignedReviewer(prior, user.slot),
+        assignedReviewer(prior, user.slot, directory),
         "Only the assigned reviewer can decide.",
         403,
       );
@@ -1250,7 +1250,7 @@ export function storage(dir, clock = Date.now) {
         (prefs.avatar ?? null) !== (storedPrefs.avatar ?? null);
       if (json !== state.data || profileChanged) {
         if (u.role === "reviewer") verifyReviewer(old, content, u);
-        verifyHistory(old, content, u, gitChange);
+        verifyHistory(old, content, u, gitChange, directory);
         check(
           !old || content.projects.length >= old.projects.length,
           "Archive projects to keep their history.",

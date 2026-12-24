@@ -309,7 +309,7 @@ Use a fresh evidence directory for each build. Run `node test/pilot.js artifacts
 
 On shared boards, Cards, Compact and List identify the owner, agent and human reviewer. Watching marks tasks you follow. Read-only members see status summaries in place of next checklist steps. Changes to assignments preserve an unsent task comment and its cursor position.
 
-When a reviewer is assigned, send the work to review. Only that account can approve or request changes while assigned. Expand Reviewed work under Activity to see the exact title, description, checklist, procedure version and work product at the time. An unassigned review can be decided by any editor. Members can reassign a reviewer. This workflow assumes a trusted team.
+When a reviewer is assigned, send the work to review. Only that account can approve or request changes while assigned. Expand Reviewed work under Activity to see the exact title, description, checklist, procedure version and work product at the time. A shared review requires an assigned reviewer. If the owner is the only active account, they can review an unassigned task unless it requires independent approval. Members can reassign a reviewer. This workflow assumes a trusted team.
 
 Under Results → Approval evidence, filter approvals and requests for changes. Each entry links to the review and the work it covered. Reviewers can include alternatives alongside the rationale. An approval without a note says so. Later decisions link from the older entry and leave its evidence intact. New decisions reference the check history available at review time. Later retries cannot replace those observations. Links use the current workspace and require continued access to the task.
 

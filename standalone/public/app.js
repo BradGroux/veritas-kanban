@@ -725,7 +725,7 @@ function detail() {
  ${t.output ? `<div class="note" style="white-space:pre-wrap">${esc(t.output)}</div>${productPreview(t.output, t.versions?.length ?? 0)}` : ""}
  ${t.versions?.length ? `<div class="stack"><h3>Previous versions (${t.versions.length})</h3>${t.versions.map((v, i) => `<div class="note"><small>Version ${i + 1}</small><p>${esc(v)}</p>${productPreview(v, i)}${cannotEditBoard()||t.s===3?"":btn("oldOutput:"+i,"Restore as draft")}</div>`).join("")}</div>` : ""}
  ${t.decision ? `<div class="row">${I("ClipboardCheck")}${esc(t.decision)}</div>` : ""}
- <div class="wrap">${t.s === 3 ? btn("reopen", "Reopen task", "RotateCcw", "border") : t.s === 2 ? (t.reviewer >= 0 && t.reviewer !== me ? `<span class="muted">Waiting for ${esc(db.people[t.reviewer])} to review</span>` : btn("approve", "Approve and complete", "Check", "primary") + btn("revise", "Request changes", "", "border")) : btn("review", "Send to review", "ArrowUpRight", "border") + (t.reviewer < 0 ? btn("complete", "Complete", "Check", "border") : "")}</div></section>
+ <div class="wrap">${t.s === 3 ? btn("reopen", "Reopen task", "RotateCcw", "border") : t.s === 2 ? (!accessPolicy.assignedReviewer(t, me, db.accounts) ? `<span class="muted">${esc(assignments.eligible(db.accounts[t.reviewer], "reviewer") ? teamStatus(t) : "Assign an eligible reviewer")}</span>` : btn("approve", "Approve and complete", "Check", "primary") + btn("revise", "Request changes", "", "border")) : btn("review", "Send to review", "ArrowUpRight", "border") + (t.reviewer < 0 ? btn("complete", "Complete", "Check", "border") : "")}</div></section>
 `;
   const activity = ` <section><h2><button type="button" class="activity-history" data-a="fieldHistory" title="Compare earlier values" aria-label="Activity and field history">Activity</button></h2>${mentionControl()}${form("comment", inp("title", commentDrafts.get(t.id) || "", "Add a comment…", "required"), "Post")}${events(t.events, t)}${taskSection === "History" ? `<small class="task-metrics">${t.minutes} min recorded · ${t.events.length} updates</small>` : ""}</section>`;
   return `<div class="detail"><article><div class="stack"><div class="wrap">${tag(t)}${stage(t.s)}${stages[t.s]} ${t.bin ? btn("restore", t.bin === "backlog" ? "Plan" : "Restore", "RotateCcw", "border") : ""}${listNavigation()}</div>
@@ -2457,7 +2457,7 @@ function action(str) {
         const issue = gates.stageIssue(db, t, 3, db.accounts);
         if (issue) return toast(issue);
       }
-      if (t.s !== 2 || (t.reviewer >= 0 && t.reviewer !== me))
+      if (t.s !== 2 || !accessPolicy.assignedReviewer(t, me, db.accounts))
         return toast("Only the assigned reviewer can decide.");
       if (a === "approve" && t.requirements?.some((r) => !r.version))
         return toast("Deliver the pending items in Results first.");
@@ -2755,6 +2755,9 @@ document.addEventListener("submit", (e) => {
     x = data.title?.trim(),
     y = data.text?.trim(),
     t = task();
+  if ((a === "approve" || a === "revise") &&
+      (t.s !== 2 || !accessPolicy.assignedReviewer(t, me, db.accounts)))
+    return toast("Only the assigned reviewer can decide.");
   if (a === "approve") {
     // A grant may expire while the reviewer writes the decision.
     const issue = taskLinks.advanceIssue(db, t, 3) || gates.stageIssue(db, t, 3, db.accounts);

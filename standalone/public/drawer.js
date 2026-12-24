@@ -687,7 +687,7 @@ function workflowPanel(t) {
     !t.bin &&
     !halted &&
     !restrictedAction("approve") &&
-    (t.reviewer < 0 || t.reviewer === me);
+    accessPolicy.assignedReviewer(t, me, db.accounts);
   const reviewer =
     t.reviewer < 0
       ? "No reviewer assigned"
