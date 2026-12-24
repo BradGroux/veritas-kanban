@@ -1,11 +1,11 @@
 Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 1,access-policy.test.js,9,"Compare task, reviewer, workspace and token authority without editing access",Passed,865772dad025cee2a6fe7dee60203835e85dabe4
-2,access.test.js,19,"Session rotation, idle and absolute expiry, recovery races and missing owner",Passed,830e2fdf680bcb5c64e98d31f43e7440ed331f7f
-3,access.test.js,58,Explicit team enrollment isolates both HTTP and live connections,Passed,830e2fdf680bcb5c64e98d31f43e7440ed331f7f
-4,access.test.js,292,Open browsers receive assignments and lose access after removal or password change,Passed,830e2fdf680bcb5c64e98d31f43e7440ed331f7f
-5,access.test.js,372,Browser management restricts session visibility and sign-out across roles and restarts,Passed,830e2fdf680bcb5c64e98d31f43e7440ed331f7f
-6,access.test.js,423,Confirmed sign-out clears only the chosen connected browser,Passed,830e2fdf680bcb5c64e98d31f43e7440ed331f7f
-7,access.test.js,510,Demotion closes both live sessions before the next revision and invalidates the issuer's token,Passed,830e2fdf680bcb5c64e98d31f43e7440ed331f7f
+2,access.test.js,19,"Session rotation, idle and absolute expiry, recovery races and missing owner",Passed,0755c404448742e5c4e74b1940b8b906eb872778
+3,access.test.js,58,Explicit team enrollment isolates both HTTP and live connections,Passed,0755c404448742e5c4e74b1940b8b906eb872778
+4,access.test.js,292,Open browsers receive assignments and lose access after removal or password change,Passed,0755c404448742e5c4e74b1940b8b906eb872778
+5,access.test.js,372,Browser management restricts session visibility and sign-out across roles and restarts,Passed,0755c404448742e5c4e74b1940b8b906eb872778
+6,access.test.js,423,Confirmed sign-out clears only the chosen connected browser,Passed,0755c404448742e5c4e74b1940b8b906eb872778
+7,access.test.js,510,Demotion closes both live sessions before the next revision and invalidates the issuer's token,Passed,0755c404448742e5c4e74b1940b8b906eb872778
 8,activity.test.js,69,"Activity order, actor, keyboard, paging and return on shared board",Passed,865772dad025cee2a6fe7dee60203835e85dabe4
 9,activity.test.js,69,"Activity order, actor, keyboard, paging and return on personal board",Passed,865772dad025cee2a6fe7dee60203835e85dabe4
 10,activity.test.js,132,Activity reconnect replaces rows and revocation clears previous links,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
@@ -226,13 +226,13 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 225,reconcile.test.js,257,A stale stage move shows a choice and never drops a competing blocker,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
 226,reconcile.test.js,279,Planning a backlog task after an intervening change requires confirmation and preserves the latest note,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
 227,reconcile.test.js,305,A competing work product keeps the other writer's version at phone width,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
-228,recovery.test.js,50,CLI restores shared and private data to a new store with no previous access,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
-229,recovery.test.js,310,Migration snapshots a populated unversioned database and refuses unknown tables and future versions,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
-230,recovery.test.js,340,Audit outage rolls back grants and reset but preserves revocations across restart,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
-231,recovery.test.js,428,Interrupted schema 9 upgrade keeps a verified snapshot and rolls back without granting access,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
-232,recovery.test.js,636,Workspace initialization refuses shared directories and links before opening SQLite,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
-233,recovery.test.js,655,"Foreign SQLite workspace retains journal mode, version and provider routing",Passed,865772dad025cee2a6fe7dee60203835e85dabe4
-234,recovery.test.js,678,Rejected standalone backup leaves no WAL or shared memory beside a closed foreign WAL database,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
+228,recovery.test.js,50,CLI restores shared and private data to a new store with no previous access,Passed,0755c404448742e5c4e74b1940b8b906eb872778
+229,recovery.test.js,310,Migration snapshots a populated unversioned database and refuses unknown tables and future versions,Passed,0755c404448742e5c4e74b1940b8b906eb872778
+230,recovery.test.js,340,Audit outage rolls back grants and reset but preserves revocations across restart,Passed,0755c404448742e5c4e74b1940b8b906eb872778
+231,recovery.test.js,428,Interrupted schema 9 upgrade keeps a verified snapshot and rolls back without granting access,Passed,0755c404448742e5c4e74b1940b8b906eb872778
+232,recovery.test.js,636,Workspace initialization refuses shared directories and links before opening SQLite,Passed,0755c404448742e5c4e74b1940b8b906eb872778
+233,recovery.test.js,655,"Foreign SQLite workspace retains journal mode, version and provider routing",Passed,0755c404448742e5c4e74b1940b8b906eb872778
+234,recovery.test.js,678,Rejected standalone backup leaves no WAL or shared memory beside a closed foreign WAL database,Passed,0755c404448742e5c4e74b1940b8b906eb872778
 235,recurring.test.js,11,"Schedules, sampled queues and reports commit once, survive restart and respect permissions",Passed,865772dad025cee2a6fe7dee60203835e85dabe4
 236,recurring.test.js,131,Recurring work from Settings in a signed-in workspace,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
 237,recurring.test.js,131,Recurring work from Settings in a personal board,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
@@ -264,8 +264,8 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 263,search.test.js,53,"Search current work, commands and previous settings labels on team board",Passed,865772dad025cee2a6fe7dee60203835e85dabe4
 264,search.test.js,177,Selecting a stale blocker or archived task rechecks current work,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
 265,search.test.js,210,A role change while selecting New task invalidates the pending command,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
-266,settings-access.test.js,40,"Settings permissions across five roles, an agent, active demotion and stale writes",Passed,865772dad025cee2a6fe7dee60203835e85dabe4
-267,settings-access.test.js,305,Version four migration preserves preferences and excludes agent credentials from recovery,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
+266,settings-access.test.js,40,"Settings permissions across five roles, an agent, active demotion and stale writes",Passed,0755c404448742e5c4e74b1940b8b906eb872778
+267,settings-access.test.js,308,Version four migration preserves preferences and excludes agent credentials from recovery,Passed,0755c404448742e5c4e74b1940b8b906eb872778
 268,settings.test.js,5,"Settings search, history, board-only visibility and persisted preferences",Passed,137f7b1f5a5e0b33e8143ce9917560e5d9f75ce8
 269,shift.test.js,7,Home handoff verifies the shift and authorized work before copying at 320,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
 270,shift.test.js,7,Home handoff verifies the shift and authorized work before copying at 1440,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
@@ -297,19 +297,19 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 296,projects.test.js,608,An empty restored List resets without leaking filters or private fields to another account,Passed,bcb9c628193be9de87a1725c4f4c3cb612e591c9
 297,expiry.test.js,9,Quiet live browser returns to sign-in once after idle,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
 298,expiry.test.js,9,Quiet live browser returns to sign-in once after expires,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
-299,enrollment.test.js,57,"Operator restart before INSERT INTO users(slot,id,username,name,role,recovery,prefs)",Passed,865772dad025cee2a6fe7dee60203835e85dabe4
-300,enrollment.test.js,57,Operator restart before INSERT INTO audit VALUES,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
-301,enrollment.test.js,57,Operator restart before COMMIT,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
-302,enrollment.test.js,111,"Team owner audit rollback, private reset and durable logout",Passed,865772dad025cee2a6fe7dee60203835e85dabe4
-303,enrollment.test.js,168,Owner survives a key delivery failure and can recover once,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
-304,enrollment.test.js,217,Only an approved dry run on a stopped workspace can create the first owner,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
-305,enrollment.test.js,234,Restart preserves the session binding and reset invalidates previous credentials,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
-306,enrollment.test.js,265,Simultaneous operator reset and browser sign-out stay revoked after older restore,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
+299,enrollment.test.js,57,"Operator restart before INSERT INTO users(slot,id,username,name,role,recovery,prefs)",Passed,0755c404448742e5c4e74b1940b8b906eb872778
+300,enrollment.test.js,57,Operator restart before INSERT INTO audit VALUES,Passed,0755c404448742e5c4e74b1940b8b906eb872778
+301,enrollment.test.js,57,Operator restart before COMMIT,Passed,0755c404448742e5c4e74b1940b8b906eb872778
+302,enrollment.test.js,111,"Team owner audit rollback, private reset and durable logout",Passed,0755c404448742e5c4e74b1940b8b906eb872778
+303,enrollment.test.js,168,Owner survives a key delivery failure and can recover once,Passed,0755c404448742e5c4e74b1940b8b906eb872778
+304,enrollment.test.js,217,Only an approved dry run on a stopped workspace can create the first owner,Passed,0755c404448742e5c4e74b1940b8b906eb872778
+305,enrollment.test.js,234,Restart preserves the session binding and reset invalidates previous credentials,Passed,0755c404448742e5c4e74b1940b8b906eb872778
+306,enrollment.test.js,265,Simultaneous operator reset and browser sign-out stay revoked after older restore,Passed,0755c404448742e5c4e74b1940b8b906eb872778
 307,project-guide.test.js,16,Optional project details persist on personal at 320,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
 308,project-guide.test.js,16,Optional project details persist on personal at 1440,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
 309,project-guide.test.js,16,Optional project details persist on shared at 320,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
 310,project-guide.test.js,16,Optional project details persist on shared at 1440,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
-311,recovery.test.js,696,An older backup restores no access after token rotation and owner recovery,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
+311,recovery.test.js,696,An older backup restores no access after token rotation and owner recovery,Passed,0755c404448742e5c4e74b1940b8b906eb872778
 312,board.test.js,876,"Live stage, blocker and check changes in Cards",Passed,865772dad025cee2a6fe7dee60203835e85dabe4
 313,board.test.js,876,"Live stage, blocker and check changes in Compact",Passed,865772dad025cee2a6fe7dee60203835e85dabe4
 314,board.test.js,915,Project shortcuts leave composing input and the project picker alone,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
@@ -345,12 +345,13 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 344,home.test.js,563,Empty workspaces keep different launch destinations with slow Home activity,Passed,bf0ae08daadcdafb0b797ec294521bf3f6693815
 345,portable.test.js,112,Every exported relationship keeps its version and remaps without assigning people,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
 346,drafts.test.js,342,Shared drafts survive offline reconnect but expire without replaying a write,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
-347,access.test.js,663,An unavailable owner stays unavailable after restart without changing the member role,Passed,830e2fdf680bcb5c64e98d31f43e7440ed331f7f
+347,access.test.js,663,An unavailable owner stays unavailable after restart without changing the member role,Passed,0755c404448742e5c4e74b1940b8b906eb872778
 348,drawer.test.js,886,Task fields survive individual failed saves on personal,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
 349,drawer.test.js,886,Task fields survive individual failed saves on team,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
 350,drawer.test.js,930,All task types lead with the plan and keep optional panels out of the way,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
 351,projects.test.js,664,A stale project guide closes after archiving and access loss,Passed,bcb9c628193be9de87a1725c4f4c3cb612e591c9
-352,access.test.js,698,Installation and account budgets expire at the minute boundary,Passed,830e2fdf680bcb5c64e98d31f43e7440ed331f7f
+352,access.test.js,698,Installation and account budgets expire at the minute boundary,Passed,0755c404448742e5c4e74b1940b8b906eb872778
 353,guide.test.js,45,Launch guide examples import once with the documented title in each format,Passed,137f7b1f5a5e0b33e8143ce9917560e5d9f75ce8
 354,reports.test.js,177,Legacy report paths and Home open the same scoped trends on personal and shared boards,Passed,bf0ae08daadcdafb0b797ec294521bf3f6693815
 355,appearance.test.js,104,First rendered workspace frames and stage labels follow the saved appearance,Passed,78aed8dffec186046bb585f7a4a7c37ffb54c955
+356,access.test.js,713,Fresh local setup rejects legacy credentials and keeps SQLite private under a permissive umask,Passed,0755c404448742e5c4e74b1940b8b906eb872778
