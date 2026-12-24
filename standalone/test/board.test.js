@@ -871,3 +871,70 @@ async function phoneSignIn(context, server) {
     }
   }
 }
+
+for (const compact of [false, true])
+  test("Live stage, blocker and check changes in " + (compact ? "Compact" : "Cards"), async (t) => {
+    const { page, context, server } = await setup(t);
+    if (compact) await density(page);
+    const observer = card(page, 133);
+    const editor = await context.newPage();
+    await editor.goto(server.url);
+    const writer = card(editor, 133);
+    const original = await page.evaluateHandle(() => document);
+    const check = async (label, stage) => {
+      await observer.getByText(label, { exact: true }).waitFor({ timeout: 9000 });
+      await page.waitForSelector('.column[data-stage="' + stage + '"] [data-a="open:133"]');
+      assert.equal(await page.evaluate((d) => d === document, original), true);
+      assert.equal(await page.locator(".compact").count() > 0, compact);
+      const date = observer.locator("time");
+      assert.match(await date.innerText(), /Overdue/);
+      assert.ok(await date.evaluate((el) => {
+        const { left, right, width } = el.getBoundingClientRect();
+        const card = el.closest(".card").getBoundingClientRect();
+        return width > 0 && left >= card.left && right <= card.right && el.scrollWidth <= el.clientWidth;
+      }));
+    };
+    await writer.press("]");
+    await synced(editor);
+    await check(compact ? "Blocked · Waiting for approval" : "Waiting for approval", 1);
+    await writer.click();
+    await editor.click("[data-a=unblock]");
+    await synced(editor);
+    await check("Confirm launch", 1);
+    for (const [i, label] of ["Publish", "Ready for review"].entries()) {
+      await editor.click('[data-change="check:' + i + '"]');
+      await synced(editor);
+      await check(label, 1);
+    }
+    await editor.click('[data-change="check:0"]');
+    await synced(editor);
+    await check("Confirm launch", 1);
+    await original.dispose();
+  });
+
+test("Project shortcuts leave composing input and the project picker alone", async (t) => {
+  const { page } = await setup(t);
+  await page.evaluate(() => { db.projects.push("Second project"); commit(); });
+  await synced(page);
+  const first = card(page, 133);
+  await first.focus();
+  for (const key of ["F2", "]", "[", "d", "2"]) {
+    await first.dispatchEvent("keydown", { key, code: key === "2" ? "Digit2" : key,
+      altKey: key === "2", isComposing: true, bubbles: true });
+  }
+  assert.equal(await page.locator(".rename-task").count(), 0);
+  await first.press("Alt+p");
+  const input = page.locator(".project-picker input");
+  await input.fill("Second");
+  for (const key of ["Alt+2", "F2", "]", "[", "d"]) await input.press(key);
+  assert.ok(await input.isVisible());
+  await input.press("Escape");
+  // Chromium consumes Escape to clear a nonempty search field first.
+  if (await input.isVisible() && await input.evaluate((el) => el.closest("dialog").open)) {
+    assert.equal(await input.inputValue(), "");
+    await input.press("Escape");
+  }
+  await page.waitForSelector(".project-picker", { state: "hidden" });
+  assert.ok(await first.evaluate((el) => el === document.activeElement));
+  assert.deepEqual(await page.evaluate(() => [p, db.tasks[0].s, db.tasks[0].title]), [0, 0, "Publish announcement"]);
+});

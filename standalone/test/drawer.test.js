@@ -366,6 +366,7 @@ for (const personal of [true, false])
       await synced(page);
       const done = await brief.innerText();
       assert.match(done, /Status · Done/);
+      assert.match(done, /Owner · Unassigned/);
       assert.doesNotMatch(
         done,
         /Confirm dates|Remaining|unfinished|2031|#task\/2|Waiting on approval/,
@@ -450,6 +451,23 @@ test("An update from another client requires review before copying a brief", asy
   assert.equal(copied.length, 1);
   assert.match(copied[0], /2032-05-04/);
   assert.doesNotMatch(copied[0], /Waiting on approval/);
+  await page.evaluate(() => {
+    const check = latestWorkspace;
+    latestWorkspace = async () => {
+      latestWorkspace = check;
+      const state = await check();
+      const data = workspace(state);
+      data.tasks[0].s = 3;
+      for (const step of data.tasks[0].checks) step[1] = true;
+      await api("save", { data, revision: state.revision, version: state.version,
+        mutation: crypto.randomUUID(), name: data.people[me] });
+      return check();
+    };
+  });
+  await click("copyBrief");
+  await page.waitForSelector('.handoff-text:text("Status · Done")');
+  assert.deepEqual(await page.evaluate(() => window.copied), copied);
+  assert.doesNotMatch(await page.innerText(".handoff-text"), /Waiting on approval|Remaining checks|Due ·/);
 });
 
 test("Current task uses a quiet surface without an edge stripe in either theme", async (t) => {
