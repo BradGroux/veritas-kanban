@@ -27,10 +27,7 @@
       font-weight: 900;
       letter-spacing: -0.05em;
       line-height: 1;
-      background: linear-gradient(135deg, #8b5cf6, #06b6d4);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-      background-clip: text;
+      color: #b398ff;
       margin-bottom: 16px;
     }
     h1 {
@@ -62,15 +59,18 @@
       background: #7040bf;
       transform: translateY(-2px);
     }
+    @media (prefers-reduced-motion: reduce) {
+      a, a:hover { transition: none; transform: none; }
+    }
   </style>
 </head>
 <body>
-  <div class="container">
+  <main class="container">
     <div class="error-code">404</div>
     <h1>Page not found</h1>
     <p>This documentation link may belong to an earlier version of VERITAS.</p>
     <a href="https://github.com/BradGroux/veritas-kanban/blob/main/docs/README.md">Open the 7.0 handbook</a>
     <a href="https://github.com/BradGroux/veritas-kanban/tree/v6.4.0/docs">Browse the 6.4 docs</a>
-  </div>
+  </main>
 </body>
 </html>
