@@ -95,10 +95,10 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 94,drawer.test.js,766,Refresh follows navigation away from a task link on a personal board,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
 95,drawer.test.js,766,Refresh follows navigation away from a task link on a shared board,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
 96,gallery.test.js,6,"every browser demo has playback, a text alternative and handbook coverage",Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
-97,gates.test.js,8,"Direct writes recheck proof, role and explicit human decision at each required transition",Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
-98,gates.test.js,186,"Advisory task, rejected completion and evidence retry on phone",Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
-99,gates.test.js,186,"Advisory task, rejected completion and evidence retry on desktop",Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
-100,gates.test.js,351,"Exceptions require an owner opt-in, current authority, one grant and a matching revision",Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
+97,gates.test.js,9,"Direct writes recheck proof, role and explicit human decision at each required transition",Passed,9211f0a0dd5b5134141a010fbbb91480e553aa2e
+98,gates.test.js,189,"Advisory task, rejected completion and evidence retry on phone",Passed,9211f0a0dd5b5134141a010fbbb91480e553aa2e
+99,gates.test.js,189,"Advisory task, rejected completion and evidence retry on desktop",Passed,9211f0a0dd5b5134141a010fbbb91480e553aa2e
+100,gates.test.js,354,"Exceptions require an owner opt-in, current authority, one grant and a matching revision",Passed,9211f0a0dd5b5134141a010fbbb91480e553aa2e
 101,git-evidence.test.js,49,"Exact commit, original committer offset, ambiguity, wrong type and moved checkout",Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
 102,git-evidence.test.js,82,"Local link, inspect, copy and audited unlink with no status or path disclosure",Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
 103,github-journey.test.js,6,Verify GitHub repository identity and review the import with a teammate,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
@@ -318,8 +318,8 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 317,catalog.test.js,187,Every catalog starter completes offline and through a separate team reviewer,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
 318,helpers.test.js,302,"Helper eligibility across reviewer, workload, route and budget combinations",Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
 319,team.test.js,844,Concurrent reviewer decisions leave one attributed outcome and reject stale retries,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
-320,gates.test.js,186,Review shows active exceptions and keeps notes on expiry on phone,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
-321,gates.test.js,186,Review shows active exceptions and keeps notes on expiry on desktop,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
+320,gates.test.js,189,Review shows active exceptions and keeps notes on expiry on phone,Passed,9211f0a0dd5b5134141a010fbbb91480e553aa2e
+321,gates.test.js,189,Review shows active exceptions and keeps notes on expiry on desktop,Passed,9211f0a0dd5b5134141a010fbbb91480e553aa2e
 322,drawer.test.js,798,All legacy task tabs resolve across five workspace modes and both task paths,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
 323,notifications.test.js,357,"Watcher inbox isolates identical names, muted reconnects and removal before delivery",Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
 324,imports.test.js,412,Changing import destination recomputes preview and demotion blocks apply,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
