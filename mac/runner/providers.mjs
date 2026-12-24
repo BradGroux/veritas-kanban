@@ -71,6 +71,7 @@ async function protocol(child, cwd, prompt, profile, progress) {
   const codex = profile === 'codex-app-server';
   let seq = 0,
     session,
+    turnStart,
     done,
     fail;
   const pending = new Map();
@@ -134,10 +135,28 @@ async function protocol(child, cwd, prompt, profile, progress) {
           },
         });
       } else send({ id, error: { code: -32601, message: 'Unsupported client capability' } });
-    } else if (codex && method === 'turn/completed' && params.threadId === session) {
-      if (params.turn.status === 'completed') done();
-      else fail(Error('Codex did not complete the turn.'));
-    } else if (method === 'item/started' || params?.update?.sessionUpdate === 'tool_call') {
+    } else if (codex) {
+      if (
+        !turnStart ||
+        params?.threadId !== session ||
+        !['turn/completed', 'item/started'].includes(method)
+      )
+        return;
+      // Notifications can arrive before the start reply on the same stream.
+      const turnId = await turnStart.catch(() => null);
+      if (!turnId) return;
+      if (method === 'turn/completed' && params.turn?.id === turnId) {
+        if (params.turn.status === 'completed') done();
+        else fail(Error('Codex did not complete the turn.'));
+      } else if (method === 'item/started' && params.turnId === turnId) {
+        progress('Agent is working in the isolated checkout.');
+      }
+    } else if (
+      session &&
+      method === 'session/update' &&
+      params?.sessionId === session &&
+      params.update?.sessionUpdate === 'tool_call'
+    ) {
       progress('Agent is working in the isolated checkout.');
     }
   });
@@ -152,11 +171,16 @@ async function protocol(child, cwd, prompt, profile, progress) {
         approvalPolicy: 'never',
         sandbox: 'workspace-write',
       });
-      session = result.thread.id;
-      await call('turn/start', {
+      session = result?.thread?.id;
+      if (typeof session !== 'string' || !session.trim())
+        throw Error('Provider returned an invalid thread. No prompt was sent.');
+      turnStart = call('turn/start', {
         threadId: session,
         input: [{ type: 'text', text: prompt, text_elements: [] }],
-      });
+      }).then((reply) => reply?.turn?.id);
+      const turnId = await turnStart;
+      if (typeof turnId !== 'string' || !turnId.trim())
+        throw Error('Provider returned an invalid turn.');
       await completed;
     } else {
       const init = await call('initialize', {
@@ -166,6 +190,8 @@ async function protocol(child, cwd, prompt, profile, progress) {
       });
       if (init.protocolVersion !== 1) throw Error('Unsupported ACP version.');
       const result = await call('session/new', { cwd, mcpServers: [] });
+      if (typeof result?.sessionId !== 'string' || !result.sessionId.trim())
+        throw Error('ACP returned an invalid session. No prompt was sent.');
       session = result.sessionId;
       const turn = await call('session/prompt', {
         sessionId: session,

@@ -144,3 +144,86 @@ test('Buzz setup errors explain the required configuration without echoing stder
     );
   }
 });
+
+// Use the real stdio dispatcher and isolated checkout, replacing only the provider process.
+function acpFixture(mode, seen) {
+  return (ctx) =>
+    dispatch({
+      ...ctx,
+      progress: (message) => seen.push(message),
+      launch: () =>
+        ctx.launch(process.execPath, [
+          '-e',
+          `
+      const send = msg => console.log(JSON.stringify({jsonrpc: "2.0", ...msg}));
+      const sessionId = process.argv[1];
+      require('node:readline').createInterface({input:process.stdin}).on('line', line => {
+        const {id, method, params} = JSON.parse(line);
+        if (method === 'initialize') return send({id, result:{protocolVersion:1}});
+        if (method === 'session/new') return send({id, result:{sessionId}});
+        if (method !== 'session/prompt' || !sessionId.trim() || params.sessionId !== sessionId)
+          process.exit(3);
+        for (const source of ['unrelated', sessionId])
+          send({method:'session/update', params:{sessionId:source, update:{sessionUpdate:'tool_call'}}});
+        send({id:id-1,result:{stopReason:'cancelled'}});
+        require('node:fs').writeFileSync('price.cjs','module.exports = (p,q) => p*q;');
+        send({id,result:{stopReason:'end_turn'}});
+      });
+    `,
+          mode,
+        ]),
+    });
+}
+
+test('ACP rejects an empty session before dispatching a prompt', async (t) => {
+  const { job, run } = sample(t);
+  job.profile = 'acp-stdio';
+  await assert.rejects(run(acpFixture(' ', [])), /invalid session/i);
+});
+
+test('Each ACP profile ignores foreign progress and late acknowledgements', async (t) => {
+  for (const profile of ['copilot', 'grok-build', 'buzz-agent', 'buzz-goose', 'acp-stdio']) {
+    const { job, run } = sample(t);
+    job.profile = profile;
+    const seen = [];
+    const result = await run(acpFixture(profile, seen));
+    assert.equal(result.exit, 0, profile);
+    assert.equal(seen.length, 1, profile);
+  }
+});
+
+test('Codex waits for its own turn even when completion and start arrive together', async (t) => {
+  const { job, run } = sample(t);
+  job.profile = 'codex-app-server';
+  const seen = [];
+  const result = await run((ctx) =>
+    dispatch({
+      ...ctx,
+      progress: (message) => seen.push(message),
+      launch: () =>
+        ctx.launch(process.execPath, [
+          '-e',
+          `
+        const send = msg => console.log(JSON.stringify(msg));
+        const threadId = 'task-thread';
+        require('node:readline').createInterface({input:process.stdin}).on('line', line => {
+          const {id, method, params} = JSON.parse(line);
+          if (method === 'initialize') return send({id,result:{}});
+          if (method === 'initialized') return;
+          if (method === 'thread/start') return send({id,result:{thread:{id:threadId}}});
+          if (method !== 'turn/start' || params.threadId !== threadId) process.exit(3);
+          require('node:fs').writeFileSync('price.cjs','module.exports = (p,q) => p*q;');
+          for (const turnId of ['old', 'current']) {
+            send({method:'item/started',params:{threadId,turnId}});
+            const turn = {id:turnId,status:turnId==='old'?'failed':'completed'};
+            send({method:'turn/completed',params:{threadId,turn}});
+          }
+          send({id,result:{turn:{id:'current'}}});
+        });
+      `,
+        ]),
+    })
+  );
+  assert.equal(result.exit, 0);
+  assert.equal(seen.length, 1);
+});
