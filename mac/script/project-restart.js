@@ -77,6 +77,29 @@ try {
     await switchProject(1);
     await settle();
     checkList();
+    for (const digit of [1, 2]) {
+      document.body.dispatchEvent(new KeyboardEvent('keydown', {
+        code: 'Digit' + digit, altKey: true, bubbles: true, cancelable: true
+      }));
+      for (let i = 0; i < 50 && p !== digit - 1; i++) await sleep();
+      await settle();
+      check(p === digit - 1 && page === 'project', 'Project shortcut ' + digit);
+    }
+    checkList();
+    openChat(false);
+    const panel = document.querySelector('.chat-panel').getBoundingClientRect();
+    check(panel.left > innerWidth / 2 && panel.right <= innerWidth, 'Right dock after restart');
+    closeChat();
+    go('settings');
+    action('directory');
+    action('directory:general');
+    check(!!document.querySelector('#setting-results.stack > h2'), 'Settings detail');
+    history.back();
+    for (let i = 0; i < 50 && !document.querySelector('.setting-grid'); i++) await sleep();
+    check(!!document.querySelector('.setting-grid'), 'Back to settings directory');
+    history.forward();
+    for (let i = 0; i < 50 && !document.querySelector('#setting-results.stack > h2'); i++) await sleep();
+    check(!!document.querySelector('#setting-results.stack > h2'), 'Forward to settings detail');
     state = 'Restored Home and preserved project overrides';
   }
   await settle();

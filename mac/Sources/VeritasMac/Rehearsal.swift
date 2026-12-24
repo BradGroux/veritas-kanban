@@ -31,7 +31,9 @@ import WebKit
       let server = workspace.address != Address.personal
       let projects = args.contains("--project-restart")
       guard !projects || (!server && !codingCheck) else { exit(20) }
-      let resource = projects ? "ProjectRestart" : "Rehearsal"
+      let team = args.contains("--team-recovery")
+      guard !team || (server && !codingCheck) else { exit(20) }
+      let resource = team ? "TeamRecovery" : projects ? "ProjectRestart" : "Rehearsal"
       guard server ? !profile.isPersistent : profile.identifier == store,
         let script = Bundle.main.url(forResource: resource, withExtension: "js")
       else { exit(20) }
@@ -55,6 +57,18 @@ import WebKit
           ])
         else { exit(27) }
         await profile.httpCookieStore.setCookie(cookie)
+      }
+      if team {
+        let observer = WKUserScript(source: """
+          const watchLoading = new MutationObserver(() => {
+            if (document.querySelector('#app .gate[role=status]')?.textContent.includes('Loading workspace')) {
+              window.sawWorkspaceLoading = true;
+              watchLoading.disconnect();
+            }
+          });
+          watchLoading.observe(document, {childList:true, subtree:true});
+          """, injectionTime: .atDocumentStart, forMainFrameOnly: true)
+        web.configuration.userContentController.addUserScript(observer)
       }
       workspace.load()
       for _ in 0..<150 {
@@ -121,6 +135,10 @@ import WebKit
           contentWorld: .page)
         guard let row = result as? [String: Any] else { exit(23) }
         if row["done"] as? Bool == true {
+          if team {
+            try emit(row)
+            exit(0)
+          }
           if resume && !server && !projects {
             try await controls(workspace, window, size, dark)
           }
@@ -145,8 +163,25 @@ import WebKit
           print(error)
           exit(24)
         }
-        if projects {
+        if projects || team {
           try emit(row)
+          if team && row["state"] as? String == "remove" {
+            // Revocation reloads the document and destroys pending JS callbacks.
+            for _ in 0..<240 {
+              try await Task.sleep(for: .milliseconds(100))
+              if (try? await web.evaluateJavaScript(
+                """
+                !!document.querySelector('.gate [name=password]') &&
+                  !document.querySelector('.chat-panel') &&
+                  !document.body.innerText.includes('Check deployment')
+                """
+              )) as? Bool == true {
+                try emit(["state": "signed out", "done": true])
+                exit(0)
+              }
+            }
+            exit(36)
+          }
         } else {
           try await snapshot(web, window, size, row)
         }
