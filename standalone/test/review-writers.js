@@ -18,7 +18,7 @@ export function reviewDrafts() {
   return drafts;
 }
 
-export function checkWriters(host, drafts) {
+export function checkWriters(host, drafts, db, owner, reviewer, approve) {
   function run(args, body, rejection) {
     const result = spawnSync(process.execPath, ['vk.js', ...args], {
       encoding: 'utf8',
@@ -42,6 +42,14 @@ export function checkWriters(host, drafts) {
   assert.equal(task.output, drafts[1]);
   assert.deepEqual(task.versions, [drafts[0]]);
   const before = structuredClone(task);
+  const feed = run(['api', 'changes']);
+  assert.equal(feed.more, false);
+  const changes = cursor => run(['api', 'changes', 'cursor=' + cursor]);
+  const effects = () => ({
+    journal: db.history({ task: 1 }).rows,
+    inboxes: [owner, reviewer].map(account => db.read(db.session(account.key)).prefs.notices),
+  });
+  const pending = effects();
   task.s = 3;
   task.events.push([0, 'Approved by hook', 'now', 'activity']);
   const stamp = () => ({ version, revision, workspace, mutation: crypto.randomUUID() });
@@ -56,4 +64,21 @@ export function checkWriters(host, drafts) {
     /explicitly approve/
   );
   assert.deepEqual(run(['api', 'state']).shared.tasks[0], before);
+  assert.deepEqual(changes(feed.cursor).events, []);
+  assert.deepEqual(effects(), pending);
+
+  approve();
+  const committed = changes(feed.cursor);
+  assert.equal(committed.events.length, 1);
+  const [event] = committed.events;
+  assert.equal(event.actor, reviewer.actor);
+  assert.equal(event.task, 1);
+  assert.ok(event.fields.includes('decision') && event.fields.includes('s'));
+  const { journal, inboxes } = effects();
+  assert.equal(journal.length, pending.journal.length + 1);
+  assert.deepEqual(journal[0].delta.s, [2, 3]);
+  assert.equal(journal[0].seq, event.seq);
+  assert.equal(inboxes[0][0].actor, reviewer.actor);
+  assert.equal(inboxes[0][0].task, 1);
+  assert.deepEqual(changes(committed.cursor).events, []);
 }

@@ -179,8 +179,7 @@ test("Direct writes recheck proof, role and explicit human decision at each requ
     t.s = 3;
   };
   assert.throws(() => write(owner, approve), /explicitly approve/);
-  checkWriters(host, drafts);
-  write(reviewer, approve);
+  checkWriters(host, drafts, db, owner, reviewer, () => write(reviewer, approve));
   const finished = db.read(db.session(owner.key)).shared.tasks[0];
   assert.equal(finished.decision, "Approved");
   assert.equal(finished.events.at(-1)[0], 1);
