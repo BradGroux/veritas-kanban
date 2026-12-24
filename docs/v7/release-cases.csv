@@ -181,13 +181,13 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 180,personal.test.js,5,"Personal work stays in this browser through reload, offline edits and workspace changes",Passed,f7b8727d70dd73c8e9a8403a7b163434b28c1f43
 181,personal.test.js,94,Personal tabs keep stale changes out of the saved board and protect unsent chat,Passed,f7b8727d70dd73c8e9a8403a7b163434b28c1f43
 182,personal.test.js,130,Leaving a workspace warns about unposted task comments without transmitting them,Passed,f7b8727d70dd73c8e9a8403a7b163434b28c1f43
-183,pi-isolation.test.js,17,Linked worktree limits a controlled Pi fixture to one approved output,Passed,f7b8727d70dd73c8e9a8403a7b163434b28c1f43
-184,pi-turn.test.js,52,One Pi response per command and final text only after settlement,Passed,f7b8727d70dd73c8e9a8403a7b163434b28c1f43
-185,pi-turn.test.js,76,Pi turns with no valid settled answer expose no private details,Passed,f7b8727d70dd73c8e9a8403a7b163434b28c1f43
-186,pi-turn.test.js,96,Active Pi cancellation fences concurrent sessions and bounds shutdown,Passed,f7b8727d70dd73c8e9a8403a7b163434b28c1f43
-187,pi.test.js,39,"Pi 1.8 isolated profile coalesces probes, checks model and rejects changed chunks",Passed,f7b8727d70dd73c8e9a8403a7b163434b28c1f43
-188,pi.test.js,63,"Pi rejects mismatched responses, duplicate IDs, hangs and unqualified versions",Passed,f7b8727d70dd73c8e9a8403a7b163434b28c1f43
-189,pi.test.js,78,Pi readiness is owner initiated and preserves existing local routes,Passed,f7b8727d70dd73c8e9a8403a7b163434b28c1f43
+183,pi-isolation.test.js,17,Linked worktree limits a controlled Pi fixture to one approved output,Passed,b0012437adf90ba8e6e01052b5d8bb1690554080
+184,pi-turn.test.js,60,One Pi response per command and final text only after settlement,Passed,b0012437adf90ba8e6e01052b5d8bb1690554080
+185,pi-turn.test.js,84,Pi turns with no valid settled answer expose no private details,Passed,b0012437adf90ba8e6e01052b5d8bb1690554080
+186,pi-turn.test.js,104,Active Pi cancellation fences concurrent sessions and bounds shutdown,Passed,b0012437adf90ba8e6e01052b5d8bb1690554080
+187,pi.test.js,39,"Pi 1.8 isolated profile coalesces probes, checks model and rejects changed chunks",Passed,b0012437adf90ba8e6e01052b5d8bb1690554080
+188,pi.test.js,63,"Pi rejects mismatched responses, duplicate IDs, hangs and unqualified versions",Passed,b0012437adf90ba8e6e01052b5d8bb1690554080
+189,pi.test.js,78,Pi readiness is owner initiated and preserves existing local routes,Passed,b0012437adf90ba8e6e01052b5d8bb1690554080
 190,picker.test.js,6,Step assignments require an available adapter and respect holds,Passed,f7b8727d70dd73c8e9a8403a7b163434b28c1f43
 191,picker.test.js,31,"Private checklist, sharing and manual procedure on desktop",Passed,f7b8727d70dd73c8e9a8403a7b163434b28c1f43
 192,picker.test.js,31,"Private checklist, sharing and manual procedure on phone",Passed,f7b8727d70dd73c8e9a8403a7b163434b28c1f43
@@ -324,3 +324,5 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 323,notifications.test.js,357,"Watcher inbox isolates identical names, muted reconnects and removal before delivery",Passed,f7b8727d70dd73c8e9a8403a7b163434b28c1f43
 324,imports.test.js,412,Changing import destination recomputes preview and demotion blocks apply,Passed,5ab9136caef528c8dd758d907350fc25fef2765c
 325,room.test.js,544,Board Chat retries the same linked message after a network outage,Passed,5eaf7e98200ecc8d1f65303d4c520fc02a38f312
+326,pi-turn.test.js,135,Pi restart rejects stale completion and interrupted transports settle once,Passed,b0012437adf90ba8e6e01052b5d8bb1690554080
+327,pi.test.js,130,Pi cleans up private profiles after version and permission failures,Passed,b0012437adf90ba8e6e01052b5d8bb1690554080
