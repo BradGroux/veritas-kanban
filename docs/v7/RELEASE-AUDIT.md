@@ -30,7 +30,7 @@ The 101 milestone issues include the 100 in the worksheet and the [release hold]
 | [#1959](https://github.com/BradGroux/veritas-kanban/issues/1959) line 12 | Cases 61, 62, 191, 192 and 284 cover the starter choices, editable copies, step order, cancellation and saving a private copy before sharing. |
 | [#1963](https://github.com/BradGroux/veritas-kanban/issues/1963) line 13 | Case 284 reopens the review after restart. It checks that the rejected result and retry appear in separate decisions. Case 108 checks which failed attempts count for the same task and check. |
 
-All 154 distinct GitHub comment links for the 338 verified and 16 rescoped entries resolved on the expected issues. The counts include the five title-only entries. A working link establishes where to find the evidence. Each result still applies only to its recorded revision.
+At `f042cc20` the 338 verified and 16 rescoped entries linked to 154 distinct GitHub comments. Two more checks passed for [documentation](https://github.com/BradGroux/veritas-kanban/issues/1949#issuecomment-8030046068) and [dependencies](https://github.com/BradGroux/veritas-kanban/issues/1950#issuecomment-8030046561). The updated worksheet has 340 verified entries and 156 distinct evidence comments across verified and rescoped entries. The counts include the five title-only entries. A working link establishes where to find the evidence. Each result still applies only to its recorded revision.
 
 ## Acceptance review of build 7 and subsequent source changes
 
@@ -40,8 +40,8 @@ Source changes after build 7 require fresh signed Mac builds and verification on
 | --- | ---: | --- |
 | Supported | 1 | The recorded checks support the requirement on the indicated target. Final integrated acceptance remains open. |
 | Rescoped | 16 | [Ten legacy interface and feature requirements](https://github.com/BradGroux/veritas-kanban/issues/2211#issuecomment-8029117481) were retired. The maintainer chose [installed 6.4 with synthetic data](https://github.com/BradGroux/veritas-kanban/issues/1867#issuecomment-8028987729) and [deferred Claude Code](https://github.com/BradGroux/veritas-kanban/issues/1918#issuecomment-8028988224). The maintainer deferred human testing in [#1950](https://github.com/BradGroux/veritas-kanban/issues/1950). [Automated results and skipped observations](https://github.com/BradGroux/veritas-kanban/issues/1966#issuecomment-8021189630). |
-| Verified | 334 | The linked evidence covers the individual requirement on its recorded revision. |
-| Partial | 10 | A related check ran, or an implementation exists, but some conditions still need proof. |
+| Verified | 336 | The linked evidence covers the individual requirement on its recorded revision. |
+| Partial | 8 | A related check ran, or an implementation exists, but some conditions still need proof. |
 | Open | 2 | Missing evidence, prerequisites or historical review. |
 | Mismatch | 0 | The simplified sidebar is the chosen 7.0 design. |
 | After publication | 1 | Verify the hosted player under #1950 after publication. |
@@ -136,7 +136,7 @@ At `8c314938` all 363 cases passed together. Cases 39, 52, 53, 173 and 258 cover
 
 Both themes passed 1,056 zoom views and 1,072 accessibility audits. All 1,344 contrast follow-ups passed. The focus sweep checks visible controls within the active dialog or page at 200% zoom with reduced motion enabled. Hands-on VoiceOver and participant comparisons were skipped under the maintainer decision in #1950.
 
-Of the 216 unresolved rows at `b30b5817`, 186 have linked verification and 16 have a documented scope decision. The remaining 14 include 11 partial rows, two open rows and one with supporting evidence. One partial row is an issue title without checkbox lines. The post-publication check sits outside this group.
+Of the 216 unresolved rows at `b30b5817`, 188 have linked verification and 16 have a documented scope decision. The remaining 12 include nine partial rows, two open rows and one with supporting evidence. One partial row is an issue title without checkbox lines. The post-publication check sits outside this group.
 
 Cases 299–306 cover enrollment interruption, audit failure, operator recovery and simultaneous sign-out and reset. Case 204 forces the signed-in browser to reconnect through the local HTTPS proxy. The server now reports the bound loopback port. Each disposable test server can request a free port directly and reuse it after restart. Case 284 adds publication and completion of a launch briefing from a blank SOP. Cases 297 and 298 advance each session deadline independently in a disposable database and check the sign-in message and reconnect behavior in an idle browser. Case 296 restores an empty filtered List after reload, checks each persisted field, resets with the keyboard and checks a second account in the same browser.
 
@@ -144,15 +144,17 @@ Cases 299–306 cover enrollment interruption, audit failure, operator recovery 
 
 ### Remaining work from the 78-check review
 
-The 78 original IDs at `d894e432` reconcile to 48 verified requirements, 16 scope changes and 14 unresolved requirements. The [worksheet](release-criteria.csv) records each result. The table lists issue numbers followed by the original checkbox line numbers. A zero identifies an issue tracked by title.
+The 78 original IDs at `d894e432` reconcile to 50 verified requirements, 16 scope changes and 12 unresolved requirements. The [worksheet](release-criteria.csv) records each result. The table lists issue numbers followed by the original checkbox line numbers. A zero identifies an issue tracked by title.
 
 | Work remaining | Issue and lines | Count |
 | --- | --- | ---: |
 | Repeat the Pi review and missing action check in TestFlight | #1917 (13) | 1 |
 | Confirm switching between an authorized team and personal board on both installed channels | #1900 (11) | 1 |
 | Verify private hosting and proxy rollback | #1883 (14), #1765 (0) | 2 |
-| Recheck release media, setup instructions and redirects | #1949 (11, 15–16) | 3 |
-| Integrate reviewed changes and verify dependencies, packages, distribution, rollback and release evidence | #1952 (65–66), #1950 (11–15) | 7 |
+| Recheck release media, setup instructions and redirects | #1949 (11, 16) | 2 |
+| Integrate reviewed changes and verify packages, distribution, rollback and release evidence | #1952 (65–66), #1950 (11, 13–15) | 6 |
+
+[Signed download rollback](https://github.com/BradGroux/veritas-kanban/issues/1950#issuecomment-8030164493) passed between 7.0 builds 7 and 8. Both notarized apps restored the rehearsal task and its appearance after upgrade, rollback and a second upgrade. Store continuity still requires an installed TestFlight build 8.
 
 [Mac window routing #2343](https://github.com/BradGroux/veritas-kanban/pull/2343) at `fd25dfed` passed a two-window debug exercise with an unsent personal draft and a signed-in local server. The Developer ID rehearsal checked both personal board links on loopback. It still needs a private team host and both installed channels.
 

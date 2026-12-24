@@ -144,7 +144,7 @@ Build from a clean Git checkout. The signed Info.plist records the source commit
 bash mac/script/verify-distribution.sh "$app" "$zip" "$pkg" "$(git rev-parse HEAD)" 7.0.0
 ```
 
-For 7.0 publication add `--direct-zip "$zip" --store-pkg "$pkg"` to the repository release validation command alongside the required native app, native evidence and media evidence. The verifier checks the original capture revision even after a permitted documentation-only publication commit. Preserve both printed checksums. Apple upload validation, review and public download checks are separate.
+For 7.0 publication add `--direct-zip "$zip" --store-pkg "$pkg"` to the repository release validation command alongside the required native app, native evidence and media evidence. The 7.0 validator compares both packages and the native and media manifests with the current Git commit. Even a documentation-only commit changes that identity. Commit the reviewed acceptance records before building the final candidate. If the commit changes, rebuild both packages, capture fresh evidence and repeat the installed-channel checks. Keep the final verification logs and checksums on the release issue so recording those results leaves the candidate unchanged. Preserve both printed checksums. Apple upload validation, review and public download checks are separate.
 
 Transporter error 90255 indicates a package that standard users cannot read. The Store build installs only the embedded copy of the distribution profile with mode 0644. Keep the original private. The distribution check expands the payload and verifies read access to files and traversal of directories for other users. If it fails, rebuild and sign a fresh package. Never change a signed bundle in place.
 
