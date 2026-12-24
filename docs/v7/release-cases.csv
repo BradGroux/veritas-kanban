@@ -375,3 +375,4 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 374,compare-64.test.js,11,Compare every 6.4 export row with a closed source across multiple workspaces,Passed,615b5d52808384488a0ffaec1106e7c0f7990a63
 375,modes.test.js,264,"Find project, Library, Activity and report tools by keyboard at 320",Passed,f9d93d8d1fa1055825d1fd506ea38f37952d3678
 376,modes.test.js,264,"Find project, Library, Activity and report tools by keyboard at 1440",Passed,f9d93d8d1fa1055825d1fd506ea38f37952d3678
+377,enrollment.test.js,351,Two operators confirming one plan publish one usable owner key,Passed,efb15da6d0b9024140bea3148128008cbfa0afdd
