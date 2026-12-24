@@ -318,20 +318,23 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
               ProcessInfo.processInfo.arguments.contains("--previous-client")
             // Inspect local choices without opening a repository or contacting a provider.
             let routing = """
-              (() => {
-                const panel = document.createElement("div");
-                panel.innerHTML = codingControls(db.tasks[0], false);
-                const menu = panel.querySelector("#coding-provider");
-                const profiles = Array.from(menu.options, option => option.value);
-                if (!session.personal || profiles.length !== 11 || new Set(profiles).size !== 11 ||
-                    !chatProviders().includes("OpenAI") || codingJob) return null;
-                return JSON.stringify([profiles, menu.value, chatProviders(), preferredAgent(),
-                  db.defaultAgent, db.tasks[0].executor]);
-              })()
+              const panel = document.createElement("div");
+              panel.innerHTML = codingControls(db.tasks[0], false);
+              const menu = panel.querySelector("#coding-provider");
+              const options = Array.from(menu.options, option => option.value);
+              // Build 7 also offered Claude Code. Only the previous client may include it.
+              const profiles = previous ? options.filter(id => id !== "claude-code") : options;
+              if (!session.personal || profiles.length !== supported.length ||
+                  new Set(options).size !== options.length || !supported.every(id => profiles.includes(id)) ||
+                  !chatProviders().includes("OpenAI") || codingJob)
+                return null;
+              return JSON.stringify([profiles, menu.value, chatProviders(), preferredAgent(),
+                db.defaultAgent, db.tasks[0].executor]);
               """
             var oldRouting: String?
             if upgrading {
-              oldRouting = try? await web.evaluateJavaScript(routing) as? String
+              oldRouting = try? await web.callAsyncJavaScript(
+                routing, arguments: ["previous": true, "supported": codingTask.providers], in: nil, contentWorld: .page) as? String
               guard oldRouting != nil else { print("Previous routing unavailable"); exit(10) }
               let prepared = try? await web.callAsyncJavaScript(
                 """
@@ -403,7 +406,8 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
                     exit(8)
                   }
                   if upgrading {
-                    guard let current = try? await web.evaluateJavaScript(routing) as? String,
+                    guard let current = try? await web.callAsyncJavaScript(
+                      routing, arguments: ["previous": false, "supported": codingTask.providers], in: nil, contentWorld: .page) as? String,
                       current == oldRouting
                     else { print("Personal provider routing changed"); exit(10) }
                     print("Personal chat and coding provider choices survived upgrade.")
