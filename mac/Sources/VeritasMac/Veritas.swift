@@ -64,7 +64,7 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
   func erasePersonalBoard() async {
     guard address == Address.personal, !erasing else { return }
     codingTask.cancel()
-    personalAgent.reset()
+    personalAgent.reset(clearSessionKey: true)
     erasing = true
     defer { erasing = false }
     // Close the old page and its IndexedDB connection before clearing storage.
@@ -525,7 +525,7 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
   func load() {
     failure = nil
     codingTask.cancel()
-    personalAgent.reset()
+    personalAgent.reset(clearSessionKey: false)
     let request = URLRequest(url: address)
     if address == Address.personal {
       guard let path = Bundle.main.url(forResource: "Personal", withExtension: "html"),

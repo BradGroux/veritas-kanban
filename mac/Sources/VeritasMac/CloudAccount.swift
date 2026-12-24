@@ -30,6 +30,7 @@ enum CloudAccount {
     }
     let marker = "fictional-" + id.uuidString
     switch ProcessInfo.processInfo.arguments[3] {
+    case "reload": return absent() && PersonalAgent.verifyPageReload() && absent()
     case "remember": return absent() && store(marker)
     case "replace": return load() == marker && store(marker + "-replacement")
     case "disconnect": return load() == marker + "-replacement" && PersonalAgent().disconnect()

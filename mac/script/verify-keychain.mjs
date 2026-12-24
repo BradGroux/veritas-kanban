@@ -28,7 +28,7 @@ const run = (phase) => {
   assert.equal(output.trim(), 'Keychain rehearsal passed ' + phase);
 };
 try {
-  for (const phase of ['remember', 'replace', 'disconnect', 'empty']) {
+  for (const phase of ['reload', 'remember', 'replace', 'disconnect', 'empty']) {
     run(phase);
     console.log(channel, 'Keychain restart check passed', phase);
   }

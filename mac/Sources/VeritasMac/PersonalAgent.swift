@@ -51,13 +51,27 @@ final class PersonalAgent: NSObject, WKScriptMessageHandlerWithReply {
     return CloudAccount.store(nil)
   }
 
-  func reset() {
+  func reset(clearSessionKey: Bool) {
     pi.cancel()
     approval = ChatApproval()
-    key = ""
+    if clearSessionKey { key = "" }
     for job in jobs.values { job.cancel() }
     jobs.removeAll()
     cloudJobs.removeAll()
+  }
+
+  static func verifyPageReload() -> Bool {
+    let agent = PersonalAgent()
+    let thread = UUID()
+    let marker = UUID().uuidString
+    agent.key = marker
+    agent.approval.allow(thread, context: "fictional task")
+    agent.reset(clearSessionKey: false)
+    guard agent.key == marker, !agent.approval.covers(thread, context: "fictional task") else {
+      return false
+    }
+    agent.reset(clearSessionKey: true)
+    return agent.key.isEmpty
   }
 
   private func approve(_ prompt: String, thread: UUID?, context: String) -> Bool {
