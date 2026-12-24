@@ -11,14 +11,32 @@ for (const deadline of ["idle", "expires"]) {
     t.after(() => server.close());
     const browser = await launch();
     t.after(() => browser.close());
-    const page = await browser.newPage();
+    // Setup saves the first preferences and can schedule an HTTP refresh.
+    // Start the quiet session in a new document with the same login cookie.
+    const context = await browser.newContext();
+    const setup = await context.newPage();
+    await signup(setup, server.url);
+    await setup.close();
+    const page = await context.newPage();
     let liveSocket;
     page.on("websocket", ws => { liveSocket = ws; });
-    await signup(page, server.url);
+    await page.goto(server.url);
     await page.waitForFunction(() => live?.readyState === 1);
     const connections = [];
     page.on("websocket", (socket) => connections.push(socket.url()));
+    let reloads = 0;
+    page.on("framenavigated", frame => {
+      if (frame === page.mainFrame()) reloads++;
+    });
     await page.evaluate(() => new Promise(resolve => {
+      // Sign-out reloads the document. Record the browser's close event before
+      // the app navigates and discards the old socket's debugging target.
+      live.addEventListener("close", event => {
+        sessionStorage.setItem("observed-close", JSON.stringify({
+          code: event.code,
+          closed: event.target.readyState === WebSocket.CLOSED,
+        }));
+      }, { capture: true, once: true });
       live.addEventListener("message", event => {
         if (JSON.parse(event.data).presence) resolve();
       });
@@ -40,6 +58,9 @@ for (const deadline of ["idle", "expires"]) {
     assert.equal(connections.length, 0);
     assert.equal(frames, 0);
     assert.ok(liveSocket.isClosed());
+    assert.equal(reloads, 1);
+    const close = await page.evaluate(() => JSON.parse(sessionStorage.getItem("observed-close")));
+    assert.deepEqual(close, { code: 4401, closed: true });
     assert.equal(await page.locator(".gate [name=password]").isVisible(), true);
     assert.equal(await page.locator("header").count(), 0);
   });
