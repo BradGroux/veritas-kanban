@@ -115,15 +115,15 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 114,helpers.test.js,70,"Saved configuration does not grant routing, budget or assignment rights",Passed,f3991cbdb02b16ec6ddd0a52d24b052f71191211
 115,helpers.test.js,134,Choose a helper without dispatch on a personal board,Passed,f3991cbdb02b16ec6ddd0a52d24b052f71191211
 116,helpers.test.js,134,Choose a helper without dispatch on the host,Passed,f3991cbdb02b16ec6ddd0a52d24b052f71191211
-117,history.test.js,10,"History and change cursors share committed writes through retries, rollback, migration and recovery",Passed,b866129e1fa5c649511843e75e58a1e61efdcda8
-118,history.test.js,183,"Compare, cancel, restore and retain later assignment on shared board",Passed,b866129e1fa5c649511843e75e58a1e61efdcda8
-119,history.test.js,183,"Compare, cancel, restore and retain later assignment on personal board",Passed,b866129e1fa5c649511843e75e58a1e61efdcda8
-120,history.test.js,270,Two tabs compare repeated conflicts and refuse a stale restore,Passed,b866129e1fa5c649511843e75e58a1e61efdcda8
-121,history.test.js,319,A lost save response can be retried without recording another edit,Passed,b866129e1fa5c649511843e75e58a1e61efdcda8
-122,history.test.js,351,Version two migrates with no invented earlier edits,Passed,b866129e1fa5c649511843e75e58a1e61efdcda8
-123,history.test.js,404,"Role changes and removal apply to history, restore and cursor reads",Passed,b866129e1fa5c649511843e75e58a1e61efdcda8
-124,history.test.js,511,Personal restore preserves imported preferences and receipts across intervening writes and reload in chrome,Passed,b866129e1fa5c649511843e75e58a1e61efdcda8
-125,history.test.js,612,Review competing fields independently and preserve the other writer's title,Passed,b866129e1fa5c649511843e75e58a1e61efdcda8
+117,history.test.js,10,"History and change cursors share committed writes through retries, rollback, migration and recovery",Passed,05976b242e6e439edbbd6950830070df884f762e
+118,history.test.js,183,"Compare, cancel, restore and retain later assignment on shared board",Passed,05976b242e6e439edbbd6950830070df884f762e
+119,history.test.js,183,"Compare, cancel, restore and retain later assignment on personal board",Passed,05976b242e6e439edbbd6950830070df884f762e
+120,history.test.js,270,Two tabs compare repeated conflicts and refuse a stale restore,Passed,05976b242e6e439edbbd6950830070df884f762e
+121,history.test.js,319,A lost save response can be retried without recording another edit,Passed,05976b242e6e439edbbd6950830070df884f762e
+122,history.test.js,351,Version two migrates with no invented earlier edits,Passed,05976b242e6e439edbbd6950830070df884f762e
+123,history.test.js,404,"Role changes and removal apply to history, restore and cursor reads",Passed,05976b242e6e439edbbd6950830070df884f762e
+124,history.test.js,511,Personal restore preserves imported preferences and receipts across intervening writes and reload in chrome,Passed,05976b242e6e439edbbd6950830070df884f762e
+125,history.test.js,612,Review competing fields independently and preserve the other writer's title,Passed,05976b242e6e439edbbd6950830070df884f762e
 126,home.test.js,7,"Home summary, return and local landing on shared board",Passed,f3991cbdb02b16ec6ddd0a52d24b052f71191211
 127,home.test.js,7,"Home summary, return and local landing on personal board",Passed,f3991cbdb02b16ec6ddd0a52d24b052f71191211
 128,home.test.js,193,A late Home response cannot overwrite a new visit or outlive membership,Passed,f3991cbdb02b16ec6ddd0a52d24b052f71191211
@@ -335,7 +335,7 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 334,personal.test.js,263,Denied workspace switch keeps the authorized draft and subscription until a confirmed departure,Passed,f3991cbdb02b16ec6ddd0a52d24b052f71191211
 335,pi.test.js,169,"Disabled Pi distinguishes missing executable, missing model and incompatible RPC without rerouting",Passed,f3991cbdb02b16ec6ddd0a52d24b052f71191211
 336,home.test.js,413,"Home hides empty queues and shows the owner, both helper routes and a direct proof action",Passed,f3991cbdb02b16ec6ddd0a52d24b052f71191211
-337,history.test.js,648,Every journal field produces an ordered value-free change event,Passed,b866129e1fa5c649511843e75e58a1e61efdcda8
+337,history.test.js,648,Every journal field produces an ordered value-free change event,Passed,05976b242e6e439edbbd6950830070df884f762e
 338,board.test.js,943,Touch rejection and refresh preserve the selected task and draft in Cards,Passed,f3991cbdb02b16ec6ddd0a52d24b052f71191211
 339,board.test.js,943,Touch rejection and refresh preserve the selected task and draft in Compact,Passed,f3991cbdb02b16ec6ddd0a52d24b052f71191211
 340,drawer.test.js,839,Keyboard sections keep task status and evidence distinct at 320,Passed,f3991cbdb02b16ec6ddd0a52d24b052f71191211
