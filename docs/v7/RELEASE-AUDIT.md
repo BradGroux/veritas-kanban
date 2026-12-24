@@ -77,6 +77,8 @@ The first 337-case run failed case 266. A search for Check Tailscale matched the
 
 At `b3fa0d90`, 351 of 352 cases passed. Case 351 failed when a project picker reopened before the previous dialog received its close event. The regression reproduced two pickers in one browser turn. Reopening now clears the closed dialog. The test also removes membership during the selected project read so an earlier background refresh cannot sign out the user before the click.
 
+At `dc9e348c`, 354 of 355 cases passed. Case 317 failed while reading the reviewer’s task output. Six isolated reruns with additional diagnostics passed. The original cause remains unconfirmed. The reviewer now waits for the project, opens the selected task in the main pane and checks the visible work in Results before approving it.
+
 | Cases passed in full replay | Source commit |
 | ---: | --- |
 | 321 | `e2d7696f` |

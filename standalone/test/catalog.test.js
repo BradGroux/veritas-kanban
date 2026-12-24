@@ -267,8 +267,14 @@ test('Every catalog starter completes offline and through a separate team review
         await reviewer.reload();
         await reviewer.waitForSelector('header');
         await click(reviewer, 'pr:0');
+        // A project switch reads fresh state asynchronously. A save receipt
+        // alone cannot establish that the new list or task has rendered.
+        await reviewer.waitForSelector('.project-title');
         await click(reviewer, 'tab:1');
-        await click(reviewer, 'open:' + current.id);
+        await reviewer.locator('main [data-a="open:' + current.id + '"]:visible').first().click();
+        await reviewer.waitForFunction(id => page === 'task' && task()?.id === id, current.id);
+        await click(reviewer, 'section:Results');
+        await reviewer.getByText(outcomes[starter.id], { exact: true }).first().waitFor();
         assert.equal(await reviewer.evaluate(() => task().output), outcomes[starter.id]);
         await click(reviewer, 'approve');
         await reviewer.fill('.screen textarea', 'Reviewed ' + starter.name);
