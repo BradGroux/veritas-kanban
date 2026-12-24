@@ -262,6 +262,9 @@ function chatProviders() {
     : session.engines;
   return piModel() && chatTask != null ? [...providers, "Pi"] : providers;
 }
+function chatTaskCount(count, label = "task") {
+  return count + " " + label + (count === 1 ? "" : "s");
+}
 function drawChat() {
   chatOpen = true;
   syncChatFocus();
@@ -291,8 +294,8 @@ function drawChat() {
  <div id="history" popover data-archive="${archivedChats ? "yes" : "no"}">${historyMarkup(archivedChats)}</div>
  <div class="row chat-meta">${c ? `<span class="grow"><b>${esc(c.title)}</b><small>${esc(ctx.name)}</small></span>${ib("toggleChat", archivedChats ? "Restore chat" : "Archive chat", archivedChats ? "RotateCcw" : "Archive")}` : `<select aria-label="Context" name="chatScope"><option value="-1">Workspace</option>${choices}</select>`}</div>
  ${taskChip()}
- <details class="chat-sources"><summary>Context · ${ctx.tasks.length} tasks</summary><div>${ctx.manager ? "Manager · " + esc(ctx.manager) : ""}<p>${esc(ctx.goal)}</p>${ctx.tasks.map((t) => `<p>${esc(t.title)} · ${esc(t.status)}</p>`).join("") || "No board tasks yet."}</div></details>
- <div class="chat-log" role="log">${messages || `<div class="chat-intro"><h2>What are we working on?</h2><p class="muted">${esc(ctx.name)} · ${ctx.tasks.filter((t) => t.status !== "Done").length} open tasks</p>${btn("chatPrompt:0", "Summarize open work", "ListTodo", "border")}${btn("chatPrompt:1", "What's blocked?", "Flag", "border")}${btn("chatPrompt:2", "Draft an SOP", "BookOpen", "border")}</div>`}</div>
+ <details class="chat-sources"><summary>Context · ${chatTaskCount(ctx.tasks.length)}</summary><div>${ctx.manager ? "Manager · " + esc(ctx.manager) : ""}<p>${esc(ctx.goal)}</p>${ctx.tasks.map((t) => `<p>${esc(t.title)} · ${esc(t.status)}</p>`).join("") || "No board tasks yet."}</div></details>
+ <div class="chat-log" role="log">${messages || `<div class="chat-intro"><h2>What are we working on?</h2><p class="muted">${esc(ctx.name)} · ${chatTaskCount(ctx.tasks.filter((t) => t.status !== "Done").length, "open task")}</p>${btn("chatPrompt:0", "Summarize open work", "ListTodo", "border")}${btn("chatPrompt:1", "What's blocked?", "Flag", "border")}${btn("chatPrompt:2", "Draft an SOP", "BookOpen", "border")}</div>`}</div>
  ${turnStatus(c)}
  ${archivedChats ? btn("toggleChat", "Restore to reply", "RotateCcw", "border") : `<form data-form="chat"><textarea name="text" aria-label="Message" placeholder="Message Veritas…" rows="1" required>${esc(unsent.get(draftKey()) || "")}</textarea><div class="row">${chatProviders().length ? `<select aria-label="Agent" class="agent-choice"><option value="">Board tools</option>${chatProviders().map((n) => `<option ${engine === n ? "selected" : ""}>${esc(n)}</option>`).join("")}</select><span class="grow"></span>` : "<small class='grow'>Veritas · Board tools</small>"}<button aria-label="Send" title="Send" class="primary icon">${I("ArrowUp")}</button></div></form>`}
  </section>`;

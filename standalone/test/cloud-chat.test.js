@@ -48,3 +48,30 @@ test('Mac composer keeps the draft during key setup and previews the dispatched 
   await page.locator('[aria-label="Close chat"]').click();
   assert.equal(await page.evaluate(() => calls.at(-1).action), 'endChat');
 });
+
+test('Chat counts all tasks and unfinished tasks independently', async (t) => {
+  const server = await start();
+  t.after(() => server.close());
+  const browser = await launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  page.setDefaultTimeout(5000);
+  await page.goto(server.url + '/?personal');
+  await page.waitForSelector('.chat-launch');
+  await page.evaluate(() => openChat(false, false));
+  for (const [states, total, open] of [
+    [[0], '1 task', '1 open task'],
+    [[0, 3], '2 tasks', '1 open task'],
+    [[3], '1 task', '0 open tasks'],
+    [[0, 1], '2 tasks', '2 open tasks'],
+    [[], '0 tasks', '0 open tasks'],
+  ]) {
+    await page.evaluate((states) => {
+      chatScope = 0;
+      db.tasks = states.map((s, id) => ({ id, s, p: 0, title: 'Launch ' + id }));
+      drawChat();
+    }, states);
+    assert.equal(await page.locator('.chat-sources summary').textContent(), 'Context · ' + total);
+    assert.ok((await page.locator('.chat-intro p').textContent()).endsWith(' · ' + open));
+  }
+});
