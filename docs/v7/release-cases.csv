@@ -1,11 +1,11 @@
 Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 1,access-policy.test.js,9,"Compare task, reviewer, workspace and token authority without editing access",Passed,2863c1854691f9c1e5f2f930d738d0cc78d23414
-2,access.test.js,19,"Session rotation, idle and absolute expiry, recovery races and missing owner",Passed,2863c1854691f9c1e5f2f930d738d0cc78d23414
-3,access.test.js,58,Explicit team enrollment isolates both HTTP and live connections,Passed,2863c1854691f9c1e5f2f930d738d0cc78d23414
-4,access.test.js,276,Open browsers receive assignments and lose access after removal or password change,Passed,2863c1854691f9c1e5f2f930d738d0cc78d23414
-5,access.test.js,356,Browser management restricts session visibility and sign-out across roles and restarts,Passed,2863c1854691f9c1e5f2f930d738d0cc78d23414
-6,access.test.js,407,Confirmed sign-out clears only the chosen connected browser,Passed,2863c1854691f9c1e5f2f930d738d0cc78d23414
-7,access.test.js,494,Demotion closes both live sessions before the next revision and invalidates the issuer's token,Passed,2863c1854691f9c1e5f2f930d738d0cc78d23414
+2,access.test.js,19,"Session rotation, idle and absolute expiry, recovery races and missing owner",Passed,3ff21dc34717fdf968f456a03ed85d73d29abc52
+3,access.test.js,58,Explicit team enrollment isolates both HTTP and live connections,Passed,3ff21dc34717fdf968f456a03ed85d73d29abc52
+4,access.test.js,276,Open browsers receive assignments and lose access after removal or password change,Passed,3ff21dc34717fdf968f456a03ed85d73d29abc52
+5,access.test.js,356,Browser management restricts session visibility and sign-out across roles and restarts,Passed,3ff21dc34717fdf968f456a03ed85d73d29abc52
+6,access.test.js,407,Confirmed sign-out clears only the chosen connected browser,Passed,3ff21dc34717fdf968f456a03ed85d73d29abc52
+7,access.test.js,494,Demotion closes both live sessions before the next revision and invalidates the issuer's token,Passed,3ff21dc34717fdf968f456a03ed85d73d29abc52
 8,activity.test.js,69,"Activity order, actor, keyboard, paging and return on shared board",Passed,2863c1854691f9c1e5f2f930d738d0cc78d23414
 9,activity.test.js,69,"Activity order, actor, keyboard, paging and return on personal board",Passed,2863c1854691f9c1e5f2f930d738d0cc78d23414
 10,activity.test.js,132,Activity reconnect replaces rows and revocation clears previous links,Passed,2863c1854691f9c1e5f2f930d738d0cc78d23414
@@ -202,9 +202,9 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 201,portable.test.js,44,transfer personal to server and back through the preview with no private draft,Passed,2863c1854691f9c1e5f2f930d738d0cc78d23414
 202,presence.test.js,11,Only current members receive presence and expired heartbeats leave no editing state,Passed,2863c1854691f9c1e5f2f930d738d0cc78d23414
 203,presence.test.js,74,"Editing across devices, away, reconnect, archived work and personal switching",Passed,2863c1854691f9c1e5f2f930d738d0cc78d23414
-204,private-https.test.js,15,"Private HTTPS sign-in, browser save and live revocation through a loopback proxy",Passed,2863c1854691f9c1e5f2f930d738d0cc78d23414
-205,private-https.test.js,190,"Verified invitations reserve an identity, bind the role and separate acceptance from login",Passed,2863c1854691f9c1e5f2f930d738d0cc78d23414
-206,private-https.test.js,262,"Owner reserves a read-only identity, recipient accepts before signing in",Passed,2863c1854691f9c1e5f2f930d738d0cc78d23414
+204,private-https.test.js,15,"Private HTTPS sign-in, browser save and live revocation through a loopback proxy",Passed,3ff21dc34717fdf968f456a03ed85d73d29abc52
+205,private-https.test.js,230,"Verified invitations reserve an identity, bind the role and separate acceptance from login",Passed,3ff21dc34717fdf968f456a03ed85d73d29abc52
+206,private-https.test.js,302,"Owner reserves a read-only identity, recipient accepts before signing in",Passed,3ff21dc34717fdf968f456a03ed85d73d29abc52
 207,projects.test.js,89,"Private project pins follow visibility and are pruned on move, archive and removal",Passed,2863c1854691f9c1e5f2f930d738d0cc78d23414
 208,projects.test.js,126,"Header and keyboard restore individual filters, layout, rail, pins and scroll after switching and reload",Passed,2863c1854691f9c1e5f2f930d738d0cc78d23414
 209,projects.test.js,184,Project switching preserves a rename started before or during the request,Passed,2863c1854691f9c1e5f2f930d738d0cc78d23414
@@ -295,8 +295,8 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 294,board.test.js,746,"List urgency, live unblock, saved order and reset at 320",Passed,2863c1854691f9c1e5f2f930d738d0cc78d23414
 295,board.test.js,746,"List urgency, live unblock, saved order and reset at 1440",Passed,2863c1854691f9c1e5f2f930d738d0cc78d23414
 296,projects.test.js,579,An empty restored List resets without leaking filters or private fields to another account,Passed,2863c1854691f9c1e5f2f930d738d0cc78d23414
-297,expiry.test.js,9,Quiet live browser returns to sign-in once after idle,Passed,2863c1854691f9c1e5f2f930d738d0cc78d23414
-298,expiry.test.js,9,Quiet live browser returns to sign-in once after expires,Passed,2863c1854691f9c1e5f2f930d738d0cc78d23414
+297,expiry.test.js,9,Quiet live browser returns to sign-in once after idle,Passed,3ff21dc34717fdf968f456a03ed85d73d29abc52
+298,expiry.test.js,9,Quiet live browser returns to sign-in once after expires,Passed,3ff21dc34717fdf968f456a03ed85d73d29abc52
 299,enrollment.test.js,57,"Operator restart before INSERT INTO users(slot,id,username,name,role,recovery,prefs)",Passed,2863c1854691f9c1e5f2f930d738d0cc78d23414
 300,enrollment.test.js,57,Operator restart before INSERT INTO audit VALUES,Passed,2863c1854691f9c1e5f2f930d738d0cc78d23414
 301,enrollment.test.js,57,Operator restart before COMMIT,Passed,2863c1854691f9c1e5f2f930d738d0cc78d23414
