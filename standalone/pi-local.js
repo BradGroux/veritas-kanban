@@ -61,7 +61,7 @@ export function localPi(installation, options) {
   checkTree(approved);
   const { worktree, model, port } = approved;
   let started = false;
-  return async function start(identity, message, onStatus) {
+  return async function start(identity, message, onStatus, signal) {
     if (started) throw Error("This launch has already been used.");
     const binding = z
       .strictObject({
@@ -77,8 +77,10 @@ export function localPi(installation, options) {
       message.length > 16000
     )
       throw Error("Review the task message.");
+    signal?.throwIfAborted();
     started = true;
     const entry = await installation.checkedEntry();
+    signal?.throwIfAborted();
     if (!entry.endsWith("/dist/bundle/cli.js") || entry.includes("*"))
       throw Error("Choose the installed Pi bundle.");
     checkTree(approved);
@@ -103,6 +105,7 @@ export function localPi(installation, options) {
         { mode: 0o600 },
       );
       const root = dirname(dirname(dirname(entry)));
+      if (root === "/") throw Error("Invalid Pi installation.");
       const profile =
         '(version 1)(allow default)(deny network* process-fork file-write*)(allow network-outbound (remote ip "localhost:' +
         port +

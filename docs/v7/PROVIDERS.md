@@ -137,17 +137,40 @@ A v6.4 configuration for AMP, Gemini, Codex Cloud, Ollama (local or cloud) or LM
 
 On a local server, the owner can open **Settings → Agents → Check Pi**. VERITAS starts Pi in a temporary profile and checks the RPC responses. It ignores your usual login. When the temporary profile selects an available model, the panel shows its provider and model ID. If you see **No model in the temporary profile**, open your regular Pi session and use `/model` to check its selection. Keep credentials out of the panel. This check leaves your chosen provider unchanged.
 
-The probe accepts Pi 1.8.0 and 1.10.0. If VERITAS cannot find Pi, check the host’s `VERITAS_PI_CLI` path. If the installation, selected model or provider changed, review the change before restarting the host. A second successful probe can still report a change when the model differs. Shared servers disable this check. Neither the Mac assignment picker nor the web task runner offers Pi execution in this revision.
+The probe accepts Pi 1.8.0 and 1.10.0. If VERITAS cannot find Pi, check the host’s `VERITAS_PI_CLI` path. If the installation, selected model or provider changed, review the change before restarting the host. A second successful probe can still report a change when the model differs. Shared servers disable this check. The Mac assignment picker does not offer Pi. On a Mac running the standalone web server, the host can enable task reviews separately.
 
 ### What the local Pi runner can do
 
-The [local runner](../../standalone/pi-local.js) is available to the test host on macOS. The app still offers only the installation check. The runner accepts a detached Git worktree at a specific commit, one selected model and one local port. It rejects shared workspaces. It needs the macOS sandbox utility and a Node runtime with permission controls. A failed launch stops the request. There is no unrestricted fallback.
+The [local runner](../../standalone/pi-local.js) supports text reviews for a signed-in local owner on macOS. The runner accepts a detached Git worktree at a specific commit, one selected model and one local port. It rejects shared workspaces. It needs the macOS sandbox utility and a Node runtime with permission controls. A failed launch stops the request. There is no unrestricted fallback.
 
 Pi can read the approved checkout. The runner disables project instructions, skills, automatic extensions, MCP and file tools. Pi can write only to its temporary profile. The host removes that profile when the process ends. The model receives the task message through a loopback endpoint. Choose a trusted endpoint because its own forwarding behavior is outside the runner’s control.
 
 After a successful turn, the host can save the exact reviewed reply once as `VERITAS-review.txt` in that checkout. It checks the attempt, content and revision again, and refuses to replace an existing file. The test supplies this approval programmatically. Human approval in the task workspace and the signed Mac apps still need verification. No task status changes automatically.
 
 These limits apply only to the Pi runner. Mac coding clients run through the separately installed action and retain their own account permissions. The action’s disposable checkout protects the original working tree during normal edits. It does not isolate an untrusted provider or test command from the rest of the Mac.
+
+#### Enable local reviews
+
+Start a trusted model service that streams OpenAI-compatible Chat Completions on loopback. In this example it serves model `review` on port 8080 and accepts the placeholder token `local-only`. Change the model and port to match your service. Never put credentials in this configuration.
+
+From the repo root on macOS with Node 26 and Pi 1.10.0 installed, create a dedicated checkout and start your local server.
+
+```sh
+git worktree add --detach ../pi-review HEAD
+export VERITAS_PI_CLI=/opt/homebrew/opt/pi-coding-agent/libexec/bin/pi
+export VERITAS_PI_REVIEW="$(node -e 'console.log(JSON.stringify({
+  shared:false, worktree:require("node:fs").realpathSync("../pi-review"),
+  revision:process.argv[1], port:8080, model:"review"
+}))' "$(git rev-parse HEAD)")"
+cd standalone
+node server.js
+```
+
+Open a task, select **Run → Ask in chat** and choose **Pi · review**. Enter a question. Check the preview for the task context and conversation that the model will receive, then send it. You can cancel while Pi works. Reloading the page reconnects to the same active request. Open Run to check usage when available or see why a tool request stopped the review. A reply leaves the task and its status unchanged.
+
+If the picker is missing, check that you signed in as the local owner and that the checkout still points at the specified revision. If the request fails, verify the service and model ID. Restarting the server interrupts active reviews. Review the message again before starting a new request. To disable Pi, unset `VERITAS_PI_REVIEW` and restart the server.
+
+#### Verify the installation
 
 To exercise Pi 1.10.0 on a development Mac, run the following from the repository root.
 

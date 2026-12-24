@@ -29,13 +29,14 @@ function runPreview(t) {
       ? provider
         ? provider.limits.join(" · ")
         : "Provider unavailable"
-      : session.engines.length
+      : session.engines.length || session.piReview
         ? "Choose a provider in Chat."
         : "No agent connected.");
   return `<div class="note">
   <strong>${esc(agent || (macAgent() ? "AI agents" : "No provider selected"))}</strong> · ${esc(reason || "Ready for preview")}
   <p>${esc(session.personal ? "Personal board" : session.team?.name || "Local workspace")} / ${esc(db.projects[t.p])}${repository ? " · " + esc(repository) : ""}</p>
-  <small>Text only · No worktree access</small>
+  <small>${session.piReview ? "Text review only" : "Text only · No worktree access"}</small>
+  ${session.piReview && !next ? `<p>Choose Pi · ${esc(session.piReview)} in task chat for a local review. Pi can read the host’s checkout. Tools and checkout writes are disabled.</p>` : ""}
   ${next ? "" : macAgent() ? btn("askTask", "Ask AI in Chat", "MessageSquare", "border") : `<p>Review the draft in Chat. Sending it to a provider starts the session. Approval rules still apply.</p>${btn("askTask", "Ask in chat", "MessageSquare", "border")}`}
   </div>${codingControls(t, next)}`;
 }
@@ -128,6 +129,8 @@ class TaskAttempts extends HTMLElement {
      r
        ? `<div class="note"><strong>${esc(squadStatus[r.status] || r.status)}</strong><small>${esc(new Date(r.at).toLocaleString())}</small>
     ${r.model ? "<small>Model · " + esc(r.model) + "</small>" : ""}
+    ${r.progress?.phase === "denied" ? "<small>Pi requested a tool. The request was denied.</small>" : ""}
+    ${r.progress?.input != null ? `<small>Tokens · ${esc(String(r.progress.input))} in · ${esc(String(r.progress.output))} out</small>` : ""}
     ${target === "Run" && reply ? `<p class="private-reply">${esc(reply)}</p>` : ""}
     ${checks.length ? checks.map(({ result: c, status }) => `<p>${esc(c.title)} · ${status === "Passed" ? "Verified" : esc(status)} · ${attemptLink(t, c)}</p>`).join("") : "<p>Incomplete · No recorded checks for this session.</p>"}
    </div><div class="wrap">${record}<button class="border" data-view="${target}">View ${target}</button></div>`

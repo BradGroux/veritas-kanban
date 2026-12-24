@@ -49,10 +49,10 @@ for (const scenario of [
   ...modes,
   ...modes
     .filter((m) => !["handled", "compact", "retry", "changed"].includes(m))
-    .map((m) => "local-" + m),
+    .flatMap((m) => ["local-" + m, "web-" + m]),
 ])
   test("Pi 1.10.0 offline provider " + scenario, async (t) => {
-    const mode = scenario.replace(/^local-/, "");
+    const mode = scenario.replace(/^(local|web)-/, "");
     const prompt =
       mode === "apple"
         ? "Write a release note that mentions offline task creation and syncing after reconnecting."
@@ -61,7 +61,7 @@ for (const scenario of [
           : mode === "handled"
             ? "/fixture-consume"
             : "Confirm launch pricing.";
-    let generated;
+    let generated, reviewed;
     let calls = 0;
     const server = createServer(async (req, res) => {
       let input = "";
@@ -77,6 +77,13 @@ for (const scenario of [
         body.tools?.length
       )
         return res.writeHead(400).end();
+      if (scenario.startsWith("web-")) {
+        const last = body.messages.findLast((m) => m.role === "user")?.content;
+        const sent = Array.isArray(last)
+          ? last.map((m) => m.text).join("")
+          : last;
+        if (!reviewed || sent !== reviewed) return res.destroy();
+      }
       calls++;
       if (mode === "retry" && calls === 1)
         return res
@@ -124,7 +131,13 @@ for (const scenario of [
         const text = Array.isArray(message)
           ? message.map((m) => m.text).join("")
           : message;
-        if (text !== prompt || calls !== 1) return res.destroy();
+        if (
+          (scenario === "web-apple"
+            ? !text.includes(prompt)
+            : text !== prompt) ||
+          calls !== 1
+        )
+          return res.destroy();
         const child = spawn(
           "/usr/bin/swift",
           [fileURLToPath(new URL("./pi-apple.swift", import.meta.url))],
@@ -211,6 +224,131 @@ for (const scenario of [
     const revision = git("-C", repo, "rev-parse", "HEAD");
     assert.equal(git("-C", cwd, "rev-parse", "HEAD"), revision);
     mkdirSync(join(cwd, ".agents", "skills"), { recursive: true });
+    if (scenario.startsWith("web-")) {
+      const { start, signup, synced, launch } = await import("./support.js");
+      const host = await start({
+        VERITAS_PI_CLI: entry,
+        ...(mode === "success"
+          ? { VERITAS_HARNESS_URL: "http://127.0.0.1:" + port }
+          : {}),
+        VERITAS_PI_REVIEW: JSON.stringify({
+          shared: false,
+          worktree: cwd,
+          revision,
+          port,
+          model: "smoke",
+        }),
+      });
+      t.after(() => host.close());
+      const browser = await launch();
+      t.after(() => browser.close());
+      const width = ["success", "tool", "apple"].includes(mode) ? 320 : 1440;
+      const page = await browser.newPage({ viewport: { width, height: 840 } });
+      page.setDefaultTimeout(8000);
+      await signup(page, host.url);
+      if (width === 320) await page.evaluate(() => action("theme"));
+      if (mode === "success") {
+        await page.evaluate(() => {
+          go("settings");
+          action("directory:agents");
+        });
+        const panel = page.locator("vk-pi");
+        await panel.getByText(/Pi · smoke/).waitFor();
+        assert.match(
+          await panel.innerText(),
+          /Tools and checkout writes are disabled/,
+        );
+        const engine = page.locator("[name=engine]");
+        assert.deepEqual(await engine.locator("option").allTextContents(), [
+          "Board tools",
+          "My harness",
+        ]);
+        await engine.selectOption({ label: "My harness" });
+        await page.click("[data-form=defaultAgent] button");
+        await page.waitForFunction(() => db.defaultAgent === "My harness");
+        await synced(page);
+        await page.reload();
+        await page.waitForSelector("header");
+        await page.evaluate(() => go("mine"));
+      }
+      const press = async (selector) => {
+        await page.locator(selector).first().press("Enter");
+        await synced(page);
+      };
+      const act = (name) => press('[data-a^="' + name + '"]:visible');
+      await page.keyboard.press("n");
+      await page.fill(".screen [name=title]", "Plan offline task creation");
+      await press(".screen .primary");
+      await act("taskSections");
+      await act("section:Run");
+      const before = await page.evaluate(() =>
+        JSON.parse(JSON.stringify(task())),
+      );
+      await act("askTask");
+      if (mode === "success")
+        assert.equal(await page.inputValue(".agent-choice"), "My harness");
+      await page.selectOption(".agent-choice", "Pi");
+      await page.fill(".chat-panel textarea", prompt);
+      await page.press(".chat-panel textarea", "Enter");
+      await page
+        .locator(".cloud-preview pre")
+        .filter({ hasText: prompt })
+        .waitFor();
+      assert.equal(calls, 0);
+      const preview = (reviewed = await page.innerText(".cloud-preview pre"));
+      assert.ok(preview.includes("Plan offline task creation"));
+      await page.press(".chat-panel textarea", "Enter");
+      if (mode === "cancel") {
+        await page.getByText("Pi is writing a reply…").waitFor();
+        const id = await page.locator(".turn-status small").innerText();
+        await synced(page);
+        await page.reload();
+        if (!(await page.locator(".chat-panel textarea").isVisible()))
+          await page.click(".chat-launch");
+        await page.getByText("Pi is writing a reply…").waitFor();
+        assert.equal(await page.locator(".turn-status small").innerText(), id);
+        await act("cancelTurn");
+      }
+      await page.waitForFunction(
+        () => !!selectedChat() && !selectedChat().pending,
+        undefined,
+        { timeout: 20000 },
+      );
+      await synced(page);
+      assert.equal(calls, 1);
+      const response = await page.evaluate(() =>
+        api("agent/attempts", { task: task().id }),
+      );
+      assert.equal(response.items.length, 1);
+      const ok = ["apple", "success"].includes(mode);
+      assert.equal(
+        response.current.status,
+        ok ? "completed" : mode === "cancel" ? "cancelled" : "failed",
+      );
+      assert.equal(response.current.model, "smoke");
+      if (ok) {
+        const reply =
+          mode === "apple" ? generated : "Launch pricing confirmed.";
+        assert.ok(reply);
+        assert.equal(response.reply, reply);
+        await page
+          .locator(".chat-panel")
+          .getByText(reply, { exact: true })
+          .waitFor();
+      } else assert.equal(response.reply, undefined);
+      await act("chatClose");
+      if (mode === "success")
+        assert.equal(await page.evaluate(() => db.defaultAgent), "My harness");
+      if (mode === "tool") await page.getByText(/request was denied/).waitFor();
+      if (mode === "success")
+        await page.getByText("Tokens · 11 in · 4 out").waitFor();
+      assert.deepEqual(
+        await page.evaluate(() => JSON.parse(JSON.stringify(task()))),
+        before,
+      );
+      assert.equal(git("-C", cwd, "status", "--porcelain"), "");
+      return;
+    }
     const identity = {
       workspace: "test",
       task: mode === "apple" ? "offline-release-note" : "pricing",
@@ -344,7 +482,10 @@ for (const scenario of [
     }
     const result = await turn.done;
     assert.deepEqual(events, result.events);
-    assert.doesNotMatch(JSON.stringify(result), /fixture-only|local-only|private failure/);
+    assert.doesNotMatch(
+      JSON.stringify(result),
+      /fixture-only|local-only|private failure/,
+    );
     assert.equal(
       calls,
       ["handled", "changed"].includes(mode)
@@ -485,6 +626,12 @@ for (const scenario of [
         result.events.indexOf("streaming") < result.events.indexOf("assistant"),
       );
     } else {
-      assert.deepEqual(events, ["accepted", "agent_start", "incomplete", "agent_end", "settled"]);
+      assert.deepEqual(events, [
+        "accepted",
+        "agent_start",
+        "incomplete",
+        "agent_end",
+        "settled",
+      ]);
     }
   });

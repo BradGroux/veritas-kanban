@@ -755,6 +755,12 @@ customElements.define(
   "vk-pi",
   class extends HTMLElement {
     connectedCallback() {
+      if (session.piReview) {
+        this.innerHTML = `<section class="stack"><h3>Pi helper · Local review</h3>
+          <p>Open a task and choose Pi · ${esc(session.piReview)} in Chat. Review the message before sending it to the local model.</p>
+          <p>Pi can read the configured checkout. Tools and checkout writes are disabled. To change models, update VERITAS_PI_REVIEW on the host and restart it.</p></section>`;
+        return;
+      }
       this.innerHTML = `<section class="stack"><h3>Pi helper · Disabled</h3>
   <p>Check the local installation in a temporary folder. The check skips your login, project files, extensions and tools. It sends no prompt.</p>
   <div><button class="border" type="button">Check Pi</button></div>

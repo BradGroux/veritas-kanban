@@ -3,6 +3,7 @@ import { operations } from "./operations.js";
 import { parseCommand, readResource, resources } from "./workspace-api.js";
 import { automaticBackups } from "./automatic-backups.js";
 import { gitChange } from "./git-evidence.js";
+import { localPi } from "./pi-local.js";
 import { piProfile } from "./pi.js";
 import { admission } from "./admission.js";
 import { openWorkspaceReader } from "./recovery.js";
@@ -95,8 +96,25 @@ for (const [name, key] of [
     secret: process.env["VERITAS_" + key + "_TOKEN"],
   };
 }
+// Optional, local, owner-only task review. A restart invalidates queued
+// reviews rather than forwarding them to a newly configured endpoint.
+if (pi && !domain && process.argv[2] !== "--container" && process.env.VERITAS_PI_REVIEW) {
+  try {
+    const options = JSON.parse(process.env.VERITAS_PI_REVIEW);
+    localPi(pi, options);
+    if ((await pi.check()).version !== "1.10.0") throw Error();
+    await pi.checkedEntry();
+    engines.Pi = {
+      target: { href: randomUUID() },
+      model: options.model,
+      start: () => localPi(pi, options),
+    };
+  } catch {
+    console.warn("Pi review disabled. Check the installation, local model settings and detached checkout.");
+  }
+}
 let dispatcher;
-async function complete({ engine, messages }, signal, _ticket, waiting) {
+async function complete({ engine, messages }, signal, _ticket, waiting, progress) {
   const deadline = AbortSignal.timeout(90000);
   check(
     Object.hasOwn(engines, engine) &&
@@ -113,6 +131,26 @@ async function complete({ engine, messages }, signal, _ticket, waiting) {
     JSON.stringify(turns).length <= 100000,
     "Conversation too long. Start a new thread.",
   );
+  if (engine === "Pi") {
+    const binding = {
+      workspace: store.workspace,
+      task: String(_ticket.task),
+      session: _ticket.threadId,
+      attempt: _ticket.attemptId,
+    };
+    const turn = await engines.Pi.start()(binding, JSON.stringify(turns, null, 2), progress, signal);
+    const cancel = turn.attach(binding).cancel;
+    signal.addEventListener("abort", cancel, { once: true });
+    try {
+      if (signal.aborted) cancel();
+      const result = await turn.done;
+      progress(result.status, result.usage);
+      check(result.status === "review", "Pi did not return a review.", 502);
+      return { reply: result.reply };
+    } finally {
+      signal.removeEventListener("abort", cancel);
+    }
+  }
   try {
     const r = await fetch(target, {
       method: "POST",
@@ -452,8 +490,10 @@ async function handle(req, res) {
         : {}),
       engines:
         !remote && !store.team && u.role === "owner"
-          ? Object.keys(engines)
+          ? Object.keys(engines).filter(name => name !== "Pi")
           : [],
+      ...(!remote && !store.team && u.role === "owner" && engines.Pi
+        ? { piReview: engines.Pi.model } : {}),
       local: !remote && !store.team,
       remoteLogin: !!domain && !!store.team,
     });
@@ -518,7 +558,7 @@ async function handle(req, res) {
     return json(store.transferSettings(u, data));
   if (action === "defaultAgent") {
     check(!remote, "Local agent access required.", 403);
-    return json(store.setDefaultAgent(u, data, Object.keys(engines)));
+    return json(store.setDefaultAgent(u, data, Object.keys(engines).filter(name => name !== "Pi")));
   }
   if (action === "browsers") return json(store.browsers(key));
   if (action === "revoke-browser") {

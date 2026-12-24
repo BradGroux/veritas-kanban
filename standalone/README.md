@@ -588,7 +588,7 @@ Run `node --test test/recovery.test.js` for disposable backup, interruption, ret
 
 ### Pi qualification limits
 
-The web server exposes the offline check only. It never dispatches Pi tasks. Local harness and model routes remain separate text providers with their own configuration. The team server cannot use them. A successful check leaves the default provider unchanged.
+Pi starts disabled. On a Mac, the local owner can [enable task reviews](../docs/v7/PROVIDERS.md#enable-local-reviews) with Pi 1.10.0 and a loopback model. Local harness and model routes remain separate text providers with their own configuration. The team server cannot use them. A successful check leaves the default provider unchanged.
 
 Run `node --test test/pi*.test.js` for the readiness and controlled transport checks. On a Mac host with sandbox-exec, a disposable linked worktree test launches a controlled JavaScript fixture with the same disabled tool flags. The fixture can write one approved file. This test excludes network access and child processes. It does not qualify arbitrary Pi code or third-party providers for shared execution.
 
@@ -601,7 +601,7 @@ On macOS with Node 26 and a trusted Homebrew installation of Pi 1.10.0, run the 
 TEST_PI=/opt/homebrew/opt/pi-coding-agent/libexec/bin/pi node --test test/pi-offline.js
 ```
 
-The test launches the installed CLI in a disposable profile with tools disabled. One case explicitly loads a temporary command that consumes a prompt without calling a provider. Project extensions stay disabled. A rate limit forces a retry. A long response triggers compaction. The check counts usage from both calls and verifies that the answer survives compaction until settlement. The macOS sandbox restricts outbound connections to the temporary loopback provider. This provider returns synthetic streaming data, a rejected request, an interrupted stream for cancellation and an unexpected tool call. The test checks the final reply, usage, failure handling, cancellation and tool denial. It uses no account credentials, performs no inference and leaves web dispatch disabled. Model-backed execution and restart recovery require separate qualification.
+The test launches the installed CLI in a disposable profile with tools disabled. One case explicitly loads a temporary command that consumes a prompt without calling a provider. Project extensions stay disabled. A rate limit forces a retry. A long response triggers compaction. The check counts usage from both calls and verifies that the answer survives compaction until settlement. The macOS sandbox restricts outbound connections to the temporary loopback provider. This provider returns synthetic streaming data, a rejected request, an interrupted stream for cancellation and an unexpected tool call. The test checks the final reply, usage, failure handling, cancellation and tool denial. It uses no account credentials, performs no inference and covers the task chat flow in Chromium. Set TEST_PI_APPLE=1 to include on-device inference on a supported Mac. A server restart requires a fresh review.
 
 ### Rex monitor qualification
 

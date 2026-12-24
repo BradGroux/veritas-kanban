@@ -253,7 +253,8 @@ function openPersonalAgent() {
   }
 }
 function chatProviders() {
-  if (!macAgent()) return session.engines;
+  if (!macAgent()) return session.piReview && chatTask != null
+    ? [...session.engines, "Pi"] : session.engines;
   return window.veritasOnDevice ? ["On this Mac", "OpenAI"] : ["OpenAI"];
 }
 function drawChat() {
@@ -291,6 +292,10 @@ function drawChat() {
  ${archivedChats ? btn("toggleChat", "Restore to reply", "RotateCcw", "border") : `<form data-form="chat"><textarea name="text" aria-label="Message" placeholder="Message Veritas…" rows="1" required>${esc(unsent.get(draftKey()) || "")}</textarea><div class="row">${chatProviders().length ? `<select aria-label="Agent" class="agent-choice"><option value="">Board tools</option>${chatProviders().map((n) => `<option ${engine === n ? "selected" : ""}>${esc(n)}</option>`).join("")}</select><span class="grow"></span>` : "<small class='grow'>Veritas · Board tools</small>"}<button aria-label="Send" title="Send" class="primary icon">${I("ArrowUp")}</button></div></form>`}
  </section>`;
   const picker = dock.querySelector(".agent-choice");
+  if (picker && session.piReview && chatTask != null) {
+    const option = [...picker.options].find(item => item.value === "Pi");
+    if (option) { option.value = "Pi"; option.textContent = "Pi · " + session.piReview; }
+  }
   if (picker && macAgent()) {
     const skills = resourcesOf("Skill");
     if (skills.length) {
@@ -388,6 +393,11 @@ async function sendChat(text) {
   if (engine && chatTask != null && !context.linkedTask)
     return toast("This task is no longer available.");
   const form = dock.querySelector('[data-form="chat"]');
+  if (engine === "Pi" && !form?.querySelector(".cloud-preview[open]")) {
+    const preview = form?.querySelector(".cloud-preview");
+    if (preview) preview.open = true;
+    return toast("Review the task and conversation before sending to Pi.");
+  }
   const reviewed = reviewedMessages.get(form);
   if (engine && form?.querySelector(".cloud-preview[open]")) {
     const messages = outgoingMessages(context, [...(selectedChat()?.messages || []), {role:"user", body:text}]);
@@ -615,7 +625,7 @@ function turnStatus(c) {
     sending: "Submitting request…",
     checking: "Checking request…",
     queued: "Queued · See Settings → Automation for approvals",
-    running: "Working",
+    running: state.progress?.phase === "streaming" ? "Pi is writing a reply…" : "Working",
     unavailable: state.issue || "Cannot verify this request. Check again before resending.",
   }[state.status];
   const controls =
@@ -666,7 +676,7 @@ function acceptTurn(id, requestId, result) {
     return;
   if (result.status === "running" || result.status === "queued") {
     pendingTurns.set(id, { requestId, ...result });
-    if (previous.offline || previous.status !== result.status) showTurn(id);
+    if (previous.offline || previous.status !== result.status || previous.progress?.phase !== result.progress?.phase) showTurn(id);
     return;
   }
   if (result.status === "completed") {
