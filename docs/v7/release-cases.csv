@@ -55,9 +55,9 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 54,board.test.js,668,Expired save clears the session without offering an export of the pending draft,Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
 55,board.test.js,700,Leaving a board cancels pending refresh reads without retrying in the departing page,Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
 56,board.test.js,727,Phone stage filters keep all five choices together above the board,Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
-57,catalog.test.js,16,Every published SOP has a catalog entry and each starter has its own version,Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
-58,catalog.test.js,72,"Search sources, inspect a starter and save without launch on phone",Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
-59,catalog.test.js,72,"Search sources, inspect a starter and save without launch on desktop",Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
+57,catalog.test.js,17,Every published SOP has a catalog entry and each starter has its own version,Passed,e1f5cc013583d9c89093e60399bc4db9b1db1002
+58,catalog.test.js,74,"Search sources, inspect a starter and save without launch on phone",Passed,e1f5cc013583d9c89093e60399bc4db9b1db1002
+59,catalog.test.js,74,"Search sources, inspect a starter and save without launch on desktop",Passed,e1f5cc013583d9c89093e60399bc4db9b1db1002
 60,checklists.test.js,6,A new task cannot be added to an archived project,Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
 61,checklists.test.js,13,"Editable checklist copies, destination and cancel on desktop",Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
 62,checklists.test.js,13,"Editable checklist copies, destination and cancel on phone",Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
@@ -315,7 +315,7 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 314,board.test.js,932,Project shortcuts leave composing input and the project picker alone,Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
 315,team.test.js,804,All twelve member role transitions preserve the owner and record the acting account,Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
 316,links.test.js,681,Link lists and dependency counts exclude archived tasks and projects,Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
-317,catalog.test.js,187,Every catalog starter completes offline and through a separate team reviewer,Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
+317,catalog.test.js,189,Every catalog starter completes offline and through a separate team reviewer,Passed,e1f5cc013583d9c89093e60399bc4db9b1db1002
 318,helpers.test.js,302,"Helper eligibility across reviewer, workload, route and budget combinations",Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
 319,team.test.js,844,Concurrent reviewer decisions leave one attributed outcome and reject stale retries,Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
 320,gates.test.js,188,Review shows active exceptions and keeps notes on expiry on phone,Passed,db7dbe8a97974d4290fcf49d593404e202e307d3

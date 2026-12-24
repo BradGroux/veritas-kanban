@@ -145,6 +145,10 @@ The 78 original IDs at `d894e432` reconcile to 47 verified requirements, four sc
 | Recheck release media, setup instructions and redirects | #1949 (11, 15–16) | 3 |
 | Integrate reviewed changes and verify dependencies, packages, distribution, rollback and release evidence | #1952 (65–66), #1950 (11–15) | 7 |
 
+[Mac window routing #2343](https://github.com/BradGroux/veritas-kanban/pull/2343) at `fd25dfed` passed a two-window debug exercise with an unsent personal draft and a signed-in local server. The Developer ID rehearsal checked both personal board links on loopback. It still needs a private team host and both installed channels.
+
+[Mac Settings #2344](https://github.com/BradGroux/veritas-kanban/pull/2344) at `fe6602f8` passed the delayed dialog exercise twice on Developer ID. The test uses a fictional key and cancels before dispatch. Live provider delivery and the TestFlight build remain separate checks.
+
 At `db7dbe8a` all 373 registered cases passed. [Recovery #2340](https://github.com/BradGroux/veritas-kanban/pull/2340) checks the committed workspace before startup. Case 363 caught all eight simulated failures. The installed Mac and container versions of 6.4 both passed export, rollback and import into personal and team boards. The 7.0 Compose rehearsal recovered a task on a new volume and checked it again on the original volume after rollback. The 2-, 10- and 25-client checks passed. All of these tests used fictional data. Recovery from an authorized copy of a used production database remains open.
 
 At `644df4c9` all 373 registered cases passed after correcting five gate test locations. All four frozen installs and 142 repository and runner checks passed. The three npm audits had zero findings. [Replay evidence](https://github.com/BradGroux/veritas-kanban/pull/2330#issuecomment-8024562761).
