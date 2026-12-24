@@ -115,15 +115,15 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 114,helpers.test.js,70,"Saved configuration does not grant routing, budget or assignment rights",Passed,ccf4ae93b245436b1e5927e89f93118b2ad8e230
 115,helpers.test.js,134,Choose a helper without dispatch on a personal board,Passed,ccf4ae93b245436b1e5927e89f93118b2ad8e230
 116,helpers.test.js,134,Choose a helper without dispatch on the host,Passed,ccf4ae93b245436b1e5927e89f93118b2ad8e230
-117,history.test.js,10,"History and change cursors share committed writes through retries, rollback, migration and recovery",Passed,ccf4ae93b245436b1e5927e89f93118b2ad8e230
-118,history.test.js,183,"Compare, cancel, restore and retain later assignment on shared board",Passed,ccf4ae93b245436b1e5927e89f93118b2ad8e230
-119,history.test.js,183,"Compare, cancel, restore and retain later assignment on personal board",Passed,ccf4ae93b245436b1e5927e89f93118b2ad8e230
-120,history.test.js,245,Two tabs compare repeated conflicts and refuse a stale restore,Passed,ccf4ae93b245436b1e5927e89f93118b2ad8e230
-121,history.test.js,291,A lost save response can be retried without recording another edit,Passed,ccf4ae93b245436b1e5927e89f93118b2ad8e230
-122,history.test.js,323,Version two migrates with no invented earlier edits,Passed,ccf4ae93b245436b1e5927e89f93118b2ad8e230
-123,history.test.js,376,"Role changes and removal apply to history, restore and cursor reads",Passed,ccf4ae93b245436b1e5927e89f93118b2ad8e230
-124,history.test.js,455,Personal restore preserves imported preferences and receipts across intervening writes and reload in chrome,Passed,ccf4ae93b245436b1e5927e89f93118b2ad8e230
-125,history.test.js,556,Review competing fields independently and preserve the other writer's title,Passed,ccf4ae93b245436b1e5927e89f93118b2ad8e230
+117,history.test.js,10,"History and change cursors share committed writes through retries, rollback, migration and recovery",Passed,53e331f3b331480192eec5f16ec04a69cb318351
+118,history.test.js,183,"Compare, cancel, restore and retain later assignment on shared board",Passed,53e331f3b331480192eec5f16ec04a69cb318351
+119,history.test.js,183,"Compare, cancel, restore and retain later assignment on personal board",Passed,53e331f3b331480192eec5f16ec04a69cb318351
+120,history.test.js,270,Two tabs compare repeated conflicts and refuse a stale restore,Passed,53e331f3b331480192eec5f16ec04a69cb318351
+121,history.test.js,319,A lost save response can be retried without recording another edit,Passed,53e331f3b331480192eec5f16ec04a69cb318351
+122,history.test.js,351,Version two migrates with no invented earlier edits,Passed,53e331f3b331480192eec5f16ec04a69cb318351
+123,history.test.js,404,"Role changes and removal apply to history, restore and cursor reads",Passed,53e331f3b331480192eec5f16ec04a69cb318351
+124,history.test.js,511,Personal restore preserves imported preferences and receipts across intervening writes and reload in chrome,Passed,53e331f3b331480192eec5f16ec04a69cb318351
+125,history.test.js,612,Review competing fields independently and preserve the other writer's title,Passed,53e331f3b331480192eec5f16ec04a69cb318351
 126,home.test.js,7,"Home summary, return and local landing on shared board",Passed,ccf4ae93b245436b1e5927e89f93118b2ad8e230
 127,home.test.js,7,"Home summary, return and local landing on personal board",Passed,ccf4ae93b245436b1e5927e89f93118b2ad8e230
 128,home.test.js,193,A late Home response cannot overwrite a new visit or outlive membership,Passed,ccf4ae93b245436b1e5927e89f93118b2ad8e230
