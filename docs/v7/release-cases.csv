@@ -1,11 +1,11 @@
 Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 1,access-policy.test.js,9,"Compare task, reviewer, workspace and token authority without editing access",Passed,f3991cbdb02b16ec6ddd0a52d24b052f71191211
-2,access.test.js,19,"Session rotation, idle and absolute expiry, recovery races and missing owner",Passed,f3991cbdb02b16ec6ddd0a52d24b052f71191211
-3,access.test.js,58,Explicit team enrollment isolates both HTTP and live connections,Passed,f3991cbdb02b16ec6ddd0a52d24b052f71191211
-4,access.test.js,276,Open browsers receive assignments and lose access after removal or password change,Passed,f3991cbdb02b16ec6ddd0a52d24b052f71191211
-5,access.test.js,356,Browser management restricts session visibility and sign-out across roles and restarts,Passed,f3991cbdb02b16ec6ddd0a52d24b052f71191211
-6,access.test.js,407,Confirmed sign-out clears only the chosen connected browser,Passed,f3991cbdb02b16ec6ddd0a52d24b052f71191211
-7,access.test.js,494,Demotion closes both live sessions before the next revision and invalidates the issuer's token,Passed,f3991cbdb02b16ec6ddd0a52d24b052f71191211
+2,access.test.js,19,"Session rotation, idle and absolute expiry, recovery races and missing owner",Passed,6f49fb9c85c02f2a6b651da098f0924488372d51
+3,access.test.js,58,Explicit team enrollment isolates both HTTP and live connections,Passed,6f49fb9c85c02f2a6b651da098f0924488372d51
+4,access.test.js,282,Open browsers receive assignments and lose access after removal or password change,Passed,6f49fb9c85c02f2a6b651da098f0924488372d51
+5,access.test.js,362,Browser management restricts session visibility and sign-out across roles and restarts,Passed,6f49fb9c85c02f2a6b651da098f0924488372d51
+6,access.test.js,413,Confirmed sign-out clears only the chosen connected browser,Passed,6f49fb9c85c02f2a6b651da098f0924488372d51
+7,access.test.js,500,Demotion closes both live sessions before the next revision and invalidates the issuer's token,Passed,6f49fb9c85c02f2a6b651da098f0924488372d51
 8,activity.test.js,69,"Activity order, actor, keyboard, paging and return on shared board",Passed,f3991cbdb02b16ec6ddd0a52d24b052f71191211
 9,activity.test.js,69,"Activity order, actor, keyboard, paging and return on personal board",Passed,f3991cbdb02b16ec6ddd0a52d24b052f71191211
 10,activity.test.js,132,Activity reconnect replaces rows and revocation clears previous links,Passed,f3991cbdb02b16ec6ddd0a52d24b052f71191211
@@ -138,7 +138,7 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 137,imports.test.js,224,A dropped save response reuses the exact import and reports the committed IDs,Passed,f3991cbdb02b16ec6ddd0a52d24b052f71191211
 138,imports.test.js,280,"Undo excludes edited, linked and unrelated work even when the destination changes",Passed,f3991cbdb02b16ec6ddd0a52d24b052f71191211
 139,imports.test.js,295,"Issue import ignores foreign people, agent routes and task relationships",Passed,f3991cbdb02b16ec6ddd0a52d24b052f71191211
-140,isolation.test.js,12,"Two populated local installations with matching usernames, projects and task IDs",Passed,f3991cbdb02b16ec6ddd0a52d24b052f71191211
+140,isolation.test.js,12,"Two populated local installations with matching usernames, projects and task IDs",Passed,6f49fb9c85c02f2a6b651da098f0924488372d51
 141,library.test.js,10,"Library revision, reference links and skill export team in chrome",Passed,f3991cbdb02b16ec6ddd0a52d24b052f71191211
 142,library.test.js,10,"Library revision, reference links and skill export personal in chrome",Passed,f3991cbdb02b16ec6ddd0a52d24b052f71191211
 143,library.test.js,123,Library menu and SOP labels stay together on a small screen,Passed,f3991cbdb02b16ec6ddd0a52d24b052f71191211
@@ -345,4 +345,4 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 344,home.test.js,563,Empty workspaces keep different launch destinations with slow Home activity,Passed,f3991cbdb02b16ec6ddd0a52d24b052f71191211
 345,portable.test.js,112,Every exported relationship keeps its version and remaps without assigning people,Passed,f3991cbdb02b16ec6ddd0a52d24b052f71191211
 346,drafts.test.js,342,Shared drafts survive offline reconnect but expire without replaying a write,Passed,f3991cbdb02b16ec6ddd0a52d24b052f71191211
-347,access.test.js,647,An unavailable owner stays unavailable after restart without changing the member role,Passed,f3991cbdb02b16ec6ddd0a52d24b052f71191211
+347,access.test.js,653,An unavailable owner stays unavailable after restart without changing the member role,Passed,6f49fb9c85c02f2a6b651da098f0924488372d51
