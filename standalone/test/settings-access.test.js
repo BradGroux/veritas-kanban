@@ -1,4 +1,5 @@
 import test from "node:test";
+import { localOnly } from "./owner-actions.js";
 import assert from "node:assert/strict";
 import { mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -125,7 +126,8 @@ test("Settings permissions across five roles, an agent, active demotion and stal
   ]);
   for (const path of [
     "state",
-    "defaultAgent",
+    ...new Set(localOnly.map(([path]) => path)),
+    "setup", "backups", "tasks", "assignments", "links", "remove", "invite", "revoke",
     "audit",
     "issueToken",
     "revokeToken",
@@ -200,12 +202,12 @@ test("Settings permissions across five roles, an agent, active demotion and stal
       await user.evaluate(() => settingsAccess("multi-user")),
       admin ? "Can edit" : "View only",
     );
-    assert.equal(
-      await status(user, "defaultAgent", { engine: "Veritas" }),
-      403,
-    );
+    for (const [path, body] of localOnly)
+      assert.equal(await status(user, path, body), 403, role + " " + path);
+    for (const action of ["backups", "remove"])
+      assert.equal(await status(user, action), 403, role + " " + action);
     if (!admin)
-      for (const action of ["issueToken", "revokeToken", "invite"])
+      for (const action of ["issueToken", "revokeToken", "invite", "revoke"])
         assert.equal(await status(user, action), 403);
     assert.equal(await status(user, "role", { id, role: "admin" }), 403);
     const forged = await user.evaluate(() => ({

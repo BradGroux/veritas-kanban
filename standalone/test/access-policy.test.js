@@ -7,6 +7,15 @@ import { reviewEvidence } from "../public/review.js";
 import { start, launch, credentials } from "./support.js";
 
 test("Compare task, reviewer, workspace and token authority without editing access", async (t) => {
+  const { workspaceActionAllowed } = await import("../public/access.js");
+  const shared = ["invite", "revoke", "issueToken", "revokeToken"];
+  const ownerOnly = ["role", "remove", "resetMember"];
+  for (const role of ["owner", "admin", "member", "reviewer", "viewer", "removed", "agent"]) {
+    const allowed = [...shared, ...ownerOnly, "*", "unknown", "agent/launch"].filter(
+      action => workspaceActionAllowed(role, action)
+    );
+    assert.deepEqual(allowed, role === "owner" ? [...shared, ...ownerOnly] : role === "admin" ? shared : []);
+  }
   const host = await start();
   t.after(() => host.close());
   const db = storage(host.dir);

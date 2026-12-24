@@ -3,11 +3,9 @@ import { proofIssue, approvalIssue } from "./gates.js";
 import { stop } from "./workflow.js";
 
 export function workspaceActionAllowed(role, action) {
-  return (
-    role === "owner" ||
-    (role === "admin" &&
-      ["invite", "revoke", "issueToken", "revokeToken"].includes(action))
-  );
+  if (["invite", "revoke", "issueToken", "revokeToken"].includes(action))
+    return role === "owner" || role === "admin";
+  return role === "owner" && ["role", "remove", "resetMember"].includes(action);
 }
 export function assignedReviewer(t, slot) {
   return t.reviewer === -1 || t.reviewer === slot;

@@ -1,5 +1,6 @@
 // End-to-end test only. The disposable TLS endpoint never listens outside loopback.
 import test from "node:test";
+import { localOnly } from "./owner-actions.js";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { once } from "node:events";
@@ -170,7 +171,24 @@ test("Private HTTPS sign-in, browser save and live revocation through a loopback
       });
     }
   }
-  await a.evaluate((id) => api("role", { id, role: "viewer" }), member.actor);
+  async function denied(page, role) {
+    const results = await page.evaluate(async routes => {
+      const outcomes = [];
+      for (const [path, body] of routes) {
+        try { await api(path, body); outcomes.push(200); }
+        catch (error) { outcomes.push(error.status); }
+      }
+      return outcomes;
+    }, localOnly);
+    results.forEach((code, i) => assert.equal(code, 403, role + " " + JSON.stringify(localOnly[i])));
+  }
+  await denied(a, "owner");
+  await denied(b, "member");
+  for (const role of ["admin", "reviewer", "viewer"]) {
+    await a.evaluate(([id, role]) => api("role", { id, role }), [member.actor, role]);
+    await b.waitForFunction(role => db.accounts[me].role === role && live?.readyState === 1, role);
+    await denied(b, role);
+  }
   await b.waitForFunction(() => cannotEditBoard() && live?.readyState === 1);
   const reconnects = [];
   b.on("websocket", (ws) => reconnects.push(ws.url()));
