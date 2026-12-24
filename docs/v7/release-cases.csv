@@ -110,7 +110,7 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 109,goals.test.js,494,Failed check links and recovery at 320,Passed,373c29fe92c566c9b052c3d3c745a3979b538baa
 110,goals.test.js,494,Failed check links and recovery at 1440,Passed,373c29fe92c566c9b052c3d3c745a3979b538baa
 111,goals.test.js,536,"A cited check result commits one redacted history entry across rejection, retry and restart",Passed,373c29fe92c566c9b052c3d3c745a3979b538baa
-112,guide.test.js,5,"Web guide follows the settings directory, release version and local instructions",Passed,865772dad025cee2a6fe7dee60203835e85dabe4
+112,guide.test.js,5,"Web guide follows the settings directory, release version and local instructions",Passed,137f7b1f5a5e0b33e8143ce9917560e5d9f75ce8
 113,helpers.test.js,25,Match only independently approved work in this project and type,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
 114,helpers.test.js,70,"Saved configuration does not grant routing, budget or assignment rights",Passed,865772dad025cee2a6fe7dee60203835e85dabe4
 115,helpers.test.js,134,Choose a helper without dispatch on a personal board,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
@@ -131,13 +131,13 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 130,home.test.js,249,"Home opens the next check, results and optional guide at 1440",Passed,865772dad025cee2a6fe7dee60203835e85dabe4
 131,home.test.js,359,Refresh keeps the current page and tab on a personal board,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
 132,home.test.js,359,Refresh keeps the current page and tab on a shared board,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
-133,imports.test.js,10,"Jira CSV headers, quoted text, missing keys, explicit remapping and repeated exports",Passed,865772dad025cee2a6fe7dee60203835e85dabe4
-134,imports.test.js,39,"Repository scope, same numbers, unsupported records, invalid input and size limits",Passed,865772dad025cee2a6fe7dee60203835e85dabe4
-135,imports.test.js,76,"Review, cancel, apply and selectively undo in offline personal",Passed,865772dad025cee2a6fe7dee60203835e85dabe4
-136,imports.test.js,76,"Review, cancel, apply and selectively undo in shared",Passed,865772dad025cee2a6fe7dee60203835e85dabe4
-137,imports.test.js,224,A dropped save response reuses the exact import and reports the committed IDs,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
-138,imports.test.js,280,"Undo excludes edited, linked and unrelated work even when the destination changes",Passed,865772dad025cee2a6fe7dee60203835e85dabe4
-139,imports.test.js,295,"Issue import ignores foreign people, agent routes and task relationships",Passed,865772dad025cee2a6fe7dee60203835e85dabe4
+133,imports.test.js,10,"Jira CSV headers, quoted text, missing keys, explicit remapping and repeated exports",Passed,137f7b1f5a5e0b33e8143ce9917560e5d9f75ce8
+134,imports.test.js,39,"Repository scope, same numbers, unsupported records, invalid input and size limits",Passed,137f7b1f5a5e0b33e8143ce9917560e5d9f75ce8
+135,imports.test.js,76,"Review, cancel, apply and selectively undo in offline personal",Passed,137f7b1f5a5e0b33e8143ce9917560e5d9f75ce8
+136,imports.test.js,76,"Review, cancel, apply and selectively undo in shared",Passed,137f7b1f5a5e0b33e8143ce9917560e5d9f75ce8
+137,imports.test.js,224,A dropped save response reuses the exact import and reports the committed IDs,Passed,137f7b1f5a5e0b33e8143ce9917560e5d9f75ce8
+138,imports.test.js,280,"Undo excludes edited, linked and unrelated work even when the destination changes",Passed,137f7b1f5a5e0b33e8143ce9917560e5d9f75ce8
+139,imports.test.js,295,"Issue import ignores foreign people, agent routes and task relationships",Passed,137f7b1f5a5e0b33e8143ce9917560e5d9f75ce8
 140,isolation.test.js,12,"Two populated local installations with matching usernames, projects and task IDs",Passed,865772dad025cee2a6fe7dee60203835e85dabe4
 141,library.test.js,10,"Library revision, reference links and skill export team in chrome",Passed,865772dad025cee2a6fe7dee60203835e85dabe4
 142,library.test.js,10,"Library revision, reference links and skill export personal in chrome",Passed,865772dad025cee2a6fe7dee60203835e85dabe4
@@ -247,10 +247,10 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 246,reports.test.js,16,"Reports drill-down, timer history and return on personal",Passed,865772dad025cee2a6fe7dee60203835e85dabe4
 247,reports.test.js,16,"Reports drill-down, timer history and return on personal across midnight",Passed,865772dad025cee2a6fe7dee60203835e85dabe4
 248,responsibilities.test.js,35,"Team cards, compact and list follow human review, live assignment and read-only access",Passed,865772dad025cee2a6fe7dee60203835e85dabe4
-249,rex.test.js,23,Rex reports only fixed states and falls back to plain text,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
-250,rex.test.js,46,No Rex installation leaves monitoring unavailable,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
-251,rex.test.js,51,Separate local Rex viewers survive a server restart and revalidate access and attempt identity,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
-252,rex.test.js,276,Concurrent monitor launches open just one window and a failed launch can retry,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
+249,rex.test.js,23,Rex reports only fixed states and falls back to plain text,Passed,137f7b1f5a5e0b33e8143ce9917560e5d9f75ce8
+250,rex.test.js,46,No Rex installation leaves monitoring unavailable,Passed,137f7b1f5a5e0b33e8143ce9917560e5d9f75ce8
+251,rex.test.js,51,Separate local Rex viewers survive a server restart and revalidate access and attempt identity,Passed,137f7b1f5a5e0b33e8143ce9917560e5d9f75ce8
+252,rex.test.js,276,Concurrent monitor launches open just one window and a failed launch can retry,Passed,137f7b1f5a5e0b33e8143ce9917560e5d9f75ce8
 253,roadmap.test.js,9,Dependencies include subtask completion edges,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
 254,roadmap.test.js,24,"Core work, Library and recovery personal",Passed,865772dad025cee2a6fe7dee60203835e85dabe4
 255,roadmap.test.js,24,"Core work, Library and recovery server",Passed,865772dad025cee2a6fe7dee60203835e85dabe4
@@ -266,7 +266,7 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 265,search.test.js,210,A role change while selecting New task invalidates the pending command,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
 266,settings-access.test.js,40,"Settings permissions across five roles, an agent, active demotion and stale writes",Passed,865772dad025cee2a6fe7dee60203835e85dabe4
 267,settings-access.test.js,305,Version four migration preserves preferences and excludes agent credentials from recovery,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
-268,settings.test.js,5,"Settings search, history, board-only visibility and persisted preferences",Passed,865772dad025cee2a6fe7dee60203835e85dabe4
+268,settings.test.js,5,"Settings search, history, board-only visibility and persisted preferences",Passed,137f7b1f5a5e0b33e8143ce9917560e5d9f75ce8
 269,shift.test.js,7,Home handoff verifies the shift and authorized work before copying at 320,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
 270,shift.test.js,7,Home handoff verifies the shift and authorized work before copying at 1440,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
 271,team.test.js,36,"Identity, invitation, member isolation, conflict handling and recovery",Passed,865772dad025cee2a6fe7dee60203835e85dabe4
@@ -290,8 +290,8 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 289,workflow.test.js,6,Stopped steps require an explicit transition from the correct actor,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
 290,workflow.test.js,36,Design workflow on desktop,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
 291,workflow.test.js,36,Release workflow on phone,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
-292,imports.test.js,346,linear offline import retains provenance across retry and rollback,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
-293,imports.test.js,346,github offline import retains provenance across retry and rollback,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
+292,imports.test.js,346,linear offline import retains provenance across retry and rollback,Passed,137f7b1f5a5e0b33e8143ce9917560e5d9f75ce8
+293,imports.test.js,346,github offline import retains provenance across retry and rollback,Passed,137f7b1f5a5e0b33e8143ce9917560e5d9f75ce8
 294,board.test.js,746,"List urgency, live unblock, saved order and reset at 320",Passed,865772dad025cee2a6fe7dee60203835e85dabe4
 295,board.test.js,746,"List urgency, live unblock, saved order and reset at 1440",Passed,865772dad025cee2a6fe7dee60203835e85dabe4
 296,projects.test.js,608,An empty restored List resets without leaking filters or private fields to another account,Passed,bcb9c628193be9de87a1725c4f4c3cb612e591c9
@@ -322,7 +322,7 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 321,gates.test.js,186,Review shows active exceptions and keeps notes on expiry on desktop,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
 322,drawer.test.js,798,All legacy task tabs resolve across five workspace modes and both task paths,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
 323,notifications.test.js,357,"Watcher inbox isolates identical names, muted reconnects and removal before delivery",Passed,865772dad025cee2a6fe7dee60203835e85dabe4
-324,imports.test.js,412,Changing import destination recomputes preview and demotion blocks apply,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
+324,imports.test.js,412,Changing import destination recomputes preview and demotion blocks apply,Passed,137f7b1f5a5e0b33e8143ce9917560e5d9f75ce8
 325,room.test.js,555,Board Chat retries the same linked message after a network outage,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
 326,pi-turn.test.js,135,Pi restart rejects stale completion and interrupted transports settle once,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
 327,pi.test.js,130,Pi cleans up private profiles after version and permission failures,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
@@ -351,3 +351,4 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 350,drawer.test.js,930,All task types lead with the plan and keep optional panels out of the way,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
 351,projects.test.js,664,A stale project guide closes after archiving and access loss,Passed,bcb9c628193be9de87a1725c4f4c3cb612e591c9
 352,access.test.js,698,Installation and account budgets expire at the minute boundary,Passed,830e2fdf680bcb5c64e98d31f43e7440ed331f7f
+353,guide.test.js,45,Launch guide examples import once with the documented title in each format,Passed,137f7b1f5a5e0b33e8143ce9917560e5d9f75ce8
