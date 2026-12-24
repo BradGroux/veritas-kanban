@@ -1956,7 +1956,7 @@ export function prepareTeam(dir, host, name, username, confirmation) {
         (installation.host === host && installation.name === name),
     );
     const summary = { workspace: installation.id, dir, host, name, username };
-    if (installation.owner) {
+    if (installation.owner && one("SELECT 1 FROM users")) {
       const owner = one("SELECT * FROM users WHERE slot=0 AND role='owner'");
       check(owner?.id === installation.owner && owner.username === username);
       check(!confirmation || confirmation === installation.id);
@@ -1970,15 +1970,20 @@ export function prepareTeam(dir, host, name, username, confirmation) {
         !one("SELECT 1 FROM invites") &&
         one("SELECT 1 FROM board WHERE revision=0 AND data IS NULL"),
     );
+    // Reserve an identity during planning. No account, key or grant exists
+    // until both inserts commit. Older empty plans must be planned again.
     if (!confirmation) {
-      sql.prepare("UPDATE installation SET name=?,host=?").run(name, host);
+      if (!installation.owner)
+        sql.prepare("UPDATE installation SET name=?,host=?,owner=?").run(name, host, randomUUID());
       sql.exec("COMMIT");
       return { ...summary, status: "awaiting confirmation" };
     }
     check(installation.host === host && confirmation === installation.id);
+    check(z.uuid().safeParse(installation.owner).success,
+      "Repeat plan-team before confirming enrollment.");
     const backup = join(dir, "before-owner-" + randomUUID() + ".json");
     saveSnapshot(sql, models, backup);
-    const id = randomUUID(),
+    const id = installation.owner,
       code = token();
     const keyFile = join(dir, "enrollment-" + id + ".key");
     const verifier = digest(code);
@@ -1987,7 +1992,6 @@ export function prepareTeam(dir, host, name, username, confirmation) {
         "INSERT INTO users(slot,id,username,name,role,recovery,prefs) VALUES(0,?,?,?,'owner',?,?)",
       )
       .run(id, username, username, verifier, JSON.stringify(defaults));
-    sql.prepare("UPDATE installation SET owner=?").run(id);
     sql
       .prepare("INSERT INTO audit VALUES(?,?,?,?,?,?)")
       .run(randomUUID(), installation.id, "operator", "setup", id, Date.now());

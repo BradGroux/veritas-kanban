@@ -35,7 +35,7 @@ function fixture(t) {
   const get = (q) => sql.prepare(q).get();
   function empty() {
     assert.equal(get("select id from installation").id, plan.workspace);
-    assert.equal(get("select owner from installation").owner, null);
+    assert.match(get("select owner from installation").owner, /^[0-9a-f-]{36}$/);
     for (const table of [
       "users",
       "sessions",
@@ -324,4 +324,22 @@ test("Simultaneous operator reset and browser sign-out stay revoked after older 
       current.close();
     }
   }
+});
+
+test("Confirming a team plan only inserts the reserved owner and audit row", t => {
+  const { args, confirm, sql, get, plan } = fixture(t);
+  sql.exec("UPDATE installation SET owner=NULL");
+  assert.throws(() => prepareTeam(...confirm), /Repeat plan-team/);
+  assert.deepEqual(prepareTeam(...args), plan);
+  const reserved = get("SELECT * FROM installation");
+  for (const {name} of sql.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'").all()) {
+    for (const op of ["UPDATE", "DELETE"])
+      sql.exec(`CREATE TRIGGER deny_${op}_${name} BEFORE ${op} ON "${name}"
+        BEGIN SELECT RAISE(ABORT,'unexpected change'); END`);
+  }
+  assert.equal(prepareTeam(...confirm).status, "enrolled");
+  assert.deepEqual(get("SELECT * FROM installation"), reserved);
+  assert.equal(get("SELECT id FROM users").id, reserved.owner);
+  assert.equal(get("SELECT COUNT(*) AS n FROM audit").n, 1);
+  assert.equal(prepareTeam(...confirm).status, "already enrolled");
 });

@@ -54,7 +54,7 @@ export PORT=7031
 node workspace.js plan-team "$VERITAS_DATA" machine.example.ts.net Studio samlee
 ```
 
-Check the returned directory, host, name, owner and workspace ID. Planning creates an empty database with no accounts. Repeating the same plan returns the same ID. The server refuses to run an unfinished team. To confirm, replace WORKSPACE_ID with the returned ID.
+Check the returned directory, host, name, owner and workspace ID. Planning reserves the future owner ID in an empty database with no accounts or keys. Repeat the plan for an older unfinished installation to reserve its ID. Confirmation inserts only the owner and audit record in one exclusive transaction. Repeating the same plan returns the same ID. The server refuses to run an unfinished team. To confirm, replace WORKSPACE_ID with the returned ID.
 
 ```sh
 node workspace.js enroll-team "$VERITAS_DATA" machine.example.ts.net Studio samlee WORKSPACE_ID
