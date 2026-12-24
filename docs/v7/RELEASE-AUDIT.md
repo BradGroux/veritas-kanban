@@ -265,6 +265,7 @@ See [the individual requirements](release-criteria.csv) for test cases, limitati
 - [Enforce exact request budget rollover and document proxy limits](https://github.com/BradGroux/veritas-kanban/pull/2278)
 - [Check sidebar actions after restoring each saved mode](https://github.com/BradGroux/veritas-kanban/pull/2279)
 - [Resolve identical short attempt labels across backup and restore](https://github.com/BradGroux/veritas-kanban/pull/2280)
+- [Retire closed project pickers before immediate reopen](https://github.com/BradGroux/veritas-kanban/pull/2281)
 - [Three Inbox checks](https://github.com/BradGroux/veritas-kanban/pull/2228)
 - [Two restore checks](https://github.com/BradGroux/veritas-kanban/pull/2227)
 - [Review exceptions](https://github.com/BradGroux/veritas-kanban/pull/2225)
