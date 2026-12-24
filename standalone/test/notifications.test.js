@@ -481,3 +481,37 @@ test("Demotion withdraws a live review request and allows reassignment", async t
   await b.waitForFunction(() => db.tasks[0].reviewer === 0);
   assert.deepEqual(read(eli).prefs.alerts, []);
 });
+
+test("Restoring a board retires viewer approvals and withdraws pending reviews", async t => {
+  const { host, sam, eli, read, save } = await fixture(t);
+  const { backupWorkspace, restoreWorkspace } = await import("../store.js");
+  const { reviewEvidence } = await import("../public/review.js");
+  const { DatabaseSync } = await import("node:sqlite");
+  save(sam, data => {
+    for (const task of data.tasks) {
+      task.s = 2;
+      task.reviewer = 1;
+    }
+  });
+  save(eli, (_, task) => {
+    task.events.push([1, "Approved", "today", "decision", reviewEvidence(task)]);
+    task.s = 3;
+    task.decision = "Approved";
+  });
+  const prior = read(eli);
+  assert.deepEqual(prior.prefs.alerts, [2]);
+  const file = join(host.dir, "check.json");
+  const dest = join(host.dir, "restore");
+  backupWorkspace(host.dir, file);
+  restoreWorkspace(file, dest);
+  const db = new DatabaseSync(join(dest, "veritas.sqlite"), { readOnly: true });
+  t.after(() => db.close());
+  const row = db.prepare("SELECT role,prefs FROM users WHERE slot=1").get();
+  assert.equal(row.role, "viewer");
+  assert.deepEqual(JSON.parse(row.prefs).alerts, []);
+  assert.deepEqual(JSON.parse(row.prefs).notices, []);
+  const [task] = JSON.parse(db.prepare("SELECT data FROM board").get().data).tasks;
+  assert.equal(task.decision, "Earlier decision · review updated work");
+  assert.deepEqual(task.events, prior.shared.tasks[0].events);
+  assert.equal(read(eli).shared.tasks[0].decision, "Approved");
+});

@@ -148,6 +148,8 @@ To count the audit entries in the snapshot, add `counts.audit`, `counts.pending`
 
 Restore requires an unused directory. It verifies the manifest, database integrity, foreign keys and a readback of the imported data. All accounts are locked. The original owner keeps their role, and other eligible users start as viewers after re-enrollment. Removed users remain disabled. Check the owner username printed by restore against the expected operator. If a recovery fails, keep the original directory intact and retry into another new path. Never remove a .restoring marker to force startup.
 
+Check any task previously approved by a teammate. The decision and evidence remain in History. The restored board treats that approval as historical and clears pending review notices for viewers. Reassign the review to an eligible teammate and request a fresh decision.
+
 Run the following with the actual owner username. Reset prints the path to a private key file. Read it privately and delete the file after use. Leave remote access off during verification.
 
 ```sh

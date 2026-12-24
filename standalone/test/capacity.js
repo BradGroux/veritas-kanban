@@ -33,8 +33,8 @@ async function wait(test) {
     await pause(5);
   }
 }
-// Terminate a disposable enrollment after the key is flushed but before the
-// transaction commits. The interrupted key must never grant owner access.
+// Terminate a disposable enrollment after commit and key delivery but before
+// the operator sees a response. A retry must not mint a second key.
 function interruptEnrollment(dir, workspace) {
   const child = spawnSync(
     process.execPath,
@@ -68,10 +68,10 @@ function interruptEnrollment(dir, workspace) {
   try {
     assert.equal(
       sql.prepare("SELECT owner FROM installation").get().owner,
-      null,
+      sql.prepare("SELECT id FROM users WHERE role='owner' AND slot=0").get().id,
     );
-    assert.equal(sql.prepare("SELECT count(*) AS n FROM users").get().n, 0);
-    assert.equal(sql.prepare("SELECT count(*) AS n FROM audit").get().n, 0);
+    assert.equal(sql.prepare("SELECT count(*) AS n FROM users").get().n, 1);
+    assert.equal(sql.prepare("SELECT count(*) AS n FROM audit").get().n, 1);
   } finally {
     sql.close();
   }
@@ -95,19 +95,16 @@ async function tier(n) {
     const plan = (id) =>
       prepareTeam(dir, host, "Studio", credentials.username, id);
     const { workspace } = plan();
-    const abandoned = interruptEnrollment(dir, workspace);
+    const delivered = interruptEnrollment(dir, workspace);
     assert.equal(plan().workspace, workspace);
-    const { keyFile } = plan(workspace);
+
     assert.equal(plan(workspace).status, "already enrolled");
     db = storage(dir);
+    const owner = await db.auth("recover", { ...credentials, code: delivered });
     await assert.rejects(
-      db.auth("recover", { ...credentials, code: abandoned }),
+      db.auth("recover", { ...credentials, code: delivered }),
       { status: 403 },
     );
-    const owner = await db.auth("recover", {
-      ...credentials,
-      code: readFileSync(keyFile, "utf8").trim(),
-    });
     clients.push(owner);
     const current = () => db.session(owner.key);
     for (let i = 1; i < n; i++) {
@@ -315,11 +312,12 @@ async function tier(n) {
       clients.every((c) => c.revision === pendingReviews[0].revision + 2),
     );
     const reviewLagMs = elapsed(reviewStart);
-    const verifyReviews = (tasks) => {
+    const verifyReviews = (tasks, retired = []) => {
       for (const [i, review] of pendingReviews.entries()) {
         const task = tasks[i + 1];
         assert.equal(task.s, 3);
-        assert.equal(task.decision, "Approved");
+        assert.equal(task.decision, retired.includes(task.reviewer)
+          ? "Earlier decision · review updated work" : "Approved");
         assert.deepEqual(task.events, review.data.tasks[i + 1].events);
       }
     };
@@ -392,7 +390,7 @@ async function tier(n) {
       const tasks = JSON.parse(
         sql.prepare("SELECT data FROM board").get().data,
       ).tasks;
-      verifyReviews(tasks);
+      verifyReviews(tasks, location === dest ? reviewerSlots.filter(Boolean) : [1]);
       assert.equal(tasks[0].title, "Pending review");
       const ids = sql
         .prepare("SELECT request FROM room_messages")

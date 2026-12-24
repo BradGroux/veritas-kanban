@@ -1,3 +1,4 @@
+import { pruneInbox } from "./notifications.js";
 import { workspaceEvents } from "./audit.js";
 import { roomMessage, roomRead, migrateRooms, restoreRooms } from "./rooms.js";
 import { entry, migrateHistory, insertEntry, unpack } from "./journal.js";
@@ -545,13 +546,30 @@ export function restore(file, destination, models, base) {
       payload.team?.host ?? null,
       payload.accounts[0].id,
     );
+    const expected = structuredClone(payload);
     const restored = JSON.parse(payload.data);
+    for (const user of expected.accounts) {
+      if (user.slot && user.role !== "removed") user.role = "viewer";
+      const profile = JSON.parse(user.prefs);
+      if (restored && profile.notices?.some(n => n.reason === "review")) {
+        pruneInbox(profile, restored, user);
+        user.prefs = JSON.stringify(profile);
+      }
+    }
+    // Only the original owner retains review authority after restore.
+    for (const task of restored?.tasks ?? []) {
+      if (task.decision !== "Approved") continue;
+      const reviewer = task.events.findLast(e => e[3] === "decision")?.[0];
+      if (reviewer !== 0 || task.reviewer > 0)
+        task.decision = "Earlier decision · review updated work";
+    }
     for (const r of restored?.recurring || []) r.paused = true;
+    if (restored) expected.data = JSON.stringify(restored);
     db.prepare("UPDATE board SET revision=?,data=? WHERE id=1").run(
       payload.revision,
-      restored?.recurring ? JSON.stringify(restored) : payload.data,
+      expected.data,
     );
-    for (const u of payload.accounts)
+    for (const u of expected.accounts)
       db.prepare(
         "INSERT INTO users(slot,id,username,name,role,prefs,version) VALUES(?,?,?,?,?,?,?)",
       ).run(
@@ -559,7 +577,7 @@ export function restore(file, destination, models, base) {
         u.id,
         u.username,
         u.name,
-        u.role === "removed" ? "removed" : u.slot ? "viewer" : "owner",
+        u.role,
         u.prefs,
         u.version,
       );
@@ -578,14 +596,10 @@ export function restore(file, destination, models, base) {
         );
     verifyDb(db);
     for (const row of payload.history ?? []) insertEntry(db, row);
-    const expected = structuredClone(payload);
-    if (restored?.recurring) expected.data = JSON.stringify(restored);
     restoreRooms(db, payload);
     expected.roomMessages ??= [];
     expected.roomReads ??= [];
     expected.history ??= [];
-    for (const user of expected.accounts)
-      if (user.slot && user.role !== "removed") user.role = "viewer";
     requireValid(equal(snapshot(db, models), expected));
     db.prepare("INSERT INTO audit VALUES(?,?,?,?,?,?)").run(
       randomUUID(),
