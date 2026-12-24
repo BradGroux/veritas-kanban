@@ -245,6 +245,10 @@ test(
     assert.equal((await proxy("state", undefined, remote)).body.local, false);
     assert.equal((await proxy("agent", {}, remote)).status, 403);
     assert.equal((await proxy("git", {}, remote)).status, 403);
+    const mixed = await proxy("state", undefined, {
+      ...remote, authorization: "Bearer fixture",
+    });
+    assert.equal(mixed.status, 403);
     assert.equal((await proxy("logout", {}, remote)).status, 200);
     assert.equal((await proxy("state", undefined, remote)).body.login, true);
     const backup = join(dir, "team-backup.json"),
@@ -263,7 +267,7 @@ test(
     }
     const connect = (workspace, c, origin) =>
       new WebSocket(url.replace("http:", "ws:") + "/live/" + workspace, {
-        headers: { cookie: c, origin },
+        headers: { cookie: c, ...(origin ? { origin } : {}) },
       });
     async function rejected(...args) {
       const client = connect(...args);
@@ -274,6 +278,7 @@ test(
     await rejected(own.workspace, cookie, url);
     await rejected(plan.workspace, ownCookie, url);
     await rejected(plan.workspace, cookie, "https://wrong.invalid");
+    await rejected(plan.workspace, cookie);
     const client = connect(plan.workspace, cookie, url);
     const [message] = await once(client, "message");
     assert.deepEqual(JSON.parse(message), {

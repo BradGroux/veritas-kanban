@@ -147,6 +147,22 @@ test("Private HTTPS sign-in, browser save and live revocation through a loopback
   }
   const a = await login(credentials.username, 1440),
     b = await reconnect(await login("eli", 320), workspace);
+  const sibling = "https://docs.test.ts.net";
+
+  // Verify the proxy-facing login policy before the browser writes any work.
+  for (const headers of [{ origin: sibling }, { origin: "https://launch.invalid" }, {}]) {
+    const response = await new Promise((resolve, reject) => {
+      const req = request(server.url + "/api/login", {
+        method: "POST",
+        headers: { host, "x-forwarded-proto": "https", "content-type": "application/json", ...headers },
+      }, resolve);
+      req.on("error", reject);
+      req.end(JSON.stringify(credentials));
+    });
+    response.resume();
+    assert.equal(response.statusCode, 403);
+    assert.equal(response.headers["set-cookie"], undefined);
+  }
   await a.keyboard.press("n");
   await a.fill(".screen [name=title]", "Confirm venue");
   await a.press(".screen .primary", "Enter");
@@ -171,7 +187,24 @@ test("Private HTTPS sign-in, browser save and live revocation through a loopback
       });
     }
   }
+  const other = prepareTeam(join(dir, "other"), "other.test.ts.net", "Other", credentials.username);
+  assert.ok(other.workspace && other.workspace !== workspace);
   async function denied(page, role) {
+    const boundary = await page.evaluate(async id => {
+      const read = await fetch("/api/state", { headers: { "x-veritas-workspace": id } });
+      const write = await fetch("/api/save", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ workspaceId: id }),
+      });
+      const opened = await new Promise(resolve => {
+        const socket = new WebSocket("wss://" + location.host + "/live/" + id);
+        socket.onopen = () => { socket.close(); resolve(true); };
+        socket.onerror = () => resolve(false);
+      });
+      return [read.status, write.status, opened, live.readyState];
+    }, other.workspace);
+    assert.deepEqual(boundary, [404, 404, false, 1], role);
     const results = await page.evaluate(async routes => {
       const outcomes = [];
       for (const [path, body] of routes) {
@@ -198,11 +231,37 @@ test("Private HTTPS sign-in, browser save and live revocation through a loopback
   await new Promise((resolve) => setTimeout(resolve, 1300));
   assert.equal(reconnects.length, 0);
   assert.equal(await a.evaluate(() => live.readyState), 1);
-  await a.reload();
+  // Leave both profiles on a different site so no upgraded connection
+  // survives the route withdrawal. The browser retains its own Lax cookie.
+  const external = "https://launch.invalid/";
+  for (const page of [a, b]) {
+    await page.route(external, route => route.fulfill({
+      contentType: "text/html",
+      body: '<a href="' + origin + '/">Board</a>',
+    }));
+    await page.goto(external);
+  }
+  const port = proxy.address().port;
+  const stopped = once(proxy, "close");
+  proxy.close();
+  proxy.closeAllConnections();
+  await stopped;
+  await assert.rejects(b.goto(origin), /ERR_CONNECTION_REFUSED/);
+  const local = await fetch(server.url + "/api/state");
+  assert.equal(local.status, 200);
+  assert.equal((await local.json()).login, true);
+  proxy.listen(port, "127.0.0.1");
+  await once(proxy, "listening");
+  await a.getByRole("link", { name: "Board" }).click();
   await a.waitForFunction(
     () => typeof live !== "undefined" && live?.readyState === 1,
   );
   assert.equal(await a.evaluate(() => db.tasks[0].title), "Confirm venue");
+  const restored = await a.evaluate(() => api("state"));
+  assert.equal(restored.workspace, workspace);
+  await b.goto(origin);
+  await b.waitForSelector(".gate [name=username]");
+  assert.doesNotMatch(await b.innerText("body"), /Confirm venue/);
   const cookieName = "vk7_" + workspace;
   const current = async () => (await a.context().cookies()).find(c => c.name === cookieName);
   const previous = await current();
@@ -226,7 +285,7 @@ test("Private HTTPS sign-in, browser save and live revocation through a loopback
   await rotation;
   await a.waitForSelector("header");
   assert.equal(await a.evaluate(() => session.local), false);
-  for (const headers of [{ origin: "https://other.invalid" }, {}, { origin }]) {
+  for (const headers of [{ origin: "https://other.invalid" }, { origin: sibling }, {}, { origin }]) {
     const status = await new Promise((resolve, reject) => {
       const req = request(server.url + "/api/logout", {
         method: "POST",

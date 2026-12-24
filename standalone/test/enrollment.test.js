@@ -250,7 +250,11 @@ test("Restart preserves the session binding and reset invalidates previous crede
     assert.equal(row.key, digest(first.key));
     assert.notEqual(row.key, first.key);
     assert.equal(row.credential, actor.credential);
+    // Start the asynchronous password check before the operator revokes it.
+    const pendingLogin = db.auth("login", credentials);
     const reset = db.operatorReset(credentials.username);
+    await assert.rejects(pendingLogin, { status: 403 });
+    assert.equal(sql.prepare("SELECT count(*) AS n FROM sessions").get().n, 0);
     const second = await db.auth("recover", { ...credentials, code: reset });
     db.close();
     db = storage(dir);
