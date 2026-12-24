@@ -624,6 +624,22 @@ for (const width of [320, 1440])
         /No rationale recorded[\s\S]*Alternatives considered · Wait for the next edition/,
       );
       const before = await page.evaluate(() => task());
+      const returned = '.decision[data-outcome="returned"]';
+      const entry = panel.locator(returned);
+      const original = await entry.innerText();
+      const link = await entry.locator("a").first().getAttribute("href");
+      assert.match(original, /Confirm the new date/);
+      assert.match(original, /Superseded by/);
+      assert.ok(await entry.locator("small").first().innerText());
+      await section("History");
+      const history = page.locator(returned);
+      assert.equal(await history.count(), 1);
+      assert.equal(await history.innerText(), original);
+      assert.equal(await history.locator("a").first().getAttribute("href"), link);
+      await history.locator("a").first().press("Enter");
+      await page.waitForSelector(returned + ":focus");
+      assert.equal(await entry.innerText(), original);
+      assert.deepEqual(await page.evaluate(() => task()), before);
       await panel.locator("select").selectOption("returned");
       assert.equal(await panel.locator(".decision:visible").count(), 1);
       await panel
@@ -723,10 +739,19 @@ for (const width of [320, 1440])
       await page.waitForSelector(".decision:focus details[open]");
       assert.deepEqual(await page.evaluate(() => task()), before);
       await page.evaluate(() => {
-        task().events.find((e) => e[3] === "decision").length = 4;
+        const approved = task().events.find(e => e[3] === "decision" && e[1] === "Approved");
+        approved.length = 4;
+        approved[0] = 999;
+        db.accounts[me].role = "viewer";
         render();
       });
-      assert.match(await panel.innerText(), /Review evidence unavailable/);
+      const missing = panel.locator('[data-outcome="approved"]');
+      assert.match(await missing.innerText(), /Former reviewer[\s\S]*No rationale recorded[\s\S]*Review evidence unavailable/);
+      assert.equal(await missing.getByRole("link", { name: "View evidence" }).count(), 0);
+      const snapshot = await page.evaluate(() => task());
+      await missing.locator("a").first().press("Enter");
+      await page.waitForSelector('.decision[data-outcome="approved"]:focus');
+      assert.deepEqual(await page.evaluate(() => task()), snapshot);
     },
   );
 
