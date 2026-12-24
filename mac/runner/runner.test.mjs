@@ -119,7 +119,7 @@ test('Grok receives file-only instructions and VERITAS runs verification', async
 test('Buzz receives the selected model and only its provider key', () => {
   const openai = { OPENAI_COMPAT_MODEL: 'example', OPENAI_COMPAT_API_KEY: 'one' };
   const anthropic = { ANTHROPIC_MODEL: 'other', ANTHROPIC_API_KEY: 'two' };
-  const source = { ...openai, ...anthropic, OPENAI_COMPAT_BASE_URL: 'https://example.invalid' };
+  const source = { ...openai, ...anthropic };
   for (const [provider, settings] of [
     ['openai', openai],
     ['openai-compat', openai],
@@ -134,6 +134,36 @@ test('Buzz receives the selected model and only its provider key', () => {
   }
   assert.deepEqual(providerSettings('buzz-agent', source), {});
   assert.deepEqual(providerSettings('codex-cli', source), {});
+});
+
+test('the Mac action checks only the selected provider destination', () => {
+  for (const [profile, provider, field, expected] of [
+    ['buzz-agent', 'openai', 'OPENAI_COMPAT_BASE_URL', 'https://api.openai.com/v1'],
+    ['buzz-agent', ' OpenAI-Compat ', 'OPENAI_COMPAT_BASE_URL', 'https://api.openai.com/v1'],
+    ['buzz-agent', 'anthropic', 'ANTHROPIC_BASE_URL', 'https://api.anthropic.com'],
+    ['claude-code', '', 'ANTHROPIC_BASE_URL', 'https://api.anthropic.com'],
+  ]) {
+    const source = {
+      BUZZ_AGENT_PROVIDER: provider,
+      OPENAI_COMPAT_BASE_URL: 'https://other.invalid',
+      ANTHROPIC_BASE_URL: 'https://other.invalid',
+      OPENAI_COMPAT_API_KEY: 'sample-key',
+      ANTHROPIC_API_KEY: 'sample-key',
+    };
+    for (const address of [expected, expected + '/']) {
+      assert.deepEqual(
+        providerSettings(profile, { ...source, [field]: address }),
+        providerSettings(profile, { ...source, [field]: undefined })
+      );
+    }
+    assert.throws(() => providerSettings(profile, source), (error) => {
+      assert.match(error.message, /^Provider /);
+      assert.ok(error.message.includes(field));
+      assert.doesNotMatch(error.message, /other.invalid|sample-key/);
+      return true;
+    });
+    assert.deepEqual(providerSettings('codex-cli', source), {});
+  }
 });
 
 test('Buzz setup errors explain the required configuration without echoing stderr', async () => {

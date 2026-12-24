@@ -39,13 +39,25 @@ const auth = {
   copilot: ['COPILOT_GITHUB_TOKEN'],
 };
 export function providerSettings(profile, source) {
+  // The installed action supports the standard provider hosts only.
+  function requireDefault(field, endpoint) {
+    const value = source[field];
+    if (value && value !== endpoint && value !== endpoint + '/')
+      throw Error('Provider setup stopped. The Mac action does not support a custom ' + field + '.');
+  }
   let keys = auth[profile] || [];
+  if (profile === 'claude-code') requireDefault('ANTHROPIC_BASE_URL', 'https://api.anthropic.com');
   if (profile === 'buzz-agent') {
     keys = ['BUZZ_AGENT_PROVIDER', 'BUZZ_AGENT_MODEL'];
     const provider = source.BUZZ_AGENT_PROVIDER?.trim().toLowerCase();
-    if (provider === 'anthropic') keys.push('ANTHROPIC_MODEL', 'ANTHROPIC_API_KEY');
-    if (provider === 'openai' || provider === 'openai-compat')
+    if (provider === 'anthropic') {
+      requireDefault('ANTHROPIC_BASE_URL', 'https://api.anthropic.com');
+      keys.push('ANTHROPIC_MODEL', 'ANTHROPIC_API_KEY');
+    }
+    if (provider === 'openai' || provider === 'openai-compat') {
+      requireDefault('OPENAI_COMPAT_BASE_URL', 'https://api.openai.com/v1');
       keys.push('OPENAI_COMPAT_MODEL', 'OPENAI_COMPAT_API_KEY', 'OPENAI_COMPAT_API');
+    }
   }
   return Object.fromEntries(keys.filter((key) => source[key]).map((key) => [key, source[key]]));
 }
@@ -76,6 +88,7 @@ export async function execute(input, progress, signal, provider = dispatch) {
   )
     throw Error('Invalid assignment.');
   signal.throwIfAborted();
+  const agentEnv = { ...env, ...providerSettings(profile, process.env) };
   const root = await realpath(repository);
   if (
     !(await lstat(join(root, '.git'))).isDirectory() ||
@@ -97,7 +110,6 @@ export async function execute(input, progress, signal, provider = dispatch) {
     }
   }
   signal.addEventListener('abort', stop, { once: true });
-  const agentEnv = { ...env, ...providerSettings(profile, process.env) };
   function launch(cmd, args, extra = {}, isTest = false) {
     signal.throwIfAborted();
     const child = spawn(cmd, args, {

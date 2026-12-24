@@ -59,6 +59,10 @@ node mac/runner/live.mjs --installed copilot
 
 Replace `copilot` with any ID in the table. Use `--installed --all` to run every route in sequence. Each assignment gets a fresh disposable Git repository. The check verifies the original commit and working tree, applies the returned patch, checks that only `price.cjs` changed and runs both tests again. A missing client, an empty patch or a failed test makes the command fail. The native confirmation, task history and saved attachments still need checks in each signed app.
 
+### Check the provider address
+
+For Claude Code and Buzz Agent using Anthropic, the Mac action accepts the standard `ANTHROPIC_BASE_URL` of `https://api.anthropic.com`. For Buzz Agent using OpenAI or `openai-compat`, it accepts the standard `OPENAI_COMPAT_BASE_URL` of `https://api.openai.com/v1`. Both settings are optional. If the action sees a custom address for the selected provider, it stops before opening your repository. If your team requires a private gateway, keep that configuration and use a client approved for that gateway. Don’t switch a gateway credential to a public endpoint.
+
 ### Hermes with Copilot
 
 Hermes needs a working model provider and permission to edit the checkout. A reply that describes the fix without changing a file fails the assignment. In our installed action test, Hermes v2026.9.24 with Copilot ACP read the repository but declined the edit by default. We repeated the test twice with Copilot allowed to write only the absolute path of `price.cjs` inside each temporary checkout. Both patches passed. This was a test-specific wrapper. The signed Mac builds still need verification with a user-configured Hermes client.
