@@ -1,5 +1,5 @@
 Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
-1,access-policy.test.js,9,"Compare task, reviewer, workspace and token authority without editing access",Passed,af1b196fe6d158560592e064598d639ffe676f5b
+1,access-policy.test.js,9,"Compare task, reviewer, workspace and token authority without editing access",Passed,b7eea97cfcf5d2347cf7e614cb5b0aeb557f7acd
 2,access.test.js,19,"Session rotation, idle and absolute expiry, recovery races and missing owner",Passed,af1b196fe6d158560592e064598d639ffe676f5b
 3,access.test.js,58,Explicit team enrollment isolates both HTTP and live connections,Passed,af1b196fe6d158560592e064598d639ffe676f5b
 4,access.test.js,276,Open browsers receive assignments and lose access after removal or password change,Passed,af1b196fe6d158560592e064598d639ffe676f5b
