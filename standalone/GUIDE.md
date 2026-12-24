@@ -31,7 +31,11 @@ Give the launch a project of its own. Add “Publish pricing”, “Update the c
 
 On a shared board, use **Board Chat** in the workspace for a change to the launch date. Select the project for a discussion about pricing. Open the checkout task and use **Task Chat** for a question about that change. Check the destination above the message before sending.
 
-Use **Private** to draft a support brief with a configured helper. Only paste the parts you want the team to see into the shared discussion. In **Squad Chat**, check which attempts are waiting for attention. This view is read-only. Return to the original conversation to control a run.
+Use **Private** to draft a support brief with a configured helper. Only paste the parts you want the team to see into the shared discussion.
+
+Open **Chat → Squad Chat** to see agent and system events. Filter by sender or select a task to see what changed. On a password-protected local server, the owner can also see recent private runs from the current session. Return to **Private** to control a run.
+
+Squad Chat is read-only. **External delivery disabled** means VERITAS won’t forward events to a webhook or wake an agent. If the feed can’t refresh, choose **Retry** to reload it. This won’t run the task again.
 
 ### Who owns the checkout change?
 
@@ -67,7 +71,7 @@ Expect one new task per example. Check the project and title before applying. As
 
 1. Create a project and choose a project manager. Put tentative ideas in **Backlog**. Move confirmed work to **Board**, where each card shows its next step. Use **Compact** to scan more cards.
 2. Open **List**. Choose **Due soon** for the earliest deadlines or **Blocked first** to put blocked tasks ahead of other active work. Each group shows dated tasks first. Finished work stays at the bottom. Choose **Original order** to clear the sort. Your choice stays with this project and leaves task priorities unchanged. In **Plan**, check off completed work. Use **Dashboard** for the project summary. Recover an accidentally archived task from **Archive** within 30 days.
-3. Use top-right **Chat**. Draft an agenda in **Private**, coordinate setup in **Board Chat**, or open Chat on a task to keep a link to that task. Use **Squad Chat** for team discussion where available. Confirm the audience before sending. Browser-only boards have no shared chat.
+3. Use top-right **Chat**. Draft an agenda in **Private**, coordinate setup in **Board Chat**, or open Chat on a task to keep a link to that task. Confirm the audience before sending. Browser-only boards have no shared chat.
 4. Keep the task owner accountable for the work. A configured local agent can draft a reply. The assigned human reviewer evaluates the evidence in Results. Expand **Preview HTML** to read an attached page or compare saved HTML versions offline. A reply alone never approves a task. See [agent ownership](README.md#waiting-for-a-local-agent) and [handoff](README.md#task-handoff).
 5. To bring in existing work, review an export under **Projects → Import issues**. [Offline imports](README.md#offline-issue-imports) copy selected items into the board once. They require no tracker credentials. There is no background tracker sync or upstream write-back. Browser updates on a shared workspace apply only to that server.
 

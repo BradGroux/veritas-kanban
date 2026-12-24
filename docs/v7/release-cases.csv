@@ -11,7 +11,7 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 10,activity.test.js,132,Activity reconnect replaces rows and revocation clears previous links,Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
 11,activity.test.js,195,Version five migration retains account attribution and restores the previous journal,Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
 12,activity.test.js,217,Origin filters use trusted journal metadata rather than display names or task input,Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
-13,activity.test.js,259,"Squad Chat keyboard search, ordered journal, channels and task access",Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
+13,activity.test.js,259,"Squad Chat keyboard search, ordered journal, channels and task access",Passed,bc94026973991c3ca2bd50cb3c26f7a689cbeae0
 14,admission.test.js,76,Queue preserves admission across restart and never replays interrupted or cancelled turns,Passed,c9c3a369fb33929b500b3bccb0fe77aab7808455
 15,admission.test.js,130,Reply-only and ticket clients can take turns on the same saturated dispatcher,Passed,c9c3a369fb33929b500b3bccb0fe77aab7808455
 16,admission.test.js,164,"Same agent cannot complete a newer turn with stale, ambiguous or repeated acknowledgements",Passed,c9c3a369fb33929b500b3bccb0fe77aab7808455
@@ -19,7 +19,7 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 18,admission.test.js,254,"Chat keeps queue identity through a lost launch response, offline polling and server restart",Passed,c9c3a369fb33929b500b3bccb0fe77aab7808455
 19,admission.test.js,327,Ending the submitting session prevents queued dispatch even after restart,Passed,c9c3a369fb33929b500b3bccb0fe77aab7808455
 20,admission.test.js,344,Removing the configured agent discards waiting work before a later reconfiguration,Passed,c9c3a369fb33929b500b3bccb0fe77aab7808455
-21,admission.test.js,378,Squad Chat refresh and retries observe private runs without dispatching,Passed,c9c3a369fb33929b500b3bccb0fe77aab7808455
+21,admission.test.js,378,Squad Chat refresh and retries observe private runs without dispatching,Passed,bc94026973991c3ca2bd50cb3c26f7a689cbeae0
 22,admission.test.js,414,Reassign a task during a private attempt without transferring its controls,Passed,c9c3a369fb33929b500b3bccb0fe77aab7808455
 23,admission.test.js,661,"One task reservation across two owner sessions, stale saves, expiry and restart",Passed,c9c3a369fb33929b500b3bccb0fe77aab7808455
 24,admission.test.js,765,"Read-only agent session in Run, Board and List at 320",Passed,c9c3a369fb33929b500b3bccb0fe77aab7808455

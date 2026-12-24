@@ -48,7 +48,7 @@ Review the PNG files and the pagination MP4 and GIF. The two demos are timed seq
 | left-rail | Sidebar · Collapse and expand, then open a project |
 | right-rail | Task properties · Change priority and confirm persistence |
 | board-chat | Board Chat · Send from a team member and verify receipt by a second member |
-| squad-chat | Squad Chat · Inspect a shared conversation and check private messages stay out |
+| squad-chat | Squad Chat · Open the personal activity feed and check that the unsent private draft stays out |
 | task-chat | Task chat · Open two tasks and verify unsent drafts stay scoped |
 | route-activity | Task History · Edit a field and inspect the new entry |
 | route-backlog | Project Backlog · Move an item to the board |

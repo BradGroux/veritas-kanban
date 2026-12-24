@@ -226,7 +226,7 @@ Press **⌘ K** on Mac or **Ctrl K** on other keyboards. Search checks your curr
 | Go to Home, Projects or Team workspaces | My work, the project picker or Switch workspace |
 | Go to Board, Backlog or Archive | The selected project's Board, Backlog or task Archive. Project archive is separate. |
 | Show List view, Blocked first or Due soon | List in the current project. Sorting also works when filters hide every row. |
-| New Task, Board Chat or Squad Chat | Search for the command by name. Check the project before sending a message. |
+| New Task, Board Chat or Squad Chat | Search by name. Post project messages in Board Chat. Squad Chat shows activity only. Keep 6.4 messages in the protected archive. The 7.0 feed does not forward messages or wake OpenClaw. |
 | Go to Activity, Reports overview, Time or Decisions | Inbox activity or the matching Reports tab. Decisions covers reviews. |
 | Go to Templates, Playbooks or Workflows | Library → Tasks or SOPs. Review each procedure and its actions before using it. |
 | Apply Template to Selected Task | Use template creates a task. Transfer any needed details manually before retiring the old task. |
