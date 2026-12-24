@@ -347,3 +347,49 @@ test("Confirming a team plan only inserts the reserved owner and audit row", t =
   assert.equal(get("SELECT COUNT(*) AS n FROM audit").n, 1);
   assert.equal(prepareTeam(...confirm).status, "already enrolled");
 });
+
+test("Two operators confirming one plan publish one usable owner key", async (t) => {
+  const { dir, confirm, get, plan } = fixture(t);
+  const gate = new Int32Array(new SharedArrayBuffer(4));
+  const source = `
+      import { parentPort, workerData } from "node:worker_threads";
+      import { prepareTeam } from "${new URL("../store.js", import.meta.url)}";
+      parentPort.postMessage("ready");
+      if (Atomics.wait(workerData.gate, 0, 0, 10000) === "timed-out")
+        throw Error("Confirmation barrier timed out");
+      try {
+        parentPort.postMessage(prepareTeam(...workerData.confirm));
+      } catch (error) {
+        if (!/locked|busy/.test(error.message)) throw error;
+        parentPort.postMessage({ status: "busy" });
+      }
+  `;
+  const workers = Array.from({ length: 2 }, () => new Worker(
+    new URL("data:text/javascript," + encodeURIComponent(source)),
+    { workerData: { confirm, gate } },
+  ));
+  t.after(() => Promise.all(workers.map(w => w.terminate())));
+  const ready = await Promise.all(workers.map(w => once(w, "message")));
+  assert.deepEqual(ready, [["ready"], ["ready"]]);
+  const results = Promise.all(workers.map(w => once(w, "message")));
+  Atomics.store(gate, 0, 1);
+  Atomics.notify(gate, 0);
+  const replies = (await results).flat();
+  const winners = replies.filter(r => r.status === "enrolled");
+  assert.equal(winners.length, 1);
+  const other = replies.find(r => r !== winners[0]);
+  assert.ok(["busy", "already enrolled"].includes(other.status));
+  assert.equal(other.keyFile, undefined);
+  assert.equal(prepareTeam(...confirm).status, "already enrolled");
+  assert.equal(get("SELECT count(*) n FROM users").n, 1);
+  assert.equal(get("SELECT count(*) n FROM audit WHERE action='setup'").n, 1);
+  assert.equal(readdirSync(dir).filter(name => name.endsWith(".key")).length, 1);
+  const code = readFileSync(winners[0].keyFile, "utf8").trim();
+  const db = storage(dir);
+  t.after(() => db.close());
+  const login = await db.auth("recover", { ...credentials, code });
+  const actor = db.session(login.key);
+  assert.equal(actor.role, "owner");
+  assert.equal(db.read(actor).workspace, plan.workspace);
+  await assert.rejects(db.auth("recover", { ...credentials, code }));
+});
