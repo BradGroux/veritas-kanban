@@ -475,7 +475,34 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
   @Published var linkError: String?
 
   func openTaskURL(_ url: URL) async -> Bool {
-    guard !Rehearsal.active, let fragment = Address.taskFragment(url) else { return false }
+    guard !Rehearsal.active else { return false }
+    return await deliverTaskURL(url)
+  }
+
+  // Run only the fixed personal-board link in the isolated rehearsal profile.
+  func verifyProjectLink() async throws -> Bool {
+    guard Rehearsal.active, address == Address.personal,
+      web.configuration.websiteDataStore.identifier == Rehearsal.store,
+      let id = try await web.evaluateJavaScript(
+        "page === 'mine' && homePreference('start') === 'home' ? db.tasks.find(t=>t.title==='Launch notes' && t.p===1)?.id : null"
+      ) as? Int,
+      let url = URL(string: "veritas://task/VK-\(id)?tab=work-products"),
+      await deliverTaskURL(url)
+    else { return false }
+    let opened = try await web.callAsyncJavaScript(
+      """
+      for (let i = 0; i < 100; i++) {
+        if (page === 'task' && task()?.id === id && document.querySelector('.detail h1'))
+          return taskSection === 'Results' && task().p === 1 && homePreference('start') === 'home';
+        await new Promise(r => setTimeout(r, 30));
+      }
+      return false;
+      """, arguments: ["id": id], in: nil, contentWorld: .page)
+    return opened as? Bool == true
+  }
+
+  private func deliverTaskURL(_ url: URL) async -> Bool {
+    guard let fragment = Address.taskFragment(url) else { return false }
     let result = try? await web.callAsyncJavaScript(
       """
       if (typeof openTaskLink !== "function" || !document.querySelector("header") ||

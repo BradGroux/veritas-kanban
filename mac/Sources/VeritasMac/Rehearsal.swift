@@ -106,6 +106,12 @@ import WebKit
         try emit(result)
         exit(result["passed"] as? Bool == true ? 0 : 31)
       }
+      if projects && args.contains("--project-link") {
+        guard resume, try await workspace.verifyProjectLink() else { exit(35) }
+        try emit(["state": "Opened Launch notes in Results from Home"])
+        try emit(["done": true])
+        exit(0)
+      }
       for step in 0..<60 {
         guard web.url?.host == workspace.address.host, web.url?.port == workspace.address.port
         else { exit(22) }

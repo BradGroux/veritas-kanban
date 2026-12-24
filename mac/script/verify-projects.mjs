@@ -20,9 +20,11 @@ for (const [index, expected] of [
   'Saved separate project views',
   'Restored last project and switched to Compact',
   'Restored Home and preserved project overrides',
+  'Opened Launch notes in Results from Home',
 ].entries()) {
   const args = ['--rehearse-release', '--project-restart'];
   if (index) args.push('--resume-rehearsal');
+  if (index === 3) args.push('--project-link');
   const output = execFileSync(binary, args, { env, encoding: 'utf8', timeout: 60000 });
   const rows = output.trim().split('\n').map(JSON.parse);
   assert.equal(rows.length, 2);
