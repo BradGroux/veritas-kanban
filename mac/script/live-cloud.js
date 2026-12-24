@@ -48,7 +48,7 @@ q('[data-a=askTask]').click();
 if (!chooseProvider()) return 'Wrong provider';
 for (const [i, text] of [
   'Return only the exact title of the linked task.',
-  'Return only the final eight characters of that task title.',
+  'Copy the complete identifier after "Launch rehearsal " in the linked task title. Return only that identifier.',
 ].entries()) {
   if (!await send(text)) return 'No response';
   const chat = selectedChat();
@@ -56,9 +56,12 @@ for (const [i, text] of [
   await savingDone;
   const state = await api('state');
   const saved = state.shared.chats.find(c => c.id === chat.id);
+  if (!saved) return 'Saved conversation missing';
   const replies = saved.messages.filter(m => m.role === 'assistant');
-  if (replies.length !== i + 1 || replies.at(-1).body !== chat.messages.at(-1).body ||
-      !replies.at(-1).body.includes(i ? code : name)) return 'Incorrect saved response';
+  if (replies.length !== i + 1) return 'Incorrect saved reply count';
+  if (replies.at(-1).body !== chat.messages.at(-1).body) return 'Saved reply differs from displayed reply';
+  if (!replies.at(-1).body.includes(i ? code : name))
+    return i ? 'Provider omitted the full task identifier' : 'Provider omitted the full task title';
 }
 const original = selectedChat().id;
 q('[data-a=chatClose]').click();

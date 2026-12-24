@@ -17,7 +17,7 @@ Use a matching build that includes `Contents/Resources/LiveCloud.js`. Run this s
 ```
 
 1. Enter the test key in the native setup window. Keychain saving is disabled for this session.
-2. Verify that the preview contains a fictional launch rehearsal task. Allow follow-ups and approve the title request. Expect a second reply containing the final eight characters of the title.
+2. Verify that the preview contains a fictional launch rehearsal task. Allow follow-ups and approve the title request. Expect a second reply containing the complete eight-character identifier from the title.
 3. The script closes and reopens that conversation. Cancel the request that says “Cancel this verification request.” If the app prompts earlier or shows unexpected data, cancel and investigate.
 4. Require the terminal to confirm two saved replies, an unchanged task, cancellation and disconnect. Record the build and distribution with the result. The script does not test changes to skills or tasks during a conversation. Check those separately.
 
