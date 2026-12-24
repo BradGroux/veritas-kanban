@@ -10,6 +10,8 @@ A team uses its own server and accounts. A local owner needs a separate invitati
 
 An owner or admin verifies the recipient and chooses **Settings → People → New invitation** on the enrolled team server. Reserve a unique username and select Member, Reviewer or Read-only. Send the private address, username and single-use code directly to the recipient. The invitation expires after 24 hours. Replace a lost code or revoke an unused invitation. Never include codes in a support ticket.
 
+Before confirming verification, contact the recipient through a channel you already trust and confirm the username and role. For a new member, the invitation reserves the username. They choose a password during acceptance, before their first sign-in. For an existing member, confirm their current username and have them enter their current password when accepting. This keeps their identity and role. If you remove a member, their outstanding invitation cannot restore access.
+
 ## Accept with the operator
 
 1. Connect to the approved Tailscale network. Confirm the exact private hostname with the operator.
