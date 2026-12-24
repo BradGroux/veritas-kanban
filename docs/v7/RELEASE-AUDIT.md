@@ -28,9 +28,9 @@ Source changes after build 7 require fresh signed Mac builds and verification on
 | --- | ---: | --- |
 | Supported | 1 | The recorded checks support the requirement on the indicated target. Final integrated acceptance remains open. |
 | Rescoped | 3 | The maintainer deferred human testing in [#1950](https://github.com/BradGroux/veritas-kanban/issues/1950). [Automated results and skipped observations](https://github.com/BradGroux/veritas-kanban/issues/1966#issuecomment-8021189630). |
-| Verified | 307 | The linked evidence covers the individual requirement on its recorded revision. |
+| Verified | 311 | The linked evidence covers the individual requirement on its recorded revision. |
 | Partial | 37 | A related check ran, or an implementation exists, but some conditions still need proof. |
-| Open | 14 | Missing evidence, prerequisites or historical review. |
+| Open | 10 | Missing evidence, prerequisites or historical review. |
 | Mismatch | 1 | The sidebar changed during the redesign. The old navigation contract in #1884 still needs a decision. |
 | After publication | 1 | Verify the hosted player under #1950 after publication. |
 
@@ -117,24 +117,26 @@ At `8c314938` all 363 cases passed together. Cases 39, 52, 53, 173 and 258 cover
 
 Both themes passed 1,056 zoom views and 1,072 accessibility audits. All 1,344 contrast follow-ups passed. The focus sweep checks visible controls within the active dialog or page at 200% zoom with reduced motion enabled. Hands-on VoiceOver and participant comparisons were skipped under the maintainer decision in #1950.
 
-Of the 216 unresolved rows at `b30b5817`, 158 have linked verification and 3 have a documented scope decision. The remaining 55 include 39 partial rows, 14 open rows, one with supporting evidence and one navigation mismatch. Two partial rows are issue titles without checkbox lines. The post-publication check sits outside this group.
+Of the 216 unresolved rows at `b30b5817`, 162 have linked verification and 3 have a documented scope decision. The remaining 51 include 39 partial rows, 10 open rows, one with supporting evidence and one navigation mismatch. Two partial rows are issue titles without checkbox lines. The post-publication check sits outside this group.
 
 Cases 299–306 cover enrollment interruption, audit failure, operator recovery and simultaneous sign-out and reset. Case 204 forces the signed-in browser to reconnect through the local HTTPS proxy. The server now reports the bound loopback port. Each disposable test server can request a free port directly and reuse it after restart. Case 284 adds publication and completion of a launch briefing from a blank SOP. Cases 297 and 298 advance each session deadline independently in a disposable database and check the sign-in message and reconnect behavior in an idle browser. Case 296 restores an empty filtered List after reload, checks each persisted field, resets with the keyboard and checks a second account in the same browser.
 
 ### Remaining work from the 78-check review
 
-The 78 original IDs at `d894e432` reconcile to 21 verified requirements, three scope changes and 54 unresolved requirements. The [worksheet](release-criteria.csv) records each result. The table lists issue numbers followed by the original checkbox line numbers. A zero identifies an issue tracked by title.
+The 78 original IDs at `d894e432` reconcile to 24 verified requirements, three scope changes and 51 unresolved requirements. The [worksheet](release-criteria.csv) records each result. The table lists issue numbers followed by the original checkbox line numbers. A zero identifies an issue tracked by title.
 
 | Work remaining | Issue and lines | Count |
 | --- | --- | ---: |
 | Run model-backed Pi tasks, verify isolation and permissions, and reject changed capabilities at dispatch | #1913 (13), #1914 (11–13), #1915 (11, 13), #1917 (11–13) | 9 |
 | Connect the Rex viewer to real attempts and verify concurrent sessions, status, revocation and restart | #1918 (11–13), #1919 (11–13), #1920 (11–13) | 9 |
 | Verify lifecycle hooks and ACP | #1961 (14), #1836 (0) | 2 |
-| Test signed clients for project state, links, chat, keyboard actions, switching, offline recovery and team access | #1948 (12, 15–16), #1927 (13), #1923 (11, 16), #1900 (11), #1895 (13), #1889 (17) | 9 |
+| Test signed clients for project state, links, chat, keyboard actions, switching, offline recovery and team access | #1948 (15–16), #1927 (13), #1900 (11), #1895 (13), #1889 (17) | 6 |
 | Reconcile historical navigation, webhooks and permanent deletion | #1955 (11, 13), #1926 (12), #1898 (13), #1884 (12, 14, 17) | 7 |
 | Verify private hosting, proxy rollback, recovery of an authorized used database and device grant behavior | #1883 (14), #1867 (28), #1865 (24–27), #1765 (0) | 7 |
 | Recheck gallery differences, release media, setup instructions and redirects | #1949 (11, 15–16), #1948 (14) | 4 |
 | Integrate reviewed changes and verify dependencies, packages, distribution, rollback and release evidence | #1952 (65–66), #1950 (11–15) | 7 |
+
+All 24 board cases passed at `84632fa6`. The Developer ID app at `060a146b` passed the native capture matrix. At `29337f20` a fourth launch opened a legacy task link from Home. Both were local rehearsals. All 373 cases passed at `32789d93` and all 120 repository tests passed at `071963cb`.
 
 All 373 registered cases passed together at `0faf96c3`. The [private browser matrix](#private-browser-acceptance) tracks the subsequent 21 focused checks at `95c95673`.
 
