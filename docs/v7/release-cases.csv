@@ -95,10 +95,10 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 94,drawer.test.js,734,Refresh follows navigation away from a task link on a personal board,Passed,8fcbd694fbe892e05b3006dbc6b04a20c60a6b29
 95,drawer.test.js,734,Refresh follows navigation away from a task link on a shared board,Passed,8fcbd694fbe892e05b3006dbc6b04a20c60a6b29
 96,gallery.test.js,6,"every browser demo has playback, a text alternative and handbook coverage",Passed,8fcbd694fbe892e05b3006dbc6b04a20c60a6b29
-97,gates.test.js,8,"Direct writes recheck proof, role and explicit human decision at each required transition",Passed,8fcbd694fbe892e05b3006dbc6b04a20c60a6b29
-98,gates.test.js,163,"Advisory task, rejected completion and evidence retry on phone",Passed,8fcbd694fbe892e05b3006dbc6b04a20c60a6b29
-99,gates.test.js,163,"Advisory task, rejected completion and evidence retry on desktop",Passed,8fcbd694fbe892e05b3006dbc6b04a20c60a6b29
-100,gates.test.js,304,"Exceptions require an owner opt-in, current authority, one grant and a matching revision",Passed,8fcbd694fbe892e05b3006dbc6b04a20c60a6b29
+97,gates.test.js,8,"Direct writes recheck proof, role and explicit human decision at each required transition",Passed,518b00c91894389257ea3b08f60370592e293069
+98,gates.test.js,163,"Advisory task, rejected completion and evidence retry on phone",Passed,518b00c91894389257ea3b08f60370592e293069
+99,gates.test.js,163,"Advisory task, rejected completion and evidence retry on desktop",Passed,518b00c91894389257ea3b08f60370592e293069
+100,gates.test.js,328,"Exceptions require an owner opt-in, current authority, one grant and a matching revision",Passed,518b00c91894389257ea3b08f60370592e293069
 101,git-evidence.test.js,48,"Exact commit, original committer offset, ambiguity, wrong type and moved checkout",Passed,8fcbd694fbe892e05b3006dbc6b04a20c60a6b29
 102,git-evidence.test.js,81,"Local link, inspect, copy and audited unlink with no status or path disclosure",Passed,8fcbd694fbe892e05b3006dbc6b04a20c60a6b29
 103,github-journey.test.js,6,Verify GitHub repository identity and review the import with a teammate,Passed,8fcbd694fbe892e05b3006dbc6b04a20c60a6b29
@@ -318,3 +318,5 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 317,catalog.test.js,187,Every catalog starter completes offline and through a separate team reviewer,Passed,8fcbd694fbe892e05b3006dbc6b04a20c60a6b29
 318,helpers.test.js,275,"Helper eligibility across reviewer, workload, route and budget combinations",Passed,8fcbd694fbe892e05b3006dbc6b04a20c60a6b29
 319,team.test.js,809,Concurrent reviewer decisions leave one attributed outcome and reject stale retries,Passed,8fcbd694fbe892e05b3006dbc6b04a20c60a6b29
+320,gates.test.js,163,Review shows active exceptions and keeps notes on expiry on phone,Passed,518b00c91894389257ea3b08f60370592e293069
+321,gates.test.js,163,Review shows active exceptions and keeps notes on expiry on desktop,Passed,518b00c91894389257ea3b08f60370592e293069
