@@ -1,11 +1,11 @@
 Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 1,access-policy.test.js,9,"Compare task, reviewer, workspace and token authority without editing access",Passed,865772dad025cee2a6fe7dee60203835e85dabe4
-2,access.test.js,19,"Session rotation, idle and absolute expiry, recovery races and missing owner",Passed,865772dad025cee2a6fe7dee60203835e85dabe4
-3,access.test.js,58,Explicit team enrollment isolates both HTTP and live connections,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
-4,access.test.js,282,Open browsers receive assignments and lose access after removal or password change,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
-5,access.test.js,362,Browser management restricts session visibility and sign-out across roles and restarts,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
-6,access.test.js,413,Confirmed sign-out clears only the chosen connected browser,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
-7,access.test.js,500,Demotion closes both live sessions before the next revision and invalidates the issuer's token,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
+2,access.test.js,19,"Session rotation, idle and absolute expiry, recovery races and missing owner",Passed,830e2fdf680bcb5c64e98d31f43e7440ed331f7f
+3,access.test.js,58,Explicit team enrollment isolates both HTTP and live connections,Passed,830e2fdf680bcb5c64e98d31f43e7440ed331f7f
+4,access.test.js,292,Open browsers receive assignments and lose access after removal or password change,Passed,830e2fdf680bcb5c64e98d31f43e7440ed331f7f
+5,access.test.js,372,Browser management restricts session visibility and sign-out across roles and restarts,Passed,830e2fdf680bcb5c64e98d31f43e7440ed331f7f
+6,access.test.js,423,Confirmed sign-out clears only the chosen connected browser,Passed,830e2fdf680bcb5c64e98d31f43e7440ed331f7f
+7,access.test.js,510,Demotion closes both live sessions before the next revision and invalidates the issuer's token,Passed,830e2fdf680bcb5c64e98d31f43e7440ed331f7f
 8,activity.test.js,69,"Activity order, actor, keyboard, paging and return on shared board",Passed,865772dad025cee2a6fe7dee60203835e85dabe4
 9,activity.test.js,69,"Activity order, actor, keyboard, paging and return on personal board",Passed,865772dad025cee2a6fe7dee60203835e85dabe4
 10,activity.test.js,132,Activity reconnect replaces rows and revocation clears previous links,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
@@ -345,8 +345,9 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 344,home.test.js,563,Empty workspaces keep different launch destinations with slow Home activity,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
 345,portable.test.js,112,Every exported relationship keeps its version and remaps without assigning people,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
 346,drafts.test.js,342,Shared drafts survive offline reconnect but expire without replaying a write,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
-347,access.test.js,653,An unavailable owner stays unavailable after restart without changing the member role,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
+347,access.test.js,663,An unavailable owner stays unavailable after restart without changing the member role,Passed,830e2fdf680bcb5c64e98d31f43e7440ed331f7f
 348,drawer.test.js,886,Task fields survive individual failed saves on personal,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
 349,drawer.test.js,886,Task fields survive individual failed saves on team,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
 350,drawer.test.js,930,All task types lead with the plan and keep optional panels out of the way,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
 351,projects.test.js,664,A stale project guide closes after archiving and access loss,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
+352,access.test.js,698,Installation and account budgets expire at the minute boundary,Passed,830e2fdf680bcb5c64e98d31f43e7440ed331f7f
