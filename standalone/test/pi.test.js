@@ -25,7 +25,7 @@ async function bundle(t, mode = "ok") {
  if(mode==="timeout")await new Promise(()=>{setInterval(()=>{},100)});
  const requests=readFileSync(0,"utf8").trim().split("\\n").map(s=>JSON.parse(s));
  assert.deepEqual(requests.map(r=>r.type),["get_state","get_session_stats","get_available_models","abort"]);
- const model={id:"offline-fixture",provider:"fixture"};
+ const model={id:mode==="rotate"?crypto.randomUUID():"offline-fixture",provider:"fixture"};
  const values=[{isStreaming:false,messageCount:0,pendingMessageCount:0,model},{toolCalls:0,totalMessages:0},{models:mode==="missing"?[]:[model]},{}];
  for(const [i,r] of requests.entries()){
   const row={type:"response",id:mode==="bad"?"wrong":r.id,command:r.type,data:values[i],success:true};
@@ -216,4 +216,14 @@ test("Disabled Pi distinguishes missing executable, missing model and incompatib
     assert.equal(calls, 0);
     await page.close();
   }
+});
+
+test("Pi rejects a different selected model even when both probes are ready", async (t) => {
+  const profile = piProfile(await bundle(t, "rotate"));
+  const first = await profile.check();
+  assert.equal(first.model, "available");
+  const next = await profile.check();
+  assert.equal(next.policy, "changed");
+  assert.equal(next.enabled, false);
+  assert.equal(next.model, "unchecked");
 });

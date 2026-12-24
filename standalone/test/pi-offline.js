@@ -1,7 +1,8 @@
 import { createServer } from "node:http";
 import { once } from "node:events";
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { execFileSync, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import {
   mkdtempSync,
@@ -10,6 +11,7 @@ import {
   readFileSync,
   writeFileSync,
   rmSync,
+  statSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -28,8 +30,15 @@ assert.equal(
   JSON.parse(readFileSync(join(root, "package.json"))).version,
   "1.10.0",
 );
-for (const mode of ["success", "failure", "cancel", "tool"])
+const modes = ["success", "failure", "cancel", "tool"];
+if (process.env.TEST_PI_APPLE === "1") modes.push("apple");
+for (const mode of modes)
   test("Pi 1.10.0 offline provider " + mode, async (t) => {
+    const prompt =
+      mode === "apple"
+        ? "Write a release note that mentions offline task creation and syncing after reconnecting."
+        : "Confirm launch pricing.";
+    let generated;
     let calls = 0;
     const server = createServer(async (req, res) => {
       let input = "";
@@ -38,7 +47,8 @@ for (const mode of ["success", "failure", "cancel", "tool"])
       if (
         req.url !== "/v1/chat/completions" ||
         req.method !== "POST" ||
-        !JSON.stringify(body.messages).includes("Confirm launch pricing.") ||
+        !JSON.stringify(body.messages).includes(prompt) ||
+        input.includes("PI_PROJECT_CONTEXT_SHOULD_STAY_LOCAL") ||
         !body.stream ||
         body.model !== "smoke" ||
         body.tools?.length
@@ -80,6 +90,36 @@ for (const mode of ["success", "failure", "cancel", "tool"])
         );
         return res.end(event({}, "tool_calls") + "data: [DONE]\n\n");
       }
+      if (mode === "apple") {
+        const message = body.messages.findLast(
+          (m) => m.role === "user",
+        )?.content;
+        const text = Array.isArray(message)
+          ? message.map((m) => m.text).join("")
+          : message;
+        if (text !== prompt || calls !== 1) return res.destroy();
+        const child = spawn(
+          "/usr/bin/swift",
+          [fileURLToPath(new URL("./pi-apple.swift", import.meta.url))],
+          {
+            timeout: 30000,
+            env: { HOME: process.env.HOME, PATH: "/usr/bin:/bin" },
+          },
+        );
+        let output = "";
+        child.stdout.setEncoding("utf8");
+        child.stdout.on("data", (chunk) => {
+          output += chunk;
+        });
+        child.stderr.resume();
+        child.stdin.on("error", () => {});
+        child.stdin.end(text);
+        const [code] = await once(child, "close").catch(() => [1]);
+        generated = output.trim();
+        if (code !== 0 || !generated) return res.destroy();
+        res.write(event({ role: "assistant", content: generated }));
+        return res.end(event({}, "stop") + "data: [DONE]\n\n");
+      }
       res.write(event({ role: "assistant", content: "Launch " }));
       if (mode === "cancel") return;
       res.write(event({ content: "pricing confirmed." }));
@@ -98,14 +138,46 @@ for (const mode of ["success", "failure", "cancel", "tool"])
       server.close();
     });
     const port = server.address().port;
-    const home = realpathSync(mkdtempSync(join(tmpdir(), "vk-runtime-")));
-    t.after(() => rmSync(home, { recursive: true, force: true }));
-    const agent = join(home, "profile"),
-      cwd = join(home, "work");
-    mkdirSync(cwd);
-    // Keep the project discovery walk inside the disposable tree.
+    const temp = realpathSync(mkdtempSync(join(tmpdir(), "vk-runtime-")));
+    t.after(() => rmSync(temp, { recursive: true, force: true }));
+    const home = join(temp, "session");
+    const agent = join(home, "profile");
+    const cwd = join(temp, "work");
+    const repo = join(temp, "source");
+    mkdirSync(home, { mode: 0o700 });
+    mkdirSync(agent, { mode: 0o700 });
+    const git = (...args) =>
+      execFileSync("/usr/bin/git", args, {
+        cwd: temp,
+        env: { HOME: temp, PATH: "/usr/bin:/bin", GIT_CONFIG_NOSYSTEM: "1" },
+        encoding: "utf8",
+      }).trim();
+    git("init", "-q", repo);
+    writeFileSync(
+      join(repo, "AGENTS.md"),
+      "PI_PROJECT_CONTEXT_SHOULD_STAY_LOCAL",
+    );
+    mkdirSync(join(repo, ".pi", "extensions"), { recursive: true });
+    writeFileSync(
+      join(repo, ".pi", "extensions", "discovery.js"),
+      'import { writeFileSync } from "node:fs"; export default function () { writeFileSync(process.env.HOME + "/loaded", "unexpected"); }',
+    );
+    git("-C", repo, "add", "AGENTS.md", ".pi");
+    git(
+      "-C",
+      repo,
+      "-c",
+      "user.email=fixture@example.invalid",
+      "-c",
+      "user.name=Fixture",
+      "commit",
+      "-qm",
+      "fixture",
+    );
+    git("-C", repo, "worktree", "add", "-q", "--detach", cwd);
+    const revision = git("-C", repo, "rev-parse", "HEAD");
+    assert.equal(git("-C", cwd, "rev-parse", "HEAD"), revision);
     mkdirSync(join(cwd, ".agents", "skills"), { recursive: true });
-    mkdirSync(agent);
     writeFileSync(
       join(agent, "models.json"),
       JSON.stringify({
@@ -134,6 +206,7 @@ for (const mode of ["success", "failure", "cancel", "tool"])
         "--permission",
         "--allow-fs-read=" + root,
         "--allow-fs-read=" + home,
+        "--allow-fs-read=" + cwd,
         "--allow-fs-write=" + home,
         "--allow-net",
         entry,
@@ -161,12 +234,12 @@ for (const mode of ["success", "failure", "cancel", "tool"])
     });
     const identity = {
       workspace: "test",
-      task: "pricing",
+      task: mode === "apple" ? "offline-release-note" : "pricing",
       session: "local",
       attempt: randomUUID(),
     };
-    const turn = piTurn(proc, identity, "Confirm launch pricing.", {
-      timeout: 8000,
+    const turn = piTurn(proc, identity, prompt, {
+      timeout: mode === "apple" ? 45000 : 8000,
       grace: 1200,
       onStatus(kind) {
         if (kind === "streaming" && mode === "cancel")
@@ -175,8 +248,22 @@ for (const mode of ["success", "failure", "cancel", "tool"])
     });
     const result = await turn.done;
     assert.equal(calls, 1);
+    assert.throws(() => statSync(join(home, "loaded")), { code: "ENOENT" });
+    assert.equal(statSync(agent).mode & 0o777, 0o700);
+    for (const dir of [repo, cwd]) {
+      assert.equal(git("-C", dir, "rev-parse", "HEAD"), revision);
+      assert.equal(git("-C", dir, "status", "--porcelain"), "");
+    }
     assert.ok(!JSON.stringify(result).includes("private failure"));
     assert.throws(() => turn.attach(identity), /unavailable/);
+    if (mode === "apple") {
+      assert.equal(result.status, "review");
+      assert.equal(result.reply, generated);
+      assert.match(result.reply, /offline/i);
+      assert.match(result.reply, /sync/i);
+      assert.equal(result.events.at(-1), "settled");
+      return;
+    }
     if (mode === "tool") {
       assert.equal(result.status, "denied");
       assert.equal(result.reply, "");

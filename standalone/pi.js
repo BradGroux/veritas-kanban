@@ -111,13 +111,14 @@ function inspect(output, requests) {
     !Array.isArray(models)
   )
     throw Error();
-  return (
-    !!state.model?.id &&
-    !!state.model.provider &&
-    models.some(
-      (m) => m?.provider === state.model.provider && m.id === state.model.id,
-    )
-  );
+  const model = state.model;
+  if (!model) return null;
+  if (typeof model.id !== "string" || !model.id.trim() ||
+      typeof model.provider !== "string" || !model.provider.trim())
+    throw Error();
+  return models.some(m => m?.provider === model.provider && m.id === model.id)
+    ? JSON.stringify([model.provider, model.id])
+    : null;
 }
 export function piProfile(
   entry = process.env.VERITAS_PI_CLI ??
@@ -163,21 +164,21 @@ export function piProfile(
       if (!["1.8.0", "1.10.0"].includes(version))
         return { ...result, protocol: "unsupported" };
       const requests = commands.map((type) => ({ type, id: randomUUID() }));
-      const ready = inspect(
+      const selection = inspect(
         await invoke(initial.path, piProbeFlags, options, requests),
         requests,
       );
       const after = await identify(entry);
       if (
         initial.digest !== after.digest ||
-        (pin && (pin.ready !== ready || pin.version !== version))
+        (pin && (pin.selection !== selection || pin.version !== version))
       )
         return { ...result, policy: "changed" };
-      pin ??= { ...initial, version, ready };
+      pin ??= { ...initial, version, selection };
       return {
         ...result,
         protocol: "compatible",
-        model: ready ? "available" : "missing",
+        model: selection ? "available" : "missing",
         policy: "probe-only",
       };
     } catch (err) {
