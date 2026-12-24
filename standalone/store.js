@@ -1378,6 +1378,12 @@ export function storage(dir, clock = Date.now) {
           bump();
           return {};
         }
+        check(
+          Object.keys(b).every(field =>
+            ["label", "revision", "version", "workspace", "workspaceId"].includes(field),
+          ),
+          "Agent tokens only read board totals. Send a label and the current revision.",
+        );
         run("DELETE FROM agent_tokens WHERE expires<=?", clock());
         check(
           get("SELECT count(*) AS n FROM agent_tokens").n < 50,

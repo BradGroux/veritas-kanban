@@ -8,6 +8,8 @@ Connect to `http://127.0.0.1:7030` or the configured private HTTPS origin. Send 
 
 Setup, join and recovery can return sensitive recovery material. Store it privately before continuing. A team invitation may return accepted without a session. Sign in after acceptance. Password changes revoke older sessions and issue a replacement. A response containing login=true requires authentication even if the HTTP status is 200.
 
+An owner or admin can request a token with `POST /api/issueToken`. Send `label` and the latest `revision` from state. The request also accepts `version`, `workspace` and `workspaceId`. Any other field returns HTTP 400 before issuance. A client that previously requested device control, task edits or review rights must stop and report the unsupported operation. Do not retry with a broader user credential.
+
 ## Workspace writes
 
 POST `/api/workspace` with one action and the workspace UUID. Reads take action `read` and a resource key. They return workspace, revision, version, resource and data. Mutations additionally require the current integer board revision, current integer account version and a fresh UUID in mutation. Use a single snapshot for all three identity and version values.

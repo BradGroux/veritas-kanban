@@ -221,6 +221,7 @@ test("Private HTTPS sign-in, browser save and live revocation through a loopback
     await a.evaluate(([id, role]) => api("role", { id, role }), [member.actor, role]);
     await b.waitForFunction(role => db.accounts[me].role === role && live?.readyState === 1, role);
     await denied(b, role);
+    if (role === "admin") await checkGrant(b);
   }
   await b.waitForFunction(() => cannotEditBoard() && live?.readyState === 1);
   const reconnects = [];
@@ -509,4 +510,44 @@ async function reconnect(page, workspace) {
   await previous.dispose();
   assert.equal(await page.evaluate(() => session.workspace), workspace);
   return page;
+}
+
+// Use the team admin's browser for issuance and a separate bearer-only client
+// for every operation, including both board writers used for review decisions.
+async function checkGrant(page) {
+  const before = await page.evaluate(async () => (await api("state")).revision);
+  for (const options of [
+    { mode: "local" },
+    { capabilities: ["local-agent"] },
+    { scope: "task:write" },
+    { role: "reviewer" },
+  ]) {
+    const status = await page.evaluate(async ({ revision, options }) => {
+      try {
+        await api("issueToken", { label: "Board totals", revision, ...options });
+        return 200;
+      } catch (error) {
+        return error.status;
+      }
+    }, { revision: before, options });
+    assert.equal(status, 400);
+  }
+  const result = await page.evaluate(async ({ revision, routes }) => {
+    const { code } = await api("issueToken", { label: "Board totals", revision });
+    const headers = { authorization: "Bearer " + code, "content-type": "application/json" };
+    const client = { headers, credentials: "omit" };
+    const summary = await fetch("/api/agent/summary", client);
+    const statuses = [];
+    for (const route of routes) {
+      const response = await fetch("/api/" + route, { ...client, method: "POST", body: "{}" });
+      statuses.push(response.status);
+    }
+    return [summary.status, Object.keys(await summary.json()).sort(), statuses];
+  }, { revision: before, routes: grantRoutes() });
+  assert.deepEqual(result, [200, ["agent", "counts"], grantRoutes().map(() => 403)]);
+}
+
+function grantRoutes() {
+  return [...new Set([...localOnly.map(([path]) => path),
+    "save", "workspace", "issueToken", "role", "invite", "join"])];
 }
