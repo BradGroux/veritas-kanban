@@ -1,0 +1,70 @@
+// Only the isolated --live-cloud profile. The operator enters the credential
+// in AppKit, reviews the request and explicitly authorizes follow-ups.
+const q = s => document.querySelector(s);
+const pause = () => new Promise(resolve => setTimeout(resolve, 100));
+async function wait(check) {
+  for (let i = 0; i < 1200; i++) {
+    if (check()) return true;
+    await pause();
+  }
+  return false;
+}
+const code = crypto.randomUUID().slice(0, 8);
+const name = 'Launch rehearsal ' + code;
+q('[data-a=new]').click();
+if (!await wait(() => q('.screen [name=title]'))) return 'Missing form';
+const title = q('.screen [name=title]');
+title.value = name;
+title.dispatchEvent(new Event('input', { bubbles: true }));
+q('.screen .primary').click();
+if (!await wait(() => !saving && !queued && db.tasks.some(t => t.title === name))) return 'Save failed';
+const target = db.tasks.find(t => t.title === name);
+const before = JSON.stringify(target);
+go('settings');
+if (!await manageCloud('configure') || !await cloudControl('ready')) return 'Setup cancelled';
+function compose() {
+  openTask(target.id);
+  switchSection('Run');
+  q('[data-a=askTask]').click();
+  const picker = q('.agent-choice');
+  picker.value = 'OpenAI';
+  picker.dispatchEvent(new Event('change', { bubbles: true }));
+  return engine === 'OpenAI' && chatTask === target.id;
+}
+async function send(text) {
+  const form = q('[data-form=chat]');
+  form.elements.text.value = text;
+  form.elements.text.dispatchEvent(new Event('input', { bubbles: true }));
+  const preview = form.querySelector('.cloud-preview');
+  preview.open = true;
+  if (!await wait(() => preview.textContent.includes(text) && preview.textContent.includes(name))) return false;
+  form.requestSubmit();
+  return wait(() => {
+    const chat = selectedChat();
+    return chat && !chat.pending && chat.messages.some(m => m.body === text) &&
+      (chat.notice || chat.messages.at(-1).role === 'assistant');
+  });
+}
+if (!compose()) return 'Wrong provider';
+for (const [i, text] of [
+  'Return only the exact title of the linked task.',
+  'Return only the final eight characters of that task title.',
+].entries()) {
+  if (!await send(text)) return 'No response';
+  const chat = selectedChat();
+  if (chat.notice) return chat.notice.match(/HTTP [0-9]{3}/)?.[0] || 'Provider unavailable or cancelled';
+  await savingDone;
+  const state = await api('state');
+  const saved = state.shared.chats.find(c => c.id === chat.id);
+  const replies = saved.messages.filter(m => m.role === 'assistant');
+  if (replies.length !== i + 1 || replies.at(-1).body !== chat.messages.at(-1).body ||
+      !replies.at(-1).body.includes(i ? code : name)) return 'Incorrect saved response';
+}
+q('[data-a=chatClose]').click();
+if (!compose() || !await send('Cancel this verification request.')) return 'Close and reopen failed';
+const chat = selectedChat();
+if (chat.notice !== 'Request cancelled.' || chat.messages.filter(m => m.role === 'assistant').length !== 2)
+  return 'Cancellation failed';
+if (JSON.stringify(task()) !== before) return 'Task changed';
+if (!await manageCloud('disconnect') || await cloudControl('ready')) return 'Disconnect failed';
+return 'verified';

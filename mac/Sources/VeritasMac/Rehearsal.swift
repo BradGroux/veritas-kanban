@@ -79,6 +79,19 @@ import WebKit
         }
         try await Task.sleep(for: .milliseconds(100))
       }
+      if args.contains("--live-cloud") {
+        guard !server, CloudRehearsal.live, CloudAccount.load() == nil,
+          let script = Bundle.main.url(forResource: "LiveCloud", withExtension: "js")
+        else { exit(20) }
+        let result = try await web.callAsyncJavaScript(
+          String(contentsOf: script, encoding: .utf8), arguments: [:], in: nil, contentWorld: .page)
+        guard result as? String == "verified", CloudAccount.load() == nil else {
+          print("Live check failed", result as? String ?? "No result")
+          exit(41)
+        }
+        print("Verified two saved task replies, unchanged task, cancellation and disconnect.")
+        exit(0)
+      }
       if args.contains("--cloud-settings") {
         guard !server, CloudRehearsal.id != nil else { exit(20) }
         try await CloudRehearsal.run(workspace)

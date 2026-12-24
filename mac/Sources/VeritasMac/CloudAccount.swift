@@ -9,6 +9,9 @@ enum CloudAccount {
     return UUID(uuidString: args[2])
   }()
   private static let service: String = {
+    if CloudRehearsal.live {
+      return "io.digitalmeld.veritas.mac.openai.live." + UUID().uuidString
+    }
     if let id = rehearsalID ?? CloudRehearsal.id {
       return "io.digitalmeld.veritas.mac.openai.restart." + id.uuidString
     }
@@ -91,6 +94,7 @@ enum CloudAccount {
     let field = NSSecureTextField()
     field.placeholderString = "Enter a new API key"
     let remember = NSButton(checkboxWithTitle: "Save in Keychain on this Mac", target: nil, action: nil)
+    remember.isEnabled = !CloudRehearsal.live
     let note = NSTextField(wrappingLabelWithString: "Leave unchecked to use this key until you quit and remove any previously saved key.")
     let box = NSStackView(views: [field, remember, note])
     box.orientation = .vertical

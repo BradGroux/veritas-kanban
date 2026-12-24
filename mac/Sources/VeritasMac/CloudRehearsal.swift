@@ -1,7 +1,8 @@
 import WebKit
 
-// Only fixed clicks in a disposable Personal Board. Never approve a network send.
+// Disposable Personal Board. Only the operator can approve a live request.
 @MainActor enum CloudRehearsal {
+  static let live = Array(CommandLine.arguments.dropFirst()) == ["--rehearse-release", "--live-cloud"]
   static let id: UUID? = {
     let args = CommandLine.arguments
     guard args.count == 5, args[1] == "--rehearse-release", args[2] == "--cloud-settings"

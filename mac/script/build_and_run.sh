@@ -46,6 +46,7 @@ mkdir -p "$app/Contents/"{MacOS,Resources}
 install -m755 "$bin" "$app/Contents/MacOS/VeritasMac"
 node script/assemble.mjs "$app/Contents/Resources/Personal.html"
 cp script/rehearsal.js "$app/Contents/Resources/Rehearsal.js"
+cp script/live-cloud.js "$app/Contents/Resources/LiveCloud.js"
 cp script/team-recovery.js "$app/Contents/Resources/TeamRecovery.js"
 cp script/project-restart.js "$app/Contents/Resources/ProjectRestart.js"
 mkdir -p "$app/Contents/Resources/Help"
