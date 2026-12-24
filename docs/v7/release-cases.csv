@@ -1,5 +1,5 @@
 Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
-1,access-policy.test.js,9,"Compare task, reviewer, workspace and token authority without editing access",Passed,ded1aefecb5050b0997299a88caf8fea36447fcf
+1,access-policy.test.js,9,"Compare task, reviewer, workspace and token authority without editing access",Passed,07a7986021a5781183953a09fcd16133834d41be
 2,access.test.js,19,"Session rotation, idle and absolute expiry, recovery races and missing owner",Passed,ded1aefecb5050b0997299a88caf8fea36447fcf
 3,access.test.js,58,Explicit team enrollment isolates both HTTP and live connections,Passed,ded1aefecb5050b0997299a88caf8fea36447fcf
 4,access.test.js,282,Open browsers receive assignments and lose access after removal or password change,Passed,ded1aefecb5050b0997299a88caf8fea36447fcf
@@ -202,9 +202,9 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 201,portable.test.js,44,transfer personal to server and back through the preview with no private draft,Passed,ded1aefecb5050b0997299a88caf8fea36447fcf
 202,presence.test.js,11,Only current members receive presence and expired heartbeats leave no editing state,Passed,ded1aefecb5050b0997299a88caf8fea36447fcf
 203,presence.test.js,74,"Editing across devices, away, reconnect, archived work and personal switching",Passed,ded1aefecb5050b0997299a88caf8fea36447fcf
-204,private-https.test.js,15,"Private HTTPS sign-in, browser save and live revocation through a loopback proxy",Passed,ded1aefecb5050b0997299a88caf8fea36447fcf
-205,private-https.test.js,230,"Verified invitations reserve an identity, bind the role and separate acceptance from login",Passed,ded1aefecb5050b0997299a88caf8fea36447fcf
-206,private-https.test.js,302,"Owner reserves a read-only identity, recipient accepts before signing in",Passed,ded1aefecb5050b0997299a88caf8fea36447fcf
+204,private-https.test.js,16,"Private HTTPS sign-in, browser save and live revocation through a loopback proxy",Passed,07a7986021a5781183953a09fcd16133834d41be
+205,private-https.test.js,248,"Verified invitations reserve an identity, bind the role and separate acceptance from login",Passed,07a7986021a5781183953a09fcd16133834d41be
+206,private-https.test.js,320,"Owner reserves a read-only identity, recipient accepts before signing in",Passed,07a7986021a5781183953a09fcd16133834d41be
 207,projects.test.js,89,"Private project pins follow visibility and are pruned on move, archive and removal",Passed,a89da4783d316f5f6363f9f1eab659e2e0bbd546
 208,projects.test.js,126,"Header and keyboard restore individual filters, layout, rail, pins and scroll after switching and reload",Passed,a89da4783d316f5f6363f9f1eab659e2e0bbd546
 209,projects.test.js,198,Project switching preserves a rename started before or during the request,Passed,a89da4783d316f5f6363f9f1eab659e2e0bbd546
@@ -264,8 +264,8 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 263,search.test.js,53,"Search current work, commands and previous settings labels on team board",Passed,ded1aefecb5050b0997299a88caf8fea36447fcf
 264,search.test.js,177,Selecting a stale blocker or archived task rechecks current work,Passed,ded1aefecb5050b0997299a88caf8fea36447fcf
 265,search.test.js,210,A role change while selecting New task invalidates the pending command,Passed,ded1aefecb5050b0997299a88caf8fea36447fcf
-266,settings-access.test.js,39,"Settings permissions across five roles, an agent, active demotion and stale writes",Passed,ded1aefecb5050b0997299a88caf8fea36447fcf
-267,settings-access.test.js,303,Version four migration preserves preferences and excludes agent credentials from recovery,Passed,ded1aefecb5050b0997299a88caf8fea36447fcf
+266,settings-access.test.js,40,"Settings permissions across five roles, an agent, active demotion and stale writes",Passed,07a7986021a5781183953a09fcd16133834d41be
+267,settings-access.test.js,305,Version four migration preserves preferences and excludes agent credentials from recovery,Passed,07a7986021a5781183953a09fcd16133834d41be
 268,settings.test.js,5,"Settings search, history, board-only visibility and persisted preferences",Passed,ded1aefecb5050b0997299a88caf8fea36447fcf
 269,shift.test.js,7,Home handoff verifies the shift and authorized work before copying at 320,Passed,ded1aefecb5050b0997299a88caf8fea36447fcf
 270,shift.test.js,7,Home handoff verifies the shift and authorized work before copying at 1440,Passed,ded1aefecb5050b0997299a88caf8fea36447fcf
