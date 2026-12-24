@@ -3,6 +3,7 @@ import test from "node:test";
 import { localOnly } from "./owner-actions.js";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { createHash, X509Certificate } from "node:crypto";
 import { once } from "node:events";
 import { request } from "node:http";
 import { createServer } from "node:https";
@@ -43,34 +44,31 @@ test("Private HTTPS sign-in, browser save and live revocation through a loopback
   db.close();
   const server = await start({ VERITAS_TEAM_HOST: host, VERITAS_DATA: path });
   t.after(() => server.close());
-  const key = join(dir, "key.pem"),
-    cert = join(dir, "cert.pem");
-  execFileSync(
-    "openssl",
-    [
-      "req",
-      "-x509",
-      "-newkey",
-      "rsa:2048",
-      "-nodes",
-      "-keyout",
-      key,
-      "-out",
-      cert,
-      "-days",
-      "1",
-      "-subj",
-      "/CN=" + host,
-    ],
-    { stdio: "pipe" },
-  );
+  async function certificate(name) {
+    const key = join(dir, name + ".key");
+    const cert = join(dir, name + ".pem");
+    execFileSync(
+      "openssl",
+      [
+        "req", "-x509", "-newkey", "rsa:2048", "-nodes",
+        "-keyout", key, "-out", cert, "-days", "1", "-subj", "/CN=" + host,
+      ],
+      { stdio: "pipe" },
+    );
+    return { key: await readFile(key), cert: await readFile(cert) };
+  }
+  const tls = await certificate("board");
+  const publicKey = new X509Certificate(tls.cert).publicKey;
+  const pin = createHash("sha256")
+    .update(publicKey.export({ type: "spki", format: "der" }))
+    .digest("base64");
   const forward = (req) =>
     request(server.url + req.url, {
       method: req.method,
       headers: { ...req.headers, "x-forwarded-proto": "https" },
     }).on("error", () => req.destroy());
   const proxy = createServer(
-    { key: await readFile(key), cert: await readFile(cert) },
+    tls,
     (req, res) => {
       const upstream = forward(req);
       upstream.on("response", (r) => {
@@ -109,6 +107,7 @@ test("Private HTTPS sign-in, browser save and live revocation through a loopback
     args: [
       "--disable-gpu",
       "--no-proxy-server",
+      "--ignore-certificate-errors-spki-list=" + pin,
       "--host-resolver-rules=MAP " +
         host +
         " 127.0.0.1:" +
@@ -118,11 +117,11 @@ test("Private HTTPS sign-in, browser save and live revocation through a loopback
   });
   t.after(() => browser.close());
   async function login(username, width) {
-    const page = await browser.newPage({
-      ignoreHTTPSErrors: true,
+    const context = await browser.newContext({
       viewport: { width, height: 850 },
       colorScheme: width === 320 ? "dark" : "light",
     });
+    const page = await context.newPage();
     page.setDefaultTimeout(6500);
     await page.goto(origin);
     await page.waitForSelector(".gate [name=username]");
@@ -251,6 +250,25 @@ test("Private HTTPS sign-in, browser save and live revocation through a loopback
   const local = await fetch(server.url + "/api/state");
   assert.equal(local.status, 200);
   assert.equal((await local.json()).login, true);
+  // The same name and port with another key must fail before HTTP.
+  const probe = await a.context().newPage();
+  const cookies = await probe.context().cookies(origin);
+  assert.ok(cookies.some(c => c.name === "vk7_" + workspace && c.secure));
+  let requests = 0;
+  const replacement = createServer(await certificate("replacement"), (_, res) => {
+    requests++;
+    res.end();
+  });
+  replacement.listen(port, "127.0.0.1");
+  await once(replacement, "listening");
+  try {
+    await assert.rejects(probe.goto(origin), /ERR_CERT_AUTHORITY_INVALID/);
+    assert.equal(requests, 0);
+  } finally {
+    replacement.closeAllConnections();
+    await new Promise(resolve => replacement.close(resolve));
+    await probe.close();
+  }
   proxy.listen(port, "127.0.0.1");
   await once(proxy, "listening");
   await a.getByRole("link", { name: "Board" }).click();
