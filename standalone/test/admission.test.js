@@ -1536,7 +1536,7 @@ test("Retired task-only completions cannot change a newer attempt", async (t) =>
 
 test("vk keeps queued ownership for all five modes through restart", async (t) => {
   const { spawnSync } = await import("node:child_process");
-  const { server, calls } = await fixture(t);
+  const { server, calls, release } = await fixture(t);
   const post = await connect(server, "setup");
   const env = {
     PATH: process.env.PATH,
@@ -1557,10 +1557,13 @@ test("vk keeps queued ownership for all five modes through restart", async (t) =
   await until(() => calls.length === 1);
   const modes = ["start", "follow-up", "resume", "fork", "acp"];
   const tickets = modes.map((mode) => {
-    const request = turn(mode, mode);
+    const request = turn("hold " + mode, mode);
     const reply = api("launch", request);
     assert.equal(reply.status, "queued");
     assert.ok(reply.queueId && reply.attemptId && reply.retryAfterMs);
+    assert.equal(reply.mode, mode);
+    assert.equal(reply.threadId, request.threadId);
+    assert.equal(reply.reply, undefined);
     assert.deepEqual(api("launch", request), reply);
     return { ...request, ...reply };
   });
@@ -1569,7 +1572,22 @@ test("vk keeps queued ownership for all five modes through restart", async (t) =
   assert.equal(api("cancel", ticket).status, "cancelled");
   assert.deepEqual(calls, ["hold the queue"]);
   await server.restart();
-  for (const pending of tickets) {
+  assert.equal(new Set(tickets.map((t) => t.queueId)).size, modes.length);
+  assert.equal(new Set(tickets.map((t) => t.attemptId)).size, modes.length);
+  for (const [index, pending] of tickets.entries()) {
+    const label = "hold " + pending.mode;
+    await until(() => calls.includes(label));
+    const running = api("status", pending);
+    assert.equal(running.status, "running");
+    assert.equal(running.revision, pending.revision + 1);
+    for (const field of ["queueId", "attemptId", "threadId", "agent", "mode"])
+      assert.equal(running[field], pending[field]);
+    assert.equal(running.reply, undefined);
+    assert.equal(running.retryAfterMs, undefined);
+    assert.equal(calls.length, index + 2);
+    if (tickets[index + 1])
+      assert.equal(api("status", tickets[index + 1]).status, "queued");
+    release(label);
     // Keep the mock server's event loop free between CLI polls.
     let result;
     await until(async () => {
@@ -1578,8 +1596,8 @@ test("vk keeps queued ownership for all five modes through restart", async (t) =
     });
     assert.equal(result.queueId, pending.queueId);
     assert.equal(result.attemptId, pending.attemptId);
-    assert.equal(result.reply, "reply " + pending.mode);
+    assert.equal(result.reply, "reply " + label);
   }
   assert.equal(api("status", ticket).status, "cancelled");
-  assert.deepEqual(calls, ["hold the queue", ...modes]);
+  assert.deepEqual(calls, ["hold the queue", ...modes.map((mode) => "hold " + mode)]);
 });

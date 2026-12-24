@@ -98,3 +98,26 @@ Before cutover, pause the scheduler and list active jobs on the original host. L
 The 6.4 command `vk automation:complete` and MCP tool `complete_automation` posted the result to `/api/automation/{task}/complete`. A task can have several attempts by the same agent. That request cannot identify which attempt produced the result. VERITAS 7 returns HTTP 410 for this retired POST. Older credentials or an unrecognized origin may be rejected before the route is reached. Stop retries. Never send the old result to the latest attempt.
 
 For server chat, keep the original request and the ticket returned by `agent/launch` together. Poll `agent/status` from the same session using the original request and ticket fields. A queued reply means the server accepted the request for later dispatch. Keep polling that request instead of launching it again. Only the provider assigned by the server returns its result. Review the work separately before changing task status. Mac coding assignments use the local runner and attach their own patch and test output.
+
+### Follow a queued request with vk
+
+Run these commands in a private directory after signing in to your local server. This example sends a fictional question to the configured **My harness** endpoint. Review its destination before sending. Keep the request file private because it includes your message.
+
+```sh
+umask 077
+node --input-type=module -e '
+  import { randomUUID } from "node:crypto"
+  console.log(JSON.stringify({
+    requestId: randomUUID(), threadId: randomUUID(),
+    engine: "My harness", mode: "start",
+    messages: [{ role: "user", content: "What should we check before changing a product price?" }]
+  }))
+' > request.json
+vk api agent/launch --stdin < request.json > ticket.json
+node -e 'console.log(JSON.stringify({...require("./request.json"), ...require("./ticket.json")}))' > pending.json
+vk api agent/status --stdin < pending.json
+```
+
+If the status is `queued`, wait at least `retryAfterMs` before repeating the last command. The server has reserved both IDs. Only `running` confirms admission. Verify the queue, attempt and thread IDs stay the same. A server restart can interrupt running work. Check the original ticket before deciding whether to submit a new request. To cancel pending work use `vk api agent/cancel --stdin < pending.json`.
+
+The same ticket format applies to `start`, `follow-up`, `resume`, `fork` and `acp`. Supply the intended thread ID for ongoing conversations. The server records the mode on the ticket and sends the supplied messages to its configured chat endpoint. Selecting `acp` here does not start a local coding agent or restore a provider session.
