@@ -298,7 +298,9 @@ Open a task and choose **Pin task** in its actions. Your pins appear above the b
 
 Each account remembers its view, owner filter and sidebar preference for each project. Scroll position stays in the current browser, separately for each account, project, view and filter.
 
-When creating or editing a project, expand **Project guide** to add an owner, repository, environment and instructions. These fields are optional. Everyone with workspace access can read the guide. Keep credentials out of it.
+When creating or editing a project, expand **Project guide**. A campaign can start with a single instruction such as “Use the approved product photos in the launch folder.” Leave the owner and technical fields blank if they don’t apply.
+
+For a technical project, record the repository, environment, components, dependencies, runbooks and data handling rules. Everyone with workspace access can read these notes. Use shared names or references and keep credentials and private file paths out of the guide.
 
 ## Board
 

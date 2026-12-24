@@ -3031,8 +3031,7 @@ document.addEventListener("submit", (e) => {
       (db.projectInfo ??= [])[p] = {
         manager: +data.manager,
         owner: +data.projectOwner,
-        repository: data.repository.trim(),
-        environment: data.environment.trim(),
+        ...Object.fromEntries(guideDetails.map(([key]) => [key, data[key].trim()])),
         guide: data.guide.trim(),
         goal: data.goal.trim(),
         description: y,

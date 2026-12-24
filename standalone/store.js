@@ -258,6 +258,10 @@ const shared = z
             owner: person.optional(),
             repository: text.optional(),
             environment: text.optional(),
+            components: text.optional(),
+            dependencies: text.optional(),
+            runbooks: text.optional(),
+            dataHandling: text.optional(),
             guide: text.optional(),
           })
           .nullable(),

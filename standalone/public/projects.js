@@ -96,21 +96,28 @@ function pinStrip() {
     : "";
 }
 
+const guideDetails = [
+  ["repository", "Repository"],
+  ["environment", "Environment"],
+  ["components", "Components"],
+  ["dependencies", "Dependencies"],
+  ["runbooks", "Runbooks"],
+  ["dataHandling", "Data handling"],
+];
 function guideFields(d) {
   return `<details class="project-guide"><summary>Project guide (optional)</summary>
  <div class="stack">
- ${field("Project owner", select("projectOwner", db.people, d.owner ?? -1, "Project owner"))}
- ${field("Repository", inp("repository", d.repository, "Repository"))}
- ${field("Environment", inp("environment", d.environment, "Environment"))}
  ${field("Guide", `<textarea name="guide" placeholder="How to work on this project">${esc(d.guide)}</textarea>`)}
+ <small>Everyone in this workspace can read the guide. Leave out credentials and private file paths.</small>
+ ${field("Project owner", select("projectOwner", db.people, d.owner ?? -1, "Project owner"))}
+ <div class="task-fields">${guideDetails.map(([key, label]) => field(label, inp(key, d[key], label))).join("")}</div>
  </div></details>`;
 }
 function projectGuide(i) {
   const d = projectInfo(i);
   const entries = [
     ["Project owner", db.people[d.owner]],
-    ["Repository", d.repository],
-    ["Environment", d.environment],
+    ...guideDetails.map(([key, label]) => [label, d[key]]),
   ];
   const rows = entries
     .filter(([, v]) => v)
