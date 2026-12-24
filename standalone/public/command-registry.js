@@ -37,10 +37,10 @@ function commandResults(query) {
     if (activeProject(i)) add("Projects", "pr:" + i, name);
   });
   const pageAliases = {
-    chat: ["Board Chat"],
+    chat: ["go to Board Chat"],
     mine: ["go to Home attention upcoming deadlines recent pinned"],
     project: ["go to projects switch pins project guide"],
-    settings: ["open settings preferences configuration"],
+    settings: ["go to open settings preferences configuration"],
     library: ["go to templates apply template repeatable task templates"],
     reports: ["go to reports overview completed pending checks"],
   };
@@ -57,20 +57,20 @@ function commandResults(query) {
     "toggle change theme dark light mode switch to",
   ]);
   add("Commands", "support", "Help");
-  add("Commands", "guide", "Getting started");
+  add("Commands", "guide", "Getting started", ["go to"]);
   add("Commands", "about", "About VERITAS");
-  add("Commands", "help", "Keyboard shortcuts");
+  add("Commands", "help", "Keyboard shortcuts", ["go to"]);
   if (query.trim()) {
-    add("Pages", "reportTab:1", "Reports · Decisions", ["go to decisions approvals"]);
-    add("Pages", "reportTab:2", "Reports · Time", ["go to time breakdown hours"]);
-    add("Pages", "homePlaybooks", "Library · SOPs", ["go to Playbooks", "run workflows start automation checklists execute"]);
+    add("Pages", "reportTab:1", "Reports · Decisions", ["go to decisions approvals audit reasoning assumptions"]);
+    add("Pages", "reportTab:2", "Reports · Time", ["go to time breakdown hours export billing"]);
+    add("Pages", "homePlaybooks", "Library · SOPs", ["go to Playbooks", "run runs workflows start automation checklists execute"]);
     add("Pages", "allActivity", "Activity", ["go to Inbox feed log history"]);
     add("Commands", "workspaces", "Switch workspace", ["go to Team workspaces members invitations devices server"]);
     for (const item of libraryEntries())
       add("Library", item.action, item.name, item.terms, item.kind);
-    add("Pages", "go:squad", "Squad Chat", ["agent system events"]);
+    add("Pages", "go:squad", "Squad Chat", ["go to agent system events"]);
     if (activeProject(p)) {
-      add("Commands", "projectTab:0", "Board", ["go to board kanban main"]);
+      add("Commands", "projectTab:0", "Board", ["go to board kanban main", query.trim().toLowerCase() === "home" ? "home" : ""]);
       add("Commands", "projectTab:2", "Backlog", ["go to backlog someday maybe later"]);
       add("Commands", "projectTab:3", "Task archive", ["go to archive completed old done"]);
       add("Commands", "showList", "List", ["open switch project view show table board ranking rank tasks"]);

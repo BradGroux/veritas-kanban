@@ -148,19 +148,26 @@ for (const personal of [true, false])
       await page.keyboard.press("Escape");
       await find("ranking");
       for (const [command, aliases] of [
-        ["go:chat", ["Board Chat"]],
-        ["go:squad", ["Squad Chat"]],
+        ["go:chat", ["Board Chat", "Go to Board Chat"]],
+        ["go:squad", ["Squad Chat", "Go to Squad Chat"]],
         ["go:mine", ["Go to Home"]],
         ["go:project", ["Go to Projects"]],
         ["workspaces", ["Go to Team workspaces"]],
-        ["allActivity", ["Go to Activity"]],
+        ["allActivity", ["Go to Activity", "feed", "log", "history"]],
+        ["projectTab:0", ["kanban", "home", "main"]],
+        ["projectTab:2", ["someday", "maybe", "later"]],
+        ["projectTab:3", ["done", "completed", "old"]],
+        ["reportTab:1", ["audit", "reasoning", "assumptions"]],
+        ["reportTab:2", ["time", "breakdown", "export", "billing", "report"]],
+        ["guide", ["Go to Getting started"]],
+        ["help", ["Go to Keyboard shortcuts"]],
         ["new", ["New Task", "create task", "task new"]],
         ["theme", ["Switch to Dark Mode", "Switch to Light Mode", "appearance"]],
         ["showList", ["table", "board list", "rank tasks", "show list view"]],
-        ["homePlaybooks", ["run workflow", "workflow start", "workflows", "start workflow", "Go to Playbooks", "Go to Workflows"]],
-        ["go:library", ["apply template", "task template", "templates", "Go to Templates"]],
+        ["homePlaybooks", ["runs", "automation", "run workflow", "workflow start", "workflows", "start workflow", "Go to Playbooks", "Go to Workflows"]],
+        ["go:library", ["repeatable", "task", "apply template", "task template", "templates", "Go to Templates"]],
         ["go:reports", ["reports overview", "Go to Reports overview"]],
-        ["go:settings", ["open settings", "preferences", "config"]],
+        ["go:settings", ["open settings", "preferences", "config", "Go to Settings"]],
         ["directory:security", ["logs", "diagnostics", "health check", "Open Logs and Diagnostics"]],
       ]) {
         for (const alias of aliases) {
@@ -295,6 +302,8 @@ for (const personal of [true, false]) {
     await pick("go to backlog", "projectTab:2", 2);
     await pick("go to board", "projectTab:0", 0);
     await pick("kanban", "projectTab:0", 0);
+    await pick("billing", "reportTab:2", 2, "reports");
+    await pick("reasoning", "reportTab:1", 1, "reports");
     await pick("go to time", "reportTab:2", 2, "reports");
     await pick("go to decisions", "reportTab:1", 1, "reports");
     await page.keyboard.press("Control+k");
