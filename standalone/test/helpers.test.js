@@ -256,6 +256,33 @@ for (const personal of [true, false])
         await picker.locator("select").selectOption(human);
         assert.match(await picker.innerText(), /Manual selection available/);
       }
+      assert.match(await picker.locator("[data-summary]").innerText(), /Uses existing board permissions. No extra tools or data access/);
+      // Exercise the renderer against an independently approved revision, then
+      // withdraw it. This fixture stays in the page and never reaches storage.
+      await picker.evaluate(el => {
+        const current = task();
+        const proof = { owner: 0, type: current.type, project: current.p };
+        db.accounts.push({ name: "Independent reviewer", id: "fixture", role: "reviewer" });
+        db.tasks.push({ ...current, id: -99, owner: 0, s: 3, decision: "Approved",
+          events: [[db.accounts.length - 1, "Approved", "today", "decision", proof]] });
+        el.draw(db.accounts[0].id);
+      });
+      assert.match(await picker.locator("[data-summary]").innerText(), /1 independently approved .* task in this project/);
+      if (!personal) {
+        for (const key of ["My harness", "Veritas"]) {
+          await picker.locator("select").selectOption(key);
+          const summary = await picker.locator("[data-summary]").innerText();
+          assert.match(summary, /No independently approved/);
+          assert.match(summary, /grants no tools/);
+          assert.match(summary, /board context and recent messages/);
+        }
+      }
+      await picker.evaluate(el => {
+        db.accounts.pop();
+        db.tasks.pop();
+        el.draw(db.accounts[0].id);
+      });
+      assert.match(await picker.locator("[data-summary]").innerText(), /No independently approved/);
       await picker.getByRole("button", { name: "Assign owner" }).press("Enter");
       await synced(page);
       assert.equal(await page.evaluate(() => task().owner), 0);
