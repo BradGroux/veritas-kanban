@@ -75,7 +75,7 @@ node script/verify-keychain.mjs direct "$DIRECT_APP" "$(git rev-parse HEAD)"
 node script/verify-keychain.mjs testflight "$STORE_APP" "$(git rev-parse HEAD)"
 ```
 
-This verifies local persistence only. Check the actual Settings checkbox, consent preview and live request on both signed channels separately.
+The walkthrough cancels before sending. Verify a live request on both signed channels separately.
 
 ## Connect to a local server
 
@@ -94,6 +94,8 @@ This verifies local persistence only. Check the actual Settings checkbox, consen
 | Personal | Offline client, Library and skill exports. Mac also supports direct AI chat. Each app or browser has independent storage. |
 | Local server | Same served client and owner permissions, including server backups and configured agent sessions. Browser cookies and drafts remain separate from the Mac app. |
 | Team | Same server roles and collaboration features. Both clients use Tailscale. Local owner agent controls are unavailable to remote sessions. |
+
+In a server window, choose **Switch workspace → Open Mac Personal Board** to return to your offline work. You can also press ⌘1. A local server window may have its own browser board from an earlier session. Choose **Open this port’s separate browser board** to recover work saved there. Switching windows leaves the two boards separate. From the Mac Personal Board, choose **Connect to a local server** for a port on this Mac, or enter a team hostname for a private server.
 
 The Mac app opens separate windows instead of browser tabs. It does not start the server or install a provider.
 

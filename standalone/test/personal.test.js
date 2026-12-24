@@ -190,9 +190,12 @@ test("Personal Settings and shell offer the same optional team switch offline", 
   for (const selector of ['button[data-a="workspaces"]', ".switch-workspace"]) {
     await page.locator(selector).first().press("Enter");
     const picker = page.locator("dialog[open]");
-    await picker.getByLabel("Team address").fill("wrong.invalid");
-    await picker.locator(".primary").click();
-    await picker.getByText(/different private Tailscale hostname/).waitFor();
+    assert.equal(await picker.locator("a.mac-personal").count(), 0);
+    for (const host of ["wrong.invalid", "-bad.example.ts.net", "qa.bad-.ts.net", "a".repeat(64) + ".example.ts.net"]) {
+      await picker.getByLabel("Team address").fill(host);
+      await picker.locator(".primary").click();
+      await picker.getByText(/different private Tailscale hostname/).waitFor();
+    }
     await picker.getByRole("button", { name: "Close" }).click();
     assert.equal(await page.evaluate(() => session.personal), true);
     assert.equal(page.url(), host.url + "/?personal");

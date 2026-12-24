@@ -109,6 +109,10 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
     if self.address == Address.personal {
       configuration.userContentController.addScriptMessageHandler(codingTask, contentWorld: .page, name: "codingTask")
       personalAgent.install(configuration.userContentController)
+    } else {
+      configuration.userContentController.addUserScript(WKUserScript(
+        source: "window.veritasServerWindow = true",
+        injectionTime: .atDocumentStart, forMainFrameOnly: true))
     }
     web = WKWebView(frame: .zero, configuration: configuration)
     super.init()
@@ -139,11 +143,69 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
       if ProcessInfo.processInfo.arguments.contains("--verify") {
         if address != Address.personal || ProcessInfo.processInfo.environment["VK_VERIFY_PORT"] == nil {
           Task { await verify() }
+        } else {
+          Self.personalTestWindow = self
         }
       }
     #endif
   }
   #if DEBUG
+    private static weak var personalTestWindow: Workspace?
+
+    private func verifyWindowSwitch() async throws {
+      guard let board = Self.personalTestWindow, let window = board.web.window,
+        !board.web.configuration.websiteDataStore.isPersistent else { exit(41) }
+      let personal = board.web
+      _ = try await personal.evaluateJavaScript("""
+        document.querySelector('.switch-workspace').click();
+        document.querySelector('dialog a[href="/"]').click();
+        """)
+      for _ in 0..<80 where !board.connectingLocal { try await Task.sleep(for: .milliseconds(50)) }
+      guard board.connectingLocal, !board.connecting else { exit(48) }
+      board.connectingLocal = false
+      print("Personal workspace link opened the local server sheet.")
+      let prepare = try await personal.callAsyncJavaScript("""
+        const pause = () => new Promise(resolve => setTimeout(resolve, 80));
+        document.querySelector('header [data-a=new]').click();
+        await pause();
+        const title = document.querySelector('.screen [name=title]');
+        title.value = "Unsent Mac draft";
+        title.dispatchEvent(new Event('input', {bubbles:true}));
+        return !JSON.stringify(db).includes("Mac recovery check");
+        """, arguments: [:], in: nil, contentWorld: .page)
+      guard prepare as? Bool == true else { exit(42) }
+      guard let serverWindow = web.window, serverWindow !== window else { exit(46) }
+      serverWindow.makeKeyAndOrderFront(nil)
+      guard NSApp.orderedWindows.first === serverWindow else { exit(47) }
+      _ = try await web.evaluateJavaScript("""
+        go("mine");
+        document.querySelector('.switch-workspace').click();
+        document.querySelector('dialog [name=host]').value = "board.example.ts.net";
+        document.querySelector('dialog form').requestSubmit();
+        """)
+      for _ in 0..<80 where !connecting { try await Task.sleep(for: .milliseconds(50)) }
+      guard connecting, enteredHost == "board.example.ts.net", !board.connecting else { exit(49) }
+      connecting = false
+      print("Team hostname reached the originating window only.")
+      let opened = try await web.callAsyncJavaScript("""
+        document.querySelector('.switch-workspace').click();
+        const route = document.querySelector('dialog a.mac-personal');
+        if (!route || !document.querySelector('dialog a[href="/?personal"]')) return false;
+        route.click();
+        return true;
+        """, arguments: [:], in: nil, contentWorld: .page)
+      guard opened as? Bool == true else { print("Mac Personal Board route missing"); exit(43) }
+      // A background app can reorder its own windows without taking keyboard focus.
+      for _ in 0..<80 where NSApp.orderedWindows.first !== window {
+        try await Task.sleep(for: .milliseconds(50))
+      }
+      guard NSApp.orderedWindows.first === window,
+        try await personal.evaluateJavaScript("document.querySelector('.screen [name=title]')?.value") as? String == "Unsent Mac draft",
+        try await web.evaluateJavaScript("!session.personal && live.readyState === 1 && db.tasks.some(t => t.title === 'Mac recovery check') && !JSON.stringify(db).includes('Unsent Mac draft')") as? Bool == true
+      else { print("Window switch lost a draft or server state"); exit(44) }
+      print("Returned to the existing Mac personal draft with the server task and connection intact.")
+    }
+
     private func verifyErase() async {
       guard !web.configuration.websiteDataStore.isPersistent else { exit(5) }
       let other = WKWebView(frame: .zero, configuration: web.configuration)
@@ -458,6 +520,8 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
                     """, arguments: [:], in: nil, contentWorld: .page)
                   guard replied as? Bool == true else { print("Task agent chat failed", replied ?? "script error"); exit(12) }
                   print("Task-linked agent request and reply passed.")
+                  do { try await verifyWindowSwitch() }
+                  catch { print(error); exit(45) }
                 }
                 exit(0)
               }
@@ -556,11 +620,16 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
       decisionHandler(.download)
       return
     }
+    if address != Address.personal && url == Address.personal && action.sourceFrame.isMainFrame {
+      decisionHandler(.cancel)
+      NotificationCenter.default.post(name: .showPersonal, object: self)
+      return
+    }
     if address == Address.personal && url.path == "/" && url.query == nil
       && url.host == address.host
     {
       decisionHandler(.cancel)
-      connecting = true
+      connectingLocal = true
       return
     }
     if url.scheme == address.scheme && url.host == address.host && url.port == address.port {
@@ -575,7 +644,7 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
     decisionHandler(.cancel)
     if let host = url.host, url == Address.team(host) {
       NotificationCenter.default.post(
-        name: .connectTeam, object: host, userInfo: ["source": address.host ?? ""])
+        name: .connectTeam, object: self, userInfo: ["host": host])
     } else if action.navigationType == .linkActivated && url.scheme == "https" {
       NSWorkspace.shared.open(url)
     }
@@ -833,10 +902,11 @@ struct Board: View {
       .help("Connect to a Tailscale workspace")
 
     }
-    .onReceive(NotificationCenter.default.publisher(for: .connectTeam)) { note in
-      if let host = note.object as? String,
-        workspace.address.host == note.userInfo?["source"] as? String
-      {
+    .onReceive(NotificationCenter.default.publisher(for: .showPersonal, object: workspace)) { _ in
+      openWindow(id: "personal")
+    }
+    .onReceive(NotificationCenter.default.publisher(for: .connectTeam, object: workspace)) { note in
+      if let host = note.userInfo?["host"] as? String {
         workspace.enteredHost = host
         workspace.connecting = true
       }
@@ -889,6 +959,7 @@ struct Board: View {
   }
 }
 extension Notification.Name {
+  static let showPersonal = Notification.Name("VERITAS.ShowPersonal")
   static let connectTeam = Notification.Name("VERITAS.Connect")
 }
 @main

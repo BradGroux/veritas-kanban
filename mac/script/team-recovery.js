@@ -27,6 +27,11 @@ try {
   if (step === 0) {
     check(db.projects[0] === 'Launch recovery rehearsal' && db.tasks.length === 500, 'Fixture');
     await wait(() => live?.readyState === 1 && !saving && !queued, 'Initial connection');
+    q('.switch-workspace').click();
+    const picker = q('dialog[open][aria-label="Switch workspace"]');
+    check(picker?.querySelector('a.mac-personal')?.href === 'https://personal.veritas.invalid/?personal', 'Mac board route');
+    check(picker.querySelector('a[href="/?personal"]'), 'Port-specific board route');
+    picker.close();
     go('project');
     if (db.accounts[me].role === 'viewer') {
       check(window.sawWorkspaceLoading, 'Loading status');

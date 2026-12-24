@@ -194,11 +194,16 @@ function switchWorkspace() {
 function workspaceChoices(picker) {
   picker.innerHTML = `<div class="bar"><h2>Switch workspace</h2><button type="button" aria-label="Close">Close</button></div>
  <p>Each workspace keeps its own tasks, preferences and conversations.</p>
- ${session.personal ? '<a href="/">Open password-protected workspace</a>' : session.local ? '<a href="/?personal">Open personal board in this browser</a>' : "<small>Use your local installation for personal work.</small>"}
+ ${macBoardLink()}
+ ${session.personal ? '<a href="/">' + (macAgent() ? "Connect to a local server" : "Open password-protected workspace") + '</a>' :
+   session.local ? '<a href="/?personal">' + (window.veritasServerWindow ? "Open this port’s separate browser board" : "Open personal board in this browser") + '</a>' :
+   window.veritasServerWindow ? "" : "<small>Use your local installation for personal work.</small>"}
  <form class="stack"><label class="field">Team address<input name="host" required autocomplete="off" placeholder="machine.example.ts.net"></label>
  <small>Use the private address provided by your team owner. You’ll sign in there.</small>
  <p role="alert" class="danger"></p><button class="primary">Open team workspace</button></form>`;
   picker.querySelector("button").onclick = () => picker.close();
+  if (macAgent() || window.veritasServerWindow)
+    picker.querySelectorAll("a").forEach(link => link.addEventListener("click", () => picker.close()));
   picker.querySelector("form").onsubmit = (e) => {
     e.preventDefault();
     const host = e.target.elements.host.value
@@ -208,12 +213,14 @@ function workspaceChoices(picker) {
       .replace(/\/$/, "");
     if (
       !/^[a-z0-9-]+\.[a-z0-9-]+\.ts\.net$/.test(host) ||
+      host.split(".").some(label => label.length > 63 || label.startsWith("-") || label.endsWith("-")) ||
       host === location.host
     ) {
       picker.querySelector("[role=alert]").textContent =
         "Enter a different private Tailscale hostname.";
       return;
     }
+    if (macAgent() || window.veritasServerWindow) picker.close();
     location.assign("https://" + host + "/");
   };
 }
