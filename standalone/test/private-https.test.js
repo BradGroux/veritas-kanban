@@ -185,6 +185,46 @@ test("Private HTTPS sign-in, browser save and live revocation through a loopback
     () => typeof live !== "undefined" && live?.readyState === 1,
   );
   assert.equal(await a.evaluate(() => db.tasks[0].title), "Confirm venue");
+  const cookieName = "vk7_" + workspace;
+  const current = async () => (await a.context().cookies()).find(c => c.name === cookieName);
+  const previous = await current();
+  const actor = await a.evaluate(() => session.accounts[me].id);
+  const rotation = a.waitForEvent("domcontentloaded");
+  const checked = await a.evaluate(async credentials => {
+    const response = await api("login", credentials);
+    return response.actor;
+  }, credentials);
+  assert.equal(checked, actor);
+  const rotated = await current();
+  assert.ok(rotated.secure && rotated.httpOnly && rotated.sameSite === "Lax");
+  assert.ok(previous.value !== rotated.value);
+  const sessions = storage(path);
+  try {
+    assert.ok(!sessions.session(previous.value));
+    assert.equal(sessions.session(rotated.value).id, actor);
+  } finally {
+    sessions.close();
+  }
+  await rotation;
+  await a.waitForSelector("header");
+  assert.equal(await a.evaluate(() => session.local), false);
+  for (const headers of [{ origin: "https://other.invalid" }, {}, { origin }]) {
+    const status = await new Promise((resolve, reject) => {
+      const req = request(server.url + "/api/logout", {
+        method: "POST",
+        headers: { host, "x-forwarded-proto":"https", "content-type":"application/json",
+          cookie: cookieName + "=" + rotated.value, ...headers },
+      }, res => { res.resume(); resolve(res.statusCode); });
+      req.on("error", reject);
+      req.end("{}");
+    });
+    assert.equal(status, headers.origin === origin ? 409 : 403);
+  }
+  assert.equal(await a.evaluate(async () => (await api("state")).login), undefined);
+  await a.evaluate(() => teamAction("logout"));
+  await a.waitForSelector(".gate [name=username]");
+  assert.ok(!(await current())?.value);
+  assert.equal(await a.evaluate(async () => (await api("state")).login), true);
 });
 
 test("Verified invitations reserve an identity, bind the role and separate acceptance from login", async (t) => {

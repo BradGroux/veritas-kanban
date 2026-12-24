@@ -21,7 +21,9 @@ Before confirming verification, contact the recipient through a channel you alre
 
 ## End a browser session
 
-Use **Settings → Access → Browser sessions** to end a selected session. Use **Sign out** for the current one. Closing a window can leave you signed in. Changing your password keeps this session and ends the others. Revoke API tokens separately.
+Use **Settings → Access → Browser sessions** to end a selected session. Use **Sign out** for the current one. Closing a window can leave you signed in. Changing your password gives the current browser a new session and ends the old ones. Revoke API tokens separately.
+
+Browser sessions authorize live updates. An expired or revoked session stops receiving updates. After a role change the browser reconnects with its new permissions. Removing a member disables sign-in and ends access across browsers. There is no separate temporary suspension control. Agent API tokens authorize HTTP requests only and cannot subscribe to live updates.
 
 ## Know which access to revoke
 

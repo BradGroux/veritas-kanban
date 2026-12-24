@@ -597,6 +597,20 @@ test(
     assert.equal((await viewers[0].closed)[0], 4403);
     for (const socket of viewers) assert.deepEqual(socket.frames, []);
     await totals(401);
+    await requestAs(second, "login", account);
+    const departing = await connect(second);
+    await requestAs(second, "logout", {});
+    assert.equal((await departing.closed)[0], 4401);
+    assert.deepEqual(departing.frames, []);
+    await requestAs(second, "login", account);
+    const oldSessions = await Promise.all([first, second].map(connect));
+    const password = account.password + " revised";
+    await requestAs(first, "password", { current: account.password, password });
+    for (const old of oldSessions) {
+      assert.equal((await old.closed)[0], 4401);
+      assert.deepEqual(old.frames, []);
+    }
+    await requestAs(first, "login", { ...account, password });
     const restored = await connect(first);
     const removed = once(observer.ws, "message");
     await requestAs(owner, "remove", { id });

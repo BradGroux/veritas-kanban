@@ -12,10 +12,20 @@ for (const deadline of ["idle", "expires"]) {
     const browser = await launch();
     t.after(() => browser.close());
     const page = await browser.newPage();
+    let liveSocket;
+    page.on("websocket", ws => { liveSocket = ws; });
     await signup(page, server.url);
     await page.waitForFunction(() => live?.readyState === 1);
     const connections = [];
     page.on("websocket", (socket) => connections.push(socket.url()));
+    await page.evaluate(() => new Promise(resolve => {
+      live.addEventListener("message", event => {
+        if (JSON.parse(event.data).presence) resolve();
+      });
+      live.send(JSON.stringify({ away: true, editing: null }));
+    }));
+    assert.ok(liveSocket && !liveSocket.isClosed());
+    let frames = 0;
     const sql = new DatabaseSync(join(server.dir, "veritas.sqlite"));
     try {
       // Move only this disposable session's deadline past the live server clock.
@@ -23,10 +33,13 @@ for (const deadline of ["idle", "expires"]) {
     } finally {
       sql.close();
     }
+    liveSocket.on("framereceived", () => frames++);
     await page.waitForSelector(".gate [name=username]", { timeout: 8000 });
     await pause(2500);
     assert.equal(await page.innerText(".gate [role=alert]"), "Your session ended. Sign in again.");
     assert.equal(connections.length, 0);
+    assert.equal(frames, 0);
+    assert.ok(liveSocket.isClosed());
     assert.equal(await page.locator(".gate [name=password]").isVisible(), true);
     assert.equal(await page.locator("header").count(), 0);
   });
