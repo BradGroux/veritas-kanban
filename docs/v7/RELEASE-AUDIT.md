@@ -27,11 +27,11 @@ Source changes after build 7 require fresh signed Mac builds and verification on
 | Review | Checkbox lines | Meaning |
 | --- | ---: | --- |
 | Supported | 1 | The recorded checks support the requirement on the indicated target. Final integrated acceptance remains open. |
-| Rescoped | 6 | The maintainer chose [installed 6.4 with synthetic data](https://github.com/BradGroux/veritas-kanban/issues/1867#issuecomment-8028987729) and [deferred Claude Code](https://github.com/BradGroux/veritas-kanban/issues/1918#issuecomment-8028988224). The maintainer deferred human testing in [#1950](https://github.com/BradGroux/veritas-kanban/issues/1950). [Automated results and skipped observations](https://github.com/BradGroux/veritas-kanban/issues/1966#issuecomment-8021189630). |
+| Rescoped | 16 | [Ten legacy interface and feature requirements](https://github.com/BradGroux/veritas-kanban/issues/2211#issuecomment-8029117481) were retired. The maintainer chose [installed 6.4 with synthetic data](https://github.com/BradGroux/veritas-kanban/issues/1867#issuecomment-8028987729) and [deferred Claude Code](https://github.com/BradGroux/veritas-kanban/issues/1918#issuecomment-8028988224). The maintainer deferred human testing in [#1950](https://github.com/BradGroux/veritas-kanban/issues/1950). [Automated results and skipped observations](https://github.com/BradGroux/veritas-kanban/issues/1966#issuecomment-8021189630). |
 | Verified | 334 | The linked evidence covers the individual requirement on its recorded revision. |
-| Partial | 19 | A related check ran, or an implementation exists, but some conditions still need proof. |
+| Partial | 10 | A related check ran, or an implementation exists, but some conditions still need proof. |
 | Open | 2 | Missing evidence, prerequisites or historical review. |
-| Mismatch | 1 | The sidebar changed during the redesign. The old navigation contract in #1884 still needs a decision. |
+| Mismatch | 0 | The simplified sidebar is the chosen 7.0 design. |
 | After publication | 1 | Verify the hosted player under #1950 after publication. |
 
 These counts exclude the five additional records. The counts do not certify distribution readiness. The gate includes the five additional records and allows one hosted check after publication. A row can cite a related passing test while its most important condition remains untested. The [case index](release-cases.csv) identifies each test by file, line, runtime title and revision. A dash means no standalone case is cited. The index mixes browser interactions, HTTP and storage tests, local calculations and controlled provider fixtures. Case 64 substitutes a browser message handler for the native bridge. It cannot establish a live cloud response.
@@ -124,7 +124,7 @@ At `8c314938` all 363 cases passed together. Cases 39, 52, 53, 173 and 258 cover
 
 Both themes passed 1,056 zoom views and 1,072 accessibility audits. All 1,344 contrast follow-ups passed. The focus sweep checks visible controls within the active dialog or page at 200% zoom with reduced motion enabled. Hands-on VoiceOver and participant comparisons were skipped under the maintainer decision in #1950.
 
-Of the 216 unresolved rows at `b30b5817`, 186 have linked verification and 4 have a documented scope decision. The remaining 26 include 21 partial rows, 3 open rows, one with supporting evidence and one navigation mismatch. One partial row is an issue title without checkbox lines. The post-publication check sits outside this group.
+Of the 216 unresolved rows at `b30b5817`, 186 have linked verification and 16 have a documented scope decision. The remaining 14 include 11 partial rows, two open rows and one with supporting evidence. One partial row is an issue title without checkbox lines. The post-publication check sits outside this group.
 
 Cases 299–306 cover enrollment interruption, audit failure, operator recovery and simultaneous sign-out and reset. Case 204 forces the signed-in browser to reconnect through the local HTTPS proxy. The server now reports the bound loopback port. Each disposable test server can request a free port directly and reuse it after restart. Case 284 adds publication and completion of a launch briefing from a blank SOP. Cases 297 and 298 advance each session deadline independently in a disposable database and check the sign-in message and reconnect behavior in an idle browser. Case 296 restores an empty filtered List after reload, checks each persisted field, resets with the keyboard and checks a second account in the same browser.
 
@@ -132,15 +132,13 @@ Cases 299–306 cover enrollment interruption, audit failure, operator recovery 
 
 ### Remaining work from the 78-check review
 
-The 78 original IDs at `d894e432` reconcile to 48 verified requirements, six scope changes and 24 unresolved requirements. The [worksheet](release-criteria.csv) records each result. The table lists issue numbers followed by the original checkbox line numbers. A zero identifies an issue tracked by title.
+The 78 original IDs at `d894e432` reconcile to 48 verified requirements, 16 scope changes and 14 unresolved requirements. The [worksheet](release-criteria.csv) records each result. The table lists issue numbers followed by the original checkbox line numbers. A zero identifies an issue tracked by title.
 
 | Work remaining | Issue and lines | Count |
 | --- | --- | ---: |
 | Repeat the Pi review and missing action check in TestFlight | #1917 (13) | 1 |
-| Verify lifecycle hooks | #1961 (14) | 1 |
 | Confirm switching between an authorized team and personal board on both installed channels | #1900 (11) | 1 |
-| Reconcile historical navigation, webhooks and permanent deletion | #1926 (12), #1898 (13), #1884 (12, 14, 17) | 5 |
-| Verify private hosting, proxy rollback and device grant behavior | #1883 (14), #1865 (24–27), #1765 (0) | 6 |
+| Verify private hosting and proxy rollback | #1883 (14), #1765 (0) | 2 |
 | Recheck release media, setup instructions and redirects | #1949 (11, 15–16) | 3 |
 | Integrate reviewed changes and verify dependencies, packages, distribution, rollback and release evidence | #1952 (65–66), #1950 (11–15) | 7 |
 
@@ -280,7 +278,7 @@ The demo gallery test plays each local movie through the end. The media inventor
 
 ## Private browser acceptance
 
-The [original design](https://github.com/BradGroux/veritas-kanban/blob/2bdb234d/docs/architecture/REMOTE-BROWSER-PASSWORD-SESSIONS.md) defines ten scenarios. The numbers below refer to the [case register](release-cases.csv). A changed interface still needs a scope decision. Keep remote activation on hold.
+The [original design](https://github.com/BradGroux/veritas-kanban/blob/2bdb234d/docs/architecture/REMOTE-BROWSER-PASSWORD-SESSIONS.md) defines ten scenarios. The numbers below refer to the [case register](release-cases.csv). See the [decision on retired device grants and edit shares](https://github.com/BradGroux/veritas-kanban/issues/2211#issuecomment-8029117481). Keep remote activation on hold.
 
 | Scenario | Evidence on the redesigned app | What remains |
 | --- | --- | --- |
@@ -290,7 +288,7 @@ The [original design](https://github.com/BradGroux/veritas-kanban/blob/2bdb234d/
 | 4. Workspace boundaries | 3 tests HTTP and socket isolation across two stores. 5 checks browser ownership. 204 checks local operations under all five team roles. | 204 checks reads, writes and live subscription attempts using a second workspace ID for all five roles. |
 | 5. Request origin | 3 and 204 check foreign origins, login, sibling sites, logout and local-only operations. | 3 also checks a missing socket origin and mixed credentials. The replacement uses exact origin and account binding on writes. |
 | 6. Revocation in flight | 4, 7, 19, 297–298 and 330 cover quiet sockets, the next revision, queued dispatch and pending chat. | 205 checks removal while login, invitation acceptance, recovery and password rotation are pending. All four requests failed, the old session expired and no new cookie was delivered. Repeat on the private host. |
-| 7. Previous identities | 7, 266 and 356 check token invalidation, settings and retired credentials. | Resolve the pairing and identity-provider migration decisions. See [original tables](ENTITIES.md). |
+| 7. Previous identities | 7, 266 and 356 check token invalidation, settings and retired credentials. | Re-enroll people and issue fresh credentials. Keep previous pairing records offline. See [original tables](ENTITIES.md). |
 | 8. Restore | 228–231, 306, 311 and 363 cover snapshots, interrupted upgrade and restored access. | Installed 6.4 synthetic recovery passed at `d38f43aa` on Chrome and WebKit. |
 | 9. Enrollment | 205–206, 230, 299–304, 360 and 377 cover reserved identities, failed commits, audit rollback, recovery and dry runs. | Verify simultaneous enrollment and attempts to reuse removed identities on the target host. |
 | 10. External links | 204 follows a link from a second site after the proxy restarts, reads the same workspace and checks the revoked profile. 3 checks foreign socket origin. | Verify the external link through the private host with a trusted certificate. |

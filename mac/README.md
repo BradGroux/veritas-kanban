@@ -77,6 +77,16 @@ node script/verify-keychain.mjs testflight "$STORE_APP" "$(git rev-parse HEAD)"
 
 The walkthrough cancels before sending. Verify a live request on both signed channels separately.
 
+### Check the local action pipes
+
+From `mac/`, exercise a slow reader and a client that quits before reading a large request. This check uses temporary scripts and requires no provider account.
+
+```sh
+check=$(mktemp -d) &&
+  swiftc -swift-version 6 Sources/VeritasMac/ActionPipes.swift script/verify-action-pipes.swift -o "$check/verify" &&
+  "$check/verify"
+```
+
 ## Connect to a local server
 
 1. Start the [standalone server](../standalone/README.md) on this Mac. To use agents, set the [provider environment variables](../standalone/README.md#waiting-for-a-local-agent) before starting it. For example, if your own compatible provider already listens on port 8080, run this from `standalone/` after installing dependencies.
