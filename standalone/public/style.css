@@ -190,14 +190,6 @@ kbd,
   width: 36px;
   flex: none;
 }
-.square {
-  height: 16px;
-  width: 16px;
-  border-radius: 5px;
-  flex: none;
-  background: var(--c);
-  box-shadow: inset 0 0 0 1px #0001;
-}
 .avatar {
   width: 26px;
   height: 26px;
@@ -1063,20 +1055,6 @@ aside.collapsed .shortcut {
 aside.collapsed .profile {
   padding: 12px 0 0;
   justify-content: center;
-}
-aside.collapsed .square {
-  display: grid;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  background: color-mix(in srgb, var(--c) 20%, var(--paper));
-  border-radius: 6px;
-}
-aside.collapsed .square::after {
-  content: attr(data-short);
-  color: var(--ink);
-  font-size: 12px;
-  font-weight: 600;
 }
 aside.collapsed .count {
   min-width: 0;
@@ -2082,10 +2060,10 @@ aside.collapsed .label .project-label { display: none }
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.project-title svg { color: var(--sub) }
+.project-title > svg { color: var(--sub) }
 .project-title:hover { background: transparent; color: var(--blue) }
 @media (hover:hover) {
-  .project-title:not(:hover,:focus-visible) svg { display:none }
+  .project-title:not(:hover,:focus-visible) > svg { display:none }
 }
 .project-picker {
   margin: auto;
@@ -2110,6 +2088,16 @@ aside.collapsed .label .project-label { display: none }
   background:color-mix(in srgb,var(--c) 16%,var(--paper));
   border-radius:6px;
   color:var(--ink);
+}
+aside .project-symbol, .project-title .project-symbol {
+  width: 22px;
+  height: 22px;
+  box-shadow: inset 0 -3px var(--c);
+}
+aside .project-symbol svg, .project-title .project-symbol svg {
+  width: 14px;
+  height: 14px;
+  margin-bottom: 2px;
 }
 .project-guide { overflow-wrap:anywhere; margin-block: 6px 12px }
 .project-guide summary { cursor:pointer; font-weight:500; width:fit-content }

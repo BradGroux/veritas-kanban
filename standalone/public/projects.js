@@ -127,9 +127,12 @@ function projectGuide(i) {
     ? `<details class="project-guide"><summary>Project guide</summary>${rows}${d.guide ? `<p>${esc(d.guide)}</p>` : ""}</details>`
     : "";
 }
+function projectSymbol(i) {
+  return `<span aria-hidden="true" class="project-symbol" style="--c:${projectColor(i)}">${I("FolderKanban")}</span>`;
+}
 function projectTitle(title) {
   if (page !== "project") return esc(title);
-  return `<button class="project-title" type="button" data-a="projects" aria-haspopup="dialog" aria-label="${esc(title)} · Switch project" title="Switch project (Alt+P)"><span>${esc(title)}</span>${I("ChevronDown")}</button>`;
+  return `<button class="project-title" type="button" data-a="projects" aria-haspopup="dialog" aria-label="${esc(title)} · Switch project" title="Switch project (Alt+P)">${projectSymbol(p)}<span>${esc(title)}</span>${I("ChevronDown")}</button>`;
 }
 function projectEditOpen() {
   return (
@@ -158,7 +161,7 @@ function showProjects() {
         .map((name, i) => {
           if (!activeProject(i) || !name.toLowerCase().includes(q)) return "";
           const pins = pinsFor(i);
-          return `<section><button type="button" class="item" data-project="${i}" ${i === p ? 'aria-current="true"' : ""}><span class="project-symbol" style="--c:${projectColor(i)}">${I("FolderKanban")}</span><span class="grow">${esc(name)}</span>${i === p ? I("Check") : ""}</button>
+          return `<section><button type="button" class="item" data-project="${i}" ${i === p ? 'aria-current="true"' : ""}>${projectSymbol(i)}<span class="grow">${esc(name)}</span>${i === p ? I("Check") : ""}</button>
  ${pins.map((t) => `<button type="button" class="blue item" data-project="${i}" data-task="${t.id}">${I("Pin")}${esc(t.title)}</button>`).join("")}
  ${projectGuide(i)}</section>`;
         })

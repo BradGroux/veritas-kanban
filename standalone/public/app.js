@@ -293,7 +293,7 @@ function render() {
  ${btn("search", 'Search<span class="grow"></span><kbd>⌘ K</kbd>', "Search", "search")}
  ${nav("mine", "ListTodo")}${nav("inbox", "Inbox")}${browserBoard ? "" : btn("boardChat", "Board Chat", "MessageSquare")}${db.boardOnly ? btn("moreTools", "More", "Ellipsis") : nav("library", "BookOpen") + nav("reports", "ChartColumn")}
  <div class="label bar"><button type="button" class="project-label" data-a="projects" aria-haspopup="dialog" title="Switch project (Alt+P)">Projects</button>${ib("project", "New project", "Plus")}</div>
- ${db.projects.map((x, i) => (!activeProject(i) ? "" : btn("pr:" + i, `<span class="square" style="--c:${projectColor(i)}"></span>${esc(x)}`, "", (is ? t.p === i : page === "project" && p === i) ? "active" : ""))).join("")}
+ ${db.projects.map((x, i) => (!activeProject(i) ? "" : btn("pr:" + i, `${projectSymbol(i)}${esc(x)}`, "", (is ? t.p === i : page === "project" && p === i) ? "active" : ""))).join("")}
  ${db.archived?.length ? nav("archive", "Archive") : ""}
  <div class="grow"></div>
  ${db.hideDemos ? "" : shortcut("demos", "Demo Projects", "BookOpen", "hideDemos")}
