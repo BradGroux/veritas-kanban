@@ -318,15 +318,35 @@ test("Owner reserves a read-only identity, recipient accepts before signing in",
   const a = await open(1440);
   await login(a, credentials.username);
   await a.evaluate(() => go("settings", 2));
-  await a.locator("[data-a=invite]").first().press("Enter");
-  await a.fill(".screen [name=title]", "Dana");
-  await a.fill(".screen [name=username]", "dana");
-  await a.selectOption(".screen [name=role]", "viewer");
-  await a.selectOption(".screen [name=verified]", "yes");
-  await a.press(".screen .primary", "Enter");
-  const code = await a.innerText(".screen code");
-  await a.keyboard.press("Escape");
-  await a.waitForSelector(".screen code", { state: "detached" });
+  async function readCode() {
+    const code = await a.innerText(".screen code");
+    assert.ok(code.length);
+    await a.keyboard.press("Escape");
+    await a.waitForSelector(".screen code", { state: "detached" });
+    await a.getByText(/Pending · expires .*\d/).waitFor();
+    assert.ok(!(await a.innerText("body")).includes(code));
+    assert.ok(!(await a.evaluate(() => JSON.stringify(db.invites))).includes(code));
+    return code;
+  }
+  async function invite(name) {
+    await a.locator("[data-a=invite]").first().press("Enter");
+    await a.fill(".screen [name=title]", name);
+    await a.fill(".screen [name=username]", name.toLowerCase());
+    await a.selectOption(".screen [name=role]", "viewer");
+    await a.selectOption(".screen [name=verified]", "yes");
+    await a.press(".screen .primary", "Enter");
+    return readCode();
+  }
+  await invite("Lee");
+  await a.getByRole("button", { name: "Revoke", exact: true }).click();
+  await a.getByText("No pending invitations.").waitFor();
+  assert.equal(await a.evaluate(() => db.invites.length), 0);
+  const first = await invite("Dana");
+  await a.getByRole("button", { name: "Replace code" }).click();
+  const code = await readCode();
+  assert.ok(first !== code);
+  await a.getByText(/Dana · @dana · Read-only/).waitFor();
+  assert.equal(await a.evaluate(() => db.invites.length), 1);
   const b = await open(320);
   await b.press("[data-mode=join]", "Enter");
   for (const [k, v] of Object.entries({
@@ -352,6 +372,9 @@ test("Owner reserves a read-only identity, recipient accepts before signing in",
   await synced(b);
   await snap(b, 320);
   await a.getByText(/Accepted ·/).waitFor();
+  assert.equal(await a.locator('[data-a^="resendInvite:"], [data-a^="revoke:"]').count(), 0);
+  for (const secret of [first, code])
+    assert.ok(!(await a.innerText("body")).includes(secret));
   await snap(a, 1440);
 });
 
