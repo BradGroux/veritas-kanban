@@ -644,3 +644,63 @@ test("Review competing fields independently and preserve the other writer's titl
   assert.equal(await b.locator("dialog .primary").count(), 0);
   assert.equal(await b.evaluate(() => draftShelf.records().length), 1);
 });
+
+test("Every journal field produces an ordered value-free change event", async (t) => {
+  const { record, unpack } = await import("../journal.js");
+  const { fields } = await import("../public/history.js");
+  const server = await start();
+  t.after(() => server.close());
+  const session = await fetch(server.url + "/api/setup", {
+    method: "POST",
+    headers: { origin: server.url, "content-type": "application/json" },
+    body: JSON.stringify(credentials),
+  });
+  assert.equal(session.status, 200);
+  const cookie = session.headers.get("set-cookie").split(";")[0];
+  const { actor } = await session.json();
+  const read = async (query = "") => {
+    const response = await fetch(server.url + "/api/changes" + query, { headers: { cookie } });
+    assert.equal(response.status, 200);
+    return response.json();
+  };
+  const baseline = await read();
+  const sql = new DatabaseSync(join(server.dir, "veritas.sqlite"));
+  t.after(() => sql.close());
+  const expected = [];
+  const names = Object.keys(fields);
+  const privateValues = ["/Users/qa/private", "C:\\Users\\qa\\private", "claim_key = fixture", "token = fixture"];
+  // Isolate the journal encoder from form validation, including fields normally
+  // constrained to numbers, arrays or enums. No user-provided data is used.
+  let board = { tasks: [{ id: 1 }], goalEvents: [] };
+  const at = Date.now();
+  sql.exec("BEGIN IMMEDIATE");
+  for (const value of privateValues) {
+    for (const field of names) {
+      const next = structuredClone(board);
+      if (field === "goalResult")
+        next.goalEvents.push({ kind: "record", task: 1, actor, outcome: "Passed", note: value });
+      else next.tasks[0][field] = value;
+      const seq = expected.length + 1;
+      record(sql, board, next, { id: actor }, seq, at);
+      expected.push({ seq, revision: seq, task: 1, actor, at, kind: "updated", fields: [field] });
+      board = next;
+    }
+  }
+  assert.deepEqual(await read(), baseline);
+  sql.exec("COMMIT");
+  const rows = sql.prepare("SELECT * FROM journal ORDER BY seq").all().map(unpack);
+  assert.equal(rows.length, expected.length);
+  for (const row of rows) {
+    for (const [field, pair] of Object.entries(row.delta)) {
+      if (field === "goalResult") assert.match(pair[1], /^#\d+ · Passed$/);
+      else assert.deepEqual(pair, [field === "priority" && row.seq <= names.length ? 2 : null, null]);
+    }
+  }
+  const page = await read("?limit=200&cursor=" + baseline.cursor);
+  assert.deepEqual(page, {
+    workspace: baseline.workspace,
+    events: expected,
+    more: false,
+    cursor: baseline.cursor.replace(/\.0$/, "." + rows.length),
+  });
+});
