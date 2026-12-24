@@ -668,6 +668,15 @@ test("A stale project guide closes after archiving and access loss", async t => 
     {manager: -1, landing: 0, guide: "Use approved launch assets", runbooks: "Asset register"},
   ]});
   const page = await open(t, server, member);
+  // Native close events are queued. Reopen in the same turn to exercise the race.
+  assert.equal(await page.evaluate(() => {
+    showProjects();
+    document.querySelector(".project-picker").close();
+    showProjects();
+    const count = document.querySelectorAll(".project-picker").length;
+    document.querySelector(".project-picker[open]").close();
+    return count;
+  }), 1);
   const picker = page.locator(".project-picker");
   await page.keyboard.press("Alt+p");
   await picker.locator("input").fill("Rese");
@@ -692,9 +701,29 @@ test("A stale project guide closes after archiving and access loss", async t => 
   assert.doesNotMatch(await picker.innerText(), /Use approved launch assets|Asset register/);
   await page.keyboard.press("Escape");
   await page.keyboard.press("Alt+p");
-  db.admin(db.session(owner.key), "remove", { id: member.actor });
-  await picker.locator('[data-project="0"]').click();
+  // Revoke while the switch is in flight. Removing before the click can
+  // correctly sign out the user before Playwright can reach the button.
+  let revoked = false;
+  await page.exposeFunction("removeMember", () => {
+    db.admin(db.session(owner.key), "remove", { id: member.actor });
+    revoked = true;
+  });
+  const target = picker.locator('[data-project="0"]');
+  await target.evaluate(button => {
+    button.addEventListener("click", () => {
+      const original = api;
+      api = async (...args) => {
+        if (args[0] === "state") {
+          api = original;
+          await window.removeMember();
+        }
+        return original(...args);
+      };
+    }, { once: true });
+  });
+  await target.click();
   await page.waitForSelector(".gate input");
+  assert.ok(revoked);
   assert.equal(await picker.count(), 0);
   assert.doesNotMatch(await page.innerText("body"), /Research|Design|Use approved launch assets/);
 });

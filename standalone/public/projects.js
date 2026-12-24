@@ -144,6 +144,8 @@ function projectEditOpen() {
 }
 function showProjects() {
   if (document.querySelector("dialog[open]")) return;
+  // A rapid reopen can precede the previous picker's queued close event.
+  document.querySelectorAll("dialog.project-picker:not([open])").forEach(el => el.remove());
   const dialog = document.createElement("dialog");
   dialog.className = "sync-warning project-picker";
   dialog.setAttribute("aria-labelledby", "project-heading");

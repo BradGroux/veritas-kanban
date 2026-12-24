@@ -75,6 +75,8 @@ The reporter rejects missing, skipped, unexpected, repeated and failed tests. Wh
 
 The first 337-case run failed case 266. A search for Check Tailscale matched the new health check alias. Separating that phrase from general search terms fixed the result. The next full replay passed.
 
+At `b3fa0d90`, 351 of 352 cases passed. Case 351 failed when a project picker reopened before the previous dialog received its close event. The regression reproduced two pickers in one browser turn. Reopening now clears the closed dialog. The test also removes membership during the selected project read so an earlier background refresh cannot sign out the user before the click.
+
 | Cases passed in full replay | Source commit |
 | ---: | --- |
 | 321 | `e2d7696f` |
