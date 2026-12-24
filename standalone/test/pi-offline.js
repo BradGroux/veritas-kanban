@@ -32,6 +32,7 @@ assert.equal(
 );
 const modes = [
   "success",
+  "changed",
   "failure",
   "cancel",
   "tool",
@@ -282,6 +283,7 @@ for (const mode of modes)
       attempt: randomUUID(),
     };
     const turn = piTurn(proc, identity, prompt, {
+      selection: ["fixture", mode === "changed" ? "previous" : "smoke"],
       timeout: mode === "apple" ? 45000 : 8000,
       grace: 1200,
       onStatus(kind) {
@@ -292,7 +294,7 @@ for (const mode of modes)
     const result = await turn.done;
     assert.equal(
       calls,
-      mode === "handled" ? 0 : ["retry", "compact"].includes(mode) ? 2 : 1,
+      ["handled", "changed"].includes(mode) ? 0 : ["retry", "compact"].includes(mode) ? 2 : 1,
     );
     assert.throws(() => statSync(join(home, "loaded")), { code: "ENOENT" });
     assert.equal(statSync(agent).mode & 0o777, 0o700);
@@ -310,9 +312,9 @@ for (const mode of modes)
       assert.equal(result.events.at(-1), "settled");
       return;
     }
-    if (mode === "handled") {
+    if (["handled", "changed"].includes(mode)) {
       assert.deepEqual(result, {
-        status: "handled",
+        status: mode,
         reply: "",
         events: [],
         usage: { input: 0, output: 0 },

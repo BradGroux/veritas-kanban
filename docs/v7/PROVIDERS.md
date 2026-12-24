@@ -147,7 +147,7 @@ TEST_PI=/opt/homebrew/opt/pi-coding-agent/libexec/bin/pi node --test test/pi-off
 node --test test/pi-isolation.test.js test/pi-turn.test.js test/pi.test.js
 ```
 
-The first command uses the installed CLI and a loopback service that supplies scripted responses. The second checks disposable worktrees, cancellation, session identity and cleanup. To run an additional model-backed check on a Mac with Apple Intelligence available, run this from `standalone`.
+The first command uses the installed CLI and a loopback service that supplies scripted responses. Before sending the task, the turn adapter queries the running child for its current state, session usage and available models. A busy session, prior messages, previous tool calls or a changed provider or model stop the request. The changed-model case expects zero provider calls. The second checks disposable worktrees, cancellation, session identity and cleanup. To run an additional model-backed check on a Mac with Apple Intelligence available, run this from `standalone`.
 
 ```sh
 TEST_PI_APPLE=1 TEST_PI=/opt/homebrew/opt/pi-coding-agent/libexec/bin/pi node --test test/pi-offline.js

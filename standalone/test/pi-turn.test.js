@@ -5,7 +5,16 @@ import { piTurn } from "../pi-turn.js";
 import { randomUUID } from "node:crypto";
 const fixture = `
 const send=o=>console.log(JSON.stringify(o));
-process.stdin.once("data",buf=>{
+const input=require("node:readline").createInterface({input:process.stdin});
+const model={provider:"fixture",id:"review"};
+const values={get_state:{model,isStreaming:false,messageCount:0,pendingMessageCount:0},
+ get_session_stats:{totalMessages:0,toolCalls:0},get_available_models:{models:[model]}};
+input.on("line",buf=>{
+const command=JSON.parse(buf);
+if(command.type!=="prompt"){
+ if(command.type in values)send({type:"response",id:command.id,command:command.type,success:true,data:values[command.type]});
+ return;
+}
 const {id,message}=JSON.parse(buf);
 const emit=type=>send({type});
 const response={type:"response",id,command:"prompt",success:true,data:{disposition:"started"}};
@@ -55,10 +64,16 @@ function attempt(t, message, options) {
   t.after(() => {
     if (proc.exitCode === null && !proc.signalCode) proc.kill("SIGKILL");
   });
-  const active = piTurn(proc, identity, message, options);
+  const active = piTurn(proc, identity, message, { selection: ["fixture", "review"], ...options });
   return { proc, identity, ...active };
 }
 test("One Pi response per command and final text only after settlement", async (t) => {
+  for (const selection of [undefined, ["different", "review"], ["fixture", "changed"]]) {
+    const refused = await attempt(t, "never send", { selection }).done;
+    assert.equal(refused.status, "changed");
+    assert.deepEqual(refused.events, []);
+    assert.equal(refused.reply, "");
+  }
   const turn = attempt(t, "notes");
   const result = await turn.done;
   assert.deepEqual(result, {

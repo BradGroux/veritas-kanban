@@ -85,7 +85,13 @@ async function invoke(path, args, options, requests) {
   );
   return (await run).stdout.trim();
 }
-function inspect(output, requests) {
+export function readinessRequests() {
+  return commands
+    .filter((type) => type !== "abort")
+    .map((type) => ({ type, id: randomUUID() }));
+}
+
+export function inspectReadiness(output, requests) {
   const results = new Map();
   for (const line of output.split("\n")) {
     const row = JSON.parse(line);
@@ -102,7 +108,7 @@ function inspect(output, requests) {
     stats = results.get("get_session_stats"),
     models = results.get("get_available_models")?.models;
   if (
-    results.size !== commands.length ||
+    results.size !== requests.length ||
     state?.isStreaming !== false ||
     state.messageCount !== 0 ||
     state.pendingMessageCount !== 0 ||
@@ -165,7 +171,7 @@ export function piProfile(
       if (!["1.8.0", "1.10.0"].includes(version))
         return { ...result, protocol: "unsupported" };
       const requests = commands.map((type) => ({ type, id: randomUUID() }));
-      const selection = inspect(
+      const selection = inspectReadiness(
         await invoke(initial.path, piProbeFlags, options, requests),
         requests,
       );
