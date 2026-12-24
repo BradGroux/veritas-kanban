@@ -245,6 +245,8 @@ The [sidebar comparison](sidebar-review.csv) covers every route, width and theme
 
 Removing project symbols from a disposable copy left 560 failures. Removing the Board Chat sidebar entry too left one. The 390-pixel light task image matched the app capture exactly, but 32 pixels changed in the prototype, accounting for 208 pixels of tile area. The fixed-reference control column compares every control image with the first run’s prototype images. All 1,008 passed. Of the original 648 maps, 200 stayed unchanged and 448 changed. Another 200 cover desktop sidebars. A fresh independent replay with the original prototype and budget passed all 1,008. The inventory also passed 1,072 accessibility checks including 1,344 contrast follow-ups and 1,056 zoom checks. [#1948 line 14](https://github.com/BradGroux/veritas-kanban/issues/1948#issuecomment-8023875060) retains the VoiceOver deferral.
 
+[Case 96 at 99cc2323](https://github.com/BradGroux/veritas-kanban/issues/1949#issuecomment-8025377313) checked the homepage, demo gallery, Mac support, privacy and 404 pages in light and dark mode at 320, 390, 640, 768, 1040 and 1440 pixels. No automated accessibility violations or horizontal overflow remained. All 12 clips have video only. Each player names its written alternative through `aria-describedby`. Manual assistive technology review remains separate.
+
 The demo gallery test plays each local movie through the end. The media inventory decodes all tracked PNG, GIF, WebM and MP4 files under docs. These checks cannot certify editorial accuracy, provenance or production playback. Review the recordings against the release build and separately check the hosted player after publication.
 
 ## Private browser acceptance
