@@ -372,3 +372,4 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 371,projects.test.js,735,Demotion during background refresh closes the picker before selection,Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
 372,drawer.test.js,990,A legacy Changes link opens the downloadable patch on Results,Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
 373,pi.test.js,222,Pi rejects a different selected model even when both probes are ready,Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
+374,compare-64.test.js,11,Compare every 6.4 export row with a closed source across multiple workspaces,Passed,615b5d52808384488a0ffaec1106e7c0f7990a63

@@ -65,6 +65,28 @@ flowchart TD
 
 A format 3 export has `manifest.json` and 40 JSON arrays in `data/sqlite/`. The [entity dictionary](v7/ENTITIES.md) identifies 25 additional tables or indexes outside this export. In particular, retain the original files behind attachment paths and the original installation for knowledge collections, run state and external configuration.
 
+### Compare the exports with the source
+
+Stop writers before taking the exports. Keep the original 6.4 data directory intact, including any SQLite journals. Work on an authorized private copy. Use the SQLite backup command to create a separate snapshot from that copy. Copying the main file alone can miss committed changes in the write-ahead log.
+
+Run this from the 7.0 source root with Node.js 24 or newer and the SQLite CLI. Replace the paths with your own. After the full export, pass one export directory for **every** workspace. A single-workspace installation needs just one scoped export.
+
+```sh
+umask 077
+source_copy="$HOME/Private/veritas-64-copy/veritas.sqlite"
+exports="$HOME/Private/veritas-64-exports"
+review=$(mktemp -d) &&
+  (cd "$review" && sqlite3 -readonly "$source_copy" '.backup offline.sqlite') &&
+  node standalone/compare-64.js "$review/offline.sqlite" \
+    "$exports/full" "$exports/workspace-one" "$exports/workspace-two"
+```
+
+The snapshot can contain credentials. Keep it private. The checker opens it read-only and refuses a snapshot with journal files. Leave any such files in place and make a fresh snapshot. A missing or repeated workspace, failed integrity check or changed field stops the comparison. The checker compares all 40 tables in each export, including duplicate rows, binary values and disabled members. It ignores row order. It follows the 6.4 scope rules for membership and the six global tables.
+
+Review the table names and counts under `outsideExport` against the [entity dictionary](v7/ENTITIES.md). Those records still need a separate recovery plan. A match covers the exported rows only. Check files, external configuration and the restored system separately. If the comparison fails, keep 6.4 authoritative, record the affected table privately and regenerate the exports and snapshot from the same stopped source. Never edit the manifest to force a match.
+
+### Preview one workspace
+
 With Node.js 24 or newer, run this read-only check from the 7.0 source root. Use a private directory outside the checkout. Change the example path to your export.
 
 ```sh
@@ -75,7 +97,7 @@ node standalone/migration-check.js "$bundle" > "$report_dir/rehearsal.json" &&
   printf 'Review %s/rehearsal.json\n' "$report_dir"
 ```
 
-Run the checker on each scoped export. A multi-workspace task array fails the single-workspace check. Use the isolated 6.4 installation to reconcile database-wide counts separately. A nonzero exit means stop. The checker compares all 40 filenames and row counts to the manifest, calculates SHA-256 for each file and rehearses task conversion against an empty board. It does not authenticate the original export, verify referenced files or write to a board. Compare hashes with an independently protected inventory. For each table the report lists every zero-based row index, its column names and disposition. Use the file hash and row index together to locate records even in tables without simple primary keys. Task rows also list the original JSON field names. Keep nested values in the original export and use the field map below to check transformations. The report contains private titles and IDs. Never post it publicly.
+Run the checker on each scoped export. A multi-workspace task array fails the single-workspace check. Use the source comparison above for the database-wide export. A nonzero exit means stop. The checker compares all 40 filenames and row counts to the manifest, calculates SHA-256 for each file and rehearses task conversion against an empty board. It does not authenticate the original export, verify referenced files or write to a board. Compare hashes with an independently protected inventory. For each table the report lists every zero-based row index, its column names and disposition. Use the file hash and row index together to locate records even in tables without simple primary keys. Task rows also list the original JSON field names. Keep nested values in the original export and use the field map below to check transformations. The report contains private titles and IDs. Never post it publicly.
 
 The browser can preview `tasks.json` alone. It cannot check sibling files. Have the operator complete the bundle check before proceeding. A 6.4 `vk list --json` result lacks the storage and workspace columns. Do not substitute it for the export.
 
@@ -265,7 +287,7 @@ node --test test/installed-64.js
 
 The test asks Launch Services to locate the older bundle and checks its version. It runs that installation’s server modules in a temporary home with a new SQLite database. Four fictional tasks cover editorial and software projects, an archive, a backlog and a dependency. The test exports both scopes, restores the full bundle into another 6.4 database and compares all 40 exported arrays. It imports the scoped tasks through the 7.0 interface on an offline personal board and a disposable server, then checks every task after reload. The rehearsal compares preview and committed ID maps, dispositions, project and type names, priorities, statuses, blocker warnings, titles, descriptions, comments, checklists, tracked minutes, bins and every dependency. The fixture covers four priorities and four statuses.
 
-After the import, the rehearsal stops the shared server and takes a 7.0 workspace backup. It checks the checksum, task count and revision, restores to a new directory and confirms that the old session and password no longer work. After owner recovery, it compares the entire shared state and owner preferences with the imported workspace. Keep your original 6.4 rollback bundle and your 7.0 backup separately. Each restores into its own version.
+Before importing into 7.0, the rehearsal compares both exports with a closed 6.4 snapshot. It also compares the restored 6.4 database against the original exports and the re-export against the source. After the import, the rehearsal stops the shared server and takes a 7.0 workspace backup. It checks the checksum, task count and revision, restores to a new directory and confirms that the old session and password no longer work. After owner recovery, it compares the entire shared state and owner preferences with the imported workspace. Keep your original 6.4 rollback bundle and your 7.0 backup separately. Each restores into its own version.
 
 Repeat with WebKit using `TEST_WEBKIT=$(node -p 'require("playwright").webkit.executablePath()') node --test test/installed-64.js` from `standalone/`. To run either browser against the 6.4 container, set `VERITAS_TEST_64_IMAGE` to its full local `sha256:` image ID. The test starts the container with networking disabled and uses a disposable volume.
 
