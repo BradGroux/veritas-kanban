@@ -22,6 +22,8 @@ test("Compare task, reviewer, workspace and token authority without editing acce
   const member = await add("writer", "Jon Bell");
   const reviewer = await add("reviewer", "Eli Park", "reviewer");
   const admin = await add("admin1", "Maya Chen", "admin");
+  const viewer = await add("reader", "Robin Lake", "viewer");
+  const actors = [owner, member, reviewer, admin, viewer];
   const state = () => db.read(user(owner));
   function save(actor, edit) {
     const u = user(actor);
@@ -66,6 +68,62 @@ test("Compare task, reviewer, workspace and token authority without editing acce
   const browser = await launch();
   t.after(() => browser.close());
   const before = state();
+  const matrix = {
+    complete: ["Review required", "Review required", "Denied", "Review required", "Denied", "Denied"],
+    approve: ["Denied", "Denied", "Allowed", "Denied", "Denied", "Denied"],
+    invite: ["Allowed", "Denied", "Denied", "Allowed", "Denied", "Denied"],
+    role: ["Allowed", "Denied", "Denied", "Denied", "Denied", "Denied"],
+    issueToken: ["Allowed", "Denied", "Denied", "Allowed", "Denied", "Denied"],
+    summary: ["Denied", "Denied", "Denied", "Denied", "Denied", "Allowed"],
+  };
+  for (const [slot, account] of before.accounts.entries()) {
+    const page = await browser.newPage();
+    page.setDefaultTimeout(5000);
+    await page.goto(host.url + "/#settings/multi-user");
+    await page.fill("[name=username]", account.username);
+    await page.fill("[name=password]", credentials.password);
+    await page.click(".gate .primary");
+    await page.waitForSelector("header");
+    const open = async () => {
+      await page.goto(host.url + "/#settings/multi-user");
+      const summary = page.locator(".policy-preview summary");
+      await summary.waitFor();
+      if (!(await summary.evaluate(el => el.parentElement.open))) await summary.press("Enter");
+    };
+    await open();
+    assert.deepEqual(await page.locator("[data-operation] option").evaluateAll(opts => opts.map(o => o.value)), Object.keys(matrix));
+    for (const [key, outcomes] of Object.entries(matrix)) {
+      await page.selectOption("[data-operation]", key);
+      const scoped = ["complete", "approve"].includes(key);
+      const policy = page.locator("vk-policy");
+      assert.match(await policy.innerText(), scoped ? /Field guide · VK-1[\s\S]*Eligible reviewer · Eli Park · @reviewer/ : /Current workspace/);
+      assert.match(await policy.innerText(), /Preview only/);
+      for (const [i, expected] of outcomes.entries()) {
+        const id = i === 5 ? "agent" : String(i);
+        await page.selectOption("[data-actor]", id);
+        const result = policy.locator('[data-verdict="' + id + '"]');
+        assert.ok((await result.locator("b").innerText()).endsWith(" · " + expected), key + " " + id);
+        const source = i === 5 || key === "summary" ? "Agent token scope"
+          : key === "complete" && expected === "Review required" ? "Independent approval"
+          : key === "approve" && i !== 4 ? "Reviewer assignment" : "Workspace roles";
+        assert.equal(await result.locator("small").innerText(), source);
+        assert.ok(await result.locator("p").innerText());
+      }
+      if (!scoped && key !== "summary") {
+        const link = policy.locator('[data-a="policySettings:' + key + '"]');
+        assert.equal(await link.count(), Number(outcomes[slot] === "Allowed"));
+        if (await link.count()) {
+          await link.press("Enter");
+          const selector = key === "issueToken" ? '[data-form=issueToken] input' : '[data-a=invite]';
+          await page.waitForSelector(selector + ":focus");
+          await open();
+        }
+      }
+    }
+    assert.deepEqual(state().shared, before.shared);
+    assert.deepEqual(state().accounts, before.accounts);
+    await page.close();
+  }
   for (const [name, slot, width] of [
     ["admin1", 3, 1440],
     ["reviewer", 2, 320],
@@ -220,6 +278,28 @@ test("Compare task, reviewer, workspace and token authority without editing acce
   }
   for (const actor of [member, admin])
     assert.throws(() => save(actor, approve), /reviewer/i);
+  for (const [i, account] of actors.entries()) {
+    const outcome = (key, perform) => {
+      if (matrix[key][i] === "Allowed") return perform();
+      assert.throws(perform, error => [400, 403, 409].includes(error.status), key + " " + i);
+    };
+    const principal = user(account);
+    const counts = await fetch(host.url + "/api/agent/summary", {
+      headers: { cookie: "vk7=" + account.key },
+    });
+    assert.equal(counts.status, 401);
+    outcome("complete", () => save(account, (_, task) => (task.s = 3)));
+    outcome("invite", () => db.admin(principal, "invite", { label: "Reviewer " + i }));
+    outcome("issueToken", () => db.admin(principal, "issueToken", {
+      label: "Check " + i, revision: state().revision,
+    }));
+    outcome("role", () => db.admin(principal, "role", { id: viewer.actor, role: "member" }));
+    if (i === 0) db.admin(principal, "role", {id: viewer.actor, role:"viewer"});
+    if (account !== reviewer) outcome("approve", () => save(account, approve));
+  }
+  for (const path of ["save", "invite", "role", "issueToken"])
+    assert.equal((await agent(path, "POST")).status, 403);
+  assert.equal(state().shared.tasks[0].s, 2);
   save(reviewer, approve);
   assert.equal(state().shared.tasks[0].s, 3);
 });
