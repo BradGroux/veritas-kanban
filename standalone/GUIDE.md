@@ -18,6 +18,51 @@ Keep your recovery key offline. For a lost password, use **Forgot password** and
 
 See [permissions and revocation](README.md#access-in-settings).
 
+## Plan a product launch
+
+Give the launch a project of its own. Add “Publish pricing”, “Update the checkout” and “Brief support”. Give each task an owner and a due date. Make the support briefing depend on the pricing decision.
+
+- **Board** opens in **Cards** by default on a fresh project. Move the checkout task to In progress. Switch to **Compact** to see more cards in each stage during a team meeting.
+- In **List**, choose **Blocked first** to see why support is waiting. Switch to **Due soon** to check the order of deadlines.
+- In **Calendar**, compare the support briefing with the launch date. Clear the owner filter if you only see your own deadlines.
+- In **Dashboard**, select an owner and check the share of their board tasks marked Done. **Backlog** is a good place to park a possible annual plan. **Archive** holds work you want to keep off the board. Neither group counts toward that percentage.
+
+### Where should I post?
+
+On a shared board, use **Board Chat** in the workspace for a change to the launch date. Select the project for a discussion about pricing. Open the checkout task and use **Task Chat** for a question about that change. Check the destination above the message before sending.
+
+Use **Private** to draft a support brief with a configured helper. Only paste the parts you want the team to see into the shared discussion. In **Squad Chat**, check which attempts are waiting for attention. This view is read-only. Return to the original conversation to control a run.
+
+### Who owns the checkout change?
+
+Keep the engineer responsible for checkout as the owner and choose a second person as reviewer. On Mac Personal Board, try [assigning a code change](../docs/v7/PROVIDERS.md) in a disposable repository. In **Run → Assign coding work**, select the provider and repository. Review the patch and test output in **Results**. On a shared board, reassigning the task to another engineer leaves control of an active private attempt with its original session.
+
+### Bring over existing issues
+
+Open **Projects → Import issues** and select the launch project. Try each example separately in an empty practice project. Select the corresponding format and paste the contents into the preview.
+
+**Jira CSV**
+
+```csv
+Issue key,Summary
+WEB-17,Update the checkout
+```
+
+**Linear CSV**
+
+```csv
+ID,Title
+OPS-23,Brief support
+```
+
+**GitHub JSON**
+
+```json
+[{"number":41,"title":"Publish pricing","repository":{"full_name":"example/launch"}}]
+```
+
+Expect one new task per example. Check the project and title before applying. Assign each imported task in To do. Preview the same file again in the same project and confirm the duplicate is skipped. See [import limits and field mapping](README.md#offline-issue-imports).
+
 ## Run a workshop
 
 1. Create a project and choose a project manager. Put tentative ideas in **Backlog**. Move confirmed work to **Board**, where each card shows its next step. Use **Compact** to scan more cards.
@@ -104,6 +149,8 @@ Open **Settings → Find settings**. The directory includes search terms for old
 ## Provider and release limits
 
 The [Pi check](README.md#optional-pi-readiness-check) runs offline for the local owner. Live Pi dispatch and Rex launch are unavailable in this web build. Development fixtures exercise isolated processes and read-only terminal status. For offline Mac work and private team connections see [Mac support](../docs/mac/README.md). Voice chat and external publication are outside this web workflow. Use [local verification](README.md#verification). Hosted CI is disabled. A local result does not authorize a release.
+
+The [Pi probe](../docs/v7/PROVIDERS.md#pi-installation-check) recognizes 1.8.0 and 1.10.0. The local check used 1.10.0 with a temporary profile. It cannot confirm that your account can complete a task. The [Rex monitor test](README.md#rex-monitor-qualification) used Rex 1.1.0-preview.4, API revision 69, with two disposable viewers. It exercises a server restart. It does not verify recovery of a live coding session after a Mac restart.
 
 ## Plan work with a small team
 
