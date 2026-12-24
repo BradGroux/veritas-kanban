@@ -194,10 +194,10 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 193,pilot.test.js,10,"Pilot review rejects incomplete source lists, changed captures and unexpected browser requests",Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
 194,planning.test.js,7,Plan once with a retained estimate and destination at 320,Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
 195,planning.test.js,7,Plan once with a retained estimate and destination at 1440,Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
-196,playbooks.test.js,7,"Draft, publish, retire and restore shared playbooks",Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
-197,playbooks.test.js,7,"Draft, publish, retire and restore personal playbooks",Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
-198,playbooks.test.js,261,Drafts are private and concurrent publishers must reload,Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
-199,playbooks.test.js,318,Initial publication can only reference the original starter history,Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
+196,playbooks.test.js,7,"Draft, publish, retire and restore shared playbooks",Passed,21eb764659a062ffd07b39772cbad647ff393b93
+197,playbooks.test.js,7,"Draft, publish, retire and restore personal playbooks",Passed,21eb764659a062ffd07b39772cbad647ff393b93
+198,playbooks.test.js,303,Drafts are private and concurrent publishers must reload,Passed,21eb764659a062ffd07b39772cbad647ff393b93
+199,playbooks.test.js,360,Initial publication can only reference the original starter history,Passed,21eb764659a062ffd07b39772cbad647ff393b93
 200,portable.test.js,26,portable export excludes private content and remaps all project and task references,Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
 201,portable.test.js,44,transfer personal to server and back through the preview with no private draft,Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
 202,presence.test.js,11,Only current members receive presence and expired heartbeats leave no editing state,Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
