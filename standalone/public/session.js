@@ -78,6 +78,7 @@ function credentials(mode) {
   }[mode];
   gate.innerHTML = `<div class="gate stack">${aboutButton}
  <h1>${title}</h1>
+ ${mode === "login" && session.remoteLogin === false ? "<p>Remote sign-in is disabled. Sign in on the computer running VERITAS using its local address.</p>" : ""}
  ${mode === "join" && session.teamInvite ? "<p>Use the username and code your operator gave you. Choose a password for a new account or enter your existing password. Accept first, then sign in separately. Existing names and roles stay the same.</p>" : ""}
  ${session.personalAvailable && ["setup", "login"].includes(mode) ? '<a class="personal-choice" href="/?personal">Open personal board</a><small>No account required. Saved only in this browser profile. Anyone using this profile can open it.</small><h2 class="sectionhead">Password-protected workspace</h2>' : ""}
  <form class="stack">

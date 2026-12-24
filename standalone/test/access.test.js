@@ -426,6 +426,8 @@ test("Confirmed sign-out clears only the chosen connected browser", async (t) =>
   await primary.press(".screen .primary", "Enter");
   await synced(primary);
   await other.goto(server.url);
+  await other.getByText(/Remote sign-in is disabled.*local address/).waitFor();
+  await other.getByRole("link", { name: "Open personal board" }).waitFor();
   await other.fill("[name=username]", credentials.username);
   await other.fill("[name=password]", credentials.password);
   await other.press("[name=password]", "Enter");
@@ -444,13 +446,24 @@ test("Confirmed sign-out clears only the chosen connected browser", async (t) =>
     await page.waitForSelector("[data-end]");
     assert.match(
       await page.innerText("vk-browsers"),
-      /This browser[\s\S]*Expires/,
+      /Remote sign-in is disabled[\s\S]*API tokens active[\s\S]*This browser[\s\S]*Last active[\s\S]*Expires/,
     );
     assert.ok(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth,
       ),
     );
+    const sessions = page.locator("vk-browsers [data-list] .note");
+    assert.equal(await sessions.count(), 2);
+    const labels = await sessions.locator("strong").allTextContents();
+    assert.match(labels[0], /^.+ · This browser$/);
+    assert.doesNotMatch(labels[1], /This browser/);
+    for (const item of await sessions.all()) {
+      const text = await item.innerText();
+      assert.match(text, /Last active · .*\d/);
+      assert.match(text, /Expires · .*\d/);
+      assert.doesNotMatch(text, /Invalid Date|[A-Za-z0-9_-]{43}/);
+    }
     if (process.env.BROWSER_DIR) {
       const { mkdir } = await import("node:fs/promises");
       await mkdir(process.env.BROWSER_DIR, { recursive: true });

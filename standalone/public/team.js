@@ -600,7 +600,7 @@ function confirmBrowserExit(record, list) {
 class BrowserList extends HTMLElement {
   connectedCallback() {
     this.innerHTML = `<details><summary>Browser sessions</summary><div class="stack">
-   <p>${session.remoteLogin ? "Private HTTPS sign-in is enabled for this team." : "Remote sign-in is disabled. Use the host browser at the local address."} Paired devices and API tokens are separate.</p>
+   <p>${session.remoteLogin ? "Private HTTPS sign-in is enabled for this team." : "Remote sign-in is disabled. Use the host browser at the local address."} Ending a browser session leaves API tokens active. VERITAS 7 does not pair devices.</p>
    <div class="wrap"><button class="border">Refresh sessions</button></div>
    <div class="stack" data-list></div></div></details>`;
     const panel = this.querySelector("details");

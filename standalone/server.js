@@ -432,6 +432,7 @@ async function handle(req, res) {
     if (!u)
       return json({
         login: true,
+        remoteLogin: !!domain && !!store.team,
         personalAvailable: !remote && !store.team,
         teamInvite: !!store.team,
         setup: store.initial() && !remote && !store.team,
