@@ -908,3 +908,63 @@ test("Concurrent reviewer decisions leave one attributed outcome and reject stal
     assert.ok(text.includes(reviewer.name) && text.includes(winner.decision), text);
   }
 });
+
+test("Task preview matches the provider request and rejects changes to reviewed instructions", async t => {
+  const received = [];
+  const provider = createServer(async (req, res) => {
+    let body = "";
+    for await (const part of req) body += part;
+    received.push(JSON.parse(body).messages);
+    res.end(JSON.stringify({choices: [{message: {content: "Ready to review"}}]}));
+  }).listen(0, "127.0.0.1");
+  await once(provider, "listening");
+  t.after(() => provider.close());
+  const host = await start({ VERITAS_HARNESS_URL: "http://127.0.0.1:" + provider.address().port + "/v1/chat/completions" });
+  t.after(() => host.close());
+  const browser = await launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  page.setDefaultTimeout(6000);
+  await signup(page, host.url);
+  const configure = revision => page.evaluate(revision => api("agent/controls", {
+    action: "configure", revision, approve: false, limit: 0, hard: false,
+    profiles: { "My harness": "Check dates " + revision },
+  }), revision);
+  await configure(0);
+  await page.evaluate(() => {
+    db.tasks = ["Check pricing", "Unrelated task"].map((title, i) => ({
+      id: i + 1, title, p: 0, owner: -1, reviewer: -1, s: 0, type: 0,
+      minutes: 0, date: "", bin: "", checks: [], events: [],
+      desc: "Private notes at /Users/sample/launch and password=fixture",
+    }));
+    commit();
+  });
+  await synced(page);
+  await page.evaluate(() => openTask(1));
+  await page.click(".chat-launch");
+  await page.selectOption(".agent-choice", "My harness");
+  const input = page.locator("form[data-form=chat] textarea");
+  await input.fill("Which dates need review?");
+  await page.click(".cloud-preview summary");
+  const preview = page.locator(".cloud-preview pre");
+  await preview.filter({hasText:"Check dates 0"}).waitFor();
+  const before = JSON.parse(await preview.innerText());
+  assert.equal(before.length, 3);
+  assert.equal(before[0].content, "Check dates 0");
+  assert.match(before[1].content, /Check pricing/);
+  assert.match(before[1].content, /withheld/);
+  assert.doesNotMatch(before[1].content, /Unrelated|Users|fixture|Private notes/);
+  assert.equal(before[2].content, "Which dates need review?");
+  assert.equal(received.length, 0);
+  await input.press("Enter");
+  await page.getByText("Ready to review", {exact: true}).waitFor();
+  assert.deepEqual(received, [before]);
+  await input.fill("Check the follow-up");
+  await page.click(".cloud-preview summary");
+  await preview.filter({hasText:"Check the follow-up"}).waitFor();
+  await configure(1);
+  const rejection = page.waitForResponse(r => r.url().endsWith("/agent/launch"));
+  await input.press("Enter");
+  assert.equal((await rejection).status(), 409);
+  assert.equal(received.length, 1);
+});

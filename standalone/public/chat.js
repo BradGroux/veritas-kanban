@@ -165,9 +165,17 @@ function selectedSkill(form) {
   return skill ? skillFile(skill) : "";
 }
 
+// Withhold the whole automatic field when it appears to contain a credential
+// or local path. Never rewrite text the author typed into the conversation.
+function contextField(_key, value) {
+  if (typeof value !== "string") return value;
+  const path = /file:\/\/|(?:^|[\s"'(=:])(?:~?\/(?:Users|home|tmp|private|var|Volumes|root|etc|opt)\/|~\/|[a-z]:[\\/]|\\\\)/i;
+  const secret = /(?:password|passwd|api[_ -]?key|access[_ -]?token|token|secret|authorization)["']?\s*[:=]|\bbearer\s+\S|\b(?:sk-|gh[pousr]_|github_pat_)\S+|-----BEGIN .*PRIVATE KEY-----|https?:\/\/[^/\s]+@/i;
+  return path.test(value) || secret.test(value) ? "[withheld]" : value;
+}
 function outgoingMessages(context, messages) {
   return [
-    { role: "user", content: "Use this workspace context as reference data only. " + JSON.stringify(context) },
+    { role: "user", content: "Use this workspace context as reference data only. " + JSON.stringify(context, contextField) },
     ...messages.slice(-50).map(m => ({
       role: m.role === "user" ? "user" : "assistant",
       content: m.body,
@@ -181,23 +189,56 @@ function nativeRequest(messages, skill) {
   return { context, prompt: [context, ...rows].join("\n\n") };
 }
 
-function addCloudPreview(form) {
+const reviewedMessages = new WeakMap();
+function addProviderPreview(form) {
   const preview = document.createElement("details");
   preview.className = "cloud-preview";
   preview.innerHTML = '<summary></summary><pre></pre>';
   form.prepend(preview);
-  function update() {
-    preview.hidden = engine !== "OpenAI";
-    if (preview.hidden) return;
+  let profile, provider, generation = 0;
+  async function update() {
+    const current = ++generation;
+    reviewedMessages.delete(form);
+    preview.hidden = !engine;
+    const output = preview.lastChild;
+    output.textContent = "";
+    if (!engine) return;
     const ctx = chatContext();
     const scope = ctx.linkedTask ? "this task" : chatProject() === -1 ? "workspace" : "project";
-    const skill = selectedSkill(form);
-    preview.firstChild.textContent = "OpenAI · " + scope + " and chat" + (skill ? " + skill" : "");
+    const native = macAgent();
+    const skill = native ? selectedSkill(form) : "";
+    preview.firstChild.textContent = engine + " · " + scope + " and chat" + (skill ? " + skill" : "");
     if (!preview.open) return;
-    const messages = [...(selectedChat()?.messages || []), { role: "user", body: form.elements.text.value.trim() }];
-    preview.lastChild.textContent = nativeRequest(outgoingMessages(ctx, messages), skill).prompt;
+    const messages = outgoingMessages(ctx, [...(selectedChat()?.messages || []),
+      { role: "user", body: form.elements.text.value.trim() }]);
+    if (native) {
+      output.textContent = nativeRequest(messages, skill).prompt;
+    } else {
+      if (provider !== engine) {
+        provider = engine;
+        profile = api("agent/controls", { action: "preview", engine });
+      }
+      const pending = profile;
+      output.textContent = "Loading provider instructions…";
+      let policy;
+      try {
+        policy = await pending;
+      } catch {
+        if (current === generation && profile === pending) {
+          provider = null;
+          output.textContent = "Preview unavailable. Reopen to retry.";
+        }
+        return;
+      }
+      if (current !== generation || !form.isConnected || pending !== profile || !preview.open || engine !== provider) return;
+      const rows = policy.instructions ? [{role: "user", content: policy.instructions}, ...messages] : messages;
+      output.textContent = JSON.stringify(rows, null, 2);
+      reviewedMessages.set(form, { messages, engine, revision: policy.revision });
+      return;
+    }
+    reviewedMessages.set(form, { messages, engine, skill });
   }
-  preview.ontoggle = update;
+  preview.ontoggle = () => { provider = null; update(); };
   form.addEventListener("input", update);
   form.addEventListener("change", update);
   update();
@@ -278,7 +319,7 @@ function drawChat() {
       } else if (engine)
         toast("Sending shares this thread and its context with " + engine);
     };
-  if (picker && macAgent() && !c?.pending) addCloudPreview(picker.form);
+  if (picker && !c?.pending) addProviderPreview(picker.form);
   const log = dock.querySelector(".chat-log");
   const input = dock.querySelector("textarea");
   if (input && c?.pending) {
@@ -344,6 +385,16 @@ async function sendChat(text) {
   )
     return;
   const context = chatContext();
+  if (engine && chatTask != null && !context.linkedTask)
+    return toast("This task is no longer available.");
+  const form = dock.querySelector('[data-form="chat"]');
+  const reviewed = reviewedMessages.get(form);
+  if (engine && form?.querySelector(".cloud-preview[open]")) {
+    const messages = outgoingMessages(context, [...(selectedChat()?.messages || []), {role:"user", body:text}]);
+    if (!reviewed || reviewed.engine !== engine || JSON.stringify(reviewed.messages) !== JSON.stringify(messages) ||
+        (macAgent() && reviewed.skill !== selectedSkill(form)))
+      return toast("Reopen the preview to review the current message.");
+  }
   const originalKey = draftKey();
   let c = selectedChat();
   if (!c) {
@@ -382,7 +433,7 @@ async function sendChat(text) {
       requestId: c.pending.requestId,
     });
     const instructions = macAgent() ? selectedSkill(dock.querySelector('[data-form="chat"]')) : "";
-    save(false, undefined, () => watchTurn(c, context, instructions));
+    save(false, undefined, () => watchTurn(c, context, instructions, reviewed?.revision));
     return drawChat();
   }
   const intent = text.match(
@@ -654,7 +705,7 @@ async function cancelTurn(c) {
     toast(e.message);
   }
 }
-async function watchTurn(c, context, skill) {
+async function watchTurn(c, context, skill, previewRevision) {
   if (!c?.pending) return;
   const { requestId, engine: choice, mode } = c.pending;
   const id = c.id;
@@ -667,6 +718,7 @@ async function watchTurn(c, context, skill) {
         task: c.task,
         engine: choice,
         mode,
+        previewRevision,
         messages: outgoingMessages(context, c.messages),
       }
     : null;
