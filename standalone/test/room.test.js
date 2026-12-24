@@ -540,3 +540,43 @@ test("Task Chat follows next and previous without moving drafts, scroll or a del
   await log.evaluate((el) => (el.scrollTop = el.scrollHeight));
   await shot(page, "task-phone");
 });
+
+test("Board Chat retries the same linked message after a network outage", async (t) => {
+  const { server, call, member } = await fixture(t);
+  const browser = await launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 320, height: 820 } });
+  page.setDefaultTimeout(8000);
+  await page.goto(server.url);
+  await page.fill("[name=username]", credentials.username);
+  await page.fill("[name=password]", credentials.password);
+  await page.click(".gate .primary");
+  await page.waitForSelector("header");
+  await synced(page);
+  await page.click('[data-a="open:1"]');
+  await page.click(".chat-launch");
+  await page.click("[data-a=room]");
+  const input = page.locator("[data-form=room] textarea");
+  const note = "Rollout paused until the mobile fix lands";
+  await input.fill(note);
+  const sends = [];
+  page.on("request", req => {
+    if (req.url().endsWith("/api/room") && req.postDataJSON()?.action === "send")
+      sends.push(req.postDataJSON());
+  });
+  const thread = async () => (await call(member, { ...list(0), task: 1 })).messages;
+  await page.context().setOffline(true);
+  await input.press("Enter");
+  const retry = page.locator("[data-a=retryMessage]");
+  await retry.waitFor();
+  assert.equal(await input.inputValue(), note);
+  assert.deepEqual(await thread(), []);
+  await page.context().setOffline(false);
+  await retry.click();
+  await page.getByText(note, { exact: true }).waitFor();
+  await retry.waitFor({ state: "detached" });
+  assert.equal(sends.length, 2);
+  assert.deepEqual(sends[1], sends[0]);
+  assert.deepEqual((await thread()).map(row => row.body), [note]);
+  assert.equal(await input.inputValue(), "");
+});
