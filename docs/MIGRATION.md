@@ -274,6 +274,22 @@ flowchart TD
   G --> H[Enable one set of jobs after verification]
 ```
 
+### Verify the complete 6.4 restore before starting it
+
+Restore the protected backup to a fresh private directory. Keep the restored app stopped and disconnected. **Never start the only recovery copy.** Check it against the original frozen workspace before opening SQLite. Opening either database can change its journal files. For an encrypted or compressed backup, compare the unpacked trees.
+
+From the 7.0 source root, run this for the data directory and repeat for every separate file root and external volume recorded in step 1. Use the original locations from your private inventory, including configuration and archived attachments.
+
+```sh
+node scripts/compare-64-restore.mjs "$HOME/Private/frozen/data" "$HOME/Private/restored/data"
+```
+
+The command reads both directories and reports only the matched file count. It checks relative names, empty subdirectories, sizes and SHA-256 digests, including journals and files outside the 40 exported tables. It rejects missing, extra or changed entries, nested or identical roots, links, special files and trees without files. For linked storage, verify each backing volume separately and have the operator reconcile the links. A failure stops rollback. Investigate privately and restore a fresh copy before retrying.
+
+A match proves file contents for the supplied roots only. Check ownership, permissions, encryption keys and external services separately. Use another working copy for the isolated 6.4 startup and database checks in step 1. Confirm that the application opens the expected workspace and can read the original attachments and history.
+
+**Before reconnecting anyone**, compare access with the current revocation records. A file restore can bring back passwords, invitations, paired devices, sessions and tokens from the backup date. Keep network access and jobs disabled until the owner has invalidated stale access, rotated affected secrets and confirmed that previously revoked credentials fail. If there is no supported way to invalidate an old grant, keep the restore offline. Record the outcome in the private reconciliation log.
+
 There is no automatic downgrade or migration batch undo. Keep the new copy for investigation. Never overwrite an existing workspace, clear site data, point 6.4 at 7.0 storage or erase the Mac board to undo an import. For a failed rehearsal, discard only the disposable destination after confirming the recovery copy. For help use [GitHub Q&A](https://github.com/BradGroux/veritas-kanban/discussions/categories/q-a) with sanitized counts and error messages only.
 
 ## Rehearse with the installed Mac exporter
