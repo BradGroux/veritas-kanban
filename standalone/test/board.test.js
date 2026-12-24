@@ -938,3 +938,57 @@ test("Project shortcuts leave composing input and the project picker alone", asy
   assert.ok(await first.evaluate((el) => el === document.activeElement));
   assert.deepEqual(await page.evaluate(() => [p, db.tasks[0].s, db.tasks[0].title]), [0, 0, "Publish announcement"]);
 });
+
+for (const compact of [false, true])
+  test("Touch rejection and refresh preserve the selected task and draft in " + (compact ? "Compact" : "Cards"), async t => {
+    const {page} = await setup(t, 320);
+    if (compact) await density(page);
+    await page.tap('[data-a="column:1"]');
+    await synced(page);
+    const original = await page.evaluate(() => db.tasks);
+    await card(page, 138).tap();
+    await page.tap("[data-a=props]");
+    await page.route("**/api/save", route => route.fulfill({
+      status: 403, json: {error: "Move refused"},
+    }), {times: 1});
+    await page.selectOption("[data-change=s]", "0");
+    await synced(page);
+    assert.deepEqual(await page.evaluate(() => db.tasks), original);
+    assert.equal(await page.evaluate(() => task().id), 138);
+    assert.match(await page.innerText("#toast"), /Move rejected/);
+    await page.tap(".back");
+    assert.equal(await page.locator(".card:visible").count(), 1);
+    assert.ok(await card(page, 138).isVisible());
+    assert.equal(await page.evaluate(() => compactCards()), compact);
+    await page.tap("header [data-a=new]");
+    await page.fill(".screen [name=title]", "Confirm the release date");
+    await synced(page);
+    const pending = Promise.withResolvers();
+    const release = Promise.withResolvers();
+    let offline = true;
+    await page.exposeFunction("restoreOnRetry", () => { offline = false; });
+    await page.route("**/api/state", async route => {
+      if (!offline) return route.continue();
+      pending.resolve();
+      await release.promise;
+      await route.fulfill({status:503, json:{error:"Unavailable"}});
+    });
+    const refresh = page.evaluate(() => syncWorkspace());
+    await pending.promise;
+    const unchanged = async () => {
+      assert.deepEqual(await page.evaluate(() => db.tasks), original);
+      assert.equal(await page.inputValue(".screen [name=title]"), "Confirm the release date");
+    };
+    try { await unchanged(); } finally { release.resolve(); }
+    await refresh;
+    await page.waitForSelector(".refresh-notice");
+    assert.match(await page.innerText(".refresh-notice"), /Updates paused/);
+    await unchanged();
+    await page.locator(".refresh-notice button").evaluate(button => {
+      button.addEventListener("click", () => window.restoreOnRetry(), {once:true, capture:true});
+    });
+    await page.tap(".refresh-notice button");
+    assert.equal(offline, false);
+    await page.waitForSelector(".refresh-notice", {state:"detached"});
+    await unchanged();
+  });
