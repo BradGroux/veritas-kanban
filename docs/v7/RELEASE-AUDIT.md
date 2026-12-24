@@ -94,6 +94,11 @@ At `dc9e348c`, 354 of 355 cases passed. Case 317 failed while reading the review
 | 347 | `436d21ed` |
 | 350 | `ded1aefe` |
 | 351 | `865772da` |
+| 356 | `ae6172f1` |
+
+At `ae6172f1`, all 356 registered tests passed together, including cases 317 and 351. All 104 repository tests and 18 Mac runner tests passed separately. The debug Mac app verified offline storage, backup, server sign-in, WebSocket updates, task links and a task-linked fixture reply. Signed provider runs remain separate.
+
+Of the 216 unresolved rows at `b30b5817`, 138 now have linked verification. The other 78 include 58 partial rows, 17 open rows, two with supporting evidence and one navigation mismatch. Three of the partial rows are issue titles without checkbox lines. The post-publication check sits outside this group.
 
 Cases 299–306 cover enrollment interruption, audit failure, operator recovery and simultaneous sign-out and reset. Case 204 forces the signed-in browser to reconnect through the local HTTPS proxy. The server now reports the bound loopback port. Each disposable test server can request a free port directly and reuse it after restart. Case 284 adds publication and completion of a launch briefing from a blank SOP. Cases 297 and 298 advance each session deadline independently in a disposable database and check the sign-in message and reconnect behavior in an idle browser. Case 296 restores an empty filtered List after reload, checks each persisted field, resets with the keyboard and checks a second account in the same browser.
 
