@@ -369,7 +369,28 @@ test("Verified invitations reserve an identity, bind the role and separate accep
   db.admin(get(), "revoke", { id: pending().id });
   await assert.rejects(accept("reader", revoked));
   const blocked = issue("reader");
+  const accountData = { ...credentials, username: "reader" };
+  let delivered = false;
+  // Each operation has started its asynchronous credential check. Remove
+  // membership before any can commit or issue a replacement session.
+  const pendingActions = Promise.allSettled([
+    db.auth("login", accountData),
+    accept("reader", blocked),
+    db.auth("recover", { ...accountData, code: accepted[0].value.recovery }),
+    db.changePassword(
+      signed.key,
+      { current: credentials.password, password: "fictional replacement phrase" },
+      "Rehearsal",
+      () => { delivered = true; },
+    ),
+  ]);
   db.admin(get(), "remove", { id: reader.id });
+  const outcomes = await pendingActions;
+  assert.deepEqual(outcomes.map((r) => r.status), Array(4).fill("rejected"));
+  assert.deepEqual(outcomes.map((r) => r.reason.status), [403, 403, 403, 401]);
+  assert.equal(delivered, false);
+  assert.ok(!db.session(signed.key));
+  assert.equal(get().role, "owner");
   await assert.rejects(accept("reader", blocked));
   assert.throws(() => issue("reader"));
   const expired = issue("late");
