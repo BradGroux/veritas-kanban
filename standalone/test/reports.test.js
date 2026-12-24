@@ -227,7 +227,21 @@ test("Legacy report paths and Home open the same scoped trends on personal and s
         assert.equal(page.url(), root, path);
       }
     }
+    for (const action of ["", "/edit", "/duplicate"]) {
+      for (const slash of ["", "/"]) {
+        const url = host.url + "/workflows/Launch_7-preview" + action + slash;
+        await page.goto(url + (personal ? "?personal&" : "?") + "ignored=yes");
+        await page.getByRole("heading", { name: "6.4 workflow" }).waitFor();
+        assert.equal(page.url(), root);
+        await page.getByRole("button", { name: "View SOPs" }).click();
+        await page.locator(".tabs .chosen").filter({ hasText: "SOPs" }).waitFor();
+      }
+    }
     await page.close();
+  }
+  for (const path of ["-bad", "one/run", "one/edit/more", "one%2Fedit"]) {
+    const response = await fetch(host.url + "/workflows/" + path, { redirect: "manual" });
+    assert.equal(response.status, 404, path);
   }
   const signedOut = await browser.newPage();
   signedOut.setDefaultTimeout(5000);

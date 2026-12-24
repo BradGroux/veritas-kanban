@@ -226,6 +226,7 @@ Use the address of the new server with the old path. Sign in to the intended wor
 | `/activity` | Inbox → Activity |
 | `/backlog`, `/archive` | Backlog or Archive in the active project. Check the project name before making changes. |
 | `/templates`, `/workflows` | Library → Tasks or SOPs. Review and rebuild any automation separately. |
+| `/workflows/{id}`, `/workflows/{id}/edit`, `/workflows/{id}/duplicate` | A notice explains how to recreate the workflow. Choose **View SOPs** to open the Library. The old ID never selects or changes an SOP. |
 | `/time`, `/decisions` | Reports → Time or Decisions |
 | `/operations`, `/evidence`, `/drift`, `/scoring`, `/policies` | A notice identifies the retired view. Keep the old workspace for these records. |
 

@@ -342,8 +342,11 @@ async function handle(req, res) {
   const { key, remote, origin } = authorize(req);
   const path = req.url.split("?")[0];
   const oldView = /^\/(reports|activity|backlog|archive|templates|workflows|operations|evidence|time|drift|decisions|scoring|policies)\/?$/.exec(path);
-  if (req.method === "GET" && oldView) {
-    const hash = oldView[1] === "reports" ? "#reports" : "#legacy/" + oldView[1];
+  const workflow = /^\/workflows\/[a-zA-Z0-9][a-zA-Z0-9_-]*(?:\/(?:edit|duplicate))?\/?$/.test(path);
+  if (req.method === "GET" && (oldView || workflow)) {
+    // Workflow IDs belong to the old store. Never use one to select a local SOP.
+    const view = workflow ? "workflow" : oldView[1];
+    const hash = view === "reports" ? "#reports" : "#legacy/" + view;
     const query = new URLSearchParams(req.url.slice(path.length));
     res.writeHead(302, { Location: (query.has("personal") ? "/?personal" : "/") + hash });
     return res.end();

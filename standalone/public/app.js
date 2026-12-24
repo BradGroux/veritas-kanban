@@ -3256,6 +3256,7 @@ function openWorkspaceLink() {
     "#legacy/archive": ["project", 3],
     "#legacy/templates": ["library", 0],
     "#legacy/workflows": ["library", 1],
+    "#legacy/workflow": ["library", 1, true],
     "#legacy/time": ["reports", 2],
     "#legacy/decisions": ["reports", 1],
     "#legacy/operations": "Operations",
@@ -3271,13 +3272,19 @@ function openWorkspaceLink() {
   history.replaceState(history.state, "", location.pathname + location.search);
   if (typeof destination === "string")
     return show(destination, "<p>" + esc(commandHelp(destination)) + "</p>" + btn("close", "Return to workspace"));
-  const [section, tab] = destination;
+  const [section, tab, workflow] = destination;
   if (section === "project" && !activeProject(p)) {
     go("archive");
     return toast("Choose an active project to see its tasks.");
   }
   if (section === "reports" && tab === 3) useMyReports();
   go(section, tab);
+  if (workflow)
+    return show(
+      "6.4 workflow",
+      "<p>VERITAS 7 doesn’t import workflows. Open the original in your 6.4 workspace and use its steps to create an SOP in the Library.</p>" +
+        btn("close", "View SOPs", "", "border"),
+    );
   if (section === "library" && tab === 1)
     toast("Review your procedures here. Legacy workflows will not run.");
 }
