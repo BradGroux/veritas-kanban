@@ -107,6 +107,7 @@ At `dc9e348c`, 354 of 355 cases passed. Case 317 failed while reading the review
 | 97–100, 320–321 | `9211f0a0` |
 | 369 | `785fcdfa` |
 | 370 | `9e7411ae` |
+| 204–206 | `cc437e93` |
 | 351, 371 | `84443cab` |
 | 80–95, 322, 340–341, 348–350, 364–365, 372 | `5205fcf1` |
 | 187–189, 327, 335, 373 | `89d3bd20` |
@@ -247,7 +248,7 @@ The [original design](https://github.com/BradGroux/veritas-kanban/blob/2bdb234d/
 | 3. Account changes | 2, 4, 7, 305–306 and 315 cover competing recoveries, password changes, removal, role transitions and live connections. | 305 also checks an operator reset while login is pending. One workspace runs per server. Workspace archival has no equivalent. |
 | 4. Workspace boundaries | 3 tests HTTP and socket isolation across two stores. 5 checks browser ownership. 204 checks local operations under all five team roles. | 204 checks reads, writes and live subscription attempts using a second workspace ID for all five roles. |
 | 5. Request origin | 3 and 204 check foreign origins, login, sibling sites, logout and local-only operations. | 3 also checks a missing socket origin and mixed credentials. The replacement uses exact origin and account binding on writes. |
-| 6. Revocation in flight | 4, 7, 19, 297–298 and 330 cover quiet sockets, the next revision, queued dispatch and pending chat. | Check pending replies across the remaining asynchronous operations. |
+| 6. Revocation in flight | 4, 7, 19, 297–298 and 330 cover quiet sockets, the next revision, queued dispatch and pending chat. | 205 checks removal while login, invitation acceptance, recovery and password rotation are pending. All four requests failed, the old session expired and no new cookie was delivered. Repeat on the private host. |
 | 7. Previous identities | 7, 266 and 356 check token invalidation, settings and retired credentials. | Resolve the pairing and identity-provider migration decisions. See [original tables](ENTITIES.md). |
 | 8. Restore | 228–231, 306 and 311 cover snapshots, interrupted upgrade and restored access. | Complete the rehearsal on an authorized used store. |
 | 9. Enrollment | 205–206, 230, 299–304 and 360 cover reserved identities, failed commits, audit rollback, recovery and dry runs. | Verify simultaneous enrollment and attempts to reuse removed identities on the target host. |
