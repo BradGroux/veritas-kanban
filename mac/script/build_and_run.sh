@@ -3,6 +3,11 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 app="$PWD/dist/VERITAS.app"
 mode="${1:-run}"
+pair=false
+if [[ "$mode" == --release-pair ]]; then
+  pair=true
+  mode=--release
+fi
 export ESBUILD="$PWD/node_modules/.bin/esbuild"
 [[ -x "$ESBUILD" ]] || npm ci --ignore-scripts
 case "$mode" in
@@ -71,7 +76,18 @@ case "$mode" in
   grep -qF 'Personal erase and isolation of other website data passed.' "$receipt"
   ;;
 --build) ;;
---release) echo "$app" ;;
+--release)
+  if $pair; then
+    # Preserve both Mach-O UUIDs before channel-specific signing.
+    store="$(mktemp -d "$PWD/dist/release.XXXXXXXX")/VERITAS.app"
+    ditto "$app" "$store"
+    diff -qr "$app" "$store"
+    codesign --verify --strict --deep --all-architectures "$store"
+    printf 'Direct: %s\nStore: %s\n' "$app" "$store"
+  else
+    echo "$app"
+  fi
+  ;;
 run) open "$app" ;;
 *) exit 2 ;;
 esac
