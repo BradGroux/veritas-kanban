@@ -18,9 +18,13 @@ import WebKit
     guard !configured, remember.state == .off, field.stringValue.isEmpty else { exit(31) }
     configured = true
     field.stringValue = "fictional-" + id.uuidString + phase
-    if phase == "remember" { remember.performClick(nil) }
     // Exercise a dialog that stays open while WebKit can process other events.
     DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+      guard alert.window.isVisible else { exit(42) }
+      if phase == "remember" {
+        remember.performClick(nil)
+        guard remember.state == .on else { exit(43) }
+      }
       alert.buttons[phase == "cancel" ? 1 : 0].performClick(nil)
     }
   }
@@ -80,8 +84,8 @@ import WebKit
       }
       return false;
       """, arguments: ["phase": phase, "expectKey": expectKey], in: nil, contentWorld: .page)
-    guard configured == (phase != "forget"),
-      CloudAccount.load() == (phase == "remember" || phase == "cancel" ? saved : nil)
+    guard configured == (phase != "forget") else { exit(44) }
+    guard CloudAccount.load() == (phase == "remember" || phase == "cancel" ? saved : nil)
     else { exit(35) }
     if phase == "session" {
       guard let preview, result as? String == preview else { exit(36) }

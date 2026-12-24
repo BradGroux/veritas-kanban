@@ -8,6 +8,19 @@ Run the [isolated key and Settings checks](../../mac/README.md) from the matchin
 
 Record live delivery separately for each signed build. Use a fictional task and an authorized test account. Compare the composer preview with the approval dialog. Cancel once, then send and confirm one reply. Opt in to follow-ups. Check that a follow-up in that chat uses the existing approval and that changing the task, skill or conversation asks again. Disconnect and reopen the app. A new draft should request setup and stay editable. Keep secrets and private prompts out of the evidence.
 
+### Live OpenAI check
+
+Use a matching build that includes `Contents/Resources/LiveCloud.js`. Run this separately for each distribution on an authorized test Mac. It resets the disposable rehearsal profile. Two requests use API credit.
+
+```sh
+"$app/Contents/MacOS/VeritasMac" --rehearse-release --live-cloud
+```
+
+1. Enter the test key in the native setup window. Keychain saving is disabled for this session.
+2. Verify that the preview contains a fictional launch rehearsal task. Allow follow-ups and approve the title request. Expect a second reply containing the final eight characters of the title.
+3. The script closes and reopens that conversation. Cancel the request that says “Cancel this verification request.” If the app prompts earlier or shows unexpected data, cancel and investigate.
+4. Require the terminal to confirm two saved replies, an unchanged task, cancellation and disconnect. Record the build and distribution with the result. The script does not test changes to skills or tasks during a conversation. Check those separately.
+
 ## Coding assignments
 
 Use the [live provider matrix and test commands](PROVIDERS.md) for both distributions. Read the saved task after each run and check the base revision, patch and test output. Cancel a second run, then edit a task while another run is active and verify that the newer task survives. Keep client-only tests and signing checks separate from completed assignments.
