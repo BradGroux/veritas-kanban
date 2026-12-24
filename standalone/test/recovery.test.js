@@ -162,6 +162,45 @@ test("CLI restores shared and private data to a new store with no previous acces
   source.close();
   const report = cli(dir, "restore", file, dest);
   assert.equal(report.locked, 2);
+  // Compare every exported field before the first login changes account state.
+  const copy = join(root, "roundtrip.json");
+  cli(dest, "backup", copy);
+  const original = JSON.parse(backup);
+  const roundtrip = read(copy);
+  assert.deepEqual(verified.counts, {
+    accounts: 2,
+    tasks: 1,
+    audit: original.payload.audit.length,
+    pending: 0,
+  });
+  assert.deepEqual(report.counts, verified.counts);
+  assert.deepEqual(verified.inventory, {
+    projects: 1,
+    attachments: { files: 1, bytes: 3, archivedFiles: 1 },
+    procedures: 1,
+    privateDrafts: 0,
+    privateChats: 1,
+    boardMessages: 1,
+    historyEntries: original.payload.history.length,
+    schedulesToPause: 0,
+  });
+  assert.deepEqual(cli(dest, "verify", copy).inventory, verified.inventory);
+  const expected = structuredClone(original.payload);
+  expected.accounts[1].role = "viewer";
+  const added = roundtrip.payload.audit.filter((event) => event.action === "restore");
+  assert.equal(added.length, 1);
+  assert.equal(added[0].actor, "operator");
+  roundtrip.payload.audit = roundtrip.payload.audit.filter((event) => event.action !== "restore");
+  assert.deepEqual(roundtrip.payload, expected);
+  for (const field of Object.keys(verified.counts)) {
+    const changed = structuredClone(original);
+    changed.manifest.counts[field]++;
+    const path = join(root, "wrong-" + field + ".json");
+    writeFileSync(path, JSON.stringify(changed), { mode: 0o600 });
+    assert.throws(() => verifyWorkspaceBackup(path));
+    assert.throws(() => restoreWorkspace(path, missing));
+    assert.equal(existsSync(missing), false);
+  }
   const restored = storage(dest);
   assert.equal(restored.initial(), false);
   assert.equal(restored.session(owner.key), undefined);
@@ -625,4 +664,65 @@ test("Rejected standalone backup leaves no WAL or shared memory beside a closed 
   assert.equal(existsSync(file), false);
   assert.deepEqual(readdirSync(dir), ["veritas.sqlite"]);
   assert.deepEqual(readFileSync(path), before);
+});
+
+test("An older backup restores no access after token rotation and owner recovery", async (t) => {
+  const { dir, file, dest } = fixture(t);
+  const source = storage(dir);
+  t.after(() => source.close());
+  const first = await source.auth("setup", credentials);
+  const actor = source.session(first.key);
+  const issue = (store, user) => store.admin(user, "issueToken", {
+    label: "Reporting",
+    revision: store.read(user).revision,
+  }).code;
+  const previous = issue(source, actor);
+  assert.ok(source.agentSummary(previous).agent);
+  const pending = source.admin(actor, "invite", { label: "Reviewer" });
+  cli(dir, "backup", file);
+  const before = source.read(actor);
+  source.admin(actor, "revokeToken", {
+    id: before.agentTokens[0].id,
+    revision: before.revision,
+  });
+  source.admin(actor, "revoke", { id: before.invites[0].id });
+  assert.throws(() => source.agentSummary(previous), { status: 401 });
+  const changed = { ...credentials, password: "new source test password" };
+  const reset = source.operatorReset(actor.username);
+  const second = await source.auth("recover", { ...changed, code: reset });
+  const replacement = issue(source, source.session(second.key));
+  assert.ok(source.agentSummary(replacement).agent);
+  const backup = readPrivateFixture(file);
+  for (const secret of [previous, replacement, first.key, first.recovery, pending.code, reset]) {
+    assert.ok(!backup.includes(secret) && !backup.includes(digest(secret)));
+  }
+
+  cli(dir, "restore", file, dest);
+  const restored = storage(dest);
+  t.after(() => restored.close());
+  const checkTokens = () => {
+    for (const code of [previous, replacement])
+      assert.throws(() => restored.agentSummary(code), { status: 401 });
+  };
+  checkTokens();
+  for (const old of [first, second]) {
+    assert.equal(restored.session(old.key), undefined);
+    await assert.rejects(restored.auth("recover", { ...credentials, code: old.recovery }), { status: 403 });
+  }
+  for (const user of [credentials, changed])
+    await assert.rejects(restored.auth("login", user), { status: 403 });
+  await assert.rejects(restored.auth("join", {
+    ...credentials, username: "reviewer", code: pending.code,
+  }), { status: 403 });
+  const fresh = await restored.auth("recover", {
+    ...credentials, code: restored.operatorReset(actor.username),
+    password: "restored workspace test password",
+  });
+  const owner = restored.session(fresh.key);
+  assert.deepEqual(restored.read(owner).agentTokens, []);
+  assert.deepEqual(restored.read(owner).invites, []);
+  const current = issue(restored, owner);
+  assert.ok(restored.agentSummary(current).agent);
+  checkTokens();
+  assert.ok(source.agentSummary(replacement).agent);
 });
