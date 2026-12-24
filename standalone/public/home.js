@@ -32,6 +32,10 @@ function homeDate(date = new Date()) {
     String(date.getDate()).padStart(2, "0"),
   ].join("-");
 }
+// Stored deadlines are local calendar dates, independent of UTC offsets.
+function taskOverdue(t, today = homeDate()) {
+  return t.s !== 3 && !!t.date && t.date < today;
+}
 function homeQueueRow(t, reason, goals) {
   const step = t.checks.find((c) => !c[1]);
   const reviewer = t.s === 2 && t.reviewer >= 0 ? db.people[t.reviewer] : "";
@@ -159,7 +163,7 @@ function attentionGroups(board, plans) {
     (a.date || "9999-12-31").localeCompare(b.date || "9999-12-31"),
   )) {
     const reasons = [];
-    if (t.date && t.date < today) reasons.push("Overdue");
+    if (taskOverdue(t, today)) reasons.push("Overdue");
     if (t.block) reasons.push("Blocked");
     const waiting = taskLinks.waitingOn(t, byId, board);
     if (waiting.length)

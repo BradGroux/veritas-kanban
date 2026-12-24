@@ -553,7 +553,7 @@ function handoffBrief(board, t) {
     "Reviewer · " + person(t.reviewer),
   ];
   if (t.s !== 3) {
-    if (t.date) lines.push("Due · " + t.date);
+    if (t.date) lines.push((taskOverdue(t) ? "Overdue · " : "Due · ") + t.date);
     if (t.block) lines.push("Blocked · " + t.block);
     const remaining = t.checks.filter(([, done]) => !done);
     if (remaining.length)

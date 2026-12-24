@@ -130,7 +130,7 @@ function dueLabel(t) {
   const today = new Date();
   today.setHours(12, 0, 0, 0);
   const due = new Date(t.date + "T12:00");
-  const overdue = t.s !== 3 && due < today;
+  const overdue = taskOverdue(t, homeDate(today));
   const label =
     +today === +due
       ? "Today"

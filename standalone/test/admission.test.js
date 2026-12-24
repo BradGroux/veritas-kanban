@@ -1413,3 +1413,78 @@ test("Lost agent admission and replayed result saves produce one turn and one ta
   assert.equal(result.revisions, 1);
   assert.equal(result.entries, 1);
 });
+
+test("Home links a running task across projects and agrees with handoff and each Dashboard", async (t) => {
+  const { server, calls, release } = await fixture(t);
+  const browser = await launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  page.setDefaultTimeout(8000);
+  await signup(page, server.url);
+  await page.evaluate(() => {
+    db.projects.push("Launch");
+    const offset = (days) => {
+      const date = new Date();
+      date.setDate(date.getDate() + days);
+      return homeDate(date);
+    };
+    const add = (id, title, p, fields) => db.tasks.push({
+      id, title, p, desc: "", owner: me, reviewer: -1, type: 0,
+      minutes: 0, bin: "", s: 0, checks: [], date: "", events: [],
+      output: "", ...fields,
+    });
+    add(1, "Fix signup", 0, { block: "Waiting for logs", date: offset(-1) });
+    add(2, "Check mobile layout", 1, { s: 1, date: offset(1) });
+    add(3, "Review launch page", 1, { s: 2 });
+    add(4, "Previous campaign", 1, { bin: "archive", date: offset(-2) });
+    commit();
+  });
+  await synced(page);
+  await page.evaluate(async () => {
+    await switchProject(1);
+    openTask(2);
+  });
+  await page.click(".chat-launch");
+  await page.selectOption(".agent-choice", "My harness");
+  await page.fill("[name=text]", "hold mobile");
+  await page.press("[name=text]", "Enter");
+  await until(() => calls.includes("hold mobile"));
+  await page.evaluate(() => go("mine", 3));
+  const agents = page.locator("vk-home-agents");
+  const link = agents.locator('[data-a="open:2"]');
+  await link.waitFor();
+  assert.match(await agents.innerText(), /My harness running/);
+  const rows = await page.evaluate(() => [...attentionGroups(db)].flatMap(
+    ([name, tasks]) => tasks.map(({ task }) => [name, task.id]),
+  ));
+  assert.deepEqual(rows, [["Needs attention", 1], ["Needs attention", 3], ["Upcoming", 2]]);
+  const digest = await page.evaluate(async () => (await shiftSummary(0, Date.now())).text);
+  assert.equal(await page.locator('section > [data-a="open:1"] time.danger').count(), 1);
+  assert.equal(digest.match(/Overdue · /g)?.length, 1);
+  assert.equal(digest.match(/Due · /g)?.length, 1);
+  assert.match(digest, /Outstanding decisions \(2\)/);
+  assert.match(digest, /Active work \(1\)/);
+  assert.doesNotMatch(digest, /Previous campaign/);
+  for (const title of ["Fix signup", "Check mobile layout", "Review launch page"])
+    assert.equal(digest.split(title).length, 2);
+  await link.press("Enter");
+  await page.waitForFunction(() => page === "task" && task().id === 2 && p === 1);
+  release("hold mobile");
+  await page.evaluate(() => go("project", 4));
+  const dashboard = page.locator(".dashboard");
+  assert.match(await dashboard.innerText(), /0 of 2 done/);
+  assert.match(await dashboard.innerText(), /Review launch page/);
+  assert.doesNotMatch(await dashboard.innerText(), /Fix signup|Previous campaign/);
+  await page.evaluate(() => switchProject(0));
+  await page.evaluate(() => go("project", 4));
+  assert.match(await dashboard.innerText(), /0 of 1 done/);
+  assert.match(await dashboard.innerText(), /Fix signup/);
+  assert.doesNotMatch(await dashboard.innerText(), /Review launch page/);
+  await page.evaluate(() => go("mine", 3));
+  await page.waitForFunction(async () => {
+    const controls = await api("agent/controls", { action: "read" });
+    return !controls.history.some((row) => row.status === "running");
+  });
+  await agents.evaluate((el) => el.load());
+  await link.waitFor({ state: "detached" });
+});
