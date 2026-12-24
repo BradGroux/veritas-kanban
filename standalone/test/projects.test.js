@@ -141,6 +141,26 @@ test("Header and keyboard restore individual filters, layout, rail, pins and scr
   assert.equal(await page.evaluate(() => scrollY), 580);
   await page.keyboard.press("Alt+p");
   await page.waitForSelector(".project-picker input:focus");
+  async function checkProjectIcon(entry, color) {
+    const symbol = entry.locator(".project-symbol");
+    assert.ok(await symbol.locator("svg").isVisible());
+    const actual = await symbol.evaluate(el => {
+      const style = getComputedStyle(el);
+      const tile = el.getBoundingClientRect();
+      const icon = el.querySelector("svg").getBoundingClientRect();
+      return {
+        color: el.style.getPropertyValue("--c"),
+        shadow: style.boxShadow,
+        image: style.backgroundImage,
+        borders: [style.borderTopWidth, style.borderRightWidth, style.borderBottomWidth, style.borderLeftWidth],
+        centered: Math.abs(icon.top + icon.bottom - tile.top - tile.bottom) < 2,
+      };
+    });
+    assert.deepEqual(actual, {
+      color, shadow: "none", image: "none",
+      borders: ["0px", "0px", "0px", "0px"], centered: true,
+    });
+  }
   const colors = [];
   for (const [i, name] of ["Research", "Design"].entries()) {
     const color = await page.evaluate(i => projectColor(i), i);
@@ -148,16 +168,14 @@ test("Header and keyboard restore individual filters, layout, rail, pins and scr
     for (const selector of [`[data-project="${i}"]:not([data-task])`, `aside [data-a="pr:${i}"]`]) {
       const entry = page.locator(selector).first();
       assert.equal((await entry.textContent()).trim(), name);
-      assert.equal(await entry.locator(".project-symbol").evaluate(el => el.style.getPropertyValue("--c")), color);
-      assert.ok(await entry.locator(".project-symbol svg").isVisible());
+      await checkProjectIcon(entry, color);
     }
   }
   assert.notEqual(colors[0], colors[1]);
   await page.keyboard.type("des");
   await page.keyboard.press("Enter");
   await page.waitForSelector('.project-title:has-text("Design")');
-  assert.ok(await page.locator(".project-title .project-symbol svg").isVisible());
-  assert.equal(await page.locator(".project-title .project-symbol").evaluate(el => el.style.getPropertyValue("--c")), colors[1]);
+  await checkProjectIcon(page.locator(".project-title"), colors[1]);
   assert.equal(await page.inputValue("[data-change=filter]"), "0");
   assert.equal(await page.locator("aside.collapsed").count(), 0);
   assert.equal(await page.evaluate(() => scrollY), 0);

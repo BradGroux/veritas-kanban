@@ -2091,12 +2091,10 @@ aside.collapsed .label .project-label { display: none }
 aside .project-symbol, .project-title .project-symbol {
   width: 22px;
   height: 22px;
-  box-shadow: inset 0 -3px var(--c);
 }
 aside .project-symbol svg, .project-title .project-symbol svg {
   width: 14px;
   height: 14px;
-  margin-bottom: 2px;
 }
 .project-guide { overflow-wrap:anywhere; margin-block: 6px 12px }
 .project-guide summary { cursor:pointer; font-weight:500; width:fit-content }
