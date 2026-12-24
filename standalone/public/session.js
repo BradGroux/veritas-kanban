@@ -197,7 +197,9 @@ async function boot() {
   }
   session = await api("state");
   if (session.login) return credentials(session.setup ? "setup" : "login");
-  paintMode(session.prefs);
+  // Personal saves fold preferences into the board. Match workspace() before
+  // loading the remaining modules so a saved dark board never paints light.
+  paintMode(browserBoard ? { ...session.shared, ...session.prefs } : session.prefs);
   me = session.slot;
   settingsTransfer = await import("./transfer.js");
   gates = await import("./gates.js");

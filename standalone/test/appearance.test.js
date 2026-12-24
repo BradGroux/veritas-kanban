@@ -100,3 +100,54 @@ test("navigation keeps keyboard labels and drafts across rail and drawer sizes",
   await page.waitForSelector("aside:not(.collapsed)");
   assert.equal(await field.inputValue(), "Unfinished");
 });
+
+test("First rendered workspace frames and stage labels follow the saved appearance", async t => {
+  const server = await start();
+  t.after(() => server.close());
+  const browser = await launch();
+  t.after(() => browser.close());
+  for (const personal of [false, true]) {
+    const page = await browser.newPage({ colorScheme: "light" });
+    page.setDefaultTimeout(5000);
+    await page.addInitScript(() => {
+      window.paints = [];
+      function inspect() {
+        if (document.querySelector("#app")?.innerText)
+          window.paints.push(getComputedStyle(document.body).backgroundColor);
+        requestAnimationFrame(inspect);
+      }
+      requestAnimationFrame(inspect);
+    });
+    if (personal) await page.goto(server.url + "/?personal");
+    else await signup(page, server.url);
+    await page.waitForSelector("header");
+    await page.evaluate(() => {
+      db.tasks = stages.map((title, s) => ({
+        id: s + 1, title: "Launch item " + s, p: 0, s, type: 0, owner: -1, reviewer: -1,
+        block: s === 1 ? "Waiting for review" : "", minutes: 0, bin: "", date: "", checks: [], events: [],
+      }));
+      commit();
+    });
+    await synced(page);
+    const system = page.getByRole("switch", { name: "Use system appearance" });
+    for (const [mode, os] of [["dark", "light"], ["light", "dark"], ["system", "dark"], ["system", "light"]]) {
+      await page.emulateMedia({ colorScheme: os });
+      await page.click('aside [data-a="go:settings"]');
+      if ((await system.isChecked()) !== (mode === "system")) await system.click();
+      if (mode !== "system" && (await page.locator("body.dark").count() > 0) !== (mode === "dark"))
+        await page.click('main [data-a="theme"]');
+      await synced(page);
+      await page.evaluate(() => go("project", 0));
+      await page.reload();
+      await page.waitForSelector(".column");
+      await page.waitForFunction(() => window.paints.length >= 3);
+      const dark = mode === "dark" || (mode === "system" && os === "dark");
+      assert.deepEqual(await page.evaluate(() => [...new Set(window.paints)]),
+        [dark ? "rgb(27, 29, 34)" : "rgb(255, 255, 255)"], [personal, mode, os].join(" "));
+      assert.ok(await page.locator(".column").getByText("Blocked", { exact: true }).isVisible());
+      assert.deepEqual(await page.locator(".colhead b:visible").allTextContents(),
+        ["To do", "In progress", "In review", "Done"]);
+    }
+    await page.close();
+  }
+});
