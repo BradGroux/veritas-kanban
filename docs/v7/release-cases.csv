@@ -243,9 +243,9 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 242,reload.test.js,159,Changed shared defaults keep the new value and offer the draft for copying,Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
 243,reload.test.js,189,Profile restores only within the account and password forms stay out of storage,Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
 244,reload.test.js,221,"Refresh retains example skill edits, project fields and task template context",Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
-245,reports.test.js,16,"Reports drill-down, timer history and return on workspace",Passed,d3823f3ae998e1eec7106d1a0ae8f9da049d086f
-246,reports.test.js,16,"Reports drill-down, timer history and return on personal",Passed,d3823f3ae998e1eec7106d1a0ae8f9da049d086f
-247,reports.test.js,16,"Reports drill-down, timer history and return on personal across midnight",Passed,d3823f3ae998e1eec7106d1a0ae8f9da049d086f
+245,reports.test.js,16,"Reports drill-down, timer history and return on workspace",Passed,67ebdd26e199d1ca5ef0eeb4d04b21affe952e68
+246,reports.test.js,16,"Reports drill-down, timer history and return on personal",Passed,67ebdd26e199d1ca5ef0eeb4d04b21affe952e68
+247,reports.test.js,16,"Reports drill-down, timer history and return on personal across midnight",Passed,67ebdd26e199d1ca5ef0eeb4d04b21affe952e68
 248,responsibilities.test.js,35,"Team cards, compact and list follow human review, live assignment and read-only access",Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
 249,rex.test.js,23,Rex reports only fixed states and falls back to plain text,Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
 250,rex.test.js,46,No Rex installation leaves monitoring unavailable,Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
@@ -352,7 +352,7 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 351,projects.test.js,664,A stale project guide closes after archiving and access loss,Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
 352,access.test.js,703,Installation and account budgets expire at the minute boundary,Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
 353,guide.test.js,45,Launch guide examples import once with the documented title in each format,Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
-354,reports.test.js,177,Legacy report paths and Home open the same scoped trends on personal and shared boards,Passed,d3823f3ae998e1eec7106d1a0ae8f9da049d086f
+354,reports.test.js,177,Legacy report paths and Home open the same scoped trends on personal and shared boards,Passed,67ebdd26e199d1ca5ef0eeb4d04b21affe952e68
 355,appearance.test.js,104,First rendered workspace frames and stage labels follow the saved appearance,Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
 356,access.test.js,718,Fresh local setup rejects legacy credentials and keeps SQLite private under a permissive umask,Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
 357,team.test.js,912,Task preview matches the provider request and rejects changes to reviewed instructions,Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
