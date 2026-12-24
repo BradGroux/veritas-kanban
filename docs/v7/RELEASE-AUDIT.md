@@ -38,10 +38,10 @@ Source changes after build 7 require fresh signed Mac builds and verification on
 
 | Review | Checkbox lines | Meaning |
 | --- | ---: | --- |
-| Supported | 1 | The recorded checks support the requirement on the indicated target. Final integrated acceptance remains open. |
+| Supported | 0 | The recorded checks support the requirement on the indicated target. Final integrated acceptance remains open. |
 | Rescoped | 16 | [Ten legacy interface and feature requirements](https://github.com/BradGroux/veritas-kanban/issues/2211#issuecomment-8029117481) were retired. The maintainer chose [installed 6.4 with synthetic data](https://github.com/BradGroux/veritas-kanban/issues/1867#issuecomment-8028987729) and [deferred Claude Code](https://github.com/BradGroux/veritas-kanban/issues/1918#issuecomment-8028988224). The maintainer deferred human testing in [#1950](https://github.com/BradGroux/veritas-kanban/issues/1950). [Automated results and skipped observations](https://github.com/BradGroux/veritas-kanban/issues/1966#issuecomment-8021189630). |
-| Verified | 336 | The linked evidence covers the individual requirement on its recorded revision. |
-| Partial | 8 | A related check ran, or an implementation exists, but some conditions still need proof. |
+| Verified | 339 | The linked evidence covers the individual requirement on its recorded revision. |
+| Partial | 6 | A related check ran, or an implementation exists, but some conditions still need proof. |
 | Open | 2 | Missing evidence, prerequisites or historical review. |
 | Mismatch | 0 | The simplified sidebar is the chosen 7.0 design. |
 | After publication | 1 | Verify the hosted player under #1950 after publication. |
@@ -77,7 +77,7 @@ Case 284 at cd2ebd95 recorded cumulative milliseconds from the same starting poi
 
 The separate [live exercise](../../standalone/test/rex-live.mjs) at `33808053` used Codex app-server and Copilot in separate checkouts. Closing the Codex viewer left both runs intact. The test supplied the attempt IDs. Claude Code support is deferred. [Contributions are welcome](PROVIDERS.md#contribute-claude-code-support).
 
-[Pi task review](PROVIDERS.md#enable-local-reviews) runs on the standalone web server on macOS. The [optional Mac action](https://github.com/BradGroux/veritas-kanban/pull/2334) passed a local task review and missing-action fallback in Developer ID revision `8bf8f854`. Installed TestFlight build 7 predates the Mac action. Pi reviews produce text. The [coding assignments](#signed-build-7-at-d2fd32aa) have separate patch and test requirements.
+[Pi task review](PROVIDERS.md#enable-local-reviews) runs on the standalone web server on macOS. The [optional Mac action](https://github.com/BradGroux/veritas-kanban/pull/2334) passed a local task review and missing-action fallback in Developer ID revision `8bf8f854`. [Installed TestFlight build 8](https://github.com/BradGroux/veritas-kanban/issues/1917#issuecomment-8039832290) passed both checks. Pi reviews produce text. The [coding assignments](#signed-build-7-at-d2fd32aa) have separate patch and test requirements.
 
 ### Repeat the standalone run
 
@@ -136,25 +136,26 @@ At `8c314938` all 363 cases passed together. Cases 39, 52, 53, 173 and 258 cover
 
 Both themes passed 1,056 zoom views and 1,072 accessibility audits. All 1,344 contrast follow-ups passed. The focus sweep checks visible controls within the active dialog or page at 200% zoom with reduced motion enabled. Hands-on VoiceOver and participant comparisons were skipped under the maintainer decision in #1950.
 
-Of the 216 unresolved rows at `b30b5817`, 188 have linked verification and 16 have a documented scope decision. The remaining 12 include nine partial rows, two open rows and one with supporting evidence. One partial row is an issue title without checkbox lines. The post-publication check sits outside this group.
+Of the 216 unresolved rows at `b30b5817`, 192 have linked verification and 16 have a documented scope decision. Six partial rows and two open rows remain. The post-publication check sits outside this group.
 
 Cases 299–306 cover enrollment interruption, audit failure, operator recovery and simultaneous sign-out and reset. Case 204 forces the signed-in browser to reconnect through the local HTTPS proxy. The server now reports the bound loopback port. Each disposable test server can request a free port directly and reuse it after restart. Case 284 adds publication and completion of a launch briefing from a blank SOP. Cases 297 and 298 advance each session deadline independently in a disposable database and check the sign-in message and reconnect behavior in an idle browser. Case 296 restores an empty filtered List after reload, checks each persisted field, resets with the keyboard and checks a second account in the same browser.
 
-[Pi host checks](PROVIDERS.md#what-the-local-pi-runner-can-do) at `0ec52a26` passed 14 installed-client scenarios. The five additional local runner checks covered success, error, cancellation, tool denial and a real on-device reply. The host can save a reviewed reply once. The test supplied approval and verified the exact contents. At `8b1ed8d2`, [five additional Chromium checks](https://github.com/BradGroux/veritas-kanban/pull/2330) covered the same outcomes from task chat. A reload preserved the active attempt and cancellation ended it after one provider call. At `c42878b1`, all [21 Pi qualification scenarios](https://github.com/BradGroux/veritas-kanban/pull/2332) passed, including the unprepared checkout and the production policy fixture. Both signed Mac builds still need verification.
+[Pi host checks](PROVIDERS.md#what-the-local-pi-runner-can-do) at `0ec52a26` passed 14 installed-client scenarios. The five additional local runner checks covered success, error, cancellation, tool denial and a real on-device reply. The host can save a reviewed reply once. The test supplied approval and verified the exact contents. At `8b1ed8d2`, [five additional Chromium checks](https://github.com/BradGroux/veritas-kanban/pull/2330) covered the same outcomes from task chat. A reload preserved the active attempt and cancellation ended it after one provider call. At `c42878b1`, all [21 Pi qualification scenarios](https://github.com/BradGroux/veritas-kanban/pull/2332) passed, including the unprepared checkout and the production policy fixture. Both signed channels subsequently passed the Mac review and missing-action checks.
+
+### Signed build 8 at f042cc20
+
+The notarized download and installed private TestFlight app passed live cloud chat and [ten coding assignments each](https://github.com/BradGroux/veritas-kanban/issues/2207#issuecomment-8039992908). Nine clients used the matching action. Standalone Buzz required the separate action at `913f7183`. The [project icon correction](https://github.com/BradGroux/veritas-kanban/issues/2211#issuecomment-8040228734) followed at `f4c10a46`. Rebuild both packages and regenerate the captures from the final revision before sign-off.
 
 ### Remaining work from the 78-check review
 
-The 78 original IDs at `d894e432` reconcile to 50 verified requirements, 16 scope changes and 12 unresolved requirements. The [worksheet](release-criteria.csv) records each result. The table lists issue numbers followed by the original checkbox line numbers. A zero identifies an issue tracked by title.
+The 78 original IDs at `d894e432` reconcile to 54 verified requirements, 16 scope changes and 8 unresolved requirements. The [worksheet](release-criteria.csv) records each result. The table lists issue numbers followed by the original checkbox line numbers. A zero identifies an issue tracked by title.
 
 | Work remaining | Issue and lines | Count |
 | --- | --- | ---: |
-| Repeat the Pi review and missing action check in TestFlight | #1917 (13) | 1 |
-| Confirm switching between an authorized team and personal board on both installed channels | #1900 (11) | 1 |
-| Verify private hosting and proxy rollback | #1883 (14), #1765 (0) | 2 |
 | Recheck release media, setup instructions and redirects | #1949 (11, 16) | 2 |
 | Integrate reviewed changes and verify packages, distribution, rollback and release evidence | #1952 (65–66), #1950 (11, 13–15) | 6 |
 
-[Signed download rollback](https://github.com/BradGroux/veritas-kanban/issues/1950#issuecomment-8030164493) passed between 7.0 builds 7 and 8. Both notarized apps restored the rehearsal task and its appearance after upgrade, rollback and a second upgrade. Store continuity still requires an installed TestFlight build 8.
+[Signed download rollback](https://github.com/BradGroux/veritas-kanban/issues/1950#issuecomment-8030164493) passed between 7.0 builds 7 and 8. Both notarized apps restored the rehearsal task and its appearance after upgrade, rollback and a second upgrade. [Store continuity](https://github.com/BradGroux/veritas-kanban/issues/1950#issuecomment-8039865258) passed from download 7 to TestFlight 8 to download 8 and back to TestFlight 8.
 
 [Mac window routing #2343](https://github.com/BradGroux/veritas-kanban/pull/2343) at `fd25dfed` passed a two-window debug exercise with an unsent personal draft and a signed-in local server. The Developer ID rehearsal checked both personal board links on loopback. It still needs a private team host and both installed channels.
 
@@ -215,7 +216,7 @@ The eight standalone suites with a WebKit option passed 62 checks across Chrome 
 
 The [Keychain rehearsal](https://github.com/BradGroux/veritas-kanban/pull/2339) used fictional values across four separate launches each in debug and Developer ID at `2b826cbe`. [Settings checks](https://github.com/BradGroux/veritas-kanban/pull/2342) exercised opt-in persistence, cancellation, removal, WebKit reload, preview and disconnect. In the [live Developer ID exercise](https://github.com/BradGroux/veritas-kanban/pull/2346) at `72b787f9`, two OpenAI replies appeared in saved chat. Reopening required approval again. Cancellation left the task and reply count unchanged. The live key was session-only in the app.
 
-[Window switching](https://github.com/BradGroux/veritas-kanban/pull/2343) preserved a personal draft and a separate server task in debug. Both links worked in Developer ID on loopback. Repeat on a private team host and on both installed release builds. These results cannot qualify the older TestFlight client.
+[Window switching](https://github.com/BradGroux/veritas-kanban/pull/2343) preserved a personal draft and a separate server task in debug. Both links worked in Developer ID on loopback. [Both signed build 8 apps](https://github.com/BradGroux/veritas-kanban/issues/1900#issuecomment-8040161024) switched between the personal and private team windows with separate sign-ins. The team project remained isolated and SQLite showed no new projects or tasks.
 
 ### Signed build 7 at d2fd32aa
 
@@ -298,16 +299,16 @@ The [original design](https://github.com/BradGroux/veritas-kanban/blob/2bdb234d/
 
 | Scenario | Evidence on the redesigned app | What remains |
 | --- | --- | --- |
-| 1. Proxy and login | 3, 204 and 356 cover disabled mode, forwarding rules and a loopback TLS proxy with real browser saves. | Verify the deployed route from another device. The server counts attempts per account and installation. The design assumed two proxy topologies and client IP attribution. |
-| 2. Session lifetime | 2, 3, 5, 204, 297–298 and 305 cover rotation, cookie flags, restart, both deadlines, logout and reset. | Repeat on the deployment host with its actual TLS certificate. |
+| 1. Proxy and login | 3, 204 and 356 cover disabled mode, forwarding rules and a loopback TLS proxy with real browser saves. | [Chrome on a second Mac](https://github.com/BradGroux/veritas-kanban/issues/1883#issuecomment-8040228102) signed in, received a live task and signed out. Reload still required login. The server counts attempts per account and installation. The design assumed two proxy topologies and client IP attribution. |
+| 2. Session lifetime | 2, 3, 5, 204, 297–298 and 305 cover rotation, cookie flags, restart, both deadlines, logout and reset. | [Trusted HTTPS on the host](https://github.com/BradGroux/veritas-kanban/issues/1883#issuecomment-8040089054) passed rotation, restart and logout. Both forced deadlines closed quiet sockets. |
 | 3. Account changes | 2, 4, 7, 305–306 and 315 cover competing recoveries, password changes, removal, role transitions and live connections. | 305 also checks an operator reset while login is pending. One workspace runs per server. Workspace archival has no equivalent. |
 | 4. Workspace boundaries | 3 tests HTTP and socket isolation across two stores. 5 checks browser ownership. 204 checks local operations under all five team roles. | 204 checks reads, writes and live subscription attempts using a second workspace ID for all five roles. |
 | 5. Request origin | 3 and 204 check foreign origins, login, sibling sites, logout and local-only operations. | 3 also checks a missing socket origin and mixed credentials. The replacement uses exact origin and account binding on writes. |
-| 6. Revocation in flight | 4, 7, 19, 297–298 and 330 cover quiet sockets, the next revision, queued dispatch and pending chat. | 205 checks removal while login, invitation acceptance, recovery and password rotation are pending. All four requests failed, the old session expired and no new cookie was delivered. Repeat on the private host. |
+| 6. Revocation in flight | 4, 7, 19, 297–298 and 330 cover quiet sockets, the next revision, queued dispatch and pending chat. | 205 checks removal while login, invitation acceptance, recovery and password rotation are pending. All four requests failed, the old session expired and no new cookie was delivered. The same four operations failed at the storage layer on the private host after revocation. |
 | 7. Previous identities | 7, 266 and 356 check token invalidation, settings and retired credentials. | Re-enroll people and issue fresh credentials. Keep previous pairing records offline. See [original tables](ENTITIES.md). |
 | 8. Restore | 228–231, 306, 311 and 363 cover snapshots, interrupted upgrade and restored access. | Installed 6.4 synthetic recovery passed at `d38f43aa` on Chrome and WebKit. |
-| 9. Enrollment | 205–206, 230, 299–304, 360 and 377 cover reserved identities, failed commits, audit rollback, recovery and dry runs. | Verify simultaneous enrollment and attempts to reuse removed identities on the target host. |
-| 10. External links | 204 follows a link from a second site after the proxy restarts, reads the same workspace and checks the revoked profile. 3 checks foreign socket origin. | Verify the external link through the private host with a trusted certificate. |
+| 9. Enrollment | 205–206, 230, 299–304, 360 and 377 cover reserved identities, failed commits, audit rollback, recovery and dry runs. | Concurrent enrollment over Serve produced one winner. Reuse of a removed identity failed. |
+| 10. External links | 204 follows a link from a second site after the proxy restarts, reads the same workspace and checks the revoked profile. 3 checks foreign socket origin. | Chrome reopened the external link over trusted HTTPS after route restoration. |
 
 To repeat the local route rollback, run `node --test test/private-https.test.js` from `standalone`. Case 204 withdraws the temporary listener, checks that Chrome loses access while the local sign-in endpoint still responds, then restores the same port. At `4c6cb59d`, Chrome resolves the test hostname to loopback. The certificate exception applies only to the public key generated for this run. A replacement listener with the same hostname and port but a different key received zero HTTP requests. Chrome rejected its certificate while the original session cookie was still present. After the original proxy returned, the active user reopened the board from a link and the revoked user saw sign-in. Verify normal certificate trust separately on the deployment host. No Tailscale setting changes.
 
