@@ -134,6 +134,18 @@ for (const phone of [false, true])
         await steps.inputValue(),
         "Reproduce the issue\nCheck the fix\nReview",
       );
+      await page.selectOption(".screen [name=reviewBy]", "0");
+      const automation = page.locator(".screen [name=format], .screen [name=trigger], .screen [name=escalation], .workflow");
+      assert.equal(await automation.count(), 0);
+      await press(".screen .primary");
+      await synced(page);
+      const copied = await page.evaluate(() => db.tasks[0]);
+      assert.equal(copied.reviewer, 0);
+      assert.equal(copied.checks.length, 3);
+      assert.equal(copied.procedure, undefined);
+      assert.equal(copied.executor, undefined);
+      assert.equal(await automation.count(), 0);
+      await open();
       await pick.selectOption("sop:0");
       const original = await steps.inputValue();
       await page.click(".add-step");
@@ -143,7 +155,12 @@ for (const phone of [false, true])
       await press('[data-a="editCheck:0"]');
       const helper = page.locator("[name=stepHelper]");
       if (phone) assert.equal(await helper.count(), 0);
-      else await helper.selectOption({ label: "Veritas" });
+      else {
+        assert.equal(await helper.inputValue(), "");
+        await helper.selectOption({ label: "Veritas" });
+        await page.getByText("Save assigns this step only. No message will be sent and no tools will run.").waitFor();
+        assert.equal(await page.evaluate(() => db.tasks[0].checks[0][2]), undefined);
+      }
       await press(".screen .primary");
       await synced(page);
       await open();
@@ -158,5 +175,20 @@ for (const phone of [false, true])
       assert.equal(first.checks.length, second.checks.length + 1);
       assert.equal(first.checks[0][2], phone ? undefined : "Veritas");
       assert.equal(second.checks[0][2], undefined);
+      assert.ok(first.checks.slice(1).every(c => !c[2]));
+      assert.equal(first.executor, undefined);
+      assert.deepEqual(first.procedure.steps, second.procedure.steps);
+      assert.equal(await page.evaluate(() => sopVersion(db.tasks[1].procedure)), 1);
+      await page.evaluate(() => action("new"));
+      await page.fill(".screen [name=title]", "Confirm launch date");
+      assert.equal(await automation.count(), 0);
+      await press(".screen .primary");
+      await synced(page);
+      const plain = await page.evaluate(() => db.tasks[0]);
+      assert.equal(plain.title, "Confirm launch date");
+      assert.deepEqual(plain.checks, []);
+      assert.equal(plain.reviewer, -1);
+      assert.equal(plain.procedure, undefined);
+      assert.equal(plain.executor, undefined);
     },
   );
