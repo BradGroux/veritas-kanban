@@ -663,3 +663,32 @@ test("Two authenticated task writers racing on one revision produce one commit a
   assert.equal(state().revision, snapshots[0].revision + 1);
   assert.equal(state().shared.tasks[0].title, titles[statuses.indexOf(200)]);
 });
+
+test("Link lists and dependency counts exclude archived tasks and projects", async (t) => {
+  const { waitingOn } = await import("../public/links.js");
+  const { state, call, change, workspace, save } = await setup(t);
+  await call(change(1, 2));
+  await call(change(1, 3));
+  const check = async (ids) => {
+    const board = state().shared;
+    const rows = new Map(board.tasks.map((task) => [task.id, task]));
+    const result = await call({ workspace, action: "list", task: 1 });
+    assert.deepEqual(Object.keys(result).sort(), ["links", "revision", "version"]);
+    assert.deepEqual(result.links.map((row) => row.other), ids);
+    assert.deepEqual(waitingOn(rows.get(1), rows, board).map((task) => task.id), ids);
+    for (const id of [2, 3]) {
+      if (!ids.includes(id)) assert.ok(!JSON.stringify(result).includes("Task " + id));
+    }
+  };
+  await check([2, 3]);
+  const board = state().shared;
+  board.archived = [1];
+  save(board);
+  await check([2]);
+  board.tasks[1].bin = "archive";
+  save(board);
+  await check([]);
+  board.archived = [];
+  save(board);
+  await check([3]);
+});
