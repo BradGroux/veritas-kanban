@@ -29,7 +29,10 @@ const attempt = z.strictObject({
   attempt: z.uuid(),
   session: z.string().regex(/^session:[a-f0-9-]{36}$/),
 });
+const checkout = (cwd) =>
+  createHash("sha256").update(absolute.parse(cwd)).digest("hex");
 const pane = z.strictObject({
+  checkout: z.string().regex(/^[a-f0-9]{64}$/),
   window: z.string().regex(/^window:[a-f0-9-]{36}$/),
   block: z.string().regex(/^block:[a-f0-9-]{36}$/),
 });
@@ -102,7 +105,8 @@ export function monitors({ resolve, bind, inspect, open, script, port }) {
         (w) => w.window_id === view.window && w.focused_block_id === view.block,
       ),
     );
-    const { status, bound } = await authorize(identity);
+    const { status, bound, cwd } = await authorize(identity);
+    requireAvailable(checkout(cwd) === view.checkout);
     requireAvailable(isDeepStrictEqual(bound, view));
     return { status, link: url.href + "#task/VK-" + identity.task };
   }
@@ -133,7 +137,10 @@ export function monitors({ resolve, bind, inspect, open, script, port }) {
           ...viewerArgs(script, identity.attempt),
         ]);
         requireAvailable(result.block_ids?.length === 1);
+        const opened = await authorize(identity);
+        requireAvailable(!opened.bound && opened.cwd === cwd);
         const view = pane.parse({
+          checkout: checkout(cwd),
           window: result.window_id,
           block: result.block_ids[0],
         });

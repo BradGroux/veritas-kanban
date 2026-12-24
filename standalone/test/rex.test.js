@@ -301,6 +301,7 @@ test("Concurrent monitor launches open just one window and a failed launch can r
       };
     },
     open() {
+      if (phase === "move-on-open") row.cwd = "/tmp/changed";
       opens++;
       return { window_id: view.window, block_ids: [view.block] };
     },
@@ -316,6 +317,10 @@ test("Concurrent monitor launches open just one window and a failed launch can r
   phase = "move";
   await assert.rejects(host.launch(identity), /unavailable/);
   assert.equal(opens, 0);
+  phase = "move-on-open";
+  await assert.rejects(host.launch(identity), /unavailable/);
+  assert.equal(row.bound, undefined);
+  assert.equal(opens, 1);
   phase = "ready";
   const launches = await Promise.allSettled([
     host.launch(identity),
@@ -325,12 +330,15 @@ test("Concurrent monitor launches open just one window and a failed launch can r
     launches.map((x) => x.status),
     ["fulfilled", "rejected"],
   );
-  assert.equal(opens, 1);
+  assert.equal(opens, 2);
   const [first, second] = await Promise.all([
     host.attach(launches[0].value),
     host.attach(launches[0].value),
   ]);
   assert.equal(first, second);
+  row.cwd = "/tmp/replaced";
+  await assert.rejects(first.poll(), /unavailable/);
+  await assert.rejects(host.attach(launches[0].value), /unavailable/);
   first.close();
   await assert.rejects(second.poll(), /unavailable/);
 });
