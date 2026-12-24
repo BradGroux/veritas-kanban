@@ -18,7 +18,10 @@ import WebKit
     configured = true
     field.stringValue = "fictional-" + id.uuidString + phase
     if phase == "remember" { remember.performClick(nil) }
-    DispatchQueue.main.async { alert.buttons[phase == "cancel" ? 1 : 0].performClick(nil) }
+    // Exercise a dialog that stays open while WebKit can process other events.
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+      alert.buttons[phase == "cancel" ? 1 : 0].performClick(nil)
+    }
   }
 
   static func cancel(_ alert: NSAlert, _ text: NSTextView, _ follow: NSButton) {
@@ -41,13 +44,17 @@ import WebKit
       go("settings");
       const settings = action => q('[data-a="cloudKey:' + action + '"]');
       if (await cloudControl("ready") !== expectKey) return false;
-      if (phase === "forget") {
-        settings("disconnect").click();
-        await pause();
-        return !await cloudControl("ready");
+      // Observe the actual click handler's promise, including a cancelled replacement.
+      const original = manageCloud;
+      let completion;
+      try {
+        manageCloud = action => (completion = original(action));
+        settings(phase === "forget" ? "disconnect" : "configure").click();
+        if (!completion || (await completion) !== (phase !== "cancel")) return false;
+      } finally {
+        manageCloud = original;
       }
-      settings("configure").click();
-      await pause();
+      if (phase === "forget") return !await cloudControl("ready");
       if (!await cloudControl("ready")) return false;
       if (phase !== "session") return true;
       openPersonalAgent();
@@ -59,8 +66,9 @@ import WebKit
       field.value = "Which project is open?";
       field.dispatchEvent(new Event("input", {bubbles:true}));
       form.querySelector(".cloud-preview").open = true;
-      await pause();
-      const shown = form.querySelector(".cloud-preview pre").textContent;
+      const preview = form.querySelector(".cloud-preview pre");
+      for (let i = 0; i < 100 && !preview.textContent.includes(field.value); i++) await pause();
+      const shown = preview.textContent;
       if (!shown.includes(field.value)) return false;
       form.requestSubmit();
       for (let i = 0; i < 120; i++) {
