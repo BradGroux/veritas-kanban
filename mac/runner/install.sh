@@ -28,18 +28,12 @@ cp package.json package-lock.json run.mjs fixture.mjs providers.mjs "$dir/"
 "$node" --input-type=module - "$dir" "$node" <<'JS'
 import { writeFileSync } from 'node:fs';
 import { basename } from 'node:path';
+import { launcher } from './installed.mjs';
 import { openClawOptions } from './providers.mjs';
 const dir = process.argv[2];
 const {VERITAS_OPENCLAW_CODEX_STATE:state,VERITAS_OPENCLAW_CODEX_MODEL:model}=process.env;
 openClawOptions('/work',state,model);
-const settings = state ? {VERITAS_OPENCLAW_CODEX_STATE:state,VERITAS_OPENCLAW_CODEX_MODEL:model} : {};
-writeFileSync(dir+'/action', [
-  // Preserve the stable Homebrew symlink across upgrades.
-  '#!'+process.argv[3],
-  'Object.assign(process.env,'+JSON.stringify(settings)+');',
-  'import("./'+basename(dir)+'/run.mjs").then(m=>m.main());',
-  ''
-].join('\n'));
+writeFileSync(dir+'/action', launcher(process.argv[3], basename(dir), process.env));
 JS
 chmod 700 "$dir/action"
 mv "$dir/action" "$dest/veritas-run"

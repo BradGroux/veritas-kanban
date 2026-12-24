@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { checkInstalled } from './installed.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdtemp, mkdir, readFile, readdir, rm, stat, symlink, writeFile } from 'node:fs/promises';
@@ -34,4 +35,33 @@ test('installer keeps a stable Node path and preserves the last action on failur
     assert.equal(await readFile(action, 'utf8'), initial);
     assert.deepEqual(await readdir(dir), files);
   }
+
+  assert.equal(checkInstalled(home), action);
+  const checker = join(home, 'check.mjs');
+  await symlink(join(import.meta.dirname, 'installed.mjs'), checker);
+  const check = () => spawnSync(process.execPath, [checker], {
+    env: { HOME: home }, encoding: 'utf8',
+  });
+  assert.match(check().stdout, /sources match this checkout/);
+  const runner = join(dir, files.find((name) => name.startsWith('runner.')));
+  for (const file of ['run.mjs', 'providers.mjs', 'fixture.mjs', 'package.json', 'package-lock.json']) {
+    const path = join(runner, file);
+    const original = await readFile(path);
+    await writeFile(path, 'stale');
+    assert.throws(() => checkInstalled(home), /different from this checkout/);
+    await writeFile(path, original);
+  }
+  await writeFile(action, initial + 'process.exit(0);');
+  assert.equal(check().status, 1);
+  assert.throws(() => checkInstalled(home), /different from this checkout/);
+  assert.equal(install({
+    VERITAS_OPENCLAW_CODEX_STATE: join(home, 'test state'),
+    VERITAS_OPENCLAW_CODEX_MODEL: 'openai/test',
+    PRIVATE_SETTING: 'not-for-launcher',
+  }).status, 0);
+  assert.doesNotMatch(await readFile(action, 'utf8'), /not-for-launcher/);
+  await rm(runner, { recursive: true });
+  assert.equal(checkInstalled(home), action);
+  await rm(join(bin, 'node'));
+  assert.throws(() => checkInstalled(home), /Check Node/);
 });

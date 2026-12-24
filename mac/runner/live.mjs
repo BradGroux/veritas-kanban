@@ -4,8 +4,7 @@ import { profiles } from './providers.mjs';
 import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { rm } from 'node:fs/promises';
-import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { checkInstalled } from './installed.mjs';
 import assert from 'node:assert/strict';
 
 const installed = process.argv[2] === '--installed';
@@ -13,10 +12,7 @@ const selected = process.argv[installed ? 3 : 2];
 assert.ok(profiles.includes(selected) || selected === '--all', 'Choose a provider ID or --all');
 
 async function throughAction(job) {
-  const action = join(
-    process.env.VERITAS_TEST_ACTION_HOME || homedir(),
-    'Library/Application Scripts/io.digitalmeld.veritas.mac/veritas-run'
-  );
+  const action = checkInstalled();
   const child = spawn(action, [], { stdio: ['pipe', 'pipe', 'ignore'] });
   const closed = once(child, 'close');
   let output = '';
