@@ -1,4 +1,5 @@
 // Explicit rehearsal using the installed Mac app or a pinned container with fictional data.
+import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -25,6 +26,11 @@ test(`${image ? "Container" : "Installed"} 6.4 export, rollback and 7.0 personal
     const { SqlitePortabilityService } = await import(
       base + "/services/sqlite-portability-service.js"
     );
+    const { AttachmentService } = await import(base + "/services/attachment-service.js");
+    const files = new AttachmentService({
+      attachmentsDir: process.cwd() + "/tasks/attachments",
+      archiveAttachmentsDir: process.cwd() + "/tasks/archive-attachments",
+    });
     const sqlitePath = process.cwd() + "/fiction.sqlite";
     const db = new SqliteDatabase({ databasePath: sqlitePath });
     db.open();
@@ -36,7 +42,19 @@ test(`${image ? "Container" : "Installed"} 6.4 export, rollback and 7.0 personal
       ["task_web", "Test infinite scroll", "Software"],
       ["task_old", "Review outline", "Editorial"],
     ].entries()) {
+      // Use the same display name on two tasks, with distinct bytes and stored names.
+      const attachments = [];
+      if (id === "task_web" || id === "task_old") {
+        const buffer = Buffer.from("Release notes · " + id + "\n");
+        attachments.push(await files.saveAttachment(id, {
+          originalname: "notes.txt",
+          mimetype: "text/plain",
+          size: buffer.length,
+          buffer,
+        }));
+      }
       await repo.create({
+        attachments,
         id,
         title,
         project,
@@ -81,6 +99,7 @@ test(`${image ? "Container" : "Installed"} 6.4 export, rollback and 7.0 personal
     sql.prepare("INSERT INTO app_config_documents(key,document_json,created_at,updated_at) VALUES('app_config',?,?,?)")
       .run(JSON.stringify({ agents, defaultAgent: "gemini" }), date, date);
     await repo.archive("task_old");
+    await files.archiveAttachments("task_old");
     await repo.moveToBacklog("task_api");
     db.close();
     const service = new SqlitePortabilityService();
@@ -137,7 +156,7 @@ test(`${image ? "Container" : "Installed"} 6.4 export, rollback and 7.0 personal
     t.after(() => docker("rm", "-fv", id));
     docker("start", "-a", id);
     assert.equal(docker("inspect", "--format", "{{.State.ExitCode}}", id), "0");
-    for (const dir of ["scope", "full", "restored", "fiction.sqlite.offline", "restore.sqlite.offline"])
+    for (const dir of ["tasks", "scope", "full", "restored", "fiction.sqlite.offline", "restore.sqlite.offline"])
       docker("cp", id + ":/app/data/" + dir, join(root, dir));
   } else {
     const app = execFileSync(
@@ -209,6 +228,27 @@ test(`${image ? "Container" : "Installed"} 6.4 export, rollback and 7.0 personal
     JSON.parse(
       readFileSync(join(root, folder, "data/sqlite", table + ".json")),
     );
+  assert.equal(scoped.attachmentMetadata, 2);
+  assert.equal(scoped.attachmentRows, 2);
+  const files = new Map();
+  for (const id of ["task_web", "task_old"]) {
+    const folder = id === "task_old" ? "archive-attachments" : "attachments";
+    const row = rows("scope", "task_attachments").find((a) => a.task_id === id);
+    assert.equal(row.original_name, "notes.txt");
+    const path = join(root, "tasks", folder, id, row.filename);
+    const bytes = readFileSync(path);
+    assert.deepEqual(bytes, Buffer.from("Release notes · " + id + "\n"));
+    assert.equal(bytes.length, row.size_bytes);
+    assert.equal(createHash("sha256").update(bytes).digest("hex"), row.sha256);
+    files.set(id, { path, row, bytes: bytes.toString("base64") });
+  }
+  function checkFiles(tasks) {
+    for (const [id, { bytes }] of files) {
+      const task = tasks.find((task) => task.legacyId === id);
+      assert.deepEqual(task.sources, [{ name: "notes.txt", bytes }]);
+    }
+    assert.equal(tasks.flatMap((task) => task.sources ?? []).length, files.size);
+  }
   for (const table of tables)
     assert.deepEqual(rows("full", table), rows("restored", table), table);
   for (const dir of ["full", "restored", "scope"]) {
@@ -266,6 +306,10 @@ test(`${image ? "Container" : "Installed"} 6.4 export, rollback and 7.0 personal
     await p.waitForFunction(
       () => document.querySelector(".issue-import textarea").value.length > 0,
     );
+    await p.setInputFiles(
+      ".issue-import [name=attachments]",
+      [...files.values()].map((file) => file.path),
+    );
     await p.click("#preview-import");
     async function downloadMap(phase) {
       const download = p.waitForEvent("download");
@@ -278,6 +322,16 @@ test(`${image ? "Container" : "Installed"} 6.4 export, rollback and 7.0 personal
       assert.equal(map.rows.length, scoped.tasks);
       assert.equal(new Set(map.rows.map((r) => r.source)).size, scoped.tasks);
       assert.equal(new Set(map.rows.map((r) => r.target)).size, scoped.tasks);
+      for (const [id, { row }] of files) {
+        const item = map.rows.find((entry) => entry.source === id);
+        assert.deepEqual(item.attachments, [{
+          id: row.id,
+          storedName: row.filename,
+          name: row.original_name,
+          sha256: row.sha256,
+          disposition: "selected",
+        }]);
+      }
       return map;
     }
     const preview = await downloadMap("preview");
@@ -304,6 +358,7 @@ test(`${image ? "Container" : "Installed"} 6.4 export, rollback and 7.0 personal
     }));
     assert.deepEqual(await access(), originalAccess);
     assert.equal(tasks.length, 4);
+    checkFiles(tasks);
     for (const row of rows("scope", "tasks")) {
       const task = tasks.find((t) => t.legacyId === row.id);
       const source = JSON.parse(row.task_json);
@@ -517,6 +572,7 @@ test(`${image ? "Container" : "Installed"} 6.4 export, rollback and 7.0 personal
     password: "replacement test phrase 52",
   });
   const after = recovered.read(recovered.session(fresh.key));
+  checkFiles(after.shared.tasks);
   assert.deepEqual(after.shared, before.shared);
   assert.deepEqual(after.prefs, before.prefs);
 });
