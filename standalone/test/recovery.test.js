@@ -775,12 +775,22 @@ test("Private startup, interrupted restores and isolated retries under a permiss
     await server.stop();
     const original = readFileSync(file);
     const { spawnSync } = await import("node:child_process");
-    for (const phase of ["before", "after", "full"]) {
+    const changes = {
+      board: "UPDATE board SET revision=revision+1",
+      audit: "DELETE FROM audit WHERE action='restore'",
+      owner: "UPDATE installation SET owner=NULL",
+      password: "UPDATE users SET password='fixture'",
+      recovery: "UPDATE users SET recovery='fixture'",
+      session: "INSERT INTO sessions(key) VALUES ('fixture')",
+      invitation: "INSERT INTO invites(id) VALUES ('fixture')",
+      token: "INSERT INTO agent_tokens SELECT 'fixture',id,1,'fixture','fixture',0 FROM users WHERE slot=0",
+    };
+    for (const phase of ["before", "after", "full", ...Object.keys(changes)]) {
       const destination = join(root, "crash-" + phase);
       const child = spawnSync(process.execPath, ["--input-type=module", "-e", `
         import { DatabaseSync } from "node:sqlite";
         import { restoreWorkspace } from "./store.js";
-        const [phase, file, dest] = process.argv.slice(1);
+        const [phase, file, dest, change] = process.argv.slice(1);
         const exec = DatabaseSync.prototype.exec;
         let restoring = false;
         const prepare = DatabaseSync.prototype.prepare;
@@ -790,6 +800,10 @@ test("Private startup, interrupted restores and isolated retries under a permiss
         };
         DatabaseSync.prototype.exec = function(sql) {
           if (restoring && sql === "COMMIT") {
+            if (change) {
+              exec.call(this, sql);
+              return exec.call(this, change);
+            }
             if (phase === "full") throw Object.assign(Error("disk full"), {code:"ENOSPC"});
             if (phase === "after") exec.call(this, sql);
             process.kill(process.pid, "SIGKILL");
@@ -797,9 +811,14 @@ test("Private startup, interrupted restores and isolated retries under a permiss
           return exec.call(this, sql);
         };
         try { restoreWorkspace(file, dest); }
-        catch (e) { if (e.code === "ENOSPC") process.exit(72); throw e; }
-      `, phase, file, destination], { timeout: 15000 });
+        catch (e) {
+          if (e.code === "ENOSPC") process.exit(72);
+          if (change && e.message === "Invalid or incomplete workspace backup.") process.exit(73);
+          throw e;
+        }
+      `, phase, file, destination, changes[phase] ?? ""], { timeout: 15000 });
       if (phase === "full") assert.equal(child.status, 72);
+      else if (changes[phase]) assert.equal(child.status, 73, phase + ": " + child.stderr);
       else assert.equal(child.signal, "SIGKILL");
       assert.throws(() => storage(destination), /Incomplete recovery/);
       assert.throws(() => restoreWorkspace(file, destination), {code:"EEXIST"});

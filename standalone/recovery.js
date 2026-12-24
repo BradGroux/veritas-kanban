@@ -536,7 +536,9 @@ export function restore(file, destination, models, base) {
   mkdirSync(destination, { mode: 0o700 });
   const marker = join(destination, ".restoring");
   writeFileSync(marker, "Recovery in progress", { flag: "wx", mode: 0o600 });
-  const db = new DatabaseSync(join(destination, "veritas.sqlite"));
+  const path = join(destination, "veritas.sqlite");
+  const expected = structuredClone(payload);
+  const db = new DatabaseSync(path);
   try {
     initialize(db, destination, models, base);
     db.exec("BEGIN IMMEDIATE");
@@ -546,7 +548,6 @@ export function restore(file, destination, models, base) {
       payload.team?.host ?? null,
       payload.accounts[0].id,
     );
-    const expected = structuredClone(payload);
     const restored = JSON.parse(payload.data);
     for (const user of expected.accounts) {
       if (user.slot && user.role !== "removed") user.role = "viewer";
@@ -601,17 +602,34 @@ export function restore(file, destination, models, base) {
     expected.roomReads ??= [];
     expected.history ??= [];
     requireValid(equal(snapshot(db, models), expected));
+    const event = {
+      id: randomUUID(), workspace: payload.workspace, actor: "operator",
+      action: "restore", target: null, at: Date.now(),
+    };
     db.prepare("INSERT INTO audit VALUES(?,?,?,?,?,?)").run(
-      randomUUID(),
-      payload.workspace,
-      "operator",
-      "restore",
-      null,
-      Date.now(),
+      event.id, event.workspace, event.actor, event.action, event.target, event.at,
     );
+    expected.audit.push(event);
     db.exec("COMMIT");
   } finally {
     db.close();
+  }
+  // Reopen before clearing the startup guard. The portable snapshot deliberately
+  // omits credentials and the operator binding, so verify those separately.
+  const persisted = new DatabaseSync(path, { readOnly: true });
+  try {
+    persisted.exec("BEGIN");
+    verifyDb(persisted);
+    requireValid(equal(snapshot(persisted, models), expected));
+    const installations = persisted.prepare("SELECT owner FROM installation").all();
+    requireValid(installations.length === 1 && installations[0].owner === expected.accounts[0].id);
+    requireValid(!persisted.prepare(
+      "SELECT 1 FROM users WHERE password IS NOT NULL OR recovery IS NOT NULL LIMIT 1",
+    ).get());
+    for (const table of ["sessions", "invites", "agent_tokens"])
+      requireValid(!persisted.prepare("SELECT 1 FROM " + table + " LIMIT 1").get());
+  } finally {
+    persisted.close();
   }
   unlinkSync(marker);
   return {
