@@ -78,22 +78,22 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 77,drafts.test.js,272,Bulk undo restores both tasks and a changed board invalidates undo,Passed,e2d7696f800fdc1d93f953721f7d7cb8d3492721
 78,drafts.test.js,314,Shared sign-out removes recovery copies for that workspace,Passed,e2d7696f800fdc1d93f953721f7d7cb8d3492721
 79,drafts.test.js,328,Settings directory drafts reopen in the right editor,Passed,e2d7696f800fdc1d93f953721f7d7cb8d3492721
-80,drawer.test.js,75,"Filtered drawer retains scroll, origin, draft and order through expansion, keyboard, sections and Chat",Passed,e2d7696f800fdc1d93f953721f7d7cb8d3492721
-81,drawer.test.js,122,"Old section and mode links land on authorized tasks, including empty checks and mobile handoff",Passed,e2d7696f800fdc1d93f953721f7d7cb8d3492721
-82,drawer.test.js,190,"Source bytes never satisfy deliverables, prior products and approval evidence survive reload",Passed,e2d7696f800fdc1d93f953721f7d7cb8d3492721
-83,drawer.test.js,243,Personal edits recover after a failed save without losing text,Passed,e2d7696f800fdc1d93f953721f7d7cb8d3492721
-84,drawer.test.js,266,Published task path survives a cold sign-in and respects the selected workspace,Passed,e2d7696f800fdc1d93f953721f7d7cb8d3492721
-85,drawer.test.js,292,"Review, refresh and copy a handoff on personal board",Passed,e2d7696f800fdc1d93f953721f7d7cb8d3492721
-86,drawer.test.js,292,"Review, refresh and copy a handoff on team board",Passed,e2d7696f800fdc1d93f953721f7d7cb8d3492721
-87,drawer.test.js,394,A task switch during handoff verification cancels copying,Passed,e2d7696f800fdc1d93f953721f7d7cb8d3492721
-88,drawer.test.js,419,An update from another client requires review before copying a brief,Passed,e2d7696f800fdc1d93f953721f7d7cb8d3492721
-89,drawer.test.js,473,Current task uses a quiet surface without an edge stripe in either theme,Passed,e2d7696f800fdc1d93f953721f7d7cb8d3492721
-90,drawer.test.js,507,Checklist checkboxes keep completion on personal boards,Passed,e2d7696f800fdc1d93f953721f7d7cb8d3492721
-91,drawer.test.js,507,Checklist checkboxes keep completion on shared boards,Passed,e2d7696f800fdc1d93f953721f7d7cb8d3492721
-92,drawer.test.js,565,Review links preserve the original rationale and evidence without replay at 320,Passed,e2d7696f800fdc1d93f953721f7d7cb8d3492721
-93,drawer.test.js,565,Review links preserve the original rationale and evidence without replay at 1440,Passed,e2d7696f800fdc1d93f953721f7d7cb8d3492721
-94,drawer.test.js,734,Refresh follows navigation away from a task link on a personal board,Passed,e2d7696f800fdc1d93f953721f7d7cb8d3492721
-95,drawer.test.js,734,Refresh follows navigation away from a task link on a shared board,Passed,e2d7696f800fdc1d93f953721f7d7cb8d3492721
+80,drawer.test.js,75,"Filtered drawer retains scroll, origin, draft and order through expansion, keyboard, sections and Chat",Passed,5d3fc1b63621f6f49d1e0eaed7c9aec1263e368e
+81,drawer.test.js,122,"Old section and mode links land on authorized tasks, including empty checks and mobile handoff",Passed,5d3fc1b63621f6f49d1e0eaed7c9aec1263e368e
+82,drawer.test.js,190,"Source bytes never satisfy deliverables, prior products and approval evidence survive reload",Passed,5d3fc1b63621f6f49d1e0eaed7c9aec1263e368e
+83,drawer.test.js,243,Personal edits recover after a failed save without losing text,Passed,5d3fc1b63621f6f49d1e0eaed7c9aec1263e368e
+84,drawer.test.js,266,Published task path survives a cold sign-in and respects the selected workspace,Passed,5d3fc1b63621f6f49d1e0eaed7c9aec1263e368e
+85,drawer.test.js,292,"Review, refresh and copy a handoff on personal board",Passed,5d3fc1b63621f6f49d1e0eaed7c9aec1263e368e
+86,drawer.test.js,292,"Review, refresh and copy a handoff on team board",Passed,5d3fc1b63621f6f49d1e0eaed7c9aec1263e368e
+87,drawer.test.js,394,A task switch during handoff verification cancels copying,Passed,5d3fc1b63621f6f49d1e0eaed7c9aec1263e368e
+88,drawer.test.js,419,An update from another client requires review before copying a brief,Passed,5d3fc1b63621f6f49d1e0eaed7c9aec1263e368e
+89,drawer.test.js,473,Current task uses a quiet surface without an edge stripe in either theme,Passed,5d3fc1b63621f6f49d1e0eaed7c9aec1263e368e
+90,drawer.test.js,507,Checklist checkboxes keep completion on personal boards,Passed,5d3fc1b63621f6f49d1e0eaed7c9aec1263e368e
+91,drawer.test.js,507,Checklist checkboxes keep completion on shared boards,Passed,5d3fc1b63621f6f49d1e0eaed7c9aec1263e368e
+92,drawer.test.js,565,Review links preserve the original rationale and evidence without replay at 320,Passed,5d3fc1b63621f6f49d1e0eaed7c9aec1263e368e
+93,drawer.test.js,565,Review links preserve the original rationale and evidence without replay at 1440,Passed,5d3fc1b63621f6f49d1e0eaed7c9aec1263e368e
+94,drawer.test.js,734,Refresh follows navigation away from a task link on a personal board,Passed,5d3fc1b63621f6f49d1e0eaed7c9aec1263e368e
+95,drawer.test.js,734,Refresh follows navigation away from a task link on a shared board,Passed,5d3fc1b63621f6f49d1e0eaed7c9aec1263e368e
 96,gallery.test.js,6,"every browser demo has playback, a text alternative and handbook coverage",Passed,e2d7696f800fdc1d93f953721f7d7cb8d3492721
 97,gates.test.js,8,"Direct writes recheck proof, role and explicit human decision at each required transition",Passed,e2d7696f800fdc1d93f953721f7d7cb8d3492721
 98,gates.test.js,163,"Advisory task, rejected completion and evidence retry on phone",Passed,e2d7696f800fdc1d93f953721f7d7cb8d3492721
@@ -320,3 +320,4 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 319,team.test.js,809,Concurrent reviewer decisions leave one attributed outcome and reject stale retries,Passed,e2d7696f800fdc1d93f953721f7d7cb8d3492721
 320,gates.test.js,163,Review shows active exceptions and keeps notes on expiry on phone,Passed,e2d7696f800fdc1d93f953721f7d7cb8d3492721
 321,gates.test.js,163,Review shows active exceptions and keeps notes on expiry on desktop,Passed,e2d7696f800fdc1d93f953721f7d7cb8d3492721
+322,drawer.test.js,766,All legacy task tabs resolve across five workspace modes and both task paths,Passed,5d3fc1b63621f6f49d1e0eaed7c9aec1263e368e
