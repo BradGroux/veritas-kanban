@@ -271,6 +271,7 @@ See [the individual requirements](release-criteria.csv) for test cases, limitati
 - [Document launch views, conversations, ownership and offline imports](https://github.com/BradGroux/veritas-kanban/pull/2282)
 - [Open legacy report links in the existing Home trends view](https://github.com/BradGroux/veritas-kanban/pull/2283)
 - [Keep the saved appearance through personal workspace startup](https://github.com/BradGroux/veritas-kanban/pull/2284)
+- [Verify each submitted starter in the reviewer Results screen](https://github.com/BradGroux/veritas-kanban/pull/2285)
 - [Three Inbox checks](https://github.com/BradGroux/veritas-kanban/pull/2228)
 - [Two restore checks](https://github.com/BradGroux/veritas-kanban/pull/2227)
 - [Review exceptions](https://github.com/BradGroux/veritas-kanban/pull/2225)
