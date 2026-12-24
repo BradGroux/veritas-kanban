@@ -25,8 +25,8 @@ Source changes after build 7 require fresh signed Mac builds and verification on
 | Review | Checkbox lines | Meaning |
 | --- | ---: | --- |
 | Supported | 2 | The recorded checks support the requirement on the indicated target. Final integrated acceptance remains open. |
-| Verified | 224 | The linked evidence covers the individual requirement on its recorded revision. |
-| Partial | 119 | A related check ran, or an implementation exists, but some conditions still need proof. |
+| Verified | 225 | The linked evidence covers the individual requirement on its recorded revision. |
+| Partial | 118 | A related check ran, or an implementation exists, but some conditions still need proof. |
 | Open | 17 | Missing evidence, prerequisites or historical review. |
 | Mismatch | 1 | The sidebar changed during the redesign. The old navigation contract in #1884 still needs a decision. |
 | After publication | 1 | Verify the hosted player under #1950 after publication. |
@@ -211,6 +211,7 @@ See [the individual requirements](release-criteria.csv) for test cases, limitati
 - [Reject permanent removal of either linked task](https://github.com/BradGroux/veritas-kanban/pull/2243)
 - [Check the complete task change feed and document cursor recovery](https://github.com/BradGroux/veritas-kanban/pull/2244)
 - [Find imported tasks by legacy ID and restore list search commands](https://github.com/BradGroux/veritas-kanban/pull/2245)
+- [Open Board Chat from team navigation without losing linked drafts](https://github.com/BradGroux/veritas-kanban/pull/2246)
 - [Three Inbox checks](https://github.com/BradGroux/veritas-kanban/pull/2228)
 - [Two restore checks](https://github.com/BradGroux/veritas-kanban/pull/2227)
 - [Review exceptions](https://github.com/BradGroux/veritas-kanban/pull/2225)
