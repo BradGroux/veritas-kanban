@@ -160,6 +160,8 @@ Use **Add subtask** for work with a separate owner or deadline. A subtask can be
 
 ## Manage local agent work
 
+Open **Library → Actions → Automation settings** to change when agent options appear on tasks. Board only hides this shortcut. You can change modes under **Settings → Find settings → General**.
+
 With a local agent configured, the owner can open **Settings → Automation**. Expand a profile, add instructions or copy a skill, then save. Review the text before saving. Future requests send that copy to the provider. Editing the Library skill leaves the saved profile unchanged.
 
 Turn on **Require approval before dispatch** to review the latest message in the submitting browser session. Approve or cancel under Queue. Turning approval off releases pending work. **Pause all agents** requests cancellation of running work and holds the queue. Check the provider before retrying anything that could have taken effect.
@@ -167,6 +169,8 @@ Turn on **Require approval before dispatch** to review the latest message in the
 The monthly budget counts dispatched runs from the first day of each UTC month. Failed, canceled and interrupted runs count once dispatched. The warning starts at 80%. Select **Stop at the budget** to enforce the limit. A zero budget is unlimited. This count cannot predict provider charges. Execution history shows the latest 50 runs.
 
 ## Find and recover work
+
+To see what someone approved, open **Inbox → Activity → Decisions and evidence**. Choose the project, find the decision and select **View evidence**. This opens the revision the reviewer saw. If the task changed afterward, compare it with the current work in Results.
 
 - **My work → Home** shows upcoming deadlines, blockers, reviews, recently opened items and recent completions. Configured agents appear when running, paused, waiting for approval or near budget.
 - Search includes comments, checklist steps, attachment names, current work products and Library items. Save a project view to reuse the owner and task filters.

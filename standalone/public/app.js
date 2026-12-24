@@ -1735,6 +1735,7 @@ function action(str) {
     a === "clearChatTask"
   )
     return roomAction(a, n);
+  if (a === "reviewDecisions") return go("reports", 1);
   if (a === "myReports") {
     useMyReports();
     return go("reports", 3);

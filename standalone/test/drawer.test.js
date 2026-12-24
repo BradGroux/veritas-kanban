@@ -745,6 +745,14 @@ for (const width of [320, 1440])
         .press("Enter");
       await page.waitForSelector(".decision:focus details[open]");
       assert.deepEqual(await page.evaluate(() => task()), before);
+      if (width === 320) await click("menu");
+      await click("go:inbox");
+      await page.getByRole("button", { name: "Activity", exact: true }).press("Enter");
+      await page.getByRole("button", { name: "Decisions and evidence" }).press("Enter");
+      await page.locator(".report " + returned).getByText("View evidence").press("Enter");
+      await page.waitForSelector(returned + ":focus details[open]");
+      assert.match(await proof.innerText(), /Friday was wrong/);
+      assert.deepEqual(await page.evaluate(() => task()), before);
       await page.evaluate(() => {
         const approved = task().events.find(e => e[3] === "decision" && e[1] === "Approved");
         approved.length = 4;

@@ -227,6 +227,15 @@ async function checkProgressiveControls(page, click, simple) {
     page.locator(`[data-a="${action}"]:visible`).count().then(count => count > 0);
   const button = (name) => page.getByRole("button", { name, exact: true });
   await click("go:mine");
+  if (simple) await click("moreTools");
+  await click("go:library");
+  await button("Actions").press("Enter");
+  assert.equal(await button("Automation settings").isVisible(), !simple);
+  if (!simple) {
+    await button("Automation settings").press("Enter");
+    await page.locator("[data-change=auto]").waitFor();
+  }
+  await click("go:mine");
   for (const action of ["invite", "section:Run", "section:Git"])
     assert.equal(await visible(action), false, action);
   await click("pr:0");
@@ -250,3 +259,66 @@ async function checkProgressiveControls(page, click, simple) {
   await click("directory");
   await click("directory:general");
 }
+
+for (const width of [320, 1440])
+  test("Find project, Library, Activity and report tools by keyboard at " + width, async (t) => {
+    const { page, url } = await setup(t, width, width === 320 ? "dark" : "light");
+    await page.goto(url + "/?personal");
+    await page.waitForSelector("header");
+    const enter = selector => page.locator(selector).press("Enter");
+    const sidebar = async action => {
+      if (width === 320 && !(await page.locator("aside.open").count()))
+        await enter('header [data-a="menu"]');
+      await enter('aside [data-a="' + action + '"]');
+    };
+    const tab = async name => {
+      const button = page.locator(".tabs").getByRole("button", { name, exact: true });
+      await button.press("Enter");
+      assert.equal(await page.innerText(".tabs .chosen"), name);
+    };
+    await page.keyboard.press("n");
+    await page.fill(".screen [name=title]", "Review release notes");
+    await enter(".screen button.primary");
+    await synced(page);
+    const destinations = await page.locator('aside [data-a^="go:"]').evaluateAll(
+      buttons => buttons.map(b => b.dataset.a),
+    );
+    assert.equal(new Set(destinations).size, destinations.length);
+    await sidebar("pr:0");
+    await tab("Backlog");
+    await tab("Archive");
+    await sidebar("projects");
+    await enter(".import-start");
+    await page.locator("#issues-heading").waitFor();
+    await page.keyboard.press("Escape");
+    await page.locator("#issues-heading").waitFor({ state: "hidden" });
+    await page.keyboard.press("Escape");
+    await sidebar("go:library");
+    await tab("Tasks");
+    await enter('[data-a="template"]');
+    await page.locator('[data-form="template"]').waitFor();
+    await page.keyboard.press("Escape");
+    await tab("Actions");
+    await enter('main [data-a="settingsTab:3"]');
+    await page.locator("[data-change=auto]").waitFor();
+    await sidebar("go:inbox");
+    await tab("Activity");
+    await enter("vk-activity [data-a=reviewDecisions]");
+    assert.equal(await page.innerText(".tabs .chosen"), "Decisions");
+    await tab("Time");
+    await page.getByText("Minutes recorded", { exact: true }).waitFor();
+
+    // Policy belongs to a team workspace. Follow the visible Settings controls.
+    await signup(page, url);
+    await sidebar("go:settings");
+    await enter("[data-a=directory]");
+    await page.fill("#settings-search", "connection diagnostics");
+    await enter('[data-a="directory:security"]');
+    await enter(".diagnostic-panel summary");
+    await page.locator("vk-diagnostics").waitFor();
+    await enter("[data-a=directory]");
+    await page.fill("#settings-search", "effective policy");
+    await enter('[data-a="directory:multi-user"]');
+    await enter(".policy-preview summary");
+    await page.locator("vk-policy").waitFor();
+  });
