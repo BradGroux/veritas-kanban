@@ -881,3 +881,78 @@ for (const width of [320, 1440])
     await page.evaluate(() => openTask(3));
     assert.doesNotMatch(await page.innerText(".detail"), /NaN|Infinity|undefined%/);
   });
+
+for (const personal of [true, false])
+  test("Task fields survive individual failed saves on " + (personal ? "personal" : "team"), async t => {
+    const { page, click } = await setup(t, personal ? 390 : 1440, personal);
+    await click("open:2");
+    const edits = [
+      ["owner", 0], ["s", 0], ["desc", "Coordinate launch support"],
+      ["checks", "Confirm escalation contacts"], ["block", "Awaiting coverage"],
+    ];
+    const expected = {};
+    for (const [field, value] of edits) {
+      if (personal) await page.evaluate(() => {
+        const original = browserBoard.api.bind(browserBoard);
+        browserBoard.api = (path, data) => {
+          if (path === "save") {
+            browserBoard.api = original;
+            throw Error("Unavailable");
+          }
+          return original(path, data);
+        };
+      });
+      else await page.route("**/api/save", r => r.fulfill({
+        status: 503, json: { error: "Retry later" }
+      }), { times: 1 });
+      if (field === "owner" || field === "s") {
+        if (personal) await click("props");
+        await page.selectOption("[data-change=" + field + "]", String(value));
+      } else {
+        if (field === "block") await click("more");
+        await click(({ desc: "edit", checks: "editCheck:0", block: "block" })[field]);
+        const editor = page.locator(field === "block" ? "[data-form=block]" : ".screen");
+        await editor.locator(field === "desc" ? "textarea" : "[name=title]").fill(value);
+        await editor.locator("button.primary").click();
+      }
+      await page.getByText("Retry", { exact: true }).click();
+      await synced(page);
+      await page.reload();
+      await page.waitForSelector(".detail");
+      expected[field] = value;
+      const task = await page.evaluate(() => task());
+      assert.equal(task.id, 2);
+      for (const [key, saved] of Object.entries(expected))
+        assert.equal(key === "checks" ? task.checks[0][0] : task[key], saved, key);
+    }
+  });
+
+test("All task types lead with the plan and keep optional panels out of the way", async t => {
+  const {page, click} = await setup(t);
+  await click("open:2");
+  for (const width of [320, 1440]) {
+    await page.setViewportSize({width, height: 900});
+    for (const simple of [true, false]) {
+      for (const type of await page.evaluate(() => Array.from(db.types.keys()))) {
+        await page.evaluate(({type, simple}) => {
+          db.boardOnly = simple;
+          task().type = type;
+          render();
+        }, { type, simple });
+        assert.match(await page.innerText("article h1"), /Publish issue 2/);
+        assert.match(await page.innerText(".task-summary"), /Confirm dates/);
+        assert.match(await page.innerText("article .edit.muted"), /Share the approved issue/);
+        for (const key of ["Plan", "Chat", "Results", "History"])
+          assert.ok(await page.locator('[data-a="section:' + key + '"]').isVisible(), key);
+        for (const name of ["Git", "Run", "Overview", "Workflow"])
+          assert.equal(await page.locator('[data-a="section:' + name + '"]:visible').count(), 0, name);
+        assert.equal(await page.locator('[data-a="approve"]:visible').count(), 0);
+        await click("taskSections");
+        for (const name of ["Git", "Run"])
+          assert.equal(await page.locator('[data-a="section:' + name + '"]').isVisible(), !simple);
+        assert.equal(await page.locator('[data-a="section:Workflow"]').count(), 0);
+        await click("taskSections");
+      }
+    }
+  }
+});
