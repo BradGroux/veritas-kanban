@@ -185,9 +185,9 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 184,pi-turn.test.js,70,One Pi response per command and final text only after settlement,Passed,4a808d76bd15052ae595c88f5ecb9bde06548cad
 185,pi-turn.test.js,100,Pi turns with no valid settled answer expose no private details,Passed,4a808d76bd15052ae595c88f5ecb9bde06548cad
 186,pi-turn.test.js,121,Active Pi cancellation fences concurrent sessions and bounds shutdown,Passed,4a808d76bd15052ae595c88f5ecb9bde06548cad
-187,pi.test.js,39,"Pi 1.8 isolated profile coalesces probes, checks model and rejects changed chunks",Passed,6b19ca13d0f18df1d13eb369f878bfc149d40af7
-188,pi.test.js,64,"Pi rejects mismatched responses, duplicate IDs, hangs and unqualified versions",Passed,6b19ca13d0f18df1d13eb369f878bfc149d40af7
-189,pi.test.js,79,Pi readiness is owner initiated and preserves existing local routes,Passed,6b19ca13d0f18df1d13eb369f878bfc149d40af7
+187,pi.test.js,39,"Pi 1.8 isolated profile coalesces probes, checks model and rejects changed chunks",Passed,723e6dc1dfef0e8f0e0584a451368b2ae8fb8670
+188,pi.test.js,64,"Pi rejects mismatched responses, duplicate IDs, hangs and unqualified versions",Passed,723e6dc1dfef0e8f0e0584a451368b2ae8fb8670
+189,pi.test.js,79,Pi readiness is owner initiated and preserves existing local routes,Passed,723e6dc1dfef0e8f0e0584a451368b2ae8fb8670
 190,picker.test.js,6,Step assignments require an available adapter and respect holds,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
 191,picker.test.js,31,"Private checklist, sharing and manual procedure on desktop",Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
 192,picker.test.js,31,"Private checklist, sharing and manual procedure on phone",Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
@@ -325,7 +325,7 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 324,imports.test.js,412,Changing import destination recomputes preview and demotion blocks apply,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
 325,room.test.js,568,Board Chat retries the same linked message after a network outage,Passed,81f1606b933fcdc775220190490e1468e4d3c77a
 326,pi-turn.test.js,152,Pi restart rejects stale completion and interrupted transports settle once,Passed,4a808d76bd15052ae595c88f5ecb9bde06548cad
-327,pi.test.js,131,Pi cleans up private profiles after version and permission failures,Passed,6b19ca13d0f18df1d13eb369f878bfc149d40af7
+327,pi.test.js,131,Pi cleans up private profiles after version and permission failures,Passed,723e6dc1dfef0e8f0e0584a451368b2ae8fb8670
 328,reconcile.test.js,332,Revoking membership during offline conflict review clears protected work on reconnect,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
 329,goals.test.js,722,Repeated failures cannot launch helpers or change policy when retry access is revoked,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
 330,room.test.js,608,Task Chat rechecks membership for pending reads and sends,Passed,81f1606b933fcdc775220190490e1468e4d3c77a
@@ -333,7 +333,7 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 332,personal.test.js,173,Personal Settings and shell offer the same optional team switch offline,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
 333,personal.test.js,203,"Shared device deep links clear task names and counts on logout, removal and reload",Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
 334,personal.test.js,263,Denied workspace switch keeps the authorized draft and subscription until a confirmed departure,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
-335,pi.test.js,170,"Disabled Pi distinguishes missing executable, missing model and incompatible RPC without rerouting",Passed,6b19ca13d0f18df1d13eb369f878bfc149d40af7
+335,pi.test.js,170,"Disabled Pi distinguishes missing executable, missing model and incompatible RPC without rerouting",Passed,723e6dc1dfef0e8f0e0584a451368b2ae8fb8670
 336,home.test.js,413,"Home hides empty queues and shows the owner, both helper routes and a direct proof action",Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
 337,history.test.js,648,Every journal field produces an ordered value-free change event,Passed,bccbeea7daf15254bf650440bdba94cc3c6bf27a
 338,board.test.js,960,Touch rejection and refresh preserve the selected task and draft in Cards,Passed,9155ce07c5a9a690206f7e0d17c53362fbc47a46
@@ -371,4 +371,4 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 370,admission.test.js,1537,vk keeps queued ownership for all five modes through restart,Passed,9e7411ae1250706ba6202d37242bd402a638666e
 371,projects.test.js,735,Demotion during background refresh closes the picker before selection,Passed,84443cab1b35bb744df0a0eb8b4905716a5a8753
 372,drawer.test.js,990,A legacy Changes link opens the downloadable patch on Results,Passed,5205fcf10930e4a3076fbb50abc40bd2d4ab36f1
-373,pi.test.js,224,Pi rejects a different selected model even when both probes are ready,Passed,6b19ca13d0f18df1d13eb369f878bfc149d40af7
+373,pi.test.js,224,Pi rejects a different selected model even when both probes are ready,Passed,723e6dc1dfef0e8f0e0584a451368b2ae8fb8670
