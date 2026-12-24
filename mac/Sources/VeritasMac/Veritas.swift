@@ -252,6 +252,25 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
               print("Task save failed")
               exit(3)
             }
+            let upgrading = address == Address.personal &&
+              ProcessInfo.processInfo.arguments.contains("--previous-client")
+            if upgrading {
+              let prepared = try? await web.callAsyncJavaScript(
+                """
+                const settled = async () => {
+                  for (let i = 0; i < 100; i++) {
+                    await new Promise(r => setTimeout(r, 50));
+                    if (!saving && !queued && !failed) return true;
+                  }
+                  return false;
+                };
+                chooseProductMode("operations");
+                if (!await settled() || matchingSettings().length !== 20) return false;
+                chooseProductMode("board-only");
+                return await settled() && db.boardOnly && db.previousMode === "operations";
+                """, arguments: [:], in: nil, contentWorld: .page)
+              guard prepared as? Bool == true else { print("Previous settings setup failed"); exit(10) }
+            }
             let old = try? await web.evaluateJavaScript("performance.timeOrigin")
             load()
             for _ in 0..<80 {
@@ -297,10 +316,32 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
                     print("Personal backup check failed")
                     exit(8)
                   }
-                  if ProcessInfo.processInfo.arguments.contains("--previous-client") {
-                    guard (try? await web.evaluateJavaScript(
-                      "typeof browserBoard.estimatedBackupBytes === 'function'")) as? Bool == true
-                    else { exit(10) }
+                  if upgrading {
+                    let restored = try? await web.callAsyncJavaScript(
+                      """
+                      const core = ["general","board","tasks","notifications","multi-user","security",
+                        "workspace-capabilities","shared-resources","trackers","doc-freshness",
+                        "data","maintenance","manage"];
+                      const optional = ["agents","delegation","scheduler","queue-monitors",
+                        "reflections","tool-policies","enforcement"];
+                      const exact = ids => {
+                        const actual = matchingSettings().map(item => item.id);
+                        return actual.length === ids.length && ids.every(id => actual.includes(id));
+                      };
+                      if (typeof browserBoard.estimatedBackupBytes !== "function" ||
+                          !db.boardOnly || db.productMode?.selectedMode !== "board-only" ||
+                          db.previousMode !== "operations" || !exact(core)) return false;
+                      chooseProductMode(db.previousMode);
+                      for (let i = 0; i < 100; i++) {
+                        await new Promise(r => setTimeout(r, 50));
+                        if (!saving && !queued && !failed)
+                          return !db.boardOnly && db.productMode?.selectedMode === "operations" &&
+                            exact([...core, ...optional]);
+                      }
+                      return false;
+                      """, arguments: [:], in: nil, contentWorld: .page)
+                    guard restored as? Bool == true else { print("Upgraded settings verification failed"); exit(10) }
+                    print("Verified 13 Board only sections, 7 hidden sections and restored Operations mode.")
                     print("Previous client task and history survived the client upgrade.")
                   }
                   print("Checked the offline personal backup and task history.")

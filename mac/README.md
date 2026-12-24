@@ -114,7 +114,7 @@ App Store Connect can reject an upload during processing even after Transporter 
 
 ### Rehearse a change of distribution channel
 
-Run `./script/verify-upgrade.sh /absolute/path/to/VERITAS.app` from mac with a trusted earlier Developer ID or installed TestFlight 7.x app. The script checks the channel signature, signing team, sandbox and bundle ID. TestFlight also requires the beta entitlement and a nonempty receipt. A temporary debug app loads the previous personal client in an isolated WebKit session, saves a fictional task, loads the new client at the same origin, checks history and backup integrity and tests erasure. This covers client data compatibility only. The production app never loads the fixture.
+Run `./script/verify-upgrade.sh /absolute/path/to/VERITAS.app` from mac with a trusted earlier Developer ID or installed TestFlight 7.x app. The script checks the channel signature, signing team, sandbox and bundle ID. TestFlight also requires the beta entitlement and a nonempty receipt. A temporary debug app loads the previous personal client in an isolated WebKit session, saves a fictional task, switches from Operations to Board only and loads the new client at the same origin. It checks history, backup integrity and all 13 visible settings, restores Operations with all seven optional sections and tests erasure. This covers client data compatibility only. The production app never loads the fixture.
 
 For the installed test, use a disposable macOS account per starting channel. Keep the 6.4 installation and its independent export. Follow the [migration runbook](../docs/MIGRATION.md) for 6.4. Record starting and ending build numbers, signatures, artifact digests and outcomes for each direction.
 

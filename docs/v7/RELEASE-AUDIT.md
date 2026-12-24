@@ -99,6 +99,7 @@ At `dc9e348c`, 354 of 355 cases passed. Case 317 failed while reading the review
 At `ae6172f1`, all 356 registered tests passed together, including cases 317 and 351. All 104 repository tests and 18 Mac runner tests passed separately. The debug Mac app verified offline storage, backup, server sign-in, WebSocket updates, task links and a task-linked fixture reply. Signed provider runs remain separate.
 
 Of the 216 unresolved rows at `b30b5817`, 138 now have linked verification. The other 78 include 58 partial rows, 17 open rows, two with supporting evidence and one navigation mismatch. Three of the partial rows are issue titles without checkbox lines. The post-publication check sits outside this group.
+| 362 | `d38a2e9b` |
 
 Cases 299–306 cover enrollment interruption, audit failure, operator recovery and simultaneous sign-out and reset. Case 204 forces the signed-in browser to reconnect through the local HTTPS proxy. The server now reports the bound loopback port. Each disposable test server can request a free port directly and reuse it after restart. Case 284 adds publication and completion of a launch briefing from a blank SOP. Cases 297 and 298 advance each session deadline independently in a disposable database and check the sign-in message and reconnect behavior in an idle browser. Case 296 restores an empty filtered List after reload, checks each persisted field, resets with the keyboard and checks a second account in the same browser.
 
@@ -209,15 +210,15 @@ The remaining two routes failed. Claude Code 2.1.357 reported no login. Buzz Age
 
 ### Local capacity rehearsal
 
-Run `node test/capacity.js` from `standalone/`. The test used Node 26.15.0 on Apple M5 with ten cores and 32 GiB. The configured limits in milliseconds were 500 for reads, 750 for writes, 1,500 for lag and 3,000 for reconnection. The test restores two approvals per tier and exercises a competing review, restart, stale writes and role demotion. Each tier reported zero lost or duplicate operations and zero unexpected denials.
+Run `node test/capacity.js` from `standalone/`. The test used Node 26.15.0 on Apple M5 with ten cores and 32 GiB. The configured limits in milliseconds were 500 for reads, 750 for writes, 1,500 for lag and 3,000 for reconnection. The test preserves two decision records per tier, retires approvals when reviewers lose access and exercises a competing review, restart, stale writes and role demotion. Each tier reported zero lost or duplicate operations and zero unexpected denials.
 
 | Clients | Unique writes | Read p95 (ms) | Write p95 (ms) | Max lag (ms) | Reconnect (ms) |
 | --- | --- | --- | --- | --- | --- |
-| 2 | 10 | 16 | 27 | 28 | 992 |
-| 10 | 50 | 15 | 35 | 40 | 998 |
-| 25 | 125 | 17 | 62 | 78 | 1,000 |
+| 2 | 10 | 15 | 26 | 28 | 994 |
+| 10 | 50 | 12 | 34 | 38 | 998 |
+| 25 | 125 | 16 | 67 | 73 | 999 |
 
-The largest local tier exercised 25 clients. Deployment latency, hardware, datasets and network conditions can differ.
+The run against e0cd1886 also interrupted enrollment after key delivery. Each retry found one owner and one audit event. Each delivered key worked once. The largest local tier exercised 25 clients. Deployment latency, hardware, datasets and network conditions can differ.
 
 ## Evidence by review pass
 
