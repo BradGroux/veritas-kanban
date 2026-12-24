@@ -79,14 +79,20 @@ try {
             const inset =
               /[1-9]\d*(?:\.\d+)?px 0px 0px 0px inset/.test(style.boxShadow) &&
               !style.boxShadow.includes(") -");
-            if (stripe || inset) matches.push(el.outerHTML.slice(0, 100));
+            // Check every side of icon tiles, including upward bottom shadows.
+            const iconEdge =
+              el.matches("svg, .icon, .project-symbol") &&
+              (left !== right ||
+                style.borderTopWidth !== style.borderBottomWidth ||
+                style.boxShadow.includes("inset"));
+            if (stripe || inset || iconEdge) matches.push(el.outerHTML.slice(0, 100));
           }
           return matches;
         });
         assert.deepEqual(
           edgeHighlights,
           [],
-          name + " has left-edge highlighting",
+          name + " has edge highlighting",
         );
         // Screen setup can use the mouse. Restore keyboard modality without
         // moving focus or dismissing an open menu.

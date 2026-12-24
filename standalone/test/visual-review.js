@@ -20,12 +20,12 @@ export const reasons = {
   newProject: 'Optional guide in the project creation form.',
   library0: 'Tasks label, Skills and References alongside templates.',
   library1: 'Tasks, Skills and References alongside SOPs.',
-  library2: 'Expanded Library tabs, action scope, edit and removal controls.',
+  library2: 'Expanded Library tabs, action scope, edit and removal controls and Automation settings.',
   newTask: 'Template choice, priority, checklist and task properties.',
   task: 'Task context, section navigation and editable checklist.',
   properties: 'Task context alongside editable properties.',
   taskActions: 'Contextual linking and task actions in the detail view.',
-  inbox2: 'Actor filter and dated task activity in the journal.',
+  inbox2: 'Actor filter, dated task activity and the Decisions and evidence link.',
   mine0: 'Home, drafts and report navigation for assignments.',
   mine1: 'Home, drafts and report navigation for review requests.',
   mine2: 'Home, drafts and report navigation for completed work.',
@@ -54,12 +54,12 @@ const projectHeaders = new Set([
 
 export function reviewReason(key, width) {
   const notes = [reasons[key]];
-  if (width >= 1001) notes.push('Board Chat below Inbox and project symbols in the sidebar.');
+  if (width >= 1001) notes.push('Board Chat below Inbox and flat project symbols in the sidebar.');
   if (
     projectHeaders.has(key) ||
     (width >= 640 && ['chat', 'history'].includes(key)) ||
     (width >= 1001 && key === 'welcome')
   )
-    notes.push('The project symbol precedes the title.');
+    notes.push('The flat project symbol precedes the title.');
   return notes.filter(Boolean).join(' ');
 }

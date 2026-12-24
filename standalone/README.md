@@ -8,7 +8,7 @@ This standalone application has its own Node server, SQLite database, browser cl
 
 ## Selection and emphasis
 
-Use checkboxes for checklist completion and switches for settings. Use surface fills and text weight for selection. Keep keyboard focus rings visible. Avoid left-edge highlights on every screen, including navigation, task rows, project symbols, notices and cards. Neutral dividers can separate panes.
+Use checkboxes for checklist completion and switches for settings. Use surface fills and text weight for selection. Keep keyboard focus rings visible. Never highlight an edge of an icon, navigation item, task row, notice or card. Keep project glyphs centered on a flat color fill. Neutral dividers can separate panes.
 
 ## Run locally
 
