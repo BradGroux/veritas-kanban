@@ -205,17 +205,17 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 204,private-https.test.js,15,"Private HTTPS sign-in, browser save and live revocation through a loopback proxy",Passed,f3991cbdb02b16ec6ddd0a52d24b052f71191211
 205,private-https.test.js,230,"Verified invitations reserve an identity, bind the role and separate acceptance from login",Passed,f3991cbdb02b16ec6ddd0a52d24b052f71191211
 206,private-https.test.js,302,"Owner reserves a read-only identity, recipient accepts before signing in",Passed,f3991cbdb02b16ec6ddd0a52d24b052f71191211
-207,projects.test.js,89,"Private project pins follow visibility and are pruned on move, archive and removal",Passed,f3991cbdb02b16ec6ddd0a52d24b052f71191211
-208,projects.test.js,126,"Header and keyboard restore individual filters, layout, rail, pins and scroll after switching and reload",Passed,f3991cbdb02b16ec6ddd0a52d24b052f71191211
-209,projects.test.js,184,Project switching preserves a rename started before or during the request,Passed,f3991cbdb02b16ec6ddd0a52d24b052f71191211
-210,projects.test.js,227,Failed and stale switches leave the current board in place,Passed,f3991cbdb02b16ec6ddd0a52d24b052f71191211
-211,projects.test.js,246,Personal project guide and pins work offline at phone width,Passed,f3991cbdb02b16ec6ddd0a52d24b052f71191211
-212,projects.test.js,288,"Board defaults survive a browser restart, preserve overrides and stay private on shared devices",Passed,f3991cbdb02b16ec6ddd0a52d24b052f71191211
-213,projects.test.js,383,Invalid saved views and blocked device storage fall back to accessible defaults,Passed,f3991cbdb02b16ec6ddd0a52d24b052f71191211
-214,projects.test.js,425,"Two browser profiles retain distinct layouts through a shared blocker, reconnect and archived destination",Passed,f3991cbdb02b16ec6ddd0a52d24b052f71191211
-215,projects.test.js,500,edit a starter on an existing board without a saved library,Passed,f3991cbdb02b16ec6ddd0a52d24b052f71191211
-216,projects.test.js,500,start a starter on an existing board without a saved library,Passed,f3991cbdb02b16ec6ddd0a52d24b052f71191211
-217,projects.test.js,529,Removing an owner while a task is open clears the project and saved view filters,Passed,f3991cbdb02b16ec6ddd0a52d24b052f71191211
+207,projects.test.js,89,"Private project pins follow visibility and are pruned on move, archive and removal",Passed,ad674f7bbd431a557df0de1df1fc208862f4480f
+208,projects.test.js,126,"Header and keyboard restore individual filters, layout, rail, pins and scroll after switching and reload",Passed,ad674f7bbd431a557df0de1df1fc208862f4480f
+209,projects.test.js,184,Project switching preserves a rename started before or during the request,Passed,ad674f7bbd431a557df0de1df1fc208862f4480f
+210,projects.test.js,227,Failed and stale switches leave the current board in place,Passed,ad674f7bbd431a557df0de1df1fc208862f4480f
+211,projects.test.js,246,Personal project guide and pins work offline at phone width,Passed,ad674f7bbd431a557df0de1df1fc208862f4480f
+212,projects.test.js,288,"Board defaults survive a browser restart, preserve overrides and stay private on shared devices",Passed,ad674f7bbd431a557df0de1df1fc208862f4480f
+213,projects.test.js,383,Invalid saved views and blocked device storage fall back to accessible defaults,Passed,ad674f7bbd431a557df0de1df1fc208862f4480f
+214,projects.test.js,425,"Two browser profiles retain distinct layouts through a shared blocker, reconnect and archived destination",Passed,ad674f7bbd431a557df0de1df1fc208862f4480f
+215,projects.test.js,500,edit a starter on an existing board without a saved library,Passed,ad674f7bbd431a557df0de1df1fc208862f4480f
+216,projects.test.js,500,start a starter on an existing board without a saved library,Passed,ad674f7bbd431a557df0de1df1fc208862f4480f
+217,projects.test.js,529,Removing an owner while a task is open clears the project and saved view filters,Passed,ad674f7bbd431a557df0de1df1fc208862f4480f
 218,reconcile.test.js,42,"Task reconciliation combines independent checklist, link, watcher, file and comment edits",Passed,f3991cbdb02b16ec6ddd0a52d24b052f71191211
 219,reconcile.test.js,82,Competing products preserve previous versions and stale deliveries or approvals need fresh review,Passed,f3991cbdb02b16ec6ddd0a52d24b052f71191211
 220,reconcile.test.js,96,Moving a checklist row requires review and opposing dependencies cannot introduce a cycle,Passed,f3991cbdb02b16ec6ddd0a52d24b052f71191211
@@ -294,7 +294,7 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 293,imports.test.js,346,github offline import retains provenance across retry and rollback,Passed,f3991cbdb02b16ec6ddd0a52d24b052f71191211
 294,board.test.js,746,"List urgency, live unblock, saved order and reset at 320",Passed,f3991cbdb02b16ec6ddd0a52d24b052f71191211
 295,board.test.js,746,"List urgency, live unblock, saved order and reset at 1440",Passed,f3991cbdb02b16ec6ddd0a52d24b052f71191211
-296,projects.test.js,579,An empty restored List resets without leaking filters or private fields to another account,Passed,f3991cbdb02b16ec6ddd0a52d24b052f71191211
+296,projects.test.js,579,An empty restored List resets without leaking filters or private fields to another account,Passed,ad674f7bbd431a557df0de1df1fc208862f4480f
 297,expiry.test.js,9,Quiet live browser returns to sign-in once after idle,Passed,f3991cbdb02b16ec6ddd0a52d24b052f71191211
 298,expiry.test.js,9,Quiet live browser returns to sign-in once after expires,Passed,f3991cbdb02b16ec6ddd0a52d24b052f71191211
 299,enrollment.test.js,57,"Operator restart before INSERT INTO users(slot,id,username,name,role,recovery,prefs)",Passed,f3991cbdb02b16ec6ddd0a52d24b052f71191211
