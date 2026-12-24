@@ -296,7 +296,7 @@ The [original design](https://github.com/BradGroux/veritas-kanban/blob/2bdb234d/
 | 9. Enrollment | 205–206, 230, 299–304, 360 and 377 cover reserved identities, failed commits, audit rollback, recovery and dry runs. | Verify simultaneous enrollment and attempts to reuse removed identities on the target host. |
 | 10. External links | 204 follows a link from a second site after the proxy restarts, reads the same workspace and checks the revoked profile. 3 checks foreign socket origin. | Verify the external link through the private host with a trusted certificate. |
 
-To repeat the local route rollback, run `node --test test/private-https.test.js` from `standalone`. Case 204 withdraws the temporary listener, checks that Chrome loses access while the local sign-in endpoint still responds, then restores the same port. The browser resolves the test hostname to loopback and accepts the temporary certificate. No Tailscale setting changes.
+To repeat the local route rollback, run `node --test test/private-https.test.js` from `standalone`. Case 204 withdraws the temporary listener, checks that Chrome loses access while the local sign-in endpoint still responds, then restores the same port. At `4c6cb59d`, Chrome resolves the test hostname to loopback. The certificate exception applies only to the public key generated for this run. A replacement listener with the same hostname and port but a different key received zero HTTP requests. Chrome rejected its certificate while the original session cookie was still present. After the original proxy returned, the active user reopened the board from a link and the revoked user saw sign-in. Verify normal certificate trust separately on the deployment host. No Tailscale setting changes.
 
 ## Before sign-off
 
