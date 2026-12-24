@@ -156,12 +156,12 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 155,metrics.test.js,36,"Same-owner overlap, distinct owners, missing dates and running timers",Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
 156,metrics.test.js,67,"Latest completion uses local midnight, omits missing dates and filters archived work",Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
 157,metrics.test.js,88,A skipped midnight cannot shift later report days or drop the final date,Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
-158,migrate.test.js,52,"conversion preserves source, records exceptions and rejects collisions or broken dependencies",Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
-159,migrate.test.js,77,"6.4 migration preview, cancellation and reload personal",Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
-160,migrate.test.js,77,"6.4 migration preview, cancellation and reload server",Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
-161,migrate.test.js,169,"format 3 rehearsal reads every exported table, rejects count drift and does not change files",Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
-162,migrate.test.js,202,attachment preview rejects unsafe or ambiguous selections without partial copies,Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
-163,migrate.test.js,230,oversized linked projects stay together and import only with enough capacity,Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
+158,migrate.test.js,54,"conversion preserves source, records exceptions and rejects collisions or broken dependencies",Passed,b7f338850e6ebc91efe0ab17af2c130c02e3583b
+159,migrate.test.js,79,"6.4 migration preview, cancellation and reload personal",Passed,b7f338850e6ebc91efe0ab17af2c130c02e3583b
+160,migrate.test.js,79,"6.4 migration preview, cancellation and reload server",Passed,b7f338850e6ebc91efe0ab17af2c130c02e3583b
+161,migrate.test.js,181,"format 3 rehearsal reads every exported table, rejects count drift and does not change files",Passed,b7f338850e6ebc91efe0ab17af2c130c02e3583b
+162,migrate.test.js,237,attachment preview rejects unsafe or ambiguous selections without partial copies,Passed,b7f338850e6ebc91efe0ab17af2c130c02e3583b
+163,migrate.test.js,265,oversized linked projects stay together and import only with enough capacity,Passed,b7f338850e6ebc91efe0ab17af2c130c02e3583b
 164,modes.test.js,28,Fresh personal board 390 light,Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
 165,modes.test.js,28,Fresh personal board 390 dark,Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
 166,modes.test.js,28,Fresh personal board 1440 light,Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
@@ -226,13 +226,13 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 225,reconcile.test.js,257,A stale stage move shows a choice and never drops a competing blocker,Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
 226,reconcile.test.js,279,Planning a backlog task after an intervening change requires confirmation and preserves the latest note,Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
 227,reconcile.test.js,305,A competing work product keeps the other writer's version at phone width,Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
-228,recovery.test.js,50,CLI restores shared and private data to a new store with no previous access,Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
-229,recovery.test.js,310,Migration snapshots a populated unversioned database and refuses unknown tables and future versions,Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
-230,recovery.test.js,340,Audit outage rolls back grants and reset but preserves revocations across restart,Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
-231,recovery.test.js,428,Interrupted schema 9 upgrade keeps a verified snapshot and rolls back without granting access,Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
-232,recovery.test.js,609,Workspace initialization refuses shared directories and links before opening SQLite,Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
-233,recovery.test.js,628,"Foreign SQLite workspace retains journal mode, version and provider routing",Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
-234,recovery.test.js,651,Rejected standalone backup leaves no WAL or shared memory beside a closed foreign WAL database,Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
+228,recovery.test.js,50,CLI restores shared and private data to a new store with no previous access,Passed,b7f338850e6ebc91efe0ab17af2c130c02e3583b
+229,recovery.test.js,310,Migration snapshots a populated unversioned database and refuses unknown tables and future versions,Passed,b7f338850e6ebc91efe0ab17af2c130c02e3583b
+230,recovery.test.js,340,Audit outage rolls back grants and reset but preserves revocations across restart,Passed,b7f338850e6ebc91efe0ab17af2c130c02e3583b
+231,recovery.test.js,428,Interrupted schema 9 upgrade keeps a verified snapshot and rolls back without granting access,Passed,b7f338850e6ebc91efe0ab17af2c130c02e3583b
+232,recovery.test.js,636,Workspace initialization refuses shared directories and links before opening SQLite,Passed,b7f338850e6ebc91efe0ab17af2c130c02e3583b
+233,recovery.test.js,655,"Foreign SQLite workspace retains journal mode, version and provider routing",Passed,b7f338850e6ebc91efe0ab17af2c130c02e3583b
+234,recovery.test.js,678,Rejected standalone backup leaves no WAL or shared memory beside a closed foreign WAL database,Passed,b7f338850e6ebc91efe0ab17af2c130c02e3583b
 235,recurring.test.js,11,"Schedules, sampled queues and reports commit once, survive restart and respect permissions",Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
 236,recurring.test.js,131,Recurring work from Settings in a signed-in workspace,Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
 237,recurring.test.js,131,Recurring work from Settings in a personal board,Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
@@ -309,7 +309,7 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 308,project-guide.test.js,16,Optional project details persist on personal at 1440,Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
 309,project-guide.test.js,16,Optional project details persist on shared at 320,Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
 310,project-guide.test.js,16,Optional project details persist on shared at 1440,Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
-311,recovery.test.js,669,An older backup restores no access after token rotation and owner recovery,Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
+311,recovery.test.js,696,An older backup restores no access after token rotation and owner recovery,Passed,b7f338850e6ebc91efe0ab17af2c130c02e3583b
 312,board.test.js,876,"Live stage, blocker and check changes in Cards",Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
 313,board.test.js,876,"Live stage, blocker and check changes in Compact",Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
 314,board.test.js,915,Project shortcuts leave composing input and the project picker alone,Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
