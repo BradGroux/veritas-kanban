@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { setTimeout as pause } from "node:timers/promises";
 import { admission } from "../admission.js";
-import { storage } from "../store.js";
+import { digest, storage } from "../store.js";
 import { credentials, start, launch, signup, synced } from "./support.js";
 
 const turn = (content, mode = "start") => ({
@@ -866,7 +866,10 @@ test("Atomic transfer to one of two browsers fences old replies, denial, expiry,
   assert.throws(() => act(other, "accept", denied), /cannot/);
   assert.throws(() => act(third, "cancel", denied), /cannot/);
   act(key, "deny", denied);
-  act(other, "cancel", request(other));
+  const cancelled = request(other);
+  act(other, "cancel", cancelled);
+  assert.throws(() => act(key, "accept", cancelled), /expired or resolved/);
+  assert.equal(state().session, original);
   const expired = request(third);
   now += 60001;
   assert.throws(() => act(key, "accept", expired), /expired/);
@@ -904,6 +907,9 @@ test("Atomic transfer to one of two browsers fences old replies, denial, expiry,
   queue.submit(key, second);
   await until(() => calls.length === 3);
   const lost = request(other);
+  const disconnected = state().session;
+  const initiated = now;
+  assert.throws(() => act(third, "recover", lost), /cannot decide/);
   assert.throws(() => act(other, "recover", lost), /Wait/);
   now += 30001;
   act(other, "recover", lost);
@@ -929,6 +935,22 @@ test("Atomic transfer to one of two browsers fences old replies, denial, expiry,
   const history = queue.holders(store.session(third), third)[1];
   assert.equal(history.session, undefined);
   assert.equal(history.transfers[1].status, "Recovered");
+  const label = (key) => digest("handoff/" + digest(key)).slice(0, 10);
+  for (const [id, session, status] of [
+    [cancelled, original, "Cancelled"],
+    [lost, disconnected, "Recovered"],
+  ]) {
+    const row = history.transfers.find(r => r.id === id);
+    assert.equal(row.status, status);
+    assert.equal(row.session, session);
+    assert.equal(row.holder, label(key));
+    assert.equal(row.requester, label(other));
+    assert.equal(row.mine, false);
+    assert.equal(row.successor, null);
+    assert.equal(row.resolved - row.created, id === lost ? 30001 : 0);
+    if (id === lost) assert.equal(row.created, initiated);
+    for (const secret of [key, other, third]) assert.ok(!JSON.stringify(row).includes(secret));
+  }
 });
 
 test("Run shows a pending handoff and only the accepting browser's recipient receives the reply", async (t) => {
