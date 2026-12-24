@@ -27,10 +27,10 @@ Source changes after build 7 require fresh signed Mac builds and verification on
 | Review | Checkbox lines | Meaning |
 | --- | ---: | --- |
 | Supported | 1 | The recorded checks support the requirement on the indicated target. Final integrated acceptance remains open. |
-| Rescoped | 4 | The maintainer deferred human testing in [#1950](https://github.com/BradGroux/veritas-kanban/issues/1950). [Automated results and skipped observations](https://github.com/BradGroux/veritas-kanban/issues/1966#issuecomment-8021189630). |
+| Rescoped | 6 | The maintainer chose [installed 6.4 with synthetic data](https://github.com/BradGroux/veritas-kanban/issues/1867#issuecomment-8028987729) and [deferred Claude Code](https://github.com/BradGroux/veritas-kanban/issues/1918#issuecomment-8028988224). The maintainer deferred human testing in [#1950](https://github.com/BradGroux/veritas-kanban/issues/1950). [Automated results and skipped observations](https://github.com/BradGroux/veritas-kanban/issues/1966#issuecomment-8021189630). |
 | Verified | 334 | The linked evidence covers the individual requirement on its recorded revision. |
 | Partial | 19 | A related check ran, or an implementation exists, but some conditions still need proof. |
-| Open | 4 | Missing evidence, prerequisites or historical review. |
+| Open | 2 | Missing evidence, prerequisites or historical review. |
 | Mismatch | 1 | The sidebar changed during the redesign. The old navigation contract in #1884 still needs a decision. |
 | After publication | 1 | Verify the hosted player under #1950 after publication. |
 
@@ -63,7 +63,7 @@ Case 284 at cd2ebd95 recorded cumulative milliseconds from the same starting poi
 
 [Local Rex checks](https://github.com/BradGroux/veritas-kanban/pull/2331) at `0a4fb292` used two actual app attempts with controlled replies at 320 dark and 1440 light. In each run Chromium opened both task links and verified the IDs. Restarting Rex restored one viewer per original block. The second task still needed approval. Two submissions produced two provider calls. Sign-out and server shutdown removed the viewer processes and sockets. Rex can leave a shell in the tab. See [setup and replay](../../standalone/README.md#rex-monitor-qualification).
 
-The separate [live exercise](../../standalone/test/rex-live.mjs) at `33808053` used Codex app-server and Copilot in separate checkouts. Closing the Codex viewer left both runs intact. The test supplied the attempt IDs. The requested live Claude Code pairing remains outstanding.
+The separate [live exercise](../../standalone/test/rex-live.mjs) at `33808053` used Codex app-server and Copilot in separate checkouts. Closing the Codex viewer left both runs intact. The test supplied the attempt IDs. Claude Code support is deferred. [Contributions are welcome](PROVIDERS.md#contribute-claude-code-support).
 
 [Pi task review](PROVIDERS.md#enable-local-reviews) runs on the standalone web server on macOS. The [optional Mac action](https://github.com/BradGroux/veritas-kanban/pull/2334) passed a local task review and missing-action fallback in Developer ID revision `8bf8f854`. Installed TestFlight build 7 predates the Mac action. Pi reviews produce text. The [coding assignments](#signed-build-7-at-d2fd32aa) have separate patch and test requirements.
 
@@ -132,16 +132,15 @@ Cases 299–306 cover enrollment interruption, audit failure, operator recovery 
 
 ### Remaining work from the 78-check review
 
-The 78 original IDs at `d894e432` reconcile to 48 verified requirements, four scope changes and 26 unresolved requirements. The [worksheet](release-criteria.csv) records each result. The table lists issue numbers followed by the original checkbox line numbers. A zero identifies an issue tracked by title.
+The 78 original IDs at `d894e432` reconcile to 48 verified requirements, six scope changes and 24 unresolved requirements. The [worksheet](release-criteria.csv) records each result. The table lists issue numbers followed by the original checkbox line numbers. A zero identifies an issue tracked by title.
 
 | Work remaining | Issue and lines | Count |
 | --- | --- | ---: |
 | Repeat the Pi review and missing action check in TestFlight | #1917 (13) | 1 |
-| Run the live Codex and Claude Code pairing in Rex | #1918 (13) | 1 |
 | Verify lifecycle hooks | #1961 (14) | 1 |
 | Confirm switching between an authorized team and personal board on both installed channels | #1900 (11) | 1 |
 | Reconcile historical navigation, webhooks and permanent deletion | #1926 (12), #1898 (13), #1884 (12, 14, 17) | 5 |
-| Verify private hosting, proxy rollback, recovery of an authorized used database and device grant behavior | #1883 (14), #1867 (28), #1865 (24–27), #1765 (0) | 7 |
+| Verify private hosting, proxy rollback and device grant behavior | #1883 (14), #1865 (24–27), #1765 (0) | 6 |
 | Recheck release media, setup instructions and redirects | #1949 (11, 15–16) | 3 |
 | Integrate reviewed changes and verify dependencies, packages, distribution, rollback and release evidence | #1952 (65–66), #1950 (11–15) | 7 |
 
@@ -149,7 +148,7 @@ The 78 original IDs at `d894e432` reconcile to 48 verified requirements, four sc
 
 [Mac Settings #2344](https://github.com/BradGroux/veritas-kanban/pull/2344) at `fe6602f8` passed the delayed dialog exercise twice on Developer ID. The test uses a fictional key and cancels before dispatch. Live provider delivery and the TestFlight build remain separate checks.
 
-At `03c6045b`, the installed 6.4 Mac exporter and the pinned 6.4 container each passed the [attachment rehearsal](../MIGRATION.md#rehearse-with-the-installed-mac-exporter) in Chrome and WebKit. Each run checked both an offline personal board and a disposable shared workspace. Two files with identical display names and distinct bytes retained their task associations through reload and shared recovery. These controlled fixtures leave #1867 line 28 open for an authorized production copy.
+At `03c6045b`, the installed 6.4 Mac exporter and the pinned 6.4 container each passed the [attachment rehearsal](../MIGRATION.md#rehearse-with-the-installed-mac-exporter) in Chrome and WebKit. Each run checked both an offline personal board and a disposable shared workspace. Two files with identical display names and distinct bytes retained their task associations through reload and shared recovery. At `d38f43aa`, the installed 6.4 app populated a synthetic workspace. Both browser runs matched all 147 files in an independent restore before the installed service reopened it and re-exported all 40 tables. No production database was accessed.
 
 At `e6e50d03`, both locally signed Mac packages passed signature checks. The apps contained identical resources and matching executable UUIDs for arm64 and x86_64. The Developer ID app passed all 144 WebKit checks across two appearances and two window sizes. Project restoration, team access removal, Keychain storage and the Pi workflow with a simulated model passed. With a fictional task, OpenAI returned two replies. Both persisted, the task stayed unchanged and the cancellation and disconnect checks passed.
 
@@ -167,7 +166,7 @@ All 374 registered cases passed together at `c9c3a369` with Rex enabled. The pre
 
 At `615b5d52`, case 374 checked every field in 40 database export tables and both scoped exports. It rejected each of 108 same-count changes, missing or repeated workspaces and all three SQLite sidecar types. The [source comparison](../MIGRATION.md#compare-the-exports-with-the-source) also ran against the installed Mac and pinned container exporters. Both passed the original and restored comparisons in Chromium and WebKit with fictional data. A production restore still needs authorization and separate checks of files and records outside the export.
 
-At `db7dbe8a` all 373 registered cases passed. [Recovery #2340](https://github.com/BradGroux/veritas-kanban/pull/2340) checks the committed workspace before startup. Case 363 caught all eight simulated failures. The installed Mac and container versions of 6.4 both passed export, rollback and import into personal and team boards. The 7.0 Compose rehearsal recovered a task on a new volume and checked it again on the original volume after rollback. The 2-, 10- and 25-client checks passed. All of these tests used fictional data. Recovery from an authorized copy of a used production database remains open.
+At `db7dbe8a` all 373 registered cases passed. [Recovery #2340](https://github.com/BradGroux/veritas-kanban/pull/2340) checks the committed workspace before startup. Case 363 caught all eight simulated failures. The installed Mac and container versions of 6.4 both passed export, rollback and import into personal and team boards. The 7.0 Compose rehearsal recovered a task on a new volume and checked it again on the original volume after rollback. The 2-, 10- and 25-client checks passed. All of these tests used fictional data. The maintainer approved the installed synthetic rehearsal for #1867.
 
 At `644df4c9` all 373 registered cases passed after correcting five gate test locations. All four frozen installs and 142 repository and runner checks passed. The three npm audits had zero findings. [Replay evidence](https://github.com/BradGroux/veritas-kanban/pull/2330#issuecomment-8024562761).
 
@@ -218,7 +217,7 @@ Apple accepted the Developer ID build for notarization. Gatekeeper accepted the 
 
 The [signed upgrade checks](https://github.com/BradGroux/veritas-kanban/issues/2130#issuecomment-8008249854) reopened a saved rehearsal task from two Developer ID build 6 revisions and the installed TestFlight build 6 in Developer ID build 7. Each run used a different appearance in the destination before opening the source task.
 
-All eleven [coding routes](PROVIDERS.md#coding-clients) ran on both Developer ID and receipt-backed TestFlight build 7. On each build, nine produced a patch and passing test log. Claude Code lacked a signed-in account and Buzz Agent disconnected. Signed cloud chat and the remaining live assignments stay open.
+Before Claude Code was deferred, all eleven [coding routes](PROVIDERS.md#coding-clients) ran on both Developer ID and receipt-backed TestFlight build 7. On each build, nine produced a patch and passing test log. Claude Code lacked a signed-in account and Buzz Agent disconnected. Signed cloud chat and the remaining live assignments stay open.
 
 [Apple processed build 7](https://github.com/BradGroux/veritas-kanban/issues/2130#issuecomment-8009198726) and the internal group had one tester after assignment. [Package and receipt checks](https://github.com/BradGroux/veritas-kanban/issues/2130#issuecomment-8009242153) resolved the two additional installer records, #2194 and #2196. The installed TestFlight client and notarized app share revision d2fd32aa. The isolated task and saved appearance survived the upgrade from direct build 6 to TestFlight 7, then a switch to direct 7 and back to TestFlight 7. Keep the direct download and tap private.
 
@@ -292,7 +291,7 @@ The [original design](https://github.com/BradGroux/veritas-kanban/blob/2bdb234d/
 | 5. Request origin | 3 and 204 check foreign origins, login, sibling sites, logout and local-only operations. | 3 also checks a missing socket origin and mixed credentials. The replacement uses exact origin and account binding on writes. |
 | 6. Revocation in flight | 4, 7, 19, 297–298 and 330 cover quiet sockets, the next revision, queued dispatch and pending chat. | 205 checks removal while login, invitation acceptance, recovery and password rotation are pending. All four requests failed, the old session expired and no new cookie was delivered. Repeat on the private host. |
 | 7. Previous identities | 7, 266 and 356 check token invalidation, settings and retired credentials. | Resolve the pairing and identity-provider migration decisions. See [original tables](ENTITIES.md). |
-| 8. Restore | 228–231, 306, 311 and 363 cover snapshots, interrupted upgrade and restored access. | Complete the rehearsal on an authorized used store. |
+| 8. Restore | 228–231, 306, 311 and 363 cover snapshots, interrupted upgrade and restored access. | Installed 6.4 synthetic recovery passed at `d38f43aa` on Chrome and WebKit. |
 | 9. Enrollment | 205–206, 230, 299–304, 360 and 377 cover reserved identities, failed commits, audit rollback, recovery and dry runs. | Verify simultaneous enrollment and attempts to reuse removed identities on the target host. |
 | 10. External links | 204 follows a link from a second site after the proxy restarts, reads the same workspace and checks the revoked profile. 3 checks foreign socket origin. | Verify the external link through the private host with a trusted certificate. |
 
@@ -325,7 +324,7 @@ An action started with Node 24.24.0 ran its child checks under Homebrew Node 26.
 
 On December 24, 2026, the [updated action](https://github.com/BradGroux/veritas-kanban/pull/2348) at `24a810b6` passed nine of eleven live routes on Node 24.24.0 through the [installed action test](PROVIDERS.md#updating-and-checking-the-installed-action). Codex CLI, SDK and app server, Copilot, Grok Build, OpenClaw, Buzz Desktop and custom ACP each returned a patch that applied to the original revision and passed both tests. Custom ACP used Buzz Desktop’s Goose with Codex. OpenClaw used the isolated Codex plugin with `openai/gpt-6-astra`. Hermes v2026.9.24 also passed through Copilot ACP when the test wrapper allowed writes to the exact absolute path of the disposable implementation file. These routes share backends.
 
-The remaining two routes failed. Claude Code 2.1.357 reported no login. Buzz Agent built from block/buzz revision `710ed9fff57878a1d69f809b80a6ee0416c53fc4` exited without configured credentials. These are installed action results on a configured host. Repeat the assignments from each signed app, including confirmation and attachment checks.
+Two routes failed in that run. Claude Code 2.1.357 reported no login and was subsequently deferred. Buzz Agent built from block/buzz revision `710ed9fff57878a1d69f809b80a6ee0416c53fc4` exited without configured credentials. These are installed action results on a configured host. Repeat the assignments from each signed app, including confirmation and attachment checks.
 
 ### Local capacity rehearsal
 
