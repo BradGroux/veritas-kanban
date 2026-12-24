@@ -92,6 +92,20 @@ test("Direct writes recheck proof, role and explicit human decision at each requ
     );
     return id;
   }
+  // Every forward path, including a jump straight to Done.
+  for (const threshold of [0, 1, 2, 3]) {
+    write(owner, t => (t.gate.proof = threshold));
+    const { shared, accounts } = db.read(db.session(owner.key));
+    for (let from = 0; from < 3; from++) {
+      for (let to = from + 1; to <= 3; to++) {
+        const issue = stageIssue(shared, { ...shared.tasks[0], s: from }, to, accounts);
+        if (threshold && to >= threshold) assert.match(issue, /editor must add a goal/);
+        else if (to === 3 && from !== 2) assert.match(issue, /explicit decision/);
+        else assert.equal(issue, undefined);
+      }
+    }
+  }
+  write(owner, t => (t.gate.proof = 1));
   const goal = add("create", { title: "Publish a useful announcement" });
   const check = add("add", { goal, title: "Verify links", method: "Test" });
   function proof(product, edition = 1, who = owner) {
@@ -127,6 +141,15 @@ test("Direct writes recheck proof, role and explicit human decision at each requ
     t.output = "Updated draft";
   });
   assert.throws(() => write(owner, move(2)), /passing evidence/);
+  const stale = db.read(db.session(owner.key));
+  for (const threshold of [1, 2, 3]) {
+    for (let from = 0; from < 3; from++) {
+      for (let to = Math.max(from + 1, threshold); to <= 3; to++) {
+        const candidate = { ...stale.shared.tasks[0], s: from, gate: { proof: threshold, approval: true } };
+        assert.match(stageIssue(stale.shared, candidate, to, stale.accounts), /active editor must record passing evidence/);
+      }
+    }
+  }
   assert.throws(() => proof(1), /current work product/);
   proof(2);
   write(owner, move(2));
@@ -440,6 +463,23 @@ test("Exceptions require an owner opt-in, current authority, one grant and a mat
       proofIssue(board, { ...task, ...changes }, accounts),
       /passing evidence/,
     );
+  assert.throws(() => write(owner, data => (data.tasks[0].s = 3)), /explicit decision/);
+  assert.throws(() => write(member, data => {
+    data.tasks[0].gate.approval = false;
+    data.tasks[0].s = 3;
+  }), /separately/);
+  for (const child of [false, true]) {
+    assert.throws(() => write(owner, data => {
+      const current = data.tasks[0];
+      const other = { ...current, id: 2, title: "Required signoff" };
+      delete other.gate;
+      if (child) other.parent = current.id;
+      else current.links = [{ v: 1, kind: "dependsOn", target: other.id }];
+      data.tasks.push(other);
+      current.s = child ? 3 : 1;
+    }), child ? /subtasks first/ : /VK-2 first/);
+  }
+  assert.deepEqual(read().shared, board);
   role("member");
   assert.throws(
     () => write(owner, (data) => (data.tasks[0].s = 1)),
@@ -465,7 +505,11 @@ test("Exceptions require an owner opt-in, current authority, one grant and a mat
     () => write(owner, (data) => (data.tasks[0].s = 2)),
     /passing evidence/,
   );
-  assert.throws(() => add(owner, "allow", { ...allow, edition: 2 }));
+  for (const [i, method] of ["Test", "Artifact", "Other"].entries()) {
+    if (i) add(owner, "edit", { goal, check, title: "Confirm the room", method });
+    assert.throws(() => add(owner, "allow", { ...allow, edition: 2 + i }), /Invalid goal history/);
+    assert.throws(() => write(owner, data => (data.tasks[0].s = 2)), /passing evidence/);
+  }
   assert.equal(
     read().shared.goalEvents.filter((x) => x.kind === "waive").length,
     2,
