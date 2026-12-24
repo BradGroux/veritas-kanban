@@ -893,13 +893,13 @@ extension Notification.Name {
 }
 @main
 struct Veritas: App {
-  #if DEBUG
   init() {
     if ProcessInfo.processInfo.arguments.contains("--verify-keychain") {
-      exit(CloudAccount.verifyRestart() ? 0 : 1)
+      guard CloudAccount.verifyRestart() else { exit(1) }
+      print("Keychain rehearsal passed", ProcessInfo.processInfo.arguments[3])
+      exit(0)
     }
   }
-  #endif
 
   var body: some Scene {
     Window("VERITAS", id: "personal") {

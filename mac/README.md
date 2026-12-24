@@ -64,7 +64,16 @@ dist/VERITAS.app/Contents/MacOS/VeritasMac --verify --verify-ai
 
 Check that the model returns the saved task title, the reply persists, cancellation succeeds and the personal erase check passes. Compile with the macOS 26 SDK or later to include Foundation Models.
 
-Run `bash script/verify-keychain.sh` from `mac/` to check a remembered value across four separate debug launches. Each run generates an isolated Keychain service and a fictional marker. The app remembers it, reads and replaces it, disconnects through PersonalAgent and confirms it is gone after another launch. The script also attempts cleanup on exit. This verifies local persistence only. Check the actual Settings checkbox, consent preview and live request on both signed channels separately.
+Run `bash script/verify-keychain.sh` from `mac/` to check a remembered value across four separate debug launches. Each run generates an isolated Keychain service and a fictional marker. The app remembers it, reads and replaces it, disconnects through PersonalAgent and confirms it is gone after another launch. The script also attempts cleanup on exit. The absence check requires Keychain to report that the item is missing. A locked or inaccessible Keychain fails the check.
+
+Run the same test on each signed app from `mac/` in its matching source checkout. The script checks the signature and revision before launching the app and requires a receipt on TestFlight. The existing build 7 predates this test.
+
+```sh
+node script/verify-keychain.mjs direct "$DIRECT_APP" "$(git rev-parse HEAD)"
+node script/verify-keychain.mjs testflight "$STORE_APP" "$(git rev-parse HEAD)"
+```
+
+This verifies local persistence only. Check the actual Settings checkbox, consent preview and live request on both signed channels separately.
 
 ## Connect to a local server
 

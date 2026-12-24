@@ -3,31 +3,43 @@ import Security
 
 @MainActor
 enum CloudAccount {
-  #if DEBUG
   private static let rehearsalID: UUID? = {
     let args = ProcessInfo.processInfo.arguments
     guard args.count == 4, args[1] == "--verify-keychain" else { return nil }
     return UUID(uuidString: args[2])
   }()
-  private static let service = rehearsalID.map { "io.digitalmeld.veritas.mac.openai.restart." + $0.uuidString }
-    ?? (ProcessInfo.processInfo.arguments.contains("--verify-ai")
-    ? "io.digitalmeld.veritas.mac.openai.test." + UUID().uuidString
-    : "io.digitalmeld.veritas.mac.openai.debug")
+  private static let service: String = {
+    if let id = rehearsalID {
+      return "io.digitalmeld.veritas.mac.openai.restart." + id.uuidString
+    }
+    #if DEBUG
+      return ProcessInfo.processInfo.arguments.contains("--verify-ai")
+        ? "io.digitalmeld.veritas.mac.openai.test." + UUID().uuidString
+        : "io.digitalmeld.veritas.mac.openai.debug"
+    #else
+      return "io.digitalmeld.veritas.mac.openai"
+    #endif
+  }()
 
   // Separate app launches. No production account or network access.
   static func verifyRestart() -> Bool {
     guard let id = rehearsalID else { return false }
+    // A locked or inaccessible Keychain cannot prove that removal worked.
+    func absent() -> Bool {
+      SecItemCopyMatching(query as CFDictionary, nil) == errSecItemNotFound
+    }
     let marker = "fictional-" + id.uuidString
     switch ProcessInfo.processInfo.arguments[3] {
-    case "remember": return load() == nil && store(marker)
+    case "remember": return absent() && store(marker)
     case "replace": return load() == marker && store(marker + "-replacement")
     case "disconnect": return load() == marker + "-replacement" && PersonalAgent().disconnect()
-    case "empty": return load() == nil
+    case "empty": return absent()
     case "cleanup": return store(nil)
     default: return false
     }
   }
 
+  #if DEBUG
   static func verifyStorage() -> Bool {
     guard ProcessInfo.processInfo.arguments.contains("--verify-ai"), load() == nil else { return false }
     let first = UUID().uuidString
@@ -36,8 +48,6 @@ enum CloudAccount {
     return store(first) && load() == first && store(second) && load() == second
       && store(nil) && load() == nil
   }
-  #else
-  private static let service = "io.digitalmeld.veritas.mac.openai"
   #endif
   private static let query: [String: Any] = [
     kSecClass as String: kSecClassGenericPassword,
