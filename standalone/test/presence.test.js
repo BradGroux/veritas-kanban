@@ -68,6 +68,23 @@ test(
     clock++;
     tick();
     assert.equal((await expired)[0], 4000);
+    for (const frame of ["refresh", JSON.stringify({ away: false, editing: 4 })]) {
+      for (const change of ["session", "identity", "role", "workspace"]) {
+        users.two = { slot: 1, id: "two", role: "member" };
+        const client = await connect("two");
+        const disconnected = once(client, "close");
+        const frames = [];
+        client.on("message", data => frames.push(data));
+        if (change === "session") delete users.two;
+        if (change === "identity") users.two.id = "replacement";
+        if (change === "role") users.two.role = "viewer";
+        if (change === "workspace") store.workspace = "other";
+        client.send(frame);
+        assert.equal((await disconnected)[0], change === "role" ? 4403 : 4401);
+        assert.deepEqual(frames, []);
+        store.workspace = "here";
+      }
+    }
   },
 );
 
