@@ -20,7 +20,12 @@ Verification runs a disposable WebKit session on a personal board, then starts a
 
 The navigation check exercises the native URL handler with five workspace modes, each alone and with all 18 historical tabs, under nine saved presets. It uses a disposable personal board. The separate task-link check verifies delivery through macOS.
 
-The project check launches a temporary debug app three times. It clears the dedicated rehearsal store, saves different project views and checks both Last project and Home on restart. Run it separately from other rehearsals. It leaves the regular app and personal data alone. Installed builds require separate acceptance.
+The project check launches a temporary debug app three times. It clears the dedicated rehearsal store, saves different project views and checks both Last project and Home on restart. Run it separately from other rehearsals. It leaves the regular app and personal data alone. For signed builds, run these commands from `mac` with the application paths and full candidate commit. Each run checks the signature, sandbox, channel and exact source before opening the isolated board. TestFlight also requires a receipt. Run these checks separately from the distribution continuity test because each starts with a fresh rehearsal board.
+
+```sh
+node script/verify-projects.mjs direct "$DIRECT_APP" "$REVISION"
+node script/verify-projects.mjs testflight "$STORE_APP" "$REVISION"
+```
 
 ## Open a task link from 6.4
 

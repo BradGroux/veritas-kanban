@@ -1,4 +1,4 @@
-// Fixed exercise for --verify-projects in a disposable debug bundle.
+// Fixed exercise for --verify-projects in the isolated rehearsal store.
 if (step) return { done: true };
 const sleep = () => new Promise((resolve) => setTimeout(resolve, 100));
 function check(ok, message) {

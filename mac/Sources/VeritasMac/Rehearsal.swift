@@ -29,8 +29,11 @@ import WebKit
       let dark = args.contains("--dark")
       let size = NSSize(width: args.contains("--minimum") ? 1180 : 1700, height: 760)
       let server = workspace.address != Address.personal
+      let projects = args.contains("--project-restart")
+      guard !projects || (!server && !codingCheck) else { exit(20) }
+      let resource = projects ? "ProjectRestart" : "Rehearsal"
       guard server ? !profile.isPersistent : profile.identifier == store,
-        let script = Bundle.main.url(forResource: "Rehearsal", withExtension: "js")
+        let script = Bundle.main.url(forResource: resource, withExtension: "js")
       else { exit(20) }
       let source = try String(contentsOf: script, encoding: .utf8)
       let resume = args.contains("--resume-rehearsal")
@@ -112,7 +115,7 @@ import WebKit
           contentWorld: .page)
         guard let row = result as? [String: Any] else { exit(23) }
         if row["done"] as? Bool == true {
-          if resume && !server {
+          if resume && !server && !projects {
             try await controls(workspace, window, size, dark)
           }
           if server {
@@ -136,7 +139,11 @@ import WebKit
           print(error)
           exit(24)
         }
-        try await snapshot(web, window, size, row)
+        if projects {
+          try emit(row)
+        } else {
+          try await snapshot(web, window, size, row)
+        }
       }
     } catch { print(error) }
     exit(26)
