@@ -28,9 +28,9 @@ Source changes after build 7 require fresh signed Mac builds and verification on
 | --- | ---: | --- |
 | Supported | 1 | The recorded checks support the requirement on the indicated target. Final integrated acceptance remains open. |
 | Rescoped | 4 | The maintainer deferred human testing in [#1950](https://github.com/BradGroux/veritas-kanban/issues/1950). [Automated results and skipped observations](https://github.com/BradGroux/veritas-kanban/issues/1966#issuecomment-8021189630). |
-| Verified | 320 | The linked evidence covers the individual requirement on its recorded revision. |
+| Verified | 322 | The linked evidence covers the individual requirement on its recorded revision. |
 | Partial | 30 | A related check ran, or an implementation exists, but some conditions still need proof. |
-| Open | 7 | Missing evidence, prerequisites or historical review. |
+| Open | 5 | Missing evidence, prerequisites or historical review. |
 | Mismatch | 1 | The sidebar changed during the redesign. The old navigation contract in #1884 still needs a decision. |
 | After publication | 1 | Verify the hosted player under #1950 after publication. |
 
@@ -104,7 +104,7 @@ At `dc9e348c`, 354 of 355 cases passed. Case 317 failed while reading the review
 | 365 | `dbec3c95` |
 | 366–367 | `96d4a504` |
 | 368 | `c485139a` |
-| 97–100, 320–321 | `9211f0a0` |
+| 97–100, 320–321 | `bccbeea7` |
 | 369 | `785fcdfa` |
 | 370 | `9e7411ae` |
 | 204–206 | `cc437e93` |
@@ -120,19 +120,19 @@ At `8c314938` all 363 cases passed together. Cases 39, 52, 53, 173 and 258 cover
 
 Both themes passed 1,056 zoom views and 1,072 accessibility audits. All 1,344 contrast follow-ups passed. The focus sweep checks visible controls within the active dialog or page at 200% zoom with reduced motion enabled. Hands-on VoiceOver and participant comparisons were skipped under the maintainer decision in #1950.
 
-Of the 216 unresolved rows at `b30b5817`, 172 have linked verification and 4 have a documented scope decision. The remaining 40 include 31 partial rows, 7 open rows, one with supporting evidence and one navigation mismatch. One partial row is an issue title without checkbox lines. The post-publication check sits outside this group.
+Of the 216 unresolved rows at `b30b5817`, 174 have linked verification and 4 have a documented scope decision. The remaining 38 include 31 partial rows, 5 open rows, one with supporting evidence and one navigation mismatch. One partial row is an issue title without checkbox lines. The post-publication check sits outside this group.
 
 Cases 299–306 cover enrollment interruption, audit failure, operator recovery and simultaneous sign-out and reset. Case 204 forces the signed-in browser to reconnect through the local HTTPS proxy. The server now reports the bound loopback port. Each disposable test server can request a free port directly and reuse it after restart. Case 284 adds publication and completion of a launch briefing from a blank SOP. Cases 297 and 298 advance each session deadline independently in a disposable database and check the sign-in message and reconnect behavior in an idle browser. Case 296 restores an empty filtered List after reload, checks each persisted field, resets with the keyboard and checks a second account in the same browser.
 
-[Pi host checks](PROVIDERS.md#what-the-local-pi-runner-can-do) at `0ec52a26` passed 14 installed-client scenarios. The five additional local runner checks covered success, error, cancellation, tool denial and a real on-device reply. The host can save a reviewed reply once. The test supplied approval and verified the exact contents. No in-app or signed-build Pi execution is claimed.
+[Pi host checks](PROVIDERS.md#what-the-local-pi-runner-can-do) at `0ec52a26` passed 14 installed-client scenarios. The five additional local runner checks covered success, error, cancellation, tool denial and a real on-device reply. The host can save a reviewed reply once. The test supplied approval and verified the exact contents. At `8b1ed8d2`, [five additional Chromium checks](https://github.com/BradGroux/veritas-kanban/pull/2330) covered the same outcomes from task chat. A reload preserved the active attempt and cancellation ended it after one provider call. Both signed Mac builds still need verification.
 
 ### Remaining work from the 78-check review
 
-The 78 original IDs at `d894e432` reconcile to 34 verified requirements, four scope changes and 40 unresolved requirements. The [worksheet](release-criteria.csv) records each result. The table lists issue numbers followed by the original checkbox line numbers. A zero identifies an issue tracked by title.
+The 78 original IDs at `d894e432` reconcile to 36 verified requirements, four scope changes and 38 unresolved requirements. The [worksheet](release-criteria.csv) records each result. The table lists issue numbers followed by the original checkbox line numbers. A zero identifies an issue tracked by title.
 
 | Work remaining | Issue and lines | Count |
 | --- | --- | ---: |
-| Verify isolation, permissions and model-backed Pi tasks in the app | #1914 (11), #1915 (13), #1917 (11–13) | 5 |
+| Verify isolation, permissions and model-backed Pi tasks in the app | #1914 (11), #1917 (11, 13) | 3 |
 | Connect the Rex viewer to real attempts and verify concurrent sessions, status, revocation and restart | #1918 (11–13), #1919 (11–13), #1920 (11–13) | 9 |
 | Verify lifecycle hooks | #1961 (14) | 1 |
 | Confirm switching between an authorized team and personal board on both installed channels | #1900 (11) | 1 |
