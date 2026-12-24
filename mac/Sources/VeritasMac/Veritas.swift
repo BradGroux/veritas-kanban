@@ -190,6 +190,18 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
         Address.team("https://a.b.ts.net@bad.example") == nil,
         Address.team("a.b.ts.net/path") == nil
       else { exit(2) }
+      if ProcessInfo.processInfo.arguments.contains("--verify-task-delivery") {
+        for _ in 0..<100 {
+          if showingTaskLink { break }
+          try? await Task.sleep(for: .milliseconds(100))
+        }
+        guard showingTaskLink, taskLink == "veritas://task/task_fixture?tab=work-products" else {
+          print("No task URL delivery")
+          exit(4)
+        }
+        showingTaskLink = false
+        print("macOS delivered the task URL to the isolated board.")
+      }
       var submitted = false
       for _ in 0..<100 {
         try? await Task.sleep(for: .milliseconds(150))

@@ -10,6 +10,7 @@ Use macOS 14 or newer, Swift 6, Node 24 or newer and the npm lockfiles. Run thes
 (cd ../standalone && npm ci --ignore-scripts)
 npm ci --ignore-scripts
 ./script/build_and_run.sh --verify
+./script/build_and_run.sh --verify-task-link
 ./script/build_and_run.sh
 ```
 

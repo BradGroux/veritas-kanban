@@ -25,7 +25,7 @@ case "$mode" in
     *) echo "Missing architecture" >&2; exit 1 ;;
   esac
   ;;
---verify|--build|run)
+--verify|--verify-task-link|--build|run)
   swift build
   bin="$(swift build --show-bin-path)/VeritasMac"
   ;;
@@ -49,6 +49,16 @@ codesign --sign - --options runtime --force --entitlements Veritas.entitlements 
 codesign --verify --strict "$app"
 case "$mode" in
 --verify) "$app/Contents/MacOS/VeritasMac" --verify; node script/server-smoke.mjs ;;
+--verify-task-link)
+  # Address this bundle explicitly. Do not change the user's default URL handler.
+  receipt="$(mktemp)"
+  trap 'rm -f "$receipt"' EXIT
+  open -W -n -a "$app" --stdout "$receipt" 'veritas://task/task_fixture?tab=work-products' --args --verify --verify-task-delivery
+  cat "$receipt"
+  grep -qF 'macOS delivered the task URL to the isolated board.' "$receipt"
+  grep -qF 'Legacy task link opened Results in the selected workspace.' "$receipt"
+  grep -qF 'Personal erase and isolation of other website data passed.' "$receipt"
+  ;;
 --build) ;;
 --release) echo "$app" ;;
 run) open "$app" ;;
