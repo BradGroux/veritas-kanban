@@ -129,7 +129,6 @@ test("Old section and mode links land on authorized tasks, including empty check
       "progress",
       "observations",
       "dependencies",
-      "changes",
     ],
     Run: ["run", "workflow", "access", "agent"],
     Git: ["git"],
@@ -140,6 +139,7 @@ test("Old section and mode links land on authorized tasks, including empty check
       "verification",
       "evidence",
       "work-products",
+      "changes",
     ],
     History: ["history", "timeline", "edits", "metrics"],
     Handoff: ["handoff"],
@@ -800,10 +800,10 @@ test("All legacy task tabs resolve across five workspace modes and both task pat
   const modes = ["overview", "plan", "run", "results", "history"];
   const sections = {
     Overview: ["work"],
-    Plan: ["details", "progress", "dependencies", "observations", "changes"],
+    Plan: ["details", "progress", "dependencies", "observations"],
     Run: ["workflow", "access", "agent"],
     Git: ["git"],
-    Results: ["work-products", "attachments", "verification", "evidence", "review"],
+    Results: ["work-products", "changes", "attachments", "verification", "evidence", "review"],
     History: ["edits", "timeline", "metrics"],
   };
   assert.equal(new Set(Object.values(sections).flat()).size, 18);
@@ -827,12 +827,7 @@ test("All legacy task tabs resolve across five workspace modes and both task pat
       assert.equal(await page.innerText(".detail h1"), "Publish issue 1");
     }
   };
-  for (const mode of modes) {
-    await target("mode=" + mode, mode[0].toUpperCase() + mode.slice(1));
-    for (const [section, tabs] of Object.entries(sections)) {
-      for (const tab of tabs) await target("tab=" + tab + "&mode=" + mode, section);
-    }
-  }
+  await checkTaskDestinations(page, modes, sections, target);
 });
 
 for (const width of [320, 1440])
@@ -991,3 +986,44 @@ test("Earlier timeline links explain unavailable events without selecting an unr
     }
   }
 });
+
+test("A legacy Changes link opens the downloadable patch on Results", async t => {
+  const { page, server } = await setup(t);
+  const patch = "diff --git a/price.cjs b/price.cjs\n";
+  await page.evaluate(text => {
+    db.tasks[0].sources = [{ name: "order-total.patch", bytes: btoa(text) }];
+    commit();
+  }, patch);
+  await synced(page);
+  await page.goto(server.url + "/task/task_issue_1?mode=results&tab=changes");
+  const file = page.getByRole("button", { name: "order-total.patch" });
+  await file.waitFor();
+  assert.equal(await page.evaluate(() => taskSection), "Results");
+  const download = page.waitForEvent("download");
+  await file.press("Enter");
+  const item = await download;
+  assert.equal(item.suggestedFilename(), "order-total.patch");
+  assert.equal(await readFile(await item.path(), "utf8"), patch);
+});
+
+async function checkTaskDestinations(page, modes, sections, target) {
+  const presets = process.env.VK_ALL_TASK_LINKS === "1"
+    ? ["board-only", "agent-ready", "solo-coding", "pm-orchestration", "qa-review",
+       "research", "operations", "advanced", "custom"]
+    : [null];
+  for (const preset of presets) {
+    if (preset) {
+      await page.evaluate(value => chooseProductMode(value), preset);
+      await synced(page);
+      assert.equal(await page.evaluate(() => db.productMode.selectedMode), preset);
+    }
+    const destination = section =>
+      preset === "board-only" && ["Run", "Git"].includes(section) ? "Overview" : section;
+    for (const mode of modes) {
+      await target("mode=" + mode, destination(mode[0].toUpperCase() + mode.slice(1)));
+      for (const [section, tabs] of Object.entries(sections)) {
+        for (const tab of tabs) await target("tab=" + tab + "&mode=" + mode, destination(section));
+      }
+    }
+  }
+}

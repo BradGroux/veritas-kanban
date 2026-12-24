@@ -7,10 +7,10 @@ extension Workspace {
     let modes = ["overview", "plan", "run", "results", "history"]
     let tabs = [
       ("Overview", ["work"]),
-      ("Plan", ["details", "progress", "dependencies", "observations", "changes"]),
+      ("Plan", ["details", "progress", "dependencies", "observations"]),
       ("Run", ["workflow", "access", "agent"]),
       ("Git", ["git"]),
-      ("Results", ["work-products", "attachments", "verification", "evidence", "review"]),
+      ("Results", ["work-products", "changes", "attachments", "verification", "evidence", "review"]),
       ("History", ["edits", "timeline", "metrics"]),
     ]
     let presets = ["board-only", "agent-ready", "solo-coding", "pm-orchestration",

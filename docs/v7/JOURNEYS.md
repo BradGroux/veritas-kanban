@@ -120,15 +120,38 @@ flowchart LR
 
 Open the correct workspace first. In a browser, use `/task/task_issue_1?tab=attachments` or `/tasks/task_issue_1?tab=attachments` on that server. On [Mac](../../mac/README.md#open-a-task-link-from-64), paste the original `veritas://task/…` link into **File → Open Task Link**. Check the board name before opening a numeric ID. Separate boards can use the same number.
 
-The five modes are Overview, Plan, Run, Results and History. A specific tab takes priority over the mode. The 6.4 type definition lists 18 tabs including metrics.
-
-| Earlier tab | Where to look |
-| --- | --- |
-| work | Overview |
-| details, progress, dependencies, observations, changes | Plan |
-| workflow, access, agent | Run, or Workflow for a task with a procedure |
-| git | Git |
-| work-products, attachments, verification, evidence, review | Results |
-| edits, timeline, metrics | History |
-
 In Results, an attachment is source material. To deliver an item, save the work product and select the version that meets the requirement. A reviewer can inspect the version that was submitted even after a newer edit. If a link points to a 6.4 timeline event or attempt, VERITAS opens current History and directs you to the original backup. A new attempt with a matching ID cannot establish what happened in 6.4. Use the protected original described in the [migration guide](../MIGRATION.md) for that history.
+
+## Compare task navigation with 6.4
+
+Start at an open task. Count each click on a mode, section or **More** as one selection. The counts stop when the destination panel opens. They exclude scrolling and the steps to edit or submit work. A zero means the panel is already visible. Opening a valid link skips manual selection.
+
+The old counts use the [6.4 mode selector](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/web/src/lib/task-detail-tabs.ts) and [panel](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/web/src/components/task/TaskDetailPanel.tsx) with all sections available, no remembered tab and a code task with a worktree. The first number starts in Details and the second starts in Work. These are counts from the tagged navigation logic. The redesigned task opens on Plan. Compare destinations before retiring any scripts that target a tab.
+
+| 6.4 tab | Mode | 6.4 selections from Details / Work | 7.0 destination | 7.0 selections | What to check after migration |
+| --- | --- | ---: | --- | ---: | --- |
+| work | Overview | 1 / 0 | More → Overview | 2 | Check the owner, stage and checklist. Use Plan to edit. |
+| details | Plan | 0 / 1 | Plan | 0 | Check the title, description and properties. |
+| progress | Plan | 1 / 2 | Plan | 0 | Compare checklist items and completion counts. |
+| observations | Plan | 1 / 2 | Plan | 0 | Look in Activity. Preserve any earlier observations missing from the import. |
+| dependencies | Plan | 1 / 2 | Plan | 0 | Compare linked tasks and blockers, including links to tasks outside the import. |
+| attachments | Plan | 1 / 2 | Results | 1 | Open Source files and check the bytes against the original. |
+| agent | Run | 1 / 1 | More → Run | 2 | Choose a configured provider. Old running jobs cannot resume here. |
+| workflow | Run | 2 / 2 | More → Workflow or Run | 2 | Tasks with a procedure open Workflow. Recreate unsupported automation before restarting it. |
+| access | Run | 2 / 2 | More → Run | 2 | Check the active account and runner. Reauthorize access separately. Old grants do not transfer. |
+| git | Run | 2 / 2 | More → Git | 2 | Verify repository evidence. Choose the local checkout again when prompted. |
+| work-products | Results | 1 / 1 | Results | 1 | Check current and earlier versions. |
+| changes | Results | 2 / 2 | Results | 1 | Open the patch under Source files. Keep the old worktree to inspect any unexported diff. |
+| review | Results | 2 / 2 | Results | 1 | Compare decisions with the version submitted. Approval requires the assigned reviewer. |
+| verification | Results | 2 / 2 | Results | 1 | Check evidence against the current product and goal revision. |
+| evidence | Results | 2 / 2 | Results | 1 | Compare proof, files and test logs. Keep the original for missing evidence. |
+| timeline | History | 1 / 1 | History | 1 | Read the imported activity. Earlier attempt and event IDs require the old record. |
+| metrics | History | 2 / 2 | History | 1 | Compare recorded minutes and update counts. Keep earlier provider usage reports. |
+
+The pre-redesign [development tree](https://github.com/BradGroux/veritas-kanban/blob/4a72f7af/web/src/lib/task-detail-tabs.ts) also had an `edits` section under History. It took two selections from either starting point. Select **History** once in 7.0, then **Activity** to compare recorded edits.
+
+Board only hides Run and Git. Those links open Overview with a message explaining how to change modes. When a legacy URL specifies both a mode and a tab, the tab wins. Run and Git remain visible in the other eight presets.
+
+Keep both browser paths, every tab alias and the Mac URL handler while saved links exist. The earlier worktree viewer, agent permissions and provider metrics are candidates for retirement only after you export the original records and verify the replacement with the project owner. Keep the 6.4 backup for any operation or evidence without a replacement.
+
+To check every browser link, run `VK_ALL_TASK_LINKS=1 node --test --test-timeout=180000 test/drawer.test.js` from `standalone`. The link test opens both URL paths for each of nine presets, five modes and 19 choices per mode, including the mode alone. The [Mac instructions](../../mac/README.md) cover the native handler separately.

@@ -7,7 +7,7 @@ const taskSections = {
   dependencies: "Plan",
   overview: "Overview",
   work: "Overview",
-  changes: "Plan",
+  changes: "Results",
   attachments: "Results",
   results: "Results",
   "work-products": "Results",
@@ -295,6 +295,8 @@ function openTaskLink() {
     }
     const section = {
       progress: ".check-line",
+      changes: ".source-files",
+      attachments: ".source-files",
       dependencies: ".linked-title",
       observations: "[data-form=comment] input",
       review: "[data-a=approve]",
@@ -455,7 +457,7 @@ customElements.define(
 
 function resultFiles(t) {
   const version = (t.versions?.length ?? 0) + 1;
-  return `<section>
+  return `<section class="source-files">
  <div class="wrap"><h2 class="grow">Source files</h2>${cannotEditBoard() ? "" : btn("chooseSource", "Attach", "Paperclip", "blue")}</div>
  ${(t.sources || []).map((file, i) => btn("source:" + i, esc(file.name), "Paperclip", "item") + (/\.html?$/i.test(file.name) ? artifactPreview(i, file.name, true) : "")).join("") || "<small>Reference files are separate from delivered work.</small>"}
  </section><section>
