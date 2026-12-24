@@ -605,7 +605,9 @@ test("A cited check result commits one redacted history entry across rejection, 
     db.write(user, edit, false, false, [], {
       mayCite: (task, id) => task === 1 && id === run,
     });
+  const started = Date.now();
   const receipt = save();
+  const finished = Date.now();
   assert.deepEqual(save(), receipt);
   db.close();
   db = storage(dir);
@@ -632,6 +634,33 @@ test("A cited check result commits one redacted history entry across rejection, 
       recordedResult(rows[0], log.with(2, { ...log[2], ...change })),
       undefined,
     );
+  assert.ok(rows[0].at >= started && rows[0].at <= finished);
+  // Both attempts display the same short session label. The event position
+  // must still resolve to the exact attempt after a backup and restore.
+  const second = run.slice(0, 10) + "f".repeat(54);
+  data.goalEvents.push({ ...log[2], id: crypto.randomUUID(), run: second, at: Date.now() });
+  const next = { ...edit, ...receipt, mutation: crypto.randomUUID() };
+  user = db.session(account.key);
+  db.write(user, next, false, false, [], {
+    mayCite: (task, id) => task === 1 && id === second,
+  });
+  const file = join(server.dir, "attempts.json");
+  backupWorkspace(dir, file);
+  const restored = join(server.dir, "restored");
+  restoreWorkspace(file, restored);
+  const { DatabaseSync } = await import("node:sqlite");
+  const copy = new DatabaseSync(join(restored, "veritas.sqlite"), { readOnly: true });
+  try {
+    const { unpack } = await import("../journal.js");
+    const entries = copy.prepare("SELECT * FROM journal ORDER BY seq DESC LIMIT 2").all().map(unpack);
+    const events = JSON.parse(copy.prepare("SELECT data FROM board").get().data).goalEvents;
+    assert.deepEqual(entries[1], rows[0]);
+    assert.deepEqual(entries.map(r => r.revision), [revision + 1, revision]);
+    assert.deepEqual(entries.map(r => events.find(e => e.id === recordedResult(r, events))?.run), [second, run]);
+    assert.ok(!JSON.stringify(entries).includes("Private details"));
+  } finally {
+    copy.close();
+  }
 });
 
 async function setupCheck(page) {
