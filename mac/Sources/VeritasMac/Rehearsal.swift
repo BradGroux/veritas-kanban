@@ -33,7 +33,10 @@ import WebKit
       guard !projects || (!server && !codingCheck) else { exit(20) }
       let team = args.contains("--team-recovery")
       guard !team || (server && !codingCheck) else { exit(20) }
-      let resource = team ? "TeamRecovery" : projects ? "ProjectRestart" : "Rehearsal"
+      let gallery = args.contains("--store-gallery")
+      guard !gallery || (server && !team && !projects && !args.contains("--resume-rehearsal"))
+      else { exit(20) }
+      let resource = gallery ? "StoreGallery" : team ? "TeamRecovery" : projects ? "ProjectRestart" : "Rehearsal"
       guard server ? !profile.isPersistent : profile.identifier == store,
         let script = Bundle.main.url(forResource: resource, withExtension: "js")
       else { exit(20) }
@@ -50,6 +53,15 @@ import WebKit
       try await Task.sleep(for: .milliseconds(200))
       window.setContentSize(
         NSSize(width: size.width, height: size.height + size.height - web.bounds.height))
+      // The board defers refreshes while WebKit reports a hidden document.
+      if gallery || (!server && !codingCheck && !projects) {
+        window.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+      }
+      if gallery {
+        window.setFrame(NSRect(origin: window.frame.origin, size: NSSize(width: 1440, height: 900)), display: true)
+        window.center()
+      }
       if server {
         guard let token = ProcessInfo.processInfo.environment["VK_REHEARSAL_SESSION"],
           let cookie = HTTPCookie(properties: [
@@ -242,7 +254,12 @@ import WebKit
           print(error)
           exit(24)
         }
-        if projects || team {
+        if gallery {
+          guard let name = row["state"] as? String else { exit(23) }
+          try await Task.sleep(for: .milliseconds(600))
+          try emit(["state": name, "window": window.windowNumber])
+          try await Task.sleep(for: .seconds(2))
+        } else if projects || team {
           try emit(row)
           if team && row["state"] as? String == "remove" {
             // Revocation reloads the document and destroys pending JS callbacks.
@@ -276,6 +293,18 @@ import WebKit
     window.makeKeyAndOrderFront(nil)
     NSApp.activate(ignoringOtherApps: true)
     window.makeFirstResponder(web)
+    // SwiftUI routes commands to the focused scene. Never dispatch into another window.
+    func waitForFocus() async throws {
+      let limit = ContinuousClock.now + .seconds(10)
+      while !window.isKeyWindow || !NSApp.isActive {
+        guard ContinuousClock.now < limit else {
+          print("Command-N rehearsal interrupted before dispatch. Keep VERITAS in the foreground.")
+          exit(37)
+        }
+        try await Task.sleep(for: .milliseconds(100))
+      }
+    }
+    try await waitForFocus()
     try await Task.sleep(for: .milliseconds(650))
     // SwiftUI validates dynamic command enablement when File opens.
     if let file = NSApp.mainMenu?.item(withTitle: "File")?.submenu {
@@ -288,6 +317,7 @@ import WebKit
       file.popUp(positioning: nil, at: .zero, in: web)
     }
     _ = try await web.evaluateJavaScript("go('project');true")
+    try await waitForFocus()
     guard
       let key = NSEvent.keyEvent(
         with: .keyDown, location: .zero, modifierFlags: .command, timestamp: 0,

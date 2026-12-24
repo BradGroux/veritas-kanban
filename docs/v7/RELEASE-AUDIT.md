@@ -4,6 +4,8 @@
 
 See the [delivery review](DELIVERY.md) for every issue, its related PRs and its remaining checks in dependency order.
 
+The [final verification procedure](mac-acceptance.md#freeze-the-candidate) ties the last three decisions to the signed commit and both package hashes. The worksheet preserves the pre-signing review.
+
 ## How to read the inventory
 
 The [GitHub inventory](release-inventory.csv) freezes the intake before #2211 at source revision `91cf967ade71`. It covers all 217 records in milestone 24, all records numbered 1856 through 2210 and older titles or bodies mentioning 7.0. The broad text match includes historical references. There are 415 distinct records, including 469 Markdown checklist lines.

@@ -6,7 +6,7 @@ import { csv } from '../standalone/public/imports.js';
 const baseline = 'd1d30d06e4ee9a68e1cc28be57f63d0c822765646c9274b6ca8068d44c776439';
 const pending = new Set(['Open', 'Mismatch', 'Partial', 'Supported']);
 
-export function reviewCriteria(worksheet, results) {
+export function reviewCriteria(worksheet, results, acceptance) {
   const [header, ...rows] = csv(worksheet);
   const [caseHeader, ...cases] = csv(results);
   if (header?.[3] !== 'Review' || caseHeader?.[0] !== 'Case') throw Error('Unknown audit format');
@@ -29,8 +29,9 @@ export function reviewCriteria(worksheet, results) {
     }
     ids.add(id);
   }
+  const final = acceptance ? verifySignoff(acceptance) : new Set();
   let unresolved = 0;
-  for (const [issue, line, , state, linked, note] of rows) {
+  for (const [issue, line, criterion, state, linked, note] of rows) {
     const key = '#' + issue + ' line ' + line;
     if (
       !note?.trim() ||
@@ -39,7 +40,10 @@ export function reviewCriteria(worksheet, results) {
     ) {
       throw Error('Missing evidence reference or review note for ' + key);
     }
-    if (pending.has(state)) unresolved++;
+    if (issue === '1950' && state === 'Partial' && final.delete(line)) {
+      if (acceptance.issue.body.split(/\r?\n/)[Number(line) - 1] !== '- [x] ' + criterion)
+        throw Error('Missing checked requirement for ' + key);
+    } else if (pending.has(state)) unresolved++;
     else if (state === 'After publication' && issue === '1950' && line === '24') continue;
     else if (
       !['Verified', 'Rescoped'].includes(state) ||
@@ -50,5 +54,52 @@ export function reviewCriteria(worksheet, results) {
       throw Error('Missing verification or scope decision for ' + key);
     }
   }
+  if (final.size) throw Error('Final sign-off must match the pending requirements');
   return unresolved;
+}
+
+// Only the three final release decisions can be recorded outside the frozen checkout.
+function verifySignoff({ comment, revision, zip, pkg, readEvidence }) {
+  if (
+    comment.author_association !== 'OWNER' ||
+    comment.issue_url !== 'https://api.github.com/repos/BradGroux/veritas-kanban/issues/1950'
+  )
+    throw Error('Expected the repository owner’s sign-off on #1950');
+  const lines = comment.body.trim().split(/\r?\n/);
+  const expected = [
+    'VERITAS 7.0 final verification',
+    'Commit ' + revision,
+    'ZIP ' + zip,
+    'PKG ' + pkg,
+  ];
+  if (lines.length !== 7 || expected.some((value, index) => lines[index] !== value))
+    throw Error('Sign-off does not match the exact commit and packages');
+  const evidence = new Map();
+  const required = ['13', '14', '15'];
+  for (const [index, id] of required.entries()) {
+    const [line, status, link, ...extra] = lines[4 + index].split(' ');
+    if (
+      line !== id ||
+      status !== 'Verified' ||
+      extra.length ||
+      !/^https:\/\/github\.com\/BradGroux\/veritas-kanban\/issues\/1950#issuecomment-\d+$/.test(
+        link ?? ''
+      ) ||
+      link === comment.html_url
+    )
+      throw Error('Missing final verification evidence for #1950 line ' + id);
+    const number = link.split('-').at(-1);
+    if (!evidence.has(link)) evidence.set(link, readEvidence(number));
+    const record = evidence.get(link);
+    if (
+      record?.html_url !== link ||
+      record.issue_url !== comment.issue_url ||
+      record.author_association !== 'OWNER' ||
+      !record.body?.includes(revision) ||
+      !record.body.includes(zip) ||
+      !record.body.includes(pkg)
+    )
+      throw Error('Unverified evidence for #1950 line ' + id);
+  }
+  return new Set(required);
 }
