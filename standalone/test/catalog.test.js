@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { mkdir, readFile, readdir } from 'node:fs/promises';
 import { credentials, launch, start, signup, synced } from './support.js';
@@ -25,7 +26,8 @@ test('Every published SOP has a catalog entry and each starter has its own versi
     const source = await readFile('../docs/' + r.file, 'utf8');
     assert.ok(source.includes('**Suggested owner** · ' + r.owner + ' · Review every ' + r.days + ' days'), r.file);
     assert.ok(r.owner && r.days > 0 && (!r.starter || starters.some((s) => s.id === r.starter)));
-    assert.equal(referenceStatus(r, then), '');
+    const blob = createHash('sha1').update('blob ' + Buffer.byteLength(source) + '\0').update(source).digest('hex');
+    assert.equal(referenceStatus(r, then, blob), '', r.file);
     assert.equal(referenceStatus(r, then, null), 'Missing reference');
     assert.equal(referenceStatus(r, then, 'different'), 'Reference changed');
     assert.equal(referenceStatus(r, new Date(+then + r.days * 86400000)), 'Review due');

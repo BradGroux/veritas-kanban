@@ -1,5 +1,5 @@
-export const sourceRevision = "87e50bcfb981ffe408173539a6afdc20aeebeb99";
-export const checkedOn = "2026-12-21";
+export const sourceRevision = "38174178cd1847adb1b071f362896598cdcb1afd";
+export const checkedOn = "2026-12-24";
 export const guidance = [
   {
     file: "SOP-agent-policy-engine.md",
@@ -84,7 +84,7 @@ export const guidance = [
   },
   {
     file: "SOP-lifecycle-hooks.md",
-    revision: "e267b895ac2c87ee077cd52123516c8287494945",
+    revision: "12c0cc657ff642d0b95582866fd4fadf0cb154e1",
     title: "Review task transitions",
     owner: "Engineering lead",
     days: 30,
