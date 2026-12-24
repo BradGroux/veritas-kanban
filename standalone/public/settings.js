@@ -257,7 +257,7 @@ const settingsAliases = {
   notifications:
     "Show unread count in the sidebar Inbox Mentions Assignments handoffs and review requests Comments task chat and other updates muted tasks",
   security:
-    "Troubleshooting logs health check connections Tailscale offline access change password connection diagnostics last seen position change cursor feed pause resume updates connector Apply cursor Copy position Read from beginning Retry connection Resume after cursor",
+    "Troubleshooting logs health connections Tailscale offline access change password connection diagnostics last seen position change cursor feed pause resume updates connector Apply cursor Copy position Read from beginning Retry connection Resume after cursor",
   maintenance:
     "System download my copy export import reset preferences recovery backups restore personal backup check",
   manage: "Workspace administration library",
@@ -313,7 +313,8 @@ function matchingSettings(query = "") {
       .toLowerCase();
     // Match actions separately so “Check workspace” cannot combine with
     // the Tailscale help topic to suggest an owner-only control.
-    return [terms, settingActions(item.id).toLowerCase()].some((text) =>
+    const aliases = item.id === "security" ? ["health check"] : [];
+    return [terms, settingActions(item.id).toLowerCase(), ...aliases].some((text) =>
       words.every((word) => text.includes(word)),
     );
   });
