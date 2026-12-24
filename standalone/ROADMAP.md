@@ -44,6 +44,13 @@ Use the offline writing project and shared software project from [#1978](https:/
 ## Future chat
 Voice support is planned. Start with explicit recording, cancellation and an editable transcript before sending in the current project thread. Decide on spoken responses and two-way voice separately.
 
+## Messages in future 7.x builds
+
+These steps are outside the 7.0 release checklist. Neither has a target release.
+
+1. **Native Messages sharing on macOS.** Add a Share in Messages action that opens a draft with a short task summary. The user chooses recipients, edits the draft and sends or cancels in Messages. Verify both Mac distributions with the sandbox enabled and no connector installed.
+2. **Optional self-hosted iMessage notifications.** Evaluate [ehmo/imsg](https://github.com/ehmo/imsg) as a separate connector that operators install and users opt into. Start with outbound mentions and review requests. Respect task mutes and notification preferences, keep Apple credentials in the connector and preserve Inbox delivery if the connector goes offline. Review licensing, device registration, renewal and account risks before distribution.
+
 ## Standalone web scope for individuals and small teams
 
 All four phases are implemented in the standalone web app. The [user guide](GUIDE.md#plan-work-with-a-small-team) covers daily use. The [recovery notes](README.md#scheduled-workspace-recovery) cover operation on a server. Keep current workspace roles, watchers, assignment and conflict protection. Verify personal and shared behavior, permissions, narrow layouts and recovery before release.
