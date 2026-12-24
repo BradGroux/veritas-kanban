@@ -490,9 +490,21 @@ async function refresh() {
     version !== session.version ||
     rev !== session.revision ||
     screens.length ||
-    chatOpen ||
     bulk ||
-    drag ||
+    drag
+  )
+    return;
+  // A vanished task or a move to another project invalidates this room.
+  // Close before testing editor focus so the dock cannot block refresh.
+  if (chatOpen && chatTask != null && state.revision !== rev) {
+    const linked = state.shared.tasks.find((t) => t.id === chatTask);
+    if (!taskLinks.visibleTask(state.shared, linked) || linked.p !== chatScope) {
+      closeChat();
+      toast("This task is no longer available in this project.");
+    }
+  }
+  if (
+    chatOpen ||
     (!changedRole &&
       (document.querySelector(
         "#actions,.inline-editor,#edit-type,dialog[open],.type-editor,.schedule-editor[open],vk-helpers details[open]",
@@ -512,6 +524,7 @@ async function refresh() {
     JSON.stringify(state.invites) === JSON.stringify(session.invites)
   )
     return;
+  const wasVisible = page === "task" && taskLinks.visibleTask(db, task());
   session = state;
   db = workspace(state);
   if (page === "project" || (page === "task" && origin === "project"))
@@ -520,7 +533,8 @@ async function refresh() {
     p = firstActive();
     if (page === "project") loadProjectView(p);
   }
-  if (page === "task" && (!task() || !activeProject(task().p))) {
+  if (page === "task" && (!task() || !activeProject(task().p) ||
+    (wasVisible && task().bin === "archive"))) {
     page = "project";
     loadProjectView(p);
     clearTaskLink();

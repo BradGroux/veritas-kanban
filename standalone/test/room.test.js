@@ -473,7 +473,7 @@ test("Task reads isolate siblings across restart, backup, archive and revocation
 });
 
 test("Task Chat follows next and previous without moving drafts, scroll or a delayed reply", async (t) => {
-  const { server, data, save, db, user } = await fixture(t);
+  const { server, data, save, db, user, member } = await fixture(t);
   data.tasks[1].p = 0;
   save();
   const post = (text, id) =>
@@ -550,6 +550,19 @@ test("Task Chat follows next and previous without moving drafts, scroll or a del
   await synced(page);
   await log.evaluate((el) => (el.scrollTop = el.scrollHeight));
   await shot(page, "task-phone");
+  await input.fill("Private draft for the first task");
+  data.tasks[0].bin = "archive";
+  save();
+  await page.evaluate(() => syncWorkspace());
+  await input.waitFor({ state: "detached", timeout: 3000 });
+  assert.equal(await page.evaluate(() => page), "project");
+  await page.click('[data-a="open:2"]');
+  await page.evaluate(() => openChat(true));
+  await log.getByText("Second only", { exact: true }).waitFor();
+  assert.equal(await input.inputValue(), "Second draft");
+  db.admin(user(), "remove", { id: member.actor });
+  await page.waitForSelector(".gate [name=password]", { timeout: 15000 });
+  assert.equal(await page.locator(".chat-panel").count(), 0);
 });
 
 test("Board Chat retries the same linked message after a network outage", async (t) => {
