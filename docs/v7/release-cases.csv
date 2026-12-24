@@ -178,9 +178,9 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 177,onboarding.test.js,214,Offline caching is optional and does not prevent first use,Passed,16c9ad390f09766c1ee8e6168a94b765629b94c3
 178,onboarding.test.js,227,Offline readiness waits for the replacement shell even with an active older worker,Passed,16c9ad390f09766c1ee8e6168a94b765629b94c3
 179,personal-backup.test.js,6,"personal backup restores saved work offline, preserves history and protects other tabs",Passed,16c9ad390f09766c1ee8e6168a94b765629b94c3
-180,personal.test.js,5,"Personal work stays in this browser through reload, offline edits and workspace changes",Passed,16c9ad390f09766c1ee8e6168a94b765629b94c3
-181,personal.test.js,94,Personal tabs keep stale changes out of the saved board and protect unsent chat,Passed,16c9ad390f09766c1ee8e6168a94b765629b94c3
-182,personal.test.js,130,Leaving a workspace warns about unposted task comments without transmitting them,Passed,16c9ad390f09766c1ee8e6168a94b765629b94c3
+180,personal.test.js,5,"Personal work stays in this browser through reload, offline edits and workspace changes",Passed,fddb6e21204c06f30e71404f85924b246be18a9f
+181,personal.test.js,94,Personal tabs keep stale changes out of the saved board and protect unsent chat,Passed,fddb6e21204c06f30e71404f85924b246be18a9f
+182,personal.test.js,130,Leaving a workspace warns about unposted task comments without transmitting them,Passed,fddb6e21204c06f30e71404f85924b246be18a9f
 183,pi-isolation.test.js,17,Linked worktree limits a controlled Pi fixture to one approved output,Passed,16c9ad390f09766c1ee8e6168a94b765629b94c3
 184,pi-turn.test.js,60,One Pi response per command and final text only after settlement,Passed,16c9ad390f09766c1ee8e6168a94b765629b94c3
 185,pi-turn.test.js,84,Pi turns with no valid settled answer expose no private details,Passed,16c9ad390f09766c1ee8e6168a94b765629b94c3
@@ -330,3 +330,6 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 329,goals.test.js,617,Repeated failures cannot launch helpers or change policy when retry access is revoked,Passed,18d7b13abc252d0af43fd63fdbee050d720aedcb
 330,room.test.js,584,Task Chat rechecks membership for pending reads and sends,Passed,89b07d2c2fda52d2ec6ad4e4c40edb72c8633c44
 331,room.test.js,630,A task chat link restores the first unread message across pages and leaves sibling receipts alone,Passed,89b07d2c2fda52d2ec6ad4e4c40edb72c8633c44
+332,personal.test.js,173,Personal Settings and shell offer the same optional team switch offline,Passed,fddb6e21204c06f30e71404f85924b246be18a9f
+333,personal.test.js,203,"Shared device deep links clear task names and counts on logout, removal and reload",Passed,fddb6e21204c06f30e71404f85924b246be18a9f
+334,personal.test.js,263,Denied workspace switch keeps the authorized draft and subscription until a confirmed departure,Passed,fddb6e21204c06f30e71404f85924b246be18a9f
