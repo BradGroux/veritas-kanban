@@ -66,18 +66,18 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 65,diagnostics.test.js,48,"Cursor paging, restart, recovery and task links on signed-in board",Passed,2863c1854691f9c1e5f2f930d738d0cc78d23414
 66,diagnostics.test.js,48,"Cursor paging, restart, recovery and task links on personal board",Passed,2863c1854691f9c1e5f2f930d738d0cc78d23414
 67,diagnostics.test.js,167,"A paused connection survives disconnect, catches up once and clears on removal",Passed,2863c1854691f9c1e5f2f930d738d0cc78d23414
-68,drafts.test.js,51,"Back, navigation, crash recovery and acknowledged save on personal board",Passed,2863c1854691f9c1e5f2f930d738d0cc78d23414
-69,drafts.test.js,51,"Back, navigation, crash recovery and acknowledged save on shared board",Passed,2863c1854691f9c1e5f2f930d738d0cc78d23414
-70,drafts.test.js,91,"Cancel, discard and Undo keep independent drafts separate",Passed,2863c1854691f9c1e5f2f930d738d0cc78d23414
-71,drafts.test.js,108,"Reload and resume preserve checklist caret, expanded section and scroll",Passed,2863c1854691f9c1e5f2f930d738d0cc78d23414
-72,drafts.test.js,140,Archived task undo keeps both history entries and Library removal can be undone,Passed,2863c1854691f9c1e5f2f930d738d0cc78d23414
-73,drafts.test.js,172,Chat drafts resume only in the intended conversation,Passed,2863c1854691f9c1e5f2f930d738d0cc78d23414
-74,drafts.test.js,202,"No false save indication on a failed write, retry clears the draft only after acknowledgement",Passed,2863c1854691f9c1e5f2f930d738d0cc78d23414
-75,drafts.test.js,226,"Drafts stay separate between tabs, and discarded passwords never enter the shelf",Passed,2863c1854691f9c1e5f2f930d738d0cc78d23414
-76,drafts.test.js,250,"Narrow screens keep My work, draft controls and Undo in bounds",Passed,2863c1854691f9c1e5f2f930d738d0cc78d23414
-77,drafts.test.js,272,Bulk undo restores both tasks and a changed board invalidates undo,Passed,2863c1854691f9c1e5f2f930d738d0cc78d23414
-78,drafts.test.js,314,Shared sign-out removes recovery copies for that workspace,Passed,2863c1854691f9c1e5f2f930d738d0cc78d23414
-79,drafts.test.js,328,Settings directory drafts reopen in the right editor,Passed,2863c1854691f9c1e5f2f930d738d0cc78d23414
+68,drafts.test.js,51,"Back, navigation, crash recovery and acknowledged save on personal board",Passed,9bd8c9d9094d7018e5f4595363625d1f824b05ec
+69,drafts.test.js,51,"Back, navigation, crash recovery and acknowledged save on shared board",Passed,9bd8c9d9094d7018e5f4595363625d1f824b05ec
+70,drafts.test.js,91,"Cancel, discard and Undo keep independent drafts separate",Passed,9bd8c9d9094d7018e5f4595363625d1f824b05ec
+71,drafts.test.js,108,"Reload and resume preserve checklist caret, expanded section and scroll",Passed,9bd8c9d9094d7018e5f4595363625d1f824b05ec
+72,drafts.test.js,140,Archived task undo keeps both history entries and Library removal can be undone,Passed,9bd8c9d9094d7018e5f4595363625d1f824b05ec
+73,drafts.test.js,172,Chat drafts resume only in the intended conversation,Passed,9bd8c9d9094d7018e5f4595363625d1f824b05ec
+74,drafts.test.js,202,"No false save indication on a failed write, retry clears the draft only after acknowledgement",Passed,9bd8c9d9094d7018e5f4595363625d1f824b05ec
+75,drafts.test.js,226,"Drafts stay separate between tabs, and discarded passwords never enter the shelf",Passed,9bd8c9d9094d7018e5f4595363625d1f824b05ec
+76,drafts.test.js,250,"Narrow screens keep My work, draft controls and Undo in bounds",Passed,9bd8c9d9094d7018e5f4595363625d1f824b05ec
+77,drafts.test.js,272,Bulk undo restores both tasks and a changed board invalidates undo,Passed,9bd8c9d9094d7018e5f4595363625d1f824b05ec
+78,drafts.test.js,314,Shared sign-out removes recovery copies for that workspace,Passed,9bd8c9d9094d7018e5f4595363625d1f824b05ec
+79,drafts.test.js,328,Settings directory drafts reopen in the right editor,Passed,9bd8c9d9094d7018e5f4595363625d1f824b05ec
 80,drawer.test.js,75,"Filtered drawer retains scroll, origin, draft and order through expansion, keyboard, sections and Chat",Passed,2863c1854691f9c1e5f2f930d738d0cc78d23414
 81,drawer.test.js,122,"Old section and mode links land on authorized tasks, including empty checks and mobile handoff",Passed,2863c1854691f9c1e5f2f930d738d0cc78d23414
 82,drawer.test.js,190,"Source bytes never satisfy deliverables, prior products and approval evidence survive reload",Passed,2863c1854691f9c1e5f2f930d738d0cc78d23414
@@ -344,3 +344,4 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 343,home.test.js,467,Home keeps account visit markers and local deadlines independent across midnight,Passed,2863c1854691f9c1e5f2f930d738d0cc78d23414
 344,home.test.js,563,Empty workspaces keep different launch destinations with slow Home activity,Passed,2863c1854691f9c1e5f2f930d738d0cc78d23414
 345,portable.test.js,112,Every exported relationship keeps its version and remaps without assigning people,Passed,2863c1854691f9c1e5f2f930d738d0cc78d23414
+346,drafts.test.js,342,Shared drafts survive offline reconnect but expire without replaying a write,Passed,9bd8c9d9094d7018e5f4595363625d1f824b05ec
