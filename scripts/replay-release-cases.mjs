@@ -19,6 +19,12 @@ export default async function* report(events) {
     const id = expected.get(key);
     if (!expected.delete(key) || type !== 'test:pass' || data.skip || data.todo) {
       errors++;
+      // The final rejection can close a second reporter before it flushes.
+      // Keep source locations without copying assertion values into the ledger.
+      const error = data.details?.error;
+      const stack = error?.cause?.stack ?? error?.stack ?? '';
+      for (const frame of stack.matchAll(/(?:^|[/\\])([\w.-]+\.test\.js:\d+:\d+)\)?$/gm))
+        yield '  at ' + frame[1] + '\n';
       yield 'Failed, skipped or unexpected case ' + key + '\n';
     } else {
       yield 'Passed ' + id + ' ' + data.name + '\n';

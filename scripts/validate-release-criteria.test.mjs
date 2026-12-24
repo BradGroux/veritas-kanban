@@ -59,3 +59,16 @@ test('the reporter requires exactly one successful execution per indexed test', 
   ])
     await assert.rejects(replay(invalid), /Incomplete/);
 });
+
+test('failed cases retain local source locations without assertion values', async () => {
+  const stack = 'Error: private value\n    at TestContext.<anonymous> (/private/location/test/inbox.test.js:45:9)';
+  const output = [];
+  await assert.rejects(async () => {
+    for await (const line of report([{
+      type: 'test:fail',
+      data: { name: 'failure', details: { error: { cause: { stack } } } },
+    }])) output.push(line);
+  }, /Incomplete/);
+  assert.ok(output.includes('  at inbox.test.js:45:9\n'));
+  assert.doesNotMatch(output.join(''), /private value|private\/location/);
+});
