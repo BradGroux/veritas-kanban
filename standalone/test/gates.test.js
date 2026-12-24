@@ -1,3 +1,4 @@
+import { checkWriters, reviewDrafts } from "./review-writers.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdir, readFile } from "node:fs/promises";
@@ -29,6 +30,7 @@ test("Direct writes recheck proof, role and explicit human decision at each requ
       "Veritas",
     ]);
   }
+  const drafts = reviewDrafts();
   const task = {
     id: 1,
     p: 0,
@@ -43,7 +45,7 @@ test("Direct writes recheck proof, role and explicit human decision at each requ
     checks: [],
     events: [],
     executor: "Veritas",
-    output: "Draft prepared by helper",
+    output: drafts[0],
   };
   write(owner, (_, data) =>
     Object.assign(data, {
@@ -107,7 +109,7 @@ test("Direct writes recheck proof, role and explicit human decision at each requ
   }
   write(owner, t => (t.gate.proof = 1));
   const goal = add("create", { title: "Publish a useful announcement" });
-  const check = add("add", { goal, title: "Verify links", method: "Test" });
+  const check = add("add", { goal, title: "Check offline support", method: "Test" });
   function proof(product, edition = 1, who = owner) {
     return add(
       "record",
@@ -117,7 +119,7 @@ test("Direct writes recheck proof, role and explicit human decision at each requ
         edition,
         revision: 1,
         product,
-        note: "All links reachable",
+        note: edition === 1 ? "Mentions offline use" : "Covers offline use and sync",
         outcome: "Passed",
       },
       who,
@@ -138,7 +140,7 @@ test("Direct writes recheck proof, role and explicit human decision at each requ
   });
   write(owner, (t) => {
     t.versions = [t.output];
-    t.output = "Updated draft";
+    t.output = drafts[1];
   });
   assert.throws(() => write(owner, move(2)), /passing evidence/);
   const stale = db.read(db.session(owner.key));
@@ -153,7 +155,7 @@ test("Direct writes recheck proof, role and explicit human decision at each requ
   assert.throws(() => proof(1), /current work product/);
   proof(2);
   write(owner, move(2));
-  add("edit", { goal, check, title: "Verify links and date", method: "Test" });
+  add("edit", { goal, check, title: "Check offline and sync details", method: "Test" });
   assert.throws(() => write(owner, move(3)), /passing evidence/);
   proof(2, 2);
   assert.throws(
@@ -177,6 +179,7 @@ test("Direct writes recheck proof, role and explicit human decision at each requ
     t.s = 3;
   };
   assert.throws(() => write(owner, approve), /explicitly approve/);
+  checkWriters(host, drafts);
   write(reviewer, approve);
   const finished = db.read(db.session(owner.key)).shared.tasks[0];
   assert.equal(finished.decision, "Approved");
