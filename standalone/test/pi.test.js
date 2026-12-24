@@ -165,3 +165,55 @@ test("Pi cleans up private profiles after version and permission failures", asyn
   assert.equal(await readFile(marker + ".error", "utf8"), "EACCES");
   await assert.rejects(stat(join(blocked, "output")), { code: "ENOENT" });
 });
+
+test("Disabled Pi distinguishes missing executable, missing model and incompatible RPC without rerouting", async (t) => {
+  const { createServer } = await import("node:http");
+  const { synced } = await import("./support.js");
+  const browser = await launch();
+  t.after(() => browser.close());
+  let calls = 0;
+  const provider = createServer((req, res) => {
+    calls++;
+    res.writeHead(503).end();
+  });
+  await new Promise(resolve => provider.listen(0, "127.0.0.1", resolve));
+  t.after(() => provider.close());
+  for (const [mode, expected] of [
+    ["absent", ["Pi not installed", "Not checked", "Not checked", "Not checked", "Disabled"]],
+    ["missing", ["Found", "1.8.0", "Compatible", "Model setup required in the isolated profile", "Offline checks only"]],
+    ["bad", ["Found", "1.8.0", "Incompatible response", "Not checked", "Disabled"]],
+  ]) {
+    const entry = mode === "absent" ? "/missing-vk7-pi/cli.js" : await bundle(t, mode);
+    const host = await start({
+      VERITAS_PI_CLI: entry,
+      VERITAS_HARNESS_URL: "http://127.0.0.1:" + provider.address().port,
+    });
+    t.after(() => host.close());
+    const page = await browser.newPage();
+    await signup(page, host.url);
+    const open = () => page.evaluate(() => {
+      go("settings");
+      action("directory:agents");
+    });
+    await open();
+    const engine = page.locator("[name=engine]");
+    assert.equal(await engine.inputValue(), "");
+    await engine.selectOption({ label: "My harness" });
+    await page.click("[data-form=defaultAgent] button");
+    await page.waitForFunction(() => db.defaultAgent === "My harness");
+    await synced(page);
+    await page.reload();
+    await page.waitForSelector("header");
+    await open();
+    const panel = page.locator("vk-pi");
+    assert.match(await panel.locator("h3").innerText(), /Disabled/);
+    await panel.getByRole("button", { name: "Check Pi" }).click();
+    await panel.locator("dl").waitFor();
+    assert.deepEqual(await panel.locator("dt").allTextContents(), ["Executable", "Version", "RPC", "Model", "Policy"]);
+    assert.deepEqual(await panel.locator("dd").allTextContents(), expected);
+    assert.equal(await engine.inputValue(), "My harness");
+    assert.deepEqual(await engine.locator("option").allTextContents(), ["Board tools", "My harness"]);
+    assert.equal(calls, 0);
+    await page.close();
+  }
+});
