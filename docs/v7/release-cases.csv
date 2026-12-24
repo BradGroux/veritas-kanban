@@ -188,9 +188,9 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 187,pi.test.js,39,"Pi 1.8 isolated profile coalesces probes, checks model and rejects changed chunks",Passed,f3991cbdb02b16ec6ddd0a52d24b052f71191211
 188,pi.test.js,63,"Pi rejects mismatched responses, duplicate IDs, hangs and unqualified versions",Passed,f3991cbdb02b16ec6ddd0a52d24b052f71191211
 189,pi.test.js,78,Pi readiness is owner initiated and preserves existing local routes,Passed,f3991cbdb02b16ec6ddd0a52d24b052f71191211
-190,picker.test.js,6,Step assignments require an available adapter and respect holds,Passed,f3991cbdb02b16ec6ddd0a52d24b052f71191211
-191,picker.test.js,31,"Private checklist, sharing and manual procedure on desktop",Passed,f3991cbdb02b16ec6ddd0a52d24b052f71191211
-192,picker.test.js,31,"Private checklist, sharing and manual procedure on phone",Passed,f3991cbdb02b16ec6ddd0a52d24b052f71191211
+190,picker.test.js,6,Step assignments require an available adapter and respect holds,Passed,9b23267d68cb058c107c7c26720cc43d2d9e4963
+191,picker.test.js,31,"Private checklist, sharing and manual procedure on desktop",Passed,9b23267d68cb058c107c7c26720cc43d2d9e4963
+192,picker.test.js,31,"Private checklist, sharing and manual procedure on phone",Passed,9b23267d68cb058c107c7c26720cc43d2d9e4963
 193,pilot.test.js,10,"Pilot review rejects incomplete source lists, changed captures and unexpected browser requests",Passed,f3991cbdb02b16ec6ddd0a52d24b052f71191211
 194,planning.test.js,7,Plan once with a retained estimate and destination at 320,Passed,f3991cbdb02b16ec6ddd0a52d24b052f71191211
 195,planning.test.js,7,Plan once with a retained estimate and destination at 1440,Passed,f3991cbdb02b16ec6ddd0a52d24b052f71191211
