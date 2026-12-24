@@ -149,6 +149,10 @@ The 78 original IDs at `d894e432` reconcile to 48 verified requirements, four sc
 
 [Mac Settings #2344](https://github.com/BradGroux/veritas-kanban/pull/2344) at `fe6602f8` passed the delayed dialog exercise twice on Developer ID. The test uses a fictional key and cancels before dispatch. Live provider delivery and the TestFlight build remain separate checks.
 
+At `e6e50d03`, both locally signed Mac packages passed signature checks. The apps contained identical resources and matching executable UUIDs for arm64 and x86_64. The Developer ID app passed all 144 WebKit checks across two appearances and two window sizes. Project restoration, team access removal, Keychain storage and the Pi workflow with a simulated model passed. With a fictional task, OpenAI returned two replies. Both persisted, the task stayed unchanged and the cancellation and disconnect checks passed.
+
+These local packages reuse build number 7. The installed TestFlight build 7 still contains `d2fd32aa`. The newer revision needs a fresh build number, Developer ID notarization and stapling, receipt-backed Store tests and live provider verification on the final packages.
+
 At `c2707f02`, all 377 registered cases passed together with Rex enabled. The previous run at `7d259d45` passed 375 of 376. Case 297 returned to sign-in with no further frames or reconnects, but Playwright did not observe the socket close. Setup saved preferences in the same page, which could trigger a competing refresh. [Cases 297 and 298](https://github.com/BradGroux/veritas-kanban/pull/2354) now use a new page with the same login cookie. Both require a single navigation, browser close code 4401, closed state and Playwright closure. Both passed separately on Node 24 and 26.
 
 [Case 377](https://github.com/BradGroux/veritas-kanban/pull/2355) confirmed one team plan concurrently from two workers. Only one owner, one setup audit record and one usable key resulted. Reusing the key failed. Separate pairs of local `vk operator` processes on Node 24 and 26 also preserved the first key on retry. The target host still needs a rehearsal.
