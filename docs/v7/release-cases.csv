@@ -260,10 +260,10 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 259,room.test.js,330,"Private history, linked drafts, keyboard focus and shared drafts stay in their own project",Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
 260,room.test.js,427,"Task reads isolate siblings across restart, backup, archive and revocation",Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
 261,room.test.js,464,"Task Chat follows next and previous without moving drafts, scroll or a delayed reply",Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
-262,search.test.js,50,"Search current work, commands and previous settings labels on personal board",Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
-263,search.test.js,50,"Search current work, commands and previous settings labels on team board",Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
-264,search.test.js,146,Selecting a stale blocker or archived task rechecks current work,Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
-265,search.test.js,177,A role change while selecting New task invalidates the pending command,Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
+262,search.test.js,53,"Search current work, commands and previous settings labels on personal board",Passed,0302209401b8a4d60c574bb28119076762be4624
+263,search.test.js,53,"Search current work, commands and previous settings labels on team board",Passed,0302209401b8a4d60c574bb28119076762be4624
+264,search.test.js,177,Selecting a stale blocker or archived task rechecks current work,Passed,0302209401b8a4d60c574bb28119076762be4624
+265,search.test.js,210,A role change while selecting New task invalidates the pending command,Passed,0302209401b8a4d60c574bb28119076762be4624
 266,settings-access.test.js,39,"Settings permissions across five roles, an agent, active demotion and stale writes",Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
 267,settings-access.test.js,303,Version four migration preserves preferences and excludes agent credentials from recovery,Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
 268,settings.test.js,5,"Settings search, history, board-only visibility and persisted preferences",Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
