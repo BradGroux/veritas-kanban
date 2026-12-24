@@ -269,13 +269,13 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 268,settings.test.js,5,"Settings search, history, board-only visibility and persisted preferences",Passed,7fdebae8d9834cadd12309755761a5a6fa2ebc62
 269,shift.test.js,7,Home handoff verifies the shift and authorized work before copying at 320,Passed,7fdebae8d9834cadd12309755761a5a6fa2ebc62
 270,shift.test.js,7,Home handoff verifies the shift and authorized work before copying at 1440,Passed,7fdebae8d9834cadd12309755761a5a6fa2ebc62
-271,team.test.js,32,"Identity, invitation, member isolation, conflict handling and recovery",Passed,7fdebae8d9834cadd12309755761a5a6fa2ebc62
-272,team.test.js,110,"Two browser sessions share assignments, discussions and individual preferences",Passed,7fdebae8d9834cadd12309755761a5a6fa2ebc62
-273,team.test.js,292,"Harness uses configured endpoint, preserves context and renders plain text",Passed,7fdebae8d9834cadd12309755761a5a6fa2ebc62
-274,team.test.js,327,Review requires the assigned account and preserves the work it decided on,Passed,7fdebae8d9834cadd12309755761a5a6fa2ebc62
-275,team.test.js,501,"Assignment eligibility, watcher inbox, legacy saves and workspace boundaries",Passed,7fdebae8d9834cadd12309755761a5a6fa2ebc62
-276,team.test.js,609,"Workspace audit limits access, isolates values and pages through simultaneous shared changes",Passed,7fdebae8d9834cadd12309755761a5a6fa2ebc62
-277,team.test.js,722,Owners inspect a redacted task audit by keyboard on phone and desktop,Passed,7fdebae8d9834cadd12309755761a5a6fa2ebc62
+271,team.test.js,36,"Identity, invitation, member isolation, conflict handling and recovery",Passed,5993a4281f8bc18b5a553b115640c095dd3d295f
+272,team.test.js,114,"Two browser sessions share assignments, discussions and individual preferences",Passed,5993a4281f8bc18b5a553b115640c095dd3d295f
+273,team.test.js,296,"Harness uses configured endpoint, preserves context and renders plain text",Passed,5993a4281f8bc18b5a553b115640c095dd3d295f
+274,team.test.js,331,Review requires the assigned account and preserves the work it decided on,Passed,5993a4281f8bc18b5a553b115640c095dd3d295f
+275,team.test.js,505,"Assignment eligibility, watcher inbox, legacy saves and workspace boundaries",Passed,5993a4281f8bc18b5a553b115640c095dd3d295f
+276,team.test.js,613,"Workspace audit limits access, isolates values and pages through simultaneous shared changes",Passed,5993a4281f8bc18b5a553b115640c095dd3d295f
+277,team.test.js,726,Owners inspect a redacted task audit by keyboard on phone and desktop,Passed,5993a4281f8bc18b5a553b115640c095dd3d295f
 278,transfer.test.js,10,Only bounded preferences are portable,Passed,7fdebae8d9834cadd12309755761a5a6fa2ebc62
 279,transfer.test.js,42,"Settings writes are conditional, confirmed and bound to one human account",Passed,7fdebae8d9834cadd12309755761a5a6fa2ebc62
 280,transfer.test.js,132,Settings round trip preserves work and restore history on team board,Passed,7fdebae8d9834cadd12309755761a5a6fa2ebc62
@@ -313,7 +313,8 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 312,board.test.js,876,"Live stage, blocker and check changes in Cards",Passed,7fdebae8d9834cadd12309755761a5a6fa2ebc62
 313,board.test.js,876,"Live stage, blocker and check changes in Compact",Passed,7fdebae8d9834cadd12309755761a5a6fa2ebc62
 314,board.test.js,915,Project shortcuts leave composing input and the project picker alone,Passed,7fdebae8d9834cadd12309755761a5a6fa2ebc62
-315,team.test.js,765,All twelve member role transitions preserve the owner and record the acting account,Passed,7fdebae8d9834cadd12309755761a5a6fa2ebc62
+315,team.test.js,769,All twelve member role transitions preserve the owner and record the acting account,Passed,5993a4281f8bc18b5a553b115640c095dd3d295f
 316,links.test.js,667,Link lists and dependency counts exclude archived tasks and projects,Passed,7fdebae8d9834cadd12309755761a5a6fa2ebc62
 317,catalog.test.js,187,Every catalog starter completes offline and through a separate team reviewer,Passed,098fb82e9ee6445d91db538e6254e8a810906435
 318,helpers.test.js,275,"Helper eligibility across reviewer, workload, route and budget combinations",Passed,5fb2f302c2a6d1fc138a061dc3246e22e53fc3c3
+319,team.test.js,809,Concurrent reviewer decisions leave one attributed outcome and reject stale retries,Passed,5993a4281f8bc18b5a553b115640c095dd3d295f
