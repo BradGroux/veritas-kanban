@@ -627,7 +627,17 @@ for (const width of [320, 1440])
         { sample, dark: width === 320 },
       );
       await synced(page);
-      const response = await page.reload();
+      const hold = Promise.withResolvers();
+      await page.route("**/api/state", async (route) => {
+        await hold.promise;
+        await route.continue();
+      }, { times: 1 });
+      const response = await page.reload({ waitUntil: "commit" });
+      try {
+        await page.getByRole("status").filter({ hasText: "Loading workspace" }).waitFor();
+      } finally {
+        hold.resolve();
+      }
       assert.match(
         response.headers()["content-security-policy"],
         /script-src 'self'/,
