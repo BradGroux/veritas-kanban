@@ -254,12 +254,12 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 253,roadmap.test.js,9,Dependencies include subtask completion edges,Passed,f7b8727d70dd73c8e9a8403a7b163434b28c1f43
 254,roadmap.test.js,24,"Core work, Library and recovery personal",Passed,f7b8727d70dd73c8e9a8403a7b163434b28c1f43
 255,roadmap.test.js,24,"Core work, Library and recovery server",Passed,f7b8727d70dd73c8e9a8403a7b163434b28c1f43
-256,room.test.js,84,"Room access, task links, concurrent retries, project isolation and per-account read markers",Passed,f7b8727d70dd73c8e9a8403a7b163434b28c1f43
-257,room.test.js,130,"Chat survives migration, paging, restart and operator recovery without replaying a send",Passed,f7b8727d70dd73c8e9a8403a7b163434b28c1f43
-258,room.test.js,211,"Board Chat stays in the right dock, preserves private drafts and recovers a dropped acknowledgement on mobile",Passed,f7b8727d70dd73c8e9a8403a7b163434b28c1f43
-259,room.test.js,330,"Private history, linked drafts, keyboard focus and shared drafts stay in their own project",Passed,f7b8727d70dd73c8e9a8403a7b163434b28c1f43
-260,room.test.js,427,"Task reads isolate siblings across restart, backup, archive and revocation",Passed,f7b8727d70dd73c8e9a8403a7b163434b28c1f43
-261,room.test.js,464,"Task Chat follows next and previous without moving drafts, scroll or a delayed reply",Passed,f7b8727d70dd73c8e9a8403a7b163434b28c1f43
+256,room.test.js,84,"Room access, task links, concurrent retries, project isolation and per-account read markers",Passed,5eaf7e98200ecc8d1f65303d4c520fc02a38f312
+257,room.test.js,130,"Chat survives migration, paging, restart and operator recovery without replaying a send",Passed,5eaf7e98200ecc8d1f65303d4c520fc02a38f312
+258,room.test.js,211,"Board Chat stays in the right dock, preserves private drafts and recovers a dropped acknowledgement on mobile",Passed,5eaf7e98200ecc8d1f65303d4c520fc02a38f312
+259,room.test.js,330,"Private history, linked drafts, keyboard focus and shared drafts stay in their own project",Passed,5eaf7e98200ecc8d1f65303d4c520fc02a38f312
+260,room.test.js,427,"Task reads isolate siblings across restart, backup, archive and revocation",Passed,5eaf7e98200ecc8d1f65303d4c520fc02a38f312
+261,room.test.js,464,"Task Chat follows next and previous without moving drafts, scroll or a delayed reply",Passed,5eaf7e98200ecc8d1f65303d4c520fc02a38f312
 262,search.test.js,50,"Search current work, commands and previous settings labels on personal board",Passed,f7b8727d70dd73c8e9a8403a7b163434b28c1f43
 263,search.test.js,50,"Search current work, commands and previous settings labels on team board",Passed,f7b8727d70dd73c8e9a8403a7b163434b28c1f43
 264,search.test.js,146,Selecting a stale blocker or archived task rechecks current work,Passed,f7b8727d70dd73c8e9a8403a7b163434b28c1f43
@@ -323,3 +323,4 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 322,drawer.test.js,766,All legacy task tabs resolve across five workspace modes and both task paths,Passed,f7b8727d70dd73c8e9a8403a7b163434b28c1f43
 323,notifications.test.js,357,"Watcher inbox isolates identical names, muted reconnects and removal before delivery",Passed,f7b8727d70dd73c8e9a8403a7b163434b28c1f43
 324,imports.test.js,412,Changing import destination recomputes preview and demotion blocks apply,Passed,5ab9136caef528c8dd758d907350fc25fef2765c
+325,room.test.js,544,Board Chat retries the same linked message after a network outage,Passed,5eaf7e98200ecc8d1f65303d4c520fc02a38f312
