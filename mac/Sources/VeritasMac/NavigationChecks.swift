@@ -53,7 +53,7 @@ extension Workspace {
               in: nil, contentWorld: .page)
             guard result as? Bool == true else {
               let actual = try await web.evaluateJavaScript("[page, taskSection, location.hash].join(' ')")
-              print("Wrong destination", preset, query, actual)
+              print("Wrong destination", preset, query, actual ?? "unknown")
               exit(11)
             }
             checked += 1
