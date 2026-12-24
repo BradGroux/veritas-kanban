@@ -502,6 +502,12 @@ test("Review requires the assigned account and preserves the work it decided on"
   const firstDecision = latest.shared.tasks[0].events[0];
   assert.equal(firstDecision[4].output, "First version");
   await author("role", { id, role: "viewer", previous: "reviewer" });
+  const currentDecision = async () => (await author("state")).shared.tasks[0].decision;
+  assert.equal(await currentDecision(), "Earlier decision · review updated work");
+  await update(author, t => { t.title = "Edit without reopening"; }, 400);
+  await author("role", { id, role: "reviewer", previous: "viewer" });
+  assert.equal(await currentDecision(), "Earlier decision · review updated work");
+  await author("role", { id, role: "viewer", previous: "reviewer" });
   await update(author, t => {
     t.s = 1;
     t.decision = "";
@@ -514,12 +520,21 @@ test("Review requires the assigned account and preserves the work it decided on"
   }, 200);
   await update(reviewer, approve, 403);
   await update(author, approve, 200);
+  await update(author, approve, 400);
+  await update(author, t => { t.s = 1; }, 200);
+  assert.equal(await currentDecision(), "Earlier decision · review updated work");
   const final = await reviewer("state");
   const decisions = final.shared.tasks[0].events.filter(e => e[3] === "decision");
   assert.equal(decisions.length, 2);
   assert.deepEqual(decisions[0], firstDecision);
   assert.deepEqual(decisions.map(e => final.accounts[e[0]].name), ["Eli", "Sam"]);
   assert.equal(decisions[1][4].output, "Revised pricing");
+  await author("role", { id, role: "reviewer", previous: "viewer" });
+  await update(author, t => { t.s = 2; t.reviewer = 1; }, 200);
+  await update(reviewer, approve, 200);
+  assert.equal(await currentDecision(), "Approved");
+  await author("remove", { id, previous: "reviewer" });
+  assert.equal(await currentDecision(), "Earlier decision · review updated work");
 });
 
 test("Assignment eligibility, watcher inbox, legacy saves and workspace boundaries", async (t) => {

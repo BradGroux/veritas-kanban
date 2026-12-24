@@ -509,7 +509,9 @@ function verifyHistory(old, board, user, gitChange) {
           t.reviewer === -1 && !(prior && requiresDecision(prior)),
           "Review is required.",
         );
-      if (t.s === 3 && prior?.s === 3 && prior.decision === "Approved")
+      if (t.s === 3 && prior?.s === 3 &&
+          (prior.decision === "Approved" ||
+            prior.events.findLast(e => e[3] === "decision")?.[1].startsWith("Approved")))
         check(
           equal(reviewEvidence(t), reviewEvidence(prior)),
           "Reopen before changing approved work.",
@@ -1175,6 +1177,15 @@ export function storage(dir, clock = Date.now) {
         );
       const name = z.string().trim().min(1).max(100).parse(b.name);
       const old = JSON.parse(state.data);
+      // API clients may reopen work without clearing the earlier verdict.
+      const priorTasks = new Map(old?.tasks.map(t => [t.id, t]));
+      for (const task of content.tasks) {
+        const prior = priorTasks.get(task.id);
+        if (["Approved", "Changes requested"].includes(task.decision) && prior?.decision === task.decision &&
+            ((prior.s === 3 && task.s !== 3) ||
+              (task.s !== 3 && !equal(reviewEvidence(prior), reviewEvidence(task)))))
+          task.decision = "Earlier decision · review updated work";
+      }
       check(
         equal(old?.recurring, content.recurring),
         "Manage recurring work from Settings.",
@@ -1399,6 +1410,24 @@ export function storage(dir, clock = Date.now) {
         "Role changed. Refresh and retry.",
         409,
       );
+    // Preserve the reviewed revision while retiring the current verdict.
+    function retireApprovals(id) {
+      const { slot } = get("SELECT slot FROM users WHERE id=?", id);
+      const state = board();
+      const old = JSON.parse(state.data);
+      const affected = old?.tasks.filter(task =>
+        task.decision === "Approved" &&
+        task.events.findLast(e => e[3] === "decision")?.[0] === slot
+      );
+      if (!affected?.length) return;
+      const data = structuredClone(old);
+      const ids = new Set(affected.map(task => task.id));
+      for (const task of data.tasks)
+        if (ids.has(task.id)) task.decision = "Earlier decision · review updated work";
+      recordWorkspace(audit, u.id, old, data, false);
+      record(sql, old, data, u, state.revision + 1, clock());
+      run("UPDATE board SET data=?", JSON.stringify(data));
+    }
     if (action === "remove") {
       const id = z.uuid().parse(b.id);
       check(id !== u.id);
@@ -1410,6 +1439,7 @@ export function storage(dir, clock = Date.now) {
           ).changes,
         );
         run("DELETE FROM sessions WHERE user=?", id);
+        retireApprovals(id);
         pauseForAccount(id);
         bump();
         return {};
@@ -1432,6 +1462,7 @@ export function storage(dir, clock = Date.now) {
           "Role changed. Refresh and retry.",
           409,
         );
+        if (b.role === "viewer" && previous !== "viewer") retireApprovals(id);
         // A later promotion must not restore a grant withdrawn on demotion.
         if (previous === "admin" && b.role !== "admin") {
           const data = JSON.parse(board().data);
