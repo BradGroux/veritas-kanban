@@ -12,25 +12,25 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 11,activity.test.js,195,Version five migration retains account attribution and restores the previous journal,Passed,ded1aefecb5050b0997299a88caf8fea36447fcf
 12,activity.test.js,217,Origin filters use trusted journal metadata rather than display names or task input,Passed,ded1aefecb5050b0997299a88caf8fea36447fcf
 13,activity.test.js,259,"Squad Chat keyboard search, ordered journal, channels and task access",Passed,ded1aefecb5050b0997299a88caf8fea36447fcf
-14,admission.test.js,76,Queue preserves admission across restart and never replays interrupted or cancelled turns,Passed,ded1aefecb5050b0997299a88caf8fea36447fcf
-15,admission.test.js,130,Reply-only and ticket clients can take turns on the same saturated dispatcher,Passed,ded1aefecb5050b0997299a88caf8fea36447fcf
-16,admission.test.js,164,"Same agent cannot complete a newer turn with stale, ambiguous or repeated acknowledgements",Passed,ded1aefecb5050b0997299a88caf8fea36447fcf
-17,admission.test.js,207,"Chat shows queue ownership after reload, cancels and delivers only to the intended thread",Passed,ded1aefecb5050b0997299a88caf8fea36447fcf
-18,admission.test.js,254,"Chat keeps queue identity through a lost launch response, offline polling and server restart",Passed,ded1aefecb5050b0997299a88caf8fea36447fcf
-19,admission.test.js,327,Ending the submitting session prevents queued dispatch even after restart,Passed,ded1aefecb5050b0997299a88caf8fea36447fcf
-20,admission.test.js,344,Removing the configured agent discards waiting work before a later reconfiguration,Passed,ded1aefecb5050b0997299a88caf8fea36447fcf
-21,admission.test.js,378,Squad Chat refresh and retries observe private runs without dispatching,Passed,ded1aefecb5050b0997299a88caf8fea36447fcf
-22,admission.test.js,414,Reassign a task during a private attempt without transferring its controls,Passed,ded1aefecb5050b0997299a88caf8fea36447fcf
-23,admission.test.js,661,"One task reservation across two owner sessions, stale saves, expiry and restart",Passed,ded1aefecb5050b0997299a88caf8fea36447fcf
-24,admission.test.js,765,"Read-only agent session in Run, Board and List at 320",Passed,ded1aefecb5050b0997299a88caf8fea36447fcf
-25,admission.test.js,765,"Read-only agent session in Run, Board and List at 1440",Passed,ded1aefecb5050b0997299a88caf8fea36447fcf
-26,admission.test.js,850,"Atomic transfer to one of two browsers fences old replies, denial, expiry, recovery and disconnect",Passed,ded1aefecb5050b0997299a88caf8fea36447fcf
-27,admission.test.js,956,Run shows a pending handoff and only the accepting browser's recipient receives the reply,Passed,ded1aefecb5050b0997299a88caf8fea36447fcf
-28,admission.test.js,1051,"Attempt inspection isolates queued, resumed, cancelled and blocked work by session and task",Passed,ded1aefecb5050b0997299a88caf8fea36447fcf
-29,admission.test.js,1101,Run preview and private checks stay separate at 320,Passed,ded1aefecb5050b0997299a88caf8fea36447fcf
-30,admission.test.js,1101,Run preview and private checks stay separate at 1440,Passed,ded1aefecb5050b0997299a88caf8fea36447fcf
-31,admission.test.js,1230,"Owner control holds launches, approves once, cancels running work and retains the monthly cap",Passed,ded1aefecb5050b0997299a88caf8fea36447fcf
-32,admission.test.js,1257,Local owner can set a profile and review held runs from Home,Passed,ded1aefecb5050b0997299a88caf8fea36447fcf
+14,admission.test.js,76,Queue preserves admission across restart and never replays interrupted or cancelled turns,Passed,a293f45dbbce9200735917891153666266df0e57
+15,admission.test.js,130,Reply-only and ticket clients can take turns on the same saturated dispatcher,Passed,a293f45dbbce9200735917891153666266df0e57
+16,admission.test.js,164,"Same agent cannot complete a newer turn with stale, ambiguous or repeated acknowledgements",Passed,a293f45dbbce9200735917891153666266df0e57
+17,admission.test.js,207,"Chat shows queue ownership after reload, cancels and delivers only to the intended thread",Passed,a293f45dbbce9200735917891153666266df0e57
+18,admission.test.js,254,"Chat keeps queue identity through a lost launch response, offline polling and server restart",Passed,a293f45dbbce9200735917891153666266df0e57
+19,admission.test.js,327,Ending the submitting session prevents queued dispatch even after restart,Passed,a293f45dbbce9200735917891153666266df0e57
+20,admission.test.js,344,Removing the configured agent discards waiting work before a later reconfiguration,Passed,a293f45dbbce9200735917891153666266df0e57
+21,admission.test.js,378,Squad Chat refresh and retries observe private runs without dispatching,Passed,a293f45dbbce9200735917891153666266df0e57
+22,admission.test.js,414,Reassign a task during a private attempt without transferring its controls,Passed,a293f45dbbce9200735917891153666266df0e57
+23,admission.test.js,661,"One task reservation across two owner sessions, stale saves, expiry and restart",Passed,a293f45dbbce9200735917891153666266df0e57
+24,admission.test.js,765,"Read-only agent session in Run, Board and List at 320",Passed,a293f45dbbce9200735917891153666266df0e57
+25,admission.test.js,765,"Read-only agent session in Run, Board and List at 1440",Passed,a293f45dbbce9200735917891153666266df0e57
+26,admission.test.js,850,"Atomic transfer to one of two browsers fences old replies, denial, expiry, recovery and disconnect",Passed,a293f45dbbce9200735917891153666266df0e57
+27,admission.test.js,956,Run shows a pending handoff and only the accepting browser's recipient receives the reply,Passed,a293f45dbbce9200735917891153666266df0e57
+28,admission.test.js,1051,"Attempt inspection isolates queued, resumed, cancelled and blocked work by session and task",Passed,a293f45dbbce9200735917891153666266df0e57
+29,admission.test.js,1101,Run preview and private checks stay separate at 320,Passed,a293f45dbbce9200735917891153666266df0e57
+30,admission.test.js,1101,Run preview and private checks stay separate at 1440,Passed,a293f45dbbce9200735917891153666266df0e57
+31,admission.test.js,1230,"Owner control holds launches, approves once, cancels running work and retains the monthly cap",Passed,a293f45dbbce9200735917891153666266df0e57
+32,admission.test.js,1280,Local owner can set a profile and review held runs from Home,Passed,a293f45dbbce9200735917891153666266df0e57
 33,appearance.test.js,5,"system appearance keeps drafts, keyboard focus and independent board preferences",Passed,ded1aefecb5050b0997299a88caf8fea36447fcf
 34,appearance.test.js,57,navigation keeps keyboard labels and drafts across rail and drawer sizes,Passed,ded1aefecb5050b0997299a88caf8fea36447fcf
 35,archive.test.js,25,"Archive deadline is fixed by storage, even across edits and invalid restore attempts",Passed,ded1aefecb5050b0997299a88caf8fea36447fcf
@@ -340,7 +340,7 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 339,board.test.js,943,Touch rejection and refresh preserve the selected task and draft in Compact,Passed,ded1aefecb5050b0997299a88caf8fea36447fcf
 340,drawer.test.js,839,Keyboard sections keep task status and evidence distinct at 320,Passed,ded1aefecb5050b0997299a88caf8fea36447fcf
 341,drawer.test.js,839,Keyboard sections keep task status and evidence distinct at 1440,Passed,ded1aefecb5050b0997299a88caf8fea36447fcf
-342,admission.test.js,1290,Run with no configured provider remains read only for a viewer,Passed,ded1aefecb5050b0997299a88caf8fea36447fcf
+342,admission.test.js,1313,Run with no configured provider remains read only for a viewer,Passed,a293f45dbbce9200735917891153666266df0e57
 343,home.test.js,467,Home keeps account visit markers and local deadlines independent across midnight,Passed,ded1aefecb5050b0997299a88caf8fea36447fcf
 344,home.test.js,563,Empty workspaces keep different launch destinations with slow Home activity,Passed,ded1aefecb5050b0997299a88caf8fea36447fcf
 345,portable.test.js,112,Every exported relationship keeps its version and remaps without assigning people,Passed,ded1aefecb5050b0997299a88caf8fea36447fcf
