@@ -6,12 +6,12 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 5,access.test.js,356,Browser management restricts session visibility and sign-out across roles and restarts,Passed,16c9ad390f09766c1ee8e6168a94b765629b94c3
 6,access.test.js,407,Confirmed sign-out clears only the chosen connected browser,Passed,16c9ad390f09766c1ee8e6168a94b765629b94c3
 7,access.test.js,494,Demotion closes both live sessions before the next revision and invalidates the issuer's token,Passed,16c9ad390f09766c1ee8e6168a94b765629b94c3
-8,activity.test.js,69,"Activity order, actor, keyboard, paging and return on shared board",Passed,16c9ad390f09766c1ee8e6168a94b765629b94c3
-9,activity.test.js,69,"Activity order, actor, keyboard, paging and return on personal board",Passed,16c9ad390f09766c1ee8e6168a94b765629b94c3
-10,activity.test.js,132,Activity reconnect replaces rows and revocation clears previous links,Passed,16c9ad390f09766c1ee8e6168a94b765629b94c3
-11,activity.test.js,195,Version five migration retains account attribution and restores the previous journal,Passed,16c9ad390f09766c1ee8e6168a94b765629b94c3
-12,activity.test.js,217,Origin filters use trusted journal metadata rather than display names or task input,Passed,16c9ad390f09766c1ee8e6168a94b765629b94c3
-13,activity.test.js,249,"Squad Chat keyboard search, ordered journal, channels and task access",Passed,16c9ad390f09766c1ee8e6168a94b765629b94c3
+8,activity.test.js,69,"Activity order, actor, keyboard, paging and return on shared board",Passed,abf87312934ebb73fde1528a870fbea352cb1055
+9,activity.test.js,69,"Activity order, actor, keyboard, paging and return on personal board",Passed,abf87312934ebb73fde1528a870fbea352cb1055
+10,activity.test.js,132,Activity reconnect replaces rows and revocation clears previous links,Passed,abf87312934ebb73fde1528a870fbea352cb1055
+11,activity.test.js,195,Version five migration retains account attribution and restores the previous journal,Passed,abf87312934ebb73fde1528a870fbea352cb1055
+12,activity.test.js,217,Origin filters use trusted journal metadata rather than display names or task input,Passed,abf87312934ebb73fde1528a870fbea352cb1055
+13,activity.test.js,259,"Squad Chat keyboard search, ordered journal, channels and task access",Passed,abf87312934ebb73fde1528a870fbea352cb1055
 14,admission.test.js,76,Queue preserves admission across restart and never replays interrupted or cancelled turns,Passed,16c9ad390f09766c1ee8e6168a94b765629b94c3
 15,admission.test.js,130,Reply-only and ticket clients can take turns on the same saturated dispatcher,Passed,16c9ad390f09766c1ee8e6168a94b765629b94c3
 16,admission.test.js,162,"Same agent cannot complete a newer turn with stale, ambiguous or repeated acknowledgements",Passed,16c9ad390f09766c1ee8e6168a94b765629b94c3
