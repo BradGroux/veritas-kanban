@@ -154,7 +154,9 @@ test("Reply-only and ticket clients can take turns on the same saturated dispatc
   assert.equal(result.reply, "reply hold new client");
   assert.deepEqual(
     await post("agent", { engine, messages: turn("rollback").messages }),
-    { reply: "reply rollback" },
+    {
+      reply: "reply rollback",
+    },
   );
   assert.deepEqual(calls, ["hold old client", "hold new client", "rollback"]);
 });
@@ -442,6 +444,46 @@ test("Reassign a task during a private attempt without transferring its controls
   await synced(page);
   assert.deepEqual(calls, []);
   assert.equal(await page.evaluate(() => task().owner), 0);
+  const preview = await page.innerText("[data-preview]");
+  assert.match(preview, /My harness\s+· Ready for preview/);
+  assert.ok(
+    preview.includes(
+      await page.evaluate(
+        () =>
+          (session.team?.name || "Local workspace") +
+          " / " +
+          db.projects[task().p],
+      ),
+    ),
+  );
+  assert.match(
+    preview,
+    /Sending it to a provider starts the session. Approval rules still apply/,
+  );
+  // Replay holder notifications independently of the owner and the executor.
+  for (const state of ["Queued", "Working", "Waiting", "Expired", "Released"]) {
+    const rendered = await page.evaluate((state) => {
+      const t = task(),
+        previous = session.holders;
+      updateHolders({
+        [t.id]: { state, agent: "My harness", session: "ab4567cd90" },
+      });
+      const data = [
+        document.querySelector(".task-holder:not([hidden])").innerText,
+        sessionBusy(t),
+        t.owner,
+        t.executor,
+      ];
+      updateHolders(previous);
+      return data;
+    }, state);
+    assert.deepEqual(rendered, [
+      "My harness · " + state + " · Session ab4567cd90",
+      ["Queued", "Working", "Waiting"].includes(state),
+      0,
+      "My harness",
+    ]);
+  }
   if (process.env.ACTOR_DIR) {
     await mkdir(process.env.ACTOR_DIR, { recursive: true });
     await page.screenshot({ path: join(process.env.ACTOR_DIR, "agent.png") });
@@ -498,7 +540,11 @@ test("Reassign a task during a private attempt without transferring its controls
   assert.notEqual(workspace, foreign.workspace);
   assert.ok(actor && foreign.workspace);
   await member("assignments", { ...change, workspace: foreign.workspace }, 404);
-  for (const patch of [{ owner: actor }, { reviewer: actor }, { watchers: [actor] }]) {
+  for (const patch of [
+    { owner: actor },
+    { reviewer: actor },
+    { watchers: [actor] },
+  ]) {
     await member("assignments", { ...change, patch }, 400);
   }
   assert.deepEqual(await member("assignments", list), snapshot);
@@ -1107,16 +1153,42 @@ for (const width of [320, 1440])
         await page.innerText("vk-attempts"),
         /Verified|reply initial/,
       );
+      assert.match(await page.innerText("vk-attempts"), /Incomplete/);
+      for (const outcome of ["Failed", "Cancelled"]) {
+        await press("[data-record]");
+        await page.selectOption(".screen [name=outcome]", outcome);
+        await page.fill(
+          ".screen [name=note]",
+          outcome + " on updated schedule",
+        );
+        await press(".screen .primary");
+        await page
+          .locator("vk-attempts .note p")
+          .filter({ hasText: outcome })
+          .first()
+          .waitFor();
+        assert.doesNotMatch(
+          await page.innerText("vk-attempts"),
+          /Verified|reply initial/,
+        );
+        await choose(1);
+        assert.match(await page.innerText("vk-attempts"), /Superseded/);
+        assert.doesNotMatch(
+          await page.innerText("vk-attempts"),
+          /Cancelled|Failed|reply updated/,
+        );
+        await choose(0);
+      }
       await choose(1);
-      assert.match(await page.innerText("vk-attempts"), /Verified/);
+      assert.match(await page.innerText("vk-attempts"), /Superseded/);
       await choose(0);
       await act("section:Plan");
       await act("fieldHistory");
-      await press(".history-list .trace-link");
+      await page.locator(".history-list .trace-link").last().press("Enter");
       await page.waitForSelector("[data-result]:focus");
       await page.waitForSelector(".private-reply");
       assert.equal(await page.innerText(".private-reply"), "reply initial");
-      assert.match(await page.innerText("vk-attempts"), /Verified/);
+      assert.match(await page.innerText("vk-attempts"), /Superseded/);
       assert.equal(calls.length, 2);
       assert.ok(
         await page.evaluate(
@@ -1191,4 +1263,56 @@ test("Local owner can set a profile and review held runs from Home", async (t) =
   await controls.getByText("Approve run", { exact: true }).click();
   await until(() => calls.length === 1);
   assert.deepEqual(calls, ["await my review"]);
+});
+
+test("Run with no configured provider remains read only for a viewer", async (t) => {
+  const server = await start();
+  t.after(() => server.close());
+  const browser = await launch();
+  t.after(() => browser.close());
+  const owner = await browser.newPage();
+  await signup(owner, server.url);
+  await owner.keyboard.press("n");
+  await owner.fill(".screen [name=title]", "Validate release packaging");
+  await owner.click(".screen button.primary");
+  await synced(owner);
+  const run = async (page) => {
+    await page.press("[data-a=taskSections]", "Enter");
+    await page.press('[data-a="section:Run"]', "Enter");
+    return page.innerText("[data-preview]");
+  };
+  assert.match(await run(owner), /No agent connected/);
+  const code = await owner.evaluate(
+    async () => (await api("invite", { label: "Observer" })).code,
+  );
+  const page = await browser.newPage();
+  page.setDefaultTimeout(5500);
+  await page.goto(server.url);
+  await page.click("[data-mode=join]");
+  for (const [key, value] of Object.entries({
+    code,
+    name: "Observer",
+    username: "observer",
+    password: credentials.password,
+    confirm: credentials.password,
+  }))
+    await page.fill("[name=" + key + "]", value);
+  await page.click(".primary");
+  await page.click("text=I saved my key");
+  await page.waitForSelector("header");
+  const id = await page.evaluate(() => db.accounts[me].id);
+  await owner.evaluate((id) => api("role", { id, role: "viewer" }), id);
+  await page.reload();
+  await page.waitForFunction(
+    () => typeof viewer === "function" && db?.accounts?.length && viewer(),
+  );
+  await page
+    .getByText("Validate release packaging", { exact: true })
+    .first()
+    .click();
+  assert.match(await run(page), /View only/);
+  assert.equal(
+    await page.locator("[data-preview] button, vk-attempts button").count(),
+    0,
+  );
 });
