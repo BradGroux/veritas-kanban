@@ -124,13 +124,13 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 123,history.test.js,404,"Role changes and removal apply to history, restore and cursor reads",Passed,16c9ad390f09766c1ee8e6168a94b765629b94c3
 124,history.test.js,511,Personal restore preserves imported preferences and receipts across intervening writes and reload in chrome,Passed,16c9ad390f09766c1ee8e6168a94b765629b94c3
 125,history.test.js,612,Review competing fields independently and preserve the other writer's title,Passed,16c9ad390f09766c1ee8e6168a94b765629b94c3
-126,home.test.js,7,"Home summary, return and local landing on shared board",Passed,16c9ad390f09766c1ee8e6168a94b765629b94c3
-127,home.test.js,7,"Home summary, return and local landing on personal board",Passed,16c9ad390f09766c1ee8e6168a94b765629b94c3
-128,home.test.js,193,A late Home response cannot overwrite a new visit or outlive membership,Passed,16c9ad390f09766c1ee8e6168a94b765629b94c3
-129,home.test.js,249,"Home opens the next check, results and optional guide at 320",Passed,16c9ad390f09766c1ee8e6168a94b765629b94c3
-130,home.test.js,249,"Home opens the next check, results and optional guide at 1440",Passed,16c9ad390f09766c1ee8e6168a94b765629b94c3
-131,home.test.js,359,Refresh keeps the current page and tab on a personal board,Passed,16c9ad390f09766c1ee8e6168a94b765629b94c3
-132,home.test.js,359,Refresh keeps the current page and tab on a shared board,Passed,16c9ad390f09766c1ee8e6168a94b765629b94c3
+126,home.test.js,7,"Home summary, return and local landing on shared board",Passed,84398cb71087d885beb9f2cd2a7904cab5706433
+127,home.test.js,7,"Home summary, return and local landing on personal board",Passed,84398cb71087d885beb9f2cd2a7904cab5706433
+128,home.test.js,193,A late Home response cannot overwrite a new visit or outlive membership,Passed,84398cb71087d885beb9f2cd2a7904cab5706433
+129,home.test.js,249,"Home opens the next check, results and optional guide at 320",Passed,84398cb71087d885beb9f2cd2a7904cab5706433
+130,home.test.js,249,"Home opens the next check, results and optional guide at 1440",Passed,84398cb71087d885beb9f2cd2a7904cab5706433
+131,home.test.js,359,Refresh keeps the current page and tab on a personal board,Passed,84398cb71087d885beb9f2cd2a7904cab5706433
+132,home.test.js,359,Refresh keeps the current page and tab on a shared board,Passed,84398cb71087d885beb9f2cd2a7904cab5706433
 133,imports.test.js,10,"Jira CSV headers, quoted text, missing keys, explicit remapping and repeated exports",Passed,16c9ad390f09766c1ee8e6168a94b765629b94c3
 134,imports.test.js,39,"Repository scope, same numbers, unsupported records, invalid input and size limits",Passed,16c9ad390f09766c1ee8e6168a94b765629b94c3
 135,imports.test.js,76,"Review, cancel, apply and selectively undo in offline personal",Passed,16c9ad390f09766c1ee8e6168a94b765629b94c3
@@ -334,3 +334,4 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 333,personal.test.js,203,"Shared device deep links clear task names and counts on logout, removal and reload",Passed,fddb6e21204c06f30e71404f85924b246be18a9f
 334,personal.test.js,263,Denied workspace switch keeps the authorized draft and subscription until a confirmed departure,Passed,fddb6e21204c06f30e71404f85924b246be18a9f
 335,pi.test.js,169,"Disabled Pi distinguishes missing executable, missing model and incompatible RPC without rerouting",Passed,c1ea7eeabd2b088dbc05b80a4ec6fbb159471baa
+336,home.test.js,413,"Home hides empty queues and shows the owner, both helper routes and a direct proof action",Passed,84398cb71087d885beb9f2cd2a7904cab5706433
