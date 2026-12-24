@@ -257,6 +257,18 @@ test("Origin filters use trusted journal metadata rather than display names or t
 });
 
 test("Squad Chat keyboard search, ordered journal, channels and task access", async (t) => {
+  const personal = await fixture(t, true);
+  await personal.page.context().setOffline(true);
+  await personal.page.keyboard.press("Control+k");
+  await personal.page.fill("[name=query]", "Squad Chat");
+  await personal.page.locator('#hits [data-a="go:squad"]').press("Enter");
+  const panel = personal.page.getByRole("region", { name: "Squad Chat" });
+  await panel.getByText("No recent events here.").waitFor();
+  assert.ok(await panel.getByText("External delivery disabled").isVisible());
+  assert.doesNotMatch(await panel.innerText(), /private agent runs/i);
+  assert.equal(await panel.locator("textarea").count(), 0);
+  assert.ok(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth));
+
   const { page, host } = await fixture(t);
   const sql = new DatabaseSync(join(host.dir, "veritas.sqlite"));
   sql.exec(

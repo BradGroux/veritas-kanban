@@ -73,7 +73,7 @@ customElements.define(
     connectedCallback() {
       this.innerHTML = `<div class="chat-meta"><div class="wrap"><b class="grow">${esc(db.projects[chatScope] || "Workspace")}</b>
       <select aria-label="Filter Squad Chat"><option value="">All events</option><option value="agent">Agents</option><option value="system">System</option></select></div></div>
-      <small>Recent task events and your private agent runs this session, newest first.</small>
+      <small>Agent and system activity, newest first.</small>
       <p role="status">Loading events…</p><button class="border" hidden>Retry</button>
       <div data-feed></div>`;
       this.status = this.querySelector('[role="status"]');
