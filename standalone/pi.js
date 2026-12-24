@@ -113,8 +113,9 @@ function inspect(output, requests) {
     throw Error();
   const model = state.model;
   if (!model) return null;
-  if (typeof model.id !== "string" || !model.id.trim() ||
-      typeof model.provider !== "string" || !model.provider.trim())
+  const identifier = (value) =>
+    typeof value === "string" && /^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,159}$/.test(value);
+  if (!identifier(model.id) || !identifier(model.provider))
     throw Error();
   return models.some(m => m?.provider === model.provider && m.id === model.id)
     ? JSON.stringify([model.provider, model.id])
@@ -179,6 +180,7 @@ export function piProfile(
         ...result,
         protocol: "compatible",
         model: selection ? "available" : "missing",
+        ...(selection && { selection: JSON.parse(selection) }),
         policy: "probe-only",
       };
     } catch (err) {

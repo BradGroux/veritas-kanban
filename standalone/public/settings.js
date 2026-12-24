@@ -756,7 +756,7 @@ customElements.define(
   class extends HTMLElement {
     connectedCallback() {
       this.innerHTML = `<section class="stack"><h3>Pi helper · Disabled</h3>
-  <p>Check the local installation in a temporary folder. This check skips your login, extensions and tools. It sends no messages.</p>
+  <p>Check the local installation in a temporary folder. The check skips your login, project files, extensions and tools. It sends no prompt.</p>
   <div><button class="border" type="button">Check Pi</button></div>
   <div role="status"></div></section>`;
       const button = this.querySelector("button"),
@@ -781,8 +781,8 @@ customElements.define(
             disabled: "Disabled",
           };
           const model = {
-            missing: "Model setup required in the isolated profile",
-            available: "Model detected · Login unverified",
+            missing: "No model in the temporary profile",
+            available: report.selection?.join(" / ") + " · Login unverified",
             unchecked: "Not checked",
           };
           const next =
@@ -793,7 +793,7 @@ customElements.define(
                 : report.protocol !== "compatible"
                   ? "Check the host runtime and Pi version. The offline check supports 1.8.0 and 1.10.0."
                   : report.model === "missing"
-                    ? "This check uses an empty profile. Confirm model availability in your own Pi session. Leave credentials out of Veritas."
+                    ? "Run /model in your usual Pi session to check your selection. This temporary profile cannot see your login."
                     : "Use your current provider for tasks. This check leaves your default unchanged.";
           status.innerHTML = `<dl class="reports-guide">${[
             [

@@ -46,6 +46,7 @@ test("Pi 1.8 isolated profile coalesces probes, checks model and rejects changed
     version: "1.8.0",
     executable: "found",
     model: "available",
+    selection: ["fixture", "offline-fixture"],
     protocol: "compatible",
     policy: "probe-only",
   });
@@ -97,8 +98,8 @@ test("Pi readiness is owner initiated and preserves existing local routes", asyn
   assert.equal(probes, 0);
   const check = page.getByRole("button", { name: "Check Pi" });
   await check.press("Enter");
-  await page.getByText(/Model setup required/).waitFor();
-  await page.getByText(/Confirm model availability/).waitFor();
+  await page.getByText(/No model in the temporary profile/).waitFor();
+  await page.getByText(/usual Pi session/).waitFor();
   assert.equal(probes, 1);
   assert.deepEqual(
     await page.locator("[name=engine] option").allTextContents(),
@@ -179,11 +180,13 @@ test("Disabled Pi distinguishes missing executable, missing model and incompatib
   await new Promise(resolve => provider.listen(0, "127.0.0.1", resolve));
   t.after(() => provider.close());
   for (const [mode, expected] of [
+    ["ok", ["Found", "1.8.0", "Compatible", "fixture / offline-fixture · Login unverified", "Offline checks only"]],
+    ...(process.env.TEST_PI ? [["installed", ["Found", "1.10.0", "Compatible", "No model in the temporary profile", "Offline checks only"]]] : []),
     ["absent", ["Pi not installed", "Not checked", "Not checked", "Not checked", "Disabled"]],
-    ["missing", ["Found", "1.8.0", "Compatible", "Model setup required in the isolated profile", "Offline checks only"]],
+    ["missing", ["Found", "1.8.0", "Compatible", "No model in the temporary profile", "Offline checks only"]],
     ["bad", ["Found", "1.8.0", "Incompatible response", "Not checked", "Disabled"]],
   ]) {
-    const entry = mode === "absent" ? "/missing-vk7-pi/cli.js" : await bundle(t, mode);
+    const entry = mode === "installed" ? process.env.TEST_PI : mode === "absent" ? "/missing-vk7-pi/cli.js" : await bundle(t, mode);
     const host = await start({
       VERITAS_PI_CLI: entry,
       VERITAS_HARNESS_URL: "http://127.0.0.1:" + provider.address().port,
