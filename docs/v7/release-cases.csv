@@ -102,14 +102,14 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 101,git-evidence.test.js,48,"Exact commit, original committer offset, ambiguity, wrong type and moved checkout",Passed,16c9ad390f09766c1ee8e6168a94b765629b94c3
 102,git-evidence.test.js,81,"Local link, inspect, copy and audited unlink with no status or path disclosure",Passed,16c9ad390f09766c1ee8e6168a94b765629b94c3
 103,github-journey.test.js,6,Verify GitHub repository identity and review the import with a teammate,Passed,16c9ad390f09766c1ee8e6168a94b765629b94c3
-104,goals.test.js,23,Check evidence cannot be relabeled or recorded for the wrong objective,Passed,16c9ad390f09766c1ee8e6168a94b765629b94c3
-105,goals.test.js,84,"Shared objective, independent checks and retained evidence on phone",Passed,16c9ad390f09766c1ee8e6168a94b765629b94c3
-106,goals.test.js,84,"Shared objective, independent checks and retained evidence on desktop",Passed,16c9ad390f09766c1ee8e6168a94b765629b94c3
-107,goals.test.js,357,A withdrawn document cannot resolve through another task or an old board reference,Passed,16c9ad390f09766c1ee8e6168a94b765629b94c3
-108,goals.test.js,396,Only distinct failed attempts for the same accessible task and check count,Passed,16c9ad390f09766c1ee8e6168a94b765629b94c3
-109,goals.test.js,443,Failed check links and recovery at 320,Passed,16c9ad390f09766c1ee8e6168a94b765629b94c3
-110,goals.test.js,443,Failed check links and recovery at 1440,Passed,16c9ad390f09766c1ee8e6168a94b765629b94c3
-111,goals.test.js,511,"A cited check result commits one redacted history entry across rejection, retry and restart",Passed,16c9ad390f09766c1ee8e6168a94b765629b94c3
+104,goals.test.js,23,Check evidence cannot be relabeled or recorded for the wrong objective,Passed,18d7b13abc252d0af43fd63fdbee050d720aedcb
+105,goals.test.js,84,"Shared objective, independent checks and retained evidence on phone",Passed,18d7b13abc252d0af43fd63fdbee050d720aedcb
+106,goals.test.js,84,"Shared objective, independent checks and retained evidence on desktop",Passed,18d7b13abc252d0af43fd63fdbee050d720aedcb
+107,goals.test.js,357,A withdrawn document cannot resolve through another task or an old board reference,Passed,18d7b13abc252d0af43fd63fdbee050d720aedcb
+108,goals.test.js,396,Only distinct failed attempts for the same accessible task and check count,Passed,18d7b13abc252d0af43fd63fdbee050d720aedcb
+109,goals.test.js,443,Failed check links and recovery at 320,Passed,18d7b13abc252d0af43fd63fdbee050d720aedcb
+110,goals.test.js,443,Failed check links and recovery at 1440,Passed,18d7b13abc252d0af43fd63fdbee050d720aedcb
+111,goals.test.js,485,"A cited check result commits one redacted history entry across rejection, retry and restart",Passed,18d7b13abc252d0af43fd63fdbee050d720aedcb
 112,guide.test.js,5,"Web guide follows the settings directory, release version and local instructions",Passed,16c9ad390f09766c1ee8e6168a94b765629b94c3
 113,helpers.test.js,25,Match only independently approved work in this project and type,Passed,16c9ad390f09766c1ee8e6168a94b765629b94c3
 114,helpers.test.js,70,"Saved configuration does not grant routing, budget or assignment rights",Passed,16c9ad390f09766c1ee8e6168a94b765629b94c3
@@ -216,16 +216,16 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 215,projects.test.js,500,edit a starter on an existing board without a saved library,Passed,16c9ad390f09766c1ee8e6168a94b765629b94c3
 216,projects.test.js,500,start a starter on an existing board without a saved library,Passed,16c9ad390f09766c1ee8e6168a94b765629b94c3
 217,projects.test.js,529,Removing an owner while a task is open clears the project and saved view filters,Passed,16c9ad390f09766c1ee8e6168a94b765629b94c3
-218,reconcile.test.js,42,"Task reconciliation combines independent checklist, link, watcher, file and comment edits",Passed,16c9ad390f09766c1ee8e6168a94b765629b94c3
-219,reconcile.test.js,82,Competing products preserve previous versions and stale deliveries or approvals need fresh review,Passed,16c9ad390f09766c1ee8e6168a94b765629b94c3
-220,reconcile.test.js,96,Moving a checklist row requires review and opposing dependencies cannot introduce a cycle,Passed,16c9ad390f09766c1ee8e6168a94b765629b94c3
-221,reconcile.test.js,106,Bulk edits retain unrelated work and simultaneous creation allocates a separate ID,Passed,16c9ad390f09766c1ee8e6168a94b765629b94c3
-222,reconcile.test.js,167,An unrelated change is automatically retained on retry and both task comments survive,Passed,16c9ad390f09766c1ee8e6168a94b765629b94c3
-223,reconcile.test.js,194,A conflicting date requires explicit selection and preserves subsequent queued edits,Passed,16c9ad390f09766c1ee8e6168a94b765629b94c3
-224,reconcile.test.js,223,Competing queued changes are reviewed in sequence before any writes,Passed,16c9ad390f09766c1ee8e6168a94b765629b94c3
-225,reconcile.test.js,257,A stale stage move shows a choice and never drops a competing blocker,Passed,16c9ad390f09766c1ee8e6168a94b765629b94c3
-226,reconcile.test.js,279,Planning a backlog task after an intervening change requires confirmation and preserves the latest note,Passed,16c9ad390f09766c1ee8e6168a94b765629b94c3
-227,reconcile.test.js,305,A competing work product keeps the other writer's version at phone width,Passed,16c9ad390f09766c1ee8e6168a94b765629b94c3
+218,reconcile.test.js,42,"Task reconciliation combines independent checklist, link, watcher, file and comment edits",Passed,18d7b13abc252d0af43fd63fdbee050d720aedcb
+219,reconcile.test.js,82,Competing products preserve previous versions and stale deliveries or approvals need fresh review,Passed,18d7b13abc252d0af43fd63fdbee050d720aedcb
+220,reconcile.test.js,96,Moving a checklist row requires review and opposing dependencies cannot introduce a cycle,Passed,18d7b13abc252d0af43fd63fdbee050d720aedcb
+221,reconcile.test.js,106,Bulk edits retain unrelated work and simultaneous creation allocates a separate ID,Passed,18d7b13abc252d0af43fd63fdbee050d720aedcb
+222,reconcile.test.js,167,An unrelated change is automatically retained on retry and both task comments survive,Passed,18d7b13abc252d0af43fd63fdbee050d720aedcb
+223,reconcile.test.js,194,A conflicting date requires explicit selection and preserves subsequent queued edits,Passed,18d7b13abc252d0af43fd63fdbee050d720aedcb
+224,reconcile.test.js,223,Competing queued changes are reviewed in sequence before any writes,Passed,18d7b13abc252d0af43fd63fdbee050d720aedcb
+225,reconcile.test.js,257,A stale stage move shows a choice and never drops a competing blocker,Passed,18d7b13abc252d0af43fd63fdbee050d720aedcb
+226,reconcile.test.js,279,Planning a backlog task after an intervening change requires confirmation and preserves the latest note,Passed,18d7b13abc252d0af43fd63fdbee050d720aedcb
+227,reconcile.test.js,305,A competing work product keeps the other writer's version at phone width,Passed,18d7b13abc252d0af43fd63fdbee050d720aedcb
 228,recovery.test.js,50,CLI restores shared and private data to a new store with no previous access,Passed,16c9ad390f09766c1ee8e6168a94b765629b94c3
 229,recovery.test.js,310,Migration snapshots a populated unversioned database and refuses unknown tables and future versions,Passed,16c9ad390f09766c1ee8e6168a94b765629b94c3
 230,recovery.test.js,340,Audit outage rolls back grants and reset but preserves revocations across restart,Passed,16c9ad390f09766c1ee8e6168a94b765629b94c3
@@ -326,3 +326,5 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 325,room.test.js,544,Board Chat retries the same linked message after a network outage,Passed,16c9ad390f09766c1ee8e6168a94b765629b94c3
 326,pi-turn.test.js,135,Pi restart rejects stale completion and interrupted transports settle once,Passed,16c9ad390f09766c1ee8e6168a94b765629b94c3
 327,pi.test.js,130,Pi cleans up private profiles after version and permission failures,Passed,16c9ad390f09766c1ee8e6168a94b765629b94c3
+328,reconcile.test.js,332,Revoking membership during offline conflict review clears protected work on reconnect,Passed,18d7b13abc252d0af43fd63fdbee050d720aedcb
+329,goals.test.js,617,Repeated failures cannot launch helpers or change policy when retry access is revoked,Passed,18d7b13abc252d0af43fd63fdbee050d720aedcb
