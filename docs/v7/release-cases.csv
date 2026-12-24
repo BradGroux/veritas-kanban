@@ -368,3 +368,4 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 367,search.test.js,274,Search project commands with no active tasks on shared,Passed,96d4a504855c9fc29ce2db503311233670c1880a
 368,admission.test.js,1417,Home links a running task across projects and agrees with handoff and each Dashboard,Passed,c485139ac70e6e8b7b3f878a82aa5f036722ba70
 369,admission.test.js,1492,Retired task-only completions cannot change a newer attempt,Passed,785fcdfa06dd4a4e5d75c554d9d18353883aa84b
+370,admission.test.js,1537,vk keeps queued ownership for all five modes through restart,Passed,7383ff3fdeccb2d0493a8936b10f665b5c7ded64

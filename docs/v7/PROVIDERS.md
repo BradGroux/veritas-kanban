@@ -10,6 +10,12 @@ To get a patch, open a task on the Mac Personal Board and choose **Run → Assig
 4. Read the native confirmation. Check the repository, provider, test command and task text. Choose **Assign and run**. Keep the app open. To stop, choose **Cancel run**. A stopped run does not resume automatically.
 5. Open **Results → Source files**. Download the patch and test log. Compare the recorded base with `git rev-parse HEAD`. Inspect the changes, including any edits to tests. On a clean review branch at the same revision, run `git apply --check /path/to/change.patch` before `git apply /path/to/change.patch`. Run the tests again before approving.
 
+## Tracking an assignment
+
+On the Mac Personal Board, finish or cancel the active coding assignment before starting another. The runner checks that progress belongs to the active ACP session or Codex turn. A patch and a test log go back to the original task for review. If you change the task while the agent works, review the current task before running it again.
+
+Server chat uses a separate queue. Save the request and its launch ticket together. Use `vk api agent/status --stdin` to check the queue and attempt IDs after a restart. A queued request can resume waiting. A running request interrupted by restart needs review before you submit a new one. Choosing the `acp` mode in a server request does not start a Mac coding assignment.
+
 ## Coding clients
 
 The table records live runs of a disposable two-test project through Mac task assignment. A pass requires a saved patch for the implementation, unchanged test file and passing test log on the same task. Pending means no verified result for that build. An entry in the picker does not establish that the client is installed or signed in.
