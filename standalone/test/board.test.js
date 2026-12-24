@@ -808,6 +808,13 @@ for (const engine of process.env.TEST_WEBKIT ? [null, webkit] : [null])
         await row.getByText("Confirm launch").waitFor();
         await order(140, 145, 138, 133, 150, 155);
         assert.ok(await row.evaluate((el) => document.activeElement === el));
+        await other.click("[data-a=more]");
+        await other.click("[data-a=archive]");
+        await synced(other);
+        await row.waitFor({ state: "detached" });
+        await page.waitForSelector(".tabs .chosen:focus");
+        assert.equal(await page.innerText(".tabs .chosen"), "List");
+        await order(140, 145, 138, 150, 155);
       },
     );
   }
