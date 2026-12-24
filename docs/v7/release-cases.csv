@@ -102,28 +102,28 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 101,git-evidence.test.js,49,"Exact commit, original committer offset, ambiguity, wrong type and moved checkout",Passed,865772dad025cee2a6fe7dee60203835e85dabe4
 102,git-evidence.test.js,82,"Local link, inspect, copy and audited unlink with no status or path disclosure",Passed,865772dad025cee2a6fe7dee60203835e85dabe4
 103,github-journey.test.js,6,Verify GitHub repository identity and review the import with a teammate,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
-104,goals.test.js,23,Check evidence cannot be relabeled or recorded for the wrong objective,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
-105,goals.test.js,84,"Shared objective, independent checks and retained evidence on phone",Passed,865772dad025cee2a6fe7dee60203835e85dabe4
-106,goals.test.js,84,"Shared objective, independent checks and retained evidence on desktop",Passed,865772dad025cee2a6fe7dee60203835e85dabe4
-107,goals.test.js,408,A withdrawn document cannot resolve through another task or an old board reference,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
-108,goals.test.js,447,Only distinct failed attempts for the same accessible task and check count,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
-109,goals.test.js,494,Failed check links and recovery at 320,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
-110,goals.test.js,494,Failed check links and recovery at 1440,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
-111,goals.test.js,536,"A cited check result commits one redacted history entry across rejection, retry and restart",Passed,865772dad025cee2a6fe7dee60203835e85dabe4
+104,goals.test.js,23,Check evidence cannot be relabeled or recorded for the wrong objective,Passed,373c29fe92c566c9b052c3d3c745a3979b538baa
+105,goals.test.js,84,"Shared objective, independent checks and retained evidence on phone",Passed,373c29fe92c566c9b052c3d3c745a3979b538baa
+106,goals.test.js,84,"Shared objective, independent checks and retained evidence on desktop",Passed,373c29fe92c566c9b052c3d3c745a3979b538baa
+107,goals.test.js,408,A withdrawn document cannot resolve through another task or an old board reference,Passed,373c29fe92c566c9b052c3d3c745a3979b538baa
+108,goals.test.js,447,Only distinct failed attempts for the same accessible task and check count,Passed,373c29fe92c566c9b052c3d3c745a3979b538baa
+109,goals.test.js,494,Failed check links and recovery at 320,Passed,373c29fe92c566c9b052c3d3c745a3979b538baa
+110,goals.test.js,494,Failed check links and recovery at 1440,Passed,373c29fe92c566c9b052c3d3c745a3979b538baa
+111,goals.test.js,536,"A cited check result commits one redacted history entry across rejection, retry and restart",Passed,373c29fe92c566c9b052c3d3c745a3979b538baa
 112,guide.test.js,5,"Web guide follows the settings directory, release version and local instructions",Passed,865772dad025cee2a6fe7dee60203835e85dabe4
 113,helpers.test.js,25,Match only independently approved work in this project and type,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
 114,helpers.test.js,70,"Saved configuration does not grant routing, budget or assignment rights",Passed,865772dad025cee2a6fe7dee60203835e85dabe4
 115,helpers.test.js,134,Choose a helper without dispatch on a personal board,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
 116,helpers.test.js,134,Choose a helper without dispatch on the host,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
-117,history.test.js,10,"History and change cursors share committed writes through retries, rollback, migration and recovery",Passed,865772dad025cee2a6fe7dee60203835e85dabe4
-118,history.test.js,183,"Compare, cancel, restore and retain later assignment on shared board",Passed,865772dad025cee2a6fe7dee60203835e85dabe4
-119,history.test.js,183,"Compare, cancel, restore and retain later assignment on personal board",Passed,865772dad025cee2a6fe7dee60203835e85dabe4
-120,history.test.js,270,Two tabs compare repeated conflicts and refuse a stale restore,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
-121,history.test.js,319,A lost save response can be retried without recording another edit,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
-122,history.test.js,351,Version two migrates with no invented earlier edits,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
-123,history.test.js,404,"Role changes and removal apply to history, restore and cursor reads",Passed,865772dad025cee2a6fe7dee60203835e85dabe4
-124,history.test.js,511,Personal restore preserves imported preferences and receipts across intervening writes and reload in chrome,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
-125,history.test.js,612,Review competing fields independently and preserve the other writer's title,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
+117,history.test.js,10,"History and change cursors share committed writes through retries, rollback, migration and recovery",Passed,373c29fe92c566c9b052c3d3c745a3979b538baa
+118,history.test.js,183,"Compare, cancel, restore and retain later assignment on shared board",Passed,373c29fe92c566c9b052c3d3c745a3979b538baa
+119,history.test.js,183,"Compare, cancel, restore and retain later assignment on personal board",Passed,373c29fe92c566c9b052c3d3c745a3979b538baa
+120,history.test.js,270,Two tabs compare repeated conflicts and refuse a stale restore,Passed,373c29fe92c566c9b052c3d3c745a3979b538baa
+121,history.test.js,319,A lost save response can be retried without recording another edit,Passed,373c29fe92c566c9b052c3d3c745a3979b538baa
+122,history.test.js,351,Version two migrates with no invented earlier edits,Passed,373c29fe92c566c9b052c3d3c745a3979b538baa
+123,history.test.js,404,"Role changes and removal apply to history, restore and cursor reads",Passed,373c29fe92c566c9b052c3d3c745a3979b538baa
+124,history.test.js,511,Personal restore preserves imported preferences and receipts across intervening writes and reload in chrome,Passed,373c29fe92c566c9b052c3d3c745a3979b538baa
+125,history.test.js,612,Review competing fields independently and preserve the other writer's title,Passed,373c29fe92c566c9b052c3d3c745a3979b538baa
 126,home.test.js,7,"Home summary, return and local landing on shared board",Passed,865772dad025cee2a6fe7dee60203835e85dabe4
 127,home.test.js,7,"Home summary, return and local landing on personal board",Passed,865772dad025cee2a6fe7dee60203835e85dabe4
 128,home.test.js,193,A late Home response cannot overwrite a new visit or outlive membership,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
@@ -327,7 +327,7 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 326,pi-turn.test.js,135,Pi restart rejects stale completion and interrupted transports settle once,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
 327,pi.test.js,130,Pi cleans up private profiles after version and permission failures,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
 328,reconcile.test.js,332,Revoking membership during offline conflict review clears protected work on reconnect,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
-329,goals.test.js,668,Repeated failures cannot launch helpers or change policy when retry access is revoked,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
+329,goals.test.js,697,Repeated failures cannot launch helpers or change policy when retry access is revoked,Passed,373c29fe92c566c9b052c3d3c745a3979b538baa
 330,room.test.js,595,Task Chat rechecks membership for pending reads and sends,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
 331,room.test.js,641,A task chat link restores the first unread message across pages and leaves sibling receipts alone,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
 332,personal.test.js,173,Personal Settings and shell offer the same optional team switch offline,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
@@ -335,7 +335,7 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 334,personal.test.js,263,Denied workspace switch keeps the authorized draft and subscription until a confirmed departure,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
 335,pi.test.js,169,"Disabled Pi distinguishes missing executable, missing model and incompatible RPC without rerouting",Passed,865772dad025cee2a6fe7dee60203835e85dabe4
 336,home.test.js,413,"Home hides empty queues and shows the owner, both helper routes and a direct proof action",Passed,865772dad025cee2a6fe7dee60203835e85dabe4
-337,history.test.js,648,Every journal field produces an ordered value-free change event,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
+337,history.test.js,648,Every journal field produces an ordered value-free change event,Passed,373c29fe92c566c9b052c3d3c745a3979b538baa
 338,board.test.js,943,Touch rejection and refresh preserve the selected task and draft in Cards,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
 339,board.test.js,943,Touch rejection and refresh preserve the selected task and draft in Compact,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
 340,drawer.test.js,839,Keyboard sections keep task status and evidence distinct at 320,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
