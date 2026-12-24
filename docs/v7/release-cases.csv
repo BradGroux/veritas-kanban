@@ -247,10 +247,10 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 246,reports.test.js,16,"Reports drill-down, timer history and return on personal",Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
 247,reports.test.js,16,"Reports drill-down, timer history and return on personal across midnight",Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
 248,responsibilities.test.js,35,"Team cards, compact and list follow human review, live assignment and read-only access",Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
-249,rex.test.js,23,Rex reports only fixed states and falls back to plain text,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
-250,rex.test.js,46,No Rex installation leaves monitoring unavailable,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
-251,rex.test.js,51,Separate local Rex viewers survive a server restart and revalidate access and attempt identity,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
-252,rex.test.js,276,Concurrent monitor launches open just one window and a failed launch can retry,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
+249,rex.test.js,23,Rex reports only fixed states and falls back to plain text,Passed,6195879ef385b4afa2b1f2f83497a711c24cd334
+250,rex.test.js,46,No Rex installation leaves monitoring unavailable,Passed,6195879ef385b4afa2b1f2f83497a711c24cd334
+251,rex.test.js,51,Separate local Rex viewers survive a server restart and revalidate access and attempt identity,Passed,6195879ef385b4afa2b1f2f83497a711c24cd334
+252,rex.test.js,276,Concurrent monitor launches open just one window and a failed launch can retry,Passed,6195879ef385b4afa2b1f2f83497a711c24cd334
 253,roadmap.test.js,9,Dependencies include subtask completion edges,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
 254,roadmap.test.js,24,"Core work, Library and recovery personal",Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
 255,roadmap.test.js,24,"Core work, Library and recovery server",Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0

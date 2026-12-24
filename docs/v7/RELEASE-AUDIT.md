@@ -59,7 +59,7 @@ Case 284 at cd2ebd95 recorded cumulative milliseconds from the same starting poi
 
 ### Missing task controls
 
-[Nine Rex requirements remain unresolved](https://github.com/BradGroux/veritas-kanban/issues/2211#issuecomment-8008183998). Cases 249–252 exercise the monitor with controlled attempts. The current Run view has no way to select a Rex session or reconnect a viewer. Test those paths with concurrent live attempts before sign-off. Pi exposes an installation check. Its turn tests do not establish that a user can submit a task to Pi on web or Mac.
+[Nine Rex requirements remain unresolved](https://github.com/BradGroux/veritas-kanban/issues/2211#issuecomment-8008183998). Cases 249–252 exercise the monitor with controlled attempts. The [live exercise](../../standalone/test/rex-live.mjs) at `6195879e` used Codex app-server and Copilot in separate checkouts with fixture task IDs. Both patches passed the original order total tests after application. Closing the Codex viewer left both runs intact. Claude Code is still outstanding. The current Run view has no way to select a Rex session or reconnect a viewer. Test those paths with concurrent live attempts before sign-off. Pi exposes an installation check. Its turn tests do not establish that a user can submit a task to Pi on web or Mac.
 
 ### Repeat the standalone run
 
