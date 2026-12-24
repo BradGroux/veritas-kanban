@@ -127,4 +127,4 @@ The five modes are Overview, Plan, Run, Results and History. A specific tab take
 | work-products, attachments, verification, evidence, review | Results |
 | edits, timeline, metrics | History |
 
-In Results, an attachment is source material. To deliver an item, save the work product and select the version that meets the requirement. A reviewer can inspect the version that was submitted even after a newer edit. A link cannot reconstruct a 6.4 run or timeline event absent from the imported board. Use the protected original described in the [migration guide](../MIGRATION.md) for that history.
+In Results, an attachment is source material. To deliver an item, save the work product and select the version that meets the requirement. A reviewer can inspect the version that was submitted even after a newer edit. If a link points to a 6.4 timeline event or attempt, VERITAS opens current History and directs you to the original backup. A new attempt with a matching ID cannot establish what happened in 6.4. Use the protected original described in the [migration guide](../MIGRATION.md) for that history.

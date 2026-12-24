@@ -247,6 +247,12 @@ function openTaskLink() {
   loadProjectView(p);
   go("project", view, filter, true);
   openTask(item.id);
+  // 6.4 timeline identifiers belong to the archived source. Never match them
+  // against a new attempt with the same ID.
+  if (targetParams.has("event") || (tab === "timeline" && targetParams.has("attempt"))) {
+    switchSection("History", true);
+    return toast("Showing current history. Check your 6.4 backup for the original entry.");
+  }
   if (Object.hasOwn(taskSections, tab)) {
     if (taskSections[tab] === "Results" && targetParams.has("attempt")) {
       const id = targetParams.get("attempt");

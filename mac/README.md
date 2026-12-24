@@ -11,10 +11,13 @@ Use macOS 14 or newer, Swift 6, Node 24 or newer and the npm lockfiles. Run thes
 npm ci --ignore-scripts
 ./script/build_and_run.sh --verify
 ./script/build_and_run.sh --verify-task-link
+dist/VERITAS.app/Contents/MacOS/VeritasMac --verify --verify-navigation
 ./script/build_and_run.sh
 ```
 
 Verification runs a disposable WebKit session on a personal board, then starts a separate disposable server on loopback. It signs in with a test account, waits for the live connection and saves and reloads a task. The test signs in through WebKit and verifies that one task message produces exactly one request to a disposable provider and displays the reply. The default build is ad hoc signed for development. Never distribute this debug build.
+
+The navigation check exercises the native URL handler with five workspace modes, each alone and with all 18 historical tabs, under nine saved presets. It uses a disposable personal board. The separate task-link check verifies delivery through macOS.
 
 ## Open a task link from 6.4
 

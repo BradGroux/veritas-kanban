@@ -977,3 +977,17 @@ test("Board only keeps hidden task sections out of legacy links and restores the
     }
   }
 });
+
+test("Earlier timeline links explain unavailable events without selecting an unrelated result", async (t) => {
+  const { page, server } = await setup(t);
+  for (const path of ["task", "tasks"]) {
+    for (const params of ["event=event-1", "attempt=attempt-1", "event=event-1&attempt=attempt-1"]) {
+      await page.goto(server.url + "/#task/task_issue_2?tab=plan");
+      await page.waitForFunction(() => task()?.id === 2 && taskSection === "Plan");
+      await page.goto(server.url + "/" + path + "/task_issue_1?tab=timeline&" + params);
+      await page.waitForFunction(() => typeof task === "function" && task()?.id === 1 && taskSection === "History");
+      assert.match(await page.innerText("#toast"), /6.4 backup/);
+      assert.equal(await page.locator("[data-result]:focus").count(), 0);
+    }
+  }
+});

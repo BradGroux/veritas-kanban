@@ -322,6 +322,11 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
                 guard linked as? Bool == true else { print("Task URL navigation failed"); exit(4) }
                 print("Legacy task link opened Results in the selected workspace.")
                 if address == Address.personal {
+                  if ProcessInfo.processInfo.arguments.contains("--verify-navigation") {
+                    do { try await verifyNavigation(taskID) }
+                    catch { print(error); exit(11) }
+                    exit(0)
+                  }
                   let checked = try? await web.callAsyncJavaScript(
                     """
                     const file = await browserBoard.backup(session);
