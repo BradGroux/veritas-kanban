@@ -124,6 +124,8 @@ test("Private HTTPS sign-in, browser save and live revocation through a loopback
     });
     page.setDefaultTimeout(6500);
     await page.goto(origin);
+    await page.waitForSelector(".gate [name=username]");
+    assert.doesNotMatch(await page.innerText(".gate"), /Remote sign-in is disabled|Open personal board/);
     await page.fill("[name=username]", username);
     await page.fill("[name=password]", credentials.password);
     await page.press("[name=password]", "Enter");

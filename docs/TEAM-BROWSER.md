@@ -1,5 +1,11 @@
 # Join a private VERITAS 7 workspace
 
+## Choose where to sign in
+
+On your own computer, choose **Open personal board** to work without an account. Anyone using that browser profile can open the board. To keep local work behind a password, create a workspace on the host instead. Its first account is the local owner. When remote sign-in is disabled, open the local address on the host computer.
+
+A team uses its own server and accounts. A local owner needs a separate invitation to join someone else’s team. Connecting to Tailscale gives you a network route. You still need to sign in to VERITAS.
+
 ## Invite a person
 
 An owner or admin verifies the recipient and chooses **Settings → People → New invitation** on the enrolled team server. Reserve a unique username and select Member, Reviewer or Read-only. Send the private address, username and single-use code directly to the recipient. The invitation expires after 24 hours. Replace a lost code or revoke an unused invitation. Never include codes in a support ticket.
@@ -14,6 +20,14 @@ An owner or admin verifies the recipient and chooses **Settings → People → N
 ## End a browser session
 
 Use **Settings → Access → Browser sessions** to end a selected session. Use **Sign out** for the current one. Closing a window can leave you signed in. Changing your password keeps this session and ends the others. Revoke API tokens separately.
+
+## Know which access to revoke
+
+| Access | How to end it |
+| --- | --- |
+| Browser session | In **Access**, match the browser, last activity and expiry. Choose **End session** and confirm. Other sessions stay signed in. |
+| Agent API token | As an owner or admin, open **Settings → Personal → Find settings**, search for **API tokens** and choose **Members & API access**. Revoke the agent’s token there. Signing out of a browser leaves these tokens active. |
+| Paired device from 6.4 | Revoke the pairing on the old host before retiring it. VERITAS 7 does not import pairings or issue device credentials. Sign in to the new workspace separately on each device. |
 
 ## Recover or disable access
 
