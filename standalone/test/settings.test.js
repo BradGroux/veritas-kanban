@@ -145,5 +145,21 @@ test("Settings search, history, board-only visibility and persisted preferences"
   await click("settingsTab:1");
   await page.waitForSelector(".tabs .chosen");
   assert.equal(await page.evaluate(() => view), 1);
+  const controls = {
+    "general/general-appearance": '[data-a="settingsTab:0"]',
+    "general/general-product-mode": '[data-change="productMode"]',
+    "general/general-default-agent": '[name="engine"]',
+    "maintenance/maintenance-backup": "vk-backups",
+    "multi-user/multi-user-api-access": '[data-form="issueToken"] input',
+    "data/data-archive": '[data-a="settingsTab:4"]',
+    "tasks/task-markdown": '[data-a="directory:board"]',
+  };
+  for (const [path, target] of Object.entries(controls)) {
+    await page.goto(host.url + "/#settings/" + path);
+    const focused = "#setting-results " + target + ":focus";
+    await page.waitForSelector(focused);
+    await page.reload();
+    await page.waitForSelector(focused);
+  }
   assert.deepEqual(errors, []);
 });

@@ -319,8 +319,22 @@ function matchingSettings(query = "") {
     );
   });
 }
+// 6.4 support links point at individual controls. Resolve only within
+// the visible section so a link cannot expose hidden settings.
+const supportControls = new Map([
+  ["general/general-appearance", '[data-a="settingsTab:0"]'],
+  ["general/general-product-mode", '[data-change="productMode"]'],
+  ["general/general-default-agent", '[name="engine"]'],
+  ["maintenance/maintenance-backup", "vk-backups, vk-backup"],
+  ["multi-user/multi-user-api-access", '[data-form="issueToken"] input'],
+  ["data/data-archive", '[data-a="settingsTab:4"]'],
+  ["tasks/task-markdown", '[data-a="directory:board"]'],
+]);
 function settingsRoute() {
   const [path, params] = location.hash.split("?");
+  const selector = supportControls.get(path.slice("#settings/".length));
+  if (path.startsWith("#settings/") && selector)
+    return { id: path.split("/")[1], selector, q: "" };
   const match = /^#settings(?:\/([a-z-]+))?$/.exec(path);
   if (match)
     return { id: match[1], q: new URLSearchParams(params).get("q") || "" };
@@ -350,7 +364,11 @@ function restoreSettings(event) {
   }
   if (screens.length || document.querySelector("dialog[open]")) return;
   go("settings", route ? 8 : 0);
-  if (route) $("#settings-search")?.focus();
+  if (!route) return;
+  const target = route.selector && $("#setting-results")?.querySelector(route.selector);
+  if (!target) return $("#settings-search")?.focus();
+  if (target.tabIndex < 0) target.tabIndex = -1;
+  target.focus();
 }
 function settingsResults(q) {
   const results = matchingSettings(q);

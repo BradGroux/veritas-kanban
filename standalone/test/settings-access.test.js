@@ -162,8 +162,9 @@ test("Settings permissions across five roles, an agent, active demotion and stal
       );
       assert.equal(await user.evaluate(() => db.accounts[me].role), "viewer");
       assert.equal(await owner.evaluate(() => db.productMode), undefined);
-      await user.goto(host.url + "/#settings/multi-user");
-      await user.waitForSelector("#settings-search");
+      await user.goto(host.url + "/#settings/multi-user/multi-user-api-access");
+      await user.waitForSelector("#settings-search:focus");
+      assert.equal(await user.locator("[data-form=issueToken]").count(), 0);
     }
     const admin = role === "admin";
     assert.ok((await user.innerText("body")).includes(admin ? "Can edit" : "View only"));

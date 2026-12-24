@@ -216,6 +216,21 @@ Press **⌘ K** on Mac or **Ctrl K** on other keyboards. Search checks your curr
 | Restart Local Server or Check for Updates | The server owner manages the server. Use the installation channel for Mac updates. |
 | Operations, Evidence, Drift Monitor, Scoring or Policies | These standalone views have no direct replacement. Preserve the original data and verify any required reports before switching. |
 
+### Open a saved 6.4 web link
+
+Use the address of the new server with the old path. Sign in to the intended workspace first. A link with `?personal` opens the personal board in that browser. The page redirects below discard other query parameters, including filters. They do not import any data.
+
+| Saved path | Where it goes in 7.0 |
+| --- | --- |
+| `/` | Your configured start page |
+| `/activity` | Inbox → Activity |
+| `/backlog`, `/archive` | Backlog or Archive in the active project. Check the project name before making changes. |
+| `/templates`, `/workflows` | Library → Tasks or SOPs. Review and rebuild any automation separately. |
+| `/time`, `/decisions` | Reports → Time or Decisions |
+| `/operations`, `/evidence`, `/drift`, `/scoring`, `/policies` | A notice identifies the retired view. Keep the old workspace for these records. |
+
+Old Settings links such as `/#settings/maintenance/maintenance-backup` open the matching section. Appearance, task editor and archive links focus the button that takes you to the current settings. Product mode, default agent, backup and API access links focus the relevant control or panel when available. Your role and Board only preferences still apply.
+
 ## 5. Acceptance and handoff
 
 For **every** task verify the original ID, target number, project, status, priority, bin, type, description, complete checklist and dependency set. Compare counts by project and state, including deleted rows. Verify the comment transcript, minute totals and every backup-only field. Verify every attachment and version against the archive. Confirm each role using its own sign-in. Confirm old jobs cannot run concurrently. Record each discrepancy and keep the old system authoritative until the owner accepts the reconciliation.

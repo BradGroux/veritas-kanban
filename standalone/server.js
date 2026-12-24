@@ -341,9 +341,11 @@ async function handle(req, res) {
   res.setHeader("Cache-Control", "no-store");
   const { key, remote, origin } = authorize(req);
   const path = req.url.split("?")[0];
-  if (req.method === "GET" && /^\/reports\/?$/.test(path)) {
+  const oldView = /^\/(reports|activity|backlog|archive|templates|workflows|operations|evidence|time|drift|decisions|scoring|policies)\/?$/.exec(path);
+  if (req.method === "GET" && oldView) {
+    const hash = oldView[1] === "reports" ? "#reports" : "#legacy/" + oldView[1];
     const query = new URLSearchParams(req.url.slice(path.length));
-    res.writeHead(302, { Location: (query.has("personal") ? "/?personal" : "/") + "#reports" });
+    res.writeHead(302, { Location: (query.has("personal") ? "/?personal" : "/") + hash });
     return res.end();
   }
   // Resolve published task paths after sign-in, within the selected workspace.

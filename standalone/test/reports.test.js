@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import { mkdir } from "node:fs/promises";
-import { start, launch, signup, synced } from "./support.js";
+import { start, launch, signup, synced, credentials } from "./support.js";
 
 // The server timestamps timer events. Keep both ends of the live hour
 // in today's report, even when running near local midnight.
@@ -203,6 +203,40 @@ test("Legacy report paths and Home open the same scoped trends on personal and s
       await page.reload();
       await page.locator("vk-trends table").waitFor();
     }
+    const root = host.url + (personal ? "/?personal" : "/");
+    await page.goto(root);
+    await page.waitForSelector("header");
+    const tabs = {
+      activity: "Activity", backlog: "Backlog", archive: "Archive",
+      templates: "Tasks", workflows: "SOPs", time: "Time", decisions: "Decisions",
+    };
+    const retired = {
+      operations: "Operations", evidence: "Evidence", drift: "Drift Monitor",
+      scoring: "Scoring", policies: "Policies",
+    };
+    for (const path of Object.keys({ ...tabs, ...retired })) {
+      for (const slash of ["", "/"]) {
+        await page.goto(host.url + "/" + path + slash + (personal ? "?personal&" : "?") + "ignored=yes");
+        if (tabs[path]) {
+          await page.locator(".tabs .chosen").filter({ hasText: tabs[path] }).waitFor();
+        } else {
+          await page.getByRole("heading", { name: retired[path], exact: true }).waitFor();
+          await page.getByText(/Keep the original workspace/).waitFor();
+          await page.getByRole("button", { name: "Return to workspace" }).click();
+        }
+        assert.equal(page.url(), root, path);
+      }
+    }
     await page.close();
   }
+  const signedOut = await browser.newPage();
+  signedOut.setDefaultTimeout(5000);
+  await signedOut.goto(host.url + "/activity");
+  await signedOut.waitForSelector(".gate");
+  assert.equal(await signedOut.locator(".tabs").count(), 0);
+  await signedOut.fill("[name=username]", credentials.username);
+  await signedOut.fill("[name=password]", credentials.password);
+  await signedOut.click(".gate .primary");
+  await signedOut.locator(".tabs .chosen").filter({ hasText: "Activity" }).waitFor();
+  assert.equal(signedOut.url(), host.url + "/");
 });

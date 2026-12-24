@@ -3249,10 +3249,37 @@ function projectForm(editing) {
 window.addEventListener("pagehide", saveProjectScroll);
 
 function openWorkspaceLink() {
-  if (location.hash !== "#reports") return openTaskLink();
+  const destinations = {
+    "#reports": ["reports", 3],
+    "#legacy/activity": ["inbox", 2],
+    "#legacy/backlog": ["project", 2],
+    "#legacy/archive": ["project", 3],
+    "#legacy/templates": ["library", 0],
+    "#legacy/workflows": ["library", 1],
+    "#legacy/time": ["reports", 2],
+    "#legacy/decisions": ["reports", 1],
+    "#legacy/operations": "Operations",
+    "#legacy/evidence": "Evidence",
+    "#legacy/drift": "Drift Monitor",
+    "#legacy/scoring": "Scoring",
+    "#legacy/policies": "Policies",
+  };
+  const destination = destinations[location.hash];
+  if (!destination) return openTaskLink();
+  if (screens.length || document.querySelector("dialog[open]"))
+    return toast("Finish your edit before opening a workspace link.");
   history.replaceState(history.state, "", location.pathname + location.search);
-  useMyReports();
-  go("reports", 3);
+  if (typeof destination === "string")
+    return show(destination, "<p>" + esc(commandHelp(destination)) + "</p>" + btn("close", "Return to workspace"));
+  const [section, tab] = destination;
+  if (section === "project" && !activeProject(p)) {
+    go("archive");
+    return toast("Choose an active project to see its tasks.");
+  }
+  if (section === "reports" && tab === 3) useMyReports();
+  go(section, tab);
+  if (section === "library" && tab === 1)
+    toast("Review your procedures here. Legacy workflows will not run.");
 }
 window.addEventListener("hashchange", openWorkspaceLink);
 openWorkspaceLink();
