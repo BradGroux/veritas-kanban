@@ -39,6 +39,7 @@ test(`${image ? "Container" : "Installed"} 6.4 export, rollback and 7.0 personal
         id,
         title,
         project,
+        agent: "auto",
         status: ["in-progress", "todo", "blocked", "done"][index],
         type: "task",
         priority: ["critical", "high", "medium", "low"][index],
@@ -260,6 +261,9 @@ test(`${image ? "Container" : "Installed"} 6.4 export, rollback and 7.0 personal
     for (const row of rows("scope", "tasks")) {
       const task = tasks.find((t) => t.legacyId === row.id);
       const source = JSON.parse(row.task_json);
+      assert.equal(source.agent, "auto");
+      assert.equal(task.owner, -1);
+      assert.equal(task.executor ?? null, null);
       const report = committed.rows.find((r) => r.source === row.id);
       assert.equal(report.target, "VK-" + task.id);
       assert.equal(task.title, row.title);
@@ -345,6 +349,89 @@ test(`${image ? "Container" : "Installed"} 6.4 export, rollback and 7.0 personal
       ]);
       assert.deepEqual(defaults, [0, 0, false, 0, -1, false, false]);
       await p.waitForSelector(".board");
+    }
+    if (!personal) {
+      const env = {
+        PATH: process.env.PATH,
+        PORT: new URL(host.url).port,
+        VERITAS_LINK_SESSION: join(root, "operator-session"),
+      };
+      const run = (args, input = "") =>
+        execFileSync(process.execPath, args, { env, input, encoding: "utf8", stdio: "pipe" });
+      run(["vk.js", "login", credentials.username], credentials.password + "\n");
+      const mcp = (calls, denied = false) => {
+        const messages = [
+          {
+            id: 1,
+            method: "initialize",
+            params: {
+              protocolVersion: "2025-06-18",
+              capabilities: {},
+              clientInfo: { name: "migration", version: "1" },
+            },
+          },
+          { method: "notifications/initialized" },
+          { id: 2, method: "tools/list" },
+          ...calls.map(([name, args], i) => ({
+            id: i + 3,
+            method: "tools/call",
+            params: { name, arguments: args },
+          })),
+        ];
+        const input = messages.map(m => JSON.stringify({ jsonrpc: "2.0", ...m })).join("\n") + "\n";
+        const answers = run(["link-client.js", "mcp", "--tasks", "--assignments"], input)
+          .trim().split("\n").map(line => JSON.parse(line));
+        assert.equal(answers.length, calls.length + 2);
+        assert.equal(answers[1].result.tools.length, 6);
+        return calls.map((_, i) => {
+          const answer = answers.find(r => r.id === i + 3);
+          if (denied) {
+            assert.equal(answer.result.isError, true);
+            assert.match(answer.result.content[0].text, /Task unavailable/);
+            return;
+          }
+          assert.ok(answer.result?.structuredContent, JSON.stringify(answer));
+          return answer.result.structuredContent;
+        });
+      };
+      const show = id => JSON.parse(run(["vk.js", "show", String(id)]));
+      for (const { source, target } of committed.rows) {
+        const task = Number(target.slice(3));
+        const original = tasks.find(row => row.legacyId === source);
+        const saved = JSON.parse(run(["vk.js", "list"])).data.tasks.find(row => row.id === task);
+        assert.equal(saved.legacyId, source);
+        assert.equal(saved.owner, -1);
+        const reads = [
+          ["get_task_fields", { task }],
+          ["get_task_assignments", { task }],
+          ["list_task_links", { task }],
+        ];
+        if (original.bin === "archive") {
+          assert.throws(() => show(task), /Task unavailable/);
+          mcp(reads, true);
+          continue;
+        }
+        assert.equal(show(task).title, original.title);
+        const [fields, assignments, links] = mcp(reads);
+        assert.equal(fields.title, original.title);
+        assert.equal(assignments.owner, null);
+        assert.equal(assignments.executor, null);
+        if (source === "task_web") assert.ok(links.links.some(link => link.target === original.links[0].target));
+        if (source !== "task_article") continue;
+        const title = "Verify keyboard navigation";
+        const edit = ["change_task_fields", {
+          task, revision: fields.revision, version: fields.version,
+          mutation: crypto.randomUUID(), patch: { title },
+        }];
+        const [receipt, replay] = mcp([edit, edit]);
+        assert.deepEqual(replay, receipt);
+        assert.equal(show(task).title, title);
+        await p.waitForFunction(({ task, title }) =>
+          db.tasks.some(row => row.id === task && row.title === title && row.owner === -1),
+          { task, title });
+      }
+      assert.equal(show(tasks.find(row => row.legacyId === "task_article").id).title, "Verify keyboard navigation");
+      run(["vk.js", "logout"]);
     }
     await p.context().close();
   }
