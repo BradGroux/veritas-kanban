@@ -25,8 +25,8 @@ Source changes after build 7 require fresh signed Mac builds and verification on
 | Review | Checkbox lines | Meaning |
 | --- | ---: | --- |
 | Supported | 2 | The recorded checks support the requirement on the indicated target. Final integrated acceptance remains open. |
-| Verified | 185 | The linked evidence covers the individual requirement on its recorded revision. |
-| Partial | 158 | A related check ran, or an implementation exists, but some conditions still need proof. |
+| Verified | 188 | The linked evidence covers the individual requirement on its recorded revision. |
+| Partial | 155 | A related check ran, or an implementation exists, but some conditions still need proof. |
 | Open | 17 | Missing evidence, prerequisites or historical review. |
 | Mismatch | 1 | The sidebar changed during the redesign. The old navigation contract in #1884 still needs a decision. |
 | After publication | 1 | Verify the hosted player under #1950 after publication. |
@@ -195,6 +195,7 @@ The largest local tier exercised 25 clients. Deployment latency, hardware, datas
 See [the individual requirements](release-criteria.csv) for test cases, limitations and issue comments.
 
 - [Two import checks](https://github.com/BradGroux/veritas-kanban/pull/2229)
+- [Three presence checks](https://github.com/BradGroux/veritas-kanban/pull/2230)
 - [Three Inbox checks](https://github.com/BradGroux/veritas-kanban/pull/2228)
 - [Two restore checks](https://github.com/BradGroux/veritas-kanban/pull/2227)
 - [Review exceptions](https://github.com/BradGroux/veritas-kanban/pull/2225)

@@ -200,8 +200,8 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 199,playbooks.test.js,318,Initial publication can only reference the original starter history,Passed,f7b8727d70dd73c8e9a8403a7b163434b28c1f43
 200,portable.test.js,26,portable export excludes private content and remaps all project and task references,Passed,f7b8727d70dd73c8e9a8403a7b163434b28c1f43
 201,portable.test.js,44,transfer personal to server and back through the preview with no private draft,Passed,f7b8727d70dd73c8e9a8403a7b163434b28c1f43
-202,presence.test.js,11,Only current members receive presence and expired heartbeats leave no editing state,Passed,f7b8727d70dd73c8e9a8403a7b163434b28c1f43
-203,presence.test.js,71,"Editing across devices, away, reconnect, archived work and personal switching",Passed,f7b8727d70dd73c8e9a8403a7b163434b28c1f43
+202,presence.test.js,11,Only current members receive presence and expired heartbeats leave no editing state,Passed,6c7a6b1b9fd25e48c556664ca5b84faea991d4de
+203,presence.test.js,74,"Editing across devices, away, reconnect, archived work and personal switching",Passed,6c7a6b1b9fd25e48c556664ca5b84faea991d4de
 204,private-https.test.js,15,"Private HTTPS sign-in, browser save and live revocation through a loopback proxy",Passed,f7b8727d70dd73c8e9a8403a7b163434b28c1f43
 205,private-https.test.js,190,"Verified invitations reserve an identity, bind the role and separate acceptance from login",Passed,f7b8727d70dd73c8e9a8403a7b163434b28c1f43
 206,private-https.test.js,262,"Owner reserves a read-only identity, recipient accepts before signing in",Passed,f7b8727d70dd73c8e9a8403a7b163434b28c1f43
