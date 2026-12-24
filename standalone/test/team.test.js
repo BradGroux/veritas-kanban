@@ -23,6 +23,10 @@ function client(server) {
     });
     const result = await response.json();
     if (result.actor) actor = result.actor;
+    if (Array.isArray(status)) {
+      assert.ok(status.includes(response.status), action + " " + response.status);
+      return response.status;
+    }
     assert.equal(response.status, status, action + " " + (result.error ?? ""));
     if (response.headers.get("set-cookie"))
       cookie = response.headers.get("set-cookie").split(";")[0];
@@ -800,4 +804,72 @@ test("All twelve member role transitions preserve the owner and record the actin
   assert.equal(changes.filter((e) => e.action === "remove").length, 1);
   assert.ok(changes.every((e) => e.target === id && e.actor === ownerId));
   assert.equal((await owner("state")).accounts[0].role, "owner");
+});
+
+test("Concurrent reviewer decisions leave one attributed outcome and reject stale retries", async (t) => {
+  const server = await start();
+  t.after(() => server.close());
+  const author = client(server), first = client(server), second = client(server);
+  await author("setup", credentials);
+  const { code } = await author("invite", { label: "Eli" });
+  const reviewer = { ...credentials, name: "Eli Park", username: "eli" };
+  await first("join", { ...reviewer, code });
+  await second("login", reviewer);
+  const initial = await author("state");
+  const data = {
+    ...initial.prefs, projects: ["Launch"], types: ["Content"], messages: [], templates: [],
+    tasks: [1, 2].map(id => ({
+      id, title: "Release notes " + id, p: 0, type: 0, owner: 0, reviewer: 1, s: 2,
+      date: "", minutes: 0, bin: "", checks: [], events: [], output: "Draft " + id,
+    })),
+  };
+  await author("save", { ...initial, name: credentials.name, data });
+  const token = await author("issueToken", { revision: (await author("state")).revision, label: "Counts" });
+  const { reviewEvidence } = await import("../public/review.js");
+  const browser = await launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  page.setDefaultTimeout(5000);
+  await page.goto(server.url);
+  await page.fill("[name=username]", credentials.username);
+  await page.fill("[name=password]", credentials.password);
+  await page.click(".gate .primary");
+  await page.waitForSelector("header");
+  for (const index of [0, 1]) {
+    const requests = await Promise.all([first, second].map(async (session, i) => {
+      const state = await session("state");
+      const data = { ...state.shared, ...state.prefs };
+      const item = data.tasks[index];
+      const approve = index === i;
+      const decision = approve ? "Approved" : "Changes requested";
+      item.events.push([state.slot, decision + " · Reviewed draft " + item.id, "today", "decision", reviewEvidence(item)]);
+      item.decision = decision;
+      item.s = approve ? 3 : 1;
+      return { session, decision, body: { ...state, name: reviewer.name, data } };
+    }));
+    assert.equal(requests[0].body.revision, requests[1].body.revision);
+    const denied = await fetch(server.url + "/api/save", {
+      method: "POST", headers: { authorization: "Bearer " + token.code, "content-type": "application/json" },
+      body: JSON.stringify(requests[index].body),
+    });
+    assert.equal(denied.status, 403);
+    const statuses = await Promise.all(requests.map(r => r.session("save", r.body, [200, 409])));
+    assert.deepEqual([...statuses].sort(), [200, 409]);
+    const winner = requests[statuses.indexOf(200)];
+    for (const r of requests) await r.session("save", r.body, 409);
+    const latest = await author("state");
+    const task = latest.shared.tasks[index];
+    assert.equal(task.decision, winner.decision);
+    const decisions = task.events.filter(e => e[3] === "decision");
+    assert.equal(decisions.length, 1);
+    assert.equal(latest.accounts[decisions[0][0]].name, reviewer.name);
+    assert.equal(decisions[0][4].output, "Draft " + task.id);
+    await page.goto(server.url + "/#task/" + task.id + "?tab=results&decision=1");
+    await page.reload();
+    const entry = page.locator("vk-decisions .decision");
+    await entry.waitFor();
+    assert.equal(await entry.count(), 1);
+    const text = await entry.innerText();
+    assert.ok(text.includes(reviewer.name) && text.includes(winner.decision), text);
+  }
 });
