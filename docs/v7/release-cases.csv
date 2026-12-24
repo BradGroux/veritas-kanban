@@ -226,13 +226,13 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 225,reconcile.test.js,257,A stale stage move shows a choice and never drops a competing blocker,Passed,87d3edd3536e562fb2b4997d6b01f8d37b7de1b4
 226,reconcile.test.js,279,Planning a backlog task after an intervening change requires confirmation and preserves the latest note,Passed,87d3edd3536e562fb2b4997d6b01f8d37b7de1b4
 227,reconcile.test.js,305,A competing work product keeps the other writer's version at phone width,Passed,87d3edd3536e562fb2b4997d6b01f8d37b7de1b4
-228,recovery.test.js,50,CLI restores shared and private data to a new store with no previous access,Passed,87d3edd3536e562fb2b4997d6b01f8d37b7de1b4
-229,recovery.test.js,271,Migration snapshots a populated unversioned database and refuses unknown tables and future versions,Passed,87d3edd3536e562fb2b4997d6b01f8d37b7de1b4
-230,recovery.test.js,301,Audit outage rolls back grants and reset but preserves revocations across restart,Passed,87d3edd3536e562fb2b4997d6b01f8d37b7de1b4
-231,recovery.test.js,389,Interrupted schema 9 upgrade keeps a verified snapshot and rolls back without granting access,Passed,87d3edd3536e562fb2b4997d6b01f8d37b7de1b4
-232,recovery.test.js,570,Workspace initialization refuses shared directories and links before opening SQLite,Passed,87d3edd3536e562fb2b4997d6b01f8d37b7de1b4
-233,recovery.test.js,589,"Foreign SQLite workspace retains journal mode, version and provider routing",Passed,87d3edd3536e562fb2b4997d6b01f8d37b7de1b4
-234,recovery.test.js,612,Rejected standalone backup leaves no WAL or shared memory beside a closed foreign WAL database,Passed,87d3edd3536e562fb2b4997d6b01f8d37b7de1b4
+228,recovery.test.js,50,CLI restores shared and private data to a new store with no previous access,Passed,a442d28b068fc81d896924c0aca75ee761b9a6e6
+229,recovery.test.js,310,Migration snapshots a populated unversioned database and refuses unknown tables and future versions,Passed,a442d28b068fc81d896924c0aca75ee761b9a6e6
+230,recovery.test.js,340,Audit outage rolls back grants and reset but preserves revocations across restart,Passed,a442d28b068fc81d896924c0aca75ee761b9a6e6
+231,recovery.test.js,428,Interrupted schema 9 upgrade keeps a verified snapshot and rolls back without granting access,Passed,a442d28b068fc81d896924c0aca75ee761b9a6e6
+232,recovery.test.js,609,Workspace initialization refuses shared directories and links before opening SQLite,Passed,a442d28b068fc81d896924c0aca75ee761b9a6e6
+233,recovery.test.js,628,"Foreign SQLite workspace retains journal mode, version and provider routing",Passed,a442d28b068fc81d896924c0aca75ee761b9a6e6
+234,recovery.test.js,651,Rejected standalone backup leaves no WAL or shared memory beside a closed foreign WAL database,Passed,a442d28b068fc81d896924c0aca75ee761b9a6e6
 235,recurring.test.js,11,"Schedules, sampled queues and reports commit once, survive restart and respect permissions",Passed,87d3edd3536e562fb2b4997d6b01f8d37b7de1b4
 236,recurring.test.js,131,Recurring work from Settings in a signed-in workspace,Passed,87d3edd3536e562fb2b4997d6b01f8d37b7de1b4
 237,recurring.test.js,131,Recurring work from Settings in a personal board,Passed,87d3edd3536e562fb2b4997d6b01f8d37b7de1b4
@@ -309,3 +309,4 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 308,project-guide.test.js,16,Optional project details persist on personal at 1440,Passed,87d3edd3536e562fb2b4997d6b01f8d37b7de1b4
 309,project-guide.test.js,16,Optional project details persist on shared at 320,Passed,87d3edd3536e562fb2b4997d6b01f8d37b7de1b4
 310,project-guide.test.js,16,Optional project details persist on shared at 1440,Passed,87d3edd3536e562fb2b4997d6b01f8d37b7de1b4
+311,recovery.test.js,669,An older backup restores no access after token rotation and owner recovery,Passed,a442d28b068fc81d896924c0aca75ee761b9a6e6
