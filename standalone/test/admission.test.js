@@ -1533,3 +1533,53 @@ test("Retired task-only completions cannot change a newer attempt", async (t) =>
   assert.deepEqual(db.read(owner).shared, original);
   assert.deepEqual(calls, ["hold older", "hold newer"]);
 });
+
+test("vk keeps queued ownership for all five modes through restart", async (t) => {
+  const { spawnSync } = await import("node:child_process");
+  const { server, calls } = await fixture(t);
+  const post = await connect(server, "setup");
+  const env = {
+    PATH: process.env.PATH,
+    PORT: new URL(server.url).port,
+    VERITAS_LINK_SESSION: join(server.dir, "cli-session"),
+  };
+  function vk(args, input) {
+    const result = spawnSync(process.execPath, ["vk.js", ...args], {
+      env, input, encoding: "utf8", timeout: 10000,
+    });
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout;
+  }
+  vk(["login", credentials.username], credentials.password);
+  const api = (operation, data) =>
+    JSON.parse(vk(["api", "agent/" + operation, "--stdin"], JSON.stringify(data)));
+  await post("agent/launch", turn("hold the queue"));
+  await until(() => calls.length === 1);
+  const modes = ["start", "follow-up", "resume", "fork", "acp"];
+  const tickets = modes.map((mode) => {
+    const request = turn(mode, mode);
+    const reply = api("launch", request);
+    assert.equal(reply.status, "queued");
+    assert.ok(reply.queueId && reply.attemptId && reply.retryAfterMs);
+    assert.deepEqual(api("launch", request), reply);
+    return { ...request, ...reply };
+  });
+  const cancel = turn("cancelled ACP", "acp");
+  const ticket = { ...cancel, ...api("launch", cancel) };
+  assert.equal(api("cancel", ticket).status, "cancelled");
+  assert.deepEqual(calls, ["hold the queue"]);
+  await server.restart();
+  for (const pending of tickets) {
+    // Keep the mock server's event loop free between CLI polls.
+    let result;
+    await until(async () => {
+      result = api("status", pending);
+      return result.status === "completed";
+    });
+    assert.equal(result.queueId, pending.queueId);
+    assert.equal(result.attemptId, pending.attemptId);
+    assert.equal(result.reply, "reply " + pending.mode);
+  }
+  assert.equal(api("status", ticket).status, "cancelled");
+  assert.deepEqual(calls, ["hold the queue", ...modes]);
+});
