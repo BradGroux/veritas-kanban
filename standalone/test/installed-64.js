@@ -5,6 +5,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { compareSource } from "../compare-64.js";
 import { inspectBundle, tables } from "../migration-check.js";
 import { storage } from "../store.js";
 import { start, launch, synced, signup, credentials, readPrivateFixture } from "./support.js";
@@ -97,6 +98,17 @@ test(`${image ? "Container" : "Installed"} 6.4 export, rollback and 7.0 personal
       sqlitePath: process.cwd() + "/restore.sqlite",
       outputDir: "restored",
     });
+    // The read-only exporter can leave WAL sidecars. Capture a consistent
+    // standalone copy inside each environment before moving any files.
+    const { DatabaseSync } = await import("node:sqlite");
+    for (const file of ["fiction.sqlite", "restore.sqlite"]) {
+      const source = new DatabaseSync(file, { readOnly: true });
+      try {
+        source.prepare("VACUUM INTO ?").run(file + ".offline");
+      } finally {
+        source.close();
+      }
+    }
   };
   if (image) {
     // A new anonymous volume supplies WAL-compatible storage. Never attach a user volume.
@@ -125,7 +137,7 @@ test(`${image ? "Container" : "Installed"} 6.4 export, rollback and 7.0 personal
     t.after(() => docker("rm", "-fv", id));
     docker("start", "-a", id);
     assert.equal(docker("inspect", "--format", "{{.State.ExitCode}}", id), "0");
-    for (const dir of ["scope", "full", "restored"])
+    for (const dir of ["scope", "full", "restored", "fiction.sqlite.offline", "restore.sqlite.offline"])
       docker("cp", id + ":/app/data/" + dir, join(root, dir));
   } else {
     const app = execFileSync(
@@ -176,6 +188,13 @@ test(`${image ? "Container" : "Installed"} 6.4 export, rollback and 7.0 personal
       },
     );
   }
+  const source = compareSource(join(root, "fiction.sqlite.offline"), join(root, "full"), join(root, "scope"));
+  assert.equal(source.workspaces, 1);
+  assert.equal(source.tablesPerExport, 40);
+  // Cross-check both directions. A restored export can agree with its own
+  // database while silently losing a value present in the original.
+  compareSource(join(root, "fiction.sqlite.offline"), join(root, "restored"), join(root, "scope"));
+  compareSource(join(root, "restore.sqlite.offline"), join(root, "full"), join(root, "scope"));
   const scoped = inspectBundle(join(root, "scope"));
   assert.equal(scoped.tasks, 4);
   for (const item of Object.values(scoped.inventory)) {

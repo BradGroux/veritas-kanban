@@ -46,7 +46,7 @@ export const tables = [
   "work_product_versions",
   "work_product_artifacts",
 ];
-export function inspectBundle(dir) {
+export function openBundle(dir) {
   const read = (path) => {
     if (!lstatSync(path).isFile())
       throw Error("Use regular files in an isolated backup.");
@@ -61,10 +61,10 @@ export function inspectBundle(dir) {
     }
     return { rows, sha256: createHash("sha256").update(bytes).digest("hex") };
   };
-  const { rows: manifest } = read(join(dir, "manifest.json"));
   const root = join(dir, "data", "sqlite");
   if (![dir, join(dir, "data"), root].every((d) => lstatSync(d).isDirectory()))
     throw Error("Use an unlinked backup directory.");
+  const { rows: manifest } = read(join(dir, "manifest.json"));
   if (
     manifest.formatVersion !== 3 ||
     !["database", "workspace"].includes(manifest.scope?.type) ||
@@ -73,12 +73,21 @@ export function inspectBundle(dir) {
       tables.length
   )
     throw Error("Expected a complete 6.4 format 3 export.");
+  function readTable(name) {
+    if (!tables.includes(name)) throw Error("Unknown export table.");
+    const data = read(join(root, name + ".json"));
+    if (!Array.isArray(data.rows) || data.rows.length !== manifest.tables[name])
+      throw Error("Row count mismatch for " + name);
+    return data;
+  }
+  return { manifest, readTable };
+}
+export function inspectBundle(dir) {
+  const { manifest, readTable } = openBundle(dir);
   const inventory = {};
   let plan;
   for (const name of tables) {
-    const { rows, sha256 } = read(join(root, name + ".json"));
-    if (!Array.isArray(rows) || rows.length !== manifest.tables[name])
-      throw Error("Row count mismatch for " + name);
+    const { rows, sha256 } = readTable(name);
     const records = rows.map((row, index) => {
       if (!row || typeof row !== "object" || Array.isArray(row))
         throw Error("Invalid record in " + name);
