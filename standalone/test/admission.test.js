@@ -480,7 +480,7 @@ test("Reassign a task during a private attempt without transferring its controls
   const snapshot = await member("assignments", list);
   assert.equal(snapshot.executor, "My harness");
   assert.deepEqual(snapshot.watchers, [snapshot.owner]);
-  await member("assignments", {
+  const change = {
     workspace,
     action: "assign",
     task: 1,
@@ -488,7 +488,22 @@ test("Reassign a task during a private attempt without transferring its controls
     mutation: crypto.randomUUID(),
     revision: snapshot.revision,
     version: snapshot.version,
-  });
+  };
+  const other = await start();
+  t.after(() => other.close());
+  await connect(other, "setup");
+  const foreign = storage(other.dir);
+  t.after(() => foreign.close());
+  const { actor } = await foreign.auth("login", credentials);
+  assert.notEqual(workspace, foreign.workspace);
+  assert.ok(actor && foreign.workspace);
+  await member("assignments", { ...change, workspace: foreign.workspace }, 404);
+  for (const patch of [{ owner: actor }, { reviewer: actor }, { watchers: [actor] }]) {
+    await member("assignments", { ...change, patch }, 400);
+  }
+  assert.deepEqual(await member("assignments", list), snapshot);
+  await member("assignments", change);
+  await member("assignments", { ...change, mutation: randomUUID() }, 409);
   const after = await member("assignments", list);
   assert.equal(after.owner, null);
   assert.equal(after.reviewer, snapshot.owner);
