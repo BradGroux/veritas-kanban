@@ -55,9 +55,9 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 54,board.test.js,658,Expired save clears the session without offering an export of the pending draft,Passed,7fdebae8d9834cadd12309755761a5a6fa2ebc62
 55,board.test.js,690,Leaving a board cancels pending refresh reads without retrying in the departing page,Passed,7fdebae8d9834cadd12309755761a5a6fa2ebc62
 56,board.test.js,717,Phone stage filters keep all five choices together above the board,Passed,7fdebae8d9834cadd12309755761a5a6fa2ebc62
-57,catalog.test.js,16,Every published SOP has a catalog entry and each starter has its own version,Passed,7fdebae8d9834cadd12309755761a5a6fa2ebc62
-58,catalog.test.js,65,"Search sources, inspect a starter and save without launch on phone",Passed,7fdebae8d9834cadd12309755761a5a6fa2ebc62
-59,catalog.test.js,65,"Search sources, inspect a starter and save without launch on desktop",Passed,7fdebae8d9834cadd12309755761a5a6fa2ebc62
+57,catalog.test.js,16,Every published SOP has a catalog entry and each starter has its own version,Passed,098fb82e9ee6445d91db538e6254e8a810906435
+58,catalog.test.js,72,"Search sources, inspect a starter and save without launch on phone",Passed,098fb82e9ee6445d91db538e6254e8a810906435
+59,catalog.test.js,72,"Search sources, inspect a starter and save without launch on desktop",Passed,098fb82e9ee6445d91db538e6254e8a810906435
 60,checklists.test.js,6,A new task cannot be added to an archived project,Passed,7fdebae8d9834cadd12309755761a5a6fa2ebc62
 61,checklists.test.js,13,"Editable checklist copies, destination and cancel on desktop",Passed,7fdebae8d9834cadd12309755761a5a6fa2ebc62
 62,checklists.test.js,13,"Editable checklist copies, destination and cancel on phone",Passed,7fdebae8d9834cadd12309755761a5a6fa2ebc62
@@ -315,3 +315,4 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 314,board.test.js,915,Project shortcuts leave composing input and the project picker alone,Passed,7fdebae8d9834cadd12309755761a5a6fa2ebc62
 315,team.test.js,765,All twelve member role transitions preserve the owner and record the acting account,Passed,7fdebae8d9834cadd12309755761a5a6fa2ebc62
 316,links.test.js,667,Link lists and dependency counts exclude archived tasks and projects,Passed,7fdebae8d9834cadd12309755761a5a6fa2ebc62
+317,catalog.test.js,187,Every catalog starter completes offline and through a separate team reviewer,Passed,098fb82e9ee6445d91db538e6254e8a810906435
