@@ -110,12 +110,9 @@ final class CodingTask: NSObject, WKScriptMessageHandlerWithReply {
         ]
         var data = try JSONEncoder().encode(payload)
         data.append(10)
-        let incoming = Pipe()
-        let outgoing = Pipe()
-        script.standardInput = incoming.fileHandleForReading
-        script.standardOutput = outgoing.fileHandleForWriting
-        input = incoming.fileHandleForWriting
-        let reader = outgoing.fileHandleForReading
+        let pipes = ActionPipes()
+        input = pipes.writer
+        let reader = pipes.reader
         let stream = Task.detached { () throws -> Data in
           for try await line in reader.bytes.lines {
             guard line.utf8.count < 1_500_000 else { throw CocoaError(.fileReadTooLarge) }
@@ -132,10 +129,7 @@ final class CodingTask: NSObject, WKScriptMessageHandlerWithReply {
           stream.cancel()
           try? reader.close()
         }
-        script.execute(withArguments: []) { _ in
-          try? outgoing.fileHandleForWriting.close()
-        }
-        try input?.write(contentsOf: data)
+        try await pipes.send(data, to: script)
         let result = try await stream.value
         if cancelled {
           replyHandler(nil, "Run cancelled.")

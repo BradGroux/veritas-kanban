@@ -49,15 +49,11 @@ final class PiReview {
           in: .userDomainMask, appropriateFor: nil, create: false)
         let script = try NSUserUnixTask(url: dir.appendingPathComponent(
           Rehearsal.active ? "veritas-pi-rehearsal" : "veritas-pi"))
-        let incoming = Pipe()
-        let outgoing = Pipe()
-        script.standardInput = incoming.fileHandleForReading
-        script.standardOutput = outgoing.fileHandleForWriting
-        let writer = incoming.fileHandleForWriting
-        input = writer
+        let pipes = ActionPipes()
+        input = pipes.writer
         var data = try JSONEncoder().encode(payload)
         data.append(10)
-        let reader = outgoing.fileHandleForReading
+        let reader = pipes.reader
         let stream = Task.detached { () throws -> [String:String] in
           for try await line in reader.bytes.lines {
             guard line.utf8.count < 500_000 else { throw CocoaError(.fileReadTooLarge) }
@@ -66,11 +62,7 @@ final class PiReview {
           throw CocoaError(.fileReadUnknown)
         }
         defer { stream.cancel(); try? reader.close() }
-        Task {
-          defer { try? outgoing.fileHandleForWriting.close() }
-          try? await script.execute(withArguments: [])
-        }
-        try await Task.detached { try writer.write(contentsOf: data) }.value
+        try await pipes.send(data, to: script)
         let result = try await stream.value
         guard input != nil else { reply(["status":"cancelled"],nil); return }
         if probe, let model = result["model"], let token = result["route"],
