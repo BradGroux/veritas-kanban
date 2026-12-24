@@ -138,6 +138,22 @@ test("Recover the nine saved modes and temporarily simplify a shared board", asy
     assert.equal(await mode.inputValue(), selectedMode);
     assert.deepEqual(await page.evaluate(() => db.productMode), productMode);
     assert.equal(await board.isChecked(), selectedMode === "board-only");
+    const sidebar = page.locator("aside");
+    for (const action of ["go:mine", "go:inbox", "projects", "boardChat", "go:settings"]) {
+      assert.ok(await sidebar.locator(`[data-a="${action}"]`).isVisible(), selectedMode + " " + action);
+    }
+    const simple = selectedMode === "board-only";
+    assert.equal(await sidebar.locator("[data-a=moreTools]").isVisible(), simple);
+    for (const action of ["go:library", "go:reports"]) {
+      assert.equal(await sidebar.locator(`[data-a="${action}"]`).isVisible(), !simple);
+    }
+    if (simple) {
+      await click("moreTools");
+      for (const action of ["go:library", "go:reports", "directory:general"]) {
+        assert.ok(await page.locator(`.screen [data-a="${action}"]`).isVisible(), action);
+      }
+      await click("close");
+    }
     assert.deepEqual(await sharedState(), initial);
   }
   await file.setInputFiles({
