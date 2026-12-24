@@ -25,8 +25,8 @@ Source changes after build 7 require fresh signed Mac builds and verification on
 | Review | Checkbox lines | Meaning |
 | --- | ---: | --- |
 | Supported | 2 | The recorded checks support the requirement on the indicated target. Final integrated acceptance remains open. |
-| Verified | 298 | The linked evidence covers the individual requirement on its recorded revision. |
-| Partial | 45 | A related check ran, or an implementation exists, but some conditions still need proof. |
+| Verified | 299 | The linked evidence covers the individual requirement on its recorded revision. |
+| Partial | 44 | A related check ran, or an implementation exists, but some conditions still need proof. |
 | Open | 17 | Missing evidence, prerequisites or historical review. |
 | Mismatch | 1 | The sidebar changed during the redesign. The old navigation contract in #1884 still needs a decision. |
 | After publication | 1 | Verify the hosted player under #1950 after publication. |
@@ -295,6 +295,7 @@ See [the individual requirements](release-criteria.csv) for test cases, limitati
 - [Rehearse interrupted migration and private storage recovery](https://github.com/BradGroux/veritas-kanban/pull/2295)
 - [Restore keyboard outlines and verify focus at 200 percent zoom](https://github.com/BradGroux/veritas-kanban/pull/2296)
 - [Verify migrated CLI and MCP clients against 6.4 exports](https://github.com/BradGroux/veritas-kanban/pull/2297)
+- [Check personal Mac routing and network entitlements on upgrade](https://github.com/BradGroux/veritas-kanban/pull/2298)
 - [Three Inbox checks](https://github.com/BradGroux/veritas-kanban/pull/2228)
 - [Two restore checks](https://github.com/BradGroux/veritas-kanban/pull/2227)
 - [Review exceptions](https://github.com/BradGroux/veritas-kanban/pull/2225)
