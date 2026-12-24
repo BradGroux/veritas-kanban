@@ -332,6 +332,20 @@ test(`${image ? "Container" : "Installed"} 6.4 export, rollback and 7.0 personal
       tasks.find((t) => t.legacyId === "task_web").links[0].target,
       tasks.find((t) => t.legacyId === "task_api").id,
     );
+    // A migrated project must not inherit the previous project's selected
+    // owner, sort, density or layout. Visit every destination twice.
+    const destinations = [...new Set(tasks.map(t => t.p))];
+    for (const index of [...destinations, ...destinations.slice().reverse()]) {
+      await p.evaluate(i => switchProject(i), index);
+      await p.waitForFunction(i => p === i && page === "project", index);
+      await synced(p);
+      const defaults = await p.evaluate(() => [
+        view, filter, compactCards(), projectPrefs().tasks ?? 0,
+        projectPrefs().sortBy ?? -1, projectPrefs().descending ?? false, db.boardDefaults?.expanded ?? false,
+      ]);
+      assert.deepEqual(defaults, [0, 0, false, 0, -1, false, false]);
+      await p.waitForSelector(".board");
+    }
     await p.context().close();
   }
 

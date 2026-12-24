@@ -307,6 +307,7 @@ test("Board defaults survive a browser restart, preserve overrides and stay priv
   await press("directory");
   await press("directory:board");
   const form = page.locator("form[data-form=boardDefaults]");
+  assert.match(await form.innerText(), /Only you see these settings.*changes it for the team/);
   await form.locator("[name=layout]").selectOption("list");
   await form.locator("[type=reset]").press("Enter");
   assert.equal(await form.locator("[name=layout]").inputValue(), "project");
@@ -326,6 +327,16 @@ test("Board defaults survive a browser restart, preserve overrides and stay priv
   await shot(page, "preferences-desktop");
   await page.evaluate(() => action("theme"));
   await synced(page);
+  assert.equal(read(owner).prefs.boardDefaults.expanded, true);
+  await page.evaluate(() => visitSettings("notifications", ""));
+  const groups = ["mentions", "assignments", "updates"];
+  for (const group of groups) {
+    await page.uncheck('[data-change="delivery:' + group + '"]');
+    await synced(page);
+  }
+  assert.deepEqual(read(owner).prefs.quiet.slice().sort(), groups.slice().sort());
+  assert.equal(read(owner).shared.quiet, undefined);
+  assert.equal(read(member).prefs.quiet?.length ?? 0, 0);
   assert.equal(read(owner).prefs.boardDefaults.owner, false);
   assert.equal(read(owner).shared.boardDefaults, undefined);
   assert.equal(read(member).prefs.boardDefaults, undefined);
@@ -349,6 +360,8 @@ test("Board defaults survive a browser restart, preserve overrides and stay priv
   next.setDefaultTimeout(5000);
   await next.goto(server.url);
   await next.waitForSelector(".board.compact");
+  assert.deepEqual(await next.evaluate(() => db.quiet.slice().sort()), groups.slice().sort());
+  assert.equal(await next.evaluate(() => db.boardDefaults.expanded), true);
   assert.equal(await next.evaluate(() => p), 1);
   await next.evaluate(() => switchProject(0));
   await next.waitForSelector("[data-a=clearTasks]");
