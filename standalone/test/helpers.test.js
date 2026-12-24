@@ -71,7 +71,10 @@ test("Saved configuration does not grant routing, budget or assignment rights", 
   const board = fresh(),
     agent = { ...profile, key: "Veritas" };
   board.helperProfiles = [agent];
-  const configOnly = Array.from({ length: 6 }, (_, i) => "config-" + i);
+  // Legacy configurationOnly set at 8e13ede3, shared/src/types/config.types.ts.
+  const configOnly = [
+    "amp", "gemini", "codex-cloud", "ollama-local", "ollama-cloud", "lm-studio-local",
+  ];
   const routes = ["Veritas", ...configOnly];
   const choose = (queue = {}, engines = routes) =>
     helperChoices(board, task, accounts, engines, queue).filter((c) => c.agent);
@@ -133,7 +136,10 @@ for (const personal of [true, false])
       (personal ? "a personal board" : "the host"),
     async (t) => {
       const server = await start(
-        personal ? {} : { VERITAS_MODEL_URL: "http://127.0.0.1:1" },
+        personal ? {} : {
+          VERITAS_MODEL_URL: "http://127.0.0.1:1",
+          VERITAS_HARNESS_URL: "http://127.0.0.1:1/v1/chat/completions",
+        },
       );
       t.after(() => server.close());
       const browser = await launch();
@@ -164,7 +170,16 @@ for (const personal of [true, false])
         await page.locator('[data-a="taskSections"]').press("Enter");
         await page.locator('[data-a="section:Run"]').press("Enter");
         if (!personal) {
-          await picker.locator("select").selectOption("Veritas");
+          for (const key of ["My harness", "Veritas"]) {
+            await picker.locator("select").selectOption(key);
+            await picker.getByText("Set task agent", { exact: true }).waitFor();
+            const summary = await picker.locator("[data-summary]").innerText();
+            assert.match(summary, /Text replies only/);
+            assert.match(summary, /board context and recent messages/);
+            assert.match(summary, /no tools/);
+            assert.match(summary, /Provider connectivity untested/);
+            assert.match(summary, /No independently approved/);
+          }
           await picker.getByText("Set task agent", { exact: true }).waitFor();
         }
       };
@@ -183,6 +198,10 @@ for (const personal of [true, false])
       await picker.locator('[name="maxOpen"]').fill("3");
       await save();
       await picker.getByText("Suggested", { exact: true }).waitFor();
+      const detail = await picker.locator("[data-summary]").innerText();
+      assert.match(detail, /is a declared skill/);
+      assert.match(detail, /Use public drafts only/);
+      assert.match(detail, /of 3 in this project/);
       await page.evaluate(
         await readFile("node_modules/axe-core/axe.min.js", "utf8"),
       );
@@ -227,19 +246,64 @@ for (const personal of [true, false])
       await save();
       await picker.getByText(/Suspended in this project/).waitFor();
       assert.equal(await picker.locator("[data-assign]").count(), 0);
-      await edit();
-      await picker.locator("[name=suspended]").press("Space");
-      await save();
-      if (!personal) await picker.locator("select").selectOption({ index: 1 });
+      if (personal) {
+        // The only human on a personal board needs to be available again.
+        await edit();
+        await picker.locator("[name=suspended]").press("Space");
+        await save();
+      } else {
+        const human = await page.evaluate(() => db.accounts[0].id);
+        await picker.locator("select").selectOption(human);
+        assert.match(await picker.innerText(), /Manual selection available/);
+      }
       await picker.getByRole("button", { name: "Assign owner" }).press("Enter");
       await synced(page);
       assert.equal(await page.evaluate(() => task().owner), 0);
       assert.ok(!(await page.evaluate(() => task().executor)));
       await page.reload();
       await page.waitForSelector("header");
+      assert.equal(await page.evaluate(() => task().owner), 0);
+      assert.ok(!(await page.evaluate(() => task().executor)));
+      assert.equal(await page.evaluate(() => db.helperProfiles[0].suspended), !personal);
       assert.equal(
         await page.evaluate(() => db.helperProfiles[0].limits),
         "Use public drafts only.",
       );
     },
   );
+
+test("Helper eligibility across reviewer, workload, route and budget combinations", () => {
+  for (const key of ["Veritas", "My harness"]) {
+    for (const reviewer of [-1, ...accounts.keys()]) {
+      for (let mask = 0; mask < 32; mask++) {
+        const [budgetHold, suspended, busy, loaded, disabled] =
+          [1, 2, 4, 8, 16].map(bit => Boolean(mask & bit));
+        const routes = disabled ? [] : [key];
+        const queue = { busy: busy ? [key] : [] };
+        const target = { ...task, reviewer };
+        const board = {
+          ...fresh(),
+          tasks: [target],
+          helperProfiles: [
+            { ...profile, key, budgetHold, suspended },
+            { ...profile, suspended },
+          ],
+        };
+        if (loaded) board.tasks.push({ ...task, id: 2, executor: key, owner: 1 });
+        const choices = helperChoices(board, target, accounts, routes, queue);
+        const agent = choices.find(c => c.agent && c.key === key);
+        const human = choices.find(c => c.slot === 1);
+        assert.ok(agent.declared && human.declared);
+        assert.equal(agent.matched, mask === 0);
+        assert.equal(human.matched, !suspended && !loaded && reviewer !== 1);
+        assert.deepEqual(choices.filter(c => !c.agent).map(c => c.slot).sort(), [0, 1]);
+        for (const change of [{ executor: key }, { checks: [["Verify", false, key]] }]) {
+          const next = { ...board, tasks: [{ ...target, ...change }, ...board.tasks.slice(1)] };
+          const denied = assignmentError(board, next, accounts, routes, accounts[0], queue);
+          if (mask) assert.match(denied, /available/);
+          else assert.equal(denied, undefined);
+        }
+      }
+    }
+  }
+});
