@@ -28,3 +28,35 @@ test('heading labels retain visible text and disambiguate repeated headings', ()
   );
   assert.deepEqual([...ids], ['plan-review', 'plan-review-1', 'photo-notes']);
 });
+
+test('retired 6.4 guides preserve bookmarks and identify the current guide', () => {
+  for (const name of [
+    'AGENT-REGISTRY',
+    'BACKLOG-IMPLEMENTATION-PLAN',
+    'CLI-AGENT-PULL',
+    'DOC-FRESHNESS',
+    'PRODUCT-MODES',
+    'TESTING_ANALYTICS',
+    'features/orchestrator-delegation',
+    'features/work-products',
+  ]) {
+    const path = 'docs/' + name + '.md';
+    const guide = read(path);
+    assert.ok(guide.includes('/blob/v6.4.0/' + path + ')'), path);
+    const target = guide.match(/\[Current VERITAS 7 guide\]\(https:\/\/github\.com\/BradGroux\/veritas-kanban\/blob\/main\/(docs\/[\w./-]+)\)/);
+    assert.ok(target, path);
+    assert.match(read(target[1]), /^# /);
+  }
+});
+
+test('both sites point to migration and recover from nested missing URLs', () => {
+  for (const root of ['docs', 'site']) {
+    const index = read(root + '/index.html');
+    assert.ok(index.includes('/blob/main/docs/MIGRATION.md'));
+    assert.ok(index.includes('/discussions/categories/q-a'));
+    const missing = read(root + '/404.html');
+    assert.doesNotMatch(missing, /http-equiv="refresh"|href="index.html"/i);
+    assert.ok(missing.includes('/blob/main/docs/README.md'));
+    assert.ok(missing.includes('/tree/v6.4.0/docs'));
+  }
+});

@@ -45,6 +45,8 @@ Start with [the example instruction file](examples/AGENTS.md). Specify the input
 
 ## Verification and release
 
+GitHub Actions is disabled for this repository. Run checks locally and record the tested commit, commands, outcomes and exceptions on the pull request. A workflow file or a merged pull request alone does not establish a passing run. Compare the deployed Pages commit with the reviewed source before using the site as release evidence.
+
 From standalone, use Node 24 or newer and the package lock. Run the relevant test files with Node’s test runner. At integration, follow [the complete verification procedure](../../standalone/README.md#verification) including accessibility, zoom and the local walkthrough. Record browser, version, viewport, data source and actual result. Distinguish simulated providers, emulated phones and private HTTPS fixtures from live service checks.
 
 For UI changes, update the relevant journey, transcript and media together. Use fictional work in fresh profiles and leave authentication outside the capture. Verify playback and links. Preserve the [media contract](../design/DOCUMENTATION-MEDIA-CONTRACT.md#veritas-7), [Mac distribution checks](../../mac/README.md) and [Store review checklist](../../mac/STORE.md). Keep review credentials out of source control. Coordinate the web, direct download and Store release only after approval and validation.

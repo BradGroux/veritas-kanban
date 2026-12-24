@@ -37,6 +37,8 @@ For a local account, open [the root address](http://127.0.0.1:7030/) instead and
 
 ## Import issues in 7.0
 
+**Issue imports go one way.** You choose a GitHub JSON, Jira CSV or Linear CSV export. VERITAS reads the file locally and saves the new tasks to the destination workspace when you apply the preview. It copies the reference and title. It never polls the tracker or sends edits back. Importing a file requires no tracker token or GitHub Actions workflow. Check any separate automation before retiring your old server.
+
 Try the [sample exports](v7/examples/README.md) in a disposable project. Choose **Projects → Import issues**, select a destination, then preview the file. Check the identifiers, titles and skipped rows before applying. Confirm the new tasks are unassigned in To do. Importing again should skip the same references. **Review batch** explains which unchanged tasks Undo can archive. Edited or linked tasks need individual review.
 
 [Continue with the journeys](v7/JOURNEYS.md) · [Troubleshooting](TROUBLESHOOTING.md)
