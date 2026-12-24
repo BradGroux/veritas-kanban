@@ -1,13 +1,19 @@
 // Activity is the entry point for field comparisons. Recheck the account on each fresh read.
-async function latestWorkspace() {
+async function latestWorkspace(historyPanel) {
   const next = await api("state");
   if (
     next.login ||
     next.workspace !== session.workspace ||
     next.accounts[next.slot].id !== db.accounts[me].id ||
-    next.accounts[next.slot].role !== db.accounts[me].role
+    next.accounts[next.slot].role === "removed"
   ) {
     leaveSession();
+    throw Error("Access changed.");
+  }
+  if (next.accounts[next.slot].role !== db.accounts[me].role) {
+    // Closing task history refreshes permissions without discarding a local comment.
+    if (historyPanel) historyPanel.close();
+    else leaveSession();
     throw Error("Access changed.");
   }
   return next;
@@ -37,6 +43,7 @@ async function fieldHistory() {
   const target = task().id;
   const panel = document.createElement("dialog");
   panel.className = "stack sync-warning compare";
+  panel.dataset.fieldHistory = "";
   panel.setAttribute("aria-label", "Task history");
   panel.innerHTML =
     '<div class="bar"><h2>Task history · VK-' +
@@ -54,7 +61,7 @@ async function fieldHistory() {
   async function preview(row, field) {
     const draft = historyModel.proposed(row, field);
     try {
-      const state = await latestWorkspace();
+      const state = await latestWorkspace(panel);
       const current = state.shared.tasks.find((t) => t.id === target);
       if (!current) throw Error("Task unavailable.");
       const label = historyModel.fields[field];
@@ -95,7 +102,7 @@ async function fieldHistory() {
             version: state.version,
             mutation,
           });
-          const saved = await latestWorkspace();
+          const saved = await latestWorkspace(panel);
           session = saved;
           db = workspace(saved);
           panel.close();

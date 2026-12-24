@@ -464,6 +464,7 @@ async function refresh() {
     : null;
   // Revoked permissions take precedence over focus and in-progress editors.
   const changedRole = state.accounts[me].role !== session.accounts[me].role;
+  if (changedRole) document.querySelector("dialog[open][data-field-history]")?.close();
   if (changedRole && page === "settings") return settingsAccessChanged();
   if (
     changedRole &&
