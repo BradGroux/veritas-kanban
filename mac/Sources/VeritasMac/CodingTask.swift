@@ -55,15 +55,17 @@ final class CodingTask: NSObject, WKScriptMessageHandlerWithReply {
         busy = false
         cancel()
       }
+      let isolated = Rehearsal.codingCheck && CommandLine.arguments.contains("--isolated-action")
+      let action = isolated ? "veritas-run-rehearsal" : "veritas-run"
       do {
         let dir = try FileManager.default.url(
           for: .applicationScriptsDirectory, in: .userDomainMask,
           appropriateFor: nil, create: true)
-        let url = dir.appendingPathComponent("veritas-run")
+        let url = dir.appendingPathComponent(action)
         guard let script = try? NSUserUnixTask(url: url) else {
           replyHandler(
             nil,
-            "Install the optional veritas-run user action. See VERITAS Support → Coding agents.")
+            "Install the optional \(action) user action. See VERITAS Support → Coding agents.")
           return
         }
         let repository: String
@@ -152,7 +154,7 @@ final class CodingTask: NSObject, WKScriptMessageHandlerWithReply {
           nil,
           cancelled
             ? "Run cancelled."
-            : "Could not run veritas-run. Check the installed action and provider.")
+            : "Could not run \(action). Check the installed action and provider.")
       }
     }
   }

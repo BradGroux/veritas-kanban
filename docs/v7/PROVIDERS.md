@@ -231,3 +231,9 @@ The extra check sends one fictional release-note request through the Pi RPC clie
 ## Reproduce the checks
 
 Run `node --test mac/runner/*.test.mjs` for offline checks. After installing dependencies in mac/runner, run `node mac/runner/live.mjs copilot` to exercise only the client and runner. For a complete Mac check launch the build's executable with `--rehearse-release --coding-check --provider=copilot`. Confirm the disposable assignment in the app. This resets the dedicated rehearsal board. Record the result separately for each signed build. Live checks use the selected provider account.
+
+### Verify a signed build without replacing your coding action
+
+Use a clean checkout of the signed app’s exact revision. Install the runner dependencies as described above. From the repository root, run `node mac/script/verify-coding.mjs direct "/path/to/VERITAS.app" copilot` for the Developer ID app. For an installed beta use `testflight` instead of `direct`. The beta check requires a Store receipt.
+
+The check creates a temporary action named `veritas-run-rehearsal` and resets the separate rehearsal board. It leaves the regular `veritas-run` installation in place. Review the confirmation for the disposable order-total repository. Each assignment uses a real provider account and may incur charges. Use `--all` instead of the provider ID to run every route. Each passing result requires a patch and test log saved on the task. Record failures separately for each distribution.

@@ -37,6 +37,11 @@ test('installer keeps a stable Node path and preserves the last action on failur
   }
 
   assert.equal(checkInstalled(home), action);
+  assert.throws(() => checkInstalled(home, true), /missing or different/);
+  const rehearsal = join(dir, 'veritas-run-rehearsal');
+  await writeFile(rehearsal, initial, { mode: 0o700 });
+  assert.equal(checkInstalled(home, true), rehearsal);
+  await rm(rehearsal);
   const checker = join(home, 'check.mjs');
   await symlink(join(import.meta.dirname, 'installed.mjs'), checker);
   const check = () => spawnSync(process.execPath, [checker], {

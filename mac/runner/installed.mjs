@@ -17,9 +17,9 @@ export function launcher(node, folder, environment) {
 
 // Compare the files the launcher actually selects. Older runner.* directories
 // may coexist after an update. Never import an installed module to inspect it.
-export function checkInstalled(home = process.env.VERITAS_TEST_ACTION_HOME || homedir()) {
+export function checkInstalled(home = process.env.VERITAS_TEST_ACTION_HOME || homedir(), isolated = false) {
   const dir = join(home, 'Library/Application Scripts/io.digitalmeld.veritas.mac');
-  const action = join(dir, 'veritas-run');
+  const action = join(dir, isolated ? 'veritas-run-rehearsal' : 'veritas-run');
   try {
     if (!lstatSync(action).isFile()) throw Error();
     accessSync(action, constants.X_OK);
