@@ -27,8 +27,8 @@ Source changes after build 7 require fresh signed Mac builds and verification on
 | Supported | 1 | The recorded checks support the requirement on the indicated target. Final integrated acceptance remains open. |
 | Rescoped | 3 | The maintainer deferred human testing in [#1950](https://github.com/BradGroux/veritas-kanban/issues/1950). [Automated results and skipped observations](https://github.com/BradGroux/veritas-kanban/issues/1966#issuecomment-8021189630). |
 | Verified | 302 | The linked evidence covers the individual requirement on its recorded revision. |
-| Partial | 39 | A related check ran, or an implementation exists, but some conditions still need proof. |
-| Open | 17 | Missing evidence, prerequisites or historical review. |
+| Partial | 41 | A related check ran, or an implementation exists, but some conditions still need proof. |
+| Open | 15 | Missing evidence, prerequisites or historical review. |
 | Mismatch | 1 | The sidebar changed during the redesign. The old navigation contract in #1884 still needs a decision. |
 | After publication | 1 | Verify the hosted player under #1950 after publication. |
 

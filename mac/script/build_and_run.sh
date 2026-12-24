@@ -25,16 +25,24 @@ case "$mode" in
     *) echo "Missing architecture" >&2; exit 1 ;;
   esac
   ;;
---verify|--verify-task-link|--build|run)
+--verify|--verify-projects|--verify-task-link|--build|run)
   swift build
   bin="$(swift build --show-bin-path)/VeritasMac"
   ;;
 *) exit 2 ;;
 esac
+exercise=script/rehearsal.js
+if [[ "$mode" == --verify-projects ]]; then
+  mkdir -p dist
+  scratch="$(mktemp -d "$PWD/dist/projects.XXXXXXXX")"
+  trap 'rm -rf "$scratch"' EXIT
+  app="$scratch/VERITAS.app"
+  exercise=script/project-restart.js
+fi
 mkdir -p "$app/Contents/"{MacOS,Resources}
 install -m755 "$bin" "$app/Contents/MacOS/VeritasMac"
 node script/assemble.mjs "$app/Contents/Resources/Personal.html"
-cp script/rehearsal.js "$app/Contents/Resources/Rehearsal.js"
+cp "$exercise" "$app/Contents/Resources/Rehearsal.js"
 mkdir -p "$app/Contents/Resources/Help"
 cp ../docs/mac/{index.html,privacy.html,style.css} "$app/Contents/Resources/Help/"
 cp ../standalone/LUCIDE-LICENSE "$app/Contents/Resources/"
@@ -49,6 +57,26 @@ codesign --sign - --options runtime --force --entitlements Veritas.entitlements 
 codesign --verify --strict "$app"
 case "$mode" in
 --verify) "$app/Contents/MacOS/VeritasMac" --verify; node script/server-smoke.mjs ;;
+--verify-projects)
+  unset VK_REHEARSAL_PORT VK_REHEARSAL_SESSION
+  launch() {
+    local expected="$1"
+    shift
+    "$app/Contents/MacOS/VeritasMac" --rehearse-release "$@" > "$scratch/result" || {
+      tail -c 500 "$scratch/result"
+      return 1
+    }
+    node -e '
+      const rows = require("fs").readFileSync(process.argv[1], "utf8").trim().split("\n").map(JSON.parse)
+      require("assert").strictEqual(rows[0].state, process.argv[2])
+      require("assert").strictEqual(rows.at(-1).done, true)
+      console.log(rows[0].state)
+    ' "$scratch/result" "$expected"
+  }
+  launch "Saved separate project views"
+  launch "Restored last project and switched to Compact" --resume-rehearsal
+  launch "Restored Home and preserved project overrides" --resume-rehearsal
+  ;;
 --verify-task-link)
   # Address this bundle explicitly. Do not change the user's default URL handler.
   receipt="$(mktemp)"
