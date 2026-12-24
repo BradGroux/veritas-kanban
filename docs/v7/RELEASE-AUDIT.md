@@ -149,6 +149,8 @@ The 78 original IDs at `d894e432` reconcile to 48 verified requirements, four sc
 
 [Mac Settings #2344](https://github.com/BradGroux/veritas-kanban/pull/2344) at `fe6602f8` passed the delayed dialog exercise twice on Developer ID. The test uses a fictional key and cancels before dispatch. Live provider delivery and the TestFlight build remain separate checks.
 
+At `03c6045b`, the installed 6.4 Mac exporter and the pinned 6.4 container each passed the [attachment rehearsal](../MIGRATION.md#rehearse-with-the-installed-mac-exporter) in Chrome and WebKit. Each run checked both an offline personal board and a disposable shared workspace. Two files with identical display names and distinct bytes retained their task associations through reload and shared recovery. These controlled fixtures leave #1867 line 28 open for an authorized production copy.
+
 At `e6e50d03`, both locally signed Mac packages passed signature checks. The apps contained identical resources and matching executable UUIDs for arm64 and x86_64. The Developer ID app passed all 144 WebKit checks across two appearances and two window sizes. Project restoration, team access removal, Keychain storage and the Pi workflow with a simulated model passed. With a fictional task, OpenAI returned two replies. Both persisted, the task stayed unchanged and the cancellation and disconnect checks passed.
 
 These local packages reuse build number 7. The installed TestFlight build 7 still contains `d2fd32aa`. The newer revision needs a fresh build number, Developer ID notarization and stapling, receipt-backed Store tests and live provider verification on the final packages.
