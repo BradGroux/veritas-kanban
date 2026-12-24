@@ -4,7 +4,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { releaseBodyFormattingIssues } from './validate-release.mjs';
+import { releaseBodyFormattingIssues, storeListingIssues } from './validate-release.mjs';
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -74,5 +74,34 @@ test('accepts every checked-in GitHub release body', async () => {
     const compactLayout = major > 6 || (major === 6 && (minor > 0 || (minor === 0 && patch >= 2)));
 
     assert.deepEqual(releaseBodyFormattingIssues(body, { compactLayout }), [], file);
+  }
+});
+
+test('Store limits count only the listing fields, including internal line breaks', () => {
+  const listing = (subtitle, description) =>
+    [
+      '## Proposed listing',
+      '**Subtitle**',
+      subtitle,
+      '**Description**',
+      '',
+      description,
+      '',
+      '## Reviewer walkthrough',
+      'x'.repeat(4100),
+    ].join('\r\n');
+  const title = 'a'.repeat(30);
+  const body = 'a'.repeat(3997) + '\n\nb';
+  assert.deepEqual(storeListingIssues(listing(title, body)), []);
+  assert.equal(storeListingIssues(listing(title + 'a', body + 'b')).length, 2);
+  assert.equal(storeListingIssues(listing(' ', '')).length, 2);
+  assert.ok(storeListingIssues(listing('a\nb', body)).length);
+  const source = listing(title, body);
+  for (const invalid of [
+    source.replace('**Description**', ''),
+    source + '\n**Subtitle**',
+    source.replace('## Proposed listing', '') + '\n## Proposed listing',
+  ]) {
+    assert.match(storeListingIssues(invalid)[0], /marker/);
   }
 });

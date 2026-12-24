@@ -359,6 +359,25 @@ function printableDetail(detail) {
   return detail ? ` - ${detail}` : '';
 }
 
+export function storeListingIssues(worksheet) {
+  const lines = worksheet.replaceAll('\r\n', '\n').split('\n');
+  const labels = ['## Proposed listing', '**Subtitle**', '**Description**', '## Reviewer walkthrough'];
+  const indices = labels.map((label) => lines.indexOf(label));
+  for (const [i, index] of indices.entries()) {
+    if (index < 0 || index !== lines.lastIndexOf(labels[i]) || (i && index <= indices[i - 1])) {
+      return ['Missing, repeated or misplaced listing marker ' + labels[i]];
+    }
+  }
+  const issues = [];
+  for (const [i, field, limit] of [[1, 'Subtitle', 30], [2, 'Description', 4000]]) {
+    const value = lines.slice(indices[i] + 1, indices[i + 1]).join('\n').trim();
+    const count = [...value].length;
+    if (!count || count > limit) issues.push(field + ' has ' + count + ' characters (1–' + limit + ')');
+    if (field === 'Subtitle' && value.includes('\n')) issues.push('Subtitle spans multiple lines');
+  }
+  return issues;
+}
+
 export function remoteTagCommit(output, tagName) {
   const ref = `refs/tags/${tagName}`;
   const records = output
@@ -399,6 +418,8 @@ async function main() {
     for (const script of ['start', 'test', 'accessibility', 'zoom']) {
       check(`Standalone web script exists: ${script}`, Boolean(web.scripts?.[script]));
     }
+    const listing = storeListingIssues(await readText('mac/STORE.md'));
+    check('Mac App Store listing field lengths', !listing.length, listing.join(', '));
     const info = await readText('mac/Info.plist');
     check(
       'Mac app version matches release',

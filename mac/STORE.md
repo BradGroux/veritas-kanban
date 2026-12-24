@@ -11,6 +11,8 @@ Use the same reviewed source revision as the GitHub download. Reserve the explic
 5. Capture screenshots from the approved build with fictional work. Include Personal Board, a task checklist, Library and team conflict review. Exclude credentials, hostnames and private records. Keep a copy of the approved metadata and review evidence.
 6. Provide private reviewer access through App Store Connect. Confirm the reviewer can reach any required server from outside the development network. A private tailnet hostname alone is insufficient. Choose manual release. Hold the web rollout and GitHub publication until Apple approves the build and all release checks pass.
 
+Run `node scripts/validate-release.mjs --version 7.0.0 --source-only --skip-build-output` from the repository root before copying the listing. It checks the [30-character subtitle](https://developer.apple.com/help/app-store-connect/reference/app-information/app-information/) and [4,000-character description](https://developer.apple.com/help/app-store-connect/reference/app-information/platform-version-information/), including paragraph breaks. Compare both saved fields with the reviewed text in App Store Connect before submitting.
+
 ## Proposed listing
 
 **Subtitle**
