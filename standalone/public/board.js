@@ -318,6 +318,17 @@ const listFields = ["ID", "Title", "Stage", "Owner", "Checks"];
 function listOrder(tasks) {
   const { sortBy, descending } = projectPrefs();
   if (sortBy === undefined) return tasks;
+  if (sortBy === 5 || sortBy === 6) {
+    // Dates are local ISO days. Finished work never outranks active work.
+    const group = (t) => t.s === 3 ? 2 : sortBy === 5 && t.block ? 0 : 1;
+    const due = (t) => t.s === 3 ? "" : t.date || "";
+    return tasks.slice().sort((a, b) =>
+      group(a) - group(b) ||
+      Number(!due(a)) - Number(!due(b)) ||
+      due(a).localeCompare(due(b)) ||
+      a.id - b.id
+    );
+  }
   const key = [
     (t) => t.id,
     (t) => t.title,
@@ -340,7 +351,12 @@ function listOrder(tasks) {
 }
 function listSortControls() {
   const { sortBy, descending } = projectPrefs();
-  return `<div class="task-sort" role="group" aria-label="Sort tasks">${listFields
+  const orders = ["Blocked first", "Due soon", "Original order"]
+    .map((name, i) => {
+      const current = i === 2 ? sortBy === undefined : sortBy === i + 5;
+      return `<button type="button" class="${current ? "border blue" : ""}" data-a="sortTasks:${i + 5}" aria-pressed="${current}">${current ? I("Check") : ""}${name}</button>`;
+    }).join("");
+  return `<div class="wrap" role="group" aria-label="List order">${orders}</div><div class="task-sort" role="group" aria-label="Sort tasks">${listFields
     .map((label, i) => {
       const current = i === sortBy;
       const direction = descending ? "descending" : "ascending";
@@ -350,15 +366,19 @@ function listSortControls() {
 }
 function sortTasks(index) {
   const old = projectPrefs();
-  (db.projectViews ??= {})[p] = {
-    ...old,
-    sortBy: index,
-    descending: index === old.sortBy && !old.descending,
-  };
+  const next = { ...old };
+  if (index === 7) {
+    delete next.sortBy;
+    delete next.descending;
+  } else {
+    next.sortBy = index;
+    next.descending = index < 5 && index === old.sortBy && !old.descending;
+  }
+  (db.projectViews ??= {})[p] = next;
   commit();
-  app
-    .querySelector(`[data-a="sortTasks:${index}"]`)
-    .focus({ preventScroll: true });
+  // Search can sort a List with no matching tasks and no sort controls.
+  const control = app.querySelector(`[data-a="sortTasks:${index}"]`);
+  (control ?? app.querySelector(".tabs .chosen"))?.focus({ preventScroll: true });
 }
 function taskList(tasks) {
   if (!tasks.length)
