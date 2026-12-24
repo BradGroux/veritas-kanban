@@ -192,8 +192,8 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 191,picker.test.js,31,"Private checklist, sharing and manual procedure on desktop",Passed,24bc9fceaf8911fa564943913df9718be068ab18
 192,picker.test.js,31,"Private checklist, sharing and manual procedure on phone",Passed,24bc9fceaf8911fa564943913df9718be068ab18
 193,pilot.test.js,10,"Pilot review rejects incomplete source lists, changed captures and unexpected browser requests",Passed,24bc9fceaf8911fa564943913df9718be068ab18
-194,planning.test.js,7,Plan once with a retained estimate and destination at 320,Passed,24bc9fceaf8911fa564943913df9718be068ab18
-195,planning.test.js,7,Plan once with a retained estimate and destination at 1440,Passed,24bc9fceaf8911fa564943913df9718be068ab18
+194,planning.test.js,7,Plan once with a retained estimate and destination at 320,Passed,07eded2fd4438b771959f142cc1da9cae7e8c153
+195,planning.test.js,7,Plan once with a retained estimate and destination at 1440,Passed,07eded2fd4438b771959f142cc1da9cae7e8c153
 196,playbooks.test.js,7,"Draft, publish, retire and restore shared playbooks",Passed,24bc9fceaf8911fa564943913df9718be068ab18
 197,playbooks.test.js,7,"Draft, publish, retire and restore personal playbooks",Passed,24bc9fceaf8911fa564943913df9718be068ab18
 198,playbooks.test.js,261,Drafts are private and concurrent publishers must reload,Passed,24bc9fceaf8911fa564943913df9718be068ab18
@@ -305,3 +305,7 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 304,enrollment.test.js,217,Only an approved dry run on a stopped workspace can create the first owner,Passed,24bc9fceaf8911fa564943913df9718be068ab18
 305,enrollment.test.js,234,Restart preserves the session binding and reset invalidates previous credentials,Passed,24bc9fceaf8911fa564943913df9718be068ab18
 306,enrollment.test.js,265,Simultaneous operator reset and browser sign-out stay revoked after older restore,Passed,24bc9fceaf8911fa564943913df9718be068ab18
+307,project-guide.test.js,16,Optional project details persist on personal at 320,Passed,07eded2fd4438b771959f142cc1da9cae7e8c153
+308,project-guide.test.js,16,Optional project details persist on personal at 1440,Passed,07eded2fd4438b771959f142cc1da9cae7e8c153
+309,project-guide.test.js,16,Optional project details persist on shared at 320,Passed,07eded2fd4438b771959f142cc1da9cae7e8c153
+310,project-guide.test.js,16,Optional project details persist on shared at 1440,Passed,07eded2fd4438b771959f142cc1da9cae7e8c153
