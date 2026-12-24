@@ -1146,7 +1146,7 @@ export function storage(dir, clock = Date.now) {
       prefs.alerts = [
         ...new Set(prefs.alerts.filter((id) => knownAlerts.has(id))),
       ];
-      pruneInbox(prefs, content);
+      pruneInbox(prefs, content, u);
       prunePins(prefs, content);
       const directory = sql
         .prepare("SELECT id,role FROM users ORDER BY slot")
@@ -1412,9 +1412,17 @@ export function storage(dir, clock = Date.now) {
       );
     // Preserve the reviewed revision while retiring the current verdict.
     function retireApprovals(id) {
-      const { slot } = get("SELECT slot FROM users WHERE id=?", id);
+      const member = get("SELECT slot,role,prefs FROM users WHERE id=?", id);
+      const { slot } = member;
       const state = board();
       const old = JSON.parse(state.data);
+      if (old && member.role === "viewer") {
+        const profile = JSON.parse(member.prefs);
+        pruneInbox(profile, old, member);
+        const prefs = JSON.stringify(profile);
+        if (prefs !== member.prefs)
+          run("UPDATE users SET prefs=?,version=version+1 WHERE id=?", prefs, id);
+      }
       const affected = old?.tasks.filter(task =>
         task.decision === "Approved" &&
         task.events.findLast(e => e[3] === "decision")?.[0] === slot
@@ -1615,7 +1623,7 @@ export function storage(dir, clock = Date.now) {
         profile.quiet = noticePrefs.quiet.parse(b.quiet);
         profile.mutedTasks = noticePrefs.mutedTasks.parse(b.mutedTasks);
         const content = JSON.parse(board().data);
-        if (content) pruneInbox(profile, content);
+        if (content) pruneInbox(profile, content, u);
         const prefs = JSON.stringify(profile);
         if (b.version + 1 === u.version && prefs === u.prefs)
           return { version: u.version };

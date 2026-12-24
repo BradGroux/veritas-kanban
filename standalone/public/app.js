@@ -826,7 +826,7 @@ function mine() {
             (t) =>
               !t.bin &&
               (view === 1
-                ? t.reviewer === me && t.s === 2
+                ? t.reviewer === me && assignments.eligible(db.accounts[me], "reviewer") && t.s === 2
                 : t.owner === me && (view === 2 ? t.s === 3 : t.s !== 3)),
           ),
         ))

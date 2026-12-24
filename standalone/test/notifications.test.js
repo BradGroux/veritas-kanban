@@ -443,3 +443,41 @@ test("Watcher inbox isolates identical names, muted reconnects and removal befor
   assert.deepEqual(read(reader).prefs.alerts ?? [], []);
   assert.deepEqual(other.read(other.eli).prefs, original);
 });
+
+test("Demotion withdraws a live review request and allows reassignment", async t => {
+  const { host, db, sam, eli, user, read, save } = await fixture(t);
+  save(sam, (_, task) => { task.s = 2; task.reviewer = 1; });
+  const browser = await launch();
+  t.after(() => browser.close());
+  const login = async username => {
+    const page = await browser.newPage();
+    page.setDefaultTimeout(6000);
+    await page.goto(host.url);
+    await page.fill("[name=username]", username);
+    await page.fill("[name=password]", credentials.password);
+    await page.click(".gate .primary");
+    await page.waitForSelector("header");
+    await synced(page);
+    return page;
+  };
+  const b = await login("eli.park");
+  const a = await login(credentials.username);
+  await b.getByRole("button", {name:"My work",exact:true}).click();
+  await b.getByText("Review requests", {exact:true}).click();
+  const row = b.getByText(/Review release notes/).first();
+  await row.waitFor();
+  const before = read(eli);
+  assert.equal(before.prefs.notices[0].reason, "review");
+  assert.deepEqual(before.prefs.alerts, [1]);
+  db.admin(user(sam), "role", { id: eli.actor, role: "viewer" });
+  const after = read(eli);
+  assert.deepEqual(after.prefs.notices, []);
+  assert.deepEqual(after.prefs.alerts, []);
+  assert.ok(after.version > before.version);
+  await row.waitFor({state:"hidden"});
+  await a.waitForFunction(() => teamStatus(db.tasks[0]) === "Needs a reviewer");
+  save(sam, (_, task) => { task.reviewer = 0; });
+  await a.waitForFunction(() => teamStatus(db.tasks[0]) === "Needs your review");
+  await b.waitForFunction(() => db.tasks[0].reviewer === 0);
+  assert.deepEqual(read(eli).prefs.alerts, []);
+});

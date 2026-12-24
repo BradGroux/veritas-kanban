@@ -165,7 +165,7 @@ function attentionGroups(board, plans) {
     if (waiting.length)
       reasons.push("Waiting on " + waiting.map((r) => "VK-" + r.id).join(", "));
     if (t.s === 2)
-      reasons.push(t.reviewer === me ? "Your review" : "In review");
+      reasons.push(t.reviewer === me && assignments.eligible(db.accounts[me], "reviewer") ? "Your review" : "In review");
     const group = reasons.length
       ? "Needs attention"
       : t.date && t.date <= through

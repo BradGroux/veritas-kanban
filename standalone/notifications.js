@@ -62,14 +62,17 @@ function reasonFor(member, change) {
   return ["updates", comments.length ? "comment" : "update"];
 }
 
-export function pruneInbox(profile, board) {
+export function pruneInbox(profile, board, member) {
   const visible = new Map(
-    board.tasks.filter((t) => visibleTask(board, t)).map((t) => [t.id, t.p]),
+    board.tasks.filter((t) => visibleTask(board, t)).map((t) => [t.id, t]),
   );
   const moved = new Set();
   if (profile.notices) {
     profile.notices = profile.notices.filter((n) => {
-      if (visible.get(n.task) !== n.project) {
+      const task = visible.get(n.task);
+      if (task?.p !== n.project ||
+          (n.reason === "review" && (task.s !== 2 ||
+           task.reviewer !== member.slot || !eligible(member, "reviewer")))) {
         moved.add(n.task);
         return false;
       }
@@ -130,7 +133,7 @@ export function notifyTasks(sql, actor, board, old, message) {
     const profile = JSON.parse(member.prefs);
     if (!message) {
       prunePins(profile, board);
-      pruneInbox(profile, board);
+      pruneInbox(profile, board, member);
     }
     for (const change of changes) {
       const t = change.task;
