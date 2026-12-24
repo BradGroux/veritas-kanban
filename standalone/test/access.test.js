@@ -111,6 +111,8 @@ test(
     const plan = cli("plan-team");
     assert.deepEqual(cli("plan-team"), plan);
     assert.throws(() => cli("enroll-team", own.workspace));
+    assert.deepEqual(cli("plan-team"), plan);
+    assert.notEqual(plan.workspace, own.workspace);
     refused(dir, host);
     const result = cli("enroll-team", plan.workspace);
     assert.equal(result.status, "enrolled");
@@ -158,6 +160,10 @@ test(
     const state = await (
       await fetch(url + "/api/state", { headers: { cookie } })
     ).json();
+    const guest = await (await fetch(url + "/api/state")).json();
+    assert.equal(guest.login, true);
+    for (const field of ["workspace", "accounts", "shared", "prefs", "engines"])
+      assert.equal(Object.hasOwn(guest, field), false);
     assert.equal(state.workspace, plan.workspace);
     assert.notEqual(state.accounts[0].id, own.accounts[0].id);
     assert.deepEqual(state.engines, []);

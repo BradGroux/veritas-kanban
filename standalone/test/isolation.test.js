@@ -14,10 +14,13 @@ test(
   { timeout: 45000 },
   async (t) => {
     // Both servers use one local echo service. Run state belongs to each installation.
+    const tokens = new Map(["Juniper", "Orchid"].map(name => [name, crypto.randomUUID()]));
+    const received = [];
     const harness = createServer(async (req, res) => {
       let raw = "";
       for await (const chunk of req) raw += chunk;
       const content = JSON.parse(raw).messages.at(-1).content;
+      received.push([content, req.headers.authorization === "Bearer " + tokens.get(content)]);
       res.end(
         JSON.stringify({
           choices: [{ message: { content: "Reply " + content } }],
@@ -30,6 +33,7 @@ test(
     t.after(() => browser.close());
     async function fixture(label) {
       const server = await start({
+        VERITAS_HARNESS_TOKEN: tokens.get(label),
         VERITAS_HARNESS_URL:
           "http://127.0.0.1:" + harness.address().port + "/v1/chat/completions",
       });
@@ -128,6 +132,7 @@ test(
       const { api, db, server, admin, owner, label, file, turn, ws } = local;
       const clean = (value) => {
         const text = JSON.stringify(value);
+        for (const secret of tokens.values()) assert.ok(!text.includes(secret));
         assert.ok(
           !text.includes(other.label) &&
             !text.includes(other.file) &&
@@ -195,6 +200,9 @@ test(
         await wait(50);
       }
       assert.equal(result.reply, "Reply " + label);
+      assert.deepEqual(received.splice(0), [[label, true]]);
+      clean(result);
+      clean(await api("state"));
       await other.api("agent/status", turn, other.owner, 404);
       const page = await browser.newPage();
       await page
