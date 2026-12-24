@@ -22,10 +22,7 @@ const target = db.tasks.find(t => t.title === name);
 const before = JSON.stringify(target);
 go('settings');
 if (!await manageCloud('configure') || !await cloudControl('ready')) return 'Setup cancelled';
-function compose() {
-  openTask(target.id);
-  switchSection('Run');
-  q('[data-a=askTask]').click();
+function chooseProvider() {
   const picker = q('.agent-choice');
   picker.value = 'OpenAI';
   picker.dispatchEvent(new Event('change', { bubbles: true }));
@@ -45,7 +42,10 @@ async function send(text) {
       (chat.notice || chat.messages.at(-1).role === 'assistant');
   });
 }
-if (!compose()) return 'Wrong provider';
+openTask(target.id);
+switchSection('Run');
+q('[data-a=askTask]').click();
+if (!chooseProvider()) return 'Wrong provider';
 for (const [i, text] of [
   'Return only the exact title of the linked task.',
   'Return only the final eight characters of that task title.',
@@ -60,8 +60,11 @@ for (const [i, text] of [
   if (replies.length !== i + 1 || replies.at(-1).body !== chat.messages.at(-1).body ||
       !replies.at(-1).body.includes(i ? code : name)) return 'Incorrect saved response';
 }
+const original = selectedChat().id;
 q('[data-a=chatClose]').click();
-if (!compose() || !await send('Cancel this verification request.')) return 'Close and reopen failed';
+openPersonalAgent();
+if (selectedChat()?.id !== original) return 'Conversation changed';
+if (!chooseProvider() || !await send('Cancel this verification request.')) return 'Close and reopen failed';
 const chat = selectedChat();
 if (chat.notice !== 'Request cancelled.' || chat.messages.filter(m => m.role === 'assistant').length !== 2)
   return 'Cancellation failed';
