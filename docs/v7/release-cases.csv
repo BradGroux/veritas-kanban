@@ -368,7 +368,7 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 367,search.test.js,274,Search project commands with no active tasks on shared,Passed,96d4a504855c9fc29ce2db503311233670c1880a
 368,admission.test.js,1417,Home links a running task across projects and agrees with handoff and each Dashboard,Passed,c485139ac70e6e8b7b3f878a82aa5f036722ba70
 369,admission.test.js,1492,Retired task-only completions cannot change a newer attempt,Passed,785fcdfa06dd4a4e5d75c554d9d18353883aa84b
-370,admission.test.js,1537,vk keeps queued ownership for all five modes through restart,Passed,7383ff3fdeccb2d0493a8936b10f665b5c7ded64
+370,admission.test.js,1537,vk keeps queued ownership for all five modes through restart,Passed,9e7411ae1250706ba6202d37242bd402a638666e
 371,projects.test.js,735,Demotion during background refresh closes the picker before selection,Passed,84443cab1b35bb744df0a0eb8b4905716a5a8753
 372,drawer.test.js,990,A legacy Changes link opens the downloadable patch on Results,Passed,5205fcf10930e4a3076fbb50abc40bd2d4ab36f1
 373,pi.test.js,224,Pi rejects a different selected model even when both probes are ready,Passed,6b19ca13d0f18df1d13eb369f878bfc149d40af7

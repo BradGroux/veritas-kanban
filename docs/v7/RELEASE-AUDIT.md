@@ -106,7 +106,7 @@ At `dc9e348c`, 354 of 355 cases passed. Case 317 failed while reading the review
 | 368 | `c485139a` |
 | 97–100, 320–321 | `9211f0a0` |
 | 369 | `785fcdfa` |
-| 370 | `7383ff3f` |
+| 370 | `9e7411ae` |
 | 351, 371 | `84443cab` |
 | 80–95, 322, 340–341, 348–350, 364–365, 372 | `5205fcf1` |
 | 187–189, 327, 335, 373 | `89d3bd20` |
@@ -117,19 +117,19 @@ At `8c314938` all 363 cases passed together. Cases 39, 52, 53, 173 and 258 cover
 
 Both themes passed 1,056 zoom views and 1,072 accessibility audits. All 1,344 contrast follow-ups passed. The focus sweep checks visible controls within the active dialog or page at 200% zoom with reduced motion enabled. Hands-on VoiceOver and participant comparisons were skipped under the maintainer decision in #1950.
 
-Of the 216 unresolved rows at `b30b5817`, 167 have linked verification and 4 have a documented scope decision. The remaining 45 include 36 partial rows, 7 open rows, one with supporting evidence and one navigation mismatch. Two partial rows are issue titles without checkbox lines. The post-publication check sits outside this group.
+Of the 216 unresolved rows at `b30b5817`, 168 have linked verification and 4 have a documented scope decision. The remaining 44 include 35 partial rows, 7 open rows, one with supporting evidence and one navigation mismatch. One partial row is an issue title without checkbox lines. The post-publication check sits outside this group.
 
 Cases 299–306 cover enrollment interruption, audit failure, operator recovery and simultaneous sign-out and reset. Case 204 forces the signed-in browser to reconnect through the local HTTPS proxy. The server now reports the bound loopback port. Each disposable test server can request a free port directly and reuse it after restart. Case 284 adds publication and completion of a launch briefing from a blank SOP. Cases 297 and 298 advance each session deadline independently in a disposable database and check the sign-in message and reconnect behavior in an idle browser. Case 296 restores an empty filtered List after reload, checks each persisted field, resets with the keyboard and checks a second account in the same browser.
 
 ### Remaining work from the 78-check review
 
-The 78 original IDs at `d894e432` reconcile to 29 verified requirements, four scope changes and 45 unresolved requirements. The [worksheet](release-criteria.csv) records each result. The table lists issue numbers followed by the original checkbox line numbers. A zero identifies an issue tracked by title.
+The 78 original IDs at `d894e432` reconcile to 30 verified requirements, four scope changes and 44 unresolved requirements. The [worksheet](release-criteria.csv) records each result. The table lists issue numbers followed by the original checkbox line numbers. A zero identifies an issue tracked by title.
 
 | Work remaining | Issue and lines | Count |
 | --- | --- | ---: |
 | Run model-backed Pi tasks, verify isolation and permissions, and reject changed capabilities at dispatch | #1913 (13), #1914 (11–13), #1915 (11, 13), #1917 (11–13) | 9 |
 | Connect the Rex viewer to real attempts and verify concurrent sessions, status, revocation and restart | #1918 (11–13), #1919 (11–13), #1920 (11–13) | 9 |
-| Verify lifecycle hooks and ACP | #1961 (14), #1836 (0) | 2 |
+| Verify lifecycle hooks | #1961 (14) | 1 |
 | Confirm switching between an authorized team and personal board on both installed channels | #1900 (11) | 1 |
 | Reconcile historical navigation, webhooks and permanent deletion | #1955 (11, 13), #1926 (12), #1898 (13), #1884 (12, 14, 17) | 7 |
 | Verify private hosting, proxy rollback, recovery of an authorized used database and device grant behavior | #1883 (14), #1867 (28), #1865 (24–27), #1765 (0) | 7 |
