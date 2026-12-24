@@ -485,6 +485,12 @@ test("Interrupted schema 9 upgrade keeps a verified snapshot and rolls back with
       ],
     },
   });
+  const pending = original.admin(actor, "invite", { label: "Pending" });
+  const agent = original.admin(actor, "issueToken", {
+    label: "Release counts",
+    revision: original.read(actor).revision,
+  });
+  assert.ok(original.agentSummary(agent.code).agent);
   const baseline = original.read(original.session(owner.key));
   original.close();
   const sql = db(dir);
@@ -497,7 +503,10 @@ test("Interrupted schema 9 upgrade keeps a verified snapshot and rolls back with
   const archived = join(legacyDir, "file-backed.json");
   const legacy = JSON.stringify({
     tasks: baseline.shared.tasks,
-    provider: "custom",
+    memberships: ["owner", "admin", "member", "reviewer", "read-only", "agent"]
+      .flatMap(role => ["active", "disabled"].map(status => ({ role, status }))),
+    settings: { dark: true, provider: "custom-release" },
+    providers: ["custom-release", "custom-review"],
     attachments: ["notes.txt"],
   });
   writeFileSync(archived, legacy, { mode: 0o600 });
@@ -588,18 +597,36 @@ test("Interrupted schema 9 upgrade keeps a verified snapshot and rolls back with
   assert.equal(restored.session(owner.key), undefined);
   assert.equal(restored.session(member.key), undefined);
   await assert.rejects(restored.auth("login", credentials), { status: 403 });
+  const checkOldAccess = async () => {
+    assert.equal(restored.session(owner.key), undefined);
+    assert.equal(restored.session(member.key), undefined);
+    assert.throws(() => restored.agentSummary(agent.code), { status: 401 });
+    for (const [action, fields] of [
+      ["login", credentials],
+      ["login", { ...credentials, username: "writer" }],
+      ["recover", { ...credentials, code: owner.recovery }],
+      ["recover", { ...credentials, username: "writer", code: member.recovery }],
+      ["join", { ...credentials, username: "third", code: pending.code }],
+      ["join", { ...credentials, username: "fourth", code }],
+    ]) await assert.rejects(restored.auth(action, fields), { status: 403 });
+  };
+  await checkOldAccess();
   const reset = restored.operatorReset(actor.username);
   const fresh = await restored.auth("recover", {
     ...credentials,
     code: reset,
     password: "new recovery phrase for test",
   });
+  await checkOldAccess();
   const recovered = restored.read(restored.session(fresh.key));
   assert.deepEqual(recovered.shared, baseline.shared);
   checkFiles(recovered.shared);
   assert.deepEqual(recovered.prefs, baseline.prefs);
   assert.equal(recovered.accounts[1].id, member.actor);
   restored.close();
+  assert.deepEqual(readdirSync(legacyDir).sort(), ["file-backed.json", "notes.txt"]);
+  for (const f of [archived, join(legacyDir, "notes.txt")])
+    assert.equal(statSync(f).mode & 0o777, 0o600);
   assert.equal(readFileSync(archived, "utf8"), legacy);
   assert.equal(
     readFileSync(join(legacyDir, "notes.txt"), "utf8"),

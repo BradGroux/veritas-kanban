@@ -40,7 +40,13 @@ For [Mac installation](../README.md#install-veritas), the 6.4 cask is `bradgroux
 
 In the isolated 6.4 instance open **Settings → Maintenance → Backup and Restore**. Select the copied **SQLite path**, provide a new **Output directory**, set **Workspace scope** and choose **Export Backup**. Keep the report. The bundle contains raw private data. Protect it like the original database.
 
-**Keep a database-wide backup as well as one scoped export per workspace.** The [6.4 export query](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/server/src/services/sqlite-portability-service.ts#L1935-L1975) writes empty arrays for six tables in workspace mode. These cover application settings, managed lists, task templates, prompt templates, prompt versions and prompt usage. Zero rows in those files tell you nothing about the database totals. Only an authorized operator should handle the database-wide copy. Never upload it to a shared board.
+**Keep a database-wide backup as well as one scoped export per workspace.**
+
+For each workspace, compare every membership in the full backup with the scoped copy. Include disabled accounts. Record the source role, account status, destination reviewer and decision to invite or leave disabled. A 6.4 agent identity needs a separate access review. Never give it a human login to preserve an assignment.
+
+Compare custom provider settings against the full backup. The scoped export omits global configuration. Recreate approved routes separately and check which provider is selected before the first run. Importing tasks leaves the destination accounts and default provider alone. Confirm imported tasks are unassigned before choosing owners and reviewers.
+
+The [6.4 export query](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/server/src/services/sqlite-portability-service.ts#L1935-L1975) writes empty arrays for six tables in workspace mode. These cover application settings, managed lists, task templates, prompt templates, prompt versions and prompt usage. Zero rows in those files tell you nothing about the database totals. Only an authorized operator should handle the database-wide copy. Never upload it to a shared board.
 
 ```mermaid
 flowchart TD

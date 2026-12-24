@@ -57,6 +57,20 @@ test(`${image ? "Container" : "Installed"} 6.4 export, rollback and 7.0 personal
         ...(id === "task_web" ? { blockedBy: ["task_api"] } : {}),
       });
     }
+    const sql = db.getConnection();
+    for (const role of ["owner", "admin", "member", "reviewer", "read-only", "agent"]) {
+      for (const status of ["active", "disabled"]) {
+        const id = "fixture-" + role + "-" + status;
+        sql.prepare("INSERT INTO users(id, display_name, created_at, updated_at) VALUES(?,?,?,?)")
+          .run(id, id, date, date);
+        sql.prepare("INSERT INTO workspace_memberships(workspace_id,user_id,role,status,disabled_at,created_at,updated_at) VALUES('local',?,?,?,?,?,?)")
+          .run(id, role, status, status === "disabled" ? date : null, date, date);
+      }
+    }
+    for (const key of ["custom-release", "custom-review"]) {
+      sql.prepare("INSERT INTO app_config_documents(key,document_json,created_at,updated_at) VALUES(?,?,?,?)")
+        .run(key, JSON.stringify({provider:key,enabled:true}), date, date);
+    }
     await repo.archive("task_old");
     await repo.moveToBacklog("task_api");
     db.close();
@@ -170,6 +184,12 @@ test(`${image ? "Container" : "Installed"} 6.4 export, rollback and 7.0 personal
     );
   for (const table of tables)
     assert.deepEqual(rows("full", table), rows("restored", table), table);
+  for (const dir of ["full", "restored", "scope"]) {
+    const memberships = rows(dir, "workspace_memberships").filter(x => x.user_id.startsWith("fixture-"));
+    assert.equal(memberships.length, 12);
+    const configs = rows(dir, "app_config_documents").filter(x => x.key.startsWith("custom-"));
+    assert.equal(configs.length, dir === "scope" ? 0 : 2);
+  }
   const host = await start();
   t.after(() => host.close());
   const browser = process.env.TEST_WEBKIT
@@ -188,6 +208,8 @@ test(`${image ? "Container" : "Installed"} 6.4 export, rollback and 7.0 personal
       );
       await p.context().setOffline(true);
     } else await signup(p, host.url);
+    const access = () => p.evaluate(() => [db.people, db.accounts.map(a => [a.id,a.role]), db.defaultAgent]);
+    const originalAccess = await access();
     await p.keyboard.press("Alt+p");
     await p.click(".migrate-start");
     await p.setInputFiles(
@@ -233,6 +255,7 @@ test(`${image ? "Container" : "Installed"} 6.4 export, rollback and 7.0 personal
       projects: db.projects,
       types: db.types,
     }));
+    assert.deepEqual(await access(), originalAccess);
     assert.equal(tasks.length, 4);
     for (const row of rows("scope", "tasks")) {
       const task = tasks.find((t) => t.legacyId === row.id);
