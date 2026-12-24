@@ -86,6 +86,59 @@ for (const { personal, midnight } of [
       await panel.getByText("2 unfinished checks", { exact: true }).waitFor();
       const inputs = panel.locator("input");
       const end = await inputs.last().inputValue();
+      await panel.getByText("1 blocked task", { exact: true }).waitFor();
+      await panel.getByText("Throughput · 1 task", { exact: true }).waitFor();
+      await panel
+        .getByText(
+          /Open includes all unfinished board tasks.*Blocked counts.*Checks count/,
+        )
+        .waitFor();
+      await panel.getByText(/latest recorded completion date/).waitFor();
+      const dates = Array.from({ length: 7 }, (_, i) =>
+        new Date(Date.parse(end) - (6 - i) * 86400000)
+          .toISOString()
+          .slice(0, 10),
+      );
+      assert.equal(await inputs.first().inputValue(), dates[0]);
+      const zone = midnight ? "America/Los_Angeles" : daytime;
+      await panel
+        .getByText(dates[0] + " through " + end + " · " + zone)
+        .waitFor();
+      const daily = () =>
+        panel
+          .locator("tbody tr")
+          .evaluateAll((rows) =>
+            rows.map((row) => [
+              row.querySelector("th").innerText,
+              row.querySelector("td").innerText.trim(),
+              row.querySelector('td span[aria-hidden="true"]').style.width,
+            ]),
+          );
+      assert.deepEqual(
+        await daily(),
+        dates.map((date) => [
+          date,
+          date === end ? "1 task" : "0 tasks",
+          date === end ? "100%" : "0%",
+        ]),
+      );
+      if (midnight) {
+        await metric.selectOption("logged");
+        await panel.getByText("Logged hours · 1 h", { exact: true }).waitFor();
+        await panel
+          .getByText(/Logged hours merge overlaps per owner/)
+          .waitFor();
+        assert.deepEqual(
+          await daily(),
+          dates.map((date, i) => [
+            date,
+            ["0.75 h", "0.25 h"][i - 5] ?? "0 h",
+            ["100%", "33.3333%"][i - 5] ?? "0%",
+          ]),
+        );
+        await metric.selectOption("done");
+        await panel.getByText("Throughput · 1 task", { exact: true }).waitFor();
+      }
       await inputs.first().fill(end);
       await panel
         .locator("tbody")

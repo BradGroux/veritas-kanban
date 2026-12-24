@@ -125,6 +125,15 @@ for (const phone of [false, true])
         "Patch triage",
       );
       assert.equal(await page.evaluate(() => db.tasks.length), 0);
+      await pick.selectOption("4");
+      assert.equal(
+        await page.inputValue(".screen [name=title]"),
+        "Patch triage",
+      );
+      assert.equal(
+        await steps.inputValue(),
+        "Reproduce the issue\nCheck the fix\nReview",
+      );
       await pick.selectOption("sop:0");
       const original = await steps.inputValue();
       await page.click(".add-step");
