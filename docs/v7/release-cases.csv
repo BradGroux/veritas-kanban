@@ -99,17 +99,17 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 98,gates.test.js,163,"Advisory task, rejected completion and evidence retry on phone",Passed,2863c1854691f9c1e5f2f930d738d0cc78d23414
 99,gates.test.js,163,"Advisory task, rejected completion and evidence retry on desktop",Passed,2863c1854691f9c1e5f2f930d738d0cc78d23414
 100,gates.test.js,328,"Exceptions require an owner opt-in, current authority, one grant and a matching revision",Passed,2863c1854691f9c1e5f2f930d738d0cc78d23414
-101,git-evidence.test.js,49,"Exact commit, original committer offset, ambiguity, wrong type and moved checkout",Passed,2863c1854691f9c1e5f2f930d738d0cc78d23414
-102,git-evidence.test.js,82,"Local link, inspect, copy and audited unlink with no status or path disclosure",Passed,2863c1854691f9c1e5f2f930d738d0cc78d23414
+101,git-evidence.test.js,49,"Exact commit, original committer offset, ambiguity, wrong type and moved checkout",Passed,3fdecce2a788193d908359987ba0e01c8c97bfbc
+102,git-evidence.test.js,82,"Local link, inspect, copy and audited unlink with no status or path disclosure",Passed,3fdecce2a788193d908359987ba0e01c8c97bfbc
 103,github-journey.test.js,6,Verify GitHub repository identity and review the import with a teammate,Passed,2863c1854691f9c1e5f2f930d738d0cc78d23414
-104,goals.test.js,23,Check evidence cannot be relabeled or recorded for the wrong objective,Passed,2863c1854691f9c1e5f2f930d738d0cc78d23414
-105,goals.test.js,84,"Shared objective, independent checks and retained evidence on phone",Passed,2863c1854691f9c1e5f2f930d738d0cc78d23414
-106,goals.test.js,84,"Shared objective, independent checks and retained evidence on desktop",Passed,2863c1854691f9c1e5f2f930d738d0cc78d23414
-107,goals.test.js,386,A withdrawn document cannot resolve through another task or an old board reference,Passed,2863c1854691f9c1e5f2f930d738d0cc78d23414
-108,goals.test.js,425,Only distinct failed attempts for the same accessible task and check count,Passed,2863c1854691f9c1e5f2f930d738d0cc78d23414
-109,goals.test.js,472,Failed check links and recovery at 320,Passed,2863c1854691f9c1e5f2f930d738d0cc78d23414
-110,goals.test.js,472,Failed check links and recovery at 1440,Passed,2863c1854691f9c1e5f2f930d738d0cc78d23414
-111,goals.test.js,514,"A cited check result commits one redacted history entry across rejection, retry and restart",Passed,2863c1854691f9c1e5f2f930d738d0cc78d23414
+104,goals.test.js,23,Check evidence cannot be relabeled or recorded for the wrong objective,Passed,3fdecce2a788193d908359987ba0e01c8c97bfbc
+105,goals.test.js,84,"Shared objective, independent checks and retained evidence on phone",Passed,3fdecce2a788193d908359987ba0e01c8c97bfbc
+106,goals.test.js,84,"Shared objective, independent checks and retained evidence on desktop",Passed,3fdecce2a788193d908359987ba0e01c8c97bfbc
+107,goals.test.js,408,A withdrawn document cannot resolve through another task or an old board reference,Passed,3fdecce2a788193d908359987ba0e01c8c97bfbc
+108,goals.test.js,447,Only distinct failed attempts for the same accessible task and check count,Passed,3fdecce2a788193d908359987ba0e01c8c97bfbc
+109,goals.test.js,494,Failed check links and recovery at 320,Passed,3fdecce2a788193d908359987ba0e01c8c97bfbc
+110,goals.test.js,494,Failed check links and recovery at 1440,Passed,3fdecce2a788193d908359987ba0e01c8c97bfbc
+111,goals.test.js,536,"A cited check result commits one redacted history entry across rejection, retry and restart",Passed,3fdecce2a788193d908359987ba0e01c8c97bfbc
 112,guide.test.js,5,"Web guide follows the settings directory, release version and local instructions",Passed,2863c1854691f9c1e5f2f930d738d0cc78d23414
 113,helpers.test.js,25,Match only independently approved work in this project and type,Passed,2863c1854691f9c1e5f2f930d738d0cc78d23414
 114,helpers.test.js,70,"Saved configuration does not grant routing, budget or assignment rights",Passed,2863c1854691f9c1e5f2f930d738d0cc78d23414
@@ -327,7 +327,7 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 326,pi-turn.test.js,135,Pi restart rejects stale completion and interrupted transports settle once,Passed,2863c1854691f9c1e5f2f930d738d0cc78d23414
 327,pi.test.js,130,Pi cleans up private profiles after version and permission failures,Passed,2863c1854691f9c1e5f2f930d738d0cc78d23414
 328,reconcile.test.js,332,Revoking membership during offline conflict review clears protected work on reconnect,Passed,2863c1854691f9c1e5f2f930d738d0cc78d23414
-329,goals.test.js,646,Repeated failures cannot launch helpers or change policy when retry access is revoked,Passed,2863c1854691f9c1e5f2f930d738d0cc78d23414
+329,goals.test.js,668,Repeated failures cannot launch helpers or change policy when retry access is revoked,Passed,3fdecce2a788193d908359987ba0e01c8c97bfbc
 330,room.test.js,595,Task Chat rechecks membership for pending reads and sends,Passed,2863c1854691f9c1e5f2f930d738d0cc78d23414
 331,room.test.js,641,A task chat link restores the first unread message across pages and leaves sibling receipts alone,Passed,2863c1854691f9c1e5f2f930d738d0cc78d23414
 332,personal.test.js,173,Personal Settings and shell offer the same optional team switch offline,Passed,2863c1854691f9c1e5f2f930d738d0cc78d23414

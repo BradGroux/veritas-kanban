@@ -25,8 +25,8 @@ Source changes after build 7 require fresh signed Mac builds and verification on
 | Review | Checkbox lines | Meaning |
 | --- | ---: | --- |
 | Supported | 2 | The recorded checks support the requirement on the indicated target. Final integrated acceptance remains open. |
-| Verified | 247 | The linked evidence covers the individual requirement on its recorded revision. |
-| Partial | 96 | A related check ran, or an implementation exists, but some conditions still need proof. |
+| Verified | 250 | The linked evidence covers the individual requirement on its recorded revision. |
+| Partial | 93 | A related check ran, or an implementation exists, but some conditions still need proof. |
 | Open | 17 | Missing evidence, prerequisites or historical review. |
 | Mismatch | 1 | The sidebar changed during the redesign. The old navigation contract in #1884 still needs a decision. |
 | After publication | 1 | Verify the hosted player under #1950 after publication. |
@@ -237,6 +237,7 @@ See [the individual requirements](release-criteria.csv) for test cases, limitati
 - [Show the assigned reviewer on Home and check local day boundaries](https://github.com/BradGroux/veritas-kanban/pull/2254)
 - [Exercise every relationship kind across the CLI, MCP and portable copies](https://github.com/BradGroux/veritas-kanban/pull/2255)
 - [Check offline draft recovery and session expiry on mobile](https://github.com/BradGroux/veritas-kanban/pull/2257)
+- [Check exact proof versions, pending deliveries and revoked retry links](https://github.com/BradGroux/veritas-kanban/pull/2258)
 - [Three Inbox checks](https://github.com/BradGroux/veritas-kanban/pull/2228)
 - [Two restore checks](https://github.com/BradGroux/veritas-kanban/pull/2227)
 - [Review exceptions](https://github.com/BradGroux/veritas-kanban/pull/2225)
