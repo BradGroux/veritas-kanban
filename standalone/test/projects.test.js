@@ -589,6 +589,26 @@ test("An empty restored List resets without leaking filters or private fields to
   assert.deepEqual(Object.keys(saved).sort(), ["filter", "layout", "tasks"]);
   assert.equal(read(owner).shared.projectViews, undefined);
   assert.equal(read(member).prefs.projectViews, undefined);
+  const alternate = await fixture(t);
+  assert.notEqual(alternate.db.workspace, read(owner).workspace);
+  // Loopback cookies apply to every port, so switch session and origin together.
+  await page.goto("about:blank");
+  await page.context().addCookies([{name:"vk7",value:alternate.owner.key,url:alternate.server.url}]);
+  await page.goto(alternate.server.url);
+  await page.waitForSelector(".card");
+  assert.equal(await page.evaluate(() => session.workspace), alternate.db.workspace);
+  assert.equal(await page.evaluate(() => Object.keys(projectPrefs()).length), 0);
+  await page.click('[data-a="tab:1"]');
+  await synced(page);
+  const second = alternate.read(alternate.owner).prefs.projectViews[0];
+  assert.equal(second.layout, 1);
+  assert.notEqual(second.tasks, 2);
+  assert.deepEqual(read(owner).prefs.projectViews[0], saved);
+  await page.goto("about:blank");
+  await page.context().addCookies([{ name: "vk7", value: owner.key, url: server.url }]);
+  await page.goto(server.url);
+  await page.getByText("No tasks match these filters.", { exact: false }).first().waitFor();
+  assert.deepEqual(alternate.read(alternate.owner).prefs.projectViews[0], second);
   // Switch while the empty filter is active, before the owner clears it.
   await page.context().addCookies([{ name: "vk7", value: member.key, url: server.url }]);
   await page.reload();
