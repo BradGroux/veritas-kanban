@@ -237,9 +237,19 @@ test("Origin filters use trusted journal metadata rather than display names or t
     await actor.selectOption(key);
     await page.waitForSelector('vk-activity small:text-is("' + label + '")');
     assert.deepEqual(await seq(page), [number]);
+    const item = page.locator("vk-activity li.entry");
+    const [row] = await page.evaluate(async actor =>
+      (await api("activity", { actor })).rows, key);
+    assert.equal(await item.locator("b").innerText(), "Sam Lee · @samlee");
+    assert.equal(await item.locator("time").getAttribute("datetime"), new Date(row.at).toISOString());
+    assert.match(await item.locator("p").innerText(), /Created task/);
+    assert.equal(await item.locator("a").getAttribute("href"), "#task/" + row.task);
   }
   await actor.selectOption({ index: 1 });
   await page.waitForSelector('[data-seq="55"]');
+  const latest = page.locator('vk-activity li.entry:has([data-seq="55"])');
+  assert.equal(await latest.locator("small").count(), 0);
+  assert.match(await latest.locator("p").innerText(), /Changed/);
   assert.equal(
     (await page.evaluate(() => api("activity", {}))).rows[0].origin,
     "human",
@@ -271,6 +281,49 @@ test("Squad Chat keyboard search, ordered journal, channels and task access", as
     await page.setViewportSize({ width: 320, height: 812 });
     await page.screenshot({ path: join(process.env.SQUAD_DIR, "phone.png") });
   }
+  const outgoing = [];
+  page.on("request", request => {
+    const path = new URL(request.url()).pathname;
+    if (path === "/api/room" && request.postDataJSON()?.action !== "send") return;
+    if (path.startsWith("/api/") && !["/api/activity", "/api/squad", "/api/state"].includes(path))
+      outgoing.push(path);
+  });
+  const rows = () => pane.locator("article").evaluateAll(items => items.map(item => [
+    item.querySelector("b").textContent,
+    item.querySelector("time").dateTime,
+    item.querySelector("[data-task]").dataset.task,
+  ]));
+  const expected = await page.evaluate(async () =>
+    Promise.all(["agent", "system"].map(async actor => {
+      const [row] = (await api("activity", { actor })).rows;
+      return [actor === "agent" ? "Agent" : "System", new Date(row.at).toISOString(), String(row.task)];
+    })),
+  );
+  assert.deepEqual(await rows(), expected);
+  assert.equal(expected[0][1], expected[1][1]);
+  assert.match(expected[0][1], /^\d{4}-/);
+  assert.equal(new Set(expected.map(x => x[2])).size, 2);
+  await page.click("[data-a=room]");
+  await page.locator("[data-form=room]").waitFor();
+  await page.click("[data-a=squad]");
+  await pane.locator("article").first().waitFor();
+  assert.deepEqual(await rows(), expected);
+  await page.context().setOffline(true);
+  await pane.evaluate(node => node.refresh());
+  const retry = pane.getByRole("button", { name: "Retry" });
+  await retry.waitFor();
+  assert.deepEqual(await rows(), []);
+  await page.context().setOffline(false);
+  await pane.locator("article").first().waitFor();
+  assert.deepEqual(await rows(), expected);
+  await page.route("**/api/squad", route => route.fulfill({
+    status: 503, json: { error: "Fixture interruption" },
+  }), { times: 1 });
+  await pane.evaluate(node => node.refresh());
+  await retry.click();
+  await pane.locator("article").first().waitFor();
+  assert.deepEqual(await rows(), expected);
+  assert.deepEqual(outgoing, []);
   await pane.locator("select").selectOption("system");
   assert.deepEqual(await pane.locator("article b").allTextContents(), [
     "System",
