@@ -284,6 +284,7 @@ See [the individual requirements](release-criteria.csv) for test cases, limitati
 - [Replay a lost agent launch and preserve a single result edit](https://github.com/BradGroux/veritas-kanban/pull/2290)
 - [Reserve the team owner ID before insert-only enrollment](https://github.com/BradGroux/veritas-kanban/pull/2291)
 - [Retire viewer approvals and pending reviews on restore](https://github.com/BradGroux/veritas-kanban/pull/2292)
+- [Require an assigned reviewer for shared decisions](https://github.com/BradGroux/veritas-kanban/pull/2293)
 - [Three Inbox checks](https://github.com/BradGroux/veritas-kanban/pull/2228)
 - [Two restore checks](https://github.com/BradGroux/veritas-kanban/pull/2227)
 - [Review exceptions](https://github.com/BradGroux/veritas-kanban/pull/2225)
