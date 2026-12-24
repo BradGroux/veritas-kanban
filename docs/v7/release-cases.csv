@@ -202,9 +202,9 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 201,portable.test.js,44,transfer personal to server and back through the preview with no private draft,Passed,87d3edd3536e562fb2b4997d6b01f8d37b7de1b4
 202,presence.test.js,11,Only current members receive presence and expired heartbeats leave no editing state,Passed,87d3edd3536e562fb2b4997d6b01f8d37b7de1b4
 203,presence.test.js,71,"Editing across devices, away, reconnect, archived work and personal switching",Passed,87d3edd3536e562fb2b4997d6b01f8d37b7de1b4
-204,private-https.test.js,15,"Private HTTPS sign-in, browser save and live revocation through a loopback proxy",Passed,13060295756051ce43f9cbd8fdab579356cedd99
-205,private-https.test.js,190,"Verified invitations reserve an identity, bind the role and separate acceptance from login",Passed,13060295756051ce43f9cbd8fdab579356cedd99
-206,private-https.test.js,262,"Owner reserves a read-only identity, recipient accepts before signing in",Passed,13060295756051ce43f9cbd8fdab579356cedd99
+204,private-https.test.js,15,"Private HTTPS sign-in, browser save and live revocation through a loopback proxy",Passed,50c2a72dcda9d8142fd61ec6ce3040b753b6bbf1
+205,private-https.test.js,190,"Verified invitations reserve an identity, bind the role and separate acceptance from login",Passed,50c2a72dcda9d8142fd61ec6ce3040b753b6bbf1
+206,private-https.test.js,262,"Owner reserves a read-only identity, recipient accepts before signing in",Passed,50c2a72dcda9d8142fd61ec6ce3040b753b6bbf1
 207,projects.test.js,89,"Private project pins follow visibility and are pruned on move, archive and removal",Passed,87d3edd3536e562fb2b4997d6b01f8d37b7de1b4
 208,projects.test.js,126,"Header and keyboard restore individual filters, layout, rail, pins and scroll after switching and reload",Passed,87d3edd3536e562fb2b4997d6b01f8d37b7de1b4
 209,projects.test.js,184,Project switching preserves a rename started before or during the request,Passed,87d3edd3536e562fb2b4997d6b01f8d37b7de1b4
