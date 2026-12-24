@@ -67,6 +67,13 @@ test("Settings search, history, board-only visibility and persisted preferences"
     ["Import settings", "maintenance"],
     ["Add recurring work", "scheduler"],
     ["Scheduled reports", "scheduler"],
+    ["Queue monitors", "scheduler"],
+    ["Scheduled work", "scheduler"],
+    ["Workspace administration", "manage"],
+    ["Backups", "maintenance"],
+    ["Restore", "maintenance"],
+    ["Troubleshooting", "security"],
+    ["Connection diagnostics", "security"],
   ]) {
     await query.fill(label);
     assert.ok(

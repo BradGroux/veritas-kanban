@@ -174,6 +174,19 @@ for (const personal of [false, true])
       await add("task", "Daily review");
       await add("report", "Board totals");
       await add("queue", "Intake");
+      for (const [title, trigger, next] of [
+        ["Daily review", /UTC/, /Create task ·/],
+        ["Board totals", /UTC/, /Post report ·/],
+        ["Intake", /≥/, /Post when the threshold|Waiting for the queue/],
+      ]) {
+        const section = page.locator("section.sectionhead").filter({
+          has: page.getByRole("heading", { name: title, exact: true }),
+        });
+        const text = await section.innerText();
+        assert.match(text, trigger);
+        assert.match(text, next);
+        assert.ok(await section.getByRole("switch").isChecked());
+      }
       const toggle = page.getByRole("switch", { name: "Run Intake" });
       await toggle.press("Space");
       await page.waitForFunction(() => db.recurring[2].paused);
