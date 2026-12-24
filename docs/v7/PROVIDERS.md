@@ -139,6 +139,16 @@ On a local server, the owner can open **Settings → Agents → Check Pi**. VERI
 
 The probe accepts Pi 1.8.0 and 1.10.0. If VERITAS cannot find Pi, check the host’s `VERITAS_PI_CLI` path. If the installation, selected model or provider changed, review the change before restarting the host. A second successful probe can still report a change when the model differs. Shared servers disable this check. Neither the Mac assignment picker nor the web task runner offers Pi execution in this revision.
 
+### What the local Pi runner can do
+
+The [local runner](../../standalone/pi-local.js) is available to the test host on macOS. The app still offers only the installation check. The runner accepts a detached Git worktree at a specific commit, one selected model and one local port. It rejects shared workspaces. It needs the macOS sandbox utility and a Node runtime with permission controls. A failed launch stops the request. There is no unrestricted fallback.
+
+Pi can read the approved checkout. The runner disables project instructions, skills, automatic extensions, MCP and file tools. Pi can write only to its temporary profile. The host removes that profile when the process ends. The model receives the task message through a loopback endpoint. Choose a trusted endpoint because its own forwarding behavior is outside the runner’s control.
+
+After a successful turn, the host can save the exact reviewed reply once as `VERITAS-review.txt` in that checkout. It checks the attempt, content and revision again, and refuses to replace an existing file. The test supplies this approval programmatically. Human approval in the task workspace and the signed Mac apps still need verification. No task status changes automatically.
+
+These limits apply only to the Pi runner. Mac coding clients run through the separately installed action and retain their own account permissions. The action’s disposable checkout protects the original working tree during normal edits. It does not isolate an untrusted provider or test command from the rest of the Mac.
+
 To exercise Pi 1.10.0 on a development Mac, run the following from the repository root.
 
 ```sh

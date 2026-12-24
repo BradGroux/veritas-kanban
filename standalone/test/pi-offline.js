@@ -9,6 +9,7 @@ import {
   mkdirSync,
   realpathSync,
   readFileSync,
+  readdirSync,
   writeFileSync,
   rmSync,
   statSync,
@@ -17,6 +18,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import { piProbeFlags, piProfile } from "../pi.js";
+import { localPi } from "../pi-local.js";
 import { piTurn } from "../pi-turn.js";
 
 // Opt-in local qualification only, with a disposable profile and only the loopback fixture.
@@ -43,8 +45,14 @@ const modes = [
   "handled",
 ];
 if (process.env.TEST_PI_APPLE === "1") modes.push("apple");
-for (const mode of modes)
-  test("Pi 1.10.0 offline provider " + mode, async (t) => {
+for (const scenario of [
+  ...modes,
+  ...modes
+    .filter((m) => !["handled", "compact", "retry", "changed"].includes(m))
+    .map((m) => "local-" + m),
+])
+  test("Pi 1.10.0 offline provider " + scenario, async (t) => {
+    const mode = scenario.replace(/^local-/, "");
     const prompt =
       mode === "apple"
         ? "Write a release note that mentions offline task creation and syncing after reconnecting."
@@ -170,8 +178,7 @@ for (const mode of modes)
     const agent = join(home, "profile");
     const cwd = join(temp, "work");
     const repo = join(temp, "source");
-    mkdirSync(home, { mode: 0o700 });
-    mkdirSync(agent, { mode: 0o700 });
+
     const git = (...args) =>
       execFileSync("/usr/bin/git", args, {
         cwd: temp,
@@ -204,108 +211,196 @@ for (const mode of modes)
     const revision = git("-C", repo, "rev-parse", "HEAD");
     assert.equal(git("-C", cwd, "rev-parse", "HEAD"), revision);
     mkdirSync(join(cwd, ".agents", "skills"), { recursive: true });
-    writeFileSync(
-      join(agent, "models.json"),
-      JSON.stringify({
-        providers: {
-          fixture: {
-            baseUrl: "http://127.0.0.1:" + port + "/v1",
-            api: "openai-completions",
-            apiKey: "fixture-only",
-            models: [{ id: "smoke", contextWindow: 32768, maxTokens: 4096 }],
-          },
-        },
-      }),
-    );
-    writeFileSync(
-      join(agent, "settings.json"),
-      JSON.stringify({
-        retry: { enabled: true, maxRetries: 1, baseDelayMs: 100 },
-        compaction: {
-          enabled: true,
-          reserveTokens: 4096,
-          keepRecentTokens: 512,
-        },
-      }),
-    );
-    const profile =
-      '(version 1)(allow default)(deny network* process-fork file-write*)(allow network-outbound (remote ip "localhost:' +
-      port +
-      '"))(allow file-write* (subpath ' +
-      JSON.stringify(home) +
-      "))";
-    // A single explicit, fixture-owned command exercises Pi's no-turn reply.
-    // Project discovery remains off in every case, including this one.
-    const command = join(home, "consume.mjs");
-    if (mode === "handled")
-      writeFileSync(
-        command,
-        'export default function(pi) { pi.registerCommand("fixture-consume", {handler: async () => {}}); }',
-      );
-    const proc = spawn(
-      "/usr/bin/sandbox-exec",
-      [
-        "-p",
-        profile,
-        process.execPath,
-        "--permission",
-        "--allow-fs-read=" + root,
-        "--allow-fs-read=" + home,
-        "--allow-fs-read=" + cwd,
-        "--allow-fs-write=" + home,
-        "--allow-net",
-        await installation.checkedEntry(),
-        ...piProbeFlags,
-        ...(mode === "handled" ? ["--extension", command] : []),
-        "--provider",
-        "fixture",
-        "--model",
-        "smoke",
-      ],
-      {
-        cwd,
-        env: {
-          HOME: home,
-          TMPDIR: home,
-          PATH: "/usr/bin:/bin",
-          PI_CODING_AGENT_DIR: agent,
-          PI_OFFLINE: "1",
-          PI_SKIP_VERSION_CHECK: "1",
-        },
-        stdio: "pipe",
-      },
-    );
-    t.after(() => {
-      if (proc.exitCode === null && !proc.signalCode) proc.kill("SIGKILL");
-    });
     const identity = {
       workspace: "test",
       task: mode === "apple" ? "offline-release-note" : "pricing",
       session: "local",
       attempt: randomUUID(),
     };
-    const turn = piTurn(proc, identity, prompt, {
-      selection: ["fixture", mode === "changed" ? "previous" : "smoke"],
-      timeout: mode === "apple" ? 45000 : 8000,
-      grace: 1200,
-      onStatus(kind) {
-        if (kind === "streaming" && mode === "cancel")
-          turn.attach(identity).cancel();
-      },
-    });
+    let turn, session;
+    const events = [];
+    function onStatus(kind) {
+      events.push(kind);
+      if (kind === "streaming" && mode === "cancel")
+        turn.attach(identity).cancel();
+    }
+    if (scenario.startsWith("local-")) {
+      const options = {
+        shared: false,
+        worktree: cwd,
+        revision,
+        model: "smoke",
+        port,
+      };
+      for (const change of [
+        { shared: true },
+        { worktree: repo },
+        { revision: "0".repeat(40) },
+        { tools: ["write"] },
+        { port: 0 },
+      ])
+        assert.throws(() => localPi(installation, { ...options, ...change }));
+      assert.equal(calls, 0);
+      const start = localPi(installation, options);
+      await assert.rejects(start(identity, "", onStatus), /Review/);
+      const previous = process.env.TMPDIR;
+      try {
+        process.env.TMPDIR = temp;
+        turn = await start(identity, prompt, onStatus);
+      } finally {
+        if (previous === undefined) delete process.env.TMPDIR;
+        else process.env.TMPDIR = previous;
+      }
+      const created = readdirSync(temp).filter((name) =>
+        name.startsWith("veritas-turn-"),
+      );
+      assert.equal(created.length, 1);
+      session = join(temp, created[0]);
+      assert.equal(statSync(join(session, "profile")).mode & 0o777, 0o700);
+      await assert.rejects(start(identity, prompt, onStatus), /already/);
+    } else {
+      mkdirSync(home, { mode: 0o700 });
+      mkdirSync(agent, { mode: 0o700 });
+      writeFileSync(
+        join(agent, "models.json"),
+        JSON.stringify({
+          providers: {
+            fixture: {
+              baseUrl: "http://127.0.0.1:" + port + "/v1",
+              api: "openai-completions",
+              apiKey: "fixture-only",
+              models: [{ id: "smoke", contextWindow: 32768, maxTokens: 4096 }],
+            },
+          },
+        }),
+      );
+      writeFileSync(
+        join(agent, "settings.json"),
+        JSON.stringify({
+          retry: { enabled: true, maxRetries: 1, baseDelayMs: 100 },
+          compaction: {
+            enabled: true,
+            reserveTokens: 4096,
+            keepRecentTokens: 512,
+          },
+        }),
+      );
+      const profile =
+        '(version 1)(allow default)(deny network* process-fork file-write*)(allow network-outbound (remote ip "localhost:' +
+        port +
+        '"))(allow file-write* (subpath ' +
+        JSON.stringify(home) +
+        "))";
+      // A single explicit, fixture-owned command exercises Pi's no-turn reply.
+      // Project discovery remains off in every case, including this one.
+      const command = join(home, "consume.mjs");
+      if (mode === "handled")
+        writeFileSync(
+          command,
+          'export default function(pi) { pi.registerCommand("fixture-consume", {handler: async () => {}}); }',
+        );
+      const proc = spawn(
+        "/usr/bin/sandbox-exec",
+        [
+          "-p",
+          profile,
+          process.execPath,
+          "--permission",
+          "--allow-fs-read=" + root,
+          "--allow-fs-read=" + home,
+          "--allow-fs-read=" + cwd,
+          "--allow-fs-write=" + home,
+          "--allow-net",
+          await installation.checkedEntry(),
+          ...piProbeFlags,
+          ...(mode === "handled" ? ["--extension", command] : []),
+          "--provider",
+          "fixture",
+          "--model",
+          "smoke",
+        ],
+        {
+          cwd,
+          env: {
+            HOME: home,
+            TMPDIR: home,
+            PATH: "/usr/bin:/bin",
+            PI_CODING_AGENT_DIR: agent,
+            PI_OFFLINE: "1",
+            PI_SKIP_VERSION_CHECK: "1",
+          },
+          stdio: "pipe",
+        },
+      );
+      t.after(() => {
+        if (proc.exitCode === null && !proc.signalCode) proc.kill("SIGKILL");
+      });
+      turn = piTurn(proc, identity, prompt, {
+        selection: ["fixture", mode === "changed" ? "previous" : "smoke"],
+        timeout: mode === "apple" ? 45000 : 8000,
+        grace: 1200,
+        onStatus,
+      });
+    }
     const result = await turn.done;
+    assert.deepEqual(events, result.events);
+    assert.doesNotMatch(JSON.stringify(result), /fixture-only|local-only|private failure/);
     assert.equal(
       calls,
-      ["handled", "changed"].includes(mode) ? 0 : ["retry", "compact"].includes(mode) ? 2 : 1,
+      ["handled", "changed"].includes(mode)
+        ? 0
+        : ["retry", "compact"].includes(mode)
+          ? 2
+          : 1,
     );
-    assert.throws(() => statSync(join(home, "loaded")), { code: "ENOENT" });
-    assert.equal(statSync(agent).mode & 0o777, 0o700);
+    if (session) assert.throws(() => statSync(session), { code: "ENOENT" });
+    else {
+      assert.throws(() => statSync(join(home, "loaded")), { code: "ENOENT" });
+      assert.equal(statSync(agent).mode & 0o777, 0o700);
+    }
     for (const dir of [repo, cwd]) {
       assert.equal(git("-C", dir, "rev-parse", "HEAD"), revision);
       assert.equal(git("-C", dir, "status", "--porcelain"), "");
     }
     assert.ok(!JSON.stringify(result).includes("private failure"));
     assert.throws(() => turn.attach(identity), /unavailable/);
+    if (session) {
+      const filename = "VERITAS-review.txt";
+      const save = () => turn.saveReviewed(identity, filename, result.reply);
+      assert.throws(
+        () => turn.saveReviewed(identity, "../outside", result.reply),
+        /Review/,
+      );
+      assert.throws(
+        () =>
+          turn.saveReviewed(
+            { ...identity, attempt: randomUUID() },
+            filename,
+            result.reply,
+          ),
+        /Review/,
+      );
+      assert.throws(
+        () => turn.saveReviewed(identity, filename, "edited"),
+        /Review/,
+      );
+      assert.throws(() => statSync(join(temp, "outside")), { code: "ENOENT" });
+      if (mode === "apple" || mode === "success") {
+        const output = join(cwd, filename);
+        writeFileSync(output, "existing");
+        assert.throws(save, { code: "EEXIST" });
+        assert.equal(readFileSync(output, "utf8"), "existing");
+        rmSync(output);
+        save();
+        assert.equal(readFileSync(output, "utf8"), result.reply);
+        assert.equal(statSync(output).mode & 0o777, 0o600);
+        assert.throws(save, /Review/);
+        assert.equal(git("-C", cwd, "status", "--porcelain"), "?? " + filename);
+      } else {
+        assert.throws(save, /Review/);
+        assert.equal(git("-C", cwd, "status", "--porcelain"), "");
+      }
+    }
     if (mode === "apple") {
       assert.equal(result.status, "review");
       assert.equal(result.reply, generated);
@@ -367,7 +462,7 @@ for (const mode of modes)
     if (mode === "tool") {
       assert.equal(result.status, "denied");
       assert.equal(result.reply, "");
-      assert.equal(result.events.at(-1), "unexpected tool");
+      assert.deepEqual(events, ["accepted", "agent_start", "unexpected tool"]);
       assert.doesNotMatch(JSON.stringify(result), /unavailable|private/);
       return;
     }
@@ -389,5 +484,7 @@ for (const mode of modes)
       assert.ok(
         result.events.indexOf("streaming") < result.events.indexOf("assistant"),
       );
-    } else assert.ok(result.events.includes("incomplete"));
+    } else {
+      assert.deepEqual(events, ["accepted", "agent_start", "incomplete", "agent_end", "settled"]);
+    }
   });
