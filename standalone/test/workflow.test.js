@@ -40,10 +40,11 @@ for (const personal of [false, true])
       t.after(() => server.close());
       const browser = await launch();
       t.after(() => browser.close());
-      const page = await browser.newPage({
+      const context = await browser.newContext({
         viewport: { width: personal ? 320 : 1280, height: 900 },
         colorScheme: personal ? "dark" : "light",
       });
+      const page = await context.newPage();
       page.setDefaultTimeout(3500);
       const errors = [];
       page.on("pageerror", (e) => errors.push(e.message));
@@ -148,13 +149,51 @@ for (const personal of [false, true])
       await press("section:Workflow");
       await press("review");
       await synced(page);
-      await press("revise");
+      const pending = await read();
+      const gate = page.locator(".workflow");
+      const plan = gate.locator('[data-a="section:Plan"]');
+      assert.match(await plan.innerText(), new RegExp("VK-" + pending.id + " · Plan"));
+      await plan.press("Enter");
+      assert.equal(await page.locator(".check-line").count(), pending.checks.length);
+      await press("section:Workflow");
+      await gate.locator('[data-a="section:Results"]').press("Enter");
+      assert.equal(await page.getByRole("heading", { name: "Approval evidence" }).count(), 1);
+      assert.deepEqual(await read(), pending);
+      await press("taskSections");
+      await press("section:Workflow");
+      await gate.locator('[data-a="revise"]').press("Enter");
       await page.fill(".screen textarea", "Include the notes");
       await submit();
       assert.match(await page.innerText(".workflow"), /Changes requested/);
       await press("review");
       await synced(page);
-      await press("approve");
+      if (!personal) {
+        const other = await page.context().newPage();
+        other.setDefaultTimeout(5000);
+        await other.goto(server.url + "/#task/" + before.id + "?tab=workflow");
+        await other.locator(".workflow summary").press("Enter");
+        await other.locator('[data-a="workflow:work-cancelled"]').press("Enter");
+        await other.fill(".screen [name=title]", "Stop rollout");
+        await gate.locator('[data-a="approve"]').press("Enter");
+        await page.route("**/api/save", async route => {
+          await other.click(".screen button.primary");
+          await synced(other);
+          await route.continue();
+        }, { times: 1 });
+        const saved = page.waitForResponse("**/api/save");
+        await page.click(".screen button.primary");
+        assert.equal((await saved).status(), 409);
+        await page.reload();
+        await page.waitForSelector("header");
+        await page.evaluate(id => openTask(id), before.id);
+        await press("section:Workflow");
+        assert.match(await gate.innerText(), /Cancelled/);
+        assert.equal(await gate.locator('[data-a="approve"]').count(), 0);
+        assert.equal((await read()).s, 2);
+        await other.close();
+        await control("workflow:work-resumed");
+      }
+      await gate.locator('[data-a="approve"]').press("Enter");
       await submit();
       assert.equal((await read()).s, 3);
       await page.reload();
