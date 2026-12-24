@@ -125,6 +125,22 @@ If the task or original checkout changes, retry against the latest revision. Spl
 
 A v6.4 configuration for AMP, Gemini, Codex Cloud, Ollama (local or cloud) or LM Studio does not register a Mac coding client. Check a local service's Chat Completions compatibility separately. An exported SKILL.md supplies instructions and grants no tool access.
 
+## Pi installation check
+
+On a local server, the owner can open **Settings → Agents → Check Pi**. VERITAS starts Pi in a temporary profile and checks the RPC responses. It ignores your usual login. An empty model list describes that temporary profile only. This check leaves your chosen provider unchanged.
+
+The probe accepts Pi 1.8.0 and 1.10.0. If VERITAS cannot find Pi, check the host’s `VERITAS_PI_CLI` path. If the installation changed, review it before restarting the host. Shared servers disable this check. Neither the Mac assignment picker nor the web task runner offers Pi execution in this revision.
+
+To exercise Pi 1.10.0 on a development Mac, run the following from the repository root.
+
+```sh
+cd standalone
+TEST_PI=/opt/homebrew/opt/pi-coding-agent/libexec/bin/pi node --test test/pi-offline.js
+node --test test/pi-isolation.test.js test/pi-turn.test.js test/pi.test.js
+```
+
+The first command uses the installed CLI and a loopback service that supplies scripted responses. The second checks disposable worktrees, cancellation, session identity and cleanup. These checks leave live model access and end-to-end assignment unverified.
+
 ## Reproduce the checks
 
 Run `node --test mac/runner/*.test.mjs` for offline checks. After installing dependencies in mac/runner, run `node mac/runner/live.mjs copilot` to exercise only the client and runner. For a complete Mac check launch the build's executable with `--rehearse-release --coding-check --provider=copilot`. Confirm the disposable assignment in the app. This resets the dedicated rehearsal board. Record the result separately for each signed build. Live checks use the selected provider account.

@@ -126,3 +126,42 @@ test("Pi readiness is owner initiated and preserves existing local routes", asyn
   });
   assert.equal(await check.count(), 0);
 });
+
+test("Pi cleans up private profiles after version and permission failures", async (t) => {
+  const { chmod, readFile, realpath, stat } = await import("node:fs/promises");
+  const root = await realpath(await mkdtemp(join(tmpdir(), "vk-pi-cleanup-")));
+  const blocked = join(root, "blocked");
+  await mkdir(blocked);
+  t.after(async () => {
+    await chmod(blocked, 0o700);
+    await rm(root, { recursive: true, force: true });
+  });
+  await chmod(blocked, 0o500);
+  const entry = join(root, "cli.mjs");
+  const marker = join(root, "session");
+  for (const version of ["9.9.9", "1.10.0"]) {
+    await writeFile(entry, `
+      import {writeFileSync} from "node:fs";
+      const marker = ${JSON.stringify(marker)};
+      if(process.argv[2] === "--version") {
+        writeFileSync(marker, process.cwd());
+        console.log("${version}");
+      } else {
+        try { writeFileSync(${JSON.stringify(join(blocked, "output"))}, "disallowed"); }
+        catch(error) {
+          writeFileSync(marker + ".error", error.code);
+          process.exit(1);
+        }
+      }
+    `);
+    const result = await piProfile(entry).check();
+    assert.equal(result.enabled, false);
+    assert.equal(result.policy, "disabled");
+    assert.equal(result.protocol, version === "9.9.9" ? "unsupported" : "incompatible");
+    const cwd = await readFile(marker, "utf8");
+    assert.match(cwd, /veritas-pi-/);
+    await assert.rejects(stat(cwd), { code: "ENOENT" });
+  }
+  assert.equal(await readFile(marker + ".error", "utf8"), "EACCES");
+  await assert.rejects(stat(join(blocked, "output")), { code: "ENOENT" });
+});

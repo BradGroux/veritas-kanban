@@ -23,6 +23,14 @@ if(message==="tool-final")return send({type:"message_end",message:{role:"assista
 if(message==="bad-delta")return send({type:"message_update",assistantMessageEvent:{type:"text_delta",delta:4}});
 if(message==="hang"){setInterval(()=>{},100);return}
 if(message==="interrupt")process.exit(1);
+if(message==="late"){
+ process.stdin.once("data",command=>{
+  if(JSON.parse(command).type!=="abort")process.exit(2);
+  result("late completion");
+  send({type:"agent_settled",aborted:false});
+ });
+ return;
+}
 result("sensitive","error");
 emit("agent_end");
 if(message!=="failed"){
@@ -122,4 +130,41 @@ test("Active Pi cancellation fences concurrent sessions and bounds shutdown", as
   assert.equal((await two.done).reply, "independent");
   const timed = attempt(t, "hang", { timeout: 450, grace: 150 });
   assert.equal((await timed.done).status, "timeout");
+});
+
+test("Pi restart rejects stale completion and interrupted transports settle once", async (t) => {
+  const interrupted = attempt(t, "interrupt");
+  const result = await interrupted.done;
+  assert.equal(result.status, "interrupted");
+  assert.equal(result.reply, "");
+  assert.equal(interrupted.proc.exitCode, 1);
+  assert.ok(interrupted.proc.stdout.destroyed);
+  assert.throws(() => interrupted.attach(interrupted.identity), /Refresh/);
+
+  let signal;
+  const ready = new Promise(resolve => { signal = resolve; });
+  const prior = attempt(t, "late", {
+    grace: 3000,
+    onStatus: event => { if (event === "accepted") signal(); },
+  });
+  await Promise.race([ready, prior.done.then(() => assert.fail("Premature exit"))]);
+  const handle = prior.attach({ ...prior.identity });
+  const frames = [];
+  prior.proc.stdout.on("data", chunk => frames.push(chunk));
+  handle.cancel();
+  const next = attempt(t, "replacement");
+  assert.throws(() => next.attach(prior.identity), /Refresh/);
+  for (const key of Object.keys(next.identity))
+    assert.throws(() => next.attach({ ...next.identity, [key]: randomUUID() }), /Refresh/);
+  const resumed = next.attach({ ...next.identity });
+  assert.equal(resumed.done, next.done);
+  const [cancelled, current] = await Promise.all([handle.done, resumed.done]);
+  assert.match(frames.join(""), /late completion/);
+  assert.equal(prior.proc.exitCode, 0);
+  assert.equal(cancelled.status, "cancelled");
+  assert.equal(cancelled.reply, "");
+  assert.equal(current.status, "review");
+  assert.equal(current.reply, "replacement");
+  assert.throws(() => prior.attach(prior.identity), /Refresh/);
+  assert.throws(() => next.attach(next.identity), /Refresh/);
 });
