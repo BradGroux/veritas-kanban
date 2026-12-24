@@ -84,6 +84,7 @@ The first 337-case run failed case 266. A search for Check Tailscale matched the
 | 327 | `16c9ad39` |
 | 336 | `dffb4713` |
 | 337 | `af1b196f` |
+| 342 | `3ce68d9e` |
 
 Cases 299–306 cover enrollment interruption, audit failure, operator recovery and simultaneous sign-out and reset. Case 204 forces the signed-in browser to reconnect through the local HTTPS proxy. The server now reports the bound loopback port. Each disposable test server can request a free port directly and reuse it after restart. Case 284 adds publication and completion of a launch briefing from a blank SOP. Cases 297 and 298 advance each session deadline independently in a disposable database and check the sign-in message and reconnect behavior in an idle browser. Case 296 restores an empty filtered List after reload, checks each persisted field, resets with the keyboard and checks a second account in the same browser.
 
