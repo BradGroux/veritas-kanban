@@ -78,22 +78,22 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 77,drafts.test.js,272,Bulk undo restores both tasks and a changed board invalidates undo,Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
 78,drafts.test.js,314,Shared sign-out removes recovery copies for that workspace,Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
 79,drafts.test.js,328,Settings directory drafts reopen in the right editor,Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
-80,drawer.test.js,75,"Filtered drawer retains scroll, origin, draft and order through expansion, keyboard, sections and Chat",Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
-81,drawer.test.js,122,"Old section and mode links land on authorized tasks, including empty checks and mobile handoff",Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
-82,drawer.test.js,190,"Source bytes never satisfy deliverables, prior products and approval evidence survive reload",Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
-83,drawer.test.js,243,Personal edits recover after a failed save without losing text,Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
-84,drawer.test.js,266,Published task path survives a cold sign-in and respects the selected workspace,Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
-85,drawer.test.js,292,"Review, refresh and copy a handoff on personal board",Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
-86,drawer.test.js,292,"Review, refresh and copy a handoff on team board",Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
-87,drawer.test.js,394,A task switch during handoff verification cancels copying,Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
-88,drawer.test.js,419,An update from another client requires review before copying a brief,Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
-89,drawer.test.js,473,Current task uses a quiet surface without an edge stripe in either theme,Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
-90,drawer.test.js,507,Checklist checkboxes keep completion on personal boards,Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
-91,drawer.test.js,507,Checklist checkboxes keep completion on shared boards,Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
-92,drawer.test.js,565,Review links preserve the original rationale and evidence without replay at 320,Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
-93,drawer.test.js,565,Review links preserve the original rationale and evidence without replay at 1440,Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
-94,drawer.test.js,734,Refresh follows navigation away from a task link on a personal board,Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
-95,drawer.test.js,734,Refresh follows navigation away from a task link on a shared board,Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
+80,drawer.test.js,75,"Filtered drawer retains scroll, origin, draft and order through expansion, keyboard, sections and Chat",Passed,d5a4dfff56028eeb287d997124a1a1a3df01b9ac
+81,drawer.test.js,122,"Old section and mode links land on authorized tasks, including empty checks and mobile handoff",Passed,d5a4dfff56028eeb287d997124a1a1a3df01b9ac
+82,drawer.test.js,190,"Source bytes never satisfy deliverables, prior products and approval evidence survive reload",Passed,d5a4dfff56028eeb287d997124a1a1a3df01b9ac
+83,drawer.test.js,243,Personal edits recover after a failed save without losing text,Passed,d5a4dfff56028eeb287d997124a1a1a3df01b9ac
+84,drawer.test.js,266,Published task path survives a cold sign-in and respects the selected workspace,Passed,d5a4dfff56028eeb287d997124a1a1a3df01b9ac
+85,drawer.test.js,292,"Review, refresh and copy a handoff on personal board",Passed,d5a4dfff56028eeb287d997124a1a1a3df01b9ac
+86,drawer.test.js,292,"Review, refresh and copy a handoff on team board",Passed,d5a4dfff56028eeb287d997124a1a1a3df01b9ac
+87,drawer.test.js,394,A task switch during handoff verification cancels copying,Passed,d5a4dfff56028eeb287d997124a1a1a3df01b9ac
+88,drawer.test.js,419,An update from another client requires review before copying a brief,Passed,d5a4dfff56028eeb287d997124a1a1a3df01b9ac
+89,drawer.test.js,473,Current task uses a quiet surface without an edge stripe in either theme,Passed,d5a4dfff56028eeb287d997124a1a1a3df01b9ac
+90,drawer.test.js,507,Checklist checkboxes keep completion on personal boards,Passed,d5a4dfff56028eeb287d997124a1a1a3df01b9ac
+91,drawer.test.js,507,Checklist checkboxes keep completion on shared boards,Passed,d5a4dfff56028eeb287d997124a1a1a3df01b9ac
+92,drawer.test.js,565,Review links preserve the original rationale and evidence without replay at 320,Passed,d5a4dfff56028eeb287d997124a1a1a3df01b9ac
+93,drawer.test.js,565,Review links preserve the original rationale and evidence without replay at 1440,Passed,d5a4dfff56028eeb287d997124a1a1a3df01b9ac
+94,drawer.test.js,759,Refresh follows navigation away from a task link on a personal board,Passed,d5a4dfff56028eeb287d997124a1a1a3df01b9ac
+95,drawer.test.js,759,Refresh follows navigation away from a task link on a shared board,Passed,d5a4dfff56028eeb287d997124a1a1a3df01b9ac
 96,gallery.test.js,6,"every browser demo has playback, a text alternative and handbook coverage",Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
 97,gates.test.js,8,"Direct writes recheck proof, role and explicit human decision at each required transition",Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
 98,gates.test.js,163,"Advisory task, rejected completion and evidence retry on phone",Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
@@ -269,13 +269,13 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 268,settings.test.js,5,"Settings search, history, board-only visibility and persisted preferences",Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
 269,shift.test.js,7,Home handoff verifies the shift and authorized work before copying at 320,Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
 270,shift.test.js,7,Home handoff verifies the shift and authorized work before copying at 1440,Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
-271,team.test.js,36,"Identity, invitation, member isolation, conflict handling and recovery",Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
-272,team.test.js,114,"Two browser sessions share assignments, discussions and individual preferences",Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
-273,team.test.js,296,"Harness uses configured endpoint, preserves context and renders plain text",Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
-274,team.test.js,331,Review requires the assigned account and preserves the work it decided on,Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
-275,team.test.js,505,"Assignment eligibility, watcher inbox, legacy saves and workspace boundaries",Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
-276,team.test.js,613,"Workspace audit limits access, isolates values and pages through simultaneous shared changes",Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
-277,team.test.js,726,Owners inspect a redacted task audit by keyboard on phone and desktop,Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
+271,team.test.js,36,"Identity, invitation, member isolation, conflict handling and recovery",Passed,d5a4dfff56028eeb287d997124a1a1a3df01b9ac
+272,team.test.js,114,"Two browser sessions share assignments, discussions and individual preferences",Passed,d5a4dfff56028eeb287d997124a1a1a3df01b9ac
+273,team.test.js,296,"Harness uses configured endpoint, preserves context and renders plain text",Passed,d5a4dfff56028eeb287d997124a1a1a3df01b9ac
+274,team.test.js,331,Review requires the assigned account and preserves the work it decided on,Passed,d5a4dfff56028eeb287d997124a1a1a3df01b9ac
+275,team.test.js,525,"Assignment eligibility, watcher inbox, legacy saves and workspace boundaries",Passed,d5a4dfff56028eeb287d997124a1a1a3df01b9ac
+276,team.test.js,633,"Workspace audit limits access, isolates values and pages through simultaneous shared changes",Passed,d5a4dfff56028eeb287d997124a1a1a3df01b9ac
+277,team.test.js,746,Owners inspect a redacted task audit by keyboard on phone and desktop,Passed,d5a4dfff56028eeb287d997124a1a1a3df01b9ac
 278,transfer.test.js,10,Only bounded preferences are portable,Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
 279,transfer.test.js,42,"Settings writes are conditional, confirmed and bound to one human account",Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
 280,transfer.test.js,132,Settings round trip preserves work and restore history on team board,Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
@@ -313,14 +313,14 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 312,board.test.js,876,"Live stage, blocker and check changes in Cards",Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
 313,board.test.js,876,"Live stage, blocker and check changes in Compact",Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
 314,board.test.js,915,Project shortcuts leave composing input and the project picker alone,Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
-315,team.test.js,769,All twelve member role transitions preserve the owner and record the acting account,Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
+315,team.test.js,789,All twelve member role transitions preserve the owner and record the acting account,Passed,d5a4dfff56028eeb287d997124a1a1a3df01b9ac
 316,links.test.js,667,Link lists and dependency counts exclude archived tasks and projects,Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
 317,catalog.test.js,187,Every catalog starter completes offline and through a separate team reviewer,Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
 318,helpers.test.js,275,"Helper eligibility across reviewer, workload, route and budget combinations",Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
-319,team.test.js,809,Concurrent reviewer decisions leave one attributed outcome and reject stale retries,Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
+319,team.test.js,829,Concurrent reviewer decisions leave one attributed outcome and reject stale retries,Passed,d5a4dfff56028eeb287d997124a1a1a3df01b9ac
 320,gates.test.js,163,Review shows active exceptions and keeps notes on expiry on phone,Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
 321,gates.test.js,163,Review shows active exceptions and keeps notes on expiry on desktop,Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
-322,drawer.test.js,766,All legacy task tabs resolve across five workspace modes and both task paths,Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
+322,drawer.test.js,791,All legacy task tabs resolve across five workspace modes and both task paths,Passed,d5a4dfff56028eeb287d997124a1a1a3df01b9ac
 323,notifications.test.js,357,"Watcher inbox isolates identical names, muted reconnects and removal before delivery",Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
 324,imports.test.js,412,Changing import destination recomputes preview and demotion blocks apply,Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
 325,room.test.js,544,Board Chat retries the same linked message after a network outage,Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
