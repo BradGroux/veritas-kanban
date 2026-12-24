@@ -56,6 +56,22 @@ class TaskAttempts extends HTMLElement {
       const b = e.target.closest("button");
       if (!b) return;
       if (b.hasAttribute("data-refresh")) this.load();
+      if (b.hasAttribute("data-monitor")) {
+        const result = this.querySelector("[data-monitor-result]");
+        const session = this.querySelector("[data-rex-session]").value.trim();
+        if (!session) {
+          result.textContent = "Enter a Rex session ID.";
+          return;
+        }
+        b.disabled = true;
+        result.textContent = "Opening viewer…";
+        api("agent/monitor", { task: this.taskId, ref: this.current.ref, session })
+          .then(() => { result.textContent = "Viewer opened in Rex."; })
+          .catch(() => {
+            result.textContent = "Viewer unavailable. Check the Rex session and current attempt.";
+            b.disabled = false;
+          });
+      }
       if (b.dataset.view) switchSection(b.dataset.view);
       if (b.dataset.record)
         goalEditor(
@@ -128,6 +144,11 @@ class TaskAttempts extends HTMLElement {
    ${
      r
        ? `<div class="note"><strong>${esc(squadStatus[r.status] || r.status)}</strong><small>${esc(new Date(r.at).toLocaleString())}</small>
+    ${response.rex ? `<details><summary>Follow in Rex</summary>
+      <p>Open a read-only status viewer in a new tab. Copy the session ID from rex ls --json.</p>
+      <label class="field">Rex session ID<input data-rex-session placeholder="session:…" autocomplete="off"></label>
+      <button type="button" class="border" data-monitor>Open viewer</button>
+      <small role="status" data-monitor-result></small></details>` : ""}
     ${r.model ? "<small>Model · " + esc(r.model) + "</small>" : ""}
     ${r.progress?.phase === "denied" ? "<small>Pi requested a tool. The request was denied.</small>" : ""}
     ${r.progress?.input != null ? `<small>Tokens · ${esc(String(r.progress.input))} in · ${esc(String(r.progress.output))} out</small>` : ""}

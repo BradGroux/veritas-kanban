@@ -105,6 +105,7 @@ The [machine-readable directory](../standalone/operations.js) lists the server r
 | POST | `/api/agent/cancel` | Cancel a request |
 | POST | `/api/agent/handoff` | Transfer a request between sessions |
 | POST | `/api/agent/attempts` | Read attempts for a task |
+| POST | `/api/agent/monitor` | Open a Rex viewer for a local task attempt |
 | POST | `/api/agent/capacity` | Inspect agent capacity |
 | POST | `/api/agent/controls` | Manage agent admission controls |
 

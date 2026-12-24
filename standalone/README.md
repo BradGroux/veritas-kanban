@@ -605,9 +605,30 @@ The test launches the installed CLI in a disposable profile with tools disabled.
 
 ### Rex monitor qualification
 
-The browser has no Rex launch or resume action. Run `TEST_REX="$(command -v rex)" node --test test/rex.test.js` with a local Rex CLI to exercise a disposable Unix-socket server. Without TEST_REX the terminal integration test skips. The test creates its own session and two viewer processes with synthetic attempt metadata. It never needs a connected user terminal, existing scrollback or a provider login.
+A local owner can follow a task in an existing Rex session on macOS. This is optional. Leave it off for shared deployments. Use a trusted Rex installation, your own local Rex socket and a dedicated detached Git worktree for the viewers. Keep the checkout separate from any repository being edited.
 
-The adapter uses the [Rex status protocol](https://www.superlogical.com/rex/docs/build/program-status) for fixed messages and the [resume protocol](https://www.superlogical.com/rex/docs/build/program-resume) for the viewer command. The test restarts its disposable Rex server with a temporary resume rule limited to the fixture viewer command and directory. Both viewer processes must restart in their original panes and reattach to retained bindings without another task launch. The adapter checks access again before opening a window and rejects overlapping launches for the same attempt within one manager. A changed checkout invalidates the binding at launch and on subsequent reads. Machine restart, Claude Code and browser control remain unverified.
+Start the local server with its usual agent settings. From `standalone`, substitute your actual socket and review checkout paths.
+
+```sh
+export REX_LOCAL_SOCKET=/absolute/path/to/rex.sock
+export REVIEW_TREE=/absolute/path/to/review
+export VERITAS_REX_VIEWER="$(node -e 'console.log(JSON.stringify({
+  binary: process.argv[1], socket: process.env.REX_LOCAL_SOCKET,
+  worktree: require("node:fs").realpathSync(process.env.REVIEW_TREE),
+  revision: process.argv[2]
+}))' "$(command -v rex)" "$(git -C "$REVIEW_TREE" rev-parse HEAD)")"
+node server.js
+```
+
+1. Run `rex -S "unix://$REX_LOCAL_SOCKET" --autostart=false ls --json` and copy the intended session ID, including `session:`.
+2. In the same browser session that started the task request, open **Run → Private sessions → Follow in Rex**. Enter the ID and choose **Open viewer**. Only the current attempt is eligible.
+3. The new tab shows the task link and a short status. Review approval requests in VERITAS. Closing the tab leaves the run alone. The host supports up to eight viewers and rejects duplicate launches.
+
+After a Rex restart, a viewer can reconnect for 30 seconds if Rex restores its exact session, window and block. To enable this, scope the Rex resume rule to your absolute Node and viewer paths and detached checkout. See the [isolated test configuration](test/rex-browser.js). VERITAS never edits your Rex configuration. Signing out or stopping VERITAS ends the viewer. Rex may leave a shell open in the restored tab. A VERITAS restart requires a fresh viewer.
+
+Run `TEST_REX="$(command -v rex)" node --test test/rex-browser.js` for the browser exercise. It opens two new tabs in a disposable session and reads only the output of its own viewers. Run `TEST_REX="$(command -v rex)" node --test test/rex.test.js` with a local Rex CLI to exercise a disposable Unix-socket server. Without TEST_REX the terminal integration test skips. The test creates its own session and two viewer processes with synthetic attempt metadata. It never needs a connected user terminal, existing scrollback or a provider login.
+
+The adapter uses the [Rex status protocol](https://www.superlogical.com/rex/docs/build/program-status) for fixed messages and the [resume protocol](https://www.superlogical.com/rex/docs/build/program-resume) for the viewer command. The test restarts its disposable Rex server with a temporary resume rule limited to the fixture viewer command and directory. Both viewer processes must restart in their original panes and reattach to retained bindings without another task launch. The adapter checks access again before opening a window and rejects overlapping launches for the same attempt within one manager. A changed checkout invalidates the binding at launch and on subsequent reads. Machine restart and the live Claude Code pairing remain unverified.
 
 For a live exercise, install the runner dependencies in `mac/runner` and sign in to the two providers you want to test. From `standalone` run `TEST_REX="$(command -v rex)" node test/rex-live.mjs codex-app-server copilot`. This uses provider quota and sends a fictional order total bug to both clients. Each gets its own temporary repository. The exercise closes the first tab during dispatch, withdraws access to the second viewer and applies both patches independently. It checks the original tests and removes the temporary repositories and Rex server. Chromium opens each return link with a disposable workspace session. The check compares task IDs and titles and verifies that signing out invalidates the second viewer. The runner creates attempt IDs in memory. A user cannot yet select these attempts from Run. Use `claude-code` as the second argument after configuring that provider to run the required pairing.
 

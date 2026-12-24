@@ -645,6 +645,22 @@ export function admission(
         ),
       };
     },
+    monitorIdentity(key, task, ref, session) {
+      const row = get("SELECT * FROM requests WHERE task=? ORDER BY rowid DESC LIMIT 1", task);
+      check(row && row.binding === digest(key) && digest(row.attempt) === ref &&
+        authorized(row) && attached(row), "Select your current attempt.", 403);
+      return { identity: {workspace:row.workspace,client:row.actor,attempt:row.attempt,task,session}, binding:row.binding };
+    },
+    monitorStatus(identity, binding) {
+      const row = get("SELECT * FROM requests WHERE task=? ORDER BY rowid DESC LIMIT 1", identity.task);
+      if (!row || row.binding !== binding || row.attempt !== identity.attempt ||
+          row.workspace !== identity.workspace || row.actor !== identity.client ||
+          !authorized(row) || !attached(row)) return;
+      if (row.status === "queued")
+        return policy().approve && !get("SELECT 1 FROM approvals WHERE attempt=?", row.attempt)
+          ? "permission" : "blocked";
+      return row.status === "running" ? "working" : row.status === "completed" ? "finished" : "failed";
+    },
     attempts(key, user, task, selected) {
       const threads = store.taskThreads(user, task);
       const rows = db

@@ -28,7 +28,7 @@ const policy = z.strictObject({
   port: z.int().min(1).max(65535),
 });
 
-function checkTree({ worktree, revision }) {
+export function checkTree({ worktree, revision }) {
   if (
     process.platform !== "darwin" ||
     !statSync("/usr/bin/sandbox-exec").isFile() ||

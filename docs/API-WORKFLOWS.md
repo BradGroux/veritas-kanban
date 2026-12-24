@@ -64,7 +64,7 @@ Inventory every caller, including scheduled jobs and agent configurations. For e
 | tasks, backlog, projects | Use list, show, read projects, create, update, backlog, board, archive and restore. Translate string IDs via the committed migration report or legacyId. Verify zero-based project and type indices. |
 | comments, time, work-products | Preserve originals and historical versions. Comments imported as text have no editable comment ID. Use room for new conversations. Reconcile minute totals and reviewed outputs separately. |
 | setup, workspaces, sqlite, snapshot, doctor | Use the new host, session and workspace identity, operator commands, backup verification and diagnostics. Never run old SQLite operations on 7.0 data. |
-| agents, agent-status, admission, queue-monitors | Use agent/launch, agent/status, agent/capacity, agent/attempts and agent/controls only on supported hosts. Review pending work manually before dispatch. |
+| agents, agent-status, admission, queue-monitors | Use agent/launch, agent/status, agent/capacity, agent/attempts, agent/monitor and agent/controls only on supported hosts. Review pending work manually before dispatch. |
 | automation, scheduler, workflow | Review automation and procedures, recreate supported recurring work and test without live sends. Retire unsupported scheduler definitions. |
 | acp, tool-servers, github | Reconfigure supported MCP tools and use reviewed GitHub JSON imports. There is no automatic conversion of connector credentials, polling jobs or external tool registrations. |
 | prompts, goals, notifications | Review Library instructions and goals. Rebuild personal inbox settings and verify recipients. Keep old prompt history in the archive. |
@@ -121,3 +121,13 @@ vk api agent/status --stdin < pending.json
 If the status is `queued`, wait at least `retryAfterMs` before repeating the last command. The server has reserved both IDs. Only `running` confirms admission. Verify the queue, attempt and thread IDs stay the same. A server restart can interrupt running work. Check the original ticket before deciding whether to submit a new request. To cancel pending work use `vk api agent/cancel --stdin < pending.json`.
 
 The same ticket format applies to `start`, `follow-up`, `resume`, `fork` and `acp`. Supply the intended thread ID for ongoing conversations. The server records the mode on the ticket and sends the supplied messages to its configured chat endpoint. Selecting `acp` here does not start a local coding agent or restore a provider session.
+
+## Follow a local task attempt
+
+[Enable the Rex viewer](../standalone/README.md#rex-monitor-qualification) on the host. Use the same local owner session that submitted the request. Send `{"task":1}` to `POST /api/agent/attempts`. If `rex` is true, use the current attempt’s `ref` in the following request. Replace both values with your own identifiers.
+
+```sh
+printf '%s' '{"task":1,"ref":"CURRENT_REF","session":"session:SESSION_UUID"}' | vk api agent/monitor --stdin
+```
+
+The response identifies the new Rex window and block. A stale attempt, invalid session or duplicate viewer returns 409. Team and remote requests return 403. The viewer cannot launch or approve work.

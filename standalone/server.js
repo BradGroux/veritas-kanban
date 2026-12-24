@@ -113,7 +113,7 @@ if (pi && !domain && process.argv[2] !== "--container" && process.env.VERITAS_PI
     console.warn("Pi review disabled. Check the installation, local model settings and detached checkout.");
   }
 }
-let dispatcher;
+let dispatcher, followRex;
 async function complete({ engine, messages }, signal, _ticket, waiting, progress) {
   const deadline = AbortSignal.timeout(90000);
   check(
@@ -605,6 +605,16 @@ async function handle(req, res) {
         : [],
     );
   }
+  if (action === "agent/monitor") {
+    check(!remote && !store.team && u.role === "owner" && followRex, "Local viewer unavailable.", 403);
+    limit("monitor:" + u.id, 20);
+    check(Number.isSafeInteger(data.task), "Choose a task.");
+    try {
+      return json(await followRex(key, data.task, data.ref, data.session));
+    } catch {
+      check(false, "Viewer unavailable. Check the Rex session and current attempt.", 409);
+    }
+  }
   if (action === "agent/controls") {
     check(
       !remote && !store.team && u.role === "owner" && dispatcher,
@@ -621,7 +631,9 @@ async function handle(req, res) {
     );
     if (action === "agent/attempts") {
       check(Number.isSafeInteger(data.task), "Choose a task.");
-      return json(dispatcher.attempts(key, u, data.task, data.ref));
+      const result = dispatcher.attempts(key, u, data.task, data.ref);
+      if (followRex && result.current && result.current === result.items[0]) result.rex = true;
+      return json(result);
     }
     return json(dispatcher.capacity());
   }
@@ -760,7 +772,7 @@ if (process.argv[2] === "reset") {
     }),
   );
   notify = attachLive(server, store, (req) => authorize(req, true));
-  server.listen(port, process.argv[2] === "--container" ? "0.0.0.0" : host, () => {
+  server.listen(port, process.argv[2] === "--container" ? "0.0.0.0" : host, async () => {
     port = server.address().port;
     origins.add("http://" + host + ":" + port);
     origins.add("http://localhost:" + port);
@@ -769,6 +781,14 @@ if (process.argv[2] === "reset") {
       (Object.keys(engines).length || existsSync(join(dir, "admission.sqlite")))
     )
       dispatcher = admission(dir, store, engines, complete, () => notify(true));
+    if (dispatcher && !domain && process.argv[2] !== "--container" && process.env.VERITAS_REX_VIEWER) {
+      try {
+        const { rexHost } = await import("./rex-host.js");
+        followRex = await rexHost(process.env.VERITAS_REX_VIEWER, dispatcher, port);
+      } catch {
+        console.warn("Rex unavailable. Check the local socket, CLI and review checkout.");
+      }
+    }
     function checkSchedules() {
       try {
         if (store.recurring()) notify();

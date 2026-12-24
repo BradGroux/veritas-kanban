@@ -52,6 +52,7 @@ export const operations = {
     "agent/cancel": "Cancel a request",
     "agent/handoff": "Transfer a request between sessions",
     "agent/attempts": "Read attempts for a task",
+    "agent/monitor": "Open a Rex viewer for a local task attempt",
     "agent/capacity": "Inspect agent capacity",
     "agent/controls": "Manage agent admission controls",
   },
