@@ -178,9 +178,9 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 177,onboarding.test.js,214,Offline caching is optional and does not prevent first use,Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
 178,onboarding.test.js,227,Offline readiness waits for the replacement shell even with an active older worker,Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
 179,personal-backup.test.js,6,"personal backup restores saved work offline, preserves history and protects other tabs",Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
-180,personal.test.js,5,"Personal work stays in this browser through reload, offline edits and workspace changes",Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
-181,personal.test.js,94,Personal tabs keep stale changes out of the saved board and protect unsent chat,Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
-182,personal.test.js,130,Leaving a workspace warns about unposted task comments without transmitting them,Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
+180,personal.test.js,5,"Personal work stays in this browser through reload, offline edits and workspace changes",Passed,fd25dfed463e392aa2b1fb7312316af81969bea1
+181,personal.test.js,94,Personal tabs keep stale changes out of the saved board and protect unsent chat,Passed,fd25dfed463e392aa2b1fb7312316af81969bea1
+182,personal.test.js,130,Leaving a workspace warns about unposted task comments without transmitting them,Passed,fd25dfed463e392aa2b1fb7312316af81969bea1
 183,pi-isolation.test.js,17,Linked worktree limits a controlled Pi fixture to one approved output,Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
 184,pi-turn.test.js,70,One Pi response per command and final text only after settlement,Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
 185,pi-turn.test.js,100,Pi turns with no valid settled answer expose no private details,Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
@@ -330,9 +330,9 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 329,goals.test.js,722,Repeated failures cannot launch helpers or change policy when retry access is revoked,Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
 330,room.test.js,608,Task Chat rechecks membership for pending reads and sends,Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
 331,room.test.js,654,A task chat link restores the first unread message across pages and leaves sibling receipts alone,Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
-332,personal.test.js,173,Personal Settings and shell offer the same optional team switch offline,Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
-333,personal.test.js,203,"Shared device deep links clear task names and counts on logout, removal and reload",Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
-334,personal.test.js,263,Denied workspace switch keeps the authorized draft and subscription until a confirmed departure,Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
+332,personal.test.js,173,Personal Settings and shell offer the same optional team switch offline,Passed,fd25dfed463e392aa2b1fb7312316af81969bea1
+333,personal.test.js,206,"Shared device deep links clear task names and counts on logout, removal and reload",Passed,fd25dfed463e392aa2b1fb7312316af81969bea1
+334,personal.test.js,266,Denied workspace switch keeps the authorized draft and subscription until a confirmed departure,Passed,fd25dfed463e392aa2b1fb7312316af81969bea1
 335,pi.test.js,168,"Disabled Pi distinguishes missing executable, missing model and incompatible RPC without rerouting",Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
 336,home.test.js,413,"Home hides empty queues and shows the owner, both helper routes and a direct proof action",Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
 337,history.test.js,648,Every journal field produces an ordered value-free change event,Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
