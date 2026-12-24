@@ -66,6 +66,8 @@ Check that the model returns the saved task title, the reply persists, cancellat
 
 Run `bash script/verify-keychain.sh` from `mac/` to check a remembered value across four separate debug launches. A fifth launch checks that resetting the page preserves only the session key and that erasing the board clears it. Each run generates an isolated Keychain service and a fictional marker. The app remembers it, reads and replaces it, disconnects through PersonalAgent and confirms it is gone after another launch. The script also attempts cleanup on exit. The absence check requires Keychain to report that the item is missing. A locked or inaccessible Keychain fails the check.
 
+The script then opens Settings → Personal on a disposable board. It checks that saving in Keychain starts unchecked, opts in, cancels a replacement and verifies the original value on relaunch. It switches to a session key, compares the composer preview with the native approval text and cancels the send. It saves a key again, disconnects through Settings and checks for removal in a fresh process. Each Settings launch checks the personal backup, browser storage and visible page text for the fictional marker. The rehearsal exits before any provider request can start.
+
 Run the same test on each signed app from `mac/` in its matching source checkout. The script checks the signature and revision before launching the app and requires a receipt on TestFlight. The existing build 7 predates this test.
 
 ```sh

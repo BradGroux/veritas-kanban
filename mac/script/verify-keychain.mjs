@@ -32,6 +32,15 @@ try {
     run(phase);
     console.log(channel, 'Keychain restart check passed', phase);
   }
+  for (const phase of ['remember', 'cancel', 'session', 'remember', 'forget']) {
+    const output = execFileSync(binary, ['--rehearse-release', '--cloud-settings', id, phase], {
+      timeout: 30000,
+      encoding: 'utf8',
+    });
+    assert.equal(output.trim(), 'Cloud settings passed ' + phase);
+    console.log(channel, 'Cloud settings passed', phase);
+  }
+  run('empty');
 } finally {
   run('cleanup');
 }

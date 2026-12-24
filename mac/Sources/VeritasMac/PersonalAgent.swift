@@ -99,6 +99,7 @@ final class PersonalAgent: NSObject, WKScriptMessageHandlerWithReply {
     alert.accessoryView = box
     alert.addButton(withTitle: "Cancel")
     alert.addButton(withTitle: "Send to OpenAI")
+    CloudRehearsal.cancel(alert, text, follow)
     #if DEBUG
       if ProcessInfo.processInfo.arguments.contains("--verify-ai") {
         DispatchQueue.main.async { alert.buttons[0].performClick(nil) }
@@ -204,6 +205,7 @@ final class PersonalAgent: NSObject, WKScriptMessageHandlerWithReply {
     } else {
       approval = ChatApproval()
     }
+    if CloudRehearsal.id != nil { exit(38) }
     let job = Task<String, Error> { [key] in
       try Task.checkCancellation()
       if provider == "OpenAI" { return try await Self.cloud(prompt, key: key) }

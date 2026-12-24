@@ -9,7 +9,7 @@ enum CloudAccount {
     return UUID(uuidString: args[2])
   }()
   private static let service: String = {
-    if let id = rehearsalID {
+    if let id = rehearsalID ?? CloudRehearsal.id {
       return "io.digitalmeld.veritas.mac.openai.restart." + id.uuidString
     }
     #if DEBUG
@@ -102,6 +102,7 @@ enum CloudAccount {
     alert.addButton(withTitle: "Save key")
     alert.addButton(withTitle: "Cancel")
     alert.window.initialFirstResponder = field
+    CloudRehearsal.fill(alert, field, remember)
     while alert.runModal() == .alertFirstButtonReturn {
       let key = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
       guard !key.isEmpty else { alert.messageText = "Enter an OpenAI API key."; continue }

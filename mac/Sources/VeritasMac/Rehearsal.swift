@@ -79,6 +79,10 @@ import WebKit
         }
         try await Task.sleep(for: .milliseconds(100))
       }
+      if args.contains("--cloud-settings") {
+        guard !server, CloudRehearsal.id != nil else { exit(20) }
+        try await CloudRehearsal.run(workspace)
+      }
       if args.contains("--pi-check") {
         guard !server && !resume && !codingCheck && !projects else { exit(20) }
         let result = try? await web.callAsyncJavaScript(

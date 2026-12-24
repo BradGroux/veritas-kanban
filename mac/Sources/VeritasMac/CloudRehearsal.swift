@@ -1,0 +1,106 @@
+import WebKit
+
+// Only fixed clicks in a disposable Personal Board. Never approve a network send.
+@MainActor enum CloudRehearsal {
+  static let id: UUID? = {
+    let args = CommandLine.arguments
+    guard args.count == 5, args[1] == "--rehearse-release", args[2] == "--cloud-settings"
+    else { return nil }
+    return UUID(uuidString: args[3])
+  }()
+  static var phase: String { CommandLine.arguments.last ?? "" }
+  static var preview: String?
+  static var configured = false
+
+  static func fill(_ alert: NSAlert, _ field: NSSecureTextField, _ remember: NSButton) {
+    guard let id else { return }
+    guard !configured, remember.state == .off, field.stringValue.isEmpty else { exit(31) }
+    configured = true
+    field.stringValue = "fictional-" + id.uuidString + phase
+    if phase == "remember" { remember.performClick(nil) }
+    DispatchQueue.main.async { alert.buttons[phase == "cancel" ? 1 : 0].performClick(nil) }
+  }
+
+  static func cancel(_ alert: NSAlert, _ text: NSTextView, _ follow: NSButton) {
+    guard id != nil else { return }
+    guard preview == nil, follow.isEnabled, follow.state == .off,
+      alert.buttons.first?.title == "Cancel" else { exit(32) }
+    preview = text.string
+    DispatchQueue.main.async { alert.buttons[0].performClick(nil) }
+  }
+
+  static func run(_ workspace: Workspace) async throws {
+    let web = workspace.web
+    guard let id, ["remember", "cancel", "session", "forget"].contains(phase) else { exit(33) }
+    let saved = "fictional-" + id.uuidString + "remember"
+    let expectKey = phase != "remember"
+    guard CloudAccount.load() == (expectKey ? saved : nil) else { exit(34) }
+    let result = try await web.callAsyncJavaScript("""
+      const pause = () => new Promise(resolve => setTimeout(resolve, 60));
+      const q = selector => document.querySelector(selector);
+      go("settings");
+      const settings = action => q('[data-a="cloudKey:' + action + '"]');
+      if (await cloudControl("ready") !== expectKey) return false;
+      if (phase === "forget") {
+        settings("disconnect").click();
+        await pause();
+        return !await cloudControl("ready");
+      }
+      settings("configure").click();
+      await pause();
+      if (!await cloudControl("ready")) return false;
+      if (phase !== "session") return true;
+      openPersonalAgent();
+      const picker = q(".agent-choice");
+      picker.value = "OpenAI";
+      picker.dispatchEvent(new Event("change", {bubbles:true}));
+      const form = q('[data-form="chat"]');
+      const field = form.elements.text;
+      field.value = "Which project is open?";
+      field.dispatchEvent(new Event("input", {bubbles:true}));
+      form.querySelector(".cloud-preview").open = true;
+      await pause();
+      const shown = form.querySelector(".cloud-preview pre").textContent;
+      if (!shown.includes(field.value)) return false;
+      form.requestSubmit();
+      for (let i = 0; i < 120; i++) {
+        await pause();
+        const chat = selectedChat();
+        if (chat?.notice === "Request cancelled." && !chat.pending &&
+            !chat.messages.some(m => m.role === "assistant")) return shown;
+      }
+      return false;
+      """, arguments: ["phase": phase, "expectKey": expectKey], in: nil, contentWorld: .page)
+    guard configured == (phase != "forget"),
+      CloudAccount.load() == (phase == "remember" || phase == "cancel" ? saved : nil)
+    else { exit(35) }
+    if phase == "session" {
+      guard let preview, result as? String == preview else { exit(36) }
+    } else if result as? Bool != true { exit(37) }
+    let snapshot = try await web.callAsyncJavaScript("""
+      await savingDone;
+      const backup = await browserBoard.backup(session);
+      if (!backup.state || !backup.sha256) return null;
+      return JSON.stringify([backup, localStorage, sessionStorage, document.body.innerText]);
+      """, arguments: [:], in: nil, contentWorld: .page)
+    guard let serialized = snapshot as? String,
+      !serialized.localizedCaseInsensitiveContains(id.uuidString) else { exit(39) }
+    if phase == "session" {
+      // Demand a new JavaScript context before asking the native bridge again.
+      _ = try await web.evaluateJavaScript("window.beforeReload = true")
+      workspace.load()
+      for _ in 0..<120 {
+        try await Task.sleep(for: .milliseconds(100))
+        let loaded = try? await web.evaluateJavaScript(
+          "!window.beforeReload && !!document.querySelector('main header') && typeof db !== 'undefined'")
+        if loaded as? Bool == true { break }
+      }
+      let ready = try await web.callAsyncJavaScript(
+        "return !window.beforeReload && await cloudControl('ready')",
+        arguments: [:], in: nil, contentWorld: .page)
+      guard ready as? Bool == true, CloudAccount.load() == nil else { exit(40) }
+    }
+    print("Cloud settings passed", phase)
+    exit(0)
+  }
+}

@@ -2,6 +2,12 @@
 
 The 7.0 runner uses the signed SwiftUI app and its bundled WebKit exercises. The 6.4 runner remains available for Electron packages. Scenario IDs preserve the old inventory. The table explains the behavior each ID checks in the redesign.
 
+## Personal Board chat
+
+Run the [isolated key and Settings checks](../../mac/README.md) from the matching source revision for both Developer ID and installed TestFlight. The script drives the native dialogs on a disposable board. It cancels the send and checks the backup, session key after reload and Keychain state after relaunch.
+
+Record live delivery separately for each signed build. Use a fictional task and an authorized test account. Compare the composer preview with the approval dialog. Cancel once, then send and confirm one reply. Opt in to follow-ups. Check that a follow-up in that chat uses the existing approval and that changing the task, skill or conversation asks again. Disconnect and reopen the app. A new draft should request setup and stay editable. Keep secrets and private prompts out of the evidence.
+
 ## Coding assignments
 
 Use the [live provider matrix and test commands](PROVIDERS.md) for both distributions. Read the saved task after each run and check the base revision, patch and test output. Cancel a second run, then edit a task while another run is active and verify that the newer task survives. Keep client-only tests and signing checks separate from completed assignments.
