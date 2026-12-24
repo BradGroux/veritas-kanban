@@ -2037,6 +2037,7 @@ function action(str) {
     case "showList":
       go("project", 1, projectPrefs().filter ?? 0);
       rememberProjectLayout();
+      if (n === 5 || n === 6) return sortTasks(n);
       save();
       return app.querySelector(".tabs .chosen")?.focus();
     case "search":

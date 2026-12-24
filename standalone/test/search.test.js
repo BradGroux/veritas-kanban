@@ -40,6 +40,9 @@ async function setup(t, personal) {
       output: "",
       labels: ["Seasonal"],
       module: "Editorial",
+      modules: ["Subscriptions", "Checkout"],
+      notes: "Refund window",
+      legacyId: "task_billing_2025",
     });
     commit();
   });
@@ -61,6 +64,14 @@ for (const personal of [true, false])
       await find("photos vk-1 project issue autumn bulletin content");
       const task = page.locator('#hits [data-a="open:1"]');
       assert.match(await task.innerText(), /Blocked · Awaiting photos/);
+      for (const phrase of [
+        "subscriptions refund checkout seasonal",
+        "window editorial bulletin #1 autumn project",
+        "task_billing_2025 layout",
+      ]) {
+        await query.fill(phrase);
+        assert.equal(await task.count(), 1, phrase);
+      }
       await query.fill("seasonal editorial");
       await task.waitFor();
       await query.fill("verify layout");
@@ -132,11 +143,31 @@ for (const personal of [true, false])
       await page.getByRole("dialog", { name: "Switch workspace" }).waitFor();
       await page.keyboard.press("Escape");
       await find("ranking");
+      for (const [command, aliases] of [
+        ["showList", ["table", "board list", "rank tasks", "show list view"]],
+        ["homePlaybooks", ["run workflow", "workflow start", "workflows"]],
+        ["go:library", ["apply template", "task template", "templates"]],
+        ["go:reports", ["reports overview"]],
+        ["go:settings", ["open settings", "preferences", "config"]],
+        ["directory:security", ["logs", "diagnostics", "health check"]],
+      ]) {
+        for (const alias of aliases) {
+          await query.fill(alias);
+          assert.equal(await page.locator('#hits [data-a="' + command + '"]').count(), 1, alias);
+        }
+      }
+      await query.fill("ranking");
       await page.waitForSelector('#hits [data-a="showList"]');
       await query.fill("list view");
       await query.press("Enter");
       await page.waitForSelector('.tabs .chosen:text-is("List")');
       await synced(page);
+      for (const [phrase, sort] of [["blocked first", 5], ["soon due", 6]]) {
+        await find(phrase);
+        await page.locator('#hits [data-a="showList:' + sort + '"]').press("Enter");
+        await page.waitForSelector('[data-a="sortTasks:' + sort + '"][aria-pressed="true"]');
+        await synced(page);
+      }
       await find("task create");
       await query.press("Enter");
       await page.waitForSelector('form[data-form^="create:"]');
@@ -160,6 +191,7 @@ test("Selecting a stale blocker or archived task rechecks current work", async (
   await synced(other);
   await hit.click();
   await page.waitForSelector("#hits .empty");
+  assert.equal(await page.evaluate(() => document.activeElement.name), "query");
   await query.fill("verify layout");
   await hit.waitFor();
   await other.evaluate(() => {
@@ -169,6 +201,7 @@ test("Selecting a stale blocker or archived task rechecks current work", async (
   await synced(other);
   await hit.click();
   await page.waitForSelector("#hits .empty");
+  assert.equal(await page.evaluate(() => document.activeElement.name), "query");
   await query.fill("bulletin");
   assert.equal(await hit.count(), 0);
   await query.fill("");

@@ -16,6 +16,7 @@ function commandResults(query) {
       t.title + " · VK-" + t.id,
       [
         "#" + t.id,
+        t.legacyId,
         t.desc,
         t.notes,
         t.output,
@@ -35,12 +36,18 @@ function commandResults(query) {
   db.projects.forEach((name, i) => {
     if (activeProject(i)) add("Projects", "pr:" + i, name);
   });
+  const pageAliases = {
+    mine: ["Home"],
+    settings: ["open settings preferences configuration"],
+    library: ["apply template task templates"],
+    reports: ["reports overview"],
+  };
   for (const [key, name] of Object.entries(names))
     add(
       "Pages",
       "go:" + key,
       key === "chat" && !browserBoard && query.trim() ? "Board Chat" : name,
-      key === "mine" ? ["Home"] : [],
+      pageAliases[key] || [],
     );
   if (activeProject(p) && !restrictedAction("new"))
     add("Commands", "new", "New task", ["create task add task"]);
@@ -52,14 +59,17 @@ function commandResults(query) {
   add("Commands", "about", "About VERITAS");
   add("Commands", "help", "Keyboard shortcuts");
   if (query.trim()) {
-    add("Pages", "homePlaybooks", "Library · SOPs", ["Playbooks"]);
+    add("Pages", "homePlaybooks", "Library · SOPs", ["Playbooks", "run workflows start"]);
     add("Pages", "allActivity", "Activity", ["Inbox"]);
     add("Commands", "workspaces", "Switch workspace", ["Team workspaces"]);
     for (const item of libraryEntries())
       add("Library", item.action, item.name, item.terms, item.kind);
     add("Pages", "go:squad", "Squad Chat", ["agent system events"]);
-    if (activeProject(p))
-      add("Commands", "showList", "List", ["open switch project view ranking rank"]);
+    if (activeProject(p)) {
+      add("Commands", "showList", "List", ["open switch project view show table board ranking rank tasks"]);
+      add("Commands", "showList:5", "List · Blocked first");
+      add("Commands", "showList:6", "List · Due soon");
+    }
     for (const item of matchingSettings(query))
       if (settingsAccess(item.id) !== "Unavailable")
         rows.push({
@@ -171,7 +181,7 @@ async function selectCommand(button) {
       input.focus();
       if (
         originalProject !== p &&
-        ["new", "showList", "go:chat", "go:squad"].includes(command)
+        ["new", "showList", "go:chat", "go:squad"].includes(command.split(":")[0])
       )
         return toast("The project changed. Choose a result again.");
     }

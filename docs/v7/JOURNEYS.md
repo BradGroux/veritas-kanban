@@ -10,6 +10,8 @@ Create **Update the pricing page** for Saturday. Set a due date, priority and ow
 
 For a repeating task, review the [recurrence rules](../../standalone/README.md#recurring-work) before choosing the interval. Confirm the next task appears only once. For a backlog imported from another tracker, [preview the mapping](../GETTING-STARTED.md#import-issues-in-70) first.
 
+Press **⌘K** on Mac or **Ctrl+K** on other platforms. Search for `Safari launch checkout` to find the task across its title and project name. After migration, you can also paste the original 6.4 task ID if the import retained it. Search for **Due soon** or **Blocked first** and select the matching List command. Check the selected sort in the project. If someone archives a result before you select it, Search updates the matches and returns focus to the query.
+
 ## 2. Prepare a pricing review offline
 
 On a personal board, wait for offline readiness before disconnecting. Open **Library → SOPs → Review launch pricing → Start SOP**. Name the task, replace the checklist with the [three checks](examples/README.md) and save. Add the local draft in Results. Check each item against the reference. Complete the task and refresh offline. Confirm both the draft and status survived. Reconnect to the original server if the browser has evicted the app cache.

@@ -257,7 +257,7 @@ const settingsAliases = {
   notifications:
     "Show unread count in the sidebar Inbox Mentions Assignments handoffs and review requests Comments task chat and other updates muted tasks",
   security:
-    "Troubleshooting health connections Tailscale offline access change password connection diagnostics last seen position change cursor feed pause resume updates connector Apply cursor Copy position Read from beginning Retry connection Resume after cursor",
+    "Troubleshooting logs health check connections Tailscale offline access change password connection diagnostics last seen position change cursor feed pause resume updates connector Apply cursor Copy position Read from beginning Retry connection Resume after cursor",
   maintenance:
     "System download my copy export import reset preferences recovery backups restore personal backup check",
   manage: "Workspace administration library",
