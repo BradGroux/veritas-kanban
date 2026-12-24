@@ -20,6 +20,18 @@ Across the 117 milestone PRs, 183 distinct test paths were added or changed. Onl
 
 The [acceptance worksheet](release-criteria.csv) covers all 100 milestone issues. It retains the 364 original checkbox positions. Five more entries have a zero body line because they had no checkbox. The three substituted examples under #1963, #1959 and #1953 use launch pricing. The original issue and line identify the source. Later corrections, prose requirements and the separate distribution checks still apply.
 
+### GitHub cross-check on December 24
+
+The 101 milestone issues include the 100 in the worksheet and the [release hold](https://github.com/BradGroux/veritas-kanban/issues/2211). All 364 checkboxes occupy the recorded issue and line. Of those, 361 match the worksheet wording exactly. The other three rows summarize the launch examples. The full requirements still apply.
+
+| Issue | What the test checks |
+| --- | --- |
+| [#1953](https://github.com/BradGroux/veritas-kanban/issues/1953) line 14 | Case 284 creates a task from a title alone, reviews pricing offline and runs a patch review with two accounts. |
+| [#1959](https://github.com/BradGroux/veritas-kanban/issues/1959) line 12 | Cases 61, 62, 191, 192 and 284 cover the starter choices, editable copies, step order, cancellation and saving a private copy before sharing. |
+| [#1963](https://github.com/BradGroux/veritas-kanban/issues/1963) line 13 | Case 284 reopens the review after restart. It checks that the rejected result and retry appear in separate decisions. Case 108 checks which failed attempts count for the same task and check. |
+
+All 154 distinct GitHub comment links for the 338 verified and 16 rescoped entries resolved on the expected issues. The counts include the five title-only entries. A working link establishes where to find the evidence. Each result still applies only to its recorded revision.
+
 ## Acceptance review of build 7 and subsequent source changes
 
 Source changes after build 7 require fresh signed Mac builds and verification on both distribution channels.
@@ -151,6 +163,8 @@ At `03c6045b`, the installed 6.4 Mac exporter and the pinned 6.4 container each 
 At `e6e50d03`, both locally signed Mac packages passed signature checks. The apps contained identical resources and matching executable UUIDs for arm64 and x86_64. The Developer ID app passed all 144 WebKit checks across two appearances and two window sizes. Project restoration, team access removal, Keychain storage and the Pi workflow with a simulated model passed. With a fictional task, OpenAI returned two replies. Both persisted, the task stayed unchanged and the cancellation and disconnect checks passed.
 
 These local packages reuse build number 7. The installed TestFlight build 7 still contains `d2fd32aa`. The newer revision needs a fresh build number, Developer ID notarization and stapling, receipt-backed Store tests and live provider verification on the final packages.
+
+At `2cb8d39e`, the strict reporter matched and passed all 378 standalone cases with Rex enabled. [Case 378](../../standalone/test/cloud-chat.test.js#L52) checks the total and open task counts separately in Chat. It covers empty, single, completed, mixed and multiple open tasks. The browser test runs independently of the live Mac provider checks.
 
 At `c2707f02`, all 377 registered cases passed together with Rex enabled. The previous run at `7d259d45` passed 375 of 376. Case 297 returned to sign-in with no further frames or reconnects, but Playwright did not observe the socket close. Setup saved preferences in the same page, which could trigger a competing refresh. [Cases 297 and 298](https://github.com/BradGroux/veritas-kanban/pull/2354) now use a new page with the same login cookie. Both require a single navigation, browser close code 4401, closed state and Playwright closure. Both passed separately on Node 24 and 26.
 

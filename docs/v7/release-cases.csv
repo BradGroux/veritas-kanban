@@ -376,3 +376,4 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 375,modes.test.js,264,"Find project, Library, Activity and report tools by keyboard at 320",Passed,f9d93d8d1fa1055825d1fd506ea38f37952d3678
 376,modes.test.js,264,"Find project, Library, Activity and report tools by keyboard at 1440",Passed,f9d93d8d1fa1055825d1fd506ea38f37952d3678
 377,enrollment.test.js,351,Two operators confirming one plan publish one usable owner key,Passed,efb15da6d0b9024140bea3148128008cbfa0afdd
+378,cloud-chat.test.js,52,Chat counts all tasks and unfinished tasks independently,Passed,2cb8d39e652f96043e1345d975534857ca6feca8
