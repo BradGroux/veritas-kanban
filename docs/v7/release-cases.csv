@@ -142,16 +142,16 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 141,library.test.js,10,"Library revision, reference links and skill export team in chrome",Passed,3ce68d9ed0bb798b562bedb6223904470fabfb21
 142,library.test.js,10,"Library revision, reference links and skill export personal in chrome",Passed,3ce68d9ed0bb798b562bedb6223904470fabfb21
 143,library.test.js,123,Library menu and SOP labels stay together on a small screen,Passed,3ce68d9ed0bb798b562bedb6223904470fabfb21
-144,links.test.js,85,"Task relationships survive old clients, retries, rollback, archive and restore",Passed,3ce68d9ed0bb798b562bedb6223904470fabfb21
-145,links.test.js,148,Related links stay unique across directions and survive project archive without dangling targets,Passed,3ce68d9ed0bb798b562bedb6223904470fabfb21
-146,links.test.js,179,Read-only accounts can inspect active links and removed accounts cannot enumerate them,Passed,3ce68d9ed0bb798b562bedb6223904470fabfb21
-147,links.test.js,195,Large chains validate iteratively,Passed,3ce68d9ed0bb798b562bedb6223904470fabfb21
-148,links.test.js,205,"Link tasks inline, follow both directions and unlink on server board",Passed,3ce68d9ed0bb798b562bedb6223904470fabfb21
-149,links.test.js,205,"Link tasks inline, follow both directions and unlink on personal board",Passed,3ce68d9ed0bb798b562bedb6223904470fabfb21
-150,links.test.js,278,"Command line and initialized MCP process share the web revision, access checks and idempotency receipts",Passed,3ce68d9ed0bb798b562bedb6223904470fabfb21
-151,links.test.js,516,"Assignment patches resolve workspace UUIDs, respect roles and preserve links",Passed,3ce68d9ed0bb798b562bedb6223904470fabfb21
-152,links.test.js,586,"Task field edits reject unsafe, stale or inaccessible changes without a journal entry",Passed,3ce68d9ed0bb798b562bedb6223904470fabfb21
-153,links.test.js,633,Two authenticated task writers racing on one revision produce one commit and one conflict,Passed,3ce68d9ed0bb798b562bedb6223904470fabfb21
+144,links.test.js,85,"Task relationships survive old clients, retries, rollback, archive and restore",Passed,b92d01d26e7535ea79b056ca17a43fb5de40a2dc
+145,links.test.js,148,Related links stay unique across directions and survive project archive without dangling targets,Passed,b92d01d26e7535ea79b056ca17a43fb5de40a2dc
+146,links.test.js,179,Read-only accounts can inspect active links and removed accounts cannot enumerate them,Passed,b92d01d26e7535ea79b056ca17a43fb5de40a2dc
+147,links.test.js,195,Large chains validate iteratively,Passed,b92d01d26e7535ea79b056ca17a43fb5de40a2dc
+148,links.test.js,205,"Link tasks inline, follow both directions and unlink on server board",Passed,b92d01d26e7535ea79b056ca17a43fb5de40a2dc
+149,links.test.js,205,"Link tasks inline, follow both directions and unlink on personal board",Passed,b92d01d26e7535ea79b056ca17a43fb5de40a2dc
+150,links.test.js,278,"Command line and initialized MCP process share the web revision, access checks and idempotency receipts",Passed,b92d01d26e7535ea79b056ca17a43fb5de40a2dc
+151,links.test.js,523,"Assignment patches resolve workspace UUIDs, respect roles and preserve links",Passed,b92d01d26e7535ea79b056ca17a43fb5de40a2dc
+152,links.test.js,593,"Task field edits reject unsafe, stale or inaccessible changes without a journal entry",Passed,b92d01d26e7535ea79b056ca17a43fb5de40a2dc
+153,links.test.js,640,Two authenticated task writers racing on one revision produce one commit and one conflict,Passed,b92d01d26e7535ea79b056ca17a43fb5de40a2dc
 154,metrics.test.js,14,Inclusive local report dates follow both Pacific DST changes,Passed,3ce68d9ed0bb798b562bedb6223904470fabfb21
 155,metrics.test.js,36,"Same-owner overlap, distinct owners, missing dates and running timers",Passed,3ce68d9ed0bb798b562bedb6223904470fabfb21
 156,metrics.test.js,67,"Latest completion uses local midnight, omits missing dates and filters archived work",Passed,3ce68d9ed0bb798b562bedb6223904470fabfb21
@@ -198,8 +198,8 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 197,playbooks.test.js,7,"Draft, publish, retire and restore personal playbooks",Passed,3ce68d9ed0bb798b562bedb6223904470fabfb21
 198,playbooks.test.js,303,Drafts are private and concurrent publishers must reload,Passed,3ce68d9ed0bb798b562bedb6223904470fabfb21
 199,playbooks.test.js,360,Initial publication can only reference the original starter history,Passed,3ce68d9ed0bb798b562bedb6223904470fabfb21
-200,portable.test.js,26,portable export excludes private content and remaps all project and task references,Passed,3ce68d9ed0bb798b562bedb6223904470fabfb21
-201,portable.test.js,44,transfer personal to server and back through the preview with no private draft,Passed,3ce68d9ed0bb798b562bedb6223904470fabfb21
+200,portable.test.js,26,portable export excludes private content and remaps all project and task references,Passed,b92d01d26e7535ea79b056ca17a43fb5de40a2dc
+201,portable.test.js,44,transfer personal to server and back through the preview with no private draft,Passed,b92d01d26e7535ea79b056ca17a43fb5de40a2dc
 202,presence.test.js,11,Only current members receive presence and expired heartbeats leave no editing state,Passed,3ce68d9ed0bb798b562bedb6223904470fabfb21
 203,presence.test.js,74,"Editing across devices, away, reconnect, archived work and personal switching",Passed,3ce68d9ed0bb798b562bedb6223904470fabfb21
 204,private-https.test.js,15,"Private HTTPS sign-in, browser save and live revocation through a loopback proxy",Passed,3ce68d9ed0bb798b562bedb6223904470fabfb21
@@ -314,7 +314,7 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 313,board.test.js,876,"Live stage, blocker and check changes in Compact",Passed,3ce68d9ed0bb798b562bedb6223904470fabfb21
 314,board.test.js,915,Project shortcuts leave composing input and the project picker alone,Passed,3ce68d9ed0bb798b562bedb6223904470fabfb21
 315,team.test.js,789,All twelve member role transitions preserve the owner and record the acting account,Passed,3ce68d9ed0bb798b562bedb6223904470fabfb21
-316,links.test.js,674,Link lists and dependency counts exclude archived tasks and projects,Passed,3ce68d9ed0bb798b562bedb6223904470fabfb21
+316,links.test.js,681,Link lists and dependency counts exclude archived tasks and projects,Passed,b92d01d26e7535ea79b056ca17a43fb5de40a2dc
 317,catalog.test.js,187,Every catalog starter completes offline and through a separate team reviewer,Passed,3ce68d9ed0bb798b562bedb6223904470fabfb21
 318,helpers.test.js,275,"Helper eligibility across reviewer, workload, route and budget combinations",Passed,3ce68d9ed0bb798b562bedb6223904470fabfb21
 319,team.test.js,829,Concurrent reviewer decisions leave one attributed outcome and reject stale retries,Passed,3ce68d9ed0bb798b562bedb6223904470fabfb21
@@ -343,3 +343,4 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 342,admission.test.js,1268,Run with no configured provider remains read only for a viewer,Passed,3ce68d9ed0bb798b562bedb6223904470fabfb21
 343,home.test.js,467,Home keeps account visit markers and local deadlines independent across midnight,Passed,01606c89aff31a076f58538913c73ad707db5ed2
 344,home.test.js,563,Empty workspaces keep different launch destinations with slow Home activity,Passed,01606c89aff31a076f58538913c73ad707db5ed2
+345,portable.test.js,112,Every exported relationship keeps its version and remaps without assigning people,Passed,b92d01d26e7535ea79b056ca17a43fb5de40a2dc
