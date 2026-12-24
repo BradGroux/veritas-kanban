@@ -463,3 +463,152 @@ test("Home hides empty queues and shows the owner, both helper routes and a dire
     await page.locator('[data-a=back]').first().press("Enter");
   }
 });
+
+test("Home keeps account visit markers and local deadlines independent across midnight", async (t) => {
+  const host = await start();
+  t.after(() => host.close());
+  const browser = await launch();
+  t.after(() => browser.close());
+  const owner = await browser.newPage({ timezoneId: "America/Los_Angeles" });
+  const member = await browser.newPage({ timezoneId: "Pacific/Kiritimati" });
+  await signup(owner, host.url);
+  const code = await owner.evaluate(
+    async () => (await api("invite", { label: "Launch" })).code,
+  );
+  member.setDefaultTimeout(6000);
+  await member.goto(host.url);
+  await member.click("[data-mode=join]");
+  for (const [key, value] of Object.entries({
+    ...credentials,
+    name: "Morgan",
+    username: "morgan",
+    confirm: credentials.password,
+    code,
+  }))
+    await member.fill("[name=" + key + "]", value);
+  await member.click(".gate .primary");
+  await member.click("text=I saved my key");
+  await member.waitForSelector("header");
+  await owner.reload();
+  await owner.waitForSelector("header");
+  await owner.evaluate(() => {
+    db.tasks = [1, 2, 3].map((id) => ({
+      id,
+      title: "Release gate " + id,
+      p: 0,
+      s: id === 3 ? 2 : 0,
+      owner: me,
+      reviewer: id === 3 ? 1 : -1,
+      type: 0,
+      minutes: 0,
+      date: id === 1 ? "2026-12-23" : "",
+      bin: "",
+      events: [],
+      checks: id === 3 ? [] : [["Check version", false]],
+    }));
+    db.pins = [{ p: 0, id: 2 }];
+    commit();
+  });
+  await synced(owner);
+  await member.reload();
+  await member.waitForSelector("header");
+  const visit = async (page, time) => {
+    await page.clock.setFixedTime(new Date(time));
+    await page.evaluate(() => go("mine", 3));
+    await page.waitForSelector("vk-home-activity button");
+    return page.evaluate(() => [
+      homeKey("seen"),
+      Number(homePreference("seen")),
+    ]);
+  };
+  const row = (page, id) =>
+    page.locator('section > [data-a="open:' + id + '"].item');
+  const before = "2026-12-24T07:59:59Z",
+    after = "2026-12-24T08:00:01Z";
+  const [key, seq] = await visit(owner, before);
+  assert.ok(seq > 0);
+  assert.match(await row(owner, 1).innerText(), /Today/);
+  assert.equal(await member.evaluate(() => homePreference("seen")), null);
+  const [other, old] = await visit(member, before);
+  assert.notEqual(key, other);
+  assert.equal(seq, old);
+  assert.match(await row(member, 1).innerText(), /Overdue/);
+  assert.match(await row(member, 3).innerText(), /Needs your review/);
+  for (const id of [1, 2, 3]) {
+    const next = await owner.evaluate(
+      (id) => nextAction(db.tasks.find((t) => t.id === id)),
+      id,
+    );
+    assert.equal(await row(owner, id).locator(".muted").innerText(), next);
+  }
+  for (const page of [owner, member]) await page.evaluate(() => go("project"));
+  await owner.evaluate(() => {
+    db.tasks[0].title = "Package ready";
+    commit();
+  });
+  await synced(owner);
+  const [, newer] = await visit(owner, after);
+  assert.ok(newer > seq);
+  assert.match(await row(owner, 1).innerText(), /Overdue/);
+  assert.equal(
+    await member.evaluate(() => Number(homePreference("seen"))),
+    old,
+  );
+  await member.reload();
+  await member.waitForSelector("header");
+  assert.deepEqual(await visit(member, after), [other, newer]);
+  assert.match(await member.innerText("vk-home-activity"), /1 new since/);
+});
+
+test("Empty workspaces keep different launch destinations with slow Home activity", async (t) => {
+  const browser = await launch();
+  t.after(() => browser.close());
+
+  const hosts = [];
+  for (const startAt of ["home", "last"]) {
+    const host = await start();
+    const page = await browser.newPage();
+    t.after(() => host.close());
+    hosts.push({host, page});
+    await signup(page, host.url);
+    await page.evaluate(() => {
+      db.projects.push("Launch");
+      commit();
+    });
+    await synced(page);
+    await page.evaluate(() => switchProject(1));
+    await page.evaluate(() => go("mine", 3));
+    await page.selectOption('[data-change="landing"]', startAt);
+    await page.getByText("No recent changes.").waitFor();
+  }
+  for (const [index, {host,page}] of hosts.entries()) {
+    const release = Promise.withResolvers();
+    await page.route(
+      host.url + "/api/activity",
+      async (route) => {
+        await release.promise;
+        await route.continue();
+      },
+      { times: 1 },
+    );
+    try {
+      await page.goto(host.url + "/");
+      await page.waitForSelector("header");
+      if (index === 1) {
+        await page.waitForSelector(".project-title");
+        assert.equal(await page.evaluate(() => p), 1);
+        await page.evaluate(() => go("mine", 3));
+      }
+      await page.getByText("Loading changes…").waitFor();
+      await page.getByText(/No work needs attention/).waitFor();
+      assert.equal(
+        await page.inputValue('[data-change="landing"]'),
+        index ? "last" : "home",
+      );
+    } finally {
+      release.resolve();
+    }
+    await page.getByText("No recent changes.").waitFor();
+    assert.equal(await page.evaluate(() => homePreference("seen")), null);
+  }
+});

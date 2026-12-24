@@ -76,11 +76,7 @@ function homeQueueRow(t, reason, goals) {
           : t.procedure
             ? ["Workflow", "View steps"]
             : null;
-  const next =
-    stopped ||
-    (t.block
-      ? nextAction(t)
-      : step?.[0] || (t.s === 2 ? "Review work" : nextAction(t)));
+  const next = stopped || nextAction(t);
   return (
     homeRow(t, notes.join(" · "), next, detail) +
     (action
