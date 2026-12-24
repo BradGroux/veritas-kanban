@@ -182,9 +182,9 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 181,personal.test.js,94,Personal tabs keep stale changes out of the saved board and protect unsent chat,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
 182,personal.test.js,130,Leaving a workspace warns about unposted task comments without transmitting them,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
 183,pi-isolation.test.js,17,Linked worktree limits a controlled Pi fixture to one approved output,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
-184,pi-turn.test.js,61,One Pi response per command and final text only after settlement,Passed,c4be09515210d4aeb8bdbdd75d5b1ce64134d906
-185,pi-turn.test.js,85,Pi turns with no valid settled answer expose no private details,Passed,c4be09515210d4aeb8bdbdd75d5b1ce64134d906
-186,pi-turn.test.js,106,Active Pi cancellation fences concurrent sessions and bounds shutdown,Passed,c4be09515210d4aeb8bdbdd75d5b1ce64134d906
+184,pi-turn.test.js,70,One Pi response per command and final text only after settlement,Passed,4a808d76bd15052ae595c88f5ecb9bde06548cad
+185,pi-turn.test.js,100,Pi turns with no valid settled answer expose no private details,Passed,4a808d76bd15052ae595c88f5ecb9bde06548cad
+186,pi-turn.test.js,121,Active Pi cancellation fences concurrent sessions and bounds shutdown,Passed,4a808d76bd15052ae595c88f5ecb9bde06548cad
 187,pi.test.js,39,"Pi 1.8 isolated profile coalesces probes, checks model and rejects changed chunks",Passed,6b19ca13d0f18df1d13eb369f878bfc149d40af7
 188,pi.test.js,64,"Pi rejects mismatched responses, duplicate IDs, hangs and unqualified versions",Passed,6b19ca13d0f18df1d13eb369f878bfc149d40af7
 189,pi.test.js,79,Pi readiness is owner initiated and preserves existing local routes,Passed,6b19ca13d0f18df1d13eb369f878bfc149d40af7
@@ -324,7 +324,7 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 323,notifications.test.js,357,"Watcher inbox isolates identical names, muted reconnects and removal before delivery",Passed,bccbeea7daf15254bf650440bdba94cc3c6bf27a
 324,imports.test.js,412,Changing import destination recomputes preview and demotion blocks apply,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
 325,room.test.js,568,Board Chat retries the same linked message after a network outage,Passed,81f1606b933fcdc775220190490e1468e4d3c77a
-326,pi-turn.test.js,137,Pi restart rejects stale completion and interrupted transports settle once,Passed,c4be09515210d4aeb8bdbdd75d5b1ce64134d906
+326,pi-turn.test.js,152,Pi restart rejects stale completion and interrupted transports settle once,Passed,4a808d76bd15052ae595c88f5ecb9bde06548cad
 327,pi.test.js,131,Pi cleans up private profiles after version and permission failures,Passed,6b19ca13d0f18df1d13eb369f878bfc149d40af7
 328,reconcile.test.js,332,Revoking membership during offline conflict review clears protected work on reconnect,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
 329,goals.test.js,722,Repeated failures cannot launch helpers or change policy when retry access is revoked,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
