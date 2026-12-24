@@ -145,6 +145,8 @@ The 78 original IDs at `d894e432` reconcile to 47 verified requirements, four sc
 | Recheck release media, setup instructions and redirects | #1949 (11, 15–16) | 3 |
 | Integrate reviewed changes and verify dependencies, packages, distribution, rollback and release evidence | #1952 (65–66), #1950 (11–15) | 7 |
 
+At `db7dbe8a` all 373 registered cases passed. [Recovery #2340](https://github.com/BradGroux/veritas-kanban/pull/2340) checks the committed workspace before startup. Case 363 caught all eight simulated failures. The installed Mac and container versions of 6.4 both passed export, rollback and import into personal and team boards. The 7.0 Compose rehearsal recovered a task on a new volume and checked it again on the original volume after rollback. The 2-, 10- and 25-client checks passed. All of these tests used fictional data. Recovery from an authorized copy of a used production database remains open.
+
 At `644df4c9` all 373 registered cases passed after correcting five gate test locations. All four frozen installs and 142 repository and runner checks passed. The three npm audits had zero findings. [Replay evidence](https://github.com/BradGroux/veritas-kanban/pull/2330#issuecomment-8024562761).
 
 At `81f1606b` all 373 standalone cases passed together. At `9155ce07` all 24 board checks and 120 repository tests passed. Cases 52 and 53 now hold the workspace response to check the loading message.
@@ -262,7 +264,7 @@ The [original design](https://github.com/BradGroux/veritas-kanban/blob/2bdb234d/
 | 5. Request origin | 3 and 204 check foreign origins, login, sibling sites, logout and local-only operations. | 3 also checks a missing socket origin and mixed credentials. The replacement uses exact origin and account binding on writes. |
 | 6. Revocation in flight | 4, 7, 19, 297–298 and 330 cover quiet sockets, the next revision, queued dispatch and pending chat. | 205 checks removal while login, invitation acceptance, recovery and password rotation are pending. All four requests failed, the old session expired and no new cookie was delivered. Repeat on the private host. |
 | 7. Previous identities | 7, 266 and 356 check token invalidation, settings and retired credentials. | Resolve the pairing and identity-provider migration decisions. See [original tables](ENTITIES.md). |
-| 8. Restore | 228–231, 306 and 311 cover snapshots, interrupted upgrade and restored access. | Complete the rehearsal on an authorized used store. |
+| 8. Restore | 228–231, 306, 311 and 363 cover snapshots, interrupted upgrade and restored access. | Complete the rehearsal on an authorized used store. |
 | 9. Enrollment | 205–206, 230, 299–304 and 360 cover reserved identities, failed commits, audit rollback, recovery and dry runs. | Verify simultaneous enrollment and attempts to reuse removed identities on the target host. |
 | 10. External links | 204 follows a link from a second site after the proxy restarts, reads the same workspace and checks the revoked profile. 3 checks foreign socket origin. | Verify the external link through the private host with a trusted certificate. |
 
