@@ -111,10 +111,10 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 110,goals.test.js,494,Failed check links and recovery at 1440,Passed,f3991cbdb02b16ec6ddd0a52d24b052f71191211
 111,goals.test.js,536,"A cited check result commits one redacted history entry across rejection, retry and restart",Passed,f3991cbdb02b16ec6ddd0a52d24b052f71191211
 112,guide.test.js,5,"Web guide follows the settings directory, release version and local instructions",Passed,f3991cbdb02b16ec6ddd0a52d24b052f71191211
-113,helpers.test.js,25,Match only independently approved work in this project and type,Passed,f3991cbdb02b16ec6ddd0a52d24b052f71191211
-114,helpers.test.js,70,"Saved configuration does not grant routing, budget or assignment rights",Passed,f3991cbdb02b16ec6ddd0a52d24b052f71191211
-115,helpers.test.js,134,Choose a helper without dispatch on a personal board,Passed,f3991cbdb02b16ec6ddd0a52d24b052f71191211
-116,helpers.test.js,134,Choose a helper without dispatch on the host,Passed,f3991cbdb02b16ec6ddd0a52d24b052f71191211
+113,helpers.test.js,25,Match only independently approved work in this project and type,Passed,08c7550e960c8c5b224ebb767c9c2b2cf8966c61
+114,helpers.test.js,70,"Saved configuration does not grant routing, budget or assignment rights",Passed,08c7550e960c8c5b224ebb767c9c2b2cf8966c61
+115,helpers.test.js,134,Choose a helper without dispatch on a personal board,Passed,08c7550e960c8c5b224ebb767c9c2b2cf8966c61
+116,helpers.test.js,134,Choose a helper without dispatch on the host,Passed,08c7550e960c8c5b224ebb767c9c2b2cf8966c61
 117,history.test.js,10,"History and change cursors share committed writes through retries, rollback, migration and recovery",Passed,05976b242e6e439edbbd6950830070df884f762e
 118,history.test.js,183,"Compare, cancel, restore and retain later assignment on shared board",Passed,05976b242e6e439edbbd6950830070df884f762e
 119,history.test.js,183,"Compare, cancel, restore and retain later assignment on personal board",Passed,05976b242e6e439edbbd6950830070df884f762e
@@ -316,7 +316,7 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 315,team.test.js,804,All twelve member role transitions preserve the owner and record the acting account,Passed,b866129e1fa5c649511843e75e58a1e61efdcda8
 316,links.test.js,681,Link lists and dependency counts exclude archived tasks and projects,Passed,f3991cbdb02b16ec6ddd0a52d24b052f71191211
 317,catalog.test.js,187,Every catalog starter completes offline and through a separate team reviewer,Passed,f3991cbdb02b16ec6ddd0a52d24b052f71191211
-318,helpers.test.js,275,"Helper eligibility across reviewer, workload, route and budget combinations",Passed,f3991cbdb02b16ec6ddd0a52d24b052f71191211
+318,helpers.test.js,302,"Helper eligibility across reviewer, workload, route and budget combinations",Passed,08c7550e960c8c5b224ebb767c9c2b2cf8966c61
 319,team.test.js,844,Concurrent reviewer decisions leave one attributed outcome and reject stale retries,Passed,b866129e1fa5c649511843e75e58a1e61efdcda8
 320,gates.test.js,186,Review shows active exceptions and keeps notes on expiry on phone,Passed,b866129e1fa5c649511843e75e58a1e61efdcda8
 321,gates.test.js,186,Review shows active exceptions and keeps notes on expiry on desktop,Passed,b866129e1fa5c649511843e75e58a1e61efdcda8
