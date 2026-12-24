@@ -41,6 +41,7 @@ for (const width of [390, 1440])
         if (title.startsWith("Fix"))
           await page.selectOption("[name=kind]", { label: "Engineering" });
         await page.click(".screen button.primary");
+        assert.ok(await page.evaluate(() => task().reviewer === -1 && !task().watchers?.length));
         await click("edit");
         await input.fill(title + " today");
         await page.click(".screen button.primary");
@@ -75,6 +76,18 @@ for (const width of [390, 1440])
 test("Recover the nine saved modes and temporarily simplify a shared board", async (t) => {
   const { page, click, url } = await setup(t, 1440, "dark");
   await signup(page, url);
+  await page.keyboard.press("n");
+  await page.fill(".screen [name=title]", "Confirm launch date");
+  await page.click(".screen button.primary");
+  await synced(page);
+  const sharedState = () => page.evaluate(async () => {
+    const { shared, accounts, engines, local, slot, workspace } = await api("state");
+    return { shared, accounts, engines, local, slot, workspace };
+  });
+  const initial = await sharedState();
+  assert.equal(initial.shared.tasks[0].reviewer, -1);
+  assert.ok(!initial.shared.tasks[0].watchers?.length);
+  await click("back");
   await click("go:settings");
   await click("directory");
   await click("directory:general");
@@ -125,6 +138,7 @@ test("Recover the nine saved modes and temporarily simplify a shared board", asy
     assert.equal(await mode.inputValue(), selectedMode);
     assert.deepEqual(await page.evaluate(() => db.productMode), productMode);
     assert.equal(await board.isChecked(), selectedMode === "board-only");
+    assert.deepEqual(await sharedState(), initial);
   }
   await file.setInputFiles({
     name: "bad.json",
@@ -141,6 +155,7 @@ test("Recover the nine saved modes and temporarily simplify a shared board", asy
   await page.reload();
   assert.equal(await mode.inputValue(), "board-only");
   assert.equal(await page.locator('aside [data-a="go:reports"]').count(), 0);
+  assert.deepEqual(await sharedState(), initial);
   await click("moreTools");
   await click("directory:general");
   await board.press("Space");

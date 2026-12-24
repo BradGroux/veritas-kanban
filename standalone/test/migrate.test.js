@@ -161,7 +161,7 @@ for (const personal of [true, false])
       const tasks = await page.evaluate(() => db.tasks);
       assert.equal(tasks.length, 3);
       assert.deepEqual(await identity(), initial);
-      assert.ok(tasks.every(t => t.owner === -1 && t.reviewer === -1 && !t.executor));
+      assert.ok(tasks.every(t => t.owner === -1 && t.reviewer === -1 && !t.watchers?.length && !t.executor));
       assert.doesNotMatch(JSON.stringify(tasks), /legacy-owner|custom-launch-provider/);
       assert.match(tasks[0].desc, /Reproduced/);
       assert.deepEqual(tasks[0].sources, [{ name: "note.txt", bytes: "YWJj" }]);
