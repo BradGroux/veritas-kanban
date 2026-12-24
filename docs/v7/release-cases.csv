@@ -1,5 +1,5 @@
 Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
-1,access-policy.test.js,9,"Compare task, reviewer, workspace and token authority without editing access",Passed,ae6172f1da8eeb349023b90377cb4a4ce05d5ffa
+1,access-policy.test.js,9,"Compare task, reviewer, workspace and token authority without editing access",Passed,cd3b444081bf1b70671214b13509f602a370e203
 2,access.test.js,19,"Session rotation, idle and absolute expiry, recovery races and missing owner",Passed,ae6172f1da8eeb349023b90377cb4a4ce05d5ffa
 3,access.test.js,58,Explicit team enrollment isolates both HTTP and live connections,Passed,ae6172f1da8eeb349023b90377cb4a4ce05d5ffa
 4,access.test.js,292,Open browsers receive assignments and lose access after removal or password change,Passed,ae6172f1da8eeb349023b90377cb4a4ce05d5ffa
@@ -95,21 +95,21 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 94,drawer.test.js,766,Refresh follows navigation away from a task link on a personal board,Passed,ae6172f1da8eeb349023b90377cb4a4ce05d5ffa
 95,drawer.test.js,766,Refresh follows navigation away from a task link on a shared board,Passed,ae6172f1da8eeb349023b90377cb4a4ce05d5ffa
 96,gallery.test.js,6,"every browser demo has playback, a text alternative and handbook coverage",Passed,ae6172f1da8eeb349023b90377cb4a4ce05d5ffa
-97,gates.test.js,8,"Direct writes recheck proof, role and explicit human decision at each required transition",Passed,ae6172f1da8eeb349023b90377cb4a4ce05d5ffa
-98,gates.test.js,186,"Advisory task, rejected completion and evidence retry on phone",Passed,ae6172f1da8eeb349023b90377cb4a4ce05d5ffa
-99,gates.test.js,186,"Advisory task, rejected completion and evidence retry on desktop",Passed,ae6172f1da8eeb349023b90377cb4a4ce05d5ffa
-100,gates.test.js,351,"Exceptions require an owner opt-in, current authority, one grant and a matching revision",Passed,ae6172f1da8eeb349023b90377cb4a4ce05d5ffa
+97,gates.test.js,8,"Direct writes recheck proof, role and explicit human decision at each required transition",Passed,cd3b444081bf1b70671214b13509f602a370e203
+98,gates.test.js,186,"Advisory task, rejected completion and evidence retry on phone",Passed,cd3b444081bf1b70671214b13509f602a370e203
+99,gates.test.js,186,"Advisory task, rejected completion and evidence retry on desktop",Passed,cd3b444081bf1b70671214b13509f602a370e203
+100,gates.test.js,351,"Exceptions require an owner opt-in, current authority, one grant and a matching revision",Passed,cd3b444081bf1b70671214b13509f602a370e203
 101,git-evidence.test.js,49,"Exact commit, original committer offset, ambiguity, wrong type and moved checkout",Passed,ae6172f1da8eeb349023b90377cb4a4ce05d5ffa
 102,git-evidence.test.js,82,"Local link, inspect, copy and audited unlink with no status or path disclosure",Passed,ae6172f1da8eeb349023b90377cb4a4ce05d5ffa
 103,github-journey.test.js,6,Verify GitHub repository identity and review the import with a teammate,Passed,ae6172f1da8eeb349023b90377cb4a4ce05d5ffa
-104,goals.test.js,23,Check evidence cannot be relabeled or recorded for the wrong objective,Passed,ae6172f1da8eeb349023b90377cb4a4ce05d5ffa
-105,goals.test.js,84,"Shared objective, independent checks and retained evidence on phone",Passed,ae6172f1da8eeb349023b90377cb4a4ce05d5ffa
-106,goals.test.js,84,"Shared objective, independent checks and retained evidence on desktop",Passed,ae6172f1da8eeb349023b90377cb4a4ce05d5ffa
-107,goals.test.js,408,A withdrawn document cannot resolve through another task or an old board reference,Passed,ae6172f1da8eeb349023b90377cb4a4ce05d5ffa
-108,goals.test.js,447,Only distinct failed attempts for the same accessible task and check count,Passed,ae6172f1da8eeb349023b90377cb4a4ce05d5ffa
-109,goals.test.js,494,Failed check links and recovery at 320,Passed,ae6172f1da8eeb349023b90377cb4a4ce05d5ffa
-110,goals.test.js,494,Failed check links and recovery at 1440,Passed,ae6172f1da8eeb349023b90377cb4a4ce05d5ffa
-111,goals.test.js,536,"A cited check result commits one redacted history entry across rejection, retry and restart",Passed,ae6172f1da8eeb349023b90377cb4a4ce05d5ffa
+104,goals.test.js,23,Check evidence cannot be relabeled or recorded for the wrong objective,Passed,cd3b444081bf1b70671214b13509f602a370e203
+105,goals.test.js,84,"Shared objective, independent checks and retained evidence on phone",Passed,cd3b444081bf1b70671214b13509f602a370e203
+106,goals.test.js,84,"Shared objective, independent checks and retained evidence on desktop",Passed,cd3b444081bf1b70671214b13509f602a370e203
+107,goals.test.js,408,A withdrawn document cannot resolve through another task or an old board reference,Passed,cd3b444081bf1b70671214b13509f602a370e203
+108,goals.test.js,447,Only distinct failed attempts for the same accessible task and check count,Passed,cd3b444081bf1b70671214b13509f602a370e203
+109,goals.test.js,494,Failed check links and recovery at 320,Passed,cd3b444081bf1b70671214b13509f602a370e203
+110,goals.test.js,494,Failed check links and recovery at 1440,Passed,cd3b444081bf1b70671214b13509f602a370e203
+111,goals.test.js,536,"A cited check result commits one redacted history entry across rejection, retry and restart",Passed,cd3b444081bf1b70671214b13509f602a370e203
 112,guide.test.js,5,"Web guide follows the settings directory, release version and local instructions",Passed,ae6172f1da8eeb349023b90377cb4a4ce05d5ffa
 113,helpers.test.js,25,Match only independently approved work in this project and type,Passed,ae6172f1da8eeb349023b90377cb4a4ce05d5ffa
 114,helpers.test.js,70,"Saved configuration does not grant routing, budget or assignment rights",Passed,ae6172f1da8eeb349023b90377cb4a4ce05d5ffa
@@ -269,13 +269,13 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 268,settings.test.js,5,"Settings search, history, board-only visibility and persisted preferences",Passed,ae6172f1da8eeb349023b90377cb4a4ce05d5ffa
 269,shift.test.js,7,Home handoff verifies the shift and authorized work before copying at 320,Passed,ae6172f1da8eeb349023b90377cb4a4ce05d5ffa
 270,shift.test.js,7,Home handoff verifies the shift and authorized work before copying at 1440,Passed,ae6172f1da8eeb349023b90377cb4a4ce05d5ffa
-271,team.test.js,36,"Identity, invitation, member isolation, conflict handling and recovery",Passed,2e6b8e3ad4622e9145e1c631b4007c85d0531066
-272,team.test.js,114,"Two browser sessions share assignments, discussions and individual preferences",Passed,2e6b8e3ad4622e9145e1c631b4007c85d0531066
-273,team.test.js,296,"Harness uses configured endpoint, preserves context and renders plain text",Passed,2e6b8e3ad4622e9145e1c631b4007c85d0531066
-274,team.test.js,331,Review requires the assigned account and preserves the work it decided on,Passed,2e6b8e3ad4622e9145e1c631b4007c85d0531066
-275,team.test.js,540,"Assignment eligibility, watcher inbox, legacy saves and workspace boundaries",Passed,2e6b8e3ad4622e9145e1c631b4007c85d0531066
-276,team.test.js,648,"Workspace audit limits access, isolates values and pages through simultaneous shared changes",Passed,2e6b8e3ad4622e9145e1c631b4007c85d0531066
-277,team.test.js,761,Owners inspect a redacted task audit by keyboard on phone and desktop,Passed,2e6b8e3ad4622e9145e1c631b4007c85d0531066
+271,team.test.js,36,"Identity, invitation, member isolation, conflict handling and recovery",Passed,cd3b444081bf1b70671214b13509f602a370e203
+272,team.test.js,114,"Two browser sessions share assignments, discussions and individual preferences",Passed,cd3b444081bf1b70671214b13509f602a370e203
+273,team.test.js,296,"Harness uses configured endpoint, preserves context and renders plain text",Passed,cd3b444081bf1b70671214b13509f602a370e203
+274,team.test.js,331,Review requires the assigned account and preserves the work it decided on,Passed,cd3b444081bf1b70671214b13509f602a370e203
+275,team.test.js,540,"Assignment eligibility, watcher inbox, legacy saves and workspace boundaries",Passed,cd3b444081bf1b70671214b13509f602a370e203
+276,team.test.js,648,"Workspace audit limits access, isolates values and pages through simultaneous shared changes",Passed,cd3b444081bf1b70671214b13509f602a370e203
+277,team.test.js,761,Owners inspect a redacted task audit by keyboard on phone and desktop,Passed,cd3b444081bf1b70671214b13509f602a370e203
 278,transfer.test.js,10,Only bounded preferences are portable,Passed,ae6172f1da8eeb349023b90377cb4a4ce05d5ffa
 279,transfer.test.js,42,"Settings writes are conditional, confirmed and bound to one human account",Passed,ae6172f1da8eeb349023b90377cb4a4ce05d5ffa
 280,transfer.test.js,132,Settings round trip preserves work and restore history on team board,Passed,ae6172f1da8eeb349023b90377cb4a4ce05d5ffa
@@ -287,9 +287,9 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 286,web.test.js,5,Workspace and project journeys at 1710,Passed,ae6172f1da8eeb349023b90377cb4a4ce05d5ffa
 287,web.test.js,150,"Review, blocker, approval and stale edit across tabs",Passed,ae6172f1da8eeb349023b90377cb4a4ce05d5ffa
 288,web.test.js,201,"Inline type editing, ordering, highlight, switches and offline recovery",Passed,ae6172f1da8eeb349023b90377cb4a4ce05d5ffa
-289,workflow.test.js,6,Stopped steps require an explicit transition from the correct actor,Passed,ae6172f1da8eeb349023b90377cb4a4ce05d5ffa
-290,workflow.test.js,36,Design workflow on desktop,Passed,ae6172f1da8eeb349023b90377cb4a4ce05d5ffa
-291,workflow.test.js,36,Release workflow on phone,Passed,ae6172f1da8eeb349023b90377cb4a4ce05d5ffa
+289,workflow.test.js,6,Stopped steps require an explicit transition from the correct actor,Passed,cd3b444081bf1b70671214b13509f602a370e203
+290,workflow.test.js,36,Design workflow on desktop,Passed,cd3b444081bf1b70671214b13509f602a370e203
+291,workflow.test.js,36,Release workflow on phone,Passed,cd3b444081bf1b70671214b13509f602a370e203
 292,imports.test.js,346,linear offline import retains provenance across retry and rollback,Passed,ae6172f1da8eeb349023b90377cb4a4ce05d5ffa
 293,imports.test.js,346,github offline import retains provenance across retry and rollback,Passed,ae6172f1da8eeb349023b90377cb4a4ce05d5ffa
 294,board.test.js,746,"List urgency, live unblock, saved order and reset at 320",Passed,ae6172f1da8eeb349023b90377cb4a4ce05d5ffa
@@ -313,13 +313,13 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 312,board.test.js,876,"Live stage, blocker and check changes in Cards",Passed,ae6172f1da8eeb349023b90377cb4a4ce05d5ffa
 313,board.test.js,876,"Live stage, blocker and check changes in Compact",Passed,ae6172f1da8eeb349023b90377cb4a4ce05d5ffa
 314,board.test.js,915,Project shortcuts leave composing input and the project picker alone,Passed,ae6172f1da8eeb349023b90377cb4a4ce05d5ffa
-315,team.test.js,804,All twelve member role transitions preserve the owner and record the acting account,Passed,2e6b8e3ad4622e9145e1c631b4007c85d0531066
+315,team.test.js,804,All twelve member role transitions preserve the owner and record the acting account,Passed,cd3b444081bf1b70671214b13509f602a370e203
 316,links.test.js,681,Link lists and dependency counts exclude archived tasks and projects,Passed,ae6172f1da8eeb349023b90377cb4a4ce05d5ffa
 317,catalog.test.js,187,Every catalog starter completes offline and through a separate team reviewer,Passed,ae6172f1da8eeb349023b90377cb4a4ce05d5ffa
 318,helpers.test.js,302,"Helper eligibility across reviewer, workload, route and budget combinations",Passed,ae6172f1da8eeb349023b90377cb4a4ce05d5ffa
-319,team.test.js,844,Concurrent reviewer decisions leave one attributed outcome and reject stale retries,Passed,2e6b8e3ad4622e9145e1c631b4007c85d0531066
-320,gates.test.js,186,Review shows active exceptions and keeps notes on expiry on phone,Passed,ae6172f1da8eeb349023b90377cb4a4ce05d5ffa
-321,gates.test.js,186,Review shows active exceptions and keeps notes on expiry on desktop,Passed,ae6172f1da8eeb349023b90377cb4a4ce05d5ffa
+319,team.test.js,844,Concurrent reviewer decisions leave one attributed outcome and reject stale retries,Passed,cd3b444081bf1b70671214b13509f602a370e203
+320,gates.test.js,186,Review shows active exceptions and keeps notes on expiry on phone,Passed,cd3b444081bf1b70671214b13509f602a370e203
+321,gates.test.js,186,Review shows active exceptions and keeps notes on expiry on desktop,Passed,cd3b444081bf1b70671214b13509f602a370e203
 322,drawer.test.js,798,All legacy task tabs resolve across five workspace modes and both task paths,Passed,ae6172f1da8eeb349023b90377cb4a4ce05d5ffa
 323,notifications.test.js,357,"Watcher inbox isolates identical names, muted reconnects and removal before delivery",Passed,2e6b8e3ad4622e9145e1c631b4007c85d0531066
 324,imports.test.js,412,Changing import destination recomputes preview and demotion blocks apply,Passed,ae6172f1da8eeb349023b90377cb4a4ce05d5ffa
@@ -327,7 +327,7 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 326,pi-turn.test.js,135,Pi restart rejects stale completion and interrupted transports settle once,Passed,ae6172f1da8eeb349023b90377cb4a4ce05d5ffa
 327,pi.test.js,130,Pi cleans up private profiles after version and permission failures,Passed,ae6172f1da8eeb349023b90377cb4a4ce05d5ffa
 328,reconcile.test.js,332,Revoking membership during offline conflict review clears protected work on reconnect,Passed,ae6172f1da8eeb349023b90377cb4a4ce05d5ffa
-329,goals.test.js,697,Repeated failures cannot launch helpers or change policy when retry access is revoked,Passed,ae6172f1da8eeb349023b90377cb4a4ce05d5ffa
+329,goals.test.js,722,Repeated failures cannot launch helpers or change policy when retry access is revoked,Passed,cd3b444081bf1b70671214b13509f602a370e203
 330,room.test.js,595,Task Chat rechecks membership for pending reads and sends,Passed,6e52634dbf4df7c700d39a0e04f90c9d2a7184ad
 331,room.test.js,641,A task chat link restores the first unread message across pages and leaves sibling receipts alone,Passed,6e52634dbf4df7c700d39a0e04f90c9d2a7184ad
 332,personal.test.js,173,Personal Settings and shell offer the same optional team switch offline,Passed,ae6172f1da8eeb349023b90377cb4a4ce05d5ffa
@@ -355,5 +355,5 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 354,reports.test.js,177,Legacy report paths and Home open the same scoped trends on personal and shared boards,Passed,ae6172f1da8eeb349023b90377cb4a4ce05d5ffa
 355,appearance.test.js,104,First rendered workspace frames and stage labels follow the saved appearance,Passed,ae6172f1da8eeb349023b90377cb4a4ce05d5ffa
 356,access.test.js,713,Fresh local setup rejects legacy credentials and keeps SQLite private under a permissive umask,Passed,ae6172f1da8eeb349023b90377cb4a4ce05d5ffa
-357,team.test.js,912,Task preview matches the provider request and rejects changes to reviewed instructions,Passed,2e6b8e3ad4622e9145e1c631b4007c85d0531066
+357,team.test.js,912,Task preview matches the provider request and rejects changes to reviewed instructions,Passed,cd3b444081bf1b70671214b13509f602a370e203
 358,notifications.test.js,447,Demotion withdraws a live review request and allows reassignment,Passed,2e6b8e3ad4622e9145e1c631b4007c85d0531066
