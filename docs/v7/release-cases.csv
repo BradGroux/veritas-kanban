@@ -124,13 +124,13 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 123,history.test.js,404,"Role changes and removal apply to history, restore and cursor reads",Passed,3ce68d9ed0bb798b562bedb6223904470fabfb21
 124,history.test.js,511,Personal restore preserves imported preferences and receipts across intervening writes and reload in chrome,Passed,3ce68d9ed0bb798b562bedb6223904470fabfb21
 125,history.test.js,612,Review competing fields independently and preserve the other writer's title,Passed,3ce68d9ed0bb798b562bedb6223904470fabfb21
-126,home.test.js,7,"Home summary, return and local landing on shared board",Passed,3ce68d9ed0bb798b562bedb6223904470fabfb21
-127,home.test.js,7,"Home summary, return and local landing on personal board",Passed,3ce68d9ed0bb798b562bedb6223904470fabfb21
-128,home.test.js,193,A late Home response cannot overwrite a new visit or outlive membership,Passed,3ce68d9ed0bb798b562bedb6223904470fabfb21
-129,home.test.js,249,"Home opens the next check, results and optional guide at 320",Passed,3ce68d9ed0bb798b562bedb6223904470fabfb21
-130,home.test.js,249,"Home opens the next check, results and optional guide at 1440",Passed,3ce68d9ed0bb798b562bedb6223904470fabfb21
-131,home.test.js,359,Refresh keeps the current page and tab on a personal board,Passed,3ce68d9ed0bb798b562bedb6223904470fabfb21
-132,home.test.js,359,Refresh keeps the current page and tab on a shared board,Passed,3ce68d9ed0bb798b562bedb6223904470fabfb21
+126,home.test.js,7,"Home summary, return and local landing on shared board",Passed,01606c89aff31a076f58538913c73ad707db5ed2
+127,home.test.js,7,"Home summary, return and local landing on personal board",Passed,01606c89aff31a076f58538913c73ad707db5ed2
+128,home.test.js,193,A late Home response cannot overwrite a new visit or outlive membership,Passed,01606c89aff31a076f58538913c73ad707db5ed2
+129,home.test.js,249,"Home opens the next check, results and optional guide at 320",Passed,01606c89aff31a076f58538913c73ad707db5ed2
+130,home.test.js,249,"Home opens the next check, results and optional guide at 1440",Passed,01606c89aff31a076f58538913c73ad707db5ed2
+131,home.test.js,359,Refresh keeps the current page and tab on a personal board,Passed,01606c89aff31a076f58538913c73ad707db5ed2
+132,home.test.js,359,Refresh keeps the current page and tab on a shared board,Passed,01606c89aff31a076f58538913c73ad707db5ed2
 133,imports.test.js,10,"Jira CSV headers, quoted text, missing keys, explicit remapping and repeated exports",Passed,3ce68d9ed0bb798b562bedb6223904470fabfb21
 134,imports.test.js,39,"Repository scope, same numbers, unsupported records, invalid input and size limits",Passed,3ce68d9ed0bb798b562bedb6223904470fabfb21
 135,imports.test.js,76,"Review, cancel, apply and selectively undo in offline personal",Passed,3ce68d9ed0bb798b562bedb6223904470fabfb21
@@ -334,10 +334,12 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 333,personal.test.js,203,"Shared device deep links clear task names and counts on logout, removal and reload",Passed,3ce68d9ed0bb798b562bedb6223904470fabfb21
 334,personal.test.js,263,Denied workspace switch keeps the authorized draft and subscription until a confirmed departure,Passed,3ce68d9ed0bb798b562bedb6223904470fabfb21
 335,pi.test.js,169,"Disabled Pi distinguishes missing executable, missing model and incompatible RPC without rerouting",Passed,3ce68d9ed0bb798b562bedb6223904470fabfb21
-336,home.test.js,413,"Home hides empty queues and shows the owner, both helper routes and a direct proof action",Passed,3ce68d9ed0bb798b562bedb6223904470fabfb21
+336,home.test.js,413,"Home hides empty queues and shows the owner, both helper routes and a direct proof action",Passed,01606c89aff31a076f58538913c73ad707db5ed2
 337,history.test.js,648,Every journal field produces an ordered value-free change event,Passed,3ce68d9ed0bb798b562bedb6223904470fabfb21
 338,board.test.js,943,Touch rejection and refresh preserve the selected task and draft in Cards,Passed,3ce68d9ed0bb798b562bedb6223904470fabfb21
 339,board.test.js,943,Touch rejection and refresh preserve the selected task and draft in Compact,Passed,3ce68d9ed0bb798b562bedb6223904470fabfb21
 340,drawer.test.js,839,Keyboard sections keep task status and evidence distinct at 320,Passed,3ce68d9ed0bb798b562bedb6223904470fabfb21
 341,drawer.test.js,839,Keyboard sections keep task status and evidence distinct at 1440,Passed,3ce68d9ed0bb798b562bedb6223904470fabfb21
 342,admission.test.js,1268,Run with no configured provider remains read only for a viewer,Passed,3ce68d9ed0bb798b562bedb6223904470fabfb21
+343,home.test.js,467,Home keeps account visit markers and local deadlines independent across midnight,Passed,01606c89aff31a076f58538913c73ad707db5ed2
+344,home.test.js,563,Empty workspaces keep different launch destinations with slow Home activity,Passed,01606c89aff31a076f58538913c73ad707db5ed2
