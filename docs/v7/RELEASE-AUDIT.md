@@ -28,8 +28,8 @@ Source changes after build 7 require fresh signed Mac builds and verification on
 | --- | ---: | --- |
 | Supported | 1 | The recorded checks support the requirement on the indicated target. Final integrated acceptance remains open. |
 | Rescoped | 4 | The maintainer deferred human testing in [#1950](https://github.com/BradGroux/veritas-kanban/issues/1950). [Automated results and skipped observations](https://github.com/BradGroux/veritas-kanban/issues/1966#issuecomment-8021189630). |
-| Verified | 322 | The linked evidence covers the individual requirement on its recorded revision. |
-| Partial | 30 | A related check ran, or an implementation exists, but some conditions still need proof. |
+| Verified | 330 | The linked evidence covers the individual requirement on its recorded revision. |
+| Partial | 22 | A related check ran, or an implementation exists, but some conditions still need proof. |
 | Open | 5 | Missing evidence, prerequisites or historical review. |
 | Mismatch | 1 | The sidebar changed during the redesign. The old navigation contract in #1884 still needs a decision. |
 | After publication | 1 | Verify the hosted player under #1950 after publication. |
@@ -61,7 +61,11 @@ Case 284 at cd2ebd95 recorded cumulative milliseconds from the same starting poi
 
 ### Missing task controls
 
-[Nine Rex requirements remain unresolved](https://github.com/BradGroux/veritas-kanban/issues/2211#issuecomment-8008183998). Cases 249–252 exercise the monitor with controlled attempts. The [live exercise](../../standalone/test/rex-live.mjs) at `33808053` used Codex app-server and Copilot in separate checkouts. Chromium opened both return links against a disposable server and verified the task IDs and titles. Signing out after the second assignment invalidated its viewer. The runner still supplies the attempt IDs. Both patches passed the original order total tests after application. Closing the Codex viewer left both runs intact. Claude Code is still outstanding. The current Run view has no way to select a Rex session or reconnect a viewer. Test those paths with concurrent live attempts before sign-off. The [Pi task review](PROVIDERS.md#enable-local-reviews) runs on the standalone web server on macOS. Native Mac assignments remain unverified.
+[Local Rex checks](https://github.com/BradGroux/veritas-kanban/pull/2331) at `0a4fb292` used two actual app attempts with controlled replies at 320 dark and 1440 light. In each run Chromium opened both task links and verified the IDs. Restarting Rex restored one viewer per original block. The second task still needed approval. Two submissions produced two provider calls. Sign-out and server shutdown removed the viewer processes and sockets. Rex can leave a shell in the tab. See [setup and replay](../../standalone/README.md#rex-monitor-qualification).
+
+The separate [live exercise](../../standalone/test/rex-live.mjs) at `33808053` used Codex app-server and Copilot in separate checkouts. Closing the Codex viewer left both runs intact. The test supplied the attempt IDs. The requested live Claude Code pairing remains outstanding.
+
+The [Pi task review](PROVIDERS.md#enable-local-reviews) runs on the standalone web server on macOS. Native Mac assignments remain unverified.
 
 ### Repeat the standalone run
 
@@ -120,7 +124,7 @@ At `8c314938` all 363 cases passed together. Cases 39, 52, 53, 173 and 258 cover
 
 Both themes passed 1,056 zoom views and 1,072 accessibility audits. All 1,344 contrast follow-ups passed. The focus sweep checks visible controls within the active dialog or page at 200% zoom with reduced motion enabled. Hands-on VoiceOver and participant comparisons were skipped under the maintainer decision in #1950.
 
-Of the 216 unresolved rows at `b30b5817`, 174 have linked verification and 4 have a documented scope decision. The remaining 38 include 31 partial rows, 5 open rows, one with supporting evidence and one navigation mismatch. One partial row is an issue title without checkbox lines. The post-publication check sits outside this group.
+Of the 216 unresolved rows at `b30b5817`, 182 have linked verification and 4 have a documented scope decision. The remaining 30 include 23 partial rows, 5 open rows, one with supporting evidence and one navigation mismatch. One partial row is an issue title without checkbox lines. The post-publication check sits outside this group.
 
 Cases 299–306 cover enrollment interruption, audit failure, operator recovery and simultaneous sign-out and reset. Case 204 forces the signed-in browser to reconnect through the local HTTPS proxy. The server now reports the bound loopback port. Each disposable test server can request a free port directly and reuse it after restart. Case 284 adds publication and completion of a launch briefing from a blank SOP. Cases 297 and 298 advance each session deadline independently in a disposable database and check the sign-in message and reconnect behavior in an idle browser. Case 296 restores an empty filtered List after reload, checks each persisted field, resets with the keyboard and checks a second account in the same browser.
 
@@ -128,18 +132,20 @@ Cases 299–306 cover enrollment interruption, audit failure, operator recovery 
 
 ### Remaining work from the 78-check review
 
-The 78 original IDs at `d894e432` reconcile to 36 verified requirements, four scope changes and 38 unresolved requirements. The [worksheet](release-criteria.csv) records each result. The table lists issue numbers followed by the original checkbox line numbers. A zero identifies an issue tracked by title.
+The 78 original IDs at `d894e432` reconcile to 44 verified requirements, four scope changes and 30 unresolved requirements. The [worksheet](release-criteria.csv) records each result. The table lists issue numbers followed by the original checkbox line numbers. A zero identifies an issue tracked by title.
 
 | Work remaining | Issue and lines | Count |
 | --- | --- | ---: |
 | Verify isolation, permissions and model-backed Pi tasks in the app | #1914 (11), #1917 (11, 13) | 3 |
-| Connect the Rex viewer to real attempts and verify concurrent sessions, status, revocation and restart | #1918 (11–13), #1919 (11–13), #1920 (11–13) | 9 |
+| Run the live Codex and Claude Code pairing in Rex | #1918 (13) | 1 |
 | Verify lifecycle hooks | #1961 (14) | 1 |
 | Confirm switching between an authorized team and personal board on both installed channels | #1900 (11) | 1 |
 | Reconcile historical navigation, webhooks and permanent deletion | #1955 (11, 13), #1926 (12), #1898 (13), #1884 (12, 14, 17) | 7 |
 | Verify private hosting, proxy rollback, recovery of an authorized used database and device grant behavior | #1883 (14), #1867 (28), #1865 (24–27), #1765 (0) | 7 |
 | Recheck release media, setup instructions and redirects | #1949 (11, 15–16) | 3 |
 | Integrate reviewed changes and verify dependencies, packages, distribution, rollback and release evidence | #1952 (65–66), #1950 (11–15) | 7 |
+
+At `644df4c9` all 373 registered cases passed after correcting five gate test locations. All four frozen installs and 142 repository and runner checks passed. The three npm audits had zero findings. [Replay evidence](https://github.com/BradGroux/veritas-kanban/pull/2330#issuecomment-8024562761).
 
 At `81f1606b` all 373 standalone cases passed together. At `9155ce07` all 24 board checks and 120 repository tests passed. Cases 52 and 53 now hold the workspace response to check the loading message.
 
