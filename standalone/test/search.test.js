@@ -114,7 +114,9 @@ for (const personal of [true, false])
       );
       await synced(page);
       assert.equal(await page.evaluate(() => isDark(db)), !before);
-      await find("list view");
+      await find("ranking");
+      await page.waitForSelector('#hits [data-a="showList"]');
+      await query.fill("list view");
       await query.press("Enter");
       await page.waitForSelector('.tabs .chosen:text-is("List")');
       await synced(page);

@@ -337,7 +337,7 @@ function cleanBoardPreferences(data) {
     const value = {};
     for (const [k, max] of Object.entries({
       layout: 6,
-      sortBy: 4,
+      sortBy: 6,
       stage: 3,
       tasks: taskFilters.length - 1,
       filter: data.accounts.length,
