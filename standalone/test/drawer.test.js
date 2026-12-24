@@ -834,3 +834,50 @@ test("All legacy task tabs resolve across five workspace modes and both task pat
     }
   }
 });
+
+for (const width of [320, 1440])
+  test("Keyboard sections keep task status and evidence distinct at " + width, async t => {
+    const { page } = await setup(t, width, width === 320);
+    await page.locator('[data-a="open:1"]').first().press("Enter");
+    const nav = page.locator(".task-tools nav");
+    const more = page.locator("[data-a=taskSections]");
+    const summary = page.locator(".task-summary .grow");
+    const primary = ["Plan", "Chat", "Results", "History", "More"];
+    const extra = ["Overview", "Run", "Handoff", "Git", "Goals"];
+    assert.deepEqual((await nav.locator("button").allInnerTexts()).map(x => x.trim()), primary);
+    const walk = async (group, names, target) => {
+      await group.locator("button").first().focus();
+      for (let i = 0; i < names.indexOf(target); i++) await page.keyboard.press("ArrowRight");
+      assert.equal(await page.evaluate(() => document.activeElement.innerText.trim()), target);
+      await page.keyboard.press("Enter");
+    };
+    for (const name of ["Overview", "Run", "Handoff", "Git", "Goals", "Results", "History", "Plan", "Chat"]) {
+      if (extra.includes(name)) {
+        await walk(nav, primary, "More");
+        const menu = page.locator(".task-extra");
+        assert.deepEqual(await menu.locator("button").allInnerTexts(), extra);
+        await walk(menu, extra, name);
+      } else await walk(nav, primary, name);
+      assert.equal(await summary.innerText(), "Blocked · Waiting on approval");
+      if (name === "Chat") {
+        assert.match(await page.innerText(".chat-link"), /Blocked · Waiting on approval/);
+        await page.keyboard.press("Escape");
+        assert.equal(await page.evaluate(() => document.activeElement.dataset.a), "section:Chat");
+      } else {
+        assert.equal(await page.evaluate(() => taskSection), name);
+        assert.equal(await nav.locator('[aria-current="page"]:focus').count(), 1, name);
+      }
+      if (name === "Results")
+        for (const label of ["Source files", "Expected deliverables", "Approval evidence"])
+          assert.equal(await page.getByRole("heading", {name: label, exact:true}).count(), 1);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), name);
+    }
+    if (width === 320) assert.equal(await page.locator(".task-context:visible").count(), 0);
+    await page.locator("[data-a=unblock]").press("Enter");
+    await synced(page);
+    assert.match(await summary.innerText(), /Confirm dates/);
+    await walk(nav, primary, "History");
+    assert.match(await page.innerText(".detail"), /[Uu]nblocked|[Rr]esolved|[Cc]leared/);
+    await page.evaluate(() => openTask(3));
+    assert.doesNotMatch(await page.innerText(".detail"), /NaN|Infinity|undefined%/);
+  });
