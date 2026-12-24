@@ -48,6 +48,10 @@ On a shared board, open a task link ending in `?tab=chat`. A new visit starts at
 
 Open **More → Handoff** on the task. Compare owner, blocker, remaining checks, deadline and result links. Copy the brief only after checking its audience. If the task changes during copying, review the refreshed brief. For several tasks, use **My work → Home → Team handoff** on a signed-in board. Copying leaves delivery to you.
 
+**Check the handoff against Home.** Put a blocked task due yesterday in one project and a task due tomorrow plus a review in a second project. Home shows two tasks needing attention and one upcoming task. Team handoff lists two outstanding decisions and one active task. The blocked task appears once and carries its overdue date. Open each project's Dashboard separately to check its totals. Archive an old task and confirm it leaves both totals.
+
+When the local owner starts a supported agent session from a task, Home shows the running session and a link back to that task. The session status changes independently of task completion. Check the result before approving work.
+
 ## 5. Recover a draft or reconcile edits
 
 On a shared board, reconnect before your session expires. An unsent form can reopen while you still have access. When the app detects an expired session, it clears recovery copies for that account. Personal board drafts remain available.

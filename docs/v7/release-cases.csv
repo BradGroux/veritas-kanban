@@ -366,3 +366,4 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 365,drawer.test.js,981,Earlier timeline links explain unavailable events without selecting an unrelated result,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
 366,search.test.js,274,Search project commands with no active tasks on personal,Passed,96d4a504855c9fc29ce2db503311233670c1880a
 367,search.test.js,274,Search project commands with no active tasks on shared,Passed,96d4a504855c9fc29ce2db503311233670c1880a
+368,admission.test.js,1417,Home links a running task across projects and agrees with handoff and each Dashboard,Passed,c485139ac70e6e8b7b3f878a82aa5f036722ba70
