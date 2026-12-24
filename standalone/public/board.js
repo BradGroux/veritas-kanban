@@ -240,11 +240,13 @@ function boardItemButton(taskId) {
     : app.querySelector(`main [data-a="open:${taskId}"]:is(.card,.task-row)`);
 }
 function renderBoardUpdate({ rejectedMove = false } = {}) {
+  const restoreTransfer = document.querySelector("vk-transfer")?.preserveFocus();
   const focused = document.activeElement.closest("main .card,main .task-row");
   // Only a local rollback can carry a draft over. Access changes must clear it.
   const draft = rejectedMove && app.querySelector(".rename-task input");
   const taskId = draft && Number(draft.form.dataset.task);
   render();
+  restoreTransfer?.();
   if (draft && !cannotEditBoard()) {
     const item = db.tasks.find((t) => t.id === taskId);
     const trigger = boardItemButton(taskId);

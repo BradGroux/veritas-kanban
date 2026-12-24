@@ -795,6 +795,24 @@ customElements.define(
     disconnectedCallback() {
       clearTimeout(this.timer);
     }
+    preserveFocus() {
+      const button = document.activeElement;
+      if (!this.contains(button) || !button.matches("button[data-transfer]")) return;
+      const taskId = this.dataset.task;
+      const sessionId = this.current;
+      const { transfer, id } = button.dataset;
+      return () => {
+        const panel = document.querySelector("vk-transfer");
+        if (!panel || panel.hidden || panel.dataset.task !== taskId) return;
+        // Never move focus to a different request or a replacement attempt.
+        const same = panel.current === sessionId &&
+          [...panel.querySelectorAll("button[data-transfer]")].find(
+            b => b.dataset.transfer === transfer && b.dataset.id === id,
+          );
+        if (same) same.closest("details")?.setAttribute("open", "");
+        (same || panel.firstElementChild)?.focus({ preventScroll: true });
+      };
+    }
     draw() {
       const h = session.holders?.[this.dataset.task];
       const active = sessionBusy({ id: this.dataset.task });
@@ -811,6 +829,7 @@ customElements.define(
           () => this.draw(),
           own.created + 30001 - Date.now(),
         );
+      const restoreFocus = this.preserveFocus();
       const focused = this.contains(document.activeElement);
       const expanded = this.querySelector("details")?.open;
       this.current = h?.session;
@@ -845,7 +864,8 @@ customElements.define(
         : ""
     }
     </div>`;
-      if (focused) this.firstElementChild.focus({ preventScroll: true });
+      if (restoreFocus) restoreFocus();
+      else if (focused) this.firstElementChild.focus({ preventScroll: true });
     }
   },
 );

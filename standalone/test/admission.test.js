@@ -988,8 +988,10 @@ test("Run shows a pending handoff and only the accepting browser's recipient rec
   await decide(b, "request");
   await a.waitForSelector("[data-transfer=accept]");
   await b.waitForSelector("[data-transfer=cancel]");
+  const before = await a.evaluate(() => session.version);
   for (const p of [a, b]) {
     if (p === b) {
+      await a.focus("[data-transfer=accept]");
       await p.evaluate(() => action("theme"));
       await synced(p);
     }
@@ -1033,7 +1035,24 @@ test("Run shows a pending handoff and only the accepting browser's recipient rec
     .filter({ hasText: "Another browser" })
     .waitFor();
   await press(b, "chatClose");
-  await decide(a, "accept");
+  // The requesting browser's preference save can replace the holder's drawer.
+  await a.evaluate(() => syncWorkspace());
+  assert.ok(await a.evaluate(() => session.version) > before);
+  assert.equal(await a.evaluate(() => document.activeElement.dataset.transfer), "accept");
+  // A different request in that slot must never inherit the decision.
+  assert.equal(await a.evaluate(() => {
+    const panel = document.querySelector("vk-transfer");
+    const row = session.holders[panel.dataset.task].transfers.find(r => r.status === "Pending");
+    const id = row.id;
+    row.id = "replacement";
+    panel.draw();
+    const neutral = document.activeElement === panel.firstElementChild;
+    row.id = id;
+    panel.draw();
+    return neutral;
+  }), true);
+  await a.focus("[data-transfer=accept]");
+  await a.keyboard.press("Enter");
   await until(() => calls.length === 2);
   await b.locator("vk-transfer").filter({ hasText: "This browser" }).waitFor();
   await b.press("vk-transfer summary", "Enter");
