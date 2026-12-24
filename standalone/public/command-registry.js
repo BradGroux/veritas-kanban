@@ -181,7 +181,7 @@ async function selectCommand(button) {
       input.focus();
       if (
         originalProject !== p &&
-        ["new", "showList", "go:chat", "go:squad"].includes(command.split(":")[0])
+        ["new", "showList", "showList:5", "showList:6", "go:chat", "go:squad"].includes(command)
       )
         return toast("The project changed. Choose a result again.");
     }
