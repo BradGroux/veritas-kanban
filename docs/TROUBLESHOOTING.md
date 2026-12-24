@@ -25,3 +25,29 @@ flowchart TD
 | An archived item is missing | Check the original project and Library category. | Use Undo promptly. For server recovery, restore a verified backup separately. |
 
 [Ask for support in GitHub Q&A](https://github.com/BradGroux/veritas-kanban/discussions/categories/q-a). Include the version, platform, workspace type and repeatable steps in a report. Remove private task content, keys, cookies and hostnames. [Security reporting](../SECURITY.md) covers confidential issues.
+
+## Bookmarks from 6.4
+
+Each link opens the original 6.4 instructions. For 7.0, see the [migration guide](MIGRATION.md) and [script migration examples](API-WORKFLOWS.md#port-an-existing-64-script).
+
+<a name="installation--build"></a>
+<a name="macos-desktop-upgrade"></a>
+<a name="docker"></a>
+<a name="data--storage"></a>
+
+**Installation in 6.4** · [Installation & Build](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/TROUBLESHOOTING.md#installation--build) · [macOS Desktop Upgrade](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/TROUBLESHOOTING.md#macos-desktop-upgrade) · [Docker](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/TROUBLESHOOTING.md#docker) · [Data & Storage](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/TROUBLESHOOTING.md#data--storage)
+
+<a name="networking--proxies"></a>
+<a name="ssh-tunnel--proxy-requests-not-recognized-as-localhost"></a>
+<a name="websocket-issues"></a>
+<a name="authentication--rate-limiting"></a>
+
+**Connections in 6.4** · [Networking & Proxies](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/TROUBLESHOOTING.md#networking--proxies) · [SSH tunnel / proxy requests not recognized as localhost](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/TROUBLESHOOTING.md#ssh-tunnel--proxy-requests-not-recognized-as-localhost) · [WebSocket Issues](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/TROUBLESHOOTING.md#websocket-issues) · [Authentication & Rate Limiting](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/TROUBLESHOOTING.md#authentication--rate-limiting)
+
+<a name="agent-integration"></a>
+<a name="mcp-server-connection-issues"></a>
+<a name="ui--frontend"></a>
+<a name="dev-reliability-ports-hangs-and-restarts"></a>
+<a name="useful-commands"></a>
+
+**Tools in 6.4** · [Agent Integration](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/TROUBLESHOOTING.md#agent-integration) · [MCP server connection issues](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/TROUBLESHOOTING.md#mcp-server-connection-issues) · [UI & Frontend](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/TROUBLESHOOTING.md#ui--frontend) · [Dev Reliability (ports, hangs, and restarts)](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/TROUBLESHOOTING.md#dev-reliability-ports-hangs-and-restarts) · [Useful Commands](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/TROUBLESHOOTING.md#useful-commands)

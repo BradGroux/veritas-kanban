@@ -60,3 +60,10 @@ test('both sites point to migration and recover from nested missing URLs', () =>
     assert.ok(missing.includes('/tree/v6.4.0/docs'));
   }
 });
+
+test('standalone bookmark anchors resolve outside fenced examples', () => {
+  const ids = markdownHeadingIds(
+    '<a name="-quickstart"></a>\n<a name="tasks"></a>\n~~~md\n<a name="example"></a>\n~~~'
+  );
+  assert.deepEqual([...ids], ['-quickstart', 'tasks']);
+});

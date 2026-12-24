@@ -158,3 +158,90 @@ Recreate reviewed instructions in the Library. Do not replay prompt usage or res
 ### System Health (`/api/v1/system/health`)
 
 Check authenticated state, connection diagnostics and the owner’s backup status independently. The old route is unavailable.
+
+## Bookmarks from 6.4
+
+Each link opens the original 6.4 instructions. For 7.0, see the [migration guide](MIGRATION.md) and [script migration examples](API-WORKFLOWS.md#port-an-existing-64-script).
+
+<a name="base-urls--environments"></a>
+<a name="auth--diagnostics"></a>
+<a name="identity--workspaces"></a>
+<a name="rate-limits"></a>
+<a name="versioning--deprecation"></a>
+
+**Connection in 6.4** · [Base URLs & Environments](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/API-REFERENCE.md#base-urls--environments) · [Auth & Diagnostics](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/API-REFERENCE.md#auth--diagnostics) · [Identity & Workspaces](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/API-REFERENCE.md#identity--workspaces) · [Rate Limits](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/API-REFERENCE.md#rate-limits) · [Versioning & Deprecation](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/API-REFERENCE.md#versioning--deprecation)
+
+<a name="common-workflows"></a>
+<a name="error-model"></a>
+<a name="additional-endpoint-groups"></a>
+<a name="websocket"></a>
+<a name="external-tracker-introspection"></a>
+
+**Requests in 6.4** · [Common Workflows](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/API-REFERENCE.md#common-workflows) · [Error Model](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/API-REFERENCE.md#error-model) · [Additional Endpoint Groups](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/API-REFERENCE.md#additional-endpoint-groups) · [WebSocket](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/API-REFERENCE.md#websocket) · [External Tracker Introspection](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/API-REFERENCE.md#external-tracker-introspection)
+
+<a name="tasks"></a>
+<a name="task-subtasks"></a>
+<a name="task-comments"></a>
+<a name="attachments"></a>
+<a name="task-deliverables"></a>
+<a name="task-verification"></a>
+<a name="task-archive"></a>
+<a name="time-tracking"></a>
+
+**Tasks in 6.4** · [Tasks](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/API-REFERENCE.md#tasks) · [Task Subtasks](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/API-REFERENCE.md#task-subtasks) · [Task Comments](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/API-REFERENCE.md#task-comments) · [Attachments](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/API-REFERENCE.md#attachments) · [Task Deliverables](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/API-REFERENCE.md#task-deliverables) · [Task Verification](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/API-REFERENCE.md#task-verification) · [Task Archive](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/API-REFERENCE.md#task-archive) · [Time Tracking](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/API-REFERENCE.md#time-tracking)
+
+<a name="agent-permissions"></a>
+<a name="agent-routing"></a>
+<a name="agent-status"></a>
+<a name="chat--squad"></a>
+<a name="shared-run-sessions"></a>
+<a name="execution-admission"></a>
+
+**Agents in 6.4** · [Agent Permissions](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/API-REFERENCE.md#agent-permissions) · [Agent Routing](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/API-REFERENCE.md#agent-routing) · [Agent Status](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/API-REFERENCE.md#agent-status) · [Chat & Squad](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/API-REFERENCE.md#chat--squad) · [Shared Run Sessions](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/API-REFERENCE.md#shared-run-sessions) · [Execution Admission](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/API-REFERENCE.md#execution-admission)
+
+<a name="run-approvals"></a>
+<a name="run-scoped-tool-control-plane"></a>
+<a name="run-terminal-control"></a>
+<a name="sandbox-policies"></a>
+<a name="tool-policies"></a>
+<a name="ceremony-requirements-apiceremonies"></a>
+
+**Controls in 6.4** · [Run Approvals](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/API-REFERENCE.md#run-approvals) · [Run-scoped Tool Control Plane](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/API-REFERENCE.md#run-scoped-tool-control-plane) · [Run Terminal Control](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/API-REFERENCE.md#run-terminal-control) · [Sandbox Policies](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/API-REFERENCE.md#sandbox-policies) · [Tool Policies](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/API-REFERENCE.md#tool-policies) · [Ceremony Requirements (`/api/ceremonies`)](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/API-REFERENCE.md#ceremony-requirements-apiceremonies)
+
+<a name="lifecycle-hooks"></a>
+<a name="queue-intake-monitors"></a>
+<a name="recurring-work-scheduler"></a>
+<a name="watcher-continuation-policies"></a>
+<a name="durable-goals"></a>
+
+**Automation in 6.4** · [Lifecycle Hooks](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/API-REFERENCE.md#lifecycle-hooks) · [Queue Intake Monitors](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/API-REFERENCE.md#queue-intake-monitors) · [Recurring Work Scheduler](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/API-REFERENCE.md#recurring-work-scheduler) · [Watcher Continuation Policies](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/API-REFERENCE.md#watcher-continuation-policies) · [Durable Goals](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/API-REFERENCE.md#durable-goals)
+
+<a name="skill-capability-profiles-apiskillscapabilities"></a>
+<a name="skill-security-scanner-apiskillssecurity"></a>
+<a name="knowledge-collections"></a>
+<a name="shared-resources"></a>
+<a name="doc-freshness"></a>
+
+**Skills and resources in 6.4** · [Skill Capability Profiles (`/api/skills/capabilities`)](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/API-REFERENCE.md#skill-capability-profiles-apiskillscapabilities) · [Skill Security Scanner (`/api/skills/security`)](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/API-REFERENCE.md#skill-security-scanner-apiskillssecurity) · [Knowledge Collections](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/API-REFERENCE.md#knowledge-collections) · [Shared Resources](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/API-REFERENCE.md#shared-resources) · [Doc Freshness](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/API-REFERENCE.md#doc-freshness)
+
+<a name="error-learning"></a>
+<a name="observations"></a>
+<a name="reflection-to-memory-promotion"></a>
+
+**Memory in 6.4** · [Error Learning](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/API-REFERENCE.md#error-learning) · [Observations](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/API-REFERENCE.md#observations) · [Reflection-to-Memory Promotion](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/API-REFERENCE.md#reflection-to-memory-promotion)
+
+<a name="analytics"></a>
+<a name="audit"></a>
+<a name="cost-prediction"></a>
+<a name="governance-decision-traces-apigovernancetraces"></a>
+<a name="telemetry"></a>
+<a name="traces"></a>
+
+**Reporting in 6.4** · [Analytics](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/API-REFERENCE.md#analytics) · [Audit](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/API-REFERENCE.md#audit) · [Cost Prediction](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/API-REFERENCE.md#cost-prediction) · [Governance Decision Traces (`/api/governance/traces`)](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/API-REFERENCE.md#governance-decision-traces-apigovernancetraces) · [Telemetry](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/API-REFERENCE.md#telemetry) · [Traces](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/API-REFERENCE.md#traces)
+
+<a name="configuration"></a>
+<a name="settings"></a>
+<a name="health"></a>
+<a name="maintenance-center-apiv1maintenance"></a>
+
+**Server in 6.4** · [Configuration](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/API-REFERENCE.md#configuration) · [Settings](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/API-REFERENCE.md#settings) · [Health](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/API-REFERENCE.md#health) · [Maintenance Center (`/api/v1/maintenance`)](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/API-REFERENCE.md#maintenance-center-apiv1maintenance)

@@ -57,6 +57,8 @@ Choose one installation method for VERITAS 7 on each Mac. Both Intel and Apple s
 
 For a local server with persistent storage, follow the [container installation and recovery guide](docs/v7/CONTAINERS.md). Existing 6.4 installations need a separate volume and a reviewed export.
 
+<a name="-quickstart"></a>
+
 ## Quick start
 
 With Git, Node.js 24 or newer and npm installed, run these commands in a terminal.
@@ -104,6 +106,10 @@ On Personal Board, choose **Workspace → Ask AI** (⇧⌘J). Choose **On this M
 
 Personal boards stay separate. To see the same task on a phone and a Mac, sign in to the same team workspace on both.
 
+<a name="-feature-highlights"></a>
+<a name="-why-veritas-kanban"></a>
+<a name="what-makes-vk-different"></a>
+
 ## Plan a project
 
 Create **Atlas Pro launch**. Give engineering the checkout fix, marketing the product tour and operations the rollback rehearsal. Use **Depends on** to keep **Enable the Pro upgrade** waiting on **Fix duplicate charges**. Put ideas for the next release in **Backlog**.
@@ -142,6 +148,8 @@ Open **My work → Review requests** and choose the checkout fix. If a test is m
 
 **Editing together?** Independent changes can merge automatically. For competing edits, open **Review changes**, check each field marked **Changed by both** and apply only the edits you want. **Draft saved** means a local recovery copy exists. Wait for **Saved** before signing out. [Resolve a conflict](standalone/GUIDE.md#review-shared-changes).
 
+<a name="-optional-agent-integration"></a>
+
 ## Assign a coding task on your Mac
 
 Open a task on **Personal Board → Run**, select a coding agent such as GitHub Copilot, Codex or Grok, and choose a test command. Review the repository and task before you start. The optional user action works in a temporary Git checkout and saves the patch and test log under **Results**. You can review the changes without running a VERITAS server.
@@ -158,6 +166,9 @@ Select **Read skill → Download SKILL.md**. Share linked references separately.
 
 [Skill authoring guide](standalone/docs/agent-skills.md) · [Example AGENTS.md](docs/v7/examples/AGENTS.md) · [Library examples](docs/v7/examples/README.md)
 
+<a name="-api-versioning"></a>
+<a name="-mcp-server"></a>
+
 ## Operate and extend VERITAS
 
 | Goal | Guide |
@@ -168,7 +179,7 @@ Select **Read skill → Download SKILL.md**. Share linked references separately.
 | Automate a shared workspace | [HTTP API](docs/API-REFERENCE.md) · [vk CLI](docs/CLI-GUIDE.md) · [Port 6.4 scripts](docs/API-WORKFLOWS.md) |
 | Build and test a change | [Contributor instructions](AGENTS.md) · [Architecture and standards](docs/v7/STANDARDS.md) |
 
-**Upgrading from 6.4?** [Follow the migration guide](docs/MIGRATION.md) to preview tasks, check what stays in the archive and rehearse rollback. Keep the earlier installation and a verified backup. Version 7 uses separate storage and cannot open a 6.4 database. Use the [6.4 documentation](https://github.com/BradGroux/veritas-kanban/tree/v6.4.0/docs) for existing installations.
+**Upgrading from 6.4?** [Follow the migration guide](docs/MIGRATION.md) to preview tasks, check what stays in the archive and rehearse rollback. Keep the earlier installation and a verified backup. Version 7 uses separate storage and cannot open a 6.4 database. Use the [6.4 documentation](https://github.com/BradGroux/veritas-kanban/tree/v6.4.0/docs) for existing installations, including [API versions](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/README.md#-api-versioning) and the [MCP server](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/README.md#-mcp-server).
 
 ## Get help
 

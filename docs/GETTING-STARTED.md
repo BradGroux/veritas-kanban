@@ -42,3 +42,27 @@ For a local account, open [the root address](http://127.0.0.1:7030/) instead and
 Try the [sample exports](v7/examples/README.md) in a disposable project. Choose **Projects → Import issues**, select a destination, then preview the file. Check the identifiers, titles and skipped rows before applying. Confirm the new tasks are unassigned in To do. Importing again should skip the same references. **Review batch** explains which unchanged tasks Undo can archive. Edited or linked tasks need individual review.
 
 [Continue with the journeys](v7/JOURNEYS.md) · [Troubleshooting](TROUBLESHOOTING.md)
+
+## Bookmarks from 6.4
+
+Each link opens the original 6.4 instructions. For 7.0, see the [migration guide](MIGRATION.md) and [script migration examples](API-WORKFLOWS.md#port-an-existing-64-script).
+
+<a name="prerequisites-30-seconds"></a>
+<a name="installation--setup-wizard"></a>
+<a name="sanity-checks--quick-fixes"></a>
+
+**Setup in 6.4** · [Prerequisites (30 seconds)](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/GETTING-STARTED.md#prerequisites-30-seconds) · [Installation & Setup Wizard](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/GETTING-STARTED.md#installation--setup-wizard) · [Sanity Checks & Quick Fixes](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/GETTING-STARTED.md#sanity-checks--quick-fixes)
+
+<a name="create-your-first-task-ui-path"></a>
+<a name="create-your-first-task-apicli-path"></a>
+<a name="whats-next"></a>
+<a name="documentation-freshness--repo-rules"></a>
+
+**First task in 6.4** · [Create Your First Task (UI path)](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/GETTING-STARTED.md#create-your-first-task-ui-path) · [Create Your First Task (API/CLI path)](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/GETTING-STARTED.md#create-your-first-task-apicli-path) · [What's Next?](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/GETTING-STARTED.md#whats-next) · [Documentation Freshness & Repo Rules](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/GETTING-STARTED.md#documentation-freshness--repo-rules)
+
+<a name="connect-an-agent--agent-pickup-checklist"></a>
+<a name="multi-repo--multi-agent-notes"></a>
+<a name="openclaw-browser-relay-optional"></a>
+<a name="shared-resources--prompt-registry"></a>
+
+**Agents in 6.4** · [Connect an Agent + Agent Pickup Checklist](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/GETTING-STARTED.md#connect-an-agent--agent-pickup-checklist) · [Multi-Repo / Multi-Agent Notes](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/GETTING-STARTED.md#multi-repo--multi-agent-notes) · [OpenClaw Browser Relay (Optional)](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/GETTING-STARTED.md#openclaw-browser-relay-optional) · [Shared Resources & Prompt Registry](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/GETTING-STARTED.md#shared-resources--prompt-registry)

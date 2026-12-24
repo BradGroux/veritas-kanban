@@ -131,3 +131,29 @@ printf '%s' '{"task":1,"ref":"CURRENT_REF","session":"session:SESSION_UUID"}' | 
 ```
 
 The response identifies the new Rex window and block. A stale attempt, invalid session or duplicate viewer returns 409. Team and remote requests return 403. The viewer cannot launch or approve work.
+
+## Bookmarks from 6.4
+
+Each link opens the original 6.4 instructions. For 7.0, see the [migration guide](MIGRATION.md) and [script migration examples](API-WORKFLOWS.md#port-an-existing-64-script).
+
+<a name="authentication"></a>
+<a name="typescript-interfaces"></a>
+<a name="error-responses"></a>
+<a name="websocket-events"></a>
+
+**Requests in 6.4** · [Authentication](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/API-WORKFLOWS.md#authentication) · [TypeScript Interfaces](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/API-WORKFLOWS.md#typescript-interfaces) · [Error Responses](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/API-WORKFLOWS.md#error-responses) · [WebSocket Events](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/API-WORKFLOWS.md#websocket-events)
+
+<a name="workflow-crud"></a>
+<a name="workflow-runs"></a>
+<a name="task-dependencies"></a>
+<a name="crash-recovery-checkpointing"></a>
+<a name="gate-operations"></a>
+
+**Workflows in 6.4** · [Workflow CRUD](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/API-WORKFLOWS.md#workflow-crud) · [Workflow Runs](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/API-WORKFLOWS.md#workflow-runs) · [Task Dependencies](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/API-WORKFLOWS.md#task-dependencies) · [Crash-Recovery Checkpointing](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/API-WORKFLOWS.md#crash-recovery-checkpointing) · [Gate Operations](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/API-WORKFLOWS.md#gate-operations)
+
+<a name="agent-filter"></a>
+<a name="observational-memory"></a>
+<a name="sandbox-policies"></a>
+<a name="tool-policies"></a>
+
+**Agents in 6.4** · [Agent Filter](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/API-WORKFLOWS.md#agent-filter) · [Observational Memory](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/API-WORKFLOWS.md#observational-memory) · [Sandbox Policies](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/API-WORKFLOWS.md#sandbox-policies) · [Tool Policies](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/API-WORKFLOWS.md#tool-policies)
