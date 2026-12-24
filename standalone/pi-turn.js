@@ -63,6 +63,18 @@ export function piTurn(
         : ending || "interrupted";
     resolve({ status, events, usage, reply: status === "review" ? reply : "" });
   }
+  function countUsage(delta) {
+    for (const field of Object.keys(usage)) {
+      const value = delta?.[field] ?? 0;
+      if (
+        !Number.isSafeInteger(value) ||
+        value < 0 ||
+        !Number.isSafeInteger(usage[field] + value)
+      )
+        throw Error();
+      usage[field] += value;
+    }
+  }
   function consume(row) {
     if (!row || typeof row.type !== "string") throw Error();
     if (settled && row.type !== "response") throw Error();
@@ -113,16 +125,7 @@ export function piTurn(
           record("unexpected tool");
           return stop("denied");
         }
-        for (const field of Object.keys(usage)) {
-          const value = m.usage?.[field] ?? 0;
-          if (
-            !Number.isSafeInteger(value) ||
-            value < 0 ||
-            !Number.isSafeInteger(usage[field] + value)
-          )
-            throw Error();
-          usage[field] += value;
-        }
+        countUsage(m.usage);
         if (
           m.stopReason === "stop" &&
           (!Array.isArray(m.content) ||
@@ -152,6 +155,7 @@ export function piTurn(
         "agent_end",
       ].includes(row.type)
     ) {
+      if (row.type === "compaction_end") countUsage(row.result?.usage);
       if (row.type === "agent_start") streaming = false;
       record(row.type);
       if (

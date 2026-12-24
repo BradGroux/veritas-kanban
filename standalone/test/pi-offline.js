@@ -30,14 +30,26 @@ assert.equal(
   JSON.parse(readFileSync(join(root, "package.json"))).version,
   "1.10.0",
 );
-const modes = ["success", "failure", "cancel", "tool"];
+const modes = [
+  "success",
+  "failure",
+  "cancel",
+  "tool",
+  "retry",
+  "compact",
+  "handled",
+];
 if (process.env.TEST_PI_APPLE === "1") modes.push("apple");
 for (const mode of modes)
   test("Pi 1.10.0 offline provider " + mode, async (t) => {
     const prompt =
       mode === "apple"
         ? "Write a release note that mentions offline task creation and syncing after reconnecting."
-        : "Confirm launch pricing.";
+        : mode === "compact"
+          ? "Confirm launch pricing. ".repeat(320)
+          : mode === "handled"
+            ? "/fixture-consume"
+            : "Confirm launch pricing.";
     let generated;
     let calls = 0;
     const server = createServer(async (req, res) => {
@@ -55,6 +67,10 @@ for (const mode of modes)
       )
         return res.writeHead(400).end();
       calls++;
+      if (mode === "retry" && calls === 1)
+        return res
+          .writeHead(429, { "content-type": "application/json" })
+          .end(JSON.stringify({ error: { message: "rate limit exceeded" } }));
       if (mode === "failure")
         return res
           .writeHead(400, { "content-type": "application/json" })
@@ -122,12 +138,19 @@ for (const mode of modes)
       }
       res.write(event({ role: "assistant", content: "Launch " }));
       if (mode === "cancel") return;
-      res.write(event({ content: "pricing confirmed." }));
+      res.write(
+        event({
+          content:
+            mode === "compact" && calls === 1
+              ? "pricing confirmed. ".repeat(400)
+              : "pricing confirmed.",
+        }),
+      );
       res.end(
         event({}, "stop", {
-          prompt_tokens: 11,
+          prompt_tokens: mode === "compact" && calls === 1 ? 30000 : 11,
           completion_tokens: 4,
-          total_tokens: 15,
+          total_tokens: mode === "compact" && calls === 1 ? 30004 : 15,
         }) + "data: [DONE]\n\n",
       );
     });
@@ -186,8 +209,19 @@ for (const mode of modes)
             baseUrl: "http://127.0.0.1:" + port + "/v1",
             api: "openai-completions",
             apiKey: "fixture-only",
-            models: [{ id: "smoke" }],
+            models: [{ id: "smoke", contextWindow: 32768, maxTokens: 4096 }],
           },
+        },
+      }),
+    );
+    writeFileSync(
+      join(agent, "settings.json"),
+      JSON.stringify({
+        retry: { enabled: true, maxRetries: 1, baseDelayMs: 100 },
+        compaction: {
+          enabled: true,
+          reserveTokens: 4096,
+          keepRecentTokens: 512,
         },
       }),
     );
@@ -197,6 +231,14 @@ for (const mode of modes)
       '"))(allow file-write* (subpath ' +
       JSON.stringify(home) +
       "))";
+    // A single explicit, fixture-owned command exercises Pi's no-turn reply.
+    // Project discovery remains off in every case, including this one.
+    const command = join(home, "consume.mjs");
+    if (mode === "handled")
+      writeFileSync(
+        command,
+        'export default function(pi) { pi.registerCommand("fixture-consume", {handler: async () => {}}); }',
+      );
     const proc = spawn(
       "/usr/bin/sandbox-exec",
       [
@@ -211,6 +253,7 @@ for (const mode of modes)
         "--allow-net",
         entry,
         ...piProbeFlags,
+        ...(mode === "handled" ? ["--extension", command] : []),
         "--provider",
         "fixture",
         "--model",
@@ -247,7 +290,10 @@ for (const mode of modes)
       },
     });
     const result = await turn.done;
-    assert.equal(calls, 1);
+    assert.equal(
+      calls,
+      mode === "handled" ? 0 : ["retry", "compact"].includes(mode) ? 2 : 1,
+    );
     assert.throws(() => statSync(join(home, "loaded")), { code: "ENOENT" });
     assert.equal(statSync(agent).mode & 0o777, 0o700);
     for (const dir of [repo, cwd]) {
@@ -262,6 +308,56 @@ for (const mode of modes)
       assert.match(result.reply, /offline/i);
       assert.match(result.reply, /sync/i);
       assert.equal(result.events.at(-1), "settled");
+      return;
+    }
+    if (mode === "handled") {
+      assert.deepEqual(result, {
+        status: "handled",
+        reply: "",
+        events: [],
+        usage: { input: 0, output: 0 },
+      });
+      return;
+    }
+    if (mode === "compact" || mode === "retry") {
+      const compact = mode === "compact";
+      assert.equal(result.status, "review");
+      assert.deepEqual(
+        result.events,
+        compact
+          ? [
+              "accepted",
+              "agent_start",
+              "streaming",
+              "assistant",
+              "agent_end",
+              "compaction_start",
+              "compaction_end",
+              "settled",
+            ]
+          : [
+              "accepted",
+              "agent_start",
+              "incomplete",
+              "agent_end",
+              "auto_retry_start",
+              "agent_start",
+              "streaming",
+              "assistant",
+              "auto_retry_end",
+              "agent_end",
+              "settled",
+            ],
+      );
+      assert.equal(
+        result.reply ===
+          ("Launch " + "pricing confirmed. ".repeat(compact ? 400 : 1)).trim(),
+        true,
+      );
+      assert.deepEqual(
+        result.usage,
+        compact ? { input: 30011, output: 8 } : { input: 11, output: 4 },
+      );
       return;
     }
     if (mode === "tool") {

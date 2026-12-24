@@ -10,6 +10,7 @@ const {id,message}=JSON.parse(buf);
 const emit=type=>send({type});
 const response={type:"response",id,command:"prompt",success:true,data:{disposition:"started"}};
 const result=(text,stopReason="stop")=>send({type:"message_end",message:{role:"assistant",content:[{type:"text",text}],usage:{input:8,output:3},stopReason}});
+if(message==="bad-usage")return send({type:"compaction_end",result:{usage:{input:1,output:-2}}});
 if(message==="bad")return console.log("{");
 if(message==="wrong")return send({...response,id:"unrelated"});
 if(message==="handled")return send({...response,data:{disposition:"handled"}});
@@ -89,6 +90,7 @@ test("Pi turns with no valid settled answer expose no private details", async (t
     wrong: "invalid",
     queued: "invalid",
     bad: "invalid",
+    "bad-usage": "invalid",
     tool: "denied",
     "tool-delta": "denied",
     "tool-final": "denied",
