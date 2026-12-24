@@ -1231,6 +1231,14 @@ test("Owner control holds launches, approves once, cancels running work and reta
   const { server, calls } = await fixture(t);
   const post = await connect(server, "setup");
   const read = () => post("agent/controls", { action: "read" });
+  const { code } = await post("invite", { label: "QA" });
+  const account = { ...credentials, name: "QA", username: "qauser" };
+  const colleague = await connect(server, "join", { ...account, code });
+  const database = storage(server.dir);
+  t.after(() => database.close());
+  const session = await database.auth("login", credentials);
+  const actor = database.session(session.key);
+  const id = database.read(actor).accounts[1].id;
   const input = turn("hold review");
   const policy = await post("agent/controls", {
     action: "configure",
@@ -1244,8 +1252,23 @@ test("Owner control holds launches, approves once, cancels running work and reta
   const job = await post("agent/launch", input, 201);
   assert.equal((await read()).waiting[0].preview, "hold review");
   assert.equal(calls.length, 0);
-  await post("agent/controls", { action: "approve", attempt: job.attemptId });
+  const approve = { action: "approve", attempt: job.attemptId };
+  await colleague("agent/controls", approve, 403);
+  for (const role of ["reviewer", "admin", "viewer"]) {
+    database.admin(actor, "role", { id, role });
+    const user = await connect(server, "login", account);
+    await user("agent/controls", approve, 403);
+    await user("agent/controls", { action: "pause" }, 403);
+    await user("agent/launch", turn("not authorized"), 403);
+  }
+  assert.equal(calls.length, 0);
+  assert.equal((await read()).waiting[0].approved, false);
+  const otherSession = await connect(server, "login");
+  await otherSession("agent/controls", approve, 409);
+  await post("agent/controls", approve);
   await until(() => calls.length === 1);
+  await post("agent/controls", approve, 409);
+  assert.deepEqual(calls, ["hold review"]);
   const paused = await post("agent/controls", { action: "pause" });
   assert.equal(paused.history[0].status, "cancelled");
   await post("agent/launch", turn("not allowed"), 409);
