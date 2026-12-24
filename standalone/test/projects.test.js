@@ -660,3 +660,41 @@ test("An empty restored List resets without leaking filters or private fields to
   await page.waitForSelector(".card");
   assert.equal(await page.evaluate(() => Object.keys(projectPrefs()).length), 0);
 });
+
+test("A stale project guide closes after archiving and access loss", async t => {
+  const {server, owner, member, db, write} = await fixture(t);
+  write(owner, {projectInfo: [
+    {manager: -1, landing: 0},
+    {manager: -1, landing: 0, guide: "Use approved launch assets", runbooks: "Asset register"},
+  ]});
+  const page = await open(t, server, member);
+  const picker = page.locator(".project-picker");
+  await page.keyboard.press("Alt+p");
+  await picker.locator("input").fill("Rese");
+  assert.equal(await picker.locator("summary").count(), 0);
+  await picker.locator("input").fill("Des");
+  await picker.locator("summary").click();
+  assert.match(await picker.innerText(), /Use approved launch assets/);
+  assert.doesNotMatch(await picker.innerText(), /Repository/);
+  db.admin(db.session(owner.key), "role", { id: member.actor, role: "viewer" });
+  await page.click('[data-project="1"]');
+  await page.waitForFunction(() => db.accounts[me].role === "viewer");
+  await page.waitForSelector('.project-title:has-text("Design")');
+  await page.keyboard.press("Alt+p");
+  await picker.locator("input").fill("Research");
+  await picker.locator('[data-project="0"]').click();
+  await page.waitForSelector('.project-title:has-text("Research")');
+  await page.keyboard.press("Alt+p");
+  await picker.locator("summary").click();
+  write(owner, { archived: [1] });
+  await picker.locator('[data-project="1"]').click();
+  await picker.getByText(/no longer available/).waitFor();
+  assert.doesNotMatch(await picker.innerText(), /Use approved launch assets|Asset register/);
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Alt+p");
+  db.admin(db.session(owner.key), "remove", { id: member.actor });
+  await picker.locator('[data-project="0"]').click();
+  await page.waitForSelector(".gate input");
+  assert.equal(await picker.count(), 0);
+  assert.doesNotMatch(await page.innerText("body"), /Research|Design|Use approved launch assets/);
+});
