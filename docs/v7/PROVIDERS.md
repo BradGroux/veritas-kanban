@@ -135,7 +135,7 @@ A v6.4 configuration for AMP, Gemini, Codex Cloud, Ollama (local or cloud) or LM
 
 ## Pi installation check
 
-On a local server, the owner can open **Settings → Agents → Check Pi**. VERITAS starts Pi in a temporary profile and checks the RPC responses. It ignores your usual login. An empty model list describes that temporary profile only. This check leaves your chosen provider unchanged.
+On a local server, the owner can open **Settings → Agents → Check Pi**. VERITAS starts Pi in a temporary profile and checks the RPC responses. It ignores your usual login. When the temporary profile selects an available model, the panel shows its provider and model ID. If you see **No model in the temporary profile**, open your regular Pi session and use `/model` to check its selection. Keep credentials out of the panel. This check leaves your chosen provider unchanged.
 
 The probe accepts Pi 1.8.0 and 1.10.0. If VERITAS cannot find Pi, check the host’s `VERITAS_PI_CLI` path. If the installation, selected model or provider changed, review the change before restarting the host. A second successful probe can still report a change when the model differs. Shared servers disable this check. Neither the Mac assignment picker nor the web task runner offers Pi execution in this revision.
 
