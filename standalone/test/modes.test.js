@@ -154,6 +154,7 @@ test("Recover the nine saved modes and temporarily simplify a shared board", asy
       }
       await click("close");
     }
+    await checkProgressiveControls(page, click, simple);
     assert.deepEqual(await sharedState(), initial);
   }
   await file.setInputFiles({
@@ -188,7 +189,6 @@ test("Recover the nine saved modes and temporarily simplify a shared board", asy
   );
   await click("go:reports");
 });
-
 test("Personal Board only preserves hidden settings and recovers their links on a narrow screen", async (t) => {
   const { page, click, url } = await setup(t, 320, "dark");
   await page.goto(url + "/?personal#settings/general");
@@ -221,3 +221,32 @@ test("Personal Board only preserves hidden settings and recovers their links on 
       fullPage: true,
     });
 });
+
+async function checkProgressiveControls(page, click, simple) {
+  const visible = (action) =>
+    page.locator(`[data-a="${action}"]:visible`).count().then(count => count > 0);
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  await click("go:mine");
+  for (const action of ["invite", "section:Run", "section:Git"])
+    assert.equal(await visible(action), false, action);
+  await click("pr:0");
+  await click("open:" + (await page.evaluate(() => db.tasks[0].id)));
+  await page.locator('[data-a="taskSections"]').waitFor();
+  for (const name of ["Plan", "Chat", "Results", "History"])
+    assert.ok(await visible("section:" + name), name);
+  for (const name of ["Run", "Git"])
+    assert.equal(await visible("section:" + name), false, name);
+  await page.locator('[data-a="taskSections"]').press("Enter");
+  for (const name of ["Run", "Git"])
+    assert.equal(await visible("section:" + name), !simple, name);
+  await page.locator('[data-a="taskSections"]').press("Enter");
+  await click("back");
+  await click("go:settings");
+  assert.equal(await visible("invite"), false);
+  assert.equal(await button("Automation").isVisible(), !simple);
+  await button("People").click();
+  assert.ok(await visible("invite"));
+  await button("Personal").click();
+  await click("directory");
+  await click("directory:general");
+}
