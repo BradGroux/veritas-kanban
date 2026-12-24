@@ -1,3 +1,4 @@
+import { requestLimits } from "./request-limits.js";
 import { operations } from "./operations.js";
 import { parseCommand, readResource, resources } from "./workspace-api.js";
 import { automaticBackups } from "./automatic-backups.js";
@@ -193,14 +194,7 @@ async function tailscale() {
     };
   }
 }
-const limits = new Map();
-function limit(key, n) {
-  const now = Date.now();
-  for (const [k, v] of limits) if (v.until < now) limits.delete(k);
-  const window = limits.get(key) || { until: now + 60000, count: 0 };
-  limits.set(key, window);
-  check(++window.count <= n, "Too many attempts. Try again in a minute.", 429);
-}
+const { limit, authentication } = requestLimits();
 async function body(req, maximum = defaultBytes) {
   check(req.headers["content-type"] === "application/json");
   const chunks = [];
@@ -473,8 +467,7 @@ async function handle(req, res) {
       "Create the owner on the host.",
       403,
     );
-    limit("auth", 50);
-    limit("user:" + String(data.username).toLowerCase(), 12);
+    authentication(data.username);
     const {
       key: newKey,
       accepted,

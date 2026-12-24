@@ -54,6 +54,10 @@ Follow the [enrollment commands](../standalone/README.md#separate-team-installat
 
 Use a private HTTPS proxy only for the dedicated team port. Preserve Host, Origin and WebSocket upgrades. Set X-Forwarded-Proto to https. With the planned host, data path and port configured, run `node server.js check-tailnet` in standalone. Stop on a mismatch. Keep the personal port private. Verify login, updates and sign-out from another authorized device. If updates stall, check the WebSocket upgrade before retrying any edit.
 
+Setup, joining, sign-in and recovery share a limit of 50 attempts per server and 12 per username, ignoring case. Each counter resets 60 seconds after its first attempt. If you see HTTP 429, wait a minute before retrying. Changing the forwarded address does not change the limit.
+
+If the proxy fails, disable its route and return to the previous proxy configuration. Confirm local access before reopening the route. If you also need to restore data, follow [workspace recovery](../standalone/README.md#back-up-and-recover-a-used-workspace).
+
 ## Plan for a small team
 
 Read the [capacity methodology](../standalone/CAPACITY.md). Rehearse backup and restore on an isolated directory before onboarding real users. Check permissions with a second account and use fictional work for any recording.

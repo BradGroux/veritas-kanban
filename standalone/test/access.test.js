@@ -224,6 +224,16 @@ test(
       { host: "wrong.example.ts.net" },
     ])
       assert.equal((await proxy("login", credentials, invalid)).status, 403);
+    const stale = await proxy("recover", { ...credentials, code }, {
+      "x-forwarded-for": "192.0.2.12", "tailscale-user-login": "fixture@example.invalid",
+    });
+    assert.equal(stale.status, 403);
+    assert.equal(stale.cookie, undefined);
+    const forwardedGuest = await proxy("state", undefined, {
+      "x-forwarded-for": "192.0.2.12", "tailscale-user-login": "fixture@example.invalid",
+    });
+    assert.equal(forwardedGuest.body.login, true);
+    assert.equal(forwardedGuest.body.accounts, undefined);
     const login = await proxy("login", credentials);
     assert.equal(login.status, 200);
     assert(
@@ -683,4 +693,19 @@ test("An unavailable owner stays unavailable after restart without changing the 
       reopened.close();
     }
   }
+});
+
+test("Installation and account budgets expire at the minute boundary", async () => {
+  const { requestLimits } = await import("../request-limits.js");
+  let now = 1000;
+  const { authentication } = requestLimits(() => now);
+  for (let i = 0; i < 12; i++) authentication("member");
+  now += 59999;
+  assert.throws(() => authentication("MEMBER"), {status: 429});
+  now++;
+  authentication("member");
+  for (let i = 1; i < 50; i++) authentication("account" + i);
+  assert.throws(() => authentication("another"), {status: 429});
+  now += 60000;
+  authentication("another");
 });
