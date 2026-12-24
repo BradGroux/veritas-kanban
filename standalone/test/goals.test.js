@@ -216,11 +216,62 @@ for (const personal of [true, false])
         await trail.innerText(),
         /Stale · Passed[\s\S]*work product changed/,
       );
+      await page.evaluate(() => {
+        task().requirements = [{ title: "Launch review", version: null }];
+        commit();
+      });
+      await synced(page);
+      for (const label of ["Pending delivery · Launch review", "Missing result", "Stale · Passed", "Superseded · Failed"])
+        assert.ok((await trail.innerText()).includes(label), label);
+      assert.equal(await trail.getByText("Developer details").count(), 0);
       await press(".verification summary");
       assert.match(await trail.innerText(), /Registration form v1/);
       await goals();
+      await record(0, "Verified the event date against the calendar.");
+      await act("section:Results");
+      const human = attempts.filter({ hasText: "Verified the event date" });
+      assert.match(await human.innerText(), /Human review recorded by/);
+      const screenshot = attempts.filter({ hasText: "3 passed" });
+      assert.match(await screenshot.innerText(), /Stale · Passed/);
+      assert.equal(await screenshot.getByRole("button", {name:"registration.png"}).count(), 1);
+      for (const [index, label] of ["Commit", "Pull request", "Test", "Build"].entries()) {
+        const ref = screenshot.getByRole("link", {name: label + " · example.org"});
+        assert.equal(await ref.getAttribute("href"), "https://example.org/check/" + index);
+      }
+      assert.equal(await attempts.count(), 3);
+      const rows = await attempts.evaluateAll(nodes => nodes.map(node => ({
+        id: node.dataset.result,
+        title: node.querySelector("strong").textContent,
+        label: node.querySelector("small").textContent.split(" · ")[0],
+      })));
+      for (const row of rows) {
+        const target = trail.locator('[data-result="' + row.id + '"]');
+        const expected = await page.evaluate(id => {
+          const { result: r, author, artifact, status } = goalModel.evidenceTrail(db,task().id)
+            .find(entry => entry.result.id === id);
+          return {
+            byline: "Attempt " + r.attempt + " · " + r.method + " recorded by " + author + " · " + new Date(r.at).toLocaleString(),
+            status: status === r.outcome ? status : status + " · " + r.outcome,
+            artifact,
+          };
+        },row.id);
+        assert.equal(await target.locator("small").first().innerText(), expected.byline);
+        assert.equal(await target.locator(".wrap > span").first().innerText(), expected.status);
+        const details = target.locator("details").filter({hasText:"View work product"});
+        if (!(await details.evaluate(el => el.open))) await details.locator("summary").press("Enter");
+        assert.equal(await details.locator("p").innerText(),expected.artifact);
+        assert.ok(!(await target.innerText()).includes(row.id));
+        await target.getByText("View goal and check").press("Enter");
+        const check = page.locator(".goal-check:focus");
+        assert.ok((await check.innerText()).includes(row.title));
+        await check.locator("summary").press("Enter");
+        await page.getByText(row.label, { exact: true }).filter({visible:true}).press("Enter");
+        await page.waitForSelector("[data-result]:focus");
+        assert.equal(await page.getAttribute("[data-result]:focus", "data-result"), row.id);
+      }
+      await goals();
       await edit("edit", "Review the date, time and link");
-      assert.deepEqual(await status(), ["Open", "Needs recheck"]);
+      assert.deepEqual(await status(), ["Needs recheck", "Needs recheck"]);
       await page.reload();
       await page.waitForSelector("header");
       await page.evaluate(() => openTask(1));
@@ -298,7 +349,7 @@ for (const personal of [true, false])
         });
         const user = db.session(owner.key);
         const state = db.read(user);
-        assert.equal(state.shared.goalEvents.length, 11);
+        assert.equal(state.shared.goalEvents.length, 12);
         const altered = structuredClone(state.shared);
         altered.tasks.find((t) => t.id === 2).sources[0].bytes = "YWJj";
         assert.throws(
@@ -451,33 +502,7 @@ for (const width of [320, 1440])
     page.setDefaultTimeout(6000);
     await signup(page, server.url);
     if (width === 320) await page.evaluate(() => action("theme"));
-    const press = async (selector) => {
-      await page.locator(selector).first().press("Enter");
-      await synced(page);
-    };
-    const act = (a) => press('[data-a^="' + a + '"]:visible');
-    await page.keyboard.press("n");
-    await page.fill(".screen [name=title]", "Check registration");
-    await press(".screen .primary");
-    await act("taskSections");
-    await act("section:Goals");
-    for (const [kind, title] of [
-      ["create", "Visitors can register"],
-      ["add", "Submit the form"],
-    ]) {
-      await act("goal:" + kind);
-      await page.fill(".screen [name=title]", title);
-      await press(".screen .primary");
-    }
-    const advice = page.locator(".retry-advice");
-    const record = async (outcome, note) => {
-      await act("section:Plan");
-      await act("goal:record");
-      await page.selectOption(".screen [name=outcome]", outcome);
-      await page.fill(".screen [name=note]", note);
-      await press(".screen .primary");
-      await act("section:Results");
-    };
+    const { advice, record, act } = await setupCheck(page);
     await record("Failed", "Missing confirmation");
     assert.equal(await advice.count(), 0);
     await record("Failed", "Still missing after refresh");
@@ -580,7 +605,9 @@ test("A cited check result commits one redacted history entry across rejection, 
     db.write(user, edit, false, false, [], {
       mayCite: (task, id) => task === 1 && id === run,
     });
+  const started = Date.now();
   const receipt = save();
+  const finished = Date.now();
   assert.deepEqual(save(), receipt);
   db.close();
   db = storage(dir);
@@ -607,4 +634,152 @@ test("A cited check result commits one redacted history entry across rejection, 
       recordedResult(rows[0], log.with(2, { ...log[2], ...change })),
       undefined,
     );
+  assert.ok(rows[0].at >= started && rows[0].at <= finished);
+  // Both attempts display the same short session label. The event position
+  // must still resolve to the exact attempt after a backup and restore.
+  const second = run.slice(0, 10) + "f".repeat(54);
+  data.goalEvents.push({ ...log[2], id: crypto.randomUUID(), run: second, at: Date.now() });
+  const next = { ...edit, ...receipt, mutation: crypto.randomUUID() };
+  user = db.session(account.key);
+  db.write(user, next, false, false, [], {
+    mayCite: (task, id) => task === 1 && id === second,
+  });
+  const file = join(server.dir, "attempts.json");
+  backupWorkspace(dir, file);
+  const restored = join(server.dir, "restored");
+  restoreWorkspace(file, restored);
+  const { DatabaseSync } = await import("node:sqlite");
+  const copy = new DatabaseSync(join(restored, "veritas.sqlite"), { readOnly: true });
+  try {
+    const { unpack } = await import("../journal.js");
+    const entries = copy.prepare("SELECT * FROM journal ORDER BY seq DESC LIMIT 2").all().map(unpack);
+    const events = JSON.parse(copy.prepare("SELECT data FROM board").get().data).goalEvents;
+    assert.deepEqual(entries[1], rows[0]);
+    assert.deepEqual(entries.map(r => r.revision), [revision + 1, revision]);
+    assert.deepEqual(entries.map(r => events.find(e => e.id === recordedResult(r, events))?.run), [second, run]);
+    assert.ok(!JSON.stringify(entries).includes("Private details"));
+  } finally {
+    copy.close();
+  }
+  const { reviewEvidence } = await import("../public/review.js");
+  const change = editTask => {
+    const actor = db.session(account.key);
+    const snapshot = db.read(actor);
+    const data = { ...snapshot.shared, ...snapshot.prefs };
+    editTask(data.tasks[0]);
+    return db.write(actor, { ...snapshot, name: actor.name, data });
+  };
+  change(task => { task.s = 2; task.reviewer = 0; });
+  const decide = count => change(task => {
+    const entry = [0, "Changes requested", "today", "decision", reviewEvidence(task)];
+    if (count != null)
+      entry.push({ at: Date.now(), alternatives: "", goalCount: count, product: 0 });
+    task.events.push(entry);
+    task.decision = entry[1];
+    task.s = 1;
+  });
+  const current = history().revision;
+  assert.throws(() => decide(), /latest check results/);
+  assert.throws(() => decide(3), /latest check results/);
+  assert.equal(history().revision, current);
+  decide(4);
+  const saved = db.read(db.session(account.key)).shared;
+  const info = saved.tasks[0].events.at(-1)[5];
+  assert.equal(saved.goalEvents[info.goalCount - 1].run, second);
+});
+
+async function setupCheck(page) {
+  const press = async (selector) => {
+    await page.locator(selector).first().press("Enter");
+    await synced(page);
+  };
+  const act = (a) => press('[data-a^="' + a + '"]:visible');
+  await page.keyboard.press("n");
+  await page.fill(".screen [name=title]", "Check registration");
+  await press(".screen .primary");
+  await act("taskSections");
+  await act("section:Goals");
+  for (const [kind, title] of [
+    ["create", "Visitors can register"],
+    ["add", "Submit the form"],
+  ]) {
+    await act("goal:" + kind);
+    await page.fill(".screen [name=title]", title);
+    await press(".screen .primary");
+  }
+  const advice = page.locator(".retry-advice");
+  const record = async (outcome, note) => {
+    await act("section:Plan");
+    await act("goal:record");
+    await page.selectOption(".screen [name=outcome]", outcome);
+    await page.fill(".screen [name=note]", note);
+    await press(".screen .primary");
+    await act("section:Results");
+  };
+  return { advice, record, act };
+}
+
+test("Repeated failures cannot launch helpers or change policy when retry access is revoked", async (t) => {
+  const { createServer } = await import("node:http");
+  let calls = 0;
+  const provider = createServer((req, res) => {
+    calls++;
+    res.writeHead(503).end();
+  });
+  await new Promise(resolve => provider.listen(0, "127.0.0.1", resolve));
+  t.after(() => provider.close());
+  const endpoint = "http://127.0.0.1:" + provider.address().port;
+  const server = await start({ VERITAS_MODEL_URL: endpoint, VERITAS_HARNESS_URL: endpoint });
+  t.after(() => server.close());
+  const store = storage(server.dir);
+  t.after(() => store.close());
+  const owner = await store.auth("setup", credentials);
+  const user = () => store.session(owner.key);
+  const { code } = store.admin(user(), "invite", { label: "Editor" });
+  const editor = await store.auth("join", { ...credentials, username: "editor", code });
+  const browser = await launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  page.setDefaultTimeout(8000);
+  await page.goto(server.url);
+  await page.fill("[name=username]", "editor");
+  await page.fill("[name=password]", credentials.password);
+  await page.click(".gate .primary");
+  await page.waitForSelector("header");
+  const { advice, record, act } = await setupCheck(page);
+  await act("section:Plan");
+  await act("output");
+  await page.fill(".screen [name=text]", "Private registration result");
+  await page.locator(".screen .primary").press("Enter");
+  await synced(page);
+  const baseline = store.read(user()).shared;
+  await record("Failed", "Missing confirmation");
+  assert.equal(await advice.count(), 0);
+  await record("Failed", "Still missing after refresh");
+  assert.match(await advice.innerText(), /failed on 2 attempts/);
+  assert.equal(await advice.locator("a").count(), 2);
+  const attemptURL = await advice.locator("a").first().evaluate(el => el.href);
+  assert.equal(await page.locator(".verification [data-result] details").count(), 2);
+  const before = store.read(user()).shared;
+  assert.deepEqual(before.tasks, baseline.tasks);
+  assert.deepEqual(before.helperProfiles, baseline.helperProfiles);
+  assert.equal(before.goalEvents.length, baseline.goalEvents.length + 2);
+  await act("section:Plan");
+  await act("goal:record");
+  await page.selectOption(".screen [name=outcome]", "Passed");
+  await page.fill(".screen [name=note]", "Stale retry");
+  await page.route("**/api/save", async route => {
+    store.admin(user(), "remove", { id: editor.actor });
+    await route.continue();
+  });
+  const response = page.waitForResponse("**/api/save");
+  await page.locator(".screen .primary").press("Enter");
+  assert.equal((await response).status(), 401);
+  await page.waitForSelector(".gate [name=username]");
+  await page.goto(attemptURL);
+  await page.waitForSelector(".gate [name=username]");
+  assert.equal(await page.locator("[data-result]").count(), 0);
+  assert.doesNotMatch(await page.textContent("body"), /Private registration result|Missing confirmation/);
+  assert.deepEqual(store.read(user()).shared, before);
+  assert.equal(calls, 0);
 });

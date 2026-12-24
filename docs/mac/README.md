@@ -8,9 +8,21 @@ Press Command-1 to open Personal Board. The Mac app, each browser profile and ea
 
 ## How do I use AI agents on my Mac?
 
-Start your local VERITAS server with a compatible provider configured. Press Command-2 and enter the VERITAS server port, usually 7030. Sign in as owner, open a task and choose Run or Chat. Select your provider before sending. Manage approvals in Settings → Automation.
+Press Command-1 for Personal Board. Open a task and choose **Run → Ask AI in Chat**, or press Shift-Command-J. Choose a provider and an optional Library skill. Edit the message and press Send.
 
-Press Command-1 to return to your offline board. Connecting does not move tasks between boards. The local server keeps its own data and must stay running for agent requests.
+Choose **On this Mac** when Apple Intelligence is available. To use **OpenAI**, add your API key in **Settings → Personal → OpenAI**. Expand the preview in chat to see which messages and board details will be sent. You can approve one message or allow follow-ups until you close the chat or change context. Neither option needs a VERITAS server.
+
+## Coding agents
+
+Install Git, Node.js 24 or newer and your coding client. Sign in to the client. Review the optional user action and run bash mac/runner/install.sh from the matching source checkout. The app does not install this action for you.
+
+On Personal Board, open a task and choose **Run → Assign coding work**. Choose an agent and a test command. Select a clean Git repository and confirm the assignment. Open **Results → Source files** for the patch and test log.
+
+The picker includes Codex CLI, SDK and app-server, GitHub Copilot, Grok Build, Hermes, OpenClaw, Buzz Desktop (Goose with Codex), Buzz Agent CLI and custom ACP. Check [provider setup and verification by build](https://github.com/BradGroux/veritas-kanban/blob/main/docs/v7/PROVIDERS.md) before choosing a client.
+
+## How do I use an existing local server?
+
+Press Command-2 and enter the VERITAS port, usually 7030. Sign in as owner for configured providers and queue controls under Settings → Automation. Personal Board stays separate.
 
 ## How do I join a team?
 

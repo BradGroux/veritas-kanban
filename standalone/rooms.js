@@ -84,6 +84,11 @@ export function rooms(sql, workspace, transaction, clock, check) {
  LEFT JOIN room_reads r ON m.project=r.project AND r.actor=? AND r.task=-1
  LEFT JOIN room_reads t ON m.project=t.project AND t.actor=? AND t.task=m.task
  WHERE m.actor<>? AND m.seq>max(coalesce(r.seq,0),coalesce(t.seq,0)) GROUP BY m.project,m.task`);
+  const firstUnread = sql.prepare(`SELECT min(m.seq) AS first FROM room_messages m
+ LEFT JOIN room_reads r ON m.project=r.project AND r.actor=? AND r.task=-1
+ LEFT JOIN room_reads t ON m.project=t.project AND t.actor=? AND t.task=m.task
+ WHERE m.project=? AND m.task=? AND m.actor<>?
+ AND m.seq>max(coalesce(r.seq,0),coalesce(t.seq,0))`);
   const active = (data, p) =>
     p === -1 || (!!data?.projects[p] && !data.archived?.includes(p));
   function summary(actor, data) {
@@ -184,6 +189,9 @@ export function rooms(sql, workspace, transaction, clock, check) {
           ...(b.task == null ? [] : [b.task]),
         );
       return {
+        ...(b.task != null && b.before == null
+          ? { firstUnread: firstUnread.get(user.id, user.id, p, b.task, user.id).first }
+          : {}),
         more: rows.length > 50,
         messages: rows
           .slice(0, 50)

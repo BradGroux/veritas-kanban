@@ -258,6 +258,10 @@ const shared = z
             owner: person.optional(),
             repository: text.optional(),
             environment: text.optional(),
+            components: text.optional(),
+            dependencies: text.optional(),
+            runbooks: text.optional(),
+            dataHandling: text.optional(),
             guide: text.optional(),
           })
           .nullable(),
@@ -392,7 +396,7 @@ function verifyReviewer(old, board, user) {
   );
 }
 
-function verifyHistory(old, board, user, gitChange) {
+function verifyHistory(old, board, user, gitChange, directory) {
   const tasks = new Map(board.tasks.map((t) => [t.id, t]));
   const prefix = (before, after) =>
     check(
@@ -467,14 +471,16 @@ function verifyHistory(old, board, user, gitChange) {
         "Send this task to review first.",
       );
       check(
-        assignedReviewer(prior, user.slot),
+        assignedReviewer(prior, user.slot, directory),
         "Only the assigned reviewer can decide.",
         403,
       );
       const e = decisions[0];
-      if (e[5])
+      // A product version alone cannot distinguish retries on unchanged work.
+      // The immutable goal log prefix fixes every check and its full run ID.
+      if (e[5] || board.goalEvents?.some(row => row.task === t.id && row.kind === "record"))
         check(
-          e[5].product === productVersion(prior) &&
+          e[5]?.product === productVersion(prior) &&
             e[5].product === productVersion(t) &&
             e[5].goalCount === (old.goalEvents?.length ?? 0) &&
             e[5].goalCount === (board.goalEvents?.length ?? 0),
@@ -505,7 +511,9 @@ function verifyHistory(old, board, user, gitChange) {
           t.reviewer === -1 && !(prior && requiresDecision(prior)),
           "Review is required.",
         );
-      if (t.s === 3 && prior?.s === 3 && prior.decision === "Approved")
+      if (t.s === 3 && prior?.s === 3 &&
+          (prior.decision === "Approved" ||
+            prior.events.findLast(e => e[3] === "decision")?.[1].startsWith("Approved")))
         check(
           equal(reviewEvidence(t), reviewEvidence(prior)),
           "Reopen before changing approved work.",
@@ -1140,7 +1148,7 @@ export function storage(dir, clock = Date.now) {
       prefs.alerts = [
         ...new Set(prefs.alerts.filter((id) => knownAlerts.has(id))),
       ];
-      pruneInbox(prefs, content);
+      pruneInbox(prefs, content, u);
       prunePins(prefs, content);
       const directory = sql
         .prepare("SELECT id,role FROM users ORDER BY slot")
@@ -1171,6 +1179,15 @@ export function storage(dir, clock = Date.now) {
         );
       const name = z.string().trim().min(1).max(100).parse(b.name);
       const old = JSON.parse(state.data);
+      // API clients may reopen work without clearing the earlier verdict.
+      const priorTasks = new Map(old?.tasks.map(t => [t.id, t]));
+      for (const task of content.tasks) {
+        const prior = priorTasks.get(task.id);
+        if (["Approved", "Changes requested"].includes(task.decision) && prior?.decision === task.decision &&
+            ((prior.s === 3 && task.s !== 3) ||
+              (task.s !== 3 && !equal(reviewEvidence(prior), reviewEvidence(task)))))
+          task.decision = "Earlier decision · review updated work";
+      }
       check(
         equal(old?.recurring, content.recurring),
         "Manage recurring work from Settings.",
@@ -1233,7 +1250,7 @@ export function storage(dir, clock = Date.now) {
         (prefs.avatar ?? null) !== (storedPrefs.avatar ?? null);
       if (json !== state.data || profileChanged) {
         if (u.role === "reviewer") verifyReviewer(old, content, u);
-        verifyHistory(old, content, u, gitChange);
+        verifyHistory(old, content, u, gitChange, directory);
         check(
           !old || content.projects.length >= old.projects.length,
           "Archive projects to keep their history.",
@@ -1361,6 +1378,12 @@ export function storage(dir, clock = Date.now) {
           bump();
           return {};
         }
+        check(
+          Object.keys(b).every(field =>
+            ["label", "revision", "version", "workspace", "workspaceId"].includes(field),
+          ),
+          "Agent tokens only read board totals. Send a label and the current revision.",
+        );
         run("DELETE FROM agent_tokens WHERE expires<=?", clock());
         check(
           get("SELECT count(*) AS n FROM agent_tokens").n < 50,
@@ -1395,6 +1418,32 @@ export function storage(dir, clock = Date.now) {
         "Role changed. Refresh and retry.",
         409,
       );
+    // Preserve the reviewed revision while retiring the current verdict.
+    function retireApprovals(id) {
+      const member = get("SELECT slot,role,prefs FROM users WHERE id=?", id);
+      const { slot } = member;
+      const state = board();
+      const old = JSON.parse(state.data);
+      if (old && member.role === "viewer") {
+        const profile = JSON.parse(member.prefs);
+        pruneInbox(profile, old, member);
+        const prefs = JSON.stringify(profile);
+        if (prefs !== member.prefs)
+          run("UPDATE users SET prefs=?,version=version+1 WHERE id=?", prefs, id);
+      }
+      const affected = old?.tasks.filter(task =>
+        task.decision === "Approved" &&
+        task.events.findLast(e => e[3] === "decision")?.[0] === slot
+      );
+      if (!affected?.length) return;
+      const data = structuredClone(old);
+      const ids = new Set(affected.map(task => task.id));
+      for (const task of data.tasks)
+        if (ids.has(task.id)) task.decision = "Earlier decision · review updated work";
+      recordWorkspace(audit, u.id, old, data, false);
+      record(sql, old, data, u, state.revision + 1, clock());
+      run("UPDATE board SET data=?", JSON.stringify(data));
+    }
     if (action === "remove") {
       const id = z.uuid().parse(b.id);
       check(id !== u.id);
@@ -1406,6 +1455,7 @@ export function storage(dir, clock = Date.now) {
           ).changes,
         );
         run("DELETE FROM sessions WHERE user=?", id);
+        retireApprovals(id);
         pauseForAccount(id);
         bump();
         return {};
@@ -1428,6 +1478,7 @@ export function storage(dir, clock = Date.now) {
           "Role changed. Refresh and retry.",
           409,
         );
+        if (b.role === "viewer" && previous !== "viewer") retireApprovals(id);
         // A later promotion must not restore a grant withdrawn on demotion.
         if (previous === "admin" && b.role !== "admin") {
           const data = JSON.parse(board().data);
@@ -1580,7 +1631,7 @@ export function storage(dir, clock = Date.now) {
         profile.quiet = noticePrefs.quiet.parse(b.quiet);
         profile.mutedTasks = noticePrefs.mutedTasks.parse(b.mutedTasks);
         const content = JSON.parse(board().data);
-        if (content) pruneInbox(profile, content);
+        if (content) pruneInbox(profile, content, u);
         const prefs = JSON.stringify(profile);
         if (b.version + 1 === u.version && prefs === u.prefs)
           return { version: u.version };
@@ -1911,7 +1962,7 @@ export function prepareTeam(dir, host, name, username, confirmation) {
         (installation.host === host && installation.name === name),
     );
     const summary = { workspace: installation.id, dir, host, name, username };
-    if (installation.owner) {
+    if (installation.owner && one("SELECT 1 FROM users")) {
       const owner = one("SELECT * FROM users WHERE slot=0 AND role='owner'");
       check(owner?.id === installation.owner && owner.username === username);
       check(!confirmation || confirmation === installation.id);
@@ -1925,15 +1976,20 @@ export function prepareTeam(dir, host, name, username, confirmation) {
         !one("SELECT 1 FROM invites") &&
         one("SELECT 1 FROM board WHERE revision=0 AND data IS NULL"),
     );
+    // Reserve an identity during planning. No account, key or grant exists
+    // until both inserts commit. Older empty plans must be planned again.
     if (!confirmation) {
-      sql.prepare("UPDATE installation SET name=?,host=?").run(name, host);
+      if (!installation.owner)
+        sql.prepare("UPDATE installation SET name=?,host=?,owner=?").run(name, host, randomUUID());
       sql.exec("COMMIT");
       return { ...summary, status: "awaiting confirmation" };
     }
     check(installation.host === host && confirmation === installation.id);
+    check(z.uuid().safeParse(installation.owner).success,
+      "Repeat plan-team before confirming enrollment.");
     const backup = join(dir, "before-owner-" + randomUUID() + ".json");
     saveSnapshot(sql, models, backup);
-    const id = randomUUID(),
+    const id = installation.owner,
       code = token();
     const keyFile = join(dir, "enrollment-" + id + ".key");
     const verifier = digest(code);
@@ -1942,16 +1998,24 @@ export function prepareTeam(dir, host, name, username, confirmation) {
         "INSERT INTO users(slot,id,username,name,role,recovery,prefs) VALUES(0,?,?,?,'owner',?,?)",
       )
       .run(id, username, username, verifier, JSON.stringify(defaults));
-    sql.prepare("UPDATE installation SET owner=?").run(id);
     sql
       .prepare("INSERT INTO audit VALUES(?,?,?,?,?,?)")
       .run(randomUUID(), installation.id, "operator", "setup", id, Date.now());
-    writeFileSync(keyFile, code + "\n", {
-      mode: 0o600,
-      flag: "wx",
-      flush: true,
-    });
+    // Publish the one-use key only once the owner and audit event are durable.
     sql.exec("COMMIT");
+    try {
+      writeFileSync(keyFile, code + "\n", {
+        mode: 0o600,
+        flag: "wx",
+        flush: true,
+      });
+    } catch {
+      const error = Error(
+        "Team owner enrolled, but the key could not be saved. Check directory permissions and use the operator reset for this owner.",
+      );
+      error.code = "ENROLLMENT_KEY_FAILED";
+      throw error;
+    }
     return { ...summary, status: "enrolled", keyFile, backup };
   } finally {
     sql.close();

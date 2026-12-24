@@ -61,7 +61,7 @@ test("Getting started opens with the steps and About remains accessible from set
   assert.equal(await page.inputValue(".gate [name=name]"), "Unsubmitted");
   await page.click(".personal-choice");
   await page.waitForSelector("header");
-  for (const width of [1440, 390, 320]) {
+  for (const width of [1440, 768, 430, 390, 320]) {
     await page.setViewportSize({ width, height: 800 });
     for (const dark of [false, true]) {
       if ((await page.evaluate(() => db.dark)) !== dark) {
@@ -73,8 +73,13 @@ test("Getting started opens with the steps and About remains accessible from set
       await first.getByText("Explore demo projects").waitFor();
       await first.getByText("Browse templates").waitFor();
       assert.equal(await first.locator("h2 + ol.steps > li").count(), 3);
-      assert.doesNotMatch(await first.innerText(), /Brad Groux|Digital Meld/);
-      assert.equal(await first.locator("[data-about], img").count(), 0);
+      await first.getByText("Created by Brad Groux").waitFor();
+      const visible = page.locator(".wordmark:visible");
+      assert.equal(await visible.count(), 1);
+      await aligned(visible.locator(".."));
+      await visible.locator("xpath=ancestor::button").press("Enter");
+      await dialog.waitFor();
+      await page.keyboard.press("Escape");
       if (width === 1440 && !dark) await capture(page, "welcome-desktop-light");
       if (width <= 1000) await page.click("header [data-a=menu]");
       await aligned(page.locator("aside"));
@@ -115,8 +120,11 @@ test("Getting started opens with the steps and About remains accessible from set
   await page.click('[data-a="tab:5"]');
   const guide = page.locator(".help-page section").first();
   await guide.locator("h2 + ol.steps").waitFor();
-  assert.equal(await guide.locator("[data-about], img").count(), 0);
-  assert.doesNotMatch(await guide.innerText(), /Brad Groux|Digital Meld/);
+  await guide.getByText("Created by Brad Groux").waitFor();
+  await aligned(guide);
+  await guide.locator("[data-about]").press("Enter");
+  await dialog.waitFor();
+  await page.keyboard.press("Escape");
   assert.deepEqual(errors, []);
 });
 test("An empty personal board reopens offline and retains edits across closed tabs without caching account data", async (t) => {

@@ -67,6 +67,11 @@ async function api(path, data, signal) {
   return result;
 }
 const gate = document.getElementById("app");
+function macBoardLink() {
+  return window.veritasServerWindow
+    ? '<a class="mac-personal" href="https://personal.veritas.invalid/?personal">Open Mac Personal Board</a>'
+    : "";
+}
 function credentials(mode) {
   const signup = ["join", "setup"].includes(mode),
     reset = mode === "recover";
@@ -78,8 +83,10 @@ function credentials(mode) {
   }[mode];
   gate.innerHTML = `<div class="gate stack">${aboutButton}
  <h1>${title}</h1>
+ ${mode === "login" && session.remoteLogin === false ? "<p>Remote sign-in is disabled. Sign in on the computer running VERITAS using its local address.</p>" : ""}
  ${mode === "join" && session.teamInvite ? "<p>Use the username and code your operator gave you. Choose a password for a new account or enter your existing password. Accept first, then sign in separately. Existing names and roles stay the same.</p>" : ""}
- ${session.personalAvailable && ["setup", "login"].includes(mode) ? '<a class="personal-choice" href="/?personal">Open personal board</a><small>No account required. Saved only in this browser profile. Anyone using this profile can open it.</small><h2 class="sectionhead">Password-protected workspace</h2>' : ""}
+ ${["setup", "login"].includes(mode) ? macBoardLink() : ""}
+ ${session.personalAvailable && ["setup", "login"].includes(mode) ? '<a class="personal-choice" href="/?personal">' + (window.veritasServerWindow ? "Open this port’s separate browser board" : "Open personal board") + '</a><small>No account required. Saved only in this browser profile. Anyone using this profile can open it.</small><h2 class="sectionhead">Password-protected workspace</h2>' : ""}
  <form class="stack">
  ${signup ? '<label class="field">Display name<input name="name" required maxlength="100" autocomplete="name"></label>' : ""}
  <label class="field">Username<input required name="username" minlength="2" maxlength="48" autocomplete="username" autocapitalize="off"></label>
@@ -196,7 +203,9 @@ async function boot() {
   }
   session = await api("state");
   if (session.login) return credentials(session.setup ? "setup" : "login");
-  paintMode(session.prefs);
+  // Personal saves fold preferences into the board. Match workspace() before
+  // loading the remaining modules so a saved dark board never paints light.
+  paintMode(browserBoard ? { ...session.shared, ...session.prefs } : session.prefs);
   me = session.slot;
   settingsTransfer = await import("./transfer.js");
   gates = await import("./gates.js");
@@ -463,6 +472,7 @@ async function refresh() {
     : null;
   // Revoked permissions take precedence over focus and in-progress editors.
   const changedRole = state.accounts[me].role !== session.accounts[me].role;
+  if (changedRole) document.querySelector("dialog[open][data-field-history]")?.close();
   if (changedRole && page === "settings") return settingsAccessChanged();
   if (
     changedRole &&
@@ -486,9 +496,21 @@ async function refresh() {
     version !== session.version ||
     rev !== session.revision ||
     screens.length ||
-    chatOpen ||
     bulk ||
-    drag ||
+    drag
+  )
+    return;
+  // A vanished task or a move to another project invalidates this room.
+  // Close before testing editor focus so the dock cannot block refresh.
+  if (chatOpen && chatTask != null && state.revision !== rev) {
+    const linked = state.shared.tasks.find((t) => t.id === chatTask);
+    if (!taskLinks.visibleTask(state.shared, linked) || linked.p !== chatScope) {
+      closeChat();
+      toast("This task is no longer available in this project.");
+    }
+  }
+  if (
+    chatOpen ||
     (!changedRole &&
       (document.querySelector(
         "#actions,.inline-editor,#edit-type,dialog[open],.type-editor,.schedule-editor[open],vk-helpers details[open]",
@@ -508,6 +530,7 @@ async function refresh() {
     JSON.stringify(state.invites) === JSON.stringify(session.invites)
   )
     return;
+  const wasVisible = page === "task" && taskLinks.visibleTask(db, task());
   session = state;
   db = workspace(state);
   if (page === "project" || (page === "task" && origin === "project"))
@@ -516,7 +539,8 @@ async function refresh() {
     p = firstActive();
     if (page === "project") loadProjectView(p);
   }
-  if (page === "task" && (!task() || !activeProject(task().p))) {
+  if (page === "task" && (!task() || !activeProject(task().p) ||
+    (wasVisible && task().bin === "archive"))) {
     page = "project";
     loadProjectView(p);
     clearTaskLink();

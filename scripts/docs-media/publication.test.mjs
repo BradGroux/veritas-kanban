@@ -286,3 +286,13 @@ test('focused board media cannot be published without original capture evidence'
     )
   );
 });
+
+test('Every 6.4 homepage bookmark has one destination in the current page', async () => {
+  const html = await readFile(new URL('../../docs/index.html', import.meta.url), 'utf8');
+  const ids = [...html.matchAll(/\sid=["']([^"']+)["']/g)].map((match) => match[1]);
+  for (const id of [
+    'hero', 'problem', 'solution', 'features', 'comparison', 'version', 'stack', 'quickstart', 'community',
+  ]) {
+    assert.equal(ids.filter((value) => value === id).length, 1, '#' + id);
+  }
+});

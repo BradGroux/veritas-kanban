@@ -1,7 +1,9 @@
+import { requestLimits } from "./request-limits.js";
 import { operations } from "./operations.js";
 import { parseCommand, readResource, resources } from "./workspace-api.js";
 import { automaticBackups } from "./automatic-backups.js";
 import { gitChange } from "./git-evidence.js";
+import { localPi } from "./pi-local.js";
 import { piProfile } from "./pi.js";
 import { admission } from "./admission.js";
 import { openWorkspaceReader } from "./recovery.js";
@@ -17,8 +19,12 @@ import { ZodError } from "zod";
 import { check, storage } from "./store.js";
 
 process.umask(0o077);
+// A copied 6.4 environment must not give the impression those keys protect 7.0.
+if (process.env.VERITAS_ADMIN_KEY?.trim() || process.env.VERITAS_API_KEYS?.trim() ||
+    /^(true|1|yes|on)$/i.test(process.env.VERITAS_AUTH_LOCALHOST_BYPASS?.trim() ?? ""))
+  throw Error("Remove legacy authentication settings before starting VERITAS 7. Use workspace enrollment instead.");
 const root = fileURLToPath(new URL(".", import.meta.url));
-const port = Number(process.env.PORT || 7030);
+let port = Number(process.env.PORT || 7030);
 const defaultBytes = 8 * 1024 * 1024;
 const saveMiB = Number(process.env.VERITAS_SAVE_MIB ?? 8);
 if (!Number.isInteger(saveMiB) || saveMiB < 8 || saveMiB > 64)
@@ -55,10 +61,7 @@ if (
   );
 const cookieName = store.team ? "vk7_" + store.workspace : "vk7";
 let notify = () => {};
-const origins = new Set([
-  "http://" + host + ":" + port,
-  "http://localhost:" + port,
-]);
+const origins = new Set();
 if (domain) origins.add("https://" + domain);
 const publicFiles = new Map(
   readdirSync(join(root, "public"), { withFileTypes: true })
@@ -93,8 +96,25 @@ for (const [name, key] of [
     secret: process.env["VERITAS_" + key + "_TOKEN"],
   };
 }
-let dispatcher;
-async function complete({ engine, messages }, signal, _ticket, waiting) {
+// Optional, local, owner-only task review. A restart invalidates queued
+// reviews rather than forwarding them to a newly configured endpoint.
+if (pi && !domain && process.argv[2] !== "--container" && process.env.VERITAS_PI_REVIEW) {
+  try {
+    const options = JSON.parse(process.env.VERITAS_PI_REVIEW);
+    localPi(pi, options);
+    if ((await pi.check()).version !== "1.10.0") throw Error();
+    await pi.checkedEntry();
+    engines.Pi = {
+      target: { href: randomUUID() },
+      model: options.model,
+      start: () => localPi(pi, options),
+    };
+  } catch {
+    console.warn("Pi review disabled. Check the installation, local model settings and .agents/skills in the detached checkout.");
+  }
+}
+let dispatcher, followRex;
+async function complete({ engine, messages }, signal, _ticket, waiting, progress) {
   const deadline = AbortSignal.timeout(90000);
   check(
     Object.hasOwn(engines, engine) &&
@@ -111,6 +131,26 @@ async function complete({ engine, messages }, signal, _ticket, waiting) {
     JSON.stringify(turns).length <= 100000,
     "Conversation too long. Start a new thread.",
   );
+  if (engine === "Pi") {
+    const binding = {
+      workspace: store.workspace,
+      task: String(_ticket.task),
+      session: _ticket.threadId,
+      attempt: _ticket.attemptId,
+    };
+    const turn = await engines.Pi.start()(binding, JSON.stringify(turns, null, 2), progress, signal);
+    const cancel = turn.attach(binding).cancel;
+    signal.addEventListener("abort", cancel, { once: true });
+    try {
+      if (signal.aborted) cancel();
+      const result = await turn.done;
+      progress(result.status, result.usage);
+      check(result.status === "review", "Pi did not return a review.", 502);
+      return { reply: result.reply };
+    } finally {
+      signal.removeEventListener("abort", cancel);
+    }
+  }
   try {
     const r = await fetch(target, {
       method: "POST",
@@ -196,14 +236,7 @@ async function tailscale() {
     };
   }
 }
-const limits = new Map();
-function limit(key, n) {
-  const now = Date.now();
-  for (const [k, v] of limits) if (v.until < now) limits.delete(k);
-  const window = limits.get(key) || { until: now + 60000, count: 0 };
-  limits.set(key, window);
-  check(++window.count <= n, "Too many attempts. Try again in a minute.", 429);
-}
+const { limit, authentication } = requestLimits();
 async function body(req, maximum = defaultBytes) {
   check(req.headers["content-type"] === "application/json");
   const chunks = [];
@@ -308,6 +341,16 @@ async function handle(req, res) {
   res.setHeader("Cache-Control", "no-store");
   const { key, remote, origin } = authorize(req);
   const path = req.url.split("?")[0];
+  const oldView = /^\/(reports|activity|backlog|archive|templates|workflows|operations|evidence|time|drift|decisions|scoring|policies)\/?$/.exec(path);
+  const workflow = /^\/workflows\/[a-zA-Z0-9][a-zA-Z0-9_-]*(?:\/(?:edit|duplicate))?\/?$/.test(path);
+  if (req.method === "GET" && (oldView || workflow)) {
+    // Workflow IDs belong to the old store. Never use one to select a local SOP.
+    const view = workflow ? "workflow" : oldView[1];
+    const hash = view === "reports" ? "#reports" : "#legacy/" + view;
+    const query = new URLSearchParams(req.url.slice(path.length));
+    res.writeHead(302, { Location: (query.has("personal") ? "/?personal" : "/") + hash });
+    return res.end();
+  }
   // Resolve published task paths after sign-in, within the selected workspace.
   const taskPath = /^\/tasks?\/((?:VK-)?[0-9]+|task_[A-Za-z0-9_-]+)\/?$/i.exec(
     path,
@@ -359,6 +402,9 @@ async function handle(req, res) {
     "Unknown workspace.",
     404,
   );
+  // The 6.4 CLI and MCP tool sent only a task ID. Never infer a current attempt.
+  if (req.method === "POST" && /^automation\/[^/]+\/complete$/.test(action))
+    check(false, "VERITAS 7 retired task-only completion. Do not retry. Check the original attempt with agent/status or finish on the 6.4 host.", 410);
   let readingWorkspace = false;
   res.on("finish", () => {
     if (
@@ -435,6 +481,7 @@ async function handle(req, res) {
     if (!u)
       return json({
         login: true,
+        remoteLogin: !!domain && !!store.team,
         personalAvailable: !remote && !store.team,
         teamInvite: !!store.team,
         setup: store.initial() && !remote && !store.team,
@@ -448,8 +495,10 @@ async function handle(req, res) {
         : {}),
       engines:
         !remote && !store.team && u.role === "owner"
-          ? Object.keys(engines)
+          ? Object.keys(engines).filter(name => name !== "Pi")
           : [],
+      ...(!remote && !store.team && u.role === "owner" && engines.Pi
+        ? { piReview: engines.Pi.model } : {}),
       local: !remote && !store.team,
       remoteLogin: !!domain && !!store.team,
     });
@@ -475,8 +524,7 @@ async function handle(req, res) {
       "Create the owner on the host.",
       403,
     );
-    limit("auth", 50);
-    limit("user:" + String(data.username).toLowerCase(), 12);
+    authentication(data.username);
     const {
       key: newKey,
       accepted,
@@ -515,7 +563,7 @@ async function handle(req, res) {
     return json(store.transferSettings(u, data));
   if (action === "defaultAgent") {
     check(!remote, "Local agent access required.", 403);
-    return json(store.setDefaultAgent(u, data, Object.keys(engines)));
+    return json(store.setDefaultAgent(u, data, Object.keys(engines).filter(name => name !== "Pi")));
   }
   if (action === "browsers") return json(store.browsers(key));
   if (action === "revoke-browser") {
@@ -562,6 +610,16 @@ async function handle(req, res) {
         : [],
     );
   }
+  if (action === "agent/monitor") {
+    check(!remote && !store.team && u.role === "owner" && followRex, "Local viewer unavailable.", 403);
+    limit("monitor:" + u.id, 20);
+    check(Number.isSafeInteger(data.task), "Choose a task.");
+    try {
+      return json(await followRex(key, data.task, data.ref, data.session));
+    } catch {
+      check(false, "Viewer unavailable. Check the Rex session and current attempt.", 409);
+    }
+  }
   if (action === "agent/controls") {
     check(
       !remote && !store.team && u.role === "owner" && dispatcher,
@@ -578,7 +636,9 @@ async function handle(req, res) {
     );
     if (action === "agent/attempts") {
       check(Number.isSafeInteger(data.task), "Choose a task.");
-      return json(dispatcher.attempts(key, u, data.task, data.ref));
+      const result = dispatcher.attempts(key, u, data.task, data.ref);
+      if (followRex && result.current && result.current === result.items[0]) result.rex = true;
+      return json(result);
     }
     return json(dispatcher.capacity());
   }
@@ -717,12 +777,23 @@ if (process.argv[2] === "reset") {
     }),
   );
   notify = attachLive(server, store, (req) => authorize(req, true));
-  server.listen(port, process.argv[2] === "--container" ? "0.0.0.0" : host, () => {
+  server.listen(port, process.argv[2] === "--container" ? "0.0.0.0" : host, async () => {
+    port = server.address().port;
+    origins.add("http://" + host + ":" + port);
+    origins.add("http://localhost:" + port);
     if (
       !store.team &&
       (Object.keys(engines).length || existsSync(join(dir, "admission.sqlite")))
     )
       dispatcher = admission(dir, store, engines, complete, () => notify(true));
+    if (dispatcher && !domain && process.argv[2] !== "--container" && process.env.VERITAS_REX_VIEWER) {
+      try {
+        const { rexHost } = await import("./rex-host.js");
+        followRex = await rexHost(process.env.VERITAS_REX_VIEWER, dispatcher, port);
+      } catch {
+        console.warn("Rex unavailable. Check the local socket, CLI and review checkout.");
+      }
+    }
     function checkSchedules() {
       try {
         if (store.recurring()) notify();

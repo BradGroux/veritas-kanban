@@ -8,10 +8,10 @@ import { packageDigest, schema } from './native-ui/contract.mjs';
 import { remoteTagCommit } from './validate-release.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
-function validate(args, env = process.env) {
+function validate(args, env = process.env, skipBuild = true) {
   const result = spawnSync(
     process.execPath,
-    ['scripts/validate-release.mjs', '--skip-build-output', ...args],
+    ['scripts/validate-release.mjs', ...(skipBuild ? ['--skip-build-output'] : []), ...args],
     {
       cwd: root,
       encoding: 'utf8',
@@ -211,6 +211,17 @@ test('settings captures wait for rendered page content instead of the loading sk
     renderedHeading
   );
   assert(selectedTab >= 0 && selectedTab < renderedHeading && renderedHeading < settingsShot);
+});
+
+test('7.0 source-only works on its own and full validation checks missing outputs', () => {
+  const args = ['--version', '7.0.0'];
+  const source = validate([...args, '--source-only'], process.env, false);
+  assert.equal(source.code, 0, source.output);
+  assert.match(source.output, /Source preflight passed/);
+  const full = validate(args, process.env, false);
+  assert.equal(full.code, 1);
+  assert.match(full.output, /FAIL Joint Mac delivery/);
+  assert.match(full.output, /FAIL Packaged 7.0 output: Contents\/MacOS\/VeritasMac/);
 });
 
 test('joint 7.0 source preflight checks the standalone web and Mac inputs', () => {

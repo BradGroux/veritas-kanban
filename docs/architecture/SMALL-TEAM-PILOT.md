@@ -67,7 +67,7 @@ These are single Chromium runs at 1440 × 920 using local fixtures on the pilot 
 
 ## Finding a decision after completion
 
-The [newsletter and bug fix checks](https://github.com/BradGroux/veritas-kanban/blob/4a72f7af945529eb6d6ea79640d2b9b99f5415e5/e2e/pilot-starters.spec.ts) start with the two named playbooks on the Playbooks page. The newsletter replaces sending and publishing with a local privacy review and archiving. The bug fix records the missing checklist state from #2073. Both scripts complete three steps, assign the local reviewer and record one decision. They move the task to Done, reload, reopen it with Quick find and follow the link to the reviewed revision. The browser blocks external HTTP requests. A local server is still required.
+The [historical pilot checks](https://github.com/BradGroux/veritas-kanban/blob/4a72f7af945529eb6d6ea79640d2b9b99f5415e5/e2e/pilot-starters.spec.ts) start with the two named playbooks on the Playbooks page. The first case checks privacy and archiving locally. The bug fix records the missing checklist state from #2073. Both scripts complete three steps, assign the local reviewer and record one decision. They move the task to Done, reload, reopen it with Quick find and follow the link to the reviewed revision. The browser blocks external HTTP requests. A local server is still required.
 
 Closing the task changes its revision. The earlier approval remains in Evidence. A closed task should never ask for another review. Check whether participants can recover the note unaided and tell which revision it covers. Record any confusion about the difference between completing a checklist and verifying a run. These scripted local decisions do not stand in for an independent reviewer.
 

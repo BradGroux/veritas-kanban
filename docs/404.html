@@ -3,15 +3,12 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>404 — Veritas Kanban</title>
+  <title>Page not found · VERITAS</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚖️</text></svg>">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     body {
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
       background: #06060b;
       color: #e8e8ed;
       min-height: 100vh;
@@ -30,10 +27,7 @@
       font-weight: 900;
       letter-spacing: -0.05em;
       line-height: 1;
-      background: linear-gradient(135deg, #8b5cf6, #06b6d4);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-      background-clip: text;
+      color: #b398ff;
       margin-bottom: 16px;
     }
     h1 {
@@ -52,7 +46,8 @@
       align-items: center;
       gap: 8px;
       padding: 12px 24px;
-      background: #8b5cf6;
+      margin: 4px;
+      background: #6532b5;
       color: #fff;
       border-radius: 8px;
       font-size: 0.95rem;
@@ -61,18 +56,21 @@
       transition: background 0.2s ease, transform 0.2s ease;
     }
     a:hover {
-      background: #a78bfa;
+      background: #7040bf;
       transform: translateY(-2px);
     }
+    @media (prefers-reduced-motion: reduce) {
+      a, a:hover { transition: none; transform: none; }
+    }
   </style>
-  <meta http-equiv="refresh" content="10;url=index.html">
 </head>
 <body>
-  <div class="container">
+  <main class="container">
     <div class="error-code">404</div>
     <h1>Page not found</h1>
-    <p>The task you're looking for doesn't exist — or maybe it was archived. You'll be redirected in 10 seconds.</p>
-    <a href="index.html">← Back to Veritas Kanban</a>
-  </div>
+    <p>This documentation link may belong to an earlier version of VERITAS.</p>
+    <a href="https://github.com/BradGroux/veritas-kanban/blob/main/docs/README.md">Open the 7.0 handbook</a>
+    <a href="https://github.com/BradGroux/veritas-kanban/tree/v6.4.0/docs">Browse the 6.4 docs</a>
+  </main>
 </body>
 </html>

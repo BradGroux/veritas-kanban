@@ -64,3 +64,12 @@ No old tool name is an alias. Alternatives outside MCP require a separate client
 | `discover_tool_server` | Retired. Review host configuration manually. |
 | `get_run_tool_catalog` | Retired. The adapter tools/list reports only this session’s enabled tools. |
 | `call_run_tool` | Retired. Never replay external calls from the export. |
+
+## Verify a migrated task
+
+1. Match each source ID to the committed report. For example, if the report maps `task_article` to `VK-12`, use `12` with the new client. Run `node vk.js list` and compare the matching row’s `legacyId`, title and archive state. The field view from `node vk.js show 12` omits the legacy ID.
+2. For board and backlog tasks, compare the title from `get_task_fields`, the owner and executor from `get_task_assignments`, and both ends of each dependency from `list_task_links`. The old automatic agent selection should leave the task unassigned. Register a new executor only after reviewing the imported work.
+3. Archived rows still appear in the list. Expect the field view and all three MCP reads to report that the task is unavailable. Keep the archive intact during verification.
+4. In a disposable copy, change one title through MCP. Repeat the same request with the same mutation ID. Check for a matching receipt, then confirm the title and unchanged owner from another session. Back up and restore into a fresh directory. Compare the restored tasks, activity and preferences with the copy.
+
+Run `node test/installed-64.js` from `standalone` with the 6.4 Mac app installed to rehearse this sequence using fictional data.

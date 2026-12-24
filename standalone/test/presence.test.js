@@ -62,9 +62,29 @@ test(
     assert.equal((await closed)[0], 4401);
     assert.equal(received.length, 0);
     const expired = once(owner, "close");
-    clock += 35000;
+    clock += 34999;
+    tick();
+    assert.equal(owner.readyState, WebSocket.OPEN);
+    clock++;
     tick();
     assert.equal((await expired)[0], 4000);
+    for (const frame of ["refresh", JSON.stringify({ away: false, editing: 4 })]) {
+      for (const change of ["session", "identity", "role", "workspace"]) {
+        users.two = { slot: 1, id: "two", role: "member" };
+        const client = await connect("two");
+        const disconnected = once(client, "close");
+        const frames = [];
+        client.on("message", data => frames.push(data));
+        if (change === "session") delete users.two;
+        if (change === "identity") users.two.id = "replacement";
+        if (change === "role") users.two.role = "viewer";
+        if (change === "workspace") store.workspace = "other";
+        client.send(frame);
+        assert.equal((await disconnected)[0], change === "role" ? 4403 : 4401);
+        assert.deepEqual(frames, []);
+        store.workspace = "here";
+      }
+    }
   },
 );
 
@@ -129,8 +149,11 @@ test(
     await synced(b);
     await a.waitForFunction(() => db.accounts.length === 2);
     await a.evaluate(() => go("settings", 2));
-    const status = (state) =>
-      a.waitForSelector(`small[data-presence="1"][data-state="${state}"]`);
+    const status = async (state) => {
+      const label = a.locator(`small[data-presence="1"][data-state="${state}"]`);
+      await label.waitFor();
+      assert.match(await label.ariaSnapshot(), new RegExp(state));
+    };
     await status("Online");
     const other = await browser.newPage();
     other.setDefaultTimeout(8000);
@@ -175,7 +198,29 @@ test(
       await a.screenshot({
         path: join(process.env.PRESENCE_DIR, "people-phone.png"),
       });
+    const actor = await b.evaluate(() => db.accounts[me].id);
+    await a.evaluate(id => api("role", { id, role: "viewer" }), actor);
+    for (const device of [b, other])
+      await device.waitForFunction(() => document.querySelector("header") && cannotEditBoard() && live?.readyState === 1);
+    await status("Online");
+    const denied = async () => b.evaluate(async () => {
+      const state = await api("state");
+      const data = workspace(state);
+      data.tasks[0].title = "Viewer edit";
+      try {
+        await api("save", {
+          revision: state.revision, version: state.version,
+          mutation: crypto.randomUUID(), name: data.people[me], data,
+        });
+        return 200;
+      } catch (e) { return e.status; }
+    });
+    assert.equal(await denied(), 403);
     await other.close();
+    assert.equal(await denied(), 403);
+    assert.equal(await b.evaluate(async () => (await api("state")).shared.tasks[0].title), "Prepare release");
+    await a.evaluate(id => api("role", { id, role: "member" }), actor);
+    await b.waitForFunction(() => !cannotEditBoard() && live?.readyState === 1);
     await status("Online");
     await b.clock.setFixedTime(new Date(Date.now() + 65000));
     await b.evaluate(() =>
@@ -231,5 +276,26 @@ test(
     );
     await status("Disconnected");
     assert.equal(await b.locator("[data-state]").count(), 0);
+
+    await a.evaluate(id => api("role", { id, role: "viewer" }), actor);
+    const viewer = await browser.newPage();
+    viewer.setDefaultTimeout(8000);
+    const snapshots = [];
+    viewer.on("websocket", socket => socket.on("framereceived", ({ payload }) => {
+      const { presence } = JSON.parse(payload);
+      if (presence) snapshots.push(presence);
+    }));
+    await viewer.goto(server.url);
+    await viewer.fill("[name=username]", "eli");
+    await viewer.fill("[name=password]", credentials.password);
+    await viewer.click(".gate .primary");
+    await viewer.waitForFunction(() => document.querySelector("header") && cannotEditBoard() && live?.readyState === 1);
+    await status("Online");
+    const closed = viewer.waitForSelector(".gate [name=password]");
+    await a.evaluate(id => api("remove", { id }), actor);
+    await closed;
+    assert.ok(snapshots.length);
+    assert.doesNotMatch(JSON.stringify(snapshots), /Hidden archive|Prepare release|Never share/);
+    assert.ok(snapshots.every(group => group.every(person => !person.editing.includes(1))));
   },
 );

@@ -113,7 +113,7 @@ export function helperChoices(board, t, accounts, routes = [], queue = {}) {
       ? [{ key: a.id, name: a.name, slot, role: a.role }]
       : [],
   );
-  const agents = adapters
+  const agents = (routes.includes("Pi") ? [...adapters, "Pi"] : adapters)
     .filter(
       (key) =>
         routes.includes(key) ||

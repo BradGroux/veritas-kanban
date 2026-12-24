@@ -3,6 +3,22 @@ import WebKit
 
 enum Address {
   static let personal = URL(string: "https://personal.veritas.invalid/?personal")!
+  // Legacy task links have no workspace. They must never select a server.
+  static func taskFragment(_ url: URL) -> String? {
+    guard url.absoluteString.utf8.count <= 4096,
+      let parts = URLComponents(url: url, resolvingAgainstBaseURL: false),
+      parts.scheme?.lowercased() == "veritas", parts.host?.lowercased() == "task",
+      parts.user == nil, parts.password == nil, parts.port == nil, parts.fragment == nil,
+      parts.path.wholeMatch(of: /\/(?:(?:VK-)?[0-9]+|task_[A-Za-z0-9_-]+)/) != nil
+    else { return nil }
+    let keys = ["tab", "mode", "event", "attempt", "check", "decision", "proof"]
+    let items = parts.queryItems ?? []
+    guard Set(items.map(\.name)).count == items.count,
+      items.allSatisfy({ keys.contains($0.name) && $0.value?.isEmpty == false })
+    else { return nil }
+    return "#task" + parts.path + (parts.percentEncodedQuery.map { "?" + $0 } ?? "")
+  }
+
   static func local(_ input: String) -> URL? {
     guard input.wholeMatch(of: /[1-9][0-9]{0,4}/) != nil,
       let port = UInt16(input)
@@ -29,6 +45,8 @@ enum Address {
 final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelegate,
   WKDownloadDelegate
 {
+  let codingTask = CodingTask()
+  let personalAgent = PersonalAgent()
   let web: WKWebView
   let address: URL
   var localPort: Int? {
@@ -45,6 +63,8 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
 
   func erasePersonalBoard() async {
     guard address == Address.personal, !erasing else { return }
+    codingTask.cancel()
+    personalAgent.reset(clearSessionKey: true)
     erasing = true
     defer { erasing = false }
     // Close the old page and its IndexedDB connection before clearing storage.
@@ -86,6 +106,14 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
     if Rehearsal.active {
       configuration.websiteDataStore = Rehearsal.address == Address.personal ? WKWebsiteDataStore(forIdentifier: Rehearsal.store) : .nonPersistent()
     }
+    if self.address == Address.personal {
+      configuration.userContentController.addScriptMessageHandler(codingTask, contentWorld: .page, name: "codingTask")
+      personalAgent.install(configuration.userContentController)
+    } else {
+      configuration.userContentController.addUserScript(WKUserScript(
+        source: "window.veritasServerWindow = true",
+        injectionTime: .atDocumentStart, forMainFrameOnly: true))
+    }
     web = WKWebView(frame: .zero, configuration: configuration)
     super.init()
     web.uiDelegate = self
@@ -115,11 +143,69 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
       if ProcessInfo.processInfo.arguments.contains("--verify") {
         if address != Address.personal || ProcessInfo.processInfo.environment["VK_VERIFY_PORT"] == nil {
           Task { await verify() }
+        } else {
+          Self.personalTestWindow = self
         }
       }
     #endif
   }
   #if DEBUG
+    private static weak var personalTestWindow: Workspace?
+
+    private func verifyWindowSwitch() async throws {
+      guard let board = Self.personalTestWindow, let window = board.web.window,
+        !board.web.configuration.websiteDataStore.isPersistent else { exit(41) }
+      let personal = board.web
+      _ = try await personal.evaluateJavaScript("""
+        document.querySelector('.switch-workspace').click();
+        document.querySelector('dialog a[href="/"]').click();
+        """)
+      for _ in 0..<80 where !board.connectingLocal { try await Task.sleep(for: .milliseconds(50)) }
+      guard board.connectingLocal, !board.connecting else { exit(48) }
+      board.connectingLocal = false
+      print("Personal workspace link opened the local server sheet.")
+      let prepare = try await personal.callAsyncJavaScript("""
+        const pause = () => new Promise(resolve => setTimeout(resolve, 80));
+        document.querySelector('header [data-a=new]').click();
+        await pause();
+        const title = document.querySelector('.screen [name=title]');
+        title.value = "Unsent Mac draft";
+        title.dispatchEvent(new Event('input', {bubbles:true}));
+        return !JSON.stringify(db).includes("Mac recovery check");
+        """, arguments: [:], in: nil, contentWorld: .page)
+      guard prepare as? Bool == true else { exit(42) }
+      guard let serverWindow = web.window, serverWindow !== window else { exit(46) }
+      serverWindow.makeKeyAndOrderFront(nil)
+      guard NSApp.orderedWindows.first === serverWindow else { exit(47) }
+      _ = try await web.evaluateJavaScript("""
+        go("mine");
+        document.querySelector('.switch-workspace').click();
+        document.querySelector('dialog [name=host]').value = "board.example.ts.net";
+        document.querySelector('dialog form').requestSubmit();
+        """)
+      for _ in 0..<80 where !connecting { try await Task.sleep(for: .milliseconds(50)) }
+      guard connecting, enteredHost == "board.example.ts.net", !board.connecting else { exit(49) }
+      connecting = false
+      print("Team hostname reached the originating window only.")
+      let opened = try await web.callAsyncJavaScript("""
+        document.querySelector('.switch-workspace').click();
+        const route = document.querySelector('dialog a.mac-personal');
+        if (!route || !document.querySelector('dialog a[href="/?personal"]')) return false;
+        route.click();
+        return true;
+        """, arguments: [:], in: nil, contentWorld: .page)
+      guard opened as? Bool == true else { print("Mac Personal Board route missing"); exit(43) }
+      // A background app can reorder its own windows without taking keyboard focus.
+      for _ in 0..<80 where NSApp.orderedWindows.first !== window {
+        try await Task.sleep(for: .milliseconds(50))
+      }
+      guard NSApp.orderedWindows.first === window,
+        try await personal.evaluateJavaScript("document.querySelector('.screen [name=title]')?.value") as? String == "Unsent Mac draft",
+        try await web.evaluateJavaScript("!session.personal && live.readyState === 1 && db.tasks.some(t => t.title === 'Mac recovery check') && !JSON.stringify(db).includes('Unsent Mac draft')") as? Bool == true
+      else { print("Window switch lost a draft or server state"); exit(44) }
+      print("Returned to the existing Mac personal draft with the server task and connection intact.")
+    }
+
     private func verifyErase() async {
       guard !web.configuration.websiteDataStore.isPersistent else { exit(5) }
       let other = WKWebView(frame: .zero, configuration: web.configuration)
@@ -166,6 +252,18 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
         Address.team("https://a.b.ts.net@bad.example") == nil,
         Address.team("a.b.ts.net/path") == nil
       else { exit(2) }
+      if ProcessInfo.processInfo.arguments.contains("--verify-task-delivery") {
+        for _ in 0..<100 {
+          if showingTaskLink { break }
+          try? await Task.sleep(for: .milliseconds(100))
+        }
+        guard showingTaskLink, taskLink == "veritas://task/task_fixture?tab=work-products" else {
+          print("No task URL delivery")
+          exit(4)
+        }
+        showingTaskLink = false
+        print("macOS delivered the task URL to the isolated board.")
+      }
       var submitted = false
       for _ in 0..<100 {
         try? await Task.sleep(for: .milliseconds(150))
@@ -189,6 +287,8 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
           "document.querySelector('[data-a=new]') !== null") as? Bool, ready
         {
           if address != Address.personal {
+            guard (try? await web.evaluateJavaScript("!window.webkit?.messageHandlers?.personalAgent && !window.webkit?.messageHandlers?.codingTask")) as? Bool == true
+            else { exit(14) }
             guard submitted,
               (try? await web.evaluateJavaScript("live?.readyState === 1")) as? Bool == true
             else { continue }
@@ -214,6 +314,44 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
               print("Task save failed")
               exit(3)
             }
+            let upgrading = address == Address.personal &&
+              ProcessInfo.processInfo.arguments.contains("--previous-client")
+            // Inspect local choices without opening a repository or contacting a provider.
+            let routing = """
+              const panel = document.createElement("div");
+              panel.innerHTML = codingControls(db.tasks[0], false);
+              const menu = panel.querySelector("#coding-provider");
+              const options = Array.from(menu.options, option => option.value);
+              // Build 7 also offered Claude Code. Only the previous client may include it.
+              const profiles = previous ? options.filter(id => id !== "claude-code") : options;
+              if (!session.personal || profiles.length !== supported.length ||
+                  new Set(options).size !== options.length || !supported.every(id => profiles.includes(id)) ||
+                  !chatProviders().includes("OpenAI") || codingJob)
+                return null;
+              return JSON.stringify([profiles, menu.value, chatProviders(), preferredAgent(),
+                db.defaultAgent, db.tasks[0].executor]);
+              """
+            var oldRouting: String?
+            if upgrading {
+              oldRouting = try? await web.callAsyncJavaScript(
+                routing, arguments: ["previous": true, "supported": codingTask.providers], in: nil, contentWorld: .page) as? String
+              guard oldRouting != nil else { print("Previous routing unavailable"); exit(10) }
+              let prepared = try? await web.callAsyncJavaScript(
+                """
+                const settled = async () => {
+                  for (let i = 0; i < 100; i++) {
+                    await new Promise(r => setTimeout(r, 50));
+                    if (!saving && !queued && !failed) return true;
+                  }
+                  return false;
+                };
+                chooseProductMode("operations");
+                if (!await settled() || matchingSettings().length !== 20) return false;
+                chooseProductMode("board-only");
+                return await settled() && db.boardOnly && db.previousMode === "operations";
+                """, arguments: [:], in: nil, contentWorld: .page)
+              guard prepared as? Bool == true else { print("Previous settings setup failed"); exit(10) }
+            }
             let old = try? await web.evaluateJavaScript("performance.timeOrigin")
             load()
             for _ in 0..<80 {
@@ -228,7 +366,35 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
                   address == Address.personal
                     ? "Offline personal board, save and reload passed."
                     : "Server sign-in, live socket, save and reload passed.")
+                guard let taskID = try? await web.evaluateJavaScript(
+                  "db.tasks.find(t=>t.title==='Mac recovery check').id") as? Int,
+                  let link = URL(string: "veritas://task/VK-\(taskID)?tab=work-products"),
+                  Address.taskFragment(link) == "#task/VK-\(taskID)?tab=work-products",
+                  Address.taskFragment(URL(string: "veritas://task/task_old?mode=plan")!) != nil,
+                  Address.taskFragment(URL(string: "veritas://task/1?server=other")!) == nil,
+                  Address.taskFragment(URL(string: "veritas://task/1/2")!) == nil,
+                  Address.taskFragment(URL(string: "veritas://task/1?tab=plan&tab=agent")!) == nil,
+                  await openTaskURL(link)
+                else { print("Task URL dispatch failed"); exit(4) }
+                let linked = try? await web.callAsyncJavaScript(
+                  """
+                  for (let i=0; i<100; i++) {
+                    if (task()?.id === expected && taskSection === 'Results') return true;
+                    await new Promise(r=>setTimeout(r,50));
+                  }
+                  return false;
+                  """, arguments: ["expected": taskID], in: nil, contentWorld: .page)
+                guard linked as? Bool == true else { print("Task URL navigation failed"); exit(4) }
+                print("Legacy task link opened Results in the selected workspace.")
                 if address == Address.personal {
+                  if ProcessInfo.processInfo.arguments.contains("--verify-navigation") {
+                    do {
+                      let checked = try await verifyNavigation(taskID, dispatch: openTaskURL)
+                      print("Verified", checked, "native task links across all nine presets.")
+                    }
+                    catch { print(error); exit(11) }
+                    exit(0)
+                  }
                   let checked = try? await web.callAsyncJavaScript(
                     """
                     const file = await browserBoard.backup(session);
@@ -239,13 +405,100 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
                     print("Personal backup check failed")
                     exit(8)
                   }
-                  if ProcessInfo.processInfo.arguments.contains("--previous-client") {
-                    guard (try? await web.evaluateJavaScript(
-                      "typeof browserBoard.estimatedBackupBytes === 'function'")) as? Bool == true
-                    else { exit(10) }
+                  if upgrading {
+                    guard let current = try? await web.callAsyncJavaScript(
+                      routing, arguments: ["previous": false, "supported": codingTask.providers], in: nil, contentWorld: .page) as? String,
+                      current == oldRouting
+                    else { print("Personal provider routing changed"); exit(10) }
+                    print("Personal chat and coding provider choices survived upgrade.")
+                    let restored = try? await web.callAsyncJavaScript(
+                      """
+                      const core = ["general","board","tasks","notifications","multi-user","security",
+                        "workspace-capabilities","shared-resources","trackers","doc-freshness",
+                        "data","maintenance","manage"];
+                      const optional = ["agents","delegation","scheduler","queue-monitors",
+                        "reflections","tool-policies","enforcement"];
+                      const exact = ids => {
+                        const actual = matchingSettings().map(item => item.id);
+                        return actual.length === ids.length && ids.every(id => actual.includes(id));
+                      };
+                      if (typeof browserBoard.estimatedBackupBytes !== "function" ||
+                          !db.boardOnly || db.productMode?.selectedMode !== "board-only" ||
+                          db.previousMode !== "operations" || !exact(core)) return false;
+                      chooseProductMode(db.previousMode);
+                      for (let i = 0; i < 100; i++) {
+                        await new Promise(r => setTimeout(r, 50));
+                        if (!saving && !queued && !failed)
+                          return !db.boardOnly && db.productMode?.selectedMode === "operations" &&
+                            exact([...core, ...optional]);
+                      }
+                      return false;
+                      """, arguments: [:], in: nil, contentWorld: .page)
+                    guard restored as? Bool == true else { print("Upgraded settings verification failed"); exit(10) }
+                    print("Verified 13 Board only sections, 7 hidden sections and restored Operations mode.")
                     print("Previous client task and history survived the client upgrade.")
                   }
                   print("Checked the offline personal backup and task history.")
+                  if ProcessInfo.processInfo.arguments.contains("--verify-ai") {
+                    guard CloudAccount.verifyStorage() else {
+                      print("Temporary Keychain round trip failed.")
+                      exit(15)
+                    }
+                    print("Temporary Keychain storage, replacement and removal passed.")
+                    var consent = ChatApproval()
+                    let thread = UUID()
+                    guard !consent.covers(thread, context: "task") else { exit(15) }
+                    consent.allow(thread, context: "task")
+                    guard consent.covers(thread, context: "task"),
+                      !consent.covers(UUID(), context: "task"),
+                      !consent.covers(thread, context: "updated task"),
+                      !consent.covers(thread, context: "skill + task")
+                    else { exit(15) }
+                    consent.allow(thread, context: "")
+                    guard !consent.covers(thread, context: "") else { exit(15) }
+                    print("Checked follow-up approval boundaries.")
+                    let response = try? await web.callAsyncJavaScript(
+                      """
+                      openTask(db.tasks.find(t=>t.title==='Mac recovery check').id);
+                      switchSection('Run');
+                      document.querySelector('[data-a=askTask]').click();
+                      const picker = document.querySelector('.agent-choice');
+                      if (!picker) return "Missing picker";
+                      picker.value = "On this Mac";
+                      if (!picker.value) return "On-device model unavailable";
+                      picker.dispatchEvent(new Event('change', {bubbles:true}));
+                      const form = picker.form;
+                      form.elements.text.value = "What is the title of the linked task? Answer with its title.";
+                      form.elements.text.dispatchEvent(new Event('input', {bubbles:true}));
+                      form.requestSubmit();
+                      for(let i=0; i<900; i++){
+                        await new Promise(resolve=>setTimeout(resolve,100));
+                        const c = selectedChat();
+                        if(c?.notice) return c.notice;
+                        if(c?.messages.at(-1)?.role === 'assistant') return c.messages.at(-1).body;
+                      }
+                      return "timeout";
+                      """, arguments: [:], in: nil, contentWorld: .page)
+                    guard let text = response as? String, text.localizedCaseInsensitiveContains("Mac recovery check")
+                    else { print("On-device task check failed", response ?? "script error"); exit(13) }
+                    print("On-device task context and response passed.")
+                    let checks = try? await web.callAsyncJavaScript(
+                      """
+                      await savingDone;
+                      const stored = await api("state");
+                      const chat = stored.shared.chats.find(c=>c.id===selectedChat().id);
+                      if(chat.pending || chat.messages.at(-1)?.role !== "assistant") return false;
+                      const bridge = window.webkit.messageHandlers.personalAgent;
+                      const id = crypto.randomUUID();
+                      const job = bridge.postMessage({id,action:"send",provider:"On this Mac",prompt:"Explain how to plan a project."});
+                      await bridge.postMessage({id,action:"cancel"});
+                      if ((await job).status !== "cancelled") return false;
+                      const approval = await bridge.postMessage({id:crypto.randomUUID(),action:"send",provider:"OpenAI",prompt:"Cancel this test request."});
+                      return approval.status === "cancelled";
+                      """, arguments: [:], in: nil, contentWorld: .page)
+                    guard checks as? Bool == true else { print("Agent checks failed"); exit(15) }
+                    print("Stored reply, cancellation and OpenAI consent cancellation passed.")
+                  }
                   await verifyErase()
                 } else {
                   let replied = try? await web.callAsyncJavaScript(
@@ -271,6 +524,8 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
                     """, arguments: [:], in: nil, contentWorld: .page)
                   guard replied as? Bool == true else { print("Task agent chat failed", replied ?? "script error"); exit(12) }
                   print("Task-linked agent request and reply passed.")
+                  do { try await verifyWindowSwitch() }
+                  catch { print(error); exit(45) }
                 }
                 exit(0)
               }
@@ -286,8 +541,59 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
       exit(1)
     }
   #endif
+  @Published var showingTaskLink = false
+  @Published var taskLink = ""
+  @Published var linkError: String?
+
+  func openTaskURL(_ url: URL) async -> Bool {
+    guard !Rehearsal.active else { return false }
+    return await deliverTaskURL(url)
+  }
+
+  // Run only the fixed personal-board link in the isolated rehearsal profile.
+  func verifyProjectLink() async throws -> Bool {
+    guard Rehearsal.active, address == Address.personal,
+      web.configuration.websiteDataStore.identifier == Rehearsal.store,
+      let id = try await web.evaluateJavaScript(
+        "page === 'mine' && homePreference('start') === 'home' ? db.tasks.find(t=>t.title==='Launch notes' && t.p===1)?.id : null"
+      ) as? Int,
+      let url = URL(string: "veritas://task/VK-\(id)?tab=work-products"),
+      await deliverTaskURL(url)
+    else { return false }
+    let opened = try await web.callAsyncJavaScript(
+      """
+      for (let i = 0; i < 100; i++) {
+        if (page === 'task' && task()?.id === id && document.querySelector('.detail h1'))
+          return taskSection === 'Results' && task().p === 1 && homePreference('start') === 'home';
+        await new Promise(r => setTimeout(r, 30));
+      }
+      return false;
+      """, arguments: ["id": id], in: nil, contentWorld: .page)
+    guard opened as? Bool == true else { return false }
+    if CommandLine.arguments.contains("--all-project-links") {
+      let checked = try await verifyNavigation(id, dispatch: deliverTaskURL)
+      try Rehearsal.emit(["links": checked])
+    }
+    return true
+  }
+
+  private func deliverTaskURL(_ url: URL) async -> Bool {
+    guard let fragment = Address.taskFragment(url) else { return false }
+    let result = try? await web.callAsyncJavaScript(
+      """
+      if (typeof openTaskLink !== "function" || !document.querySelector("header") ||
+          document.querySelector(".screen, dialog[open]") || saving || queued || failed) return false;
+      if (location.hash === fragment) openTaskLink();
+      else location.hash = fragment;
+      return true;
+      """, arguments: ["fragment": fragment], in: nil, contentWorld: .page)
+    return result as? Bool == true
+  }
+
   func load() {
     failure = nil
+    codingTask.cancel()
+    personalAgent.reset(clearSessionKey: false)
     let request = URLRequest(url: address)
     if address == Address.personal {
       guard let path = Bundle.main.url(forResource: "Personal", withExtension: "html"),
@@ -318,11 +624,16 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
       decisionHandler(.download)
       return
     }
+    if address != Address.personal && url == Address.personal && action.sourceFrame.isMainFrame {
+      decisionHandler(.cancel)
+      NotificationCenter.default.post(name: .showPersonal, object: self)
+      return
+    }
     if address == Address.personal && url.path == "/" && url.query == nil
       && url.host == address.host
     {
       decisionHandler(.cancel)
-      connecting = true
+      connectingLocal = true
       return
     }
     if url.scheme == address.scheme && url.host == address.host && url.port == address.port {
@@ -337,7 +648,7 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
     decisionHandler(.cancel)
     if let host = url.host, url == Address.team(host) {
       NotificationCenter.default.post(
-        name: .connectTeam, object: host, userInfo: ["source": address.host ?? ""])
+        name: .connectTeam, object: self, userInfo: ["host": host])
     } else if action.navigationType == .linkActivated && url.scheme == "https" {
       NSWorkspace.shared.open(url)
     }
@@ -445,6 +756,11 @@ struct BoardCommands: Commands {
       Button("New Task") {
         workspace?.web.evaluateJavaScript("document.querySelector('header [data-a=new]')?.click()")
       }.keyboardShortcut("n").disabled(workspace == nil)
+      Button("Open Task Link…") {
+        workspace?.taskLink = ""
+        workspace?.linkError = nil
+        workspace?.showingTaskLink = true
+      }.disabled(workspace == nil)
       Button("Personal Board") { openWindow(id: "personal") }.keyboardShortcut("1")
       Button("Connect to Local Server…") { workspace?.connectingLocal = true }
         .keyboardShortcut("2").disabled(workspace == nil)
@@ -464,6 +780,12 @@ struct BoardCommands: Commands {
         }.disabled(workspace == nil)
       }
       Divider()
+      Button("Ask AI…") {
+        workspace?.web.evaluateJavaScript("openPersonalAgent()")
+      }.keyboardShortcut("j", modifiers: [.command, .shift])
+        .disabled(workspace?.address != Address.personal)
+      Button("Disconnect OpenAI") { workspace?.personalAgent.disconnect() }
+        .disabled(workspace?.address != Address.personal)
       Button("Erase Personal Board…", role: .destructive) { workspace?.confirmingErase = true }
         .disabled(workspace?.address != Address.personal || workspace?.erasing == true)
     }
@@ -501,6 +823,36 @@ struct Board: View {
         : workspace.localPort.map { "VERITAS — Local server · \($0)" } ?? workspace.address.host ?? "VERITAS"
     )
     .focusedSceneValue(\.activeWorkspace, workspace)
+    .onOpenURL { url in
+      guard !Rehearsal.active, Address.taskFragment(url) != nil else { return }
+      workspace.taskLink = url.absoluteString
+      workspace.linkError = nil
+      workspace.showingTaskLink = true
+    }
+    .sheet(isPresented: $workspace.showingTaskLink) {
+      VStack(alignment: .leading, spacing: 16) {
+        Text("Open task link").font(.title2.bold())
+        Text(workspace.address == Address.personal
+          ? "Look up this task on your personal board."
+          : "Look up this task in " + workspace.address.absoluteString)
+        TextField("veritas://task/…", text: $workspace.taskLink).textFieldStyle(.roundedBorder)
+        if let error = workspace.linkError { Text(error) }
+        HStack {
+          Spacer()
+          Button("Cancel") { workspace.showingTaskLink = false }.keyboardShortcut(.cancelAction)
+          Button("Open") {
+            guard let url = URL(string: workspace.taskLink), Address.taskFragment(url) != nil else {
+              workspace.linkError = "Enter a valid VERITAS task link."
+              return
+            }
+            Task {
+              if await workspace.openTaskURL(url) { workspace.showingTaskLink = false }
+              else { workspace.linkError = "Open your board and finish any pending edits first." }
+            }
+          }.keyboardShortcut(.defaultAction)
+        }
+      }.padding(24).frame(width: 440)
+    }
     .onAppear {
       #if DEBUG
         if workspace.address == Address.personal,
@@ -554,10 +906,11 @@ struct Board: View {
       .help("Connect to a Tailscale workspace")
 
     }
-    .onReceive(NotificationCenter.default.publisher(for: .connectTeam)) { note in
-      if let host = note.object as? String,
-        workspace.address.host == note.userInfo?["source"] as? String
-      {
+    .onReceive(NotificationCenter.default.publisher(for: .showPersonal, object: workspace)) { _ in
+      openWindow(id: "personal")
+    }
+    .onReceive(NotificationCenter.default.publisher(for: .connectTeam, object: workspace)) { note in
+      if let host = note.userInfo?["host"] as? String {
         workspace.enteredHost = host
         workspace.connecting = true
       }
@@ -610,10 +963,19 @@ struct Board: View {
   }
 }
 extension Notification.Name {
+  static let showPersonal = Notification.Name("VERITAS.ShowPersonal")
   static let connectTeam = Notification.Name("VERITAS.Connect")
 }
 @main
 struct Veritas: App {
+  init() {
+    if ProcessInfo.processInfo.arguments.contains("--verify-keychain") {
+      guard CloudAccount.verifyRestart() else { exit(1) }
+      print("Keychain rehearsal passed", ProcessInfo.processInfo.arguments[3])
+      exit(0)
+    }
+  }
+
   var body: some Scene {
     Window("VERITAS", id: "personal") {
       Board(workspace: Workspace(address: Address.personal))

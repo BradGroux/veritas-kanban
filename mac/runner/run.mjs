@@ -1,0 +1,231 @@
+import { pathToFileURL } from 'node:url';
+import { spawn, execFileSync } from 'node:child_process';
+import { createInterface } from 'node:readline';
+import { mkdtemp, realpath, rm, lstat } from 'node:fs/promises';
+import { dirname, join, isAbsolute } from 'node:path';
+import { tmpdir, homedir } from 'node:os';
+import { dispatch, profiles } from './providers.mjs';
+import { fixture } from './fixture.mjs';
+
+const tests = {
+  node: ['node', '--test'],
+  npm: ['npm', 'test'],
+  swift: ['swift', 'test'],
+  python: ['python3', '-m', 'unittest', 'discover'],
+};
+const home = homedir();
+// Follow the Node selected by the action shebang, even with a version manager.
+// A GUI launch must not pick up the rest of the installer’s interactive PATH.
+const nodeBin = dirname(process.execPath);
+if (nodeBin.includes(':')) throw Error('Choose a Node installation outside paths containing a colon.');
+const env = {
+  HOME: home,
+  LANG: 'en_US.UTF-8',
+  PATH:
+    nodeBin + ':/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:' +
+    join(home, '.local/bin') +
+    ':' +
+    join(home, '.grok/bin') +
+    ':' +
+    join(home, '.npm-global/bin'),
+  GIT_TERMINAL_PROMPT: '0',
+  GIT_CONFIG_NOSYSTEM: '1',
+  GIT_CONFIG_GLOBAL: '/dev/null',
+};
+const auth = {
+  'hermes-cli': ['HERMES_API_KEY', 'ANTHROPIC_API_KEY'],
+  'grok-build': ['XAI_API_KEY'],
+  copilot: ['COPILOT_GITHUB_TOKEN'],
+};
+export function providerSettings(profile, source) {
+  // The installed action supports the standard provider hosts only.
+  function requireDefault(field, endpoint) {
+    const value = source[field];
+    if (value && value !== endpoint && value !== endpoint + '/')
+      throw Error('Provider setup stopped. The Mac action does not support a custom ' + field + '.');
+  }
+  let keys = auth[profile] || [];
+  if (profile === 'buzz-agent') {
+    keys = ['BUZZ_AGENT_PROVIDER', 'BUZZ_AGENT_MODEL'];
+    const provider = source.BUZZ_AGENT_PROVIDER?.trim().toLowerCase();
+    if (provider === 'anthropic') {
+      requireDefault('ANTHROPIC_BASE_URL', 'https://api.anthropic.com');
+      keys.push('ANTHROPIC_MODEL', 'ANTHROPIC_API_KEY');
+    }
+    if (provider === 'openai' || provider === 'openai-compat') {
+      requireDefault('OPENAI_COMPAT_BASE_URL', 'https://api.openai.com/v1');
+      keys.push('OPENAI_COMPAT_MODEL', 'OPENAI_COMPAT_API_KEY', 'OPENAI_COMPAT_API');
+    }
+  }
+  return Object.fromEntries(keys.filter((key) => source[key]).map((key) => [key, source[key]]));
+}
+function git(dir, ...args) {
+  return execFileSync(
+    '/usr/bin/git',
+    ['-c', 'core.hooksPath=/dev/null', '-c', 'core.fsmonitor=false', ...args],
+    {
+      cwd: dir,
+      env,
+      timeout: 30000,
+      maxBuffer: 512 * 1024,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    }
+  );
+}
+export async function execute(input, progress, signal, provider = dispatch) {
+  const { profile, repository, title, description, test } = input;
+  if (
+    !profiles.includes(profile) ||
+    !Object.hasOwn(tests, test) ||
+    !isAbsolute(repository) ||
+    typeof title !== 'string' ||
+    typeof description !== 'string' ||
+    !title.trim() ||
+    title.length + description.length > 16000
+  )
+    throw Error('Invalid assignment.');
+  signal.throwIfAborted();
+  const agentEnv = { ...env, ...providerSettings(profile, process.env) };
+  const root = await realpath(repository);
+  if (
+    !(await lstat(join(root, '.git'))).isDirectory() ||
+    git(root, 'rev-parse', '--show-toplevel').trim() !== root
+  )
+    throw Error('Choose a Git repository root.');
+  const revision = git(root, 'rev-parse', '--verify', 'HEAD').trim();
+  if (!/^[0-9a-f]{40,64}$/.test(revision)) throw Error('Commit the initial project first.');
+  if (git(root, 'status', '--porcelain').trim())
+    throw Error('The repository has unsaved changes. Choose a clean checkout.');
+  const base = await mkdtemp(join(tmpdir(), 'veritas-job-'));
+  const cwd = join(base, 'work');
+  const active = new Set();
+  function stop() {
+    for (const child of active) {
+      try {
+        process.kill(-child.pid, 'SIGKILL');
+      } catch {}
+    }
+  }
+  signal.addEventListener('abort', stop, { once: true });
+  function launch(cmd, args, extra = {}, isTest = false) {
+    signal.throwIfAborted();
+    const child = spawn(cmd, args, {
+      cwd,
+      env: isTest ? env : { ...agentEnv, ...extra },
+      detached: true,
+      stdio: 'pipe',
+    });
+    if (child.pid) active.add(child);
+    child.on('close', () => active.delete(child));
+    child.stdin.on('error', () => {});
+    child.stderr.resume();
+    return child;
+  }
+  function run(cmd, args, input, extra, isTest = false) {
+    const child = launch(cmd, args, extra, isTest);
+    return new Promise((yes, no) => {
+      let log = '';
+      const collect = (chunk) => {
+        log = (log + chunk).slice(-6000);
+      };
+      child.stdout.on('data', collect);
+      if (isTest) child.stderr.on('data', collect);
+      child.on('error', () => no(Error('Could not start ' + cmd + '. Check installation.')));
+      child.on('close', (code) => {
+        if (isTest) return yes({ code, log });
+        if (code !== 0)
+          return no(Error(cmd + ' failed. Check provider authentication and version.'));
+        yes();
+      });
+      child.stdin.end(input || undefined);
+    });
+  }
+  try {
+    progress('Preparing an isolated checkout.');
+    git(base, 'clone', '--no-local', '--no-checkout', '--', root, cwd);
+    git(cwd, 'remote', 'remove', 'origin');
+    git(cwd, 'checkout', '--detach', revision);
+    const prompt =
+      (profile === 'grok-build'
+        ? 'Use only the file reader and SearchReplace tools. Never request Bash or other command execution, even for verification. After editing, finish the turn with a brief summary. VERITAS runs verification separately.\n'
+        : '') +
+      'Complete this task in the current checkout only. Edit the required files. Do not commit, push, modify tests, or access other folders. VERITAS will run the tests.\n' +
+      title +
+      '\n' +
+      description;
+    progress('Running ' + profile + '.');
+    await provider({ profile, cwd, prompt, launch, run, progress, signal, env: agentEnv, base });
+    signal.throwIfAborted();
+    function patch() {
+      git(cwd, 'add', '-N', '--', '.');
+      return git(cwd, 'diff', '--binary', '--no-ext-diff', '--no-textconv', revision, '--', '.');
+    }
+    const diff = patch();
+    if (!diff.trim()) throw Error('The provider returned no file changes.');
+    if (Buffer.byteLength(diff) > 200000) throw Error('Patch exceeds 200 KB. Split this task.');
+    progress('Checking the proposed changes.');
+    const [cmd, ...args] = tests[test];
+    const result = await run(cmd, args, null, {}, true);
+    signal.throwIfAborted();
+    if (patch() !== diff)
+      throw Error('The test changed the proposed patch. Review the test before retrying.');
+    if (
+      git(root, 'rev-parse', 'HEAD').trim() !== revision ||
+      git(root, 'status', '--porcelain').trim()
+    )
+      throw Error('The original checkout changed. Run against its new revision.');
+    return {
+      profile,
+      revision,
+      diff,
+      command: tests[test].join(' '),
+      exit: result.code ?? -1,
+      log: result.log,
+    };
+  } finally {
+    stop();
+    signal.removeEventListener('abort', stop);
+    await rm(base, { recursive: true, force: true });
+  }
+}
+
+export function main() {
+  const write = (value) => process.stdout.write(JSON.stringify(value) + '\n');
+  const lines = createInterface({ input: process.stdin });
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  lines.once('close', abort);
+  process.on('SIGTERM', abort);
+  const timer = setTimeout(abort, 600000);
+  lines.once('line', async (line) => {
+    lines.on('line', abort);
+    try {
+      const job = JSON.parse(line);
+      const sample = job.repository === 'Disposable order-total test repository' ? fixture() : null;
+      let result;
+      try {
+        if (sample) job.repository = sample.repository;
+        result = await execute(job, (status) => write({ status }), controller.signal);
+      } finally {
+        if (sample) await rm(sample.repository, { recursive: true, force: true });
+      }
+      write({ result });
+    } catch (error) {
+      const reason = controller.signal.aborted ? 'Run cancelled or timed out.' : error.message;
+      write({
+        error:
+          /^(Invalid assignment|Choose a Git|The repository|Could not start|The provider|The test|The original|Patch exceeds|Provider |ACP |Codex |Run cancel|[a-z]+ failed\.)/.test(
+            reason
+          )
+            ? reason.slice(0, 180)
+            : 'Run failed. Check repository, tools and provider access.',
+      });
+    } finally {
+      clearTimeout(timer);
+      lines.close();
+      process.stdin.destroy();
+    }
+  });
+}
+if (import.meta.url === pathToFileURL(process.argv[1]).href) main();

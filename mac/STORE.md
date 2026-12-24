@@ -11,6 +11,8 @@ Use the same reviewed source revision as the GitHub download. Reserve the explic
 5. Capture screenshots from the approved build with fictional work. Include Personal Board, a task checklist, Library and team conflict review. Exclude credentials, hostnames and private records. Keep a copy of the approved metadata and review evidence.
 6. Provide private reviewer access through App Store Connect. Confirm the reviewer can reach any required server from outside the development network. A private tailnet hostname alone is insufficient. Choose manual release. Hold the web rollout and GitHub publication until Apple approves the build and all release checks pass.
 
+Run `node scripts/validate-release.mjs --version 7.0.0 --source-only --skip-build-output` from the repository root before copying the listing. It checks the [30-character subtitle](https://developer.apple.com/help/app-store-connect/reference/app-information/app-information/) and [4,000-character description](https://developer.apple.com/help/app-store-connect/reference/app-information/platform-version-information/), including paragraph breaks. Compare both saved fields with the reviewed text in App Store Connect before submitting.
+
 ## Proposed listing
 
 **Subtitle**
@@ -18,11 +20,23 @@ Tasks for small teams
 
 **Description**
 
-VERITAS is a Kanban app for individuals and small teams. You can use it on your Mac without an account, work offline, and connect to a server you run yourself.
+VERITAS is a Kanban app for managing projects on your own, with your team, and with AI agents. You can write skills for your agents, keep the work they deliver with the original request, and see who approved each version. Your personal board works offline without an account.
 
-Open a task six months after you finished it and you can still see what changed, who signed off on it, and why.
+Working with AI agents
 
-Getting started
+On your personal board, open a task and choose Run → Assign coding work. Pick a clean Git repository and the tests to run. Codex or GitHub Copilot works on a separate copy. Review the patch and test results on the task, then decide what to apply.
+
+Install Git, Node.js 24 or later, the VERITAS user script and your coding client separately. The script runs with your Mac account permissions. Your client may send code to its provider and incur charges.
+
+If you keep giving an agent the same instructions, save them as a skill in your Library. Describe when to use it, include an example of what you want back, and add a test case. Preview the skill on your Mac and download it as SKILL.md for your agent. Linked references stay in VERITAS unless you share them separately.
+
+For work that needs someone’s approval, set up a procedure. Spell out what the agent should do, what it needs to show you when it’s done, and who gets the final say. Use that procedure to prepare a task. You’ll still see who owns the task and who’s reviewing it.
+
+Open a task and choose Run → Ask AI in Chat. Pick a skill from your Library, edit the message, and send it. You can come back to the reply in the task’s chat history.
+
+Choose On this Mac to work offline with Apple Intelligence on a supported Mac running macOS 26 or later. You can also use your own OpenAI API key. Preview the messages and project details before you send them. You can approve a single message or allow follow-ups in the same chat until the context changes or you close it. API charges may apply. Chat and coding assignments both work without a VERITAS server.
+
+Planning your day
 
 Press Command-N, give your task a name, and save it. You can fill in the details later.
 
@@ -34,15 +48,13 @@ Working with a team
 
 Assign a task to a teammate and choose who’ll review it. Everyone working on the task can see the original request, the conversation, the files, and the work submitted for review.
 
-If you ask for changes, your reason stays with the version you reviewed. When the work comes back, you can pull up the previous version and compare the two. You don’t have to dig through chat history to figure out which file everyone agreed on.
+If you ask for changes, your reason stays with the version you reviewed. When the work comes back, you can pull up the previous version and compare the two.
 
 You can edit a task while a teammate has it open. If you change the due date and they update the description, VERITAS keeps both changes. If you both change the due date, you get to pick which one to keep.
 
-Your Library
+Reusable checklists and procedures
 
 If you’re copying the same checklist from one task to the next, save it as a template. If the order matters, or someone needs instructions to do the job, write a procedure and link the reference material. You can update the procedure without changing the instructions on tasks you’ve already started.
-
-The Library also includes skills for AI agents. You can write the instructions, add examples and test cases, and preview the actual SKILL.md file before you download it. Use it with a compatible agent you’ve set up separately. Linked references stay in VERITAS unless you share them yourself.
 
 Where your data lives
 
@@ -50,11 +62,13 @@ Your personal board lives on your Mac. You can back it up to a file and check wh
 
 Your team’s workspace lives on your own VERITAS server. Connect to your team’s Tailscale network, choose Connect to Team from the File menu, and sign in with your team account. It opens in a separate window. Connecting to a team doesn’t share your personal board.
 
-You can also bring in issues from GitHub, Jira, or Linear using an export file. VERITAS shows you what it’ll add and which issues you’ve already imported before you make any changes.
+Import issues from a GitHub, Jira or Linear export. Check the preview for duplicates before saving.
 
 ## Reviewer walkthrough
 
 Launch VERITAS without a network connection. No account is needed for Personal Board. Press Command-N, enter “Review launch readiness” and save. Reopen the app and confirm the task remains. Open Library and choose Skills → New skill → Start with an example to inspect the instructions. Use File → Connect to Team for the separately provisioned review workspace. Press Command-1 to return to Personal Board.
+
+For coding assignments, install the separate user action from `mac/runner/` and follow the provider walkthrough in `docs/v7/PROVIDERS.md` in a disposable repository. Check the confirmation before allowing the action to run outside the sandbox. The signed app includes no coding client. Use a test account for a live run and keep credentials out of review notes and task text.
 
 ## Release recovery
 
@@ -65,4 +79,4 @@ If the Store build fails review, keep both channels on hold. Increment the build
 - [Support URL](https://github.com/BradGroux/veritas-kanban/discussions/categories/q-a)
 - [Privacy policy URL](https://github.com/BradGroux/veritas-kanban/blob/main/docs/mac/PRIVACY.md)
 
-The Mac Help menu opens the same information offline. Edit the HTML in `docs/mac`, run `node mac/script/store-pages.mjs` from the repository root and commit both formats. Run `node mac/script/store-pages.mjs --check` before packaging. Verify anonymous access to both rendered pages before submission.
+The Mac Help menu opens the same information offline. Edit the HTML in `docs/mac`, run `node mac/script/store-pages.mjs` from the repository root and commit both formats. Run `node mac/script/store-pages.mjs --check` before packaging. Before submission, open the support and privacy links above in a signed-out browser. Confirm that support opens Q&A and that the public policy matches the packaged policy, including the sections on coding assignments, on-device processing, OpenAI consent and key storage. A working link can still lead to an older policy.

@@ -45,8 +45,32 @@ Start with [the example instruction file](examples/AGENTS.md). Specify the input
 
 ## Verification and release
 
+GitHub Actions is disabled for this repository. Run checks locally and record the tested commit, commands, outcomes and exceptions on the pull request. A workflow file or a merged pull request alone does not establish a passing run. Compare the deployed Pages commit with the reviewed source before using the site as release evidence.
+
 From standalone, use Node 24 or newer and the package lock. Run the relevant test files with Node’s test runner. At integration, follow [the complete verification procedure](../../standalone/README.md#verification) including accessibility, zoom and the local walkthrough. Record browser, version, viewport, data source and actual result. Distinguish simulated providers, emulated phones and private HTTPS fixtures from live service checks.
 
 For UI changes, update the relevant journey, transcript and media together. Use fictional work in fresh profiles and leave authentication outside the capture. Verify playback and links. Preserve the [media contract](../design/DOCUMENTATION-MEDIA-CONTRACT.md#veritas-7), [Mac distribution checks](../../mac/README.md) and [Store review checklist](../../mac/STORE.md). Keep review credentials out of source control. Coordinate the web, direct download and Store release only after approval and validation.
 
 See [Mac acceptance and capture instructions](mac-acceptance.md) for the signed 7.0 rehearsal.
+
+## Read committed task changes
+
+Use `GET /api/changes` with a current team session. Each request checks membership, including conditional reads. The cursor records a position within one workspace and journal generation. It grants no access. The server commits each task delta with its board revision. One save can change several tasks, so consumers must keep the sequence number even when revisions match.
+
+| Field | Meaning |
+| --- | --- |
+| `workspace` | Identifier of the workspace that owns the stream |
+| `events` | Rows in ascending commit sequence |
+| `events[].seq` | Unique position within this stream |
+| `events[].revision` | Board revision committed with this row |
+| `events[].task` | Numeric task ID in this workspace |
+| `events[].actor` | Account UUID recorded with the change. Use History for origin when available. |
+| `events[].at` | Epoch milliseconds. Two writes may share a timestamp or arrive after a clock adjustment. |
+| `events[].kind` | `created` or `updated` |
+| `events[].fields` | Changed field names only. Fetch current authorized task data separately. |
+| `more` | Another page was available at read time |
+| `cursor` | Opaque continuation after this page, including an empty page |
+
+Start with `?limit=50` or an inclusive `since` in epoch milliseconds or ISO date format. Save the returned cursor only after processing the page. Continue with `?cursor=…&limit=50`. The limit ranges from 1 to 200. Deduplicate by workspace, stream generation and sequence. On 410, reload the workspace and begin a new stream. On 401, stop polling and sign back in. Use the ETag with If-None-Match for the same query. A 304 leaves the cursor unchanged.
+
+The [journal field list](../../standalone/public/history.js) defines the scope of this feed. Account administration, private drafts and unrelated workspace settings do not generate task events. The check result field is derived from the appended goal record. File contents, comments, claims and local paths never belong in feed values. The workspace backup contains private board data and needs the same protection as the live database. Redaction of its history section does not sanitize the rest of the backup.

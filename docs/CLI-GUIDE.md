@@ -66,3 +66,44 @@ The CLI prints JSON on standard output and diagnostics on standard error. Exit 3
 Use a reviewed GitHub JSON export with **Projects → Import issues**. Repeated previews detect duplicates in the same project and repository. [Try the two-repository example](v7/demos/README.md#review-a-github-import). This is a file import. Leave old polling and bidirectional jobs disabled until you have verified a supported replacement.
 
 See [MCP client migration](v7/MCP-MIGRATION.md) for the supported tools, opt-in flags and all 42 previous tool names.
+
+## Bookmarks from 6.4
+
+Each link opens the original 6.4 instructions. For 7.0, see the [migration guide](MIGRATION.md) and [script migration examples](API-WORKFLOWS.md#port-an-existing-64-script).
+
+<a name="introduction"></a>
+<a name="installation"></a>
+<a name="configuration"></a>
+<a name="quick-start"></a>
+<a name="readwrite-smoke-check"></a>
+
+**Setup in 6.4** · [Introduction](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/CLI-GUIDE.md#introduction) · [Installation](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/CLI-GUIDE.md#installation) · [Configuration](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/CLI-GUIDE.md#configuration) · [Quick Start](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/CLI-GUIDE.md#quick-start) · [Read/Write Smoke Check](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/CLI-GUIDE.md#readwrite-smoke-check)
+
+<a name="project-management"></a>
+<a name="task-commands"></a>
+<a name="comments"></a>
+<a name="time-tracking"></a>
+<a name="durable-goal-commands"></a>
+
+**Work in 6.4** · [Project Management](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/CLI-GUIDE.md#project-management) · [Task Commands](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/CLI-GUIDE.md#task-commands) · [Comments](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/CLI-GUIDE.md#comments) · [Time Tracking](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/CLI-GUIDE.md#time-tracking) · [Durable Goal Commands](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/CLI-GUIDE.md#durable-goal-commands)
+
+<a name="agent-commands"></a>
+<a name="agent-status"></a>
+<a name="admission-commands"></a>
+<a name="queue-monitor-commands"></a>
+
+**Agents in 6.4** · [Agent Commands](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/CLI-GUIDE.md#agent-commands) · [Agent Status](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/CLI-GUIDE.md#agent-status) · [Admission Commands](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/CLI-GUIDE.md#admission-commands) · [Queue Monitor Commands](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/CLI-GUIDE.md#queue-monitor-commands)
+
+<a name="automation-commands"></a>
+<a name="scripting--automation"></a>
+<a name="scheduler-commands"></a>
+<a name="workflow-commands"></a>
+<a name="workflow-commands-deep-dive"></a>
+
+**Automation in 6.4** · [Automation Commands](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/CLI-GUIDE.md#automation-commands) · [Scripting & Automation](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/CLI-GUIDE.md#scripting--automation) · [Scheduler Commands](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/CLI-GUIDE.md#scheduler-commands) · [Workflow Commands](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/CLI-GUIDE.md#workflow-commands) · [Workflow Commands Deep Dive](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/CLI-GUIDE.md#workflow-commands-deep-dive)
+
+<a name="command-reference"></a>
+<a name="utilities"></a>
+<a name="tips--tricks"></a>
+
+**Reference in 6.4** · [Command Reference](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/CLI-GUIDE.md#command-reference) · [Utilities](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/CLI-GUIDE.md#utilities) · [Tips & Tricks](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/CLI-GUIDE.md#tips--tricks)

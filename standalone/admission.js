@@ -9,6 +9,7 @@ import { check, digest } from "./store.js";
 
 const id = z.uuid();
 const launch = z.object({
+  previewRevision: z.int().nonnegative().optional(),
   requestId: id,
   threadId: id,
   task: z.int().nonnegative().optional(),
@@ -29,6 +30,7 @@ const launch = z.object({
 const active = new Set(["queued", "running"]);
 function describe(row) {
   const info = {
+    ...(row.engine === "Pi" ? { task: row.task } : {}),
     queueId: row.queue,
     attemptId: row.attempt,
     agent: row.engine,
@@ -60,6 +62,7 @@ export function admission(
   db.exec(`PRAGMA locking_mode=EXCLUSIVE; PRAGMA synchronous=FULL; PRAGMA secure_delete=ON;
  BEGIN EXCLUSIVE;
  CREATE TABLE IF NOT EXISTS controls(id INTEGER PRIMARY KEY, value TEXT NOT NULL);
+ CREATE TABLE IF NOT EXISTS pi_progress(attempt TEXT PRIMARY KEY,phase TEXT,input INTEGER,output INTEGER);
  CREATE TABLE IF NOT EXISTS approvals(attempt TEXT PRIMARY KEY);
  CREATE TABLE IF NOT EXISTS usage(attempt TEXT PRIMARY KEY,started INTEGER NOT NULL,engine TEXT,task INTEGER,status TEXT,ended INTEGER);
  UPDATE usage SET status='interrupted' WHERE status='running';
@@ -68,6 +71,8 @@ export function admission(
  workspace TEXT NOT NULL, actor TEXT NOT NULL, binding TEXT NOT NULL, thread TEXT NOT NULL,
  mode TEXT NOT NULL, engine TEXT NOT NULL, profile TEXT NOT NULL, created INTEGER NOT NULL,
  revision INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL, messages TEXT, reply TEXT, task INTEGER);
+ CREATE TRIGGER IF NOT EXISTS clear_pi_progress AFTER DELETE ON requests
+ BEGIN DELETE FROM pi_progress WHERE attempt=old.attempt; END;
  CREATE UNIQUE INDEX IF NOT EXISTS single_turn ON requests(workspace,actor,thread) WHERE status IN ('queued','running');
  UPDATE requests SET status='interrupted',messages=NULL,revision=revision+1 WHERE status='running';
  COMMIT;`);
@@ -109,6 +114,12 @@ export function admission(
   db.exec(
     "CREATE UNIQUE INDEX IF NOT EXISTS task_turn ON requests(workspace,task) WHERE task IS NOT NULL AND status IN ('queued','running')",
   );
+  db.exec("DELETE FROM pi_progress WHERE attempt NOT IN (SELECT attempt FROM requests)");
+  function progress(row) {
+    if (row.engine !== "Pi") return {};
+    const update = get("SELECT phase,input,output FROM pi_progress WHERE attempt=?", row.attempt);
+    return update ? { progress: update } : {};
+  }
   const byId = (q) => get("SELECT * FROM requests WHERE queue=?", q);
   const profile = (name) =>
     Object.hasOwn(engines, name)
@@ -205,6 +216,10 @@ export function admission(
     const user = store.session(key);
     check(!store.team && user?.role === "owner", "Local owner required.", 403);
     const config = policy();
+    if (input.action === "preview") {
+      check(Object.hasOwn(engines, input.engine), "Provider unavailable.", 409);
+      return { revision: config.revision, instructions: config.profiles[input.engine] || "" };
+    }
     sweep();
     if (input.action === "approve" || input.action === "reject") {
       const row = get(
@@ -331,6 +346,11 @@ export function admission(
                 changed();
               }
             },
+            (phase, usage) => {
+              if (closed || worker?.ticket !== ticket || controller.signal.aborted) return;
+              run("INSERT OR REPLACE INTO pi_progress VALUES(?,?,?,?)",
+                row.attempt,phase,usage?.input ?? null,usage?.output ?? null);
+            },
           );
         })
         .then(
@@ -425,6 +445,8 @@ export function admission(
     }
     sweep();
     const controls = policy();
+    check(data.previewRevision === undefined || data.previewRevision === controls.revision,
+      "Agent settings changed. Review the message again.", 409);
     check(!controls.paused, "Agents paused in Settings → Automation.", 409);
     check(
       !legacy || !controls.approve,
@@ -450,6 +472,10 @@ export function admission(
       "Task chat unavailable.",
       409,
     );
+    if (engine === "Pi") {
+      check(linked != null && data.task === linked && JSON.stringify(messages, null, 2).length <= 16000,
+        "Open a task and keep the Pi review under 16,000 characters.", 409);
+    }
     if (linked != null) {
       check(
         attached({ task: linked, thread: threadId, binding: digest(key) }),
@@ -529,7 +555,7 @@ export function admission(
       );
       cancel(row);
     }
-    return describe(byId(row.queue));
+    return { ...describe(byId(row.queue)), ...progress(row) };
   }
   sweep();
   pump();
@@ -619,6 +645,22 @@ export function admission(
         ),
       };
     },
+    monitorIdentity(key, task, ref, session) {
+      const row = get("SELECT * FROM requests WHERE task=? ORDER BY rowid DESC LIMIT 1", task);
+      check(row && row.binding === digest(key) && digest(row.attempt) === ref &&
+        authorized(row) && attached(row), "Select your current attempt.", 403);
+      return { identity: {workspace:row.workspace,client:row.actor,attempt:row.attempt,task,session}, binding:row.binding };
+    },
+    monitorStatus(identity, binding) {
+      const row = get("SELECT * FROM requests WHERE task=? ORDER BY rowid DESC LIMIT 1", identity.task);
+      if (!row || row.binding !== binding || row.attempt !== identity.attempt ||
+          row.workspace !== identity.workspace || row.actor !== identity.client ||
+          !authorized(row) || !attached(row)) return;
+      if (row.status === "queued")
+        return policy().approve && !get("SELECT 1 FROM approvals WHERE attempt=?", row.attempt)
+          ? "permission" : "blocked";
+      return row.status === "running" ? "working" : row.status === "completed" ? "finished" : "failed";
+    },
     attempts(key, user, task, selected) {
       const threads = store.taskThreads(user, task);
       const rows = db
@@ -636,6 +678,7 @@ export function admission(
           JSON.stringify(threads),
         );
       const items = rows.map((row) => ({
+        ...progress(row),
         ref: digest(row.attempt),
         agent: row.engine,
         mode: row.mode,

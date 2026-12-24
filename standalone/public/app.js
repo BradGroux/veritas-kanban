@@ -19,8 +19,8 @@ function newBoard() {
     types: ["Content", "Design", "Engineering", "Planning"],
     templates: [
       [
-        "Publish a newsletter",
-        "Draft the update\nCheck links and dates\nGet editorial approval",
+        "Update the pricing page",
+        "Update staging\nTest both billing options\nGet approval from finance",
       ],
       [
         "Fix a bug",
@@ -291,9 +291,9 @@ function render() {
   app.innerHTML = `${menu ? '<div class="scrim" data-a="menu"></div>' : ""}<aside class="${menu ? "open" : ""}">
  <div class="brand sidebar-brand"><button type="button" class="brand-toggle" data-a="sidebar">${justice}</button><button type="button" class="brand-link" data-about aria-label="About VERITAS from Digital Meld">${wordmark}</button></div>
  ${btn("search", 'Search<span class="grow"></span><kbd>⌘ K</kbd>', "Search", "search")}
- ${nav("mine", "ListTodo")}${nav("inbox", "Inbox")}${db.boardOnly ? btn("moreTools", "More", "Ellipsis") : nav("library", "BookOpen") + nav("reports", "ChartColumn")}
+ ${nav("mine", "ListTodo")}${nav("inbox", "Inbox")}${browserBoard ? "" : btn("boardChat", "Board Chat", "MessageSquare")}${db.boardOnly ? btn("moreTools", "More", "Ellipsis") : nav("library", "BookOpen") + nav("reports", "ChartColumn")}
  <div class="label bar"><button type="button" class="project-label" data-a="projects" aria-haspopup="dialog" title="Switch project (Alt+P)">Projects</button>${ib("project", "New project", "Plus")}</div>
- ${db.projects.map((x, i) => (!activeProject(i) ? "" : btn("pr:" + i, `<span class="square" style="--c:${projectColor(i)}"></span>${esc(x)}`, "", (is ? t.p === i : page === "project" && p === i) ? "active" : ""))).join("")}
+ ${db.projects.map((x, i) => (!activeProject(i) ? "" : btn("pr:" + i, `${projectSymbol(i)}${esc(x)}`, "", (is ? t.p === i : page === "project" && p === i) ? "active" : ""))).join("")}
  ${db.archived?.length ? nav("archive", "Archive") : ""}
  <div class="grow"></div>
  ${db.hideDemos ? "" : shortcut("demos", "Demo Projects", "BookOpen", "hideDemos")}
@@ -372,7 +372,8 @@ function guide(inHelp = false) {
     <li><b>Choose who’s responsible.</b> Set the owner and due date when you create the task or later in Properties.</li>
     <li><b>Finish the work.</b> Check off each item, then choose Complete. If someone needs to sign off, choose Send to review instead.</li>
   </ol>
-  <div class="wrap">${btn("new", "Create a task", "Plus", "primary")}${inHelp ? "" : btn("demos", "Explore demo projects", "BookOpen", "border")}${btn("browseTemplates", "Browse templates", "ListChecks", "blue")}</div>`;
+  <div class="wrap">${btn("new", "Create a task", "Plus", "primary")}${inHelp ? "" : btn("demos", "Explore demo projects", "BookOpen", "border")}${btn("browseTemplates", "Browse templates", "ListChecks", "blue")}</div>
+  <footer class="guide-credit wrap">${aboutButton}<small class="muted">Created by Brad Groux</small></footer>`;
 }
 function shortcuts() {
   return `<dl class="keys">${[
@@ -724,7 +725,7 @@ function detail() {
  ${t.output ? `<div class="note" style="white-space:pre-wrap">${esc(t.output)}</div>${productPreview(t.output, t.versions?.length ?? 0)}` : ""}
  ${t.versions?.length ? `<div class="stack"><h3>Previous versions (${t.versions.length})</h3>${t.versions.map((v, i) => `<div class="note"><small>Version ${i + 1}</small><p>${esc(v)}</p>${productPreview(v, i)}${cannotEditBoard()||t.s===3?"":btn("oldOutput:"+i,"Restore as draft")}</div>`).join("")}</div>` : ""}
  ${t.decision ? `<div class="row">${I("ClipboardCheck")}${esc(t.decision)}</div>` : ""}
- <div class="wrap">${t.s === 3 ? btn("reopen", "Reopen task", "RotateCcw", "border") : t.s === 2 ? (t.reviewer >= 0 && t.reviewer !== me ? `<span class="muted">Waiting for ${esc(db.people[t.reviewer])} to review</span>` : btn("approve", "Approve and complete", "Check", "primary") + btn("revise", "Request changes", "", "border")) : btn("review", "Send to review", "ArrowUpRight", "border") + (t.reviewer < 0 ? btn("complete", "Complete", "Check", "border") : "")}</div></section>
+ <div class="wrap">${t.s === 3 ? btn("reopen", "Reopen task", "RotateCcw", "border") : t.s === 2 ? (!accessPolicy.assignedReviewer(t, me, db.accounts) ? `<span class="muted">${esc(assignments.eligible(db.accounts[t.reviewer], "reviewer") ? teamStatus(t) : "Assign an eligible reviewer")}</span>` : btn("approve", "Approve and complete", "Check", "primary") + btn("revise", "Request changes", "", "border")) : btn("review", "Send to review", "ArrowUpRight", "border") + (t.reviewer < 0 ? btn("complete", "Complete", "Check", "border") : "")}</div></section>
 `;
   const activity = ` <section><h2><button type="button" class="activity-history" data-a="fieldHistory" title="Compare earlier values" aria-label="Activity and field history">Activity</button></h2>${mentionControl()}${form("comment", inp("title", commentDrafts.get(t.id) || "", "Add a comment…", "required"), "Post")}${events(t.events, t)}${taskSection === "History" ? `<small class="task-metrics">${t.minutes} min recorded · ${t.events.length} updates</small>` : ""}</section>`;
   return `<div class="detail"><article><div class="stack"><div class="wrap">${tag(t)}${stage(t.s)}${stages[t.s]} ${t.bin ? btn("restore", t.bin === "backlog" ? "Plan" : "Restore", "RotateCcw", "border") : ""}${listNavigation()}</div>
@@ -825,7 +826,7 @@ function mine() {
             (t) =>
               !t.bin &&
               (view === 1
-                ? t.reviewer === me && t.s === 2
+                ? t.reviewer === me && assignments.eligible(db.accounts[me], "reviewer") && t.s === 2
                 : t.owner === me && (view === 2 ? t.s === 3 : t.s !== 3)),
           ),
         ))
@@ -1718,6 +1719,9 @@ function changeWork(t) {
   if (t.decision) t.decision = "Earlier decision · review updated work";
 }
 function action(str) {
+  if (str === "checkPersonalPi") return checkPersonalPi();
+  if (str === "cloudKey:configure" || str === "cloudKey:disconnect")
+    return manageCloud(str.split(":")[1]);
   let [a, b] = str.split(":"),
     n = Number(b),
     t = task();
@@ -1731,6 +1735,7 @@ function action(str) {
     a === "clearChatTask"
   )
     return roomAction(a, n);
+  if (a === "reviewDecisions") return go("reports", 1);
   if (a === "myReports") {
     useMyReports();
     return go("reports", 3);
@@ -1794,7 +1799,7 @@ function action(str) {
     ].includes(a)
   )
     return drawerAction(a, b, t);
-  if (a === "go" && (b === "chat" || b === "squad")) {
+  if (a === "boardChat" || (a === "go" && (b === "chat" || b === "squad"))) {
     if (menu) {
       menu = false;
       render();
@@ -1806,7 +1811,7 @@ function action(str) {
     if (screens.at(-1)?.nav === "search") returnFromScreen();
     return b === "squad"
       ? openChat(false, true)
-      : openChat(boardSearch || undefined);
+      : openChat(a === "boardChat" || boardSearch || undefined);
   }
   if (
     [
@@ -1962,6 +1967,9 @@ function action(str) {
       db.dark = !isDark(db);
       db.systemTheme = false;
       return commit();
+    case "reportTab":
+      if (n === 1 || n === 2) return go("reports", n);
+      return;
     case "allActivity":
       return go("inbox", 2);
     case "go":
@@ -2031,9 +2039,13 @@ function action(str) {
       )?.focus({ preventScroll: true });
       clearTaskLink();
       return scrollTo(0, scrollY0);
+    case "projectTab":
     case "showList":
-      go("project", 1, projectPrefs().filter ?? 0);
+      if (!activeProject(p)) return;
+      if (a === "projectTab" && ![0, 2, 3].includes(n)) return;
+      go("project", a === "showList" ? 1 : n, projectOwnerFilter(projectPrefs().filter));
       rememberProjectLayout();
+      if (n === 5 || n === 6) return sortTasks(n);
       save();
       return app.querySelector(".tabs .chosen")?.focus();
     case "search":
@@ -2453,7 +2465,7 @@ function action(str) {
         const issue = gates.stageIssue(db, t, 3, db.accounts);
         if (issue) return toast(issue);
       }
-      if (t.s !== 2 || (t.reviewer >= 0 && t.reviewer !== me))
+      if (t.s !== 2 || !accessPolicy.assignedReviewer(t, me, db.accounts))
         return toast("Only the assigned reviewer can decide.");
       if (a === "approve" && t.requirements?.some((r) => !r.version))
         return toast("Deliver the pending items in Results first.");
@@ -2463,10 +2475,12 @@ function action(str) {
         return toast("Finish the remaining checks first.");
       return show(
         a === "approve" ? "Approve and complete" : "Request changes",
-        area(
-          "",
-          a === "approve" ? "Optional decision note" : "What needs to change?",
-        ) +
+        '<div data-review-checks>' + reviewExceptions(t) + '</div>' +
+          '<div role="alert" tabindex="-1" data-review-error></div>' +
+          area(
+            "",
+            a === "approve" ? "Optional decision note" : "What needs to change?",
+          ) +
           `<label class="field" ${a === "revise" ? "hidden" : ""}>Alternatives considered (optional)<input name="alternatives" maxlength="2000"></label>`,
         a,
         a === "approve" ? "Approve" : "Send back",
@@ -2492,11 +2506,23 @@ function action(str) {
       return commit();
     case "run":
       return switchSection(db.boardOnly ? "Overview" : "Run");
+    case "assignCoding":
+      return assignCoding(t);
+    case "cancelCoding":
+      if (codingJob) {
+        codingJob.cancelled = true;
+        codingProgress("Cancelling…");
+        return window.webkit.messageHandlers.codingTask.postMessage({action:"cancel"});
+      }
+      return;
     case "askTask": {
       render();
       openChat(false);
       chatAction("newChat");
-      if (t.executor) {
+      if (macAgent()) {
+        engine = chatProviders()[0];
+        drawChat();
+      } else if (t.executor) {
         const selected = assignments
           .helperChoices(
             db,
@@ -2737,7 +2763,20 @@ document.addEventListener("submit", (e) => {
     x = data.title?.trim(),
     y = data.text?.trim(),
     t = task();
-  if(a==="approve" && taskLinks.advanceIssue(db,t,3)) return toast(taskLinks.advanceIssue(db,t,3));
+  if ((a === "approve" || a === "revise") &&
+      (t.s !== 2 || !accessPolicy.assignedReviewer(t, me, db.accounts)))
+    return toast("Only the assigned reviewer can decide.");
+  if (a === "approve") {
+    // A grant may expire while the reviewer writes the decision.
+    const issue = taskLinks.advanceIssue(db, t, 3) || gates.stageIssue(db, t, 3, db.accounts);
+    if (issue) {
+      f.querySelector("[data-review-checks]").innerHTML = reviewExceptions(t);
+      const message = f.querySelector("[data-review-error]");
+      message.textContent = issue;
+      message.focus();
+      return;
+    }
+  }
   if (a === "rules") return saveRules(f, data, t);
   if (a === "goal") return saveGoal(f, data, t);
   if (a === "linkCommit") return changeCommit(t, "link", data.ref.trim());
@@ -3016,8 +3055,7 @@ document.addEventListener("submit", (e) => {
       (db.projectInfo ??= [])[p] = {
         manager: +data.manager,
         owner: +data.projectOwner,
-        repository: data.repository.trim(),
-        environment: data.environment.trim(),
+        ...Object.fromEntries(guideDetails.map(([key]) => [key, data[key].trim()])),
         guide: data.guide.trim(),
         goal: data.goal.trim(),
         description: y,
@@ -3211,8 +3249,48 @@ function projectForm(editing) {
 }
 window.addEventListener("pagehide", saveProjectScroll);
 
-window.addEventListener("hashchange", openTaskLink);
-openTaskLink();
+function openWorkspaceLink() {
+  const destinations = {
+    "#reports": ["reports", 3],
+    "#legacy/activity": ["inbox", 2],
+    "#legacy/backlog": ["project", 2],
+    "#legacy/archive": ["project", 3],
+    "#legacy/templates": ["library", 0],
+    "#legacy/workflows": ["library", 1],
+    "#legacy/workflow": ["library", 1, true],
+    "#legacy/time": ["reports", 2],
+    "#legacy/decisions": ["reports", 1],
+    "#legacy/operations": "Operations",
+    "#legacy/evidence": "Evidence",
+    "#legacy/drift": "Drift Monitor",
+    "#legacy/scoring": "Scoring",
+    "#legacy/policies": "Policies",
+  };
+  const destination = destinations[location.hash];
+  if (!destination) return openTaskLink();
+  if (screens.length || document.querySelector("dialog[open]"))
+    return toast("Finish your edit before opening a workspace link.");
+  history.replaceState(history.state, "", location.pathname + location.search);
+  if (typeof destination === "string")
+    return show(destination, "<p>" + esc(commandHelp(destination)) + "</p>" + btn("close", "Return to workspace"));
+  const [section, tab, workflow] = destination;
+  if (section === "project" && !activeProject(p)) {
+    go("archive");
+    return toast("Choose an active project to see its tasks.");
+  }
+  if (section === "reports" && tab === 3) useMyReports();
+  go(section, tab);
+  if (workflow)
+    return show(
+      "6.4 workflow",
+      "<p>VERITAS 7 doesn’t import workflows. Open the original in your 6.4 workspace and use its steps to create an SOP in the Library.</p>" +
+        btn("close", "View SOPs", "", "border"),
+    );
+  if (section === "library" && tab === 1)
+    toast("Review your procedures here. Legacy workflows will not run.");
+}
+window.addEventListener("hashchange", openWorkspaceLink);
+openWorkspaceLink();
 
 window.addEventListener("popstate", restoreSettings);
 restoreSettings();

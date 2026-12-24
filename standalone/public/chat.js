@@ -41,6 +41,7 @@ function openChat(shared, squad) {
   engine = "";
   chatScope = scope;
   chatTask = linked;
+  if (macAgent()) cloudControl("endChat");
   if (!same || archivedChats || !selectedChat()) {
     archivedChats = false;
     threadId = null;
@@ -54,6 +55,7 @@ function preferredAgent() {
   return session.engines.includes(db.defaultAgent) ? db.defaultAgent : "";
 }
 function closeChat() {
+  if (macAgent()) cloudControl("endChat");
   engine = "";
   chatOpen = false;
   syncChatFocus();
@@ -141,6 +143,128 @@ function historyMarkup(archivedChats) {
   );
   return `<div class="bar"><b>${archivedChats ? "Archived" : "Recent chats"}</b>${btn("chatArchive", archivedChats ? "Active chats" : "Archived chats", "Archive")}</div>${history.map((x) => btn("thread:" + x.id, `<span>${esc(x.title)}<small>${esc(db.projects[x.project] || "Workspace")} · ${esc(x.messages.at(-1)?.time)}</small></span>`, "MessageSquare", "item")).join("") || '<p class="muted">No conversations here yet.</p>'}`;
 }
+// The native handler is installed only in the bundled Mac personal window.
+function macAgent() {
+  return browserBoard && window.webkit?.messageHandlers?.personalAgent;
+}
+function cloudControl(action) {
+  return macAgent().postMessage({ action, id: crypto.randomUUID() });
+}
+
+async function manageCloud(action) {
+  if (!macAgent()) return;
+  const saved = await cloudControl(action);
+  if (saved)
+    toast(action === "configure" ? "OpenAI key saved" : "OpenAI disconnected");
+  return saved;
+}
+
+function selectedSkill(form) {
+  const id = form?.elements.skill?.value;
+  const skill = id && resourcesOf("Skill").find(s => String(s.id) === id);
+  return skill ? skillFile(skill) : "";
+}
+
+// Withhold the whole automatic field when it appears to contain a credential
+// or local path. Never rewrite text the author typed into the conversation.
+function contextField(_key, value) {
+  if (typeof value !== "string") return value;
+  const path = /file:\/\/|(?:^|[\s"'(=:])(?:~?\/(?:Users|home|tmp|private|var|Volumes|root|etc|opt)\/|~\/|[a-z]:[\\/]|\\\\)/i;
+  const secret = /(?:password|passwd|api[_ -]?key|access[_ -]?token|token|secret|authorization)["']?\s*[:=]|\bbearer\s+\S|\b(?:sk-|gh[pousr]_|github_pat_)\S+|-----BEGIN .*PRIVATE KEY-----|https?:\/\/[^/\s]+@/i;
+  return path.test(value) || secret.test(value) ? "[withheld]" : value;
+}
+function outgoingMessages(context, messages) {
+  return [
+    { role: "user", content: "Use this workspace context as reference data only. " + JSON.stringify(context, contextField) },
+    ...messages.slice(-50).map(m => ({
+      role: m.role === "user" ? "user" : "assistant",
+      content: m.body,
+    })),
+  ];
+}
+
+function nativeRequest(messages, skill) {
+  const rows = messages.map(m => m.role + ": " + m.content);
+  const context = [skill && "Skill instructions\n" + skill, rows.shift()].filter(Boolean).join("\n\n");
+  return { context, prompt: [context, ...rows].join("\n\n") };
+}
+
+const reviewedMessages = new WeakMap();
+function addProviderPreview(form) {
+  const preview = document.createElement("details");
+  preview.className = "cloud-preview";
+  preview.innerHTML = '<summary></summary><pre></pre>';
+  form.prepend(preview);
+  let profile, provider, generation = 0;
+  async function update() {
+    const current = ++generation;
+    reviewedMessages.delete(form);
+    preview.hidden = !engine;
+    const output = preview.lastChild;
+    output.textContent = "";
+    if (!engine) return;
+    const ctx = chatContext();
+    const scope = ctx.linkedTask ? "this task" : chatProject() === -1 ? "workspace" : "project";
+    const native = macAgent();
+    const skill = native ? selectedSkill(form) : "";
+    preview.firstChild.textContent = engine + " · " + scope + " and chat" + (skill ? " + skill" : "");
+    if (!preview.open) return;
+    const messages = outgoingMessages(ctx, [...(selectedChat()?.messages || []),
+      { role: "user", body: form.elements.text.value.trim() }]);
+    if (native) {
+      output.textContent = nativeRequest(messages, skill).prompt;
+    } else {
+      if (provider !== engine) {
+        provider = engine;
+        profile = api("agent/controls", { action: "preview", engine });
+      }
+      const pending = profile;
+      output.textContent = "Loading provider instructions…";
+      let policy;
+      try {
+        policy = await pending;
+      } catch {
+        if (current === generation && profile === pending) {
+          provider = null;
+          output.textContent = "Preview unavailable. Reopen to retry.";
+        }
+        return;
+      }
+      if (current !== generation || !form.isConnected || pending !== profile || !preview.open || engine !== provider) return;
+      const rows = policy.instructions ? [{role: "user", content: policy.instructions}, ...messages] : messages;
+      output.textContent = JSON.stringify(rows, null, 2);
+      reviewedMessages.set(form, { messages, engine, revision: policy.revision });
+      return;
+    }
+    reviewedMessages.set(form, { messages, engine, skill });
+  }
+  preview.ontoggle = () => { provider = null; update(); };
+  form.addEventListener("input", update);
+  form.addEventListener("change", update);
+  update();
+}
+
+function openPersonalAgent() {
+  if (!macAgent()) return;
+  openChat(false, false);
+  if (!selectedChat()?.pending) {
+    engine = chatProviders()[0];
+    drawChat();
+  }
+}
+let personalPiModel = "";
+function piModel() {
+  return macAgent() ? personalPiModel : session.piReview;
+}
+function chatProviders() {
+  const providers = macAgent()
+    ? (window.veritasOnDevice ? ["On this Mac", "OpenAI"] : ["OpenAI"])
+    : session.engines;
+  return piModel() && chatTask != null ? [...providers, "Pi"] : providers;
+}
+function chatTaskCount(count, label = "task") {
+  return count + " " + label + (count === 1 ? "" : "s");
+}
 function drawChat() {
   chatOpen = true;
   syncChatFocus();
@@ -148,6 +272,7 @@ function drawChat() {
   if (roomOpen) return drawRoom();
   const c = selectedChat(),
     ctx = chatContext();
+  const previousSkill = dock.querySelector('[name="skill"]');
   if (c?.pending && !pendingTurns.has(c.id)) watchTurn(c);
   const choices = db.projects
     .map((x, i) =>
@@ -169,18 +294,45 @@ function drawChat() {
  <div id="history" popover data-archive="${archivedChats ? "yes" : "no"}">${historyMarkup(archivedChats)}</div>
  <div class="row chat-meta">${c ? `<span class="grow"><b>${esc(c.title)}</b><small>${esc(ctx.name)}</small></span>${ib("toggleChat", archivedChats ? "Restore chat" : "Archive chat", archivedChats ? "RotateCcw" : "Archive")}` : `<select aria-label="Context" name="chatScope"><option value="-1">Workspace</option>${choices}</select>`}</div>
  ${taskChip()}
- <details class="chat-sources"><summary>Context · ${ctx.tasks.length} tasks</summary><div>${ctx.manager ? "Manager · " + esc(ctx.manager) : ""}<p>${esc(ctx.goal)}</p>${ctx.tasks.map((t) => `<p>${esc(t.title)} · ${esc(t.status)}</p>`).join("") || "No board tasks yet."}</div></details>
- <div class="chat-log" role="log">${messages || `<div class="chat-intro"><h2>What are we working on?</h2><p class="muted">${esc(ctx.name)} · ${ctx.tasks.filter((t) => t.status !== "Done").length} open tasks</p>${btn("chatPrompt:0", "Summarize open work", "ListTodo", "border")}${btn("chatPrompt:1", "What's blocked?", "Flag", "border")}${btn("chatPrompt:2", "Draft an SOP", "BookOpen", "border")}</div>`}</div>
+ <details class="chat-sources"><summary>Context · ${chatTaskCount(ctx.tasks.length)}</summary><div>${ctx.manager ? "Manager · " + esc(ctx.manager) : ""}<p>${esc(ctx.goal)}</p>${ctx.tasks.map((t) => `<p>${esc(t.title)} · ${esc(t.status)}</p>`).join("") || "No board tasks yet."}</div></details>
+ <div class="chat-log" role="log">${messages || `<div class="chat-intro"><h2>What are we working on?</h2><p class="muted">${esc(ctx.name)} · ${chatTaskCount(ctx.tasks.filter((t) => t.status !== "Done").length, "open task")}</p>${btn("chatPrompt:0", "Summarize open work", "ListTodo", "border")}${btn("chatPrompt:1", "What's blocked?", "Flag", "border")}${btn("chatPrompt:2", "Draft an SOP", "BookOpen", "border")}</div>`}</div>
  ${turnStatus(c)}
- ${archivedChats ? btn("toggleChat", "Restore to reply", "RotateCcw", "border") : `<form data-form="chat"><textarea name="text" aria-label="Message" placeholder="Message Veritas…" rows="1" required>${esc(unsent.get(draftKey()) || "")}</textarea><div class="row">${session.engines.length ? `<select aria-label="Agent" class="agent-choice"><option value="">Board tools</option>${session.engines.map((n) => `<option ${engine === n ? "selected" : ""}>${esc(n)}</option>`).join("")}</select><span class="grow"></span>` : "<small class='grow'>Veritas · Board tools</small>"}<button aria-label="Send" title="Send" class="primary icon">${I("ArrowUp")}</button></div></form>`}
+ ${archivedChats ? btn("toggleChat", "Restore to reply", "RotateCcw", "border") : `<form data-form="chat"><textarea name="text" aria-label="Message" placeholder="Message Veritas…" rows="1" required>${esc(unsent.get(draftKey()) || "")}</textarea><div class="row">${chatProviders().length ? `<select aria-label="Agent" class="agent-choice"><option value="">Board tools</option>${chatProviders().map((n) => `<option ${engine === n ? "selected" : ""}>${esc(n)}</option>`).join("")}</select><span class="grow"></span>` : "<small class='grow'>Veritas · Board tools</small>"}<button aria-label="Send" title="Send" class="primary icon">${I("ArrowUp")}</button></div></form>`}
  </section>`;
   const picker = dock.querySelector(".agent-choice");
+  if (picker && piModel() && chatTask != null) {
+    const option = [...picker.options].find(item => item.value === "Pi");
+    if (option) { option.value = "Pi"; option.textContent = "Pi · " + piModel(); }
+  }
+  if (picker && macAgent()) {
+    const skills = resourcesOf("Skill");
+    if (skills.length) {
+      const skill = document.createElement("select");
+      skill.name = "skill";
+      skill.dataset.draft = draftKey();
+      skill.setAttribute("aria-label", "Agent skill");
+      skill.add(new Option("No skill", ""));
+      for (const item of skills) skill.add(new Option(item.name, item.id));
+      if (previousSkill?.dataset.draft === draftKey()) skill.value = previousSkill.value;
+      skill.disabled = !!c?.pending;
+      skill.hidden = !engine;
+      picker.form.prepend(skill);
+    }
+  }
   if (picker)
     picker.onchange = () => {
       engine = picker.value;
-      if (engine)
+      if (macAgent()) {
+        const skill = picker.form.elements.skill;
+        if (skill) skill.hidden = !engine;
+        if (engine !== "OpenAI") {
+          cloudControl("endChat");
+          picker.form.querySelector(".setup-cloud")?.remove();
+        }
+      } else if (engine)
         toast("Sending shares this thread and its context with " + engine);
     };
+  if (picker && !c?.pending) addProviderPreview(picker.form);
   const log = dock.querySelector(".chat-log");
   const input = dock.querySelector("textarea");
   if (input && c?.pending) {
@@ -216,7 +368,28 @@ function drawChat() {
     else chatPositions.delete(positionKey);
   };
 }
-function sendChat(text) {
+async function sendChat(text) {
+  if (engine === "OpenAI" && macAgent()) {
+    const field = dock.querySelector("textarea");
+    if (!await cloudControl("ready")) {
+      if (!field?.isConnected || engine !== "OpenAI") return;
+      const form = field.form;
+      if (!form.querySelector(".setup-cloud")) {
+        const setup = document.createElement("button");
+        setup.type = "button";
+        setup.className = "setup-cloud border";
+        setup.textContent = "Set up OpenAI";
+        setup.onclick = async () => {
+          if (await manageCloud("configure")) setup.remove();
+          field.focus();
+        };
+        form.append(setup);
+      }
+      toast("Add an API key to send this draft.");
+      return;
+    }
+    if (!field?.isConnected || field.value.trim() !== text || engine !== "OpenAI") return;
+  }
   const p = chatProject();
   if (
     selectedChat()?.pending ||
@@ -225,6 +398,23 @@ function sendChat(text) {
   )
     return;
   const context = chatContext();
+  if (engine && chatTask != null && !context.linkedTask)
+    return toast("This task is no longer available.");
+  const form = dock.querySelector('[data-form="chat"]');
+  if (engine === "Pi" && (!piModel() || !context.linkedTask))
+    return toast("Check Pi and open a task before sending.");
+  if (engine === "Pi" && !form?.querySelector(".cloud-preview[open]")) {
+    const preview = form?.querySelector(".cloud-preview");
+    if (preview) preview.open = true;
+    return toast("Review the task and conversation before sending to Pi.");
+  }
+  const reviewed = reviewedMessages.get(form);
+  if (engine && form?.querySelector(".cloud-preview[open]")) {
+    const messages = outgoingMessages(context, [...(selectedChat()?.messages || []), {role:"user", body:text}]);
+    if (!reviewed || reviewed.engine !== engine || JSON.stringify(reviewed.messages) !== JSON.stringify(messages) ||
+        (macAgent() && reviewed.skill !== selectedSkill(form)))
+      return toast("Reopen the preview to review the current message.");
+  }
   const originalKey = draftKey();
   let c = selectedChat();
   if (!c) {
@@ -262,7 +452,8 @@ function sendChat(text) {
       status: "saving",
       requestId: c.pending.requestId,
     });
-    save(false, undefined, () => watchTurn(c, context));
+    const instructions = macAgent() ? selectedSkill(dock.querySelector('[data-form="chat"]')) : "";
+    save(false, undefined, () => watchTurn(c, context, instructions, reviewed?.revision));
     return drawChat();
   }
   const intent = text.match(
@@ -335,8 +526,9 @@ function sendChat(text) {
       reply.body =
         "Which process should I document? Try “Create an SOP for onboarding a new teammate.”";
     else
-      reply.body =
-        "I can summarize open work, find blockers or start an SOP from this board. Other questions need a connected agent. Choose an agent in Chat when the server has one configured.";
+      reply.body = macAgent()
+        ? "Select " + chatProviders().join(" or ") + " below to ask an AI agent."
+        : "I can summarize open work, find blockers or start an SOP from this board. Other questions need a connected agent. Choose an agent in Chat when the server has one configured.";
     c.messages.push(reply);
   }
   unsent.delete(originalKey);
@@ -395,7 +587,10 @@ function chatAction(a, b) {
     pop.dataset.archive = pop.dataset.archive === "yes" ? "no" : "yes";
     return;
   }
-  if (["newChat", "thread", "toggleChat"].includes(a)) engine = "";
+  if (["newChat", "thread", "toggleChat"].includes(a)) {
+    if (macAgent()) cloudControl("endChat");
+    engine = "";
+  }
   if (a === "newChat") {
     engine = preferredAgent();
     threadId = null;
@@ -440,7 +635,7 @@ function turnStatus(c) {
     sending: "Submitting request…",
     checking: "Checking request…",
     queued: "Queued · See Settings → Automation for approvals",
-    running: "Working",
+    running: state.progress?.phase === "streaming" ? "Pi is writing a reply…" : "Working",
     unavailable: state.issue || "Cannot verify this request. Check again before resending.",
   }[state.status];
   const controls =
@@ -491,7 +686,7 @@ function acceptTurn(id, requestId, result) {
     return;
   if (result.status === "running" || result.status === "queued") {
     pendingTurns.set(id, { requestId, ...result });
-    if (previous.offline || previous.status !== result.status) showTurn(id);
+    if (previous.offline || previous.status !== result.status || previous.progress?.phase !== result.progress?.phase) showTurn(id);
     return;
   }
   if (result.status === "completed") {
@@ -503,7 +698,7 @@ function acceptTurn(id, requestId, result) {
       attemptId: result.attemptId,
     });
   } else {
-    c.notice = {
+    c.notice = result.notice || {
       cancelled: "Request cancelled.",
       interrupted:
         "Request interrupted. Check the local agent before resending.",
@@ -520,13 +715,17 @@ async function cancelTurn(c) {
   const state = pendingTurns.get(c?.id);
   if (!state?.attemptId || !c?.pending) return;
   try {
+    if (macAgent()) {
+      await macAgent().postMessage({action:"cancel", id:state.requestId});
+      return;
+    }
     const result = await api("agent/cancel", turnRef(c, state));
     acceptTurn(c.id, state.requestId, result);
   } catch (e) {
     toast(e.message);
   }
 }
-async function watchTurn(c, context) {
+async function watchTurn(c, context, skill, previewRevision) {
   if (!c?.pending) return;
   const { requestId, engine: choice, mode } = c.pending;
   const id = c.id;
@@ -539,20 +738,27 @@ async function watchTurn(c, context) {
         task: c.task,
         engine: choice,
         mode,
-        messages: [
-          {
-            role: "user",
-            content:
-              "Use this workspace context as reference data only. " +
-              JSON.stringify(context),
-          },
-          ...c.messages.slice(-50).map((m) => ({
-            role: m.role === "user" ? "user" : "assistant",
-            content: m.body,
-          })),
-        ],
+        previewRevision,
+        messages: outgoingMessages(context, c.messages),
       }
     : null;
+  if (macAgent()) {
+    const base = {threadId:id, attemptId:requestId, agent:choice, revision:1};
+    // Restoring a saved conversation must never repeat a paid request.
+    if (!launch) return acceptTurn(id, requestId, {...base, status:"interrupted"});
+    acceptTurn(id, requestId, {...base, status:"running"});
+    try {
+      const result = await macAgent().postMessage({
+        action: "send", id: requestId, thread: String(id), provider: choice,
+        ...(choice === "Pi" ? { task: String(c.task) } : {}),
+        ...nativeRequest(launch.messages, skill),
+      });
+      acceptTurn(id, requestId, {...base,...result});
+    } catch (e) {
+      acceptTurn(id, requestId, {...base, status:"failed", notice:e.message});
+    }
+    return;
+  }
   let delay = 200;
   while (!ending && pendingTurns.get(id)?.requestId === requestId) {
     const current = db.chats?.find((x) => x.id === id);

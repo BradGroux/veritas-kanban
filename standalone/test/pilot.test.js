@@ -18,13 +18,13 @@ test("Pilot review rejects incomplete source lists, changed captures and unexpec
   for (const label of [
     "personal-welcome",
     "personal-title-only",
-    "offline-newsletter",
+    "offline-pricing",
     "offline-reopened",
     "welcome",
     "title-only",
-    "newsletter",
-    "newsletter-approved",
-    "newsletter-recovered",
+    "pricing",
+    "pricing-approved",
+    "pricing-recovered",
     "changes-requested",
     "review-history",
     "restored-procedure",
@@ -75,15 +75,15 @@ test("Pilot review rejects incomplete source lists, changed captures and unexpec
   await manifest({ requests: ["unexpected"] });
   await assert.rejects(verifyPilot(dir), assert.AssertionError);
   await manifest();
-  await writeFile(join(dir, "newsletter.png"), "altered");
-  await assert.rejects(verifyPilot(dir), /newsletter/);
+  await writeFile(join(dir, "pricing.png"), "altered");
+  await assert.rejects(verifyPilot(dir), /pricing/);
   // Even a matching hash cannot turn an arbitrary file into a capture.
   await manifest({
     steps: steps.map((s) =>
-      s.label === "newsletter"
+      s.label === "pricing"
         ? { ...s, sha256: createHash("sha256").update("altered").digest("hex") }
         : s,
     ),
   });
-  await assert.rejects(verifyPilot(dir), /Invalid PNG at newsletter/);
+  await assert.rejects(verifyPilot(dir), /Invalid PNG at pricing/);
 });

@@ -1,5 +1,7 @@
 # VERITAS 7
 
+[VERITAS from Digital Meld](https://digitalmeld.io) · Created by Brad Groux
+
 **V**erifiable **E**xecution, **R**easoning, **I**ntelligence, **T**ask **A**utomation & **S**trategy
 
 *Veritas in actis.* Truth in action.
@@ -55,6 +57,8 @@ Choose one installation method for VERITAS 7 on each Mac. Both Intel and Apple s
 
 For a local server with persistent storage, follow the [container installation and recovery guide](docs/v7/CONTAINERS.md). Existing 6.4 installations need a separate volume and a reviewed export.
 
+<a name="-quickstart"></a>
+
 ## Quick start
 
 With Git, Node.js 24 or newer and npm installed, run these commands in a terminal.
@@ -68,8 +72,8 @@ npm start
 ```
 
 1. Leave the server running and open [Personal board](http://127.0.0.1:7030/?personal). You can start without an account.
-2. Press **N** or click **New task**. Type **Confirm the library hours** and save. A title is enough.
-3. Open the task, add a due date and save. Find it in **Calendar**. Once you’ve checked the hours, mark it complete.
+2. Press **N** or click **New task**. Type **Verify checkout on Safari** and save. A title is enough.
+3. Set **Due date** to today. The task saves automatically. Open **My project → Calendar** and select the task under today’s date. Once you’ve tested checkout, mark it complete.
 4. Refresh and search for the title to check the result. Bookmark this exact address. **Settings → Access** shows when you can reopen it offline.
 
 ![Creating and completing a task from the keyboard](docs/v7/demos/first-task.gif)
@@ -89,7 +93,7 @@ npm ci --ignore-scripts
 
 [Mac build and verification](mac/README.md) · [Mac help](docs/mac/README.md) · [Privacy](docs/mac/PRIVACY.md)
 
-To use AI agents from the Mac app, [configure a provider on your local server](mac/README.md#connect-to-a-local-server), press **⌘2**, and enter the VERITAS port. Open a task and choose **Run** or **Chat**.
+On Personal Board, choose **Workspace → Ask AI** (⇧⌘J). Choose **On this Mac** when Apple Intelligence is available, or add your own API key in **Settings → Personal → OpenAI**. Expand the preview in chat to check what you’ll share before sending. Neither option requires a VERITAS server. [Using AI on Mac](mac/README.md#ask-ai-on-personal-board)
 
 ### Choose where your work lives
 
@@ -101,6 +105,10 @@ To use AI agents from the Mac app, [configure a provider on your local server](m
 | Share work across devices | The team’s private HTTPS address | Team server database |
 
 Personal boards stay separate. To see the same task on a phone and a Mac, sign in to the same team workspace on both.
+
+<a name="-feature-highlights"></a>
+<a name="-why-veritas-kanban"></a>
+<a name="what-makes-vk-different"></a>
 
 ## Plan a project
 
@@ -140,6 +148,16 @@ Open **My work → Review requests** and choose the checkout fix. If a test is m
 
 **Editing together?** Independent changes can merge automatically. For competing edits, open **Review changes**, check each field marked **Changed by both** and apply only the edits you want. **Draft saved** means a local recovery copy exists. Wait for **Saved** before signing out. [Resolve a conflict](standalone/GUIDE.md#review-shared-changes).
 
+<a name="-optional-agent-integration"></a>
+
+## Assign a coding task on your Mac
+
+Open a task on **Personal Board → Run**, select a coding agent such as GitHub Copilot, Codex or Grok, and choose a test command. Review the repository and task before you start. The optional user action works in a temporary Git checkout and saves the patch and test log under **Results**. You can review the changes without running a VERITAS server.
+
+[Install the action and check provider support for each Mac build](docs/v7/PROVIDERS.md)
+
+Claude Code support is deferred for 7.0. [Contributions are welcome](docs/v7/PROVIDERS.md#contribute-claude-code-support).
+
 ## Write a reusable agent skill
 
 Open **Library → Skills → New skill → Start with an example**. Edit the release notes skill and add a test case. If the checkout fix is still open, the agent should flag the claim that the fix shipped and include the task ID. Save the skill and inspect the Markdown preview.
@@ -149,6 +167,9 @@ Open **Library → Skills → New skill → Start with an example**. Edit the re
 Select **Read skill → Download SKILL.md**. Share linked references separately. A skill supplies instructions. An action describes an operation and its limits. Adding either to the Library grants no service access.
 
 [Skill authoring guide](standalone/docs/agent-skills.md) · [Example AGENTS.md](docs/v7/examples/AGENTS.md) · [Library examples](docs/v7/examples/README.md)
+
+<a name="-api-versioning"></a>
+<a name="-mcp-server"></a>
 
 ## Operate and extend VERITAS
 
@@ -160,7 +181,7 @@ Select **Read skill → Download SKILL.md**. Share linked references separately.
 | Automate a shared workspace | [HTTP API](docs/API-REFERENCE.md) · [vk CLI](docs/CLI-GUIDE.md) · [Port 6.4 scripts](docs/API-WORKFLOWS.md) |
 | Build and test a change | [Contributor instructions](AGENTS.md) · [Architecture and standards](docs/v7/STANDARDS.md) |
 
-**Upgrading from 6.4?** [Follow the migration guide](docs/MIGRATION.md) to preview tasks, check what stays in the archive and rehearse rollback. Keep the earlier installation and a verified backup. Version 7 uses separate storage and cannot open a 6.4 database. Use the [6.4 documentation](https://github.com/BradGroux/veritas-kanban/tree/v6.4.0/docs) for existing installations.
+**Upgrading from 6.4?** [Follow the migration guide](docs/MIGRATION.md) to preview tasks, check what stays in the archive and rehearse rollback. Keep the earlier installation and a verified backup. Version 7 uses separate storage and cannot open a 6.4 database. Use the [6.4 documentation](https://github.com/BradGroux/veritas-kanban/tree/v6.4.0/docs) for existing installations, including [API versions](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/README.md#-api-versioning) and the [MCP server](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/README.md#-mcp-server).
 
 ## Get help
 

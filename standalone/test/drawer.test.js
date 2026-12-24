@@ -41,7 +41,7 @@ async function setup(t, width = 1440, personal = false) {
           ? []
           : [
               ["Confirm dates", false],
-              ["Send newsletter", false],
+              ["Send pricing", false],
             ],
       events: [],
       block: i === 0 ? "Waiting on approval" : "",
@@ -129,7 +129,6 @@ test("Old section and mode links land on authorized tasks, including empty check
       "progress",
       "observations",
       "dependencies",
-      "changes",
     ],
     Run: ["run", "workflow", "access", "agent"],
     Git: ["git"],
@@ -140,6 +139,7 @@ test("Old section and mode links land on authorized tasks, including empty check
       "verification",
       "evidence",
       "work-products",
+      "changes",
     ],
     History: ["history", "timeline", "edits", "metrics"],
     Handoff: ["handoff"],
@@ -192,7 +192,7 @@ test("Source bytes never satisfy deliverables, prior products and approval evide
   await click("open:3");
   await click("section:Results");
   await click("requirement");
-  await page.fill(".screen [name=title]", "Newsletter");
+  await page.fill(".screen [name=title]", "Pricing");
   await page.click(".screen button.primary");
   await synced(page);
   const [chooser] = await Promise.all([
@@ -213,7 +213,7 @@ test("Source bytes never satisfy deliverables, prior products and approval evide
     click("source:0"),
   ]);
   assert.equal(await readFile(await download.path(), "utf8"), "Notes only");
-  for (const text of ["Draft", "Final newsletter"]) {
+  for (const text of ["Draft", "Final pricing"]) {
     await click("output");
     await page.fill(".screen textarea", text);
     await page.click(".screen button.primary");
@@ -236,7 +236,7 @@ test("Source bytes never satisfy deliverables, prior products and approval evide
   await page.locator(".detail summary").last().click();
   assert.match(
     await page.innerText(".detail details"),
-    /Newsletter · Version 2/,
+    /Pricing · Version 2/,
   );
   await capture(page, "drawer-results");
 });
@@ -366,6 +366,7 @@ for (const personal of [true, false])
       await synced(page);
       const done = await brief.innerText();
       assert.match(done, /Status · Done/);
+      assert.match(done, /Owner · Unassigned/);
       assert.doesNotMatch(
         done,
         /Confirm dates|Remaining|unfinished|2031|#task\/2|Waiting on approval/,
@@ -450,6 +451,23 @@ test("An update from another client requires review before copying a brief", asy
   assert.equal(copied.length, 1);
   assert.match(copied[0], /2032-05-04/);
   assert.doesNotMatch(copied[0], /Waiting on approval/);
+  await page.evaluate(() => {
+    const check = latestWorkspace;
+    latestWorkspace = async () => {
+      latestWorkspace = check;
+      const state = await check();
+      const data = workspace(state);
+      data.tasks[0].s = 3;
+      for (const step of data.tasks[0].checks) step[1] = true;
+      await api("save", { data, revision: state.revision, version: state.version,
+        mutation: crypto.randomUUID(), name: data.people[me] });
+      return check();
+    };
+  });
+  await click("copyBrief");
+  await page.waitForSelector('.handoff-text:text("Status · Done")');
+  assert.deepEqual(await page.evaluate(() => window.copied), copied);
+  assert.doesNotMatch(await page.innerText(".handoff-text"), /Waiting on approval|Remaining checks|Due ·/);
 });
 
 test("Current task uses a quiet surface without an edge stripe in either theme", async (t) => {
@@ -573,7 +591,7 @@ for (const width of [320, 1440])
       await click("taskSections");
       await section("Goals");
       await click("goal:create");
-      await page.fill(".screen [name=title]", "Publish a newsletter");
+      await page.fill(".screen [name=title]", "Update the pricing page");
       await submit();
       await page.locator('[data-a^="goal:add:"]').first().click();
       await page.fill(".screen [name=title]", "Check the date");
@@ -606,6 +624,22 @@ for (const width of [320, 1440])
         /No rationale recorded[\s\S]*Alternatives considered · Wait for the next edition/,
       );
       const before = await page.evaluate(() => task());
+      const returned = '.decision[data-outcome="returned"]';
+      const entry = panel.locator(returned);
+      const original = await entry.innerText();
+      const link = await entry.locator("a").first().getAttribute("href");
+      assert.match(original, /Confirm the new date/);
+      assert.match(original, /Superseded by/);
+      assert.ok(await entry.locator("small").first().innerText());
+      await section("History");
+      const history = page.locator(returned);
+      assert.equal(await history.count(), 1);
+      assert.equal(await history.innerText(), original);
+      assert.equal(await history.locator("a").first().getAttribute("href"), link);
+      await history.locator("a").first().press("Enter");
+      await page.waitForSelector(returned + ":focus");
+      assert.equal(await entry.innerText(), original);
+      assert.deepEqual(await page.evaluate(() => task()), before);
       await panel.locator("select").selectOption("returned");
       assert.equal(await panel.locator(".decision:visible").count(), 1);
       await panel
@@ -683,6 +717,13 @@ for (const width of [320, 1440])
       );
       await panel.scrollIntoViewIfNeeded();
       await capture(page, "decision-" + width);
+      await proof.getByText("Attempt 1", { exact: true }).press("Enter");
+      const prior = page.locator("[data-result]:focus");
+      assert.match(await prior.innerText(), /Friday was wrong/);
+      assert.doesNotMatch(await prior.innerText(), /Monday confirmed/);
+      await prior.getByText(/^Changes requested ·/).press("Enter");
+      await page.waitForSelector('.decision[data-outcome="returned"]:focus details[open]');
+      assert.match(await proof.innerText(), /Friday was wrong/);
       await panel.getByText(/Superseded by/).press("Enter");
       await page.waitForSelector(".decision:focus[data-outcome=approved]");
       await panel
@@ -704,11 +745,28 @@ for (const width of [320, 1440])
         .press("Enter");
       await page.waitForSelector(".decision:focus details[open]");
       assert.deepEqual(await page.evaluate(() => task()), before);
+      if (width === 320) await click("menu");
+      await click("go:inbox");
+      await page.getByRole("button", { name: "Activity", exact: true }).press("Enter");
+      await page.getByRole("button", { name: "Decisions and evidence" }).press("Enter");
+      await page.locator(".report " + returned).getByText("View evidence").press("Enter");
+      await page.waitForSelector(returned + ":focus details[open]");
+      assert.match(await proof.innerText(), /Friday was wrong/);
+      assert.deepEqual(await page.evaluate(() => task()), before);
       await page.evaluate(() => {
-        task().events.find((e) => e[3] === "decision").length = 4;
+        const approved = task().events.find(e => e[3] === "decision" && e[1] === "Approved");
+        approved.length = 4;
+        approved[0] = 999;
+        db.accounts[me].role = "viewer";
         render();
       });
-      assert.match(await panel.innerText(), /Review evidence unavailable/);
+      const missing = panel.locator('[data-outcome="approved"]');
+      assert.match(await missing.innerText(), /Former reviewer[\s\S]*No rationale recorded[\s\S]*Review evidence unavailable/);
+      assert.equal(await missing.getByRole("link", { name: "View evidence" }).count(), 0);
+      const snapshot = await page.evaluate(() => task());
+      await missing.locator("a").first().press("Enter");
+      await page.waitForSelector('.decision[data-outcome="approved"]:focus');
+      assert.deepEqual(await page.evaluate(() => task()), snapshot);
     },
   );
 
@@ -744,3 +802,236 @@ for (const personal of [true, false])
       await check(1, "Plan");
     },
   );
+
+test("All legacy task tabs resolve across five workspace modes and both task paths", async (t) => {
+  // 4a72f7af task-detail-tabs.ts declares 18 IDs, including metrics.
+  const modes = ["overview", "plan", "run", "results", "history"];
+  const sections = {
+    Overview: ["work"],
+    Plan: ["details", "progress", "dependencies", "observations"],
+    Run: ["workflow", "access", "agent"],
+    Git: ["git"],
+    Results: ["work-products", "changes", "attachments", "verification", "evidence", "review"],
+    History: ["edits", "timeline", "metrics"],
+  };
+  assert.equal(new Set(Object.values(sections).flat()).size, 18);
+  const { page, server } = await setup(t);
+  const target = async (parameters, expected) => {
+    for (const path of ["task", "tasks"]) {
+      const response = await page.request.get(server.url + "/" + path + "/task_issue_1?" + parameters, {
+        maxRedirects: 0,
+      });
+      assert.equal(response.status(), 302);
+      const link = response.headers().location;
+      assert.equal(link, "/#task/task_issue_1?" + parameters);
+      await page.goto(server.url + "/#task/task_issue_2?tab=plan");
+      await page.waitForFunction(() => task()?.id === 2 && taskSection === "Plan");
+      await page.goto(server.url + link);
+      await page.waitForFunction(
+        section => task()?.id === 1 && taskSection === section,
+        expected,
+        { timeout: 4000 },
+      );
+      assert.equal(await page.innerText(".detail h1"), "Publish issue 1");
+    }
+  };
+  await checkTaskDestinations(page, modes, sections, target);
+});
+
+for (const width of [320, 1440])
+  test("Keyboard sections keep task status and evidence distinct at " + width, async t => {
+    const { page } = await setup(t, width, width === 320);
+    await page.locator('[data-a="open:1"]').first().press("Enter");
+    const nav = page.locator(".task-tools nav");
+    const more = page.locator("[data-a=taskSections]");
+    const summary = page.locator(".task-summary .grow");
+    const primary = ["Plan", "Chat", "Results", "History", "More"];
+    const extra = ["Overview", "Run", "Handoff", "Git", "Goals"];
+    assert.deepEqual((await nav.locator("button").allInnerTexts()).map(x => x.trim()), primary);
+    const walk = async (group, names, target) => {
+      await group.locator("button").first().focus();
+      for (let i = 0; i < names.indexOf(target); i++) await page.keyboard.press("ArrowRight");
+      assert.equal(await page.evaluate(() => document.activeElement.innerText.trim()), target);
+      await page.keyboard.press("Enter");
+    };
+    for (const name of ["Overview", "Run", "Handoff", "Git", "Goals", "Results", "History", "Plan", "Chat"]) {
+      if (extra.includes(name)) {
+        await walk(nav, primary, "More");
+        const menu = page.locator(".task-extra");
+        assert.deepEqual(await menu.locator("button").allInnerTexts(), extra);
+        await walk(menu, extra, name);
+      } else await walk(nav, primary, name);
+      assert.equal(await summary.innerText(), "Blocked · Waiting on approval");
+      if (name === "Chat") {
+        assert.match(await page.innerText(".chat-link"), /Blocked · Waiting on approval/);
+        await page.keyboard.press("Escape");
+        assert.equal(await page.evaluate(() => document.activeElement.dataset.a), "section:Chat");
+      } else {
+        assert.equal(await page.evaluate(() => taskSection), name);
+        assert.equal(await nav.locator('[aria-current="page"]:focus').count(), 1, name);
+      }
+      if (name === "Results")
+        for (const label of ["Source files", "Expected deliverables", "Approval evidence"])
+          assert.equal(await page.getByRole("heading", {name: label, exact:true}).count(), 1);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), name);
+    }
+    if (width === 320) assert.equal(await page.locator(".task-context:visible").count(), 0);
+    await page.locator("[data-a=unblock]").press("Enter");
+    await synced(page);
+    assert.match(await summary.innerText(), /Confirm dates/);
+    await walk(nav, primary, "History");
+    assert.match(await page.innerText(".detail"), /[Uu]nblocked|[Rr]esolved|[Cc]leared/);
+    await page.evaluate(() => openTask(3));
+    assert.doesNotMatch(await page.innerText(".detail"), /NaN|Infinity|undefined%/);
+  });
+
+for (const personal of [true, false])
+  test("Task fields survive individual failed saves on " + (personal ? "personal" : "team"), async t => {
+    const { page, click } = await setup(t, personal ? 390 : 1440, personal);
+    await click("open:2");
+    const edits = [
+      ["owner", 0], ["s", 0], ["desc", "Coordinate launch support"],
+      ["checks", "Confirm escalation contacts"], ["block", "Awaiting coverage"],
+    ];
+    const expected = {};
+    for (const [field, value] of edits) {
+      if (personal) await page.evaluate(() => {
+        const original = browserBoard.api.bind(browserBoard);
+        browserBoard.api = (path, data) => {
+          if (path === "save") {
+            browserBoard.api = original;
+            throw Error("Unavailable");
+          }
+          return original(path, data);
+        };
+      });
+      else await page.route("**/api/save", r => r.fulfill({
+        status: 503, json: { error: "Retry later" }
+      }), { times: 1 });
+      if (field === "owner" || field === "s") {
+        if (personal) await click("props");
+        await page.selectOption("[data-change=" + field + "]", String(value));
+      } else {
+        if (field === "block") await click("more");
+        await click(({ desc: "edit", checks: "editCheck:0", block: "block" })[field]);
+        const editor = page.locator(field === "block" ? "[data-form=block]" : ".screen");
+        await editor.locator(field === "desc" ? "textarea" : "[name=title]").fill(value);
+        await editor.locator("button.primary").click();
+      }
+      await page.getByText("Retry", { exact: true }).click();
+      await synced(page);
+      await page.reload();
+      await page.waitForSelector(".detail");
+      expected[field] = value;
+      const task = await page.evaluate(() => task());
+      assert.equal(task.id, 2);
+      for (const [key, saved] of Object.entries(expected))
+        assert.equal(key === "checks" ? task.checks[0][0] : task[key], saved, key);
+    }
+  });
+
+test("All task types lead with the plan and keep optional panels out of the way", async t => {
+  const {page, click} = await setup(t);
+  await click("open:2");
+  for (const width of [320, 1440]) {
+    await page.setViewportSize({width, height: 900});
+    for (const simple of [true, false]) {
+      for (const type of await page.evaluate(() => Array.from(db.types.keys()))) {
+        await page.evaluate(({type, simple}) => {
+          db.boardOnly = simple;
+          task().type = type;
+          render();
+        }, { type, simple });
+        assert.match(await page.innerText("article h1"), /Publish issue 2/);
+        assert.match(await page.innerText(".task-summary"), /Confirm dates/);
+        assert.match(await page.innerText("article .edit.muted"), /Share the approved issue/);
+        for (const key of ["Plan", "Chat", "Results", "History"])
+          assert.ok(await page.locator('[data-a="section:' + key + '"]').isVisible(), key);
+        for (const name of ["Git", "Run", "Overview", "Workflow"])
+          assert.equal(await page.locator('[data-a="section:' + name + '"]:visible').count(), 0, name);
+        assert.equal(await page.locator('[data-a="approve"]:visible').count(), 0);
+        await click("taskSections");
+        for (const name of ["Git", "Run"])
+          assert.equal(await page.locator('[data-a="section:' + name + '"]').isVisible(), !simple);
+        assert.equal(await page.locator('[data-a="section:Workflow"]').count(), 0);
+        await click("taskSections");
+      }
+    }
+  }
+});
+
+test("Board only keeps hidden task sections out of legacy links and restores them on request", async (t) => {
+  const { page, server } = await setup(t);
+  for (const mode of ["board-only", "operations"]) {
+    await page.evaluate(value => chooseProductMode(value), mode);
+    await synced(page);
+    for (const key of ["mode=run", "tab=workflow", "tab=access", "tab=agent", "tab=git"]) {
+      await page.goto(server.url + "/#task/task_issue_2?tab=plan");
+      await page.waitForFunction(() => task()?.id === 2 && taskSection === "Plan");
+      await page.goto(server.url + "/#task/task_issue_1?" + key);
+      const section = key === "tab=git" ? "Git" : "Run";
+      const expected = mode === "board-only" ? "Overview" : section;
+      await page.waitForFunction(name => task()?.id === 1 && taskSection === name, expected);
+      assert.equal(await page.innerText(".detail h1"), "Publish issue 1");
+      if (mode === "board-only") {
+        assert.match(await page.innerText("#toast"), /hidden in Board only/);
+        assert.equal(await page.locator("vk-attempts, #coding-provider").count(), 0);
+      }
+    }
+  }
+});
+
+test("Earlier timeline links explain unavailable events without selecting an unrelated result", async (t) => {
+  const { page, server } = await setup(t);
+  for (const path of ["task", "tasks"]) {
+    for (const params of ["event=event-1", "attempt=attempt-1", "event=event-1&attempt=attempt-1"]) {
+      await page.goto(server.url + "/#task/task_issue_2?tab=plan");
+      await page.waitForFunction(() => task()?.id === 2 && taskSection === "Plan");
+      await page.goto(server.url + "/" + path + "/task_issue_1?tab=timeline&" + params);
+      await page.waitForFunction(() => typeof task === "function" && task()?.id === 1 && taskSection === "History");
+      assert.match(await page.innerText("#toast"), /6.4 backup/);
+      assert.equal(await page.locator("[data-result]:focus").count(), 0);
+    }
+  }
+});
+
+test("A legacy Changes link opens the downloadable patch on Results", async t => {
+  const { page, server } = await setup(t);
+  const patch = "diff --git a/price.cjs b/price.cjs\n";
+  await page.evaluate(text => {
+    db.tasks[0].sources = [{ name: "order-total.patch", bytes: btoa(text) }];
+    commit();
+  }, patch);
+  await synced(page);
+  await page.goto(server.url + "/task/task_issue_1?mode=results&tab=changes");
+  const file = page.getByRole("button", { name: "order-total.patch" });
+  await file.waitFor();
+  assert.equal(await page.evaluate(() => taskSection), "Results");
+  const download = page.waitForEvent("download");
+  await file.press("Enter");
+  const item = await download;
+  assert.equal(item.suggestedFilename(), "order-total.patch");
+  assert.equal(await readFile(await item.path(), "utf8"), patch);
+});
+
+async function checkTaskDestinations(page, modes, sections, target) {
+  const presets = process.env.VK_ALL_TASK_LINKS === "1"
+    ? ["board-only", "agent-ready", "solo-coding", "pm-orchestration", "qa-review",
+       "research", "operations", "advanced", "custom"]
+    : [null];
+  for (const preset of presets) {
+    if (preset) {
+      await page.evaluate(value => chooseProductMode(value), preset);
+      await synced(page);
+      assert.equal(await page.evaluate(() => db.productMode.selectedMode), preset);
+    }
+    const destination = section =>
+      preset === "board-only" && ["Run", "Git"].includes(section) ? "Overview" : section;
+    for (const mode of modes) {
+      await target("mode=" + mode, destination(mode[0].toUpperCase() + mode.slice(1)));
+      for (const [section, tabs] of Object.entries(sections)) {
+        for (const tab of tabs) await target("tab=" + tab + "&mode=" + mode, destination(section));
+      }
+    }
+  }
+}

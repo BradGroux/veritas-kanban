@@ -45,6 +45,9 @@ for (const width of [320, 1440])
       });
       await synced(page);
       assert.match(await page.innerText(".backlog-row"), /3 points/);
+      const type = await page.evaluate(() => db.types[db.tasks[0].type]);
+      assert.ok(type);
+      assert.equal(await page.innerText(".backlog-row .tag"), type);
       await page.focus('[data-a="planTask:1"]');
       await page.keyboard.press("Enter");
       await page.fill('[name="points"]', "5");
@@ -102,6 +105,7 @@ for (const width of [320, 1440])
       assert.equal(tasks[0].legacyId, "task_proof");
       assert.equal(tasks[0].p, 1);
       assert.equal(tasks[0].points, 5);
+      assert.equal(await page.evaluate(() => db.types[task().type]), type);
       assert.equal(tasks[0].bin, "");
       assert.equal(tasks[0].events.length, 2);
     },

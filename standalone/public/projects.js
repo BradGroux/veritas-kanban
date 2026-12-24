@@ -96,21 +96,28 @@ function pinStrip() {
     : "";
 }
 
+const guideDetails = [
+  ["repository", "Repository"],
+  ["environment", "Environment"],
+  ["components", "Components"],
+  ["dependencies", "Dependencies"],
+  ["runbooks", "Runbooks"],
+  ["dataHandling", "Data handling"],
+];
 function guideFields(d) {
   return `<details class="project-guide"><summary>Project guide (optional)</summary>
  <div class="stack">
- ${field("Project owner", select("projectOwner", db.people, d.owner ?? -1, "Project owner"))}
- ${field("Repository", inp("repository", d.repository, "Repository"))}
- ${field("Environment", inp("environment", d.environment, "Environment"))}
  ${field("Guide", `<textarea name="guide" placeholder="How to work on this project">${esc(d.guide)}</textarea>`)}
+ <small>Everyone in this workspace can read the guide. Leave out credentials and private file paths.</small>
+ ${field("Project owner", select("projectOwner", db.people, d.owner ?? -1, "Project owner"))}
+ <div class="task-fields">${guideDetails.map(([key, label]) => field(label, inp(key, d[key], label))).join("")}</div>
  </div></details>`;
 }
 function projectGuide(i) {
   const d = projectInfo(i);
   const entries = [
     ["Project owner", db.people[d.owner]],
-    ["Repository", d.repository],
-    ["Environment", d.environment],
+    ...guideDetails.map(([key, label]) => [label, d[key]]),
   ];
   const rows = entries
     .filter(([, v]) => v)
@@ -120,9 +127,12 @@ function projectGuide(i) {
     ? `<details class="project-guide"><summary>Project guide</summary>${rows}${d.guide ? `<p>${esc(d.guide)}</p>` : ""}</details>`
     : "";
 }
+function projectSymbol(i) {
+  return `<span aria-hidden="true" class="project-symbol" style="--c:${projectColor(i)}">${I("FolderKanban")}</span>`;
+}
 function projectTitle(title) {
   if (page !== "project") return esc(title);
-  return `<button class="project-title" type="button" data-a="projects" aria-haspopup="dialog" aria-label="${esc(title)} · Switch project" title="Switch project (Alt+P)"><span>${esc(title)}</span>${I("ChevronDown")}</button>`;
+  return `<button class="project-title" type="button" data-a="projects" aria-haspopup="dialog" aria-label="${esc(title)} · Switch project" title="Switch project (Alt+P)">${projectSymbol(p)}<span>${esc(title)}</span>${I("ChevronDown")}</button>`;
 }
 function projectEditOpen() {
   return (
@@ -134,6 +144,8 @@ function projectEditOpen() {
 }
 function showProjects() {
   if (document.querySelector("dialog[open]")) return;
+  // A rapid reopen can precede the previous picker's queued close event.
+  document.querySelectorAll("dialog.project-picker:not([open])").forEach(el => el.remove());
   const dialog = document.createElement("dialog");
   dialog.className = "sync-warning project-picker";
   dialog.setAttribute("aria-labelledby", "project-heading");
@@ -151,7 +163,7 @@ function showProjects() {
         .map((name, i) => {
           if (!activeProject(i) || !name.toLowerCase().includes(q)) return "";
           const pins = pinsFor(i);
-          return `<section><button type="button" class="item" data-project="${i}" ${i === p ? 'aria-current="true"' : ""}><span class="project-symbol" style="--c:${projectColor(i)}">${I("FolderKanban")}</span><span class="grow">${esc(name)}</span>${i === p ? I("Check") : ""}</button>
+          return `<section><button type="button" class="item" data-project="${i}" ${i === p ? 'aria-current="true"' : ""}>${projectSymbol(i)}<span class="grow">${esc(name)}</span>${i === p ? I("Check") : ""}</button>
  ${pins.map((t) => `<button type="button" class="blue item" data-project="${i}" data-task="${t.id}">${I("Pin")}${esc(t.title)}</button>`).join("")}
  ${projectGuide(i)}</section>`;
         })

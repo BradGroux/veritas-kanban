@@ -9,7 +9,7 @@ const defaults = {
 function valid(ok, reason) {
   if (!ok) throw Error(reason);
 }
-function csv(text) {
+export function csv(text) {
   const rows = [];
   let row = [],
     field = "",

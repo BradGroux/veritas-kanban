@@ -1,4 +1,4 @@
-/** GitHub heading IDs for the ATX headings used in the repository documentation. */
+/** GitHub heading IDs and standalone named anchors for the ATX headings used in the repository documentation. */
 export function markdownHeadingIds(markdown) {
   const ids = new Set();
   let fence;
@@ -12,6 +12,8 @@ export function markdownHeadingIds(markdown) {
       if (marker?.[0] === fence[0] && marker.length >= fence.length) fence = undefined;
       continue;
     }
+    const anchor = /^ {0,3}<a name="([a-z0-9_-]+)"><\/a>\s*$/.exec(line);
+    if (anchor) ids.add(anchor[1]);
     const prefix = /^ {0,3}#{1,6}\s+/.exec(line);
     if (!prefix) continue;
     const heading = line.slice(prefix[0].length).trimEnd();

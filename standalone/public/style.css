@@ -190,14 +190,6 @@ kbd,
   width: 36px;
   flex: none;
 }
-.square {
-  height: 16px;
-  width: 16px;
-  border-radius: 5px;
-  flex: none;
-  background: var(--c);
-  box-shadow: inset 0 0 0 1px #0001;
-}
 .avatar {
   width: 26px;
   height: 26px;
@@ -1064,20 +1056,6 @@ aside.collapsed .profile {
   padding: 12px 0 0;
   justify-content: center;
 }
-aside.collapsed .square {
-  display: grid;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  background: color-mix(in srgb, var(--c) 20%, var(--paper));
-  border-radius: 6px;
-}
-aside.collapsed .square::after {
-  content: attr(data-short);
-  color: var(--ink);
-  font-size: 12px;
-  font-weight: 600;
-}
 aside.collapsed .count {
   min-width: 0;
   width: 6px;
@@ -1889,14 +1867,13 @@ input[role="switch"]:checked::before {
   padding: 2px;
   resize: none;
   border: 0;
-  outline: none;
   background: transparent;
   min-height: 38px;
   max-height: 22dvh;
   width: 100%;
   margin-bottom: 6px;
 }
-.chat-panel form button {
+.chat-panel form button.icon {
   border-radius: 50%;
 }
 .chat-panel form button:disabled {
@@ -2014,6 +1991,7 @@ body:has(.chat-panel) .chat-launch {
 .gate a, .sync-warning a { color:var(--blue); text-underline-offset:3px }
 .gate .personal-choice { font-weight:600; padding:8px 0 }
 
+[data-review-checks]:empty, [data-review-error]:empty,
 .gate [role="alert"]:empty, .sync-warning [role="alert"]:empty { display:none }
 @media(max-height:850px) { .gate { margin-block:24px } }
 
@@ -2081,10 +2059,10 @@ aside.collapsed .label .project-label { display: none }
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.project-title svg { color: var(--sub) }
+.project-title > svg { color: var(--sub) }
 .project-title:hover { background: transparent; color: var(--blue) }
 @media (hover:hover) {
-  .project-title:not(:hover,:focus-visible) svg { display:none }
+  .project-title:not(:hover,:focus-visible) > svg { display:none }
 }
 .project-picker {
   margin: auto;
@@ -2109,6 +2087,14 @@ aside.collapsed .label .project-label { display: none }
   background:color-mix(in srgb,var(--c) 16%,var(--paper));
   border-radius:6px;
   color:var(--ink);
+}
+aside .project-symbol, .project-title .project-symbol {
+  width: 22px;
+  height: 22px;
+}
+aside .project-symbol svg, .project-title .project-symbol svg {
+  width: 14px;
+  height: 14px;
 }
 .project-guide { overflow-wrap:anywhere; margin-block: 6px 12px }
 .project-guide summary { cursor:pointer; font-weight:500; width:fit-content }
@@ -2388,7 +2374,7 @@ form[data-form="boardDefaults"] { max-width: 40rem }
   border-radius:0;
   border-bottom:1px solid var(--line);
 }
-.compose-title:focus { outline:none; border-color:var(--blue); box-shadow:0 1px var(--blue) }
+.compose-title:focus { border-color:var(--blue); box-shadow:0 1px var(--blue) }
 .task-compose ::placeholder { color:var(--sub); opacity:1 }
 .compose-body .field { font-weight:600; gap:10px }
 .compose-body textarea { padding:12px 14px; font-weight:400; min-height:112px }
@@ -2638,3 +2624,27 @@ body:has(.undo-notice) #save-status { bottom: 78px; }
 .deadline-grid>div{min-height:92px}
 .deadline-grid button{width:100%;white-space:normal;overflow-wrap:anywhere;justify-content:start;text-align:left;padding:4px}
 @media(max-width:760px){.deadline-grid{display:block;border:0;background:none}.deadline-grid>:not(.scheduled){display:none}.deadline-grid>div{min-height:0;border-bottom:1px solid var(--line)}}
+
+.cloud-preview {
+  font-size: 13px;
+  margin-bottom: 8px;
+}
+.cloud-preview summary { cursor: pointer; color: var(--blue) }
+.cloud-preview pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  overflow: auto;
+  max-height: 20dvh;
+}
+
+/* Keep one visible wordmark when the welcome header or rail already shows it. */
+.guide-credit { margin-top: 16px; gap: 14px }
+@media (min-width: 1001px) {
+  aside:not(.collapsed) ~ main .guide-credit .brand-link { display: none }
+}
+@media (min-width: 431px) and (max-width: 1000px) {
+  header.welcome ~ * .guide-credit .brand-link { display: none }
+}
+@media (max-width: 430px) {
+  header.welcome .mobile-brand { display: none }
+}

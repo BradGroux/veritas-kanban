@@ -112,7 +112,15 @@ for (const personal of [false, true])
       const details = page.getByRole("button", { name: "Review details" });
       assert.equal(await details.getAttribute("aria-expanded"), "false");
       await details.press("Enter");
-      await fill("trigger", "Venue selected");
+      await page.selectOption(".screen [name=assignee]:visible", "0");
+      const controls = {
+        scope: "Launch venues only",
+        approver: "Operations lead",
+        escalation: "Stop and call the venue manager if the date changes.",
+        exceptions: "Hold the booking if the deposit is missing.",
+        trigger: "Venue selected",
+      };
+      for (const [key, value] of Object.entries(controls)) await fill(key, value);
       await fill("proof", "Receipt from venue");
       await details.press("Space");
       assert.equal(
@@ -129,6 +137,13 @@ for (const personal of [false, true])
       await click("startSop:3");
       await submit();
       await page.waitForSelector("article h1");
+      await click("section:Workflow");
+      const controlsPanel = page.locator(".workflow details");
+      assert.equal(await controlsPanel.evaluate(el => el.open), false);
+      await controlsPanel.locator("summary").press("Enter");
+      await click("reopen");
+      await page.locator(".workflow").getByText("Running", { exact: true }).waitFor();
+      const active = await page.evaluate(() => task());
       await open();
       await click("sop:3");
       await review();
@@ -154,6 +169,7 @@ for (const personal of [false, true])
       await capture("history");
       await click("revision:3:0");
       await click("restoreSop:3:0");
+      await fill("title", "Restore original venue confirmation");
       await submit();
       await click("readSop:3");
       await click("sopActions:3");
@@ -172,6 +188,21 @@ for (const personal of [false, true])
         author: db.accounts[me].id,
       }));
       assert.equal(state.snapshot.version, 1);
+      const [first, second, rollback] = state.sop.history;
+      for (const revision of [first, second, rollback, state.sop]) {
+        assert.equal(revision.author, state.author);
+        assert.equal(revision.owner, 0);
+        for (const [key, value] of Object.entries(controls))
+          assert.equal(revision[key], value, key);
+      }
+      assert.equal(first.change, "Initial event checklist");
+      assert.equal(second.change, "Change meeting place");
+      assert.equal(rollback.change, "Restore original venue confirmation");
+      assert.deepEqual(rollback.steps, first.steps);
+      assert.deepEqual(state.snapshot.steps, first.steps);
+      assert.equal(state.snapshot.owner, 0);
+      for (const [key, value] of Object.entries(controls))
+        assert.equal(state.snapshot[key], value, key);
       assert.equal(state.snapshot.proof, "Receipt from venue");
       assert.equal(state.sop.version, 5);
       assert.equal(state.sop.author, state.author);
@@ -253,6 +284,17 @@ for (const personal of [false, true])
         ]),
         [1, [0, 1], 1],
       );
+      const saved = await page.evaluate(() => db.sops[4]);
+      assert.match(saved.limits, /Unavailable actions omitted · Remote publisher/);
+      assert.deepEqual(saved.steps, file.procedure.steps);
+      await page.evaluate(() => openTask(db.tasks[0].id));
+      await click("section:Workflow");
+      assert.deepEqual(await page.evaluate(() => task()), active);
+      assert.equal(await controlsPanel.evaluate(el => el.open), false);
+      assert.match(await page.innerText(".workflow"), /Prepare event · v1/);
+      assert.match(await page.innerText(".workflow"), /Confirm the venue/);
+      assert.doesNotMatch(await page.innerText(".workflow"), /Confirm the stage/);
+      await page.locator(".workflow").getByText("Running", { exact: true }).waitFor();
     },
   );
 

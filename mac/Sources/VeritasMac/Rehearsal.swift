@@ -4,6 +4,9 @@ import WebKit
 // This dedicated data store is never used for normal app windows.
 @MainActor enum Rehearsal {
   static let active = CommandLine.arguments.contains("--rehearse-release")
+  static var codingCheck: Bool {
+    active && address == Address.personal && CommandLine.arguments.contains("--coding-check")
+  }
   static let store = UUID(uuidString: "80E131EC-0438-458E-A2E5-E6B433680F0A")!
   static var address: URL {
     if let raw = ProcessInfo.processInfo.environment["VK_REHEARSAL_PORT"], let port = UInt16(raw),
@@ -26,8 +29,13 @@ import WebKit
       let dark = args.contains("--dark")
       let size = NSSize(width: args.contains("--minimum") ? 1180 : 1700, height: 760)
       let server = workspace.address != Address.personal
+      let projects = args.contains("--project-restart")
+      guard !projects || (!server && !codingCheck) else { exit(20) }
+      let team = args.contains("--team-recovery")
+      guard !team || (server && !codingCheck) else { exit(20) }
+      let resource = team ? "TeamRecovery" : projects ? "ProjectRestart" : "Rehearsal"
       guard server ? !profile.isPersistent : profile.identifier == store,
-        let script = Bundle.main.url(forResource: "Rehearsal", withExtension: "js")
+        let script = Bundle.main.url(forResource: resource, withExtension: "js")
       else { exit(20) }
       let source = try String(contentsOf: script, encoding: .utf8)
       let resume = args.contains("--resume-rehearsal")
@@ -50,6 +58,18 @@ import WebKit
         else { exit(27) }
         await profile.httpCookieStore.setCookie(cookie)
       }
+      if team {
+        let observer = WKUserScript(source: """
+          const watchLoading = new MutationObserver(() => {
+            if (document.querySelector('#app .gate[role=status]')?.textContent.includes('Loading workspace')) {
+              window.sawWorkspaceLoading = true;
+              watchLoading.disconnect();
+            }
+          });
+          watchLoading.observe(document, {childList:true, subtree:true});
+          """, injectionTime: .atDocumentStart, forMainFrameOnly: true)
+        web.configuration.userContentController.addUserScript(observer)
+      }
       workspace.load()
       for _ in 0..<150 {
         if (try? await web.evaluateJavaScript(
@@ -58,6 +78,132 @@ import WebKit
           break
         }
         try await Task.sleep(for: .milliseconds(100))
+      }
+      if args.contains("--live-cloud") {
+        guard !server, CloudRehearsal.live, CloudAccount.load() == nil,
+          let script = Bundle.main.url(forResource: "LiveCloud", withExtension: "js")
+        else { exit(20) }
+        let result = try await web.callAsyncJavaScript(
+          String(contentsOf: script, encoding: .utf8), arguments: [:], in: nil, contentWorld: .page)
+        guard result as? String == "verified", CloudAccount.load() == nil else {
+          print("Live check failed", result as? String ?? "No result")
+          exit(41)
+        }
+        print("Verified two saved task replies, unchanged task, cancellation and disconnect.")
+        exit(0)
+      }
+      if args.contains("--cloud-settings") {
+        guard !server, CloudRehearsal.id != nil else { exit(20) }
+        try await CloudRehearsal.run(workspace)
+      }
+      if args.contains("--pi-check") {
+        guard !server && !resume && !codingCheck && !projects else { exit(20) }
+        let result = try? await web.callAsyncJavaScript(
+          """
+          const pause = () => new Promise(resolve=>setTimeout(resolve,100));
+          document.querySelector('[data-a=new]').click();
+          await pause();
+          const title = document.querySelector('.screen [name=title]');
+          title.value = 'Mac recovery check';
+          title.dispatchEvent(new Event('input',{bubbles:true}));
+          document.querySelector('.screen .primary').click();
+          for(let i=0;i<100;i++){
+            await pause();
+            if(!saving && !queued && !failed && db.tasks.some(t=>t.title===title.value)) break;
+          }
+          go("settings");
+          const button = document.querySelector('[data-a="checkPersonalPi"]');
+          if (!button) return "No Pi settings";
+          const defaults = chatProviders().join();
+          button.click();
+          for(let i=0;i<180 && button.disabled;i++) await pause();
+          if(chatProviders().join()!==defaults) return "Default changed";
+          if (!personalPiModel) return document.getElementById("pi-result").textContent;
+          const target = db.tasks.find(t=>t.title==='Mac recovery check');
+          const before=JSON.stringify(target);
+          openTask(target.id);
+          switchSection('Run');
+          document.querySelector('[data-a=askTask]').click();
+          const picker = document.querySelector('.agent-choice');
+          picker.value = "Pi";
+          if(picker.value!=="Pi") return "Missing picker";
+          picker.dispatchEvent(new Event('change', {bubbles:true}));
+          const form=picker.form;
+          form.elements.text.value="What is the title of the linked task? Answer with its title.";
+          form.elements.text.dispatchEvent(new Event('input',{bubbles:true}));
+          form.requestSubmit();
+          await pause();
+          if(!form.querySelector(".cloud-preview[open] pre")?.innerText.includes(target.title) ||
+            selectedChat()?.pending) return "Preview failed";
+          form.requestSubmit();
+          for(let i=0;i<700;i++){
+            await pause();
+            const c=selectedChat();
+            if(c?.notice) return c.notice;
+            if(c?.messages.at(-1)?.role==="assistant"){
+              await savingDone;
+              if(JSON.stringify(task())!==before) return "Task changed";
+              const saved=await api("state");
+              const reply=saved.shared.chats.find(x=>x.id===c.id)?.messages.at(-1);
+              return reply?.role==="assistant" && reply.body===c.messages.at(-1).body &&
+                reply.body.includes(target.title) ? "verified" : "Missing saved result";
+            }
+          }
+          return "No reply";
+          """, arguments: [:], in:nil, contentWorld:.page)
+        guard result as? String == "verified" else {
+          print("Pi verification failed", result ?? "Script error")
+          exit(21)
+        }
+        print("Pi task review preview, saved reply and unchanged task passed.")
+        exit(0)
+      }
+      if codingCheck {
+        let agent =
+          args.first(where: { $0.hasPrefix("--provider=") }).map { String($0.dropFirst(11)) }
+          ?? "codex-cli"
+        let row = try await web.callAsyncJavaScript(
+          """
+          const wait = () => new Promise(r=>setTimeout(r,100));
+          document.querySelector('[data-a=new]').click();
+          await wait();
+          const title = document.querySelector('.screen [name=title]');
+          title.value = 'In price.cjs multiply unit price by quantity. Do not change tests.';
+          title.dispatchEvent(new Event('input',{bubbles:true}));
+          document.querySelector('.screen .primary').click();
+          for(let i=0;i<100;i++){
+            await wait();
+            if(!saving && !queued && !failed && db.tasks.some(t=>t.title===title.value)) break;
+          }
+          const task = db.tasks.find(t=>t.title===title.value);
+          openTask(task.id);
+          switchSection('Run');
+          const picker = document.querySelector('#coding-provider');
+          if(!picker) return {error:'Missing provider picker'};
+          picker.value = agent;
+          if(!picker.value) return {error:'Unknown profile'};
+          document.querySelector('[data-a=assignCoding]').click();
+          await wait();
+          while(codingJob || saving || queued) await wait();
+          const saved = (await api('state')).shared.tasks.find(t=>t.id===task.id);
+          const patch = saved.sources?.find(f=>f.name.endsWith('.patch'));
+          const log = saved.sources?.find(f=>f.name.endsWith('.txt'));
+          if(!patch || !log) return {error:codingOutcome || 'Missing attachments'};
+          const changes = atob(patch.bytes), output=atob(log.bytes);
+          return {agent,passed:patch.name.startsWith(agent+'-') && changes.includes('price.cjs')
+            && !changes.includes('price.test.cjs') && output.includes('node --test') &&
+            output.includes('exit 0') && output.includes('multiple units') && output.includes('empty order')
+            && saved.output.includes(patch.name) && !failed};
+          """, arguments: ["agent": agent], in: nil, contentWorld: .page)
+        guard let result = row as? [String: Any] else { exit(30) }
+        try emit(result)
+        exit(result["passed"] as? Bool == true ? 0 : 31)
+      }
+      if projects && args.contains("--project-link") {
+        guard resume, try await workspace.verifyProjectLink() else { exit(35) }
+        try emit(["state": "Opened Launch notes in Results from Home"])
+        try emit(["done": true])
+        exit(0)
       }
       for step in 0..<60 {
         guard web.url?.host == workspace.address.host, web.url?.port == workspace.address.port
@@ -68,7 +214,11 @@ import WebKit
           contentWorld: .page)
         guard let row = result as? [String: Any] else { exit(23) }
         if row["done"] as? Bool == true {
-          if resume && !server {
+          if team {
+            try emit(row)
+            exit(0)
+          }
+          if resume && !server && !projects {
             try await controls(workspace, window, size, dark)
           }
           if server {
@@ -92,7 +242,28 @@ import WebKit
           print(error)
           exit(24)
         }
-        try await snapshot(web, window, size, row)
+        if projects || team {
+          try emit(row)
+          if team && row["state"] as? String == "remove" {
+            // Revocation reloads the document and destroys pending JS callbacks.
+            for _ in 0..<240 {
+              try await Task.sleep(for: .milliseconds(100))
+              if (try? await web.evaluateJavaScript(
+                """
+                !!document.querySelector('.gate [name=password]') &&
+                  !document.querySelector('.chat-panel') &&
+                  !document.body.innerText.includes('Check deployment')
+                """
+              )) as? Bool == true {
+                try emit(["state": "signed out", "done": true])
+                exit(0)
+              }
+            }
+            exit(36)
+          }
+        } else {
+          try await snapshot(web, window, size, row)
+        }
       }
     } catch { print(error) }
     exit(26)

@@ -16,14 +16,19 @@
 
 Read the [handbook](docs/README.md), [standards](docs/v7/STANDARDS.md) and [current workspace contracts](standalone/README.md). The redesigned browser and server live in standalone/. The SwiftUI and WebKit client lives in mac/. Neither uses the root Electron build. Preserve the existing GitHub, cadence, security and publication rules below across both stacks.
 
+- Never use edge highlights. Keep icons flat and centered, use fills for selection and preserve keyboard focus rings. Check the sidebar, header and picker in both themes.
 - Use Node 24 or newer for v7. Only standalone/ and mac/ use their own npm lockfiles. From standalone/ use `npm ci`, `npm start` and focused `node --test test/guide.test.js` checks as applicable. Run the full verification plan at release.
 - Use [Mac build instructions](mac/README.md) for Swift 6 and macOS 14 or later. Validate direct and Store packages independently. Include `--direct-zip` and `--store-pkg` with absolute paths in the full 7.0 release validation command below.
 - Protect the distinction between local drafts and committed work. Exercise collisions with separate profiles. Use disposable directories and fictional accounts. Keep provider secrets, signing material and recovery data outside the repository.
-- Update journeys, worked examples and transcripts with behavior changes. Report actual coverage and unverified environments separately. The [sample AGENTS.md](docs/v7/examples/AGENTS.md) is for a newsletter project.
+- Update journeys, worked examples and transcripts with behavior changes. Report actual coverage and unverified environments separately. The [sample AGENTS.md](docs/v7/examples/AGENTS.md) is for a product launch.
+
+## Mac agent checks
+
+Keep the [provider matrix](docs/v7/PROVIDERS.md) in sync with the picker and action. Run `node --test mac/runner/*.test.mjs`. Record live runner, Mac debug, Developer ID and Store evidence separately. Use only disposable repositories for rehearsals. Never place provider credentials in tasks or logs.
 
 ## Migrating an existing workspace
 
-Read the [migration runbook](docs/MIGRATION.md) and [entity dictionary](docs/v7/ENTITIES.md) before touching data. Use only authorized, isolated copies. Check every manifest table, task and dependency, plus the original-only entities and file hashes. Keep source and destination separately restorable. Use the same reviewed conversion as the app. Never bypass version, role or history checks with direct writes.
+Read the [migration runbook](docs/MIGRATION.md) and [entity dictionary](docs/v7/ENTITIES.md) before touching data. Use only authorized, isolated copies. Run the [offline source comparison](docs/MIGRATION.md#compare-the-exports-with-the-source) for the full 6.4 export and all workspace exports together. Check every task and dependency, plus the original-only entities and file hashes. Keep cutover on hold if a source copy, scope or independent recovery check is missing. Keep source and destination separately restorable. [Compare every restored file root](docs/MIGRATION.md#verify-the-complete-64-restore-before-starting-it) before startup and verify revocations before reconnecting clients. Use the same reviewed conversion as the app. Never bypass version, role or history checks with direct writes.
 
 For each missing mapping, record the source ID, affected count, protected archive location, workaround, owner and verification status in a private reconciliation log. Stop cutover for any unresolved requirement. Never transfer secrets, replay jobs, invent approvals, publish private records or infer consent to discard unsupported data. Report missing coverage on the release issue with sanitized totals. Test cancellation, collisions, repeated requests, offline reopening and restoration before marking migration complete.
 
@@ -54,7 +59,7 @@ Run `pnpm check:public-docs`, `pnpm check:catalog` and `pnpm check:security-gate
 - Prefer compact, natural paragraphs over bullet-per-sentence formatting. Use lists only for
   genuinely parallel items. Keep rendered prose blocks concise so they do not become walls of
   text on GitHub's release index.
-- Run `pnpm validate:release -- --version X.Y.Z --native-evidence /absolute/path/evidence.json --native-app /absolute/path/veritas-kanban.app --media-evidence /absolute/path/capture/publication.json` against the clean publication checkout. The publication manifest must bind the untouched capture from the exact packaged build; only the documented regular documentation/media paths may change afterward. Source or dependency changes require a fresh build and capture. The post-publication `--github` form also requires the published GitHub body and tag to match the reviewed publication commit. `--source-only` is a separate source preflight, not release acceptance; `--skip-build-output` does not bypass native or documentation-media evidence.
+- For 7.0, use `node scripts/validate-release.mjs --version 7.0.0 --source-only` for source checks. For release acceptance, run the [packaged verification command](docs/v7/mac-acceptance.md#reproduce-the-evidence) on the clean publication checkout with both distributions and fresh native and media manifests. Rebuild and recapture after a revision change. The source preflight cannot certify a package. The `--skip-build-output` flag cannot bypass native or media evidence. After publication use `--github` to compare the tag and release body with the reviewed revision.
 - After publication, inspect both the releases index and tag page. Raw Markdown validation does
   not replace a rendered-format check.
 

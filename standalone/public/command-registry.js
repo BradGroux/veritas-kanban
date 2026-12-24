@@ -16,6 +16,7 @@ function commandResults(query) {
       t.title + " · VK-" + t.id,
       [
         "#" + t.id,
+        t.legacyId,
         t.desc,
         t.notes,
         t.output,
@@ -35,27 +36,47 @@ function commandResults(query) {
   db.projects.forEach((name, i) => {
     if (activeProject(i)) add("Projects", "pr:" + i, name);
   });
+  const pageAliases = {
+    chat: ["go to Board Chat"],
+    mine: ["go to Home attention upcoming deadlines recent pinned"],
+    project: ["go to projects switch pins project guide"],
+    settings: ["go to open settings preferences configuration"],
+    library: ["go to templates apply template repeatable task templates"],
+    reports: ["go to reports overview completed pending checks"],
+  };
   for (const [key, name] of Object.entries(names))
     add(
       "Pages",
       "go:" + key,
       key === "chat" && !browserBoard && query.trim() ? "Board Chat" : name,
+      pageAliases[key] || [],
     );
   if (activeProject(p) && !restrictedAction("new"))
     add("Commands", "new", "New task", ["create task add task"]);
   add("Commands", "theme", "Switch appearance", [
-    "toggle change theme dark light mode",
+    "toggle change theme dark light mode switch to",
   ]);
   add("Commands", "support", "Help");
-  add("Commands", "guide", "Getting started");
+  add("Commands", "guide", "Getting started", ["go to"]);
   add("Commands", "about", "About VERITAS");
-  add("Commands", "help", "Keyboard shortcuts");
+  add("Commands", "help", "Keyboard shortcuts", ["go to"]);
   if (query.trim()) {
+    add("Pages", "reportTab:1", "Reports · Decisions", ["go to decisions approvals audit reasoning assumptions"]);
+    add("Pages", "reportTab:2", "Reports · Time", ["go to time breakdown hours export billing"]);
+    add("Pages", "homePlaybooks", "Library · SOPs", ["go to Playbooks", "run runs workflows start automation checklists execute"]);
+    add("Pages", "allActivity", "Activity", ["go to Inbox feed log history"]);
+    add("Commands", "workspaces", "Switch workspace", ["go to Team workspaces members invitations devices server"]);
     for (const item of libraryEntries())
       add("Library", item.action, item.name, item.terms, item.kind);
-    add("Pages", "go:squad", "Squad Chat", ["agent system events"]);
-    if (activeProject(p))
-      add("Commands", "showList", "List", ["open switch project view ranking rank"]);
+    add("Pages", "go:squad", "Squad Chat", ["go to agent system events"]);
+    if (activeProject(p)) {
+      add("Commands", "projectTab:0", "Board", ["go to board kanban main", query.trim().toLowerCase() === "home" ? "home" : ""]);
+      add("Commands", "projectTab:2", "Backlog", ["go to backlog someday maybe later"]);
+      add("Commands", "projectTab:3", "Task archive", ["go to archive completed old done"]);
+      add("Commands", "showList", "List", ["open switch project view show table board ranking rank tasks"]);
+      add("Commands", "showList:5", "List · Blocked first");
+      add("Commands", "showList:6", "List · Due soon");
+    }
     for (const item of matchingSettings(query))
       if (settingsAccess(item.id) !== "Unavailable")
         rows.push({
@@ -64,7 +85,57 @@ function commandResults(query) {
           label: "Settings · " + item.title,
         });
   }
-  return rows;
+  // Keep first-match order within a group, even when several providers add hits.
+  const groups = new Map();
+  for (const row of rows) {
+    if (!groups.has(row.group)) groups.set(row.group, []);
+    groups.get(row.group).push(row);
+  }
+  return Array.from(groups.values()).flat();
+}
+
+// Former commands that cannot safely act on a selection from Search.
+function commandHelp(query) {
+  const key = query.toLowerCase().trim().replace(/\s+/g, " ").replace(/^go to /, "");
+  switch (key) {
+    case "move task to to do":
+    case "move task to in progress":
+    case "move task to blocked":
+    case "move task to done":
+      return "Open the task to change its status. On the board, focus a card and press [ or ] to move it.";
+    case "select previous task":
+    case "select next task":
+    case "open selected task":
+    case "open work view":
+    case "task work":
+      return "Search for the task title or ID. Use the arrow keys to select a result and Enter to open it.";
+    case "apply template to selected task":
+      return "Use a template in Library to create a new task. It won’t change the selected task.";
+    case "copy completion packet":
+    case "completion packet":
+    case "copy packet":
+      return "Open the task and use Handoff to review the brief before copying it.";
+    case "restart local server":
+    case "restart server":
+      return "The Mac app runs its personal board offline. Ask the server owner to restart a separate workspace.";
+    case "updates":
+    case "check updates":
+    case "check for updates":
+      return "Check the App Store or GitHub Releases, depending on where you installed VERITAS.";
+    case "operations":
+    case "evidence":
+    case "drift monitor":
+    case "scoring":
+    case "policies":
+      return "This older view is unavailable in VERITAS 7. Keep the original workspace for its records.";
+    case "advanced search":
+    case "universal search":
+    case "command search":
+    case "find":
+    case "search":
+    case "jump to":
+      return "Enter a task title, ID, project, setting or command here.";
+  }
 }
 
 function search(q = "") {
@@ -89,7 +160,9 @@ function search(q = "") {
           )
         );
       })
-      .join("") || empty("No matches");
+      .join("");
+  const hint = commandHelp(q);
+  if (hint || !results.length) hits.insertAdjacentHTML("beforeend", empty(esc(hint || "No matches")));
 }
 
 function searchKey(e) {
@@ -167,7 +240,7 @@ async function selectCommand(button) {
       input.focus();
       if (
         originalProject !== p &&
-        ["new", "showList", "go:chat", "go:squad"].includes(command)
+        ["new", "projectTab:0", "projectTab:2", "projectTab:3", "showList", "showList:5", "showList:6", "go:chat", "go:squad"].includes(command)
       )
         return toast("The project changed. Choose a result again.");
     }
@@ -176,6 +249,8 @@ async function selectCommand(button) {
       input.focus();
       return toast("This result is no longer available.");
     }
+    if (command === "workspaces" && screens.at(-1)?.nav === "search")
+      returnFromScreen();
     action(command);
   } finally {
     hits.removeAttribute("aria-busy");

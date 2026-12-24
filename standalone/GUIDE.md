@@ -18,11 +18,60 @@ Keep your recovery key offline. For a lost password, use **Forgot password** and
 
 See [permissions and revocation](README.md#access-in-settings).
 
+## Plan a product launch
+
+Give the launch a project of its own. Add “Publish pricing”, “Update the checkout” and “Brief support”. Give each task an owner and a due date. Make the support briefing depend on the pricing decision.
+
+- **Board** opens in **Cards** by default on a fresh project. Move the checkout task to In progress. Switch to **Compact** to see more cards in each stage during a team meeting.
+- In **List**, choose **Blocked first** to see why support is waiting. Switch to **Due soon** to check the order of deadlines.
+- In **Calendar**, compare the support briefing with the launch date. Clear the owner filter if you only see your own deadlines.
+- In **Dashboard**, select an owner and check the share of their board tasks marked Done. **Backlog** is a good place to park a possible annual plan. **Archive** holds work you want to keep off the board. Neither group counts toward that percentage.
+
+### Where should I post?
+
+On a shared board, use **Board Chat** in the workspace for a change to the launch date. Select the project for a discussion about pricing. Open the checkout task and use **Task Chat** for a question about that change. Check the destination above the message before sending.
+
+Use **Private** to draft a support brief with a configured helper. Only paste the parts you want the team to see into the shared discussion.
+
+Open **Chat → Squad Chat** to see agent and system events. Filter by sender or select a task to see what changed. On a password-protected local server, the owner can also see recent private runs from the current session. Return to **Private** to control a run.
+
+Squad Chat is read-only. **External delivery disabled** means VERITAS won’t forward events to a webhook or wake an agent. If the feed can’t refresh, choose **Retry** to reload it. This won’t run the task again.
+
+### Who owns the checkout change?
+
+Keep the engineer responsible for checkout as the owner and choose a second person as reviewer. On Mac Personal Board, try [assigning a code change](../docs/v7/PROVIDERS.md) in a disposable repository. In **Run → Assign coding work**, select the provider and repository. Review the patch and test output in **Results**. On a shared board, reassigning the task to another engineer leaves control of an active private attempt with its original session.
+
+### Bring over existing issues
+
+Open **Projects → Import issues** and select the launch project. Try each example separately in an empty practice project. Select the corresponding format and paste the contents into the preview.
+
+**Jira CSV**
+
+```csv
+Issue key,Summary
+WEB-17,Update the checkout
+```
+
+**Linear CSV**
+
+```csv
+ID,Title
+OPS-23,Brief support
+```
+
+**GitHub JSON**
+
+```json
+[{"number":41,"title":"Publish pricing","repository":{"full_name":"example/launch"}}]
+```
+
+Expect one new task per example. Check the project and title before applying. Assign each imported task in To do. Preview the same file again in the same project and confirm the duplicate is skipped. See [import limits and field mapping](README.md#offline-issue-imports).
+
 ## Run a workshop
 
 1. Create a project and choose a project manager. Put tentative ideas in **Backlog**. Move confirmed work to **Board**, where each card shows its next step. Use **Compact** to scan more cards.
 2. Open **List**. Choose **Due soon** for the earliest deadlines or **Blocked first** to put blocked tasks ahead of other active work. Each group shows dated tasks first. Finished work stays at the bottom. Choose **Original order** to clear the sort. Your choice stays with this project and leaves task priorities unchanged. In **Plan**, check off completed work. Use **Dashboard** for the project summary. Recover an accidentally archived task from **Archive** within 30 days.
-3. Use top-right **Chat**. Draft an agenda in **Private**, coordinate setup in **Board Chat**, or open Chat on a task to keep a link to that task. Use **Squad Chat** for team discussion where available. Confirm the audience before sending. Browser-only boards have no shared chat.
+3. Use top-right **Chat**. Draft an agenda in **Private**, coordinate setup in **Board Chat**, or open Chat on a task to keep a link to that task. Confirm the audience before sending. Browser-only boards have no shared chat.
 4. Keep the task owner accountable for the work. A configured local agent can draft a reply. The assigned human reviewer evaluates the evidence in Results. Expand **Preview HTML** to read an attached page or compare saved HTML versions offline. A reply alone never approves a task. See [agent ownership](README.md#waiting-for-a-local-agent) and [handoff](README.md#task-handoff).
 5. To bring in existing work, review an export under **Projects → Import issues**. [Offline imports](README.md#offline-issue-imports) copy selected items into the board once. They require no tracker credentials. There is no background tracker sync or upstream write-back. Browser updates on a shared workspace apply only to that server.
 
@@ -76,7 +125,7 @@ In **Settings → Personal → Profile**, edit your display name and select **Sa
 
 ## Find settings
 
-Open **Settings → Find settings**. The directory includes search terms for older features. Board only hides optional sections. Access depends on your role and workspace. The table uses the full directory names.
+Open **Settings → Find settings**. The directory includes search terms for older features. Board only hides optional sections. A link to Run or Git opens the task overview and explains how to change modes. Switch modes and reopen the original link to see the requested section. Access depends on your role and workspace. The table uses the full directory names.
 
 | Section | What you can do |
 | --- | --- |
@@ -105,6 +154,8 @@ Open **Settings → Find settings**. The directory includes search terms for old
 
 The [Pi check](README.md#optional-pi-readiness-check) runs offline for the local owner. Live Pi dispatch and Rex launch are unavailable in this web build. Development fixtures exercise isolated processes and read-only terminal status. For offline Mac work and private team connections see [Mac support](../docs/mac/README.md). Voice chat and external publication are outside this web workflow. Use [local verification](README.md#verification). Hosted CI is disabled. A local result does not authorize a release.
 
+The [Pi probe](../docs/v7/PROVIDERS.md#pi-installation-check) recognizes 1.8.0 and 1.10.0. The local check used 1.10.0 with a temporary profile. It cannot confirm that your account can complete a task. The [Rex monitor test](README.md#rex-monitor-qualification) used Rex 1.1.0-preview.4, API revision 69, with two disposable viewers. It exercises a server restart. It does not verify recovery of a live coding session after a Mac restart.
+
 ## Plan work with a small team
 
 Choose a priority when creating a task or in Properties. Normal is the default. To change several tasks, open Project options, choose **Select tasks**, check the rows and choose **Edit selected**. Leave a field at **Keep current** to preserve its value. **Calendar** uses task due dates and your current filters. On a phone it lists dates with deadlines.
@@ -112,6 +163,8 @@ Choose a priority when creating a task or in Properties. Normal is the default. 
 Use **Add subtask** for work with a separate owner or deadline. A subtask can belong to one top-level task. Finish visible subtasks before completing their parent. Use **Depends on** to hold a task at its current stage until its prerequisites are done. The final prerequisite clearing generates an Inbox update for eligible recipients who have updates enabled. The person making the change skips that notification.
 
 ## Manage local agent work
+
+Open **Library → Actions → Automation settings** to change when agent options appear on tasks. Board only hides this shortcut. You can change modes under **Settings → Find settings → General**.
 
 With a local agent configured, the owner can open **Settings → Automation**. Expand a profile, add instructions or copy a skill, then save. Review the text before saving. Future requests send that copy to the provider. Editing the Library skill leaves the saved profile unchanged.
 
@@ -121,7 +174,10 @@ The monthly budget counts dispatched runs from the first day of each UTC month. 
 
 ## Find and recover work
 
+To see what someone approved, open **Inbox → Activity → Decisions and evidence**. Choose the project, find the decision and select **View evidence**. This opens the revision the reviewer saw. If the task changed afterward, compare it with the current work in Results.
+
 - **My work → Home** shows upcoming deadlines, blockers, reviews, recently opened items and recent completions. Configured agents appear when running, paused, waiting for approval or near budget.
+- To find a report, search for **billing** and choose **Reports · Time**, or search for **reasoning** and choose **Reports · Decisions**.
 - Search includes comments, checklist steps, attachment names, current work products and Library items. Save a project view to reuse the owner and task filters.
 - **Snooze 1h** moves a task’s unread notifications to Snoozed. Use **Unsnooze** to bring them back early. Snoozes, recently opened items and Library favorites are specific to this browser, workspace and account.
 - Open **Archive** on the relevant Library tab to restore a template, action, skill or reference. Retired SOPs keep their own restore control. Open a skill to compare versions and restore one as an editable draft. Saving creates another version. Previous work products can also be reopened as drafts.

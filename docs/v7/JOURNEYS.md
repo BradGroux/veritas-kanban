@@ -1,20 +1,22 @@
 # From an idea to a reviewed result
 
-Use a disposable project named **Community library**. Personal work needs only one profile. For review, use a password-protected server and two accounts in separate profiles. Use Sam as the author and Eli as the reviewer. [Recordings and transcripts](demos/README.md) follow this example.
+Use a disposable project named **Product launch**. Personal work needs only one profile. For review, use a password-protected server and two accounts in separate profiles. Use Sam as the author and Eli as the reviewer. [Recordings and transcripts](demos/README.md) follow this example.
 
 ## 1. Capture and prioritize
 
-Open **New task**, enter **Confirm the library hours** and save. Open the task, verify the hours and complete it. Check the result after refresh. On a small screen, return to List and find the title. If the board looks empty, verify the address and workspace, then clear filters and check Backlog and Archive.
+Open **New task**, enter **Verify checkout on Safari** and save. Open the task, test checkout in Safari and complete it. Check the result after refresh. On a small screen, return to List and find the title. If the board looks empty, verify the address and workspace, then clear filters and check Backlog and Archive.
 
-Create **Prepare the library newsletter** for Saturday. Set a due date, priority and owner. Give **Confirm events desk hours** its own owner as a subtask. Use **Depends on** for a separate prerequisite. Finish the prerequisite and remaining subtasks before attempting completion. In Calendar, confirm the due date. To change several priorities, choose **Project options → Select tasks → Edit selected**. Leave unrelated properties at **Keep current**. Reopen one task to verify the edit.
+Create **Update the pricing page** for Saturday. Set a due date, priority and owner. Give **Verify annual billing** its own owner as a subtask. Use **Depends on** for a separate prerequisite. Finish the prerequisite and remaining subtasks before attempting completion. In Calendar, confirm the due date. To change several priorities, choose **Project options → Select tasks → Edit selected**. Leave unrelated properties at **Keep current**. Reopen one task to verify the edit.
 
 For a repeating task, review the [recurrence rules](../../standalone/README.md#recurring-work) before choosing the interval. Confirm the next task appears only once. For a backlog imported from another tracker, [preview the mapping](../GETTING-STARTED.md#import-issues-in-70) first.
 
-## 2. Prepare a newsletter offline
+Press **⌘K** on Mac or **Ctrl+K** on other platforms. Search for `Safari launch checkout` to find the task across its title and project name. After migration, you can also paste the original 6.4 task ID if the import retained it. Search for **Due soon** or **Blocked first** and select the matching List command. Check the selected sort in the project. If someone archives a result before you select it, Search updates the matches and returns focus to the query.
 
-On a personal board, wait for offline readiness before disconnecting. Open **Library → SOPs → Send the newsletter → Start SOP**. Name the task, replace the checklist with the [three checks](examples/README.md) and save. Add the local draft in Results. Check each item against the reference. Complete the task and refresh offline. Confirm both the draft and status survived. Reconnect to the original server if the browser has evicted the app cache.
+## 2. Prepare a pricing review offline
 
-Completing this procedure records the work. Sending an actual email is a separate action.
+On a personal board, wait for offline readiness before disconnecting. Open **Library → SOPs → Review launch pricing → Start SOP**. Name the task, replace the checklist with the [three checks](examples/README.md) and save. Add the local draft in Results. Check each item against the reference. Complete the task and refresh offline. Confirm both the draft and status survived. Reconnect to the original server if the browser has evicted the app cache.
+
+Completing this procedure records the work. Publishing the new prices is a separate step.
 
 ## 3. Work with a reviewer
 
@@ -30,7 +32,9 @@ sequenceDiagram
   T-->>S: Both decisions retain their own revision
 ```
 
-On the shared server, [invite Eli](../TEAM-BROWSER.md). Start a fresh newsletter from the SOP and select Eli as reviewer before saving. Add the work product, complete the checks and request review. Sam should see the pending review. Eli opens **My work**, finds the review, reads the submitted revision and records an approval with a reason. Refresh Sam’s page to verify the decision.
+On the shared server, [invite Eli](../TEAM-BROWSER.md). Start a fresh pricing review from the SOP and select Eli as reviewer before saving. Add the work product, complete the checks and request review. In **My work → Home**, Sam sees “Waiting for Eli to review” and Eli sees “Needs your review”. Eli opens **My work**, finds the review, reads the submitted revision and records an approval with a reason. Refresh Sam’s page to verify the decision.
+
+If someone granted an exception, read **Active exceptions** before you decide. The form shows the check, who granted the exception, their reason and when it expires. An exception lets work proceed without that result. The assigned reviewer still decides whether to approve. If the exception expires while you write, your note stays in the form. Ask an editor to record the missing result before you approve.
 
 For a failed keyboard check, request changes with a reproducible observation. Sam opens the returned task, saves a revised result and requests review again. Eli checks the new revision before approving. Expand both decisions in History. The failed attempt should still describe the original result. If the result changed while open, reload and check the latest revision before deciding.
 
@@ -38,11 +42,19 @@ For a failed keyboard check, request changes with a reproducible observation. Sa
 
 ## 4. Coordinate work and leave a handoff
 
-Choose the audience before entering a message. Use Private for a personal draft, Board Chat for project discussion and a task conversation for linked context. Mention a teammate by username. Have the recipient open the alert from Inbox and return with Back. Check Snoozed and notification preferences if the alert is missing. A shared server operator with access to backups can read stored conversations.
+On a team server, select **Board Chat** in the sidebar or search for it with **⌘K** or **Ctrl+K**. Opening it from a task keeps that task linked. Close the panel and reopen it to resume the draft. Choose the audience before entering a message. Use Private for a personal draft, Board Chat for project discussion and a task conversation for linked context. Mention a teammate by username. Have the recipient open the alert from Inbox and return with Back. Check Snoozed and notification preferences if the alert is missing. A shared server operator with access to backups can read stored conversations.
+
+On a shared board, open a task link ending in `?tab=chat`. A new visit starts at the first unread reply, even when it falls on an earlier page. Returning to a thread you scrolled up in restores your place. Scroll to the bottom to mark that thread read. Other tasks keep their unread counts.
 
 Open **More → Handoff** on the task. Compare owner, blocker, remaining checks, deadline and result links. Copy the brief only after checking its audience. If the task changes during copying, review the refreshed brief. For several tasks, use **My work → Home → Team handoff** on a signed-in board. Copying leaves delivery to you.
 
+**Check the handoff against Home.** Put a blocked task due yesterday in one project and a task due tomorrow plus a review in a second project. Home shows two tasks needing attention and one upcoming task. Team handoff lists two outstanding decisions and one active task. The blocked task appears once and carries its overdue date. Open each project's Dashboard separately to check its totals. Archive an old task and confirm it leaves both totals.
+
+When the local owner starts a supported agent session from a task, Home shows the running session and a link back to that task. The session status changes independently of task completion. Check the result before approving work.
+
 ## 5. Recover a draft or reconcile edits
+
+On a shared board, reconnect before your session expires. An unsent form can reopen while you still have access. When the app detects an expired session, it clears recovery copies for that account. Personal board drafts remain available.
 
 Start editing a title. Wait for **Draft saved**, then refresh the same tab. Use **My work → Drafts → Resume** if needed. Check unsent text before sending and reattach files. On a shared board, a local draft does not prove the server accepted the edit. Keep the tab open after a connection failure and download your copy before reloading.
 
@@ -52,7 +64,7 @@ Have Sam and Eli edit different fields, then reopen the task to check both. Next
 
 - **Tasks**. Use a template, change its checks in the new task and save. Reopen the template to confirm the original stayed intact. Edit in Library when everyone should get the change.
 - **Actions**. Add the read-only lookup in the [examples](examples/README.md). Edit it and review affected procedures. Remove hides it from future selections after confirmation. Existing copies retain their original instructions.
-- **References**. Enter the hours and link the newsletter SOP. Open the linked reference to check the material. Inspect affected items before removing it.
+- **References**. Enter the approved rates and link the pricing SOP. Open the linked reference to check the material. Inspect affected items before removing it.
 - **Skills**. Choose **New skill → Start with an example**, inspect its tests and save. Read the skill before downloading SKILL.md. Linked material stays in VERITAS. Restore an older skill as a draft and save to create a new version.
 - **SOPs**. Create a private draft, review its steps and proof, then publish. Start a task and publish an updated edition. Reopen the first task’s procedure to verify it still shows the original edition. If another editor publishes first, review their version before publishing again. Use SOP actions to export, retire or restore. Importing opens a draft.
 
@@ -64,9 +76,15 @@ Use the password-protected local installation as its owner. Configure a [local p
 
 Pause agents if the provider appears stuck. Check the last confirmed attempt and provider outcome before retrying. Turning approval off releases pending work. A run budget counts dispatches, including failures after dispatch. Use [the supervision guide](../../standalone/GUIDE.md#manage-local-agent-work) for pause, cancellation and budget behavior.
 
+### Assign a code change on Mac Personal Board
+
+Follow the [provider setup and disposable order example](PROVIDERS.md). Choose **Run → Assign coding work**, select GitHub Copilot and choose the sample repository. Cancel at the confirmation first. Check that Results contains no new files. Repeat the assignment, confirm and wait for the patch and test log. Reopen the task, compare the base revision and rerun the tests on a review branch after applying the patch. Check that the task still needs your review.
+
 ## 8. Investigate and recover
 
 Open Reports and check the selected project and time range before interpreting trends. Compare a known completed task with its History. An owner or admin can filter **Settings → Access → Audit log** by actor and event type, then match task number and revision. Protect exported JSON. The audit log excludes private message text and individual clicks.
+
+To restore an earlier title, open task history, choose **Compare title** and check both values. **Restore field** adds a history entry. It leaves the current assignment and earlier review decisions alone. If someone edits the task before you confirm, choose **Compare again**. If you lose editing access while comparing, the comparison closes on refresh. You can still copy your unsent comment while you have access to the task.
 
 For accidental removal, try Undo immediately, then check Archive. For a server loss, [restore into a separate directory](../../standalone/README.md#back-up-and-recover-a-used-workspace). Verify counts, recover the owner privately and inspect a known decision and its pinned SOP. Preserve the original until the recovered copy is verified. A server backup cannot restore a browser or Mac personal board.
 
@@ -97,3 +115,43 @@ flowchart LR
   D -->|Confirm| F[New projects]
   F --> G[Check links and reassign work]
 ```
+
+## Open a task from an earlier link
+
+Open the correct workspace first. In a browser, use `/task/task_issue_1?tab=attachments` or `/tasks/task_issue_1?tab=attachments` on that server. On [Mac](../../mac/README.md#open-a-task-link-from-64), paste the original `veritas://task/…` link into **File → Open Task Link**. Check the board name before opening a numeric ID. Separate boards can use the same number.
+
+In Results, an attachment is source material. To deliver an item, save the work product and select the version that meets the requirement. A reviewer can inspect the version that was submitted even after a newer edit. If a link points to a 6.4 timeline event or attempt, VERITAS opens current History and directs you to the original backup. A new attempt with a matching ID cannot establish what happened in 6.4. Use the protected original described in the [migration guide](../MIGRATION.md) for that history.
+
+## Compare task navigation with 6.4
+
+Start at an open task. Count each click on a mode, section or **More** as one selection. The counts stop when the destination panel opens. They exclude scrolling and the steps to edit or submit work. A zero means the panel is already visible. Opening a valid link skips manual selection.
+
+The old counts use the [6.4 mode selector](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/web/src/lib/task-detail-tabs.ts) and [panel](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/web/src/components/task/TaskDetailPanel.tsx) with all sections available, no remembered tab and a code task with a worktree. The first number starts in Details and the second starts in Work. These are counts from the tagged navigation logic. The redesigned task opens on Plan. Compare destinations before retiring any scripts that target a tab.
+
+| 6.4 tab | Mode | 6.4 selections from Details / Work | 7.0 destination | 7.0 selections | What to check after migration |
+| --- | --- | ---: | --- | ---: | --- |
+| work | Overview | 1 / 0 | More → Overview | 2 | Check the owner, stage and checklist. Use Plan to edit. |
+| details | Plan | 0 / 1 | Plan | 0 | Check the title, description and properties. |
+| progress | Plan | 1 / 2 | Plan | 0 | Compare checklist items and completion counts. |
+| observations | Plan | 1 / 2 | Plan | 0 | Look in Activity. Preserve any earlier observations missing from the import. |
+| dependencies | Plan | 1 / 2 | Plan | 0 | Compare linked tasks and blockers, including links to tasks outside the import. |
+| attachments | Plan | 1 / 2 | Results | 1 | Open Source files and check the bytes against the original. |
+| agent | Run | 1 / 1 | More → Run | 2 | Choose a configured provider. Old running jobs cannot resume here. |
+| workflow | Run | 2 / 2 | More → Workflow or Run | 2 | Tasks with a procedure open Workflow. Recreate unsupported automation before restarting it. |
+| access | Run | 2 / 2 | More → Run | 2 | Check the active account and runner. Reauthorize access separately. Old grants do not transfer. |
+| git | Run | 2 / 2 | More → Git | 2 | Verify repository evidence. Choose the local checkout again when prompted. |
+| work-products | Results | 1 / 1 | Results | 1 | Check current and earlier versions. |
+| changes | Results | 2 / 2 | Results | 1 | Open the patch under Source files. Keep the old worktree to inspect any unexported diff. |
+| review | Results | 2 / 2 | Results | 1 | Compare decisions with the version submitted. Approval requires the assigned reviewer. |
+| verification | Results | 2 / 2 | Results | 1 | Check evidence against the current product and goal revision. |
+| evidence | Results | 2 / 2 | Results | 1 | Compare proof, files and test logs. Keep the original for missing evidence. |
+| timeline | History | 1 / 1 | History | 1 | Read the imported activity. Earlier attempt and event IDs require the old record. |
+| metrics | History | 2 / 2 | History | 1 | Compare recorded minutes and update counts. Keep earlier provider usage reports. |
+
+The pre-redesign [development tree](https://github.com/BradGroux/veritas-kanban/blob/4a72f7af/web/src/lib/task-detail-tabs.ts) also had an `edits` section under History. It took two selections from either starting point. Select **History** once in 7.0, then **Activity** to compare recorded edits.
+
+Board only hides Run and Git. Those links open Overview with a message explaining how to change modes. When a legacy URL specifies both a mode and a tab, the tab wins. Run and Git remain visible in the other eight presets.
+
+Keep both browser paths, every tab alias and the Mac URL handler while saved links exist. The earlier worktree viewer, agent permissions and provider metrics are candidates for retirement only after you export the original records and verify the replacement with the project owner. Keep the 6.4 backup for any operation or evidence without a replacement.
+
+To check every browser link, run `VK_ALL_TASK_LINKS=1 node --test --test-timeout=180000 test/drawer.test.js` from `standalone`. The link test opens both URL paths for each of nine presets, five modes and 19 choices per mode, including the mode alone. The [Mac instructions](../../mac/README.md) cover the native handler separately.

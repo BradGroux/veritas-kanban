@@ -46,7 +46,7 @@ These names describe extensions for later milestones. Use links to existing reco
 
 ## Examples
 
-A solo newsletter starts as “Send the June newsletter.” Add the goal “Readers can register” and a check to test the signup link. The author attaches the draft as a work product. A person checks the link and records the result. No model, project or workflow is required.
+Sam checks the launch price on staging. The task includes the approved rate card and a screenshot of the checkout total. Sam records whether they match. A solo review needs no model or second account.
 
 A team creates “Fix sign-in redirect” in the portal project. Alex owns the task and an AI helper runs an attempt using a recorded model. The attempt produces a patch and test evidence. Jo reviews the exact result. A failed test leads to a new attempt. The task retains its history and the prior decision.
 

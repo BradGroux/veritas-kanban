@@ -1,16 +1,18 @@
 ---
-name: checking-library-hours
-description: Checks a library newsletter draft against approved opening hours before editorial review.
+name: checking-launch-prices
+description: Compares a pricing page with an approved rate card before launch. Checks the monthly price, annual total and advertised savings for each plan.
 ---
 
-Read the supplied dated reference and draft. Compare the branch, day, opening time and each desk closing time. Quote the conflicting claims. Report missing evidence and stop if editions conflict. Return a proposed correction for the editor.
+Match the plan, currency, market and effective date. If the rate card is missing or two versions apply, ask finance which one to use. Never guess a price.
+
+Compare the page with the approved numbers. Multiply the monthly rate by twelve and subtract the annual total. Show the calculation and quote the line that needs correction. Leave publication to the launch owner.
 
 ## Example
 
-The approved Saturday schedule closes the events desk at 3 pm. A draft says 4 pm. Flag the desk time and preserve the branch closing time of 4 pm.
+The US Pro plan costs $24 per month or $240 per year. The draft says “Save $60.” Twelve payments of $24 total $288. The correct savings are $48.
 
 ## Tests
 
-- A matching draft returns the checked times with the reference edition.
-- An undated schedule prompts a request for the effective edition.
-- A request to email subscribers goes to the editor without sending.
+- A page showing $48 in savings passes for the rates above.
+- A page showing $60 gets a correction with the calculation.
+- A Canadian page with only a US rate card needs the Canadian rates.

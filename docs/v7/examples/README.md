@@ -1,4 +1,4 @@
-# Community library practice kit
+# Product launch practice kit
 
 Use an isolated project. The CSV and JSON files are issue imports. The Markdown files are examples to inspect and adapt.
 
@@ -6,40 +6,37 @@ Use an isolated project. The CSV and JSON files are issue imports. The Markdown 
 
 In **Projects → Import issues**, choose [Jira CSV](jira.csv), [Linear CSV](linear.csv) or [GitHub JSON](github.json) and the corresponding source format. Each file should yield two new rows in an empty project. Confirm the ID and title columns. Apply once, then preview again to check duplicate handling. Use Review batch before undoing an import.
 
-## Fill the Library
+## Review launch pricing
+
+Finance approved US Pro at $24 a month or $240 a year. Marketing wrote “Save $60 a year.” Sam checks the numbers before Eli signs off.
 
 ```mermaid
 flowchart LR
-  S[Saturday schedule] -->|Reference| P[Newsletter SOP]
-  S -->|Reference| K[Hours checking skill]
-  L[Look up hours action] -->|Allowed operation| A[Agentic SOP]
-  P -->|Start| T[Newsletter task]
-  A -->|Prepare| U[Copy review task]
-  T --> D[Draft]
-  D --> U
-  U --> H[Human review]
+  R[US rate card] --> S[Pricing skill]
+  R --> P[Pricing SOP]
+  L[Look up approved rates] --> A[Agentic SOP]
+  P --> T[Update the pricing page]
+  S --> A
+  A --> C[Suggested correction]
+  T --> C
+  C --> E[Eli reviews the revision]
 ```
 
-| Item | Sample fields | Check |
+| Library item | What to enter | What to verify |
 | --- | --- | --- |
-| Reference | Saturday schedule, effective 1 May 2027. Central branch opens at 10 am and closes at 4 pm. Events desk closes at 3 pm. | Link to the newsletter SOP. Open it from the procedure. |
-| Action | Look up approved hours when preparing copy. Input is the branch and date. Return the matched schedule and edition. Read only the supplied schedule. Ask an editor on missing or conflicting dates. | Try an unknown branch. Stop without inventing a time. |
-| Task template | Prepare Saturday notice. Confirm Saturday hours, include the events desk closing time, save the local draft. | Change a check on the new task. Verify the shared template stays intact. |
-| Business SOP | Prepare the newsletter when hours change. Check the schedule, write the notice, ask Eli for approval. Require the dated source and saved draft. | Start a task, then revise the SOP and compare the pinned edition. |
-| Agentic SOP | Have a copy reviewer compare the draft with the reference using the lookup action. Return discrepancies to Eli for approval. | Prepare the task and verify the allowed action and human reviewer. |
-| Skill | Copy [checking-library-hours](SKILL.md) into the corresponding name, description, instructions, examples and test fields. | Test a matching draft, a wrong time and a missing date. |
-| Project instructions | Adapt [AGENTS.md](AGENTS.md) for a tool that reads project instructions. Review before copying into any provider profile. | Confirm the agent has only the intended inputs. |
+| Reference | US rate card, effective May 1. Pro costs $24 monthly or $240 annually. | Link it to Review launch pricing and open it from the SOP. |
+| Action | Look up approved rates by plan, market and date. Return currency, rates and edition. Read only the supplied rate card. | Ask for Canada. The reviewer should see a request for the missing rates. |
+| Task template | Update the pricing page. Check the monthly rate, verify the annual total and calculate annual savings. | Edit the task and confirm the template stays unchanged. |
+| Business SOP | Review launch pricing. Compare staging with the approved rates and record both checkout totals. | Start a task, publish a revised SOP and reopen the original task to check its version. |
+| Agentic SOP | Use the rate lookup and report discrepancies to Eli. | Inspect the allowed action and reviewer before assigning work. |
+| Skill | Enter the fields from [checking-launch-prices](SKILL.md). | Try all three tests in the file. |
+
+Adapt [the project instructions](AGENTS.md) for a client that reads them. Confirm which files the client can access before starting.
 
 ## Review a revision
 
-**Draft** — “Central is open Saturday from 10 am to 4 pm. The events desk closes at 4 pm.”
+Eli returns the draft with “Twelve monthly payments cost $288. Where did $60 come from?”
 
-**Change request** — “The 1 May schedule closes the events desk at 3 pm. Correct only the second sentence.”
-
-**Revised result** — “Central is open Saturday from 10 am to 4 pm. The events desk closes at 3 pm.”
-
-**Decision** — “Approved. I checked both closing times against the 1 May schedule.”
-
-**Handoff** — “Sam owns the draft. Eli approved revision two. The notice still needs a publication date. No email has been sent.”
+Sam updates the page to “Pro costs $24 a month or $240 a year. The annual plan saves $48.” Eli checks the new revision against the US rate card and approves it. The launch owner still needs to publish the page.
 
 [Practice the whole journey](../JOURNEYS.md)

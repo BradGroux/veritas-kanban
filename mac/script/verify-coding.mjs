@@ -1,0 +1,65 @@
+// Run only on a signed build from this checkout. Each task still requires native approval.
+import assert from 'node:assert/strict';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { constants, copyFileSync, cpSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+import { checkInstalled } from '../runner/installed.mjs';
+import { profiles } from '../runner/providers.mjs';
+import { inspect } from './inspect-signed.mjs';
+
+const [channel, app, selected] = process.argv.slice(2);
+assert.ok(['direct', 'testflight'].includes(channel));
+assert.ok(selected === '--all' || profiles.includes(selected));
+const git = (...args) =>
+  execFileSync('git', args, { cwd: import.meta.dirname, encoding: 'utf8' }).trim();
+const signed = inspect(app, channel === 'testflight');
+assert.equal(signed.commit, git('rev-parse', 'HEAD'));
+assert.equal(git('status', '--porcelain'), '');
+console.log(channel, signed.build, signed.commit);
+
+const folder = 'Library/Application Scripts/io.digitalmeld.veritas.mac';
+const scripts = join(homedir(), folder);
+const action = join(scripts, 'veritas-run-rehearsal');
+const root = mkdtempSync('/tmp/veritas-coding-');
+let modules;
+let installed = false;
+try {
+  execFileSync('/bin/bash', ['../runner/install.sh'], {
+    cwd: import.meta.dirname,
+    env: { ...process.env, HOME: root },
+    timeout: 120000,
+  });
+  checkInstalled(root);
+  const stage = join(root, folder);
+  const dir = readdirSync(stage).find(name => /^runner\.[a-zA-Z0-9]{8}$/.test(name));
+  assert.ok(dir);
+  mkdirSync(scripts, { recursive: true, mode: 0o700 });
+  mkdirSync(join(scripts, dir), { mode: 0o700 });
+  modules = join(scripts, dir);
+  cpSync(join(stage, dir), modules, { recursive: true, verbatimSymlinks: true });
+  copyFileSync(join(stage, 'veritas-run'), action, constants.COPYFILE_EXCL);
+  installed = true;
+  for (const profile of selected === '--all' ? profiles : [selected]) {
+    checkInstalled(homedir(), true);
+    const run = spawnSync(signed.binary, [
+      '--rehearse-release', '--coding-check', '--isolated-action', '--provider=' + profile,
+    ], {
+      env: { HOME: homedir(), PATH: '/usr/bin:/bin' },
+      encoding: 'utf8',
+      timeout: 660000,
+    });
+    if (run.error) throw run.error;
+    const result = JSON.parse(run.stdout.trim().split('\n').at(-1));
+    if (run.status === 0 && result.agent === profile && result.passed === true) {
+      console.log(profile, 'passed');
+    } else {
+      console.error(profile, 'failed', run.status);
+      process.exitCode = 1;
+    }
+  }
+} finally {
+  if (installed) rmSync(action, { force: true });
+  if (modules) rmSync(modules, { recursive: true, force: true });
+  rmSync(root, { recursive: true, force: true });
+}

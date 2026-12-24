@@ -40,7 +40,15 @@ For [Mac installation](../README.md#install-veritas), the 6.4 cask is `bradgroux
 
 In the isolated 6.4 instance open **Settings → Maintenance → Backup and Restore**. Select the copied **SQLite path**, provide a new **Output directory**, set **Workspace scope** and choose **Export Backup**. Keep the report. The bundle contains raw private data. Protect it like the original database.
 
-**Keep a database-wide backup as well as one scoped export per workspace.** The [6.4 export query](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/server/src/services/sqlite-portability-service.ts#L1935-L1975) writes empty arrays for six tables in workspace mode. These cover application settings, managed lists, task templates, prompt templates, prompt versions and prompt usage. Zero rows in those files tell you nothing about the database totals. Only an authorized operator should handle the database-wide copy. Never upload it to a shared board.
+**Keep a database-wide backup as well as one scoped export per workspace.**
+
+For each workspace, compare every membership in the full backup with the scoped copy. Include disabled accounts. Record the source role, account status, destination reviewer and decision to invite or leave disabled. A 6.4 agent identity needs a separate access review. Never give it a human login to preserve an assignment.
+
+Compare custom provider settings against the full backup. The scoped export omits global configuration. Recreate approved routes separately and check which provider is selected before the first run. Importing tasks leaves the destination accounts and default provider alone. Confirm imported tasks are unassigned before choosing owners and reviewers.
+
+For Amp, Gemini, Codex Cloud, local Ollama, Ollama Cloud and local LM Studio, keep the original settings in the protected full backup. Compare the `app_config` entry in `data/sqlite/app_config_documents.json` with `settings/config.json` before and after a 6.4 restore. Check each provider ID, model, arguments, enabled state and default selection privately. These six profiles describe saved configuration. They cannot run tasks from the 7.0 helper picker. Check that existing 7.0 helper limits, budget holds and suspensions still match after importing tasks.
+
+The [6.4 export query](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/server/src/services/sqlite-portability-service.ts#L1935-L1975) writes empty arrays for six tables in workspace mode. These cover application settings, managed lists, task templates, prompt templates, prompt versions and prompt usage. Zero rows in those files tell you nothing about the database totals. Only an authorized operator should handle the database-wide copy. Never upload it to a shared board.
 
 ```mermaid
 flowchart TD
@@ -57,6 +65,28 @@ flowchart TD
 
 A format 3 export has `manifest.json` and 40 JSON arrays in `data/sqlite/`. The [entity dictionary](v7/ENTITIES.md) identifies 25 additional tables or indexes outside this export. In particular, retain the original files behind attachment paths and the original installation for knowledge collections, run state and external configuration.
 
+### Compare the exports with the source
+
+Stop writers before taking the exports. Keep the original 6.4 data directory intact, including any SQLite journals. Work on an authorized private copy. Use the SQLite backup command to create a separate snapshot from that copy. Copying the main file alone can miss committed changes in the write-ahead log.
+
+Run this from the 7.0 source root with Node.js 24 or newer and the SQLite CLI. Replace the paths with your own. After the full export, pass one export directory for **every** workspace. A single-workspace installation needs just one scoped export.
+
+```sh
+umask 077
+source_copy="$HOME/Private/veritas-64-copy/veritas.sqlite"
+exports="$HOME/Private/veritas-64-exports"
+review=$(mktemp -d) &&
+  (cd "$review" && sqlite3 -readonly "$source_copy" '.backup offline.sqlite') &&
+  node standalone/compare-64.js "$review/offline.sqlite" \
+    "$exports/full" "$exports/workspace-one" "$exports/workspace-two"
+```
+
+The snapshot can contain credentials. Keep it private. The checker opens it read-only and refuses a snapshot with journal files. Leave any such files in place and make a fresh snapshot. A missing or repeated workspace, failed integrity check or changed field stops the comparison. The checker compares all 40 tables in each export, including duplicate rows, binary values and disabled members. It ignores row order. It follows the 6.4 scope rules for membership and the six global tables.
+
+Review the table names and counts under `outsideExport` against the [entity dictionary](v7/ENTITIES.md). Those records still need a separate recovery plan. A match covers the exported rows only. Check files, external configuration and the restored system separately. If the comparison fails, keep 6.4 authoritative, record the affected table privately and regenerate the exports and snapshot from the same stopped source. Never edit the manifest to force a match.
+
+### Preview one workspace
+
 With Node.js 24 or newer, run this read-only check from the 7.0 source root. Use a private directory outside the checkout. Change the example path to your export.
 
 ```sh
@@ -67,7 +97,7 @@ node standalone/migration-check.js "$bundle" > "$report_dir/rehearsal.json" &&
   printf 'Review %s/rehearsal.json\n' "$report_dir"
 ```
 
-Run the checker on each scoped export. A multi-workspace task array fails the single-workspace check. Use the isolated 6.4 installation to reconcile database-wide counts separately. A nonzero exit means stop. The checker compares all 40 filenames and row counts to the manifest, calculates SHA-256 for each file and rehearses task conversion against an empty board. It does not authenticate the original export, verify referenced files or write to a board. Compare hashes with an independently protected inventory. For each table the report lists every zero-based row index, its column names and disposition. Use the file hash and row index together to locate records even in tables without simple primary keys. Task rows also list the original JSON field names. Keep nested values in the original export and use the field map below to check transformations. The report contains private titles and IDs. Never post it publicly.
+Run the checker on each scoped export. A multi-workspace task array fails the single-workspace check. Use the source comparison above for the database-wide export. A nonzero exit means stop. The checker compares all 40 filenames and row counts to the manifest, calculates SHA-256 for each file and rehearses task conversion against an empty board. It does not authenticate the original export, verify referenced files or write to a board. Compare hashes with an independently protected inventory. For each table the report lists every zero-based row index, its column names and disposition. Use the file hash and row index together to locate records even in tables without simple primary keys. Task rows also list the original JSON field names. Keep nested values in the original export and use the field map below to check transformations. The report contains private titles and IDs. Never post it publicly.
 
 The browser can preview `tasks.json` alone. It cannot check sibling files. Have the operator complete the bundle check before proceeding. A 6.4 `vk list --json` result lacks the storage and workspace columns. Do not substitute it for the export.
 
@@ -156,6 +186,74 @@ These are application relationships. IDs in board JSON are separate from account
 | Knowledge and execution | Keep the source index and documents. Review visibility before creating references. Reconcile run artifacts and charges. Reauthorize providers separately. Never replay jobs to recreate history. |
 | API, CLI, MCP and integrations | [Port 6.4 scripts](API-WORKFLOWS.md) before enabling writes. Inventory every caller, route, payload, output parser and permission. Keep 6.4 scripts pointed only at their isolated source. Port each script against the 7.0 contract, test stale writes and retries, and switch one writer at a time. Block cutover for any required missing operation. |
 
+For each 6.4 lifecycle hook, [map the transition and check its effects](SOP-lifecycle-hooks.md#follow-a-transition-from-a-70-script) before retiring the old runner.
+
+### Replace paired devices and automation credentials
+
+VERITAS 7.0 has no device pairing exchange. Keep the 6.4 `device_pairing_codes` and `device_sessions` records in the protected source. Expire unused codes and revoke old device sessions at cutover. Record which clients need replacement access without copying the secrets into a task.
+
+| Previous use | Replacement | Check before handoff |
+| --- | --- | --- |
+| A person using a paired device | Enroll the team server, invite the person and have them sign in on each device. | Check the workspace name and role. Sign out on one device and confirm the session ends there. |
+| An agent reading board totals | Issue a new summary token for that client. | Check aggregate counts through `/api/agent/summary`. The token provides no interactive session or task editing rights. |
+| A remote client controlling a local agent | There is no equivalent device grant. Leave the old automation stopped. | Have the machine owner review the local provider and working directory before starting a fresh assignment. A team sign-in cannot authorize that local run. |
+
+For an agent or Claude Code assisting with migration, list every former device, its accountable person, intended operation and replacement in the private handoff record. Mark unsupported operations as blocked. Never turn a device code into an owner login, copy an existing session or substitute an unrelated API key.
+
+### Rebuild a 6.4 goal and its verification checks
+
+Keep the original `durable_goals` rows, task envelopes, verification records and run history in the protected 6.4 copy. The 7.0 task importer leaves those records there. Work from the [entity dictionary](v7/ENTITIES.md) and the import report. Reconcile every goal before turning off the old host.
+
+| 6.4 record | What to do in 7.0 |
+| --- | --- |
+| Objective and root task | Find the new task in the ID map. Open Goals and create the objective. Link other tasks that share it. Record both goal identifiers in your reconciliation notes. |
+| Workflow root without a task | Ask the owner to choose or create a task. Keep the old workflow ID with the source records. Leave the goal pending until the owner confirms the link. |
+| Constraints and acceptance criteria | Preserve the constraints in the task description. Turn each testable criterion into a check. Compare the count and wording with the source. |
+| Completion requirements and task envelope | Match each requirement ID, evidence kind and required flag to the intended check. Choose Human review, Test, Artifact or Other. Review the task’s proof and approval rules separately. A task-wide proof rule can cover more checks than the old required subset. Resolve that difference before relying on it. |
+| Verification items, checked flags and evidence | Preserve the old descriptions, decisions and references. Verify the current work again. Record each outcome against the current check and link the relevant test, build, commit or pull request. A prior checked box alone cannot establish that the current revision passed. |
+| Transitions, runs, budgets and rollover | Retain these for history. Retire scripts that post goal transitions, runs or rollovers. Creating a goal or recording a failed check does not launch an agent. Review any proposed follow-up as a separate action. |
+
+For example, a goal to prevent duplicate orders might have a test for a repeated checkout request and a human check of the receipt. Record each result separately. If only the test has run, leave the receipt review open. Compare the new task’s Results and History with the reconciliation notes before handoff.
+
+For the exact source fields, see the 6.4 [goal routes](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/server/src/routes/goals.ts), [completion requirements](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/server/src/schemas/task-envelope-schemas.ts) and [verification items](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/server/src/routes/task-verification.ts). The current [goal events](../standalone/public/goals.js) retain revisions and check editions. The [transition checks](../standalone/public/gates.js) evaluate proof and approval when work advances.
+
+### Find familiar commands after the upgrade
+
+Press **⌘ K** on Mac or **Ctrl K** on other keyboards. Search checks your current workspace permissions again when you choose a result. A search for an old command can show instructions as well as matching tasks.
+
+| Earlier command | Where to go in 7 |
+| --- | --- |
+| Go to Home, Projects or Team workspaces | My work, the project picker or Switch workspace |
+| Go to Board, Backlog or Archive | The selected project's Board, Backlog or task Archive. Project archive is separate. |
+| Show List view, Blocked first or Due soon | List in the current project. Sorting also works when filters hide every row. |
+| New Task, Board Chat or Squad Chat | Search by name. Post project messages in Board Chat. Squad Chat shows activity only. Keep 6.4 messages in the protected archive. The 7.0 feed does not forward messages or wake OpenClaw. |
+| Go to Activity, Reports overview, Time or Decisions | Inbox activity or the matching Reports tab. Decisions covers reviews. |
+| Go to Templates, Playbooks or Workflows | Library → Tasks or SOPs. Review each procedure and its actions before using it. |
+| Apply Template to Selected Task | Use template creates a task. Transfer any needed details manually before retiring the old task. |
+| Select Previous Task, Select Next Task or Open Selected Task | Search by title or ID. Use the arrow keys and Enter. |
+| Move Task to To Do, In Progress, Blocked or Done | Open the task and change its status. Existing completion and approval checks still apply. |
+| Copy Completion Packet | Open Handoff and review the current brief before choosing Copy brief. |
+| Universal Search, Advanced search or Find | Use the same search field for tasks, commands and settings. |
+| Switch to Light or Dark Mode, Open Settings or Open Logs and Diagnostics | Switch appearance, Settings or the permitted diagnostics entry. |
+| Restart Local Server or Check for Updates | The server owner manages the server. Use the installation channel for Mac updates. |
+| Operations, Evidence, Drift Monitor, Scoring or Policies | These standalone views have no direct replacement. Preserve the original data and verify any required reports before switching. |
+
+### Open a saved 6.4 web link
+
+Use the address of the new server with the old path. Sign in to the intended workspace first. A link with `?personal` opens the personal board in that browser. The page redirects below discard other query parameters, including filters. They do not import any data.
+
+| Saved path | Where it goes in 7.0 |
+| --- | --- |
+| `/` | Your configured start page |
+| `/activity` | Inbox → Activity |
+| `/backlog`, `/archive` | Backlog or Archive in the active project. Check the project name before making changes. |
+| `/templates`, `/workflows` | Library → Tasks or SOPs. Review and rebuild any automation separately. |
+| `/workflows/{id}`, `/workflows/{id}/edit`, `/workflows/{id}/duplicate` | A notice explains how to recreate the workflow. Choose **View SOPs** to open the Library. The old ID never selects or changes an SOP. |
+| `/time`, `/decisions` | Reports → Time or Decisions |
+| `/operations`, `/evidence`, `/drift`, `/scoring`, `/policies` | A notice identifies the retired view. Keep the old workspace for these records. |
+
+Old Settings links such as `/#settings/maintenance/maintenance-backup` open the matching section. Appearance, task editor and archive links focus the button that takes you to the current settings. Product mode, default agent, backup and API access links focus the relevant control or panel when available. Your role and Board only preferences still apply.
+
 ## 5. Acceptance and handoff
 
 For **every** task verify the original ID, target number, project, status, priority, bin, type, description, complete checklist and dependency set. Compare counts by project and state, including deleted rows. Verify the comment transcript, minute totals and every backup-only field. Verify every attachment and version against the archive. Confirm each role using its own sign-in. Confirm old jobs cannot run concurrently. Record each discrepancy and keep the old system authoritative until the owner accepts the reconciliation.
@@ -176,6 +274,22 @@ flowchart TD
   G --> H[Enable one set of jobs after verification]
 ```
 
+### Verify the complete 6.4 restore before starting it
+
+Restore the protected backup to a fresh private directory. Keep the restored app stopped and disconnected. **Never start the only recovery copy.** Check it against the original frozen workspace before opening SQLite. Opening either database can change its journal files. For an encrypted or compressed backup, compare the unpacked trees.
+
+From the 7.0 source root, run this for the data directory and repeat for every separate file root and external volume recorded in step 1. Use the original locations from your private inventory, including configuration and archived attachments.
+
+```sh
+node scripts/compare-64-restore.mjs "$HOME/Private/frozen/data" "$HOME/Private/restored/data"
+```
+
+The command reads both directories and reports only the matched file count. It checks relative names, empty subdirectories, sizes and SHA-256 digests, including journals and files outside the 40 exported tables. It rejects missing, extra or changed entries, nested or identical roots, links, special files and trees without files. For linked storage, verify each backing volume separately and have the operator reconcile the links. A failure stops rollback. Investigate privately and restore a fresh copy before retrying.
+
+A match proves file contents for the supplied roots only. Check ownership, permissions, encryption keys and external services separately. Use another working copy for the isolated 6.4 startup and database checks in step 1. Confirm that the application opens the expected workspace and can read the original attachments and history.
+
+**Before reconnecting anyone**, compare access with the current revocation records. A file restore can bring back passwords, invitations, paired devices, sessions and tokens from the backup date. Keep network access and jobs disabled until the owner has invalidated stale access, rotated affected secrets and confirmed that previously revoked credentials fail. If there is no supported way to invalidate an old grant, keep the restore offline. Record the outcome in the private reconciliation log.
+
 There is no automatic downgrade or migration batch undo. Keep the new copy for investigation. Never overwrite an existing workspace, clear site data, point 6.4 at 7.0 storage or erase the Mac board to undo an import. For a failed rehearsal, discard only the disposable destination after confirming the recovery copy. For help use [GitHub Q&A](https://github.com/BradGroux/veritas-kanban/discussions/categories/q-a) with sanitized counts and error messages only.
 
 ## Rehearse with the installed Mac exporter
@@ -187,6 +301,37 @@ cd standalone
 node --test test/installed-64.js
 ```
 
-The test asks Launch Services to locate the older bundle and checks its version. It runs that installation’s server modules in a temporary home with a new SQLite database. Four fictional tasks cover editorial and software projects, an archive, a backlog and a dependency. The test exports both scopes, restores the full bundle into another 6.4 database and compares all 40 exported arrays. It imports the scoped tasks through the 7.0 interface on an offline personal board and a disposable server, then checks the reloaded IDs, titles, placement and relationship.
+The test asks Launch Services to locate the older bundle and checks its version. It runs that installation’s server modules in a temporary home with a new SQLite database. Four fictional tasks cover editorial and software projects, an archive, a backlog and a dependency. The test exports both scopes, restores the full bundle into another 6.4 database and compares all 40 exported arrays. It imports the scoped tasks through the 7.0 interface on an offline personal board and a disposable server, then checks every task after reload. The rehearsal compares preview and committed ID maps, dispositions, project and type names, priorities, statuses, blocker warnings, titles, descriptions, comments, checklists, tracked minutes, bins and every dependency. The fixture covers four priorities and four statuses.
+
+In the installed Mac rehearsal, the test copies the stopped data directory to a backup, restores it into another directory and compares the complete trees. The installed 6.4 exporter opens the recovered database and generates a new export for comparison against the frozen snapshot. All remaining import checks use the recovered files.
+
+The 6.4 attachment service saves two different files named `notes.txt`. One stays on an active task and the other moves to the archive. The test reads both original files separately, compares their sizes and SHA-256 values with the export, then selects them by stored filename. It checks both task mappings in the preview and final reports and compares the file contents after reload and after server recovery. Keep both `tasks/attachments` and `tasks/archive-attachments` from your 6.4 storage root, including any custom locations. Restoring the SQLite export alone cannot recreate those files.
+
+Before importing into 7.0, the rehearsal compares both exports with a closed 6.4 snapshot. It also compares the restored 6.4 database against the original exports and the re-export against the source. After the import, the rehearsal stops the shared server and takes a 7.0 workspace backup. It checks the checksum, task count and revision, restores to a new directory and confirms that the old session and password no longer work. After owner recovery, it compares the entire shared state and owner preferences with the imported workspace. Keep your original 6.4 rollback bundle and your 7.0 backup separately. Each restores into its own version.
+
+Repeat with WebKit using `TEST_WEBKIT=$(node -p 'require("playwright").webkit.executablePath()') node --test test/installed-64.js` from `standalone/`. To run either browser against the 6.4 container, set `VERITAS_TEST_64_IMAGE` to its full local `sha256:` image ID. The test starts the container with networking disabled and uses a disposable volume.
 
 This verifies the installed exporter and a controlled rollback. It does not launch the old GUI, migrate personal files from the Mac, exercise the Store sandbox or verify every historical feature. Repeat the acceptance checklist for your own authorized recovery copy.
+
+### If a save or restore stops halfway
+
+If the import shows **Save unconfirmed**, download the unconfirmed report
+and keep the original export. Use **Retry** on the same screen. The browser
+reuses the original request ID. If the first attempt committed before the
+connection failed, the server returns its receipt. An interrupted personal
+board transaction rolls back as a unit. Check the committed revision and
+the source-to-task mapping before moving on. After a reload, inspect the
+destination before starting another import.
+
+For a server restore, leave an incomplete directory untouched. A
+`.restoring` marker blocks startup even if the last database transaction
+committed. Keep the original backup and restore into a new private
+directory. Never move a database, WAL or shared-memory file from the
+failed attempt into the retry. Compare counts and IDs before switching
+writers. A successful retry cannot establish that a production backup is
+complete without comparison to its source.
+
+Run `node --test test/migrate.test.js test/recovery.test.js test/enrollment.test.js`
+from `standalone/` to rehearse interrupted saves, process termination before and
+after commit, simulated disk exhaustion, owner-only storage and recovery
+into a fresh directory. These tests use disposable workspaces.

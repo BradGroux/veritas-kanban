@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { mkdtempSync, rmSync, renameSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { createHash } from "node:crypto";
+import { backupWorkspace } from "../store.js";
 import { resolveCommit } from "../git-evidence.js";
 
 function repository(t) {
@@ -115,6 +116,20 @@ test("Local link, inspect, copy and audited unlink with no status or path disclo
     await page.locator('a[href*="github.com/sample/"]').getAttribute("href"),
     "https://github.com/sample/project/commit/" + hash,
   );
+  assert.equal(await page.locator("code[title='" + hash + "']").innerText(), hash.slice(0, 12));
+  async function verifyCopies(stage) {
+    const download = page.waitForEvent("download");
+    await page.evaluate(() => exportCopy(db));
+    const file = await (await download).path();
+    const backup = join(root + "-moved", stage + ".json");
+    backupWorkspace(server.dir, backup);
+    for (const path of [file, backup]) {
+      const raw = await readFile(path, "utf8");
+      assert.ok(raw.includes(hash));
+      assert.ok(!raw.includes(root));
+      assert.ok(!raw.includes("private message"));
+    }
+  }
   await copy.press("Enter");
   assert.equal(await page.evaluate(() => navigator.clipboard.readText()), hash);
   assert.equal(
@@ -172,11 +187,32 @@ test("Local link, inspect, copy and audited unlink with no status or path disclo
       });
     }
   }
+  await page.evaluate(() => switchSection("Results"));
+  const developer = page.locator(".verification details").filter({ hasText: "Developer details" });
+  const commit = developer.locator("code");
+  assert.equal(await commit.isVisible(), false);
+  await developer.locator("summary").press("Enter");
+  assert.equal(await commit.innerText(), hash.slice(0, 12));
+  assert.equal(await commit.getAttribute("title"), hash);
+  await page.evaluate(() => switchSection("Git"));
   renameSync(root, root + "-moved");
   await enter();
   await page.getByText(/Repository unavailable/).waitFor();
+  await verifyCopies("linked");
+  const destination = "https://github.com/sample/project/commit/" + hash;
+  await page.context().route("https://github.com/**", route =>
+    route.fulfill({ contentType: "text/html", body: "Commit" }));
+  const popup = page.context().waitForEvent("page");
+  await page.getByRole("link", { name: "Open on GitHub" }).click();
+  const tab = await popup;
+  await tab.waitForURL(destination);
+  assert.equal(await tab.evaluate(() => window.opener), null);
+  await tab.close();
+  assert.equal(await page.evaluate(() => task().s), 0);
   await page.locator('[data-a="unlinkCommit:0"]').press("Enter");
   await page.getByText("No commits linked.").waitFor();
+  await synced(page);
+  await verifyCopies("unlinked");
   const item = await page.evaluate(() => task());
   assert.equal(item.s, 0);
   assert.deepEqual(item.commits, []);

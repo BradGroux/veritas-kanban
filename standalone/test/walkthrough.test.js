@@ -11,6 +11,7 @@ import { join } from "node:path";
 const action = (page, key) =>
   page.locator('[data-a="' + key + '"]:visible').first();
 async function click(page, key) {
+  if (process.env.WALKTHROUGH_CLIPS) await page.waitForTimeout(750);
   await action(page, key).click();
   await synced(page);
 }
@@ -23,7 +24,7 @@ async function reload(page) {
   await page.waitForSelector("header");
   await synced(page);
 }
-const journey = "Local first use, newsletter and two-profile patch review";
+const journey = "Local first use, pricing and two-profile patch review";
 test(journey, (t) => walkthrough(t, "chrome"));
 if (process.env.TEST_WEBKIT)
   test(journey + " in WebKit", (t) => walkthrough(t, "webkit"));
@@ -47,7 +48,16 @@ async function walkthrough(t, engine) {
     const page = await browser.newPage({
       viewport: { width: 1280, height: 900 },
     });
-    page.setDefaultTimeout(4500);
+    page.setDefaultTimeout(8000);
+    if (process.env.WALKTHROUGH_CLIPS) {
+      for (const method of ["click", "fill", "selectOption"]) {
+        const perform = page[method].bind(page);
+        page[method] = async (...args) => {
+          if (recording) await page.waitForTimeout(850);
+          return perform(...args);
+        };
+      }
+    }
     page.on("pageerror", (e) => errors.push(e.message));
     await page.route("**/*", (route) => {
       const url = new URL(route.request().url());
@@ -59,7 +69,7 @@ async function walkthrough(t, engine) {
     return page;
   }
   const startTime = performance.now();
-  async function capture(page, label) {
+  async function capture(page, label, supplemental = false) {
     const step = {
       label,
       elapsedMs: Math.round(performance.now() - startTime),
@@ -72,10 +82,39 @@ async function walkthrough(t, engine) {
         animations: "disabled",
         caret: "hide",
       });
-      await writeFile(join(dir, label + ".png"), image);
+      await writeFile(join(supplemental ? clips : dir, label + ".png"), image);
       step.sha256 = createHash("sha256").update(image).digest("hex");
     }
-    steps.push(step);
+    if (!supplemental) steps.push(step);
+  }
+  // Record only the named segments. Account setup and recovery must never appear.
+  const clips = process.env.WALKTHROUGH_CLIPS;
+  let recording;
+  async function begin(page, name) {
+    if (!clips) return;
+    assert(!recording);
+    const path = join(clips, name);
+    await mkdir(path, { recursive: false });
+    let index = 0,
+      stop = false;
+    const frames = (async () => {
+      while (!stop) {
+        const start = performance.now();
+        await page.screenshot({
+          path: join(path, String(index++).padStart(5, "0") + ".png"),
+        });
+        await page.waitForTimeout(
+          Math.max(1, 125 - (performance.now() - start)),
+        );
+      }
+    })();
+    recording = async () => {
+      await page.waitForTimeout(1400);
+      stop = true;
+      await frames;
+      recording = undefined;
+    };
+    await page.waitForTimeout(650);
   }
   async function titleOnly(user) {
     await user.keyboard.press("n");
@@ -83,11 +122,13 @@ async function walkthrough(t, engine) {
     assert.equal(await user.locator(".screen [required]").count(), 1);
     assert.equal(await user.locator(".screen .agent-choice").count(), 0);
     assert.equal(await user.inputValue(".screen [name=title]"), "");
-    await user.keyboard.type("Confirm the library hours");
+    await user.keyboard.type("Verify checkout on Safari", {
+      delay: clips ? 75 : 0,
+    });
     await submit(user);
     assert.match(
       await user.innerText("article h1"),
-      /^Confirm the library hours$/,
+      /^Verify checkout on Safari$/,
     );
     await click(user, "complete");
     assert.equal(await user.evaluate(() => task().s), 3);
@@ -117,6 +158,7 @@ async function walkthrough(t, engine) {
     const count = await user.locator('[data-change^="check:"]').count();
     assert.ok(count >= 3);
     for (let i = 0; i < count; i++) {
+      if (clips) await user.waitForTimeout(550);
       await user.locator('[data-change="check:' + i + '"]').press("Space");
       await synced(user);
     }
@@ -126,17 +168,17 @@ async function walkthrough(t, engine) {
     );
   }
   const draft =
-    "Saturday hours are now 10 am to 4 pm. The events desk is open until 3 pm.";
-  async function newsletter(user, review = false) {
+    "Pro costs $24 a month or $240 a year. The annual plan saves $48.";
+  async function pricing(user, review = false) {
     await starter(user, 1);
-    await user.fill(".screen [name=title]", "Prepare the library newsletter");
+    await user.fill(".screen [name=title]", "Update the pricing page");
     await user.fill(
       ".screen [name=description]",
-      "Prepare a local draft of the new hours for review.",
+      "Compare the Pro plan on staging with the approved rate card.",
     );
     await setChecklist(
       user,
-      "Confirm Saturday hours\nInclude the events desk closing time\nSave the local draft",
+      "Check the monthly rate\nVerify the annual total\nCalculate annual savings",
     );
     if (review) await user.selectOption("[name=reviewBy]", "1");
     await submit(user);
@@ -146,6 +188,39 @@ async function walkthrough(t, engine) {
     assert.equal(await user.evaluate(() => task().s), review ? 2 : 3);
     return user.evaluate(() => task().id);
   }
+
+  // Publish a business procedure from scratch in a separate first-use profile.
+  const operations = await profile();
+  await operations.goto(server.url + "/?personal");
+  await operations.waitForSelector("header");
+  await synced(operations);
+  await click(operations, "go:library");
+  await click(operations, "tab:1");
+  await click(operations, "newSop");
+  await click(operations, "sop");
+  await operations.selectOption(".screen [name=format]", "business");
+  const name = "Prepare the launch briefing";
+  const agenda = ["Confirm speakers", "Check the guest list", "Share the agenda"];
+  await operations.fill(".screen [name=title]", name);
+  await operations.fill(".screen [name=text]", agenda.join("\n"));
+  await operations.getByRole("button", { name: "Save SOP", exact: true }).click();
+  await operations.fill(".screen [name=change]", "First briefing checklist");
+  await operations.locator('dialog.sop-save [value="publish"]').click();
+  await synced(operations);
+  await reload(operations);
+  assert.equal(await operations.evaluate(() => db.tasks.length), 0);
+  await starter(operations, 3);
+  assert.equal(await operations.inputValue(".screen [name=title]"), name);
+  await submit(operations);
+  await operations.waitForSelector("article h1");
+  assert.deepEqual(await operations.locator(".check-line").allInnerTexts(), agenda);
+  await checks(operations);
+  await click(operations, "complete");
+  await reload(operations);
+  assert.equal(await operations.evaluate(() => task().s), 3);
+  await click(operations, "taskSop");
+  assert.match(await operations.innerText(".screen"), /Version 1/);
+  await operations.close();
 
   const personal = await profile();
   await personal.goto(server.url);
@@ -158,20 +233,58 @@ async function walkthrough(t, engine) {
   await capture(personal, "personal-welcome");
   await personal.context().setOffline(true);
   await server.stop();
+  await begin(personal, "first-task");
   await titleOnly(personal);
+  await recording?.();
   await capture(personal, "personal-title-only");
-  const newsletterId = await newsletter(personal);
-  await capture(personal, "offline-newsletter");
+  await begin(personal, "offline-pricing");
+  const pricingId = await pricing(personal);
+  await capture(personal, "offline-pricing");
   await reload(personal);
   assert(
     await personal.evaluate(() =>
       document.documentElement.hasAttribute("data-personal-offline"),
     ),
   );
-  assert.equal(await personal.evaluate(() => task().id), newsletterId);
+  assert.equal(await personal.evaluate(() => task().id), pricingId);
   assert.equal(await personal.evaluate(() => task().s), 3);
   await personal.getByText(draft, { exact: true }).first().waitFor();
   await capture(personal, "offline-reopened");
+  await recording?.();
+  if (clips) {
+    await click(personal, "go:library");
+    await click(personal, "tab:3");
+    await begin(personal, "skills");
+    await personal
+      .getByRole("button", { name: "New skill", exact: true })
+      .click();
+    await click(personal, "editSkill:example");
+    await submit(personal);
+    await personal
+      .getByRole("button", { name: "Read skill", exact: true })
+      .first()
+      .click();
+    await personal.getByText("Download SKILL.md").first().waitFor();
+    await recording();
+    await capture(personal, "skill-detail", true);
+    await click(personal, "pr:0");
+    await personal.setViewportSize({ width: 390, height: 844 });
+    await begin(personal, "phone");
+    await personal
+      .getByRole("button", { name: "New task", exact: true })
+      .first()
+      .click();
+    await personal
+      .locator(".screen [name=title]")
+      .pressSequentially("Check mobile pricing", { delay: 75 });
+    await submit(personal);
+    assert.equal(
+      await personal.innerText("article h1"),
+      "Check mobile pricing",
+    );
+    await recording();
+    await capture(personal, "phone-task", true);
+  }
   await personal.context().close();
   await server.restart();
 
@@ -202,24 +315,28 @@ async function walkthrough(t, engine) {
   await reviewer.click("text=I saved my key");
   await reviewer.waitForSelector("header");
   await reload(user);
-  const sharedId = await newsletter(user, true);
+  await click(user, "pr:0");
+  await begin(user, "submit-review");
+  const sharedId = await pricing(user, true);
   assert.equal(await user.locator("[data-a=approve]").count(), 0);
-  await capture(user, "newsletter");
+  await capture(user, "pricing");
+  await recording?.();
   await decide(
     sharedId,
     "approve",
-    "I checked the Saturday and events desk hours.",
+    "Both prices match the rate card. Twelve monthly payments cost $288, so annual billing saves $48.",
     draft,
   );
   assert.equal(await reviewer.evaluate(() => task().decision), "Approved");
-  await capture(reviewer, "newsletter-approved");
+  await capture(reviewer, "pricing-approved");
+  await begin(user, "version-history");
   await reload(user);
   await click(user, "go:library");
   await click(user, "tab:1");
   await click(user, "sop:1");
   await user.fill(
     ".screen fieldset:not([hidden]) [name=text]",
-    "New instructions for next month",
+    "Check regional taxes before launch",
   );
   await submit(user);
   await user.click("dialog.sop-save [value=publish]");
@@ -233,15 +350,16 @@ async function walkthrough(t, engine) {
   assert.match(await user.innerText(".screen"), /Version 1/);
   assert.doesNotMatch(
     await user.innerText(".screen"),
-    /New instructions for next month/,
+    /Check regional taxes before launch/,
   );
+  await recording?.();
   await user.keyboard.press("Escape");
   assert.ok(
     await action(user, "taskSop").evaluate(
       (el) => el === document.activeElement,
     ),
   );
-  await capture(user, "newsletter-recovered");
+  await capture(user, "pricing-recovered");
   await starter(user, 0);
   await user.fill(
     ".screen [name=title]",
@@ -263,6 +381,14 @@ async function walkthrough(t, engine) {
   async function decide(id, key, text, expected) {
     await reload(reviewer);
     await click(reviewer, "go:mine");
+    await begin(
+      reviewer,
+      key === "revise"
+        ? "request-changes"
+        : id === 3
+          ? "accept-revision"
+          : "approval",
+    );
     await click(reviewer, "tab:1");
     await click(reviewer, "open:" + id);
     if (expected)
@@ -270,6 +396,7 @@ async function walkthrough(t, engine) {
     await click(reviewer, key);
     await reviewer.fill(".screen textarea", text);
     await submit(reviewer);
+    await recording?.();
   }
   await decide(
     3,
@@ -278,17 +405,20 @@ async function walkthrough(t, engine) {
   );
   await capture(reviewer, "changes-requested");
   await reload(user);
+  await begin(user, "resubmit");
   assert.equal(await user.evaluate(() => task().id), 3);
   await output(
     user,
-    "Retry. Task title focused for both newsletter and patch starters.",
+    "Retry. Task title focused for both pricing and patch starters.",
   );
   await checks(user);
   await click(user, "review");
+  await recording?.();
   await decide(3, "approve", "The keyboard test passes for both starters.");
   await server.restart();
   await reload(user);
   assert.equal(await user.evaluate(() => task().id), 3);
+  await begin(user, "decisions");
   const details = user.locator("article details");
   assert.equal(await details.count(), 2);
   for (const summary of await details.locator("summary").all())
@@ -298,6 +428,7 @@ async function walkthrough(t, engine) {
   assert.match(await details.last().innerText(), /First attempt/);
   assert.doesNotMatch(await details.last().innerText(), /Retry\./);
   await capture(user, "review-history");
+  await recording?.();
   const backup = join(server.dir, "backup.json"),
     destination = join(server.dir, "rehearsal");
   const env = { VERITAS_DATA: server.dir };
@@ -314,7 +445,10 @@ async function walkthrough(t, engine) {
   const resetResult = execFileSync(
     process.execPath,
     ["server.js", "reset", report.owner],
-    { env: { VERITAS_DATA: destination }, encoding: "utf8" },
+    {
+      env: { VERITAS_DATA: destination },
+      encoding: "utf8",
+    },
   );
   const reset = (
     await readFile(JSON.parse(resetResult).keyFile, "utf8")

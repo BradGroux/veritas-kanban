@@ -30,15 +30,15 @@ export function starterProcedures() {
       ],
     },
     {
-      name: "Send the newsletter",
+      name: "Review launch pricing",
       owner: 0,
       kind: 0,
-      purpose: "Check the final email before it reaches subscribers.",
+      purpose: "Make sure customers pay the price shown on the launch page.",
       steps: [
-        "Confirm dates with the event organizer.",
-        "Send a test email and open every link.",
-        "Get approval for the final copy.",
-        "Schedule the email and record the send time.",
+        "Get the approved rates from finance.",
+        "Compare monthly and annual rates on staging.",
+        "Test both totals at checkout.",
+        "Record the results for the launch owner.",
       ],
     },
     {

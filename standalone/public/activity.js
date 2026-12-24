@@ -114,7 +114,8 @@
         selection.pages = [];
       }
       this.innerHTML = `<div class="wrap"><label class="wrap">Actor<select aria-label="Actor"><option value="">Everyone</option>${options.map((a) => `<option value="${esc(a.id)}">${esc(actorName(a.id))}</option>`).join("")}<option value="system">System</option><option value="agent">Agent</option></select></label>
-     <button type="button" class="border" data-reset>Reset</button></div>
+     <button type="button" class="border" data-reset>Reset</button>
+     ${btn("reviewDecisions", "Decisions and evidence", "ArrowUpRight", "border")}</div>
      <p role="status"></p><ol aria-label="Recent changes"></ol>
      <div class="wrap"><button class="border" data-newer hidden>Newer changes</button><button class="border" data-older hidden>Older changes</button><button class="border" data-retry hidden>Retry</button></div>`;
       const actor = this.querySelector("select");

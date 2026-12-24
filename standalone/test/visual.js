@@ -1,109 +1,72 @@
-import { cases, showScreen } from "./screens.js";
-import { launch, start, signup, synced } from "./support.js";
-import { mkdir, writeFile, rm } from "node:fs/promises";
-import { pathToFileURL } from "node:url";
-import { PNG } from "pngjs";
-const server = await start(),
+import { readFileSync } from 'node:fs';
+import { reviewReason } from './visual-review.js';
+import { residual } from './visual-delta.js';
+import { cases, showScreen } from './screens.js';
+import { launch, start, signup, synced } from './support.js';
+import { mkdir, writeFile, rm } from 'node:fs/promises';
+import { pathToFileURL } from 'node:url';
+import { PNG } from 'pngjs';
+const server = await start({ NODE_OPTIONS: '--require=./test/visual-clock.cjs', TZ: 'UTC' }),
   browser = await launch(),
   report = [],
   errors = [];
-const changes = new Set([
-  "mine0",
-  "mine1",
-  "mine2", // Owner-scoped Reports shortcut.
-  "reports0",
-  "reports1",
-  "reports2", // Dated Trends tab.
-  "board",
-  "list", // Sort controls, task status and next action.
-  "selection",
-  "options", // Density control and board preview.
-  "mini", // Board underneath minimized Chat.
-  "rail", // Next action and mobile stages.
-  "editProject", // Optional project guide.
-  "newProject",
-  "library0", "library1", "library2", // Skills and References tabs.
-  "addAction", // Action inputs, outcomes and safeguards.
-  "newTask", // Inline checklist builder and task properties.
-  "task", // Filtered task context, checklist editing and section controls.
-  "properties",
-  "taskActions", // Link task is available when another task can be selected.
-  "chat",
-  "history",
-  "inbox2", // Chronological journal and actor filter.
-  "settings5", // Help includes Trends and additional keyboard shortcuts.
-  "settings0", // System appearance follows the device.
-  "settings3",
-  "settings4",
-  "settings7",
-]);
+const records = JSON.parse(readFileSync(new URL('./visual-records.json', import.meta.url)));
 const routes = {
-  project: ["Board", "List", "Backlog", "Archive", "Dashboard"],
-  settings: [
-    "Personal",
-    "Task types",
-    "People",
-    "Automation",
-    "System",
-    "Help",
-    "About",
-    "Access",
-  ],
-  reports: ["Overview", "Decisions", "Time"],
-  mine: ["Assigned to me", "Review requests", "Completed"],
-  library: ["Tasks", "SOPs", "Actions"],
-  inbox: ["Notifications", "Discussions", "Activity"],
-  archive: ["Archived projects"],
+  project: ['Board', 'List', 'Backlog', 'Archive', 'Dashboard'],
+  settings: ['Personal', 'Task types', 'People', 'Automation', 'System', 'Help', 'About', 'Access'],
+  reports: ['Overview', 'Decisions', 'Time'],
+  mine: ['Assigned to me', 'Review requests', 'Completed'],
+  library: ['Tasks', 'SOPs', 'Actions'],
+  inbox: ['Notifications', 'Discussions', 'Activity'],
+  archive: ['Archived projects'],
 };
 const reviewNotes = {
-  newSop: "Check the blank form and Save SOP action.",
-  editSop: "Check the version, fields and Save SOP action.",
-  library1: "Check the New SOP action and procedure list.",
+  newSop: 'Check the blank form and Save SOP action.',
+  editSop: 'Check the version, fields and Save SOP action.',
+  library1: 'Check the New SOP action and procedure list.',
 };
 try {
-  const web = await browser.newPage(),
-    ref = await browser.newPage();
-  for (const page of [web, ref])
-    page.on("pageerror", (e) => errors.push(e.message));
+  const web = await browser.newPage({ timezoneId: 'UTC', locale: 'en-US' }),
+    ref = await browser.newPage({ timezoneId: 'UTC', locale: 'en-US' });
+  for (const page of [web, ref]) page.on('pageerror', (e) => errors.push(e.message));
+  for (const page of [web, ref]) await page.clock.setFixedTime(new Date('2026-12-23T12:00:00Z'));
   await signup(web, server.url);
-  await ref.goto(pathToFileURL("../vk-redesign/Veritas.html").href);
-  await mkdir("artifacts", { recursive: true });
+  await ref.goto(pathToFileURL(process.env.VISUAL_PROTOTYPE || '../vk-redesign/Veritas.html').href);
+  await mkdir('artifacts', { recursive: true });
   const empty = await web.evaluate(() => structuredClone(db));
   await web.evaluate(() => loadDemo(1));
   await synced(web);
   const data = await web.evaluate(() => structuredClone(db));
-  for (const width of (process.env.WIDTHS || "390,1710")
-    .split(",")
+  data.accounts[0].id = '00000000-0000-4000-8000-000000000001';
+  for (const width of (process.env.WIDTHS || '320,390,640,768,1001,1040,1280,1440,1710')
+    .split(',')
     .map(Number)) {
-    for (const page of [web, ref])
-      await page.setViewportSize({ width, height: 940 });
+    for (const page of [web, ref]) await page.setViewportSize({ width, height: 940 });
     for (const dark of [false, true]) {
-      const mode = dark ? "dark" : "light";
+      const mode = dark ? 'dark' : 'light';
       for (const [key, steps] of Object.entries(cases)) {
-        const name = width + "-" + mode + "-" + key;
+        const name = width + '-' + mode + '-' + key;
         const shots = await Promise.all(
           [web, ref].map(async (page, index) => {
             const overflow = await page.evaluate(showScreen, {
               steps,
-              fixture: key === "welcome" ? empty : data,
+              fixture: key === 'welcome' ? empty : data,
               dark,
             });
             if (overflow > 0) errors.push([name, index, overflow]);
             // Wait for sticky headers and resized layers to repaint before capture.
-            await page.evaluate(
-              () =>
-                new Promise((resolve) =>
-                  requestAnimationFrame(() =>
-                    requestAnimationFrame(() => resolve()),
-                  ),
-                ),
-            );
+            await page.evaluate(async () => {
+              await document.fonts.ready;
+              return new Promise((resolve) =>
+                requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+              );
+            });
             return page.screenshot({
-              animations: "disabled",
-              caret: "hide",
+              animations: 'disabled',
+              caret: 'hide',
               fullPage: true,
             });
-          }),
+          })
         );
         const [left, right] = shots.map((v) => PNG.sync.read(v));
         let pixels = 0;
@@ -117,42 +80,41 @@ try {
             )
               pixels++;
           }
-        if (!changes.has(key) && pixels > left.width * left.height * 0.0005)
-          errors.push([name, "pixel mismatch", pixels]);
+        const reviewed = Boolean(reviewReason(key, width) && records[name]);
+        const remaining = reviewed ? residual(left, right, records[name]) : pixels;
+        if (remaining > left.width * left.height * 0.0005)
+          errors.push([name, 'pixel mismatch', pixels, 'unexplained', String(remaining)]);
         const [area, tab, ...operations] = steps;
         const screen = routes[area]?.[tab];
-        if (!screen) throw Error("Missing gallery route for " + key);
+        if (!screen) throw Error('Missing gallery route for ' + key);
         report.push({
-          route: [area, screen, ...operations].join(" → "),
-          review: reviewNotes[key] || "",
+          route: [area, screen, ...operations].join(' → '),
+          review: reviewReason(key, width) || reviewNotes[key] || '',
+          residualPixels: Number.isFinite(remaining) ? remaining : 'dimension mismatch',
           failed: errors.some((e) => Array.isArray(e) && e[0] === name),
           name,
           pixels,
-          functionalDifference: changes.has(key),
+          reviewed,
           height: left.height,
           referenceHeight: right.height,
         });
-        await writeFile("artifacts/" + name + ".png", shots[0]);
-        if (pixels)
-          await writeFile("artifacts/" + name + "-prototype.png", shots[1]);
-        else await rm("artifacts/" + name + "-prototype.png", { force: true });
+        await writeFile('artifacts/' + name + '.png', shots[0]);
+        if (pixels) await writeFile('artifacts/' + name + '-prototype.png', shots[1]);
+        else await rm('artifacts/' + name + '-prototype.png', { force: true });
       }
-      console.log(width, mode, report.length, "comparisons");
+      console.log(width, mode, report.length, 'comparisons');
     }
   }
 } finally {
-  await writeFile(
-    "artifacts/visual.json",
-    JSON.stringify({ report, errors }, null, 2),
-  );
-  await writeFile("artifacts/index.html", gallery(report));
+  await writeFile('artifacts/visual.json', JSON.stringify({ report, errors }, null, 2));
+  await writeFile('artifacts/index.html', gallery(report));
   console.log(
-    "Exact matches",
+    'Exact matches',
     report.filter((r) => !r.pixels).length,
-    "of",
+    'of',
     report.length,
-    "errors",
-    errors.slice(0, 6),
+    'errors',
+    errors.slice(0, 6)
   );
   if (errors.length) process.exitCode = 1;
   await browser.close();
@@ -167,7 +129,7 @@ function gallery(report) {
  function draw(){
  const [key,width,theme]=fields.map(f=>f.value),name=width+"-"+theme+"-"+key,r=rows.find(r=>r.name===name);
  document.querySelector("img").src=name+(ref&&r.pixels?"-prototype":"")+".png";
- document.querySelector("span").textContent=(ref?"Prototype":"Web")+" · "+(r.pixels?r.pixels+" pixels differ":"Exact match")+(r.failed?" · Failed":r.functionalDifference?" · Live feature":r.pixels?" · Within tolerance":"");
+ document.querySelector("span").textContent=(ref?"Prototype":"Web")+" · "+(r.pixels?r.pixels+" pixels differ":"Exact match")+(r.failed?" · Failed":r.reviewed?" · Reviewed difference, up to "+r.residualPixels+" residual pixels":r.pixels?" · Within tolerance":"");
  document.querySelector("p").textContent=r.route+(r.review?" · "+r.review:"");
  button.textContent=ref?"Show web":"Show prototype"}
  fields.forEach((f,i)=>{for(const v of new Set(rows.map(r=>r.name.split("-")[[2,0,1][i]])))f.add(new Option(v,v));f.onchange=draw});

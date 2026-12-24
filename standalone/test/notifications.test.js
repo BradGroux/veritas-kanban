@@ -353,3 +353,193 @@ test("Clearing the final prerequisite alerts the owner once and blocks early adv
   });
   assert.deepEqual(read(eli).prefs.alerts, []);
 });
+
+test("Watcher inbox isolates identical names, muted reconnects and removal before delivery", async (t) => {
+  const { host, db, sam, eli, reader, user, read } = await fixture(t);
+  const other = await fixture(t);
+  assert.notEqual(read(sam).workspace, other.read(other.sam).workspace);
+  const original = other.read(other.eli).prefs;
+  const browser = await launch();
+  t.after(() => browser.close());
+  const login = async username => {
+    const page = await browser.newPage();
+    page.setDefaultTimeout(6000);
+    await page.goto(host.url);
+    await page.fill("[name=username]", username);
+    await page.fill("[name=password]", credentials.password);
+    await page.click(".gate .primary");
+    await page.waitForSelector("header");
+    await synced(page);
+    return page;
+  };
+  const a = await login(credentials.username);
+  const b = await login("eli.park");
+  const overview = async page => {
+    await page.click("[data-a=taskSections]");
+    await page.click('[data-a="section:Overview"]');
+  };
+  const reconnect = async () => {
+    await b.context().setOffline(false);
+    await b.reload();
+  };
+  await b.evaluate(() => go("inbox"));
+  assert.match(await b.innerText("main"), /caught up/);
+  assert.equal(await b.locator(".task-alert").count(), 0);
+  await a.goto(host.url + "/#task/1");
+  await overview(a);
+  const watch = a.locator('[data-change="watcher:1"]');
+  await b.context().setOffline(true);
+  await watch.check();
+  await synced(a);
+  assert.deepEqual(read(sam).shared.tasks[0].watchers, [eli.actor]);
+  assert.deepEqual(read(reader).prefs.alerts ?? [], []);
+  assert.deepEqual(read(eli).prefs.alerts, [1]);
+  await reconnect();
+  await b.waitForSelector("header");
+  await b.click(".bell");
+  await b.press(".alert-panel .task-alert", "Enter");
+  await b.waitForSelector("article h1:text('Review release notes')");
+  await synced(b);
+  assert.deepEqual(read(eli).prefs.alerts, []);
+  await b.click(".bell");
+  await b.click('[data-a="unreadNotice:1"]');
+  await synced(b);
+  await b.reload();
+  await b.waitForSelector("header");
+  assert.equal(await b.evaluate(() => unread().length), 1);
+  await b.click(".bell");
+  await b.press(".alert-panel .task-alert", "Enter");
+  await synced(b);
+  await overview(b);
+  await b.check("[data-change=muteTask]");
+  await synced(b);
+  const mention = async () => {
+    await a.click('[data-a="section:Plan"]');
+    await a.fill("[data-form=comment] input", "@eli.park Review the launch date");
+    await a.press("[data-form=comment] input", "Enter");
+    await synced(a);
+  };
+  await b.context().setOffline(true);
+  await mention();
+  await reconnect();
+  await b.waitForSelector("header");
+  assert.deepEqual(read(eli).prefs.alerts, []);
+  assert.equal(await b.evaluate(() => unread().length), 0);
+  await overview(a);
+  await watch.uncheck();
+  await synced(a);
+  assert.deepEqual(read(sam).shared.tasks[0].watchers ?? [], []);
+  if (!(await b.locator("[data-change=muteTask]").isVisible())) await overview(b);
+  await b.uncheck("[data-change=muteTask]");
+  await synced(b);
+  await b.context().setOffline(true);
+  await mention();
+  assert.deepEqual(read(eli).prefs.alerts, [1]);
+  db.admin(user(sam), "remove", { id: eli.actor });
+  await reconnect();
+  await b.waitForSelector(".gate [name=username]");
+  assert.doesNotMatch(await b.innerText("body"), /Review release notes|Review the launch date/);
+  assert.equal(await b.locator(".task-alert,.chat-unread").count(), 0);
+  assert.deepEqual(read(reader).prefs.alerts ?? [], []);
+  assert.deepEqual(other.read(other.eli).prefs, original);
+});
+
+test("Demotion withdraws a live review request and allows reassignment", async t => {
+  const { host, db, sam, eli, user, read, save } = await fixture(t);
+  save(sam, (_, task) => { task.s = 2; task.reviewer = 1; });
+  const browser = await launch();
+  t.after(() => browser.close());
+  const login = async username => {
+    const page = await browser.newPage();
+    page.setDefaultTimeout(6000);
+    await page.goto(host.url);
+    await page.fill("[name=username]", username);
+    await page.fill("[name=password]", credentials.password);
+    await page.click(".gate .primary");
+    await page.waitForSelector("header");
+    await synced(page);
+    return page;
+  };
+  const b = await login("eli.park");
+  const a = await login(credentials.username);
+  await b.getByRole("button", {name:"My work",exact:true}).click();
+  await b.getByText("Review requests", {exact:true}).click();
+  const row = b.getByText(/Review release notes/).first();
+  await row.waitFor();
+  const before = read(eli);
+  assert.equal(before.prefs.notices[0].reason, "review");
+  assert.deepEqual(before.prefs.alerts, [1]);
+  db.admin(user(sam), "role", { id: eli.actor, role: "viewer" });
+  const after = read(eli);
+  assert.deepEqual(after.prefs.notices, []);
+  assert.deepEqual(after.prefs.alerts, []);
+  assert.ok(after.version > before.version);
+  await row.waitFor({state:"hidden"});
+  await a.waitForFunction(() => teamStatus(db.tasks[0]) === "Needs a reviewer");
+  save(sam, (_, task) => { task.reviewer = 0; });
+  await a.waitForFunction(() => teamStatus(db.tasks[0]) === "Needs your review");
+  await b.waitForFunction(() => db.tasks[0].reviewer === 0);
+  assert.deepEqual(read(eli).prefs.alerts, []);
+});
+
+test("Restoring a board retires viewer approvals and withdraws pending reviews", async t => {
+  const { host, sam, eli, read, save } = await fixture(t);
+  const { backupWorkspace, restoreWorkspace } = await import("../store.js");
+  const { reviewEvidence } = await import("../public/review.js");
+  const { DatabaseSync } = await import("node:sqlite");
+  save(sam, data => {
+    for (const task of data.tasks) {
+      task.s = 2;
+      task.reviewer = 1;
+    }
+  });
+  save(eli, (_, task) => {
+    task.events.push([1, "Approved", "today", "decision", reviewEvidence(task)]);
+    task.s = 3;
+    task.decision = "Approved";
+  });
+  const prior = read(eli);
+  assert.deepEqual(prior.prefs.alerts, [2]);
+  const file = join(host.dir, "check.json");
+  const dest = join(host.dir, "restore");
+  backupWorkspace(host.dir, file);
+  restoreWorkspace(file, dest);
+  const db = new DatabaseSync(join(dest, "veritas.sqlite"), { readOnly: true });
+  t.after(() => db.close());
+  const row = db.prepare("SELECT role,prefs FROM users WHERE slot=1").get();
+  assert.equal(row.role, "viewer");
+  assert.deepEqual(JSON.parse(row.prefs).alerts, []);
+  assert.deepEqual(JSON.parse(row.prefs).notices, []);
+  const [task] = JSON.parse(db.prepare("SELECT data FROM board").get().data).tasks;
+  assert.equal(task.decision, "Earlier decision · review updated work");
+  assert.deepEqual(task.events, prior.shared.tasks[0].events);
+  assert.equal(read(eli).shared.tasks[0].decision, "Approved");
+});
+
+test("Shared reviews require an assigned account for either decision", async t => {
+  const { sam, eli, read, save } = await fixture(t);
+  const { reviewEvidence } = await import("../public/review.js");
+  const { policyFor } = await import("../public/access.js");
+  save(sam, (_, task) => { task.s = 2; });
+  const before = read(eli);
+  for (const actor of [sam, eli]) {
+    const slot = read(actor).slot;
+    const board = { ...before.shared, accounts: before.accounts };
+    assert.equal(policyFor(board, slot, "approve", board.tasks[0]).decision, "Denied");
+    for (const label of ["Approved", "Changes requested"]) {
+      assert.throws(() => save(actor, (_, task) => {
+        task.events.push([slot, label, "today", "decision", reviewEvidence(task)]);
+        task.decision = label;
+        task.s = label === "Approved" ? 3 : 1;
+      }), /Only the assigned reviewer/);
+    }
+  }
+  assert.equal(read(sam).revision, before.revision);
+  save(sam, (_, task) => { task.reviewer = 1; });
+  save(eli, (_, task) => {
+    task.events.push([1, "Approved", "today", "decision", reviewEvidence(task)]);
+    task.decision = "Approved";
+    task.s = 3;
+  });
+  assert.equal(read(sam).shared.tasks[0].decision, "Approved");
+});

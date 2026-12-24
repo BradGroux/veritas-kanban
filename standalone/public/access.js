@@ -3,14 +3,17 @@ import { proofIssue, approvalIssue } from "./gates.js";
 import { stop } from "./workflow.js";
 
 export function workspaceActionAllowed(role, action) {
-  return (
-    role === "owner" ||
-    (role === "admin" &&
-      ["invite", "revoke", "issueToken", "revokeToken"].includes(action))
-  );
+  if (["invite", "revoke", "issueToken", "revokeToken"].includes(action))
+    return role === "owner" || role === "admin";
+  return role === "owner" && ["role", "remove", "resetMember"].includes(action);
 }
-export function assignedReviewer(t, slot) {
-  return t.reviewer === -1 || t.reviewer === slot;
+export function assignedReviewer(t, slot, accounts) {
+  const actor = accounts[slot];
+  if (!eligible(actor, "reviewer")) return false;
+  if (t.reviewer === slot) return true;
+  // An individual board can still record a self-review without a team.
+  return t.reviewer === -1 && actor.role === "owner" &&
+    !accounts.some(a => a.role !== "removed" && a !== actor);
 }
 export function requiresDecision(t) {
   return t.s === 2 || t.reviewer >= 0 || !!t.gate?.approval;
@@ -71,7 +74,7 @@ export function policyFor(board, slot, action, t) {
   if (deciding) {
     if (t.s !== 2)
       return deny("Send this task to review first.", "Task status");
-    if (!assignedReviewer(t, slot))
+    if (!assignedReviewer(t, slot, board.accounts))
       return deny(
         "Only the assigned reviewer can decide.",
         "Reviewer assignment",
@@ -109,7 +112,8 @@ export function policyFor(board, slot, action, t) {
 export function reviewerLabel(board, t) {
   const a = board.accounts[t.reviewer];
   if (t.reviewer === -1 && !t.gate?.approval)
-    return t.s === 2 ? "Any editor" : "None assigned";
+    return t.s !== 2 ? "None assigned" : assignedReviewer(t, 0, board.accounts)
+      ? "Workspace owner" : "Assign an eligible reviewer";
   if (!eligible(a, "reviewer") || (t.gate?.approval && t.owner === t.reviewer))
     return "Assign an eligible reviewer";
   return a.name + " · @" + a.username;

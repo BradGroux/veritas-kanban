@@ -1,3 +1,4 @@
+import { pruneInbox } from "./notifications.js";
 import { workspaceEvents } from "./audit.js";
 import { roomMessage, roomRead, migrateRooms, restoreRooms } from "./rooms.js";
 import { entry, migrateHistory, insertEntry, unpack } from "./journal.js";
@@ -535,7 +536,9 @@ export function restore(file, destination, models, base) {
   mkdirSync(destination, { mode: 0o700 });
   const marker = join(destination, ".restoring");
   writeFileSync(marker, "Recovery in progress", { flag: "wx", mode: 0o600 });
-  const db = new DatabaseSync(join(destination, "veritas.sqlite"));
+  const path = join(destination, "veritas.sqlite");
+  const expected = structuredClone(payload);
+  const db = new DatabaseSync(path);
   try {
     initialize(db, destination, models, base);
     db.exec("BEGIN IMMEDIATE");
@@ -546,12 +549,28 @@ export function restore(file, destination, models, base) {
       payload.accounts[0].id,
     );
     const restored = JSON.parse(payload.data);
+    for (const user of expected.accounts) {
+      if (user.slot && user.role !== "removed") user.role = "viewer";
+      const profile = JSON.parse(user.prefs);
+      if (restored && profile.notices?.some(n => n.reason === "review")) {
+        pruneInbox(profile, restored, user);
+        user.prefs = JSON.stringify(profile);
+      }
+    }
+    // Only the original owner retains review authority after restore.
+    for (const task of restored?.tasks ?? []) {
+      if (task.decision !== "Approved") continue;
+      const reviewer = task.events.findLast(e => e[3] === "decision")?.[0];
+      if (reviewer !== 0 || task.reviewer > 0)
+        task.decision = "Earlier decision · review updated work";
+    }
     for (const r of restored?.recurring || []) r.paused = true;
+    if (restored) expected.data = JSON.stringify(restored);
     db.prepare("UPDATE board SET revision=?,data=? WHERE id=1").run(
       payload.revision,
-      restored?.recurring ? JSON.stringify(restored) : payload.data,
+      expected.data,
     );
-    for (const u of payload.accounts)
+    for (const u of expected.accounts)
       db.prepare(
         "INSERT INTO users(slot,id,username,name,role,prefs,version) VALUES(?,?,?,?,?,?,?)",
       ).run(
@@ -559,7 +578,7 @@ export function restore(file, destination, models, base) {
         u.id,
         u.username,
         u.name,
-        u.role === "removed" ? "removed" : u.slot ? "viewer" : "owner",
+        u.role,
         u.prefs,
         u.version,
       );
@@ -578,26 +597,39 @@ export function restore(file, destination, models, base) {
         );
     verifyDb(db);
     for (const row of payload.history ?? []) insertEntry(db, row);
-    const expected = structuredClone(payload);
-    if (restored?.recurring) expected.data = JSON.stringify(restored);
     restoreRooms(db, payload);
     expected.roomMessages ??= [];
     expected.roomReads ??= [];
     expected.history ??= [];
-    for (const user of expected.accounts)
-      if (user.slot && user.role !== "removed") user.role = "viewer";
     requireValid(equal(snapshot(db, models), expected));
+    const event = {
+      id: randomUUID(), workspace: payload.workspace, actor: "operator",
+      action: "restore", target: null, at: Date.now(),
+    };
     db.prepare("INSERT INTO audit VALUES(?,?,?,?,?,?)").run(
-      randomUUID(),
-      payload.workspace,
-      "operator",
-      "restore",
-      null,
-      Date.now(),
+      event.id, event.workspace, event.actor, event.action, event.target, event.at,
     );
+    expected.audit.push(event);
     db.exec("COMMIT");
   } finally {
     db.close();
+  }
+  // Reopen before clearing the startup guard. The portable snapshot deliberately
+  // omits credentials and the operator binding, so verify those separately.
+  const persisted = new DatabaseSync(path, { readOnly: true });
+  try {
+    persisted.exec("BEGIN");
+    verifyDb(persisted);
+    requireValid(equal(snapshot(persisted, models), expected));
+    const installations = persisted.prepare("SELECT owner FROM installation").all();
+    requireValid(installations.length === 1 && installations[0].owner === expected.accounts[0].id);
+    requireValid(!persisted.prepare(
+      "SELECT 1 FROM users WHERE password IS NOT NULL OR recovery IS NOT NULL LIMIT 1",
+    ).get());
+    for (const table of ["sessions", "invites", "agent_tokens"])
+      requireValid(!persisted.prepare("SELECT 1 FROM " + table + " LIMIT 1").get());
+  } finally {
+    persisted.close();
   }
   unlinkSync(marker);
   return {

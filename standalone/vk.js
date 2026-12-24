@@ -78,6 +78,8 @@ async function api([name, ...args]) {
   print(result.data);
 }
 async function run([command, ...args]) {
+  if (command === "automation:complete")
+    throw Error("VERITAS 7 retired task-only completion. Finish 6.4 jobs on the original host. For 7.0 jobs use vk api agent/status --stdin with the launch ticket.");
   if (!command || ["--help", "help", "-h"].includes(command))
     return console.log(help);
   if (command === "--version") return console.log(pkg.version);

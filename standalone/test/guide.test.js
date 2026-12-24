@@ -41,3 +41,21 @@ test("Web guide follows the settings directory, release version and local instru
   assert.ok(home.includes(JSON.parse(read("package.json")).version));
   assert.ok(home.includes(Object.keys(webCases).length + " screen fixtures"));
 });
+
+test("Launch guide examples import once with the documented title in each format", async () => {
+  const { parseIssues, previewIssues, applyIssues } = await import("../public/imports.js");
+  const guide = readFileSync(new URL("../GUIDE.md", import.meta.url), "utf8");
+  const samples = [...guide.split("### Bring over existing issues")[1].split("## Run a workshop")[0]
+    .matchAll(/```(?:csv|json)\n([\s\S]*?)\n```/g)];
+  assert.equal(samples.length, 3);
+  for (const [i, origin] of ["jira", "linear", "github"].entries()) {
+    const board = { projects: ["Launch"], tasks: [] };
+    const source = parseIssues(origin, samples[i][1]);
+    const tasks = applyIssues(board, 0, source, undefined, "", crypto.randomUUID());
+    assert.equal(tasks.length, 1);
+    assert.equal(tasks[0].title, ["Update the checkout", "Brief support", "Publish pricing"][i]);
+    assert.equal(tasks[0].owner, -1);
+    assert.equal(tasks[0].s, 0);
+    assert.equal(previewIssues(board, 0, source)[0].duplicate, true);
+  }
+});

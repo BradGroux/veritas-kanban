@@ -29,6 +29,8 @@ function row(id, details = {}, storage_state = "active") {
 const rows = [
   row(1, {
     blockedBy: ["task_2"],
+    assignee: "legacy-owner",
+    agent: "custom-launch-provider",
     comments: [{ author: "Sam", text: "Reproduced", timestamp: "2026-12-10" }],
     subtasks: [{ title: "Test", completed: true }],
     timeTracking: { totalSeconds: 121 },
@@ -54,7 +56,7 @@ test("conversion preserves source, records exceptions and rejects collisions or 
   assert.equal(board.tasks.length, 0);
   assert.equal(tasks.length, 3);
   assert.equal(report.length, 4);
-  assert.deepEqual(report[0].backupFields, ["attachments", "attempt"]);
+  assert.deepEqual(report[0].backupFields, ["assignee", "agent", "attachments", "attempt"]);
   assert.ok(!JSON.stringify(data).includes("EXCLUDED"));
   assert.deepEqual(
     tasks.map((t) => t.bin),
@@ -90,6 +92,13 @@ for (const personal of [true, false])
         await page.waitForSelector("header");
         await synced(page);
       } else await signup(page, host.url);
+      const identity = () => page.evaluate(() => ({
+        accounts: db.accounts.map(({id, role}) => [id, role]),
+        people: db.people,
+        defaultAgent: db.defaultAgent,
+        theme: db.dark,
+      }));
+      const initial = await identity();
       async function preview() {
         await page.keyboard.press("Alt+p");
         await page.click(".migrate-start");
@@ -135,7 +144,34 @@ for (const personal of [true, false])
       assert.equal(await page.evaluate(() => db.tasks.length), 0);
       await preview();
       await page.check("#backup-ready");
+      if (personal) {
+        // Fail after the task writes are staged but before IndexedDB commits.
+        await page.evaluate(() => {
+          const put = IDBObjectStore.prototype.put;
+          IDBObjectStore.prototype.put = function(value, key) {
+            const request = put.call(this, value, key);
+            if (key === "personal" && value.shared?.tasks?.length === 3) {
+              IDBObjectStore.prototype.put = put;
+              this.transaction.abort();
+            }
+            return request;
+          };
+        });
+      } else {
+        // SQLite has committed, but the browser never sees the response.
+        await page.route("**/api/save", async route => {
+          const response = await route.fetch();
+          assert.ok(response.ok());
+          await route.abort();
+        }, { times: 1 });
+      }
       await page.click("#apply-import");
+      await page.getByText("Save unconfirmed.", {exact:false}).waitFor();
+      const uncertain = await report("unconfirmed");
+      assert.equal(uncertain.committedRevision, null);
+      const persisted = await page.evaluate(async () => (await api("state")).shared.tasks.length);
+      assert.equal(persisted, personal ? 0 : 3);
+      await page.getByRole("button", {name:"Retry", exact:true}).click();
       await page.waitForFunction(
         () =>
           document.querySelector("#cancel-import").textContent === "Done" ||
@@ -143,7 +179,7 @@ for (const personal of [true, false])
       );
       assert.equal(await page.innerText(".issue-import [role=alert]"), "");
       const after = await report("committed");
-      assert.ok(after.committedRevision > before.baseRevision);
+      assert.equal(after.committedRevision, before.baseRevision + 1);
       assert.equal(after.rows[0].target, before.rows[0].target);
       await page.click("#cancel-import");
       await page.reload();
@@ -151,6 +187,9 @@ for (const personal of [true, false])
       await synced(page);
       const tasks = await page.evaluate(() => db.tasks);
       assert.equal(tasks.length, 3);
+      assert.deepEqual(await identity(), initial);
+      assert.ok(tasks.every(t => t.owner === -1 && t.reviewer === -1 && !t.watchers?.length && !t.executor));
+      assert.doesNotMatch(JSON.stringify(tasks), /legacy-owner|custom-launch-provider/);
       assert.match(tasks[0].desc, /Reproduced/);
       assert.deepEqual(tasks[0].sources, [{ name: "note.txt", bytes: "YWJj" }]);
       assert.equal(tasks[0].legacyId, "task_1");
@@ -163,7 +202,7 @@ for (const personal of [true, false])
     },
   );
 import { inspectBundle, tables } from "../migration-check.js";
-import { mkdirSync, mkdtempSync, writeFileSync, rmSync } from "node:fs";
+import { readFileSync, mkdirSync, mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 test("format 3 rehearsal reads every exported table, rejects count drift and does not change files", (t) => {
@@ -195,6 +234,29 @@ test("format 3 rehearsal reads every exported table, rejects count drift and doe
   assert.equal(result.attachmentMetadata, 1);
   assert.equal(result.filesVerified, false);
   assert.deepEqual(result, inspectBundle(folder));
+  const roles = ["owner", "admin", "member", "reviewer", "read-only", "agent"];
+  const memberships = roles.flatMap(role => ["active", "disabled"].map(status => ({
+    workspace_id: "local", role, status, user_id: "legacy-" + role + "-" + status,
+  })));
+  const configs = ["custom-launch-provider", "custom-review-provider"].map(key => ({
+    key, document_json: JSON.stringify({ provider: key, enabled: true }),
+  }));
+  manifest.scope = { type: "database" };
+  const fixtures = { workspace_memberships: memberships, app_config_documents: configs };
+  for (const [name, values] of Object.entries(fixtures)) {
+    manifest.tables[name] = values.length;
+    writeFileSync(join(root, name + ".json"), JSON.stringify(values));
+  }
+  writeFileSync(join(folder, "manifest.json"), JSON.stringify(manifest));
+  const full = inspectBundle(folder);
+  assert.doesNotMatch(JSON.stringify(full), /legacy-owner|custom-launch-provider|custom-review-provider/);
+  for (const [name, values] of Object.entries(fixtures)) {
+    const inventory = full.inventory[name];
+    assert.equal(inventory.records.length, values.length);
+    assert.ok(inventory.records.every(r => r.disposition === "archive and reconcile"));
+    assert.equal(inventory.sha256, createHash("sha256").update(JSON.stringify(values)).digest("hex"));
+    assert.deepEqual(JSON.parse(readFileSync(join(root, name + ".json"), "utf8")), values);
+  }
   writeFileSync(join(root, "work_product_versions.json"), "[{}]");
   assert.throws(() => inspectBundle(folder), /count mismatch/);
 });

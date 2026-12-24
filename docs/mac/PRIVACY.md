@@ -10,7 +10,19 @@ The app stores your profile, tasks, messages, drafts, settings and any material 
 
 Local data stays until cleared. To delete it, open Personal Board and choose **Workspace → Erase Personal Board**. This cannot be undone. Separately remove exported files and any backup copies you control.
 
-## Local server and AI agents
+## Coding assignments
+
+After confirmation, your installed action runs outside the sandbox with your account permissions. The coding client can read task text and repository contents and may send them to its provider. Tests run code from the modified checkout. Use trusted code and clients. The board stores patches and test output locally and includes them in backups. Erasing the board leaves separate client and provider records intact.
+
+## AI on Personal Board
+
+On this Mac processes requests on the device. VERITAS does not send a failed local request to another provider. The board saves messages and replies locally and includes them in personal backups.
+
+In OpenAI chat, expand the preview to see the request. VERITAS asks before sending. You can allow follow-ups in the same open conversation. Changing the board details included in the request or the selected skill requires another review. It can include board or task details, up to 50 recent messages and the selected skill. Linked reference files stay on your Mac. Sending shares the displayed content with OpenAI under your API account. Canceling after dispatch cannot recall submitted data.
+
+Enter your key in the Mac dialog under **Settings → Personal → OpenAI**. The key stays out of your board and its backups. By default, quitting clears it. If you choose Save in Keychain, the key remains on this Mac across restarts. Choose **Workspace → Disconnect OpenAI** to cancel active requests and remove the key from memory and Keychain.
+
+## Optional local server
 
 Connect to Local Server opens an HTTP connection to 127.0.0.1 on the port you choose. Only connect to a service you trust. The server stores its work separately from Personal Board. Sign out under Settings → Access to end the session.
 

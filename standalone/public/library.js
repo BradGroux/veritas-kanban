@@ -41,6 +41,7 @@ function actionRows() {
     .join("");
   return (
     '<p class="muted">Actions describe what an agent may do in an SOP. Saving one does not connect a service or grant access.</p>' +
+    (db.boardOnly ? "" : btn("settingsTab:3", "Automation settings", "ArrowUpRight", "border")) +
     (rows || empty("No actions yet."))
   );
 }

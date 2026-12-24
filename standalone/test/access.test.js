@@ -111,6 +111,8 @@ test(
     const plan = cli("plan-team");
     assert.deepEqual(cli("plan-team"), plan);
     assert.throws(() => cli("enroll-team", own.workspace));
+    assert.deepEqual(cli("plan-team"), plan);
+    assert.notEqual(plan.workspace, own.workspace);
     refused(dir, host);
     const result = cli("enroll-team", plan.workspace);
     assert.equal(result.status, "enrolled");
@@ -124,6 +126,7 @@ test(
     assert(!readFileSync(result.backup, "utf8").includes(code));
     assert.equal(cli("enroll-team", plan.workspace).status, "already enrolled");
     refused(dir, "other.example.ts.net");
+    await checkOwnerProtection(dir, host, plan.workspace, personal.url, ownCookie, own);
     const server = await start({
       VERITAS_DATA: dir,
       VERITAS_TEAM_HOST: host,
@@ -157,6 +160,10 @@ test(
     const state = await (
       await fetch(url + "/api/state", { headers: { cookie } })
     ).json();
+    const guest = await (await fetch(url + "/api/state")).json();
+    assert.equal(guest.login, true);
+    for (const field of ["workspace", "accounts", "shared", "prefs", "engines"])
+      assert.equal(Object.hasOwn(guest, field), false);
     assert.equal(state.workspace, plan.workspace);
     assert.notEqual(state.accounts[0].id, own.accounts[0].id);
     assert.deepEqual(state.engines, []);
@@ -217,6 +224,16 @@ test(
       { host: "wrong.example.ts.net" },
     ])
       assert.equal((await proxy("login", credentials, invalid)).status, 403);
+    const stale = await proxy("recover", { ...credentials, code }, {
+      "x-forwarded-for": "192.0.2.12", "tailscale-user-login": "fixture@example.invalid",
+    });
+    assert.equal(stale.status, 403);
+    assert.equal(stale.cookie, undefined);
+    const forwardedGuest = await proxy("state", undefined, {
+      "x-forwarded-for": "192.0.2.12", "tailscale-user-login": "fixture@example.invalid",
+    });
+    assert.equal(forwardedGuest.body.login, true);
+    assert.equal(forwardedGuest.body.accounts, undefined);
     const login = await proxy("login", credentials);
     assert.equal(login.status, 200);
     assert(
@@ -228,6 +245,10 @@ test(
     assert.equal((await proxy("state", undefined, remote)).body.local, false);
     assert.equal((await proxy("agent", {}, remote)).status, 403);
     assert.equal((await proxy("git", {}, remote)).status, 403);
+    const mixed = await proxy("state", undefined, {
+      ...remote, authorization: "Bearer fixture",
+    });
+    assert.equal(mixed.status, 403);
     assert.equal((await proxy("logout", {}, remote)).status, 200);
     assert.equal((await proxy("state", undefined, remote)).body.login, true);
     const backup = join(dir, "team-backup.json"),
@@ -246,7 +267,7 @@ test(
     }
     const connect = (workspace, c, origin) =>
       new WebSocket(url.replace("http:", "ws:") + "/live/" + workspace, {
-        headers: { cookie: c, origin },
+        headers: { cookie: c, ...(origin ? { origin } : {}) },
       });
     async function rejected(...args) {
       const client = connect(...args);
@@ -257,6 +278,7 @@ test(
     await rejected(own.workspace, cookie, url);
     await rejected(plan.workspace, ownCookie, url);
     await rejected(plan.workspace, cookie, "https://wrong.invalid");
+    await rejected(plan.workspace, cookie);
     const client = connect(plan.workspace, cookie, url);
     const [message] = await once(client, "message");
     assert.deepEqual(JSON.parse(message), {
@@ -425,6 +447,8 @@ test("Confirmed sign-out clears only the chosen connected browser", async (t) =>
   await primary.press(".screen .primary", "Enter");
   await synced(primary);
   await other.goto(server.url);
+  await other.getByText(/Remote sign-in is disabled.*local address/).waitFor();
+  await other.getByRole("link", { name: "Open personal board" }).waitFor();
   await other.fill("[name=username]", credentials.username);
   await other.fill("[name=password]", credentials.password);
   await other.press("[name=password]", "Enter");
@@ -443,13 +467,24 @@ test("Confirmed sign-out clears only the chosen connected browser", async (t) =>
     await page.waitForSelector("[data-end]");
     assert.match(
       await page.innerText("vk-browsers"),
-      /This browser[\s\S]*Expires/,
+      /Remote sign-in is disabled[\s\S]*API tokens active[\s\S]*This browser[\s\S]*Last active[\s\S]*Expires/,
     );
     assert.ok(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth,
       ),
     );
+    const sessions = page.locator("vk-browsers [data-list] .note");
+    assert.equal(await sessions.count(), 2);
+    const labels = await sessions.locator("strong").allTextContents();
+    assert.match(labels[0], /^.+ · This browser$/);
+    assert.doesNotMatch(labels[1], /This browser/);
+    for (const item of await sessions.all()) {
+      const text = await item.innerText();
+      assert.match(text, /Last active · .*\d/);
+      assert.match(text, /Expires · .*\d/);
+      assert.doesNotMatch(text, /Invalid Date|[A-Za-z0-9_-]{43}/);
+    }
     if (process.env.BROWSER_DIR) {
       const { mkdir } = await import("node:fs/promises");
       await mkdir(process.env.BROWSER_DIR, { recursive: true });
@@ -583,6 +618,20 @@ test(
     assert.equal((await viewers[0].closed)[0], 4403);
     for (const socket of viewers) assert.deepEqual(socket.frames, []);
     await totals(401);
+    await requestAs(second, "login", account);
+    const departing = await connect(second);
+    await requestAs(second, "logout", {});
+    assert.equal((await departing.closed)[0], 4401);
+    assert.deepEqual(departing.frames, []);
+    await requestAs(second, "login", account);
+    const oldSessions = await Promise.all([first, second].map(connect));
+    const password = account.password + " revised";
+    await requestAs(first, "password", { current: account.password, password });
+    for (const old of oldSessions) {
+      assert.equal((await old.closed)[0], 4401);
+      assert.deepEqual(old.frames, []);
+    }
+    await requestAs(first, "login", { ...account, password });
     const restored = await connect(first);
     const removed = once(observer.ws, "message");
     await requestAs(owner, "remove", { id });
@@ -601,3 +650,96 @@ test(
     assert.equal((await requestAs(owner, "state")).expired, true);
   },
 );
+
+async function checkOwnerProtection(dir, host, id, url, cookie, before) {
+  const { prepareTeam } = await import("../store.js");
+  assert.throws(() => prepareTeam(dir, host, "Studio", "differentowner", id));
+  assert.equal(
+    prepareTeam(dir, host, "Studio", credentials.username, id).status,
+    "already enrolled",
+  );
+  const state = await fetch(url + "/api/state", { headers: { cookie } });
+  assert.equal(state.status, 200);
+  const after = await state.json();
+  for (const field of ["workspace", "accounts", "revision", "shared", "prefs"])
+    assert.deepEqual(after[field], before[field]);
+}
+
+test("An unavailable owner stays unavailable after restart without changing the member role", async (t) => {
+  for (const state of ["removed", "missing"]) {
+    const dir = temporary(t);
+    const initial = storage(dir);
+    const owner = await initial.auth("setup", credentials);
+    const { code } = initial.admin(initial.session(owner.key), "invite", { label: "Morgan" });
+    const member = await initial.auth("join", {
+      ...credentials, username: "morgan", name: "Morgan", code,
+    });
+    initial.close();
+    const sql = new DatabaseSync(join(dir, "veritas.sqlite"));
+    try {
+      if (state === "removed") {
+        sql.exec("UPDATE users SET role='removed' WHERE slot=0");
+      } else {
+        sql.exec("DELETE FROM sessions WHERE user IN (SELECT id FROM users WHERE slot=0); DELETE FROM users WHERE slot=0");
+      }
+    } finally {
+      sql.close();
+    }
+    const reopened = storage(dir);
+    try {
+      assert.equal(reopened.initial(), false);
+      assert.equal(reopened.session(owner.key), undefined);
+      assert.equal(reopened.session(member.key).role, "member");
+      await assert.rejects(reopened.auth("setup", credentials));
+      await assert.rejects(reopened.auth("login", credentials));
+      await assert.rejects(reopened.auth("recover", { ...credentials, code: owner.recovery }));
+      assert.equal(reopened.session(member.key).role, "member");
+    } finally {
+      reopened.close();
+    }
+  }
+});
+
+test("Installation and account budgets expire at the minute boundary", async () => {
+  const { requestLimits } = await import("../request-limits.js");
+  let now = 1000;
+  const { authentication } = requestLimits(() => now);
+  for (let i = 0; i < 12; i++) authentication("member");
+  now += 59999;
+  assert.throws(() => authentication("MEMBER"), {status: 429});
+  now++;
+  authentication("member");
+  for (let i = 1; i < 50; i++) authentication("account" + i);
+  assert.throws(() => authentication("another"), {status: 429});
+  now += 60000;
+  authentication("another");
+});
+
+test("Fresh local setup rejects legacy credentials and keeps SQLite private under a permissive umask", async t => {
+  const dir = temporary(t);
+  const env = { PATH: process.env.PATH, VERITAS_DATA: dir, PORT: "0" };
+  for (const key of ["VERITAS_ADMIN_KEY", "VERITAS_API_KEYS", "VERITAS_AUTH_LOCALHOST_BYPASS"]) {
+    const value = key.endsWith("BYPASS") ? "true" : "unused-test-placeholder";
+    const result = spawnSync(process.execPath, ["server.js"], {
+      env: { ...env, [key]: value }, encoding: "utf8", timeout: 5000,
+    });
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /Remove legacy authentication settings/);
+    assert.doesNotMatch(result.stderr, /unused-test-placeholder/);
+    assert.deepEqual(readdirSync(dir), []);
+  }
+  const { spawn } = await import("node:child_process");
+  const { statSync } = await import("node:fs");
+  const child = spawn(process.execPath, ["--input-type=module", "-e",
+    'process.umask(0); await import("./server.js");'], { env });
+  t.after(async () => {
+    if (child.exitCode === null && child.kill()) await once(child, "exit");
+  });
+  const [output] = await once(child.stdout, "data", { signal: AbortSignal.timeout(10000) });
+  const url = String(output).trim().match(/^VERITAS listening at (http:\/\/127\.0\.0\.1:\d+)$/)?.[1];
+  assert.ok(url);
+  const state = await (await fetch(url + "/api/state")).json();
+  assert.deepEqual(state, { login: true, remoteLogin: false, personalAvailable: true, teamInvite: false, setup: true });
+  for (const suffix of ["", "-wal", "-shm"])
+    assert.equal(statSync(join(dir, "veritas.sqlite" + suffix)).mode & 0o777, 0o600);
+});

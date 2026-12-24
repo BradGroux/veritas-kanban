@@ -4,7 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
-import { start, launch, signup, synced } from "./support.js";
+import { credentials, start, launch, signup, synced } from "./support.js";
 
 async function setup(t, width = 1440, engine) {
   const server = await start();
@@ -544,13 +544,12 @@ for (const engine of process.env.TEST_WEBKIT ? [null, webkit] : [null])
       const after = await measure(false);
       assert.deepEqual(after, before);
       await page.setViewportSize({ width: 320, height: 750 });
-      await page.evaluate(() => {
-        filter = 99;
-        render();
-      });
+      await page.evaluate(() => { filter = 99; render(); });
+      assert.equal(await page.locator(".task-row").count(), 0);
       await page.tap("[data-a=clearOwner]");
       await synced(page);
       await row.waitFor();
+      await page.waitForSelector('[data-a="sortTasks:1"][aria-pressed=true]');
       const long =
         "Confirm the full delivery address with the volunteer responsible for setting up the Friday workshop before sharing the invitation.";
       await page.evaluate((long) => {
@@ -600,6 +599,7 @@ for (const engine of process.env.TEST_WEBKIT ? [null, webkit] : [null])
       );
       await page.reload();
       await page.waitForSelector(".gate [name=username]");
+      await phoneSignIn(context, server);
       assert.equal(await page.locator(".task-row").count(), 0);
     },
   );
@@ -627,7 +627,17 @@ for (const width of [320, 1440])
         { sample, dark: width === 320 },
       );
       await synced(page);
-      const response = await page.reload();
+      const hold = Promise.withResolvers();
+      await page.route("**/api/state", async (route) => {
+        await hold.promise;
+        await route.continue();
+      }, { times: 1 });
+      const response = await page.reload({ waitUntil: "commit" });
+      try {
+        await page.getByRole("status").filter({ hasText: "Loading workspace" }).waitFor();
+      } finally {
+        hold.resolve();
+      }
       assert.match(
         response.headers()["content-security-policy"],
         /script-src 'self'/,
@@ -818,3 +828,184 @@ for (const engine of process.env.TEST_WEBKIT ? [null, webkit] : [null])
       },
     );
   }
+
+async function phoneSignIn(context, server) {
+  for (const [width, height] of [
+    [320, 430],
+    [430, 280],
+    [640, 280],
+  ]) {
+    const phone = await context.browser().newPage({
+      viewport: { width, height },
+      hasTouch: true,
+      reducedMotion: "reduce",
+    });
+    phone.setDefaultTimeout(5500);
+    const errors = [];
+    phone.on("pageerror", (e) => errors.push(e.message));
+    try {
+      await phone.goto(server.url);
+      await phone.fill("[name=username]", credentials.username);
+      await phone.fill("[name=password]", credentials.password);
+      await phone.tap(".gate .primary");
+      await phone.tap("header [data-a=menu]");
+      await phone.tap('aside.open [data-a="pr:0"]');
+      await phone.tap('[data-a="tab:0"]');
+      if (width < 464) {
+        await phone.tap('[data-a="column:0"]');
+        await card(phone, 133).waitFor();
+        await phone.tap('[data-a="column:1"]');
+        await card(phone, 133).waitFor({ state: "hidden" });
+      } else {
+        await card(phone, 133).waitFor();
+      }
+      await card(phone, 138).waitFor();
+      await phone.tap('[data-a="tab:1"]');
+      const item = taskRow(phone, 138);
+      assert.ok(
+        await item.evaluate(
+          (el) =>
+            el.querySelector(".task-owner").getBoundingClientRect().top >=
+            el.querySelector(".task-name").getBoundingClientRect().bottom,
+        ),
+      );
+      await item.press("F2");
+      const input = phone.locator(".rename-task input");
+      const title = "Reconnect at " + width;
+      await input.fill(title);
+      await input.press("Enter");
+      await synced(phone);
+      await phone.reload();
+      await item.getByText(title, { exact: true }).waitFor();
+      assert.ok(
+        await phone.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      );
+      assert.deepEqual(errors, []);
+    } finally {
+      await phone.close();
+    }
+  }
+}
+
+for (const compact of [false, true])
+  test("Live stage, blocker and check changes in " + (compact ? "Compact" : "Cards"), async (t) => {
+    const { page, context, server } = await setup(t);
+    if (compact) await density(page);
+    const observer = card(page, 133);
+    const editor = await context.newPage();
+    await editor.goto(server.url);
+    const writer = card(editor, 133);
+    const original = await page.evaluateHandle(() => document);
+    const check = async (label, stage) => {
+      await observer.getByText(label, { exact: true }).waitFor({ timeout: 9000 });
+      await page.waitForSelector('.column[data-stage="' + stage + '"] [data-a="open:133"]');
+      assert.equal(await page.evaluate((d) => d === document, original), true);
+      assert.equal(await page.locator(".compact").count() > 0, compact);
+      const date = observer.locator("time");
+      assert.match(await date.innerText(), /Overdue/);
+      assert.ok(await date.evaluate((el) => {
+        const { left, right, width } = el.getBoundingClientRect();
+        const card = el.closest(".card").getBoundingClientRect();
+        return width > 0 && left >= card.left && right <= card.right && el.scrollWidth <= el.clientWidth;
+      }));
+    };
+    await writer.press("]");
+    await synced(editor);
+    await check(compact ? "Blocked · Waiting for approval" : "Waiting for approval", 1);
+    await writer.click();
+    await editor.click("[data-a=unblock]");
+    await synced(editor);
+    await check("Confirm launch", 1);
+    for (const [i, label] of ["Publish", "Ready for review"].entries()) {
+      await editor.click('[data-change="check:' + i + '"]');
+      await synced(editor);
+      await check(label, 1);
+    }
+    await editor.click('[data-change="check:0"]');
+    await synced(editor);
+    await check("Confirm launch", 1);
+    await original.dispose();
+  });
+
+test("Project shortcuts leave composing input and the project picker alone", async (t) => {
+  const { page } = await setup(t);
+  await page.evaluate(() => { db.projects.push("Second project"); commit(); });
+  await synced(page);
+  const first = card(page, 133);
+  await first.focus();
+  for (const key of ["F2", "]", "[", "d", "2"]) {
+    await first.dispatchEvent("keydown", { key, code: key === "2" ? "Digit2" : key,
+      altKey: key === "2", isComposing: true, bubbles: true });
+  }
+  assert.equal(await page.locator(".rename-task").count(), 0);
+  await first.press("Alt+p");
+  const input = page.locator(".project-picker input");
+  await input.fill("Second");
+  for (const key of ["Alt+2", "F2", "]", "[", "d"]) await input.press(key);
+  assert.ok(await input.isVisible());
+  await input.press("Escape");
+  // Chromium consumes Escape to clear a nonempty search field first.
+  if (await input.isVisible() && await input.evaluate((el) => el.closest("dialog").open)) {
+    assert.equal(await input.inputValue(), "");
+    await input.press("Escape");
+  }
+  await page.waitForSelector(".project-picker", { state: "hidden" });
+  assert.ok(await first.evaluate((el) => el === document.activeElement));
+  assert.deepEqual(await page.evaluate(() => [p, db.tasks[0].s, db.tasks[0].title]), [0, 0, "Publish announcement"]);
+});
+
+for (const compact of [false, true])
+  test("Touch rejection and refresh preserve the selected task and draft in " + (compact ? "Compact" : "Cards"), async t => {
+    const {page} = await setup(t, 320);
+    if (compact) await density(page);
+    await page.tap('[data-a="column:1"]');
+    await synced(page);
+    const original = await page.evaluate(() => db.tasks);
+    await card(page, 138).tap();
+    await page.tap("[data-a=props]");
+    await page.route("**/api/save", route => route.fulfill({
+      status: 403, json: {error: "Move refused"},
+    }), {times: 1});
+    await page.selectOption("[data-change=s]", "0");
+    await synced(page);
+    assert.deepEqual(await page.evaluate(() => db.tasks), original);
+    assert.equal(await page.evaluate(() => task().id), 138);
+    assert.match(await page.innerText("#toast"), /Move rejected/);
+    await page.tap(".back");
+    assert.equal(await page.locator(".card:visible").count(), 1);
+    assert.ok(await card(page, 138).isVisible());
+    assert.equal(await page.evaluate(() => compactCards()), compact);
+    await page.tap("header [data-a=new]");
+    await page.fill(".screen [name=title]", "Confirm the release date");
+    await synced(page);
+    const pending = Promise.withResolvers();
+    const release = Promise.withResolvers();
+    let offline = true;
+    await page.exposeFunction("restoreOnRetry", () => { offline = false; });
+    await page.route("**/api/state", async route => {
+      if (!offline) return route.continue();
+      pending.resolve();
+      await release.promise;
+      await route.fulfill({status:503, json:{error:"Unavailable"}});
+    });
+    const refresh = page.evaluate(() => syncWorkspace());
+    await pending.promise;
+    const unchanged = async () => {
+      assert.deepEqual(await page.evaluate(() => db.tasks), original);
+      assert.equal(await page.inputValue(".screen [name=title]"), "Confirm the release date");
+    };
+    try { await unchanged(); } finally { release.resolve(); }
+    await refresh;
+    await page.waitForSelector(".refresh-notice");
+    assert.match(await page.innerText(".refresh-notice"), /Updates paused/);
+    await unchanged();
+    await page.locator(".refresh-notice button").evaluate(button => {
+      button.addEventListener("click", () => window.restoreOnRetry(), {once:true, capture:true});
+    });
+    await page.tap(".refresh-notice button");
+    assert.equal(offline, false);
+    await page.waitForSelector(".refresh-notice", {state:"detached"});
+    await unchanged();
+  });

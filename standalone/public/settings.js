@@ -66,8 +66,8 @@ const settingsMap = [
     group: "People & access",
     id: "multi-user",
     title: "Members & API access",
-    desc: "Review who can reach this workspace and which devices are trusted.",
-    fields: ["Members", "Invitations", "Trusted devices", "API tokens"],
+    desc: "Manage workspace members, invitations and API tokens.",
+    fields: ["Members", "Invitations", "API tokens"],
     old: ["Collaboration", "Multi-user"],
     optional: false,
   },
@@ -115,7 +115,6 @@ const settingsMap = [
     desc: "Check provider readiness before assigning a task.",
     fields: [
       "Codex",
-      "Claude Code",
       "Ollama",
       "Routing profile",
       "Compatibility",
@@ -257,7 +256,7 @@ const settingsAliases = {
   notifications:
     "Show unread count in the sidebar Inbox Mentions Assignments handoffs and review requests Comments task chat and other updates muted tasks",
   security:
-    "Troubleshooting health connections Tailscale offline access change password connection diagnostics last seen position change cursor feed pause resume updates connector Apply cursor Copy position Read from beginning Retry connection Resume after cursor",
+    "Troubleshooting logs health connections Tailscale offline access change password connection diagnostics last seen position change cursor feed pause resume updates connector Apply cursor Copy position Read from beginning Retry connection Resume after cursor",
   maintenance:
     "System download my copy export import reset preferences recovery backups restore personal backup check",
   manage: "Workspace administration library",
@@ -313,13 +312,28 @@ function matchingSettings(query = "") {
       .toLowerCase();
     // Match actions separately so “Check workspace” cannot combine with
     // the Tailscale help topic to suggest an owner-only control.
-    return [terms, settingActions(item.id).toLowerCase()].some((text) =>
+    const aliases = item.id === "security" ? ["health check", "open logs and diagnostics"] : [];
+    return [terms, settingActions(item.id).toLowerCase(), ...aliases].some((text) =>
       words.every((word) => text.includes(word)),
     );
   });
 }
+// 6.4 support links point at individual controls. Resolve only within
+// the visible section so a link cannot expose hidden settings.
+const supportControls = new Map([
+  ["general/general-appearance", '[data-a="settingsTab:0"]'],
+  ["general/general-product-mode", '[data-change="productMode"]'],
+  ["general/general-default-agent", '[name="engine"]'],
+  ["maintenance/maintenance-backup", "vk-backups, vk-backup"],
+  ["multi-user/multi-user-api-access", '[data-form="issueToken"] input'],
+  ["data/data-archive", '[data-a="settingsTab:4"]'],
+  ["tasks/task-markdown", '[data-a="directory:board"]'],
+]);
 function settingsRoute() {
   const [path, params] = location.hash.split("?");
+  const selector = supportControls.get(path.slice("#settings/".length));
+  if (path.startsWith("#settings/") && selector)
+    return { id: path.split("/")[1], selector, q: "" };
   const match = /^#settings(?:\/([a-z-]+))?$/.exec(path);
   if (match)
     return { id: match[1], q: new URLSearchParams(params).get("q") || "" };
@@ -349,7 +363,11 @@ function restoreSettings(event) {
   }
   if (screens.length || document.querySelector("dialog[open]")) return;
   go("settings", route ? 8 : 0);
-  if (route) $("#settings-search")?.focus();
+  if (!route) return;
+  const target = route.selector && $("#setting-results")?.querySelector(route.selector);
+  if (!target) return $("#settings-search")?.focus();
+  if (target.tabIndex < 0) target.tabIndex = -1;
+  target.focus();
 }
 function settingsResults(q) {
   const results = matchingSettings(q);
@@ -754,8 +772,14 @@ customElements.define(
   "vk-pi",
   class extends HTMLElement {
     connectedCallback() {
+      if (session.piReview) {
+        this.innerHTML = `<section class="stack"><h3>Pi helper · Local review</h3>
+          <p>Open a task and choose Pi · ${esc(session.piReview)} in Chat. Review the message before sending it to the local model.</p>
+          <p>Pi can read the configured checkout. Tools and checkout writes are disabled. To change models, update VERITAS_PI_REVIEW on the host and restart it.</p></section>`;
+        return;
+      }
       this.innerHTML = `<section class="stack"><h3>Pi helper · Disabled</h3>
-  <p>Check the local installation in a temporary folder. This check skips your login, extensions and tools. It sends no messages.</p>
+  <p>Check the local installation in a temporary folder. The check skips your login, project files, extensions and tools. It sends no prompt.</p>
   <div><button class="border" type="button">Check Pi</button></div>
   <div role="status"></div></section>`;
       const button = this.querySelector("button"),
@@ -780,8 +804,8 @@ customElements.define(
             disabled: "Disabled",
           };
           const model = {
-            missing: "Model setup required in the isolated profile",
-            available: "Model detected · Login unverified",
+            missing: "No model in the temporary profile",
+            available: report.selection?.join(" / ") + " · Login unverified",
             unchecked: "Not checked",
           };
           const next =
@@ -792,7 +816,7 @@ customElements.define(
                 : report.protocol !== "compatible"
                   ? "Check the host runtime and Pi version. The offline check supports 1.8.0 and 1.10.0."
                   : report.model === "missing"
-                    ? "This check uses an empty profile. Confirm model availability in your own Pi session. Leave credentials out of Veritas."
+                    ? "Run /model in your usual Pi session to check your selection. This temporary profile cannot see your login."
                     : "Use your current provider for tasks. This check leaves your default unchanged.";
           status.innerHTML = `<dl class="reports-guide">${[
             [
@@ -1158,7 +1182,18 @@ function profileControls() {
         <small>JPG, PNG or WebP · Up to 5 MB${session.personal ? "" : " · Visible to workspace members"}</small>
       </div>
     </div>
-  </div>`;
+  </div>
+  ${macAgent() ? `<h2 class="sectionhead">OpenAI</h2><div class="wrap">
+    ${btn("cloudKey:configure", "Set or replace API key", "", "border")}
+    ${btn("cloudKey:disconnect", "Disconnect and forget key")}
+    <small>Only used for OpenAI chat. Provider charges may apply.</small>
+  </div>
+  <h2 class="sectionhead">Pi task reviews</h2>
+  <div class="stack">
+    <small>The optional veritas-pi action runs on your Mac. Pi can read its dedicated checkout. Tools and checkout writes are disabled.</small>
+    <div>${btn("checkPersonalPi", "Check Pi", "", "border")}</div>
+    <small role="status" id="pi-result">${personalPiModel ? "Available in task chat · " + esc(personalPiModel) : "Install the action, then check Pi to enable it for this session."}</small>
+  </div>` : ""}`;
 }
 function applyPhoto(value) {
   const draft = $('.profile-settings input[name="title"]').value;
@@ -1338,3 +1373,22 @@ customElements.define("vk-storage-status", class extends HTMLElement {
       : "No checked backup recorded for this board. Select a saved file below to verify it.";
   }
 });
+
+async function checkPersonalPi() {
+  const result = document.getElementById("pi-result");
+  const button = document.querySelector('[data-a="checkPersonalPi"]');
+  if (!result || !button || button.disabled || !macAgent()) return;
+  button.disabled = true;
+  result.textContent = "Checking Pi…";
+  try {
+    const model = await cloudControl("checkPi");
+    if (!result.isConnected || typeof model !== "string" || !model) return;
+    personalPiModel = model;
+    result.textContent = "Available in task chat · " + model;
+  } catch (error) {
+    personalPiModel = "";
+    result.textContent = error.message || "Install the veritas-pi action and check again.";
+  } finally {
+    button.disabled = false;
+  }
+}

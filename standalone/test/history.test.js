@@ -200,7 +200,20 @@ for (const personal of [false, true])
         await page.waitForSelector("header");
         await synced(page);
       } else await signup(page, server.url);
+      const dispatches = [];
+      page.on("request", request => {
+        if (/\/api\/(agent(\/launch)?|run)$/.test(request.url())) dispatches.push(request.url());
+      });
       await create(page, "Confirm opening hours");
+      for (const action of ["review", "approve"]) {
+        await page.click('[data-a="' + action + '"]');
+        await synced(page);
+      }
+      await page.fill(".screen textarea", "Checked the earlier schedule.");
+      await page.click(".screen .primary");
+      await synced(page);
+      await page.click("[data-a=reopen]");
+      await synced(page);
       await edit(page, "Confirm weekend hours");
       await page.selectOption("[data-change=owner]", "0");
       await synced(page);
@@ -227,6 +240,12 @@ for (const personal of [false, true])
       await shot(page, personal ? "personal-narrow-dark" : "shared-wide-light");
       await page.keyboard.press("Escape");
       assert.equal(await page.innerText("article h1"), "Confirm weekend hours");
+      await page.reload();
+      await page.waitForSelector(".activity-history");
+      const snapshot = await page.evaluate(() => task());
+      assert.equal(snapshot.events.filter(e => e[3] === "decision").length, 1);
+      assert.notEqual(snapshot.decision, "Approved");
+      const previous = await page.evaluate(() => api("history", { task: task().id }));
       await open();
       await page.click("dialog .primary");
       await page.waitForSelector("dialog", { state: "detached" });
@@ -234,6 +253,12 @@ for (const personal of [false, true])
       await page.reload();
       await page.waitForSelector("header");
       assert.equal(await page.evaluate(() => db.tasks[0].owner), 0);
+      const restored = await page.evaluate(() => db.tasks[0]);
+      const history = await page.evaluate(() => api("history", { task: db.tasks[0].id }));
+      assert.equal(history.rows.length, previous.rows.length + 1);
+      assert.deepEqual(history.rows[0].delta, { title: ["Confirm weekend hours", "Confirm opening hours"] });
+      assert.deepEqual(restored, { ...snapshot, title: "Confirm opening hours" });
+      assert.deepEqual(dispatches, []);
       assert.equal(
         await page.evaluate(() => db.tasks[0].title),
         "Confirm opening hours",
@@ -275,6 +300,7 @@ test("Two tabs compare repeated conflicts and refuse a stale restore", async (t)
   assert.equal(await b.evaluate(() => task().owner), 0);
   assert.equal(await b.innerText("article h1"), "My draft");
   await a.waitForSelector('article h1:text("My draft")');
+  await b.fill("[data-form=comment] input", "Keep this unsent note.");
   await b.click(".activity-history");
   await b.locator('dialog button:text("Compare title")').first().click();
   await b.waitForSelector("dialog .primary");
@@ -286,6 +312,8 @@ test("Two tabs compare repeated conflicts and refuse a stale restore", async (t)
   await b.waitForSelector('dialog :text("Edit after preview")');
   await b.click('dialog button:text("Cancel")');
   await b.waitForSelector('article h1:text("Edit after preview")');
+  assert.equal(await b.inputValue("[data-form=comment] input"), "Keep this unsent note.");
+  assert.equal(await a.inputValue("[data-form=comment] input"), "");
 });
 
 test("A lost save response can be retried without recording another edit", async (t) => {
@@ -430,7 +458,35 @@ test("Role changes and removal apply to history, restore and cursor reads", asyn
   write();
   const row = (await (await call("history", { task: 1 })).json()).rows[0];
   const { cursor } = await (await call("changes")).json();
-  db.admin(u, "role", { id: editor.actor, role: "viewer" });
+  const browser = await launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  page.setDefaultTimeout(6000);
+  await page.goto(server.url);
+  await page.fill("[name=username]", "editor");
+  await page.fill("[name=password]", credentials.password);
+  await page.click(".gate .primary");
+  await page.waitForSelector("header");
+  await page.goto(server.url + "/#task/1");
+  await page.fill("[data-form=comment] input", "Private note before a demotion");
+  await page.click(".activity-history");
+  await page.locator('dialog button:text("Compare title")').first().click();
+  await page.waitForSelector("dialog .primary");
+  await page.route("**/api/restore-field", async route => {
+    db.admin(u, "role", { id: editor.actor, role: "viewer" });
+    await route.continue();
+  });
+  const response = page.waitForResponse(res => res.url().endsWith("/api/restore-field"));
+  await page.click("dialog .primary");
+  assert.equal((await response).status(), 409);
+  // The next refresh closes the obsolete comparison without ending this session.
+  await page.evaluate(() => refresh());
+  await page.waitForSelector("dialog", { state: "detached" });
+  await page.waitForFunction(() => db.accounts[me].role === "viewer");
+  assert.ok(await page.isDisabled("[data-form=comment] input"));
+  assert.equal(await page.inputValue("[data-form=comment] input"), "Private note before a demotion");
+  assert.equal(db.read(u).shared.tasks[0].title, "Subsequent title");
+  assert.ok(!JSON.stringify(db.read(u).shared).includes("Private note before a demotion"));
   const current = db.read(db.session(editor.key));
   const mutation = {
     seq: row.seq,
@@ -587,4 +643,79 @@ test("Review competing fields independently and preserve the other writer's titl
   await b.waitForSelector('dialog :text("no longer active")');
   assert.equal(await b.locator("dialog .primary").count(), 0);
   assert.equal(await b.evaluate(() => draftShelf.records().length), 1);
+});
+
+test("Every journal field produces an ordered value-free change event", async (t) => {
+  const { record, unpack } = await import("../journal.js");
+  const { fields } = await import("../public/history.js");
+  const server = await start();
+  t.after(() => server.close());
+  const session = await fetch(server.url + "/api/setup", {
+    method: "POST",
+    headers: { origin: server.url, "content-type": "application/json" },
+    body: JSON.stringify(credentials),
+  });
+  assert.equal(session.status, 200);
+  const cookie = session.headers.get("set-cookie").split(";")[0];
+  const { actor } = await session.json();
+  const read = async (query = "") => {
+    const response = await fetch(server.url + "/api/changes" + query, { headers: { cookie } });
+    assert.equal(response.status, 200);
+    return response.json();
+  };
+  const baseline = await read();
+  const sql = new DatabaseSync(join(server.dir, "veritas.sqlite"));
+  t.after(() => sql.close());
+  const expected = [];
+  const names = Object.keys(fields);
+  const privateValues = ["/Users/qa/private", "C:\\Users\\qa\\private", "claim_key = fixture", "token = fixture"];
+  // Isolate the journal encoder from form validation, including fields normally
+  // constrained to numbers, arrays or enums. No user-provided data is used.
+  let board = { tasks: [{ id: 1 }], goalEvents: [] };
+  const at = Date.now();
+  sql.exec("BEGIN IMMEDIATE");
+  for (const value of privateValues) {
+    for (const field of names) {
+      const next = structuredClone(board);
+      if (field === "goalResult")
+        next.goalEvents.push({ kind: "record", task: 1, actor, outcome: "Passed", note: value });
+      else next.tasks[0][field] = value;
+      const seq = expected.length + 1;
+      record(sql, board, next, { id: actor }, seq, at);
+      expected.push({ seq, revision: seq, task: 1, actor, at, kind: "updated", fields: [field] });
+      board = next;
+    }
+  }
+  sql.prepare("UPDATE board SET revision=?").run(expected.length);
+  assert.deepEqual(await read(), baseline);
+  sql.exec("COMMIT");
+  const rows = sql.prepare("SELECT * FROM journal ORDER BY seq").all().map(unpack);
+  assert.equal(rows.length, expected.length);
+  for (const row of rows) {
+    for (const [field, pair] of Object.entries(row.delta)) {
+      if (field === "goalResult") assert.match(pair[1], /^#\d+ · Passed$/);
+      else assert.deepEqual(pair, [field === "priority" && row.seq <= names.length ? 2 : null, null]);
+    }
+  }
+  const page = await read("?limit=200&cursor=" + baseline.cursor);
+  assert.deepEqual(page, {
+    workspace: baseline.workspace,
+    events: expected,
+    more: false,
+    cursor: baseline.cursor.replace(/\.0$/, "." + rows.length),
+  });
+  const file = join(server.dir, "history-export.json");
+  backupWorkspace(server.dir, file);
+  const archive = JSON.parse(await readFile(file, "utf8"));
+  assert.deepEqual(archive.payload.history, rows);
+  for (const value of privateValues)
+    assert.equal(JSON.stringify(archive.payload.history).includes(JSON.stringify(value).slice(1, -1)), false);
+  const destination = join(server.dir, "history-restored");
+  restoreWorkspace(file, destination);
+  const restored = new DatabaseSync(join(destination, "veritas.sqlite"), { readOnly: true });
+  try {
+    assert.deepEqual(restored.prepare("SELECT * FROM journal ORDER BY seq").all().map(unpack), rows);
+  } finally {
+    restored.close();
+  }
 });

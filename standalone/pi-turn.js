@@ -1,3 +1,4 @@
+import { inspectReadiness, readinessRequests } from "./pi.js";
 import { randomUUID } from "node:crypto";
 
 // One already isolated 1.10.0 child per attempt. No provider selection or launch
@@ -6,7 +7,7 @@ export function piTurn(
   child,
   identity,
   message,
-  { timeout = 30000, grace = 500, onStatus = () => {} } = {},
+  { selection, timeout = 30000, grace = 500, onStatus = () => {} } = {},
 ) {
   const binding = ["workspace", "task", "session", "attempt"];
   const key = binding.map((k) => identity[k]);
@@ -16,6 +17,10 @@ export function piTurn(
     message.length > 16000
   )
     throw Error("Missing attempt identity or prompt");
+  // Snapshot the reviewed selection before the asynchronous handshake.
+  const expected = JSON.stringify(selection);
+  const checks = readinessRequests();
+  let pending = [];
   const id = randomUUID(),
     abortId = randomUUID();
   let reply = "",
@@ -63,8 +68,30 @@ export function piTurn(
         : ending || "interrupted";
     resolve({ status, events, usage, reply: status === "review" ? reply : "" });
   }
+  function countUsage(delta) {
+    for (const field of Object.keys(usage)) {
+      const value = delta?.[field] ?? 0;
+      if (
+        !Number.isSafeInteger(value) ||
+        value < 0 ||
+        !Number.isSafeInteger(usage[field] + value)
+      )
+        throw Error();
+      usage[field] += value;
+    }
+  }
   function consume(row) {
     if (!row || typeof row.type !== "string") throw Error();
+    if (pending) {
+      if (row.type !== "response") throw Error();
+      pending.push(JSON.stringify(row));
+      if (pending.length < checks.length) return;
+      const selected = inspectReadiness(pending.join("\n"), checks);
+      if (!selected || selected !== expected) return stop("changed");
+      pending = null;
+      child.stdin.write(JSON.stringify({ type: "prompt", id, message }) + "\n");
+      return;
+    }
     if (settled && row.type !== "response") throw Error();
     if (row.type === "response") {
       if (
@@ -113,16 +140,7 @@ export function piTurn(
           record("unexpected tool");
           return stop("denied");
         }
-        for (const field of Object.keys(usage)) {
-          const value = m.usage?.[field] ?? 0;
-          if (
-            !Number.isSafeInteger(value) ||
-            value < 0 ||
-            !Number.isSafeInteger(usage[field] + value)
-          )
-            throw Error();
-          usage[field] += value;
-        }
+        countUsage(m.usage);
         if (
           m.stopReason === "stop" &&
           (!Array.isArray(m.content) ||
@@ -152,6 +170,7 @@ export function piTurn(
         "agent_end",
       ].includes(row.type)
     ) {
+      if (row.type === "compaction_end") countUsage(row.result?.usage);
       if (row.type === "agent_start") streaming = false;
       record(row.type);
       if (
@@ -188,7 +207,7 @@ export function piTurn(
       stop("invalid");
     }
   });
-  child.stdin.write(JSON.stringify({ type: "prompt", id, message }) + "\n");
+  child.stdin.write(checks.map((r) => JSON.stringify(r) + "\n").join(""));
   return {
     done,
     attach(target) {

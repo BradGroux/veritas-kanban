@@ -12,7 +12,7 @@ export function attachLive(server, store, authorize, clock = Date.now) {
     if (ws.readyState !== WebSocket.OPEN) return;
     try {
       const current = store.session(ws.key);
-      if (!current || current.id !== ws.user)
+      if (!current || current.id !== ws.user || store.workspace !== ws.workspace)
         return ws.close(4401, "Sign in again");
       if (current.role !== ws.role) return ws.close(4403, "Access changed");
       const revision = store.revision();
@@ -96,6 +96,7 @@ export function attachLive(server, store, authorize, clock = Date.now) {
       const user = store.session(key);
       if (!user || req.url !== "/live/" + store.workspace) throw Error();
       sockets.handleUpgrade(req, socket, head, (ws) => {
+        ws.workspace = store.workspace;
         ws.key = key;
         ws.user = user.id;
         ws.role = user.role;
@@ -125,6 +126,9 @@ export function attachLive(server, store, authorize, clock = Date.now) {
             (pulse.field !== undefined && Object.keys(pulse).length !== 3)
           )
             return ws.close(1008, "Invalid presence");
+          // Refresh and presence both require the current account before
+          // accepting state. The delivery tick validates the recipient again.
+          if (!update(ws)) return;
           ws.pulse = {
             at: clock(),
             away: pulse.away,

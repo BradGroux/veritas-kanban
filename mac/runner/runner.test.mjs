@@ -1,0 +1,277 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile, rm, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { fixture } from './fixture.mjs';
+import { execute, providerSettings } from './run.mjs';
+import { dispatch, profiles, openClawOptions } from './providers.mjs';
+
+function sample(t) {
+  const job = { ...fixture(), profile: 'codex-cli' };
+  t.after(() => rm(job.repository, { recursive: true, force: true }));
+  const controller = new AbortController();
+  const run = (provider) => execute(job, () => {}, controller.signal, provider);
+  return { job, run, controller };
+}
+const edit = ({ cwd }) => writeFile(join(cwd, 'price.cjs'), 'module.exports = (p,q) => p*q;\n');
+test('patch and passing tests leave the original unchanged', async (t) => {
+  const { job, run } = sample(t);
+  const result = await run(edit);
+  assert.equal(result.exit, 0);
+  assert.match(result.diff, /p\*q/);
+  assert.match(result.log, /multiple units/);
+  assert.match(await readFile(join(job.repository, 'price.cjs'), 'utf8'), /price \+ quantity/);
+});
+test('provider subprocesses and checks use the action Node runtime', async (t) => {
+  for (const testCommand of ['node', 'npm']) {
+    const { job, run } = sample(t);
+    job.test = testCommand;
+    const result = await run(async ({ cwd, run: command }) => {
+      const check = 'require("node:assert/strict").equal(process.execPath, ' +
+        JSON.stringify(process.execPath) + ');';
+      await command('node', ['-e', check]);
+      await writeFile(join(cwd, 'price.cjs'), check + 'module.exports = (p,q) => p*q;');
+      if (testCommand === 'npm')
+        await writeFile(join(cwd, 'package.json'), JSON.stringify({ scripts: { test: 'node --test' } }));
+    });
+    assert.equal(result.exit, 0, result.log);
+    assert.match(result.log, /multiple units/);
+  }
+});
+test('failing checks return evidence with nonzero exit', async (t) => {
+  const { run } = sample(t);
+  const result = await run(({ cwd }) =>
+    writeFile(join(cwd, 'price.cjs'), 'module.exports = () => 0;')
+  );
+  assert.notEqual(result.exit, 0);
+  assert.match(result.log, /multiple units/);
+});
+test('no patch and unsupported commands fail closed', async (t) => {
+  const { job, run } = sample(t);
+  await assert.rejects(
+    run(async () => {}),
+    /no file changes/
+  );
+  job.test = 'constructor';
+  await assert.rejects(run(edit), /Invalid assignment/);
+  job.test = 'node';
+  job.profile = 'other';
+  await assert.rejects(run(edit), /Invalid assignment/);
+});
+test('reject a dirty repository and changes made during a run', async (t) => {
+  const { job, run } = sample(t);
+  await assert.rejects(
+    run(async (ctx) => {
+      await edit(ctx);
+      await writeFile(join(job.repository, 'extra'), 'user work');
+    }),
+    /original checkout changed/
+  );
+  await assert.rejects(run(edit), /unsaved changes/);
+});
+test('abort does not deliver a partial patch', async (t) => {
+  const { controller, run } = sample(t);
+  await assert.rejects(
+    run(async (ctx) => {
+      await edit(ctx);
+      controller.abort();
+    }),
+    { name: 'AbortError' }
+  );
+});
+test('every profile is documented and available in native and web selectors', async () => {
+  assert.ok(!profiles.includes('claude-code'));
+  await assert.rejects(dispatch({ profile: 'claude-code' }), /Unknown provider/);
+  for (const file of [
+    '../../docs/v7/PROVIDERS.md',
+    '../Sources/VeritasMac/CodingTask.swift',
+    '../../standalone/public/attempts.js',
+  ]) {
+    const body = await readFile(new URL(file, import.meta.url), 'utf8');
+    assert.ok(!body.includes('claude-code'));
+    for (const profile of profiles) assert.ok(body.includes(profile), file + ' lacks ' + profile);
+  }
+});
+test('OpenClaw native Codex account requires explicit state and model', () => {
+  const plain = openClawOptions('/work');
+  assert.equal(plain.plugins, undefined);
+  assert.equal(plain.agents.defaults.workspace, '/work');
+  assert.throws(() => openClawOptions('/work', '/state'));
+  assert.throws(() => openClawOptions('/work', undefined, 'openai/model'));
+  assert.throws(() => openClawOptions('/work', 'relative', 'openai/model'));
+  assert.throws(() => openClawOptions('/work', '/state', 'not-openai/model'));
+  const opt = openClawOptions('/work', '/state', 'openai/model');
+  assert.equal(opt.plugins.entries.codex.config.appServer.homeScope, 'user');
+  assert.equal(opt.agents.defaults.models['openai/model'].agentRuntime.id, 'codex');
+  assert.equal(opt.tools.fs.workspaceOnly, true);
+});
+
+test('Grok receives file-only instructions and VERITAS runs verification', async (t) => {
+  const { job, run } = sample(t);
+  job.profile = 'grok-build';
+  const result = await run(async ({ prompt, cwd }) => {
+    assert.match(prompt, /SearchReplace/);
+    assert.match(prompt, /Never request Bash/);
+    assert.ok(prompt.includes(job.title) && prompt.includes(job.description));
+    await edit({ cwd });
+  });
+  assert.equal(result.command, 'node --test');
+  assert.equal(result.exit, 0);
+});
+
+test('Buzz receives the selected model and only its provider key', () => {
+  const openai = { OPENAI_COMPAT_MODEL: 'example', OPENAI_COMPAT_API_KEY: 'one' };
+  const anthropic = { ANTHROPIC_MODEL: 'other', ANTHROPIC_API_KEY: 'two' };
+  const source = { ...openai, ...anthropic };
+  for (const [provider, settings] of [
+    ['openai', openai],
+    ['openai-compat', openai],
+    ['anthropic', anthropic],
+    ['unknown', {}],
+  ]) {
+    const selected = { BUZZ_AGENT_PROVIDER: provider, BUZZ_AGENT_MODEL: 'override' };
+    assert.deepEqual(providerSettings('buzz-agent', { ...source, ...selected }), {
+      ...selected,
+      ...settings,
+    });
+  }
+  assert.deepEqual(providerSettings('buzz-agent', source), {});
+  assert.deepEqual(providerSettings('codex-cli', source), {});
+});
+
+test('the Mac action checks only the selected provider destination', () => {
+  for (const [profile, provider, field, expected] of [
+    ['buzz-agent', 'openai', 'OPENAI_COMPAT_BASE_URL', 'https://api.openai.com/v1'],
+    ['buzz-agent', ' OpenAI-Compat ', 'OPENAI_COMPAT_BASE_URL', 'https://api.openai.com/v1'],
+    ['buzz-agent', 'anthropic', 'ANTHROPIC_BASE_URL', 'https://api.anthropic.com'],
+  ]) {
+    const source = {
+      BUZZ_AGENT_PROVIDER: provider,
+      OPENAI_COMPAT_BASE_URL: 'https://other.invalid',
+      ANTHROPIC_BASE_URL: 'https://other.invalid',
+      OPENAI_COMPAT_API_KEY: 'sample-key',
+      ANTHROPIC_API_KEY: 'sample-key',
+    };
+    for (const address of [expected, expected + '/']) {
+      assert.deepEqual(
+        providerSettings(profile, { ...source, [field]: address }),
+        providerSettings(profile, { ...source, [field]: undefined })
+      );
+    }
+    assert.throws(() => providerSettings(profile, source), (error) => {
+      assert.match(error.message, /^Provider /);
+      assert.ok(error.message.includes(field));
+      assert.doesNotMatch(error.message, /other.invalid|sample-key/);
+      return true;
+    });
+    assert.deepEqual(providerSettings('codex-cli', source), {});
+  }
+});
+
+test('Buzz setup errors explain the required configuration without echoing stderr', async () => {
+  const { spawn } = await import('node:child_process');
+  for (const [profile, exit, expected] of [
+    ['buzz-agent', 2, /BUZZ_AGENT_PROVIDER.*model.*API key/],
+    ['buzz-agent', 1, /Provider closed the connection/],
+    ['acp-stdio', 2, /Provider closed the connection/],
+  ]) {
+    await assert.rejects(
+      dispatch({
+        profile,
+        launch() {
+          const child = spawn(process.execPath, [
+            '-e',
+            "console.error('private diagnostic'); process.exit(" + exit + ')',
+          ]);
+          child.stderr.resume();
+          child.stdin.on('error', () => {});
+          return child;
+        },
+      }),
+      (error) => expected.test(error.message) && !error.message.includes('private diagnostic')
+    );
+  }
+});
+
+// Use the real stdio dispatcher and isolated checkout, replacing only the provider process.
+function acpFixture(mode, seen) {
+  return (ctx) =>
+    dispatch({
+      ...ctx,
+      progress: (message) => seen.push(message),
+      launch: () =>
+        ctx.launch(process.execPath, [
+          '-e',
+          `
+      const send = msg => console.log(JSON.stringify({jsonrpc: "2.0", ...msg}));
+      const sessionId = process.argv[1];
+      require('node:readline').createInterface({input:process.stdin}).on('line', line => {
+        const {id, method, params} = JSON.parse(line);
+        if (method === 'initialize') return send({id, result:{protocolVersion:1}});
+        if (method === 'session/new') return send({id, result:{sessionId}});
+        if (method !== 'session/prompt' || !sessionId.trim() || params.sessionId !== sessionId)
+          process.exit(3);
+        for (const source of ['unrelated', sessionId])
+          send({method:'session/update', params:{sessionId:source, update:{sessionUpdate:'tool_call'}}});
+        send({id:id-1,result:{stopReason:'cancelled'}});
+        require('node:fs').writeFileSync('price.cjs','module.exports = (p,q) => p*q;');
+        send({id,result:{stopReason:'end_turn'}});
+      });
+    `,
+          mode,
+        ]),
+    });
+}
+
+test('ACP rejects an empty session before dispatching a prompt', async (t) => {
+  const { job, run } = sample(t);
+  job.profile = 'acp-stdio';
+  await assert.rejects(run(acpFixture(' ', [])), /invalid session/i);
+});
+
+test('Each ACP profile ignores foreign progress and late acknowledgements', async (t) => {
+  for (const profile of ['copilot', 'grok-build', 'buzz-agent', 'buzz-goose', 'acp-stdio']) {
+    const { job, run } = sample(t);
+    job.profile = profile;
+    const seen = [];
+    const result = await run(acpFixture(profile, seen));
+    assert.equal(result.exit, 0, profile);
+    assert.equal(seen.length, 1, profile);
+  }
+});
+
+test('Codex waits for its own turn even when completion and start arrive together', async (t) => {
+  const { job, run } = sample(t);
+  job.profile = 'codex-app-server';
+  const seen = [];
+  const result = await run((ctx) =>
+    dispatch({
+      ...ctx,
+      progress: (message) => seen.push(message),
+      launch: () =>
+        ctx.launch(process.execPath, [
+          '-e',
+          `
+        const send = msg => console.log(JSON.stringify(msg));
+        const threadId = 'task-thread';
+        require('node:readline').createInterface({input:process.stdin}).on('line', line => {
+          const {id, method, params} = JSON.parse(line);
+          if (method === 'initialize') return send({id,result:{}});
+          if (method === 'initialized') return;
+          if (method === 'thread/start') return send({id,result:{thread:{id:threadId}}});
+          if (method !== 'turn/start' || params.threadId !== threadId) process.exit(3);
+          require('node:fs').writeFileSync('price.cjs','module.exports = (p,q) => p*q;');
+          for (const turnId of ['old', 'current']) {
+            send({method:'item/started',params:{threadId,turnId}});
+            const turn = {id:turnId,status:turnId==='old'?'failed':'completed'};
+            send({method:'turn/completed',params:{threadId,turn}});
+          }
+          send({id,result:{turn:{id:'current'}}});
+        });
+      `,
+        ]),
+    })
+  );
+  assert.equal(result.exit, 0);
+  assert.equal(seen.length, 1);
+});

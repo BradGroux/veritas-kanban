@@ -7,13 +7,13 @@ import { join } from "node:path";
 const labels = [
   "personal-welcome",
   "personal-title-only",
-  "offline-newsletter",
+  "offline-pricing",
   "offline-reopened",
   "welcome",
   "title-only",
-  "newsletter",
-  "newsletter-approved",
-  "newsletter-recovered",
+  "pricing",
+  "pricing-approved",
+  "pricing-recovered",
   "changes-requested",
   "review-history",
   "restored-procedure",
@@ -57,7 +57,7 @@ export async function verifyPilot(dir) {
   let previous = 0;
   const disconnected = new Set([
     "personal-title-only",
-    "offline-newsletter",
+    "offline-pricing",
     "offline-reopened",
   ]);
   for (const { label, sha256, elapsedMs, offline } of report.steps) {

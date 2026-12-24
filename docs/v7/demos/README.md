@@ -5,11 +5,11 @@ These silent recordings use fictional work on a disposable server. Each row desc
 | Recording | Text walkthrough |
 | --- | --- |
 | [Review a GitHub import](github-review.mp4) · [GIF](github-review.gif) | [Follow the steps](#review-a-github-import) to import two tickets with the same number, verify the result after reload and record a review decision. |
-| [First task](first-task.mp4) · [GIF](first-task.gif) | Press N, type “Confirm the library hours”, save and complete the task. The title is the only required input. |
-| [Phone](phone.mp4) · [GIF](phone.gif) | Open New task, type “Reserve the workshop room” and save. The task opens on the narrow screen. |
-| [Offline newsletter](offline-newsletter.mp4) · [GIF](offline-newsletter.gif) | Choose the newsletter SOP, replace its checks, save the Saturday hours, check three steps and complete. Refresh offline to see the saved draft. |
-| [Submit for review](submit-review.mp4) | Sam starts the newsletter with Eli as reviewer. Sam saves the draft and completes the checks. The task goes to review. |
-| [Approval](approval.mp4) | Eli opens the review and verifies both times. The saved decision records the reason. |
+| [First task](first-task.mp4) · [GIF](first-task.gif) | Press N, type “Verify checkout on Safari”, save and complete the task. The title is the only required input. |
+| [Phone](phone.mp4) · [GIF](phone.gif) | Open New task, type “Check mobile pricing” and save. The task opens on the narrow screen. |
+| [Offline pricing review](offline-pricing.mp4) · [GIF](offline-pricing.gif) | Choose the pricing SOP, replace its checks, save the Pro rates, check three steps and complete. Refresh offline to see the saved draft. |
+| [Submit for review](submit-review.mp4) | Sam starts the pricing review with Eli as reviewer. Sam saves the draft and completes the checks. The task goes to review. |
+| [Approval](approval.mp4) | Eli opens the review and verifies both prices. The saved decision records the reason. |
 | [Original instructions](version-history.mp4) | Sam publishes updated instructions and reopens the earlier task. The task still shows version 1. |
 | [Request changes](request-changes.mp4) | Eli returns a patch because the task title failed to receive keyboard focus. The reason identifies the field and retest. |
 | [Resubmit](resubmit.mp4) | Sam saves the corrected result and checks each step before requesting another review. |
@@ -19,7 +19,7 @@ These silent recordings use fictional work on a disposable server. Each row desc
 
 ![A title-only task being created and completed](first-task.gif)
 
-[Detailed steps and recovery](../JOURNEYS.md) · [Approved newsletter](newsletter-approved.png) · [Recovered procedure](restored-procedure.png) · [Skill detail](skill-detail.png) · [Phone task](phone-task.png)
+[Detailed steps and recovery](../JOURNEYS.md) · [Approved pricing](pricing-approved.png) · [Recovered procedure](restored-procedure.png) · [Skill detail](skill-detail.png) · [Phone task](phone-task.png)
 
 ## Review a GitHub import
 

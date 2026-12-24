@@ -24,19 +24,21 @@ function runPreview(t) {
     .find((x) => x.agent && x.key === agent);
   const reason =
     next ||
+    (macAgent() && "Choose " + chatProviders().join(" or ") + " in Chat.") ||
     (agent
       ? provider
         ? provider.limits.join(" · ")
         : "Provider unavailable"
-      : session.engines.length
+      : session.engines.length || piModel()
         ? "Choose a provider in Chat."
         : "No agent connected.");
   return `<div class="note">
-  <strong>${esc(agent || "No provider selected")}</strong> · ${esc(reason || "Ready for preview")}
+  <strong>${esc(agent || (macAgent() ? "AI agents" : "No provider selected"))}</strong> · ${esc(reason || "Ready for preview")}
   <p>${esc(session.personal ? "Personal board" : session.team?.name || "Local workspace")} / ${esc(db.projects[t.p])}${repository ? " · " + esc(repository) : ""}</p>
-  <small>Text only · No worktree access</small>
-  ${next ? "" : `<p>Review the draft in Chat. Sending it to a provider starts the session. Approval rules still apply.</p>${btn("askTask", "Ask in chat", "MessageSquare", "border")}`}
-  </div>`;
+  <small>${piModel() ? "Text review only" : "Text only · No worktree access"}</small>
+  ${piModel() && !next ? `<p>Choose Pi · ${esc(piModel())} in task chat for a local review. Pi can read the host’s checkout. Tools and checkout writes are disabled.</p>` : ""}
+  ${next ? "" : macAgent() ? btn("askTask", "Ask AI in Chat", "MessageSquare", "border") : `<p>Review the draft in Chat. Sending it to a provider starts the session. Approval rules still apply.</p>${btn("askTask", "Ask in chat", "MessageSquare", "border")}`}
+  </div>${codingControls(t, next)}`;
 }
 class TaskAttempts extends HTMLElement {
   connectedCallback() {
@@ -54,6 +56,22 @@ class TaskAttempts extends HTMLElement {
       const b = e.target.closest("button");
       if (!b) return;
       if (b.hasAttribute("data-refresh")) this.load();
+      if (b.hasAttribute("data-monitor")) {
+        const result = this.querySelector("[data-monitor-result]");
+        const session = this.querySelector("[data-rex-session]").value.trim();
+        if (!session) {
+          result.textContent = "Enter a Rex session ID.";
+          return;
+        }
+        b.disabled = true;
+        result.textContent = "Opening viewer…";
+        api("agent/monitor", { task: this.taskId, ref: this.current.ref, session })
+          .then(() => { result.textContent = "Viewer opened in Rex."; })
+          .catch(() => {
+            result.textContent = "Viewer unavailable. Check the Rex session and current attempt.";
+            b.disabled = false;
+          });
+      }
       if (b.dataset.view) switchSection(b.dataset.view);
       if (b.dataset.record)
         goalEditor(
@@ -126,7 +144,14 @@ class TaskAttempts extends HTMLElement {
    ${
      r
        ? `<div class="note"><strong>${esc(squadStatus[r.status] || r.status)}</strong><small>${esc(new Date(r.at).toLocaleString())}</small>
+    ${response.rex ? `<details><summary>Follow in Rex</summary>
+      <p>Open a read-only status viewer in a new tab. Copy the session ID from rex ls --json.</p>
+      <label class="field">Rex session ID<input data-rex-session placeholder="session:…" autocomplete="off"></label>
+      <button type="button" class="border" data-monitor>Open viewer</button>
+      <small role="status" data-monitor-result></small></details>` : ""}
     ${r.model ? "<small>Model · " + esc(r.model) + "</small>" : ""}
+    ${r.progress?.phase === "denied" ? "<small>Pi requested a tool. The request was denied.</small>" : ""}
+    ${r.progress?.input != null ? `<small>Tokens · ${esc(String(r.progress.input))} in · ${esc(String(r.progress.output))} out</small>` : ""}
     ${target === "Run" && reply ? `<p class="private-reply">${esc(reply)}</p>` : ""}
     ${checks.length ? checks.map(({ result: c, status }) => `<p>${esc(c.title)} · ${status === "Passed" ? "Verified" : esc(status)} · ${attemptLink(t, c)}</p>`).join("") : "<p>Incomplete · No recorded checks for this session.</p>"}
    </div><div class="wrap">${record}<button class="border" data-view="${target}">View ${target}</button></div>`
@@ -136,3 +161,155 @@ class TaskAttempts extends HTMLElement {
   }
 }
 customElements.define("vk-attempts", TaskAttempts);
+
+// Personal Board only. The native confirmation chooses the repository and authorizes one job.
+let codingJob;
+const codingProfiles = {
+  'codex-cli': 'Codex CLI',
+  'codex-sdk': 'Codex SDK',
+  'codex-app-server': 'Codex app-server',
+  copilot: 'GitHub Copilot',
+  'grok-build': 'Grok Build',
+  'buzz-goose': 'Buzz Desktop · Goose with Codex (GPT-5.5)',
+  'buzz-agent': 'Buzz Agent CLI',
+  'acp-stdio': 'Custom ACP',
+  'hermes-cli': 'Hermes',
+  openclaw: 'OpenClaw',
+};
+function codingControls(t, blocked) {
+  if (!browserBoard || !window.webkit?.messageHandlers?.codingTask) return '';
+  const running = !!codingJob;
+  return `<div class="stack"><h3>Assign coding work</h3>
+    <small>Choose a clean Git repository. Review the changes and test output here before applying the patch.</small>
+    <label class="field">Coding agent<select id="coding-provider" ${running ? 'disabled' : ''}>${Object.entries(
+      codingProfiles
+    )
+      .map(
+        ([key, label]) =>
+          `<option value="${key}" ${codingJob?.profile === key ? 'selected' : ''}>${label}</option>`
+      )
+      .join('')}</select></label>
+    <label class="field">Verification<select id="coding-test" ${running ? 'disabled' : ''}>${Object.entries(
+      {
+        node: 'node --test',
+        npm: 'npm test',
+        python: 'python3 -m unittest discover',
+        swift: 'swift test',
+      }
+    )
+      .map(
+        ([k, v]) => `<option value="${k}" ${codingJob?.test === k ? 'selected' : ''}>${v}</option>`
+      )
+      .join('')}</select></label>
+    <div class="wrap">${running ? btn('cancelCoding', 'Cancel run') : blocked ? '' : btn('assignCoding', 'Choose repository…', 'Folder', 'border')}</div>
+    <small id="coding-progress" role="status">${running ? esc('Task ' + codingJob.id + ' · ' + codingJob.status) : 'Requires the optional veritas-run user action and a signed-in agent.'}</small></div>`;
+}
+function codingProgress(status) {
+  if (!codingJob) return;
+  codingJob.status = status;
+  const el = document.querySelector('#coding-progress');
+  if (el) el.textContent = 'Task ' + codingJob.id + ' · ' + status;
+}
+let codingOutcome = '';
+async function assignCoding(t) {
+  codingOutcome = '';
+  const bridge = window.webkit?.messageHandlers?.codingTask;
+  if (
+    !browserBoard ||
+    !bridge ||
+    !t ||
+    codingJob ||
+    cannotEditBoard() ||
+    t.bin ||
+    t.block ||
+    t.s === 3 ||
+    workflow.stop(t) ||
+    sessionBusy(t) ||
+    saving ||
+    failed ||
+    queued
+  )
+    return toast('Finish saving and check the task status.');
+  const profile = document.querySelector('#coding-provider')?.value;
+  const test = document.querySelector('#coding-test')?.value;
+  if (!Object.hasOwn(codingProfiles, profile) || !test) return;
+  const { id, title, desc } = t;
+  const snapshot = JSON.stringify(t);
+  const workspace = session.workspace;
+  const job = (codingJob = { id, profile, test, status: 'Waiting for confirmation' });
+  render();
+  try {
+    const result = await bridge.postMessage({
+      action: 'run',
+      profile,
+      test,
+      title,
+      description: desc || '',
+    });
+    const current = db.tasks.find((row) => row.id === id);
+    if (
+      job.cancelled ||
+      session.workspace !== workspace ||
+      JSON.stringify(current) !== snapshot ||
+      cannotEditBoard() ||
+      failed
+    )
+      throw Error('Task changed. No work was overwritten. Run again against the latest task.');
+    if (
+      result.profile !== profile ||
+      !result.diff?.startsWith('diff --git ') ||
+      !Number.isInteger(result.exit)
+    )
+      throw Error('Invalid run evidence.');
+    const name = profile + '-' + crypto.randomUUID().slice(0, 8);
+    const summary =
+      codingProfiles[profile] +
+      ' · ' +
+      result.command +
+      ' · exit ' +
+      result.exit +
+      '\nBase ' +
+      result.revision;
+    const encode = (text) => {
+      const bytes = new TextEncoder().encode(text);
+      if (bytes.length > 256 * 1024) throw Error('Run evidence exceeds the attachment limit.');
+      let s = '';
+      for (const byte of bytes) s += String.fromCharCode(byte);
+      return btoa(s);
+    };
+    const files = [
+      { name: name + '.patch', bytes: encode(result.diff) },
+      { name: name + '.txt', bytes: encode(summary + '\n' + result.log) },
+    ];
+    const size = db.tasks
+      .flatMap((x) => x.sources || [])
+      .concat(files)
+      .reduce((n, f) => n + f.bytes.length, 0);
+    if (size > 2796204) throw Error('Make room for the patch and test output before retrying.');
+    (current.sources ??= []).push(...files);
+    if (current.output) (current.versions ??= []).push(current.output);
+    changeWork(current);
+    current.output =
+      summary + '\n' + files.map((f) => f.name).join('\n') + '\n' + result.log.slice(-2400);
+    log(
+      current,
+      'Assigned to ' + codingProfiles[profile] + ' · ' + result.command + ' exited ' + result.exit
+    );
+    save();
+    await savingDone;
+    if (failed)
+      throw Error('Run finished. Retry saving the board to keep the patch and test output.');
+    toast(
+      result.exit === 0
+        ? 'Patch and test output ready in Results.'
+        : 'Tests failed. Review the patch in Results.'
+    );
+  } catch (error) {
+    codingOutcome = error.message;
+    toast(error.message);
+  } finally {
+    codingJob = null;
+    if (page === 'task' && taskSection === 'Run' && !document.querySelector('.screen,dialog[open]'))
+      render();
+  }
+}

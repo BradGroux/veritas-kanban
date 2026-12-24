@@ -3,13 +3,11 @@ version: 2
 updates:
   # npm dependencies
   - package-ecosystem: 'npm'
-    directories: ['/', '/standalone', '/mac']
+    directories: ['/', '/standalone', '/mac', '/mac/runner']
     schedule:
       interval: 'weekly'
       day: 'monday'
     open-pull-requests-limit: 10
-    reviewers:
-      - 'BradGroux'
     labels:
       - 'dependencies'
     groups:
@@ -29,14 +27,21 @@ updates:
           - 'minor'
           - 'patch'
 
+  # Pinned Node base image
+  - package-ecosystem: 'docker'
+    directory: '/standalone'
+    schedule:
+      interval: 'weekly'
+      day: 'monday'
+    labels:
+      - 'dependencies'
+
   # GitHub Actions
   - package-ecosystem: 'github-actions'
     directory: '/'
     schedule:
       interval: 'weekly'
       day: 'monday'
-    reviewers:
-      - 'BradGroux'
     labels:
       - 'dependencies'
       - 'github-actions'

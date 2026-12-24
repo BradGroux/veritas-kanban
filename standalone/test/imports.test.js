@@ -10,10 +10,10 @@ const board = { projects: ["First", "Second"], tasks: [] };
 test("Jira CSV headers, quoted text, missing keys, explicit remapping and repeated exports", () => {
   const src = parseIssues(
     "jira",
-    '\uFEFFSummary,Issue key\r\n"Fix ""A"",\nthen B",OPS-1\r\nMissing,\r\nAgain,OPS-1\r\nInvalid',
+    '\uFEFFSummary,Issue key\r\n"Fix ""A"",\nthen B ☕",OPS-1\r\nMissing,\r\nAgain,OPS-1\r\nInvalid',
   );
   const rows = previewIssues(board, 0, src);
-  assert.equal(rows[0].title, 'Fix "A",\nthen B');
+  assert.equal(rows[0].title, 'Fix "A",\nthen B ☕');
   assert.equal(rows[0].ref.externalId, "OPS-1");
   assert.match(rows[1].error, /ID/);
   assert.equal(rows[2].duplicate, true);
@@ -70,7 +70,7 @@ test("Repository scope, same numbers, unsupported records, invalid input and siz
     assert.throws(() => parseIssues("jira", raw));
 });
 
-import { launch, signup, start, synced } from "./support.js";
+import { credentials, launch, signup, start, synced } from "./support.js";
 import { mkdir, readFile } from "node:fs/promises";
 for (const personal of [true, false])
   test(
@@ -323,4 +323,141 @@ test("Issue import ignores foreign people, agent routes and task relationships",
   for (const field of ["watchers", "executor", "links"])
     assert(!Object.hasOwn(task, field));
   assert.deepEqual(local.tasks[0], { id: 1, p: 0, owner: 0 });
+});
+
+for (const [origin, source, references] of [
+  [
+    "linear",
+    "\uFEFFID,Title,Status,Labels\nDEV-3,Déploiement,Done,live",
+    [["DEV-3", ""]],
+  ],
+  [
+    "github",
+    JSON.stringify([
+      { number: 3, title: "Release", repository: "Org/Web" },
+      { number: 3, title: "Release", repository: "Org/Mac" },
+    ]),
+    [
+      ["3", "org/web"],
+      ["3", "org/mac"],
+    ],
+  ],
+])
+  test(
+    origin + " offline import retains provenance across retry and rollback",
+    async (t) => {
+      const host = await start();
+      t.after(() => host.close());
+      const browser = await launch();
+      t.after(() => browser.close());
+      const page = await browser.newPage();
+      page.setDefaultTimeout(5000);
+      await page.goto(host.url + "/?personal");
+      await page.waitForSelector("header");
+      await synced(page);
+      await page.evaluate(async () => {
+        await navigator.serviceWorker.ready;
+      });
+      await page.context().setOffline(true);
+      const q = (s) => page.locator(".issue-import " + s);
+      const review = async () => {
+        await page.reload();
+        await page.waitForSelector("header");
+        await page.keyboard.press("Alt+p");
+        await page.click(".import-start");
+        await q("[name=format]").selectOption(origin);
+        await q("textarea").fill(source);
+        await q("#preview-import").click();
+        return q("#summary").innerText();
+      };
+      const apply = async () => {
+        await q("#apply-import").click();
+        await q("#cancel-import").filter({ hasText: "Done" }).waitFor();
+        await synced(page);
+      };
+      const check = async (bin) =>
+        assert.deepEqual(
+          await page.evaluate(() =>
+            db.tasks.map((t) => [
+              t.importRef.externalId,
+              t.importRef.repo,
+              t.s,
+              t.bin,
+            ]),
+          ),
+          references.map((ref) => [...ref, 0, bin]),
+        );
+      assert.equal(
+        await review(),
+        references.length + " new · 0 duplicate · 0 invalid",
+      );
+      await apply();
+      const repeated =
+        "0 new · " + references.length + " duplicate · 0 invalid";
+      assert.equal(await review(), repeated);
+      await check("");
+      await q("#past button").click();
+      assert.equal(
+        await q("#summary").innerText(),
+        references.length + " to archive · 0 preserved",
+      );
+      await apply();
+      assert.equal(await review(), repeated);
+      await check("archive");
+    },
+  );
+
+import { storage } from "../store.js";
+
+test("Changing import destination recomputes preview and demotion blocks apply", async (t) => {
+  const host = await start();
+  t.after(() => host.close());
+  const store = storage(host.dir);
+  t.after(() => store.close());
+  const owner = await store.auth("setup", credentials);
+  const user = store.session(owner.key);
+  const { code } = store.admin(user, "invite", { label: "Editor" });
+  const editor = await store.auth("join", { ...credentials, username: "editor", code });
+  const data = {
+    ...store.read(user).prefs,
+    projects: ["Alpha", "Beta"], types: ["Content"], templates: [], messages: [], tasks: [],
+  };
+  const csv = "Issue key,Summary\nOPS-1,<b>Inspect</b>\n,Missing\nOPS-2,Second";
+  applyIssues(data, 0, parseIssues("jira", csv), undefined, "", crypto.randomUUID());
+  store.write(user, { ...store.read(user), data, name: user.name });
+  const browser = await launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  page.setDefaultTimeout(6000);
+  await page.goto(host.url);
+  await page.fill("[name=username]", "editor");
+  await page.fill("[name=password]", credentials.password);
+  await page.click(".gate .primary");
+  await page.waitForSelector("header");
+  const before = store.read(store.session(owner.key)).shared.tasks;
+  assert.equal(before.length, 2);
+  await page.keyboard.press("Alt+p");
+  await page.click(".import-start");
+  const panel = page.locator(".issue-import");
+  const destination = panel.locator("[name=destination]");
+  await destination.selectOption("0");
+  await panel.locator("textarea").fill(csv + "\nOPS-3,Third");
+  await panel.locator("#preview-import").click();
+  assert.equal(await panel.locator("#summary").textContent(), "1 new · 2 duplicate · 1 invalid");
+  assert.equal(await panel.locator("#mapping select").count(), 2);
+  assert.match(await panel.locator("#rows").textContent(), /Row 2 · Missing/);
+  assert.equal(await panel.locator("#rows b").count(), 0);
+  await destination.selectOption("1");
+  const apply = panel.locator("#apply-import");
+  assert.equal(await panel.locator("#summary").textContent(), "3 new · 0 duplicate · 1 invalid");
+  assert.deepEqual(store.read(store.session(owner.key)).shared.tasks, before);
+  await page.route("**/api/save", async route => {
+    store.admin(user, "role", { id: editor.actor, role: "viewer" });
+    await route.continue();
+  });
+  const saved = page.waitForResponse("**/api/save");
+  await apply.click();
+  assert.equal((await saved).status(), 409);
+  await apply.waitFor({ state: "hidden" });
+  assert.deepEqual(store.read(store.session(owner.key)).shared.tasks, before);
 });

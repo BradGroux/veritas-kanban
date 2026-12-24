@@ -1,0 +1,1009 @@
+capture,route,changed_pixels_vs_previous,bounds_xyxy,delta_group,original_residual,control_residual,fixed_reference_control_residual,replay_residual,review
+320-light-editProject,project → Board → options → rename,946,"58,17,140,38",1,1440,0,0,0,Project guide fields above the board. The project symbol precedes the title.
+320-light-selection,project → List → bulk,946,"58,17,140,38",1,1440,0,0,0,Multi-edit toolbar above List ordering controls. The project symbol precedes the title.
+320-light-saveView,project → Board → saveview,0,same,,0,0,0,0,Unchanged
+320-light-taskActions,project → Board → open:1 → more,0,same,,0,0,0,0,Unchanged
+320-light-block,project → Board → open:1 → block,0,same,,0,0,0,0,Unchanged
+320-light-output,project → Board → open:1 → output,0,same,,0,0,0,0,Unchanged
+320-light-check,project → Board → open:1 → step,0,same,,0,0,0,0,Unchanged
+320-light-requestChanges,project → Board → open:1 → revise,0,same,,0,0,0,0,Unchanged
+320-light-properties,project → Board → open:1 → props,0,same,,0,0,0,0,Unchanged
+320-light-welcome,project → Board,0,same,,0,0,0,0,Unchanged
+320-light-board,project → Board,946,"58,17,140,38",1,1440,0,0,0,"Calendar, stage counts and the next action on each card. The project symbol precedes the title."
+320-light-list,project → List,946,"58,17,140,38",1,1440,0,0,0,"Calendar, urgency sorts, sortable columns and mobile task rows. The project symbol precedes the title."
+320-light-backlog,project → Backlog,946,"58,17,140,38",1,1440,0,0,0,Calendar joins the project tabs above the empty backlog. The project symbol precedes the title.
+320-light-archive,project → Archive,946,"58,17,140,38",1,1440,0,0,0,Calendar joins the project tabs above the empty archive. The project symbol precedes the title.
+320-light-dashboard,project → Dashboard,946,"58,17,140,38",1,1440,0,0,0,Calendar joins the tabs above project progress. The project symbol precedes the title.
+320-light-options,project → Board → options,946,"58,17,140,38",1,1440,0,0,0,"Density, task filters and reset over the current board. The project symbol precedes the title."
+320-light-rail,project → Board → sidebar,946,"58,17,140,38",1,1440,0,0,0,Sidebar state alongside the updated stage and task controls. The project symbol precedes the title.
+320-light-newProject,project → Board → project,0,same,,0,0,0,0,Unchanged
+320-light-newTask,project → Board → new,0,same,,0,0,0,0,Unchanged
+320-light-search,project → Board → search,0,same,,0,0,0,0,Unchanged
+320-light-demo,project → Board → demos,0,same,,0,0,0,0,Unchanged
+320-light-task,project → Board → open:1,0,same,,0,0,0,0,Unchanged
+320-light-editTask,project → Board → open:1 → edit,0,same,,0,0,0,0,Unchanged
+320-light-chat,project → Board → go:chat,0,same,,0,0,0,0,Unchanged
+320-light-history,project → Board → go:chat → history,0,same,,0,0,0,0,Unchanged
+320-light-mini,project → Board → go:chat → chatMini,946,"58,17,140,38",1,1440,0,0,0,Minimized Chat leaves the updated board visible. The project symbol precedes the title.
+320-light-template,library → Tasks → template,0,same,,0,0,0,0,Unchanged
+320-light-editTemplate,library → Tasks → template:0,0,same,,0,0,0,0,Unchanged
+320-light-newSop,library → SOPs → sop,0,same,,0,0,0,0,Unchanged
+320-light-business,library → SOPs → readSop:0,0,same,,27,27,27,27,Unchanged
+320-light-agentic,library → SOPs → readSop:2,0,same,,27,27,27,27,Unchanged
+320-light-editSop,library → SOPs → sop:2,0,same,,0,0,0,0,Unchanged
+320-light-addAction,library → Actions → addAction,0,same,,64,0,64,0,Unchanged
+320-light-editType,settings → Task types → type:0,0,same,,10,10,10,10,Unchanged
+320-light-addType,settings → Task types → type,0,same,,0,0,0,0,Unchanged
+320-light-projectArchive,archive → Archived projects,0,same,,0,0,0,0,Unchanged
+320-light-settings0,settings → Personal,0,same,,0,0,0,0,Unchanged
+320-light-settings1,settings → Task types,0,same,,0,0,0,0,Unchanged
+320-light-settings2,settings → People,0,same,,0,0,0,0,Unchanged
+320-light-settings3,settings → Automation,0,same,,0,0,0,0,Unchanged
+320-light-settings4,settings → System,0,same,,0,0,0,0,Unchanged
+320-light-settings5,settings → Help,0,same,,0,0,0,0,Unchanged
+320-light-settings6,settings → About,0,same,,0,0,0,0,Unchanged
+320-light-settings7,settings → Access,0,same,,48,0,0,0,Unchanged
+320-light-inbox0,inbox → Notifications,0,same,,0,0,0,0,Unchanged
+320-light-inbox1,inbox → Discussions,0,same,,0,0,0,0,Unchanged
+320-light-inbox2,inbox → Activity,8,"16,481,17,506",2,0,32,32,0,Edge rasterization
+320-light-mine0,mine → Assigned to me,0,same,,0,0,0,0,Unchanged
+320-light-mine1,mine → Review requests,0,same,,0,0,0,0,Unchanged
+320-light-mine2,mine → Completed,0,same,,0,0,0,0,Unchanged
+320-light-library0,library → Tasks,0,same,,0,0,0,0,Unchanged
+320-light-library1,library → SOPs,0,same,,0,0,0,0,Unchanged
+320-light-library2,library → Actions,0,same,,0,0,0,0,Unchanged
+320-light-reports0,reports → Overview,0,same,,0,0,0,0,Unchanged
+320-light-reports1,reports → Decisions,0,same,,0,0,0,0,Unchanged
+320-light-reports2,reports → Time,0,same,,0,0,0,0,Unchanged
+320-dark-editProject,project → Board → options → rename,940,"58,17,140,38",3,1440,0,0,0,Project guide fields above the board. The project symbol precedes the title.
+320-dark-selection,project → List → bulk,958,"16,17,140,454",4,1440,64,64,0,Multi-edit toolbar above List ordering controls. The project symbol precedes the title.
+320-dark-saveView,project → Board → saveview,0,same,,0,0,0,0,Unchanged
+320-dark-taskActions,project → Board → open:1 → more,0,same,,0,0,0,0,Unchanged
+320-dark-block,project → Board → open:1 → block,0,same,,0,0,0,0,Unchanged
+320-dark-output,project → Board → open:1 → output,0,same,,0,0,0,0,Unchanged
+320-dark-check,project → Board → open:1 → step,0,same,,0,0,0,0,Unchanged
+320-dark-requestChanges,project → Board → open:1 → revise,0,same,,0,0,0,0,Unchanged
+320-dark-properties,project → Board → open:1 → props,0,same,,0,0,0,0,Unchanged
+320-dark-welcome,project → Board,0,same,,0,0,0,0,Unchanged
+320-dark-board,project → Board,940,"58,17,140,38",3,1440,0,0,0,"Calendar, stage counts and the next action on each card. The project symbol precedes the title."
+320-dark-list,project → List,940,"58,17,140,38",3,1440,0,0,0,"Calendar, urgency sorts, sortable columns and mobile task rows. The project symbol precedes the title."
+320-dark-backlog,project → Backlog,940,"58,17,140,38",3,1440,0,0,0,Calendar joins the project tabs above the empty backlog. The project symbol precedes the title.
+320-dark-archive,project → Archive,940,"58,17,140,38",3,1440,0,0,0,Calendar joins the project tabs above the empty archive. The project symbol precedes the title.
+320-dark-dashboard,project → Dashboard,940,"58,17,140,38",3,1440,0,0,0,Calendar joins the tabs above project progress. The project symbol precedes the title.
+320-dark-options,project → Board → options,940,"58,17,140,38",3,1440,0,0,0,"Density, task filters and reset over the current board. The project symbol precedes the title."
+320-dark-rail,project → Board → sidebar,940,"58,17,140,38",3,1440,0,0,0,Sidebar state alongside the updated stage and task controls. The project symbol precedes the title.
+320-dark-newProject,project → Board → project,0,same,,0,0,0,0,Unchanged
+320-dark-newTask,project → Board → new,0,same,,0,0,0,0,Unchanged
+320-dark-search,project → Board → search,0,same,,0,0,0,0,Unchanged
+320-dark-demo,project → Board → demos,0,same,,0,0,0,0,Unchanged
+320-dark-task,project → Board → open:1,0,same,,0,0,0,0,Unchanged
+320-dark-editTask,project → Board → open:1 → edit,0,same,,0,0,0,0,Unchanged
+320-dark-chat,project → Board → go:chat,0,same,,0,0,0,0,Unchanged
+320-dark-history,project → Board → go:chat → history,0,same,,0,0,0,0,Unchanged
+320-dark-mini,project → Board → go:chat → chatMini,940,"58,17,140,38",3,1440,0,0,0,Minimized Chat leaves the updated board visible. The project symbol precedes the title.
+320-dark-template,library → Tasks → template,0,same,,0,0,0,0,Unchanged
+320-dark-editTemplate,library → Tasks → template:0,0,same,,0,0,0,0,Unchanged
+320-dark-newSop,library → SOPs → sop,0,same,,0,0,0,0,Unchanged
+320-dark-business,library → SOPs → readSop:0,0,same,,27,27,27,27,Unchanged
+320-dark-agentic,library → SOPs → readSop:2,0,same,,27,27,27,27,Unchanged
+320-dark-editSop,library → SOPs → sop:2,0,same,,0,0,0,0,Unchanged
+320-dark-addAction,library → Actions → addAction,0,same,,0,0,0,0,Unchanged
+320-dark-editType,settings → Task types → type:0,0,same,,7,7,7,7,Unchanged
+320-dark-addType,settings → Task types → type,0,same,,0,0,0,0,Unchanged
+320-dark-projectArchive,archive → Archived projects,0,same,,0,0,0,0,Unchanged
+320-dark-settings0,settings → Personal,0,same,,0,0,0,0,Unchanged
+320-dark-settings1,settings → Task types,0,same,,0,0,0,0,Unchanged
+320-dark-settings2,settings → People,0,same,,0,0,0,0,Unchanged
+320-dark-settings3,settings → Automation,0,same,,0,0,0,0,Unchanged
+320-dark-settings4,settings → System,0,same,,0,0,0,0,Unchanged
+320-dark-settings5,settings → Help,0,same,,0,0,0,0,Unchanged
+320-dark-settings6,settings → About,0,same,,0,0,0,0,Unchanged
+320-dark-settings7,settings → Access,9,"16,608,17,633",5,0,0,0,0,Edge rasterization
+320-dark-inbox0,inbox → Notifications,0,same,,0,0,0,0,Unchanged
+320-dark-inbox1,inbox → Discussions,0,same,,0,0,0,0,Unchanged
+320-dark-inbox2,inbox → Activity,7,"16,481,17,505",6,0,0,0,0,Edge rasterization
+320-dark-mine0,mine → Assigned to me,0,same,,0,0,0,0,Unchanged
+320-dark-mine1,mine → Review requests,0,same,,0,0,0,0,Unchanged
+320-dark-mine2,mine → Completed,0,same,,0,0,0,0,Unchanged
+320-dark-library0,library → Tasks,0,same,,0,0,0,0,Unchanged
+320-dark-library1,library → SOPs,0,same,,0,0,0,0,Unchanged
+320-dark-library2,library → Actions,0,same,,0,0,0,0,Unchanged
+320-dark-reports0,reports → Overview,0,same,,0,0,0,0,Unchanged
+320-dark-reports1,reports → Decisions,0,same,,0,0,0,0,Unchanged
+320-dark-reports2,reports → Time,0,same,,0,0,0,0,Unchanged
+390-light-editProject,project → Board → options → rename,1625,"58,17,209,38",7,2432,0,0,0,Project guide fields above the board. The project symbol precedes the title.
+390-light-selection,project → List → bulk,1625,"58,17,209,38",7,2480,48,48,48,Multi-edit toolbar above List ordering controls. The project symbol precedes the title.
+390-light-saveView,project → Board → saveview,0,same,,0,0,0,0,Unchanged
+390-light-taskActions,project → Board → open:1 → more,0,same,,0,0,0,0,Unchanged
+390-light-block,project → Board → open:1 → block,0,same,,0,0,0,0,Unchanged
+390-light-output,project → Board → open:1 → output,0,same,,0,0,0,0,Unchanged
+390-light-check,project → Board → open:1 → step,0,same,,0,0,0,0,Unchanged
+390-light-requestChanges,project → Board → open:1 → revise,0,same,,0,0,0,0,Unchanged
+390-light-properties,project → Board → open:1 → props,0,same,,0,0,0,0,Unchanged
+390-light-welcome,project → Board,0,same,,0,0,0,0,Unchanged
+390-light-board,project → Board,1625,"58,17,209,38",7,2432,0,0,0,"Calendar, stage counts and the next action on each card. The project symbol precedes the title."
+390-light-list,project → List,1625,"58,17,209,38",7,2432,0,0,0,"Calendar, urgency sorts, sortable columns and mobile task rows. The project symbol precedes the title."
+390-light-backlog,project → Backlog,1625,"58,17,209,38",7,2432,0,0,0,Calendar joins the project tabs above the empty backlog. The project symbol precedes the title.
+390-light-archive,project → Archive,1625,"58,17,209,38",7,2432,0,0,0,Calendar joins the project tabs above the empty archive. The project symbol precedes the title.
+390-light-dashboard,project → Dashboard,1625,"58,17,209,38",7,2432,0,0,0,Calendar joins the tabs above project progress. The project symbol precedes the title.
+390-light-options,project → Board → options,1625,"58,17,209,38",7,2432,0,0,0,"Density, task filters and reset over the current board. The project symbol precedes the title."
+390-light-rail,project → Board → sidebar,1625,"58,17,209,38",7,2432,0,0,0,Sidebar state alongside the updated stage and task controls. The project symbol precedes the title.
+390-light-newProject,project → Board → project,0,same,,0,0,0,0,Unchanged
+390-light-newTask,project → Board → new,0,same,,0,0,0,0,Unchanged
+390-light-search,project → Board → search,0,same,,0,0,0,0,Unchanged
+390-light-demo,project → Board → demos,0,same,,0,0,0,0,Unchanged
+390-light-task,project → Board → open:1,0,same,,0,208,0,0,Unchanged
+390-light-editTask,project → Board → open:1 → edit,0,same,,8,8,8,8,Unchanged
+390-light-chat,project → Board → go:chat,0,same,,0,0,0,0,Unchanged
+390-light-history,project → Board → go:chat → history,0,same,,0,0,0,0,Unchanged
+390-light-mini,project → Board → go:chat → chatMini,1625,"58,17,209,38",7,2432,0,0,0,Minimized Chat leaves the updated board visible. The project symbol precedes the title.
+390-light-template,library → Tasks → template,0,same,,0,0,0,0,Unchanged
+390-light-editTemplate,library → Tasks → template:0,0,same,,0,0,0,0,Unchanged
+390-light-newSop,library → SOPs → sop,0,same,,0,0,0,0,Unchanged
+390-light-business,library → SOPs → readSop:0,0,same,,27,27,27,27,Unchanged
+390-light-agentic,library → SOPs → readSop:2,0,same,,27,27,27,27,Unchanged
+390-light-editSop,library → SOPs → sop:2,0,same,,0,0,0,0,Unchanged
+390-light-addAction,library → Actions → addAction,0,same,,64,0,64,64,Unchanged
+390-light-editType,settings → Task types → type:0,0,same,,10,10,10,10,Unchanged
+390-light-addType,settings → Task types → type,0,same,,0,0,0,0,Unchanged
+390-light-projectArchive,archive → Archived projects,0,same,,0,0,0,0,Unchanged
+390-light-settings0,settings → Personal,0,same,,0,0,0,0,Unchanged
+390-light-settings1,settings → Task types,0,same,,0,0,0,0,Unchanged
+390-light-settings2,settings → People,0,same,,0,0,0,0,Unchanged
+390-light-settings3,settings → Automation,0,same,,0,0,0,0,Unchanged
+390-light-settings4,settings → System,0,same,,0,0,0,0,Unchanged
+390-light-settings5,settings → Help,0,same,,0,0,0,0,Unchanged
+390-light-settings6,settings → About,0,same,,0,0,0,0,Unchanged
+390-light-settings7,settings → Access,14,"16,561,17,745",8,0,80,80,0,Edge rasterization
+390-light-inbox0,inbox → Notifications,0,same,,0,0,0,0,Unchanged
+390-light-inbox1,inbox → Discussions,0,same,,0,0,0,0,Unchanged
+390-light-inbox2,inbox → Activity,0,same,,0,0,0,0,Unchanged
+390-light-mine0,mine → Assigned to me,0,same,,0,0,0,0,Unchanged
+390-light-mine1,mine → Review requests,0,same,,0,0,0,0,Unchanged
+390-light-mine2,mine → Completed,0,same,,0,0,0,0,Unchanged
+390-light-library0,library → Tasks,0,same,,0,0,0,0,Unchanged
+390-light-library1,library → SOPs,0,same,,0,0,0,0,Unchanged
+390-light-library2,library → Actions,0,same,,0,0,0,0,Unchanged
+390-light-reports0,reports → Overview,0,same,,0,0,0,0,Unchanged
+390-light-reports1,reports → Decisions,0,same,,0,0,0,0,Unchanged
+390-light-reports2,reports → Time,0,same,,0,0,0,0,Unchanged
+390-dark-editProject,project → Board → options → rename,1616,"58,17,209,38",9,2432,0,0,0,Project guide fields above the board. The project symbol precedes the title.
+390-dark-selection,project → List → bulk,1616,"58,17,209,38",9,2480,48,48,48,Multi-edit toolbar above List ordering controls. The project symbol precedes the title.
+390-dark-saveView,project → Board → saveview,0,same,,0,0,0,0,Unchanged
+390-dark-taskActions,project → Board → open:1 → more,0,same,,0,0,0,0,Unchanged
+390-dark-block,project → Board → open:1 → block,0,same,,0,0,0,0,Unchanged
+390-dark-output,project → Board → open:1 → output,0,same,,0,0,0,0,Unchanged
+390-dark-check,project → Board → open:1 → step,0,same,,0,0,0,0,Unchanged
+390-dark-requestChanges,project → Board → open:1 → revise,0,same,,0,0,0,0,Unchanged
+390-dark-properties,project → Board → open:1 → props,0,same,,0,0,0,0,Unchanged
+390-dark-welcome,project → Board,0,same,,0,0,0,0,Unchanged
+390-dark-board,project → Board,1616,"58,17,209,38",9,2432,0,0,0,"Calendar, stage counts and the next action on each card. The project symbol precedes the title."
+390-dark-list,project → List,1616,"58,17,209,38",9,2432,0,0,0,"Calendar, urgency sorts, sortable columns and mobile task rows. The project symbol precedes the title."
+390-dark-backlog,project → Backlog,1616,"58,17,209,38",9,2432,0,0,0,Calendar joins the project tabs above the empty backlog. The project symbol precedes the title.
+390-dark-archive,project → Archive,1616,"58,17,209,38",9,2432,0,0,0,Calendar joins the project tabs above the empty archive. The project symbol precedes the title.
+390-dark-dashboard,project → Dashboard,1616,"58,17,209,38",9,2432,0,0,0,Calendar joins the tabs above project progress. The project symbol precedes the title.
+390-dark-options,project → Board → options,1616,"58,17,209,38",9,2432,0,0,0,"Density, task filters and reset over the current board. The project symbol precedes the title."
+390-dark-rail,project → Board → sidebar,1616,"58,17,209,38",9,2432,0,0,0,Sidebar state alongside the updated stage and task controls. The project symbol precedes the title.
+390-dark-newProject,project → Board → project,0,same,,16,0,16,16,Unchanged
+390-dark-newTask,project → Board → new,0,same,,0,0,0,0,Unchanged
+390-dark-search,project → Board → search,0,same,,0,0,0,0,Unchanged
+390-dark-demo,project → Board → demos,0,same,,0,0,0,0,Unchanged
+390-dark-task,project → Board → open:1,0,same,,0,0,0,0,Unchanged
+390-dark-editTask,project → Board → open:1 → edit,0,same,,6,6,6,6,Unchanged
+390-dark-chat,project → Board → go:chat,0,same,,0,0,0,0,Unchanged
+390-dark-history,project → Board → go:chat → history,0,same,,0,0,0,0,Unchanged
+390-dark-mini,project → Board → go:chat → chatMini,1616,"58,17,209,38",9,2432,0,0,0,Minimized Chat leaves the updated board visible. The project symbol precedes the title.
+390-dark-template,library → Tasks → template,0,same,,0,0,0,0,Unchanged
+390-dark-editTemplate,library → Tasks → template:0,0,same,,0,0,0,0,Unchanged
+390-dark-newSop,library → SOPs → sop,0,same,,0,0,0,0,Unchanged
+390-dark-business,library → SOPs → readSop:0,0,same,,27,27,27,27,Unchanged
+390-dark-agentic,library → SOPs → readSop:2,0,same,,27,27,27,27,Unchanged
+390-dark-editSop,library → SOPs → sop:2,0,same,,0,0,0,0,Unchanged
+390-dark-addAction,library → Actions → addAction,0,same,,0,0,0,0,Unchanged
+390-dark-editType,settings → Task types → type:0,7,"372,269,373,296",10,0,7,7,7,Edge rasterization
+390-dark-addType,settings → Task types → type,0,same,,0,0,0,0,Unchanged
+390-dark-projectArchive,archive → Archived projects,0,same,,0,0,0,0,Unchanged
+390-dark-settings0,settings → Personal,0,same,,0,0,0,0,Unchanged
+390-dark-settings1,settings → Task types,0,same,,0,0,0,0,Unchanged
+390-dark-settings2,settings → People,0,same,,0,0,0,0,Unchanged
+390-dark-settings3,settings → Automation,0,same,,0,0,0,0,Unchanged
+390-dark-settings4,settings → System,0,same,,0,0,0,0,Unchanged
+390-dark-settings5,settings → Help,0,same,,0,0,0,0,Unchanged
+390-dark-settings6,settings → About,0,same,,0,0,0,0,Unchanged
+390-dark-settings7,settings → Access,0,same,,0,80,80,0,Unchanged
+390-dark-inbox0,inbox → Notifications,0,same,,0,0,0,0,Unchanged
+390-dark-inbox1,inbox → Discussions,0,same,,0,0,0,0,Unchanged
+390-dark-inbox2,inbox → Activity,0,same,,0,0,0,0,Unchanged
+390-dark-mine0,mine → Assigned to me,0,same,,0,0,0,0,Unchanged
+390-dark-mine1,mine → Review requests,0,same,,0,0,0,0,Unchanged
+390-dark-mine2,mine → Completed,0,same,,0,0,0,0,Unchanged
+390-dark-library0,library → Tasks,0,same,,0,0,0,0,Unchanged
+390-dark-library1,library → SOPs,0,same,,0,0,0,0,Unchanged
+390-dark-library2,library → Actions,0,same,,0,0,0,0,Unchanged
+390-dark-reports0,reports → Overview,0,same,,0,0,0,0,Unchanged
+390-dark-reports1,reports → Decisions,0,same,,0,0,0,0,Unchanged
+390-dark-reports2,reports → Time,0,same,,0,0,0,0,Unchanged
+640-light-editProject,project → Board → options → rename,1875,"58,17,237,38",11,2832,0,0,0,Project guide fields above the board. The project symbol precedes the title.
+640-light-selection,project → List → bulk,1875,"58,17,237,38",11,2832,0,0,0,Multi-edit toolbar above List ordering controls. The project symbol precedes the title.
+640-light-saveView,project → Board → saveview,0,same,,0,0,0,0,Unchanged
+640-light-taskActions,project → Board → open:1 → more,0,same,,0,0,0,0,Unchanged
+640-light-block,project → Board → open:1 → block,0,same,,0,0,0,0,Unchanged
+640-light-output,project → Board → open:1 → output,0,same,,0,0,0,0,Unchanged
+640-light-check,project → Board → open:1 → step,0,same,,0,0,0,0,Unchanged
+640-light-requestChanges,project → Board → open:1 → revise,0,same,,0,0,0,0,Unchanged
+640-light-properties,project → Board → open:1 → props,0,same,,0,0,0,0,Unchanged
+640-light-welcome,project → Board,0,same,,0,0,0,0,Unchanged
+640-light-board,project → Board,1875,"58,17,237,38",11,2832,0,0,0,"Calendar, stage counts and the next action on each card. The project symbol precedes the title."
+640-light-list,project → List,1875,"58,17,237,38",11,2832,0,0,0,"Calendar, urgency sorts, sortable columns and mobile task rows. The project symbol precedes the title."
+640-light-backlog,project → Backlog,1875,"58,17,237,38",11,2832,0,0,0,Calendar joins the project tabs above the empty backlog. The project symbol precedes the title.
+640-light-archive,project → Archive,1875,"58,17,237,38",11,2832,0,0,0,Calendar joins the project tabs above the empty archive. The project symbol precedes the title.
+640-light-dashboard,project → Dashboard,1875,"58,17,237,38",11,2832,0,0,0,Calendar joins the tabs above project progress. The project symbol precedes the title.
+640-light-options,project → Board → options,1875,"58,17,237,38",11,2832,0,0,0,"Density, task filters and reset over the current board. The project symbol precedes the title."
+640-light-rail,project → Board → sidebar,1875,"58,17,237,38",11,2832,0,0,0,Sidebar state alongside the updated stage and task controls. The project symbol precedes the title.
+640-light-newProject,project → Board → project,0,same,,0,0,0,0,Unchanged
+640-light-newTask,project → Board → new,0,same,,0,0,0,0,Unchanged
+640-light-search,project → Board → search,0,same,,0,0,0,0,Unchanged
+640-light-demo,project → Board → demos,0,same,,0,0,0,0,Unchanged
+640-light-task,project → Board → open:1,0,same,,0,0,0,0,Unchanged
+640-light-editTask,project → Board → open:1 → edit,0,same,,0,0,0,0,Unchanged
+640-light-chat,project → Board → go:chat,1716,"58,17,215,38",12,2544,0,0,0,Active conversation replaces preview copy over the board. The project symbol precedes the title.
+640-light-history,project → Board → go:chat → history,1716,"58,17,215,38",12,2544,0,0,0,Conversation history with the current Chat and board controls. The project symbol precedes the title.
+640-light-mini,project → Board → go:chat → chatMini,1875,"58,17,237,38",11,2832,0,0,0,Minimized Chat leaves the updated board visible. The project symbol precedes the title.
+640-light-template,library → Tasks → template,0,same,,0,0,0,0,Unchanged
+640-light-editTemplate,library → Tasks → template:0,0,same,,0,0,0,0,Unchanged
+640-light-newSop,library → SOPs → sop,0,same,,0,0,0,0,Unchanged
+640-light-business,library → SOPs → readSop:0,0,same,,27,27,27,27,Unchanged
+640-light-agentic,library → SOPs → readSop:2,0,same,,27,27,27,27,Unchanged
+640-light-editSop,library → SOPs → sop:2,0,same,,0,0,0,0,Unchanged
+640-light-addAction,library → Actions → addAction,0,same,,0,0,0,32,Unchanged
+640-light-editType,settings → Task types → type:0,0,same,,0,0,0,0,Unchanged
+640-light-addType,settings → Task types → type,0,same,,0,0,0,0,Unchanged
+640-light-projectArchive,archive → Archived projects,0,same,,0,0,0,0,Unchanged
+640-light-settings0,settings → Personal,0,same,,0,0,0,0,Unchanged
+640-light-settings1,settings → Task types,0,same,,0,0,0,0,Unchanged
+640-light-settings2,settings → People,0,same,,0,0,0,0,Unchanged
+640-light-settings3,settings → Automation,0,same,,0,0,0,0,Unchanged
+640-light-settings4,settings → System,0,same,,0,0,0,0,Unchanged
+640-light-settings5,settings → Help,0,same,,0,0,0,0,Unchanged
+640-light-settings6,settings → About,0,same,,0,0,0,0,Unchanged
+640-light-settings7,settings → Access,0,same,,0,0,0,64,Unchanged
+640-light-inbox0,inbox → Notifications,0,same,,0,0,0,0,Unchanged
+640-light-inbox1,inbox → Discussions,0,same,,0,0,0,0,Unchanged
+640-light-inbox2,inbox → Activity,0,same,,0,0,0,0,Unchanged
+640-light-mine0,mine → Assigned to me,0,same,,0,0,0,0,Unchanged
+640-light-mine1,mine → Review requests,0,same,,0,0,0,0,Unchanged
+640-light-mine2,mine → Completed,0,same,,0,0,0,0,Unchanged
+640-light-library0,library → Tasks,0,same,,0,0,0,0,Unchanged
+640-light-library1,library → SOPs,0,same,,0,0,0,0,Unchanged
+640-light-library2,library → Actions,0,same,,0,0,0,0,Unchanged
+640-light-reports0,reports → Overview,0,same,,0,0,0,0,Unchanged
+640-light-reports1,reports → Decisions,0,same,,0,0,0,0,Unchanged
+640-light-reports2,reports → Time,0,same,,0,0,0,0,Unchanged
+640-dark-editProject,project → Board → options → rename,1864,"58,17,237,38",13,2832,0,0,0,Project guide fields above the board. The project symbol precedes the title.
+640-dark-selection,project → List → bulk,1864,"58,17,237,38",13,2832,0,0,0,Multi-edit toolbar above List ordering controls. The project symbol precedes the title.
+640-dark-saveView,project → Board → saveview,0,same,,0,0,0,0,Unchanged
+640-dark-taskActions,project → Board → open:1 → more,0,same,,0,0,0,0,Unchanged
+640-dark-block,project → Board → open:1 → block,0,same,,0,0,0,0,Unchanged
+640-dark-output,project → Board → open:1 → output,0,same,,0,0,0,0,Unchanged
+640-dark-check,project → Board → open:1 → step,0,same,,0,0,0,0,Unchanged
+640-dark-requestChanges,project → Board → open:1 → revise,0,same,,0,0,0,0,Unchanged
+640-dark-properties,project → Board → open:1 → props,0,same,,0,0,0,0,Unchanged
+640-dark-welcome,project → Board,0,same,,0,0,0,0,Unchanged
+640-dark-board,project → Board,1864,"58,17,237,38",13,2832,0,0,0,"Calendar, stage counts and the next action on each card. The project symbol precedes the title."
+640-dark-list,project → List,1864,"58,17,237,38",13,2832,0,0,0,"Calendar, urgency sorts, sortable columns and mobile task rows. The project symbol precedes the title."
+640-dark-backlog,project → Backlog,1864,"58,17,237,38",13,2832,0,0,0,Calendar joins the project tabs above the empty backlog. The project symbol precedes the title.
+640-dark-archive,project → Archive,1864,"58,17,237,38",13,2832,0,0,0,Calendar joins the project tabs above the empty archive. The project symbol precedes the title.
+640-dark-dashboard,project → Dashboard,1864,"58,17,237,38",13,2832,0,0,0,Calendar joins the tabs above project progress. The project symbol precedes the title.
+640-dark-options,project → Board → options,1864,"58,17,237,38",13,2832,0,0,0,"Density, task filters and reset over the current board. The project symbol precedes the title."
+640-dark-rail,project → Board → sidebar,1864,"58,17,237,38",13,2832,0,0,0,Sidebar state alongside the updated stage and task controls. The project symbol precedes the title.
+640-dark-newProject,project → Board → project,0,same,,0,0,0,0,Unchanged
+640-dark-newTask,project → Board → new,0,same,,0,0,0,0,Unchanged
+640-dark-search,project → Board → search,0,same,,0,0,0,0,Unchanged
+640-dark-demo,project → Board → demos,0,same,,0,0,0,0,Unchanged
+640-dark-task,project → Board → open:1,0,same,,0,0,0,0,Unchanged
+640-dark-editTask,project → Board → open:1 → edit,0,same,,0,0,0,0,Unchanged
+640-dark-chat,project → Board → go:chat,1705,"58,17,215,38",14,2544,0,0,0,Active conversation replaces preview copy over the board. The project symbol precedes the title.
+640-dark-history,project → Board → go:chat → history,1705,"58,17,215,38",14,2544,0,0,0,Conversation history with the current Chat and board controls. The project symbol precedes the title.
+640-dark-mini,project → Board → go:chat → chatMini,1864,"58,17,237,38",13,2832,0,0,0,Minimized Chat leaves the updated board visible. The project symbol precedes the title.
+640-dark-template,library → Tasks → template,0,same,,0,0,0,0,Unchanged
+640-dark-editTemplate,library → Tasks → template:0,0,same,,0,0,0,0,Unchanged
+640-dark-newSop,library → SOPs → sop,0,same,,0,0,0,0,Unchanged
+640-dark-business,library → SOPs → readSop:0,0,same,,27,27,27,27,Unchanged
+640-dark-agentic,library → SOPs → readSop:2,0,same,,27,27,27,27,Unchanged
+640-dark-editSop,library → SOPs → sop:2,0,same,,0,0,0,0,Unchanged
+640-dark-addAction,library → Actions → addAction,0,same,,0,0,0,0,Unchanged
+640-dark-editType,settings → Task types → type:0,0,same,,0,0,0,0,Unchanged
+640-dark-addType,settings → Task types → type,0,same,,0,0,0,0,Unchanged
+640-dark-projectArchive,archive → Archived projects,0,same,,0,0,0,0,Unchanged
+640-dark-settings0,settings → Personal,0,same,,0,0,0,0,Unchanged
+640-dark-settings1,settings → Task types,0,same,,0,0,0,0,Unchanged
+640-dark-settings2,settings → People,0,same,,0,0,0,0,Unchanged
+640-dark-settings3,settings → Automation,0,same,,0,0,0,0,Unchanged
+640-dark-settings4,settings → System,0,same,,0,0,0,0,Unchanged
+640-dark-settings5,settings → Help,0,same,,0,0,0,0,Unchanged
+640-dark-settings6,settings → About,0,same,,0,0,0,0,Unchanged
+640-dark-settings7,settings → Access,9,"16,475,17,500",15,0,0,0,0,Edge rasterization
+640-dark-inbox0,inbox → Notifications,0,same,,0,0,0,0,Unchanged
+640-dark-inbox1,inbox → Discussions,0,same,,0,0,0,0,Unchanged
+640-dark-inbox2,inbox → Activity,0,same,,0,0,0,0,Unchanged
+640-dark-mine0,mine → Assigned to me,0,same,,0,0,0,0,Unchanged
+640-dark-mine1,mine → Review requests,0,same,,0,0,0,0,Unchanged
+640-dark-mine2,mine → Completed,0,same,,0,0,0,0,Unchanged
+640-dark-library0,library → Tasks,0,same,,0,0,0,0,Unchanged
+640-dark-library1,library → SOPs,0,same,,0,0,0,0,Unchanged
+640-dark-library2,library → Actions,0,same,,0,0,0,0,Unchanged
+640-dark-reports0,reports → Overview,0,same,,0,0,0,0,Unchanged
+640-dark-reports1,reports → Decisions,0,same,,0,0,0,0,Unchanged
+640-dark-reports2,reports → Time,0,same,,0,0,0,0,Unchanged
+768-light-editProject,project → Board → options → rename,2827,"72,21,295,44",16,4496,0,0,0,Project guide fields above the board. The project symbol precedes the title.
+768-light-selection,project → List → bulk,2827,"72,21,295,44",16,4496,0,0,0,Multi-edit toolbar above List ordering controls. The project symbol precedes the title.
+768-light-saveView,project → Board → saveview,0,same,,0,0,0,0,Unchanged
+768-light-taskActions,project → Board → open:1 → more,0,same,,0,0,0,0,Unchanged
+768-light-block,project → Board → open:1 → block,0,same,,0,0,0,0,Unchanged
+768-light-output,project → Board → open:1 → output,0,same,,0,0,0,0,Unchanged
+768-light-check,project → Board → open:1 → step,0,same,,0,0,0,0,Unchanged
+768-light-requestChanges,project → Board → open:1 → revise,0,same,,0,0,0,0,Unchanged
+768-light-properties,project → Board → open:1 → props,0,same,,0,0,0,0,Unchanged
+768-light-welcome,project → Board,0,same,,0,0,0,0,Unchanged
+768-light-board,project → Board,2827,"72,21,295,44",16,4496,0,0,0,"Calendar, stage counts and the next action on each card. The project symbol precedes the title."
+768-light-list,project → List,2827,"72,21,295,44",16,4496,0,0,0,"Calendar, urgency sorts, sortable columns and mobile task rows. The project symbol precedes the title."
+768-light-backlog,project → Backlog,2827,"72,21,295,44",16,4496,0,0,0,Calendar joins the project tabs above the empty backlog. The project symbol precedes the title.
+768-light-archive,project → Archive,2827,"72,21,295,44",16,4496,0,0,0,Calendar joins the project tabs above the empty archive. The project symbol precedes the title.
+768-light-dashboard,project → Dashboard,2827,"72,21,295,44",16,4496,0,0,0,Calendar joins the tabs above project progress. The project symbol precedes the title.
+768-light-options,project → Board → options,2827,"72,21,295,44",16,4496,0,0,0,"Density, task filters and reset over the current board. The project symbol precedes the title."
+768-light-rail,project → Board → sidebar,2827,"72,21,295,44",16,4496,0,0,0,Sidebar state alongside the updated stage and task controls. The project symbol precedes the title.
+768-light-newProject,project → Board → project,0,same,,0,0,0,0,Unchanged
+768-light-newTask,project → Board → new,0,same,,0,0,0,0,Unchanged
+768-light-search,project → Board → search,0,same,,0,0,0,0,Unchanged
+768-light-demo,project → Board → demos,0,same,,0,0,0,0,Unchanged
+768-light-task,project → Board → open:1,0,same,,0,0,0,0,Unchanged
+768-light-editTask,project → Board → open:1 → edit,0,same,,0,0,0,0,Unchanged
+768-light-chat,project → Board → go:chat,2827,"72,21,295,44",16,4496,0,0,0,Active conversation replaces preview copy over the board. The project symbol precedes the title.
+768-light-history,project → Board → go:chat → history,2827,"72,21,295,44",16,4496,0,0,0,Conversation history with the current Chat and board controls. The project symbol precedes the title.
+768-light-mini,project → Board → go:chat → chatMini,2827,"72,21,295,44",16,4496,0,0,0,Minimized Chat leaves the updated board visible. The project symbol precedes the title.
+768-light-template,library → Tasks → template,0,same,,0,0,0,0,Unchanged
+768-light-editTemplate,library → Tasks → template:0,0,same,,0,0,0,0,Unchanged
+768-light-newSop,library → SOPs → sop,0,same,,0,0,0,0,Unchanged
+768-light-business,library → SOPs → readSop:0,0,same,,27,27,27,27,Unchanged
+768-light-agentic,library → SOPs → readSop:2,0,same,,27,27,27,27,Unchanged
+768-light-editSop,library → SOPs → sop:2,0,same,,0,0,0,0,Unchanged
+768-light-addAction,library → Actions → addAction,0,same,,0,0,0,0,Unchanged
+768-light-editType,settings → Task types → type:0,0,same,,0,0,0,0,Unchanged
+768-light-addType,settings → Task types → type,0,same,,0,0,0,0,Unchanged
+768-light-projectArchive,archive → Archived projects,0,same,,0,0,0,0,Unchanged
+768-light-settings0,settings → Personal,0,same,,0,0,0,0,Unchanged
+768-light-settings1,settings → Task types,0,same,,0,0,0,0,Unchanged
+768-light-settings2,settings → People,0,same,,0,0,0,0,Unchanged
+768-light-settings3,settings → Automation,0,same,,0,0,0,0,Unchanged
+768-light-settings4,settings → System,0,same,,0,0,0,0,Unchanged
+768-light-settings5,settings → Help,0,same,,0,0,0,0,Unchanged
+768-light-settings6,settings → About,0,same,,0,0,0,0,Unchanged
+768-light-settings7,settings → Access,0,same,,0,0,0,0,Unchanged
+768-light-inbox0,inbox → Notifications,0,same,,0,0,0,0,Unchanged
+768-light-inbox1,inbox → Discussions,0,same,,0,0,0,0,Unchanged
+768-light-inbox2,inbox → Activity,0,same,,0,0,0,0,Unchanged
+768-light-mine0,mine → Assigned to me,0,same,,0,0,0,0,Unchanged
+768-light-mine1,mine → Review requests,0,same,,0,0,0,0,Unchanged
+768-light-mine2,mine → Completed,0,same,,0,0,0,0,Unchanged
+768-light-library0,library → Tasks,0,same,,0,0,0,0,Unchanged
+768-light-library1,library → SOPs,0,same,,0,0,0,0,Unchanged
+768-light-library2,library → Actions,0,same,,0,0,0,0,Unchanged
+768-light-reports0,reports → Overview,0,same,,0,0,0,0,Unchanged
+768-light-reports1,reports → Decisions,0,same,,0,0,0,0,Unchanged
+768-light-reports2,reports → Time,0,same,,0,0,0,0,Unchanged
+768-dark-editProject,project → Board → options → rename,2822,"72,21,295,44",17,4496,0,0,0,Project guide fields above the board. The project symbol precedes the title.
+768-dark-selection,project → List → bulk,2822,"72,21,295,44",17,4496,0,0,0,Multi-edit toolbar above List ordering controls. The project symbol precedes the title.
+768-dark-saveView,project → Board → saveview,0,same,,0,0,0,0,Unchanged
+768-dark-taskActions,project → Board → open:1 → more,0,same,,0,0,0,0,Unchanged
+768-dark-block,project → Board → open:1 → block,0,same,,0,0,0,0,Unchanged
+768-dark-output,project → Board → open:1 → output,0,same,,0,0,0,0,Unchanged
+768-dark-check,project → Board → open:1 → step,0,same,,0,0,0,0,Unchanged
+768-dark-requestChanges,project → Board → open:1 → revise,0,same,,0,0,0,0,Unchanged
+768-dark-properties,project → Board → open:1 → props,0,same,,0,0,0,0,Unchanged
+768-dark-welcome,project → Board,0,same,,0,0,0,0,Unchanged
+768-dark-board,project → Board,2822,"72,21,295,44",17,4496,0,0,0,"Calendar, stage counts and the next action on each card. The project symbol precedes the title."
+768-dark-list,project → List,2822,"72,21,295,44",17,4496,0,0,0,"Calendar, urgency sorts, sortable columns and mobile task rows. The project symbol precedes the title."
+768-dark-backlog,project → Backlog,2822,"72,21,295,44",17,4496,0,0,0,Calendar joins the project tabs above the empty backlog. The project symbol precedes the title.
+768-dark-archive,project → Archive,2822,"72,21,295,44",17,4496,0,0,0,Calendar joins the project tabs above the empty archive. The project symbol precedes the title.
+768-dark-dashboard,project → Dashboard,2822,"72,21,295,44",17,4496,0,0,0,Calendar joins the tabs above project progress. The project symbol precedes the title.
+768-dark-options,project → Board → options,2822,"72,21,295,44",17,4496,0,0,0,"Density, task filters and reset over the current board. The project symbol precedes the title."
+768-dark-rail,project → Board → sidebar,2822,"72,21,295,44",17,4496,0,0,0,Sidebar state alongside the updated stage and task controls. The project symbol precedes the title.
+768-dark-newProject,project → Board → project,0,same,,0,0,0,0,Unchanged
+768-dark-newTask,project → Board → new,0,same,,0,0,0,0,Unchanged
+768-dark-search,project → Board → search,0,same,,0,0,0,0,Unchanged
+768-dark-demo,project → Board → demos,0,same,,0,0,0,0,Unchanged
+768-dark-task,project → Board → open:1,0,same,,0,0,0,0,Unchanged
+768-dark-editTask,project → Board → open:1 → edit,0,same,,0,0,0,0,Unchanged
+768-dark-chat,project → Board → go:chat,2822,"72,21,295,44",17,4496,0,0,0,Active conversation replaces preview copy over the board. The project symbol precedes the title.
+768-dark-history,project → Board → go:chat → history,2822,"72,21,295,44",17,4496,0,0,0,Conversation history with the current Chat and board controls. The project symbol precedes the title.
+768-dark-mini,project → Board → go:chat → chatMini,2822,"72,21,295,44",17,4496,0,0,0,Minimized Chat leaves the updated board visible. The project symbol precedes the title.
+768-dark-template,library → Tasks → template,0,same,,0,0,0,0,Unchanged
+768-dark-editTemplate,library → Tasks → template:0,0,same,,0,0,0,0,Unchanged
+768-dark-newSop,library → SOPs → sop,0,same,,0,0,0,0,Unchanged
+768-dark-business,library → SOPs → readSop:0,0,same,,27,27,27,27,Unchanged
+768-dark-agentic,library → SOPs → readSop:2,0,same,,27,27,27,27,Unchanged
+768-dark-editSop,library → SOPs → sop:2,0,same,,0,0,0,0,Unchanged
+768-dark-addAction,library → Actions → addAction,0,same,,0,0,0,0,Unchanged
+768-dark-editType,settings → Task types → type:0,0,same,,0,0,0,0,Unchanged
+768-dark-addType,settings → Task types → type,0,same,,0,0,0,0,Unchanged
+768-dark-projectArchive,archive → Archived projects,0,same,,0,0,0,0,Unchanged
+768-dark-settings0,settings → Personal,0,same,,0,0,0,0,Unchanged
+768-dark-settings1,settings → Task types,0,same,,0,0,0,0,Unchanged
+768-dark-settings2,settings → People,0,same,,0,0,0,0,Unchanged
+768-dark-settings3,settings → Automation,0,same,,0,0,0,0,Unchanged
+768-dark-settings4,settings → System,0,same,,0,0,0,0,Unchanged
+768-dark-settings5,settings → Help,0,same,,0,0,0,0,Unchanged
+768-dark-settings6,settings → About,0,same,,0,0,0,0,Unchanged
+768-dark-settings7,settings → Access,18,"24,531,25,727",18,0,112,112,112,Edge rasterization
+768-dark-inbox0,inbox → Notifications,0,same,,0,0,0,0,Unchanged
+768-dark-inbox1,inbox → Discussions,0,same,,0,0,0,0,Unchanged
+768-dark-inbox2,inbox → Activity,0,same,,0,0,0,0,Unchanged
+768-dark-mine0,mine → Assigned to me,0,same,,0,0,0,0,Unchanged
+768-dark-mine1,mine → Review requests,0,same,,0,0,0,0,Unchanged
+768-dark-mine2,mine → Completed,0,same,,0,0,0,0,Unchanged
+768-dark-library0,library → Tasks,0,same,,0,0,0,0,Unchanged
+768-dark-library1,library → SOPs,0,same,,0,0,0,0,Unchanged
+768-dark-library2,library → Actions,0,same,,0,0,0,0,Unchanged
+768-dark-reports0,reports → Overview,0,same,,0,0,0,0,Unchanged
+768-dark-reports1,reports → Decisions,0,same,,0,0,0,0,Unchanged
+768-dark-reports2,reports → Time,0,same,,0,0,0,0,Unchanged
+1001-light-editProject,project → Board → options → rename,20333,"12,21,471,443",19,32576,0,0,0,Project guide fields above the board. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title.
+1001-light-selection,project → List → bulk,20333,"12,21,471,443",19,32576,0,0,0,Multi-edit toolbar above List ordering controls. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title.
+1001-light-saveView,project → Board → saveview,5316,"22,207,195,435",20,5316,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1001-light-taskActions,project → Board → open:1 → more,17506,"12,207,210,443",21,26816,0,0,0,Contextual linking and task actions in the detail view. Board Chat below Inbox and project symbols in the sidebar.
+1001-light-block,project → Board → open:1 → block,5316,"22,207,195,435",20,5316,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1001-light-output,project → Board → open:1 → output,5316,"22,207,195,435",20,5316,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1001-light-check,project → Board → open:1 → step,5316,"22,207,195,435",20,5316,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1001-light-requestChanges,project → Board → open:1 → revise,5316,"22,207,195,435",20,5316,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1001-light-properties,project → Board → open:1 → props,17506,"12,207,210,443",21,26816,0,0,0,Task context alongside editable properties. Board Chat below Inbox and project symbols in the sidebar.
+1001-light-welcome,project → Board,18564,"12,21,385,403",22,26816,0,0,0,Creator credit and one responsive VERITAS wordmark. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title.
+1001-light-board,project → Board,20333,"12,21,471,443",19,32576,0,0,0,"Calendar, stage counts and the next action on each card. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title."
+1001-light-list,project → List,20333,"12,21,471,443",19,32576,0,0,0,"Calendar, urgency sorts, sortable columns and mobile task rows. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title."
+1001-light-backlog,project → Backlog,20333,"12,21,471,443",19,32576,0,0,0,Calendar joins the project tabs above the empty backlog. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title.
+1001-light-archive,project → Archive,20333,"12,21,471,443",19,32576,0,0,0,Calendar joins the project tabs above the empty archive. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title.
+1001-light-dashboard,project → Dashboard,20333,"12,21,471,443",19,32576,0,0,0,Calendar joins the tabs above project progress. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title.
+1001-light-options,project → Board → options,20333,"12,21,471,443",19,32576,0,0,0,"Density, task filters and reset over the current board. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title."
+1001-light-rail,project → Board → sidebar,7153,"10,21,311,469",23,12288,0,0,0,Sidebar state alongside the updated stage and task controls. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title.
+1001-light-newProject,project → Board → project,5316,"22,207,195,435",20,15232,0,0,0,Optional guide in the project creation form. Board Chat below Inbox and project symbols in the sidebar.
+1001-light-newTask,project → Board → new,5316,"22,207,195,435",20,15232,0,0,0,"Template choice, priority, checklist and task properties. Board Chat below Inbox and project symbols in the sidebar."
+1001-light-search,project → Board → search,5316,"22,207,195,435",20,5316,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1001-light-demo,project → Board → demos,5316,"22,207,195,435",20,15232,0,0,0,Launch pricing replaces the old sample project and its summary. Board Chat below Inbox and project symbols in the sidebar.
+1001-light-task,project → Board → open:1,17506,"12,207,210,443",21,26816,0,0,0,"Task context, section navigation and editable checklist. Board Chat below Inbox and project symbols in the sidebar."
+1001-light-editTask,project → Board → open:1 → edit,5316,"22,207,195,435",20,5316,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1001-light-chat,project → Board → go:chat,20333,"12,21,471,443",19,32576,0,0,0,Active conversation replaces preview copy over the board. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title.
+1001-light-history,project → Board → go:chat → history,20333,"12,21,471,443",19,32576,0,0,0,Conversation history with the current Chat and board controls. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title.
+1001-light-mini,project → Board → go:chat → chatMini,20333,"12,21,471,443",19,32576,0,0,0,Minimized Chat leaves the updated board visible. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title.
+1001-light-template,library → Tasks → template,5316,"22,207,195,435",20,5316,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1001-light-editTemplate,library → Tasks → template:0,5316,"22,207,195,435",20,5331,15,15,384,Board Chat below Inbox and project symbols in the sidebar.
+1001-light-newSop,library → SOPs → sop,5316,"22,207,195,435",20,5316,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1001-light-business,library → SOPs → readSop:0,5316,"22,207,195,435",20,5343,27,27,0,Board Chat below Inbox and project symbols in the sidebar.
+1001-light-agentic,library → SOPs → readSop:2,5316,"22,207,195,435",20,5343,27,27,0,Board Chat below Inbox and project symbols in the sidebar.
+1001-light-editSop,library → SOPs → sop:2,5316,"22,207,195,435",20,5316,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1001-light-addAction,library → Actions → addAction,5316,"22,207,195,435",20,15232,0,0,128,"Effect, approval, inputs, output and failure handling. Board Chat below Inbox and project symbols in the sidebar."
+1001-light-editType,settings → Task types → type:0,5316,"22,207,195,435",20,5316,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1001-light-addType,settings → Task types → type,5316,"22,207,195,435",20,5316,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1001-light-projectArchive,archive → Archived projects,5316,"22,207,195,435",20,5316,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1001-light-settings0,settings → Personal,5316,"22,207,195,435",20,15232,0,0,0,"Profile photo controls, settings search and system appearance. Board Chat below Inbox and project symbols in the sidebar."
+1001-light-settings1,settings → Task types,5316,"22,207,195,435",20,5316,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1001-light-settings2,settings → People,5316,"22,207,195,435",20,5316,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1001-light-settings3,settings → Automation,5316,"22,207,195,435",20,15232,0,0,0,Available agent controls replace simulated run instructions. Board Chat below Inbox and project symbols in the sidebar.
+1001-light-settings4,settings → System,5316,"22,207,195,435",20,15232,0,0,0,Backup and recovery status replaces the demo reset. Board Chat below Inbox and project symbols in the sidebar.
+1001-light-settings5,settings → Help,5316,"22,207,195,435",20,15232,0,0,0,"Getting started, launch pricing, Trends and shortcut help. Board Chat below Inbox and project symbols in the sidebar."
+1001-light-settings6,settings → About,5316,"22,207,195,435",20,15232,0,0,0,About links the installed version to release history. Board Chat below Inbox and project symbols in the sidebar.
+1001-light-settings7,settings → Access,5330,"22,207,249,727",24,15552,320,320,0,"Workspace, sessions, password, audit log and Tailscale controls. Board Chat below Inbox and project symbols in the sidebar."
+1001-light-inbox0,inbox → Notifications,5316,"22,207,195,435",20,5316,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1001-light-inbox1,inbox → Discussions,5316,"22,207,195,435",20,5316,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1001-light-inbox2,inbox → Activity,5316,"22,207,195,435",20,15232,0,0,0,Actor filter and dated task activity in the journal. Board Chat below Inbox and project symbols in the sidebar.
+1001-light-mine0,mine → Assigned to me,5316,"22,207,195,435",20,15232,0,0,0,"Home, drafts and report navigation for assignments. Board Chat below Inbox and project symbols in the sidebar."
+1001-light-mine1,mine → Review requests,5316,"22,207,195,435",20,15232,0,0,0,"Home, drafts and report navigation for review requests. Board Chat below Inbox and project symbols in the sidebar."
+1001-light-mine2,mine → Completed,5316,"22,207,195,435",20,15232,0,0,0,"Home, drafts and report navigation for completed work. Board Chat below Inbox and project symbols in the sidebar."
+1001-light-library0,library → Tasks,18350,"12,196,210,435",25,28480,0,0,0,"Tasks label, Skills and References alongside templates. Board Chat below Inbox and project symbols in the sidebar."
+1001-light-library1,library → SOPs,18350,"12,196,210,435",25,28480,0,0,0,"Tasks, Skills and References alongside SOPs. Board Chat below Inbox and project symbols in the sidebar."
+1001-light-library2,library → Actions,18350,"12,196,210,435",25,28480,0,0,0,"Expanded Library tabs, action scope, edit and removal controls. Board Chat below Inbox and project symbols in the sidebar."
+1001-light-reports0,reports → Overview,18397,"12,207,210,435",26,27840,0,0,0,Trends next to the overview tab. Board Chat below Inbox and project symbols in the sidebar.
+1001-light-reports1,reports → Decisions,18397,"12,207,210,435",26,27840,0,0,0,Trends next to the decisions tab. Board Chat below Inbox and project symbols in the sidebar.
+1001-light-reports2,reports → Time,18397,"12,207,210,435",26,27840,0,0,0,Trends next to time reporting. Board Chat below Inbox and project symbols in the sidebar.
+1001-dark-editProject,project → Board → options → rename,20309,"12,21,471,443",27,32512,0,0,0,Project guide fields above the board. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title.
+1001-dark-selection,project → List → bulk,20309,"12,21,471,443",27,32512,0,0,0,Multi-edit toolbar above List ordering controls. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title.
+1001-dark-saveView,project → Board → saveview,5278,"22,207,194,435",28,5278,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1001-dark-taskActions,project → Board → open:1 → more,17487,"12,207,210,443",29,26752,0,0,0,Contextual linking and task actions in the detail view. Board Chat below Inbox and project symbols in the sidebar.
+1001-dark-block,project → Board → open:1 → block,5278,"22,207,194,435",28,5278,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1001-dark-output,project → Board → open:1 → output,5278,"22,207,194,435",28,5278,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1001-dark-check,project → Board → open:1 → step,5278,"22,207,194,435",28,5278,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1001-dark-requestChanges,project → Board → open:1 → revise,5278,"22,207,194,435",28,5278,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1001-dark-properties,project → Board → open:1 → props,17487,"12,207,210,443",29,26752,0,0,0,Task context alongside editable properties. Board Chat below Inbox and project symbols in the sidebar.
+1001-dark-welcome,project → Board,18564,"12,21,385,403",30,26752,0,0,0,Creator credit and one responsive VERITAS wordmark. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title.
+1001-dark-board,project → Board,20309,"12,21,471,443",27,32512,0,0,0,"Calendar, stage counts and the next action on each card. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title."
+1001-dark-list,project → List,20309,"12,21,471,443",27,32512,0,0,0,"Calendar, urgency sorts, sortable columns and mobile task rows. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title."
+1001-dark-backlog,project → Backlog,20309,"12,21,471,443",27,32512,0,0,0,Calendar joins the project tabs above the empty backlog. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title.
+1001-dark-archive,project → Archive,20309,"12,21,471,443",27,32512,0,0,0,Calendar joins the project tabs above the empty archive. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title.
+1001-dark-dashboard,project → Dashboard,20309,"12,21,471,443",27,32512,0,0,0,Calendar joins the tabs above project progress. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title.
+1001-dark-options,project → Board → options,20309,"12,21,471,443",27,32512,0,0,0,"Density, task filters and reset over the current board. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title."
+1001-dark-rail,project → Board → sidebar,7150,"10,21,311,469",31,12288,0,0,0,Sidebar state alongside the updated stage and task controls. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title.
+1001-dark-newProject,project → Board → project,5278,"22,207,194,435",28,15040,0,0,0,Optional guide in the project creation form. Board Chat below Inbox and project symbols in the sidebar.
+1001-dark-newTask,project → Board → new,5278,"22,207,194,435",28,15040,0,0,0,"Template choice, priority, checklist and task properties. Board Chat below Inbox and project symbols in the sidebar."
+1001-dark-search,project → Board → search,5278,"22,207,194,435",28,5278,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1001-dark-demo,project → Board → demos,5278,"22,207,194,435",28,15040,0,0,0,Launch pricing replaces the old sample project and its summary. Board Chat below Inbox and project symbols in the sidebar.
+1001-dark-task,project → Board → open:1,17487,"12,207,210,443",29,26752,0,0,0,"Task context, section navigation and editable checklist. Board Chat below Inbox and project symbols in the sidebar."
+1001-dark-editTask,project → Board → open:1 → edit,5278,"22,207,194,435",28,5278,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1001-dark-chat,project → Board → go:chat,20309,"12,21,471,443",27,32512,0,0,0,Active conversation replaces preview copy over the board. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title.
+1001-dark-history,project → Board → go:chat → history,20309,"12,21,471,443",27,32512,0,0,0,Conversation history with the current Chat and board controls. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title.
+1001-dark-mini,project → Board → go:chat → chatMini,20309,"12,21,471,443",27,32512,0,0,0,Minimized Chat leaves the updated board visible. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title.
+1001-dark-template,library → Tasks → template,5278,"22,207,194,435",28,5278,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1001-dark-editTemplate,library → Tasks → template:0,5278,"22,207,194,435",28,5288,10,10,384,Board Chat below Inbox and project symbols in the sidebar.
+1001-dark-newSop,library → SOPs → sop,5278,"22,207,194,435",28,5278,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1001-dark-business,library → SOPs → readSop:0,5278,"22,207,194,435",28,5305,27,27,0,Board Chat below Inbox and project symbols in the sidebar.
+1001-dark-agentic,library → SOPs → readSop:2,5278,"22,207,194,435",28,5305,27,27,0,Board Chat below Inbox and project symbols in the sidebar.
+1001-dark-editSop,library → SOPs → sop:2,5278,"22,207,194,435",28,5278,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1001-dark-addAction,library → Actions → addAction,5278,"22,207,194,435",28,15040,0,0,0,"Effect, approval, inputs, output and failure handling. Board Chat below Inbox and project symbols in the sidebar."
+1001-dark-editType,settings → Task types → type:0,5278,"22,207,194,435",28,5278,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1001-dark-addType,settings → Task types → type,5278,"22,207,194,435",28,5278,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1001-dark-projectArchive,archive → Archived projects,5278,"22,207,194,435",28,5278,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1001-dark-settings0,settings → Personal,5278,"22,207,194,435",28,15040,0,0,0,"Profile photo controls, settings search and system appearance. Board Chat below Inbox and project symbols in the sidebar."
+1001-dark-settings1,settings → Task types,5278,"22,207,194,435",28,5278,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1001-dark-settings2,settings → People,5278,"22,207,194,435",28,5278,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1001-dark-settings3,settings → Automation,5278,"22,207,194,435",28,15040,0,0,0,Available agent controls replace simulated run instructions. Board Chat below Inbox and project symbols in the sidebar.
+1001-dark-settings4,settings → System,5278,"22,207,194,435",28,15040,0,0,0,Backup and recovery status replaces the demo reset. Board Chat below Inbox and project symbols in the sidebar.
+1001-dark-settings5,settings → Help,5278,"22,207,194,435",28,15040,0,0,0,"Getting started, launch pricing, Trends and shortcut help. Board Chat below Inbox and project symbols in the sidebar."
+1001-dark-settings6,settings → About,5278,"22,207,194,435",28,15040,0,0,0,About links the installed version to release history. Board Chat below Inbox and project symbols in the sidebar.
+1001-dark-settings7,settings → Access,5278,"22,207,194,435",28,15040,0,0,320,"Workspace, sessions, password, audit log and Tailscale controls. Board Chat below Inbox and project symbols in the sidebar."
+1001-dark-inbox0,inbox → Notifications,5278,"22,207,194,435",28,5278,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1001-dark-inbox1,inbox → Discussions,5278,"22,207,194,435",28,5278,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1001-dark-inbox2,inbox → Activity,5278,"22,207,194,435",28,15040,0,0,0,Actor filter and dated task activity in the journal. Board Chat below Inbox and project symbols in the sidebar.
+1001-dark-mine0,mine → Assigned to me,5278,"22,207,194,435",28,15040,0,0,0,"Home, drafts and report navigation for assignments. Board Chat below Inbox and project symbols in the sidebar."
+1001-dark-mine1,mine → Review requests,5278,"22,207,194,435",28,15040,0,0,0,"Home, drafts and report navigation for review requests. Board Chat below Inbox and project symbols in the sidebar."
+1001-dark-mine2,mine → Completed,5278,"22,207,194,435",28,15040,0,0,0,"Home, drafts and report navigation for completed work. Board Chat below Inbox and project symbols in the sidebar."
+1001-dark-library0,library → Tasks,18323,"12,196,210,435",32,28288,0,0,0,"Tasks label, Skills and References alongside templates. Board Chat below Inbox and project symbols in the sidebar."
+1001-dark-library1,library → SOPs,18323,"12,196,210,435",32,28288,0,0,0,"Tasks, Skills and References alongside SOPs. Board Chat below Inbox and project symbols in the sidebar."
+1001-dark-library2,library → Actions,18323,"12,196,210,435",32,28288,0,0,0,"Expanded Library tabs, action scope, edit and removal controls. Board Chat below Inbox and project symbols in the sidebar."
+1001-dark-reports0,reports → Overview,18369,"12,207,210,435",33,27712,0,0,0,Trends next to the overview tab. Board Chat below Inbox and project symbols in the sidebar.
+1001-dark-reports1,reports → Decisions,18369,"12,207,210,435",33,27712,0,0,0,Trends next to the decisions tab. Board Chat below Inbox and project symbols in the sidebar.
+1001-dark-reports2,reports → Time,18369,"12,207,210,435",33,27712,0,0,0,Trends next to time reporting. Board Chat below Inbox and project symbols in the sidebar.
+1040-light-editProject,project → Board → options → rename,20333,"12,21,471,443",19,32576,0,0,0,Project guide fields above the board. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title.
+1040-light-selection,project → List → bulk,20333,"12,21,471,443",19,32576,0,0,0,Multi-edit toolbar above List ordering controls. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title.
+1040-light-saveView,project → Board → saveview,5316,"22,207,195,435",20,5316,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1040-light-taskActions,project → Board → open:1 → more,17506,"12,207,210,443",21,26816,0,0,0,Contextual linking and task actions in the detail view. Board Chat below Inbox and project symbols in the sidebar.
+1040-light-block,project → Board → open:1 → block,5316,"22,207,195,435",20,5316,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1040-light-output,project → Board → open:1 → output,5316,"22,207,195,435",20,5316,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1040-light-check,project → Board → open:1 → step,5316,"22,207,195,435",20,5316,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1040-light-requestChanges,project → Board → open:1 → revise,5316,"22,207,195,435",20,5316,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1040-light-properties,project → Board → open:1 → props,17506,"12,207,210,443",21,26816,0,0,0,Task context alongside editable properties. Board Chat below Inbox and project symbols in the sidebar.
+1040-light-welcome,project → Board,18564,"12,21,385,403",22,26816,0,0,0,Creator credit and one responsive VERITAS wordmark. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title.
+1040-light-board,project → Board,20333,"12,21,471,443",19,32576,0,0,0,"Calendar, stage counts and the next action on each card. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title."
+1040-light-list,project → List,20333,"12,21,471,443",19,32576,0,0,0,"Calendar, urgency sorts, sortable columns and mobile task rows. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title."
+1040-light-backlog,project → Backlog,20333,"12,21,471,443",19,32576,0,0,0,Calendar joins the project tabs above the empty backlog. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title.
+1040-light-archive,project → Archive,20333,"12,21,471,443",19,32576,0,0,0,Calendar joins the project tabs above the empty archive. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title.
+1040-light-dashboard,project → Dashboard,20333,"12,21,471,443",19,32576,0,0,0,Calendar joins the tabs above project progress. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title.
+1040-light-options,project → Board → options,20333,"12,21,471,443",19,32576,0,0,0,"Density, task filters and reset over the current board. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title."
+1040-light-rail,project → Board → sidebar,7153,"10,21,311,469",23,12288,0,0,0,Sidebar state alongside the updated stage and task controls. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title.
+1040-light-newProject,project → Board → project,5316,"22,207,195,435",20,15232,0,0,0,Optional guide in the project creation form. Board Chat below Inbox and project symbols in the sidebar.
+1040-light-newTask,project → Board → new,5316,"22,207,195,435",20,15232,0,0,0,"Template choice, priority, checklist and task properties. Board Chat below Inbox and project symbols in the sidebar."
+1040-light-search,project → Board → search,5316,"22,207,195,435",20,5316,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1040-light-demo,project → Board → demos,5316,"22,207,195,435",20,15232,0,0,0,Launch pricing replaces the old sample project and its summary. Board Chat below Inbox and project symbols in the sidebar.
+1040-light-task,project → Board → open:1,17506,"12,207,210,443",21,26816,0,0,0,"Task context, section navigation and editable checklist. Board Chat below Inbox and project symbols in the sidebar."
+1040-light-editTask,project → Board → open:1 → edit,5316,"22,207,195,435",20,5316,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1040-light-chat,project → Board → go:chat,20333,"12,21,471,443",19,32576,0,0,0,Active conversation replaces preview copy over the board. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title.
+1040-light-history,project → Board → go:chat → history,20333,"12,21,471,443",19,32576,0,0,0,Conversation history with the current Chat and board controls. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title.
+1040-light-mini,project → Board → go:chat → chatMini,20333,"12,21,471,443",19,32576,0,0,0,Minimized Chat leaves the updated board visible. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title.
+1040-light-template,library → Tasks → template,5316,"22,207,195,435",20,5316,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1040-light-editTemplate,library → Tasks → template:0,5316,"22,207,195,435",20,5316,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1040-light-newSop,library → SOPs → sop,5316,"22,207,195,435",20,5316,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1040-light-business,library → SOPs → readSop:0,5316,"22,207,195,435",20,5343,27,27,0,Board Chat below Inbox and project symbols in the sidebar.
+1040-light-agentic,library → SOPs → readSop:2,5316,"22,207,195,435",20,5343,27,27,0,Board Chat below Inbox and project symbols in the sidebar.
+1040-light-editSop,library → SOPs → sop:2,5316,"22,207,195,435",20,5316,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1040-light-addAction,library → Actions → addAction,5316,"22,207,195,435",20,15232,0,0,0,"Effect, approval, inputs, output and failure handling. Board Chat below Inbox and project symbols in the sidebar."
+1040-light-editType,settings → Task types → type:0,5316,"22,207,195,435",20,5316,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1040-light-addType,settings → Task types → type,5316,"22,207,195,435",20,5316,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1040-light-projectArchive,archive → Archived projects,5316,"22,207,195,435",20,5316,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1040-light-settings0,settings → Personal,5316,"22,207,195,435",20,15232,0,0,0,"Profile photo controls, settings search and system appearance. Board Chat below Inbox and project symbols in the sidebar."
+1040-light-settings1,settings → Task types,5316,"22,207,195,435",20,5316,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1040-light-settings2,settings → People,5316,"22,207,195,435",20,5316,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1040-light-settings3,settings → Automation,5316,"22,207,195,435",20,15232,0,0,0,Available agent controls replace simulated run instructions. Board Chat below Inbox and project symbols in the sidebar.
+1040-light-settings4,settings → System,5316,"22,207,195,435",20,15232,0,0,0,Backup and recovery status replaces the demo reset. Board Chat below Inbox and project symbols in the sidebar.
+1040-light-settings5,settings → Help,5316,"22,207,195,435",20,15232,0,0,0,"Getting started, launch pricing, Trends and shortcut help. Board Chat below Inbox and project symbols in the sidebar."
+1040-light-settings6,settings → About,5316,"22,207,195,435",20,15232,0,0,0,About links the installed version to release history. Board Chat below Inbox and project symbols in the sidebar.
+1040-light-settings7,settings → Access,5316,"22,207,195,435",20,15552,0,0,320,"Workspace, sessions, password, audit log and Tailscale controls. Board Chat below Inbox and project symbols in the sidebar."
+1040-light-inbox0,inbox → Notifications,5316,"22,207,195,435",20,5316,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1040-light-inbox1,inbox → Discussions,5316,"22,207,195,435",20,5316,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1040-light-inbox2,inbox → Activity,5316,"22,207,195,435",20,15232,0,0,0,Actor filter and dated task activity in the journal. Board Chat below Inbox and project symbols in the sidebar.
+1040-light-mine0,mine → Assigned to me,5316,"22,207,195,435",20,15232,0,0,0,"Home, drafts and report navigation for assignments. Board Chat below Inbox and project symbols in the sidebar."
+1040-light-mine1,mine → Review requests,5316,"22,207,195,435",20,15232,0,0,0,"Home, drafts and report navigation for review requests. Board Chat below Inbox and project symbols in the sidebar."
+1040-light-mine2,mine → Completed,5316,"22,207,195,435",20,15232,0,0,0,"Home, drafts and report navigation for completed work. Board Chat below Inbox and project symbols in the sidebar."
+1040-light-library0,library → Tasks,18350,"12,196,210,435",25,28480,0,0,0,"Tasks label, Skills and References alongside templates. Board Chat below Inbox and project symbols in the sidebar."
+1040-light-library1,library → SOPs,18350,"12,196,210,435",25,28480,0,0,0,"Tasks, Skills and References alongside SOPs. Board Chat below Inbox and project symbols in the sidebar."
+1040-light-library2,library → Actions,18350,"12,196,210,435",25,28480,0,0,0,"Expanded Library tabs, action scope, edit and removal controls. Board Chat below Inbox and project symbols in the sidebar."
+1040-light-reports0,reports → Overview,18397,"12,207,210,435",26,27840,0,0,0,Trends next to the overview tab. Board Chat below Inbox and project symbols in the sidebar.
+1040-light-reports1,reports → Decisions,18397,"12,207,210,435",26,27840,0,0,0,Trends next to the decisions tab. Board Chat below Inbox and project symbols in the sidebar.
+1040-light-reports2,reports → Time,18397,"12,207,210,435",26,27840,0,0,0,Trends next to time reporting. Board Chat below Inbox and project symbols in the sidebar.
+1040-dark-editProject,project → Board → options → rename,20309,"12,21,471,443",27,32512,0,0,0,Project guide fields above the board. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title.
+1040-dark-selection,project → List → bulk,20309,"12,21,471,443",27,32512,0,0,0,Multi-edit toolbar above List ordering controls. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title.
+1040-dark-saveView,project → Board → saveview,5278,"22,207,194,435",28,5278,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1040-dark-taskActions,project → Board → open:1 → more,17487,"12,207,210,443",29,26752,0,0,0,Contextual linking and task actions in the detail view. Board Chat below Inbox and project symbols in the sidebar.
+1040-dark-block,project → Board → open:1 → block,5278,"22,207,194,435",28,5278,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1040-dark-output,project → Board → open:1 → output,5278,"22,207,194,435",28,5278,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1040-dark-check,project → Board → open:1 → step,5278,"22,207,194,435",28,5278,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1040-dark-requestChanges,project → Board → open:1 → revise,5278,"22,207,194,435",28,5278,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1040-dark-properties,project → Board → open:1 → props,17487,"12,207,210,443",29,26752,0,0,0,Task context alongside editable properties. Board Chat below Inbox and project symbols in the sidebar.
+1040-dark-welcome,project → Board,18564,"12,21,385,403",30,26752,0,0,0,Creator credit and one responsive VERITAS wordmark. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title.
+1040-dark-board,project → Board,20309,"12,21,471,443",27,32512,0,0,0,"Calendar, stage counts and the next action on each card. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title."
+1040-dark-list,project → List,20309,"12,21,471,443",27,32512,0,0,0,"Calendar, urgency sorts, sortable columns and mobile task rows. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title."
+1040-dark-backlog,project → Backlog,20309,"12,21,471,443",27,32512,0,0,0,Calendar joins the project tabs above the empty backlog. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title.
+1040-dark-archive,project → Archive,20309,"12,21,471,443",27,32512,0,0,0,Calendar joins the project tabs above the empty archive. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title.
+1040-dark-dashboard,project → Dashboard,20309,"12,21,471,443",27,32512,0,0,0,Calendar joins the tabs above project progress. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title.
+1040-dark-options,project → Board → options,20309,"12,21,471,443",27,32512,0,0,0,"Density, task filters and reset over the current board. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title."
+1040-dark-rail,project → Board → sidebar,7150,"10,21,311,469",31,12288,0,0,0,Sidebar state alongside the updated stage and task controls. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title.
+1040-dark-newProject,project → Board → project,5278,"22,207,194,435",28,15040,0,0,0,Optional guide in the project creation form. Board Chat below Inbox and project symbols in the sidebar.
+1040-dark-newTask,project → Board → new,5278,"22,207,194,435",28,15040,0,0,0,"Template choice, priority, checklist and task properties. Board Chat below Inbox and project symbols in the sidebar."
+1040-dark-search,project → Board → search,5278,"22,207,194,435",28,5278,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1040-dark-demo,project → Board → demos,5278,"22,207,194,435",28,15040,0,0,0,Launch pricing replaces the old sample project and its summary. Board Chat below Inbox and project symbols in the sidebar.
+1040-dark-task,project → Board → open:1,17487,"12,207,210,443",29,26752,0,0,0,"Task context, section navigation and editable checklist. Board Chat below Inbox and project symbols in the sidebar."
+1040-dark-editTask,project → Board → open:1 → edit,5278,"22,207,194,435",28,5278,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1040-dark-chat,project → Board → go:chat,20309,"12,21,471,443",27,32512,0,0,0,Active conversation replaces preview copy over the board. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title.
+1040-dark-history,project → Board → go:chat → history,20309,"12,21,471,443",27,32512,0,0,0,Conversation history with the current Chat and board controls. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title.
+1040-dark-mini,project → Board → go:chat → chatMini,20309,"12,21,471,443",27,32512,0,0,0,Minimized Chat leaves the updated board visible. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title.
+1040-dark-template,library → Tasks → template,5278,"22,207,194,435",28,5278,0,0,192,Board Chat below Inbox and project symbols in the sidebar.
+1040-dark-editTemplate,library → Tasks → template:0,5278,"22,207,194,435",28,5278,10,0,192,Board Chat below Inbox and project symbols in the sidebar.
+1040-dark-newSop,library → SOPs → sop,5278,"22,207,194,435",28,5278,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1040-dark-business,library → SOPs → readSop:0,5278,"22,207,194,435",28,5305,27,27,0,Board Chat below Inbox and project symbols in the sidebar.
+1040-dark-agentic,library → SOPs → readSop:2,5278,"22,207,194,435",28,5305,27,27,0,Board Chat below Inbox and project symbols in the sidebar.
+1040-dark-editSop,library → SOPs → sop:2,5278,"22,207,194,435",28,5278,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1040-dark-addAction,library → Actions → addAction,5278,"22,207,194,435",28,15040,0,0,0,"Effect, approval, inputs, output and failure handling. Board Chat below Inbox and project symbols in the sidebar."
+1040-dark-editType,settings → Task types → type:0,5278,"22,207,194,435",28,5278,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1040-dark-addType,settings → Task types → type,5278,"22,207,194,435",28,5278,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1040-dark-projectArchive,archive → Archived projects,5278,"22,207,194,435",28,5278,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1040-dark-settings0,settings → Personal,5278,"22,207,194,435",28,15040,0,0,0,"Profile photo controls, settings search and system appearance. Board Chat below Inbox and project symbols in the sidebar."
+1040-dark-settings1,settings → Task types,5278,"22,207,194,435",28,5278,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1040-dark-settings2,settings → People,5278,"22,207,194,435",28,5278,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1040-dark-settings3,settings → Automation,5278,"22,207,194,435",28,15040,0,0,0,Available agent controls replace simulated run instructions. Board Chat below Inbox and project symbols in the sidebar.
+1040-dark-settings4,settings → System,5278,"22,207,194,435",28,15040,0,0,0,Backup and recovery status replaces the demo reset. Board Chat below Inbox and project symbols in the sidebar.
+1040-dark-settings5,settings → Help,5278,"22,207,194,435",28,15040,0,0,0,"Getting started, launch pricing, Trends and shortcut help. Board Chat below Inbox and project symbols in the sidebar."
+1040-dark-settings6,settings → About,5278,"22,207,194,435",28,15040,0,0,0,About links the installed version to release history. Board Chat below Inbox and project symbols in the sidebar.
+1040-dark-settings7,settings → Access,5278,"22,207,194,435",28,15040,0,0,0,"Workspace, sessions, password, audit log and Tailscale controls. Board Chat below Inbox and project symbols in the sidebar."
+1040-dark-inbox0,inbox → Notifications,5278,"22,207,194,435",28,5278,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1040-dark-inbox1,inbox → Discussions,5278,"22,207,194,435",28,5278,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1040-dark-inbox2,inbox → Activity,5278,"22,207,194,435",28,15040,0,0,0,Actor filter and dated task activity in the journal. Board Chat below Inbox and project symbols in the sidebar.
+1040-dark-mine0,mine → Assigned to me,5278,"22,207,194,435",28,15040,0,0,0,"Home, drafts and report navigation for assignments. Board Chat below Inbox and project symbols in the sidebar."
+1040-dark-mine1,mine → Review requests,5278,"22,207,194,435",28,15040,0,0,0,"Home, drafts and report navigation for review requests. Board Chat below Inbox and project symbols in the sidebar."
+1040-dark-mine2,mine → Completed,5278,"22,207,194,435",28,15040,0,0,0,"Home, drafts and report navigation for completed work. Board Chat below Inbox and project symbols in the sidebar."
+1040-dark-library0,library → Tasks,18323,"12,196,210,435",32,28288,0,0,0,"Tasks label, Skills and References alongside templates. Board Chat below Inbox and project symbols in the sidebar."
+1040-dark-library1,library → SOPs,18323,"12,196,210,435",32,28288,0,0,0,"Tasks, Skills and References alongside SOPs. Board Chat below Inbox and project symbols in the sidebar."
+1040-dark-library2,library → Actions,18323,"12,196,210,435",32,28288,0,0,0,"Expanded Library tabs, action scope, edit and removal controls. Board Chat below Inbox and project symbols in the sidebar."
+1040-dark-reports0,reports → Overview,18369,"12,207,210,435",33,27712,0,0,0,Trends next to the overview tab. Board Chat below Inbox and project symbols in the sidebar.
+1040-dark-reports1,reports → Decisions,18369,"12,207,210,435",33,27712,0,0,0,Trends next to the decisions tab. Board Chat below Inbox and project symbols in the sidebar.
+1040-dark-reports2,reports → Time,18369,"12,207,210,435",33,27712,0,0,0,Trends next to time reporting. Board Chat below Inbox and project symbols in the sidebar.
+1280-light-editProject,project → Board → options → rename,20333,"12,21,479,443",34,32576,0,0,0,Project guide fields above the board. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title.
+1280-light-selection,project → List → bulk,20333,"12,21,479,443",34,32576,0,0,0,Multi-edit toolbar above List ordering controls. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title.
+1280-light-saveView,project → Board → saveview,5316,"22,207,195,435",20,5316,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1280-light-taskActions,project → Board → open:1 → more,17502,"12,207,210,443",35,26816,0,0,0,Contextual linking and task actions in the detail view. Board Chat below Inbox and project symbols in the sidebar.
+1280-light-block,project → Board → open:1 → block,5316,"22,207,195,435",20,5316,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1280-light-output,project → Board → open:1 → output,5316,"22,207,195,435",20,5316,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1280-light-check,project → Board → open:1 → step,5316,"22,207,195,435",20,5316,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1280-light-requestChanges,project → Board → open:1 → revise,5316,"22,207,195,435",20,5316,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1280-light-properties,project → Board → open:1 → props,17502,"12,207,210,443",35,26816,0,0,0,Task context alongside editable properties. Board Chat below Inbox and project symbols in the sidebar.
+1280-light-welcome,project → Board,18564,"12,21,393,403",36,26816,0,0,0,Creator credit and one responsive VERITAS wordmark. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title.
+1280-light-board,project → Board,20333,"12,21,479,443",34,32576,0,0,0,"Calendar, stage counts and the next action on each card. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title."
+1280-light-list,project → List,20333,"12,21,479,443",34,32576,0,0,0,"Calendar, urgency sorts, sortable columns and mobile task rows. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title."
+1280-light-backlog,project → Backlog,20333,"12,21,479,443",34,32576,0,0,0,Calendar joins the project tabs above the empty backlog. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title.
+1280-light-archive,project → Archive,20333,"12,21,479,443",34,32576,0,0,0,Calendar joins the project tabs above the empty archive. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title.
+1280-light-dashboard,project → Dashboard,20333,"12,21,479,443",34,32576,0,0,0,Calendar joins the tabs above project progress. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title.
+1280-light-options,project → Board → options,20333,"12,21,479,443",34,32576,0,0,0,"Density, task filters and reset over the current board. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title."
+1280-light-rail,project → Board → sidebar,7153,"10,21,319,469",37,12288,0,0,0,Sidebar state alongside the updated stage and task controls. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title.
+1280-light-newProject,project → Board → project,5316,"22,207,195,435",20,15232,0,0,0,Optional guide in the project creation form. Board Chat below Inbox and project symbols in the sidebar.
+1280-light-newTask,project → Board → new,5316,"22,207,195,435",20,15232,0,0,0,"Template choice, priority, checklist and task properties. Board Chat below Inbox and project symbols in the sidebar."
+1280-light-search,project → Board → search,5316,"22,207,195,435",20,5316,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1280-light-demo,project → Board → demos,5316,"22,207,195,435",20,15232,0,0,0,Launch pricing replaces the old sample project and its summary. Board Chat below Inbox and project symbols in the sidebar.
+1280-light-task,project → Board → open:1,17502,"12,207,210,443",35,26816,0,0,0,"Task context, section navigation and editable checklist. Board Chat below Inbox and project symbols in the sidebar."
+1280-light-editTask,project → Board → open:1 → edit,5316,"22,207,195,435",20,5316,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1280-light-chat,project → Board → go:chat,20333,"12,21,479,443",34,32576,0,0,0,Active conversation replaces preview copy over the board. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title.
+1280-light-history,project → Board → go:chat → history,20333,"12,21,479,443",34,32576,0,0,0,Conversation history with the current Chat and board controls. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title.
+1280-light-mini,project → Board → go:chat → chatMini,20333,"12,21,479,443",34,32576,0,0,0,Minimized Chat leaves the updated board visible. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title.
+1280-light-template,library → Tasks → template,5316,"22,207,195,435",20,5316,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1280-light-editTemplate,library → Tasks → template:0,5316,"22,207,195,435",20,5316,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1280-light-newSop,library → SOPs → sop,5316,"22,207,195,435",20,5316,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1280-light-business,library → SOPs → readSop:0,5316,"22,207,195,435",20,5343,27,27,0,Board Chat below Inbox and project symbols in the sidebar.
+1280-light-agentic,library → SOPs → readSop:2,5316,"22,207,195,435",20,5343,27,27,0,Board Chat below Inbox and project symbols in the sidebar.
+1280-light-editSop,library → SOPs → sop:2,5316,"22,207,195,435",20,5316,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1280-light-addAction,library → Actions → addAction,5316,"22,207,195,435",20,15232,0,0,0,"Effect, approval, inputs, output and failure handling. Board Chat below Inbox and project symbols in the sidebar."
+1280-light-editType,settings → Task types → type:0,5316,"22,207,195,435",20,5316,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1280-light-addType,settings → Task types → type,5316,"22,207,195,435",20,5316,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1280-light-projectArchive,archive → Archived projects,5316,"22,207,195,435",20,5316,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1280-light-settings0,settings → Personal,5316,"22,207,195,435",20,15232,0,0,0,"Profile photo controls, settings search and system appearance. Board Chat below Inbox and project symbols in the sidebar."
+1280-light-settings1,settings → Task types,5316,"22,207,195,435",20,5316,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1280-light-settings2,settings → People,5316,"22,207,195,435",20,5316,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1280-light-settings3,settings → Automation,5316,"22,207,195,435",20,15232,0,0,0,Available agent controls replace simulated run instructions. Board Chat below Inbox and project symbols in the sidebar.
+1280-light-settings4,settings → System,5316,"22,207,195,435",20,15232,0,0,0,Backup and recovery status replaces the demo reset. Board Chat below Inbox and project symbols in the sidebar.
+1280-light-settings5,settings → Help,5316,"22,207,195,435",20,15232,0,0,0,"Getting started, launch pricing, Trends and shortcut help. Board Chat below Inbox and project symbols in the sidebar."
+1280-light-settings6,settings → About,5316,"22,207,195,435",20,15232,0,0,0,About links the installed version to release history. Board Chat below Inbox and project symbols in the sidebar.
+1280-light-settings7,settings → Access,5316,"22,207,195,435",20,15232,320,320,0,"Workspace, sessions, password, audit log and Tailscale controls. Board Chat below Inbox and project symbols in the sidebar."
+1280-light-inbox0,inbox → Notifications,5316,"22,207,195,435",20,5316,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1280-light-inbox1,inbox → Discussions,5316,"22,207,195,435",20,5316,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1280-light-inbox2,inbox → Activity,5316,"22,207,195,435",20,15424,192,192,0,Actor filter and dated task activity in the journal. Board Chat below Inbox and project symbols in the sidebar.
+1280-light-mine0,mine → Assigned to me,5316,"22,207,195,435",20,15232,0,0,0,"Home, drafts and report navigation for assignments. Board Chat below Inbox and project symbols in the sidebar."
+1280-light-mine1,mine → Review requests,5316,"22,207,195,435",20,15232,0,0,0,"Home, drafts and report navigation for review requests. Board Chat below Inbox and project symbols in the sidebar."
+1280-light-mine2,mine → Completed,5316,"22,207,195,435",20,15232,0,0,0,"Home, drafts and report navigation for completed work. Board Chat below Inbox and project symbols in the sidebar."
+1280-light-library0,library → Tasks,18350,"12,196,210,435",25,28480,0,0,0,"Tasks label, Skills and References alongside templates. Board Chat below Inbox and project symbols in the sidebar."
+1280-light-library1,library → SOPs,18350,"12,196,210,435",25,28480,0,0,0,"Tasks, Skills and References alongside SOPs. Board Chat below Inbox and project symbols in the sidebar."
+1280-light-library2,library → Actions,18350,"12,196,210,435",25,28480,0,0,0,"Expanded Library tabs, action scope, edit and removal controls. Board Chat below Inbox and project symbols in the sidebar."
+1280-light-reports0,reports → Overview,18397,"12,207,210,435",26,27840,0,0,0,Trends next to the overview tab. Board Chat below Inbox and project symbols in the sidebar.
+1280-light-reports1,reports → Decisions,18397,"12,207,210,435",26,27840,0,0,0,Trends next to the decisions tab. Board Chat below Inbox and project symbols in the sidebar.
+1280-light-reports2,reports → Time,18397,"12,207,210,435",26,27840,0,0,0,Trends next to time reporting. Board Chat below Inbox and project symbols in the sidebar.
+1280-dark-editProject,project → Board → options → rename,20309,"12,21,479,443",38,32512,0,0,0,Project guide fields above the board. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title.
+1280-dark-selection,project → List → bulk,20309,"12,21,479,443",38,32512,0,0,0,Multi-edit toolbar above List ordering controls. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title.
+1280-dark-saveView,project → Board → saveview,5278,"22,207,194,435",28,5278,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1280-dark-taskActions,project → Board → open:1 → more,17514,"12,207,210,443",39,26944,0,0,0,Contextual linking and task actions in the detail view. Board Chat below Inbox and project symbols in the sidebar.
+1280-dark-block,project → Board → open:1 → block,5278,"22,207,194,435",28,5278,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1280-dark-output,project → Board → open:1 → output,5278,"22,207,194,435",28,5278,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1280-dark-check,project → Board → open:1 → step,5278,"22,207,194,435",28,5278,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1280-dark-requestChanges,project → Board → open:1 → revise,5278,"22,207,194,435",28,5278,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1280-dark-properties,project → Board → open:1 → props,17514,"12,207,210,443",39,26944,0,0,0,Task context alongside editable properties. Board Chat below Inbox and project symbols in the sidebar.
+1280-dark-welcome,project → Board,18564,"12,21,393,403",40,26752,0,0,0,Creator credit and one responsive VERITAS wordmark. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title.
+1280-dark-board,project → Board,20309,"12,21,479,443",38,32512,0,0,0,"Calendar, stage counts and the next action on each card. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title."
+1280-dark-list,project → List,20309,"12,21,479,443",38,32512,0,0,0,"Calendar, urgency sorts, sortable columns and mobile task rows. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title."
+1280-dark-backlog,project → Backlog,20309,"12,21,479,443",38,32512,0,0,0,Calendar joins the project tabs above the empty backlog. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title.
+1280-dark-archive,project → Archive,20309,"12,21,479,443",38,32512,0,0,0,Calendar joins the project tabs above the empty archive. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title.
+1280-dark-dashboard,project → Dashboard,20309,"12,21,479,443",38,32512,0,0,0,Calendar joins the tabs above project progress. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title.
+1280-dark-options,project → Board → options,20309,"12,21,479,443",38,32512,0,0,0,"Density, task filters and reset over the current board. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title."
+1280-dark-rail,project → Board → sidebar,7150,"10,21,319,469",41,12288,0,0,0,Sidebar state alongside the updated stage and task controls. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title.
+1280-dark-newProject,project → Board → project,5278,"22,207,194,435",28,15040,0,0,0,Optional guide in the project creation form. Board Chat below Inbox and project symbols in the sidebar.
+1280-dark-newTask,project → Board → new,5278,"22,207,194,435",28,15040,0,0,0,"Template choice, priority, checklist and task properties. Board Chat below Inbox and project symbols in the sidebar."
+1280-dark-search,project → Board → search,5278,"22,207,194,435",28,5278,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1280-dark-demo,project → Board → demos,5278,"22,207,194,435",28,15040,0,0,0,Launch pricing replaces the old sample project and its summary. Board Chat below Inbox and project symbols in the sidebar.
+1280-dark-task,project → Board → open:1,17514,"12,207,210,443",39,26944,0,0,0,"Task context, section navigation and editable checklist. Board Chat below Inbox and project symbols in the sidebar."
+1280-dark-editTask,project → Board → open:1 → edit,5278,"22,207,194,435",28,5278,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1280-dark-chat,project → Board → go:chat,20309,"12,21,479,443",38,32512,0,0,0,Active conversation replaces preview copy over the board. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title.
+1280-dark-history,project → Board → go:chat → history,20309,"12,21,479,443",38,32512,0,0,0,Conversation history with the current Chat and board controls. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title.
+1280-dark-mini,project → Board → go:chat → chatMini,20309,"12,21,479,443",38,32512,0,0,0,Minimized Chat leaves the updated board visible. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title.
+1280-dark-template,library → Tasks → template,5278,"22,207,194,435",28,5278,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1280-dark-editTemplate,library → Tasks → template:0,5278,"22,207,194,435",28,5278,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1280-dark-newSop,library → SOPs → sop,5278,"22,207,194,435",28,5278,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1280-dark-business,library → SOPs → readSop:0,5278,"22,207,194,435",28,5305,27,27,0,Board Chat below Inbox and project symbols in the sidebar.
+1280-dark-agentic,library → SOPs → readSop:2,5278,"22,207,194,435",28,5305,27,27,0,Board Chat below Inbox and project symbols in the sidebar.
+1280-dark-editSop,library → SOPs → sop:2,5278,"22,207,194,435",28,5278,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1280-dark-addAction,library → Actions → addAction,5278,"22,207,194,435",28,15040,0,0,0,"Effect, approval, inputs, output and failure handling. Board Chat below Inbox and project symbols in the sidebar."
+1280-dark-editType,settings → Task types → type:0,5278,"22,207,194,435",28,5278,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1280-dark-addType,settings → Task types → type,5278,"22,207,194,435",28,5278,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1280-dark-projectArchive,archive → Archived projects,5278,"22,207,194,435",28,5278,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1280-dark-settings0,settings → Personal,5278,"22,207,194,435",28,15040,0,0,0,"Profile photo controls, settings search and system appearance. Board Chat below Inbox and project symbols in the sidebar."
+1280-dark-settings1,settings → Task types,5278,"22,207,194,435",28,5278,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1280-dark-settings2,settings → People,5278,"22,207,194,435",28,5278,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1280-dark-settings3,settings → Automation,5278,"22,207,194,435",28,15040,0,0,0,Available agent controls replace simulated run instructions. Board Chat below Inbox and project symbols in the sidebar.
+1280-dark-settings4,settings → System,5278,"22,207,194,435",28,15040,0,0,0,Backup and recovery status replaces the demo reset. Board Chat below Inbox and project symbols in the sidebar.
+1280-dark-settings5,settings → Help,5278,"22,207,194,435",28,15040,0,0,0,"Getting started, launch pricing, Trends and shortcut help. Board Chat below Inbox and project symbols in the sidebar."
+1280-dark-settings6,settings → About,5278,"22,207,194,435",28,15040,0,0,0,About links the installed version to release history. Board Chat below Inbox and project symbols in the sidebar.
+1280-dark-settings7,settings → Access,5278,"22,207,194,435",28,15360,320,320,0,"Workspace, sessions, password, audit log and Tailscale controls. Board Chat below Inbox and project symbols in the sidebar."
+1280-dark-inbox0,inbox → Notifications,5278,"22,207,194,435",28,5278,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1280-dark-inbox1,inbox → Discussions,5278,"22,207,194,435",28,5278,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1280-dark-inbox2,inbox → Activity,5278,"22,207,194,435",28,15232,192,192,192,Actor filter and dated task activity in the journal. Board Chat below Inbox and project symbols in the sidebar.
+1280-dark-mine0,mine → Assigned to me,5278,"22,207,194,435",28,15040,0,0,0,"Home, drafts and report navigation for assignments. Board Chat below Inbox and project symbols in the sidebar."
+1280-dark-mine1,mine → Review requests,5278,"22,207,194,435",28,15040,0,0,0,"Home, drafts and report navigation for review requests. Board Chat below Inbox and project symbols in the sidebar."
+1280-dark-mine2,mine → Completed,5278,"22,207,194,435",28,15040,0,0,0,"Home, drafts and report navigation for completed work. Board Chat below Inbox and project symbols in the sidebar."
+1280-dark-library0,library → Tasks,18323,"12,196,210,435",32,28288,0,0,0,"Tasks label, Skills and References alongside templates. Board Chat below Inbox and project symbols in the sidebar."
+1280-dark-library1,library → SOPs,18323,"12,196,210,435",32,28288,0,0,0,"Tasks, Skills and References alongside SOPs. Board Chat below Inbox and project symbols in the sidebar."
+1280-dark-library2,library → Actions,18323,"12,196,210,435",32,28288,0,0,0,"Expanded Library tabs, action scope, edit and removal controls. Board Chat below Inbox and project symbols in the sidebar."
+1280-dark-reports0,reports → Overview,18369,"12,207,210,435",33,27712,0,0,0,Trends next to the overview tab. Board Chat below Inbox and project symbols in the sidebar.
+1280-dark-reports1,reports → Decisions,18369,"12,207,210,435",33,27712,0,0,0,Trends next to the decisions tab. Board Chat below Inbox and project symbols in the sidebar.
+1280-dark-reports2,reports → Time,18369,"12,207,210,435",33,27712,0,0,0,Trends next to time reporting. Board Chat below Inbox and project symbols in the sidebar.
+1440-light-editProject,project → Board → options → rename,20333,"12,21,479,443",34,32576,0,0,0,Project guide fields above the board. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title.
+1440-light-selection,project → List → bulk,20333,"12,21,479,443",34,32576,0,0,0,Multi-edit toolbar above List ordering controls. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title.
+1440-light-saveView,project → Board → saveview,5316,"22,207,195,435",20,5316,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1440-light-taskActions,project → Board → open:1 → more,17502,"12,207,210,443",35,26816,0,0,0,Contextual linking and task actions in the detail view. Board Chat below Inbox and project symbols in the sidebar.
+1440-light-block,project → Board → open:1 → block,5316,"22,207,195,435",20,5316,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1440-light-output,project → Board → open:1 → output,5316,"22,207,195,435",20,5316,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1440-light-check,project → Board → open:1 → step,5316,"22,207,195,435",20,5316,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1440-light-requestChanges,project → Board → open:1 → revise,5316,"22,207,195,435",20,5316,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1440-light-properties,project → Board → open:1 → props,17502,"12,207,210,443",35,26816,0,0,0,Task context alongside editable properties. Board Chat below Inbox and project symbols in the sidebar.
+1440-light-welcome,project → Board,18564,"12,21,393,403",36,26816,0,0,0,Creator credit and one responsive VERITAS wordmark. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title.
+1440-light-board,project → Board,20333,"12,21,479,443",34,32576,0,0,0,"Calendar, stage counts and the next action on each card. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title."
+1440-light-list,project → List,20333,"12,21,479,443",34,32576,0,0,0,"Calendar, urgency sorts, sortable columns and mobile task rows. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title."
+1440-light-backlog,project → Backlog,20333,"12,21,479,443",34,32576,0,0,0,Calendar joins the project tabs above the empty backlog. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title.
+1440-light-archive,project → Archive,20333,"12,21,479,443",34,32576,0,0,0,Calendar joins the project tabs above the empty archive. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title.
+1440-light-dashboard,project → Dashboard,20333,"12,21,479,443",34,32576,0,0,0,Calendar joins the tabs above project progress. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title.
+1440-light-options,project → Board → options,20333,"12,21,479,443",34,32576,0,0,0,"Density, task filters and reset over the current board. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title."
+1440-light-rail,project → Board → sidebar,7153,"10,21,319,469",37,12288,0,0,0,Sidebar state alongside the updated stage and task controls. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title.
+1440-light-newProject,project → Board → project,5316,"22,207,195,435",20,15232,0,0,0,Optional guide in the project creation form. Board Chat below Inbox and project symbols in the sidebar.
+1440-light-newTask,project → Board → new,5316,"22,207,195,435",20,15232,0,0,0,"Template choice, priority, checklist and task properties. Board Chat below Inbox and project symbols in the sidebar."
+1440-light-search,project → Board → search,5316,"22,207,195,435",20,5316,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1440-light-demo,project → Board → demos,5316,"22,207,195,435",20,15232,0,0,0,Launch pricing replaces the old sample project and its summary. Board Chat below Inbox and project symbols in the sidebar.
+1440-light-task,project → Board → open:1,17502,"12,207,210,443",35,26816,0,0,0,"Task context, section navigation and editable checklist. Board Chat below Inbox and project symbols in the sidebar."
+1440-light-editTask,project → Board → open:1 → edit,5316,"22,207,195,435",20,5316,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1440-light-chat,project → Board → go:chat,20333,"12,21,479,443",34,32576,0,0,0,Active conversation replaces preview copy over the board. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title.
+1440-light-history,project → Board → go:chat → history,20333,"12,21,479,443",34,32576,0,0,0,Conversation history with the current Chat and board controls. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title.
+1440-light-mini,project → Board → go:chat → chatMini,20333,"12,21,479,443",34,32576,0,0,0,Minimized Chat leaves the updated board visible. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title.
+1440-light-template,library → Tasks → template,5316,"22,207,195,435",20,5323,0,7,0,Board Chat below Inbox and project symbols in the sidebar.
+1440-light-editTemplate,library → Tasks → template:0,5316,"22,207,195,435",20,5316,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1440-light-newSop,library → SOPs → sop,5316,"22,207,195,435",20,5316,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1440-light-business,library → SOPs → readSop:0,5316,"22,207,195,435",20,5343,27,27,0,Board Chat below Inbox and project symbols in the sidebar.
+1440-light-agentic,library → SOPs → readSop:2,5316,"22,207,195,435",20,5343,27,27,0,Board Chat below Inbox and project symbols in the sidebar.
+1440-light-editSop,library → SOPs → sop:2,5316,"22,207,195,435",20,5316,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1440-light-addAction,library → Actions → addAction,5316,"22,207,195,435",20,15232,64,0,0,"Effect, approval, inputs, output and failure handling. Board Chat below Inbox and project symbols in the sidebar."
+1440-light-editType,settings → Task types → type:0,5316,"22,207,195,435",20,5316,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1440-light-addType,settings → Task types → type,5316,"22,207,195,435",20,5316,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1440-light-projectArchive,archive → Archived projects,5316,"22,207,195,435",20,5316,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1440-light-settings0,settings → Personal,5316,"22,207,195,435",20,15232,0,0,0,"Profile photo controls, settings search and system appearance. Board Chat below Inbox and project symbols in the sidebar."
+1440-light-settings1,settings → Task types,5316,"22,207,195,435",20,5316,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1440-light-settings2,settings → People,5316,"22,207,195,435",20,5316,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1440-light-settings3,settings → Automation,5316,"22,207,195,435",20,15232,0,0,0,Available agent controls replace simulated run instructions. Board Chat below Inbox and project symbols in the sidebar.
+1440-light-settings4,settings → System,5316,"22,207,195,435",20,15232,0,0,0,Backup and recovery status replaces the demo reset. Board Chat below Inbox and project symbols in the sidebar.
+1440-light-settings5,settings → Help,5316,"22,207,195,435",20,15232,0,0,0,"Getting started, launch pricing, Trends and shortcut help. Board Chat below Inbox and project symbols in the sidebar."
+1440-light-settings6,settings → About,5316,"22,207,195,435",20,15232,0,0,0,About links the installed version to release history. Board Chat below Inbox and project symbols in the sidebar.
+1440-light-settings7,settings → Access,5316,"22,207,195,435",20,15232,0,0,0,"Workspace, sessions, password, audit log and Tailscale controls. Board Chat below Inbox and project symbols in the sidebar."
+1440-light-inbox0,inbox → Notifications,5316,"22,207,195,435",20,5316,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1440-light-inbox1,inbox → Discussions,5316,"22,207,195,435",20,5316,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1440-light-inbox2,inbox → Activity,5316,"22,207,195,435",20,15232,0,0,0,Actor filter and dated task activity in the journal. Board Chat below Inbox and project symbols in the sidebar.
+1440-light-mine0,mine → Assigned to me,5316,"22,207,195,435",20,15232,0,0,0,"Home, drafts and report navigation for assignments. Board Chat below Inbox and project symbols in the sidebar."
+1440-light-mine1,mine → Review requests,5316,"22,207,195,435",20,15232,0,0,0,"Home, drafts and report navigation for review requests. Board Chat below Inbox and project symbols in the sidebar."
+1440-light-mine2,mine → Completed,5316,"22,207,195,435",20,15232,0,0,0,"Home, drafts and report navigation for completed work. Board Chat below Inbox and project symbols in the sidebar."
+1440-light-library0,library → Tasks,18350,"12,196,210,435",25,28480,0,0,0,"Tasks label, Skills and References alongside templates. Board Chat below Inbox and project symbols in the sidebar."
+1440-light-library1,library → SOPs,18350,"12,196,210,435",25,28480,0,0,0,"Tasks, Skills and References alongside SOPs. Board Chat below Inbox and project symbols in the sidebar."
+1440-light-library2,library → Actions,18350,"12,196,210,435",25,28480,0,0,0,"Expanded Library tabs, action scope, edit and removal controls. Board Chat below Inbox and project symbols in the sidebar."
+1440-light-reports0,reports → Overview,18397,"12,207,210,435",26,27840,0,0,0,Trends next to the overview tab. Board Chat below Inbox and project symbols in the sidebar.
+1440-light-reports1,reports → Decisions,18397,"12,207,210,435",26,27840,0,0,0,Trends next to the decisions tab. Board Chat below Inbox and project symbols in the sidebar.
+1440-light-reports2,reports → Time,18397,"12,207,210,435",26,27840,0,0,0,Trends next to time reporting. Board Chat below Inbox and project symbols in the sidebar.
+1440-dark-editProject,project → Board → options → rename,20309,"12,21,479,443",38,32512,0,0,0,Project guide fields above the board. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title.
+1440-dark-selection,project → List → bulk,20309,"12,21,479,443",38,32512,0,0,0,Multi-edit toolbar above List ordering controls. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title.
+1440-dark-saveView,project → Board → saveview,5278,"22,207,194,435",28,5278,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1440-dark-taskActions,project → Board → open:1 → more,17514,"12,207,210,443",39,26944,0,0,0,Contextual linking and task actions in the detail view. Board Chat below Inbox and project symbols in the sidebar.
+1440-dark-block,project → Board → open:1 → block,5278,"22,207,194,435",28,5278,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1440-dark-output,project → Board → open:1 → output,5278,"22,207,194,435",28,5278,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1440-dark-check,project → Board → open:1 → step,5278,"22,207,194,435",28,5278,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1440-dark-requestChanges,project → Board → open:1 → revise,5278,"22,207,194,435",28,5278,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1440-dark-properties,project → Board → open:1 → props,17514,"12,207,210,443",39,26944,0,0,0,Task context alongside editable properties. Board Chat below Inbox and project symbols in the sidebar.
+1440-dark-welcome,project → Board,18564,"12,21,393,403",40,26752,0,0,0,Creator credit and one responsive VERITAS wordmark. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title.
+1440-dark-board,project → Board,20309,"12,21,479,443",38,32512,0,0,0,"Calendar, stage counts and the next action on each card. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title."
+1440-dark-list,project → List,20309,"12,21,479,443",38,32512,0,0,0,"Calendar, urgency sorts, sortable columns and mobile task rows. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title."
+1440-dark-backlog,project → Backlog,20309,"12,21,479,443",38,32512,0,0,0,Calendar joins the project tabs above the empty backlog. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title.
+1440-dark-archive,project → Archive,20309,"12,21,479,443",38,32512,0,0,0,Calendar joins the project tabs above the empty archive. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title.
+1440-dark-dashboard,project → Dashboard,20309,"12,21,479,443",38,32512,0,0,0,Calendar joins the tabs above project progress. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title.
+1440-dark-options,project → Board → options,20309,"12,21,479,443",38,32512,0,0,0,"Density, task filters and reset over the current board. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title."
+1440-dark-rail,project → Board → sidebar,7150,"10,21,319,469",41,12288,0,0,0,Sidebar state alongside the updated stage and task controls. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title.
+1440-dark-newProject,project → Board → project,5278,"22,207,194,435",28,15040,0,0,0,Optional guide in the project creation form. Board Chat below Inbox and project symbols in the sidebar.
+1440-dark-newTask,project → Board → new,5278,"22,207,194,435",28,15040,0,0,0,"Template choice, priority, checklist and task properties. Board Chat below Inbox and project symbols in the sidebar."
+1440-dark-search,project → Board → search,5278,"22,207,194,435",28,5278,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1440-dark-demo,project → Board → demos,5278,"22,207,194,435",28,15040,0,0,0,Launch pricing replaces the old sample project and its summary. Board Chat below Inbox and project symbols in the sidebar.
+1440-dark-task,project → Board → open:1,17514,"12,207,210,443",39,26944,0,0,0,"Task context, section navigation and editable checklist. Board Chat below Inbox and project symbols in the sidebar."
+1440-dark-editTask,project → Board → open:1 → edit,5278,"22,207,194,435",28,5278,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1440-dark-chat,project → Board → go:chat,20309,"12,21,479,443",38,32512,0,0,0,Active conversation replaces preview copy over the board. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title.
+1440-dark-history,project → Board → go:chat → history,20309,"12,21,479,443",38,32512,0,0,0,Conversation history with the current Chat and board controls. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title.
+1440-dark-mini,project → Board → go:chat → chatMini,20309,"12,21,479,443",38,32512,0,0,0,Minimized Chat leaves the updated board visible. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title.
+1440-dark-template,library → Tasks → template,5285,"22,207,257,435",42,5278,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1440-dark-editTemplate,library → Tasks → template:0,5278,"22,207,194,435",28,5285,0,7,0,Board Chat below Inbox and project symbols in the sidebar.
+1440-dark-newSop,library → SOPs → sop,5278,"22,207,194,435",28,5278,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1440-dark-business,library → SOPs → readSop:0,5278,"22,207,194,435",28,5305,27,27,0,Board Chat below Inbox and project symbols in the sidebar.
+1440-dark-agentic,library → SOPs → readSop:2,5278,"22,207,194,435",28,5305,27,27,0,Board Chat below Inbox and project symbols in the sidebar.
+1440-dark-editSop,library → SOPs → sop:2,5278,"22,207,194,435",28,5278,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1440-dark-addAction,library → Actions → addAction,5278,"22,207,194,435",28,15040,0,0,64,"Effect, approval, inputs, output and failure handling. Board Chat below Inbox and project symbols in the sidebar."
+1440-dark-editType,settings → Task types → type:0,5278,"22,207,194,435",28,5278,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1440-dark-addType,settings → Task types → type,5278,"22,207,194,435",28,5278,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1440-dark-projectArchive,archive → Archived projects,5278,"22,207,194,435",28,5278,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1440-dark-settings0,settings → Personal,5278,"22,207,194,435",28,15040,0,0,0,"Profile photo controls, settings search and system appearance. Board Chat below Inbox and project symbols in the sidebar."
+1440-dark-settings1,settings → Task types,5278,"22,207,194,435",28,5278,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1440-dark-settings2,settings → People,5278,"22,207,194,435",28,5278,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1440-dark-settings3,settings → Automation,5278,"22,207,194,435",28,15040,0,0,0,Available agent controls replace simulated run instructions. Board Chat below Inbox and project symbols in the sidebar.
+1440-dark-settings4,settings → System,5278,"22,207,194,435",28,15040,0,0,0,Backup and recovery status replaces the demo reset. Board Chat below Inbox and project symbols in the sidebar.
+1440-dark-settings5,settings → Help,5278,"22,207,194,435",28,15040,0,0,0,"Getting started, launch pricing, Trends and shortcut help. Board Chat below Inbox and project symbols in the sidebar."
+1440-dark-settings6,settings → About,5278,"22,207,194,435",28,15040,0,0,0,About links the installed version to release history. Board Chat below Inbox and project symbols in the sidebar.
+1440-dark-settings7,settings → Access,5278,"22,207,194,435",28,15360,320,320,0,"Workspace, sessions, password, audit log and Tailscale controls. Board Chat below Inbox and project symbols in the sidebar."
+1440-dark-inbox0,inbox → Notifications,5278,"22,207,194,435",28,5278,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1440-dark-inbox1,inbox → Discussions,5278,"22,207,194,435",28,5278,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1440-dark-inbox2,inbox → Activity,5278,"22,207,194,435",28,15040,0,0,0,Actor filter and dated task activity in the journal. Board Chat below Inbox and project symbols in the sidebar.
+1440-dark-mine0,mine → Assigned to me,5278,"22,207,194,435",28,15040,0,0,0,"Home, drafts and report navigation for assignments. Board Chat below Inbox and project symbols in the sidebar."
+1440-dark-mine1,mine → Review requests,5278,"22,207,194,435",28,15040,0,0,0,"Home, drafts and report navigation for review requests. Board Chat below Inbox and project symbols in the sidebar."
+1440-dark-mine2,mine → Completed,5278,"22,207,194,435",28,15040,0,0,0,"Home, drafts and report navigation for completed work. Board Chat below Inbox and project symbols in the sidebar."
+1440-dark-library0,library → Tasks,18323,"12,196,210,435",32,28288,0,0,0,"Tasks label, Skills and References alongside templates. Board Chat below Inbox and project symbols in the sidebar."
+1440-dark-library1,library → SOPs,18323,"12,196,210,435",32,28288,0,0,0,"Tasks, Skills and References alongside SOPs. Board Chat below Inbox and project symbols in the sidebar."
+1440-dark-library2,library → Actions,18323,"12,196,210,435",32,28288,0,0,0,"Expanded Library tabs, action scope, edit and removal controls. Board Chat below Inbox and project symbols in the sidebar."
+1440-dark-reports0,reports → Overview,18369,"12,207,210,435",33,27712,0,0,0,Trends next to the overview tab. Board Chat below Inbox and project symbols in the sidebar.
+1440-dark-reports1,reports → Decisions,18369,"12,207,210,435",33,27712,0,0,0,Trends next to the decisions tab. Board Chat below Inbox and project symbols in the sidebar.
+1440-dark-reports2,reports → Time,18369,"12,207,210,435",33,27712,0,0,0,Trends next to time reporting. Board Chat below Inbox and project symbols in the sidebar.
+1710-light-editProject,project → Board → options → rename,20333,"12,21,479,443",34,32576,0,0,0,Project guide fields above the board. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title.
+1710-light-selection,project → List → bulk,20333,"12,21,479,443",34,32576,0,0,0,Multi-edit toolbar above List ordering controls. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title.
+1710-light-saveView,project → Board → saveview,5316,"22,207,195,435",20,5316,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1710-light-taskActions,project → Board → open:1 → more,17502,"12,207,210,443",35,26816,0,0,0,Contextual linking and task actions in the detail view. Board Chat below Inbox and project symbols in the sidebar.
+1710-light-block,project → Board → open:1 → block,5316,"22,207,195,435",20,5316,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1710-light-output,project → Board → open:1 → output,5316,"22,207,195,435",20,5316,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1710-light-check,project → Board → open:1 → step,5316,"22,207,195,435",20,5316,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1710-light-requestChanges,project → Board → open:1 → revise,5316,"22,207,195,435",20,5316,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1710-light-properties,project → Board → open:1 → props,17502,"12,207,210,443",35,26816,0,0,0,Task context alongside editable properties. Board Chat below Inbox and project symbols in the sidebar.
+1710-light-welcome,project → Board,18564,"12,21,393,403",36,26816,0,0,0,Creator credit and one responsive VERITAS wordmark. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title.
+1710-light-board,project → Board,20333,"12,21,479,443",34,32576,0,0,0,"Calendar, stage counts and the next action on each card. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title."
+1710-light-list,project → List,20333,"12,21,479,443",34,32576,0,0,0,"Calendar, urgency sorts, sortable columns and mobile task rows. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title."
+1710-light-backlog,project → Backlog,20333,"12,21,479,443",34,32576,0,0,0,Calendar joins the project tabs above the empty backlog. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title.
+1710-light-archive,project → Archive,20333,"12,21,479,443",34,32576,0,0,0,Calendar joins the project tabs above the empty archive. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title.
+1710-light-dashboard,project → Dashboard,20333,"12,21,479,443",34,32576,0,0,0,Calendar joins the tabs above project progress. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title.
+1710-light-options,project → Board → options,20333,"12,21,479,443",34,32576,0,0,0,"Density, task filters and reset over the current board. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title."
+1710-light-rail,project → Board → sidebar,7153,"10,21,319,469",37,12288,0,0,0,Sidebar state alongside the updated stage and task controls. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title.
+1710-light-newProject,project → Board → project,5316,"22,207,195,435",20,15232,0,0,0,Optional guide in the project creation form. Board Chat below Inbox and project symbols in the sidebar.
+1710-light-newTask,project → Board → new,5316,"22,207,195,435",20,15232,0,0,0,"Template choice, priority, checklist and task properties. Board Chat below Inbox and project symbols in the sidebar."
+1710-light-search,project → Board → search,5316,"22,207,195,435",20,5316,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1710-light-demo,project → Board → demos,5316,"22,207,195,435",20,15232,0,0,0,Launch pricing replaces the old sample project and its summary. Board Chat below Inbox and project symbols in the sidebar.
+1710-light-task,project → Board → open:1,17502,"12,207,210,443",35,26816,0,0,0,"Task context, section navigation and editable checklist. Board Chat below Inbox and project symbols in the sidebar."
+1710-light-editTask,project → Board → open:1 → edit,5316,"22,207,195,435",20,5316,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1710-light-chat,project → Board → go:chat,20333,"12,21,479,443",34,32576,0,0,0,Active conversation replaces preview copy over the board. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title.
+1710-light-history,project → Board → go:chat → history,20333,"12,21,479,443",34,32576,0,0,0,Conversation history with the current Chat and board controls. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title.
+1710-light-mini,project → Board → go:chat → chatMini,20333,"12,21,479,443",34,32576,0,0,0,Minimized Chat leaves the updated board visible. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title.
+1710-light-template,library → Tasks → template,5316,"22,207,195,435",20,5316,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1710-light-editTemplate,library → Tasks → template:0,5316,"22,207,195,435",20,5316,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1710-light-newSop,library → SOPs → sop,5316,"22,207,195,435",20,5316,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1710-light-business,library → SOPs → readSop:0,5316,"22,207,195,435",20,5343,27,27,0,Board Chat below Inbox and project symbols in the sidebar.
+1710-light-agentic,library → SOPs → readSop:2,5316,"22,207,195,435",20,5343,27,27,0,Board Chat below Inbox and project symbols in the sidebar.
+1710-light-editSop,library → SOPs → sop:2,5316,"22,207,195,435",20,5316,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1710-light-addAction,library → Actions → addAction,5316,"22,207,195,435",20,15296,64,64,0,"Effect, approval, inputs, output and failure handling. Board Chat below Inbox and project symbols in the sidebar."
+1710-light-editType,settings → Task types → type:0,5316,"22,207,195,435",20,5316,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1710-light-addType,settings → Task types → type,5316,"22,207,195,435",20,5316,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1710-light-projectArchive,archive → Archived projects,5316,"22,207,195,435",20,5316,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1710-light-settings0,settings → Personal,5316,"22,207,195,435",20,15232,0,0,0,"Profile photo controls, settings search and system appearance. Board Chat below Inbox and project symbols in the sidebar."
+1710-light-settings1,settings → Task types,5316,"22,207,195,435",20,5316,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1710-light-settings2,settings → People,5316,"22,207,195,435",20,5316,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1710-light-settings3,settings → Automation,5316,"22,207,195,435",20,15232,0,0,0,Available agent controls replace simulated run instructions. Board Chat below Inbox and project symbols in the sidebar.
+1710-light-settings4,settings → System,5316,"22,207,195,435",20,15232,0,0,0,Backup and recovery status replaces the demo reset. Board Chat below Inbox and project symbols in the sidebar.
+1710-light-settings5,settings → Help,5316,"22,207,195,435",20,15232,0,0,0,"Getting started, launch pricing, Trends and shortcut help. Board Chat below Inbox and project symbols in the sidebar."
+1710-light-settings6,settings → About,5316,"22,207,195,435",20,15232,0,0,0,About links the installed version to release history. Board Chat below Inbox and project symbols in the sidebar.
+1710-light-settings7,settings → Access,5316,"22,207,195,435",20,15232,0,0,0,"Workspace, sessions, password, audit log and Tailscale controls. Board Chat below Inbox and project symbols in the sidebar."
+1710-light-inbox0,inbox → Notifications,5316,"22,207,195,435",20,5316,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1710-light-inbox1,inbox → Discussions,5316,"22,207,195,435",20,5316,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1710-light-inbox2,inbox → Activity,5316,"22,207,195,435",20,15232,0,0,0,Actor filter and dated task activity in the journal. Board Chat below Inbox and project symbols in the sidebar.
+1710-light-mine0,mine → Assigned to me,5316,"22,207,195,435",20,15232,0,0,0,"Home, drafts and report navigation for assignments. Board Chat below Inbox and project symbols in the sidebar."
+1710-light-mine1,mine → Review requests,5316,"22,207,195,435",20,15232,0,0,0,"Home, drafts and report navigation for review requests. Board Chat below Inbox and project symbols in the sidebar."
+1710-light-mine2,mine → Completed,5316,"22,207,195,435",20,15232,0,0,0,"Home, drafts and report navigation for completed work. Board Chat below Inbox and project symbols in the sidebar."
+1710-light-library0,library → Tasks,18350,"12,196,210,435",25,28480,0,0,0,"Tasks label, Skills and References alongside templates. Board Chat below Inbox and project symbols in the sidebar."
+1710-light-library1,library → SOPs,18350,"12,196,210,435",25,28480,0,0,0,"Tasks, Skills and References alongside SOPs. Board Chat below Inbox and project symbols in the sidebar."
+1710-light-library2,library → Actions,18350,"12,196,210,435",25,28480,0,0,0,"Expanded Library tabs, action scope, edit and removal controls. Board Chat below Inbox and project symbols in the sidebar."
+1710-light-reports0,reports → Overview,18397,"12,207,210,435",26,27840,0,0,0,Trends next to the overview tab. Board Chat below Inbox and project symbols in the sidebar.
+1710-light-reports1,reports → Decisions,18397,"12,207,210,435",26,27840,0,0,0,Trends next to the decisions tab. Board Chat below Inbox and project symbols in the sidebar.
+1710-light-reports2,reports → Time,18397,"12,207,210,435",26,27840,0,0,0,Trends next to time reporting. Board Chat below Inbox and project symbols in the sidebar.
+1710-dark-editProject,project → Board → options → rename,20309,"12,21,479,443",38,32512,0,0,0,Project guide fields above the board. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title.
+1710-dark-selection,project → List → bulk,20309,"12,21,479,443",38,32512,0,0,0,Multi-edit toolbar above List ordering controls. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title.
+1710-dark-saveView,project → Board → saveview,5278,"22,207,194,435",28,5278,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1710-dark-taskActions,project → Board → open:1 → more,17514,"12,207,210,443",39,26944,0,0,0,Contextual linking and task actions in the detail view. Board Chat below Inbox and project symbols in the sidebar.
+1710-dark-block,project → Board → open:1 → block,5278,"22,207,194,435",28,5278,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1710-dark-output,project → Board → open:1 → output,5278,"22,207,194,435",28,5278,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1710-dark-check,project → Board → open:1 → step,5278,"22,207,194,435",28,5278,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1710-dark-requestChanges,project → Board → open:1 → revise,5278,"22,207,194,435",28,5278,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1710-dark-properties,project → Board → open:1 → props,17514,"12,207,210,443",39,26944,0,0,0,Task context alongside editable properties. Board Chat below Inbox and project symbols in the sidebar.
+1710-dark-welcome,project → Board,18564,"12,21,393,403",40,26752,0,0,0,Creator credit and one responsive VERITAS wordmark. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title.
+1710-dark-board,project → Board,20309,"12,21,479,443",38,32512,0,0,0,"Calendar, stage counts and the next action on each card. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title."
+1710-dark-list,project → List,20309,"12,21,479,443",38,32512,0,0,0,"Calendar, urgency sorts, sortable columns and mobile task rows. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title."
+1710-dark-backlog,project → Backlog,20309,"12,21,479,443",38,32512,0,0,0,Calendar joins the project tabs above the empty backlog. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title.
+1710-dark-archive,project → Archive,20309,"12,21,479,443",38,32512,0,0,0,Calendar joins the project tabs above the empty archive. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title.
+1710-dark-dashboard,project → Dashboard,20309,"12,21,479,443",38,32512,0,0,0,Calendar joins the tabs above project progress. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title.
+1710-dark-options,project → Board → options,20309,"12,21,479,443",38,32512,0,0,0,"Density, task filters and reset over the current board. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title."
+1710-dark-rail,project → Board → sidebar,7150,"10,21,319,469",41,12288,0,0,0,Sidebar state alongside the updated stage and task controls. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title.
+1710-dark-newProject,project → Board → project,5278,"22,207,194,435",28,15040,0,0,0,Optional guide in the project creation form. Board Chat below Inbox and project symbols in the sidebar.
+1710-dark-newTask,project → Board → new,5278,"22,207,194,435",28,15040,0,0,0,"Template choice, priority, checklist and task properties. Board Chat below Inbox and project symbols in the sidebar."
+1710-dark-search,project → Board → search,5278,"22,207,194,435",28,5278,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1710-dark-demo,project → Board → demos,5278,"22,207,194,435",28,15040,0,0,0,Launch pricing replaces the old sample project and its summary. Board Chat below Inbox and project symbols in the sidebar.
+1710-dark-task,project → Board → open:1,17514,"12,207,210,443",39,26944,0,0,0,"Task context, section navigation and editable checklist. Board Chat below Inbox and project symbols in the sidebar."
+1710-dark-editTask,project → Board → open:1 → edit,5278,"22,207,194,435",28,5278,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1710-dark-chat,project → Board → go:chat,20309,"12,21,479,443",38,32512,0,0,0,Active conversation replaces preview copy over the board. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title.
+1710-dark-history,project → Board → go:chat → history,20309,"12,21,479,443",38,32512,0,0,0,Conversation history with the current Chat and board controls. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title.
+1710-dark-mini,project → Board → go:chat → chatMini,20309,"12,21,479,443",38,32512,0,0,0,Minimized Chat leaves the updated board visible. Board Chat below Inbox and project symbols in the sidebar. The project symbol precedes the title.
+1710-dark-template,library → Tasks → template,5278,"22,207,194,435",28,5278,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1710-dark-editTemplate,library → Tasks → template:0,5278,"22,207,194,435",28,5278,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1710-dark-newSop,library → SOPs → sop,5278,"22,207,194,435",28,5278,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1710-dark-business,library → SOPs → readSop:0,5278,"22,207,194,435",28,5305,27,27,0,Board Chat below Inbox and project symbols in the sidebar.
+1710-dark-agentic,library → SOPs → readSop:2,5278,"22,207,194,435",28,5305,27,27,0,Board Chat below Inbox and project symbols in the sidebar.
+1710-dark-editSop,library → SOPs → sop:2,5278,"22,207,194,435",28,5278,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1710-dark-addAction,library → Actions → addAction,5278,"22,207,194,435",28,15104,0,64,0,"Effect, approval, inputs, output and failure handling. Board Chat below Inbox and project symbols in the sidebar."
+1710-dark-editType,settings → Task types → type:0,5278,"22,207,194,435",28,5278,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1710-dark-addType,settings → Task types → type,5278,"22,207,194,435",28,5278,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1710-dark-projectArchive,archive → Archived projects,5278,"22,207,194,435",28,5278,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1710-dark-settings0,settings → Personal,5278,"22,207,194,435",28,15040,0,0,0,"Profile photo controls, settings search and system appearance. Board Chat below Inbox and project symbols in the sidebar."
+1710-dark-settings1,settings → Task types,5278,"22,207,194,435",28,5278,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1710-dark-settings2,settings → People,5278,"22,207,194,435",28,5278,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1710-dark-settings3,settings → Automation,5278,"22,207,194,435",28,15040,0,0,0,Available agent controls replace simulated run instructions. Board Chat below Inbox and project symbols in the sidebar.
+1710-dark-settings4,settings → System,5278,"22,207,194,435",28,15040,0,0,0,Backup and recovery status replaces the demo reset. Board Chat below Inbox and project symbols in the sidebar.
+1710-dark-settings5,settings → Help,5278,"22,207,194,435",28,15040,0,0,0,"Getting started, launch pricing, Trends and shortcut help. Board Chat below Inbox and project symbols in the sidebar."
+1710-dark-settings6,settings → About,5278,"22,207,194,435",28,15040,0,0,0,About links the installed version to release history. Board Chat below Inbox and project symbols in the sidebar.
+1710-dark-settings7,settings → Access,5278,"22,207,194,435",28,15040,0,0,0,"Workspace, sessions, password, audit log and Tailscale controls. Board Chat below Inbox and project symbols in the sidebar."
+1710-dark-inbox0,inbox → Notifications,5278,"22,207,194,435",28,5278,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1710-dark-inbox1,inbox → Discussions,5278,"22,207,194,435",28,5278,0,0,0,Board Chat below Inbox and project symbols in the sidebar.
+1710-dark-inbox2,inbox → Activity,5278,"22,207,194,435",28,15040,0,0,0,Actor filter and dated task activity in the journal. Board Chat below Inbox and project symbols in the sidebar.
+1710-dark-mine0,mine → Assigned to me,5278,"22,207,194,435",28,15040,0,0,0,"Home, drafts and report navigation for assignments. Board Chat below Inbox and project symbols in the sidebar."
+1710-dark-mine1,mine → Review requests,5278,"22,207,194,435",28,15040,0,0,0,"Home, drafts and report navigation for review requests. Board Chat below Inbox and project symbols in the sidebar."
+1710-dark-mine2,mine → Completed,5278,"22,207,194,435",28,15040,0,0,0,"Home, drafts and report navigation for completed work. Board Chat below Inbox and project symbols in the sidebar."
+1710-dark-library0,library → Tasks,18323,"12,196,210,435",32,28288,0,0,0,"Tasks label, Skills and References alongside templates. Board Chat below Inbox and project symbols in the sidebar."
+1710-dark-library1,library → SOPs,18323,"12,196,210,435",32,28288,0,0,0,"Tasks, Skills and References alongside SOPs. Board Chat below Inbox and project symbols in the sidebar."
+1710-dark-library2,library → Actions,18323,"12,196,210,435",32,28288,0,0,0,"Expanded Library tabs, action scope, edit and removal controls. Board Chat below Inbox and project symbols in the sidebar."
+1710-dark-reports0,reports → Overview,18369,"12,207,210,435",33,27712,0,0,0,Trends next to the overview tab. Board Chat below Inbox and project symbols in the sidebar.
+1710-dark-reports1,reports → Decisions,18369,"12,207,210,435",33,27712,0,0,0,Trends next to the decisions tab. Board Chat below Inbox and project symbols in the sidebar.
+1710-dark-reports2,reports → Time,18369,"12,207,210,435",33,27712,0,0,0,Trends next to time reporting. Board Chat below Inbox and project symbols in the sidebar.

@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { setTimeout as pause } from "node:timers/promises";
 import { admission } from "../admission.js";
-import { storage } from "../store.js";
+import { digest, storage } from "../store.js";
 import { credentials, start, launch, signup, synced } from "./support.js";
 
 const turn = (content, mode = "start") => ({
@@ -154,7 +154,9 @@ test("Reply-only and ticket clients can take turns on the same saturated dispatc
   assert.equal(result.reply, "reply hold new client");
   assert.deepEqual(
     await post("agent", { engine, messages: turn("rollback").messages }),
-    { reply: "reply rollback" },
+    {
+      reply: "reply rollback",
+    },
   );
   assert.deepEqual(calls, ["hold old client", "hold new client", "rollback"]);
 });
@@ -442,6 +444,46 @@ test("Reassign a task during a private attempt without transferring its controls
   await synced(page);
   assert.deepEqual(calls, []);
   assert.equal(await page.evaluate(() => task().owner), 0);
+  const preview = await page.innerText("[data-preview]");
+  assert.match(preview, /My harness\s+· Ready for preview/);
+  assert.ok(
+    preview.includes(
+      await page.evaluate(
+        () =>
+          (session.team?.name || "Local workspace") +
+          " / " +
+          db.projects[task().p],
+      ),
+    ),
+  );
+  assert.match(
+    preview,
+    /Sending it to a provider starts the session. Approval rules still apply/,
+  );
+  // Replay holder notifications independently of the owner and the executor.
+  for (const state of ["Queued", "Working", "Waiting", "Expired", "Released"]) {
+    const rendered = await page.evaluate((state) => {
+      const t = task(),
+        previous = session.holders;
+      updateHolders({
+        [t.id]: { state, agent: "My harness", session: "ab4567cd90" },
+      });
+      const data = [
+        document.querySelector(".task-holder:not([hidden])").innerText,
+        sessionBusy(t),
+        t.owner,
+        t.executor,
+      ];
+      updateHolders(previous);
+      return data;
+    }, state);
+    assert.deepEqual(rendered, [
+      "My harness · " + state + " · Session ab4567cd90",
+      ["Queued", "Working", "Waiting"].includes(state),
+      0,
+      "My harness",
+    ]);
+  }
   if (process.env.ACTOR_DIR) {
     await mkdir(process.env.ACTOR_DIR, { recursive: true });
     await page.screenshot({ path: join(process.env.ACTOR_DIR, "agent.png") });
@@ -480,7 +522,7 @@ test("Reassign a task during a private attempt without transferring its controls
   const snapshot = await member("assignments", list);
   assert.equal(snapshot.executor, "My harness");
   assert.deepEqual(snapshot.watchers, [snapshot.owner]);
-  await member("assignments", {
+  const change = {
     workspace,
     action: "assign",
     task: 1,
@@ -488,7 +530,26 @@ test("Reassign a task during a private attempt without transferring its controls
     mutation: crypto.randomUUID(),
     revision: snapshot.revision,
     version: snapshot.version,
-  });
+  };
+  const other = await start();
+  t.after(() => other.close());
+  await connect(other, "setup");
+  const foreign = storage(other.dir);
+  t.after(() => foreign.close());
+  const { actor } = await foreign.auth("login", credentials);
+  assert.notEqual(workspace, foreign.workspace);
+  assert.ok(actor && foreign.workspace);
+  await member("assignments", { ...change, workspace: foreign.workspace }, 404);
+  for (const patch of [
+    { owner: actor },
+    { reviewer: actor },
+    { watchers: [actor] },
+  ]) {
+    await member("assignments", { ...change, patch }, 400);
+  }
+  assert.deepEqual(await member("assignments", list), snapshot);
+  await member("assignments", change);
+  await member("assignments", { ...change, mutation: randomUUID() }, 409);
   const after = await member("assignments", list);
   assert.equal(after.owner, null);
   assert.equal(after.reviewer, snapshot.owner);
@@ -805,7 +866,10 @@ test("Atomic transfer to one of two browsers fences old replies, denial, expiry,
   assert.throws(() => act(other, "accept", denied), /cannot/);
   assert.throws(() => act(third, "cancel", denied), /cannot/);
   act(key, "deny", denied);
-  act(other, "cancel", request(other));
+  const cancelled = request(other);
+  act(other, "cancel", cancelled);
+  assert.throws(() => act(key, "accept", cancelled), /expired or resolved/);
+  assert.equal(state().session, original);
   const expired = request(third);
   now += 60001;
   assert.throws(() => act(key, "accept", expired), /expired/);
@@ -843,6 +907,9 @@ test("Atomic transfer to one of two browsers fences old replies, denial, expiry,
   queue.submit(key, second);
   await until(() => calls.length === 3);
   const lost = request(other);
+  const disconnected = state().session;
+  const initiated = now;
+  assert.throws(() => act(third, "recover", lost), /cannot decide/);
   assert.throws(() => act(other, "recover", lost), /Wait/);
   now += 30001;
   act(other, "recover", lost);
@@ -868,6 +935,22 @@ test("Atomic transfer to one of two browsers fences old replies, denial, expiry,
   const history = queue.holders(store.session(third), third)[1];
   assert.equal(history.session, undefined);
   assert.equal(history.transfers[1].status, "Recovered");
+  const label = (key) => digest("handoff/" + digest(key)).slice(0, 10);
+  for (const [id, session, status] of [
+    [cancelled, original, "Cancelled"],
+    [lost, disconnected, "Recovered"],
+  ]) {
+    const row = history.transfers.find(r => r.id === id);
+    assert.equal(row.status, status);
+    assert.equal(row.session, session);
+    assert.equal(row.holder, label(key));
+    assert.equal(row.requester, label(other));
+    assert.equal(row.mine, false);
+    assert.equal(row.successor, null);
+    assert.equal(row.resolved - row.created, id === lost ? 30001 : 0);
+    if (id === lost) assert.equal(row.created, initiated);
+    for (const secret of [key, other, third]) assert.ok(!JSON.stringify(row).includes(secret));
+  }
 });
 
 test("Run shows a pending handoff and only the accepting browser's recipient receives the reply", async (t) => {
@@ -905,8 +988,10 @@ test("Run shows a pending handoff and only the accepting browser's recipient rec
   await decide(b, "request");
   await a.waitForSelector("[data-transfer=accept]");
   await b.waitForSelector("[data-transfer=cancel]");
+  const before = await a.evaluate(() => session.version);
   for (const p of [a, b]) {
     if (p === b) {
+      await a.focus("[data-transfer=accept]");
       await p.evaluate(() => action("theme"));
       await synced(p);
     }
@@ -950,7 +1035,24 @@ test("Run shows a pending handoff and only the accepting browser's recipient rec
     .filter({ hasText: "Another browser" })
     .waitFor();
   await press(b, "chatClose");
-  await decide(a, "accept");
+  // The requesting browser's preference save can replace the holder's drawer.
+  await a.evaluate(() => syncWorkspace());
+  assert.ok(await a.evaluate(() => session.version) > before);
+  assert.equal(await a.evaluate(() => document.activeElement.dataset.transfer), "accept");
+  // A different request in that slot must never inherit the decision.
+  assert.equal(await a.evaluate(() => {
+    const panel = document.querySelector("vk-transfer");
+    const row = session.holders[panel.dataset.task].transfers.find(r => r.status === "Pending");
+    const id = row.id;
+    row.id = "replacement";
+    panel.draw();
+    const neutral = document.activeElement === panel.firstElementChild;
+    row.id = id;
+    panel.draw();
+    return neutral;
+  }), true);
+  await a.focus("[data-transfer=accept]");
+  await a.keyboard.press("Enter");
   await until(() => calls.length === 2);
   await b.locator("vk-transfer").filter({ hasText: "This browser" }).waitFor();
   await b.press("vk-transfer summary", "Enter");
@@ -1092,16 +1194,42 @@ for (const width of [320, 1440])
         await page.innerText("vk-attempts"),
         /Verified|reply initial/,
       );
+      assert.match(await page.innerText("vk-attempts"), /Incomplete/);
+      for (const outcome of ["Failed", "Cancelled"]) {
+        await press("[data-record]");
+        await page.selectOption(".screen [name=outcome]", outcome);
+        await page.fill(
+          ".screen [name=note]",
+          outcome + " on updated schedule",
+        );
+        await press(".screen .primary");
+        await page
+          .locator("vk-attempts .note p")
+          .filter({ hasText: outcome })
+          .first()
+          .waitFor();
+        assert.doesNotMatch(
+          await page.innerText("vk-attempts"),
+          /Verified|reply initial/,
+        );
+        await choose(1);
+        assert.match(await page.innerText("vk-attempts"), /Superseded/);
+        assert.doesNotMatch(
+          await page.innerText("vk-attempts"),
+          /Cancelled|Failed|reply updated/,
+        );
+        await choose(0);
+      }
       await choose(1);
-      assert.match(await page.innerText("vk-attempts"), /Verified/);
+      assert.match(await page.innerText("vk-attempts"), /Superseded/);
       await choose(0);
       await act("section:Plan");
       await act("fieldHistory");
-      await press(".history-list .trace-link");
+      await page.locator(".history-list .trace-link").last().press("Enter");
       await page.waitForSelector("[data-result]:focus");
       await page.waitForSelector(".private-reply");
       assert.equal(await page.innerText(".private-reply"), "reply initial");
-      assert.match(await page.innerText("vk-attempts"), /Verified/);
+      assert.match(await page.innerText("vk-attempts"), /Superseded/);
       assert.equal(calls.length, 2);
       assert.ok(
         await page.evaluate(
@@ -1122,6 +1250,14 @@ test("Owner control holds launches, approves once, cancels running work and reta
   const { server, calls } = await fixture(t);
   const post = await connect(server, "setup");
   const read = () => post("agent/controls", { action: "read" });
+  const { code } = await post("invite", { label: "QA" });
+  const account = { ...credentials, name: "QA", username: "qauser" };
+  const colleague = await connect(server, "join", { ...account, code });
+  const database = storage(server.dir);
+  t.after(() => database.close());
+  const session = await database.auth("login", credentials);
+  const actor = database.session(session.key);
+  const id = database.read(actor).accounts[1].id;
   const input = turn("hold review");
   const policy = await post("agent/controls", {
     action: "configure",
@@ -1135,8 +1271,23 @@ test("Owner control holds launches, approves once, cancels running work and reta
   const job = await post("agent/launch", input, 201);
   assert.equal((await read()).waiting[0].preview, "hold review");
   assert.equal(calls.length, 0);
-  await post("agent/controls", { action: "approve", attempt: job.attemptId });
+  const approve = { action: "approve", attempt: job.attemptId };
+  await colleague("agent/controls", approve, 403);
+  for (const role of ["reviewer", "admin", "viewer"]) {
+    database.admin(actor, "role", { id, role });
+    const user = await connect(server, "login", account);
+    await user("agent/controls", approve, 403);
+    await user("agent/controls", { action: "pause" }, 403);
+    await user("agent/launch", turn("not authorized"), 403);
+  }
+  assert.equal(calls.length, 0);
+  assert.equal((await read()).waiting[0].approved, false);
+  const otherSession = await connect(server, "login");
+  await otherSession("agent/controls", approve, 409);
+  await post("agent/controls", approve);
   await until(() => calls.length === 1);
+  await post("agent/controls", approve, 409);
+  assert.deepEqual(calls, ["hold review"]);
   const paused = await post("agent/controls", { action: "pause" });
   assert.equal(paused.history[0].status, "cancelled");
   await post("agent/launch", turn("not allowed"), 409);
@@ -1176,4 +1327,296 @@ test("Local owner can set a profile and review held runs from Home", async (t) =
   await controls.getByText("Approve run", { exact: true }).click();
   await until(() => calls.length === 1);
   assert.deepEqual(calls, ["await my review"]);
+});
+
+test("Run with no configured provider remains read only for a viewer", async (t) => {
+  const server = await start();
+  t.after(() => server.close());
+  const browser = await launch();
+  t.after(() => browser.close());
+  const owner = await browser.newPage();
+  await signup(owner, server.url);
+  await owner.keyboard.press("n");
+  await owner.fill(".screen [name=title]", "Validate release packaging");
+  await owner.click(".screen button.primary");
+  await synced(owner);
+  const run = async (page) => {
+    await page.press("[data-a=taskSections]", "Enter");
+    await page.press('[data-a="section:Run"]', "Enter");
+    return page.innerText("[data-preview]");
+  };
+  assert.match(await run(owner), /No agent connected/);
+  const code = await owner.evaluate(
+    async () => (await api("invite", { label: "Observer" })).code,
+  );
+  const page = await browser.newPage();
+  page.setDefaultTimeout(5500);
+  await page.goto(server.url);
+  await page.click("[data-mode=join]");
+  for (const [key, value] of Object.entries({
+    code,
+    name: "Observer",
+    username: "observer",
+    password: credentials.password,
+    confirm: credentials.password,
+  }))
+    await page.fill("[name=" + key + "]", value);
+  await page.click(".primary");
+  await page.click("text=I saved my key");
+  await page.waitForSelector("header");
+  const id = await page.evaluate(() => db.accounts[me].id);
+  await owner.evaluate((id) => api("role", { id, role: "viewer" }), id);
+  await page.reload();
+  await page.waitForFunction(
+    () => typeof viewer === "function" && db?.accounts?.length && viewer(),
+  );
+  await page
+    .getByText("Validate release packaging", { exact: true })
+    .first()
+    .click();
+  assert.match(await run(page), /View only/);
+  assert.equal(
+    await page.locator("[data-preview] button, vk-attempts button").count(),
+    0,
+  );
+});
+
+test("Lost agent admission and replayed result saves produce one turn and one task change", async t => {
+  const {server, calls} = await fixture(t);
+  const browser = await launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  page.setDefaultTimeout(10000);
+  await signup(page, server.url);
+  await page.keyboard.press("n");
+  await page.fill(".screen [name=title]", "Summarize the release");
+  await page.click(".screen button.primary");
+  await synced(page);
+  const task = await page.evaluate(() => id);
+  let launches = 0;
+  await page.route("**/api/agent/launch", async route => {
+    launches++;
+    const accepted = await route.fetch();
+    assert.ok(accepted.ok());
+    await route.abort();
+  });
+  await page.click(".chat-launch");
+  await page.selectOption(".agent-choice", "My harness");
+  await page.fill(".chat-panel textarea", "Summarize changes");
+  await page.press(".chat-panel textarea", "Enter");
+  await page.getByText("reply Summarize changes", {exact:true}).waitFor();
+  await synced(page);
+  assert.equal(launches, 1);
+  assert.deepEqual(calls, ["Summarize changes"]);
+  const result = await page.evaluate(async task => {
+    const state = await api("state");
+    const data = {...state.shared,...state.prefs};
+    const replies = data.chats.flatMap(c => c.messages).filter(m => m.role === "assistant");
+    const current = data.tasks.find(t => t.id === task);
+    current.output = replies.at(-1).body;
+    const request = {workspace:state.workspace, version:state.version, revision:state.revision,
+      mutation:crypto.randomUUID(), name:state.accounts[state.slot].name, data};
+    const before = await api("history", {task});
+    const receipt = await api("save", request);
+    const repeated = await api("save", request);
+    current.output = "Other result";
+    const conflict = await api("save", request).then(() => 200, e => e.status);
+    const after = await api("history", {task});
+    return {receipt,repeated,conflict,turns:replies.length,attempt:replies.at(-1).attemptId,
+      revisions:after.revision-before.revision,entries:after.rows.length-before.rows.length};
+  },task);
+  assert.equal(result.turns, 1);
+  assert.ok(result.attempt);
+  assert.deepEqual(result.receipt, result.repeated);
+  assert.equal(result.conflict, 409);
+  assert.equal(result.revisions, 1);
+  assert.equal(result.entries, 1);
+});
+
+test("Home links a running task across projects and agrees with handoff and each Dashboard", async (t) => {
+  const { server, calls, release } = await fixture(t);
+  const browser = await launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  page.setDefaultTimeout(8000);
+  await signup(page, server.url);
+  await page.evaluate(() => {
+    db.projects.push("Launch");
+    const offset = (days) => {
+      const date = new Date();
+      date.setDate(date.getDate() + days);
+      return homeDate(date);
+    };
+    const add = (id, title, p, fields) => db.tasks.push({
+      id, title, p, desc: "", owner: me, reviewer: -1, type: 0,
+      minutes: 0, bin: "", s: 0, checks: [], date: "", events: [],
+      output: "", ...fields,
+    });
+    add(1, "Fix signup", 0, { block: "Waiting for logs", date: offset(-1) });
+    add(2, "Check mobile layout", 1, { s: 1, date: offset(1) });
+    add(3, "Review launch page", 1, { s: 2 });
+    add(4, "Previous campaign", 1, { bin: "archive", date: offset(-2) });
+    commit();
+  });
+  await synced(page);
+  await page.evaluate(async () => {
+    await switchProject(1);
+    openTask(2);
+  });
+  await page.click(".chat-launch");
+  await page.selectOption(".agent-choice", "My harness");
+  await page.fill("[name=text]", "hold mobile");
+  await page.press("[name=text]", "Enter");
+  await until(() => calls.includes("hold mobile"));
+  await page.evaluate(() => go("mine", 3));
+  const agents = page.locator("vk-home-agents");
+  const link = agents.locator('[data-a="open:2"]');
+  await link.waitFor();
+  assert.match(await agents.innerText(), /My harness running/);
+  const rows = await page.evaluate(() => [...attentionGroups(db)].flatMap(
+    ([name, tasks]) => tasks.map(({ task }) => [name, task.id]),
+  ));
+  assert.deepEqual(rows, [["Needs attention", 1], ["Needs attention", 3], ["Upcoming", 2]]);
+  const digest = await page.evaluate(async () => (await shiftSummary(0, Date.now())).text);
+  assert.equal(await page.locator('section > [data-a="open:1"] time.danger').count(), 1);
+  assert.equal(digest.match(/Overdue · /g)?.length, 1);
+  assert.equal(digest.match(/Due · /g)?.length, 1);
+  assert.match(digest, /Outstanding decisions \(2\)/);
+  assert.match(digest, /Active work \(1\)/);
+  assert.doesNotMatch(digest, /Previous campaign/);
+  for (const title of ["Fix signup", "Check mobile layout", "Review launch page"])
+    assert.equal(digest.split(title).length, 2);
+  await link.press("Enter");
+  await page.waitForFunction(() => page === "task" && task().id === 2 && p === 1);
+  release("hold mobile");
+  await page.evaluate(() => go("project", 4));
+  const dashboard = page.locator(".dashboard");
+  assert.match(await dashboard.innerText(), /0 of 2 done/);
+  assert.match(await dashboard.innerText(), /Review launch page/);
+  assert.doesNotMatch(await dashboard.innerText(), /Fix signup|Previous campaign/);
+  await page.evaluate(() => switchProject(0));
+  await page.evaluate(() => go("project", 4));
+  assert.match(await dashboard.innerText(), /0 of 1 done/);
+  assert.match(await dashboard.innerText(), /Fix signup/);
+  assert.doesNotMatch(await dashboard.innerText(), /Review launch page/);
+  await page.evaluate(() => go("mine", 3));
+  await page.waitForFunction(async () => {
+    const controls = await api("agent/controls", { action: "read" });
+    return !controls.history.some((row) => row.status === "running");
+  });
+  await agents.evaluate((el) => el.load());
+  await link.waitFor({ state: "detached" });
+});
+
+test("Retired task-only completions cannot change a newer attempt", async (t) => {
+  const { server, calls, release } = await fixture(t);
+  const post = await connect(server, "setup");
+  const db = storage(server.dir);
+  t.after(() => db.close());
+  const owner = db.session((await db.auth("login", credentials)).key);
+  const state = db.read(owner);
+  const first = { ...turn("hold older"), task: 1 };
+  const task = {
+    id: 1, p: 0, title: "Verify order pagination", s: 0, minutes: 0,
+    checks: [], owner: 0, reviewer: -1, date: "", type: 0, bin: "", events: [],
+  };
+  db.write(owner, {
+    name: owner.name, revision: state.revision, version: state.version,
+    data: { ...state.prefs, ...state.shared, projects: ["Orders"], types: ["Task"],
+      tasks: [task], messages: [], templates: [],
+      chats: [{ id: first.threadId, title: "Orders", project: 0, task: 1, messages: [] }] },
+  });
+  const original = db.read(owner).shared;
+  const old = { ...first, ...await post("agent/launch", first) };
+  await until(() => calls.length === 1);
+  await post("agent/cancel", old);
+  const next = { ...turn("hold newer"), task: 1, threadId: first.threadId };
+  const current = await post("agent/launch", next);
+  const ticket = { ...next, ...current };
+  await until(() => calls.length === 2);
+  const running = await post("agent/status", ticket);
+  assert.equal(running.status, "running");
+  const path = "automation/1/complete";
+  for (const status of ["complete", "complete", "failed"]) {
+    const response = await post(path, { result: "late", status }, 410);
+    assert.match(response.error, /Do not retry.*agent\/status/);
+    assert.deepEqual(await post("agent/status", ticket), running);
+  }
+  release("hold newer");
+  await until(async () => (await post("agent/status", ticket)).status === "completed");
+  const completed = await post("agent/status", ticket);
+  assert.equal(completed.reply, "reply hold newer");
+  await post(path, { result: "duplicate", status: "complete" }, 410);
+  assert.deepEqual(await post("agent/status", ticket), completed);
+  assert.equal((await post("agent/status", old)).status, "cancelled");
+  assert.deepEqual(db.read(owner).shared, original);
+  assert.deepEqual(calls, ["hold older", "hold newer"]);
+});
+
+test("vk keeps queued ownership for all five modes through restart", async (t) => {
+  const { spawnSync } = await import("node:child_process");
+  const { server, calls, release } = await fixture(t);
+  const post = await connect(server, "setup");
+  const env = {
+    PATH: process.env.PATH,
+    PORT: new URL(server.url).port,
+    VERITAS_LINK_SESSION: join(server.dir, "cli-session"),
+  };
+  function vk(args, input) {
+    const result = spawnSync(process.execPath, ["vk.js", ...args], {
+      env, input, encoding: "utf8", timeout: 10000,
+    });
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout;
+  }
+  vk(["login", credentials.username], credentials.password);
+  const api = (operation, data) =>
+    JSON.parse(vk(["api", "agent/" + operation, "--stdin"], JSON.stringify(data)));
+  await post("agent/launch", turn("hold the queue"));
+  await until(() => calls.length === 1);
+  const modes = ["start", "follow-up", "resume", "fork", "acp"];
+  const tickets = modes.map((mode) => {
+    const request = turn("hold " + mode, mode);
+    const reply = api("launch", request);
+    assert.equal(reply.status, "queued");
+    assert.ok(reply.queueId && reply.attemptId && reply.retryAfterMs);
+    assert.equal(reply.mode, mode);
+    assert.equal(reply.threadId, request.threadId);
+    assert.equal(reply.reply, undefined);
+    assert.deepEqual(api("launch", request), reply);
+    return { ...request, ...reply };
+  });
+  const cancel = turn("cancelled ACP", "acp");
+  const ticket = { ...cancel, ...api("launch", cancel) };
+  assert.equal(api("cancel", ticket).status, "cancelled");
+  assert.deepEqual(calls, ["hold the queue"]);
+  await server.restart();
+  assert.equal(new Set(tickets.map((t) => t.queueId)).size, modes.length);
+  assert.equal(new Set(tickets.map((t) => t.attemptId)).size, modes.length);
+  for (const [index, pending] of tickets.entries()) {
+    const label = "hold " + pending.mode;
+    await until(() => calls.includes(label));
+    const running = api("status", pending);
+    assert.equal(running.status, "running");
+    assert.equal(running.revision, pending.revision + 1);
+    for (const field of ["queueId", "attemptId", "threadId", "agent", "mode"])
+      assert.equal(running[field], pending[field]);
+    assert.equal(running.reply, undefined);
+    assert.equal(running.retryAfterMs, undefined);
+    assert.equal(calls.length, index + 2);
+    if (tickets[index + 1])
+      assert.equal(api("status", tickets[index + 1]).status, "queued");
+    release(label);
+    // Keep the mock server's event loop free between CLI polls.
+    let result;
+    await until(async () => {
+      result = api("status", pending);
+      return result.status === "completed";
+    });
+    assert.equal(result.queueId, pending.queueId);
+    assert.equal(result.attemptId, pending.attemptId);
+    assert.equal(result.reply, "reply " + label);
+  }
+  assert.equal(api("status", ticket).status, "cancelled");
+  assert.deepEqual(calls, ["hold the queue", ...modes.map((mode) => "hold " + mode)]);
 });

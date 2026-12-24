@@ -1,3 +1,4 @@
+import { checkWriters, reviewDrafts } from "./review-writers.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdir, readFile } from "node:fs/promises";
@@ -29,6 +30,7 @@ test("Direct writes recheck proof, role and explicit human decision at each requ
       "Veritas",
     ]);
   }
+  const drafts = reviewDrafts();
   const task = {
     id: 1,
     p: 0,
@@ -43,7 +45,7 @@ test("Direct writes recheck proof, role and explicit human decision at each requ
     checks: [],
     events: [],
     executor: "Veritas",
-    output: "Draft prepared by helper",
+    output: drafts[0],
   };
   write(owner, (_, data) =>
     Object.assign(data, {
@@ -92,8 +94,22 @@ test("Direct writes recheck proof, role and explicit human decision at each requ
     );
     return id;
   }
+  // Every forward path, including a jump straight to Done.
+  for (const threshold of [0, 1, 2, 3]) {
+    write(owner, t => (t.gate.proof = threshold));
+    const { shared, accounts } = db.read(db.session(owner.key));
+    for (let from = 0; from < 3; from++) {
+      for (let to = from + 1; to <= 3; to++) {
+        const issue = stageIssue(shared, { ...shared.tasks[0], s: from }, to, accounts);
+        if (threshold && to >= threshold) assert.match(issue, /editor must add a goal/);
+        else if (to === 3 && from !== 2) assert.match(issue, /explicit decision/);
+        else assert.equal(issue, undefined);
+      }
+    }
+  }
+  write(owner, t => (t.gate.proof = 1));
   const goal = add("create", { title: "Publish a useful announcement" });
-  const check = add("add", { goal, title: "Verify links", method: "Test" });
+  const check = add("add", { goal, title: "Check offline support", method: "Test" });
   function proof(product, edition = 1, who = owner) {
     return add(
       "record",
@@ -103,7 +119,7 @@ test("Direct writes recheck proof, role and explicit human decision at each requ
         edition,
         revision: 1,
         product,
-        note: "All links reachable",
+        note: edition === 1 ? "Mentions offline use" : "Covers offline use and sync",
         outcome: "Passed",
       },
       who,
@@ -124,13 +140,22 @@ test("Direct writes recheck proof, role and explicit human decision at each requ
   });
   write(owner, (t) => {
     t.versions = [t.output];
-    t.output = "Updated draft";
+    t.output = drafts[1];
   });
   assert.throws(() => write(owner, move(2)), /passing evidence/);
+  const stale = db.read(db.session(owner.key));
+  for (const threshold of [1, 2, 3]) {
+    for (let from = 0; from < 3; from++) {
+      for (let to = Math.max(from + 1, threshold); to <= 3; to++) {
+        const candidate = { ...stale.shared.tasks[0], s: from, gate: { proof: threshold, approval: true } };
+        assert.match(stageIssue(stale.shared, candidate, to, stale.accounts), /active editor must record passing evidence/);
+      }
+    }
+  }
   assert.throws(() => proof(1), /current work product/);
   proof(2);
   write(owner, move(2));
-  add("edit", { goal, check, title: "Verify links and date", method: "Test" });
+  add("edit", { goal, check, title: "Check offline and sync details", method: "Test" });
   assert.throws(() => write(owner, move(3)), /passing evidence/);
   proof(2, 2);
   assert.throws(
@@ -142,26 +167,27 @@ test("Direct writes recheck proof, role and explicit human decision at each requ
       }),
     /explicitly approve/,
   );
-  const approve = (t, _, actor) => {
+  const approve = (t, data, actor) => {
     t.events.push([
       actor.slot,
       "Approved",
       "now",
       "decision",
-      reviewEvidence(t),
+      reviewEvidence(t), { at: Date.now(), alternatives: "", product: 2, goalCount: data.goalEvents.length },
     ]);
     t.decision = "Approved";
     t.s = 3;
   };
   assert.throws(() => write(owner, approve), /explicitly approve/);
-  write(reviewer, approve);
+  checkWriters(host, drafts, db, owner, reviewer, () => write(reviewer, approve));
   const finished = db.read(db.session(owner.key)).shared.tasks[0];
   assert.equal(finished.decision, "Approved");
   assert.equal(finished.events.at(-1)[0], 1);
 });
 for (const phone of [true, false])
-  test(
-    "Advisory task, rejected completion and evidence retry on " +
+  for (const expire of [false, true]) test(
+    (expire ? "Review shows active exceptions and keeps notes on expiry on " :
+      "Advisory task, rejected completion and evidence retry on ") +
       (phone ? "phone" : "desktop"),
     async (t) => {
       const host = await start();
@@ -265,6 +291,29 @@ for (const phone of [true, false])
         /Exception until.*Printed copy/,
       );
       assert.doesNotMatch(await exception.innerText(), /Missing result/);
+      if (expire) {
+        await act("taskSections");
+        await act("section:Plan");
+        await act("review");
+        await act("approve");
+        const summary = page.locator("[data-review-checks]");
+        const text = await summary.innerText();
+        assert.match(text, /Confirm the fixes are listed/);
+        assert.match(text, /Exception until/);
+        assert.match(text, /Printed copy verified by the organizer/);
+        assert.match(text, /Work may advance without this result. Approval rules still apply/);
+        await fill("text", "I checked the release notes.");
+        const before = await page.evaluate(() => Date.now());
+        await page.clock.setFixedTime(new Date(before + 5 * 3600000));
+        await submit();
+        assert.match(await page.innerText("[data-review-error]"), /passing evidence/);
+        assert.equal(await summary.isVisible(), false);
+        assert.equal(await page.locator("[data-review-error]:focus").count(), 1);
+        assert.equal(await page.inputValue(".screen [name=text]"), "I checked the release notes.");
+        assert.equal(await page.evaluate(() => task().s), 2);
+        assert.ok(!(await page.evaluate(() => task().decision)));
+        return;
+      }
       if (process.env.EXCEPTION_DIR) {
         await mkdir(process.env.EXCEPTION_DIR, { recursive: true });
         await exception.scrollIntoViewIfNeeded();
@@ -416,6 +465,23 @@ test("Exceptions require an owner opt-in, current authority, one grant and a mat
       proofIssue(board, { ...task, ...changes }, accounts),
       /passing evidence/,
     );
+  assert.throws(() => write(owner, data => (data.tasks[0].s = 3)), /explicit decision/);
+  assert.throws(() => write(member, data => {
+    data.tasks[0].gate.approval = false;
+    data.tasks[0].s = 3;
+  }), /separately/);
+  for (const child of [false, true]) {
+    assert.throws(() => write(owner, data => {
+      const current = data.tasks[0];
+      const other = { ...current, id: 2, title: "Required signoff" };
+      delete other.gate;
+      if (child) other.parent = current.id;
+      else current.links = [{ v: 1, kind: "dependsOn", target: other.id }];
+      data.tasks.push(other);
+      current.s = child ? 3 : 1;
+    }), child ? /subtasks first/ : /VK-2 first/);
+  }
+  assert.deepEqual(read().shared, board);
   role("member");
   assert.throws(
     () => write(owner, (data) => (data.tasks[0].s = 1)),
@@ -441,7 +507,11 @@ test("Exceptions require an owner opt-in, current authority, one grant and a mat
     () => write(owner, (data) => (data.tasks[0].s = 2)),
     /passing evidence/,
   );
-  assert.throws(() => add(owner, "allow", { ...allow, edition: 2 }));
+  for (const [i, method] of ["Test", "Artifact", "Other"].entries()) {
+    if (i) add(owner, "edit", { goal, check, title: "Confirm the room", method });
+    assert.throws(() => add(owner, "allow", { ...allow, edition: 2 + i }), /Invalid goal history/);
+    assert.throws(() => write(owner, data => (data.tasks[0].s = 2)), /passing evidence/);
+  }
   assert.equal(
     read().shared.goalEvents.filter((x) => x.kind === "waive").length,
     2,

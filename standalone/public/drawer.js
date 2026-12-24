@@ -7,7 +7,7 @@ const taskSections = {
   dependencies: "Plan",
   overview: "Overview",
   work: "Overview",
-  changes: "Plan",
+  changes: "Results",
   attachments: "Results",
   results: "Results",
   "work-products": "Results",
@@ -83,6 +83,10 @@ function drawerSummary(t) {
   return `<div class="wrap task-summary"><span class="grow ${blocked ? "danger" : "muted"}">${esc(taskStep(t))}</span>${workflow.stop(t) ? (taskSection === "Workflow" ? "" : btn("section:Workflow", "Workflow", "", "border")) : blocked ? btn("unblock", "Resolve", "Check", "border") : ""}${dueLabel(t)}</div>${taskResponsibilities(t, "drawer")}`;
 }
 function switchSection(name, fromLink = false) {
+  if (db.boardOnly && (name === "Run" || name === "Git")) {
+    switchSection("Overview", fromLink);
+    return toast(name + " is hidden in Board only. Change your mode in Settings to open it.");
+  }
   if (name === "Chat") {
     if (!taskLinks.visibleTask(db, task()))
       return toast("Restore this task to start a chat.");
@@ -243,6 +247,12 @@ function openTaskLink() {
   loadProjectView(p);
   go("project", view, filter, true);
   openTask(item.id);
+  // 6.4 timeline identifiers belong to the archived source. Never match them
+  // against a new attempt with the same ID.
+  if (targetParams.has("event") || (tab === "timeline" && targetParams.has("attempt"))) {
+    switchSection("History", true);
+    return toast("Showing current history. Check your 6.4 backup for the original entry.");
+  }
   if (Object.hasOwn(taskSections, tab)) {
     if (taskSections[tab] === "Results" && targetParams.has("attempt")) {
       const id = targetParams.get("attempt");
@@ -285,6 +295,8 @@ function openTaskLink() {
     }
     const section = {
       progress: ".check-line",
+      changes: ".source-files",
+      attachments: ".source-files",
       dependencies: ".linked-title",
       observations: "[data-form=comment] input",
       review: "[data-a=approve]",
@@ -445,7 +457,7 @@ customElements.define(
 
 function resultFiles(t) {
   const version = (t.versions?.length ?? 0) + 1;
-  return `<section>
+  return `<section class="source-files">
  <div class="wrap"><h2 class="grow">Source files</h2>${cannotEditBoard() ? "" : btn("chooseSource", "Attach", "Paperclip", "blue")}</div>
  ${(t.sources || []).map((file, i) => btn("source:" + i, esc(file.name), "Paperclip", "item") + (/\.html?$/i.test(file.name) ? artifactPreview(i, file.name, true) : "")).join("") || "<small>Reference files are separate from delivered work.</small>"}
  </section><section>
@@ -543,7 +555,7 @@ function handoffBrief(board, t) {
     "Reviewer · " + person(t.reviewer),
   ];
   if (t.s !== 3) {
-    if (t.date) lines.push("Due · " + t.date);
+    if (t.date) lines.push((taskOverdue(t) ? "Overdue · " : "Due · ") + t.date);
     if (t.block) lines.push("Blocked · " + t.block);
     const remaining = t.checks.filter(([, done]) => !done);
     if (remaining.length)
@@ -687,7 +699,7 @@ function workflowPanel(t) {
     !t.bin &&
     !halted &&
     !restrictedAction("approve") &&
-    (t.reviewer < 0 || t.reviewer === me);
+    accessPolicy.assignedReviewer(t, me, db.accounts);
   const reviewer =
     t.reviewer < 0
       ? "No reviewer assigned"
@@ -783,6 +795,24 @@ customElements.define(
     disconnectedCallback() {
       clearTimeout(this.timer);
     }
+    preserveFocus() {
+      const button = document.activeElement;
+      if (!this.contains(button) || !button.matches("button[data-transfer]")) return;
+      const taskId = this.dataset.task;
+      const sessionId = this.current;
+      const { transfer, id } = button.dataset;
+      return () => {
+        const panel = document.querySelector("vk-transfer");
+        if (!panel || panel.hidden || panel.dataset.task !== taskId) return;
+        // Never move focus to a different request or a replacement attempt.
+        const same = panel.current === sessionId &&
+          [...panel.querySelectorAll("button[data-transfer]")].find(
+            b => b.dataset.transfer === transfer && b.dataset.id === id,
+          );
+        if (same) same.closest("details")?.setAttribute("open", "");
+        (same || panel.firstElementChild)?.focus({ preventScroll: true });
+      };
+    }
     draw() {
       const h = session.holders?.[this.dataset.task];
       const active = sessionBusy({ id: this.dataset.task });
@@ -799,6 +829,7 @@ customElements.define(
           () => this.draw(),
           own.created + 30001 - Date.now(),
         );
+      const restoreFocus = this.preserveFocus();
       const focused = this.contains(document.activeElement);
       const expanded = this.querySelector("details")?.open;
       this.current = h?.session;
@@ -833,7 +864,8 @@ customElements.define(
         : ""
     }
     </div>`;
-      if (focused) this.firstElementChild.focus({ preventScroll: true });
+      if (restoreFocus) restoreFocus();
+      else if (focused) this.firstElementChild.focus({ preventScroll: true });
     }
   },
 );

@@ -2,6 +2,29 @@
 
 The 7.0 runner uses the signed SwiftUI app and its bundled WebKit exercises. The 6.4 runner remains available for Electron packages. Scenario IDs preserve the old inventory. The table explains the behavior each ID checks in the redesign.
 
+## Personal Board chat
+
+Run the [isolated key and Settings checks](../../mac/README.md) from the matching source revision for both Developer ID and installed TestFlight. The script drives the native dialogs on a disposable board. It cancels the send and checks the backup, session key after reload and Keychain state after relaunch.
+
+Record live delivery separately for each signed build. Use a fictional task and an authorized test account. Compare the composer preview with the approval dialog. Cancel once, then send and confirm one reply. Opt in to follow-ups. Check that a follow-up in that chat uses the existing approval and that changing the task, skill or conversation asks again. Disconnect and reopen the app. A new draft should request setup and stay editable. Keep secrets and private prompts out of the evidence.
+
+### Live OpenAI check
+
+Use a matching build that includes `Contents/Resources/LiveCloud.js`. Run this separately for each distribution on an authorized test Mac. It resets the disposable rehearsal profile. Two requests use API credit.
+
+```sh
+"$app/Contents/MacOS/VeritasMac" --rehearse-release --live-cloud
+```
+
+1. Enter the test key in the native setup window. Keychain saving is disabled for this session.
+2. Verify that the preview contains a fictional launch rehearsal task. Allow follow-ups and approve the title request. Expect a second reply containing the complete eight-character identifier from the title.
+3. The script closes and reopens that conversation. Cancel the request that says “Cancel this verification request.” If the app prompts earlier or shows unexpected data, cancel and investigate.
+4. Require the terminal to confirm two saved replies, an unchanged task, cancellation and disconnect. Record the build and distribution with the result. The script does not test changes to skills or tasks during a conversation. Check those separately.
+
+## Coding assignments
+
+Use the [live provider matrix and test commands](PROVIDERS.md) for both distributions. Read the saved task after each run and check the base revision, patch and test output. Cancel a second run, then edit a task while another run is active and verify that the newer task survives. Keep client-only tests and signing checks separate from completed assignments.
+
 ## Reproduce the evidence
 
 On a Mac with Node 24+, Chrome, ffmpeg, both app dependency sets installed and room for a 1700 × 760 content area, start from the clean release commit. Keep the desktop available for menu and sheet interactions. Use a fresh output path outside this repository.
@@ -25,13 +48,13 @@ Review the PNG files and the pagination MP4 and GIF. The two demos are timed seq
 | left-rail | Sidebar · Collapse and expand, then open a project |
 | right-rail | Task properties · Change priority and confirm persistence |
 | board-chat | Board Chat · Send from a team member and verify receipt by a second member |
-| squad-chat | Squad Chat · Inspect a shared conversation and check private messages stay out |
+| squad-chat | Squad Chat · Open the personal activity feed and check that the unsent private draft stays out |
 | task-chat | Task chat · Open two tasks and verify unsent drafts stay scoped |
 | route-activity | Task History · Edit a field and inspect the new entry |
 | route-backlog | Project Backlog · Move an item to the board |
 | route-archive | Project Archive · Restore a task and confirm it returns once |
 | route-templates | Library Tasks · Use a template without changing its source |
-| route-workflows | Library SOPs · Start a newsletter and verify its ordered checks |
+| route-workflows | Library SOPs · Start a pricing review and verify its ordered checks |
 | route-operations | Reports Overview · Validate blocker counts for one project |
 | route-evidence | Task Results · Save and inspect a result on the selected task |
 | route-time | Reports Time · Record a stopped interval and verify the total |

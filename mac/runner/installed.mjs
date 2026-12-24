@@ -1,0 +1,57 @@
+import { accessSync, constants, lstatSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+
+export function launcher(node, folder, environment) {
+  const settings = {
+    VERITAS_OPENCLAW_CODEX_STATE: environment.VERITAS_OPENCLAW_CODEX_STATE,
+    VERITAS_OPENCLAW_CODEX_MODEL: environment.VERITAS_OPENCLAW_CODEX_MODEL,
+  };
+  return [
+    '#!' + node,
+    'Object.assign(process.env,' + JSON.stringify(settings) + ');',
+    'import("./' + folder + '/run.mjs").then(m=>m.main());',
+    '',
+  ].join('\n');
+}
+
+// Compare the files the launcher actually selects. Older runner.* directories
+// may coexist after an update. Never import an installed module to inspect it.
+export function checkInstalled(home = process.env.VERITAS_TEST_ACTION_HOME || homedir(), isolated = false) {
+  const dir = join(home, 'Library/Application Scripts/io.digitalmeld.veritas.mac');
+  const action = join(dir, isolated ? 'veritas-run-rehearsal' : 'veritas-run');
+  try {
+    if (!lstatSync(action).isFile()) throw Error();
+    accessSync(action, constants.X_OK);
+    const contents = readFileSync(action, 'utf8');
+    const [first, second, third] = contents.split('\n');
+    const node = /^#!(\/[^\s:]+)$/.exec(first)?.[1];
+    const folder = /^import\("\.\/(runner\.[a-zA-Z0-9]+)\//.exec(third)?.[1];
+    const settings = JSON.parse(/^Object\.assign\(process\.env,(.*)\);$/.exec(second)?.[1]);
+    if (!node || !folder || contents !== launcher(node, folder, settings)) throw Error();
+    if (!statSync(node).isFile()) throw Error();
+    accessSync(node, constants.X_OK);
+    if (!lstatSync(join(dir, folder)).isDirectory()) throw Error();
+    for (const file of ['run.mjs', 'providers.mjs', 'checkout-tools.mjs', 'fixture.mjs', 'package.json', 'package-lock.json']) {
+      const copy = join(dir, folder, file);
+      if (!lstatSync(copy).isFile()) throw Error();
+      const source = readFileSync(new URL(file, import.meta.url));
+      if (!readFileSync(copy).equals(source)) throw Error();
+    }
+    return action;
+  } catch {
+    throw Error(
+      'Installed Mac action missing or different from this checkout. Check Node and rerun bash mac/runner/install.sh.'
+    );
+  }
+}
+
+if (process.argv[1] && process.argv[1] !== '-' && realpathSync(process.argv[1]) === import.meta.filename) {
+  try {
+    checkInstalled();
+    console.log('Installed Mac action sources match this checkout.');
+  } catch (error) {
+    console.error(error.message);
+    process.exitCode = 1;
+  }
+}

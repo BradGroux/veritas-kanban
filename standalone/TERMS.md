@@ -1,4 +1,4 @@
-# Standalone web glossary 1.2
+# Standalone web glossary 1.3
 
 These terms apply to standalone Veritas Web 7.0. A title suffices to start a task. Carry relationships on the work itself.
 
@@ -10,10 +10,12 @@ These terms apply to standalone Veritas Web 7.0. A title suffices to start a tas
 | Task | Workspace and numeric task ID. One project per task. A template may omit its project. | A task can move through work and review, finish, reopen or be archived. History tracks edits using board revisions. |
 | Assignment | An owner and a reviewer are each optional person references on a task. A value of -1 means unassigned. | Reassignment changes responsibility. It grants no workspace privileges. |
 | Playbook | A library SOP supplies a versioned procedure. A task can retain one procedure snapshot. | Editing the library creates instructions for future use. Existing work retains its snapshot. |
-| AI helper and model | A helper is an optional configured agent in Chat. Its profile points to a loopback endpoint and model. The model is the text generator. Neither occupies a person slot. | The user chooses whether to share context. A change of model or endpoint invalidates waiting requests at dispatch. |
+| AI helper | A configured profile identifies a helper. A task can name one executor in addition to its human owner and reviewer. Many tasks can name the same profile. | Choosing a helper does not start work. The initiating session retains control when the owner changes. |
+| Model | A provider and model name identify the text generator used for a request. Multiple helper profiles may use the same model. | Check the selected provider and model before sharing context. Changing a local endpoint or model invalidates queued requests at dispatch. |
 | Chat attempt | One chat launch has a request, queue and attempt ID. Each thread has at most one queued or running turn. It belongs to the initiating session. | Waiting work may run, cancel or remain queued after restart. Running work may complete, fail, cancel or be interrupted. Retrying interrupted work requires a fresh launch. |
 | Result | A task has one editable work product. A successful chat attempt contributes one assistant message to its thread when retrieved. | Review captures the work being evaluated. A generated message cannot approve a task. |
-| Checklist and review decision | A task has zero or more checklist entries and may have multiple review records. Checks are local steps. The reviewer records a decision against the submitted work. | A change request returns work for revision. A later approval preserves the earlier review. |
+| Check | A task can contain many ordered checklist entries. A goal check has its own UUID and edition. Each goal check can have zero or more results. | Reordering changes the next unfinished step. A new check edition preserves earlier evidence under its original wording. |
+| Review decision | Each review belongs to one submission on one task. A reviewer can request changes or approve that submission. One task may have many reviews. | Resubmission creates a new review opportunity. Later approval preserves earlier requests for changes. |
 
 ## Goals and evidence
 
@@ -21,7 +23,7 @@ A project’s objective is descriptive text. A [tracked goal](public/goals.js) h
 
 Each recorded result has its own UUID, author, timestamp, task, goal revision, check edition, note and outcome of Passed, Failed or Cancelled. Results retain their original wording. The attempt number counts results for one task and check in the order recorded. A result may cite one chat session. Task history shows the result’s position in the workspace evidence log and the first ten characters of any session reference. Use the full reference in the record for identity. The display prefix can repeat.
 
-For example, a writer might record a failed link test, fix the newsletter and record a pass. The evidence trail shows attempts 1 and 2 for that check, even if both tests were manual. A reviewer can still request changes.
+For example, a writer might record a failed link test, fix the link on staging and record a pass. The evidence trail shows attempts 1 and 2 for that check, even if both tests were manual. A reviewer can still request changes.
 
 ## Task relationships
 
@@ -29,11 +31,22 @@ A source task may have zero or more links to other tasks in the same workspace. 
 
 ## Extension points
 
-Use task descriptions for service and component context and SOP instructions for policies. A check result can cite an attached source or link to a commit, pull request, test or build. The external system owns the identity of the referenced artifact. For structured records add optional task links with a kind, workspace and target ID. A task may reference several releases, incidents or lessons, and each may refer to many tasks. Associate a cost observation with a single attempt, amount and unit. These links and cost observations remain proposals.
+The [migration dictionary](../docs/v7/ENTITIES.md#70-destination) lists physical tables. On the shared server, one revisioned `board` document in `veritas.sqlite` holds the project and task data. The personal board uses its own local store. Interpret the following relationships within a single workspace.
+
+| Concept | Where to look in 7.0 | How to handle 6.4 data |
+| --- | --- | --- |
+| Project and goal | Read the project objective separately from tracked goals and their task links. | Review the old objective and recreate tracked goals manually. Keep the original `durable_goals` records for comparison. |
+| Service and component | Include names and stable external links in the task description. One task may touch several components. | Preserve source identifiers as context. Names alone cannot establish identity across installations. |
+| Playbook and policy | Read the task’s pinned SOP for the applicable instructions. A review decision records the outcome for that submission. | Recheck policy applicability with its owner. An archived `governance_decision_traces` record grants no approval in 7.0. |
+| Test and artifact | A check result can cite an attachment or an external test, build, commit or pull request. The external system owns the referenced ID. | Reconcile attachments against task JSON. Retain original `run_output_artifacts` and `work_product_artifacts` for evidence. |
+| Release, incident and lesson | Use ordinary tasks and task links today. A future typed record would need its own workspace and ID, with many tasks per record and many records per task. | Preserve the original references. Reconcile pending lesson extraction manually. |
+| Cost | For local server attempts, `admission.sqlite` records status and timing in `usage`. A future monetary record would need an attempt ID, amount and unit. | Keep `telemetry_events` in the archive. Attempt counts alone cannot establish cost. |
+
+On a shared installation, resolve each person through `users`. For a local server run, inspect `requests` and `usage` by attempt. An entry in `approvals` concerns permission to run. The reviewer’s decision about the submitted work belongs to the task.
 
 ## Verified examples
 
-The [browser walkthrough](test/walkthrough.test.js) tests title-only capture and a one-person newsletter with three checks, local output and completion. It changes the SOP and checks that the task retains the prior procedure. A second browser profile requests changes to a keyboard focus fix and then approves the revised work. The author cannot approve for that reviewer.
+The [browser walkthrough](test/walkthrough.test.js) tests title-only capture and a solo pricing review with three checks, local output and completion. It changes the SOP and checks that the task retains the prior procedure. A second browser profile requests changes to a keyboard focus fix and then approves the revised work. The author cannot approve for that reviewer.
 
 ## Assignment migration
 

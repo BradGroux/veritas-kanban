@@ -162,9 +162,16 @@ test("Related links stay unique across directions and survive project archive wi
   board.archived = [];
   save(board);
   assert.equal((await call(list)).links.length, 1);
-  const stale = state().shared;
-  stale.tasks.pop();
-  assert.throws(() => save(stale));
+  for (const id of [1, 3]) {
+    for (const unlink of [false, true]) {
+      const snapshot = state();
+      const stale = structuredClone(snapshot.shared);
+      stale.tasks = stale.tasks.filter(t => t.id !== id);
+      if (unlink) for (const task of stale.tasks) task.links = [];
+      assert.throws(() => save(stale), unlink ? /Archive tasks to preserve their history/ : undefined);
+      assert.deepEqual(state(), snapshot);
+    }
+  }
   assert.deepEqual(state().shared.tasks, before.shared.tasks);
   await call({ ...change(1, 3, "remove"), link: edge(3, "related") });
   assert.deepEqual((await call(list)).links, []);
@@ -217,12 +224,12 @@ for (const personal of [false, true])
         await page.click('[data-a="' + a + '"]:visible');
         await synced(page);
       };
-      for (const title of ["Confirm Saturday hours", "Prepare newsletter"]) {
+      for (const [index, title] of ["Check the monthly rate", "Update the pricing page"].entries()) {
         await page.click("header [data-a=new]");
         await page.fill(".screen [name=title]", title);
         await page.click(".screen .primary");
         await synced(page);
-        if (title.startsWith("Confirm")) await click("back");
+        if (index === 0) await click("back");
       }
       async function shot(label) {
         assert(
@@ -248,7 +255,7 @@ for (const personal of [false, true])
       await synced(page);
       assert.equal(
         await page.innerText(".linked-title"),
-        "Confirm Saturday hours",
+        "Check the monthly rate",
       );
       await page.reload();
       await page.waitForSelector("header");
@@ -295,67 +302,74 @@ test("Command line and initialized MCP process share the web revision, access ch
       : [];
   }
   await run(["login", credentials.username], credentials.password + "\n");
-  const [list] = await run(["list", "1"]);
-  const mutation = crypto.randomUUID();
-  const args = [
-    "add",
-    "1",
-    "verifies",
-    "2",
-    list.revision,
-    list.version,
-    mutation,
-  ];
-  const [written] = await run(args);
-  assert.deepEqual(await run(args), [written]);
-  assert.equal(state().shared.tasks[0].links[0].kind, "verifies");
   const call = (id, name, args) => ({
     id,
     method: "tools/call",
     params: { name, arguments: args },
   });
-  const query = call(3, "list_task_links", { task: 2 });
-  const remove = {
-    task: 1,
-    action: "remove",
-    link: edge(2, "verifies"),
-    ...written,
-    mutation: crypto.randomUUID(),
-  };
-  const lines = [
-    query,
-    {
-      id: 1,
-      method: "initialize",
-      params: {
-        protocolVersion: "2025-06-18",
-        capabilities: {},
-        clientInfo: { name: "test", version: "1" },
+  let lines;
+  for (const [kind, inverse] of [
+    ["dependsOn", "Required by"],
+    ["related", "Related to"],
+    ["verifies", "Verified by"],
+  ]) {
+    const [list] = await run(["list", "1"]);
+    const mutation = crypto.randomUUID();
+    const args = [
+      "add",
+      "1",
+      kind,
+      "2",
+      list.revision,
+      list.version,
+      mutation,
+    ];
+    const [written] = await run(args);
+    assert.deepEqual(await run(args), [written]);
+    assert.equal(state().shared.tasks[0].links[0].kind, kind);
+    const query = call(3, "list_task_links", { task: 2 });
+    const remove = {
+      task: 1,
+      action: "remove",
+      link: edge(2, kind),
+      ...written,
+      mutation: crypto.randomUUID(),
+    };
+    lines = [
+      query,
+      {
+        id: 1,
+        method: "initialize",
+        params: {
+          protocolVersion: "2025-06-18",
+          capabilities: {},
+          clientInfo: { name: "test", version: "1" },
+        },
       },
-    },
-    { method: "notifications/initialized" },
-    { id: 2, method: "tools/list" },
-    query,
-    call(4, "change_task_link", { ...remove, workspace: crypto.randomUUID() }),
-    call(5, "change_task_link", remove),
-    call(6, "change_task_link", remove),
-    call(7, "change_task_link", { ...remove, mutation: crypto.randomUUID() }),
-    call(8, "list_task_links", { task: 2 }),
-  ];
-  const res = await run(
-    ["mcp"],
-    lines.map((x) => JSON.stringify({ jsonrpc: "2.0", ...x })).join("\n") +
-      "\n",
-  );
-  assert.equal(res[0].error.code, -32002);
-  assert.equal(res[1].result.protocolVersion, "2025-06-18");
-  assert.equal(res[2].result.tools.length, 2);
-  assert.equal(res[3].result.structuredContent.links[0].label, "Verified by");
-  assert.equal(res[4].error.code, -32602);
-  assert.equal(res[5].result.structuredContent.revision, written.revision + 1);
-  assert.deepEqual(res[5].result, res[6].result);
-  assert(res[7].result.isError);
-  assert.deepEqual(res[8].result.structuredContent.links, []);
+      { method: "notifications/initialized" },
+      { id: 2, method: "tools/list" },
+      query,
+      call(4, "change_task_link", { ...remove, workspace: crypto.randomUUID() }),
+      call(5, "change_task_link", remove),
+      call(6, "change_task_link", remove),
+      call(7, "change_task_link", { ...remove, mutation: crypto.randomUUID() }),
+      call(8, "list_task_links", { task: 2 }),
+    ];
+    const res = await run(
+      ["mcp"],
+      lines.map((x) => JSON.stringify({ jsonrpc: "2.0", ...x })).join("\n") +
+        "\n",
+    );
+    assert.equal(res[0].error.code, -32002);
+    assert.equal(res[1].result.protocolVersion, "2025-06-18");
+    assert.equal(res[2].result.tools.length, 2);
+    assert.equal(res[3].result.structuredContent.links[0].label, inverse);
+    assert.equal(res[4].error.code, -32602);
+    assert.equal(res[5].result.structuredContent.revision, written.revision + 1);
+    assert.deepEqual(res[5].result, res[6].result);
+    assert(res[7].result.isError);
+    assert.deepEqual(res[8].result.structuredContent.links, []);
+  }
   const [current] = await run(["assignments", 1]);
   const patch = {
     owner: current.members[0].id,
@@ -662,4 +676,33 @@ test("Two authenticated task writers racing on one revision produce one commit a
   assert.deepEqual([...statuses].sort(), [200, 409]);
   assert.equal(state().revision, snapshots[0].revision + 1);
   assert.equal(state().shared.tasks[0].title, titles[statuses.indexOf(200)]);
+});
+
+test("Link lists and dependency counts exclude archived tasks and projects", async (t) => {
+  const { waitingOn } = await import("../public/links.js");
+  const { state, call, change, workspace, save } = await setup(t);
+  await call(change(1, 2));
+  await call(change(1, 3));
+  const check = async (ids) => {
+    const board = state().shared;
+    const rows = new Map(board.tasks.map((task) => [task.id, task]));
+    const result = await call({ workspace, action: "list", task: 1 });
+    assert.deepEqual(Object.keys(result).sort(), ["links", "revision", "version"]);
+    assert.deepEqual(result.links.map((row) => row.other), ids);
+    assert.deepEqual(waitingOn(rows.get(1), rows, board).map((task) => task.id), ids);
+    for (const id of [2, 3]) {
+      if (!ids.includes(id)) assert.ok(!JSON.stringify(result).includes("Task " + id));
+    }
+  };
+  await check([2, 3]);
+  const board = state().shared;
+  board.archived = [1];
+  save(board);
+  await check([2]);
+  board.tasks[1].bin = "archive";
+  save(board);
+  await check([]);
+  board.archived = [];
+  save(board);
+  await check([3]);
 });

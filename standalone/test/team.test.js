@@ -23,6 +23,10 @@ function client(server) {
     });
     const result = await response.json();
     if (result.actor) actor = result.actor;
+    if (Array.isArray(status)) {
+      assert.ok(status.includes(response.status), action + " " + response.status);
+      return response.status;
+    }
     assert.equal(response.status, status, action + " " + (result.error ?? ""));
     if (response.headers.get("set-cookie"))
       cookie = response.headers.get("set-cookie").split(";")[0];
@@ -165,7 +169,7 @@ test("Two browser sessions share assignments, discussions and individual prefere
   await a.evaluate(() => go("settings", 2));
   const roleSelect = '[data-change="role:1"]';
   await a.click(".role-guide summary");
-  assert.match(await a.innerText(".role-guide"), /Read-only/);
+  for (const role of ["Owner", "Admin", "Member", "Reviewer", "Read-only"]) assert.ok((await a.innerText(".role-guide")).includes(role));
   await a.selectOption(roleSelect, "3");
   await a.keyboard.press("Escape");
   await a.waitForSelector("dialog", { state: "detached" });
@@ -340,8 +344,8 @@ test("Review requires the assigned account and preserves the work it decided on"
   const a = await author("state");
   const task = {
     id: 1,
-    title: "Approve newsletter",
-    procedure: { name: "Newsletter workflow", version: 1, steps: ["Read"] },
+    title: "Approve pricing",
+    procedure: { name: "Pricing workflow", version: 1, steps: ["Read"] },
     p: 0,
     type: 0,
     owner: 0,
@@ -384,7 +388,7 @@ test("Review requires the assigned account and preserves the work it decided on"
     author,
     (t) => {
       t.sources = [{ name: "reference.txt", bytes: "SGVsbG8=" }];
-      t.requirements = [{ title: "Newsletter", version: null }];
+      t.requirements = [{ title: "Pricing", version: null }];
     },
     200,
   );
@@ -495,7 +499,42 @@ test("Review requires the assigned account and preserves the work it decided on"
     400,
   );
   const latest = await reviewer("state");
-  assert.equal(latest.shared.tasks[0].events[0][4].output, "First version");
+  const firstDecision = latest.shared.tasks[0].events[0];
+  assert.equal(firstDecision[4].output, "First version");
+  await author("role", { id, role: "viewer", previous: "reviewer" });
+  const currentDecision = async () => (await author("state")).shared.tasks[0].decision;
+  assert.equal(await currentDecision(), "Earlier decision · review updated work");
+  await update(author, t => { t.title = "Edit without reopening"; }, 400);
+  await author("role", { id, role: "reviewer", previous: "viewer" });
+  assert.equal(await currentDecision(), "Earlier decision · review updated work");
+  await author("role", { id, role: "viewer", previous: "reviewer" });
+  await update(author, t => {
+    t.s = 1;
+    t.decision = "";
+    t.reviewer = 0;
+  }, 200);
+  await update(author, t => {
+    t.versions = [t.output];
+    t.output = "Revised pricing";
+    t.s = 2;
+  }, 200);
+  await update(reviewer, approve, 403);
+  await update(author, approve, 200);
+  await update(author, approve, 400);
+  await update(author, t => { t.s = 1; }, 200);
+  assert.equal(await currentDecision(), "Earlier decision · review updated work");
+  const final = await reviewer("state");
+  const decisions = final.shared.tasks[0].events.filter(e => e[3] === "decision");
+  assert.equal(decisions.length, 2);
+  assert.deepEqual(decisions[0], firstDecision);
+  assert.deepEqual(decisions.map(e => final.accounts[e[0]].name), ["Eli", "Sam"]);
+  assert.equal(decisions[1][4].output, "Revised pricing");
+  await author("role", { id, role: "reviewer", previous: "viewer" });
+  await update(author, t => { t.s = 2; t.reviewer = 1; }, 200);
+  await update(reviewer, approve, 200);
+  assert.equal(await currentDecision(), "Approved");
+  await author("remove", { id, previous: "reviewer" });
+  assert.equal(await currentDecision(), "Earlier decision · review updated work");
 });
 
 test("Assignment eligibility, watcher inbox, legacy saves and workspace boundaries", async (t) => {
@@ -760,4 +799,172 @@ test("Owners inspect a redacted task audit by keyboard on phone and desktop", as
         path: pathJoin(process.env.AUDIT_DIR, width + ".png"),
       });
   }
+});
+
+test("All twelve member role transitions preserve the owner and record the acting account", async (t) => {
+  const host = await start();
+  t.after(() => host.close());
+  const owner = client(host), participant = client(host);
+  await owner("setup", credentials);
+  const { code } = await owner("invite", { label: "Launch" });
+  await participant("join", { ...credentials, code, username: "launch" });
+  const { accounts } = await owner("state");
+  const ownerId = accounts[0].id, id = accounts[1].id;
+  const roles = ["member", "reviewer", "admin", "viewer"];
+  const move = async (previous, role) => {
+    await owner("role", { id, previous, role });
+    const { accounts: after } = await participant("state");
+    assert.equal(after[0].role, "owner");
+    assert.equal(after[0].id, ownerId);
+    assert.equal(after[1].id, id);
+    assert.equal(after[1].role, role);
+  };
+  // For each pair walk both directions, returning to the starting role.
+  for (let i = 0; i < roles.length; i++) {
+    const current = roles[i];
+    await participant("role", { id, role: "owner" }, 403);
+    for (const next of roles.slice(i + 2)) {
+      await move(current, next);
+      await move(next, current);
+    }
+    if (i + 1 < roles.length) await move(current, roles[i + 1]);
+  }
+  for (let i = roles.length - 1; i > 0; i--) await move(roles[i], roles[i - 1]);
+  await owner("role", { id: ownerId, role: "member" }, 400);
+  await owner("remove", { id: ownerId }, 400);
+  await owner("remove", { id, previous: "member" });
+  const audit = await owner("audit", { category: "access" });
+  const changes = audit.items.filter((e) => ["role", "remove"].includes(e.action));
+  assert.equal(changes.filter((e) => e.action === "role").length, 12);
+  assert.equal(changes.filter((e) => e.action === "remove").length, 1);
+  assert.ok(changes.every((e) => e.target === id && e.actor === ownerId));
+  assert.equal((await owner("state")).accounts[0].role, "owner");
+});
+
+test("Concurrent reviewer decisions leave one attributed outcome and reject stale retries", async (t) => {
+  const server = await start();
+  t.after(() => server.close());
+  const author = client(server), first = client(server), second = client(server);
+  await author("setup", credentials);
+  const { code } = await author("invite", { label: "Eli" });
+  const reviewer = { ...credentials, name: "Eli Park", username: "eli" };
+  await first("join", { ...reviewer, code });
+  await second("login", reviewer);
+  const initial = await author("state");
+  const data = {
+    ...initial.prefs, projects: ["Launch"], types: ["Content"], messages: [], templates: [],
+    tasks: [1, 2].map(id => ({
+      id, title: "Release notes " + id, p: 0, type: 0, owner: 0, reviewer: 1, s: 2,
+      date: "", minutes: 0, bin: "", checks: [], events: [], output: "Draft " + id,
+    })),
+  };
+  await author("save", { ...initial, name: credentials.name, data });
+  const token = await author("issueToken", { revision: (await author("state")).revision, label: "Counts" });
+  const { reviewEvidence } = await import("../public/review.js");
+  const browser = await launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  page.setDefaultTimeout(5000);
+  await page.goto(server.url);
+  await page.fill("[name=username]", credentials.username);
+  await page.fill("[name=password]", credentials.password);
+  await page.click(".gate .primary");
+  await page.waitForSelector("header");
+  for (const index of [0, 1]) {
+    const requests = await Promise.all([first, second].map(async (session, i) => {
+      const state = await session("state");
+      const data = { ...state.shared, ...state.prefs };
+      const item = data.tasks[index];
+      const approve = index === i;
+      const decision = approve ? "Approved" : "Changes requested";
+      item.events.push([state.slot, decision + " · Reviewed draft " + item.id, "today", "decision", reviewEvidence(item)]);
+      item.decision = decision;
+      item.s = approve ? 3 : 1;
+      return { session, decision, body: { ...state, name: reviewer.name, data } };
+    }));
+    assert.equal(requests[0].body.revision, requests[1].body.revision);
+    const denied = await fetch(server.url + "/api/save", {
+      method: "POST", headers: { authorization: "Bearer " + token.code, "content-type": "application/json" },
+      body: JSON.stringify(requests[index].body),
+    });
+    assert.equal(denied.status, 403);
+    const statuses = await Promise.all(requests.map(r => r.session("save", r.body, [200, 409])));
+    assert.deepEqual([...statuses].sort(), [200, 409]);
+    const winner = requests[statuses.indexOf(200)];
+    for (const r of requests) await r.session("save", r.body, 409);
+    const latest = await author("state");
+    const task = latest.shared.tasks[index];
+    assert.equal(task.decision, winner.decision);
+    const decisions = task.events.filter(e => e[3] === "decision");
+    assert.equal(decisions.length, 1);
+    assert.equal(latest.accounts[decisions[0][0]].name, reviewer.name);
+    assert.equal(decisions[0][4].output, "Draft " + task.id);
+    await page.goto(server.url + "/#task/" + task.id + "?tab=results&decision=1");
+    await page.reload();
+    const entry = page.locator("vk-decisions .decision");
+    await entry.waitFor();
+    assert.equal(await entry.count(), 1);
+    const text = await entry.innerText();
+    assert.ok(text.includes(reviewer.name) && text.includes(winner.decision), text);
+  }
+});
+
+test("Task preview matches the provider request and rejects changes to reviewed instructions", async t => {
+  const received = [];
+  const provider = createServer(async (req, res) => {
+    let body = "";
+    for await (const part of req) body += part;
+    received.push(JSON.parse(body).messages);
+    res.end(JSON.stringify({choices: [{message: {content: "Ready to review"}}]}));
+  }).listen(0, "127.0.0.1");
+  await once(provider, "listening");
+  t.after(() => provider.close());
+  const host = await start({ VERITAS_HARNESS_URL: "http://127.0.0.1:" + provider.address().port + "/v1/chat/completions" });
+  t.after(() => host.close());
+  const browser = await launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  page.setDefaultTimeout(6000);
+  await signup(page, host.url);
+  const configure = revision => page.evaluate(revision => api("agent/controls", {
+    action: "configure", revision, approve: false, limit: 0, hard: false,
+    profiles: { "My harness": "Check dates " + revision },
+  }), revision);
+  await configure(0);
+  await page.evaluate(() => {
+    db.tasks = ["Check pricing", "Unrelated task"].map((title, i) => ({
+      id: i + 1, title, p: 0, owner: -1, reviewer: -1, s: 0, type: 0,
+      minutes: 0, date: "", bin: "", checks: [], events: [],
+      desc: "Private notes at /Users/sample/launch and password=fixture",
+    }));
+    commit();
+  });
+  await synced(page);
+  await page.evaluate(() => openTask(1));
+  await page.click(".chat-launch");
+  await page.selectOption(".agent-choice", "My harness");
+  const input = page.locator("form[data-form=chat] textarea");
+  await input.fill("Which dates need review?");
+  await page.click(".cloud-preview summary");
+  const preview = page.locator(".cloud-preview pre");
+  await preview.filter({hasText:"Check dates 0"}).waitFor();
+  const before = JSON.parse(await preview.innerText());
+  assert.equal(before.length, 3);
+  assert.equal(before[0].content, "Check dates 0");
+  assert.match(before[1].content, /Check pricing/);
+  assert.match(before[1].content, /withheld/);
+  assert.doesNotMatch(before[1].content, /Unrelated|Users|fixture|Private notes/);
+  assert.equal(before[2].content, "Which dates need review?");
+  assert.equal(received.length, 0);
+  await input.press("Enter");
+  await page.getByText("Ready to review", {exact: true}).waitFor();
+  assert.deepEqual(received, [before]);
+  await input.fill("Check the follow-up");
+  await page.click(".cloud-preview summary");
+  await preview.filter({hasText:"Check the follow-up"}).waitFor();
+  await configure(1);
+  const rejection = page.waitForResponse(r => r.url().endsWith("/agent/launch"));
+  await input.press("Enter");
+  assert.equal((await rejection).status(), 409);
+  assert.equal(received.length, 1);
 });

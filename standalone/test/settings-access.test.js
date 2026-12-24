@@ -1,4 +1,5 @@
 import test from "node:test";
+import { localOnly } from "./owner-actions.js";
 import assert from "node:assert/strict";
 import { mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -125,7 +126,8 @@ test("Settings permissions across five roles, an agent, active demotion and stal
   ]);
   for (const path of [
     "state",
-    "defaultAgent",
+    ...new Set(localOnly.map(([path]) => path)),
+    "setup", "backups", "tasks", "assignments", "links", "remove", "invite", "revoke",
     "audit",
     "issueToken",
     "revokeToken",
@@ -147,6 +149,9 @@ test("Settings permissions across five roles, an agent, active demotion and stal
     if (role !== "member") await change(role);
     await user.waitForSelector("#settings-search");
     if (role === "viewer") {
+      const legacy = await user.request.get(host.url + "/api/config");
+      assert.equal(legacy.status(), 403);
+      assert.deepEqual(Object.keys(await legacy.json()), ["error"]);
       await user.goto(host.url + "/#settings/general");
       await user.selectOption("[data-change=productMode]", "advanced");
       await synced(user);
@@ -157,10 +162,18 @@ test("Settings permissions across five roles, an agent, active demotion and stal
       );
       assert.equal(await user.evaluate(() => db.accounts[me].role), "viewer");
       assert.equal(await owner.evaluate(() => db.productMode), undefined);
-      await user.goto(host.url + "/#settings/multi-user");
-      await user.waitForSelector("#settings-search");
+      await user.goto(host.url + "/#settings/multi-user/multi-user-api-access");
+      await user.waitForSelector("#settings-search:focus");
+      assert.equal(await user.locator("[data-form=issueToken]").count(), 0);
     }
     const admin = role === "admin";
+    assert.ok((await user.innerText("body")).includes(admin ? "Can edit" : "View only"));
+    await user.goto(host.url + "/#settings/agents");
+    await user.waitForSelector("#settings-search");
+    assert.match(await user.innerText("body"), /unavailable/i);
+    assert.equal(await user.locator(".agent-choice").count(), 0);
+    await user.goto(host.url + "/#settings/multi-user");
+    await user.waitForSelector("#settings-search");
     assert.equal(await user.locator("[data-form=issueToken]").count(), +admin);
     assert.equal(await user.evaluate(() => !!session.agentTokens), admin);
     assert.equal(await status(user, "audit"), admin ? 200 : 403);
@@ -193,12 +206,12 @@ test("Settings permissions across five roles, an agent, active demotion and stal
       await user.evaluate(() => settingsAccess("multi-user")),
       admin ? "Can edit" : "View only",
     );
-    assert.equal(
-      await status(user, "defaultAgent", { engine: "Veritas" }),
-      403,
-    );
+    for (const [path, body] of localOnly)
+      assert.equal(await status(user, path, body), 403, role + " " + path);
+    for (const action of ["backups", "remove"])
+      assert.equal(await status(user, action), 403, role + " " + action);
     if (!admin)
-      for (const action of ["issueToken", "revokeToken", "invite"])
+      for (const action of ["issueToken", "revokeToken", "invite", "revoke"])
         assert.equal(await status(user, action), 403);
     assert.equal(await status(user, "role", { id, role: "admin" }), 403);
     const forged = await user.evaluate(() => ({

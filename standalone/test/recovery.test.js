@@ -61,7 +61,7 @@ test("CLI restores shared and private data to a new store with no previous acces
   const task = {
     id: 1,
     p: 0,
-    title: "Library hours",
+    title: "Launch pricing",
     watchers: [member.actor],
     s: 0,
     owner: 1,
@@ -70,7 +70,7 @@ test("CLI restores shared and private data to a new store with no previous acces
     minutes: 0,
     date: "",
     bin: "archive",
-    sources: [{ name: "newsletter.bin", bytes: "AP+A" }],
+    sources: [{ name: "pricing.bin", bytes: "AP+A" }],
     checks: [["Check date", false]],
     events: [[0, "Draft", "today", "comment"]],
   };
@@ -78,7 +78,7 @@ test("CLI restores shared and private data to a new store with no previous acces
     projects: ["Launch"],
     tasks: [task],
     types: ["Content"],
-    templates: [["Newsletter", "Check dates"]],
+    templates: [["Pricing", "Check dates"]],
     messages: [[0, "Hello", "today", 0]],
     sops: [{ name: "Mail", steps: ["Check dates"] }],
   };
@@ -137,7 +137,7 @@ test("CLI restores shared and private data to a new store with no previous acces
   );
   assert.doesNotMatch(
     JSON.stringify(verified),
-    /newsletter.bin|Library hours|Private draft|samlee/,
+    /pricing.bin|Launch pricing|Private draft|samlee/,
   );
   for (const value of [
     credentials.password,
@@ -162,6 +162,45 @@ test("CLI restores shared and private data to a new store with no previous acces
   source.close();
   const report = cli(dir, "restore", file, dest);
   assert.equal(report.locked, 2);
+  // Compare every exported field before the first login changes account state.
+  const copy = join(root, "roundtrip.json");
+  cli(dest, "backup", copy);
+  const original = JSON.parse(backup);
+  const roundtrip = read(copy);
+  assert.deepEqual(verified.counts, {
+    accounts: 2,
+    tasks: 1,
+    audit: original.payload.audit.length,
+    pending: 0,
+  });
+  assert.deepEqual(report.counts, verified.counts);
+  assert.deepEqual(verified.inventory, {
+    projects: 1,
+    attachments: { files: 1, bytes: 3, archivedFiles: 1 },
+    procedures: 1,
+    privateDrafts: 0,
+    privateChats: 1,
+    boardMessages: 1,
+    historyEntries: original.payload.history.length,
+    schedulesToPause: 0,
+  });
+  assert.deepEqual(cli(dest, "verify", copy).inventory, verified.inventory);
+  const expected = structuredClone(original.payload);
+  expected.accounts[1].role = "viewer";
+  const added = roundtrip.payload.audit.filter((event) => event.action === "restore");
+  assert.equal(added.length, 1);
+  assert.equal(added[0].actor, "operator");
+  roundtrip.payload.audit = roundtrip.payload.audit.filter((event) => event.action !== "restore");
+  assert.deepEqual(roundtrip.payload, expected);
+  for (const field of Object.keys(verified.counts)) {
+    const changed = structuredClone(original);
+    changed.manifest.counts[field]++;
+    const path = join(root, "wrong-" + field + ".json");
+    writeFileSync(path, JSON.stringify(changed), { mode: 0o600 });
+    assert.throws(() => verifyWorkspaceBackup(path));
+    assert.throws(() => restoreWorkspace(path, missing));
+    assert.equal(existsSync(missing), false);
+  }
   const restored = storage(dest);
   assert.equal(restored.initial(), false);
   assert.equal(restored.session(owner.key), undefined);
@@ -203,7 +242,7 @@ test("CLI restores shared and private data to a new store with no previous acces
     );
   assert.doesNotMatch(
     JSON.stringify(recovered),
-    /Shared rehearsal note|Private draft|Library hours/,
+    /Shared rehearsal note|Private draft|Launch pricing/,
   );
   assert.deepEqual(after.shared, before.shared);
   assert.deepEqual(after.prefs, before.prefs);
@@ -446,6 +485,12 @@ test("Interrupted schema 9 upgrade keeps a verified snapshot and rolls back with
       ],
     },
   });
+  const pending = original.admin(actor, "invite", { label: "Pending" });
+  const agent = original.admin(actor, "issueToken", {
+    label: "Release counts",
+    revision: original.read(actor).revision,
+  });
+  assert.ok(original.agentSummary(agent.code).agent);
   const baseline = original.read(original.session(owner.key));
   original.close();
   const sql = db(dir);
@@ -458,7 +503,10 @@ test("Interrupted schema 9 upgrade keeps a verified snapshot and rolls back with
   const archived = join(legacyDir, "file-backed.json");
   const legacy = JSON.stringify({
     tasks: baseline.shared.tasks,
-    provider: "custom",
+    memberships: ["owner", "admin", "member", "reviewer", "read-only", "agent"]
+      .flatMap(role => ["active", "disabled"].map(status => ({ role, status }))),
+    settings: { dark: true, provider: "custom-release" },
+    providers: ["custom-release", "custom-review"],
     attachments: ["notes.txt"],
   });
   writeFileSync(archived, legacy, { mode: 0o600 });
@@ -549,18 +597,36 @@ test("Interrupted schema 9 upgrade keeps a verified snapshot and rolls back with
   assert.equal(restored.session(owner.key), undefined);
   assert.equal(restored.session(member.key), undefined);
   await assert.rejects(restored.auth("login", credentials), { status: 403 });
+  const checkOldAccess = async () => {
+    assert.equal(restored.session(owner.key), undefined);
+    assert.equal(restored.session(member.key), undefined);
+    assert.throws(() => restored.agentSummary(agent.code), { status: 401 });
+    for (const [action, fields] of [
+      ["login", credentials],
+      ["login", { ...credentials, username: "writer" }],
+      ["recover", { ...credentials, code: owner.recovery }],
+      ["recover", { ...credentials, username: "writer", code: member.recovery }],
+      ["join", { ...credentials, username: "third", code: pending.code }],
+      ["join", { ...credentials, username: "fourth", code }],
+    ]) await assert.rejects(restored.auth(action, fields), { status: 403 });
+  };
+  await checkOldAccess();
   const reset = restored.operatorReset(actor.username);
   const fresh = await restored.auth("recover", {
     ...credentials,
     code: reset,
     password: "new recovery phrase for test",
   });
+  await checkOldAccess();
   const recovered = restored.read(restored.session(fresh.key));
   assert.deepEqual(recovered.shared, baseline.shared);
   checkFiles(recovered.shared);
   assert.deepEqual(recovered.prefs, baseline.prefs);
   assert.equal(recovered.accounts[1].id, member.actor);
   restored.close();
+  assert.deepEqual(readdirSync(legacyDir).sort(), ["file-backed.json", "notes.txt"]);
+  for (const f of [archived, join(legacyDir, "notes.txt")])
+    assert.equal(statSync(f).mode & 0o777, 0o600);
   assert.equal(readFileSync(archived, "utf8"), legacy);
   assert.equal(
     readFileSync(join(legacyDir, "notes.txt"), "utf8"),
@@ -625,4 +691,161 @@ test("Rejected standalone backup leaves no WAL or shared memory beside a closed 
   assert.equal(existsSync(file), false);
   assert.deepEqual(readdirSync(dir), ["veritas.sqlite"]);
   assert.deepEqual(readFileSync(path), before);
+});
+
+test("An older backup restores no access after token rotation and owner recovery", async (t) => {
+  const { dir, file, dest } = fixture(t);
+  const source = storage(dir);
+  t.after(() => source.close());
+  const first = await source.auth("setup", credentials);
+  const actor = source.session(first.key);
+  const issue = (store, user) => store.admin(user, "issueToken", {
+    label: "Reporting",
+    revision: store.read(user).revision,
+  }).code;
+  const previous = issue(source, actor);
+  assert.ok(source.agentSummary(previous).agent);
+  const pending = source.admin(actor, "invite", { label: "Reviewer" });
+  cli(dir, "backup", file);
+  const before = source.read(actor);
+  source.admin(actor, "revokeToken", {
+    id: before.agentTokens[0].id,
+    revision: before.revision,
+  });
+  source.admin(actor, "revoke", { id: before.invites[0].id });
+  assert.throws(() => source.agentSummary(previous), { status: 401 });
+  const changed = { ...credentials, password: "new source test password" };
+  const reset = source.operatorReset(actor.username);
+  const second = await source.auth("recover", { ...changed, code: reset });
+  const replacement = issue(source, source.session(second.key));
+  assert.ok(source.agentSummary(replacement).agent);
+  const backup = readPrivateFixture(file);
+  for (const secret of [previous, replacement, first.key, first.recovery, pending.code, reset]) {
+    assert.ok(!backup.includes(secret) && !backup.includes(digest(secret)));
+  }
+
+  cli(dir, "restore", file, dest);
+  const restored = storage(dest);
+  t.after(() => restored.close());
+  const checkTokens = () => {
+    for (const code of [previous, replacement])
+      assert.throws(() => restored.agentSummary(code), { status: 401 });
+  };
+  checkTokens();
+  for (const old of [first, second]) {
+    assert.equal(restored.session(old.key), undefined);
+    await assert.rejects(restored.auth("recover", { ...credentials, code: old.recovery }), { status: 403 });
+  }
+  for (const user of [credentials, changed])
+    await assert.rejects(restored.auth("login", user), { status: 403 });
+  await assert.rejects(restored.auth("join", {
+    ...credentials, username: "reviewer", code: pending.code,
+  }), { status: 403 });
+  const fresh = await restored.auth("recover", {
+    ...credentials, code: restored.operatorReset(actor.username),
+    password: "restored workspace test password",
+  });
+  const owner = restored.session(fresh.key);
+  assert.deepEqual(restored.read(owner).agentTokens, []);
+  assert.deepEqual(restored.read(owner).invites, []);
+  const current = issue(restored, owner);
+  assert.ok(restored.agentSummary(current).agent);
+  checkTokens();
+  assert.ok(source.agentSummary(replacement).agent);
+});
+
+test("Private startup, interrupted restores and isolated retries under a permissive umask", async t => {
+  const { start } = await import("./support.js");
+  const { root, file, dir } = fixture(t);
+  const previous = process.umask(0);
+  let server;
+  try {
+    server = await start({ VERITAS_DATA: dir });
+    const response = await fetch(server.url + "/api/setup", {
+      method: "POST", headers: { origin: server.url, "content-type": "application/json" },
+      body: JSON.stringify(credentials),
+    });
+    assert.equal(response.status, 200);
+    assert.equal(statSync(dir).mode & 0o777, 0o700);
+    for (const suffix of ["", "-wal", "-shm"])
+      assert.equal(statSync(join(dir, "veritas.sqlite" + suffix)).mode & 0o777, 0o600);
+    cli(dir, "backup", file);
+    assert.equal(statSync(file).mode & 0o777, 0o600);
+    assert.throws(() => restoreWorkspace(file, dir), { code: "EEXIST" });
+    await server.stop();
+    const original = readFileSync(file);
+    const { spawnSync } = await import("node:child_process");
+    const changes = {
+      board: "UPDATE board SET revision=revision+1",
+      audit: "DELETE FROM audit WHERE action='restore'",
+      owner: "UPDATE installation SET owner=NULL",
+      password: "UPDATE users SET password='fixture'",
+      recovery: "UPDATE users SET recovery='fixture'",
+      session: "INSERT INTO sessions(key) VALUES ('fixture')",
+      invitation: "INSERT INTO invites(id) VALUES ('fixture')",
+      token: "INSERT INTO agent_tokens SELECT 'fixture',id,1,'fixture','fixture',0 FROM users WHERE slot=0",
+    };
+    for (const phase of ["before", "after", "full", ...Object.keys(changes)]) {
+      const destination = join(root, "crash-" + phase);
+      const child = spawnSync(process.execPath, ["--input-type=module", "-e", `
+        import { DatabaseSync } from "node:sqlite";
+        import { restoreWorkspace } from "./store.js";
+        const [phase, file, dest, change] = process.argv.slice(1);
+        const exec = DatabaseSync.prototype.exec;
+        let restoring = false;
+        const prepare = DatabaseSync.prototype.prepare;
+        DatabaseSync.prototype.prepare = function(sql) {
+          if (sql.startsWith("UPDATE installation SET id=")) restoring = true;
+          return prepare.call(this, sql);
+        };
+        DatabaseSync.prototype.exec = function(sql) {
+          if (restoring && sql === "COMMIT") {
+            if (change) {
+              exec.call(this, sql);
+              return exec.call(this, change);
+            }
+            if (phase === "full") throw Object.assign(Error("disk full"), {code:"ENOSPC"});
+            if (phase === "after") exec.call(this, sql);
+            process.kill(process.pid, "SIGKILL");
+          }
+          return exec.call(this, sql);
+        };
+        try { restoreWorkspace(file, dest); }
+        catch (e) {
+          if (e.code === "ENOSPC") process.exit(72);
+          if (change && e.message === "Invalid or incomplete workspace backup.") process.exit(73);
+          throw e;
+        }
+      `, phase, file, destination, changes[phase] ?? ""], { timeout: 15000 });
+      if (phase === "full") assert.equal(child.status, 72);
+      else if (changes[phase]) assert.equal(child.status, 73, phase + ": " + child.stderr);
+      else assert.equal(child.signal, "SIGKILL");
+      assert.throws(() => storage(destination), /Incomplete recovery/);
+      assert.throws(() => restoreWorkspace(file, destination), {code:"EEXIST"});
+      assert.deepEqual(readFileSync(file), original);
+    }
+    for (const [index, suffix] of ["", "-wal", "-shm"].entries()) {
+      const partial = join(root, "partial-" + index);
+      mkdirSync(partial, {mode: 0o700});
+      writeFileSync(join(partial, ".restoring"), "Recovery in progress", {mode: 0o600});
+      const files = ["", "-wal", "-shm"].slice(0, index + 1);
+      for (const ext of files)
+        writeFileSync(join(partial, "veritas.sqlite" + ext), "incomplete" + ext, {mode: 0o600});
+      assert.throws(() => storage(partial), /Incomplete recovery/);
+      assert.throws(() => restoreWorkspace(file, partial), {code: "EEXIST"});
+      for (const ext of files)
+        assert.equal(readFileSync(join(partial, "veritas.sqlite" + ext), "utf8"), "incomplete" + ext);
+      const retry = join(root, "retry-" + index);
+      cli(dir, "restore", file, retry);
+      assert.equal(statSync(join(retry, "veritas.sqlite")).mode & 0o777, 0o600);
+      const restored = db(retry);
+      try {
+        assert.equal(restored.prepare("SELECT username FROM users WHERE slot=0").get().username, credentials.username);
+      } finally { restored.close(); }
+      assert.deepEqual(readFileSync(file), original, "source changed after " + suffix);
+    }
+  } finally {
+    process.umask(previous);
+    await server?.close();
+  }
 });

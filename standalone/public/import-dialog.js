@@ -457,7 +457,8 @@ export function openImport(initial, migrate = false) {
     repo.closest("label").hidden = format.value !== "github";
   };
   dest.onchange = () => {
-    reset();
+    if (source && !migrate && !find("#sources").open) review();
+    else reset();
     batches();
   };
   mapping.onchange = review;

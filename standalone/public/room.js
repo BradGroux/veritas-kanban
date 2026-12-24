@@ -244,11 +244,12 @@ async function loadRoom(view, older = false) {
     });
     if (!currentRoom(view)) return;
     const position = !view.messages.length && chatPositions.get(view.key);
+    const anchor = position?.first ?? (!view.messages.length && result.firstUnread);
     while (
-      position &&
+      anchor &&
       result.more &&
       result.messages.length &&
-      position.first < result.messages[0].seq
+      anchor < result.messages[0].seq
     ) {
       const earlier = await roomApi({
         action: "list",
@@ -320,7 +321,14 @@ async function loadRoom(view, older = false) {
       log.innerHTML = html;
       view.html = html;
       if (older) log.scrollTop = top + log.scrollHeight - height;
-      else if (initial) log.scrollTop = position?.top ?? log.scrollHeight;
+      else if (initial) {
+        const unread = view.messages.findIndex(m => m.seq === result.firstUnread);
+        if (position) log.scrollTop = position.top;
+        else if (unread >= 0) {
+          const row = log.querySelectorAll("article")[unread];
+          log.scrollTop += row.getBoundingClientRect().top - log.getBoundingClientRect().top;
+        } else log.scrollTop = log.scrollHeight;
+      }
       else if (atEnd) log.scrollTop = log.scrollHeight;
     }
     const latest = view.messages.at(-1)?.seq;

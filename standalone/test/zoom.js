@@ -22,6 +22,7 @@ try {
   browser = await chromium.launchPersistentContext(profile, {
     channel: process.env.TEST_BROWSER || "chrome",
     viewport: { width: 1440, height: 960 },
+    hasTouch: true,
     reducedMotion: "reduce",
   });
   const page = browser.pages()[0];
@@ -40,6 +41,23 @@ try {
       visualViewport.scale,
     ]);
     assert.deepEqual(scale, [width, 480, 2, 1]);
+    await showWebScreen(page, "list", data, false);
+    const row = page.locator(".task-row[data-a]").first();
+    const id = await row.getAttribute("data-a");
+    await row.tap();
+    await page.waitForSelector("button.back");
+    assert.ok(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
+    await page.tap("button.back");
+    await page.waitForSelector(`.task-row[data-a="${id}"]:focus`);
+    assert.ok(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
     for (const dark of [false, true]) {
       for (const name of Object.keys(cases)) {
         const overflow = await showWebScreen(
@@ -61,15 +79,60 @@ try {
             const inset =
               /[1-9]\d*(?:\.\d+)?px 0px 0px 0px inset/.test(style.boxShadow) &&
               !style.boxShadow.includes(") -");
-            if (stripe || inset) matches.push(el.outerHTML.slice(0, 100));
+            // Check every side of icon tiles, including upward bottom shadows.
+            const iconEdge =
+              el.matches("svg, .icon, .project-symbol") &&
+              (left !== right ||
+                style.borderTopWidth !== style.borderBottomWidth ||
+                style.boxShadow.includes("inset"));
+            if (stripe || inset || iconEdge) matches.push(el.outerHTML.slice(0, 100));
           }
           return matches;
         });
         assert.deepEqual(
           edgeHighlights,
           [],
-          name + " has left-edge highlighting",
+          name + " has edge highlighting",
         );
+        // Screen setup can use the mouse. Restore keyboard modality without
+        // moving focus or dismissing an open menu.
+        await page.keyboard.press("Shift");
+        const focusIssues = await page.evaluate(() => {
+          const issues = [];
+          if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
+            issues.push("Motion preference missing");
+          const initial = document.activeElement;
+          const root = document.querySelector(":modal") || document;
+          for (const el of root.querySelectorAll(
+            "button,input,select,textarea,a[href],summary,[tabindex='0']",
+          )) {
+            if (
+              !el.checkVisibility() ||
+              el.matches(":disabled") ||
+              el.closest("[inert]") ||
+              el.tabIndex < 0
+            )
+              continue;
+            el.focus({ preventScroll: true });
+            const css = getComputedStyle(el);
+            if (
+              document.activeElement !== el ||
+              !el.matches(":focus-visible") ||
+              !parseFloat(css.outlineWidth) ||
+              css.outlineStyle === "none" ||
+              el.getAnimations().length
+            )
+              issues.push([
+                document.activeElement === el,
+                el.matches(":focus-visible"),
+                css.outlineStyle,
+                el.outerHTML.slice(0, 70),
+              ]);
+          }
+          initial.focus({ preventScroll: true });
+          return issues;
+        });
+        assert.deepEqual(focusIssues, [], name);
         const clipped = await page.evaluate(() => {
           const lost = [];
           for (const el of document.querySelectorAll(
@@ -111,6 +174,7 @@ try {
           scale,
           overflow,
           clipped,
+          focusIssues,
           edgeHighlights,
         });
         if (name === "skillMenu") {

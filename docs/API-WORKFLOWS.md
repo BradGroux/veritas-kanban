@@ -64,7 +64,7 @@ Inventory every caller, including scheduled jobs and agent configurations. For e
 | tasks, backlog, projects | Use list, show, read projects, create, update, backlog, board, archive and restore. Translate string IDs via the committed migration report or legacyId. Verify zero-based project and type indices. |
 | comments, time, work-products | Preserve originals and historical versions. Comments imported as text have no editable comment ID. Use room for new conversations. Reconcile minute totals and reviewed outputs separately. |
 | setup, workspaces, sqlite, snapshot, doctor | Use the new host, session and workspace identity, operator commands, backup verification and diagnostics. Never run old SQLite operations on 7.0 data. |
-| agents, agent-status, admission, queue-monitors | Use agent/launch, agent/status, agent/capacity, agent/attempts and agent/controls only on supported hosts. Review pending work manually before dispatch. |
+| agents, agent-status, admission, queue-monitors | Use agent/launch, agent/status, agent/capacity, agent/attempts, agent/monitor and agent/controls only on supported hosts. Review pending work manually before dispatch. |
 | automation, scheduler, workflow | Review automation and procedures, recreate supported recurring work and test without live sends. Retire unsupported scheduler definitions. |
 | acp, tool-servers, github | Reconfigure supported MCP tools and use reviewed GitHub JSON imports. There is no automatic conversion of connector credentials, polling jobs or external tool registrations. |
 | prompts, goals, notifications | Review Library instructions and goals. Rebuild personal inbox settings and verify recipients. Keep old prompt history in the archive. |
@@ -90,3 +90,70 @@ flowchart LR
   F --> G[Switch one writer]
   G --> H[Check output and history]
 ```
+
+### Finish outstanding 6.4 automation jobs
+
+Before cutover, pause the scheduler and list active jobs on the original host. Let each finish there or cancel it there. Keep the original database and CLI together until you reconcile every outstanding result. If you roll back, stop the 7.0 workers first and review any writes made since the backup before restarting 6.4.
+
+The 6.4 command `vk automation:complete` and MCP tool `complete_automation` posted the result to `/api/automation/{task}/complete`. A task can have several attempts by the same agent. That request cannot identify which attempt produced the result. VERITAS 7 returns HTTP 410 for this retired POST. Older credentials or an unrecognized origin may be rejected before the route is reached. Stop retries. Never send the old result to the latest attempt.
+
+For server chat, keep the original request and the ticket returned by `agent/launch` together. Poll `agent/status` from the same session using the original request and ticket fields. A queued reply means the server accepted the request for later dispatch. Keep polling that request instead of launching it again. Only the provider assigned by the server returns its result. Review the work separately before changing task status. Mac coding assignments use the local runner and attach their own patch and test output.
+
+### Follow a queued request with vk
+
+Run these commands in a private directory after signing in to your local server. This example sends a fictional question to the configured **My harness** endpoint. Review its destination before sending. Keep the request file private because it includes your message.
+
+```sh
+umask 077
+node --input-type=module -e '
+  import { randomUUID } from "node:crypto"
+  console.log(JSON.stringify({
+    requestId: randomUUID(), threadId: randomUUID(),
+    engine: "My harness", mode: "start",
+    messages: [{ role: "user", content: "What should we check before changing a product price?" }]
+  }))
+' > request.json
+vk api agent/launch --stdin < request.json > ticket.json
+node -e 'console.log(JSON.stringify({...require("./request.json"), ...require("./ticket.json")}))' > pending.json
+vk api agent/status --stdin < pending.json
+```
+
+If the status is `queued`, wait at least `retryAfterMs` before repeating the last command. The server has reserved both IDs. Only `running` confirms admission. Verify the queue, attempt and thread IDs stay the same. A server restart can interrupt running work. Check the original ticket before deciding whether to submit a new request. To cancel pending work use `vk api agent/cancel --stdin < pending.json`.
+
+The same ticket format applies to `start`, `follow-up`, `resume`, `fork` and `acp`. Supply the intended thread ID for ongoing conversations. The server records the mode on the ticket and sends the supplied messages to its configured chat endpoint. Selecting `acp` here does not start a local coding agent or restore a provider session.
+
+## Follow a local task attempt
+
+[Enable the Rex viewer](../standalone/README.md#rex-monitor-qualification) on the host. Use the same local owner session that submitted the request. Send `{"task":1}` to `POST /api/agent/attempts`. If `rex` is true, use the current attempt’s `ref` in the following request. Replace both values with your own identifiers.
+
+```sh
+printf '%s' '{"task":1,"ref":"CURRENT_REF","session":"session:SESSION_UUID"}' | vk api agent/monitor --stdin
+```
+
+The response identifies the new Rex window and block. A stale attempt, invalid session or duplicate viewer returns 409. Team and remote requests return 403. The viewer cannot launch or approve work.
+
+## Bookmarks from 6.4
+
+Each link opens the original 6.4 instructions. For 7.0, see the [migration guide](MIGRATION.md) and [script migration examples](API-WORKFLOWS.md#port-an-existing-64-script).
+
+<a name="authentication"></a>
+<a name="typescript-interfaces"></a>
+<a name="error-responses"></a>
+<a name="websocket-events"></a>
+
+**Requests in 6.4** · [Authentication](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/API-WORKFLOWS.md#authentication) · [TypeScript Interfaces](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/API-WORKFLOWS.md#typescript-interfaces) · [Error Responses](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/API-WORKFLOWS.md#error-responses) · [WebSocket Events](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/API-WORKFLOWS.md#websocket-events)
+
+<a name="workflow-crud"></a>
+<a name="workflow-runs"></a>
+<a name="task-dependencies"></a>
+<a name="crash-recovery-checkpointing"></a>
+<a name="gate-operations"></a>
+
+**Workflows in 6.4** · [Workflow CRUD](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/API-WORKFLOWS.md#workflow-crud) · [Workflow Runs](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/API-WORKFLOWS.md#workflow-runs) · [Task Dependencies](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/API-WORKFLOWS.md#task-dependencies) · [Crash-Recovery Checkpointing](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/API-WORKFLOWS.md#crash-recovery-checkpointing) · [Gate Operations](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/API-WORKFLOWS.md#gate-operations)
+
+<a name="agent-filter"></a>
+<a name="observational-memory"></a>
+<a name="sandbox-policies"></a>
+<a name="tool-policies"></a>
+
+**Agents in 6.4** · [Agent Filter](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/API-WORKFLOWS.md#agent-filter) · [Observational Memory](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/API-WORKFLOWS.md#observational-memory) · [Sandbox Policies](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/API-WORKFLOWS.md#sandbox-policies) · [Tool Policies](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/API-WORKFLOWS.md#tool-policies)

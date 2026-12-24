@@ -141,9 +141,41 @@ test("Header and keyboard restore individual filters, layout, rail, pins and scr
   assert.equal(await page.evaluate(() => scrollY), 580);
   await page.keyboard.press("Alt+p");
   await page.waitForSelector(".project-picker input:focus");
+  async function checkProjectIcon(entry, color) {
+    const symbol = entry.locator(".project-symbol");
+    assert.ok(await symbol.locator("svg").isVisible());
+    const actual = await symbol.evaluate(el => {
+      const style = getComputedStyle(el);
+      const tile = el.getBoundingClientRect();
+      const icon = el.querySelector("svg").getBoundingClientRect();
+      return {
+        color: el.style.getPropertyValue("--c"),
+        shadow: style.boxShadow,
+        image: style.backgroundImage,
+        borders: [style.borderTopWidth, style.borderRightWidth, style.borderBottomWidth, style.borderLeftWidth],
+        centered: Math.abs(icon.top + icon.bottom - tile.top - tile.bottom) < 2,
+      };
+    });
+    assert.deepEqual(actual, {
+      color, shadow: "none", image: "none",
+      borders: ["0px", "0px", "0px", "0px"], centered: true,
+    });
+  }
+  const colors = [];
+  for (const [i, name] of ["Research", "Design"].entries()) {
+    const color = await page.evaluate(i => projectColor(i), i);
+    colors.push(color);
+    for (const selector of [`[data-project="${i}"]:not([data-task])`, `aside [data-a="pr:${i}"]`]) {
+      const entry = page.locator(selector).first();
+      assert.equal((await entry.textContent()).trim(), name);
+      await checkProjectIcon(entry, color);
+    }
+  }
+  assert.notEqual(colors[0], colors[1]);
   await page.keyboard.type("des");
   await page.keyboard.press("Enter");
   await page.waitForSelector('.project-title:has-text("Design")');
+  await checkProjectIcon(page.locator(".project-title"), colors[1]);
   assert.equal(await page.inputValue("[data-change=filter]"), "0");
   assert.equal(await page.locator("aside.collapsed").count(), 0);
   assert.equal(await page.evaluate(() => scrollY), 0);
@@ -276,6 +308,8 @@ test("Personal project guide and pins work offline at phone width", async (t) =>
   await click("back");
   await page.reload();
   await page.waitForSelector("header");
+  assert.ok(await page.locator(".project-title .project-symbol svg").isVisible());
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
   await page.locator(".project-title").click();
   await page.click("dialog summary");
   assert.match(await page.innerText("dialog"), /schedule <before>/);
@@ -307,6 +341,7 @@ test("Board defaults survive a browser restart, preserve overrides and stay priv
   await press("directory");
   await press("directory:board");
   const form = page.locator("form[data-form=boardDefaults]");
+  assert.match(await form.innerText(), /Only you see these settings.*changes it for the team/);
   await form.locator("[name=layout]").selectOption("list");
   await form.locator("[type=reset]").press("Enter");
   assert.equal(await form.locator("[name=layout]").inputValue(), "project");
@@ -326,6 +361,16 @@ test("Board defaults survive a browser restart, preserve overrides and stay priv
   await shot(page, "preferences-desktop");
   await page.evaluate(() => action("theme"));
   await synced(page);
+  assert.equal(read(owner).prefs.boardDefaults.expanded, true);
+  await page.evaluate(() => visitSettings("notifications", ""));
+  const groups = ["mentions", "assignments", "updates"];
+  for (const group of groups) {
+    await page.uncheck('[data-change="delivery:' + group + '"]');
+    await synced(page);
+  }
+  assert.deepEqual(read(owner).prefs.quiet.slice().sort(), groups.slice().sort());
+  assert.equal(read(owner).shared.quiet, undefined);
+  assert.equal(read(member).prefs.quiet?.length ?? 0, 0);
   assert.equal(read(owner).prefs.boardDefaults.owner, false);
   assert.equal(read(owner).shared.boardDefaults, undefined);
   assert.equal(read(member).prefs.boardDefaults, undefined);
@@ -349,6 +394,8 @@ test("Board defaults survive a browser restart, preserve overrides and stay priv
   next.setDefaultTimeout(5000);
   await next.goto(server.url);
   await next.waitForSelector(".board.compact");
+  assert.deepEqual(await next.evaluate(() => db.quiet.slice().sort()), groups.slice().sort());
+  assert.equal(await next.evaluate(() => db.boardDefaults.expanded), true);
   assert.equal(await next.evaluate(() => p), 1);
   await next.evaluate(() => switchProject(0));
   await next.waitForSelector("[data-a=clearTasks]");
@@ -436,7 +483,7 @@ test("Two browser profiles retain distinct layouts through a shared blocker, rec
   const initial = read(owner);
   await click(a, "go:library");
   await click(a, "tab:1");
-  await a.getByText("Send the newsletter", { exact: true }).first().waitFor();
+  await a.getByText("Review launch pricing", { exact: true }).first().waitFor();
   await click(a, "pr:0");
   await click(a, "tab:1");
   await a.selectOption("[data-change=filter]", "1");
@@ -510,7 +557,7 @@ for (const operation of ["edit", "start"])
       await click("go:library");
       await click("tab:1");
       await click(operation === "edit" ? "sop:1" : "startSop:1");
-      await page.fill(".screen [name=title]", "December newsletter");
+      await page.fill(".screen [name=title]", "December pricing");
       await page.click(".screen .primary");
       if (operation === "edit")
         await page.click("dialog.sop-save [value=publish]");
@@ -519,10 +566,10 @@ for (const operation of ["edit", "start"])
       assert.equal(result.sops.length, 3);
       assert.equal(result.actions.length, 3);
       if (operation === "edit") {
-        assert.equal(result.sops[1].history[0].name, "Send the newsletter");
+        assert.equal(result.sops[1].history[0].name, "Review launch pricing");
         assert.equal(result.sops[1].version, 2);
       } else
-        assert.equal(result.tasks[0].procedure.name, "Send the newsletter");
+        assert.equal(result.tasks[0].procedure.name, "Review launch pricing");
     },
   );
 
@@ -574,4 +621,150 @@ test("Removing an owner while a task is open clears the project and saved view f
   assert.equal(await select.locator("option:checked").innerText(), "Taylor");
   await page.waitForSelector('[data-a="open:2"]');
   assert.equal(await page.locator('[data-a="open:1"]').count(), 0);
+});
+
+test("An empty restored List resets without leaking filters or private fields to another account", async (t) => {
+  const { server, owner, member, read } = await fixture(t);
+  const page = await open(t, server, owner, 390);
+  await page.click('[data-a="tab:1"]');
+  await page.click("[data-a=options]");
+  await page.selectOption("[data-change=taskFilter]", "2");
+  await synced(page);
+  const saved = read(owner).prefs.projectViews[0];
+  assert.equal(saved.layout, 1);
+  assert.equal(saved.tasks, 2);
+  assert.deepEqual(Object.keys(saved).sort(), ["filter", "layout", "tasks"]);
+  assert.equal(read(owner).shared.projectViews, undefined);
+  assert.equal(read(member).prefs.projectViews, undefined);
+  const alternate = await fixture(t);
+  assert.notEqual(alternate.db.workspace, read(owner).workspace);
+  // Loopback cookies apply to every port, so switch session and origin together.
+  await page.goto("about:blank");
+  await page.context().addCookies([{name:"vk7",value:alternate.owner.key,url:alternate.server.url}]);
+  await page.goto(alternate.server.url);
+  await page.waitForSelector(".card");
+  assert.equal(await page.evaluate(() => session.workspace), alternate.db.workspace);
+  assert.equal(await page.evaluate(() => Object.keys(projectPrefs()).length), 0);
+  await page.click('[data-a="tab:1"]');
+  await synced(page);
+  const second = alternate.read(alternate.owner).prefs.projectViews[0];
+  assert.equal(second.layout, 1);
+  assert.notEqual(second.tasks, 2);
+  assert.deepEqual(read(owner).prefs.projectViews[0], saved);
+  await page.goto("about:blank");
+  await page.context().addCookies([{ name: "vk7", value: owner.key, url: server.url }]);
+  await page.goto(server.url);
+  await page.getByText("No tasks match these filters.", { exact: false }).first().waitFor();
+  assert.deepEqual(alternate.read(alternate.owner).prefs.projectViews[0], second);
+  // Switch while the empty filter is active, before the owner clears it.
+  await page.context().addCookies([{ name: "vk7", value: member.key, url: server.url }]);
+  await page.reload();
+  await page.waitForSelector(".card");
+  assert.equal(await page.evaluate(() => Object.keys(projectPrefs()).length), 0);
+  assert.deepEqual(read(owner).prefs.projectViews[0], saved);
+  await page.context().addCookies([{ name: "vk7", value: owner.key, url: server.url }]);
+  await page.reload();
+  await page.getByText("No tasks match these filters.", { exact: false }).first().waitFor();
+  await page.locator("[data-a=options]").press("Enter");
+  await page.locator("[data-a=resetProjectView]").press("Enter");
+  await synced(page);
+  await page.waitForSelector(".card");
+  assert.equal(read(owner).prefs.projectViews[0], undefined);
+  await page.reload();
+  await page.waitForSelector(".card");
+  assert.equal(await page.locator("[data-a=clearTasks]").count(), 0);
+  await page.context().addCookies([{ name: "vk7", value: member.key, url: server.url }]);
+  await page.goto(server.url);
+  await page.waitForSelector(".card");
+  assert.equal(await page.evaluate(() => Object.keys(projectPrefs()).length), 0);
+});
+
+test("A stale project guide closes after archiving and access loss", async t => {
+  const {server, owner, member, db, write} = await fixture(t);
+  write(owner, {projectInfo: [
+    {manager: -1, landing: 0},
+    {manager: -1, landing: 0, guide: "Use approved launch assets", runbooks: "Asset register"},
+  ]});
+  const page = await open(t, server, member);
+  // Native close events are queued. Reopen in the same turn to exercise the race.
+  assert.equal(await page.evaluate(() => {
+    showProjects();
+    document.querySelector(".project-picker").close();
+    showProjects();
+    const count = document.querySelectorAll(".project-picker").length;
+    document.querySelector(".project-picker[open]").close();
+    return count;
+  }), 1);
+  const picker = page.locator(".project-picker");
+  await page.keyboard.press("Alt+p");
+  await picker.locator("input").fill("Rese");
+  assert.equal(await picker.locator("summary").count(), 0);
+  await picker.locator("input").fill("Des");
+  await picker.locator("summary").click();
+  assert.match(await picker.innerText(), /Use approved launch assets/);
+  assert.doesNotMatch(await picker.innerText(), /Repository/);
+  // Change access inside the switch read. A periodic refresh before the
+  // click can otherwise reload the workspace while the picker is open.
+  async function changeOnSwitch(button, action) {
+    let changed = false;
+    await page.exposeFunction(action, () => {
+      const id = member.actor;
+      if (action === "demoteMember")
+        db.admin(db.session(owner.key), "role", { id, role: "viewer" });
+      else db.admin(db.session(owner.key), "remove", { id });
+      changed = true;
+    });
+    await button.evaluate((el, name) => {
+      el.addEventListener("click", () => {
+        const original = api;
+        api = async (...args) => {
+          if (args[0] === "state") {
+            api = original;
+            await window[name]();
+          }
+          return original(...args);
+        };
+      }, { once: true });
+    }, action);
+    await button.click();
+    assert.ok(changed);
+  }
+  await changeOnSwitch(picker.locator('[data-project="1"]'), "demoteMember");
+  await page.waitForFunction(() => db.accounts[me].role === "viewer");
+  await page.waitForSelector('.project-title:has-text("Design")');
+  await page.keyboard.press("Alt+p");
+  await picker.locator("input").fill("Research");
+  await picker.locator('[data-project="0"]').click();
+  await page.waitForSelector('.project-title:has-text("Research")');
+  await page.keyboard.press("Alt+p");
+  await picker.locator("summary").click();
+  write(owner, { archived: [1] });
+  await picker.locator('[data-project="1"]').click();
+  await picker.getByText(/no longer available/).waitFor();
+  assert.doesNotMatch(await picker.innerText(), /Use approved launch assets|Asset register/);
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Alt+p");
+  await changeOnSwitch(picker.locator('[data-project="0"]'), "removeMember");
+  await page.waitForSelector(".gate input");
+  assert.equal(await picker.count(), 0);
+  assert.doesNotMatch(await page.innerText("body"), /Research|Design|Use approved launch assets/);
+});
+
+test("Demotion during background refresh closes the picker before selection", async t => {
+  const { server, owner, member, db } = await fixture(t);
+  const page = await open(t, server, member);
+  await page.keyboard.press("Alt+p");
+  const picker = page.locator(".project-picker");
+  await picker.locator('[data-project="1"]').waitFor();
+  const reload = page.waitForEvent("load");
+  db.admin(db.session(owner.key), "role", { id: member.actor, role: "viewer" });
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await reload;
+  await page.waitForSelector("header");
+  await page.waitForFunction(() => db.accounts[me].role === "viewer");
+  assert.equal(await picker.count(), 0);
+  await page.keyboard.press("Alt+p");
+  assert.equal(await picker.locator(".import-start").count(), 0);
+  await picker.locator('[data-project="1"]').click();
+  await page.waitForSelector('.project-title:has-text("Design")');
 });
