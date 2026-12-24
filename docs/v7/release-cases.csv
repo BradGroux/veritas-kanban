@@ -363,3 +363,4 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 362,notifications.test.js,519,Shared reviews require an assigned account for either decision,Passed,9dd25628d8d820af9218c43e3cf5c03a133c98f3
 363,recovery.test.js,757,"Private startup, interrupted restores and isolated retries under a permissive umask",Passed,9dd25628d8d820af9218c43e3cf5c03a133c98f3
 364,drawer.test.js,960,Board only keeps hidden task sections out of legacy links and restores them on request,Passed,9dd25628d8d820af9218c43e3cf5c03a133c98f3
+365,drawer.test.js,981,Earlier timeline links explain unavailable events without selecting an unrelated result,Passed,44869c4aad275adfcc999c00851014d24460c972
