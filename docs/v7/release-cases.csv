@@ -111,10 +111,10 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 110,goals.test.js,443,Failed check links and recovery at 1440,Passed,a5b34cf94403430e2a75c7adeb41035913a35038
 111,goals.test.js,511,"A cited check result commits one redacted history entry across rejection, retry and restart",Passed,a5b34cf94403430e2a75c7adeb41035913a35038
 112,guide.test.js,5,"Web guide follows the settings directory, release version and local instructions",Passed,a5b34cf94403430e2a75c7adeb41035913a35038
-113,helpers.test.js,25,Match only independently approved work in this project and type,Passed,a5b34cf94403430e2a75c7adeb41035913a35038
-114,helpers.test.js,70,"Saved configuration does not grant routing, budget or assignment rights",Passed,a5b34cf94403430e2a75c7adeb41035913a35038
-115,helpers.test.js,131,Choose a helper without dispatch on a personal board,Passed,a5b34cf94403430e2a75c7adeb41035913a35038
-116,helpers.test.js,131,Choose a helper without dispatch on the host,Passed,a5b34cf94403430e2a75c7adeb41035913a35038
+113,helpers.test.js,25,Match only independently approved work in this project and type,Passed,385f2571ac4fa4d0bc1173c5d71e1bf19ab9106b
+114,helpers.test.js,70,"Saved configuration does not grant routing, budget or assignment rights",Passed,385f2571ac4fa4d0bc1173c5d71e1bf19ab9106b
+115,helpers.test.js,131,Choose a helper without dispatch on a personal board,Passed,385f2571ac4fa4d0bc1173c5d71e1bf19ab9106b
+116,helpers.test.js,131,Choose a helper without dispatch on the host,Passed,385f2571ac4fa4d0bc1173c5d71e1bf19ab9106b
 117,history.test.js,10,"History and change cursors share committed writes through retries, rollback, migration and recovery",Passed,a5b34cf94403430e2a75c7adeb41035913a35038
 118,history.test.js,183,"Compare, cancel, restore and retain later assignment on shared board",Passed,a5b34cf94403430e2a75c7adeb41035913a35038
 119,history.test.js,183,"Compare, cancel, restore and retain later assignment on personal board",Passed,a5b34cf94403430e2a75c7adeb41035913a35038
@@ -142,16 +142,16 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 141,library.test.js,10,"Library revision, reference links and skill export team in chrome",Passed,a5b34cf94403430e2a75c7adeb41035913a35038
 142,library.test.js,10,"Library revision, reference links and skill export personal in chrome",Passed,a5b34cf94403430e2a75c7adeb41035913a35038
 143,library.test.js,123,Library menu and SOP labels stay together on a small screen,Passed,a5b34cf94403430e2a75c7adeb41035913a35038
-144,links.test.js,85,"Task relationships survive old clients, retries, rollback, archive and restore",Passed,a5b34cf94403430e2a75c7adeb41035913a35038
-145,links.test.js,148,Related links stay unique across directions and survive project archive without dangling targets,Passed,a5b34cf94403430e2a75c7adeb41035913a35038
-146,links.test.js,172,Read-only accounts can inspect active links and removed accounts cannot enumerate them,Passed,a5b34cf94403430e2a75c7adeb41035913a35038
-147,links.test.js,188,Large chains validate iteratively,Passed,a5b34cf94403430e2a75c7adeb41035913a35038
-148,links.test.js,198,"Link tasks inline, follow both directions and unlink on server board",Passed,a5b34cf94403430e2a75c7adeb41035913a35038
-149,links.test.js,198,"Link tasks inline, follow both directions and unlink on personal board",Passed,a5b34cf94403430e2a75c7adeb41035913a35038
-150,links.test.js,271,"Command line and initialized MCP process share the web revision, access checks and idempotency receipts",Passed,a5b34cf94403430e2a75c7adeb41035913a35038
-151,links.test.js,509,"Assignment patches resolve workspace UUIDs, respect roles and preserve links",Passed,a5b34cf94403430e2a75c7adeb41035913a35038
-152,links.test.js,579,"Task field edits reject unsafe, stale or inaccessible changes without a journal entry",Passed,a5b34cf94403430e2a75c7adeb41035913a35038
-153,links.test.js,626,Two authenticated task writers racing on one revision produce one commit and one conflict,Passed,a5b34cf94403430e2a75c7adeb41035913a35038
+144,links.test.js,85,"Task relationships survive old clients, retries, rollback, archive and restore",Passed,34762a46c582fb990010a2edd487fc9bd958f820
+145,links.test.js,148,Related links stay unique across directions and survive project archive without dangling targets,Passed,34762a46c582fb990010a2edd487fc9bd958f820
+146,links.test.js,172,Read-only accounts can inspect active links and removed accounts cannot enumerate them,Passed,34762a46c582fb990010a2edd487fc9bd958f820
+147,links.test.js,188,Large chains validate iteratively,Passed,34762a46c582fb990010a2edd487fc9bd958f820
+148,links.test.js,198,"Link tasks inline, follow both directions and unlink on server board",Passed,34762a46c582fb990010a2edd487fc9bd958f820
+149,links.test.js,198,"Link tasks inline, follow both directions and unlink on personal board",Passed,34762a46c582fb990010a2edd487fc9bd958f820
+150,links.test.js,271,"Command line and initialized MCP process share the web revision, access checks and idempotency receipts",Passed,34762a46c582fb990010a2edd487fc9bd958f820
+151,links.test.js,509,"Assignment patches resolve workspace UUIDs, respect roles and preserve links",Passed,34762a46c582fb990010a2edd487fc9bd958f820
+152,links.test.js,579,"Task field edits reject unsafe, stale or inaccessible changes without a journal entry",Passed,34762a46c582fb990010a2edd487fc9bd958f820
+153,links.test.js,626,Two authenticated task writers racing on one revision produce one commit and one conflict,Passed,34762a46c582fb990010a2edd487fc9bd958f820
 154,metrics.test.js,14,Inclusive local report dates follow both Pacific DST changes,Passed,a5b34cf94403430e2a75c7adeb41035913a35038
 155,metrics.test.js,36,"Same-owner overlap, distinct owners, missing dates and running timers",Passed,a5b34cf94403430e2a75c7adeb41035913a35038
 156,metrics.test.js,67,"Latest completion uses local midnight, omits missing dates and filters archived work",Passed,a5b34cf94403430e2a75c7adeb41035913a35038
@@ -246,7 +246,7 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 245,reports.test.js,16,"Reports drill-down, timer history and return on workspace",Passed,a5b34cf94403430e2a75c7adeb41035913a35038
 246,reports.test.js,16,"Reports drill-down, timer history and return on personal",Passed,a5b34cf94403430e2a75c7adeb41035913a35038
 247,reports.test.js,16,"Reports drill-down, timer history and return on personal across midnight",Passed,a5b34cf94403430e2a75c7adeb41035913a35038
-248,responsibilities.test.js,35,"Team cards, compact and list follow human review, live assignment and read-only access",Passed,a5b34cf94403430e2a75c7adeb41035913a35038
+248,responsibilities.test.js,35,"Team cards, compact and list follow human review, live assignment and read-only access",Passed,385f2571ac4fa4d0bc1173c5d71e1bf19ab9106b
 249,rex.test.js,23,Rex reports only fixed states and falls back to plain text,Passed,a5b34cf94403430e2a75c7adeb41035913a35038
 250,rex.test.js,46,No Rex installation leaves monitoring unavailable,Passed,a5b34cf94403430e2a75c7adeb41035913a35038
 251,rex.test.js,51,Separate local Rex viewers survive a server restart and revalidate access and attempt identity,Passed,a5b34cf94403430e2a75c7adeb41035913a35038
@@ -314,3 +314,4 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 313,board.test.js,876,"Live stage, blocker and check changes in Compact",Passed,585c404d42b1530d619e786e203d4ad8fd61f2e9
 314,board.test.js,915,Project shortcuts leave composing input and the project picker alone,Passed,585c404d42b1530d619e786e203d4ad8fd61f2e9
 315,team.test.js,765,All twelve member role transitions preserve the owner and record the acting account,Passed,a1ccef06ab53f2254e02fbff0de5335ad8aaba2c
+316,links.test.js,667,Link lists and dependency counts exclude archived tasks and projects,Passed,34762a46c582fb990010a2edd487fc9bd958f820
