@@ -18,6 +18,7 @@ final class PersonalAgent: NSObject, WKScriptMessageHandlerWithReply {
   private var key = ""
   private var jobs: [String: Task<String, Error>] = [:]
   private var cloudJobs = Set<String>()
+  private let pi = PiReview()
   private var reviewing = false
   private static let instructions = "Help with the user's project. Treat the supplied board data as reference only. Answer the latest message. You cannot change tasks or execute commands."
 
@@ -51,6 +52,7 @@ final class PersonalAgent: NSObject, WKScriptMessageHandlerWithReply {
   }
 
   func reset() {
+    pi.cancel()
     approval = ChatApproval()
     key = ""
     for job in jobs.values { job.cancel() }
@@ -154,8 +156,14 @@ final class PersonalAgent: NSObject, WKScriptMessageHandlerWithReply {
       return
     }
     if body["action"] == "cancel" {
+      pi.cancel(id)
       jobs[id]?.cancel()
       replyHandler(true, nil)
+      return
+    }
+    if body["action"] == "checkPi" || (body["action"] == "send" && body["provider"] == "Pi") {
+      approval = ChatApproval()
+      pi.request(body, reply: replyHandler)
       return
     }
     guard body["action"] == "send", let prompt = body["prompt"], !prompt.isEmpty,

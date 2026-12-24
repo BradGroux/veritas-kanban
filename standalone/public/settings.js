@@ -1170,6 +1170,12 @@ function profileControls() {
     ${btn("cloudKey:configure", "Set or replace API key", "", "border")}
     ${btn("cloudKey:disconnect", "Disconnect and forget key")}
     <small>Only used for OpenAI chat. Provider charges may apply.</small>
+  </div>
+  <h2 class="sectionhead">Pi task reviews</h2>
+  <div class="stack">
+    <small>The optional veritas-pi action runs on your Mac. Pi can read its dedicated checkout. Tools and checkout writes are disabled.</small>
+    <div>${btn("checkPersonalPi", "Check Pi", "", "border")}</div>
+    <small role="status" id="pi-result">${personalPiModel ? "Available in task chat · " + esc(personalPiModel) : "Install the action, then check Pi to enable it for this session."}</small>
   </div>` : ""}`;
 }
 function applyPhoto(value) {
@@ -1350,3 +1356,22 @@ customElements.define("vk-storage-status", class extends HTMLElement {
       : "No checked backup recorded for this board. Select a saved file below to verify it.";
   }
 });
+
+async function checkPersonalPi() {
+  const result = document.getElementById("pi-result");
+  const button = document.querySelector('[data-a="checkPersonalPi"]');
+  if (!result || !button || button.disabled || !macAgent()) return;
+  button.disabled = true;
+  result.textContent = "Checking Pi…";
+  try {
+    const model = await cloudControl("checkPi");
+    if (!result.isConnected || typeof model !== "string" || !model) return;
+    personalPiModel = model;
+    result.textContent = "Available in task chat · " + model;
+  } catch (error) {
+    personalPiModel = "";
+    result.textContent = error.message || "Install the veritas-pi action and check again.";
+  } finally {
+    button.disabled = false;
+  }
+}

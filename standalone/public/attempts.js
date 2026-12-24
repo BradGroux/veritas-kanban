@@ -29,14 +29,14 @@ function runPreview(t) {
       ? provider
         ? provider.limits.join(" · ")
         : "Provider unavailable"
-      : session.engines.length || session.piReview
+      : session.engines.length || piModel()
         ? "Choose a provider in Chat."
         : "No agent connected.");
   return `<div class="note">
   <strong>${esc(agent || (macAgent() ? "AI agents" : "No provider selected"))}</strong> · ${esc(reason || "Ready for preview")}
   <p>${esc(session.personal ? "Personal board" : session.team?.name || "Local workspace")} / ${esc(db.projects[t.p])}${repository ? " · " + esc(repository) : ""}</p>
-  <small>${session.piReview ? "Text review only" : "Text only · No worktree access"}</small>
-  ${session.piReview && !next ? `<p>Choose Pi · ${esc(session.piReview)} in task chat for a local review. Pi can read the host’s checkout. Tools and checkout writes are disabled.</p>` : ""}
+  <small>${piModel() ? "Text review only" : "Text only · No worktree access"}</small>
+  ${piModel() && !next ? `<p>Choose Pi · ${esc(piModel())} in task chat for a local review. Pi can read the host’s checkout. Tools and checkout writes are disabled.</p>` : ""}
   ${next ? "" : macAgent() ? btn("askTask", "Ask AI in Chat", "MessageSquare", "border") : `<p>Review the draft in Chat. Sending it to a provider starts the session. Approval rules still apply.</p>${btn("askTask", "Ask in chat", "MessageSquare", "border")}`}
   </div>${codingControls(t, next)}`;
 }

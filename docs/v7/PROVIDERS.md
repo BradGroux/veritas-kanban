@@ -170,7 +170,7 @@ These limits apply only to the Pi runner. Mac coding clients run through the sep
 
 Start a trusted model service that streams OpenAI-compatible Chat Completions on loopback. In this example it serves model `review` on port 8080 and accepts the placeholder token `local-only`. Change the model and port to match your service. Never put credentials in this configuration.
 
-From the repo root on macOS with Node 26 and Pi 1.10.0 installed, create a dedicated checkout and start your local server.
+From the repo root on macOS with Node 26 and Pi 1.10.0 installed, create a dedicated checkout and set the review options.
 
 ```sh
 git worktree add --detach ../pi-review HEAD
@@ -180,15 +180,25 @@ export VERITAS_PI_REVIEW="$(node -e 'console.log(JSON.stringify({
   shared:false, worktree:require("node:fs").realpathSync("../pi-review"),
   revision:process.argv[1], port:8080, model:"review"
 }))' "$(git rev-parse HEAD)")"
-cd standalone
-node server.js
 ```
+
+For the browser, run `cd standalone && node server.js` from that shell. For a personal board in the Mac app, use the installation steps below instead.
 
 The local `.agents/skills` directory stops Pi from searching parent directories. Leave it empty in a fresh review checkout. If it is absent or linked elsewhere, VERITAS disables the review route.
 
 Open a task, select **Run → Ask in chat** and choose **Pi · review**. Enter a question. Check the preview for the task context and conversation that the model will receive, then send it. You can cancel while Pi works. Reloading the page reconnects to the same active request. Open Run to check usage when available or see why a tool request stopped the review. A reply leaves the task and its status unchanged.
 
 If the picker is missing, check that you signed in as the local owner and that the checkout still points at the specified revision. If the request fails, verify the service and model ID. Restarting the server interrupts active reviews. Review the message again before starting a new request. To disable Pi, unset `VERITAS_PI_REVIEW` and restart the server.
+
+#### Mac personal task reviews
+
+After setting the variables above, run `bash mac/runner/install-pi.sh` from the repository root. This installs an optional user action and its dependencies in your Application Scripts folder. The action stores the checkout, revision, Pi path, model and port locally. Keep the model service running. You can quit the VERITAS server.
+
+1. In **Settings → Personal**, select **Check Pi** each time you launch the app. The check validates the local installation without sending a task. It leaves the default provider alone.
+2. Open a personal task and choose **Run → Ask in chat**. Pick **Pi · review** (or your configured model). Review the message and task details before sending. The action accepts up to 16,000 UTF-16 units including context and stops after a minute.
+3. Read the saved reply in the task conversation. Pi cannot edit files or change task status through this action. Use a coding provider for assignments.
+
+If the check fails, verify the Pi version and checkout, then rerun the installer. If a message fails, check the model name and local service as well. Rerun the installer and check again after changing the model or revision. To disable the action, quit VERITAS and remove `~/Library/Application Scripts/io.digitalmeld.veritas.mac/veritas-pi`. Its adjacent private `pi.*` installation directories can be removed after confirming they belong to this installer.
 
 #### Verify the installation
 

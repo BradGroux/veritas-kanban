@@ -373,6 +373,57 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
                     print("Previous client task and history survived the client upgrade.")
                   }
                   print("Checked the offline personal backup and task history.")
+                  if ProcessInfo.processInfo.arguments.contains("--verify-pi") {
+                    let result = try? await web.callAsyncJavaScript(
+                      """
+                      go("settings");
+                      const button = document.querySelector('[data-a="checkPersonalPi"]');
+                      if (!button) return "No Pi settings";
+                      const defaults = chatProviders().join();
+                      button.click();
+                      const pause = () => new Promise(resolve=>setTimeout(resolve,100));
+                      for(let i=0;i<180 && button.disabled;i++) await pause();
+                      if(chatProviders().join()!==defaults) return "Default changed";
+                      if (!personalPiModel) return document.getElementById("pi-result").textContent;
+                      const target = db.tasks.find(t=>t.title==='Mac recovery check');
+                      const before=JSON.stringify(target);
+                      openTask(target.id);
+                      switchSection('Run');
+                      document.querySelector('[data-a=askTask]').click();
+                      const picker = document.querySelector('.agent-choice');
+                      picker.value = "Pi";
+                      if(picker.value!=="Pi") return "Missing picker";
+                      picker.dispatchEvent(new Event('change', {bubbles:true}));
+                      const form=picker.form;
+                      form.elements.text.value="What is the title of the linked task? Answer with its title.";
+                      form.elements.text.dispatchEvent(new Event('input',{bubbles:true}));
+                      form.requestSubmit();
+                      await pause();
+                      if(!form.querySelector(".cloud-preview[open] pre")?.innerText.includes(target.title) ||
+                        selectedChat()?.pending) return "Preview failed";
+                      form.requestSubmit();
+                      for(let i=0;i<700;i++){
+                        await pause();
+                        const c=selectedChat();
+                        if(c?.notice) return c.notice;
+                        if(c?.messages.at(-1)?.role==="assistant"){
+                          await savingDone;
+                          if(JSON.stringify(task())!==before) return "Task changed";
+                          const saved=await api("state");
+                          const reply=saved.shared.chats.find(x=>x.id===c.id)?.messages.at(-1);
+                          return reply?.role==="assistant" && reply.body===c.messages.at(-1).body &&
+                            reply.body.includes(target.title) ? "verified" : "Missing saved result";
+                        }
+                      }
+                      return "No reply";
+                      """, arguments: [:], in:nil, contentWorld:.page)
+                    guard result as? String == "verified" else {
+                      print("Pi verification failed", result ?? "Script error")
+                      exit(21)
+                    }
+                    print("Pi task review preview, saved reply and unchanged task passed.")
+                    exit(0)
+                  }
                   if ProcessInfo.processInfo.arguments.contains("--verify-ai") {
                     guard CloudAccount.verifyStorage() else {
                       print("Temporary Keychain round trip failed.")

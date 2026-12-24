@@ -151,3 +151,9 @@ The check verifies signing identities, sandbox entitlements, TestFlight receipt 
 2. Quit fully. Replace the app through the destination channel. Open offline, check personal IDs, attachments and history, then reconnect. Confirm the server identity and account before writing. Reauthenticate if prompted.
 3. If the board is empty or unexpected, stop. Preserve both profiles. Test restoration into a fresh profile and compare the source before continuing. Never overwrite new edits with the previous backup.
 4. Repeat in reverse, verify 6.4 still opens independently, and record any missing state. Store or TestFlight installation, notarization and signed package verification are separate release checks.
+
+### Pi on a personal board
+
+[Install the optional Pi action](../docs/v7/PROVIDERS.md#mac-personal-task-reviews) to ask about a task using a local model. The action runs independently of the VERITAS server.
+
+From this directory on a development Mac with Node 26, Pi 1.10.0 and Apple Intelligence available, run `bash script/build_and_run.sh --build` followed by `node script/verify-pi.mjs`. This checks missing setup, provider selection, preview and persistence using an isolated copy of the debug app, a temporary checkout and an on-device model. Test the signed download and TestFlight app separately.

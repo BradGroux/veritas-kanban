@@ -665,3 +665,5 @@ through that position identifies the exact attempts and their full run IDs.
 If the server responds with 409, reload Results and review the new evidence
 before deciding. Never automatically substitute the latest count.
 Earlier decisions remain readable.
+
+For a personal Mac board, follow the [Mac Pi action setup](../docs/v7/PROVIDERS.md#mac-personal-task-reviews). It requires no VERITAS server.

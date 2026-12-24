@@ -252,10 +252,15 @@ function openPersonalAgent() {
     drawChat();
   }
 }
+let personalPiModel = "";
+function piModel() {
+  return macAgent() ? personalPiModel : session.piReview;
+}
 function chatProviders() {
-  if (!macAgent()) return session.piReview && chatTask != null
-    ? [...session.engines, "Pi"] : session.engines;
-  return window.veritasOnDevice ? ["On this Mac", "OpenAI"] : ["OpenAI"];
+  const providers = macAgent()
+    ? (window.veritasOnDevice ? ["On this Mac", "OpenAI"] : ["OpenAI"])
+    : session.engines;
+  return piModel() && chatTask != null ? [...providers, "Pi"] : providers;
 }
 function drawChat() {
   chatOpen = true;
@@ -292,9 +297,9 @@ function drawChat() {
  ${archivedChats ? btn("toggleChat", "Restore to reply", "RotateCcw", "border") : `<form data-form="chat"><textarea name="text" aria-label="Message" placeholder="Message Veritas…" rows="1" required>${esc(unsent.get(draftKey()) || "")}</textarea><div class="row">${chatProviders().length ? `<select aria-label="Agent" class="agent-choice"><option value="">Board tools</option>${chatProviders().map((n) => `<option ${engine === n ? "selected" : ""}>${esc(n)}</option>`).join("")}</select><span class="grow"></span>` : "<small class='grow'>Veritas · Board tools</small>"}<button aria-label="Send" title="Send" class="primary icon">${I("ArrowUp")}</button></div></form>`}
  </section>`;
   const picker = dock.querySelector(".agent-choice");
-  if (picker && session.piReview && chatTask != null) {
+  if (picker && piModel() && chatTask != null) {
     const option = [...picker.options].find(item => item.value === "Pi");
-    if (option) { option.value = "Pi"; option.textContent = "Pi · " + session.piReview; }
+    if (option) { option.value = "Pi"; option.textContent = "Pi · " + piModel(); }
   }
   if (picker && macAgent()) {
     const skills = resourcesOf("Skill");
@@ -393,6 +398,8 @@ async function sendChat(text) {
   if (engine && chatTask != null && !context.linkedTask)
     return toast("This task is no longer available.");
   const form = dock.querySelector('[data-form="chat"]');
+  if (engine === "Pi" && (!piModel() || !context.linkedTask))
+    return toast("Check Pi and open a task before sending.");
   if (engine === "Pi" && !form?.querySelector(".cloud-preview[open]")) {
     const preview = form?.querySelector(".cloud-preview");
     if (preview) preview.open = true;
@@ -740,6 +747,7 @@ async function watchTurn(c, context, skill, previewRevision) {
     try {
       const result = await macAgent().postMessage({
         action: "send", id: requestId, thread: String(id), provider: choice,
+        ...(choice === "Pi" ? { task: String(c.task) } : {}),
         ...nativeRequest(launch.messages, skill),
       });
       acceptTurn(id, requestId, {...base,...result});
