@@ -643,3 +643,38 @@ async function checkOwnerProtection(dir, host, id, url, cookie, before) {
   for (const field of ["workspace", "accounts", "revision", "shared", "prefs"])
     assert.deepEqual(after[field], before[field]);
 }
+
+test("An unavailable owner stays unavailable after restart without changing the member role", async (t) => {
+  for (const state of ["removed", "missing"]) {
+    const dir = temporary(t);
+    const initial = storage(dir);
+    const owner = await initial.auth("setup", credentials);
+    const { code } = initial.admin(initial.session(owner.key), "invite", { label: "Morgan" });
+    const member = await initial.auth("join", {
+      ...credentials, username: "morgan", name: "Morgan", code,
+    });
+    initial.close();
+    const sql = new DatabaseSync(join(dir, "veritas.sqlite"));
+    try {
+      if (state === "removed") {
+        sql.exec("UPDATE users SET role='removed' WHERE slot=0");
+      } else {
+        sql.exec("DELETE FROM sessions WHERE user IN (SELECT id FROM users WHERE slot=0); DELETE FROM users WHERE slot=0");
+      }
+    } finally {
+      sql.close();
+    }
+    const reopened = storage(dir);
+    try {
+      assert.equal(reopened.initial(), false);
+      assert.equal(reopened.session(owner.key), undefined);
+      assert.equal(reopened.session(member.key).role, "member");
+      await assert.rejects(reopened.auth("setup", credentials));
+      await assert.rejects(reopened.auth("login", credentials));
+      await assert.rejects(reopened.auth("recover", { ...credentials, code: owner.recovery }));
+      assert.equal(reopened.session(member.key).role, "member");
+    } finally {
+      reopened.close();
+    }
+  }
+});
