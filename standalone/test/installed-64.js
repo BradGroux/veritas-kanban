@@ -72,6 +72,13 @@ test(`${image ? "Container" : "Installed"} 6.4 export, rollback and 7.0 personal
       sql.prepare("INSERT INTO app_config_documents(key,document_json,created_at,updated_at) VALUES(?,?,?,?)")
         .run(key, JSON.stringify({provider:key,enabled:true}), date, date);
     }
+    const profiles = ["amp", "gemini", "codex-cloud", "ollama-local", "ollama-cloud", "lm-studio-local"];
+    const agents = profiles.map((provider, index) => ({
+      type: provider, provider, name: provider, command: "fixture-only",
+      args: ["--fixture"], enabled: index % 2 === 0, model: "fixture-" + index,
+    }));
+    sql.prepare("INSERT INTO app_config_documents(key,document_json,created_at,updated_at) VALUES('app_config',?,?,?)")
+      .run(JSON.stringify({ agents, defaultAgent: "gemini" }), date, date);
     await repo.archive("task_old");
     await repo.moveToBacklog("task_api");
     db.close();
@@ -190,6 +197,16 @@ test(`${image ? "Container" : "Installed"} 6.4 export, rollback and 7.0 personal
     assert.equal(memberships.length, 12);
     const configs = rows(dir, "app_config_documents").filter(x => x.key.startsWith("custom-"));
     assert.equal(configs.length, dir === "scope" ? 0 : 2);
+    const config = rows(dir, "app_config_documents").find(x => x.key === "app_config");
+    if (dir === "scope") assert.equal(config, undefined);
+    else {
+      const doc = JSON.parse(config.document_json);
+      assert.equal(doc.defaultAgent, "gemini");
+      assert.deepEqual(doc.agents.map(a => a.provider), [
+        "amp", "gemini", "codex-cloud", "ollama-local", "ollama-cloud", "lm-studio-local",
+      ]);
+      assert.deepEqual(JSON.parse(readFileSync(join(root, dir, "settings/config.json"))), doc);
+    }
   }
   const host = await start();
   t.after(() => host.close());
@@ -209,7 +226,17 @@ test(`${image ? "Container" : "Installed"} 6.4 export, rollback and 7.0 personal
       );
       await p.context().setOffline(true);
     } else await signup(p, host.url);
-    const access = () => p.evaluate(() => [db.people, db.accounts.map(a => [a.id,a.role]), db.defaultAgent]);
+    await p.evaluate(() => {
+      db.helperProfiles = [{
+        key: "Veritas", project: 0, types: [0], maxOpen: 1,
+        suspended: true, budgetHold: true, limits: "Keep work local.",
+      }];
+      save();
+    });
+    await synced(p);
+    const access = () => p.evaluate(() => [
+      db.people, db.accounts.map(a => [a.id, a.role]), db.defaultAgent, db.helperProfiles,
+    ]);
     const originalAccess = await access();
     await p.keyboard.press("Alt+p");
     await p.click(".migrate-start");

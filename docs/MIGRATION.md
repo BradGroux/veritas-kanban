@@ -46,6 +46,8 @@ For each workspace, compare every membership in the full backup with the scoped 
 
 Compare custom provider settings against the full backup. The scoped export omits global configuration. Recreate approved routes separately and check which provider is selected before the first run. Importing tasks leaves the destination accounts and default provider alone. Confirm imported tasks are unassigned before choosing owners and reviewers.
 
+For Amp, Gemini, Codex Cloud, local Ollama, Ollama Cloud and local LM Studio, keep the original settings in the protected full backup. Compare the `app_config` entry in `data/sqlite/app_config_documents.json` with `settings/config.json` before and after a 6.4 restore. Check each provider ID, model, arguments, enabled state and default selection privately. These six profiles describe saved configuration. They cannot run tasks from the 7.0 helper picker. Check that existing 7.0 helper limits, budget holds and suspensions still match after importing tasks.
+
 The [6.4 export query](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/server/src/services/sqlite-portability-service.ts#L1935-L1975) writes empty arrays for six tables in workspace mode. These cover application settings, managed lists, task templates, prompt templates, prompt versions and prompt usage. Zero rows in those files tell you nothing about the database totals. Only an authorized operator should handle the database-wide copy. Never upload it to a shared board.
 
 ```mermaid
