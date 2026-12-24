@@ -297,3 +297,11 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 296,projects.test.js,579,An empty restored List resets without leaking filters or private fields to another account,Passed,b6fe90f4d2d52acedc30e92415c61b7ab407d382
 297,expiry.test.js,9,Quiet live browser returns to sign-in once after idle,Passed,b6fe90f4d2d52acedc30e92415c61b7ab407d382
 298,expiry.test.js,9,Quiet live browser returns to sign-in once after expires,Passed,b6fe90f4d2d52acedc30e92415c61b7ab407d382
+299,enrollment.test.js,57,"Operator restart before INSERT INTO users(slot,id,username,name,role,recovery,prefs)",Passed,24bc9fceaf8911fa564943913df9718be068ab18
+300,enrollment.test.js,57,Operator restart before INSERT INTO audit VALUES,Passed,24bc9fceaf8911fa564943913df9718be068ab18
+301,enrollment.test.js,57,Operator restart before COMMIT,Passed,24bc9fceaf8911fa564943913df9718be068ab18
+302,enrollment.test.js,111,"Team owner audit rollback, private reset and durable logout",Passed,24bc9fceaf8911fa564943913df9718be068ab18
+303,enrollment.test.js,168,Owner survives a key delivery failure and can recover once,Passed,24bc9fceaf8911fa564943913df9718be068ab18
+304,enrollment.test.js,217,Only an approved dry run on a stopped workspace can create the first owner,Passed,24bc9fceaf8911fa564943913df9718be068ab18
+305,enrollment.test.js,234,Restart preserves the session binding and reset invalidates previous credentials,Passed,24bc9fceaf8911fa564943913df9718be068ab18
+306,enrollment.test.js,265,Simultaneous operator reset and browser sign-out stay revoked after older restore,Passed,24bc9fceaf8911fa564943913df9718be068ab18
