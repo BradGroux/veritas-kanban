@@ -16,6 +16,8 @@ import { setTimeout as delay } from "node:timers/promises";
 import { fixture } from "../../mac/runner/fixture.mjs";
 import { dispatch, profiles } from "../../mac/runner/providers.mjs";
 import { execute } from "../../mac/runner/run.mjs";
+import { start, credentials, launch } from "./support.js";
+import { storage } from "../store.js";
 import { monitors, rexAvailable } from "../rex-monitor.js";
 
 const pair = process.argv.slice(2);
@@ -55,6 +57,7 @@ const child = spawn(
 );
 const stopped = once(child, "close");
 const jobs = [];
+let server, db, browser;
 async function waitFor(predicate) {
   for (let i = 0; i < 150; i++) {
     if (predicate()) return;
@@ -93,13 +96,61 @@ try {
     },100);
   `,
   );
-  const workspace = randomUUID(),
-    client = randomUUID();
+  server = await start();
+  db = storage(server.dir);
+  browser = await launch();
+  const owner = await db.auth("setup", credentials);
+  const user = () => db.session(owner.key);
+  const client = user().id;
+  const workspace = db.workspace;
+  const tasks = pair.map((profile, index) => ({
+    id: index + 1,
+    title: "Verify order total with " + profile,
+    p: 0,
+    owner: 0,
+    reviewer: -1,
+    minutes: 0,
+    s: 1,
+    type: 0,
+    checks: [],
+    events: [],
+    bin: "",
+    date: "",
+  }));
+  const initial = db.read(user());
+  db.write(user(), {
+    ...initial,
+    name: credentials.name,
+    data: {
+      ...initial.prefs,
+      projects: ["Checkout"],
+      types: ["Work"],
+      messages: [],
+      templates: [],
+      tasks,
+    },
+  });
+  const sessionBrowser = await browser.newContext();
+  await sessionBrowser.addCookies([
+    { name: "vk7", value: owner.key, url: server.url, httpOnly: true },
+  ]);
   const rows = new Map();
   const manager = monitors({
-    port: 7030,
+    port: Number(new URL(server.url).port),
     script,
-    resolve: (id) => rows.get(id.attempt),
+    resolve(id) {
+      const current = user();
+      if (!current || current.id !== id.client || db.workspace !== id.workspace)
+        return;
+      const board = db.read(current).shared;
+      if (
+        !board.tasks.some(
+          (t) => t.id === id.task && !t.bin && !board.archived?.includes(t.p),
+        )
+      )
+        return;
+      return rows.get(id.attempt);
+    },
     bind({ identity, view }) {
       const row = rows.get(identity.attempt);
       if (!row || row.bound) return false;
@@ -142,10 +193,19 @@ try {
             ]);
             viewer = await manager.attach(record);
             const state = await viewer.poll();
-            assert.equal(
-              state.link,
-              "http://127.0.0.1:7030/#task/VK-" + identity.task,
-            );
+            assert.equal(state.link, server.url + "/#task/VK-" + identity.task);
+            const page = await sessionBrowser.newPage();
+            try {
+              await page.goto(state.link);
+              assert.equal(
+                await page.innerText(".detail h1", { timeout: 8000 }),
+                tasks[index].title,
+              );
+              assert.equal(await page.evaluate(() => task().id), identity.task);
+              console.log(profile, "returned to its own task");
+            } finally {
+              await page.close();
+            }
             writeFileSync(marker + ".status", state.status);
             await waitFor(() => existsSync(marker + ".working"));
             viewers.push(record);
@@ -174,7 +234,8 @@ try {
           row.status = "finished";
           writeFileSync(marker + ".status", (await viewer.poll()).status);
           await waitFor(() => existsSync(marker + ".finished"));
-          row.local = false;
+          db.logout(owner.key);
+          assert.ok(!user());
           await assert.rejects(viewer.poll(), /unavailable/);
         }
         const cwd = job.repository;
@@ -209,6 +270,9 @@ try {
 } finally {
   child.kill("SIGTERM");
   await stopped;
+  await browser?.close();
+  db?.close();
+  await server?.close();
   for (const job of jobs)
     rmSync(job.repository, { recursive: true, force: true });
   rmSync(root, { recursive: true, force: true });
