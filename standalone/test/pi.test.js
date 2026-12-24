@@ -129,42 +129,40 @@ test("Pi readiness is owner initiated and preserves existing local routes", asyn
 });
 
 test("Pi cleans up private profiles after version and permission failures", async (t) => {
-  const { chmod, readFile, realpath, stat } = await import("node:fs/promises");
+  const { readdir, realpath, stat } = await import("node:fs/promises");
   const root = await realpath(await mkdtemp(join(tmpdir(), "vk-pi-cleanup-")));
-  const blocked = join(root, "blocked");
-  await mkdir(blocked);
+  const homes = join(root, "profiles");
+  await mkdir(homes);
+  const original = process.env.TMPDIR;
   t.after(async () => {
-    await chmod(blocked, 0o700);
+    if (original === undefined) delete process.env.TMPDIR;
+    else process.env.TMPDIR = original;
     await rm(root, { recursive: true, force: true });
   });
-  await chmod(blocked, 0o500);
+  process.env.TMPDIR = homes;
   const entry = join(root, "cli.mjs");
-  const marker = join(root, "session");
+  const marker = join(root, "disallowed");
   for (const version of ["9.9.9", "1.10.0"]) {
     await writeFile(entry, `
+      import assert from "node:assert/strict";
       import {writeFileSync} from "node:fs";
-      const marker = ${JSON.stringify(marker)};
+      assert.ok(process.cwd().startsWith(${JSON.stringify(homes)} + "/veritas-pi-"));
+      assert.equal(process.permission.has("child"),false);
+      assert.equal(process.permission.has("fs.write",${JSON.stringify(marker)}),false);
+      writeFileSync("profile-check","private");
       if(process.argv[2] === "--version") {
-        writeFileSync(marker, process.cwd());
+        assert.throws(()=>writeFileSync(${JSON.stringify(marker)},"outside"),{code:"ERR_ACCESS_DENIED"});
         console.log("${version}");
-      } else {
-        try { writeFileSync(${JSON.stringify(join(blocked, "output"))}, "disallowed"); }
-        catch(error) {
-          writeFileSync(marker + ".error", error.code);
-          process.exit(1);
-        }
-      }
+      } else writeFileSync(${JSON.stringify(marker)},"outside");
     `);
     const result = await piProfile(entry).check();
     assert.equal(result.enabled, false);
+    assert.equal(result.version,version);
     assert.equal(result.policy, "disabled");
     assert.equal(result.protocol, version === "9.9.9" ? "unsupported" : "incompatible");
-    const cwd = await readFile(marker, "utf8");
-    assert.match(cwd, /veritas-pi-/);
-    await assert.rejects(stat(cwd), { code: "ENOENT" });
+    assert.deepEqual(await readdir(homes),[]);
+    await assert.rejects(stat(marker),{code:"ENOENT"});
   }
-  assert.equal(await readFile(marker + ".error", "utf8"), "EACCES");
-  await assert.rejects(stat(join(blocked, "output")), { code: "ENOENT" });
 });
 
 test("Disabled Pi distinguishes missing executable, missing model and incompatible RPC without rerouting", async (t) => {

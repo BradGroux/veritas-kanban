@@ -2,6 +2,7 @@ import { execFile } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import {
   mkdtemp,
+  mkdir,
   rm,
   realpath,
   readdir,
@@ -78,7 +79,24 @@ async function identify(entry) {
   return { path, digest: hash.digest("hex") };
 }
 async function invoke(path, args, options, requests) {
-  const run = exec(process.execPath, [path, ...args], options);
+  const root = path.endsWith("/dist/bundle/cli.js")
+    ? dirname(dirname(dirname(path))) : dirname(path);
+  const home = options.cwd;
+  if ([root,home].some(p => p === "/" || /[*\x00-\x1f]/.test(p))) throw Error();
+  const flags = [
+    "--permission", "--allow-fs-read=" + root, "--allow-fs-read=" + home,
+    "--allow-fs-write=" + home, path, ...args,
+  ];
+  // Never grant the discovery process the review model's network exception.
+  const mac = process.platform === "darwin";
+  if (!mac && !process.allowedNodeEnvironmentFlags.has("--allow-net")) throw Error();
+  const run = mac
+    ? exec("/usr/bin/sandbox-exec", [
+        "-p", "(version 1)(allow default)(deny network* process-fork file-write*)" +
+          "(allow file-write* (subpath " + JSON.stringify(home) + "))",
+        process.execPath, ...flags,
+      ], options)
+    : exec(process.execPath, flags, options);
   run.child.stdin.on("error", () => {});
   run.child.stdin.end(
     requests?.map((r) => JSON.stringify(r) + "\n").join("") || "",
@@ -148,9 +166,15 @@ export function piProfile(
       result.executable = "found";
       if (pin && pin.digest !== initial.digest)
         return { ...result, policy: "changed" };
-      cwd = await mkdtemp(join(tmpdir(), "veritas-pi-"));
+      cwd = await mkdtemp(join(await realpath(tmpdir()), "veritas-pi-"));
+      // Stop installed Pi looking above the disposable profile for project resources.
+      const bundle = initial.path.endsWith("/dist/bundle/cli.js");
+      if (bundle) {
+        await mkdir(join(cwd, ".agents", "skills"), { recursive: true, mode: 0o700 });
+        await mkdir(join(cwd, "home"), {mode:0o700});
+      }
       const env = {
-        HOME: cwd,
+        HOME: bundle ? join(cwd, "home") : cwd,
         PATH: "/usr/bin:/bin",
         TMPDIR: cwd,
         PI_OFFLINE: "1",

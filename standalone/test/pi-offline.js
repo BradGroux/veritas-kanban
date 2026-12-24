@@ -46,6 +46,8 @@ const modes = [
 ];
 if (process.env.TEST_PI_APPLE === "1") modes.push("apple");
 for (const scenario of [
+  "unprepared",
+  "policy-fixture",
   ...modes,
   ...modes
     .filter((m) => !["handled", "compact", "retry", "changed"].includes(m))
@@ -64,6 +66,11 @@ for (const scenario of [
     let generated, reviewed;
     let calls = 0;
     const server = createServer(async (req, res) => {
+      if (scenario === "policy-fixture") {
+        assert.equal(req.url, "/policy-checked");
+        calls++;
+        return res.end();
+      }
       let input = "";
       for await (const chunk of req) input += chunk;
       const body = JSON.parse(input);
@@ -223,7 +230,84 @@ for (const scenario of [
     git("-C", repo, "worktree", "add", "-q", "--detach", cwd);
     const revision = git("-C", repo, "rev-parse", "HEAD");
     assert.equal(git("-C", cwd, "rev-parse", "HEAD"), revision);
+    if (scenario === "unprepared") {
+      const { start, launch, signup } = await import("./support.js");
+      const host = await start({
+        VERITAS_PI_CLI: entry,
+        VERITAS_PI_REVIEW: JSON.stringify({
+          shared: false,
+          worktree: cwd,
+          revision,
+          port,
+          model: "smoke",
+        }),
+      });
+      t.after(() => host.close());
+      const browser = await launch();
+      t.after(() => browser.close());
+      const page = await browser.newPage();
+      await signup(page, host.url);
+      assert.equal(await page.evaluate(() => session.piReview), undefined);
+      assert.equal(calls, 0);
+      assert.equal(git("-C", cwd, "status", "--porcelain"), "");
+      return;
+    }
     mkdirSync(join(cwd, ".agents", "skills"), { recursive: true });
+    if (scenario === "policy-fixture") {
+      const deny = createServer((_, res) => {
+        res.end();
+      });
+      let deniedConnections = 0;
+      deny.on("connection", () => deniedConnections++);
+      deny.listen(0, "127.0.0.1");
+      await once(deny, "listening");
+      t.after(() => {
+        deny.closeAllConnections();
+        deny.close();
+      });
+      // Use the production launcher and disposable local listeners only.
+      const dir = join(temp, "fixture", "dist", "bundle");
+      mkdirSync(dir, { recursive: true });
+      const fixture = join(dir, "cli.js");
+      writeFileSync(
+        fixture,
+        `
+        import assert from "node:assert/strict";
+        import {writeFileSync,readFileSync} from "node:fs";
+        import {join} from "node:path";
+        import {execFileSync} from "node:child_process";
+        assert.equal(process.cwd(),${JSON.stringify(cwd)});
+        assert.equal(process.env.VERITAS_HARNESS_TOKEN,undefined);
+        for(const flag of ["--no-mcp","--no-tools","--no-extensions","--no-context-files"])
+          assert.ok(process.argv.includes(flag));
+        assert.throws(()=>readFileSync("../source/AGENTS.md"),{code:"ERR_ACCESS_DENIED"});
+        assert.throws(()=>writeFileSync("unapproved","no"),{code:"ERR_ACCESS_DENIED"});
+        assert.throws(()=>execFileSync("/usr/bin/true"),{code:"ERR_ACCESS_DENIED"});
+        writeFileSync(join(process.env.HOME,"private"),"ok");
+        await assert.rejects(fetch("http://127.0.0.1:${deny.address().port}/"),e=>["EPERM","EACCES"].includes(e.cause?.code));
+        await fetch("http://127.0.0.1:${port}/policy-checked");
+      `,
+      );
+      const run = localPi(
+        { checkedEntry: async () => fixture },
+        { shared: false, worktree: cwd, revision, port, model: "smoke" },
+      );
+      const job = await run(
+        {
+          workspace: "test",
+          task: "test",
+          session: "test",
+          attempt: randomUUID(),
+        },
+        "Review",
+        () => {},
+      );
+      assert.equal((await job.done).status, "interrupted");
+      assert.equal(calls, 1);
+      assert.equal(deniedConnections, 0);
+      assert.equal(git("-C", cwd, "status", "--porcelain"), "");
+      return;
+    }
     if (scenario.startsWith("web-")) {
       const { start, signup, synced, launch } = await import("./support.js");
       const host = await start({

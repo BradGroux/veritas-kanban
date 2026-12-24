@@ -110,7 +110,7 @@ if (pi && !domain && process.argv[2] !== "--container" && process.env.VERITAS_PI
       start: () => localPi(pi, options),
     };
   } catch {
-    console.warn("Pi review disabled. Check the installation, local model settings and detached checkout.");
+    console.warn("Pi review disabled. Check the installation, local model settings and .agents/skills in the detached checkout.");
   }
 }
 let dispatcher, followRex;

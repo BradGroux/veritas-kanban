@@ -449,7 +449,7 @@ Copy brief checks the current saved task again. If it changed, review it before 
 
 Choose Settings → Find settings → Providers & routing → Check Pi as the signed-in local owner. Personal browser boards and team servers do not run this probe. No Pi installation is needed for board work. The default routing and custom harness choices stay unchanged.
 
-The host looks for the Homebrew JavaScript entry at `/opt/homebrew/opt/pi-coding-agent/libexec/bin/pi`. On other installations set `VERITAS_PI_CLI` to the absolute path of the trusted Pi bundle’s `cli.js`. Use an operator-managed local directory. This runs installed code as the host user. The offline flags and temporary home are not an operating system sandbox.
+The host looks for the Homebrew JavaScript entry at `/opt/homebrew/opt/pi-coding-agent/libexec/bin/pi`. On other installations set `VERITAS_PI_CLI` to the absolute path of the trusted Pi bundle’s `cli.js`. Use an operator-managed local directory. This runs installed code as the host user. The check uses Node permissions and on macOS also runs under sandbox-exec with network access disabled. Other hosts require Node network permission support for the offline check. See [provider access](../docs/v7/PROVIDERS.md#what-each-provider-can-access).
 
 The check accepts 1.8.0 and 1.10.0 and sends only idle RPC checks. It gives each process five seconds and limits each output stream to 128 KiB. A blank temporary profile does not use existing logins. Missing model setup describes that isolated profile. Bundle changes after a successful probe require operator review and a host restart. This check never enables execution or confirms a working provider login.
 

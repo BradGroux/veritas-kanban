@@ -133,6 +133,23 @@ If the task or original checkout changes, retry against the latest revision. Spl
 
 A v6.4 configuration for AMP, Gemini, Codex Cloud, Ollama (local or cloud) or LM Studio does not register a Mac coding client. Check a local service's Chat Completions compatibility separately. An exported SKILL.md supplies instructions and grants no tool access.
 
+## What each provider can access
+
+The controls below apply to their named routes. Use trusted clients, repositories and test commands. A temporary checkout protects the original working tree during ordinary edits. It cannot confine everything a local process can do.
+
+| Route | Controls and limits |
+| --- | --- |
+| Pi local review | Disabled by default. Only the local owner can select it. Node limits reads to the installation, review checkout and private profile. The macOS sandbox blocks child processes and outbound connections except the selected local model port. Only the private profile is writable. The host checks Git metadata separately with a clean environment and no network or repository writes. |
+| Codex CLI, SDK and app-server | The runner requests Codex workspace-write mode. Codex enforces its own policy. |
+| Claude Code | The runner allows file tools and disables shell, web, hooks and MCP. The client still runs as the signed-in Mac user. |
+| OpenClaw | A temporary configuration requests workspace-only file tools. Enforcement depends on OpenClaw. |
+| Hermes | The installed CLI uses the operator’s model and client configuration. Review its tool permissions before use. |
+| Copilot, Grok Build, Buzz Desktop, Buzz Agent and custom ACP | VERITAS handles permission requests sent over ACP. It cannot enforce an OS boundary around an independently installed client. |
+| Local harness and model endpoints | The server accepts loopback destinations. Check how the configured service handles requests and any forwarding. |
+| Mac chat | On-device requests use the system model. Approved cloud requests send the previewed context to OpenAI. Neither chat route launches a coding client. |
+
+Team sessions cannot use the local owner’s Pi process. Keep shared execution disabled. The checks here do not qualify a common sandbox for other providers.
+
 ## Pi installation check
 
 On a local server, the owner can open **Settings → Agents → Check Pi**. VERITAS starts Pi in a temporary profile and checks the RPC responses. It ignores your usual login. When the temporary profile selects an available model, the panel shows its provider and model ID. If you see **No model in the temporary profile**, open your regular Pi session and use `/model` to check its selection. Keep credentials out of the panel. This check leaves your chosen provider unchanged.
@@ -157,6 +174,7 @@ From the repo root on macOS with Node 26 and Pi 1.10.0 installed, create a dedic
 
 ```sh
 git worktree add --detach ../pi-review HEAD
+mkdir -p ../pi-review/.agents/skills
 export VERITAS_PI_CLI=/opt/homebrew/opt/pi-coding-agent/libexec/bin/pi
 export VERITAS_PI_REVIEW="$(node -e 'console.log(JSON.stringify({
   shared:false, worktree:require("node:fs").realpathSync("../pi-review"),
@@ -165,6 +183,8 @@ export VERITAS_PI_REVIEW="$(node -e 'console.log(JSON.stringify({
 cd standalone
 node server.js
 ```
+
+The local `.agents/skills` directory stops Pi from searching parent directories. Leave it empty in a fresh review checkout. If it is absent or linked elsewhere, VERITAS disables the review route.
 
 Open a task, select **Run → Ask in chat** and choose **Pi · review**. Enter a question. Check the preview for the task context and conversation that the model will receive, then send it. You can cancel while Pi works. Reloading the page reconnects to the same active request. Open Run to check usage when available or see why a tool request stopped the review. A reply leaves the task and its status unchanged.
 
@@ -180,7 +200,7 @@ TEST_PI=/opt/homebrew/opt/pi-coding-agent/libexec/bin/pi node --test test/pi-off
 node --test test/pi-isolation.test.js test/pi-turn.test.js test/pi.test.js
 ```
 
-The first command uses the installed CLI and a loopback service that supplies scripted responses. The launcher repeats its installation check and requires the previously selected Pi 1.10.0 bundle. Pi 1.8.0 supports installation checks only. Before sending the task, the turn adapter queries the running child for its current state, session usage and available models. A busy session, prior messages, previous tool calls or a changed provider or model stop the request. The changed-model case expects zero provider calls. The second checks disposable worktrees, cancellation, session identity and cleanup. To run an additional model-backed check on a Mac with Apple Intelligence available, run this from `standalone`.
+The first command includes a controlled policy fixture that runs through the production launcher. It checks denied checkout writes, access outside the checkout, child processes and a second loopback listener. The other checks use the installed CLI and a loopback service that supplies scripted responses. The launcher repeats its installation check and requires the previously selected Pi 1.10.0 bundle. Pi 1.8.0 supports installation checks only. Before sending the task, the turn adapter queries the running child for its current state, session usage and available models. A busy session, prior messages, previous tool calls or a changed provider or model stop the request. The changed-model case expects zero provider calls. The second checks disposable worktrees, cancellation, session identity and cleanup. To run an additional model-backed check on a Mac with Apple Intelligence available, run this from `standalone`.
 
 ```sh
 TEST_PI_APPLE=1 TEST_PI=/opt/homebrew/opt/pi-coding-agent/libexec/bin/pi node --test test/pi-offline.js

@@ -37,8 +37,19 @@ export function checkTree({ worktree, revision }) {
   )
     throw Error("A local Mac with a linked worktree is required.");
   const state = execFileSync(
-    "/usr/bin/git",
-    ["rev-parse", "--show-toplevel", "HEAD", "--abbrev-ref", "HEAD"],
+    "/usr/bin/sandbox-exec",
+    [
+      "-p",
+      '(version 1)(allow default)(deny network* process-fork file-write*)(allow file-write-data (literal "/dev/null"))',
+      "/usr/bin/git",
+      "-c",
+      "core.fsmonitor=false",
+      "rev-parse",
+      "--show-toplevel",
+      "HEAD",
+      "--abbrev-ref",
+      "HEAD",
+    ],
     {
       cwd: worktree,
       env: {
@@ -56,9 +67,18 @@ export function checkTree({ worktree, revision }) {
     throw Error("Review the changed worktree.");
 }
 
+function checkReviewTree(options) {
+  checkTree(options);
+  // Pi checks parent directories when no local skills directory exists.
+  // Require a local boundary without widening access to the parent.
+  const skills = join(options.worktree, ".agents", "skills");
+  if (realpathSync(skills) !== skills || !statSync(skills).isDirectory())
+    throw Error("Prepare .agents/skills in the review checkout.");
+}
+
 export function localPi(installation, options) {
   const approved = policy.parse(options);
-  checkTree(approved);
+  checkReviewTree(approved);
   const { worktree, model, port } = approved;
   let started = false;
   return async function start(identity, message, onStatus, signal) {
@@ -83,7 +103,7 @@ export function localPi(installation, options) {
     signal?.throwIfAborted();
     if (!entry.endsWith("/dist/bundle/cli.js") || entry.includes("*"))
       throw Error("Choose the installed Pi bundle.");
-    checkTree(approved);
+    checkReviewTree(approved);
     const home = realpathSync(mkdtempSync(join(tmpdir(), "veritas-turn-")));
     const cleanup = () => rmSync(home, { recursive: true, force: true });
     let child;
@@ -167,7 +187,7 @@ export function localPi(installation, options) {
             !isDeepStrictEqual(target, binding)
           )
             throw Error("Review this attempt and output first.");
-          checkTree(approved);
+          checkReviewTree(approved);
           writeFileSync(join(worktree, filename), review, {
             flag: "wx",
             mode: 0o600,
