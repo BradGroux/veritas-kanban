@@ -762,3 +762,43 @@ for (const personal of [true, false])
       await check(1, "Plan");
     },
   );
+
+test("All legacy task tabs resolve across five workspace modes and both task paths", async (t) => {
+  // 4a72f7af task-detail-tabs.ts declares 18 IDs, including metrics.
+  const modes = ["overview", "plan", "run", "results", "history"];
+  const sections = {
+    Overview: ["work"],
+    Plan: ["details", "progress", "dependencies", "observations", "changes"],
+    Run: ["workflow", "access", "agent"],
+    Git: ["git"],
+    Results: ["work-products", "attachments", "verification", "evidence", "review"],
+    History: ["edits", "timeline", "metrics"],
+  };
+  assert.equal(new Set(Object.values(sections).flat()).size, 18);
+  const { page, server } = await setup(t);
+  const target = async (parameters, expected) => {
+    for (const path of ["task", "tasks"]) {
+      const response = await page.request.get(server.url + "/" + path + "/task_issue_1?" + parameters, {
+        maxRedirects: 0,
+      });
+      assert.equal(response.status(), 302);
+      const link = response.headers().location;
+      assert.equal(link, "/#task/task_issue_1?" + parameters);
+      await page.goto(server.url + "/#task/task_issue_2?tab=plan");
+      await page.waitForFunction(() => task()?.id === 2 && taskSection === "Plan");
+      await page.goto(server.url + link);
+      await page.waitForFunction(
+        section => task()?.id === 1 && taskSection === section,
+        expected,
+        { timeout: 4000 },
+      );
+      assert.equal(await page.innerText(".detail h1"), "Publish issue 1");
+    }
+  };
+  for (const mode of modes) {
+    await target("mode=" + mode, mode[0].toUpperCase() + mode.slice(1));
+    for (const [section, tabs] of Object.entries(sections)) {
+      for (const tab of tabs) await target("tab=" + tab + "&mode=" + mode, section);
+    }
+  }
+});

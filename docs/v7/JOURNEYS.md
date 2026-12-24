@@ -103,3 +103,20 @@ flowchart LR
   D -->|Confirm| F[New projects]
   F --> G[Check links and reassign work]
 ```
+
+## Open a task from an earlier link
+
+Open the correct workspace first. In a browser, use `/task/task_issue_1?tab=attachments` or `/tasks/task_issue_1?tab=attachments` on that server. On [Mac](../../mac/README.md#open-a-task-link-from-64), paste the original `veritas://task/…` link into **File → Open Task Link**. Check the board name before opening a numeric ID. Separate boards can use the same number.
+
+The five modes are Overview, Plan, Run, Results and History. A specific tab takes priority over the mode. The 6.4 type definition lists 18 tabs including metrics.
+
+| Earlier tab | Where to look |
+| --- | --- |
+| work | Overview |
+| details, progress, dependencies, observations, changes | Plan |
+| workflow, access, agent | Run, or Workflow for a task with a procedure |
+| git | Git |
+| work-products, attachments, verification, evidence, review | Results |
+| edits, timeline, metrics | History |
+
+In Results, an attachment is source material. To deliver an item, save the work product and select the version that meets the requirement. A reviewer can inspect the version that was submitted even after a newer edit. A link cannot reconstruct a 6.4 run or timeline event absent from the imported board. Use the protected original described in the [migration guide](../MIGRATION.md) for that history.

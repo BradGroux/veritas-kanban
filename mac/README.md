@@ -15,6 +15,12 @@ npm ci --ignore-scripts
 
 Verification runs a disposable WebKit session on a personal board, then starts a separate disposable server on loopback. It signs in with a test account, waits for the live connection and saves and reloads a task. The test signs in through WebKit and verifies that one task message produces exactly one request to a disposable provider and displays the reply. The default build is ad hoc signed for development. Never distribute this debug build.
 
+## Open a task link from 6.4
+
+Open the board that contains the imported task. Choose **File → Open Task Link** and paste the original link, such as `veritas://task/task_issue_1?tab=work-products`. Confirm the workspace and click **Open**. Use the menu if macOS sends clicked links to your earlier installation.
+
+The link identifies a task within a board. It cannot switch servers, sign you in or restore archived work. Finish pending edits first. A missing task or evidence record stays unavailable. For the section mapping and the limits on historical run data, see [task navigation](../docs/v7/JOURNEYS.md#open-a-task-from-an-earlier-link).
+
 ## Assign coding work
 
 Follow the [provider guide](../docs/v7/PROVIDERS.md) for user action installation, credentials, task assignment, supported commands and the live verification matrix.

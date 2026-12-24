@@ -3,6 +3,22 @@ import WebKit
 
 enum Address {
   static let personal = URL(string: "https://personal.veritas.invalid/?personal")!
+  // Legacy task links have no workspace. They must never select a server.
+  static func taskFragment(_ url: URL) -> String? {
+    guard url.absoluteString.utf8.count <= 4096,
+      let parts = URLComponents(url: url, resolvingAgainstBaseURL: false),
+      parts.scheme?.lowercased() == "veritas", parts.host?.lowercased() == "task",
+      parts.user == nil, parts.password == nil, parts.port == nil, parts.fragment == nil,
+      parts.path.wholeMatch(of: /\/(?:(?:VK-)?[0-9]+|task_[A-Za-z0-9_-]+)/) != nil
+    else { return nil }
+    let keys = ["tab", "mode", "event", "attempt", "check", "decision", "proof"]
+    let items = parts.queryItems ?? []
+    guard Set(items.map(\.name)).count == items.count,
+      items.allSatisfy({ keys.contains($0.name) && $0.value?.isEmpty == false })
+    else { return nil }
+    return "#task" + parts.path + (parts.percentEncodedQuery.map { "?" + $0 } ?? "")
+  }
+
   static func local(_ input: String) -> URL? {
     guard input.wholeMatch(of: /[1-9][0-9]{0,4}/) != nil,
       let port = UInt16(input)
@@ -238,6 +254,26 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
                   address == Address.personal
                     ? "Offline personal board, save and reload passed."
                     : "Server sign-in, live socket, save and reload passed.")
+                guard let taskID = try? await web.evaluateJavaScript(
+                  "db.tasks.find(t=>t.title==='Mac recovery check').id") as? Int,
+                  let link = URL(string: "veritas://task/VK-\(taskID)?tab=work-products"),
+                  Address.taskFragment(link) == "#task/VK-\(taskID)?tab=work-products",
+                  Address.taskFragment(URL(string: "veritas://task/task_old?mode=plan")!) != nil,
+                  Address.taskFragment(URL(string: "veritas://task/1?server=other")!) == nil,
+                  Address.taskFragment(URL(string: "veritas://task/1/2")!) == nil,
+                  Address.taskFragment(URL(string: "veritas://task/1?tab=plan&tab=agent")!) == nil,
+                  await openTaskURL(link)
+                else { print("Task URL dispatch failed"); exit(4) }
+                let linked = try? await web.callAsyncJavaScript(
+                  """
+                  for (let i=0; i<100; i++) {
+                    if (task()?.id === expected && taskSection === 'Results') return true;
+                    await new Promise(r=>setTimeout(r,50));
+                  }
+                  return false;
+                  """, arguments: ["expected": taskID], in: nil, contentWorld: .page)
+                guard linked as? Bool == true else { print("Task URL navigation failed"); exit(4) }
+                print("Legacy task link opened Results in the selected workspace.")
                 if address == Address.personal {
                   let checked = try? await web.callAsyncJavaScript(
                     """
@@ -356,6 +392,23 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
       exit(1)
     }
   #endif
+  @Published var showingTaskLink = false
+  @Published var taskLink = ""
+  @Published var linkError: String?
+
+  func openTaskURL(_ url: URL) async -> Bool {
+    guard !Rehearsal.active, let fragment = Address.taskFragment(url) else { return false }
+    let result = try? await web.callAsyncJavaScript(
+      """
+      if (typeof openTaskLink !== "function" || !document.querySelector("header") ||
+          document.querySelector(".screen, dialog[open]") || saving || queued || failed) return false;
+      if (location.hash === fragment) openTaskLink();
+      else location.hash = fragment;
+      return true;
+      """, arguments: ["fragment": fragment], in: nil, contentWorld: .page)
+    return result as? Bool == true
+  }
+
   func load() {
     failure = nil
     codingTask.cancel()
@@ -517,6 +570,11 @@ struct BoardCommands: Commands {
       Button("New Task") {
         workspace?.web.evaluateJavaScript("document.querySelector('header [data-a=new]')?.click()")
       }.keyboardShortcut("n").disabled(workspace == nil)
+      Button("Open Task Link…") {
+        workspace?.taskLink = ""
+        workspace?.linkError = nil
+        workspace?.showingTaskLink = true
+      }.disabled(workspace == nil)
       Button("Personal Board") { openWindow(id: "personal") }.keyboardShortcut("1")
       Button("Connect to Local Server…") { workspace?.connectingLocal = true }
         .keyboardShortcut("2").disabled(workspace == nil)
@@ -579,6 +637,36 @@ struct Board: View {
         : workspace.localPort.map { "VERITAS — Local server · \($0)" } ?? workspace.address.host ?? "VERITAS"
     )
     .focusedSceneValue(\.activeWorkspace, workspace)
+    .onOpenURL { url in
+      guard !Rehearsal.active, Address.taskFragment(url) != nil else { return }
+      workspace.taskLink = url.absoluteString
+      workspace.linkError = nil
+      workspace.showingTaskLink = true
+    }
+    .sheet(isPresented: $workspace.showingTaskLink) {
+      VStack(alignment: .leading, spacing: 16) {
+        Text("Open task link").font(.title2.bold())
+        Text(workspace.address == Address.personal
+          ? "Look up this task on your personal board."
+          : "Look up this task in " + workspace.address.absoluteString)
+        TextField("veritas://task/…", text: $workspace.taskLink).textFieldStyle(.roundedBorder)
+        if let error = workspace.linkError { Text(error) }
+        HStack {
+          Spacer()
+          Button("Cancel") { workspace.showingTaskLink = false }.keyboardShortcut(.cancelAction)
+          Button("Open") {
+            guard let url = URL(string: workspace.taskLink), Address.taskFragment(url) != nil else {
+              workspace.linkError = "Enter a valid VERITAS task link."
+              return
+            }
+            Task {
+              if await workspace.openTaskURL(url) { workspace.showingTaskLink = false }
+              else { workspace.linkError = "Open your board and finish any pending edits first." }
+            }
+          }.keyboardShortcut(.defaultAction)
+        }
+      }.padding(24).frame(width: 440)
+    }
     .onAppear {
       #if DEBUG
         if workspace.address == Address.personal,
