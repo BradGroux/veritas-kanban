@@ -121,11 +121,11 @@ Cases 299–306 cover enrollment interruption, audit failure, operator recovery 
 
 ### Remaining work from the 78-check review
 
-The 78 original IDs at `d894e432` reconcile to 20 verified requirements, three scope changes and 55 unresolved requirements. The [worksheet](release-criteria.csv) records each result. The table lists issue numbers followed by the original checkbox line numbers. A zero identifies an issue tracked by title.
+The 78 original IDs at `d894e432` reconcile to 21 verified requirements, three scope changes and 54 unresolved requirements. The [worksheet](release-criteria.csv) records each result. The table lists issue numbers followed by the original checkbox line numbers. A zero identifies an issue tracked by title.
 
 | Work remaining | Issue and lines | Count |
 | --- | --- | ---: |
-| Run model-backed Pi tasks, verify isolation and permissions, and reject changed capabilities at dispatch | #1913 (13), #1914 (11–13), #1915 (11–13), #1917 (11–13) | 10 |
+| Run model-backed Pi tasks, verify isolation and permissions, and reject changed capabilities at dispatch | #1913 (13), #1914 (11–13), #1915 (11, 13), #1917 (11–13) | 9 |
 | Connect the Rex viewer to real attempts and verify concurrent sessions, status, revocation and restart | #1918 (11–13), #1919 (11–13), #1920 (11–13) | 9 |
 | Verify lifecycle hooks and ACP | #1961 (14), #1836 (0) | 2 |
 | Test signed clients for project state, links, chat, keyboard actions, switching, offline recovery and team access | #1948 (12, 15–16), #1927 (13), #1923 (11, 16), #1900 (11), #1895 (13), #1889 (17) | 9 |

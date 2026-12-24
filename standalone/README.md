@@ -601,7 +601,7 @@ On macOS with Node 26 and a trusted Homebrew installation of Pi 1.10.0, run the 
 TEST_PI=/opt/homebrew/opt/pi-coding-agent/libexec/bin/pi node --test test/pi-offline.js
 ```
 
-The test launches the installed CLI in a disposable profile with tools disabled. The macOS sandbox restricts outbound connections to the temporary loopback provider. This provider returns synthetic streaming data, a rejected request, an interrupted stream for cancellation and an unexpected tool call. The test checks the final reply, usage, failure handling, cancellation and tool denial. It uses no account credentials, performs no inference and leaves web dispatch disabled. Model-backed execution and restart recovery require separate qualification.
+The test launches the installed CLI in a disposable profile with tools disabled. One case explicitly loads a temporary command that consumes a prompt without calling a provider. Project extensions stay disabled. A rate limit forces a retry. A long response triggers compaction. The check counts usage from both calls and verifies that the answer survives compaction until settlement. The macOS sandbox restricts outbound connections to the temporary loopback provider. This provider returns synthetic streaming data, a rejected request, an interrupted stream for cancellation and an unexpected tool call. The test checks the final reply, usage, failure handling, cancellation and tool denial. It uses no account credentials, performs no inference and leaves web dispatch disabled. Model-backed execution and restart recovery require separate qualification.
 
 ### Rex monitor qualification
 
