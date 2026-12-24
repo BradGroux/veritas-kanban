@@ -13,7 +13,27 @@ npm ci --ignore-scripts
 ./script/build_and_run.sh
 ```
 
-Verification runs a disposable WebKit session on a personal board, then starts a separate disposable server on loopback. It signs in with a test account, waits for the live connection and saves and reloads a task. The server check uses debug-only code. The default build is ad hoc signed for development. Never distribute this debug build.
+Verification runs a disposable WebKit session on a personal board, then starts a separate disposable server on loopback. It signs in with a test account, waits for the live connection and saves and reloads a task. The test signs in through WebKit and verifies that one task message produces exactly one request to a disposable provider and displays the reply. The default build is ad hoc signed for development. Never distribute this debug build.
+
+## Connect to a local server
+
+1. Start the [standalone server](../standalone/README.md) on this Mac. To use agents, set the [provider environment variables](../standalone/README.md#waiting-for-a-local-agent) before starting it. For example, if your own compatible provider already listens on port 8080, run this from `standalone/` after installing dependencies.
+
+   ```sh
+   VERITAS_MODEL_URL=http://127.0.0.1:8080/v1/chat/completions VERITAS_MODEL_NAME=local npm start
+   ```
+
+2. Choose **File → Connect to Local Server** (⌘2). Use the VERITAS port, normally 7030. Verify the address and sign in as owner. The server window and a browser at the same address share saved server tasks. Sign in separately in each client.
+3. Open a task, choose **Run** or **Chat**, select the configured provider and send a message. Check the response in Chat. Use **Settings → Automation** to manage instructions, approvals and the queue. A reply does not execute shell commands or approve work.
+4. If the server stops, restart it with the same data directory and port, then choose **Try again**. Sign out under **Settings → Access** before changing which service uses a port.
+
+| Workspace | Mac and web behavior |
+| --- | --- |
+| Personal | Offline client, Library and skill exports. Each app or browser has independent storage. |
+| Local server | Same served client and owner permissions, including server backups and configured agent sessions. Browser cookies and drafts remain separate from the Mac app. |
+| Team | Same server roles and collaboration features. Both clients use Tailscale. Local owner agent controls are unavailable to remote sessions. |
+
+The Mac app opens separate windows instead of browser tabs. It does not start the server or install a provider.
 
 ## Connect to a team
 

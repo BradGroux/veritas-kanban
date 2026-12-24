@@ -6,6 +6,12 @@ For help with version 7, ask a question in [GitHub Q&A](https://github.com/BradG
 
 Press Command-1 to open Personal Board. The Mac app, each browser profile and each team server store work separately. If you used Veritas Kanban 6.4, reopen that app to find your earlier board. Installing version 7 leaves the earlier data in place.
 
+## How do I use AI agents on my Mac?
+
+Start your local VERITAS server with a compatible provider configured. Press Command-2 and enter the VERITAS server port, usually 7030. Sign in as owner, open a task and choose Run or Chat. Select your provider before sending. Manage approvals in Settings → Automation.
+
+Press Command-1 to return to your offline board. Connecting does not move tasks between boards. The local server keeps its own data and must stay running for agent requests.
+
 ## How do I join a team?
 
 1. Ask your team operator for your account and the private server hostname. Connect this Mac to the team’s Tailscale network.
