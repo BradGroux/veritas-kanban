@@ -144,12 +144,20 @@ for (const personal of [true, false])
       await page.keyboard.press("Escape");
       await find("ranking");
       for (const [command, aliases] of [
+        ["go:chat", ["Board Chat"]],
+        ["go:squad", ["Squad Chat"]],
+        ["go:mine", ["Go to Home"]],
+        ["go:project", ["Go to Projects"]],
+        ["workspaces", ["Go to Team workspaces"]],
+        ["allActivity", ["Go to Activity"]],
+        ["new", ["New Task", "create task", "task new"]],
+        ["theme", ["Switch to Dark Mode", "Switch to Light Mode", "appearance"]],
         ["showList", ["table", "board list", "rank tasks", "show list view"]],
-        ["homePlaybooks", ["run workflow", "workflow start", "workflows"]],
-        ["go:library", ["apply template", "task template", "templates"]],
-        ["go:reports", ["reports overview"]],
+        ["homePlaybooks", ["run workflow", "workflow start", "workflows", "start workflow", "Go to Playbooks", "Go to Workflows"]],
+        ["go:library", ["apply template", "task template", "templates", "Go to Templates"]],
+        ["go:reports", ["reports overview", "Go to Reports overview"]],
         ["go:settings", ["open settings", "preferences", "config"]],
-        ["directory:security", ["logs", "diagnostics", "health check"]],
+        ["directory:security", ["logs", "diagnostics", "health check", "Open Logs and Diagnostics"]],
       ]) {
         for (const alias of aliases) {
           await query.fill(alias);
@@ -257,3 +265,49 @@ test("A role change while selecting New task invalidates the pending command", a
   await user.click('#hits [data-a="open:1"]');
   await user.waitForSelector("article h1");
 });
+
+for (const personal of [true, false]) {
+  test("Search project commands with no active tasks on " + (personal ? "personal" : "shared"), async (t) => {
+    const page = await setup(t, personal);
+    await page.evaluate(() => {
+      db.tasks[0].bin = "archive";
+      commit();
+    });
+    await synced(page);
+    const pick = async (alias, command, tab, destination = "project") => {
+      await page.keyboard.press("Control+k");
+      await page.fill("[name=query]", alias);
+      await page.locator('#hits [data-a="' + command + '"]').press("Enter");
+      await page.waitForSelector("#hits", { state: "detached" });
+      await synced(page);
+      assert.deepEqual(await page.evaluate(() => [page, view]), [destination, tab]);
+    };
+    for (const [phrase, sort] of [["blocked first", 5], ["due soon", 6]]) {
+      await pick(phrase, "showList:" + sort, 1);
+      assert.equal(await page.evaluate(() => projectPrefs().sortBy), sort);
+      assert.equal(await page.evaluate(() => document.activeElement.matches(".tabs .chosen")), true);
+    }
+    await pick("go to archive", "projectTab:3", 3);
+    await pick("go to backlog", "projectTab:2", 2);
+    await pick("go to board", "projectTab:0", 0);
+    await pick("kanban", "projectTab:0", 0);
+    await pick("go to time", "reportTab:2", 2, "reports");
+    await pick("go to decisions", "reportTab:1", 1, "reports");
+    await page.keyboard.press("Control+k");
+    for (const [phrases, message] of [
+      [["Move Task to To Do", "Move Task to In Progress", "Move Task to Blocked", "Move Task to Done"], "change its status"],
+      [["Select Previous Task", "Select Next Task", "Open Selected Task", "open work view", "task work"], "arrow keys"],
+      [["Apply Template to Selected Task"], "new task"],
+      [["Copy Completion Packet", "completion packet", "copy packet"], "Handoff"],
+      [["Restart Local Server", "restart server"], "server owner"],
+      [["Check for Updates", "check updates", "updates"], "App Store"],
+      [["Operations", "Evidence", "Drift Monitor", "Scoring", "Policies"], "original workspace"],
+      [["Advanced search", "Universal Search", "command search", "find", "search", "jump to"], "task title"],
+    ]) {
+      for (const phrase of phrases) {
+        await page.fill("[name=query]", phrase);
+        assert.ok((await page.innerText("#hits")).includes(message), phrase);
+      }
+    }
+  });
+}

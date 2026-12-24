@@ -313,7 +313,7 @@ function matchingSettings(query = "") {
       .toLowerCase();
     // Match actions separately so “Check workspace” cannot combine with
     // the Tailscale help topic to suggest an owner-only control.
-    const aliases = item.id === "security" ? ["health check"] : [];
+    const aliases = item.id === "security" ? ["health check", "open logs and diagnostics"] : [];
     return [terms, settingActions(item.id).toLowerCase(), ...aliases].some((text) =>
       words.every((word) => text.includes(word)),
     );

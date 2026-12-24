@@ -1965,6 +1965,9 @@ function action(str) {
       db.dark = !isDark(db);
       db.systemTheme = false;
       return commit();
+    case "reportTab":
+      if (n === 1 || n === 2) return go("reports", n);
+      return;
     case "allActivity":
       return go("inbox", 2);
     case "go":
@@ -2034,8 +2037,11 @@ function action(str) {
       )?.focus({ preventScroll: true });
       clearTaskLink();
       return scrollTo(0, scrollY0);
+    case "projectTab":
     case "showList":
-      go("project", 1, projectPrefs().filter ?? 0);
+      if (!activeProject(p)) return;
+      if (a === "projectTab" && ![0, 2, 3].includes(n)) return;
+      go("project", a === "showList" ? 1 : n, projectOwnerFilter(projectPrefs().filter));
       rememberProjectLayout();
       if (n === 5 || n === 6) return sortTasks(n);
       save();

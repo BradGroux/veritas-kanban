@@ -376,9 +376,9 @@ function sortTasks(index) {
   }
   (db.projectViews ??= {})[p] = next;
   commit();
-  app
-    .querySelector(`[data-a="sortTasks:${index}"]`)
-    .focus({ preventScroll: true });
+  // Search can sort a List with no matching tasks and no sort controls.
+  const control = app.querySelector(`[data-a="sortTasks:${index}"]`);
+  (control ?? app.querySelector(".tabs .chosen"))?.focus({ preventScroll: true });
 }
 function taskList(tasks) {
   if (!tasks.length)
