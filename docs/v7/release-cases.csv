@@ -295,8 +295,8 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 294,board.test.js,756,"List urgency, live unblock, saved order and reset at 320",Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
 295,board.test.js,756,"List urgency, live unblock, saved order and reset at 1440",Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
 296,projects.test.js,608,An empty restored List resets without leaking filters or private fields to another account,Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
-297,expiry.test.js,9,Quiet live browser returns to sign-in once after idle,Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
-298,expiry.test.js,9,Quiet live browser returns to sign-in once after expires,Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
+297,expiry.test.js,9,Quiet live browser returns to sign-in once after idle,Passed,590dafc1b3e3d29552a9f4806d1ca874498531df
+298,expiry.test.js,9,Quiet live browser returns to sign-in once after expires,Passed,590dafc1b3e3d29552a9f4806d1ca874498531df
 299,enrollment.test.js,57,"Operator restart before INSERT INTO users(slot,id,username,name,role,recovery,prefs)",Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
 300,enrollment.test.js,57,Operator restart before INSERT INTO audit VALUES,Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
 301,enrollment.test.js,57,Operator restart before COMMIT,Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
