@@ -686,6 +686,7 @@ test("Every journal field produces an ordered value-free change event", async (t
       board = next;
     }
   }
+  sql.prepare("UPDATE board SET revision=?").run(expected.length);
   assert.deepEqual(await read(), baseline);
   sql.exec("COMMIT");
   const rows = sql.prepare("SELECT * FROM journal ORDER BY seq").all().map(unpack);
@@ -703,4 +704,18 @@ test("Every journal field produces an ordered value-free change event", async (t
     more: false,
     cursor: baseline.cursor.replace(/\.0$/, "." + rows.length),
   });
+  const file = join(server.dir, "history-export.json");
+  backupWorkspace(server.dir, file);
+  const archive = JSON.parse(await readFile(file, "utf8"));
+  assert.deepEqual(archive.payload.history, rows);
+  for (const value of privateValues)
+    assert.equal(JSON.stringify(archive.payload.history).includes(JSON.stringify(value).slice(1, -1)), false);
+  const destination = join(server.dir, "history-restored");
+  restoreWorkspace(file, destination);
+  const restored = new DatabaseSync(join(destination, "veritas.sqlite"), { readOnly: true });
+  try {
+    assert.deepEqual(restored.prepare("SELECT * FROM journal ORDER BY seq").all().map(unpack), rows);
+  } finally {
+    restored.close();
+  }
 });
