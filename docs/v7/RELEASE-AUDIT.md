@@ -65,7 +65,7 @@ Case 284 at cd2ebd95 recorded cumulative milliseconds from the same starting poi
 
 The separate [live exercise](../../standalone/test/rex-live.mjs) at `33808053` used Codex app-server and Copilot in separate checkouts. Closing the Codex viewer left both runs intact. The test supplied the attempt IDs. The requested live Claude Code pairing remains outstanding.
 
-The [Pi task review](PROVIDERS.md#enable-local-reviews) runs on the standalone web server on macOS. Native Mac assignments remain unverified.
+[Pi task review](PROVIDERS.md#enable-local-reviews) runs on the standalone web server on macOS. The [optional Mac action](https://github.com/BradGroux/veritas-kanban/pull/2334) passed a local task review and missing-action fallback in Developer ID revision `8bf8f854`. Installed TestFlight build 7 predates the Mac action. Pi reviews produce text. The [coding assignments](#signed-build-7-at-d2fd32aa) have separate patch and test requirements.
 
 ### Repeat the standalone run
 
@@ -180,6 +180,12 @@ The full replay at `dbec3c95` passed 365 registered cases. The additional reposi
 
 The eight standalone suites with a WebKit option passed 62 checks across Chrome and WebKit. Those tests overlap the 296-case run. For the additional overdue check, open VK-133 in a second tab using the board test fixture. Clear the blocker and check off both steps. In the first tab, confirm the card shows Ready for review and Overdue. Complete in the other tab, then check for Completed and the absence of both Overdue and the danger style on the date. Reopen, confirm both the next step and warning return, then repeat in Compact. Both engines passed this sequence.
 
+### Mac checks after build 7
+
+The [Keychain rehearsal](https://github.com/BradGroux/veritas-kanban/pull/2339) used fictional values across four separate launches each in debug and Developer ID at `2b826cbe`. [Settings checks](https://github.com/BradGroux/veritas-kanban/pull/2342) exercised opt-in persistence, cancellation, removal, WebKit reload, preview and disconnect. In the [live Developer ID exercise](https://github.com/BradGroux/veritas-kanban/pull/2346) at `72b787f9`, two OpenAI replies appeared in saved chat. Reopening required approval again. Cancellation left the task and reply count unchanged. The live key was session-only in the app.
+
+[Window switching](https://github.com/BradGroux/veritas-kanban/pull/2343) preserved a personal draft and a separate server task in debug. Both links worked in Developer ID on loopback. Repeat on a private team host and on both installed release builds. These results cannot qualify the older TestFlight client.
+
 ### Signed build 7 at d2fd32aa
 
 All 100 issues in the original milestone inventory matched the GitHub title and body hashes. The later tracking issue is #2211. The build 7 replay matched 296 cases, the additional browser run passed 62 tests and 102 tooling tests passed. The test added at 205c147d held a draft across recovery without changing application code.
@@ -292,12 +298,14 @@ The launch-pricing changes in `ce56fbdd` passed 291 standalone tests on the seco
 | Accessibility and zoom | 1,072 automated accessibility cases and 1,056 zoom cases with no reported failures | Human VoiceOver deferred |
 | Docker | Persistence, restore and rollback passed on a disposable Compose project | Local Colima |
 | 6.4 export | Installed Mac exporter and Docker image built from the 6.4.0 tag each passed export, rollback and both browser imports | Fictional data, no native import sheet |
-| Mac debug | Server smoke, offline persistence, on-device response, cancellation, consent boundaries and isolated Keychain save, replace and removal passed | No signed relaunch proof |
+| Mac debug | Server smoke, offline persistence, on-device response, cancellation, consent boundaries and isolated Keychain save, replace and removal passed | Later [Developer ID relaunch checks](#mac-checks-after-build-7) passed. Final builds pending |
 | Action installation | Installed into fresh home directories with real npm. An invalid reinstall preserved the action checksum and removed the staged directory. | Existing host with Node and Git. Clean account checks remain open |
 
 ### Installed action checks
 
-The updated script passed nine of eleven routes through the [installed action test](PROVIDERS.md#updating-and-checking-the-installed-action). Codex CLI, SDK and app server, Copilot, Grok Build, OpenClaw, Buzz Desktop and custom ACP each returned a patch that applied to the original revision and passed both tests. Custom ACP used Buzz Desktop’s Goose with Codex. Hermes v2026.9.24 also passed twice through Copilot ACP when the test wrapper allowed writes to the exact absolute path of the disposable implementation file. These routes share backends.
+An action started with Node 24.24.0 ran its child checks under Homebrew Node 26.15.0. The [runner regression](../../mac/runner/runner.test.mjs) now checks the executable used by the provider subprocess, `node --test` and `npm test`. All 22 runner tests passed separately on both versions. A fresh temporary home with a real npm installation and a controlled CLI fixture ran the installed action and both order-total tests under Node 24.24.0. This verifies runtime selection. A fresh macOS account still needs its own installation check.
+
+On December 24, 2026, the [updated action](https://github.com/BradGroux/veritas-kanban/pull/2348) at `24a810b6` passed nine of eleven live routes on Node 24.24.0 through the [installed action test](PROVIDERS.md#updating-and-checking-the-installed-action). Codex CLI, SDK and app server, Copilot, Grok Build, OpenClaw, Buzz Desktop and custom ACP each returned a patch that applied to the original revision and passed both tests. Custom ACP used Buzz Desktop’s Goose with Codex. OpenClaw used the isolated Codex plugin with `openai/gpt-6-astra`. Hermes v2026.9.24 also passed through Copilot ACP when the test wrapper allowed writes to the exact absolute path of the disposable implementation file. These routes share backends.
 
 The remaining two routes failed. Claude Code 2.1.357 reported no login. Buzz Agent built from block/buzz revision `710ed9fff57878a1d69f809b80a6ee0416c53fc4` exited without configured credentials. These are installed action results on a configured host. Repeat the assignments from each signed app, including confirmation and attachment checks.
 
