@@ -128,6 +128,8 @@ The 78 original IDs at `d894e432` reconcile to 17 verified requirements, three s
 | Recheck gallery differences, workflow comparisons, release media, setup instructions and redirects | #1949 (11, 15–16), #1948 (14, 17) | 5 |
 | Integrate reviewed changes and verify dependencies, packages, distribution, rollback and release evidence | #1952 (65–66), #1950 (11–15) | 7 |
 
+The full replay of the app at `c485139a` matched and passed cases 1–368 using three workers. The first run with five workers passed 367 and failed to launch Chrome for case 334. All six personal-workspace cases passed separately before the complete rerun. The new cases cover empty List commands, cross-project agent activity and overdue handoff dates. The provider supplied a controlled response. Signed distribution and live provider results remain separate.
+
 The full replay at `dbec3c95` passed 365 registered cases. The additional repository and Mac runner suites passed 118 and 18 tests respectively. The debug native handler resolved all 855 combinations of presets, modes and optional tabs. This run preceded the historical-event message, which case 365 verifies on both web paths. The two signed build 7 clients predate these changes. Both require fresh verification on the integrated revision.
 
 ### Changes found by checking individual requirements
