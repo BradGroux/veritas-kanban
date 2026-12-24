@@ -42,6 +42,8 @@ For a failed keyboard check, request changes with a reproducible observation. Sa
 
 Choose the audience before entering a message. Use Private for a personal draft, Board Chat for project discussion and a task conversation for linked context. Mention a teammate by username. Have the recipient open the alert from Inbox and return with Back. Check Snoozed and notification preferences if the alert is missing. A shared server operator with access to backups can read stored conversations.
 
+On a shared board, open a task link ending in `?tab=chat`. A new visit starts at the first unread reply, even when it falls on an earlier page. Returning to a thread you scrolled up in restores your place. Scroll to the bottom to mark that thread read. Other tasks keep their unread counts.
+
 Open **More → Handoff** on the task. Compare owner, blocker, remaining checks, deadline and result links. Copy the brief only after checking its audience. If the task changes during copying, review the refreshed brief. For several tasks, use **My work → Home → Team handoff** on a signed-in board. Copying leaves delivery to you.
 
 ## 5. Recover a draft or reconcile edits

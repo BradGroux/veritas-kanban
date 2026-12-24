@@ -91,7 +91,7 @@ The [machine-readable directory](../standalone/operations.js) lists the server r
 | POST | `/api/recurring` | Manage recurring work |
 | POST | `/api/save-inbox` | Persist personal notification state |
 | POST | `/api/transfer-settings` | Import or export personal settings |
-| POST | `/api/room` | Read, send or acknowledge project and task discussions |
+| POST | `/api/room` | Read, send or acknowledge project and task discussions. A task list request without `before` returns `firstUnread`, the sequence of the first unread reply from another member or `null` when caught up. |
 | POST | `/api/squad` | Read recent agent conversations in a project |
 | POST | `/api/git` | Attach local Git evidence |
 | POST | `/api/defaultAgent` | Select the default agent |

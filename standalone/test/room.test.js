@@ -580,3 +580,89 @@ test("Board Chat retries the same linked message after a network outage", async 
   assert.deepEqual((await thread()).map(row => row.body), [note]);
   assert.equal(await input.inputValue(), "");
 });
+
+test("Task Chat rechecks membership for pending reads and sends", async (t) => {
+  const { request } = await import("node:http");
+  const { server, owner, member, call, db, user } = await fixture(t);
+  const thread = { ...list(0), task: 1 };
+  await call(owner, message(0, "Private rollout status", 1));
+  const before = await call(owner, thread);
+  assert.equal((await call(member, thread)).messages.length, 1);
+  assert.equal(before.messages.length, 1);
+  const pending = async body => {
+    const payload = JSON.stringify({ workspace: db.workspace, ...body });
+    const response = Promise.withResolvers();
+    const req = request(server.url + "/api/room", {
+      method: "POST",
+      headers: {
+        origin: server.url,
+        "content-type": "application/json",
+        "content-length": Buffer.byteLength(payload),
+        "x-veritas-user": member.actor,
+        cookie: "vk7=" + member.key,
+      },
+    }, async res => {
+      let text = "";
+      for await (const chunk of res) text += chunk;
+      response.resolve({ status: res.statusCode, text });
+    });
+    t.after(() => req.destroy());
+    req.on("error", response.reject);
+    await new Promise((resolve, reject) => {
+      req.once("error", reject);
+      req.write(payload.slice(0, -1), resolve);
+    });
+    return () => {
+      req.end(payload.slice(-1));
+      return response.promise;
+    };
+  };
+  const read = await pending(thread);
+  const send = await pending(message(0, "Late update", 1));
+  db.admin(user(), "remove", { id: member.actor });
+  for (const result of await Promise.all([read(), send()])) {
+    assert.equal(result.status, 401);
+    assert.doesNotMatch(result.text, /Private rollout status|Late update/);
+  }
+  assert.deepEqual((await call(owner, thread)).messages, before.messages);
+});
+
+test("A task chat link restores the first unread message across pages and leaves sibling receipts alone", async (t) => {
+  const { server, member, data, save, call, db, user } = await fixture(t);
+  data.tasks[1].p = 0;
+  save();
+  const post = (body, task = 1) => db.discussion.action(user(), {
+    workspace: db.workspace, ...message(0, body, task),
+  });
+  const last = post("Already read");
+  await call(member, { action: "read", project: 0, task: 1, seq: last.seq });
+  post("Sibling", 2);
+  await call(member, message(0, "My update", 1));
+  for (let i = 0; i < 55; i++) post("Pending " + i);
+  const browser = await launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  page.setDefaultTimeout(8000);
+  await page.goto(server.url);
+  await page.fill("[name=username]", "reader");
+  await page.fill("[name=password]", credentials.password);
+  await page.click(".gate .primary");
+  await page.waitForSelector("header");
+  await synced(page);
+  await page.goto(server.url + "/#task/1?tab=chat");
+  const log = page.locator(".chat-log");
+  await log.getByText("Pending 54", { exact: true }).waitFor();
+  assert.equal(await log.locator("article").count(), 57);
+  const first = log.getByText("Pending 0", { exact: true });
+  assert.ok(await first.evaluate(el => {
+    const box = el.closest(".chat-log").getBoundingClientRect();
+    const rect = el.getBoundingClientRect();
+    return rect.top >= box.top && rect.bottom <= box.bottom;
+  }));
+  assert.deepEqual((await call(member, summary)).threads, { 1: 55, 2: 1 });
+  const read = page.waitForResponse(res =>
+    res.url().endsWith("/api/room") && res.request().postDataJSON().action === "read");
+  await log.evaluate(el => { el.scrollTop = el.scrollHeight; });
+  assert.equal((await read).status(), 200);
+  assert.deepEqual((await call(member, summary)).threads, { 2: 1 });
+});
