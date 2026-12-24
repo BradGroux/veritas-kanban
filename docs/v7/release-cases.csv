@@ -349,7 +349,7 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 348,drawer.test.js,886,Task fields survive individual failed saves on personal,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
 349,drawer.test.js,886,Task fields survive individual failed saves on team,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
 350,drawer.test.js,930,All task types lead with the plan and keep optional panels out of the way,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
-351,projects.test.js,664,A stale project guide closes after archiving and access loss,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
+351,projects.test.js,664,A stale project guide closes after archiving and access loss,Passed,84443cab1b35bb744df0a0eb8b4905716a5a8753
 352,access.test.js,698,Installation and account budgets expire at the minute boundary,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
 353,guide.test.js,45,Launch guide examples import once with the documented title in each format,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
 354,reports.test.js,177,Legacy report paths and Home open the same scoped trends on personal and shared boards,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
@@ -369,3 +369,4 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 368,admission.test.js,1417,Home links a running task across projects and agrees with handoff and each Dashboard,Passed,c485139ac70e6e8b7b3f878a82aa5f036722ba70
 369,admission.test.js,1492,Retired task-only completions cannot change a newer attempt,Passed,785fcdfa06dd4a4e5d75c554d9d18353883aa84b
 370,admission.test.js,1537,vk keeps queued ownership for all five modes through restart,Passed,7383ff3fdeccb2d0493a8936b10f665b5c7ded64
+371,projects.test.js,735,Demotion during background refresh closes the picker before selection,Passed,84443cab1b35bb744df0a0eb8b4905716a5a8753

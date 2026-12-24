@@ -105,6 +105,7 @@ At `dc9e348c`, 354 of 355 cases passed. Case 317 failed while reading the review
 | 97–100, 320–321 | `9211f0a0` |
 | 369 | `785fcdfa` |
 | 370 | `7383ff3f` |
+| 351, 371 | `84443cab` |
 
 At `ae6172f1`, all 356 registered tests passed together, including cases 317 and 351. All 104 repository tests and 18 Mac runner tests passed separately. The debug Mac app verified offline storage, backup, server sign-in, WebSocket updates, task links and a task-linked fixture reply. Signed provider runs remain separate.
 
@@ -130,6 +131,8 @@ The 78 original IDs at `d894e432` reconcile to 19 verified requirements, three s
 | Verify private hosting, proxy rollback, recovery of an authorized used database and device grant behavior | #1883 (14), #1867 (28), #1865 (24–27), #1765 (0) | 7 |
 | Recheck gallery differences, workflow comparisons, release media, setup instructions and redirects | #1949 (11, 15–16), #1948 (14, 17) | 5 |
 | Integrate reviewed changes and verify dependencies, packages, distribution, rollback and release evidence | #1952 (65–66), #1950 (11–15) | 7 |
+
+At `84443cab` all 371 registered cases passed together with three workers. In the preceding 369-case run, case 351 timed out waiting for the destination after a role change. Cases 351 and 371 now exercise both orderings. A background refresh with the picker open reloads the workspace before selection. A role change during selection rechecks the destination with the new role.
 
 Case 97 accepts live drafts on a Mac with Apple Intelligence available. From `standalone`, run `VK_MODEL_REVIEW=1 node --test test/gates.test.js`. The opt-in run fails if the local model is unavailable. The default run uses fixed text. Both paths verify that an activity entry cannot approve a task through either HTTP writer. The reviewer decision is scripted.
 
