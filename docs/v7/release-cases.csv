@@ -362,3 +362,4 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 361,notifications.test.js,485,Restoring a board retires viewer approvals and withdraws pending reviews,Passed,8c3149389ae862793d4ac8bb36b7f8551b41f539
 362,notifications.test.js,519,Shared reviews require an assigned account for either decision,Passed,8c3149389ae862793d4ac8bb36b7f8551b41f539
 363,recovery.test.js,757,"Private startup, interrupted restores and isolated retries under a permissive umask",Passed,8c3149389ae862793d4ac8bb36b7f8551b41f539
+364,drawer.test.js,960,Board only keeps hidden task sections out of legacy links and restores them on request,Passed,baf9820f8ac6dc98c1e4a55e7cc2d392cbd69d21
