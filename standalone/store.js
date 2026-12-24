@@ -476,9 +476,11 @@ function verifyHistory(old, board, user, gitChange) {
         403,
       );
       const e = decisions[0];
-      if (e[5])
+      // A product version alone cannot distinguish retries on unchanged work.
+      // The immutable goal log prefix fixes every check and its full run ID.
+      if (e[5] || board.goalEvents?.some(row => row.task === t.id && row.kind === "record"))
         check(
-          e[5].product === productVersion(prior) &&
+          e[5]?.product === productVersion(prior) &&
             e[5].product === productVersion(t) &&
             e[5].goalCount === (old.goalEvents?.length ?? 0) &&
             e[5].goalCount === (board.goalEvents?.length ?? 0),

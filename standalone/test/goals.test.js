@@ -661,6 +661,31 @@ test("A cited check result commits one redacted history entry across rejection, 
   } finally {
     copy.close();
   }
+  const { reviewEvidence } = await import("../public/review.js");
+  const change = editTask => {
+    const actor = db.session(account.key);
+    const snapshot = db.read(actor);
+    const data = { ...snapshot.shared, ...snapshot.prefs };
+    editTask(data.tasks[0]);
+    return db.write(actor, { ...snapshot, name: actor.name, data });
+  };
+  change(task => { task.s = 2; task.reviewer = 0; });
+  const decide = count => change(task => {
+    const entry = [0, "Changes requested", "today", "decision", reviewEvidence(task)];
+    if (count != null)
+      entry.push({ at: Date.now(), alternatives: "", goalCount: count, product: 0 });
+    task.events.push(entry);
+    task.decision = entry[1];
+    task.s = 1;
+  });
+  const current = history().revision;
+  assert.throws(() => decide(), /latest check results/);
+  assert.throws(() => decide(3), /latest check results/);
+  assert.equal(history().revision, current);
+  decide(4);
+  const saved = db.read(db.session(account.key)).shared;
+  const info = saved.tasks[0].events.at(-1)[5];
+  assert.equal(saved.goalEvents[info.goalCount - 1].run, second);
 });
 
 async function setupCheck(page) {

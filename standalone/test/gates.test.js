@@ -165,13 +165,13 @@ test("Direct writes recheck proof, role and explicit human decision at each requ
       }),
     /explicitly approve/,
   );
-  const approve = (t, _, actor) => {
+  const approve = (t, data, actor) => {
     t.events.push([
       actor.slot,
       "Approved",
       "now",
       "decision",
-      reviewEvidence(t),
+      reviewEvidence(t), { at: Date.now(), alternatives: "", product: 2, goalCount: data.goalEvents.length },
     ]);
     t.decision = "Approved";
     t.s = 3;

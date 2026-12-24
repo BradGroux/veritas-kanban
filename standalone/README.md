@@ -607,3 +607,13 @@ For a personal board, select the downloaded file to verify it. This browser reco
 ### Library acceptance
 
 From `standalone`, run `node test/library-acceptance.js` with Chrome and the matching Playwright WebKit browser installed. It checks the personal board at 320px and a fresh team workspace at 1440px in each browser. It cancels a draft, reuses the pricing template twice, checks the original, searches every catalog title and publishes two versions of each starter. Existing tasks must keep their initial steps. Any request to the agent endpoint fails the run.
+
+#### Review after a check retry
+
+When a task has recorded checks, a new decision must include the reviewed
+product version and the number of events in the workspace goal log
+(`product` and `goalCount` in the decision metadata). The append-only log
+through that position identifies the exact attempts and their full run IDs.
+If the server responds with 409, reload Results and review the new evidence
+before deciding. Never automatically substitute the latest count.
+Earlier decisions remain readable.
