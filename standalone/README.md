@@ -196,6 +196,29 @@ The browser-only board stores history and receipts in IndexedDB. Each save or fi
 
 On shared boards, SQLite records one journal entry per changed task in the same transaction as the board revision and the request receipt. Archive preserves task identity and history. There is no automatic purge. Erasing browser data removes that profile’s personal board. Server history remains in its database and protected backups. A restored database carries history forward but starts a fresh cursor stream without old mutation receipts.
 
+A helper that uses MCP writes as the signed-in member. To retry after losing
+a response, keep the same account, workspace, mutation UUID and original
+arguments. For a local agent launch, use the original thread and request
+IDs with `agent/status`. A new request ID can start another run. A chat
+reply is private until someone puts it on the task. That edit has its own
+mutation UUID. A run ticket cannot approve a review.
+
+The journal records which fields changed. Work products, earlier versions,
+checklists and attachment contents stay out of the field values. A title
+or description can appear in history. The filter hides long strings,
+path-like text and common credential markers, but cannot recognize every
+secret. Protect the database and its backups accordingly. Archiving and
+moving a card to Trash both retain its history. There is no permanent
+per-task deletion in this version.
+
+For a legacy file-backed workspace, preserve the original files, identifiers
+and history with the backup. A directory of task files cannot serve as a
+7.0 journal. Follow the [migration runbook](../docs/MIGRATION.md) for a
+supported SQLite export. If all you have is the files, keep the source
+intact and reconcile each task against a disposable destination. Imported
+tasks start a new history. Never replay old requests to recreate it.
+
+
 New check results include the evidence log position, outcome and, when cited, the same ten-character session reference shown in Results. The full reference stays in the evidence log. Notes and replies stay out of field history. Earlier results are not backfilled.
 
 Field names are allowlisted. Work products, decisions, activity text, procedures, checklist contents and blocker details are omitted from field history. Missing values and withheld values are unavailable for restore. The history filter suppresses long strings and common paths and credential patterns. It cannot recognize every secret. Keep secrets out of task content. The original board, review evidence and operator backups can contain sensitive user text. Personal JSON downloads exclude the field journal.

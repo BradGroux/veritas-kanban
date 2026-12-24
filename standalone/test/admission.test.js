@@ -1361,3 +1361,55 @@ test("Run with no configured provider remains read only for a viewer", async (t)
     0,
   );
 });
+
+test("Lost agent admission and replayed result saves produce one turn and one task change", async t => {
+  const {server, calls} = await fixture(t);
+  const browser = await launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  page.setDefaultTimeout(10000);
+  await signup(page, server.url);
+  await page.keyboard.press("n");
+  await page.fill(".screen [name=title]", "Summarize the release");
+  await page.click(".screen button.primary");
+  await synced(page);
+  const task = await page.evaluate(() => id);
+  let launches = 0;
+  await page.route("**/api/agent/launch", async route => {
+    launches++;
+    const accepted = await route.fetch();
+    assert.ok(accepted.ok());
+    await route.abort();
+  });
+  await page.click(".chat-launch");
+  await page.selectOption(".agent-choice", "My harness");
+  await page.fill(".chat-panel textarea", "Summarize changes");
+  await page.press(".chat-panel textarea", "Enter");
+  await page.getByText("reply Summarize changes", {exact:true}).waitFor();
+  await synced(page);
+  assert.equal(launches, 1);
+  assert.deepEqual(calls, ["Summarize changes"]);
+  const result = await page.evaluate(async task => {
+    const state = await api("state");
+    const data = {...state.shared,...state.prefs};
+    const replies = data.chats.flatMap(c => c.messages).filter(m => m.role === "assistant");
+    const current = data.tasks.find(t => t.id === task);
+    current.output = replies.at(-1).body;
+    const request = {workspace:state.workspace, version:state.version, revision:state.revision,
+      mutation:crypto.randomUUID(), name:state.accounts[state.slot].name, data};
+    const before = await api("history", {task});
+    const receipt = await api("save", request);
+    const repeated = await api("save", request);
+    current.output = "Other result";
+    const conflict = await api("save", request).then(() => 200, e => e.status);
+    const after = await api("history", {task});
+    return {receipt,repeated,conflict,turns:replies.length,attempt:replies.at(-1).attemptId,
+      revisions:after.revision-before.revision,entries:after.rows.length-before.rows.length};
+  },task);
+  assert.equal(result.turns, 1);
+  assert.ok(result.attempt);
+  assert.deepEqual(result.receipt, result.repeated);
+  assert.equal(result.conflict, 409);
+  assert.equal(result.revisions, 1);
+  assert.equal(result.entries, 1);
+});
