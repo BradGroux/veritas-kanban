@@ -42,7 +42,7 @@ For a failed keyboard check, request changes with a reproducible observation. Sa
 
 ## 4. Coordinate work and leave a handoff
 
-Choose the audience before entering a message. Use Private for a personal draft, Board Chat for project discussion and a task conversation for linked context. Mention a teammate by username. Have the recipient open the alert from Inbox and return with Back. Check Snoozed and notification preferences if the alert is missing. A shared server operator with access to backups can read stored conversations.
+On a team server, select **Board Chat** in the sidebar or search for it with **⌘K** or **Ctrl+K**. Opening it from a task keeps that task linked. Close the panel and reopen it to resume the draft. Choose the audience before entering a message. Use Private for a personal draft, Board Chat for project discussion and a task conversation for linked context. Mention a teammate by username. Have the recipient open the alert from Inbox and return with Back. Check Snoozed and notification preferences if the alert is missing. A shared server operator with access to backups can read stored conversations.
 
 On a shared board, open a task link ending in `?tab=chat`. A new visit starts at the first unread reply, even when it falls on an earlier page. Returning to a thread you scrolled up in restores your place. Scroll to the bottom to mark that thread read. Other tasks keep their unread counts.
 

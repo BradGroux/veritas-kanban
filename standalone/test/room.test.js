@@ -343,8 +343,8 @@ test("Private history, linked drafts, keyboard focus and shared drafts stay in t
   await page.waitForSelector("header");
   await page.click("header [data-a=new]");
   await page.fill(".screen [name=title]", "Draft in progress");
-  await page.click(".chat-launch");
-  await page.click("[data-a=room]");
+  await page.click("aside [data-a=boardChat]");
+  await page.waitForSelector("[data-form=room]");
   await page.click("[data-a=chatClose]");
   assert.equal(
     await page.inputValue(".screen [name=title]"),
@@ -362,6 +362,17 @@ test("Private history, linked drafts, keyboard focus and shared drafts stay in t
   const sharedDraft = page.locator("[data-form=room] textarea");
   assert.equal(await sharedDraft.inputValue(), "");
   await sharedDraft.fill("Share only in One");
+  const context = () => page.evaluate(() => [p, page, task().id, chatScope, chatTask]);
+  const original = await context();
+  assert.deepEqual(original, [0, "task", 1, 0, 1]);
+  for (const width of [1440, 320]) {
+    await page.click("[data-a=chatClose]");
+    await page.setViewportSize({ width, height: 800 });
+    if (width === 320) await page.click('header [data-a="menu"]');
+    await page.locator("aside [data-a=boardChat]").press("Enter");
+    assert.equal(await sharedDraft.inputValue(), "Share only in One");
+    assert.deepEqual(await context(), original);
+  }
   for (const width of [320, 390, 640, 768, 1040, 1440]) {
     await page.setViewportSize({ width, height: 800 });
     assert(
