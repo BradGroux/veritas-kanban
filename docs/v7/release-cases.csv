@@ -131,13 +131,13 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 130,home.test.js,249,"Home opens the next check, results and optional guide at 1440",Passed,f7b8727d70dd73c8e9a8403a7b163434b28c1f43
 131,home.test.js,359,Refresh keeps the current page and tab on a personal board,Passed,f7b8727d70dd73c8e9a8403a7b163434b28c1f43
 132,home.test.js,359,Refresh keeps the current page and tab on a shared board,Passed,f7b8727d70dd73c8e9a8403a7b163434b28c1f43
-133,imports.test.js,10,"Jira CSV headers, quoted text, missing keys, explicit remapping and repeated exports",Passed,f7b8727d70dd73c8e9a8403a7b163434b28c1f43
-134,imports.test.js,39,"Repository scope, same numbers, unsupported records, invalid input and size limits",Passed,f7b8727d70dd73c8e9a8403a7b163434b28c1f43
-135,imports.test.js,76,"Review, cancel, apply and selectively undo in offline personal",Passed,f7b8727d70dd73c8e9a8403a7b163434b28c1f43
-136,imports.test.js,76,"Review, cancel, apply and selectively undo in shared",Passed,f7b8727d70dd73c8e9a8403a7b163434b28c1f43
-137,imports.test.js,224,A dropped save response reuses the exact import and reports the committed IDs,Passed,f7b8727d70dd73c8e9a8403a7b163434b28c1f43
-138,imports.test.js,280,"Undo excludes edited, linked and unrelated work even when the destination changes",Passed,f7b8727d70dd73c8e9a8403a7b163434b28c1f43
-139,imports.test.js,295,"Issue import ignores foreign people, agent routes and task relationships",Passed,f7b8727d70dd73c8e9a8403a7b163434b28c1f43
+133,imports.test.js,10,"Jira CSV headers, quoted text, missing keys, explicit remapping and repeated exports",Passed,5ab9136caef528c8dd758d907350fc25fef2765c
+134,imports.test.js,39,"Repository scope, same numbers, unsupported records, invalid input and size limits",Passed,5ab9136caef528c8dd758d907350fc25fef2765c
+135,imports.test.js,76,"Review, cancel, apply and selectively undo in offline personal",Passed,5ab9136caef528c8dd758d907350fc25fef2765c
+136,imports.test.js,76,"Review, cancel, apply and selectively undo in shared",Passed,5ab9136caef528c8dd758d907350fc25fef2765c
+137,imports.test.js,224,A dropped save response reuses the exact import and reports the committed IDs,Passed,5ab9136caef528c8dd758d907350fc25fef2765c
+138,imports.test.js,280,"Undo excludes edited, linked and unrelated work even when the destination changes",Passed,5ab9136caef528c8dd758d907350fc25fef2765c
+139,imports.test.js,295,"Issue import ignores foreign people, agent routes and task relationships",Passed,5ab9136caef528c8dd758d907350fc25fef2765c
 140,isolation.test.js,12,"Two populated local installations with matching usernames, projects and task IDs",Passed,f7b8727d70dd73c8e9a8403a7b163434b28c1f43
 141,library.test.js,10,"Library revision, reference links and skill export team in chrome",Passed,f7b8727d70dd73c8e9a8403a7b163434b28c1f43
 142,library.test.js,10,"Library revision, reference links and skill export personal in chrome",Passed,f7b8727d70dd73c8e9a8403a7b163434b28c1f43
@@ -290,8 +290,8 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 289,workflow.test.js,6,Stopped steps require an explicit transition from the correct actor,Passed,f7b8727d70dd73c8e9a8403a7b163434b28c1f43
 290,workflow.test.js,36,Design workflow on desktop,Passed,f7b8727d70dd73c8e9a8403a7b163434b28c1f43
 291,workflow.test.js,36,Release workflow on phone,Passed,f7b8727d70dd73c8e9a8403a7b163434b28c1f43
-292,imports.test.js,346,linear offline import retains provenance across retry and rollback,Passed,f7b8727d70dd73c8e9a8403a7b163434b28c1f43
-293,imports.test.js,346,github offline import retains provenance across retry and rollback,Passed,f7b8727d70dd73c8e9a8403a7b163434b28c1f43
+292,imports.test.js,346,linear offline import retains provenance across retry and rollback,Passed,5ab9136caef528c8dd758d907350fc25fef2765c
+293,imports.test.js,346,github offline import retains provenance across retry and rollback,Passed,5ab9136caef528c8dd758d907350fc25fef2765c
 294,board.test.js,746,"List urgency, live unblock, saved order and reset at 320",Passed,f7b8727d70dd73c8e9a8403a7b163434b28c1f43
 295,board.test.js,746,"List urgency, live unblock, saved order and reset at 1440",Passed,f7b8727d70dd73c8e9a8403a7b163434b28c1f43
 296,projects.test.js,579,An empty restored List resets without leaking filters or private fields to another account,Passed,f7b8727d70dd73c8e9a8403a7b163434b28c1f43
@@ -322,3 +322,4 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 321,gates.test.js,163,Review shows active exceptions and keeps notes on expiry on desktop,Passed,f7b8727d70dd73c8e9a8403a7b163434b28c1f43
 322,drawer.test.js,766,All legacy task tabs resolve across five workspace modes and both task paths,Passed,f7b8727d70dd73c8e9a8403a7b163434b28c1f43
 323,notifications.test.js,357,"Watcher inbox isolates identical names, muted reconnects and removal before delivery",Passed,f7b8727d70dd73c8e9a8403a7b163434b28c1f43
+324,imports.test.js,412,Changing import destination recomputes preview and demotion blocks apply,Passed,5ab9136caef528c8dd758d907350fc25fef2765c
