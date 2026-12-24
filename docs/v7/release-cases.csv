@@ -243,9 +243,9 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 242,reload.test.js,159,Changed shared defaults keep the new value and offer the draft for copying,Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
 243,reload.test.js,189,Profile restores only within the account and password forms stay out of storage,Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
 244,reload.test.js,221,"Refresh retains example skill edits, project fields and task template context",Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
-245,reports.test.js,16,"Reports drill-down, timer history and return on workspace",Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
-246,reports.test.js,16,"Reports drill-down, timer history and return on personal",Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
-247,reports.test.js,16,"Reports drill-down, timer history and return on personal across midnight",Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
+245,reports.test.js,16,"Reports drill-down, timer history and return on workspace",Passed,d3823f3ae998e1eec7106d1a0ae8f9da049d086f
+246,reports.test.js,16,"Reports drill-down, timer history and return on personal",Passed,d3823f3ae998e1eec7106d1a0ae8f9da049d086f
+247,reports.test.js,16,"Reports drill-down, timer history and return on personal across midnight",Passed,d3823f3ae998e1eec7106d1a0ae8f9da049d086f
 248,responsibilities.test.js,35,"Team cards, compact and list follow human review, live assignment and read-only access",Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
 249,rex.test.js,23,Rex reports only fixed states and falls back to plain text,Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
 250,rex.test.js,46,No Rex installation leaves monitoring unavailable,Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
@@ -264,9 +264,9 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 263,search.test.js,53,"Search current work, commands and previous settings labels on team board",Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
 264,search.test.js,189,Selecting a stale blocker or archived task rechecks current work,Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
 265,search.test.js,222,A role change while selecting New task invalidates the pending command,Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
-266,settings-access.test.js,40,"Settings permissions across five roles, an agent, active demotion and stale writes",Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
-267,settings-access.test.js,308,Version four migration preserves preferences and excludes agent credentials from recovery,Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
-268,settings.test.js,5,"Settings search, history, board-only visibility and persisted preferences",Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
+266,settings-access.test.js,40,"Settings permissions across five roles, an agent, active demotion and stale writes",Passed,d3823f3ae998e1eec7106d1a0ae8f9da049d086f
+267,settings-access.test.js,309,Version four migration preserves preferences and excludes agent credentials from recovery,Passed,d3823f3ae998e1eec7106d1a0ae8f9da049d086f
+268,settings.test.js,5,"Settings search, history, board-only visibility and persisted preferences",Passed,d3823f3ae998e1eec7106d1a0ae8f9da049d086f
 269,shift.test.js,7,Home handoff verifies the shift and authorized work before copying at 320,Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
 270,shift.test.js,7,Home handoff verifies the shift and authorized work before copying at 1440,Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
 271,team.test.js,36,"Identity, invitation, member isolation, conflict handling and recovery",Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
@@ -352,7 +352,7 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 351,projects.test.js,664,A stale project guide closes after archiving and access loss,Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
 352,access.test.js,703,Installation and account budgets expire at the minute boundary,Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
 353,guide.test.js,45,Launch guide examples import once with the documented title in each format,Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
-354,reports.test.js,177,Legacy report paths and Home open the same scoped trends on personal and shared boards,Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
+354,reports.test.js,177,Legacy report paths and Home open the same scoped trends on personal and shared boards,Passed,d3823f3ae998e1eec7106d1a0ae8f9da049d086f
 355,appearance.test.js,104,First rendered workspace frames and stage labels follow the saved appearance,Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
 356,access.test.js,718,Fresh local setup rejects legacy credentials and keeps SQLite private under a permissive umask,Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
 357,team.test.js,912,Task preview matches the provider request and rejects changes to reviewed instructions,Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
