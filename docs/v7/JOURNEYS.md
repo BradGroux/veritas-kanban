@@ -50,6 +50,8 @@ Open **More → Handoff** on the task. Compare owner, blocker, remaining checks,
 
 ## 5. Recover a draft or reconcile edits
 
+On a shared board, reconnect before your session expires. An unsent form can reopen while you still have access. When the app detects an expired session, it clears recovery copies for that account. Personal board drafts remain available.
+
 Start editing a title. Wait for **Draft saved**, then refresh the same tab. Use **My work → Drafts → Resume** if needed. Check unsent text before sending and reattach files. On a shared board, a local draft does not prove the server accepted the edit. Keep the tab open after a connection failure and download your copy before reloading.
 
 Have Sam and Eli edit different fields, then reopen the task to check both. Next edit the same title in both profiles. Save Sam’s first. Eli opens **Review changes**, compares both values and chooses **Use latest** or selects the intended changes and chooses **Apply selected edits**. Check the saved revision. If someone edits again, repeat the comparison. For a previous value, open task Activity and review the field restore before applying it.

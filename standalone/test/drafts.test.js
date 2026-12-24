@@ -26,7 +26,7 @@ async function setup(t, personal = true, width = 1100) {
     await synced(page);
     return page;
   };
-  return { page: await open(true), open };
+  return { page: await open(true), open, server };
 }
 const click = (p, key) =>
   p
@@ -337,4 +337,78 @@ test("Settings directory drafts reopen in the right editor", async (t) => {
   await button(p, "Cancel").click();
   await shelf(p);
   assert.equal(await p.locator(".draft-row").count(), 0);
+});
+
+test("Shared drafts survive offline reconnect but expire without replaying a write", async (t) => {
+  const { page, server } = await setup(t, false, 390);
+  const { DatabaseSync } = await import("node:sqlite");
+  const { join } = await import("node:path");
+  const sql = new DatabaseSync(join(server.dir, "veritas.sqlite"));
+  t.after(() => sql.close());
+  const personal = await page.context().newPage();
+  personal.setDefaultTimeout(5500);
+  await personal.goto(server.url + "/?personal");
+  await personal.waitForSelector("header");
+  await personal.click("header [data-a=menu]");
+  await reference(personal);
+  await personal.fill("[name=body]", "Personal release notes");
+  await personal.waitForFunction(() =>
+    Object.values(localStorage).some((v) =>
+      v.includes("Personal release notes"),
+    ),
+  );
+  await page.click("header [data-a=menu]");
+  await reference(page);
+  await page.locator("#save-status", { hasText: "Draft saved" }).waitFor();
+  let writes = 0;
+  page.on("request", (req) => {
+    if (req.url().endsWith("/api/save")) writes++;
+  });
+  await page.context().setOffline(true);
+  await page.fill("[name=body]", "Private unpublished notes");
+  await page.waitForFunction(() =>
+    Object.values(localStorage).some((v) =>
+      v.includes("Private unpublished notes"),
+    ),
+  );
+  await page.context().setOffline(false);
+  await page.reload();
+  await page.waitForSelector("header");
+  if (!(await page.locator(".screen [name=body]").isVisible())) {
+    await page.click("header [data-a=menu]");
+    await shelf(page);
+    await button(page, "Resume").click();
+  }
+  assert.equal(
+    await page.inputValue("[name=body]"),
+    "Private unpublished notes",
+  );
+  assert.equal(writes, 0);
+  assert.equal(sql.prepare("UPDATE sessions SET expires=1").run().changes, 1);
+  await page
+    .evaluate(() => syncWorkspace())
+    .catch((err) => {
+      if (!/Execution context was destroyed/.test(err.message)) throw err;
+    });
+  await page.waitForSelector(".gate [name=username]");
+  assert.equal(
+    await page.evaluate(() =>
+      Object.values(localStorage).some((v) =>
+        v.includes("Private unpublished notes"),
+      ),
+    ),
+    false,
+  );
+  assert.equal(writes, 0);
+  await personal.reload();
+  await personal.waitForSelector("header");
+  if (!(await personal.locator(".screen [name=body]").isVisible())) {
+    await personal.click("header [data-a=menu]");
+    await shelf(personal);
+    await button(personal, "Resume").click();
+  }
+  assert.equal(
+    await personal.inputValue("[name=body]"),
+    "Personal release notes",
+  );
 });
