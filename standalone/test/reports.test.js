@@ -173,3 +173,36 @@ for (const { personal, midnight } of [
       }
     },
   );
+
+test("Legacy report paths and Home open the same scoped trends on personal and shared boards", async (t) => {
+  const host = await start();
+  t.after(() => host.close());
+  const browser = await launch();
+  t.after(() => browser.close());
+  for (const personal of [false, true]) {
+    const page = await browser.newPage();
+    page.setDefaultTimeout(5000);
+    if (personal) await page.goto(host.url + "/?personal");
+    else await signup(page, host.url);
+    await page.waitForSelector("header");
+    await synced(page);
+    const filters = async () => {
+      await page.locator("vk-trends table").waitFor();
+      return page.locator(".content select, .content input").evaluateAll(nodes =>
+        nodes.map(node => [node.name, node.value]));
+    };
+    await page.click('[data-a="go:mine"]');
+    await page.getByRole("button", { name: "Home", exact: true }).click();
+    await page.click("[data-a=myReports]");
+    const initial = await filters();
+    assert.ok(initial.some(([name, value]) => name === "owner" && value === "0"));
+    for (const path of ["/reports", "/reports/"]) {
+      await page.goto(host.url + path + (personal ? "?personal&" : "?") + "ignored=yes");
+      assert.deepEqual(await filters(), initial);
+      assert.equal(page.url(), host.url + (personal ? "/?personal" : "/"));
+      await page.reload();
+      await page.locator("vk-trends table").waitFor();
+    }
+    await page.close();
+  }
+});

@@ -3238,8 +3238,14 @@ function projectForm(editing) {
 }
 window.addEventListener("pagehide", saveProjectScroll);
 
-window.addEventListener("hashchange", openTaskLink);
-openTaskLink();
+function openWorkspaceLink() {
+  if (location.hash !== "#reports") return openTaskLink();
+  history.replaceState(history.state, "", location.pathname + location.search);
+  useMyReports();
+  go("reports", 3);
+}
+window.addEventListener("hashchange", openWorkspaceLink);
+openWorkspaceLink();
 
 window.addEventListener("popstate", restoreSettings);
 restoreSettings();

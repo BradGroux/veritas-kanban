@@ -299,6 +299,11 @@ async function handle(req, res) {
   res.setHeader("Cache-Control", "no-store");
   const { key, remote, origin } = authorize(req);
   const path = req.url.split("?")[0];
+  if (req.method === "GET" && /^\/reports\/?$/.test(path)) {
+    const query = new URLSearchParams(req.url.slice(path.length));
+    res.writeHead(302, { Location: (query.has("personal") ? "/?personal" : "/") + "#reports" });
+    return res.end();
+  }
   // Resolve published task paths after sign-in, within the selected workspace.
   const taskPath = /^\/tasks?\/((?:VK-)?[0-9]+|task_[A-Za-z0-9_-]+)\/?$/i.exec(
     path,

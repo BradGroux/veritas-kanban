@@ -454,6 +454,8 @@ In a signed-in workspace, choose My work → Home → Team handoff. The preview 
 
 Expand a task to see its brief and link. Copy handoff checks the latest saved work again. If anything in the summary has changed, review the refreshed preview before copying. Open Board Chat opens the workspace conversation without sending or pasting the summary.
 
+Select **My work → Home → Reports** for your trends. Existing server links to `/reports` and `/reports/` open that same view after sign-in. Use `/reports?personal` for the local browser board.
+
 Select My work → Home for overdue tasks, blockers, reviews, the next seven days, pins and current work across active projects. Each open task appears once in these groups. Recent changes uses the same journal as Inbox → Activity and shows the latest five matching changes from its first page. The last visit, startup choice and last project are saved on this device per account and workspace. Select Home or First project under Open on this device to change the default. The project Dashboard remains available. Assigned agents indicate responsibility only. Live sessions remain disabled.
 
 ## Compare helpers
