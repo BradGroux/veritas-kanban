@@ -409,3 +409,57 @@ for (const personal of [true, false])
       assert.equal(await page.evaluate(() => page), "project");
     },
   );
+
+test("Home hides empty queues and shows the owner, both helper routes and a direct proof action", async (t) => {
+  const host = await start({
+    VERITAS_MODEL_URL: "http://127.0.0.1:1",
+    VERITAS_HARNESS_URL: "http://127.0.0.1:1",
+  });
+  t.after(() => host.close());
+  const browser = await launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await signup(page, host.url);
+  const groups = () => page.locator("section > h2").allTextContents().then(names =>
+    names.filter(name => /^(Needs attention|Upcoming|Pinned|In progress|Ready to start)\b/.test(name)));
+  await page.evaluate(() => go("mine", 3));
+  await page.getByText(/No work needs attention/).waitFor();
+  assert.deepEqual(await groups(), []);
+  await page.evaluate(() => {
+    db.tasks = [null, ...session.engines].map((agent, i) => ({
+      id: i + 1, title: "Release check " + i, p: 0, s: 0, owner: me, reviewer: -1,
+      type: 0, minutes: 0, date: "", bin: "", events: [],
+      executor: agent,
+      checks: [["Finished", true], agent ? ["Check rollout", false, agent] : ["Check rollout", false]],
+    }));
+    commit();
+  });
+  await synced(page);
+  for (let i = 0; i < 3; i++) {
+    await page.evaluate(index => {
+      db.tasks[index].gate = { proof: 3, approval: false };
+      commit();
+    }, i);
+    await synced(page);
+  }
+  await page.reload();
+  await page.waitForSelector("header");
+  await page.evaluate(() => go("mine", 3));
+  assert.deepEqual(await groups(), ["Ready to start 3"]);
+  for (const [index, agent] of [null, "Veritas", "My harness"].entries()) {
+    const id = index + 1;
+    const row = await page.locator('[data-a="open:' + id + '"].item:not([data-seq])').innerText();
+    assert.match(row, /Sam Lee/);
+    assert.match(row, /Check rollout/);
+    assert.doesNotMatch(row, /Finished/);
+    assert.match(row, /Check needed · Add a goal and checks/);
+    if (agent) {
+      assert.ok(row.includes("Assigned agent · " + agent));
+      assert.ok(row.includes("Step · " + agent));
+    } else assert.doesNotMatch(row, /Assigned agent|Step ·/);
+    await page.locator('[data-a="homeTask:' + id + ':Goals"]').press("Enter");
+    assert.equal(await page.evaluate(() => task().id), id);
+    await page.locator('[data-a="goal:create"]').first().waitFor();
+    await page.locator('[data-a=back]').first().press("Enter");
+  }
+});
