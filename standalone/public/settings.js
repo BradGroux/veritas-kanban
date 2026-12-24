@@ -115,7 +115,6 @@ const settingsMap = [
     desc: "Check provider readiness before assigning a task.",
     fields: [
       "Codex",
-      "Claude Code",
       "Ollama",
       "Routing profile",
       "Compatibility",

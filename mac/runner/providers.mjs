@@ -29,7 +29,6 @@ export const profiles = [
   'codex-cli',
   'codex-sdk',
   'codex-app-server',
-  'claude-code',
   'hermes-cli',
   'openclaw',
 ];
@@ -238,34 +237,6 @@ export async function dispatch({ profile, cwd, prompt, launch, run, progress, si
     if (!completed) throw Error('SDK returned no completed turn.');
     return;
   }
-  if (profile === 'claude-code')
-    return run(
-      'claude',
-      [
-        '--setting-sources',
-        'user',
-        '--strict-mcp-config',
-        '--mcp-config',
-        '{"mcpServers":{}}',
-        '--settings',
-        '{"disableAllHooks":true}',
-        '--print',
-        '--output-format',
-        'stream-json',
-        '--verbose',
-        '--permission-mode',
-        'dontAsk',
-        '--disable-slash-commands',
-        '--no-chrome',
-        '--max-turns',
-        '25',
-        '--allowedTools',
-        'Read,Glob,Grep,Edit,Write',
-        '--disallowedTools',
-        'Bash,WebFetch,WebSearch',
-      ],
-      prompt
-    );
   if (profile === 'hermes-cli') return run('hermes', ['-z', prompt]);
   if (profile === 'openclaw') {
     // Only the user-installed action can opt into a separate Codex-backed profile.

@@ -156,6 +156,8 @@ Open a task on **Personal Board → Run**, select a coding agent such as GitHub 
 
 [Install the action and check provider support for each Mac build](docs/v7/PROVIDERS.md)
 
+Claude Code support is deferred for 7.0. [Contributions are welcome](docs/v7/PROVIDERS.md#contribute-claude-code-support).
+
 ## Write a reusable agent skill
 
 Open **Library → Skills → New skill → Start with an example**. Edit the release notes skill and add a test case. If the checkout fix is still open, the agent should flag the claim that the fix shipped and include the task ID. Save the skill and inspect the Markdown preview.

@@ -33,7 +33,6 @@ const env = {
   GIT_CONFIG_GLOBAL: '/dev/null',
 };
 const auth = {
-  'claude-code': ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN'],
   'hermes-cli': ['HERMES_API_KEY', 'ANTHROPIC_API_KEY'],
   'grok-build': ['XAI_API_KEY'],
   copilot: ['COPILOT_GITHUB_TOKEN'],
@@ -46,7 +45,6 @@ export function providerSettings(profile, source) {
       throw Error('Provider setup stopped. The Mac action does not support a custom ' + field + '.');
   }
   let keys = auth[profile] || [];
-  if (profile === 'claude-code') requireDefault('ANTHROPIC_BASE_URL', 'https://api.anthropic.com');
   if (profile === 'buzz-agent') {
     keys = ['BUZZ_AGENT_PROVIDER', 'BUZZ_AGENT_MODEL'];
     const provider = source.BUZZ_AGENT_PROVIDER?.trim().toLowerCase();

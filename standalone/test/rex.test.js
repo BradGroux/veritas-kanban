@@ -166,7 +166,7 @@ test(
       workspace = randomUUID();
     for (const [task, provider] of [
       [1, "Codex"],
-      [2, "Claude Code"],
+      [2, "GitHub Copilot"],
     ]) {
       const identity = {
         session,

@@ -27,7 +27,6 @@ The table records live runs of a disposable two-test project through Mac task as
 | Codex app-server `codex-app-server` | A temporary `codex app-server` process over standard input and output | Passed | Passed | Passed | Passed | Passed |
 | GitHub Copilot `copilot` | GitHub Copilot CLI in ACP mode | Passed | Passed | Passed | Passed | Passed |
 | Grok Build `grok-build` | `grok agent` in stdio mode | Passed | Passed | Passed on retry | Passed | Passed |
-| Claude Code `claude-code` | Signed-in `claude` CLI with file tools and no shell tool | Needs account | Pending | Pending | Signed out | Signed out |
 | Hermes `hermes-cli` | Configured `hermes` CLI with a model provider | Needs client and provider | Pending | Pending | Passed | Passed |
 | OpenClaw `openclaw` | Local `openclaw agent --local` with a temporary workspace configuration | Pending | Passed with isolated Codex profile | Passed with isolated Codex profile | Passed | Passed |
 | Buzz Desktop `buzz-goose` | Bundled Goose ACP with Codex GPT-5.5 | Pending | Passed with Codex | Passed with Codex | Passed | Passed |
@@ -43,6 +42,12 @@ On December 23, 2026, we verified the installed TestFlight app’s signature and
 Grok Build edited the file on its first attempt, then stopped when the runner denied a shell request. An unchanged retry passed. We updated the separate user action to tell Grok to finish after editing and leave tests to VERITAS. Two consecutive assignments passed with that change and the same permissions. To pick up the change, rerun `bash mac/runner/install.sh` from the updated checkout.
 
 OpenClaw runs on the machine hosting the action. An installation on a different Mac does not automatically become available over Tailscale. For ACP, the action can grant a single file edit inside the checkout. Requests for extra permissions can stop a run.
+
+### Contribute Claude Code support
+
+VERITAS 7.0 does not offer Claude Code as a coding client. We welcome contributions. Start with [the contribution guide](../../CONTRIBUTING.md) and [the Mac assignment issue](https://github.com/BradGroux/veritas-kanban/issues/2207).
+
+Use a disposable repository and an account you control. Demonstrate a real assignment from the task picker through a saved patch and passing test log on both Mac distribution channels. Check cancellation, a signed-out client and two simultaneous tasks with Codex. Closing a Rex viewer must leave both tasks running. Document client permissions and the tested version. Share sanitized results only and keep credentials out of the repository and task history.
 
 ### Updating and checking the installed action
 
@@ -65,7 +70,7 @@ Replace `copilot` with any ID in the table. Use `--installed --all` to run every
 
 ### Check the provider address
 
-For Claude Code and Buzz Agent using Anthropic, the Mac action accepts the standard `ANTHROPIC_BASE_URL` of `https://api.anthropic.com`. For Buzz Agent using OpenAI or `openai-compat`, it accepts the standard `OPENAI_COMPAT_BASE_URL` of `https://api.openai.com/v1`. Both settings are optional. If the action sees a custom address for the selected provider, it stops before opening your repository. If your team requires a private gateway, keep that configuration and use a client approved for that gateway. Don’t switch a gateway credential to a public endpoint.
+For Buzz Agent using Anthropic, the Mac action accepts the standard `ANTHROPIC_BASE_URL` of `https://api.anthropic.com`. For Buzz Agent using OpenAI or `openai-compat`, it accepts the standard `OPENAI_COMPAT_BASE_URL` of `https://api.openai.com/v1`. Both settings are optional. If the action sees a custom address for the selected provider, it stops before opening your repository. If your team requires a private gateway, keep that configuration and use a client approved for that gateway. Don’t switch a gateway credential to a public endpoint.
 
 ### Hermes with Copilot
 
@@ -151,7 +156,6 @@ The controls below apply to their named routes. Use trusted clients, repositorie
 | --- | --- |
 | Pi local review | Disabled by default. Only the local owner can select it. Node limits reads to the installation, review checkout and private profile. The macOS sandbox blocks child processes and outbound connections except the selected local model port. Only the private profile is writable. The host checks Git metadata separately with a clean environment and no network or repository writes. |
 | Codex CLI, SDK and app-server | The runner requests Codex workspace-write mode. Codex enforces its own policy. |
-| Claude Code | The runner allows file tools and disables shell, web, hooks and MCP. The client still runs as the signed-in Mac user. |
 | OpenClaw | A temporary configuration requests workspace-only file tools. Enforcement depends on OpenClaw. |
 | Hermes | The installed CLI uses the operator’s model and client configuration. Review its tool permissions before use. |
 | Copilot, Grok Build, Buzz Desktop, Buzz Agent and custom ACP | VERITAS handles permission requests sent over ACP. It cannot enforce an OS boundary around an independently installed client. |

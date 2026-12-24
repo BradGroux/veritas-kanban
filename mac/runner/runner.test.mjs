@@ -80,12 +80,15 @@ test('abort does not deliver a partial patch', async (t) => {
   );
 });
 test('every profile is documented and available in native and web selectors', async () => {
+  assert.ok(!profiles.includes('claude-code'));
+  await assert.rejects(dispatch({ profile: 'claude-code' }), /Unknown provider/);
   for (const file of [
     '../../docs/v7/PROVIDERS.md',
     '../Sources/VeritasMac/CodingTask.swift',
     '../../standalone/public/attempts.js',
   ]) {
     const body = await readFile(new URL(file, import.meta.url), 'utf8');
+    assert.ok(!body.includes('claude-code'));
     for (const profile of profiles) assert.ok(body.includes(profile), file + ' lacks ' + profile);
   }
 });
@@ -141,7 +144,6 @@ test('the Mac action checks only the selected provider destination', () => {
     ['buzz-agent', 'openai', 'OPENAI_COMPAT_BASE_URL', 'https://api.openai.com/v1'],
     ['buzz-agent', ' OpenAI-Compat ', 'OPENAI_COMPAT_BASE_URL', 'https://api.openai.com/v1'],
     ['buzz-agent', 'anthropic', 'ANTHROPIC_BASE_URL', 'https://api.anthropic.com'],
-    ['claude-code', '', 'ANTHROPIC_BASE_URL', 'https://api.anthropic.com'],
   ]) {
     const source = {
       BUZZ_AGENT_PROVIDER: provider,
