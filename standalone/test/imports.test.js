@@ -70,7 +70,7 @@ test("Repository scope, same numbers, unsupported records, invalid input and siz
     assert.throws(() => parseIssues("jira", raw));
 });
 
-import { launch, signup, start, synced } from "./support.js";
+import { credentials, launch, signup, start, synced } from "./support.js";
 import { mkdir, readFile } from "node:fs/promises";
 for (const personal of [true, false])
   test(
@@ -406,3 +406,58 @@ for (const [origin, source, references] of [
       await check("archive");
     },
   );
+
+import { storage } from "../store.js";
+
+test("Changing import destination recomputes preview and demotion blocks apply", async (t) => {
+  const host = await start();
+  t.after(() => host.close());
+  const store = storage(host.dir);
+  t.after(() => store.close());
+  const owner = await store.auth("setup", credentials);
+  const user = store.session(owner.key);
+  const { code } = store.admin(user, "invite", { label: "Editor" });
+  const editor = await store.auth("join", { ...credentials, username: "editor", code });
+  const data = {
+    ...store.read(user).prefs,
+    projects: ["Alpha", "Beta"], types: ["Content"], templates: [], messages: [], tasks: [],
+  };
+  const csv = "Issue key,Summary\nOPS-1,<b>Inspect</b>\n,Missing\nOPS-2,Second";
+  applyIssues(data, 0, parseIssues("jira", csv), undefined, "", crypto.randomUUID());
+  store.write(user, { ...store.read(user), data, name: user.name });
+  const browser = await launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  page.setDefaultTimeout(6000);
+  await page.goto(host.url);
+  await page.fill("[name=username]", "editor");
+  await page.fill("[name=password]", credentials.password);
+  await page.click(".gate .primary");
+  await page.waitForSelector("header");
+  const before = store.read(store.session(owner.key)).shared.tasks;
+  assert.equal(before.length, 2);
+  await page.keyboard.press("Alt+p");
+  await page.click(".import-start");
+  const panel = page.locator(".issue-import");
+  const destination = panel.locator("[name=destination]");
+  await destination.selectOption("0");
+  await panel.locator("textarea").fill(csv + "\nOPS-3,Third");
+  await panel.locator("#preview-import").click();
+  assert.equal(await panel.locator("#summary").textContent(), "1 new · 2 duplicate · 1 invalid");
+  assert.equal(await panel.locator("#mapping select").count(), 2);
+  assert.match(await panel.locator("#rows").textContent(), /Row 2 · Missing/);
+  assert.equal(await panel.locator("#rows b").count(), 0);
+  await destination.selectOption("1");
+  const apply = panel.locator("#apply-import");
+  assert.equal(await panel.locator("#summary").textContent(), "3 new · 0 duplicate · 1 invalid");
+  assert.deepEqual(store.read(store.session(owner.key)).shared.tasks, before);
+  await page.route("**/api/save", async route => {
+    store.admin(user, "role", { id: editor.actor, role: "viewer" });
+    await route.continue();
+  });
+  const saved = page.waitForResponse("**/api/save");
+  await apply.click();
+  assert.equal((await saved).status(), 409);
+  await apply.waitFor({ state: "hidden" });
+  assert.deepEqual(store.read(store.session(owner.key)).shared.tasks, before);
+});
