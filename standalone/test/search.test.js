@@ -77,6 +77,10 @@ for (const personal of [true, false])
       await query.fill("verify layout");
       assert.equal(await task.count(), 1);
       assert.match(await task.innerText(), /Blocked · Awaiting photos/);
+      await query.fill("a");
+      const groups = await page.locator("#hits h2").allTextContents();
+      assert.ok(groups.length > 1);
+      assert.deepEqual(groups, [...new Set(groups)]);
       await query.fill("project");
       if (process.env.SEARCH_DIR) {
         await mkdir(process.env.SEARCH_DIR, { recursive: true });

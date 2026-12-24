@@ -85,7 +85,13 @@ function commandResults(query) {
           label: "Settings · " + item.title,
         });
   }
-  return rows;
+  // Keep first-match order within a group, even when several providers add hits.
+  const groups = new Map();
+  for (const row of rows) {
+    if (!groups.has(row.group)) groups.set(row.group, []);
+    groups.get(row.group).push(row);
+  }
+  return Array.from(groups.values()).flat();
 }
 
 // Former commands that cannot safely act on a selection from Search.
