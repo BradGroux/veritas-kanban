@@ -287,9 +287,9 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 286,web.test.js,5,Workspace and project journeys at 1710,Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
 287,web.test.js,150,"Review, blocker, approval and stale edit across tabs",Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
 288,web.test.js,201,"Inline type editing, ordering, highlight, switches and offline recovery",Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
-289,workflow.test.js,6,Stopped steps require an explicit transition from the correct actor,Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
-290,workflow.test.js,36,Design workflow on desktop,Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
-291,workflow.test.js,36,Release workflow on phone,Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
+289,workflow.test.js,6,Stopped steps require an explicit transition from the correct actor,Passed,2a2ebe25ce990df742ffe11ab21e4e0392ec6e9c
+290,workflow.test.js,36,Design workflow on desktop,Passed,2a2ebe25ce990df742ffe11ab21e4e0392ec6e9c
+291,workflow.test.js,36,Release workflow on phone,Passed,2a2ebe25ce990df742ffe11ab21e4e0392ec6e9c
 292,imports.test.js,346,linear offline import retains provenance across retry and rollback,Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
 293,imports.test.js,346,github offline import retains provenance across retry and rollback,Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
 294,board.test.js,746,"List urgency, live unblock, saved order and reset at 320",Passed,dffb4713cae774ef27c135c2639629b1d8fc4d68
