@@ -229,3 +229,26 @@ After the import, the rehearsal stops the shared server and takes a 7.0 workspac
 Repeat with WebKit using `TEST_WEBKIT=$(node -p 'require("playwright").webkit.executablePath()') node --test test/installed-64.js` from `standalone/`. To run either browser against the 6.4 container, set `VERITAS_TEST_64_IMAGE` to its full local `sha256:` image ID. The test starts the container with networking disabled and uses a disposable volume.
 
 This verifies the installed exporter and a controlled rollback. It does not launch the old GUI, migrate personal files from the Mac, exercise the Store sandbox or verify every historical feature. Repeat the acceptance checklist for your own authorized recovery copy.
+
+### If a save or restore stops halfway
+
+If the import shows **Save unconfirmed**, download the unconfirmed report
+and keep the original export. Use **Retry** on the same screen. The browser
+reuses the original request ID. If the first attempt committed before the
+connection failed, the server returns its receipt. An interrupted personal
+board transaction rolls back as a unit. Check the committed revision and
+the source-to-task mapping before moving on. After a reload, inspect the
+destination before starting another import.
+
+For a server restore, leave an incomplete directory untouched. A
+`.restoring` marker blocks startup even if the last database transaction
+committed. Keep the original backup and restore into a new private
+directory. Never move a database, WAL or shared-memory file from the
+failed attempt into the retry. Compare counts and IDs before switching
+writers. A successful retry cannot establish that a production backup is
+complete without comparison to its source.
+
+Run `node --test test/migrate.test.js test/recovery.test.js test/enrollment.test.js`
+from `standalone/` to rehearse interrupted saves, process termination before and
+after commit, simulated disk exhaustion, owner-only storage and recovery
+into a fresh directory. These tests use disposable workspaces.

@@ -753,3 +753,80 @@ test("An older backup restores no access after token rotation and owner recovery
   checkTokens();
   assert.ok(source.agentSummary(replacement).agent);
 });
+
+test("Private startup, interrupted restores and isolated retries under a permissive umask", async t => {
+  const { start } = await import("./support.js");
+  const { root, file, dir } = fixture(t);
+  const previous = process.umask(0);
+  let server;
+  try {
+    server = await start({ VERITAS_DATA: dir });
+    const response = await fetch(server.url + "/api/setup", {
+      method: "POST", headers: { origin: server.url, "content-type": "application/json" },
+      body: JSON.stringify(credentials),
+    });
+    assert.equal(response.status, 200);
+    assert.equal(statSync(dir).mode & 0o777, 0o700);
+    for (const suffix of ["", "-wal", "-shm"])
+      assert.equal(statSync(join(dir, "veritas.sqlite" + suffix)).mode & 0o777, 0o600);
+    cli(dir, "backup", file);
+    assert.equal(statSync(file).mode & 0o777, 0o600);
+    assert.throws(() => restoreWorkspace(file, dir), { code: "EEXIST" });
+    await server.stop();
+    const original = readFileSync(file);
+    const { spawnSync } = await import("node:child_process");
+    for (const phase of ["before", "after", "full"]) {
+      const destination = join(root, "crash-" + phase);
+      const child = spawnSync(process.execPath, ["--input-type=module", "-e", `
+        import { DatabaseSync } from "node:sqlite";
+        import { restoreWorkspace } from "./store.js";
+        const [phase, file, dest] = process.argv.slice(1);
+        const exec = DatabaseSync.prototype.exec;
+        let restoring = false;
+        const prepare = DatabaseSync.prototype.prepare;
+        DatabaseSync.prototype.prepare = function(sql) {
+          if (sql.startsWith("UPDATE installation SET id=")) restoring = true;
+          return prepare.call(this, sql);
+        };
+        DatabaseSync.prototype.exec = function(sql) {
+          if (restoring && sql === "COMMIT") {
+            if (phase === "full") throw Object.assign(Error("disk full"), {code:"ENOSPC"});
+            if (phase === "after") exec.call(this, sql);
+            process.kill(process.pid, "SIGKILL");
+          }
+          return exec.call(this, sql);
+        };
+        try { restoreWorkspace(file, dest); }
+        catch (e) { if (e.code === "ENOSPC") process.exit(72); throw e; }
+      `, phase, file, destination], { timeout: 15000 });
+      if (phase === "full") assert.equal(child.status, 72);
+      else assert.equal(child.signal, "SIGKILL");
+      assert.throws(() => storage(destination), /Incomplete recovery/);
+      assert.throws(() => restoreWorkspace(file, destination), {code:"EEXIST"});
+      assert.deepEqual(readFileSync(file), original);
+    }
+    for (const [index, suffix] of ["", "-wal", "-shm"].entries()) {
+      const partial = join(root, "partial-" + index);
+      mkdirSync(partial, {mode: 0o700});
+      writeFileSync(join(partial, ".restoring"), "Recovery in progress", {mode: 0o600});
+      const files = ["", "-wal", "-shm"].slice(0, index + 1);
+      for (const ext of files)
+        writeFileSync(join(partial, "veritas.sqlite" + ext), "incomplete" + ext, {mode: 0o600});
+      assert.throws(() => storage(partial), /Incomplete recovery/);
+      assert.throws(() => restoreWorkspace(file, partial), {code: "EEXIST"});
+      for (const ext of files)
+        assert.equal(readFileSync(join(partial, "veritas.sqlite" + ext), "utf8"), "incomplete" + ext);
+      const retry = join(root, "retry-" + index);
+      cli(dir, "restore", file, retry);
+      assert.equal(statSync(join(retry, "veritas.sqlite")).mode & 0o777, 0o600);
+      const restored = db(retry);
+      try {
+        assert.equal(restored.prepare("SELECT username FROM users WHERE slot=0").get().username, credentials.username);
+      } finally { restored.close(); }
+      assert.deepEqual(readFileSync(file), original, "source changed after " + suffix);
+    }
+  } finally {
+    process.umask(previous);
+    await server?.close();
+  }
+});

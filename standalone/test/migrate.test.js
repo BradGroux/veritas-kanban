@@ -144,7 +144,34 @@ for (const personal of [true, false])
       assert.equal(await page.evaluate(() => db.tasks.length), 0);
       await preview();
       await page.check("#backup-ready");
+      if (personal) {
+        // Fail after the task writes are staged but before IndexedDB commits.
+        await page.evaluate(() => {
+          const put = IDBObjectStore.prototype.put;
+          IDBObjectStore.prototype.put = function(value, key) {
+            const request = put.call(this, value, key);
+            if (key === "personal" && value.shared?.tasks?.length === 3) {
+              IDBObjectStore.prototype.put = put;
+              this.transaction.abort();
+            }
+            return request;
+          };
+        });
+      } else {
+        // SQLite has committed, but the browser never sees the response.
+        await page.route("**/api/save", async route => {
+          const response = await route.fetch();
+          assert.ok(response.ok());
+          await route.abort();
+        }, { times: 1 });
+      }
       await page.click("#apply-import");
+      await page.getByText("Save unconfirmed.", {exact:false}).waitFor();
+      const uncertain = await report("unconfirmed");
+      assert.equal(uncertain.committedRevision, null);
+      const persisted = await page.evaluate(async () => (await api("state")).shared.tasks.length);
+      assert.equal(persisted, personal ? 0 : 3);
+      await page.getByRole("button", {name:"Retry", exact:true}).click();
       await page.waitForFunction(
         () =>
           document.querySelector("#cancel-import").textContent === "Done" ||
@@ -152,7 +179,7 @@ for (const personal of [true, false])
       );
       assert.equal(await page.innerText(".issue-import [role=alert]"), "");
       const after = await report("committed");
-      assert.ok(after.committedRevision > before.baseRevision);
+      assert.equal(after.committedRevision, before.baseRevision + 1);
       assert.equal(after.rows[0].target, before.rows[0].target);
       await page.click("#cancel-import");
       await page.reload();
