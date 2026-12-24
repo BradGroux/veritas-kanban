@@ -28,8 +28,8 @@ Source changes after build 7 require fresh signed Mac builds and verification on
 | --- | ---: | --- |
 | Supported | 1 | The recorded checks support the requirement on the indicated target. Final integrated acceptance remains open. |
 | Rescoped | 4 | The maintainer deferred human testing in [#1950](https://github.com/BradGroux/veritas-kanban/issues/1950). [Automated results and skipped observations](https://github.com/BradGroux/veritas-kanban/issues/1966#issuecomment-8021189630). |
-| Verified | 333 | The linked evidence covers the individual requirement on its recorded revision. |
-| Partial | 20 | A related check ran, or an implementation exists, but some conditions still need proof. |
+| Verified | 334 | The linked evidence covers the individual requirement on its recorded revision. |
+| Partial | 19 | A related check ran, or an implementation exists, but some conditions still need proof. |
 | Open | 4 | Missing evidence, prerequisites or historical review. |
 | Mismatch | 1 | The sidebar changed during the redesign. The old navigation contract in #1884 still needs a decision. |
 | After publication | 1 | Verify the hosted player under #1950 after publication. |
@@ -124,7 +124,7 @@ At `8c314938` all 363 cases passed together. Cases 39, 52, 53, 173 and 258 cover
 
 Both themes passed 1,056 zoom views and 1,072 accessibility audits. All 1,344 contrast follow-ups passed. The focus sweep checks visible controls within the active dialog or page at 200% zoom with reduced motion enabled. Hands-on VoiceOver and participant comparisons were skipped under the maintainer decision in #1950.
 
-Of the 216 unresolved rows at `b30b5817`, 185 have linked verification and 4 have a documented scope decision. The remaining 27 include 21 partial rows, 4 open rows, one with supporting evidence and one navigation mismatch. One partial row is an issue title without checkbox lines. The post-publication check sits outside this group.
+Of the 216 unresolved rows at `b30b5817`, 186 have linked verification and 4 have a documented scope decision. The remaining 26 include 20 partial rows, 4 open rows, one with supporting evidence and one navigation mismatch. One partial row is an issue title without checkbox lines. The post-publication check sits outside this group.
 
 Cases 299–306 cover enrollment interruption, audit failure, operator recovery and simultaneous sign-out and reset. Case 204 forces the signed-in browser to reconnect through the local HTTPS proxy. The server now reports the bound loopback port. Each disposable test server can request a free port directly and reuse it after restart. Case 284 adds publication and completion of a launch briefing from a blank SOP. Cases 297 and 298 advance each session deadline independently in a disposable database and check the sign-in message and reconnect behavior in an idle browser. Case 296 restores an empty filtered List after reload, checks each persisted field, resets with the keyboard and checks a second account in the same browser.
 
@@ -132,7 +132,7 @@ Cases 299–306 cover enrollment interruption, audit failure, operator recovery 
 
 ### Remaining work from the 78-check review
 
-The 78 original IDs at `d894e432` reconcile to 47 verified requirements, four scope changes and 27 unresolved requirements. The [worksheet](release-criteria.csv) records each result. The table lists issue numbers followed by the original checkbox line numbers. A zero identifies an issue tracked by title.
+The 78 original IDs at `d894e432` reconcile to 48 verified requirements, four scope changes and 26 unresolved requirements. The [worksheet](release-criteria.csv) records each result. The table lists issue numbers followed by the original checkbox line numbers. A zero identifies an issue tracked by title.
 
 | Work remaining | Issue and lines | Count |
 | --- | --- | ---: |
@@ -140,7 +140,7 @@ The 78 original IDs at `d894e432` reconcile to 47 verified requirements, four sc
 | Run the live Codex and Claude Code pairing in Rex | #1918 (13) | 1 |
 | Verify lifecycle hooks | #1961 (14) | 1 |
 | Confirm switching between an authorized team and personal board on both installed channels | #1900 (11) | 1 |
-| Reconcile historical navigation, webhooks and permanent deletion | #1955 (11), #1926 (12), #1898 (13), #1884 (12, 14, 17) | 6 |
+| Reconcile historical navigation, webhooks and permanent deletion | #1926 (12), #1898 (13), #1884 (12, 14, 17) | 5 |
 | Verify private hosting, proxy rollback, recovery of an authorized used database and device grant behavior | #1883 (14), #1867 (28), #1865 (24–27), #1765 (0) | 7 |
 | Recheck release media, setup instructions and redirects | #1949 (11, 15–16) | 3 |
 | Integrate reviewed changes and verify dependencies, packages, distribution, rollback and release evidence | #1952 (65–66), #1950 (11–15) | 7 |
@@ -148,6 +148,8 @@ The 78 original IDs at `d894e432` reconcile to 47 verified requirements, four sc
 [Mac window routing #2343](https://github.com/BradGroux/veritas-kanban/pull/2343) at `fd25dfed` passed a two-window debug exercise with an unsent personal draft and a signed-in local server. The Developer ID rehearsal checked both personal board links on loopback. It still needs a private team host and both installed channels.
 
 [Mac Settings #2344](https://github.com/BradGroux/veritas-kanban/pull/2344) at `fe6602f8` passed the delayed dialog exercise twice on Developer ID. The test uses a fictional key and cancels before dispatch. Live provider delivery and the TestFlight build remain separate checks.
+
+[Workflow links #2352](https://github.com/BradGroux/veritas-kanban/pull/2352) at `f9d93d8d` passed 50 focused tests. Cases 375 and 376 followed each #1955 destination at 320 and 1440 pixels. Cases 92 and 93 opened an earlier review through Activity and confirmed its original evidence. Case 168 checked Automation visibility across all nine modes. The broader sidebar requirements remain under #1884.
 
 [Bookmarks #2351](https://github.com/BradGroux/veritas-kanban/pull/2351) restored 119 missing section targets in six files at `fd07203d`. Run `node scripts/check-64-bookmarks.mjs` with the `v6.4.0` tag available. All 299 inline section references across the 220 original Markdown files resolved. Chrome and WebKit each reached the intended section on all 119 local Pandoc GFM targets. Check GitHub rendering and the live site after integration.
 
