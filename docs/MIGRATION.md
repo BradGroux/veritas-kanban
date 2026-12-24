@@ -193,6 +193,27 @@ For example, a goal to prevent duplicate orders might have a test for a repeated
 
 For the exact source fields, see the 6.4 [goal routes](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/server/src/routes/goals.ts), [completion requirements](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/server/src/schemas/task-envelope-schemas.ts) and [verification items](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/server/src/routes/task-verification.ts). The current [goal events](../standalone/public/goals.js) retain revisions and check editions. The [transition checks](../standalone/public/gates.js) evaluate proof and approval when work advances.
 
+### Find familiar commands after the upgrade
+
+Press **⌘ K** on Mac or **Ctrl K** on other keyboards. Search checks your current workspace permissions again when you choose a result. A search for an old command can show instructions as well as matching tasks.
+
+| Earlier command | Where to go in 7 |
+| --- | --- |
+| Go to Home, Projects or Team workspaces | My work, the project picker or Switch workspace |
+| Go to Board, Backlog or Archive | The selected project's Board, Backlog or task Archive. Project archive is separate. |
+| Show List view, Blocked first or Due soon | List in the current project. Sorting also works when filters hide every row. |
+| New Task, Board Chat or Squad Chat | Search for the command by name. Check the project before sending a message. |
+| Go to Activity, Reports overview, Time or Decisions | Inbox activity or the matching Reports tab. Decisions covers reviews. |
+| Go to Templates, Playbooks or Workflows | Library → Tasks or SOPs. Review each procedure and its actions before using it. |
+| Apply Template to Selected Task | Use template creates a task. Transfer any needed details manually before retiring the old task. |
+| Select Previous Task, Select Next Task or Open Selected Task | Search by title or ID. Use the arrow keys and Enter. |
+| Move Task to To Do, In Progress, Blocked or Done | Open the task and change its status. Existing completion and approval checks still apply. |
+| Copy Completion Packet | Open Handoff and review the current brief before choosing Copy brief. |
+| Universal Search, Advanced search or Find | Use the same search field for tasks, commands and settings. |
+| Switch to Light or Dark Mode, Open Settings or Open Logs and Diagnostics | Switch appearance, Settings or the permitted diagnostics entry. |
+| Restart Local Server or Check for Updates | The server owner manages the server. Use the installation channel for Mac updates. |
+| Operations, Evidence, Drift Monitor, Scoring or Policies | These standalone views have no direct replacement. Preserve the original data and verify any required reports before switching. |
+
 ## 5. Acceptance and handoff
 
 For **every** task verify the original ID, target number, project, status, priority, bin, type, description, complete checklist and dependency set. Compare counts by project and state, including deleted rows. Verify the comment transcript, minute totals and every backup-only field. Verify every attachment and version against the archive. Confirm each role using its own sign-in. Confirm old jobs cannot run concurrently. Record each discrepancy and keep the old system authoritative until the owner accepts the reconciliation.

@@ -26,8 +26,8 @@ Source changes after build 7 require fresh signed Mac builds and verification on
 | --- | ---: | --- |
 | Supported | 1 | The recorded checks support the requirement on the indicated target. Final integrated acceptance remains open. |
 | Rescoped | 3 | The maintainer deferred human testing in [#1950](https://github.com/BradGroux/veritas-kanban/issues/1950). [Automated results and skipped observations](https://github.com/BradGroux/veritas-kanban/issues/1966#issuecomment-8021189630). |
-| Verified | 302 | The linked evidence covers the individual requirement on its recorded revision. |
-| Partial | 41 | A related check ran, or an implementation exists, but some conditions still need proof. |
+| Verified | 303 | The linked evidence covers the individual requirement on its recorded revision. |
+| Partial | 40 | A related check ran, or an implementation exists, but some conditions still need proof. |
 | Open | 15 | Missing evidence, prerequisites or historical review. |
 | Mismatch | 1 | The sidebar changed during the redesign. The old navigation contract in #1884 still needs a decision. |
 | After publication | 1 | Verify the hosted player under #1950 after publication. |
@@ -100,6 +100,7 @@ At `dc9e348c`, 354 of 355 cases passed. Case 317 failed while reading the review
 | 363 | `8c314938` |
 | 364 | `9dd25628` |
 | 365 | `dbec3c95` |
+| 366–367 | `96d4a504` |
 
 At `ae6172f1`, all 356 registered tests passed together, including cases 317 and 351. All 104 repository tests and 18 Mac runner tests passed separately. The debug Mac app verified offline storage, backup, server sign-in, WebSocket updates, task links and a task-linked fixture reply. Signed provider runs remain separate.
 
@@ -107,13 +108,13 @@ At `8c314938` all 363 cases passed together. Cases 39, 52, 53, 173 and 258 cover
 
 Both themes passed 1,056 zoom views and 1,072 accessibility audits. All 1,344 contrast follow-ups passed. The focus sweep checks visible controls within the active dialog or page at 200% zoom with reduced motion enabled. Hands-on VoiceOver and participant comparisons were skipped under the maintainer decision in #1950.
 
-Of the 216 unresolved rows at `b30b5817`, 152 have linked verification and 3 have a documented scope decision. The remaining 61 include 42 partial rows, 17 open rows, one with supporting evidence and one navigation mismatch. Three partial rows are issue titles without checkbox lines. The post-publication check sits outside this group.
+Of the 216 unresolved rows at `b30b5817`, 153 have linked verification and 3 have a documented scope decision. The remaining 60 include 43 partial rows, 15 open rows, one with supporting evidence and one navigation mismatch. Three partial rows are issue titles without checkbox lines. The post-publication check sits outside this group.
 
 Cases 299–306 cover enrollment interruption, audit failure, operator recovery and simultaneous sign-out and reset. Case 204 forces the signed-in browser to reconnect through the local HTTPS proxy. The server now reports the bound loopback port. Each disposable test server can request a free port directly and reuse it after restart. Case 284 adds publication and completion of a launch briefing from a blank SOP. Cases 297 and 298 advance each session deadline independently in a disposable database and check the sign-in message and reconnect behavior in an idle browser. Case 296 restores an empty filtered List after reload, checks each persisted field, resets with the keyboard and checks a second account in the same browser.
 
 ### Remaining work from the 78-check review
 
-The 78 original IDs at `d894e432` reconcile to 14 verified requirements, three scope changes and 61 unresolved requirements. The [worksheet](release-criteria.csv) records each result. The table lists issue numbers followed by the original checkbox line numbers. A zero identifies an issue tracked by title.
+The 78 original IDs at `d894e432` reconcile to 15 verified requirements, three scope changes and 60 unresolved requirements. The [worksheet](release-criteria.csv) records each result. The table lists issue numbers followed by the original checkbox line numbers. A zero identifies an issue tracked by title.
 
 | Work remaining | Issue and lines | Count |
 | --- | --- | ---: |
@@ -121,7 +122,7 @@ The 78 original IDs at `d894e432` reconcile to 14 verified requirements, three s
 | Connect the Rex viewer to real attempts and verify concurrent sessions, status, revocation and restart | #1918 (11–13), #1919 (11–13), #1920 (11–13) | 9 |
 | Verify real outputs and approval rules across writers, hooks, ACP and older automation | #1961 (13–14), #1836 (0), #1835 (0) | 4 |
 | Test signed clients for project state, links, chat, keyboard actions, switching, offline recovery and team access | #1948 (12, 15–16), #1927 (13), #1923 (11, 16), #1900 (11), #1895 (13), #1889 (17) | 9 |
-| Reconcile historical navigation, commands, dashboard behavior, webhooks and permanent deletion | #1955 (11, 13), #1926 (12), #1898 (13), #1896 (12, 15), #1894 (15), #1884 (12, 14, 17) | 10 |
+| Reconcile historical navigation, dashboard behavior, webhooks and permanent deletion | #1955 (11, 13), #1926 (12), #1898 (13), #1896 (12, 15), #1884 (12, 14, 17) | 9 |
 | Verify private hosting, proxy rollback, recovery of an authorized used database and device grant behavior | #1883 (14), #1867 (28), #1865 (24–27), #1765 (0) | 7 |
 | Recheck gallery differences, workflow comparisons, release media, setup instructions and redirects | #1949 (11, 15–16), #1948 (14, 17) | 5 |
 | Integrate reviewed changes and verify dependencies, packages, distribution, rollback and release evidence | #1952 (65–66), #1950 (11–15) | 7 |

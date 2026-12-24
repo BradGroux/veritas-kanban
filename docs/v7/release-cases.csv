@@ -260,10 +260,10 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 259,room.test.js,330,"Private history, linked drafts, keyboard focus and shared drafts stay in their own project",Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
 260,room.test.js,438,"Task reads isolate siblings across restart, backup, archive and revocation",Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
 261,room.test.js,475,"Task Chat follows next and previous without moving drafts, scroll or a delayed reply",Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
-262,search.test.js,53,"Search current work, commands and previous settings labels on personal board",Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
-263,search.test.js,53,"Search current work, commands and previous settings labels on team board",Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
-264,search.test.js,177,Selecting a stale blocker or archived task rechecks current work,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
-265,search.test.js,210,A role change while selecting New task invalidates the pending command,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
+262,search.test.js,53,"Search current work, commands and previous settings labels on personal board",Passed,96d4a504855c9fc29ce2db503311233670c1880a
+263,search.test.js,53,"Search current work, commands and previous settings labels on team board",Passed,96d4a504855c9fc29ce2db503311233670c1880a
+264,search.test.js,189,Selecting a stale blocker or archived task rechecks current work,Passed,96d4a504855c9fc29ce2db503311233670c1880a
+265,search.test.js,222,A role change while selecting New task invalidates the pending command,Passed,96d4a504855c9fc29ce2db503311233670c1880a
 266,settings-access.test.js,40,"Settings permissions across five roles, an agent, active demotion and stale writes",Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
 267,settings-access.test.js,308,Version four migration preserves preferences and excludes agent credentials from recovery,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
 268,settings.test.js,5,"Settings search, history, board-only visibility and persisted preferences",Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
@@ -364,3 +364,5 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 363,recovery.test.js,757,"Private startup, interrupted restores and isolated retries under a permissive umask",Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
 364,drawer.test.js,960,Board only keeps hidden task sections out of legacy links and restores them on request,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
 365,drawer.test.js,981,Earlier timeline links explain unavailable events without selecting an unrelated result,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
+366,search.test.js,274,Search project commands with no active tasks on personal,Passed,96d4a504855c9fc29ce2db503311233670c1880a
+367,search.test.js,274,Search project commands with no active tasks on shared,Passed,96d4a504855c9fc29ce2db503311233670c1880a
