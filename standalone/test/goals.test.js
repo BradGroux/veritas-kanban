@@ -216,6 +216,14 @@ for (const personal of [true, false])
         await trail.innerText(),
         /Stale · Passed[\s\S]*work product changed/,
       );
+      await page.evaluate(() => {
+        task().requirements = [{ title: "Launch review", version: null }];
+        commit();
+      });
+      await synced(page);
+      for (const label of ["Pending delivery · Launch review", "Missing result", "Stale · Passed", "Superseded · Failed"])
+        assert.ok((await trail.innerText()).includes(label), label);
+      assert.equal(await trail.getByText("Developer details").count(), 0);
       await press(".verification summary");
       assert.match(await trail.innerText(), /Registration form v1/);
       await goals();
@@ -238,6 +246,20 @@ for (const personal of [true, false])
       })));
       for (const row of rows) {
         const target = trail.locator('[data-result="' + row.id + '"]');
+        const expected = await page.evaluate(id => {
+          const { result: r, author, artifact, status } = goalModel.evidenceTrail(db,task().id)
+            .find(entry => entry.result.id === id);
+          return {
+            byline: "Attempt " + r.attempt + " · " + r.method + " recorded by " + author + " · " + new Date(r.at).toLocaleString(),
+            status: status === r.outcome ? status : status + " · " + r.outcome,
+            artifact,
+          };
+        },row.id);
+        assert.equal(await target.locator("small").first().innerText(), expected.byline);
+        assert.equal(await target.locator(".wrap > span").first().innerText(), expected.status);
+        const details = target.locator("details").filter({hasText:"View work product"});
+        if (!(await details.evaluate(el => el.open))) await details.locator("summary").press("Enter");
+        assert.equal(await details.locator("p").innerText(),expected.artifact);
         assert.ok(!(await target.innerText()).includes(row.id));
         await target.getByText("View goal and check").press("Enter");
         const check = page.locator(".goal-check:focus");
@@ -671,12 +693,19 @@ test("Repeated failures cannot launch helpers or change policy when retry access
   await page.click(".gate .primary");
   await page.waitForSelector("header");
   const { advice, record, act } = await setupCheck(page);
+  await act("section:Plan");
+  await act("output");
+  await page.fill(".screen [name=text]", "Private registration result");
+  await page.locator(".screen .primary").press("Enter");
+  await synced(page);
   const baseline = store.read(user()).shared;
   await record("Failed", "Missing confirmation");
   assert.equal(await advice.count(), 0);
   await record("Failed", "Still missing after refresh");
   assert.match(await advice.innerText(), /failed on 2 attempts/);
   assert.equal(await advice.locator("a").count(), 2);
+  const attemptURL = await advice.locator("a").first().evaluate(el => el.href);
+  assert.equal(await page.locator(".verification [data-result] details").count(), 2);
   const before = store.read(user()).shared;
   assert.deepEqual(before.tasks, baseline.tasks);
   assert.deepEqual(before.helperProfiles, baseline.helperProfiles);
@@ -693,6 +722,10 @@ test("Repeated failures cannot launch helpers or change policy when retry access
   await page.locator(".screen .primary").press("Enter");
   assert.equal((await response).status(), 401);
   await page.waitForSelector(".gate [name=username]");
+  await page.goto(attemptURL);
+  await page.waitForSelector(".gate [name=username]");
+  assert.equal(await page.locator("[data-result]").count(), 0);
+  assert.doesNotMatch(await page.textContent("body"), /Private registration result|Missing confirmation/);
   assert.deepEqual(store.read(user()).shared, before);
   assert.equal(calls, 0);
 });

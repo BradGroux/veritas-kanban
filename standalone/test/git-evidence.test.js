@@ -187,6 +187,14 @@ test("Local link, inspect, copy and audited unlink with no status or path disclo
       });
     }
   }
+  await page.evaluate(() => switchSection("Results"));
+  const developer = page.locator(".verification details").filter({ hasText: "Developer details" });
+  const commit = developer.locator("code");
+  assert.equal(await commit.isVisible(), false);
+  await developer.locator("summary").press("Enter");
+  assert.equal(await commit.innerText(), hash.slice(0, 12));
+  assert.equal(await commit.getAttribute("title"), hash);
+  await page.evaluate(() => switchSection("Git"));
   renameSync(root, root + "-moved");
   await enter();
   await page.getByText(/Repository unavailable/).waitFor();
