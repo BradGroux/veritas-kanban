@@ -32,7 +32,7 @@ export function checkInstalled(home = process.env.VERITAS_TEST_ACTION_HOME || ho
     if (!statSync(node).isFile()) throw Error();
     accessSync(node, constants.X_OK);
     if (!lstatSync(join(dir, folder)).isDirectory()) throw Error();
-    for (const file of ['run.mjs', 'providers.mjs', 'fixture.mjs', 'package.json', 'package-lock.json']) {
+    for (const file of ['run.mjs', 'providers.mjs', 'checkout-tools.mjs', 'fixture.mjs', 'package.json', 'package-lock.json']) {
       const copy = join(dir, folder, file);
       if (!lstatSync(copy).isFile()) throw Error();
       const source = readFileSync(new URL(file, import.meta.url));

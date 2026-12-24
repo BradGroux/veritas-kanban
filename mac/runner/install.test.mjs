@@ -49,7 +49,7 @@ test('installer keeps a stable Node path and preserves the last action on failur
   });
   assert.match(check().stdout, /sources match this checkout/);
   const runner = join(dir, files.find((name) => name.startsWith('runner.')));
-  for (const file of ['run.mjs', 'providers.mjs', 'fixture.mjs', 'package.json', 'package-lock.json']) {
+  for (const file of ['run.mjs', 'providers.mjs', 'checkout-tools.mjs', 'fixture.mjs', 'package.json', 'package-lock.json']) {
     const path = join(runner, file);
     const original = await readFile(path);
     await writeFile(path, 'stale');

@@ -188,7 +188,19 @@ async function protocol(child, cwd, prompt, profile, progress) {
         clientInfo,
       });
       if (init.protocolVersion !== 1) throw Error('Unsupported ACP version.');
-      const result = await call('session/new', { cwd, mcpServers: [] });
+      // Standalone Buzz supplies skill loading but no checkout tools.
+      const mcpServers =
+        profile === 'buzz-agent'
+          ? [
+              {
+                name: 'checkout',
+                command: process.execPath,
+                args: [join(import.meta.dirname, 'checkout-tools.mjs'), cwd],
+                env: [],
+              },
+            ]
+          : [];
+      const result = await call('session/new', { cwd, mcpServers });
       if (typeof result?.sessionId !== 'string' || !result.sessionId.trim())
         throw Error('ACP returned an invalid session. No prompt was sent.');
       session = result.sessionId;

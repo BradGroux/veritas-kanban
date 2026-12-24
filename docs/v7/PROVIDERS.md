@@ -80,6 +80,10 @@ Hermes needs a working model provider and permission to edit the checkout. A rep
 
 ### Buzz Agent CLI
 
+Reinstall the [Mac action](../../mac/runner/install.sh) after updating the runner. Standalone Buzz needs file tools to work on assignments. VERITAS starts a local MCP server for this client alone. It can list a directory, read text and write a complete file in the isolated checkout. Use relative paths and UTF-8 text up to 512 KiB per file. Links, Git metadata and shell commands are unavailable through these tools. VERITAS runs the selected tests after Buzz finishes.
+
+For a first run, choose a disposable Git project with a failing test. Open a task, choose **Run → Assign coding work**, select Buzz Agent CLI and approve the assignment. Check the patch and test log on the task. If Buzz can only describe the change, confirm that the installed action includes `checkout-tools.mjs`.
+
 The standalone `buzz-agent` client needs a provider, a model and credentials in its launch environment. For OpenAI use `BUZZ_AGENT_PROVIDER=openai`, `OPENAI_COMPAT_MODEL` and `OPENAI_COMPAT_API_KEY`. For Anthropic use `BUZZ_AGENT_PROVIDER=anthropic`, `ANTHROPIC_MODEL` and `ANTHROPIC_API_KEY`. A configured `BUZZ_AGENT_MODEL` overrides either model. The action forwards only the selected provider’s key. The installer does not save those values. Terminal exports alone may be unavailable when Finder launches VERITAS. Keep keys out of scripts, task text and repositories.
 
 If Buzz exits with status 2 before opening a session, the updated Mac action asks you to check the provider, model and key. Confirm those settings are available to the process that starts Buzz. Then reopen the task and retry. The action discards Buzz’s diagnostic output to keep credentials out of task history. Build 7 still reports a closed connection.
