@@ -102,6 +102,8 @@ At `dc9e348c`, 354 of 355 cases passed. Case 317 failed while reading the review
 | 365 | `dbec3c95` |
 | 366–367 | `96d4a504` |
 | 368 | `c485139a` |
+| 97–100, 320–321 | `9211f0a0` |
+| 369 | `785fcdfa` |
 
 At `ae6172f1`, all 356 registered tests passed together, including cases 317 and 351. All 104 repository tests and 18 Mac runner tests passed separately. The debug Mac app verified offline storage, backup, server sign-in, WebSocket updates, task links and a task-linked fixture reply. Signed provider runs remain separate.
 
@@ -109,19 +111,19 @@ At `8c314938` all 363 cases passed together. Cases 39, 52, 53, 173 and 258 cover
 
 Both themes passed 1,056 zoom views and 1,072 accessibility audits. All 1,344 contrast follow-ups passed. The focus sweep checks visible controls within the active dialog or page at 200% zoom with reduced motion enabled. Hands-on VoiceOver and participant comparisons were skipped under the maintainer decision in #1950.
 
-Of the 216 unresolved rows at `b30b5817`, 156 have linked verification and 3 have a documented scope decision. The remaining 57 include 40 partial rows, 15 open rows, one with supporting evidence and one navigation mismatch. Three partial rows are issue titles without checkbox lines. The post-publication check sits outside this group.
+Of the 216 unresolved rows at `b30b5817`, 157 have linked verification and 3 have a documented scope decision. The remaining 56 include 39 partial rows, 15 open rows, one with supporting evidence and one navigation mismatch. Two partial rows are issue titles without checkbox lines. The post-publication check sits outside this group.
 
 Cases 299–306 cover enrollment interruption, audit failure, operator recovery and simultaneous sign-out and reset. Case 204 forces the signed-in browser to reconnect through the local HTTPS proxy. The server now reports the bound loopback port. Each disposable test server can request a free port directly and reuse it after restart. Case 284 adds publication and completion of a launch briefing from a blank SOP. Cases 297 and 298 advance each session deadline independently in a disposable database and check the sign-in message and reconnect behavior in an idle browser. Case 296 restores an empty filtered List after reload, checks each persisted field, resets with the keyboard and checks a second account in the same browser.
 
 ### Remaining work from the 78-check review
 
-The 78 original IDs at `d894e432` reconcile to 18 verified requirements, three scope changes and 57 unresolved requirements. The [worksheet](release-criteria.csv) records each result. The table lists issue numbers followed by the original checkbox line numbers. A zero identifies an issue tracked by title.
+The 78 original IDs at `d894e432` reconcile to 19 verified requirements, three scope changes and 56 unresolved requirements. The [worksheet](release-criteria.csv) records each result. The table lists issue numbers followed by the original checkbox line numbers. A zero identifies an issue tracked by title.
 
 | Work remaining | Issue and lines | Count |
 | --- | --- | ---: |
 | Run model-backed Pi tasks, verify isolation and permissions, and reject changed capabilities at dispatch | #1913 (13), #1914 (11–13), #1915 (11–13), #1917 (11–13) | 10 |
 | Connect the Rex viewer to real attempts and verify concurrent sessions, status, revocation and restart | #1918 (11–13), #1919 (11–13), #1920 (11–13) | 9 |
-| Verify lifecycle hooks, ACP and older automation | #1961 (14), #1836 (0), #1835 (0) | 3 |
+| Verify lifecycle hooks and ACP | #1961 (14), #1836 (0) | 2 |
 | Test signed clients for project state, links, chat, keyboard actions, switching, offline recovery and team access | #1948 (12, 15–16), #1927 (13), #1923 (11, 16), #1900 (11), #1895 (13), #1889 (17) | 9 |
 | Reconcile historical navigation, webhooks and permanent deletion | #1955 (11, 13), #1926 (12), #1898 (13), #1884 (12, 14, 17) | 7 |
 | Verify private hosting, proxy rollback, recovery of an authorized used database and device grant behavior | #1883 (14), #1867 (28), #1865 (24–27), #1765 (0) | 7 |
