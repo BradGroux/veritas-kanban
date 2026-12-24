@@ -200,6 +200,16 @@ export function piProfile(
     }
   }
   return {
+    // Host only. Pin an explicit installation check before any launch.
+    // The isolated child must still match the reviewed model and session.
+    async checkedEntry() {
+      if (!pin || pin.version !== "1.10.0")
+        throw Error("Check Pi 1.10.0 before starting a task.");
+      const fresh = await probe();
+      if (fresh.protocol !== "compatible" || fresh.policy !== "probe-only")
+        throw Error("Pi changed. Review the installation again.");
+      return pin.path;
+    },
     check() {
       return (active ??= probe().finally(() => {
         active = null;

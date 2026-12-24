@@ -20,7 +20,7 @@ async function bundle(t, mode = "ok") {
  assert.equal(process.env.PI_OFFLINE,"1");
  assert.deepEqual(readdirSync("."),[]);
  assert.equal(process.env.VERITAS_HARNESS_TOKEN,undefined);
- if(process.argv[2]==="--version"){console.log(mode==="version"?"2.0.0":"1.8.0");process.exit()}
+ if(process.argv[2]==="--version"){console.log(mode==="version"?"2.0.0":mode==="current"?"1.10.0":"1.8.0");process.exit()}
  assert.deepEqual(process.argv.slice(2),["--mode","rpc","--no-session","--offline","--no-tools","--no-extensions","--no-skills","--no-themes","--no-prompt-templates","--no-context-files","--no-mcp"]);
  if(mode==="timeout")await new Promise(()=>{setInterval(()=>{},100)});
  const requests=readFileSync(0,"utf8").trim().split("\\n").map(s=>JSON.parse(s));
@@ -229,4 +229,15 @@ test("Pi rejects a different selected model even when both probes are ready", as
   assert.equal(next.policy, "changed");
   assert.equal(next.enabled, false);
   assert.equal(next.model, "unchecked");
+  const current = await bundle(t, "current");
+  const installed = piProfile(current);
+  await assert.rejects(installed.checkedEntry(), /Check Pi/);
+  assert.equal((await installed.check()).version, "1.10.0");
+  const { realpath } = await import("node:fs/promises");
+  assert.equal(await installed.checkedEntry(), await realpath(current));
+  await writeFile(join(current, "..", "dependency.js"), "new chunk");
+  await assert.rejects(installed.checkedEntry(), /Pi changed/);
+  const old = piProfile(await bundle(t));
+  assert.equal((await old.check()).version, "1.8.0");
+  await assert.rejects(old.checkedEntry(), /Check Pi/);
 });

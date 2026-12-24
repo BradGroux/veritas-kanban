@@ -16,7 +16,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
-import { piProbeFlags } from "../pi.js";
+import { piProbeFlags, piProfile } from "../pi.js";
 import { piTurn } from "../pi-turn.js";
 
 // Opt-in local qualification only, with a disposable profile and only the loopback fixture.
@@ -25,6 +25,8 @@ assert.ok(
   "Set TEST_PI to the trusted Pi 1.10.0 CLI entry",
 );
 const entry = realpathSync(process.env.TEST_PI);
+const installation = piProfile(entry);
+assert.equal((await installation.check()).protocol, "compatible");
 const root = dirname(dirname(dirname(entry)));
 assert.equal(
   JSON.parse(readFileSync(join(root, "package.json"))).version,
@@ -252,7 +254,7 @@ for (const mode of modes)
         "--allow-fs-read=" + cwd,
         "--allow-fs-write=" + home,
         "--allow-net",
-        entry,
+        await installation.checkedEntry(),
         ...piProbeFlags,
         ...(mode === "handled" ? ["--extension", command] : []),
         "--provider",
