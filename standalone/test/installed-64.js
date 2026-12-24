@@ -2,7 +2,7 @@
 import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { cpSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -14,8 +14,9 @@ import { test } from "node:test";
 import { webkit } from "playwright";
 const image = process.env.VERITAS_TEST_64_IMAGE;
 test(`${image ? "Container" : "Installed"} 6.4 export, rollback and 7.0 personal and team imports`, async (t) => {
-  const root = mkdtempSync(join(tmpdir(), "veritas-upgrade-"));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const temp = mkdtempSync(join(tmpdir(), "veritas-upgrade-"));
+  let root = mkdtempSync(join(temp, "source-"));
+  t.after(() => rmSync(temp, { recursive: true, force: true }));
   const fixture = async (base) => {
     const { SqliteDatabase } = await import(
       base + "/storage/sqlite/database.js"
@@ -206,6 +207,29 @@ test(`${image ? "Container" : "Installed"} 6.4 export, rollback and 7.0 personal
         timeout: 30000,
       },
     );
+    // Restore the whole stopped installation independently of the 40 exported tables.
+    const backup = join(temp, "backup");
+    const recovered = join(temp, "recovered");
+    cpSync(root, backup, { recursive: true });
+    cpSync(backup, recovered, { recursive: true });
+    const proof = execFileSync(process.execPath, [
+      join(import.meta.dirname, "../../scripts/compare-64-restore.mjs"), root, recovered,
+    ], { encoding: "utf8" });
+    assert.ok(JSON.parse(proof).matchedFiles > 0);
+    t.diagnostic("Independent 6.4 recovery tree " + proof.trim());
+    root = recovered;
+    // Open the recovered database with the installed 6.4 service, not the backup.
+    execFileSync(process.execPath, ["--input-type=module", "-e", `
+      const { SqlitePortabilityService } = await import(${JSON.stringify(dist + "/services/sqlite-portability-service.js")});
+      await new SqlitePortabilityService().exportSqliteBackup({
+        sqlitePath: process.cwd() + "/fiction.sqlite", outputDir: "reopened",
+      });
+    `], {
+      cwd: root,
+      env: { HOME: root, TMPDIR: root, DATA_DIR: root, VERITAS_DATA_DIR: root, NODE_ENV: "test" },
+      timeout: 30000,
+    });
+    compareSource(join(root, "fiction.sqlite.offline"), join(root, "reopened"), join(root, "scope"));
   }
   const source = compareSource(join(root, "fiction.sqlite.offline"), join(root, "full"), join(root, "scope"));
   assert.equal(source.workspaces, 1);
