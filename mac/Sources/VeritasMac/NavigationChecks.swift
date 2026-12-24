@@ -1,9 +1,8 @@
-#if DEBUG
 import WebKit
 
 extension Workspace {
-  // Only called in the disposable --verify store, after creating one task.
-  func verifyNavigation(_ id: Int) async throws {
+  // Called with a fixed task in the isolated debug or signed rehearsal store.
+  func verifyNavigation(_ id: Int, dispatch: (URL) async -> Bool) async throws -> Int {
     let modes = ["overview", "plan", "run", "results", "history"]
     let tabs = [
       ("Overview", ["work"]),
@@ -37,7 +36,7 @@ extension Workspace {
             // calls in a tight loop hit WebKit’s history mutation limit.
             _ = try await web.evaluateJavaScript("go('project', 0, 0, true)")
             guard let url = URL(string: "veritas://task/VK-\(id)?\(query)"),
-              await openTaskURL(url)
+              await dispatch(url)
             else { print("Dispatch failed", preset, query); exit(11) }
             let result = try await web.callAsyncJavaScript(
               """
@@ -64,7 +63,6 @@ extension Workspace {
       }
     }
     guard checked == 855 else { exit(11) }
-    print("Verified", checked, "native task links across all nine presets.")
+    return checked
   }
 }
-#endif

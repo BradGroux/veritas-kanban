@@ -25,8 +25,14 @@ for (const [index, expected] of [
   const args = ['--rehearse-release', '--project-restart'];
   if (index) args.push('--resume-rehearsal');
   if (index === 3) args.push('--project-link');
-  const output = execFileSync(binary, args, { env, encoding: 'utf8', timeout: 60000 });
+  const matrix = index === 3 && process.argv.includes('--all-project-links');
+  if (matrix) args.push('--all-project-links');
+  const output = execFileSync(binary, args, { env, encoding: 'utf8', timeout: matrix ? 600000 : 60000 });
   const rows = output.trim().split('\n').map(JSON.parse);
+  if (matrix) {
+    assert.deepEqual(rows.shift(), { links: 855 });
+    console.log('Verified 855 native task links across all nine presets.');
+  }
   assert.equal(rows.length, 2);
   assert.equal(rows[0].state, expected);
   assert.equal(rows[1].done, true);

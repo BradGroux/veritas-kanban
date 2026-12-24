@@ -323,7 +323,10 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
                 print("Legacy task link opened Results in the selected workspace.")
                 if address == Address.personal {
                   if ProcessInfo.processInfo.arguments.contains("--verify-navigation") {
-                    do { try await verifyNavigation(taskID) }
+                    do {
+                      let checked = try await verifyNavigation(taskID, dispatch: openTaskURL)
+                      print("Verified", checked, "native task links across all nine presets.")
+                    }
                     catch { print(error); exit(11) }
                     exit(0)
                   }
@@ -498,7 +501,12 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
       }
       return false;
       """, arguments: ["id": id], in: nil, contentWorld: .page)
-    return opened as? Bool == true
+    guard opened as? Bool == true else { return false }
+    if CommandLine.arguments.contains("--all-project-links") {
+      let checked = try await verifyNavigation(id, dispatch: deliverTaskURL)
+      try Rehearsal.emit(["links": checked])
+    }
+    return true
   }
 
   private func deliverTaskURL(_ url: URL) async -> Bool {
