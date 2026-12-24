@@ -1946,12 +1946,21 @@ export function prepareTeam(dir, host, name, username, confirmation) {
     sql
       .prepare("INSERT INTO audit VALUES(?,?,?,?,?,?)")
       .run(randomUUID(), installation.id, "operator", "setup", id, Date.now());
-    writeFileSync(keyFile, code + "\n", {
-      mode: 0o600,
-      flag: "wx",
-      flush: true,
-    });
+    // Publish the one-use key only once the owner and audit event are durable.
     sql.exec("COMMIT");
+    try {
+      writeFileSync(keyFile, code + "\n", {
+        mode: 0o600,
+        flag: "wx",
+        flush: true,
+      });
+    } catch {
+      const error = Error(
+        "Team owner enrolled, but the key could not be saved. Check directory permissions and use the operator reset for this owner.",
+      );
+      error.code = "ENROLLMENT_KEY_FAILED";
+      throw error;
+    }
     return { ...summary, status: "enrolled", keyFile, backup };
   } finally {
     sql.close();

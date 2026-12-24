@@ -29,7 +29,7 @@ try {
   console.error(
     e.code === "EEXIST"
       ? "Destination already exists. Choose a new path."
-      : e.message.startsWith("Usage:")
+      : e.code === "ENROLLMENT_KEY_FAILED" || e.message.startsWith("Usage:")
         ? e.message
         : "Workspace operation failed. Verify the source, schema, manifest and destination permissions.",
   );
