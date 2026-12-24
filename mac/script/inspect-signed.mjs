@@ -28,6 +28,9 @@ export function inspect(path, beta) {
       'true'
     );
   }
+  const grants = JSON.parse(run('plutil', ['-convert', 'json', '-o', '-', '-'], { input: entitlements }));
+  assert.equal(grants['com.apple.security.network.client'], true);
+  assert.ok(!grants['com.apple.security.network.server'], 'Unexpected incoming network entitlement');
   if (beta) assert.ok(statSync(contents + '/_MASReceipt/receipt').size);
   const read = (key) => run('plutil', ['-extract', key, 'raw', contents + '/Info.plist']);
   return {
