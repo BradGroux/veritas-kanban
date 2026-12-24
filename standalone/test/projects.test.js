@@ -685,8 +685,33 @@ test("A stale project guide closes after archiving and access loss", async t => 
   await picker.locator("summary").click();
   assert.match(await picker.innerText(), /Use approved launch assets/);
   assert.doesNotMatch(await picker.innerText(), /Repository/);
-  db.admin(db.session(owner.key), "role", { id: member.actor, role: "viewer" });
-  await page.click('[data-project="1"]');
+  // Change access inside the switch read. A periodic refresh before the
+  // click can otherwise reload the workspace while the picker is open.
+  async function changeOnSwitch(button, action) {
+    let changed = false;
+    await page.exposeFunction(action, () => {
+      const id = member.actor;
+      if (action === "demoteMember")
+        db.admin(db.session(owner.key), "role", { id, role: "viewer" });
+      else db.admin(db.session(owner.key), "remove", { id });
+      changed = true;
+    });
+    await button.evaluate((el, name) => {
+      el.addEventListener("click", () => {
+        const original = api;
+        api = async (...args) => {
+          if (args[0] === "state") {
+            api = original;
+            await window[name]();
+          }
+          return original(...args);
+        };
+      }, { once: true });
+    }, action);
+    await button.click();
+    assert.ok(changed);
+  }
+  await changeOnSwitch(picker.locator('[data-project="1"]'), "demoteMember");
   await page.waitForFunction(() => db.accounts[me].role === "viewer");
   await page.waitForSelector('.project-title:has-text("Design")');
   await page.keyboard.press("Alt+p");
@@ -701,29 +726,27 @@ test("A stale project guide closes after archiving and access loss", async t => 
   assert.doesNotMatch(await picker.innerText(), /Use approved launch assets|Asset register/);
   await page.keyboard.press("Escape");
   await page.keyboard.press("Alt+p");
-  // Revoke while the switch is in flight. Removing before the click can
-  // correctly sign out the user before Playwright can reach the button.
-  let revoked = false;
-  await page.exposeFunction("removeMember", () => {
-    db.admin(db.session(owner.key), "remove", { id: member.actor });
-    revoked = true;
-  });
-  const target = picker.locator('[data-project="0"]');
-  await target.evaluate(button => {
-    button.addEventListener("click", () => {
-      const original = api;
-      api = async (...args) => {
-        if (args[0] === "state") {
-          api = original;
-          await window.removeMember();
-        }
-        return original(...args);
-      };
-    }, { once: true });
-  });
-  await target.click();
+  await changeOnSwitch(picker.locator('[data-project="0"]'), "removeMember");
   await page.waitForSelector(".gate input");
-  assert.ok(revoked);
   assert.equal(await picker.count(), 0);
   assert.doesNotMatch(await page.innerText("body"), /Research|Design|Use approved launch assets/);
+});
+
+test("Demotion during background refresh closes the picker before selection", async t => {
+  const { server, owner, member, db } = await fixture(t);
+  const page = await open(t, server, member);
+  await page.keyboard.press("Alt+p");
+  const picker = page.locator(".project-picker");
+  await picker.locator('[data-project="1"]').waitFor();
+  const reload = page.waitForEvent("load");
+  db.admin(db.session(owner.key), "role", { id: member.actor, role: "viewer" });
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await reload;
+  await page.waitForSelector("header");
+  await page.waitForFunction(() => db.accounts[me].role === "viewer");
+  assert.equal(await picker.count(), 0);
+  await page.keyboard.press("Alt+p");
+  assert.equal(await picker.locator(".import-start").count(), 0);
+  await picker.locator('[data-project="1"]').click();
+  await page.waitForSelector('.project-title:has-text("Design")');
 });
