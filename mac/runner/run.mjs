@@ -2,7 +2,7 @@ import { pathToFileURL } from 'node:url';
 import { spawn, execFileSync } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import { mkdtemp, realpath, rm, lstat } from 'node:fs/promises';
-import { join, isAbsolute } from 'node:path';
+import { dirname, join, isAbsolute } from 'node:path';
 import { tmpdir, homedir } from 'node:os';
 import { dispatch, profiles } from './providers.mjs';
 import { fixture } from './fixture.mjs';
@@ -14,11 +14,15 @@ const tests = {
   python: ['python3', '-m', 'unittest', 'discover'],
 };
 const home = homedir();
+// Follow the Node selected by the action shebang, even with a version manager.
+// A GUI launch must not pick up the rest of the installer’s interactive PATH.
+const nodeBin = dirname(process.execPath);
+if (nodeBin.includes(':')) throw Error('Choose a Node installation outside paths containing a colon.');
 const env = {
   HOME: home,
   LANG: 'en_US.UTF-8',
   PATH:
-    '/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:' +
+    nodeBin + ':/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:' +
     join(home, '.local/bin') +
     ':' +
     join(home, '.grok/bin') +

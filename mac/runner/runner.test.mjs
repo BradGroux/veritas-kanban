@@ -22,6 +22,22 @@ test('patch and passing tests leave the original unchanged', async (t) => {
   assert.match(result.log, /multiple units/);
   assert.match(await readFile(join(job.repository, 'price.cjs'), 'utf8'), /price \+ quantity/);
 });
+test('provider subprocesses and checks use the action Node runtime', async (t) => {
+  for (const testCommand of ['node', 'npm']) {
+    const { job, run } = sample(t);
+    job.test = testCommand;
+    const result = await run(async ({ cwd, run: command }) => {
+      const check = 'require("node:assert/strict").equal(process.execPath, ' +
+        JSON.stringify(process.execPath) + ');';
+      await command('node', ['-e', check]);
+      await writeFile(join(cwd, 'price.cjs'), check + 'module.exports = (p,q) => p*q;');
+      if (testCommand === 'npm')
+        await writeFile(join(cwd, 'package.json'), JSON.stringify({ scripts: { test: 'node --test' } }));
+    });
+    assert.equal(result.exit, 0, result.log);
+    assert.match(result.log, /multiple units/);
+  }
+});
 test('failing checks return evidence with nonzero exit', async (t) => {
   const { run } = sample(t);
   const result = await run(({ cwd }) =>
