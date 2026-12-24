@@ -143,7 +143,7 @@ test("Private HTTPS sign-in, browser save and live revocation through a loopback
     return page;
   }
   const a = await login(credentials.username, 1440),
-    b = await login("eli", 320);
+    b = await reconnect(await login("eli", 320), workspace);
   await a.keyboard.press("n");
   await a.fill(".screen [name=title]", "Confirm venue");
   await a.press(".screen .primary", "Enter");
@@ -352,3 +352,19 @@ test("Owner reserves a read-only identity, recipient accepts before signing in",
   await a.getByText(/Accepted ·/).waitFor();
   await snap(a, 1440);
 });
+
+// Exercise the same signed-in page through a full refresh and a separate
+// transport interruption before the other profile delivers the first update.
+async function reconnect(page, workspace) {
+  await page.reload();
+  await page.waitForFunction(() => typeof live !== "undefined" && live?.readyState === 1);
+  const previous = await page.evaluateHandle(() => live);
+  const connected = page.waitForEvent("websocket");
+  await previous.evaluate(socket => socket.close());
+  const socket = await connected;
+  assert.equal(new URL(socket.url()).pathname, "/live/" + workspace);
+  await page.waitForFunction(old => live !== old && live?.readyState === 1, previous);
+  await previous.dispose();
+  assert.equal(await page.evaluate(() => session.workspace), workspace);
+  return page;
+}
