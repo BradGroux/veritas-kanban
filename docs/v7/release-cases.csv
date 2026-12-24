@@ -41,20 +41,20 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 40,artifact.test.js,122,Personal HTML reading view works offline and closes with the task,Passed,a5b34cf94403430e2a75c7adeb41035913a35038
 41,avatar.test.js,11,"Add, change and remove an avatar on a personal board in chrome",Passed,a5b34cf94403430e2a75c7adeb41035913a35038
 42,avatar.test.js,11,"Add, change and remove an avatar on a shared board in chrome",Passed,a5b34cf94403430e2a75c7adeb41035913a35038
-43,board.test.js,83,"Cards and Compact retain counts, dates, owner filter and live next steps",Passed,a5b34cf94403430e2a75c7adeb41035913a35038
-44,board.test.js,125,"Keyboard and drag moves preserve history on rejection, including server refusal",Passed,a5b34cf94403430e2a75c7adeb41035913a35038
-45,board.test.js,156,A late move rejection preserves the active rename against the restored task,Passed,a5b34cf94403430e2a75c7adeb41035913a35038
-46,board.test.js,185,"Touch stage controls, empty and filtered-empty states, refresh retry and drafts",Passed,a5b34cf94403430e2a75c7adeb41035913a35038
-47,board.test.js,240,"List sort order, stable ties, neighbors, filters and bulk selection",Passed,a5b34cf94403430e2a75c7adeb41035913a35038
-48,board.test.js,308,"List updates the same next line on resolve, checklist reorder, completion and reopening",Passed,a5b34cf94403430e2a75c7adeb41035913a35038
-49,board.test.js,378,Project shortcuts act only on focused work at 320,Passed,a5b34cf94403430e2a75c7adeb41035913a35038
-50,board.test.js,378,Project shortcuts act only on focused work at 1440,Passed,a5b34cf94403430e2a75c7adeb41035913a35038
-51,board.test.js,450,Phone recovery and stable List rows on Chrome,Passed,a5b34cf94403430e2a75c7adeb41035913a35038
-52,board.test.js,608,"Authenticated large board, keyboard moves and plain text evidence at 320",Passed,a5b34cf94403430e2a75c7adeb41035913a35038
-53,board.test.js,608,"Authenticated large board, keyboard moves and plain text evidence at 1440",Passed,a5b34cf94403430e2a75c7adeb41035913a35038
-54,board.test.js,658,Expired save clears the session without offering an export of the pending draft,Passed,a5b34cf94403430e2a75c7adeb41035913a35038
-55,board.test.js,690,Leaving a board cancels pending refresh reads without retrying in the departing page,Passed,a5b34cf94403430e2a75c7adeb41035913a35038
-56,board.test.js,717,Phone stage filters keep all five choices together above the board,Passed,a5b34cf94403430e2a75c7adeb41035913a35038
+43,board.test.js,83,"Cards and Compact retain counts, dates, owner filter and live next steps",Passed,585c404d42b1530d619e786e203d4ad8fd61f2e9
+44,board.test.js,125,"Keyboard and drag moves preserve history on rejection, including server refusal",Passed,585c404d42b1530d619e786e203d4ad8fd61f2e9
+45,board.test.js,156,A late move rejection preserves the active rename against the restored task,Passed,585c404d42b1530d619e786e203d4ad8fd61f2e9
+46,board.test.js,185,"Touch stage controls, empty and filtered-empty states, refresh retry and drafts",Passed,585c404d42b1530d619e786e203d4ad8fd61f2e9
+47,board.test.js,240,"List sort order, stable ties, neighbors, filters and bulk selection",Passed,585c404d42b1530d619e786e203d4ad8fd61f2e9
+48,board.test.js,308,"List updates the same next line on resolve, checklist reorder, completion and reopening",Passed,585c404d42b1530d619e786e203d4ad8fd61f2e9
+49,board.test.js,378,Project shortcuts act only on focused work at 320,Passed,585c404d42b1530d619e786e203d4ad8fd61f2e9
+50,board.test.js,378,Project shortcuts act only on focused work at 1440,Passed,585c404d42b1530d619e786e203d4ad8fd61f2e9
+51,board.test.js,450,Phone recovery and stable List rows on Chrome,Passed,585c404d42b1530d619e786e203d4ad8fd61f2e9
+52,board.test.js,608,"Authenticated large board, keyboard moves and plain text evidence at 320",Passed,585c404d42b1530d619e786e203d4ad8fd61f2e9
+53,board.test.js,608,"Authenticated large board, keyboard moves and plain text evidence at 1440",Passed,585c404d42b1530d619e786e203d4ad8fd61f2e9
+54,board.test.js,658,Expired save clears the session without offering an export of the pending draft,Passed,585c404d42b1530d619e786e203d4ad8fd61f2e9
+55,board.test.js,690,Leaving a board cancels pending refresh reads without retrying in the departing page,Passed,585c404d42b1530d619e786e203d4ad8fd61f2e9
+56,board.test.js,717,Phone stage filters keep all five choices together above the board,Passed,585c404d42b1530d619e786e203d4ad8fd61f2e9
 57,catalog.test.js,16,Every published SOP has a catalog entry and each starter has its own version,Passed,a5b34cf94403430e2a75c7adeb41035913a35038
 58,catalog.test.js,65,"Search sources, inspect a starter and save without launch on phone",Passed,a5b34cf94403430e2a75c7adeb41035913a35038
 59,catalog.test.js,65,"Search sources, inspect a starter and save without launch on desktop",Passed,a5b34cf94403430e2a75c7adeb41035913a35038
@@ -78,22 +78,22 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 77,drafts.test.js,272,Bulk undo restores both tasks and a changed board invalidates undo,Passed,a5b34cf94403430e2a75c7adeb41035913a35038
 78,drafts.test.js,314,Shared sign-out removes recovery copies for that workspace,Passed,a5b34cf94403430e2a75c7adeb41035913a35038
 79,drafts.test.js,328,Settings directory drafts reopen in the right editor,Passed,a5b34cf94403430e2a75c7adeb41035913a35038
-80,drawer.test.js,75,"Filtered drawer retains scroll, origin, draft and order through expansion, keyboard, sections and Chat",Passed,a5b34cf94403430e2a75c7adeb41035913a35038
-81,drawer.test.js,122,"Old section and mode links land on authorized tasks, including empty checks and mobile handoff",Passed,a5b34cf94403430e2a75c7adeb41035913a35038
-82,drawer.test.js,190,"Source bytes never satisfy deliverables, prior products and approval evidence survive reload",Passed,a5b34cf94403430e2a75c7adeb41035913a35038
-83,drawer.test.js,243,Personal edits recover after a failed save without losing text,Passed,a5b34cf94403430e2a75c7adeb41035913a35038
-84,drawer.test.js,266,Published task path survives a cold sign-in and respects the selected workspace,Passed,a5b34cf94403430e2a75c7adeb41035913a35038
-85,drawer.test.js,292,"Review, refresh and copy a handoff on personal board",Passed,a5b34cf94403430e2a75c7adeb41035913a35038
-86,drawer.test.js,292,"Review, refresh and copy a handoff on team board",Passed,a5b34cf94403430e2a75c7adeb41035913a35038
-87,drawer.test.js,393,A task switch during handoff verification cancels copying,Passed,a5b34cf94403430e2a75c7adeb41035913a35038
-88,drawer.test.js,418,An update from another client requires review before copying a brief,Passed,a5b34cf94403430e2a75c7adeb41035913a35038
-89,drawer.test.js,455,Current task uses a quiet surface without an edge stripe in either theme,Passed,a5b34cf94403430e2a75c7adeb41035913a35038
-90,drawer.test.js,489,Checklist checkboxes keep completion on personal boards,Passed,a5b34cf94403430e2a75c7adeb41035913a35038
-91,drawer.test.js,489,Checklist checkboxes keep completion on shared boards,Passed,a5b34cf94403430e2a75c7adeb41035913a35038
-92,drawer.test.js,547,Review links preserve the original rationale and evidence without replay at 320,Passed,a5b34cf94403430e2a75c7adeb41035913a35038
-93,drawer.test.js,547,Review links preserve the original rationale and evidence without replay at 1440,Passed,a5b34cf94403430e2a75c7adeb41035913a35038
-94,drawer.test.js,716,Refresh follows navigation away from a task link on a personal board,Passed,a5b34cf94403430e2a75c7adeb41035913a35038
-95,drawer.test.js,716,Refresh follows navigation away from a task link on a shared board,Passed,a5b34cf94403430e2a75c7adeb41035913a35038
+80,drawer.test.js,75,"Filtered drawer retains scroll, origin, draft and order through expansion, keyboard, sections and Chat",Passed,585c404d42b1530d619e786e203d4ad8fd61f2e9
+81,drawer.test.js,122,"Old section and mode links land on authorized tasks, including empty checks and mobile handoff",Passed,585c404d42b1530d619e786e203d4ad8fd61f2e9
+82,drawer.test.js,190,"Source bytes never satisfy deliverables, prior products and approval evidence survive reload",Passed,585c404d42b1530d619e786e203d4ad8fd61f2e9
+83,drawer.test.js,243,Personal edits recover after a failed save without losing text,Passed,585c404d42b1530d619e786e203d4ad8fd61f2e9
+84,drawer.test.js,266,Published task path survives a cold sign-in and respects the selected workspace,Passed,585c404d42b1530d619e786e203d4ad8fd61f2e9
+85,drawer.test.js,292,"Review, refresh and copy a handoff on personal board",Passed,585c404d42b1530d619e786e203d4ad8fd61f2e9
+86,drawer.test.js,292,"Review, refresh and copy a handoff on team board",Passed,585c404d42b1530d619e786e203d4ad8fd61f2e9
+87,drawer.test.js,394,A task switch during handoff verification cancels copying,Passed,585c404d42b1530d619e786e203d4ad8fd61f2e9
+88,drawer.test.js,419,An update from another client requires review before copying a brief,Passed,585c404d42b1530d619e786e203d4ad8fd61f2e9
+89,drawer.test.js,473,Current task uses a quiet surface without an edge stripe in either theme,Passed,585c404d42b1530d619e786e203d4ad8fd61f2e9
+90,drawer.test.js,507,Checklist checkboxes keep completion on personal boards,Passed,585c404d42b1530d619e786e203d4ad8fd61f2e9
+91,drawer.test.js,507,Checklist checkboxes keep completion on shared boards,Passed,585c404d42b1530d619e786e203d4ad8fd61f2e9
+92,drawer.test.js,565,Review links preserve the original rationale and evidence without replay at 320,Passed,585c404d42b1530d619e786e203d4ad8fd61f2e9
+93,drawer.test.js,565,Review links preserve the original rationale and evidence without replay at 1440,Passed,585c404d42b1530d619e786e203d4ad8fd61f2e9
+94,drawer.test.js,734,Refresh follows navigation away from a task link on a personal board,Passed,585c404d42b1530d619e786e203d4ad8fd61f2e9
+95,drawer.test.js,734,Refresh follows navigation away from a task link on a shared board,Passed,585c404d42b1530d619e786e203d4ad8fd61f2e9
 96,gallery.test.js,6,"every browser demo has playback, a text alternative and handbook coverage",Passed,a5b34cf94403430e2a75c7adeb41035913a35038
 97,gates.test.js,8,"Direct writes recheck proof, role and explicit human decision at each required transition",Passed,a5b34cf94403430e2a75c7adeb41035913a35038
 98,gates.test.js,163,"Advisory task, rejected completion and evidence retry on phone",Passed,a5b34cf94403430e2a75c7adeb41035913a35038
@@ -292,8 +292,8 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 291,workflow.test.js,36,Release workflow on phone,Passed,a5b34cf94403430e2a75c7adeb41035913a35038
 292,imports.test.js,346,linear offline import retains provenance across retry and rollback,Passed,a5b34cf94403430e2a75c7adeb41035913a35038
 293,imports.test.js,346,github offline import retains provenance across retry and rollback,Passed,a5b34cf94403430e2a75c7adeb41035913a35038
-294,board.test.js,746,"List urgency, live unblock, saved order and reset at 320",Passed,a5b34cf94403430e2a75c7adeb41035913a35038
-295,board.test.js,746,"List urgency, live unblock, saved order and reset at 1440",Passed,a5b34cf94403430e2a75c7adeb41035913a35038
+294,board.test.js,746,"List urgency, live unblock, saved order and reset at 320",Passed,585c404d42b1530d619e786e203d4ad8fd61f2e9
+295,board.test.js,746,"List urgency, live unblock, saved order and reset at 1440",Passed,585c404d42b1530d619e786e203d4ad8fd61f2e9
 296,projects.test.js,579,An empty restored List resets without leaking filters or private fields to another account,Passed,a5b34cf94403430e2a75c7adeb41035913a35038
 297,expiry.test.js,9,Quiet live browser returns to sign-in once after idle,Passed,a5b34cf94403430e2a75c7adeb41035913a35038
 298,expiry.test.js,9,Quiet live browser returns to sign-in once after expires,Passed,a5b34cf94403430e2a75c7adeb41035913a35038
@@ -310,3 +310,6 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 309,project-guide.test.js,16,Optional project details persist on shared at 320,Passed,a5b34cf94403430e2a75c7adeb41035913a35038
 310,project-guide.test.js,16,Optional project details persist on shared at 1440,Passed,a5b34cf94403430e2a75c7adeb41035913a35038
 311,recovery.test.js,669,An older backup restores no access after token rotation and owner recovery,Passed,a5b34cf94403430e2a75c7adeb41035913a35038
+312,board.test.js,876,"Live stage, blocker and check changes in Cards",Passed,585c404d42b1530d619e786e203d4ad8fd61f2e9
+313,board.test.js,876,"Live stage, blocker and check changes in Compact",Passed,585c404d42b1530d619e786e203d4ad8fd61f2e9
+314,board.test.js,915,Project shortcuts leave composing input and the project picker alone,Passed,585c404d42b1530d619e786e203d4ad8fd61f2e9
