@@ -1,11 +1,11 @@
 Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 1,access-policy.test.js,9,"Compare task, reviewer, workspace and token authority without editing access",Passed,87d3edd3536e562fb2b4997d6b01f8d37b7de1b4
-2,access.test.js,19,"Session rotation, idle and absolute expiry, recovery races and missing owner",Passed,87d3edd3536e562fb2b4997d6b01f8d37b7de1b4
-3,access.test.js,58,Explicit team enrollment isolates both HTTP and live connections,Passed,87d3edd3536e562fb2b4997d6b01f8d37b7de1b4
-4,access.test.js,276,Open browsers receive assignments and lose access after removal or password change,Passed,87d3edd3536e562fb2b4997d6b01f8d37b7de1b4
-5,access.test.js,356,Browser management restricts session visibility and sign-out across roles and restarts,Passed,87d3edd3536e562fb2b4997d6b01f8d37b7de1b4
-6,access.test.js,407,Confirmed sign-out clears only the chosen connected browser,Passed,87d3edd3536e562fb2b4997d6b01f8d37b7de1b4
-7,access.test.js,481,Demotion closes both live sessions before the next revision and invalidates the issuer's token,Passed,87d3edd3536e562fb2b4997d6b01f8d37b7de1b4
+2,access.test.js,19,"Session rotation, idle and absolute expiry, recovery races and missing owner",Passed,13060295756051ce43f9cbd8fdab579356cedd99
+3,access.test.js,58,Explicit team enrollment isolates both HTTP and live connections,Passed,13060295756051ce43f9cbd8fdab579356cedd99
+4,access.test.js,276,Open browsers receive assignments and lose access after removal or password change,Passed,13060295756051ce43f9cbd8fdab579356cedd99
+5,access.test.js,356,Browser management restricts session visibility and sign-out across roles and restarts,Passed,13060295756051ce43f9cbd8fdab579356cedd99
+6,access.test.js,407,Confirmed sign-out clears only the chosen connected browser,Passed,13060295756051ce43f9cbd8fdab579356cedd99
+7,access.test.js,494,Demotion closes both live sessions before the next revision and invalidates the issuer's token,Passed,13060295756051ce43f9cbd8fdab579356cedd99
 8,activity.test.js,69,"Activity order, actor, keyboard, paging and return on shared board",Passed,87d3edd3536e562fb2b4997d6b01f8d37b7de1b4
 9,activity.test.js,69,"Activity order, actor, keyboard, paging and return on personal board",Passed,87d3edd3536e562fb2b4997d6b01f8d37b7de1b4
 10,activity.test.js,132,Activity reconnect replaces rows and revocation clears previous links,Passed,87d3edd3536e562fb2b4997d6b01f8d37b7de1b4
@@ -202,9 +202,9 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 201,portable.test.js,44,transfer personal to server and back through the preview with no private draft,Passed,87d3edd3536e562fb2b4997d6b01f8d37b7de1b4
 202,presence.test.js,11,Only current members receive presence and expired heartbeats leave no editing state,Passed,87d3edd3536e562fb2b4997d6b01f8d37b7de1b4
 203,presence.test.js,71,"Editing across devices, away, reconnect, archived work and personal switching",Passed,87d3edd3536e562fb2b4997d6b01f8d37b7de1b4
-204,private-https.test.js,15,"Private HTTPS sign-in, browser save and live revocation through a loopback proxy",Passed,87d3edd3536e562fb2b4997d6b01f8d37b7de1b4
-205,private-https.test.js,188,"Verified invitations reserve an identity, bind the role and separate acceptance from login",Passed,87d3edd3536e562fb2b4997d6b01f8d37b7de1b4
-206,private-https.test.js,260,"Owner reserves a read-only identity, recipient accepts before signing in",Passed,87d3edd3536e562fb2b4997d6b01f8d37b7de1b4
+204,private-https.test.js,15,"Private HTTPS sign-in, browser save and live revocation through a loopback proxy",Passed,13060295756051ce43f9cbd8fdab579356cedd99
+205,private-https.test.js,190,"Verified invitations reserve an identity, bind the role and separate acceptance from login",Passed,13060295756051ce43f9cbd8fdab579356cedd99
+206,private-https.test.js,262,"Owner reserves a read-only identity, recipient accepts before signing in",Passed,13060295756051ce43f9cbd8fdab579356cedd99
 207,projects.test.js,89,"Private project pins follow visibility and are pruned on move, archive and removal",Passed,87d3edd3536e562fb2b4997d6b01f8d37b7de1b4
 208,projects.test.js,126,"Header and keyboard restore individual filters, layout, rail, pins and scroll after switching and reload",Passed,87d3edd3536e562fb2b4997d6b01f8d37b7de1b4
 209,projects.test.js,184,Project switching preserves a rename started before or during the request,Passed,87d3edd3536e562fb2b4997d6b01f8d37b7de1b4
@@ -264,18 +264,18 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 263,search.test.js,50,"Search current work, commands and previous settings labels on team board",Passed,87d3edd3536e562fb2b4997d6b01f8d37b7de1b4
 264,search.test.js,146,Selecting a stale blocker or archived task rechecks current work,Passed,87d3edd3536e562fb2b4997d6b01f8d37b7de1b4
 265,search.test.js,177,A role change while selecting New task invalidates the pending command,Passed,87d3edd3536e562fb2b4997d6b01f8d37b7de1b4
-266,settings-access.test.js,39,"Settings permissions across five roles, an agent, active demotion and stale writes",Passed,87d3edd3536e562fb2b4997d6b01f8d37b7de1b4
-267,settings-access.test.js,296,Version four migration preserves preferences and excludes agent credentials from recovery,Passed,87d3edd3536e562fb2b4997d6b01f8d37b7de1b4
+266,settings-access.test.js,39,"Settings permissions across five roles, an agent, active demotion and stale writes",Passed,13060295756051ce43f9cbd8fdab579356cedd99
+267,settings-access.test.js,296,Version four migration preserves preferences and excludes agent credentials from recovery,Passed,13060295756051ce43f9cbd8fdab579356cedd99
 268,settings.test.js,5,"Settings search, history, board-only visibility and persisted preferences",Passed,87d3edd3536e562fb2b4997d6b01f8d37b7de1b4
 269,shift.test.js,7,Home handoff verifies the shift and authorized work before copying at 320,Passed,87d3edd3536e562fb2b4997d6b01f8d37b7de1b4
 270,shift.test.js,7,Home handoff verifies the shift and authorized work before copying at 1440,Passed,87d3edd3536e562fb2b4997d6b01f8d37b7de1b4
-271,team.test.js,32,"Identity, invitation, member isolation, conflict handling and recovery",Passed,87d3edd3536e562fb2b4997d6b01f8d37b7de1b4
-272,team.test.js,110,"Two browser sessions share assignments, discussions and individual preferences",Passed,87d3edd3536e562fb2b4997d6b01f8d37b7de1b4
-273,team.test.js,292,"Harness uses configured endpoint, preserves context and renders plain text",Passed,87d3edd3536e562fb2b4997d6b01f8d37b7de1b4
-274,team.test.js,327,Review requires the assigned account and preserves the work it decided on,Passed,87d3edd3536e562fb2b4997d6b01f8d37b7de1b4
-275,team.test.js,501,"Assignment eligibility, watcher inbox, legacy saves and workspace boundaries",Passed,87d3edd3536e562fb2b4997d6b01f8d37b7de1b4
-276,team.test.js,609,"Workspace audit limits access, isolates values and pages through simultaneous shared changes",Passed,87d3edd3536e562fb2b4997d6b01f8d37b7de1b4
-277,team.test.js,722,Owners inspect a redacted task audit by keyboard on phone and desktop,Passed,87d3edd3536e562fb2b4997d6b01f8d37b7de1b4
+271,team.test.js,32,"Identity, invitation, member isolation, conflict handling and recovery",Passed,13060295756051ce43f9cbd8fdab579356cedd99
+272,team.test.js,110,"Two browser sessions share assignments, discussions and individual preferences",Passed,13060295756051ce43f9cbd8fdab579356cedd99
+273,team.test.js,292,"Harness uses configured endpoint, preserves context and renders plain text",Passed,13060295756051ce43f9cbd8fdab579356cedd99
+274,team.test.js,327,Review requires the assigned account and preserves the work it decided on,Passed,13060295756051ce43f9cbd8fdab579356cedd99
+275,team.test.js,501,"Assignment eligibility, watcher inbox, legacy saves and workspace boundaries",Passed,13060295756051ce43f9cbd8fdab579356cedd99
+276,team.test.js,609,"Workspace audit limits access, isolates values and pages through simultaneous shared changes",Passed,13060295756051ce43f9cbd8fdab579356cedd99
+277,team.test.js,722,Owners inspect a redacted task audit by keyboard on phone and desktop,Passed,13060295756051ce43f9cbd8fdab579356cedd99
 278,transfer.test.js,10,Only bounded preferences are portable,Passed,87d3edd3536e562fb2b4997d6b01f8d37b7de1b4
 279,transfer.test.js,42,"Settings writes are conditional, confirmed and bound to one human account",Passed,87d3edd3536e562fb2b4997d6b01f8d37b7de1b4
 280,transfer.test.js,132,Settings round trip preserves work and restore history on team board,Passed,87d3edd3536e562fb2b4997d6b01f8d37b7de1b4
