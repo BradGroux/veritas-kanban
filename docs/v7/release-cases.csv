@@ -31,8 +31,8 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 30,admission.test.js,1101,Run preview and private checks stay separate at 1440,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
 31,admission.test.js,1230,"Owner control holds launches, approves once, cancels running work and retains the monthly cap",Passed,865772dad025cee2a6fe7dee60203835e85dabe4
 32,admission.test.js,1280,Local owner can set a profile and review held runs from Home,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
-33,appearance.test.js,5,"system appearance keeps drafts, keyboard focus and independent board preferences",Passed,865772dad025cee2a6fe7dee60203835e85dabe4
-34,appearance.test.js,57,navigation keeps keyboard labels and drafts across rail and drawer sizes,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
+33,appearance.test.js,5,"system appearance keeps drafts, keyboard focus and independent board preferences",Passed,78aed8dffec186046bb585f7a4a7c37ffb54c955
+34,appearance.test.js,57,navigation keeps keyboard labels and drafts across rail and drawer sizes,Passed,78aed8dffec186046bb585f7a4a7c37ffb54c955
 35,archive.test.js,25,"Archive deadline is fixed by storage, even across edits and invalid restore attempts",Passed,865772dad025cee2a6fe7dee60203835e85dabe4
 36,archive.test.js,76,Recover once with original attachment and history on personal board,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
 37,archive.test.js,76,Recover once with original attachment and history on team board,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
@@ -353,3 +353,4 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 352,access.test.js,698,Installation and account budgets expire at the minute boundary,Passed,830e2fdf680bcb5c64e98d31f43e7440ed331f7f
 353,guide.test.js,45,Launch guide examples import once with the documented title in each format,Passed,137f7b1f5a5e0b33e8143ce9917560e5d9f75ce8
 354,reports.test.js,177,Legacy report paths and Home open the same scoped trends on personal and shared boards,Passed,bf0ae08daadcdafb0b797ec294521bf3f6693815
+355,appearance.test.js,104,First rendered workspace frames and stage labels follow the saved appearance,Passed,78aed8dffec186046bb585f7a4a7c37ffb54c955
