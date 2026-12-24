@@ -67,7 +67,8 @@ async function editOption(params, cwd, session) {
 }
 
 // Stdio only. A permission prompt cannot grant additional rights silently.
-async function protocol(child, cwd, prompt, codex, progress) {
+async function protocol(child, cwd, prompt, profile, progress) {
+  const codex = profile === 'codex-app-server';
   let seq = 0,
     session,
     done,
@@ -89,7 +90,9 @@ async function protocol(child, cwd, prompt, codex, progress) {
     const err = Error(
       cause?.code === 'ENOENT'
         ? 'Could not start ' + child.spawnfile + '. Check installation.'
-        : 'Provider closed the connection. Check installation and sign-in.'
+        : profile === 'buzz-agent' && cause === 2 && !session
+          ? 'Provider setup failed. Check BUZZ_AGENT_PROVIDER, the model and the API key in the Buzz Agent launch environment.'
+          : 'Provider closed the connection. Check installation and sign-in.'
     );
     for (const p of pending.values()) p.no(err);
     pending.clear();
@@ -257,7 +260,7 @@ export async function dispatch({ profile, cwd, prompt, launch, run, progress, si
     ? ['codex', 'app-server', '--stdio', '--strict-config']
     : acp[profile];
   const extra = profile === 'buzz-goose' ? { GOOSE_PROVIDER: 'codex', GOOSE_MODEL: 'gpt-5.5' } : {};
-  await protocol(launch(cmd, args, extra), cwd, prompt, codex, progress);
+  await protocol(launch(cmd, args, extra), cwd, prompt, profile, progress);
 }
 
 export function openClawOptions(cwd, state, primary) {

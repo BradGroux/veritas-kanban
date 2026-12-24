@@ -4,7 +4,7 @@ import { readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fixture } from './fixture.mjs';
 import { execute, providerSettings } from './run.mjs';
-import { profiles, openClawOptions } from './providers.mjs';
+import { dispatch, profiles, openClawOptions } from './providers.mjs';
 
 function sample(t) {
   const job = { ...fixture(), profile: 'codex-cli' };
@@ -118,4 +118,29 @@ test('Buzz receives the selected model and only its provider key', () => {
   }
   assert.deepEqual(providerSettings('buzz-agent', source), {});
   assert.deepEqual(providerSettings('codex-cli', source), {});
+});
+
+test('Buzz setup errors explain the required configuration without echoing stderr', async () => {
+  const { spawn } = await import('node:child_process');
+  for (const [profile, exit, expected] of [
+    ['buzz-agent', 2, /BUZZ_AGENT_PROVIDER.*model.*API key/],
+    ['buzz-agent', 1, /Provider closed the connection/],
+    ['acp-stdio', 2, /Provider closed the connection/],
+  ]) {
+    await assert.rejects(
+      dispatch({
+        profile,
+        launch() {
+          const child = spawn(process.execPath, [
+            '-e',
+            "console.error('private diagnostic'); process.exit(" + exit + ')',
+          ]);
+          child.stderr.resume();
+          child.stdin.on('error', () => {});
+          return child;
+        },
+      }),
+      (error) => expected.test(error.message) && !error.message.includes('private diagnostic')
+    );
+  }
 });

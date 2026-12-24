@@ -59,6 +59,8 @@ Hermes needs a working model provider and permission to edit the checkout. A rep
 
 The standalone `buzz-agent` client needs a provider, a model and credentials in its launch environment. For OpenAI use `BUZZ_AGENT_PROVIDER=openai`, `OPENAI_COMPAT_MODEL` and `OPENAI_COMPAT_API_KEY`. For Anthropic use `BUZZ_AGENT_PROVIDER=anthropic`, `ANTHROPIC_MODEL` and `ANTHROPIC_API_KEY`. A configured `BUZZ_AGENT_MODEL` overrides either model. The action forwards only the selected provider’s key. The installer does not save those values. Terminal exports alone may be unavailable when Finder launches VERITAS. Keep keys out of scripts, task text and repositories.
 
+If Buzz exits with status 2 before opening a session, the updated Mac action asks you to check the provider, model and key. Confirm those settings are available to the process that starts Buzz. Then reopen the task and retry. The action discards Buzz’s diagnostic output to keep credentials out of task history. Build 7 still reports a closed connection.
+
 ### Buzz Desktop
 
 Install Buzz in /Applications and sign in to Codex on that Mac. Choose **Buzz Desktop · Goose with Codex (GPT-5.5)** to use its bundled goose-acp executable with the developer extension. This path uses the Codex account and can incur usage. It does not send a message to a Buzz channel. Choose **Buzz Agent CLI** only if you separately installed the buzz-agent executable. The Buzz relay CLI and buzz-agent-command serve other purposes.
