@@ -27,8 +27,8 @@ Source changes after build 7 require fresh signed Mac builds and verification on
 | Supported | 1 | The recorded checks support the requirement on the indicated target. Final integrated acceptance remains open. |
 | Rescoped | 3 | The maintainer deferred human testing in [#1950](https://github.com/BradGroux/veritas-kanban/issues/1950). [Automated results and skipped observations](https://github.com/BradGroux/veritas-kanban/issues/1966#issuecomment-8021189630). |
 | Verified | 307 | The linked evidence covers the individual requirement on its recorded revision. |
-| Partial | 36 | A related check ran, or an implementation exists, but some conditions still need proof. |
-| Open | 15 | Missing evidence, prerequisites or historical review. |
+| Partial | 37 | A related check ran, or an implementation exists, but some conditions still need proof. |
+| Open | 14 | Missing evidence, prerequisites or historical review. |
 | Mismatch | 1 | The sidebar changed during the redesign. The old navigation contract in #1884 still needs a decision. |
 | After publication | 1 | Verify the hosted player under #1950 after publication. |
 
@@ -107,6 +107,7 @@ At `dc9e348c`, 354 of 355 cases passed. Case 317 failed while reading the review
 | 370 | `7383ff3f` |
 | 351, 371 | `84443cab` |
 | 80–95, 322, 340–341, 348–350, 364–365, 372 | `5205fcf1` |
+| 187–189, 327, 335, 373 | `89d3bd20` |
 
 At `ae6172f1`, all 356 registered tests passed together, including cases 317 and 351. All 104 repository tests and 18 Mac runner tests passed separately. The debug Mac app verified offline storage, backup, server sign-in, WebSocket updates, task links and a task-linked fixture reply. Signed provider runs remain separate.
 
@@ -114,7 +115,7 @@ At `8c314938` all 363 cases passed together. Cases 39, 52, 53, 173 and 258 cover
 
 Both themes passed 1,056 zoom views and 1,072 accessibility audits. All 1,344 contrast follow-ups passed. The focus sweep checks visible controls within the active dialog or page at 200% zoom with reduced motion enabled. Hands-on VoiceOver and participant comparisons were skipped under the maintainer decision in #1950.
 
-Of the 216 unresolved rows at `b30b5817`, 158 have linked verification and 3 have a documented scope decision. The remaining 55 include 38 partial rows, 15 open rows, one with supporting evidence and one navigation mismatch. Two partial rows are issue titles without checkbox lines. The post-publication check sits outside this group.
+Of the 216 unresolved rows at `b30b5817`, 158 have linked verification and 3 have a documented scope decision. The remaining 55 include 39 partial rows, 14 open rows, one with supporting evidence and one navigation mismatch. Two partial rows are issue titles without checkbox lines. The post-publication check sits outside this group.
 
 Cases 299–306 cover enrollment interruption, audit failure, operator recovery and simultaneous sign-out and reset. Case 204 forces the signed-in browser to reconnect through the local HTTPS proxy. The server now reports the bound loopback port. Each disposable test server can request a free port directly and reuse it after restart. Case 284 adds publication and completion of a launch briefing from a blank SOP. Cases 297 and 298 advance each session deadline independently in a disposable database and check the sign-in message and reconnect behavior in an idle browser. Case 296 restores an empty filtered List after reload, checks each persisted field, resets with the keyboard and checks a second account in the same browser.
 
