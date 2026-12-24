@@ -161,6 +161,13 @@ test("Settings permissions across five roles, an agent, active demotion and stal
       await user.waitForSelector("#settings-search");
     }
     const admin = role === "admin";
+    assert.ok((await user.innerText("body")).includes(admin ? "Can edit" : "View only"));
+    await user.goto(host.url + "/#settings/agents");
+    await user.waitForSelector("#settings-search");
+    assert.match(await user.innerText("body"), /unavailable/i);
+    assert.equal(await user.locator(".agent-choice").count(), 0);
+    await user.goto(host.url + "/#settings/multi-user");
+    await user.waitForSelector("#settings-search");
     assert.equal(await user.locator("[data-form=issueToken]").count(), +admin);
     assert.equal(await user.evaluate(() => !!session.agentTokens), admin);
     assert.equal(await status(user, "audit"), admin ? 200 : 403);

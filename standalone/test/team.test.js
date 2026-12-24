@@ -165,7 +165,7 @@ test("Two browser sessions share assignments, discussions and individual prefere
   await a.evaluate(() => go("settings", 2));
   const roleSelect = '[data-change="role:1"]';
   await a.click(".role-guide summary");
-  assert.match(await a.innerText(".role-guide"), /Read-only/);
+  for (const role of ["Owner", "Admin", "Member", "Reviewer", "Read-only"]) assert.ok((await a.innerText(".role-guide")).includes(role));
   await a.selectOption(roleSelect, "3");
   await a.keyboard.press("Escape");
   await a.waitForSelector("dialog", { state: "detached" });
@@ -760,4 +760,44 @@ test("Owners inspect a redacted task audit by keyboard on phone and desktop", as
         path: pathJoin(process.env.AUDIT_DIR, width + ".png"),
       });
   }
+});
+
+test("All twelve member role transitions preserve the owner and record the acting account", async (t) => {
+  const host = await start();
+  t.after(() => host.close());
+  const owner = client(host), participant = client(host);
+  await owner("setup", credentials);
+  const { code } = await owner("invite", { label: "Launch" });
+  await participant("join", { ...credentials, code, username: "launch" });
+  const { accounts } = await owner("state");
+  const ownerId = accounts[0].id, id = accounts[1].id;
+  const roles = ["member", "reviewer", "admin", "viewer"];
+  const move = async (previous, role) => {
+    await owner("role", { id, previous, role });
+    const { accounts: after } = await participant("state");
+    assert.equal(after[0].role, "owner");
+    assert.equal(after[0].id, ownerId);
+    assert.equal(after[1].id, id);
+    assert.equal(after[1].role, role);
+  };
+  // For each pair walk both directions, returning to the starting role.
+  for (let i = 0; i < roles.length; i++) {
+    const current = roles[i];
+    await participant("role", { id, role: "owner" }, 403);
+    for (const next of roles.slice(i + 2)) {
+      await move(current, next);
+      await move(next, current);
+    }
+    if (i + 1 < roles.length) await move(current, roles[i + 1]);
+  }
+  for (let i = roles.length - 1; i > 0; i--) await move(roles[i], roles[i - 1]);
+  await owner("role", { id: ownerId, role: "member" }, 400);
+  await owner("remove", { id: ownerId }, 400);
+  await owner("remove", { id, previous: "member" });
+  const audit = await owner("audit", { category: "access" });
+  const changes = audit.items.filter((e) => ["role", "remove"].includes(e.action));
+  assert.equal(changes.filter((e) => e.action === "role").length, 12);
+  assert.equal(changes.filter((e) => e.action === "remove").length, 1);
+  assert.ok(changes.every((e) => e.target === id && e.actor === ownerId));
+  assert.equal((await owner("state")).accounts[0].role, "owner");
 });
