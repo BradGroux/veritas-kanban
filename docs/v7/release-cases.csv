@@ -95,10 +95,10 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 94,drawer.test.js,766,Refresh follows navigation away from a task link on a personal board,Passed,5205fcf10930e4a3076fbb50abc40bd2d4ab36f1
 95,drawer.test.js,766,Refresh follows navigation away from a task link on a shared board,Passed,5205fcf10930e4a3076fbb50abc40bd2d4ab36f1
 96,gallery.test.js,6,"every browser demo has playback, a text alternative and handbook coverage",Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
-97,gates.test.js,9,"Direct writes recheck proof, role and explicit human decision at each required transition",Passed,9211f0a0dd5b5134141a010fbbb91480e553aa2e
-98,gates.test.js,189,"Advisory task, rejected completion and evidence retry on phone",Passed,9211f0a0dd5b5134141a010fbbb91480e553aa2e
-99,gates.test.js,189,"Advisory task, rejected completion and evidence retry on desktop",Passed,9211f0a0dd5b5134141a010fbbb91480e553aa2e
-100,gates.test.js,354,"Exceptions require an owner opt-in, current authority, one grant and a matching revision",Passed,9211f0a0dd5b5134141a010fbbb91480e553aa2e
+97,gates.test.js,9,"Direct writes recheck proof, role and explicit human decision at each required transition",Passed,bccbeea7daf15254bf650440bdba94cc3c6bf27a
+98,gates.test.js,189,"Advisory task, rejected completion and evidence retry on phone",Passed,bccbeea7daf15254bf650440bdba94cc3c6bf27a
+99,gates.test.js,189,"Advisory task, rejected completion and evidence retry on desktop",Passed,bccbeea7daf15254bf650440bdba94cc3c6bf27a
+100,gates.test.js,354,"Exceptions require an owner opt-in, current authority, one grant and a matching revision",Passed,bccbeea7daf15254bf650440bdba94cc3c6bf27a
 101,git-evidence.test.js,49,"Exact commit, original committer offset, ambiguity, wrong type and moved checkout",Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
 102,git-evidence.test.js,82,"Local link, inspect, copy and audited unlink with no status or path disclosure",Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
 103,github-journey.test.js,6,Verify GitHub repository identity and review the import with a teammate,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
@@ -115,15 +115,15 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 114,helpers.test.js,70,"Saved configuration does not grant routing, budget or assignment rights",Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
 115,helpers.test.js,134,Choose a helper without dispatch on a personal board,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
 116,helpers.test.js,134,Choose a helper without dispatch on the host,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
-117,history.test.js,10,"History and change cursors share committed writes through retries, rollback, migration and recovery",Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
-118,history.test.js,183,"Compare, cancel, restore and retain later assignment on shared board",Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
-119,history.test.js,183,"Compare, cancel, restore and retain later assignment on personal board",Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
-120,history.test.js,270,Two tabs compare repeated conflicts and refuse a stale restore,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
-121,history.test.js,319,A lost save response can be retried without recording another edit,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
-122,history.test.js,351,Version two migrates with no invented earlier edits,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
-123,history.test.js,404,"Role changes and removal apply to history, restore and cursor reads",Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
-124,history.test.js,511,Personal restore preserves imported preferences and receipts across intervening writes and reload in chrome,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
-125,history.test.js,612,Review competing fields independently and preserve the other writer's title,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
+117,history.test.js,10,"History and change cursors share committed writes through retries, rollback, migration and recovery",Passed,bccbeea7daf15254bf650440bdba94cc3c6bf27a
+118,history.test.js,183,"Compare, cancel, restore and retain later assignment on shared board",Passed,bccbeea7daf15254bf650440bdba94cc3c6bf27a
+119,history.test.js,183,"Compare, cancel, restore and retain later assignment on personal board",Passed,bccbeea7daf15254bf650440bdba94cc3c6bf27a
+120,history.test.js,270,Two tabs compare repeated conflicts and refuse a stale restore,Passed,bccbeea7daf15254bf650440bdba94cc3c6bf27a
+121,history.test.js,319,A lost save response can be retried without recording another edit,Passed,bccbeea7daf15254bf650440bdba94cc3c6bf27a
+122,history.test.js,351,Version two migrates with no invented earlier edits,Passed,bccbeea7daf15254bf650440bdba94cc3c6bf27a
+123,history.test.js,404,"Role changes and removal apply to history, restore and cursor reads",Passed,bccbeea7daf15254bf650440bdba94cc3c6bf27a
+124,history.test.js,511,Personal restore preserves imported preferences and receipts across intervening writes and reload in chrome,Passed,bccbeea7daf15254bf650440bdba94cc3c6bf27a
+125,history.test.js,612,Review competing fields independently and preserve the other writer's title,Passed,bccbeea7daf15254bf650440bdba94cc3c6bf27a
 126,home.test.js,7,"Home summary, return and local landing on shared board",Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
 127,home.test.js,7,"Home summary, return and local landing on personal board",Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
 128,home.test.js,193,A late Home response cannot overwrite a new visit or outlive membership,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
@@ -168,11 +168,11 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 167,modes.test.js,28,Fresh personal board 1440 dark,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
 168,modes.test.js,76,Recover the nine saved modes and temporarily simplify a shared board,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
 169,modes.test.js,192,Personal Board only preserves hidden settings and recovers their links on a narrow screen,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
-170,notifications.test.js,67,Inbox saves tolerate unrelated board edits but reject stale accounts and other workspaces,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
-171,notifications.test.js,90,Notifications deduplicate task edits and chat retries and stay within access boundaries,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
-172,notifications.test.js,180,"Mention picker, offline recipient, source task, mute and private delivery settings",Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
-173,notifications.test.js,258,"Header Inbox restores a task, retries lost acknowledgements and checks stale targets",Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
-174,notifications.test.js,333,Clearing the final prerequisite alerts the owner once and blocks early advances,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
+170,notifications.test.js,67,Inbox saves tolerate unrelated board edits but reject stale accounts and other workspaces,Passed,bccbeea7daf15254bf650440bdba94cc3c6bf27a
+171,notifications.test.js,90,Notifications deduplicate task edits and chat retries and stay within access boundaries,Passed,bccbeea7daf15254bf650440bdba94cc3c6bf27a
+172,notifications.test.js,180,"Mention picker, offline recipient, source task, mute and private delivery settings",Passed,bccbeea7daf15254bf650440bdba94cc3c6bf27a
+173,notifications.test.js,258,"Header Inbox restores a task, retries lost acknowledgements and checks stale targets",Passed,bccbeea7daf15254bf650440bdba94cc3c6bf27a
+174,notifications.test.js,333,Clearing the final prerequisite alerts the owner once and blocks early advances,Passed,bccbeea7daf15254bf650440bdba94cc3c6bf27a
 175,onboarding.test.js,53,Getting started opens with the steps and About remains accessible from setup and navigation,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
 176,onboarding.test.js,130,An empty personal board reopens offline and retains edits across closed tabs without caching account data,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
 177,onboarding.test.js,214,Offline caching is optional and does not prevent first use,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
@@ -318,10 +318,10 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 317,catalog.test.js,187,Every catalog starter completes offline and through a separate team reviewer,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
 318,helpers.test.js,302,"Helper eligibility across reviewer, workload, route and budget combinations",Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
 319,team.test.js,844,Concurrent reviewer decisions leave one attributed outcome and reject stale retries,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
-320,gates.test.js,189,Review shows active exceptions and keeps notes on expiry on phone,Passed,9211f0a0dd5b5134141a010fbbb91480e553aa2e
-321,gates.test.js,189,Review shows active exceptions and keeps notes on expiry on desktop,Passed,9211f0a0dd5b5134141a010fbbb91480e553aa2e
+320,gates.test.js,189,Review shows active exceptions and keeps notes on expiry on phone,Passed,bccbeea7daf15254bf650440bdba94cc3c6bf27a
+321,gates.test.js,189,Review shows active exceptions and keeps notes on expiry on desktop,Passed,bccbeea7daf15254bf650440bdba94cc3c6bf27a
 322,drawer.test.js,798,All legacy task tabs resolve across five workspace modes and both task paths,Passed,5205fcf10930e4a3076fbb50abc40bd2d4ab36f1
-323,notifications.test.js,357,"Watcher inbox isolates identical names, muted reconnects and removal before delivery",Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
+323,notifications.test.js,357,"Watcher inbox isolates identical names, muted reconnects and removal before delivery",Passed,bccbeea7daf15254bf650440bdba94cc3c6bf27a
 324,imports.test.js,412,Changing import destination recomputes preview and demotion blocks apply,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
 325,room.test.js,568,Board Chat retries the same linked message after a network outage,Passed,81f1606b933fcdc775220190490e1468e4d3c77a
 326,pi-turn.test.js,137,Pi restart rejects stale completion and interrupted transports settle once,Passed,c4be09515210d4aeb8bdbdd75d5b1ce64134d906
@@ -335,7 +335,7 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 334,personal.test.js,263,Denied workspace switch keeps the authorized draft and subscription until a confirmed departure,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
 335,pi.test.js,169,"Disabled Pi distinguishes missing executable, missing model and incompatible RPC without rerouting",Passed,89d3bd20a3313cecd124f4c522b8c3311818097d
 336,home.test.js,413,"Home hides empty queues and shows the owner, both helper routes and a direct proof action",Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
-337,history.test.js,648,Every journal field produces an ordered value-free change event,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
+337,history.test.js,648,Every journal field produces an ordered value-free change event,Passed,bccbeea7daf15254bf650440bdba94cc3c6bf27a
 338,board.test.js,960,Touch rejection and refresh preserve the selected task and draft in Cards,Passed,9155ce07c5a9a690206f7e0d17c53362fbc47a46
 339,board.test.js,960,Touch rejection and refresh preserve the selected task and draft in Compact,Passed,9155ce07c5a9a690206f7e0d17c53362fbc47a46
 340,drawer.test.js,834,Keyboard sections keep task status and evidence distinct at 320,Passed,5205fcf10930e4a3076fbb50abc40bd2d4ab36f1
@@ -356,11 +356,11 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 355,appearance.test.js,104,First rendered workspace frames and stage labels follow the saved appearance,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
 356,access.test.js,718,Fresh local setup rejects legacy credentials and keeps SQLite private under a permissive umask,Passed,95c956734a72a172bf5d6c6b1890264a7d519767
 357,team.test.js,912,Task preview matches the provider request and rejects changes to reviewed instructions,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
-358,notifications.test.js,447,Demotion withdraws a live review request and allows reassignment,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
+358,notifications.test.js,447,Demotion withdraws a live review request and allows reassignment,Passed,bccbeea7daf15254bf650440bdba94cc3c6bf27a
 359,admission.test.js,1365,Lost agent admission and replayed result saves produce one turn and one task change,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
 360,enrollment.test.js,333,Confirming a team plan only inserts the reserved owner and audit row,Passed,95c956734a72a172bf5d6c6b1890264a7d519767
-361,notifications.test.js,485,Restoring a board retires viewer approvals and withdraws pending reviews,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
-362,notifications.test.js,519,Shared reviews require an assigned account for either decision,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
+361,notifications.test.js,485,Restoring a board retires viewer approvals and withdraws pending reviews,Passed,bccbeea7daf15254bf650440bdba94cc3c6bf27a
+362,notifications.test.js,519,Shared reviews require an assigned account for either decision,Passed,bccbeea7daf15254bf650440bdba94cc3c6bf27a
 363,recovery.test.js,757,"Private startup, interrupted restores and isolated retries under a permissive umask",Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
 364,drawer.test.js,955,Board only keeps hidden task sections out of legacy links and restores them on request,Passed,5205fcf10930e4a3076fbb50abc40bd2d4ab36f1
 365,drawer.test.js,976,Earlier timeline links explain unavailable events without selecting an unrelated result,Passed,5205fcf10930e4a3076fbb50abc40bd2d4ab36f1

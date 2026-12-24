@@ -164,6 +164,8 @@ These are application relationships. IDs in board JSON are separate from account
 | Knowledge and execution | Keep the source index and documents. Review visibility before creating references. Reconcile run artifacts and charges. Reauthorize providers separately. Never replay jobs to recreate history. |
 | API, CLI, MCP and integrations | [Port 6.4 scripts](API-WORKFLOWS.md) before enabling writes. Inventory every caller, route, payload, output parser and permission. Keep 6.4 scripts pointed only at their isolated source. Port each script against the 7.0 contract, test stale writes and retries, and switch one writer at a time. Block cutover for any required missing operation. |
 
+For each 6.4 lifecycle hook, [map the transition and check its effects](SOP-lifecycle-hooks.md#follow-a-transition-from-a-70-script) before retiring the old runner.
+
 ### Replace paired devices and automation credentials
 
 VERITAS 7.0 has no device pairing exchange. Keep the 6.4 `device_pairing_codes` and `device_sessions` records in the protected source. Expire unused codes and revoke old device sessions at cutover. Record which clients need replacement access without copying the secrets into a task.
