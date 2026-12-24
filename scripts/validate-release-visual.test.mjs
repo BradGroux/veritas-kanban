@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { inflateSync } from 'node:zlib';
 import { encode, residual } from '../standalone/test/visual-delta.js';
-import { reasons } from '../standalone/test/visual-review.js';
+import { reasons, reviewReason } from '../standalone/test/visual-review.js';
 import { cases } from '../standalone/test/screens.js';
 
 test('every changed screen has exactly one map per release viewport and appearance', () => {
@@ -12,9 +12,10 @@ test('every changed screen has exactly one map per release viewport and appearan
   );
   assert.equal(Object.keys(cases).length, 56);
   assert.equal(Object.keys(reasons).length, 36);
-  for (const [key, reason] of Object.entries(reasons)) {
-    assert.ok(cases[key] && reason.trim());
+  assert.equal(Object.keys(maps).length, 848);
+  for (const key of Object.keys(cases)) {
     for (const width of [320, 390, 640, 768, 1001, 1040, 1280, 1440, 1710]) {
+      if (!reviewReason(key, width)) continue;
       for (const mode of ['light', 'dark']) {
         const id = [width, mode, key].join('-');
         const [w, h, rh, zip] = maps[id];

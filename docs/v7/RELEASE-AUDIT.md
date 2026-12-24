@@ -27,9 +27,9 @@ Source changes after build 7 require fresh signed Mac builds and verification on
 | Review | Checkbox lines | Meaning |
 | --- | ---: | --- |
 | Supported | 1 | The recorded checks support the requirement on the indicated target. Final integrated acceptance remains open. |
-| Rescoped | 3 | The maintainer deferred human testing in [#1950](https://github.com/BradGroux/veritas-kanban/issues/1950). [Automated results and skipped observations](https://github.com/BradGroux/veritas-kanban/issues/1966#issuecomment-8021189630). |
+| Rescoped | 4 | The maintainer deferred human testing in [#1950](https://github.com/BradGroux/veritas-kanban/issues/1950). [Automated results and skipped observations](https://github.com/BradGroux/veritas-kanban/issues/1966#issuecomment-8021189630). |
 | Verified | 316 | The linked evidence covers the individual requirement on its recorded revision. |
-| Partial | 35 | A related check ran, or an implementation exists, but some conditions still need proof. |
+| Partial | 34 | A related check ran, or an implementation exists, but some conditions still need proof. |
 | Open | 7 | Missing evidence, prerequisites or historical review. |
 | Mismatch | 1 | The sidebar changed during the redesign. The old navigation contract in #1884 still needs a decision. |
 | After publication | 1 | Verify the hosted player under #1950 after publication. |
@@ -117,13 +117,13 @@ At `8c314938` all 363 cases passed together. Cases 39, 52, 53, 173 and 258 cover
 
 Both themes passed 1,056 zoom views and 1,072 accessibility audits. All 1,344 contrast follow-ups passed. The focus sweep checks visible controls within the active dialog or page at 200% zoom with reduced motion enabled. Hands-on VoiceOver and participant comparisons were skipped under the maintainer decision in #1950.
 
-Of the 216 unresolved rows at `b30b5817`, 167 have linked verification and 3 have a documented scope decision. The remaining 46 include 37 partial rows, 7 open rows, one with supporting evidence and one navigation mismatch. Two partial rows are issue titles without checkbox lines. The post-publication check sits outside this group.
+Of the 216 unresolved rows at `b30b5817`, 167 have linked verification and 4 have a documented scope decision. The remaining 45 include 36 partial rows, 7 open rows, one with supporting evidence and one navigation mismatch. Two partial rows are issue titles without checkbox lines. The post-publication check sits outside this group.
 
 Cases 299–306 cover enrollment interruption, audit failure, operator recovery and simultaneous sign-out and reset. Case 204 forces the signed-in browser to reconnect through the local HTTPS proxy. The server now reports the bound loopback port. Each disposable test server can request a free port directly and reuse it after restart. Case 284 adds publication and completion of a launch briefing from a blank SOP. Cases 297 and 298 advance each session deadline independently in a disposable database and check the sign-in message and reconnect behavior in an idle browser. Case 296 restores an empty filtered List after reload, checks each persisted field, resets with the keyboard and checks a second account in the same browser.
 
 ### Remaining work from the 78-check review
 
-The 78 original IDs at `d894e432` reconcile to 29 verified requirements, three scope changes and 46 unresolved requirements. The [worksheet](release-criteria.csv) records each result. The table lists issue numbers followed by the original checkbox line numbers. A zero identifies an issue tracked by title.
+The 78 original IDs at `d894e432` reconcile to 29 verified requirements, four scope changes and 45 unresolved requirements. The [worksheet](release-criteria.csv) records each result. The table lists issue numbers followed by the original checkbox line numbers. A zero identifies an issue tracked by title.
 
 | Work remaining | Issue and lines | Count |
 | --- | --- | ---: |
@@ -133,7 +133,7 @@ The 78 original IDs at `d894e432` reconcile to 29 verified requirements, three s
 | Confirm switching between an authorized team and personal board on both installed channels | #1900 (11) | 1 |
 | Reconcile historical navigation, webhooks and permanent deletion | #1955 (11, 13), #1926 (12), #1898 (13), #1884 (12, 14, 17) | 7 |
 | Verify private hosting, proxy rollback, recovery of an authorized used database and device grant behavior | #1883 (14), #1867 (28), #1865 (24–27), #1765 (0) | 7 |
-| Recheck gallery differences, release media, setup instructions and redirects | #1949 (11, 15–16), #1948 (14) | 4 |
+| Recheck release media, setup instructions and redirects | #1949 (11, 15–16) | 3 |
 | Integrate reviewed changes and verify dependencies, packages, distribution, rollback and release evidence | #1952 (65–66), #1950 (11–15) | 7 |
 
 At `81f1606b` all 373 standalone cases passed together. At `9155ce07` all 24 board checks and 120 repository tests passed. Cases 52 and 53 now hold the workspace response to check the loading message.
@@ -229,6 +229,10 @@ The original gallery was reviewed in contact sheets alongside text and control c
 The repeated capture fixes the clock, locale, time zone and fictional member ID. Two phone cases exceeded the budget when the comparison charged 64 pixels per changed tile. Smaller tiles at widths through 768 reduce overcounting. The 0.05% limit stays the same. Independent replay accepted all 648 recorded pairs. Regression tests deliberately changed and removed a feature and altered a previously unchanged region. Each mutation exceeded the limit.
 
 The fresh full run had 315 exact matches. 602 exceeded the raw prototype tolerance. All 1,008 passed the [current comparison](../../standalone/test/visual.js) with zero whole-screen exclusions. Every changed tile counts at its full area against the budget. Use the [reproduction instructions](../../standalone/README.md#verification) to inspect the paired images. This is an engineering assessment on Chrome for macOS, with separate final design approval and signed-app testing outstanding.
+
+The [sidebar comparison](sidebar-review.csv) covers every route, width and theme on `c75d46b1`. Against the previous app images, 353 were identical, seven differed only along rounded edges and 648 exceeded the prototype comparison budget. I grouped all 655 changes by position and exact before and after pixel values and inspected all 42 distinct changes. Board Chat moves Library and the following sidebar rows down. Project symbols replace swatches or initials and leave less room for long titles in narrow headers.
+
+Removing project symbols from a disposable copy left 560 failures. Removing the Board Chat sidebar entry too left one. The 390-pixel light task image matched the app capture exactly, but 32 pixels changed in the prototype, accounting for 208 pixels of tile area. The fixed-reference control column compares every control image with the first run’s prototype images. All 1,008 passed. Of the original 648 maps, 200 stayed unchanged and 448 changed. Another 200 cover desktop sidebars. A fresh independent replay with the original prototype and budget passed all 1,008. The inventory also passed 1,072 accessibility checks including 1,344 contrast follow-ups and 1,056 zoom checks. [#1948 line 14](https://github.com/BradGroux/veritas-kanban/issues/1948#issuecomment-8023875060) retains the VoiceOver deferral.
 
 The demo gallery test plays each local movie through the end. The media inventory decodes all tracked PNG, GIF, WebM and MP4 files under docs. These checks cannot certify editorial accuracy, provenance or production playback. Review the recordings against the release build and separately check the hosted player after publication.
 

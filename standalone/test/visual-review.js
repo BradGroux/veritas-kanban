@@ -38,3 +38,28 @@ export const reasons = {
   settings5: 'Getting started, launch pricing, Trends and shortcut help.',
   settings7: 'Workspace, sessions, password, audit log and Tailscale controls.',
 };
+
+const projectHeaders = new Set([
+  'editProject',
+  'selection',
+  'board',
+  'list',
+  'backlog',
+  'archive',
+  'dashboard',
+  'options',
+  'rail',
+  'mini',
+]);
+
+export function reviewReason(key, width) {
+  const notes = [reasons[key]];
+  if (width >= 1001) notes.push('Board Chat below Inbox and project symbols in the sidebar.');
+  if (
+    projectHeaders.has(key) ||
+    (width >= 640 && ['chat', 'history'].includes(key)) ||
+    (width >= 1001 && key === 'welcome')
+  )
+    notes.push('The project symbol precedes the title.');
+  return notes.filter(Boolean).join(' ');
+}

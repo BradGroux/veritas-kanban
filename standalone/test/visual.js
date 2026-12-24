@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { reasons } from './visual-review.js';
+import { reviewReason } from './visual-review.js';
 import { residual } from './visual-delta.js';
 import { cases, showScreen } from './screens.js';
 import { launch, start, signup, synced } from './support.js';
@@ -80,7 +80,7 @@ try {
             )
               pixels++;
           }
-        const reviewed = Boolean(reasons[key] && records[name]);
+        const reviewed = Boolean(reviewReason(key, width) && records[name]);
         const remaining = reviewed ? residual(left, right, records[name]) : pixels;
         if (remaining > left.width * left.height * 0.0005)
           errors.push([name, 'pixel mismatch', pixels, 'unexplained', String(remaining)]);
@@ -89,7 +89,7 @@ try {
         if (!screen) throw Error('Missing gallery route for ' + key);
         report.push({
           route: [area, screen, ...operations].join(' → '),
-          review: reasons[key] || reviewNotes[key] || '',
+          review: reviewReason(key, width) || reviewNotes[key] || '',
           residualPixels: Number.isFinite(remaining) ? remaining : 'dimension mismatch',
           failed: errors.some((e) => Array.isArray(e) && e[0] === name),
           name,
