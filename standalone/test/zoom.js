@@ -88,6 +88,45 @@ try {
           [],
           name + " has left-edge highlighting",
         );
+        // Screen setup can use the mouse. Restore keyboard modality without
+        // moving focus or dismissing an open menu.
+        await page.keyboard.press("Shift");
+        const focusIssues = await page.evaluate(() => {
+          const issues = [];
+          if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
+            issues.push("Motion preference missing");
+          const initial = document.activeElement;
+          const root = document.querySelector(":modal") || document;
+          for (const el of root.querySelectorAll(
+            "button,input,select,textarea,a[href],summary,[tabindex='0']",
+          )) {
+            if (
+              !el.checkVisibility() ||
+              el.matches(":disabled") ||
+              el.closest("[inert]") ||
+              el.tabIndex < 0
+            )
+              continue;
+            el.focus({ preventScroll: true });
+            const css = getComputedStyle(el);
+            if (
+              document.activeElement !== el ||
+              !el.matches(":focus-visible") ||
+              !parseFloat(css.outlineWidth) ||
+              css.outlineStyle === "none" ||
+              el.getAnimations().length
+            )
+              issues.push([
+                document.activeElement === el,
+                el.matches(":focus-visible"),
+                css.outlineStyle,
+                el.outerHTML.slice(0, 70),
+              ]);
+          }
+          initial.focus({ preventScroll: true });
+          return issues;
+        });
+        assert.deepEqual(focusIssues, [], name);
         const clipped = await page.evaluate(() => {
           const lost = [];
           for (const el of document.querySelectorAll(
@@ -129,6 +168,7 @@ try {
           scale,
           overflow,
           clipped,
+          focusIssues,
           edgeHighlights,
         });
         if (name === "skillMenu") {

@@ -1867,7 +1867,6 @@ input[role="switch"]:checked::before {
   padding: 2px;
   resize: none;
   border: 0;
-  outline: none;
   background: transparent;
   min-height: 38px;
   max-height: 22dvh;
@@ -2377,7 +2376,7 @@ form[data-form="boardDefaults"] { max-width: 40rem }
   border-radius:0;
   border-bottom:1px solid var(--line);
 }
-.compose-title:focus { outline:none; border-color:var(--blue); box-shadow:0 1px var(--blue) }
+.compose-title:focus { border-color:var(--blue); box-shadow:0 1px var(--blue) }
 .task-compose ::placeholder { color:var(--sub); opacity:1 }
 .compose-body .field { font-weight:600; gap:10px }
 .compose-body textarea { padding:12px 14px; font-weight:400; min-height:112px }
