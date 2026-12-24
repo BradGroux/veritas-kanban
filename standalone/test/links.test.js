@@ -162,9 +162,16 @@ test("Related links stay unique across directions and survive project archive wi
   board.archived = [];
   save(board);
   assert.equal((await call(list)).links.length, 1);
-  const stale = state().shared;
-  stale.tasks.pop();
-  assert.throws(() => save(stale));
+  for (const id of [1, 3]) {
+    for (const unlink of [false, true]) {
+      const snapshot = state();
+      const stale = structuredClone(snapshot.shared);
+      stale.tasks = stale.tasks.filter(t => t.id !== id);
+      if (unlink) for (const task of stale.tasks) task.links = [];
+      assert.throws(() => save(stale), unlink ? /Archive tasks to preserve their history/ : undefined);
+      assert.deepEqual(state(), snapshot);
+    }
+  }
   assert.deepEqual(state().shared.tasks, before.shared.tasks);
   await call({ ...change(1, 3, "remove"), link: edge(3, "related") });
   assert.deepEqual((await call(list)).links, []);
