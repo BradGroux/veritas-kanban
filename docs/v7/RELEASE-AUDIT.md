@@ -97,6 +97,7 @@ At `dc9e348c`, 354 of 355 cases passed. Case 317 failed while reading the review
 | 356 | `ae6172f1` |
 | 362 | `d38a2e9b` |
 | 363 | `8c314938` |
+| 364 | `9dd25628` |
 
 At `ae6172f1`, all 356 registered tests passed together, including cases 317 and 351. All 104 repository tests and 18 Mac runner tests passed separately. The debug Mac app verified offline storage, backup, server sign-in, WebSocket updates, task links and a task-linked fixture reply. Signed provider runs remain separate.
 
