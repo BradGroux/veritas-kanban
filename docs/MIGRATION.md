@@ -168,6 +168,23 @@ VERITAS 7.0 has no device pairing exchange. Keep the 6.4 `device_pairing_codes` 
 
 For an agent or Claude Code assisting with migration, list every former device, its accountable person, intended operation and replacement in the private handoff record. Mark unsupported operations as blocked. Never turn a device code into an owner login, copy an existing session or substitute an unrelated API key.
 
+### Rebuild a 6.4 goal and its verification checks
+
+Keep the original `durable_goals` rows, task envelopes, verification records and run history in the protected 6.4 copy. The 7.0 task importer leaves those records there. Work from the [entity dictionary](v7/ENTITIES.md) and the import report. Reconcile every goal before turning off the old host.
+
+| 6.4 record | What to do in 7.0 |
+| --- | --- |
+| Objective and root task | Find the new task in the ID map. Open Goals and create the objective. Link other tasks that share it. Record both goal identifiers in your reconciliation notes. |
+| Workflow root without a task | Ask the owner to choose or create a task. Keep the old workflow ID with the source records. Leave the goal pending until the owner confirms the link. |
+| Constraints and acceptance criteria | Preserve the constraints in the task description. Turn each testable criterion into a check. Compare the count and wording with the source. |
+| Completion requirements and task envelope | Match each requirement ID, evidence kind and required flag to the intended check. Choose Human review, Test, Artifact or Other. Review the task’s proof and approval rules separately. A task-wide proof rule can cover more checks than the old required subset. Resolve that difference before relying on it. |
+| Verification items, checked flags and evidence | Preserve the old descriptions, decisions and references. Verify the current work again. Record each outcome against the current check and link the relevant test, build, commit or pull request. A prior checked box alone cannot establish that the current revision passed. |
+| Transitions, runs, budgets and rollover | Retain these for history. Retire scripts that post goal transitions, runs or rollovers. Creating a goal or recording a failed check does not launch an agent. Review any proposed follow-up as a separate action. |
+
+For example, a goal to prevent duplicate orders might have a test for a repeated checkout request and a human check of the receipt. Record each result separately. If only the test has run, leave the receipt review open. Compare the new task’s Results and History with the reconciliation notes before handoff.
+
+For the exact source fields, see the 6.4 [goal routes](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/server/src/routes/goals.ts), [completion requirements](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/server/src/schemas/task-envelope-schemas.ts) and [verification items](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/server/src/routes/task-verification.ts). The current [goal events](../standalone/public/goals.js) retain revisions and check editions. The [transition checks](../standalone/public/gates.js) evaluate proof and approval when work advances.
+
 ## 5. Acceptance and handoff
 
 For **every** task verify the original ID, target number, project, status, priority, bin, type, description, complete checklist and dependency set. Compare counts by project and state, including deleted rows. Verify the comment transcript, minute totals and every backup-only field. Verify every attachment and version against the archive. Confirm each role using its own sign-in. Confirm old jobs cannot run concurrently. Record each discrepancy and keep the old system authoritative until the owner accepts the reconciliation.

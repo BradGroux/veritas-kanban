@@ -328,3 +328,51 @@ test("A competing work product keeps the other writer's version at phone width",
   assert.equal(row.output, "Mobile release notes");
   assert.deepEqual(row.versions, ["September release notes"]);
 });
+
+test("Revoking membership during offline conflict review clears protected work on reconnect", async (t) => {
+  const server = await start();
+  t.after(() => server.close());
+  const browser = await launch();
+  t.after(() => browser.close());
+  const owner = await browser.newPage();
+  const editor = await browser.newPage();
+  editor.setDefaultTimeout(12000);
+  await signup(owner, server.url);
+  await owner.click("header [data-a=new]");
+  await owner.fill(".screen [name=title]", "Confidential rollout");
+  await owner.click(".screen .primary");
+  await synced(owner);
+  const { code } = await owner.evaluate(() => api("invite", { label: "Editor" }));
+  const { credentials } = await import("./support.js");
+  await editor.goto(server.url);
+  await editor.click("[data-mode=join]");
+  for (const [key, value] of Object.entries({
+    username: "editor", name: "Editor", password: credentials.password,
+    confirm: credentials.password, code,
+  })) await editor.fill("[name=" + key + "]", value);
+  await editor.click(".gate .primary");
+  await editor.click("text=I saved my key");
+  await editor.click('[data-a="open:1"]');
+  await synced(editor);
+  const actor = await editor.evaluate(() => db.accounts[me].id);
+  await owner.waitForFunction(() => db.accounts.length === 2);
+  await race(owner, editor, () => {
+    task().date = "2027-06-02";
+    commit();
+  }, () => {
+    task().date = "2027-06-01";
+    commit();
+  });
+  const choice = editor.getByLabel("Use my due date");
+  await choice.check();
+  await editor.context().setOffline(true);
+  await editor.evaluate(() => live.close());
+  await owner.evaluate(id => api("remove", { id }), actor);
+  assert.ok(await choice.isChecked());
+  await editor.context().setOffline(false);
+  await editor.waitForSelector(".gate [name=username]");
+  assert.equal(await editor.locator("dialog[open]").count(), 0);
+  assert.doesNotMatch(await editor.innerText("body"), /Confidential rollout|2027-06-0[12]/);
+  const row = await owner.evaluate(async () => (await api("state")).shared.tasks[0]);
+  assert.equal(row.date, "2027-06-02");
+});

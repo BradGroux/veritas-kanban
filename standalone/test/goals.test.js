@@ -451,33 +451,7 @@ for (const width of [320, 1440])
     page.setDefaultTimeout(6000);
     await signup(page, server.url);
     if (width === 320) await page.evaluate(() => action("theme"));
-    const press = async (selector) => {
-      await page.locator(selector).first().press("Enter");
-      await synced(page);
-    };
-    const act = (a) => press('[data-a^="' + a + '"]:visible');
-    await page.keyboard.press("n");
-    await page.fill(".screen [name=title]", "Check registration");
-    await press(".screen .primary");
-    await act("taskSections");
-    await act("section:Goals");
-    for (const [kind, title] of [
-      ["create", "Visitors can register"],
-      ["add", "Submit the form"],
-    ]) {
-      await act("goal:" + kind);
-      await page.fill(".screen [name=title]", title);
-      await press(".screen .primary");
-    }
-    const advice = page.locator(".retry-advice");
-    const record = async (outcome, note) => {
-      await act("section:Plan");
-      await act("goal:record");
-      await page.selectOption(".screen [name=outcome]", outcome);
-      await page.fill(".screen [name=note]", note);
-      await press(".screen .primary");
-      await act("section:Results");
-    };
+    const { advice, record, act } = await setupCheck(page);
     await record("Failed", "Missing confirmation");
     assert.equal(await advice.count(), 0);
     await record("Failed", "Still missing after refresh");
@@ -607,4 +581,89 @@ test("A cited check result commits one redacted history entry across rejection, 
       recordedResult(rows[0], log.with(2, { ...log[2], ...change })),
       undefined,
     );
+});
+
+async function setupCheck(page) {
+  const press = async (selector) => {
+    await page.locator(selector).first().press("Enter");
+    await synced(page);
+  };
+  const act = (a) => press('[data-a^="' + a + '"]:visible');
+  await page.keyboard.press("n");
+  await page.fill(".screen [name=title]", "Check registration");
+  await press(".screen .primary");
+  await act("taskSections");
+  await act("section:Goals");
+  for (const [kind, title] of [
+    ["create", "Visitors can register"],
+    ["add", "Submit the form"],
+  ]) {
+    await act("goal:" + kind);
+    await page.fill(".screen [name=title]", title);
+    await press(".screen .primary");
+  }
+  const advice = page.locator(".retry-advice");
+  const record = async (outcome, note) => {
+    await act("section:Plan");
+    await act("goal:record");
+    await page.selectOption(".screen [name=outcome]", outcome);
+    await page.fill(".screen [name=note]", note);
+    await press(".screen .primary");
+    await act("section:Results");
+  };
+  return { advice, record, act };
+}
+
+test("Repeated failures cannot launch helpers or change policy when retry access is revoked", async (t) => {
+  const { createServer } = await import("node:http");
+  let calls = 0;
+  const provider = createServer((req, res) => {
+    calls++;
+    res.writeHead(503).end();
+  });
+  await new Promise(resolve => provider.listen(0, "127.0.0.1", resolve));
+  t.after(() => provider.close());
+  const endpoint = "http://127.0.0.1:" + provider.address().port;
+  const server = await start({ VERITAS_MODEL_URL: endpoint, VERITAS_HARNESS_URL: endpoint });
+  t.after(() => server.close());
+  const store = storage(server.dir);
+  t.after(() => store.close());
+  const owner = await store.auth("setup", credentials);
+  const user = () => store.session(owner.key);
+  const { code } = store.admin(user(), "invite", { label: "Editor" });
+  const editor = await store.auth("join", { ...credentials, username: "editor", code });
+  const browser = await launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  page.setDefaultTimeout(8000);
+  await page.goto(server.url);
+  await page.fill("[name=username]", "editor");
+  await page.fill("[name=password]", credentials.password);
+  await page.click(".gate .primary");
+  await page.waitForSelector("header");
+  const { advice, record, act } = await setupCheck(page);
+  const baseline = store.read(user()).shared;
+  await record("Failed", "Missing confirmation");
+  assert.equal(await advice.count(), 0);
+  await record("Failed", "Still missing after refresh");
+  assert.match(await advice.innerText(), /failed on 2 attempts/);
+  assert.equal(await advice.locator("a").count(), 2);
+  const before = store.read(user()).shared;
+  assert.deepEqual(before.tasks, baseline.tasks);
+  assert.deepEqual(before.helperProfiles, baseline.helperProfiles);
+  assert.equal(before.goalEvents.length, baseline.goalEvents.length + 2);
+  await act("section:Plan");
+  await act("goal:record");
+  await page.selectOption(".screen [name=outcome]", "Passed");
+  await page.fill(".screen [name=note]", "Stale retry");
+  await page.route("**/api/save", async route => {
+    store.admin(user(), "remove", { id: editor.actor });
+    await route.continue();
+  });
+  const response = page.waitForResponse("**/api/save");
+  await page.locator(".screen .primary").press("Enter");
+  assert.equal((await response).status(), 401);
+  await page.waitForSelector(".gate [name=username]");
+  assert.deepEqual(store.read(user()).shared, before);
+  assert.equal(calls, 0);
 });
