@@ -18,6 +18,10 @@ import { ZodError } from "zod";
 import { check, storage } from "./store.js";
 
 process.umask(0o077);
+// A copied 6.4 environment must not give the impression those keys protect 7.0.
+if (process.env.VERITAS_ADMIN_KEY?.trim() || process.env.VERITAS_API_KEYS?.trim() ||
+    /^(true|1|yes|on)$/i.test(process.env.VERITAS_AUTH_LOCALHOST_BYPASS?.trim() ?? ""))
+  throw Error("Remove legacy authentication settings before starting VERITAS 7. Use workspace enrollment instead.");
 const root = fileURLToPath(new URL(".", import.meta.url));
 let port = Number(process.env.PORT || 7030);
 const defaultBytes = 8 * 1024 * 1024;

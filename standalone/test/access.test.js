@@ -709,3 +709,32 @@ test("Installation and account budgets expire at the minute boundary", async () 
   now += 60000;
   authentication("another");
 });
+
+test("Fresh local setup rejects legacy credentials and keeps SQLite private under a permissive umask", async t => {
+  const dir = temporary(t);
+  const env = { PATH: process.env.PATH, VERITAS_DATA: dir, PORT: "0" };
+  for (const key of ["VERITAS_ADMIN_KEY", "VERITAS_API_KEYS", "VERITAS_AUTH_LOCALHOST_BYPASS"]) {
+    const value = key.endsWith("BYPASS") ? "true" : "unused-test-placeholder";
+    const result = spawnSync(process.execPath, ["server.js"], {
+      env: { ...env, [key]: value }, encoding: "utf8", timeout: 5000,
+    });
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /Remove legacy authentication settings/);
+    assert.doesNotMatch(result.stderr, /unused-test-placeholder/);
+    assert.deepEqual(readdirSync(dir), []);
+  }
+  const { spawn } = await import("node:child_process");
+  const { statSync } = await import("node:fs");
+  const child = spawn(process.execPath, ["--input-type=module", "-e",
+    'process.umask(0); await import("./server.js");'], { env });
+  t.after(async () => {
+    if (child.exitCode === null && child.kill()) await once(child, "exit");
+  });
+  const [output] = await once(child.stdout, "data", { signal: AbortSignal.timeout(10000) });
+  const url = String(output).trim().match(/^VERITAS listening at (http:\/\/127\.0\.0\.1:\d+)$/)?.[1];
+  assert.ok(url);
+  const state = await (await fetch(url + "/api/state")).json();
+  assert.deepEqual(state, { login: true, remoteLogin: false, personalAvailable: true, teamInvite: false, setup: true });
+  for (const suffix of ["", "-wal", "-shm"])
+    assert.equal(statSync(join(dir, "veritas.sqlite" + suffix)).mode & 0o777, 0o600);
+});

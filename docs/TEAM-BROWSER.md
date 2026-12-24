@@ -37,6 +37,10 @@ Browser sessions authorize live updates. An expired or revoked session stops rec
 
 Use **Forgot password** with the recovery key and store its replacement. The owner can remove a member in **People**. Previous authorship remains. A removed identity cannot rejoin with the old credentials. For a lost owner key, see [operator recovery](../standalone/README.md#small-teams).
 
+## Remove old sign-in settings
+
+Before starting a 7.0 server, remove `VERITAS_ADMIN_KEY`, `VERITAS_API_KEYS` and any enabled `VERITAS_AUTH_LOCALHOST_BYPASS` from its environment. Keep your original 6.4 configuration with the protected rollback copy. The new server stops before opening its database if it finds these settings. Use operator enrollment for the first owner and invitations for teammates.
+
 ## Set up one team server
 
 ```mermaid

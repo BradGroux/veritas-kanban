@@ -149,6 +149,9 @@ test("Settings permissions across five roles, an agent, active demotion and stal
     if (role !== "member") await change(role);
     await user.waitForSelector("#settings-search");
     if (role === "viewer") {
+      const legacy = await user.request.get(host.url + "/api/config");
+      assert.equal(legacy.status(), 403);
+      assert.deepEqual(Object.keys(await legacy.json()), ["error"]);
       await user.goto(host.url + "/#settings/general");
       await user.selectOption("[data-change=productMode]", "advanced");
       await synced(user);
