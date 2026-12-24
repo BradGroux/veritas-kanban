@@ -47,7 +47,8 @@ final class PiReview {
       do {
         let dir = try FileManager.default.url(for: .applicationScriptsDirectory,
           in: .userDomainMask, appropriateFor: nil, create: false)
-        let script = try NSUserUnixTask(url: dir.appendingPathComponent("veritas-pi"))
+        let script = try NSUserUnixTask(url: dir.appendingPathComponent(
+          Rehearsal.active ? "veritas-pi-rehearsal" : "veritas-pi"))
         let incoming = Pipe()
         let outgoing = Pipe()
         script.standardInput = incoming.fileHandleForReading

@@ -1,18 +1,27 @@
-// From mac/ after a debug build. Only the copied QA application and its
-// dedicated Application Scripts directory are used for this exercise.
+// From mac/ after a debug build. Only the isolated QA store and its
+// temporary rehearsal action are used for this exercise.
 import { execFileSync, execFile } from "node:child_process";
 import { createServer } from "node:http";
 import { once } from "node:events";
-import { randomUUID } from "node:crypto";
+import { inspect } from "./inspect-signed.mjs";
 import { homedir } from "node:os";
 import { promisify } from "node:util";
 import { join } from "node:path";
-import { cpSync, mkdirSync, mkdtempSync, rmSync, realpathSync } from "node:fs";
+import { cpSync, readdirSync, lstatSync, mkdirSync, mkdtempSync, rmSync, realpathSync } from "node:fs";
 import assert from "node:assert/strict";
+const [channel = "debug", app = "dist/VERITAS.app", revision] = process.argv.slice(2);
+assert.ok(["debug", "direct", "testflight"].includes(channel));
+if (channel !== "debug") {
+  assert.match(revision ?? "", /^[a-f0-9]{40}$/);
+  assert.equal(inspect(app, channel === "testflight").commit, revision);
+  console.log(channel, revision);
+}
 const root = realpathSync(mkdtempSync("/tmp/vk7-pi-"));
-const id = "io.digitalmeld.veritas.piqa." + randomUUID().toLowerCase();
-const scripts = join(homedir(), "Library/Application Scripts", id);
-const app = join(root, "VERITAS.app");
+const folder = "Library/Application Scripts/io.digitalmeld.veritas.mac";
+const scripts = join(homedir(), folder);
+const action = join(scripts, "veritas-pi-rehearsal");
+let installed = false;
+let modules;
 const git = (...args) =>
   execFileSync("/usr/bin/git", args, {
     cwd: root,
@@ -66,8 +75,9 @@ const server = createServer(async (req, res) => {
     res.destroy();
   }
 });
-mkdirSync(scripts, { mode: 0o700 });
+mkdirSync(scripts, { mode: 0o700, recursive: true });
 try {
+  assert.equal(lstatSync(action, { throwIfNoEntry: false }), undefined);
   const worktree = join(root, "review");
   git("init", "-q", "repo");
   git(
@@ -86,24 +96,6 @@ try {
   mkdirSync(join(worktree, ".agents", "skills"), { recursive: true });
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
-  cpSync("dist/VERITAS.app", app, { recursive: true });
-  execFileSync("plutil", [
-    "-replace",
-    "CFBundleIdentifier",
-    "-string",
-    id,
-    join(app, "Contents/Info.plist"),
-  ]);
-  execFileSync("codesign", [
-    "--sign",
-    "-",
-    "--options",
-    "runtime",
-    "--force",
-    "--entitlements",
-    "Veritas.entitlements",
-    app,
-  ]);
   const options = {
     shared: false,
     worktree,
@@ -114,7 +106,7 @@ try {
   const run = () =>
     promisify(execFile)(
       join(app, "Contents/MacOS/VeritasMac"),
-      ["--verify", "--verify-pi"],
+      ["--rehearse-release", "--pi-check"],
       { timeout: 120000 },
     );
   await assert.rejects(
@@ -131,11 +123,14 @@ try {
     },
     timeout: 120000,
   });
-  cpSync(
-    join(root, "Library/Application Scripts/io.digitalmeld.veritas.mac"),
-    scripts,
-    { recursive: true },
-  );
+  const stage = join(root, folder);
+  const dir = readdirSync(stage).find(name => /^pi\.[A-Za-z0-9]{8}$/.test(name));
+  assert.ok(dir);
+  mkdirSync(join(scripts, dir), { mode: 0o700 });
+  modules = join(scripts, dir);
+  cpSync(join(stage, dir), modules, { recursive: true });
+  cpSync(join(stage, "veritas-pi"), action, { force: false, errorOnExist: true });
+  installed = true;
   const { stdout } = await run().catch((e) => {
     console.error(e.stdout?.slice(-400));
     throw Error("Pi run failed");
@@ -152,6 +147,7 @@ try {
 } finally {
   server.closeAllConnections();
   server.close();
-  rmSync(scripts, { recursive: true, force: true });
+  if (installed) rmSync(action);
+  if (modules) rmSync(modules, { recursive: true, force: true });
   rmSync(root, { recursive: true, force: true });
 }
