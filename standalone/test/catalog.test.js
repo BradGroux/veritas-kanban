@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdir, readFile, readdir } from 'node:fs/promises';
-import { launch, start, signup, synced } from './support.js';
+import { credentials, launch, start, signup, synced } from './support.js';
 import {
   guidance,
   starters,
@@ -17,7 +17,13 @@ test('Every published SOP has a catalog entry and each starter has its own versi
   const files = (await readdir('../docs')).filter((file) => /^SOP-.*\.md$/.test(file)).sort();
   assert.deepEqual(guidance.map((r) => r.file).sort(), files);
   const then = new Date(checkedOn);
+  for (const topic of [
+    'intake', 'design', 'implementation', 'testing', 'security',
+    'publishing', 'incidents', 'exceptions', 'agent use', 'learning',
+  ]) assert.ok(guidance.some((r) => r.topics.includes(topic)), topic);
   for (const r of guidance) {
+    const source = await readFile('../docs/' + r.file, 'utf8');
+    assert.ok(source.includes('**Suggested owner** · ' + r.owner + ' · Review every ' + r.days + ' days'), r.file);
     assert.ok(r.owner && r.days > 0 && (!r.starter || starters.some((s) => s.id === r.starter)));
     assert.equal(referenceStatus(r, then), '');
     assert.equal(referenceStatus(r, then, null), 'Missing reference');
@@ -25,6 +31,7 @@ test('Every published SOP has a catalog entry and each starter has its own versi
     assert.equal(referenceStatus(r, new Date(+then + r.days * 86400000)), 'Review due');
   }
   for (const s of starters) {
+    assert.ok(guidance.some((r) => r.starter === s.id), s.id);
     const copy = starterDraft(s, [s.type]);
     assert.ok(copy.roles && copy.success && copy.inputs && copy.proof && copy.references);
     assert.equal(starterWarning(copy, then), '');
@@ -176,3 +183,100 @@ for (const personal of [true, false])
       assert.equal(await page.evaluate(() => db.sops[3].version), 2);
     }
   );
+
+test('Every catalog starter completes offline and through a separate team reviewer', async (t) => {
+  const host = await start();
+  t.after(() => host.close());
+  const browser = await launch();
+  t.after(() => browser.close());
+  const outcomes = {
+    intake: 'Sam reproduced the blank page. The organizer will check for a registration number after submission.',
+    delivery: 'Tab reached Save. Enter saved once and focus returned to the board.',
+    release: 'Hold version 2.1. Staging passed, but Operations still needs to name a rollback owner.',
+  };
+  const calls = [];
+  const profile = async () => {
+    const page = await browser.newPage();
+    page.setDefaultTimeout(7000);
+    page.on('request', r => {
+      if (/\/api\/(agent|run)/.test(r.url())) calls.push(r.url());
+    });
+    return page;
+  };
+  const click = async (page, action) => {
+    await page.locator('[data-a="' + action + '"]:visible').first().press('Enter');
+    await synced(page);
+  };
+  const submit = async page => {
+    await page.click('.screen button.primary');
+    await synced(page);
+  };
+  for (const personal of [true, false]) {
+    const page = await profile();
+    let reviewer;
+    if (personal) {
+      await page.goto(host.url + '/?personal');
+      await page.waitForSelector('header');
+      await synced(page);
+      await page.context().setOffline(true);
+    } else {
+      await signup(page, host.url);
+      await click(page, 'go:settings');
+      await click(page, 'tab:2');
+      await click(page, 'invite');
+      await page.fill('.screen [name=title]', 'Eli Park');
+      await submit(page);
+      const code = await page.innerText('.screen code');
+      reviewer = await profile();
+      await reviewer.goto(host.url);
+      await reviewer.click('[data-mode=join]');
+      for (const [key, value] of Object.entries({
+        code, name: 'Eli Park', username: 'eli', password: credentials.password, confirm: credentials.password,
+      })) await reviewer.fill('[name=' + key + ']', value);
+      await reviewer.click('.primary');
+      await reviewer.click('text=I saved my key');
+      await reviewer.waitForSelector('header');
+      await page.reload();
+      await page.waitForSelector('header');
+    }
+    for (const [i, starter] of starters.entries()) {
+      await click(page, 'go:library');
+      await click(page, 'tab:1');
+      await click(page, 'newSop');
+      await click(page, 'catalog');
+      await click(page, 'starter:' + i);
+      await submit(page);
+      const index = await page.evaluate(id => db.sops.findIndex(s => s.starterId === id), starter.id);
+      assert.ok(index >= 0);
+      await click(page, 'startSop:' + index);
+      await page.fill('.screen [name=title]', starter.example);
+      if (reviewer) await page.selectOption('[name=reviewBy]', '1');
+      await submit(page);
+      const current = await page.evaluate(() => task());
+      assert.deepEqual(current.procedure.steps, starter.steps);
+      assert.ok(!current.executor);
+      await click(page, 'output');
+      await page.fill('.screen textarea', outcomes[starter.id]);
+      await submit(page);
+      for (const j of starter.steps.keys()) {
+        await page.locator('[data-change="check:' + j + '"]').press('Space');
+        await synced(page);
+      }
+      await click(page, reviewer ? 'review' : 'complete');
+      if (reviewer) {
+        await reviewer.reload();
+        await reviewer.waitForSelector('header');
+        await click(reviewer, 'pr:0');
+        await click(reviewer, 'tab:1');
+        await click(reviewer, 'open:' + current.id);
+        assert.equal(await reviewer.evaluate(() => task().output), outcomes[starter.id]);
+        await click(reviewer, 'approve');
+        await reviewer.fill('.screen textarea', 'Reviewed ' + starter.name);
+        await submit(reviewer);
+        await page.waitForFunction(() => task().decision === 'Approved');
+      }
+      assert.equal(await page.evaluate(() => task().s), 3);
+    }
+  }
+  assert.deepEqual(calls, []);
+});
