@@ -717,6 +717,13 @@ for (const width of [320, 1440])
       );
       await panel.scrollIntoViewIfNeeded();
       await capture(page, "decision-" + width);
+      await proof.getByText("Attempt 1", { exact: true }).press("Enter");
+      const prior = page.locator("[data-result]:focus");
+      assert.match(await prior.innerText(), /Friday was wrong/);
+      assert.doesNotMatch(await prior.innerText(), /Monday confirmed/);
+      await prior.getByText(/^Changes requested ·/).press("Enter");
+      await page.waitForSelector('.decision[data-outcome="returned"]:focus details[open]');
+      assert.match(await proof.innerText(), /Friday was wrong/);
       await panel.getByText(/Superseded by/).press("Enter");
       await page.waitForSelector(".decision:focus[data-outcome=approved]");
       await panel

@@ -219,8 +219,37 @@ for (const personal of [true, false])
       await press(".verification summary");
       assert.match(await trail.innerText(), /Registration form v1/);
       await goals();
+      await record(0, "Verified the event date against the calendar.");
+      await act("section:Results");
+      const human = attempts.filter({ hasText: "Verified the event date" });
+      assert.match(await human.innerText(), /Human review recorded by/);
+      const screenshot = attempts.filter({ hasText: "3 passed" });
+      assert.match(await screenshot.innerText(), /Stale · Passed/);
+      assert.equal(await screenshot.getByRole("button", {name:"registration.png"}).count(), 1);
+      for (const [index, label] of ["Commit", "Pull request", "Test", "Build"].entries()) {
+        const ref = screenshot.getByRole("link", {name: label + " · example.org"});
+        assert.equal(await ref.getAttribute("href"), "https://example.org/check/" + index);
+      }
+      assert.equal(await attempts.count(), 3);
+      const rows = await attempts.evaluateAll(nodes => nodes.map(node => ({
+        id: node.dataset.result,
+        title: node.querySelector("strong").textContent,
+        label: node.querySelector("small").textContent.split(" · ")[0],
+      })));
+      for (const row of rows) {
+        const target = trail.locator('[data-result="' + row.id + '"]');
+        assert.ok(!(await target.innerText()).includes(row.id));
+        await target.getByText("View goal and check").press("Enter");
+        const check = page.locator(".goal-check:focus");
+        assert.ok((await check.innerText()).includes(row.title));
+        await check.locator("summary").press("Enter");
+        await page.getByText(row.label, { exact: true }).filter({visible:true}).press("Enter");
+        await page.waitForSelector("[data-result]:focus");
+        assert.equal(await page.getAttribute("[data-result]:focus", "data-result"), row.id);
+      }
+      await goals();
       await edit("edit", "Review the date, time and link");
-      assert.deepEqual(await status(), ["Open", "Needs recheck"]);
+      assert.deepEqual(await status(), ["Needs recheck", "Needs recheck"]);
       await page.reload();
       await page.waitForSelector("header");
       await page.evaluate(() => openTask(1));
@@ -298,7 +327,7 @@ for (const personal of [true, false])
         });
         const user = db.session(owner.key);
         const state = db.read(user);
-        assert.equal(state.shared.goalEvents.length, 11);
+        assert.equal(state.shared.goalEvents.length, 12);
         const altered = structuredClone(state.shared);
         altered.tasks.find((t) => t.id === 2).sources[0].bytes = "YWJj";
         assert.throws(
