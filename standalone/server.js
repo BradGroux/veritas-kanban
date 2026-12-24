@@ -359,6 +359,9 @@ async function handle(req, res) {
     "Unknown workspace.",
     404,
   );
+  // The 6.4 CLI and MCP tool sent only a task ID. Never infer a current attempt.
+  if (req.method === "POST" && /^automation\/[^/]+\/complete$/.test(action))
+    check(false, "VERITAS 7 retired task-only completion. Do not retry. Check the original attempt with agent/status or finish on the 6.4 host.", 410);
   let readingWorkspace = false;
   res.on("finish", () => {
     if (

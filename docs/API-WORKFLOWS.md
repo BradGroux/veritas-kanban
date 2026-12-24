@@ -90,3 +90,11 @@ flowchart LR
   F --> G[Switch one writer]
   G --> H[Check output and history]
 ```
+
+### Finish outstanding 6.4 automation jobs
+
+Before cutover, pause the scheduler and list active jobs on the original host. Let each finish there or cancel it there. Keep the original database and CLI together until you reconcile every outstanding result. If you roll back, stop the 7.0 workers first and review any writes made since the backup before restarting 6.4.
+
+The 6.4 command `vk automation:complete` and MCP tool `complete_automation` posted the result to `/api/automation/{task}/complete`. A task can have several attempts by the same agent. That request cannot identify which attempt produced the result. VERITAS 7 returns HTTP 410 for this retired POST. Older credentials or an unrecognized origin may be rejected before the route is reached. Stop retries. Never send the old result to the latest attempt.
+
+For server chat, keep the original request and the ticket returned by `agent/launch` together. Poll `agent/status` from the same session using the original request and ticket fields. A queued reply means the server accepted the request for later dispatch. Keep polling that request instead of launching it again. Only the provider assigned by the server returns its result. Review the work separately before changing task status. Mac coding assignments use the local runner and attach their own patch and test output.

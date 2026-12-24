@@ -1488,3 +1488,48 @@ test("Home links a running task across projects and agrees with handoff and each
   await agents.evaluate((el) => el.load());
   await link.waitFor({ state: "detached" });
 });
+
+test("Retired task-only completions cannot change a newer attempt", async (t) => {
+  const { server, calls, release } = await fixture(t);
+  const post = await connect(server, "setup");
+  const db = storage(server.dir);
+  t.after(() => db.close());
+  const owner = db.session((await db.auth("login", credentials)).key);
+  const state = db.read(owner);
+  const first = { ...turn("hold older"), task: 1 };
+  const task = {
+    id: 1, p: 0, title: "Verify order pagination", s: 0, minutes: 0,
+    checks: [], owner: 0, reviewer: -1, date: "", type: 0, bin: "", events: [],
+  };
+  db.write(owner, {
+    name: owner.name, revision: state.revision, version: state.version,
+    data: { ...state.prefs, ...state.shared, projects: ["Orders"], types: ["Task"],
+      tasks: [task], messages: [], templates: [],
+      chats: [{ id: first.threadId, title: "Orders", project: 0, task: 1, messages: [] }] },
+  });
+  const original = db.read(owner).shared;
+  const old = { ...first, ...await post("agent/launch", first) };
+  await until(() => calls.length === 1);
+  await post("agent/cancel", old);
+  const next = { ...turn("hold newer"), task: 1, threadId: first.threadId };
+  const current = await post("agent/launch", next);
+  const ticket = { ...next, ...current };
+  await until(() => calls.length === 2);
+  const running = await post("agent/status", ticket);
+  assert.equal(running.status, "running");
+  const path = "automation/1/complete";
+  for (const status of ["complete", "complete", "failed"]) {
+    const response = await post(path, { result: "late", status }, 410);
+    assert.match(response.error, /Do not retry.*agent\/status/);
+    assert.deepEqual(await post("agent/status", ticket), running);
+  }
+  release("hold newer");
+  await until(async () => (await post("agent/status", ticket)).status === "completed");
+  const completed = await post("agent/status", ticket);
+  assert.equal(completed.reply, "reply hold newer");
+  await post(path, { result: "duplicate", status: "complete" }, 410);
+  assert.deepEqual(await post("agent/status", ticket), completed);
+  assert.equal((await post("agent/status", old)).status, "cancelled");
+  assert.deepEqual(db.read(owner).shared, original);
+  assert.deepEqual(calls, ["hold older", "hold newer"]);
+});
