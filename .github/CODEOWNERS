@@ -1,0 +1,6 @@
+# Review dependency and workflow changes, including Dependabot updates.
+package.json @BradGroux
+package-lock.json @BradGroux
+/pnpm-lock.yaml @BradGroux
+/standalone/Dockerfile @BradGroux
+/.github/workflows/ @BradGroux
