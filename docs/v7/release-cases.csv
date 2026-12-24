@@ -124,13 +124,13 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 123,history.test.js,404,"Role changes and removal apply to history, restore and cursor reads",Passed,373c29fe92c566c9b052c3d3c745a3979b538baa
 124,history.test.js,511,Personal restore preserves imported preferences and receipts across intervening writes and reload in chrome,Passed,373c29fe92c566c9b052c3d3c745a3979b538baa
 125,history.test.js,612,Review competing fields independently and preserve the other writer's title,Passed,373c29fe92c566c9b052c3d3c745a3979b538baa
-126,home.test.js,7,"Home summary, return and local landing on shared board",Passed,865772dad025cee2a6fe7dee60203835e85dabe4
-127,home.test.js,7,"Home summary, return and local landing on personal board",Passed,865772dad025cee2a6fe7dee60203835e85dabe4
-128,home.test.js,193,A late Home response cannot overwrite a new visit or outlive membership,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
-129,home.test.js,249,"Home opens the next check, results and optional guide at 320",Passed,865772dad025cee2a6fe7dee60203835e85dabe4
-130,home.test.js,249,"Home opens the next check, results and optional guide at 1440",Passed,865772dad025cee2a6fe7dee60203835e85dabe4
-131,home.test.js,359,Refresh keeps the current page and tab on a personal board,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
-132,home.test.js,359,Refresh keeps the current page and tab on a shared board,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
+126,home.test.js,7,"Home summary, return and local landing on shared board",Passed,bf0ae08daadcdafb0b797ec294521bf3f6693815
+127,home.test.js,7,"Home summary, return and local landing on personal board",Passed,bf0ae08daadcdafb0b797ec294521bf3f6693815
+128,home.test.js,193,A late Home response cannot overwrite a new visit or outlive membership,Passed,bf0ae08daadcdafb0b797ec294521bf3f6693815
+129,home.test.js,249,"Home opens the next check, results and optional guide at 320",Passed,bf0ae08daadcdafb0b797ec294521bf3f6693815
+130,home.test.js,249,"Home opens the next check, results and optional guide at 1440",Passed,bf0ae08daadcdafb0b797ec294521bf3f6693815
+131,home.test.js,359,Refresh keeps the current page and tab on a personal board,Passed,bf0ae08daadcdafb0b797ec294521bf3f6693815
+132,home.test.js,359,Refresh keeps the current page and tab on a shared board,Passed,bf0ae08daadcdafb0b797ec294521bf3f6693815
 133,imports.test.js,10,"Jira CSV headers, quoted text, missing keys, explicit remapping and repeated exports",Passed,137f7b1f5a5e0b33e8143ce9917560e5d9f75ce8
 134,imports.test.js,39,"Repository scope, same numbers, unsupported records, invalid input and size limits",Passed,137f7b1f5a5e0b33e8143ce9917560e5d9f75ce8
 135,imports.test.js,76,"Review, cancel, apply and selectively undo in offline personal",Passed,137f7b1f5a5e0b33e8143ce9917560e5d9f75ce8
@@ -243,9 +243,9 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 242,reload.test.js,159,Changed shared defaults keep the new value and offer the draft for copying,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
 243,reload.test.js,189,Profile restores only within the account and password forms stay out of storage,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
 244,reload.test.js,221,"Refresh retains example skill edits, project fields and task template context",Passed,865772dad025cee2a6fe7dee60203835e85dabe4
-245,reports.test.js,16,"Reports drill-down, timer history and return on workspace",Passed,865772dad025cee2a6fe7dee60203835e85dabe4
-246,reports.test.js,16,"Reports drill-down, timer history and return on personal",Passed,865772dad025cee2a6fe7dee60203835e85dabe4
-247,reports.test.js,16,"Reports drill-down, timer history and return on personal across midnight",Passed,865772dad025cee2a6fe7dee60203835e85dabe4
+245,reports.test.js,16,"Reports drill-down, timer history and return on workspace",Passed,bf0ae08daadcdafb0b797ec294521bf3f6693815
+246,reports.test.js,16,"Reports drill-down, timer history and return on personal",Passed,bf0ae08daadcdafb0b797ec294521bf3f6693815
+247,reports.test.js,16,"Reports drill-down, timer history and return on personal across midnight",Passed,bf0ae08daadcdafb0b797ec294521bf3f6693815
 248,responsibilities.test.js,35,"Team cards, compact and list follow human review, live assignment and read-only access",Passed,865772dad025cee2a6fe7dee60203835e85dabe4
 249,rex.test.js,23,Rex reports only fixed states and falls back to plain text,Passed,137f7b1f5a5e0b33e8143ce9917560e5d9f75ce8
 250,rex.test.js,46,No Rex installation leaves monitoring unavailable,Passed,137f7b1f5a5e0b33e8143ce9917560e5d9f75ce8
@@ -334,15 +334,15 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 333,personal.test.js,203,"Shared device deep links clear task names and counts on logout, removal and reload",Passed,865772dad025cee2a6fe7dee60203835e85dabe4
 334,personal.test.js,263,Denied workspace switch keeps the authorized draft and subscription until a confirmed departure,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
 335,pi.test.js,169,"Disabled Pi distinguishes missing executable, missing model and incompatible RPC without rerouting",Passed,865772dad025cee2a6fe7dee60203835e85dabe4
-336,home.test.js,413,"Home hides empty queues and shows the owner, both helper routes and a direct proof action",Passed,865772dad025cee2a6fe7dee60203835e85dabe4
+336,home.test.js,413,"Home hides empty queues and shows the owner, both helper routes and a direct proof action",Passed,bf0ae08daadcdafb0b797ec294521bf3f6693815
 337,history.test.js,648,Every journal field produces an ordered value-free change event,Passed,373c29fe92c566c9b052c3d3c745a3979b538baa
 338,board.test.js,943,Touch rejection and refresh preserve the selected task and draft in Cards,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
 339,board.test.js,943,Touch rejection and refresh preserve the selected task and draft in Compact,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
 340,drawer.test.js,839,Keyboard sections keep task status and evidence distinct at 320,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
 341,drawer.test.js,839,Keyboard sections keep task status and evidence distinct at 1440,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
 342,admission.test.js,1313,Run with no configured provider remains read only for a viewer,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
-343,home.test.js,467,Home keeps account visit markers and local deadlines independent across midnight,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
-344,home.test.js,563,Empty workspaces keep different launch destinations with slow Home activity,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
+343,home.test.js,467,Home keeps account visit markers and local deadlines independent across midnight,Passed,bf0ae08daadcdafb0b797ec294521bf3f6693815
+344,home.test.js,563,Empty workspaces keep different launch destinations with slow Home activity,Passed,bf0ae08daadcdafb0b797ec294521bf3f6693815
 345,portable.test.js,112,Every exported relationship keeps its version and remaps without assigning people,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
 346,drafts.test.js,342,Shared drafts survive offline reconnect but expire without replaying a write,Passed,865772dad025cee2a6fe7dee60203835e85dabe4
 347,access.test.js,663,An unavailable owner stays unavailable after restart without changing the member role,Passed,830e2fdf680bcb5c64e98d31f43e7440ed331f7f
@@ -352,3 +352,4 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 351,projects.test.js,664,A stale project guide closes after archiving and access loss,Passed,bcb9c628193be9de87a1725c4f4c3cb612e591c9
 352,access.test.js,698,Installation and account budgets expire at the minute boundary,Passed,830e2fdf680bcb5c64e98d31f43e7440ed331f7f
 353,guide.test.js,45,Launch guide examples import once with the documented title in each format,Passed,137f7b1f5a5e0b33e8143ce9917560e5d9f75ce8
+354,reports.test.js,177,Legacy report paths and Home open the same scoped trends on personal and shared boards,Passed,bf0ae08daadcdafb0b797ec294521bf3f6693815
