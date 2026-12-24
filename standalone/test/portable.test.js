@@ -108,3 +108,21 @@ test("transfer personal to server and back through the preview with no private d
   await receive(team, await send(personal, 0));
   await receive(other, await send(team, 1));
 });
+
+test("Every exported relationship keeps its version and remaps without assigning people", async () => {
+  const { edge } = await import("../link-contract.js");
+  const { linkKinds } = await import("../public/links.js");
+  assert.deepEqual(Object.keys(linkKinds).sort(), ["dependsOn","related","verifies"]);
+  for (const kind of Object.keys(linkKinds)) {
+    const source = structuredClone(original);
+    source.tasks[0].links[0].kind = kind;
+    const file = portable(source, "old", [0,1], false);
+    const { mapped } = prepareTransfer(original, JSON.parse(JSON.stringify(file)), "new");
+    assert.deepEqual(mapped.map(t => t.owner), [-1,-1]);
+    assert.deepEqual(mapped[0].links, [{v:1,kind,target:mapped[1].id}]);
+    const link = mapped[0].links[0];
+    assert.deepEqual(edge.parse(link), link);
+    for (const invalid of [{v:2},{v:undefined},{kind:"unknown"},{target:-1},{owner:1}])
+      assert.equal(edge.safeParse({...link,...invalid}).success,false);
+  }
+});

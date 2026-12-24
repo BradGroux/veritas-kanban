@@ -302,67 +302,74 @@ test("Command line and initialized MCP process share the web revision, access ch
       : [];
   }
   await run(["login", credentials.username], credentials.password + "\n");
-  const [list] = await run(["list", "1"]);
-  const mutation = crypto.randomUUID();
-  const args = [
-    "add",
-    "1",
-    "verifies",
-    "2",
-    list.revision,
-    list.version,
-    mutation,
-  ];
-  const [written] = await run(args);
-  assert.deepEqual(await run(args), [written]);
-  assert.equal(state().shared.tasks[0].links[0].kind, "verifies");
   const call = (id, name, args) => ({
     id,
     method: "tools/call",
     params: { name, arguments: args },
   });
-  const query = call(3, "list_task_links", { task: 2 });
-  const remove = {
-    task: 1,
-    action: "remove",
-    link: edge(2, "verifies"),
-    ...written,
-    mutation: crypto.randomUUID(),
-  };
-  const lines = [
-    query,
-    {
-      id: 1,
-      method: "initialize",
-      params: {
-        protocolVersion: "2025-06-18",
-        capabilities: {},
-        clientInfo: { name: "test", version: "1" },
+  let lines;
+  for (const [kind, inverse] of [
+    ["dependsOn", "Required by"],
+    ["related", "Related to"],
+    ["verifies", "Verified by"],
+  ]) {
+    const [list] = await run(["list", "1"]);
+    const mutation = crypto.randomUUID();
+    const args = [
+      "add",
+      "1",
+      kind,
+      "2",
+      list.revision,
+      list.version,
+      mutation,
+    ];
+    const [written] = await run(args);
+    assert.deepEqual(await run(args), [written]);
+    assert.equal(state().shared.tasks[0].links[0].kind, kind);
+    const query = call(3, "list_task_links", { task: 2 });
+    const remove = {
+      task: 1,
+      action: "remove",
+      link: edge(2, kind),
+      ...written,
+      mutation: crypto.randomUUID(),
+    };
+    lines = [
+      query,
+      {
+        id: 1,
+        method: "initialize",
+        params: {
+          protocolVersion: "2025-06-18",
+          capabilities: {},
+          clientInfo: { name: "test", version: "1" },
+        },
       },
-    },
-    { method: "notifications/initialized" },
-    { id: 2, method: "tools/list" },
-    query,
-    call(4, "change_task_link", { ...remove, workspace: crypto.randomUUID() }),
-    call(5, "change_task_link", remove),
-    call(6, "change_task_link", remove),
-    call(7, "change_task_link", { ...remove, mutation: crypto.randomUUID() }),
-    call(8, "list_task_links", { task: 2 }),
-  ];
-  const res = await run(
-    ["mcp"],
-    lines.map((x) => JSON.stringify({ jsonrpc: "2.0", ...x })).join("\n") +
-      "\n",
-  );
-  assert.equal(res[0].error.code, -32002);
-  assert.equal(res[1].result.protocolVersion, "2025-06-18");
-  assert.equal(res[2].result.tools.length, 2);
-  assert.equal(res[3].result.structuredContent.links[0].label, "Verified by");
-  assert.equal(res[4].error.code, -32602);
-  assert.equal(res[5].result.structuredContent.revision, written.revision + 1);
-  assert.deepEqual(res[5].result, res[6].result);
-  assert(res[7].result.isError);
-  assert.deepEqual(res[8].result.structuredContent.links, []);
+      { method: "notifications/initialized" },
+      { id: 2, method: "tools/list" },
+      query,
+      call(4, "change_task_link", { ...remove, workspace: crypto.randomUUID() }),
+      call(5, "change_task_link", remove),
+      call(6, "change_task_link", remove),
+      call(7, "change_task_link", { ...remove, mutation: crypto.randomUUID() }),
+      call(8, "list_task_links", { task: 2 }),
+    ];
+    const res = await run(
+      ["mcp"],
+      lines.map((x) => JSON.stringify({ jsonrpc: "2.0", ...x })).join("\n") +
+        "\n",
+    );
+    assert.equal(res[0].error.code, -32002);
+    assert.equal(res[1].result.protocolVersion, "2025-06-18");
+    assert.equal(res[2].result.tools.length, 2);
+    assert.equal(res[3].result.structuredContent.links[0].label, inverse);
+    assert.equal(res[4].error.code, -32602);
+    assert.equal(res[5].result.structuredContent.revision, written.revision + 1);
+    assert.deepEqual(res[5].result, res[6].result);
+    assert(res[7].result.isError);
+    assert.deepEqual(res[8].result.structuredContent.links, []);
+  }
   const [current] = await run(["assignments", 1]);
   const patch = {
     owner: current.members[0].id,
