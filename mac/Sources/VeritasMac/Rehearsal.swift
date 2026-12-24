@@ -295,13 +295,16 @@ import WebKit
         charactersIgnoringModifiers: "n",
         isARepeat: false, keyCode: 45), NSApp.mainMenu?.performKeyEquivalent(with: key) == true
     else { exit(31) }
-    try await Task.sleep(for: .milliseconds(500))
-    guard
-      try await web.evaluateJavaScript("!!document.querySelector('.screen [name=title]')") as? Bool
-        == true
-    else {
-      print("New Task did not open", window.isKeyWindow, NSApp.isActive)
-      exit(32)
+    // Dispatch the shortcut once. Wait for WebKit to render the form before capturing it.
+    let deadline = ContinuousClock.now + .seconds(5)
+    while try await web.evaluateJavaScript("!!document.querySelector('.screen [name=title]')")
+      as? Bool != true
+    {
+      if ContinuousClock.now >= deadline {
+        print("New Task did not open", window.isKeyWindow, NSApp.isActive)
+        exit(32)
+      }
+      try await Task.sleep(for: .milliseconds(100))
     }
     var info = args
     info["state"] = "header-controls"
