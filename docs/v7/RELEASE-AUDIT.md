@@ -26,8 +26,8 @@ Source changes after build 7 require fresh signed Mac builds and verification on
 | --- | ---: | --- |
 | Supported | 1 | The recorded checks support the requirement on the indicated target. Final integrated acceptance remains open. |
 | Rescoped | 3 | The maintainer deferred human testing in [#1950](https://github.com/BradGroux/veritas-kanban/issues/1950). [Automated results and skipped observations](https://github.com/BradGroux/veritas-kanban/issues/1966#issuecomment-8021189630). |
-| Verified | 306 | The linked evidence covers the individual requirement on its recorded revision. |
-| Partial | 37 | A related check ran, or an implementation exists, but some conditions still need proof. |
+| Verified | 307 | The linked evidence covers the individual requirement on its recorded revision. |
+| Partial | 36 | A related check ran, or an implementation exists, but some conditions still need proof. |
 | Open | 15 | Missing evidence, prerequisites or historical review. |
 | Mismatch | 1 | The sidebar changed during the redesign. The old navigation contract in #1884 still needs a decision. |
 | After publication | 1 | Verify the hosted player under #1950 after publication. |
@@ -59,7 +59,7 @@ Case 284 at cd2ebd95 recorded cumulative milliseconds from the same starting poi
 
 ### Missing task controls
 
-[Four Rex checks remain partial](https://github.com/BradGroux/veritas-kanban/issues/2211#issuecomment-8008183998). Cases 249–252 exercise the monitor with controlled attempts. The current Run view has no way to select a Rex session or reconnect a viewer. Test those paths with concurrent live attempts before sign-off. Pi exposes an installation check. Its turn tests do not establish that a user can submit a task to Pi on web or Mac.
+[Nine Rex requirements remain unresolved](https://github.com/BradGroux/veritas-kanban/issues/2211#issuecomment-8008183998). Cases 249–252 exercise the monitor with controlled attempts. The current Run view has no way to select a Rex session or reconnect a viewer. Test those paths with concurrent live attempts before sign-off. Pi exposes an installation check. Its turn tests do not establish that a user can submit a task to Pi on web or Mac.
 
 ### Repeat the standalone run
 
@@ -69,7 +69,7 @@ Use a clean checkout with the same standalone source as the case index. Install 
 cd standalone
 export TEST_REX="$(command -v rex)"
 test -x "$TEST_REX" || exit 1
-node --test --test-timeout=125000 --test-concurrency=6 --test-reporter ../scripts/replay-release-cases.mjs test/*.test.js
+node --test --test-timeout=125000 --test-concurrency=3 --test-reporter ../scripts/replay-release-cases.mjs test/*.test.js
 ```
 
 The reporter rejects missing, skipped, unexpected, repeated and failed tests. When tests move or change, review the corresponding assertions and update the index with a fresh run. Keep evidence from superseded revisions separate. The walkthrough rejected a run when the CSV module changed during capture. A later onboarding worker stalled. All four onboarding cases passed in isolation. Two subsequent full runs with six workers and bounded timeouts passed 295 of 295 cases. The build 7 replay passed all 296 cases at d2fd32aa. The full run passed 306 cases at 24bc9fce. At 07eded2f all 25 affected checks passed, including expanded cases 194 and 195 and new cases 307–310. All 310 cases passed at 87d3edd3, including expanded picker and daily report assertions. The 18 affected session, HTTPS, settings and team cases passed again at 13060295. The three HTTPS cases passed at 50c2a72d after expanding the invitation journey. All eight recovery cases passed at a442d28b, including case 311 for rotated credentials. The used production database rehearsal remains open. The combined replay matched and passed all 311 indexed cases at a5b34cf9. All 35 board and drawer cases passed at 585c404d, including new cases 312–314. The role and archive checks at a1ccef06 include case 315. The settings, diagnostics and recurring work tests passed at 95c9adcb. Team controls passed at 385f2571 and all 11 relationship cases passed at 34762a46, including case 316. The complete replay matched all 316 cases at 7fdebae8. All four catalog cases passed at 098fb82e, including case 317. All five helper cases passed at 5fb2f302, including case 318. Case 319 passed at 5993a428. The integrated suite passed all 319 cases at 8fcbd694. Cases 320 and 321 passed with the review fix at 518b00c9. The 17 drawer cases passed at 5d3fc1b6, including all 190 destinations in case 322.
@@ -80,7 +80,7 @@ At `b3fa0d90`, 351 of 352 cases passed. Case 351 failed when a project picker re
 
 At `dc9e348c`, 354 of 355 cases passed. Case 317 failed while reading the reviewer’s task output. Six isolated reruns with additional diagnostics passed. The original cause remains unconfirmed. The reviewer now waits for the project, opens the selected task in the main pane and checks the visible work in Results before approving it.
 
-| Cases passed in full replay | Source commit |
+| Cases passed on this revision | Source commit |
 | ---: | --- |
 | 321 | `e2d7696f` |
 | 322 | `ccf4ae93` |
@@ -106,6 +106,7 @@ At `dc9e348c`, 354 of 355 cases passed. Case 317 failed while reading the review
 | 369 | `785fcdfa` |
 | 370 | `7383ff3f` |
 | 351, 371 | `84443cab` |
+| 80–95, 322, 340–341, 348–350, 364–365, 372 | `5205fcf1` |
 
 At `ae6172f1`, all 356 registered tests passed together, including cases 317 and 351. All 104 repository tests and 18 Mac runner tests passed separately. The debug Mac app verified offline storage, backup, server sign-in, WebSocket updates, task links and a task-linked fixture reply. Signed provider runs remain separate.
 
@@ -113,13 +114,13 @@ At `8c314938` all 363 cases passed together. Cases 39, 52, 53, 173 and 258 cover
 
 Both themes passed 1,056 zoom views and 1,072 accessibility audits. All 1,344 contrast follow-ups passed. The focus sweep checks visible controls within the active dialog or page at 200% zoom with reduced motion enabled. Hands-on VoiceOver and participant comparisons were skipped under the maintainer decision in #1950.
 
-Of the 216 unresolved rows at `b30b5817`, 157 have linked verification and 3 have a documented scope decision. The remaining 56 include 39 partial rows, 15 open rows, one with supporting evidence and one navigation mismatch. Two partial rows are issue titles without checkbox lines. The post-publication check sits outside this group.
+Of the 216 unresolved rows at `b30b5817`, 158 have linked verification and 3 have a documented scope decision. The remaining 55 include 38 partial rows, 15 open rows, one with supporting evidence and one navigation mismatch. Two partial rows are issue titles without checkbox lines. The post-publication check sits outside this group.
 
 Cases 299–306 cover enrollment interruption, audit failure, operator recovery and simultaneous sign-out and reset. Case 204 forces the signed-in browser to reconnect through the local HTTPS proxy. The server now reports the bound loopback port. Each disposable test server can request a free port directly and reuse it after restart. Case 284 adds publication and completion of a launch briefing from a blank SOP. Cases 297 and 298 advance each session deadline independently in a disposable database and check the sign-in message and reconnect behavior in an idle browser. Case 296 restores an empty filtered List after reload, checks each persisted field, resets with the keyboard and checks a second account in the same browser.
 
 ### Remaining work from the 78-check review
 
-The 78 original IDs at `d894e432` reconcile to 19 verified requirements, three scope changes and 56 unresolved requirements. The [worksheet](release-criteria.csv) records each result. The table lists issue numbers followed by the original checkbox line numbers. A zero identifies an issue tracked by title.
+The 78 original IDs at `d894e432` reconcile to 20 verified requirements, three scope changes and 55 unresolved requirements. The [worksheet](release-criteria.csv) records each result. The table lists issue numbers followed by the original checkbox line numbers. A zero identifies an issue tracked by title.
 
 | Work remaining | Issue and lines | Count |
 | --- | --- | ---: |
@@ -129,8 +130,10 @@ The 78 original IDs at `d894e432` reconcile to 19 verified requirements, three s
 | Test signed clients for project state, links, chat, keyboard actions, switching, offline recovery and team access | #1948 (12, 15–16), #1927 (13), #1923 (11, 16), #1900 (11), #1895 (13), #1889 (17) | 9 |
 | Reconcile historical navigation, webhooks and permanent deletion | #1955 (11, 13), #1926 (12), #1898 (13), #1884 (12, 14, 17) | 7 |
 | Verify private hosting, proxy rollback, recovery of an authorized used database and device grant behavior | #1883 (14), #1867 (28), #1865 (24–27), #1765 (0) | 7 |
-| Recheck gallery differences, workflow comparisons, release media, setup instructions and redirects | #1949 (11, 15–16), #1948 (14, 17) | 5 |
+| Recheck gallery differences, release media, setup instructions and redirects | #1949 (11, 15–16), #1948 (14) | 4 |
 | Integrate reviewed changes and verify dependencies, packages, distribution, rollback and release evidence | #1952 (65–66), #1950 (11–15) | 7 |
+
+At `5205fcf1` all 372 cases passed together with three workers. All 120 repository tests passed. The additional expanded browser run covered 1,710 links. The debug Mac app checked 855 native links. The [comparison](JOURNEYS.md#compare-task-navigation-with-64) lists every destination, including the corrected Changes link. Case 372 checked the downloaded patch against the source bytes.
 
 At `84443cab` all 371 registered cases passed together with three workers. In the preceding 369-case run, case 351 timed out waiting for the destination after a role change. Cases 351 and 371 now exercise both orderings. A background refresh with the picker open reloads the workspace before selection. A role change during selection rechecks the destination with the new role.
 
