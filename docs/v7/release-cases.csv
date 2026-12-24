@@ -168,11 +168,11 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 167,modes.test.js,28,Fresh personal board 1440 dark,Passed,7410da860d4281a27aea93b4afbe37acb31646d1
 168,modes.test.js,75,Recover the nine saved modes and temporarily simplify a shared board,Passed,7410da860d4281a27aea93b4afbe37acb31646d1
 169,modes.test.js,161,Personal Board only preserves hidden settings and recovers their links on a narrow screen,Passed,7410da860d4281a27aea93b4afbe37acb31646d1
-170,notifications.test.js,67,Inbox saves tolerate unrelated board edits but reject stale accounts and other workspaces,Passed,7410da860d4281a27aea93b4afbe37acb31646d1
-171,notifications.test.js,90,Notifications deduplicate task edits and chat retries and stay within access boundaries,Passed,7410da860d4281a27aea93b4afbe37acb31646d1
-172,notifications.test.js,180,"Mention picker, offline recipient, source task, mute and private delivery settings",Passed,7410da860d4281a27aea93b4afbe37acb31646d1
-173,notifications.test.js,258,"Header Inbox restores a task, retries lost acknowledgements and checks stale targets",Passed,7410da860d4281a27aea93b4afbe37acb31646d1
-174,notifications.test.js,333,Clearing the final prerequisite alerts the owner once and blocks early advances,Passed,7410da860d4281a27aea93b4afbe37acb31646d1
+170,notifications.test.js,67,Inbox saves tolerate unrelated board edits but reject stale accounts and other workspaces,Passed,c20948e6f87a64eb4cc81a38d9b09934323412ef
+171,notifications.test.js,90,Notifications deduplicate task edits and chat retries and stay within access boundaries,Passed,c20948e6f87a64eb4cc81a38d9b09934323412ef
+172,notifications.test.js,180,"Mention picker, offline recipient, source task, mute and private delivery settings",Passed,c20948e6f87a64eb4cc81a38d9b09934323412ef
+173,notifications.test.js,258,"Header Inbox restores a task, retries lost acknowledgements and checks stale targets",Passed,c20948e6f87a64eb4cc81a38d9b09934323412ef
+174,notifications.test.js,333,Clearing the final prerequisite alerts the owner once and blocks early advances,Passed,c20948e6f87a64eb4cc81a38d9b09934323412ef
 175,onboarding.test.js,53,Getting started opens with the steps and About remains accessible from setup and navigation,Passed,7410da860d4281a27aea93b4afbe37acb31646d1
 176,onboarding.test.js,130,An empty personal board reopens offline and retains edits across closed tabs without caching account data,Passed,7410da860d4281a27aea93b4afbe37acb31646d1
 177,onboarding.test.js,214,Offline caching is optional and does not prevent first use,Passed,7410da860d4281a27aea93b4afbe37acb31646d1
@@ -321,3 +321,4 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 320,gates.test.js,163,Review shows active exceptions and keeps notes on expiry on phone,Passed,7410da860d4281a27aea93b4afbe37acb31646d1
 321,gates.test.js,163,Review shows active exceptions and keeps notes on expiry on desktop,Passed,7410da860d4281a27aea93b4afbe37acb31646d1
 322,drawer.test.js,766,All legacy task tabs resolve across five workspace modes and both task paths,Passed,7410da860d4281a27aea93b4afbe37acb31646d1
+323,notifications.test.js,357,"Watcher inbox isolates identical names, muted reconnects and removal before delivery",Passed,c20948e6f87a64eb4cc81a38d9b09934323412ef
