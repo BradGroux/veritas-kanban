@@ -1,11 +1,11 @@
 Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 1,access-policy.test.js,9,"Compare task, reviewer, workspace and token authority without editing access",Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
-2,access.test.js,19,"Session rotation, idle and absolute expiry, recovery races and missing owner",Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
-3,access.test.js,58,Explicit team enrollment isolates both HTTP and live connections,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
-4,access.test.js,292,Open browsers receive assignments and lose access after removal or password change,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
-5,access.test.js,372,Browser management restricts session visibility and sign-out across roles and restarts,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
-6,access.test.js,423,Confirmed sign-out clears only the chosen connected browser,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
-7,access.test.js,510,Demotion closes both live sessions before the next revision and invalidates the issuer's token,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
+2,access.test.js,19,"Session rotation, idle and absolute expiry, recovery races and missing owner",Passed,95c956734a72a172bf5d6c6b1890264a7d519767
+3,access.test.js,58,Explicit team enrollment isolates both HTTP and live connections,Passed,95c956734a72a172bf5d6c6b1890264a7d519767
+4,access.test.js,297,Open browsers receive assignments and lose access after removal or password change,Passed,95c956734a72a172bf5d6c6b1890264a7d519767
+5,access.test.js,377,Browser management restricts session visibility and sign-out across roles and restarts,Passed,95c956734a72a172bf5d6c6b1890264a7d519767
+6,access.test.js,428,Confirmed sign-out clears only the chosen connected browser,Passed,95c956734a72a172bf5d6c6b1890264a7d519767
+7,access.test.js,515,Demotion closes both live sessions before the next revision and invalidates the issuer's token,Passed,95c956734a72a172bf5d6c6b1890264a7d519767
 8,activity.test.js,69,"Activity order, actor, keyboard, paging and return on shared board",Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
 9,activity.test.js,69,"Activity order, actor, keyboard, paging and return on personal board",Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
 10,activity.test.js,132,Activity reconnect replaces rows and revocation clears previous links,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
@@ -202,9 +202,9 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 201,portable.test.js,44,transfer personal to server and back through the preview with no private draft,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
 202,presence.test.js,11,Only current members receive presence and expired heartbeats leave no editing state,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
 203,presence.test.js,91,"Editing across devices, away, reconnect, archived work and personal switching",Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
-204,private-https.test.js,16,"Private HTTPS sign-in, browser save and live revocation through a loopback proxy",Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
-205,private-https.test.js,248,"Verified invitations reserve an identity, bind the role and separate acceptance from login",Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
-206,private-https.test.js,320,"Owner reserves a read-only identity, recipient accepts before signing in",Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
+204,private-https.test.js,16,"Private HTTPS sign-in, browser save and live revocation through a loopback proxy",Passed,95c956734a72a172bf5d6c6b1890264a7d519767
+205,private-https.test.js,307,"Verified invitations reserve an identity, bind the role and separate acceptance from login",Passed,95c956734a72a172bf5d6c6b1890264a7d519767
+206,private-https.test.js,379,"Owner reserves a read-only identity, recipient accepts before signing in",Passed,95c956734a72a172bf5d6c6b1890264a7d519767
 207,projects.test.js,89,"Private project pins follow visibility and are pruned on move, archive and removal",Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
 208,projects.test.js,126,"Header and keyboard restore individual filters, layout, rail, pins and scroll after switching and reload",Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
 209,projects.test.js,198,Project switching preserves a rename started before or during the request,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
@@ -297,14 +297,14 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 296,projects.test.js,608,An empty restored List resets without leaking filters or private fields to another account,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
 297,expiry.test.js,9,Quiet live browser returns to sign-in once after idle,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
 298,expiry.test.js,9,Quiet live browser returns to sign-in once after expires,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
-299,enrollment.test.js,57,"Operator restart before INSERT INTO users(slot,id,username,name,role,recovery,prefs)",Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
-300,enrollment.test.js,57,Operator restart before INSERT INTO audit VALUES,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
-301,enrollment.test.js,57,Operator restart before COMMIT,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
-302,enrollment.test.js,111,"Team owner audit rollback, private reset and durable logout",Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
-303,enrollment.test.js,168,Owner survives a key delivery failure and can recover once,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
-304,enrollment.test.js,217,Only an approved dry run on a stopped workspace can create the first owner,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
-305,enrollment.test.js,234,Restart preserves the session binding and reset invalidates previous credentials,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
-306,enrollment.test.js,265,Simultaneous operator reset and browser sign-out stay revoked after older restore,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
+299,enrollment.test.js,57,"Operator restart before INSERT INTO users(slot,id,username,name,role,recovery,prefs)",Passed,95c956734a72a172bf5d6c6b1890264a7d519767
+300,enrollment.test.js,57,Operator restart before INSERT INTO audit VALUES,Passed,95c956734a72a172bf5d6c6b1890264a7d519767
+301,enrollment.test.js,57,Operator restart before COMMIT,Passed,95c956734a72a172bf5d6c6b1890264a7d519767
+302,enrollment.test.js,111,"Team owner audit rollback, private reset and durable logout",Passed,95c956734a72a172bf5d6c6b1890264a7d519767
+303,enrollment.test.js,168,Owner survives a key delivery failure and can recover once,Passed,95c956734a72a172bf5d6c6b1890264a7d519767
+304,enrollment.test.js,217,Only an approved dry run on a stopped workspace can create the first owner,Passed,95c956734a72a172bf5d6c6b1890264a7d519767
+305,enrollment.test.js,234,Restart preserves the session binding and reset invalidates previous credentials,Passed,95c956734a72a172bf5d6c6b1890264a7d519767
+306,enrollment.test.js,269,Simultaneous operator reset and browser sign-out stay revoked after older restore,Passed,95c956734a72a172bf5d6c6b1890264a7d519767
 307,project-guide.test.js,16,Optional project details persist on personal at 320,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
 308,project-guide.test.js,16,Optional project details persist on personal at 1440,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
 309,project-guide.test.js,16,Optional project details persist on shared at 320,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
@@ -345,20 +345,20 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 344,home.test.js,563,Empty workspaces keep different launch destinations with slow Home activity,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
 345,portable.test.js,112,Every exported relationship keeps its version and remaps without assigning people,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
 346,drafts.test.js,342,Shared drafts survive offline reconnect but expire without replaying a write,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
-347,access.test.js,663,An unavailable owner stays unavailable after restart without changing the member role,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
+347,access.test.js,668,An unavailable owner stays unavailable after restart without changing the member role,Passed,95c956734a72a172bf5d6c6b1890264a7d519767
 348,drawer.test.js,881,Task fields survive individual failed saves on personal,Passed,5205fcf10930e4a3076fbb50abc40bd2d4ab36f1
 349,drawer.test.js,881,Task fields survive individual failed saves on team,Passed,5205fcf10930e4a3076fbb50abc40bd2d4ab36f1
 350,drawer.test.js,925,All task types lead with the plan and keep optional panels out of the way,Passed,5205fcf10930e4a3076fbb50abc40bd2d4ab36f1
 351,projects.test.js,664,A stale project guide closes after archiving and access loss,Passed,84443cab1b35bb744df0a0eb8b4905716a5a8753
-352,access.test.js,698,Installation and account budgets expire at the minute boundary,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
+352,access.test.js,703,Installation and account budgets expire at the minute boundary,Passed,95c956734a72a172bf5d6c6b1890264a7d519767
 353,guide.test.js,45,Launch guide examples import once with the documented title in each format,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
 354,reports.test.js,177,Legacy report paths and Home open the same scoped trends on personal and shared boards,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
 355,appearance.test.js,104,First rendered workspace frames and stage labels follow the saved appearance,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
-356,access.test.js,713,Fresh local setup rejects legacy credentials and keeps SQLite private under a permissive umask,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
+356,access.test.js,718,Fresh local setup rejects legacy credentials and keeps SQLite private under a permissive umask,Passed,95c956734a72a172bf5d6c6b1890264a7d519767
 357,team.test.js,912,Task preview matches the provider request and rejects changes to reviewed instructions,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
 358,notifications.test.js,447,Demotion withdraws a live review request and allows reassignment,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
 359,admission.test.js,1365,Lost agent admission and replayed result saves produce one turn and one task change,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
-360,enrollment.test.js,329,Confirming a team plan only inserts the reserved owner and audit row,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
+360,enrollment.test.js,333,Confirming a team plan only inserts the reserved owner and audit row,Passed,95c956734a72a172bf5d6c6b1890264a7d519767
 361,notifications.test.js,485,Restoring a board retires viewer approvals and withdraws pending reviews,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
 362,notifications.test.js,519,Shared reviews require an assigned account for either decision,Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0
 363,recovery.test.js,757,"Private startup, interrupted restores and isolated retries under a permissive umask",Passed,dbec3c95d23482b78fd9b2fa42141952f89743e0

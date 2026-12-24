@@ -134,6 +134,8 @@ The 78 original IDs at `d894e432` reconcile to 20 verified requirements, three s
 | Recheck gallery differences, release media, setup instructions and redirects | #1949 (11, 15–16), #1948 (14) | 4 |
 | Integrate reviewed changes and verify dependencies, packages, distribution, rollback and release evidence | #1952 (65–66), #1950 (11–15) | 7 |
 
+All 373 registered cases passed together at `0faf96c3`. The [private browser matrix](#private-browser-acceptance) tracks the subsequent 21 focused checks at `95c95673`.
+
 At `5205fcf1` all 372 cases passed together with three workers. All 120 repository tests passed. The additional expanded browser run covered 1,710 links. The debug Mac app checked 855 native links. The [comparison](JOURNEYS.md#compare-task-navigation-with-64) lists every destination, including the corrected Changes link. Case 372 checked the downloaded patch against the source bytes.
 
 At `84443cab` all 371 registered cases passed together with three workers. In the preceding 369-case run, case 351 timed out waiting for the destination after a role change. Cases 351 and 371 now exercise both orderings. A background refresh with the picker open reloads the workspace before selection. A role change during selection rechecks the destination with the new role.
@@ -221,6 +223,25 @@ The repeated capture fixes the clock, locale, time zone and fictional member ID.
 The fresh full run had 315 exact matches. 602 exceeded the raw prototype tolerance. All 1,008 passed the [current comparison](../../standalone/test/visual.js) with zero whole-screen exclusions. Every changed tile counts at its full area against the budget. Use the [reproduction instructions](../../standalone/README.md#verification) to inspect the paired images. This is an engineering assessment on Chrome for macOS, with separate final design approval and signed-app testing outstanding.
 
 The demo gallery test plays each local movie through the end. The media inventory decodes all tracked PNG, GIF, WebM and MP4 files under docs. These checks cannot certify editorial accuracy, provenance or production playback. Review the recordings against the release build and separately check the hosted player after publication.
+
+## Private browser acceptance
+
+The [original design](https://github.com/BradGroux/veritas-kanban/blob/2bdb234d/docs/architecture/REMOTE-BROWSER-PASSWORD-SESSIONS.md) defines ten scenarios. The numbers below refer to the [case register](release-cases.csv). A changed interface still needs a scope decision. Keep remote activation on hold.
+
+| Scenario | Evidence on the redesigned app | What remains |
+| --- | --- | --- |
+| 1. Proxy and login | 3, 204 and 356 cover disabled mode, forwarding rules and a loopback TLS proxy with real browser saves. | Verify the deployed route from another device. The server counts attempts per account and installation. The design assumed two proxy topologies and client IP attribution. |
+| 2. Session lifetime | 2, 3, 5, 204, 297–298 and 305 cover rotation, cookie flags, restart, both deadlines, logout and reset. | Repeat on the deployment host with its actual TLS certificate. |
+| 3. Account changes | 2, 4, 7, 305–306 and 315 cover competing recoveries, password changes, removal, role transitions and live connections. | 305 also checks an operator reset while login is pending. One workspace runs per server. Workspace archival has no equivalent. |
+| 4. Workspace boundaries | 3 tests HTTP and socket isolation across two stores. 5 checks browser ownership. 204 checks local operations under all five team roles. | 204 checks reads, writes and live subscription attempts using a second workspace ID for all five roles. |
+| 5. Request origin | 3 and 204 check foreign origins, login, sibling sites, logout and local-only operations. | 3 also checks a missing socket origin and mixed credentials. The replacement uses exact origin and account binding on writes. |
+| 6. Revocation in flight | 4, 7, 19, 297–298 and 330 cover quiet sockets, the next revision, queued dispatch and pending chat. | Check pending replies across the remaining asynchronous operations. |
+| 7. Previous identities | 7, 266 and 356 check token invalidation, settings and retired credentials. | Resolve the pairing and identity-provider migration decisions. See [original tables](ENTITIES.md). |
+| 8. Restore | 228–231, 306 and 311 cover snapshots, interrupted upgrade and restored access. | Complete the rehearsal on an authorized used store. |
+| 9. Enrollment | 205–206, 230, 299–304 and 360 cover reserved identities, failed commits, audit rollback, recovery and dry runs. | Verify simultaneous enrollment and attempts to reuse removed identities on the target host. |
+| 10. External links | 204 follows a link from a second site after the proxy restarts, reads the same workspace and checks the revoked profile. 3 checks foreign socket origin. | Verify the external link through the private host with a trusted certificate. |
+
+To repeat the local route rollback, run `node --test test/private-https.test.js` from `standalone`. Case 204 withdraws the temporary listener, checks that Chrome loses access while the local sign-in endpoint still responds, then restores the same port. The browser resolves the test hostname to loopback and accepts the temporary certificate. No Tailscale setting changes.
 
 ## Before sign-off
 
