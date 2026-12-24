@@ -2014,6 +2014,7 @@ body:has(.chat-panel) .chat-launch {
 .gate a, .sync-warning a { color:var(--blue); text-underline-offset:3px }
 .gate .personal-choice { font-weight:600; padding:8px 0 }
 
+[data-review-checks]:empty, [data-review-error]:empty,
 .gate [role="alert"]:empty, .sync-warning [role="alert"]:empty { display:none }
 @media(max-height:850px) { .gate { margin-block:24px } }
 

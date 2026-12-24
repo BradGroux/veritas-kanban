@@ -397,12 +397,7 @@ function supportingEvidence(t, r, reviews) {
   ${links.map(([label, url]) => `<a class="trace-link" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(label)} · ${esc(new URL(url).hostname)}</a>`).join("")}
   ${decisions.join("")}</div>`;
 }
-function verificationPanel(t) {
-  if (!taskLinks.visibleTask(db, t))
-    return "<p>Restore this task to view verification history.</p>";
-  const trail = goalModel.evidenceTrail(db, t.id);
-  const reviews = reviewLinks(t);
-  const pending = (t.requirements || []).filter((r) => !r.version);
+function checkSummary(t) {
   const exceptions = [];
   const missing = [...goalModel.projectGoals(db.goalEvents).values()]
     .filter((g) => g.tasks.has(t.id))
@@ -416,6 +411,21 @@ function verificationPanel(t) {
         return !grant && !c.results.some((r) => r.task === t.id);
       }),
     );
+  return { exceptions, missing };
+}
+function reviewExceptions(t) {
+  const { exceptions } = checkSummary(t);
+  return exceptions.length
+    ? '<section class="stack"><h2>Active exceptions</h2>' + exceptions.join("") + "</section>"
+    : "";
+}
+function verificationPanel(t) {
+  if (!taskLinks.visibleTask(db, t))
+    return "<p>Restore this task to view verification history.</p>";
+  const trail = goalModel.evidenceTrail(db, t.id);
+  const reviews = reviewLinks(t);
+  const pending = (t.requirements || []).filter((r) => !r.version);
+  const { exceptions, missing } = checkSummary(t);
   if (
     !exceptions.length &&
     !trail.length &&

@@ -2466,10 +2466,12 @@ function action(str) {
         return toast("Finish the remaining checks first.");
       return show(
         a === "approve" ? "Approve and complete" : "Request changes",
-        area(
-          "",
-          a === "approve" ? "Optional decision note" : "What needs to change?",
-        ) +
+        '<div data-review-checks>' + reviewExceptions(t) + '</div>' +
+          '<div role="alert" tabindex="-1" data-review-error></div>' +
+          area(
+            "",
+            a === "approve" ? "Optional decision note" : "What needs to change?",
+          ) +
           `<label class="field" ${a === "revise" ? "hidden" : ""}>Alternatives considered (optional)<input name="alternatives" maxlength="2000"></label>`,
         a,
         a === "approve" ? "Approve" : "Send back",
@@ -2752,7 +2754,17 @@ document.addEventListener("submit", (e) => {
     x = data.title?.trim(),
     y = data.text?.trim(),
     t = task();
-  if(a==="approve" && taskLinks.advanceIssue(db,t,3)) return toast(taskLinks.advanceIssue(db,t,3));
+  if (a === "approve") {
+    // A grant may expire while the reviewer writes the decision.
+    const issue = taskLinks.advanceIssue(db, t, 3) || gates.stageIssue(db, t, 3, db.accounts);
+    if (issue) {
+      f.querySelector("[data-review-checks]").innerHTML = reviewExceptions(t);
+      const message = f.querySelector("[data-review-error]");
+      message.textContent = issue;
+      message.focus();
+      return;
+    }
+  }
   if (a === "rules") return saveRules(f, data, t);
   if (a === "goal") return saveGoal(f, data, t);
   if (a === "linkCommit") return changeCommit(t, "link", data.ref.trim());

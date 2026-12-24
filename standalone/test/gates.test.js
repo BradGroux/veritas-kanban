@@ -160,8 +160,9 @@ test("Direct writes recheck proof, role and explicit human decision at each requ
   assert.equal(finished.events.at(-1)[0], 1);
 });
 for (const phone of [true, false])
-  test(
-    "Advisory task, rejected completion and evidence retry on " +
+  for (const expire of [false, true]) test(
+    (expire ? "Review shows active exceptions and keeps notes on expiry on " :
+      "Advisory task, rejected completion and evidence retry on ") +
       (phone ? "phone" : "desktop"),
     async (t) => {
       const host = await start();
@@ -265,6 +266,29 @@ for (const phone of [true, false])
         /Exception until.*Printed copy/,
       );
       assert.doesNotMatch(await exception.innerText(), /Missing result/);
+      if (expire) {
+        await act("taskSections");
+        await act("section:Plan");
+        await act("review");
+        await act("approve");
+        const summary = page.locator("[data-review-checks]");
+        const text = await summary.innerText();
+        assert.match(text, /Confirm the fixes are listed/);
+        assert.match(text, /Exception until/);
+        assert.match(text, /Printed copy verified by the organizer/);
+        assert.match(text, /Work may advance without this result. Approval rules still apply/);
+        await fill("text", "I checked the release notes.");
+        const before = await page.evaluate(() => Date.now());
+        await page.clock.setFixedTime(new Date(before + 5 * 3600000));
+        await submit();
+        assert.match(await page.innerText("[data-review-error]"), /passing evidence/);
+        assert.equal(await summary.isVisible(), false);
+        assert.equal(await page.locator("[data-review-error]:focus").count(), 1);
+        assert.equal(await page.inputValue(".screen [name=text]"), "I checked the release notes.");
+        assert.equal(await page.evaluate(() => task().s), 2);
+        assert.ok(!(await page.evaluate(() => task().decision)));
+        return;
+      }
       if (process.env.EXCEPTION_DIR) {
         await mkdir(process.env.EXCEPTION_DIR, { recursive: true });
         await exception.scrollIntoViewIfNeeded();

@@ -32,6 +32,8 @@ sequenceDiagram
 
 On the shared server, [invite Eli](../TEAM-BROWSER.md). Start a fresh pricing review from the SOP and select Eli as reviewer before saving. Add the work product, complete the checks and request review. Sam should see the pending review. Eli opens **My work**, finds the review, reads the submitted revision and records an approval with a reason. Refresh Sam’s page to verify the decision.
 
+If someone granted an exception, read **Active exceptions** before you decide. The form shows the check, who granted the exception, their reason and when it expires. An exception lets work proceed without that result. The assigned reviewer still decides whether to approve. If the exception expires while you write, your note stays in the form. Ask an editor to record the missing result before you approve.
+
 For a failed keyboard check, request changes with a reproducible observation. Sam opens the returned task, saves a revised result and requests review again. Eli checks the new revision before approving. Expand both decisions in History. The failed attempt should still describe the original result. If the result changed while open, reload and check the latest revision before deciding.
 
 ![Two decisions with their corresponding revisions](demos/review-history.png)
