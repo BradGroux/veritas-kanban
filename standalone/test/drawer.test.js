@@ -956,3 +956,24 @@ test("All task types lead with the plan and keep optional panels out of the way"
     }
   }
 });
+
+test("Board only keeps hidden task sections out of legacy links and restores them on request", async (t) => {
+  const { page, server } = await setup(t);
+  for (const mode of ["board-only", "operations"]) {
+    await page.evaluate(value => chooseProductMode(value), mode);
+    await synced(page);
+    for (const key of ["mode=run", "tab=workflow", "tab=access", "tab=agent", "tab=git"]) {
+      await page.goto(server.url + "/#task/task_issue_2?tab=plan");
+      await page.waitForFunction(() => task()?.id === 2 && taskSection === "Plan");
+      await page.goto(server.url + "/#task/task_issue_1?" + key);
+      const section = key === "tab=git" ? "Git" : "Run";
+      const expected = mode === "board-only" ? "Overview" : section;
+      await page.waitForFunction(name => task()?.id === 1 && taskSection === name, expected);
+      assert.equal(await page.innerText(".detail h1"), "Publish issue 1");
+      if (mode === "board-only") {
+        assert.match(await page.innerText("#toast"), /hidden in Board only/);
+        assert.equal(await page.locator("vk-attempts, #coding-provider").count(), 0);
+      }
+    }
+  }
+});

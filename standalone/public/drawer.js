@@ -83,6 +83,10 @@ function drawerSummary(t) {
   return `<div class="wrap task-summary"><span class="grow ${blocked ? "danger" : "muted"}">${esc(taskStep(t))}</span>${workflow.stop(t) ? (taskSection === "Workflow" ? "" : btn("section:Workflow", "Workflow", "", "border")) : blocked ? btn("unblock", "Resolve", "Check", "border") : ""}${dueLabel(t)}</div>${taskResponsibilities(t, "drawer")}`;
 }
 function switchSection(name, fromLink = false) {
+  if (db.boardOnly && (name === "Run" || name === "Git")) {
+    switchSection("Overview", fromLink);
+    return toast(name + " is hidden in Board only. Change your mode in Settings to open it.");
+  }
   if (name === "Chat") {
     if (!taskLinks.visibleTask(db, task()))
       return toast("Restore this task to start a chat.");

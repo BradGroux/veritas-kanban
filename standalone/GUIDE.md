@@ -121,7 +121,7 @@ In **Settings → Personal → Profile**, edit your display name and select **Sa
 
 ## Find settings
 
-Open **Settings → Find settings**. The directory includes search terms for older features. Board only hides optional sections. Access depends on your role and workspace. The table uses the full directory names.
+Open **Settings → Find settings**. The directory includes search terms for older features. Board only hides optional sections. A link to Run or Git opens the task overview and explains how to change modes. Switch modes and reopen the original link to see the requested section. Access depends on your role and workspace. The table uses the full directory names.
 
 | Section | What you can do |
 | --- | --- |
