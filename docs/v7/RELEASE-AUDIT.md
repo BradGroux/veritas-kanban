@@ -4,6 +4,8 @@
 
 See the [delivery review](DELIVERY.md) for every issue, its related PRs and its remaining checks in dependency order.
 
+The [final verification procedure](mac-acceptance.md#freeze-the-candidate) ties the last three decisions to the signed commit and both package hashes. The worksheet preserves the pre-signing review.
+
 ## How to read the inventory
 
 The [GitHub inventory](release-inventory.csv) freezes the intake before #2211 at source revision `91cf967ade71`. It covers all 217 records in milestone 24, all records numbered 1856 through 2210 and older titles or bodies mentioning 7.0. The broad text match includes historical references. There are 415 distinct records, including 469 Markdown checklist lines.
@@ -40,9 +42,9 @@ Source changes after build 7 require fresh signed Mac builds and verification on
 | --- | ---: | --- |
 | Supported | 0 | The recorded checks support the requirement on the indicated target. Final integrated acceptance remains open. |
 | Rescoped | 16 | [Ten legacy interface and feature requirements](https://github.com/BradGroux/veritas-kanban/issues/2211#issuecomment-8029117481) were retired. The maintainer chose [installed 6.4 with synthetic data](https://github.com/BradGroux/veritas-kanban/issues/1867#issuecomment-8028987729) and [deferred Claude Code](https://github.com/BradGroux/veritas-kanban/issues/1918#issuecomment-8028988224). The maintainer deferred human testing in [#1950](https://github.com/BradGroux/veritas-kanban/issues/1950). [Automated results and skipped observations](https://github.com/BradGroux/veritas-kanban/issues/1966#issuecomment-8021189630). |
-| Verified | 339 | The linked evidence covers the individual requirement on its recorded revision. |
-| Partial | 6 | A related check ran, or an implementation exists, but some conditions still need proof. |
-| Open | 2 | Missing evidence, prerequisites or historical review. |
+| Verified | 344 | The linked evidence covers the individual requirement on its recorded revision. |
+| Partial | 3 | A related check ran, or an implementation exists, but some conditions still need proof. |
+| Open | 0 | Missing evidence, prerequisites or historical review. |
 | Mismatch | 0 | The simplified sidebar is the chosen 7.0 design. |
 | After publication | 1 | Verify the hosted player under #1950 after publication. |
 
@@ -136,7 +138,7 @@ At `8c314938` all 363 cases passed together. Cases 39, 52, 53, 173 and 258 cover
 
 Both themes passed 1,056 zoom views and 1,072 accessibility audits. All 1,344 contrast follow-ups passed. The focus sweep checks visible controls within the active dialog or page at 200% zoom with reduced motion enabled. Hands-on VoiceOver and participant comparisons were skipped under the maintainer decision in #1950.
 
-Of the 216 unresolved rows at `b30b5817`, 192 have linked verification and 16 have a documented scope decision. Six partial rows and two open rows remain. The post-publication check sits outside this group.
+Of the 216 unresolved rows at `b30b5817`, 197 have linked verification and 16 have a documented scope decision. Three partial rows remain. The post-publication check sits outside this group.
 
 Cases 299–306 cover enrollment interruption, audit failure, operator recovery and simultaneous sign-out and reset. Case 204 forces the signed-in browser to reconnect through the local HTTPS proxy. The server now reports the bound loopback port. Each disposable test server can request a free port directly and reuse it after restart. Case 284 adds publication and completion of a launch briefing from a blank SOP. Cases 297 and 298 advance each session deadline independently in a disposable database and check the sign-in message and reconnect behavior in an idle browser. Case 296 restores an empty filtered List after reload, checks each persisted field, resets with the keyboard and checks a second account in the same browser.
 
@@ -148,12 +150,17 @@ The notarized download and installed private TestFlight app passed live cloud ch
 
 ### Remaining work from the 78-check review
 
-The 78 original IDs at `d894e432` reconcile to 54 verified requirements, 16 scope changes and 8 unresolved requirements. The [worksheet](release-criteria.csv) records each result. The table lists issue numbers followed by the original checkbox line numbers. A zero identifies an issue tracked by title.
+The 78 original IDs at `d894e432` reconcile to 59 verified requirements, 16 scope changes and 3 unresolved requirements. The [worksheet](release-criteria.csv) records each result. The table lists issue numbers followed by the original checkbox line numbers. A zero identifies an issue tracked by title.
 
 | Work remaining | Issue and lines | Count |
 | --- | --- | ---: |
-| Recheck release media, setup instructions and redirects | #1949 (11, 16) | 2 |
-| Integrate reviewed changes and verify packages, distribution, rollback and release evidence | #1952 (65–66), #1950 (11, 13–15) | 6 |
+| Verify final packages, distribution and release evidence | #1950 (13–15) | 3 |
+
+### Integrated review at 601f458c
+
+The merge tree matches build 9 at `9d0a504d`. [Both installed channels](https://github.com/BradGroux/veritas-kanban/issues/1950#issuecomment-8042378689) passed all ten coding routes and live chat. The [dependency review](https://github.com/BradGroux/veritas-kanban/issues/1875#issuecomment-8042467718) covers the clean install and all three audits. The [first rollback rehearsal](https://github.com/BradGroux/veritas-kanban/issues/1950#issuecomment-8042481978) restored the task but missed the New Task form on the last launch. The complete repeat passed. The rehearsal now waits up to five seconds for the form after sending the shortcut once.
+
+All seven [hosted HTML files and twelve videos](https://github.com/BradGroux/veritas-kanban/issues/1949#issuecomment-8042429900) matched the merged files. Chrome played each video to the end. Actions is disabled again. The [milestone review](https://github.com/BradGroux/veritas-kanban/issues/1952#issuecomment-8042468055) reconciled all 101 issues. Final validation still requires signed artifacts matching the candidate revision.
 
 [Signed download rollback](https://github.com/BradGroux/veritas-kanban/issues/1950#issuecomment-8030164493) passed between 7.0 builds 7 and 8. Both notarized apps restored the rehearsal task and its appearance after upgrade, rollback and a second upgrade. [Store continuity](https://github.com/BradGroux/veritas-kanban/issues/1950#issuecomment-8039865258) passed from download 7 to TestFlight 8 to download 8 and back to TestFlight 8.
 

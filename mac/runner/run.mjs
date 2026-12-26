@@ -42,7 +42,9 @@ export function providerSettings(profile, source) {
   function requireDefault(field, endpoint) {
     const value = source[field];
     if (value && value !== endpoint && value !== endpoint + '/')
-      throw Error('Provider setup stopped. The Mac action does not support a custom ' + field + '.');
+      throw Error(
+        'Provider setup stopped. The Mac action does not support a custom ' + field + '.'
+      );
   }
   let keys = auth[profile] || [];
   if (profile === 'buzz-agent') {
@@ -73,6 +75,50 @@ function git(dir, ...args) {
     }
   );
 }
+async function cleanRevision(root) {
+  const metadata = await lstat(join(root, '.git')).catch((error) => {
+    if (error.code === 'ENOENT') throw Error('Choose a Git repository root.');
+    throw error;
+  });
+  // A gitfile can also represent a submodule or separate Git directory.
+  // Only diagnose a linked worktree when Git reports distinct directories.
+  if (metadata.isFile()) {
+    let paths;
+    try {
+      paths = git(
+        root,
+        'rev-parse',
+        '--path-format=absolute',
+        '--show-toplevel',
+        '--git-dir',
+        '--git-common-dir'
+      )
+        .trimEnd()
+        .split('\n');
+    } catch {
+      throw Error('The repository has invalid or inaccessible Git metadata.');
+    }
+    if (paths.length === 3 && paths[0] === root && paths[1] !== paths[2])
+      throw Error(
+        'The repository is a linked Git worktree. Choose a clean standalone clone at the intended commit.'
+      );
+    throw Error('Choose a Git repository root with a standalone .git directory.');
+  }
+  if (!metadata.isDirectory() || git(root, 'rev-parse', '--show-toplevel').trim() !== root)
+    throw Error('Choose a Git repository root.');
+  let revision;
+  try {
+    revision = git(root, 'rev-parse', '--verify', '--quiet', 'HEAD').trim();
+  } catch (error) {
+    if (error.status === 1) throw Error('The repository needs an initial commit.');
+    throw error;
+  }
+  if (!/^[0-9a-f]{40,64}$/.test(revision)) throw Error('The repository needs a valid commit.');
+  if (git(root, 'status', '--porcelain').trim())
+    throw Error('The repository has unsaved changes. Choose a clean checkout.');
+  return revision;
+}
+
 export async function execute(input, progress, signal, provider = dispatch) {
   const { profile, repository, title, description, test } = input;
   if (
@@ -88,15 +134,7 @@ export async function execute(input, progress, signal, provider = dispatch) {
   signal.throwIfAborted();
   const agentEnv = { ...env, ...providerSettings(profile, process.env) };
   const root = await realpath(repository);
-  if (
-    !(await lstat(join(root, '.git'))).isDirectory() ||
-    git(root, 'rev-parse', '--show-toplevel').trim() !== root
-  )
-    throw Error('Choose a Git repository root.');
-  const revision = git(root, 'rev-parse', '--verify', 'HEAD').trim();
-  if (!/^[0-9a-f]{40,64}$/.test(revision)) throw Error('Commit the initial project first.');
-  if (git(root, 'status', '--porcelain').trim())
-    throw Error('The repository has unsaved changes. Choose a clean checkout.');
+  const revision = await cleanRevision(root);
   const base = await mkdtemp(join(tmpdir(), 'veritas-job-'));
   const cwd = join(base, 'work');
   const active = new Set();
