@@ -61,14 +61,91 @@ test('the reporter requires exactly one successful execution per indexed test', 
 });
 
 test('failed cases retain local source locations without assertion values', async () => {
-  const stack = 'Error: private value\n    at TestContext.<anonymous> (/private/location/test/inbox.test.js:45:9)';
+  const stack =
+    'Error: private value\n    at TestContext.<anonymous> (/private/location/test/inbox.test.js:45:9)';
   const output = [];
   await assert.rejects(async () => {
-    for await (const line of report([{
-      type: 'test:fail',
-      data: { name: 'failure', details: { error: { cause: { stack } } } },
-    }])) output.push(line);
+    for await (const line of report([
+      {
+        type: 'test:fail',
+        data: { name: 'failure', details: { error: { cause: { stack } } } },
+      },
+    ]))
+      output.push(line);
   }, /Incomplete/);
   assert.ok(output.includes('  at inbox.test.js:45:9\n'));
   assert.doesNotMatch(output.join(''), /private value|private\/location/);
+});
+
+test('only checked release decisions with owner evidence for both frozen packages can pass', () => {
+  const revision = 'a'.repeat(40),
+    zip = 'b'.repeat(64),
+    pkg = 'c'.repeat(64);
+  const owner = {
+    author_association: 'OWNER',
+    issue_url: 'https://api.github.com/repos/BradGroux/veritas-kanban/issues/1950',
+  };
+  const prefix = 'https://github.com/BradGroux/veritas-kanban/issues/1950#issuecomment-';
+  const requirements = ['13', '14', '15'];
+  const checked = [];
+  for (const [issue, line, criterion] of csv(rows)) {
+    if (issue === '1950' && requirements.includes(line))
+      checked[Number(line) - 1] = '- [x] ' + criterion;
+  }
+  const comment = {
+    ...owner,
+    html_url: prefix + '20',
+    body: [
+      'VERITAS 7.0 final verification',
+      'Commit ' + revision,
+      'ZIP ' + zip,
+      'PKG ' + pkg,
+      ...requirements.map((id) => id + ' Verified ' + prefix + id),
+    ].join('\n'),
+  };
+  const evidence = (id) => ({
+    ...owner,
+    html_url: prefix + id,
+    body: [revision, zip, pkg].join('\n'),
+  });
+  const acceptance = {
+    revision,
+    zip,
+    pkg,
+    comment,
+    issue: { body: checked.join('\n') },
+    readEvidence: evidence,
+  };
+  const verify = (changes) => reviewCriteria(rows, cases, { ...acceptance, ...changes });
+  assert.equal(reviewCriteria(rows, cases), 3);
+  assert.equal(verify({}), 0);
+  for (const change of [
+    { revision: 'd'.repeat(40) },
+    { zip: pkg },
+    { pkg: zip },
+    { comment: { ...comment, author_association: 'MEMBER' } },
+    { comment: { ...comment, issue_url: 'another issue' } },
+    { readEvidence: () => null },
+    { readEvidence: () => evidence('13') },
+    ...[{ body: revision }, { issue_url: 'wrong' }, { author_association: 'NONE' }].map(
+      (overrides) => ({ readEvidence: (id) => ({ ...evidence(id), ...overrides }) })
+    ),
+    ...['13 Verified', '14 Verified', '15 Verified'].flatMap((value) => [
+      { comment: { ...comment, body: comment.body.replace(value, '13 Pending') } },
+      {
+        comment: {
+          ...comment,
+          body: comment.body
+            .split('\n')
+            .filter((row) => !row.startsWith(value))
+            .join('\n'),
+        },
+      },
+    ]),
+    { comment: { ...comment, body: comment.body.replace('14 Verified', '13 Verified') } },
+    { comment: { ...comment, body: comment.body.replace(prefix + '13', comment.html_url) } },
+    { issue: { body: acceptance.issue.body.replace('[x]', '[ ]') } },
+    { issue: { body: acceptance.issue.body.replace('[x]', '[x] altered') } },
+  ])
+    assert.throws(() => verify(change));
 });

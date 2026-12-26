@@ -106,3 +106,30 @@ Review the PNG files and the pagination MP4 and GIF. The two demos are timed seq
 - Resolve concurrent edits from two sessions with stale decisions and confirm history.
 - Check the personal reset on a disposable board while the team session remains usable.
 - Verify an installed 6.4 board remains separate from both delivery channels.
+
+## Freeze the candidate
+
+Keep the source commit unchanged after signing. Record the full output of `git rev-parse HEAD` and `shasum -a 256 "$zip" "$pkg"`. Check the Dock and app switcher during a normal launch and a direct executable launch. Confirm the installed TestFlight build and receipt before testing the Store channel.
+
+Capture the ten Store screens in a disposable workspace on a Retina display. Keep the window visible. Review all ten PNGs at 2880 × 1800 for readable content, correct icons and the intended view. Keep the generated gallery.json alongside the images.
+
+```sh
+node mac/script/capture-gallery.mjs direct "$app" "$out/gallery"
+node mac/script/capture-gallery.mjs testflight /Applications/VERITAS.app "$out/beta-gallery"
+```
+
+For each of lines 13–15 in [#1950](https://github.com/BradGroux/veritas-kanban/issues/1950), record the results, commit and both hashes in a repository owner comment on that issue. Check each box only after reviewing its evidence. Keep credentials and personal data out of the record. A single report can cover several lines.
+
+Once all three pass, the owner adds a separate seven-line comment using this format. Replace the placeholders with lowercase hashes and the full GitHub comment links.
+
+```text
+VERITAS 7.0 final verification
+Commit <40-digit commit>
+ZIP <64-digit SHA-256>
+PKG <64-digit SHA-256>
+13 Verified <milestone report URL>
+14 Verified <test report URL>
+15 Verified <distribution report URL>
+```
+
+Append `--acceptance-comment "$id"` to the full validator command above, using the numeric ID of the seven-line comment. The validator reads the live checklist and linked reports through the authenticated GitHub CLI. A new commit or either package changing requires fresh evidence. The post-publication check stays open until distribution is complete.
