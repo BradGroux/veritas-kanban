@@ -10,10 +10,18 @@ function launch(app, dark, resume = false) {
   const args = ['--rehearse-release'];
   if (dark) args.push('--dark');
   if (resume) args.push('--resume-rehearsal');
-  const output = run(app.binary, args, {
-    env: { PATH: process.env.PATH, HOME: process.env.HOME },
-    maxBuffer: 64 * 1024 * 1024,
-  });
+  let output;
+  try {
+    output = run(app.binary, args, {
+      env: { PATH: process.env.PATH, HOME: process.env.HOME },
+      maxBuffer: 64 * 1024 * 1024,
+    });
+  } catch (error) {
+    // stdout contains full screen captures.
+    const reason =
+      error.status === 37 ? 'lost foreground before Command-N' : (error.status ?? error.code);
+    throw Error(`Build ${app.build} ${resume ? 'resume' : 'launch'} failed (${reason})`);
+  }
   const rows = output.split('\n').map((line) => JSON.parse(line));
   assert.deepEqual(rows.pop(), { done: true });
   assert.ok(

@@ -966,8 +966,26 @@ extension Notification.Name {
   static let showPersonal = Notification.Name("VERITAS.ShowPersonal")
   static let connectTeam = Notification.Name("VERITAS.Connect")
 }
+final class AppDelegate: NSObject, NSApplicationDelegate {
+  func applicationWillFinishLaunching(_ notification: Notification) {
+    // Rehearsals and agent tools can launch the executable directly, bypassing Finder.
+    guard let file = Bundle.main.object(forInfoDictionaryKey: "CFBundleIconFile") as? String,
+      let url = Bundle.main.resourceURL?.appendingPathComponent(file),
+      let icon = NSImage(contentsOf: url), icon.isValid
+    else { return }
+    // AppKit displays a custom Dock image at full size. Preserve the system inset.
+    let tile = NSImage(size: NSSize(width: 1024, height: 1024))
+    tile.lockFocus()
+    icon.draw(in: NSRect(x: 100, y: 100, width: 824, height: 824))
+    tile.unlockFocus()
+    NSApp.applicationIconImage = tile
+  }
+}
+
 @main
 struct Veritas: App {
+  @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
+
   init() {
     if ProcessInfo.processInfo.arguments.contains("--verify-keychain") {
       guard CloudAccount.verifyRestart() else { exit(1) }

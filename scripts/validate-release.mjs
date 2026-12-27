@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { createHash } from 'node:crypto';
 import { access, readFile } from 'node:fs/promises';
 import { constants } from 'node:fs';
 import { spawnSync } from 'node:child_process';
@@ -67,6 +68,7 @@ Options:
   --direct-zip <file>      7.x notarized GitHub download ZIP.
   --store-pkg <file>       7.x signed Mac App Store installer.
   --media-evidence <file>  Build-bound documentation publication manifest.
+  --acceptance-comment <id>  Owner sign-off on #1950 for this commit and both packages.
   --source-only           Source preflight only; never release acceptance.
   --help                   Show this help text.
 `);
@@ -111,6 +113,7 @@ function parseArgs(argv) {
       continue;
     }
     if (
+      arg === '--acceptance-comment' ||
       arg === '--direct-zip' ||
       arg === '--store-pkg' ||
       arg === '--native-evidence' ||
@@ -126,6 +129,7 @@ function parseArgs(argv) {
         '--native-evidence': 'nativeEvidence',
         '--native-app': 'nativeApp',
         '--store-pkg': 'storePkg',
+        '--acceptance-comment': 'acceptanceComment',
         '--direct-zip': 'directZip',
         '--media-evidence': 'mediaEvidence',
       }[arg];
@@ -448,9 +452,30 @@ async function main() {
   if (expectedVersion === '7.0.0') {
     try {
       const { reviewCriteria } = await import('./release-criteria.mjs');
+      let acceptance;
+      if (options.acceptanceComment) {
+        if (options.sourceOnly || !options.directZip || !options.storePkg ||
+            !/^[1-9]\d*$/.test(options.acceptanceComment))
+          throw Error('Final sign-off requires a comment ID and both packaged builds');
+        const github = (endpoint) => {
+          const result = run('gh', ['api', 'repos/BradGroux/veritas-kanban/issues/' + endpoint]);
+          if (!result.ok) throw Error('Cannot read GitHub acceptance evidence');
+          return JSON.parse(result.stdout);
+        };
+        const digest = async file => createHash('sha256').update(await readFile(file)).digest('hex');
+        acceptance = {
+          issue: github('1950'),
+          readEvidence: (id) => github('comments/' + id),
+          comment: github('comments/' + options.acceptanceComment),
+          revision: run('git', ['rev-parse', 'HEAD']).stdout,
+          zip: await digest(options.directZip),
+          pkg: await digest(options.storePkg),
+        };
+      }
       const count = reviewCriteria(
         await readFile(relativePath('docs/v7/release-criteria.csv'), 'utf8'),
-        await readFile(relativePath('docs/v7/release-cases.csv'), 'utf8')
+        await readFile(relativePath('docs/v7/release-cases.csv'), 'utf8'),
+        acceptance
       );
       const detail = count + ' records still require sign-off';
       if (options.sourceOnly) {
