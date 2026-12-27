@@ -8,9 +8,9 @@ enum Rehearsal { static let codingCheck = false }
 struct VerifySetup {
   static func main() async throws {
     let approval = CodingTask()
-    let request = CodingTask.Review(dark: false, agent: "Custom ACP", repository: "Fixture",
+    let request = CodingTask.Review(agent: "Custom ACP", repository: "Fixture",
       revision: "test", command: "node --test", task: "Fix order total")
-    let other = CodingTask.Review(dark: true, agent: "Codex CLI", repository: "Other",
+    let other = CodingTask.Review(agent: "Codex CLI", repository: "Other",
       revision: "other", command: "node --test", task: "Other task")
     Task { @MainActor in
       precondition(approval.review?.id == request.id)
