@@ -66,33 +66,45 @@ enum UpdateCheck {
     guard channel == "direct", !checking,
       let installed = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
     else { return }
+    await review(channel: channel, installed: installed, defaults: .standard, fetch: latest,
+      prompt: ask, notify: message, open: { NSWorkspace.shared.open($0) })
+  }
+
+  static func ask(_ release: PublicRelease, _ installed: String) -> NSApplication.ModalResponse {
+    let alert = NSAlert()
+    alert.messageText = "VERITAS \(release.tag_name) is available"
+    alert.informativeText = "You have \(installed). Review the release on GitHub and back up your board before upgrading."
+    alert.addButton(withTitle: "View on GitHub")
+    alert.addButton(withTitle: "Later")
+    alert.addButton(withTitle: "Skip This Release")
+    return alert.runModal()
+  }
+
+  static func review(channel: String?, installed: String, defaults: UserDefaults,
+    fetch: @MainActor () async throws -> PublicRelease,
+    prompt: (PublicRelease, String) -> NSApplication.ModalResponse,
+    notify: (String, String) -> Void, open: (URL) -> Void) async {
+    guard channel == "direct", !checking else { return }
     checking = true
     defer { checking = false }
     do {
-      let release = try await latest()
-      let defaults = UserDefaults.standard
+      let release = try await fetch()
       guard release.recommend(channel: "direct", installed: installed, declined: defaults.string(forKey: key)) else {
-        message("VERITAS \(installed)", "No new update to review.")
+        notify("VERITAS \(installed)", "No new update to review.")
         return
       }
-      let alert = NSAlert()
-      alert.messageText = "VERITAS \(release.tag_name) is available"
-      alert.informativeText = "You have \(installed). Review the release on GitHub and back up your board before upgrading."
-      alert.addButton(withTitle: "View on GitHub")
-      alert.addButton(withTitle: "Later")
-      alert.addButton(withTitle: "Skip This Release")
-      switch alert.runModal() {
+      switch prompt(release, installed) {
       case .alertFirstButtonReturn:
-        guard try await latest() == release else {
-          message("The release changed", "Check again to review the latest version.")
+        guard try await fetch() == release else {
+          notify("The release changed", "Check again to review the latest version.")
           return
         }
-        NSWorkspace.shared.open(URL(string: "https://github.com/BradGroux/veritas-kanban/releases/tag/\(release.tag_name)")!)
+        open(URL(string: "https://github.com/BradGroux/veritas-kanban/releases/tag/\(release.tag_name)")!)
       case .alertThirdButtonReturn: defaults.set(release.identity, forKey: key)
       default: break
       }
     } catch {
-      message("Couldn’t check GitHub", "Try again when you’re online. You can keep working on your board.")
+      notify("Couldn’t check GitHub", "Try again when you’re online. You can keep working on your board.")
     }
   }
 }
