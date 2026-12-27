@@ -386,3 +386,8 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 385,migrate.test.js,481,recover missing migration confirmation after closing personal board,Passed,c2c3a32f8b47454f34f562d6f855ddf93c4714d3
 386,migrate.test.js,481,recover missing migration confirmation after closing server board,Passed,c2c3a32f8b47454f34f562d6f855ddf93c4714d3
 387,migrate.test.js,530,"same-name destination swaps, partial results and changed files stop migration recovery",Passed,c2c3a32f8b47454f34f562d6f855ddf93c4714d3
+388,migrate.test.js,552,resume interrupted migration with the same operation on personal board,Passed,19cfeb2b98c3f9f9245f9d35c81071da7fe37a85
+389,migrate.test.js,552,resume interrupted migration with the same operation on server board,Passed,19cfeb2b98c3f9f9245f9d35c81071da7fe37a85
+390,migrate.test.js,552,stop an interrupted migration before starting over on personal board,Passed,19cfeb2b98c3f9f9245f9d35c81071da7fe37a85
+391,migrate.test.js,552,stop an interrupted migration before starting over on server board,Passed,19cfeb2b98c3f9f9245f9d35c81071da7fe37a85
+392,migrate.test.js,657,migration selection preserves array positions and rejects altered file bytes,Passed,19cfeb2b98c3f9f9245f9d35c81071da7fe37a85
