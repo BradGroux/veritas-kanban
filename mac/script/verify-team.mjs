@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { fileURLToPath } from 'node:url';
-import { resolve } from 'node:path';
+import { existsSync, writeFileSync } from 'node:fs';
+import { resolve, join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { start, credentials } from '../../standalone/test/support.js';
 import { storage } from '../../standalone/store.js';
@@ -17,7 +18,11 @@ if (channel !== 'debug') {
   console.log(channel, revision);
 }
 process.chdir(fileURLToPath(new URL('../../standalone/', import.meta.url)));
-const server = await start();
+const interrupt = process.argv.includes('--interrupt-signout');
+const server = await start(
+  interrupt ? { NODE_OPTIONS: '--import=' + new URL('./interrupt-signout.mjs', import.meta.url).href } : {}
+);
+const marker = join(server.dir, 'interrupt-signout');
 try {
   const db = storage(server.dir);
   try {
@@ -110,11 +115,16 @@ try {
             await server.restart();
           }
           if (state === 'remove') {
+            if (interrupt) {
+              await server.stop();
+              writeFileSync(marker, 'armed');
+            }
             db.admin(user(), 'remove', { id: member.actor });
             assert.ok(!db.session(key));
             await server.restart();
           }
         }
+        if (interrupt && username === 'editor') assert.ok(existsSync(marker + '.observed'));
         assert.deepEqual(await closed, [0, null]);
         assert.deepEqual(expected, []);
       } finally {

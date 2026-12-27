@@ -20,6 +20,8 @@ For a signed build, run `node script/verify-projects.mjs direct /path/to/VERITAS
 
 Run `node script/verify-team.mjs direct /path/to/VERITAS.app "$(git rev-parse HEAD)"` for the signed team rehearsal. The script starts a temporary loopback server and two nonpersistent Mac sessions. It checks loading, 500 cards, keyboard feedback, a read-only account, empty projects and task chat. It interrupts the server, confirms a single delivery after retry, archives the task and revokes membership. It removes the test workspace on exit.
 
+Repeat with `--interrupt-signout` appended to the command. The disposable server drops requests for the sign-in page for 800 ms after it revokes access. Once the previous workspace has cleared, the Mac app retries the workspace address once after one second. It never resends task changes or chat. If the server stays offline, choose Try again when it returns.
+
 Verification runs a disposable WebKit session on a personal board, then starts a separate disposable server on loopback. It signs in with a test account, waits for the live connection and saves and reloads a task. The test signs in through WebKit and verifies that one task message produces exactly one request to a disposable provider and displays the reply. The default build is ad hoc signed for development. Never distribute this debug build.
 
 The navigation check exercises the native URL handler with five workspace modes, each alone and with all 18 historical tabs, under nine saved presets. It uses a disposable personal board. The separate task-link check verifies delivery through macOS.

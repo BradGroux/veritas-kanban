@@ -56,6 +56,7 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
   @Published var connectingLocal = false
   @Published var connecting = false
   @Published var enteredHost = ""
+  private var signOutRetry: Task<Void, Never>?
   @Published var failure: String?
   @Published var confirmingErase = false
   @Published var finalErase = false
@@ -599,6 +600,8 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
   }
 
   func load() {
+    signOutRetry?.cancel()
+    signOutRetry = nil
     failure = nil
     codingTask.cancel()
     personalAgent.reset(clearSessionKey: false)
@@ -698,7 +701,31 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
     _ view: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!,
     withError error: Error
   ) {
-    if (error as NSError).code != NSURLErrorCancelled { failure = error.localizedDescription }
+    let cause = error as NSError
+    if cause.domain == NSURLErrorDomain && cause.code == NSURLErrorCancelled { return }
+    let message = error.localizedDescription
+    guard address != Address.personal, signOutRetry == nil,
+      cause.domain == NSURLErrorDomain,
+      [NSURLErrorNetworkConnectionLost, NSURLErrorCannotConnectToHost,
+       NSURLErrorTimedOut, NSURLErrorNotConnectedToInternet].contains(cause.code)
+    else { failure = message; return }
+
+    // Revocation can clear the workspace just as the server restarts. Only
+    // retry a cleared document, always with a fresh GET of the configured root.
+    signOutRetry = Task { [weak self, weak view] in
+      guard let view else { return }
+      let cleared = try? await view.evaluateJavaScript(
+        "typeof ending === 'boolean' && ending && document.body.childElementCount === 0")
+      guard !Task.isCancelled, !view.isLoading else { return }
+      guard cleared as? Bool == true else { self?.failure = message; return }
+      try? await Task.sleep(for: .seconds(1))
+      guard let self, !Task.isCancelled, !view.isLoading, failure == nil else { return }
+      view.load(URLRequest(url: address))
+    }
+  }
+  func webView(_ view: WKWebView, didFinish navigation: WKNavigation!) {
+    signOutRetry?.cancel()
+    signOutRetry = nil
   }
   func webViewWebContentProcessDidTerminate(_ view: WKWebView) {
     failure = "The workspace closed unexpectedly. Reopen it to recover saved work."
