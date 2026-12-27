@@ -259,6 +259,28 @@ export function deliveryError(old, board, accounts, actor) {
     return 'Choose a corrective task in the same project.';
 }
 
+const states = {
+  preview: 'Awaiting review',
+  approve: 'Approved',
+  confirm: 'Destination confirmed',
+  withdraw: 'Withdrawn',
+  unknown: 'Outcome unknown',
+  failed: 'Failed',
+  applied: 'Delivered, awaiting verification',
+  verified: 'Verified',
+  problem: 'Problem reported',
+  respond: 'Response recorded',
+  recover: 'Awaiting recovery check',
+  recovered: 'Recovery verified',
+};
+function itemProgress(row, item) {
+  const task = db.tasks.find((t) => t.id === item.id);
+  const preserved = !task || !same(snapshot(task), item) ? ' · Original version preserved' : '';
+  const outcome = row.history.find((e) => ['withdraw', 'failed', 'applied'].includes(e.kind));
+  if (!outcome) return 'Pending' + preserved;
+  if (outcome.kind === 'applied') return 'Applied' + preserved;
+  return (outcome.kind === 'withdraw' ? 'Skipped · ' : 'Failed · ') + outcome.note + preserved;
+}
 const labels = {
   preview: 'Preview',
   approve: 'Approve delivery',
@@ -303,18 +325,20 @@ export function panel(t) {
    .map((row) => {
      const p = row.plan;
      const warning = ['preview', 'approve'].includes(row.state) && stale(db, p, db.accounts);
-     return `<details><summary>${esc(p.name)} · ${esc(row.state)}</summary><div class="stack">
+     return `<details><summary>${esc(p.name)} · ${esc(states[row.state])}</summary><div class="stack">
  <p>${esc(p.summary)}</p>${p.intended ? '<p>Intended version · ' + esc(p.intended) + '</p>' : ''}<p>Destination · ${esc(p.target || 'Unspecified')}</p>
  ${row.state === 'applied' && mismatch(row) ? '<p role="alert">The version or destination differs from the preview. Report the problem or record a correction.</p>' : ''}
  ${p.correction ? `<p>Corrects ${esc(all.get(p.correction)?.plan.name)}</p>` : ''}
- ${p.second ? '<p>Another editor must approve this version.</p>' : ''}
- ${p.items.map((i) => `<details><summary>VK-${i.id} · ${esc(i.evidence.title)} · v${i.version}</summary><p>${esc(i.evidence.output)}</p></details>`).join('')}
+ ${p.second && row.state === 'preview' ? '<p>Another editor must approve this version.</p>' : ''}
+ ${p.items.map((i) => `<details><summary>VK-${i.id} · ${esc(i.evidence.title)} · v${i.version} · ${esc(itemProgress(row, i))}</summary><p>${esc(i.evidence.output)}</p></details>`).join('')}
  ${warning ? `<p class="danger">${esc(warning)}</p>` : ''}
  ${row.state === 'approve' && !edit(db.accounts, row.approval.actor) ? '<p>Reviewer access changed. Withdraw and prepare a new preview.</p>' : ''}
  ${row.state === 'unknown' || row.state === 'confirm' ? '<p>Check the destination before another attempt. Record what you find here.</p>' : ''}
  <ol>${row.history
    .map(
-     (e) => `<li>${esc(new Date(e.at).toLocaleString())} · ${esc(person(e.actor))} · ${esc(e.kind)}
+     (
+       e
+     ) => `<li>${esc(new Date(e.at).toLocaleString())} · ${esc(person(e.actor))} · ${esc(states[e.kind])}
  ${esc([e.note, e.version, e.target, e.owner && person(e.owner), e.task && 'VK-' + e.task].filter(Boolean).join(' · '))}</li>`
    )
    .join('')}</ol>

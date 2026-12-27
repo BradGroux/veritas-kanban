@@ -181,6 +181,8 @@ for (const personal of [true, false])
         .filter({ hasText: 'Review new pricing ·' })
         .first()
         .press('Enter');
+      assert.match(await page.locator('main').innerText(), /Recovery verified/);
+      assert.match(await page.locator('main').innerText(), /v1 · Applied/);
       await button('Draft Library reference');
       assert.match(await page.inputValue('.screen [name=body]'), /VK-1.*Results/);
       assert.equal(await page.evaluate(() => db.resources?.length || 0), 0);
