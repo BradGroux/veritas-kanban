@@ -93,6 +93,10 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
   }
   init(address: URL) {
     self.address = Rehearsal.active ? Rehearsal.address : address
+    // Check once per workspace. A view reappearing must not undo Later.
+    offerMigration = !Rehearsal.active && address == Address.personal
+      && !ProcessInfo.processInfo.arguments.contains("--verify")
+      && NSWorkspace.shared.urlForApplication(withBundleIdentifier: "io.digitalmeld.veritas-kanban") != nil
     if address.host == "127.0.0.1", let port = address.port { enteredPort = String(port) }
     let configuration = WKWebViewConfiguration()
     // HTTP cookies are host-scoped. Keep separate local servers in separate stores.
@@ -853,7 +857,15 @@ struct Board: View {
           Button("Try again") { workspace.load() }
         }
       } else {
-        ClientView(web: workspace.web)
+        VStack(spacing: 0) {
+          // Keep the notice on the board's drawing surface, even during window restoration.
+          if workspace.offerMigration && !migrationNoticeSeen {
+            MigrationNotice(later: {
+              workspace.offerMigration = false
+            }, dismiss: { migrationNoticeSeen = true })
+          }
+          ClientView(web: workspace.web)
+        }
       }
     }
     .frame(minWidth: 720, minHeight: 480)
@@ -893,34 +905,17 @@ struct Board: View {
         }
       }.padding(24).frame(width: 440)
     }
-    .onAppear {
-      #if DEBUG
+    #if DEBUG
+      .onAppear {
         if workspace.address == Address.personal,
           ProcessInfo.processInfo.arguments.contains("--verify"),
           let port = ProcessInfo.processInfo.environment["VK_VERIFY_PORT"],
           Address.local(port) != nil
         {
           openWindow(id: "local", value: port)
-          return
-        }
-      #endif
-      guard !Rehearsal.active, workspace.address == Address.personal, !migrationNoticeSeen,
-        !ProcessInfo.processInfo.arguments.contains("--verify"),
-        NSWorkspace.shared.urlForApplication(withBundleIdentifier: "io.digitalmeld.veritas-kanban") != nil
-      else { return }
-      workspace.offerMigration = true
-    }
-    .alert("Earlier Veritas Kanban installation found", isPresented: $workspace.offerMigration) {
-      Button("Review migration guide") {
-        if let url = URL(string: "https://github.com/BradGroux/veritas-kanban/blob/main/docs/MIGRATION.md") {
-          NSWorkspace.shared.open(url)
         }
       }
-      Button("Don’t remind me") { migrationNoticeSeen = true }
-      Button("Later", role: .cancel) {}
-    } message: {
-      Text("Your earlier workspace stays separate. Back it up in 6.4, then choose Projects → Migrate from 6.4 to preview tasks. Keep the original for history, attachments and settings.")
-    }
+    #endif
     .alert("Do you have a backup of this Mac’s personal board?", isPresented: $workspace.confirmingErase) {
       Button("Cancel", role: .cancel) {}
       Button("I checked my backup") { workspace.finalErase = true }

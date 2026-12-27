@@ -4,6 +4,8 @@
 
 [Upgrade audit](v7/UPGRADE-AUDIT.md) · [Entity dictionary and physical ERDs](v7/ENTITIES.md) · [Task mapping](#task-field-map) · [Recovery](#roll-back) · [Support](https://github.com/BradGroux/veritas-kanban/discussions/categories/q-a)
 
+On Mac, VERITAS checks for the earlier app when you open your personal board. You can keep working while the reminder is visible. **Later** hides it for this window. **Don’t remind me** hides it on future launches. Neither choice imports data. You can always open **Projects → Migrate from 6.4** yourself.
+
 ## Decide what to move
 
 ```mermaid

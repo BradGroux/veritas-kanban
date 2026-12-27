@@ -2,6 +2,15 @@
 
 The 7.0 runner uses the signed SwiftUI app and its bundled WebKit exercises. The 6.4 runner remains available for Electron packages. Scenario IDs preserve the old inventory. The table explains the behavior each ID checks in the redesign.
 
+## Migration notice on a normal launch
+
+With 6.4 installed and reminders enabled, launch the extracted Developer ID app and the installed TestFlight app separately from Finder. Use a test account. The isolated release rehearsal skips legacy installation detection, so it cannot verify this screen.
+
+1. At the minimum window size and at normal size, inspect the **personal window** in light and dark appearance. Confirm the backup instructions, guide link and both buttons are readable in the same window as the board. Reject a blank surface even if accessibility reports all controls.
+2. Open Projects while the notice is visible. Check that **Migrate from 6.4** is available. Close the menu without starting an import. Verify the guide opens the migration instructions.
+3. Choose **Later**. The board must stay open and usable. Quit and reopen the app to see the notice again. On a disposable account, choose **Don’t remind me** and verify the preference survives a restart.
+4. Check a local server and a team window. Neither should show this notice. A Mac without a registered earlier app should open the personal board directly.
+
 ## Personal Board chat
 
 Run the [isolated key and Settings checks](../../mac/README.md) from the matching source revision for both Developer ID and installed TestFlight. The script drives the native dialogs on a disposable board. It cancels the send and checks the backup, session key after reload and Keychain state after relaunch.
