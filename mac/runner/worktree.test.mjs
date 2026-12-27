@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
-import { execFileSync, spawn } from 'node:child_process';
-import { once } from 'node:events';
-import { mkdir, rm, writeFile } from 'node:fs/promises';
+import { execFileSync } from 'node:child_process';
+import { mkdir, copyFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import test from 'node:test';
 import { fixture } from './fixture.mjs';
@@ -15,38 +14,80 @@ function project(t) {
   return job;
 }
 
-test('each coding profile distinguishes the primary checkout from a linked worktree', async (t) => {
+const head = (root) => git(root, 'rev-parse', 'HEAD').trim();
+function linkedProject(t, detached) {
   const job = project(t);
-  const linked = job.repository + '-linked';
-  git(job.repository, 'worktree', 'add', '-q', '--detach', linked, 'HEAD');
+  const linked = job.repository + ' linked';
+  git(
+    job.repository,
+    'worktree',
+    'add',
+    '-q',
+    ...(detached ? ['--detach'] : ['-b', 'feature']),
+    linked,
+    'HEAD'
+  );
   t.after(() => rm(linked, { recursive: true, force: true }));
-  const reason =
-    'The repository is a linked Git worktree. Choose a clean standalone clone at the intended commit.';
-  for (const profile of profiles) {
-    let calls = 0;
-    const run = (repository) =>
-      execute(
-        { ...job, repository, profile },
+  git(
+    linked,
+    '-c',
+    'user.name=QA',
+    '-c',
+    'user.email=qa@example.invalid',
+    '-c',
+    'commit.gpgsign=false',
+    '-c',
+    'core.hooksPath=/dev/null',
+    'commit',
+    '--allow-empty',
+    '-qm',
+    'Selected commit'
+  );
+  return { job, linked };
+}
+for (const kind of ['primary', 'branch', 'detached'])
+  test(kind + ' checkout uses the selected revision across all profiles', async (t) => {
+    const { job, linked } = linkedProject(t, kind === 'detached');
+    const repository = kind === 'primary' ? job.repository : linked;
+    const before = [head(job.repository), head(linked)];
+    assert.notEqual(...before);
+    const expectedRevision = head(repository);
+    for (const profile of profiles) {
+      const result = await execute(
+        { ...job, repository, profile, expectedRevision },
         () => {},
         new AbortController().signal,
-        async () => {
-          calls++;
-          throw Error('stub reached');
+        async ({ cwd }) => {
+          assert.equal(head(cwd), expectedRevision);
+          assert.equal(git(cwd, 'branch', '--show-current'), '');
+          assert.equal(git(cwd, 'remote'), '');
+          await writeFile(join(cwd, 'price.cjs'), 'module.exports = (p,q) => p*q;\n');
         }
       );
-    await assert.rejects(run(job.repository), /stub reached/);
-    await assert.rejects(run(linked), { message: reason });
-    assert.equal(calls, 1);
-  }
-  // Exercise the same one-line JSON error filter used by the native bridge.
-  const child = spawn(process.execPath, ['run.mjs'], { cwd: import.meta.dirname });
-  t.after(() => child.kill());
-  const closed = once(child, 'close');
-  child.stdin.write(JSON.stringify({ ...job, repository: linked, profile: 'codex-cli' }) + '\n');
-  const output = await Array.fromAsync(child.stdout);
-  assert.equal((await closed)[0], 0);
-  assert.deepEqual(JSON.parse(Buffer.concat(output)), { error: reason });
-  for (const dir of [linked, job.repository]) assert.equal(git(dir, 'status', '--porcelain'), '');
+      assert.equal(result.exit, 0);
+      assert.equal(result.revision, expectedRevision);
+      assert.match(result.diff, /p\*q/);
+    }
+    assert.deepEqual([head(job.repository), head(linked)], before);
+    for (const dir of [linked, job.repository]) assert.equal(git(dir, 'status', '--porcelain'), '');
+  });
+
+test('reject copied registration, stale approval and dirty worktree before dispatch', async (t) => {
+  const { job, linked } = linkedProject(t, true);
+  const copy = join(job.repository, 'copy');
+  await mkdir(copy);
+  await copyFile(join(linked, '.git'), join(copy, '.git'));
+  const run = (repository, expectedRevision) =>
+    execute(
+      { ...job, repository, profile: 'codex-cli', expectedRevision },
+      () => {},
+      new AbortController().signal,
+      () => assert.fail('unexpected dispatch')
+    );
+  await assert.rejects(run(copy), /unregistered/);
+  await assert.rejects(run(linked, head(job.repository)), /changed after review/);
+  await writeFile(join(linked, 'new'), 'change');
+  await assert.rejects(run(linked), /unsaved changes/);
 });
 
 test('other folder errors never suggest a linked worktree', async (t) => {

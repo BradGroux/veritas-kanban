@@ -1,7 +1,7 @@
 import { pathToFileURL } from 'node:url';
 import { spawn, execFileSync } from 'node:child_process';
 import { createInterface } from 'node:readline';
-import { mkdtemp, realpath, rm, lstat } from 'node:fs/promises';
+import { mkdtemp, realpath, rm, lstat, readFile } from 'node:fs/promises';
 import { dirname, join, isAbsolute } from 'node:path';
 import { tmpdir, homedir } from 'node:os';
 import { dispatch, profiles } from './providers.mjs';
@@ -17,12 +17,14 @@ const home = homedir();
 // Follow the Node selected by the action shebang, even with a version manager.
 // A GUI launch must not pick up the rest of the installer’s interactive PATH.
 const nodeBin = dirname(process.execPath);
-if (nodeBin.includes(':')) throw Error('Choose a Node installation outside paths containing a colon.');
+if (nodeBin.includes(':'))
+  throw Error('Choose a Node installation outside paths containing a colon.');
 const env = {
   HOME: home,
   LANG: 'en_US.UTF-8',
   PATH:
-    nodeBin + ':/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:' +
+    nodeBin +
+    ':/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:' +
     join(home, '.local/bin') +
     ':' +
     join(home, '.grok/bin') +
@@ -67,7 +69,7 @@ function git(dir, ...args) {
     ['-c', 'core.hooksPath=/dev/null', '-c', 'core.fsmonitor=false', ...args],
     {
       cwd: dir,
-      env,
+      env: { ...env, GIT_OPTIONAL_LOCKS: '0' },
       timeout: 30000,
       maxBuffer: 512 * 1024,
       encoding: 'utf8',
@@ -98,13 +100,39 @@ async function cleanRevision(root) {
     } catch {
       throw Error('The repository has invalid or inaccessible Git metadata.');
     }
-    if (paths.length === 3 && paths[0] === root && paths[1] !== paths[2])
+    const [top, admin, common] = paths;
+    if (admin === common)
+      throw Error('Choose a Git repository root with a standalone .git directory.');
+    try {
+      if (
+        paths.length !== 3 ||
+        top !== root ||
+        dirname(admin) !== join(common, 'worktrees') ||
+        (await realpath(admin)) !== admin ||
+        !(await lstat(join(admin, 'gitdir'))).isFile()
+      )
+        throw Error();
+      const backlink = (await readFile(join(admin, 'gitdir'), 'utf8')).replace(/\r?\n$/, '');
+      if (
+        (await realpath(isAbsolute(backlink) ? backlink : join(admin, backlink))) !==
+        join(root, '.git')
+      )
+        throw Error();
+      if (
+        !git(root, 'worktree', 'list', '--porcelain', '-z')
+          .split('\0\0')
+          .some((record) => record.split('\0')[0] === 'worktree ' + root)
+      )
+        throw Error();
+    } catch {
       throw Error(
-        'The repository is a linked Git worktree. Choose a clean standalone clone at the intended commit.'
+        'The repository has an inaccessible or unregistered worktree. Check its Git metadata or choose a clean clone.'
       );
-    throw Error('Choose a Git repository root with a standalone .git directory.');
-  }
-  if (!metadata.isDirectory() || git(root, 'rev-parse', '--show-toplevel').trim() !== root)
+    }
+  } else if (
+    !metadata.isDirectory() ||
+    git(root, 'rev-parse', '--show-toplevel').trimEnd() !== root
+  )
     throw Error('Choose a Git repository root.');
   let revision;
   try {
@@ -135,6 +163,14 @@ export async function execute(input, progress, signal, provider = dispatch) {
   const agentEnv = { ...env, ...providerSettings(profile, process.env) };
   const root = await realpath(repository);
   const revision = await cleanRevision(root);
+  if (input.expectedRevision !== undefined && input.expectedRevision !== revision)
+    throw Error('The repository changed after review. Check the selected commit again.');
+  async function recheck() {
+    signal.throwIfAborted();
+    if ((await cleanRevision(root).catch(() => null)) !== revision)
+      throw Error('The original checkout changed. Run against its new revision.');
+    signal.throwIfAborted();
+  }
   const base = await mkdtemp(join(tmpdir(), 'veritas-job-'));
   const cwd = join(base, 'work');
   const active = new Set();
@@ -182,6 +218,8 @@ export async function execute(input, progress, signal, provider = dispatch) {
   try {
     progress('Preparing an isolated checkout.');
     git(base, 'clone', '--no-local', '--no-checkout', '--', root, cwd);
+    if (git(cwd, 'rev-parse', '--verify', 'HEAD').trim() !== revision)
+      throw Error('The original checkout changed. Run against its new revision.');
     git(cwd, 'remote', 'remove', 'origin');
     git(cwd, 'checkout', '--detach', revision);
     const prompt =
@@ -193,6 +231,7 @@ export async function execute(input, progress, signal, provider = dispatch) {
       '\n' +
       description;
     progress('Running ' + profile + '.');
+    await recheck();
     await provider({ profile, cwd, prompt, launch, run, progress, signal, env: agentEnv, base });
     signal.throwIfAborted();
     function patch() {
@@ -208,11 +247,7 @@ export async function execute(input, progress, signal, provider = dispatch) {
     signal.throwIfAborted();
     if (patch() !== diff)
       throw Error('The test changed the proposed patch. Review the test before retrying.');
-    if (
-      git(root, 'rev-parse', 'HEAD').trim() !== revision ||
-      git(root, 'status', '--porcelain').trim()
-    )
-      throw Error('The original checkout changed. Run against its new revision.');
+    await recheck();
     return {
       profile,
       revision,
