@@ -378,10 +378,10 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 377,enrollment.test.js,351,Two operators confirming one plan publish one usable owner key,Passed,efb15da6d0b9024140bea3148128008cbfa0afdd
 378,cloud-chat.test.js,52,Chat counts all tasks and unfinished tasks independently,Passed,2cb8d39e652f96043e1345d975534857ca6feca8
 379,assignment-feedback.test.js,5,a rejected Mac assignment stays visible after the Run panel refresh,Passed,c2c3a32f8b47454f34f562d6f855ddf93c4714d3
-380,deliveries.test.js,27,"approval follows the reviewed revision, destination, actor and attempt",Passed,f4b04b796b044d6dba14250b0f3c40ed86e2122c
-381,deliveries.test.js,90,manual delivery survives reload on personal board,Passed,f4b04b796b044d6dba14250b0f3c40ed86e2122c
-382,deliveries.test.js,90,manual delivery survives reload on shared board,Passed,f4b04b796b044d6dba14250b0f3c40ed86e2122c
-383,deliveries.test.js,230,"staged software delivery separates interruption, rollback and correction",Passed,f4b04b796b044d6dba14250b0f3c40ed86e2122c
+380,deliveries.test.js,27,"approval follows the reviewed revision, destination, actor and attempt",Passed,e5337f7eea806ec0302beab2ed4d247dfde0db90
+381,deliveries.test.js,99,manual delivery survives reload on personal board,Passed,e5337f7eea806ec0302beab2ed4d247dfde0db90
+382,deliveries.test.js,99,manual delivery survives reload on shared board,Passed,e5337f7eea806ec0302beab2ed4d247dfde0db90
+383,deliveries.test.js,247,"staged software delivery separates interruption, rollback and correction",Passed,e5337f7eea806ec0302beab2ed4d247dfde0db90
 384,diagnostics.test.js,233,offline reports contain only reviewed fields and expire on access changes,Passed,c2c3a32f8b47454f34f562d6f855ddf93c4714d3
 385,migrate.test.js,481,recover missing migration confirmation after closing personal board,Passed,c2c3a32f8b47454f34f562d6f855ddf93c4714d3
 386,migrate.test.js,481,recover missing migration confirmation after closing server board,Passed,c2c3a32f8b47454f34f562d6f855ddf93c4714d3
