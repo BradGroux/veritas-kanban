@@ -8,7 +8,7 @@
 
 **A personal Kanban board and a private workspace for small teams.** Plan work offline on your Mac or in a browser. On a shared project, put the brief, the finished work and the reviewer’s decision on the same task. When someone asks what changed, open the revision they reviewed.
 
-[Migrate from 6.4](docs/MIGRATION.md) · [Install](#install-veritas) · [Homebrew](#homebrew) · [Web](#quick-start) · [Mac](#run-on-mac) · [Team setup](#invite-a-teammate) · [Demos](docs/v7/demos/README.md) · [Handbook](docs/README.md) · [Support Q&A](https://github.com/BradGroux/veritas-kanban/discussions/categories/q-a)
+[Install](#install-veritas) · [Homebrew](#homebrew) · [Migrate from 6.4](docs/MIGRATION.md) · [Web](#quick-start) · [Mac](#run-on-mac) · [Team setup](#invite-a-teammate) · [Demos](docs/v7/demos/README.md) · [Handbook](docs/README.md) · [Support Q&A](https://github.com/BradGroux/veritas-kanban/discussions/categories/q-a)
 
 **What happens when two repositories both have issue #42?** Sam imports the API and web tickets, checks that a second import creates no duplicates, and sends the results to Eli for review.
 
@@ -39,12 +39,7 @@ open -a "VERITAS"
 
 Choose **File → Personal Board** for offline work or **File → Connect to Team** for a private server. Check **About VERITAS** for version 7.0.0. For later updates, quit the app and run `brew update` followed by `brew upgrade --cask bradgroux/tap/veritas`.
 
-**For 6.4** on Apple silicon, the existing [Veritas Kanban cask](https://github.com/BradGroux/homebrew-tap/blob/main/Casks/veritas-kanban.rb) uses a different name. Keep it if you need your previous workspace.
-
-```sh
-brew install --cask bradgroux/tap/veritas-kanban
-open -a "Veritas Kanban"
-```
+Already using the `veritas-kanban` cask? Keep it installed until you’ve [migrated and verified your board](docs/MIGRATION.md).
 
 ### GitHub download or Mac App Store
 
@@ -142,7 +137,7 @@ flowchart LR
   C -->|Approve| E[Record decision and reason]
 ```
 
-Open **My work → Review requests** and choose the checkout fix. If a test is missing, select **Request changes** and say what you need. When the task comes back, compare the results in **History** before you approve it.
+Open **My work → Review requests** and choose the checkout fix. If a test is missing, select **Request changes** and say what you need. When the task comes back, compare the new **Work product** with the previous version before you approve it. In **History**, expand **Reviewed work** under each decision to see what the reviewer saw.
 
 [Watch a change request](docs/v7/demos/request-changes.mp4) · [Resubmit](docs/v7/demos/resubmit.mp4) · [Approve the fix](docs/v7/demos/accept-revision.mp4) · [Compare revisions](docs/v7/demos/decisions.mp4)
 

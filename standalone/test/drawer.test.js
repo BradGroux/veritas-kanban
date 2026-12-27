@@ -1035,3 +1035,36 @@ async function checkTaskDestinations(page, modes, sections, target) {
     }
   }
 }
+
+test("Restore as draft stays compact and opens a copy of the earlier work", async (t) => {
+  const { page, click } = await setup(t, 1440, true);
+  await page.evaluate(() => {
+    db.tasks[0].output = "Corrected result";
+    db.tasks[0].versions = ["First attempt"];
+    commit();
+  });
+  await synced(page);
+  await click("open:1");
+  const restore = page.getByRole("button", { name: "Restore as draft" });
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const dark of [false, true]) {
+      await page.evaluate((dark) => {
+        db.dark = dark;
+        render();
+      }, dark);
+      await restore.scrollIntoViewIfNeeded();
+      assert.ok(await restore.evaluate((button) => {
+        const note = button.closest(".note");
+        const text = note.querySelector("p").getBoundingClientRect();
+        const action = button.getBoundingClientRect();
+        return action.left === text.left && action.right < text.right &&
+          action.top >= text.bottom && action.right <= innerWidth;
+      }));
+      await capture(page, "restore-" + width + (dark ? "-dark" : "-light"));
+    }
+  }
+  await restore.click();
+  assert.equal(await page.inputValue(".screen textarea"), "First attempt");
+  assert.equal(await page.evaluate(() => task().output), "Corrected result");
+});

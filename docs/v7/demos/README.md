@@ -5,16 +5,16 @@ These silent recordings use fictional work on a disposable server. Each row desc
 | Recording | Text walkthrough |
 | --- | --- |
 | [Review a GitHub import](github-review.mp4) · [GIF](github-review.gif) | [Follow the steps](#review-a-github-import) to import two tickets with the same number, verify the result after reload and record a review decision. |
-| [First task](first-task.mp4) · [GIF](first-task.gif) | Press N, type “Verify checkout on Safari”, save and complete the task. The title is the only required input. |
+| [First task](first-task.mp4) · [GIF](first-task.gif) | On the personal board, press **N**, enter “Verify checkout on Safari” and choose **Create task**. Leave the other fields blank. Choose **Complete** and check that the status changes to **Done**. |
 | [Phone](phone.mp4) · [GIF](phone.gif) | Open New task, type “Check mobile pricing” and save. The task opens on the narrow screen. |
 | [Offline pricing review](offline-pricing.mp4) · [GIF](offline-pricing.gif) | Choose the pricing SOP, replace its checks, save the Pro rates, check three steps and complete. Refresh offline. The task stays Done and the work product still shows $48 in annual savings. |
-| [Submit for review](submit-review.mp4) | Sam starts the pricing review with Eli as reviewer. Sam saves the draft and completes the checks. The task goes to review. |
-| [Approval](approval.mp4) | Eli opens the review and verifies both prices. The saved decision records the reason. |
+| [Submit for review](submit-review.mp4) | Sam opens Library → SOPs → Review launch pricing, chooses Start SOP and names the task Update the pricing page. Sam selects Eli Park as reviewer, saves the monthly and annual prices, completes three checks and sends the task to review. |
+| [Approval](approval.mp4) | In **My work → Review requests**, Eli opens the pricing task and chooses **Approve and complete**. He explains why the annual plan saves $48 and selects **Approve**. The task moves to **Done**. |
 | [Original instructions](version-history.mp4) | Sam publishes updated instructions and reopens the earlier task. The task still shows version 1. |
-| [Request changes](request-changes.mp4) | Eli returns a patch because the task title failed to receive keyboard focus. The reason identifies the field and retest. |
+| [Request changes](request-changes.mp4) | Eli opens the keyboard bug and chooses **Request changes**. He asks Sam to focus the first visible field and rerun the test. **Send back** moves the task to **In progress**. |
 | [Resubmit](resubmit.mp4) | Sam saves the corrected result and checks each step before requesting another review. |
 | [Approve the fix](accept-revision.mp4) | Eli confirms both starters pass the keyboard test and approves the new revision. |
-| [Compare revisions](decisions.mp4) | Sam expands both review records after restart. Each shows the corresponding attempt. |
+| [Compare revisions](decisions.mp4) | After a server restart, Sam expands **Reviewed work** under each decision in **Activity**. The first attempt shows three pending checks. The approved revision shows all three done. |
 | [Write a skill](skills.mp4) · [GIF](skills.gif) | Choose Library → Skills → New skill → Start with an example. Save and read the new entry. |
 
 ![A title-only task being created and completed](first-task.gif)

@@ -589,6 +589,9 @@ header button.back {
   gap: var(--space-8);
   overflow-wrap: anywhere;
 }
+.note > button {
+  justify-self: start;
+}
 .entry {
   display: flex;
   align-items: start;
