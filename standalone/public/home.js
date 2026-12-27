@@ -4,8 +4,17 @@ function homeKey(key) {
 }
 function homePreference(key, value) {
   try {
-    if (value !== undefined) localStorage.setItem(homeKey(key), String(value));
-    return localStorage.getItem(homeKey(key));
+    const launch = browserBoard?.launch;
+    const name = homeKey(key);
+    if (launch?.values.has(name)) {
+      if (value !== undefined)
+        launch.set(name, String(value))?.then(saved => {
+          if (!saved) toast("Couldn’t save your startup preference.");
+        });
+      return launch.values.get(name) ?? localStorage.getItem(name);
+    }
+    if (value !== undefined) localStorage.setItem(name, String(value));
+    return localStorage.getItem(name);
   } catch {
     return null;
   }

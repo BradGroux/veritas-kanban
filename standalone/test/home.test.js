@@ -612,3 +612,35 @@ test("Empty workspaces keep different launch destinations with slow Home activit
     assert.equal(await page.evaluate(() => homePreference("seen")), null);
   }
 });
+
+test("Mac startup choices survive stale local storage without changing the board", async (t) => {
+  const host = await start();
+  t.after(() => host.close());
+  const browser = await launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.goto(host.url + "/?personal");
+  await page.waitForSelector("main header");
+  await synced(page);
+  const result = await page.evaluate(async () => {
+    const keys = ["start", "project"].map((key) => homeKey(key));
+    const before = (await browserBoard.api("state")).revision;
+    localStorage.setItem(keys[0], "last");
+    browserBoard.launch = await browserBoard.launchPreferences(keys);
+    const legacy = homePreference("start");
+    homePreference("start", "home");
+    homePreference("project", 2);
+    await browserBoard.launch.pending;
+    browserBoard.launch = await browserBoard.launchPreferences(keys);
+    const other = await browserBoard.launchPreferences(["another.workspace.start"]);
+    return [
+      legacy,
+      localStorage.getItem(keys[0]),
+      homePreference("start"),
+      homePreference("project"),
+      other.values.get("another.workspace.start") === undefined,
+      (await browserBoard.api("state")).revision === before,
+    ];
+  });
+  assert.deepEqual(result, ["last", "last", "home", "2", true, true]);
+});

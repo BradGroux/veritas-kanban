@@ -208,6 +208,9 @@ async function boot() {
   // loading the remaining modules so a saved dark board never paints light.
   paintMode(browserBoard ? { ...session.shared, ...session.prefs } : session.prefs);
   me = session.slot;
+  if (browserBoard && location.hostname === "personal.veritas.invalid") {
+    browserBoard.launch = await browserBoard.launchPreferences(["start", "project"].map(key => homeKey(key)));
+  }
   settingsTransfer = await import("./transfer.js");
   gates = await import("./gates.js");
   deliveries = await import("./deliveries.js");

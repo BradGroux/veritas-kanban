@@ -287,5 +287,36 @@ export async function openPersonal() {
       };
     });
   }
-  return { api, channel, ...recovery(storage, channel) };
+  // WebKit can exit before localStorage reaches disk. Keep Mac launch choices
+  // in separate device records, outside board revisions, exports and sync.
+  async function launchPreferences(keys) {
+    const values = new Map();
+    await Promise.all(keys.map(key => new Promise((resolve, reject) => {
+      const request = storage.transaction("board").objectStore("board").get(key);
+      request.onerror = () => reject(request.error);
+      request.onsuccess = () => {
+        values.set(key, request.result);
+        resolve();
+      };
+    })));
+    return {
+      values,
+      pending: Promise.resolve(true),
+      set(key, value) {
+        if (values.get(key) === value) return;
+        const tx = storage.transaction("board", "readwrite", { durability: "strict" });
+        tx.objectStore("board").put(value, key);
+        values.set(key, value);
+        this.pending = new Promise(resolve => {
+          tx.oncomplete = () => resolve(true);
+          tx.onabort = () => {
+            if (values.get(key) === value) values.set(key, undefined);
+            resolve(false);
+          };
+        });
+        return this.pending;
+      },
+    };
+  }
+  return { api, channel, launchPreferences, ...recovery(storage, channel) };
 }
