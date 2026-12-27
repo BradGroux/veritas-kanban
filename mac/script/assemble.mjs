@@ -1,3 +1,4 @@
+import "./design-tokens.mjs";
 // Bundle modules once at build time. Preserve the client's classic-script globals.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';

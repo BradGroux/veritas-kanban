@@ -13,28 +13,23 @@ import WebKit
   static var preview: String?
   static var configured = false
 
-  static func fill(_ alert: NSAlert, _ field: NSSecureTextField, _ remember: NSButton) {
+  static func exercise(_ review: WorkspaceReview) {
     guard let id else { return }
-    guard !configured, remember.state == .off, field.stringValue.isEmpty else { exit(31) }
-    configured = true
-    field.stringValue = "fictional-" + id.uuidString + phase
-    // Exercise a dialog that stays open while WebKit can process other events.
-    DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
-      guard alert.window.isVisible else { exit(42) }
-      if phase == "remember" {
-        remember.performClick(nil)
-        guard remember.state == .on else { exit(43) }
+    if review.section == .key {
+      guard !configured, !review.remember, review.secret.isEmpty else { exit(31) }
+      configured = true
+      review.secret = "fictional-" + id.uuidString + phase
+      DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+        guard review.section == .key && review.visible else { exit(42) }
+        if phase == "cancel" { review.finish(); return }
+        review.remember = phase == "remember"
+        review.saveKey()
       }
-      alert.buttons[phase == "cancel" ? 1 : 0].performClick(nil)
+    } else if review.section == .send {
+      guard preview == nil, review.allowFollow, !review.follow else { exit(32) }
+      preview = review.detail
+      DispatchQueue.main.async { review.finish() }
     }
-  }
-
-  static func cancel(_ alert: NSAlert, _ text: NSTextView, _ follow: NSButton) {
-    guard id != nil else { return }
-    guard preview == nil, follow.isEnabled, follow.state == .off,
-      alert.buttons.first?.title == "Cancel" else { exit(32) }
-    preview = text.string
-    DispatchQueue.main.async { alert.buttons[0].performClick(nil) }
   }
 
   static func run(_ workspace: Workspace) async throws {

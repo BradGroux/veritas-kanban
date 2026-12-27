@@ -57,7 +57,7 @@ async function fieldHistory() {
     void refresh().catch(() => {});
   };
   document.body.append(panel);
-  panel.showModal();
+  openReview(panel);
   async function preview(row, field) {
     const draft = historyModel.proposed(row, field);
     try {
@@ -383,7 +383,7 @@ function compareConflict(panel, review) {
     return;
   }
   const tasks = new Set(plan.changes.map((c) => c.id));
-  panel.querySelector("h2").textContent =
+  panel.querySelector("header h1").textContent =
     "Review changes" + (tasks.size === 1 ? " · VK-" + plan.changes[0].id : "");
   message.textContent =
     "Someone saved a newer version. Select the edits to apply. Unchecked fields keep their latest values.";
@@ -405,6 +405,7 @@ function compareConflict(panel, review) {
     const group = document.createElement("div");
     const label = fields.map((k) => historyModel.fields[k] || k).join(", ");
     const title = create ? "Create as VK-" + id : label;
+    group.className = "section conflict-fields";
     group.innerHTML =
       "<h3>" +
       (tasks.size > 1 ? "VK-" + id + " · " : "") +
@@ -452,7 +453,7 @@ function compareConflict(panel, review) {
         panel.scrollTop = 0;
         return;
       }
-      panel.remove();
+      panel.close();
       savingDone = flush();
     } catch (error) {
       message.textContent = error.message;
@@ -467,8 +468,9 @@ function compareConflict(panel, review) {
     section.append(apply);
   } else
     message.textContent = "The latest version already includes your edits.";
-  panel.lastElementChild.lastElementChild.textContent = review.multiple
+  const actions = panel.querySelector(".review-body > .wrap");
+  actions.lastElementChild.textContent = review.multiple
     ? "Use latest for all edits"
     : "Use latest";
-  panel.insertBefore(section, panel.lastElementChild);
+  actions.before(section);
 }

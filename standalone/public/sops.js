@@ -104,22 +104,23 @@ function chooseSopSource() {
   panel.className = "alert-panel sop-source";
   panel.setAttribute("aria-label", "New SOP");
   panel.innerHTML = `<div class="stack"><div class="bar"><h2>New SOP</h2><button type="button" class="icon" aria-label="Cancel">${I("X")}</button></div>
-    ${btn("sop", "Start from scratch", "Plus", "item")}
-    ${btn("catalog", "Browse catalog or import", "BookOpen", "item")}</div>`;
+    <p class="muted">Write your own procedure or adapt one from the catalog.</p>
+    <div class="wrap">${btn("sop", "Start from scratch", "Plus", "primary")}
+    ${btn("catalog", "Browse catalog or import", "BookOpen", "border")}</div></div>`;
   panel.querySelector('[data-a="sop"]').autofocus = true;
   panel.onclick = (event) => {
     if (event.target.closest("button")) panel.close();
   };
   panel.onclose = () => panel.remove();
   document.body.append(panel);
-  panel.showModal();
+  openReview(panel);
 }
 function sopSaveDialog() {
   const panel = document.createElement("dialog");
   panel.className = "alert-panel sop-save";
   panel.setAttribute("aria-label", "Save SOP");
   panel.innerHTML = `<div class="stack">
-    <div class="bar"><h2>Review details</h2><button class="icon" type="button" aria-label="Close review">${I("X")}</button></div>
+    <h2>Review details</h2>
     <p class="muted">Publish to the library or keep a private draft. Review details are optional.</p>
     <div class="wrap"><button class="primary" value="publish">Publish SOP</button><button class="border" value="draft" formnovalidate>Save private draft</button><button type="button">Back to editing</button></div>
   </div>`;
@@ -136,7 +137,8 @@ function reviewSop(form, panel) {
   panel.querySelector(".wrap").before(fields);
   fields.hidden = false;
   fields.querySelector("textarea").autofocus = true;
-  panel.showModal();
+  openReview(panel);
+  fields.querySelector("textarea").focus();
 }
 function closeSopReview(panel) {
   // Restore the active fields synchronously so an immediate format change copies them.
@@ -147,6 +149,7 @@ function closeSopReview(panel) {
     .querySelector("fieldset:not([disabled])")
     .prepend(fields);
   panel.close();
+  panel.closest("form").querySelector("button.primary")?.focus();
 }
 function sopForm(s, draft = false) {
   // Drafts already in review can expose their extra fields inline.

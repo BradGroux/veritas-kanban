@@ -87,6 +87,7 @@ test("transfer personal to server and back through the preview with no private d
   }
   async function receive(p, file) {
     await open(p);
+    await p.click('[aria-controls="transfer-in"]');
     await p.setInputFiles(".issue-import input[type=file]", file);
     await p.waitForSelector(".issue-import .primary:visible");
     assert.equal(await p.evaluate(() => db.tasks.length), 0);
@@ -94,6 +95,7 @@ test("transfer personal to server and back through the preview with no private d
     assert.doesNotMatch(await p.innerText(".issue-import #rows"), /PRIVATE/);
     await p.click("#exit-transfer");
     await open(p);
+    await p.click('[aria-controls="transfer-in"]');
     await p.setInputFiles(".issue-import input[type=file]", file);
     await p.click(".issue-import .primary");
     await p.waitForSelector(".issue-import", { state: "detached" });

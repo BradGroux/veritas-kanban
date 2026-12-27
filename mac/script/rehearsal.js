@@ -476,6 +476,16 @@ function inspect() {
     rect(e).right > innerWidth + 1 ||
     rect(e).top < -1 ||
     rect(e).bottom > innerHeight + 1;
+  if (overlay?.matches('body > .review-page')) {
+    const box = rect(overlay);
+    if (!overlay.innerText.trim() || !box.width || !box.height) return 'shell-blank';
+    if (overlay.matches(':modal') || box.top >= innerHeight || box.bottom <= 0 ||
+        box.left < -1 || box.right > innerWidth + 1 || overlay.scrollWidth > overlay.clientWidth + 1)
+      return 'clipped-modal';
+    if (getComputedStyle(overlay).paddingLeft !== getComputedStyle(overlay).paddingRight)
+      return 'overlay-padding';
+    return null;
+  }
   if (
     !main ||
     !header ||
@@ -523,19 +533,25 @@ function seed() {
     }
   };
   const dialog = q('dialog[open]');
-  test('shell-blank', q('main'), 'transform:translateY(50px)');
+  // Inspect both the review page and the board it temporarily replaces.
   test('clipped-modal', dialog, 'transform:translateY(200vh)');
-  test('heading-offset', q('main header h1, main header .back'), 'transform:translateY(50px)');
-  const extra = q('main header').appendChild(document.createElement('button'));
-  extra.dataset.a = q('main header [data-a=new]') ? 'more' : 'new';
-  try {
-    need(inspect() === 'context-invalid-header', 'context');
-    detected.push('context-invalid-header');
-  } finally {
-    extra.remove();
-  }
   test('overlay-padding', dialog, 'padding-left:89px');
-  test('dead-header', q('main header button'), 'pointer-events:none');
+  dialog.removeAttribute('open');
+  try {
+    test('shell-blank', q('main'), 'transform:translateY(50px)');
+    test('heading-offset', q('main header h1, main header .back'), 'transform:translateY(50px)');
+    const extra = q('main header').appendChild(document.createElement('button'));
+    extra.dataset.a = q('main header [data-a=new]') ? 'more' : 'new';
+    try {
+      need(inspect() === 'context-invalid-header', 'context');
+      detected.push('context-invalid-header');
+    } finally {
+      extra.remove();
+    }
+    test('dead-header', q('main header button'), 'pointer-events:none');
+  } finally {
+    dialog.setAttribute('open', '');
+  }
   need(!inspect(), 'restore');
   return detected;
 }

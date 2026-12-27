@@ -25,7 +25,11 @@ const draftShelf = (() => {
   status.id = "save-status";
   status.setAttribute("role", "status");
   status.setAttribute("aria-live", "polite");
-  document.body.append(status);
+  // Reuse the same live region and Undo handlers across board renders.
+  const notices = document.createElement("div");
+  notices.className = "workspace-notices";
+  notices.append(status);
+  document.body.append(notices);
   const prefix = () => homeKey("draft.");
   const storageKey = (key) => prefix() + key;
   function notice(text = "", linger = 3000) {
@@ -198,6 +202,7 @@ const draftShelf = (() => {
       localStorage.setItem(storageKey(row.key), JSON.stringify(row));
       attach(form, row.key);
       dirty.delete(form);
+      form.querySelector(".draft-failure")?.remove();
       notice("Draft saved");
     } catch {
       dirty.add(form);
@@ -224,6 +229,7 @@ const draftShelf = (() => {
       return;
     if (!form.matches(".rename-task") && !thread(form) && !captureEditor(form))
       return;
+    form.querySelector(".draft-failure")?.remove();
     dirty.add(form);
     notice("Saving…", 0);
     clearTimeout(pendingTimer);
@@ -251,6 +257,7 @@ const draftShelf = (() => {
     }
   });
   function protect(e) {
+    if (e.target.closest(".draft-failure") || (e.type === "keydown" && (e.metaKey || e.ctrlKey) && ["a", "c", "x", "v", "z"].includes(e.key.toLowerCase()))) return;
     if (
       lastField?.form?.isConnected &&
       ids.has(lastField.form) &&
@@ -274,14 +281,34 @@ const draftShelf = (() => {
     }
     if (!dirty.size) return;
     flushDrafts();
-    if (
-      dirty.size &&
-      !button?.form &&
-      !confirm("Your draft could not be saved. Leave and lose your changes?")
-    ) {
-      e.preventDefault();
-      e.stopImmediatePropagation();
+    if (!dirty.size || button?.form) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    const form = [...dirty].find(f => f.isConnected);
+    if (!form) return;
+    let warning = form.querySelector(".draft-failure");
+    if (!warning) {
+      warning = document.createElement("section");
+      warning.className = "draft-failure stack";
+      warning.setAttribute("role", "alert");
+      warning.innerHTML = '<strong>Draft not saved</strong><span>Browser storage is unavailable. Keep editing or discard this draft before leaving.</span><div class="wrap"><button type="button" class="primary">Keep editing</button><button type="button" class="danger border">Discard draft</button></div>';
+      const [stay, leave] = warning.querySelectorAll("button");
+      const field = lastField?.form === form ? lastField : form.querySelector("textarea,input");
+      stay.onclick = () => {
+        warning.remove();
+        field?.focus();
+      };
+      leave.onclick = () => {
+        warning.remove();
+        touchedForms.delete(form);
+        discard(form);
+        if (e.type === "click" && e.target.isConnected) e.target.closest("button, a, [data-a]")?.click();
+        else if (e.key === "Escape" && e.target.isConnected)
+          e.target.dispatchEvent(new KeyboardEvent("keydown", {key:"Escape", bubbles:true, cancelable:true}));
+      };
+      form.prepend(warning);
     }
+    warning.querySelector("button").focus();
   }
   document.addEventListener("click", protect, true);
   document.addEventListener(
@@ -465,6 +492,7 @@ const draftShelf = (() => {
     });
   }
   return {
+    notices,
     list,
     resume,
     discardLocal,

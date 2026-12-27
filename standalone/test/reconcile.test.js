@@ -213,6 +213,9 @@ test("A conflicting date requires explicit selection and preserves subsequent qu
   await choice.check();
   await b.click("dialog .primary");
   await synced(b);
+  await b.waitForSelector("#app > aside:not([inert])");
+  await b.getByRole("button", { name: "Library", exact: true }).first().click();
+  await b.waitForSelector("header h1:text-is('Library')");
   const row = await b.evaluate(
     async () => (await api("state")).shared.tasks[0],
   );

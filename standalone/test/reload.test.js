@@ -28,7 +28,7 @@ async function setup(t, personal = true) {
         .click(),
     reload: async () => {
       await page.reload();
-      await page.waitForSelector("header");
+      await page.waitForSelector("header:visible, .review-page[open] [aria-label='Recovered draft']");
     },
   };
 }

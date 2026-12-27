@@ -306,16 +306,6 @@ import WebKit
     }
     try await waitForFocus()
     try await Task.sleep(for: .milliseconds(650))
-    // SwiftUI validates dynamic command enablement when File opens.
-    if let file = NSApp.mainMenu?.item(withTitle: "File")?.submenu {
-      RunLoop.main.add(
-        Timer(timeInterval: 0.25, repeats: false) { _ in
-          MainActor.assumeIsolated {
-            NSApp.mainMenu?.item(withTitle: "File")?.submenu?.cancelTracking()
-          }
-        }, forMode: .common)
-      file.popUp(positioning: nil, at: .zero, in: web)
-    }
     _ = try await web.evaluateJavaScript("go('project');true")
     try await waitForFocus()
     guard
@@ -343,8 +333,8 @@ import WebKit
     _ = try await web.evaluateJavaScript("action('close');true")
     workspace.confirmingErase = true
     try await Task.sleep(for: .milliseconds(500))
-    guard let sheet = window.attachedSheet else { exit(33) }
-    sheet.cancelOperation(nil)
+    guard workspace.review.visible, workspace.confirmingErase, window.attachedSheet == nil else { exit(33) }
+    workspace.review.finish()
     try await Task.sleep(for: .milliseconds(450))
     guard window.attachedSheet == nil, !workspace.erasing,
       try await web.evaluateJavaScript(

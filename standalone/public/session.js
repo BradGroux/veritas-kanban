@@ -322,7 +322,9 @@ async function flush() {
       draftShelf.notice("Changes not saved", 0);
       const warning = document.createElement("dialog");
       warning.className = "stack sync-warning";
+      warning.dataset.saveFailure = "";
       warning.oncancel = (e) => e.preventDefault();
+      warning.onclose = () => warning.remove();
       warning.innerHTML =
         '<h2>Changes not saved</h2><p></p><div class="wrap"><button class="border">Download my copy</button><button>Reload</button></div>';
       warning.querySelector("p").textContent = error.message;
@@ -344,13 +346,13 @@ async function flush() {
         retry.onclick = () => {
           window.removeEventListener("online",reconnect);
           failed = false;
-          warning.remove();
+          warning.close();
           savingDone = flush();
         };
-        warning.lastChild.append(retry);
+        warning.lastChild.prepend(retry);
       }
       document.body.append(warning);
-      warning.showModal();
+      openReview(warning);
       if (review) compareConflict(warning, review);
       break;
     }
@@ -430,7 +432,7 @@ async function syncWorkspace() {
       retry.textContent = "Retry";
       retry.disabled = false;
     };
-    document.body.append(notice);
+    draftShelf.notices.append(notice);
     document.querySelector("vk-diagnostics")?.drawStatus();
   }
 }

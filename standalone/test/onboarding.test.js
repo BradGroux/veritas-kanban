@@ -101,6 +101,17 @@ test("Getting started opens with the steps and About remains accessible from set
           .evaluateAll((els) => els.map((el) => el.href)),
         links,
       );
+      const coffee = await dialog.locator(".about > a").evaluate(link => {
+        const style = getComputedStyle(link);
+        const paper = getComputedStyle(document.body);
+        return {
+          full: link.clientWidth === link.parentElement.clientWidth,
+          centered: style.justifyContent === "center",
+          inverse: style.color === paper.backgroundColor && style.backgroundColor === paper.color,
+          icon: getComputedStyle(link.querySelector("svg")).color === style.color,
+        };
+      });
+      assert.deepEqual(coffee, {full: true, centered: true, inverse: true, icon: true});
       for (const href of links) {
         await page.keyboard.press("Tab");
         assert.equal(

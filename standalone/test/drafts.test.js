@@ -412,3 +412,55 @@ test("Shared drafts survive offline reconnect but expire without replaying a wri
     "Personal release notes",
   );
 });
+
+test("A failed draft stays in the editor until an explicit decision", async (t) => {
+  const { page } = await setup(t);
+  const native = [];
+  page.on("dialog", async dialog => { native.push(dialog.type()); await dialog.dismiss(); });
+  await reference(page);
+  await page.evaluate(() => {
+    const write = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (key.includes("draft.")) throw new Error("Storage unavailable");
+      return write.call(this, key, value);
+    };
+  });
+  await page.fill(".screen [name=body]", "Unsaved changes");
+  await click(page, "go:mine");
+  await button(page, "Keep editing").click();
+  assert.equal(await page.inputValue(".screen [name=body]"), "Unsaved changes");
+  await click(page, "go:mine");
+  await button(page, "Discard draft").click();
+  await page.waitForSelector(".screen [name=body]", {state:"detached"});
+  assert.deepEqual(native, []);
+});
+
+test("About uses the workspace and Escape restores sidebar focus", async t => {
+  const { page } = await setup(t);
+  const about = page.locator("[data-about]:visible").first();
+  await about.focus();
+  await page.keyboard.press("Enter");
+  await page.waitForSelector("body > dialog.review-page[open]");
+  assert.equal(await page.locator(":modal").count(), 0);
+  assert.equal(await page.locator("#app > aside[inert]").count(), 1);
+  await page.keyboard.press("Escape");
+  await page.waitForSelector("#app > aside:not([inert])");
+  assert.ok(await about.evaluate(el => el === document.activeElement));
+});
+
+test("Retry returns control to the board after a failed save", async t => {
+  const { page } = await setup(t, false);
+  await page.evaluate(() => {
+    const original = api;
+    api = async (...args) => {
+      api = original;
+      throw Error("Temporary connection failure");
+    };
+    save();
+  });
+  await page.getByRole("button", { name: "Retry", exact: true }).click();
+  await synced(page);
+  await page.waitForSelector("#app > aside:not([inert])");
+  await click(page, "go:library");
+  await page.waitForSelector("header h1:text-is('Library')");
+});

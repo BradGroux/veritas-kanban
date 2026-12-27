@@ -47,19 +47,28 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
 {
   let codingTask = CodingTask()
   let personalAgent = PersonalAgent()
+  let review = WorkspaceReview()
   let web: WKWebView
   let address: URL
   var localPort: Int? {
     address.host == "127.0.0.1" ? address.port : nil
   }
   @Published var enteredPort = "7030"
-  @Published var connectingLocal = false
-  @Published var connecting = false
+  var connectingLocal: Bool {
+    get { review.section == .local }
+    set { review.toggle(.local, newValue) }
+  }
+  var connecting: Bool {
+    get { review.section == .team }
+    set { review.toggle(.team, newValue) }
+  }
   @Published var enteredHost = ""
   private var signOutRetry: Task<Void, Never>?
   @Published var failure: String?
-  @Published var confirmingErase = false
-  @Published var finalErase = false
+  var confirmingErase: Bool {
+    get { review.section == .backup }
+    set { review.toggle(.backup, newValue) }
+  }
   @Published var offerMigration = false
   @Published private(set) var erasing = false
 
@@ -129,6 +138,7 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
     }
     web = WKWebView(frame: .zero, configuration: configuration)
     super.init()
+    personalAgent.review = review
     web.uiDelegate = self
     web.navigationDelegate = self
     if Rehearsal.active {
@@ -176,7 +186,7 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
       for _ in 0..<80 where !board.connectingLocal { try await Task.sleep(for: .milliseconds(50)) }
       guard board.connectingLocal, !board.connecting else { exit(48) }
       board.connectingLocal = false
-      print("Personal workspace link opened the local server sheet.")
+      print("Personal workspace link opened the local server inspector.")
       let prepare = try await personal.callAsyncJavaScript("""
         const pause = () => new Promise(resolve => setTimeout(resolve, 80));
         document.querySelector('header [data-a=new]').click();
@@ -554,7 +564,10 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
       exit(1)
     }
   #endif
-  @Published var showingTaskLink = false
+  var showingTaskLink: Bool {
+    get { review.section == .link }
+    set { review.toggle(.link, newValue) }
+  }
   @Published var taskLink = ""
   @Published var linkError: String?
 
@@ -695,11 +708,8 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
     initiatedByFrame frame: WKFrameInfo,
     completionHandler: @escaping @MainActor @Sendable (Bool) -> Void
   ) {
-    let alert = NSAlert()
-    alert.messageText = message
-    alert.addButton(withTitle: "Stay")
-    alert.addButton(withTitle: "Leave")
-    completionHandler(alert.runModal() == .alertSecondButtonReturn)
+    guard review.section == nil else { completionHandler(false); return }
+    review.show(.draft, title: "Unsaved draft", detail: message) { completionHandler($0 == 1) }
   }
   func webView(
     _ view: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!,
@@ -809,7 +819,23 @@ struct BoardCommands: Commands {
     }
     CommandGroup(replacing: .help) {
       if UpdateCheck.channel == "direct" {
-        Button("Check GitHub for Updates…") { Task { await UpdateCheck.check() } }
+        Button("Check GitHub for Updates…") {
+          guard let review = workspace?.review, review.section == nil else { return }
+          Task {
+            await UpdateCheck.check(prompt: { release, installed in
+              guard review.section == nil else { return .alertSecondButtonReturn }
+              return await withCheckedContinuation { continuation in
+                review.show(.update, title: "VERITAS \(release.tag_name) is available",
+                  detail: "You have \(installed). Review the release on GitHub and back up your board before upgrading.") { choice in
+                  continuation.resume(returning: choice == 1 ? .alertFirstButtonReturn :
+                    choice == 2 ? .alertThirdButtonReturn : .alertSecondButtonReturn)
+                }
+              }
+            }, notify: { title, detail in
+              if review.section == nil { review.show(.notice, title: title, detail: detail) }
+            })
+          }
+        }.disabled(workspace == nil)
       } else if UpdateCheck.channel == "store" {
         Button("Open App Store for Updates") { UpdateCheck.openStore() }
       }
@@ -842,7 +868,7 @@ struct Board: View {
   @Environment(\.openWindow) private var openWindow
 
   var body: some View {
-    Group {
+    WorkspaceLayout(workspace: workspace, review: workspace.review) {
       if let failure = workspace.failure {
         ContentUnavailableView {
           Label("Cannot open workspace", systemImage: "network.slash")
@@ -883,30 +909,6 @@ struct Board: View {
       workspace.linkError = nil
       workspace.showingTaskLink = true
     }
-    .sheet(isPresented: $workspace.showingTaskLink) {
-      VStack(alignment: .leading, spacing: 16) {
-        Text("Open task link").font(.title2.bold())
-        Text(workspace.address == Address.personal
-          ? "Look up this task on your personal board."
-          : "Look up this task in " + workspace.address.absoluteString)
-        TextField("veritas://task/…", text: $workspace.taskLink).textFieldStyle(.roundedBorder)
-        if let error = workspace.linkError { Text(error) }
-        HStack {
-          Spacer()
-          Button("Cancel") { workspace.showingTaskLink = false }.keyboardShortcut(.cancelAction)
-          Button("Open") {
-            guard let url = URL(string: workspace.taskLink), Address.taskFragment(url) != nil else {
-              workspace.linkError = "Enter a valid VERITAS task link."
-              return
-            }
-            Task {
-              if await workspace.openTaskURL(url) { workspace.showingTaskLink = false }
-              else { workspace.linkError = "Open your board and finish any pending edits first." }
-            }
-          }.keyboardShortcut(.defaultAction)
-        }
-      }.padding(24).frame(width: 440)
-    }
     #if DEBUG
       .onAppear {
         if workspace.address == Address.personal,
@@ -918,23 +920,6 @@ struct Board: View {
         }
       }
     #endif
-    .alert("Do you have a backup of this Mac’s personal board?", isPresented: $workspace.confirmingErase) {
-      Button("Cancel", role: .cancel) {}
-      Button("I checked my backup") { workspace.finalErase = true }
-      Button("Continue without a backup", role: .destructive) { workspace.finalErase = true }
-    } message: {
-      Text("To keep your work, cancel and export a backup in Settings. Verify it in a separate workspace before erasing this board.")
-    }
-    .alert("Erase the personal board on this Mac?", isPresented: $workspace.finalErase) {
-      Button("Cancel", role: .cancel) {}
-      Button("Erase Personal Board", role: .destructive) {
-        Task { await workspace.erasePersonalBoard() }
-      }
-    } message: {
-      Text(
-        "This permanently removes all personal projects, tasks, chats, drafts and settings in this app. Team workspaces and exported files stay intact. You can’t undo this."
-      )
-    }
     .toolbar {
       Button {
         workspace.connectingLocal = true
@@ -959,51 +944,7 @@ struct Board: View {
         workspace.connecting = true
       }
     }
-    .sheet(isPresented: $workspace.connectingLocal) {
-      VStack(alignment: .leading, spacing: 16) {
-        Label("Connect to local server", systemImage: "desktopcomputer").font(.title2.bold())
-        Text("Start VERITAS on this Mac, then enter its port. Sign in as the server owner to use configured AI agents in Chat and Run.")
-        TextField("Port", text: $workspace.enteredPort).textFieldStyle(.roundedBorder)
-        if let url = Address.local(workspace.enteredPort) {
-          Text(url.absoluteString).font(.body.monospaced())
-        } else {
-          Text("Enter a port from 1 to 65535.").foregroundStyle(.secondary)
-        }
-        Text("Only connect to a server you trust. Your offline board stays separate.")
-        HStack {
-          Spacer()
-          Button("Cancel") { workspace.connectingLocal = false }.keyboardShortcut(.cancelAction)
-          Button("Connect") {
-            guard Address.local(workspace.enteredPort) != nil else { return }
-            workspace.connectingLocal = false
-            openWindow(id: "local", value: workspace.enteredPort)
-          }.keyboardShortcut(.defaultAction).disabled(Address.local(workspace.enteredPort) == nil)
-        }
-      }.padding(24).frame(width: 440)
-    }
-    .sheet(isPresented: $workspace.connecting) {
-      VStack(alignment: .leading, spacing: 16) {
-        Label("Connect to a team", systemImage: "network").font(.title2.bold())
-        Text(
-          "Connect this Mac to Tailscale, then enter your team’s private VERITAS address. Your personal board stays on this Mac."
-        )
-        TextField("board.example.ts.net", text: $workspace.enteredHost).textFieldStyle(
-          .roundedBorder)
-        if !workspace.enteredHost.isEmpty && Address.team(workspace.enteredHost) == nil {
-          Text("Enter a Tailscale hostname without a path or port.").foregroundStyle(.secondary)
-        }
-        HStack {
-          Spacer()
-          Button("Cancel") { workspace.connecting = false }.keyboardShortcut(.cancelAction)
-          Button("Connect") {
-            if let url = Address.team(workspace.enteredHost) {
-              workspace.connecting = false
-              openWindow(id: "team", value: url.absoluteString)
-            }
-          }.keyboardShortcut(.defaultAction).disabled(Address.team(workspace.enteredHost) == nil)
-        }
-      }.padding(24).frame(width: 440)
-    }
+
   }
 }
 extension Notification.Name {

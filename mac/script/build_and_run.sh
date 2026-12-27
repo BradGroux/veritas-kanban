@@ -1,6 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
+node script/test-workspace-prompts.mjs
 app="$PWD/dist/VERITAS.app"
 mode="${1:-run}"
 pair=false

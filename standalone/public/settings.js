@@ -607,7 +607,7 @@ async function changeSetting(action, control, values) {
         void syncWorkspace();
       };
       document.body.append(dialog);
-      dialog.showModal();
+      openReview(dialog, control.querySelector("button"));
       control.reset();
       return;
     }
@@ -1056,8 +1056,8 @@ function reviewSettings(title, rows, label, apply) {
   dialog.innerHTML = `<h2 id="transfer-title">${esc(title)}</h2>
     <p>Only your preferences change. Tasks, history, restore points and sign-in details stay the same.</p>
     <dl class="setting-changes">${rows.map(([name, a, b]) => `<div><dt>${esc(name)}</dt><dd>${esc(a)} → <strong>${esc(b)}</strong></dd></div>`).join("")}</dl>
-    <p role="alert"></p><div class="wrap"><button autofocus class="border">Cancel</button><button class="primary">${esc(label)}</button></div>`;
-  const [cancel, confirm] = dialog.querySelectorAll("button");
+    <p role="alert"></p><div class="wrap"><button class="primary">${esc(label)}</button><button autofocus>Cancel</button></div>`;
+  const [confirm, cancel] = dialog.querySelectorAll("button");
   dialog.onclose = () => dialog.remove();
   cancel.onclick = () => dialog.close();
   dialog.oncancel = (e) => {
@@ -1076,7 +1076,7 @@ function reviewSettings(title, rows, label, apply) {
     }
   };
   document.body.append(dialog);
-  dialog.showModal();
+  openReview(dialog);
 }
 async function previewSettings(operation, input) {
   const section = document.querySelector(".transfer");

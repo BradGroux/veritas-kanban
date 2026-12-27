@@ -74,3 +74,19 @@ Use `GET /api/changes` with a current team session. Each request checks membersh
 Start with `?limit=50` or an inclusive `since` in epoch milliseconds or ISO date format. Save the returned cursor only after processing the page. Continue with `?cursor=…&limit=50`. The limit ranges from 1 to 200. Deduplicate by workspace, stream generation and sequence. On 410, reload the workspace and begin a new stream. On 401, stop polling and sign back in. Use the ETag with If-None-Match for the same query. A 304 leaves the cursor unchanged.
 
 The [journal field list](../../standalone/public/history.js) defines the scope of this feed. Account administration, private drafts and unrelated workspace settings do not generate task events. The check result field is derived from the appended goal record. File contents, comments, claims and local paths never belong in feed values. The workspace backup contains private board data and needs the same protection as the live database. Redaction of its history section does not sanitize the rest of the backup.
+
+### Decisions inside the workspace
+
+Keep application prompts in the active window. Use the Mac inspector for native permissions, credentials and connections. Use a workspace page for board actions and keep validation next to the affected field. Preserve the draft, scroll position and keyboard focus when returning. Escape cancels without sending or deleting. Never use an application alert, modal sheet, browser prompt or floating confirmation. System file selectors and operating system authorization remain under OS control.
+
+Review each state at the smallest supported width and on desktop, in both themes. Use the board palette and spacing without colored edge highlights. Verify cancellation and failure states as well as successful actions.
+
+### Shared interface rules
+
+Use the existing screen header, content column, stack, field and action row components. Name classes in lowercase with hyphens. Use a component name for the block and a role for its parts, such as `review-page` and `review-body`. Keep behavior in data attributes and express selection, disclosure and disabled states through the corresponding native or ARIA attributes.
+
+The board owns the type scale, spacing, control dimensions, theme colors and interaction states in `standalone/public/style.css`. The six approved highlight pairs live in `standalone/public/app.js`. Use those values in both themes. Keep focus visible and use a single continuous header divider. Inset the contents of the header only. Keep ordinary buttons sized to their labels. The About support link spans its content column and uses inverse ink and paper colors.
+
+Run `node mac/script/design-tokens.mjs` after changing shared values. Commit the generated Swift file with the change. Run `node mac/script/design-tokens.mjs --check` to verify it. Mac assembly also checks it before bundling. Use the native style for credentials and permission controls so secrets stay out of the board.
+
+Check the main header and inspector at the same time, including a 720-point window. Exercise Chat open, minimized and restored, keyboard navigation after closing a page, and a failed save with a long form. Confirm the primary action, cancel action and supporting text remain visible and distinct at narrow widths.

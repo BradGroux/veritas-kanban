@@ -141,15 +141,31 @@ export function openTransfer() {
   panel.className = "sync-warning issue-import";
   panel.setAttribute("aria-labelledby", "transfer-title");
   panel.innerHTML = `<div class="stack"><h2 id="transfer-title">Transfer work</h2>
- <p>Copy project names, tasks, types, dates, priorities, stages, checklists and links. Review tasks return to To do. Assign people and verify completed work again. Chats, history, approvals, results, files, automations and Library items stay behind.</p>
- <details><summary>Export projects</summary><div class="stack">
- <div id="choices"></div>
- <label class="wrap"><input type="checkbox" id="with-desc">Include descriptions, which may contain private text</label>
- <button class="border" id="export-plan">Preview export</button></div></details>
- <label class="field">Import work transfer<input type="file" accept=".json"></label>
+ <div class="tabs" aria-label="Transfer direction" role="group">
+   <button class="chosen" aria-pressed="true" aria-controls="transfer-out">Export</button>
+   <button aria-pressed="false" aria-controls="transfer-in">Import</button>
+ </div>
+ <section id="transfer-out" class="stack">
+   <h2>Choose projects</h2>
+   <div id="choices"></div>
+   <label class="wrap"><input type="checkbox" id="with-desc">Include task descriptions</label>
+   <p class="muted">Check descriptions for private information before sharing the file.</p>
+ </section>
+ <section id="transfer-in" class="stack" hidden>
+   <h2>Import projects</h2>
+   <label class="field">VERITAS transfer file<input type="file" accept=".json"></label>
+   <p class="muted">Preview the file before adding new projects to this workspace.</p>
+ </section>
+ <details class="project-guide"><summary>What gets copied? ${I("ChevronDown")}</summary>
+   <dl class="transfer-info">
+     <dt>Included</dt><dd>Project names, tasks, types, dates, priorities, stages, checklists and links.</dd>
+     <dt>Stays in the original workspace</dt><dd>Chats, history, approvals, results, files, automations and Library items.</dd>
+     <dt>After import</dt><dd>Assign owners and recheck completed work. Tasks in review return to To do.</dd>
+   </dl>
+ </details>
  <p role="alert" class="danger"></p><p role="status"></p>
  <div id="rows" role="region" aria-label="Work transfer preview" tabindex="0" hidden></div>
- <div class="wrap"><button class="primary" hidden></button><button class="border" id="exit-transfer">Cancel</button></div></div>`;
+ <div class="wrap"><button class="border" id="export-plan">Preview export</button><button class="primary" hidden></button><button id="exit-transfer">Cancel</button></div></div>`;
   const q = (s) => panel.querySelector(s),
     preview = q("#rows"),
     apply = q(".primary"),
@@ -168,6 +184,21 @@ export function openTransfer() {
     error.textContent = status.textContent = preview.textContent = "";
     apply.onclick = null;
   };
+  const directions = panel.querySelectorAll(".tabs button");
+  for (const button of directions) {
+    button.onclick = () => {
+      if (pending || button.classList.contains("chosen")) return;
+      reset();
+      input.value = "";
+      for (const tab of directions) {
+        const chosen = tab === button;
+        tab.classList.toggle("chosen", chosen);
+        tab.setAttribute("aria-pressed", String(chosen));
+        q("#" + tab.getAttribute("aria-controls")).hidden = !chosen;
+      }
+      q("#export-plan").hidden = q("#transfer-out").hidden;
+    };
+  }
   const guard = async (fn) => {
     if (pending) return;
     pending = panel.inert = true;
@@ -343,5 +374,5 @@ export function openTransfer() {
     void syncWorkspace();
   };
   document.body.append(panel);
-  panel.showModal();
+  openReview(panel);
 }

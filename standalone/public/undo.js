@@ -16,7 +16,7 @@ function offerUndo(label, reverse) {
   close.setAttribute("aria-label", "Dismiss Undo");
   close.innerHTML = I("X");
   panel.append(message, undo, close);
-  document.body.append(panel);
+  draftShelf.notices.append(panel);
   message.textContent = label;
   let timer;
   dismissUndo = () => {

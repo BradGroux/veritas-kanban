@@ -85,5 +85,5 @@ document.addEventListener("click", (event) => {
   dialog.querySelector("button").onclick = () => dialog.close();
   dialog.onclose = () => dialog.remove();
   document.body.append(dialog);
-  dialog.showModal();
+  openReview(dialog);
 });

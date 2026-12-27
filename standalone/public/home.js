@@ -437,7 +437,7 @@ function showShift() {
   };
   copy.onclick = () => load(true);
   document.body.append(panel);
-  panel.showModal();
+  openReview(panel);
   void load(false);
 }
 

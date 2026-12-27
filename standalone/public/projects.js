@@ -51,10 +51,10 @@ function scrollKey() {
     Math.max(0, filter),
   ].join(".");
 }
-function saveProjectScroll() {
+function saveProjectScroll(top = scrollY) {
   if (page !== "project" || !activeProject(p) || screens.length || bulk) return;
   try {
-    localStorage.setItem(scrollKey(), String(scrollY));
+    localStorage.setItem(scrollKey(), String(top));
   } catch {}
 }
 function restoreProjectScroll() {
@@ -157,7 +157,7 @@ function showProjects() {
   dialog.className = "sync-warning project-picker";
   dialog.setAttribute("aria-labelledby", "project-heading");
   dialog.innerHTML = `<div class="bar"><h2 id="project-heading">Projects</h2><button type="button" class="icon" aria-label="Close projects">${I("X")}</button></div>
- <input type="search" placeholder="Find a project" aria-label="Find a project" autofocus>
+ <label class="field">Find a project<input type="search" placeholder="Search by name" aria-label="Find a project" autofocus></label>
  <p role="alert"></p><div class="project-results"></div>
  <div class="wrap project-tools">
  ${cannotEditBoard() || firstActive() < 0 ? "" : '<button type="button" class="border import-start">Import issues</button>'}
@@ -222,7 +222,7 @@ function showProjects() {
   dialog.querySelector(".icon").onclick = () => dialog.close();
   dialog.onclose = () => dialog.remove();
   document.body.append(dialog);
-  dialog.showModal();
+  openReview(dialog);
 }
 
 let switchRequest = 0;
@@ -302,7 +302,7 @@ async function switchProject(target, dialog, taskId) {
     }
     return explain("This pinned task is no longer available.");
   }
-  saveProjectScroll();
+  saveProjectScroll(dialog?.dataset.returnScroll);
   dialog?.close();
   screens.length = 0;
   session = state;
