@@ -775,6 +775,11 @@ struct BoardCommands: Commands {
         .keyboardShortcut("k", modifiers: [.command, .shift]).disabled(workspace == nil)
     }
     CommandGroup(replacing: .help) {
+      if UpdateCheck.channel == "direct" {
+        Button("Check GitHub for Updates…") { Task { await UpdateCheck.check() } }
+      } else if UpdateCheck.channel == "store" {
+        Button("Open App Store for Updates") { UpdateCheck.openStore() }
+      }
       Button("VERITAS Support") { openWindow(id: "support") }
       Button("Privacy Policy") { openWindow(id: "privacy") }
     }

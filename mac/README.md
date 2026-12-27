@@ -182,3 +182,9 @@ The check verifies signing identities, sandbox entitlements, TestFlight receipt 
 From this directory on a development Mac with Node 26, Pi 1.10.0 and Apple Intelligence available, run `bash script/build_and_run.sh --build` followed by `node script/verify-pi.mjs`. This checks missing setup, provider selection, preview and persistence using the isolated rehearsal board, a temporary checkout and an on-device model. The script reserves `veritas-pi-rehearsal` in Application Scripts for the test, refuses to replace an existing action there and cleans up its temporary install. Run one rehearsal at a time.
 
 For a signed app run `node script/verify-pi.mjs direct "/path/to/VERITAS.app" "$(git rev-parse HEAD)"` from the matching checkout. Substitute `testflight` for `direct` to check the installed beta and its receipt. The script checks the app signature, entitlements and embedded revision before launch. It leaves the app bundle and the personal board alone.
+
+### Checking for updates
+
+In a direct download, choose **Help → Check GitHub for Updates** to request the latest public release from GitHub. No board data goes into the request. GitHub receives a network request from your Mac. Choose Later to review it again or Skip This Release to silence that revision. VERITAS rechecks the release before opening its page. If the check fails, keep working and try again later.
+
+For a Store installation, choose **Help → Open App Store for Updates**, then Updates. Apple manages those downloads. Development builds have neither command. Neither route changes your provider tools, account settings or pending work. Check your backup before upgrading. Run `bash mac/script/test-updates.sh` from the repository root to test release selection with the command line tools.
