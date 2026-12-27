@@ -34,11 +34,25 @@ import WebKit
       detail.style.color = 'var(--ink)';
       detail.dir = 'auto';
     }
-    const instructions = add(content,'details','','');
-    add(instructions,'summary','','Task instructions');
+    const instructions = add(info,'div','field','');
+    const toggle = add(instructions,'button','','Task instructions');
+    toggle.type = 'button';
+    toggle.style.cssText = 'justify-self:start;gap:4px;padding:0 8px;margin-left:-8px';
+    const chevron = document.querySelector('.task-tools [data-a="taskSections"] svg')?.cloneNode(true);
+    if (chevron) toggle.append(chevron);
     const body = add(instructions,'p','',task);
-    body.style.whiteSpace = 'pre-wrap';
-    add(content,'p','',agent + ' will receive the task and a copy of this commit. The agent and tests run outside the sandbox with your Mac permissions. Provider charges may apply.');
+    body.id = 'assignment-instructions';
+    body.dir = 'auto';
+    body.style.cssText = 'white-space:pre-wrap;overflow-wrap:anywhere';
+    toggle.setAttribute('aria-controls',body.id);
+    const expand = open => {
+      body.hidden = !open;
+      toggle.setAttribute('aria-expanded',String(open));
+      if (chevron) chevron.style.transform = open ? 'rotate(180deg)' : '';
+    };
+    expand(false);
+    toggle.onclick = () => expand(body.hidden);
+    add(content,'p','muted',agent + ' gets the task and a copy of the code at this commit. The agent and tests run outside the app sandbox with your Mac permissions. Your provider may charge for this run.');
     const actions = add(content,'div','wrap','');
     const run = add(actions,'button','primary','Assign and run');
     const cancel = add(actions,'button','border','Cancel');

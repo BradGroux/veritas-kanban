@@ -1,7 +1,7 @@
 import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdir } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { storage } from "../store.js";
 import { start, launch, credentials, synced } from "./support.js";
@@ -288,6 +288,7 @@ test("Personal project guide and pins work offline at phone width", async (t) =>
   await click("menu");
   await click("project");
   const form = page.locator("[data-form=project]");
+  await page.evaluate(await readFile("node_modules/axe-core/axe.min.js", "utf8"));
   await form.locator("[name=title]").fill("Workshop");
   await form.locator("summary").click();
   assert.equal(await form.locator("[name=projectOwner]").inputValue(), "-1");
@@ -767,4 +768,137 @@ test("Demotion during background refresh closes the picker before selection", as
   assert.equal(await picker.locator(".import-start").count(), 0);
   await picker.locator('[data-project="1"]').click();
   await page.waitForSelector('.project-title:has-text("Design")');
+});
+
+test("Project appearance is shared, editable, reversible and uses preset colors", async (t) => {
+  const { server, owner, member, read } = await fixture(t);
+  const page = await open(t, server, owner);
+  const other = await open(t, server, member);
+  const sidebar = 'aside [data-a="pr:0"] .project-symbol';
+  await other.waitForSelector(sidebar + '[data-symbol="FolderKanban"]');
+  const edit = async () => {
+    await page.evaluate(() => action("rename"));
+    await page.click(".project-trigger");
+  };
+  await edit();
+  await page.click('[data-symbol-choice="GitBranch"]');
+  await page.click('.project-tones [aria-label="Teal"]');
+  await shot(page, "appearance-edit");
+  await page.setViewportSize({width:320,height:900});
+  await shot(page, "appearance-edit-phone");
+  await page.setViewportSize({width:1440,height:900});
+  await page.click('[data-form=rename] .primary');
+  await synced(page);
+  await other.waitForSelector(sidebar + '[data-symbol="GitBranch"]');
+  assert.equal(read(member).shared.projectInfo[0].color, "Teal");
+  await page.reload();
+  await page.waitForSelector(".project-title [data-symbol=GitBranch]");
+  await page.keyboard.press("Alt+p");
+  await page.waitForSelector('.project-picker [data-project="0"] [data-symbol=GitBranch]');
+  await page.keyboard.press("Escape");
+  await edit();
+  await page.click(".reset-symbol");
+  await page.waitForSelector(".project-trigger [data-symbol=FolderKanban]");
+  await page.click('[data-form=rename] [data-a=closeActions]');
+  assert.equal(read(owner).shared.projectInfo[0].icon, "GitBranch");
+  await edit();
+  await page.click(".reset-symbol");
+  await page.click('[data-form=rename] .primary');
+  await synced(page);
+  assert.equal(read(member).shared.projectInfo[0].icon, "FolderKanban");
+  assert.equal(read(member).shared.projectInfo[0].color, "Teal");
+});
+
+test("Project appearance works offline with keyboard, preset colors and both themes", async (t) => {
+  const server = await start();
+  t.after(() => server.close());
+  const page = await open(t, server);
+  await page.waitForFunction(() => navigator.serviceWorker.controller);
+  await page.context().setOffline(true);
+  await page.evaluate(() => action("project"));
+  const form = page.locator("[data-form=project]");
+  await page.evaluate(await readFile("node_modules/axe-core/axe.min.js", "utf8"));
+  await form.locator("[name=title]").fill("Product launch");
+  const trigger = form.locator(".project-trigger");
+  await trigger.press("Enter");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Enter");
+  await form.locator(".project-trigger [data-symbol=Folder]").waitFor();
+  await page.keyboard.press("Escape");
+  assert.equal(await trigger.getAttribute("aria-expanded"), "false");
+  assert.ok(await trigger.evaluate(el => el === document.activeElement));
+  await trigger.click();
+  for (const dark of [false, true]) {
+    await page.evaluate(dark => { db.systemTheme = false; db.dark = dark; refreshAppearance(); }, dark);
+    for (const width of [320, 390, 720, 1024, 1440]) {
+      await page.setViewportSize({width, height:900});
+      await form.locator('[data-symbol-choice="Flag"]').click();
+      await form.locator('.project-tones [aria-label="Purple"]').click();
+      await page.mouse.move(1, 1);
+      await page.evaluate(() => scrollTo(0,0));
+      await shot(page, "appearance-" + width + (dark ? "-dark" : "-light"));
+      const issues = await form.evaluate(async f => {
+        const { violations } = await axe.run(f, {runOnly: {type:"tag", values:["wcag2a","wcag2aa","wcag21aa","wcag22aa"]}});
+        return violations.map(v => [v.id, v.nodes.map(n => n.target)]);
+      });
+      assert.deepEqual(issues, []);
+      const result = await form.evaluate(f => {
+        const panel = f.querySelector(".project-appearance");
+        const icon = f.querySelector(".project-trigger .project-symbol");
+        const symbols = panel.querySelectorAll(".symbol-choices button");
+        const colors = panel.querySelectorAll(".project-tones button");
+        const failures = [];
+        const ctx = document.createElement("canvas").getContext("2d", {willReadFrequently:true});
+        function luminance(color) {
+          ctx.fillStyle = color;
+          ctx.fillRect(0,0,1,1);
+          const [r,g,b] = Array.from(ctx.getImageData(0,0,1,1).data, n => {
+            const v = n / 255;
+            return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4;
+          });
+          return .2126*r + .7152*g + .0722*b;
+        }
+        function contrast(a,b) {
+          const x = luminance(a), y = luminance(b);
+          return (Math.max(x,y)+.05)/(Math.min(x,y)+.05);
+        }
+        for (const button of symbols) {
+          button.click();
+          const preview = f.querySelector(".project-trigger .project-symbol");
+          if (!button.querySelector("svg") || preview.dataset.symbol !== button.dataset.symbolChoice ||
+              !preview.querySelector("svg") || button.ariaPressed !== "true") failures.push(button.title);
+        }
+        for (const button of colors) {
+          button.click();
+          const swatch = getComputedStyle(button.querySelector("span"));
+          const badge = getComputedStyle(f.querySelector(".project-trigger .project-symbol"));
+          if (f.elements.projectTone.value !== button.title ||
+              projectPalette[button.title] !== button.style.getPropertyValue("--tone").trim() ||
+              contrast(swatch.backgroundColor, getComputedStyle(panel.firstElementChild).backgroundColor) < 3 ||
+              contrast(swatch.backgroundColor, swatch.color) < 3 ||
+              contrast(badge.backgroundColor, badge.color) < 3 ||
+              button.ariaPressed !== "true") failures.push(button.title);
+        }
+        return [symbols.length, colors.length, failures, panel.scrollWidth <= panel.clientWidth + 1,
+          document.documentElement.scrollWidth <= innerWidth, !!icon];
+      });
+      assert.deepEqual(result, [36,12,[],true,true,true], String(width));
+    }
+  }
+  await form.locator('[data-symbol-choice="Flag"]').click();
+  assert.equal(await form.locator('[type=color],[name=hex],[name=custom]').count(), 0);
+  await form.locator('.project-tones [aria-label="Green"]').click();
+  await form.locator(".primary").click();
+  await synced(page);
+  await page.reload();
+  await page.waitForSelector(".project-title [data-symbol=Flag]");
+  assert.equal(await page.evaluate(() => projectInfo(p).color), "Green");
+  for (const dark of [false, true]) {
+    await page.evaluate(dark => { db.systemTheme = false; db.dark = dark; refreshAppearance(); }, dark);
+    await shot(page, dark ? "project-dark" : "project-light");
+    await page.keyboard.press("Alt+p");
+    await page.waitForSelector(".project-picker [data-symbol=Flag]");
+    await shot(page, dark ? "switcher-dark" : "switcher-light");
+    await page.keyboard.press("Escape");
+  }
 });

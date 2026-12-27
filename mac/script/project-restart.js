@@ -7,6 +7,7 @@ function check(ok, message) {
 async function settle() {
   await sleep();
   for (let i = 0; i < 80 && (saving || queued); i++) await sleep();
+  check(await browserBoard.launch.pending, 'Startup preference transaction failed');
   check(!saving && !queued && !failed, 'Could not save preferences');
 }
 async function create(title) {
@@ -71,6 +72,7 @@ try {
     check(p === 0 && view === 0 && compactCards(), 'Lost Compact override');
     go('mine', 3);
     selectValue('landing', 'home');
+    check(homePreference('start') === 'home', 'Home selection failed');
     state = 'Restored last project and switched to Compact';
   } else {
     check(homePreference('start') === 'home' && page === 'mine' && view === 3, 'Expected Home');

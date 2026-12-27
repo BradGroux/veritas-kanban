@@ -64,8 +64,20 @@ test('vk shares the HTTP directory, permissions and optimistic workspace transac
   await vk('replace', {
     ...write(tasks),
     resource: 'projects',
-    patch: { projects: ['Library', 'Science'] },
+    patch: { projects: ['Library', 'Science'], projectInfo: [null, { manager: -1, landing: 0, icon: 'GitBranch', color: 'Teal' }] },
   });
+  const projects = await vk('read projects');
+  assert.equal(projects.data.projectInfo[1].icon, 'GitBranch');
+  assert.equal(projects.data.projectInfo[1].color, 'Teal');
+  await vk('replace', {
+    ...write(projects), resource: 'projects',
+    patch: { projectInfo: [null, { manager: -1, landing: 0, icon: 'Unknown' }] },
+  }, 1);
+  await vk('replace', {
+    ...write(projects), resource: 'projects',
+    patch: { projectInfo: [null, { manager: -1, landing: 0, color: '#123456' }] },
+  }, 1);
+  assert.equal((await vk('read projects')).data.projectInfo[1].color, 'Teal');
   for (const action of ['backlog', 'board', 'archive', 'restore'])
     await vk(action, { ...write(await vk('list')), task: 1 });
   assert.equal((await vk('list')).data.tasks[0].bin, '');

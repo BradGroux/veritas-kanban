@@ -258,6 +258,10 @@ function fillDraft(form, saved) {
     form.elements.kind.dispatchEvent(new Event("change", { bubbles: true }));
   if (route === "revise")
     form.elements.text.dispatchEvent(new Event("input", { bubbles: true }));
+  if (form.elements.projectTone) {
+    form.elements.projectTone.oninput();
+    form.elements.start.oninput();
+  }
   if (form.querySelector(".color-fields")) {
     form.elements.title.oninput();
     form.elements.hex.oninput();

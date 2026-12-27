@@ -40,3 +40,7 @@ Eli returns the draft with “Twelve monthly payments cost $288. Where did $60 c
 Sam updates the page to “Pro costs $24 a month or $240 a year. The annual plan saves $48.” Eli checks the new revision against the US rate card and approves it. The launch owner still needs to publish the page.
 
 [Practice the whole journey](../JOURNEYS.md)
+
+## Distinguish project boards
+
+Give **Product launch** a purple Flag and **Engineering** a teal Branch. Open the project switcher and check both names. The corresponding project metadata fields are `"icon": "Flag", "color": "Purple"` and `"icon": "GitBranch", "color": "Teal"`. See [Project appearance](../../API-REFERENCE.md#project-appearance) before editing an existing project through the CLI.
