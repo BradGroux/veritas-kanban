@@ -351,7 +351,7 @@ function decisionEntry(t, event) {
   const rationale = text.slice(label.length).replace(/^ · /, "").trim();
   const available = index >= 0 && taskLinks.visibleTask(db, t);
   return `<div class="entry decision" tabindex="-1" data-decision="${index + 1}" data-outcome="${approved ? "approved" : "returned"}">${av(i)}<div>
-  <b>${esc(db.people[i] || "Former reviewer")}</b> <small>${esc(info ? new Date(info.at).toLocaleString() : date)}</small>
+  <b>${esc(db.people[i] || "Former reviewer")}</b> <small${info ? ' title="' + esc(new Date(info.at).toLocaleString()) + '"' : ""}>${esc(date)}</small>
   <p><strong>${label}</strong>${rationale ? " · " + esc(rationale) : " · No rationale recorded"}</p>
   ${info?.alternatives ? `<p>Alternatives considered · ${esc(info.alternatives)}</p>` : ""}
   ${

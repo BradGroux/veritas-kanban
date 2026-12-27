@@ -294,6 +294,10 @@ async function walkthrough(t, engine) {
       "Check mobile pricing",
     );
     await recording();
+    const firstCheck = personal.getByRole("button", { name: "Add the first check" });
+    assert.ok(await firstCheck.evaluate(button =>
+      button.offsetWidth < button.closest("section").clientWidth
+    ));
     await capture(personal, "phone-task", true);
   }
   await personal.context().close();
@@ -438,6 +442,12 @@ async function walkthrough(t, engine) {
   assert.doesNotMatch(await details.first().innerText(), /First attempt/);
   assert.match(await details.last().innerText(), /First attempt/);
   assert.doesNotMatch(await details.last().innerText(), /Retry\./);
+  const decisions = user.locator("article .entry.decision > div > small");
+  assert.deepEqual(
+    await decisions.allTextContents(),
+    await user.evaluate(() => task().events.filter(e => e[3] === "decision").map(e => e[2]).reverse()),
+  );
+  assert.equal(await user.locator("article .entry.decision > div > small[title]").count(), 2);
   await capture(user, "review-history");
   await recording?.();
   const backup = join(server.dir, "backup.json"),

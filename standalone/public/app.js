@@ -722,7 +722,7 @@ function detail() {
   const plan = taskSection === "Plan";
   const checks = ` ${t.procedure ? '<div class="wrap">' + btn("taskSop", esc(t.procedure.name) + " · v" + sopVersion(t.procedure), "BookOpen", "blue") + btn("section:Workflow", "Workflow", "", "border") + "</div>" : ""}
  <section><div class="bar"><h2>Checklist <small>　${done(t)} of ${t.checks.length}</small></h2>${ib("step", "Add check", "Plus")}</div>
- ${t.checks.map(([x, b, helper], i) => `<div class="row check-line"><label class="grow check ${b ? "checked" : ""}"><input data-change="check:${i}" type="checkbox" ${b ? "checked" : ""}>${esc(x)}</label>${helper ? `<small>${esc(helper)}</small>` : ""}${ib("editCheck:" + i, "Edit check " + (i + 1), "Pencil")}</div>`).join("") || btn("step", "Add the first check", "Plus", "border")}</section>
+ ${t.checks.map(([x, b, helper], i) => `<div class="row check-line"><label class="grow check ${b ? "checked" : ""}"><input data-change="check:${i}" type="checkbox" ${b ? "checked" : ""}>${esc(x)}</label>${helper ? `<small>${esc(helper)}</small>` : ""}${ib("editCheck:" + i, "Edit check " + (i + 1), "Pencil")}</div>`).join("") || '<div class="wrap">' + btn("step", "Add the first check", "Plus", "border") + "</div>"}</section>
 `;
   const results = ` <section><div class="bar"><h2>Work product</h2>${btn("output", t.output ? "Edit" : "Add", t.output ? "Pencil" : "Plus", "blue")}</div>
  ${t.output ? `<div class="note" style="white-space:pre-wrap">${esc(t.output)}</div>${productPreview(t.output, t.versions?.length ?? 0)}` : ""}
