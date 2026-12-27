@@ -54,7 +54,7 @@ docker compose -p recovered7 up -d --wait
 
 Use Forgot password in a fresh browser profile, then compare tasks, permissions and history. Re-enroll other accounts individually. To roll back, reconcile any later edits, stop recovered7 with down, and restart veritas7 using its original image and volume. Preserve both until reconciled.
 
-Run `sh test/container.sh` from standalone with Node 24+, jq and a free port (default 17981) to rehearse creation, recreation, backup, restore, owner recovery and rollback on disposable 7.0 volumes. This drill does not convert a 6.4 database.
+Run `sh test/container.sh` from standalone with Node 24+, jq and a free port (default 17981) to rehearse creation, recreation, backup, restore, owner recovery and rollback on disposable 7.0 volumes. The drill builds from a private copy of the application files and checks that the non-root server can read them without write access. This drill does not convert a 6.4 database.
 
 ## Rehearse a 6.4 container upgrade
 
