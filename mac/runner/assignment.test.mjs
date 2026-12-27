@@ -16,7 +16,10 @@ function board() {
     db: { tasks: [task] },
     window: { webkit: { messageHandlers: { codingTask: { postMessage: () => result.promise } } } },
     document: {
-      querySelector: (id) => ({ value: id === '#coding-provider' ? 'copilot' : 'node' }),
+      querySelector: (id) =>
+        id === '.screen,dialog[open]'
+          ? null
+          : { value: id === '#coding-provider' ? 'copilot' : 'node' },
     },
     saving: false,
     failed: false,
@@ -25,7 +28,9 @@ function board() {
     sessionBusy: () => false,
     workflow: { stop: () => false },
     cannotEditBoard: () => false,
-    render() {},
+    render() {
+      ctx.message = '';
+    },
     page: 'task',
     taskSection: 'Run',
     log() {},
