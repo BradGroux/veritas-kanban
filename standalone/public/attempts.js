@@ -40,7 +40,31 @@ function runPreview(t) {
   ${next ? "" : macAgent() ? btn("askTask", "Ask AI in Chat", "MessageSquare", "border") : `<p>Review the draft in Chat. Sending it to a provider starts the session. Approval rules still apply.</p>${btn("askTask", "Ask in chat", "MessageSquare", "border")}`}
   </div>${codingControls(t, next)}`;
 }
+function attemptAdvice(r) {
+  return {
+    queued: "Waiting for a slot. Check the queue before submitting more work.",
+    running: "Work started. Wait for the result or cancel this attempt in Chat.",
+    cancelled: "Cancellation recorded. Check the agent for any changes before starting again.",
+    interrupted: "The server restarted during this run. Check the agent’s history before assigning again.",
+    expired: "The request timed out. Check for a result before starting another run.",
+    failed: "The agent returned no confirmed result. Check the connection and agent settings.",
+    completed: "Review the reply and record any checks separately.",
+  }[r.status] || "Refresh this task to check the latest status.";
+}
 class TaskAttempts extends HTMLElement {
+  binding() {
+    const row = task();
+    if (!session?.local || browserBoard || !row || row.id !== this.taskId ||
+        !session.holders?.[this.taskId] || cannotEditBoard() || !taskLinks.visibleTask(db,row))
+      return null;
+    return JSON.stringify([session.workspace,session.accounts[me]?.id,session.accounts[me]?.role,
+      row.id,session.holders[this.taskId],inspectedRun?.ref,taskSection]);
+  }
+  disconnectedCallback() {
+    this.token=null;
+    this.current=null;
+    this.replaceChildren();
+  }
   connectedCallback() {
     this.taskId = Number(this.dataset.task);
     if (inspectedRun?.task !== this.taskId) inspectedRun = undefined;
@@ -58,6 +82,9 @@ class TaskAttempts extends HTMLElement {
       if (b.hasAttribute("data-refresh")) this.load();
       if (b.hasAttribute("data-monitor")) {
         const result = this.querySelector("[data-monitor-result]");
+        if (!this.current || this.binding() !== this.loadedFor) return this.load();
+        const token = this.token;
+        const stillCurrent=()=>this.isConnected && token===this.token && this.binding()===this.loadedFor;
         const session = this.querySelector("[data-rex-session]").value.trim();
         if (!session) {
           result.textContent = "Enter a Rex session ID.";
@@ -66,8 +93,9 @@ class TaskAttempts extends HTMLElement {
         b.disabled = true;
         result.textContent = "Opening viewer…";
         api("agent/monitor", { task: this.taskId, ref: this.current.ref, session })
-          .then(() => { result.textContent = "Viewer opened in Rex."; })
+          .then(() => { if(stillCurrent()) result.textContent = "Viewer opened in Rex."; })
           .catch(() => {
+            if(!stillCurrent()) return;
             result.textContent = "Viewer unavailable. Check the Rex session and current attempt.";
             b.disabled = false;
           });
@@ -87,16 +115,10 @@ class TaskAttempts extends HTMLElement {
   async load() {
     const t = task();
     const token = (this.token = {});
-    if (
-      inspectedRun?.ref === null ||
-      !session.holders?.[this.taskId] ||
-      !session.local ||
-      browserBoard ||
-      !t ||
-      t.id !== this.taskId ||
-      cannotEditBoard() ||
-      !taskLinks.visibleTask(db, t)
-    ) {
+    const binding = this.binding();
+    this.loadedFor = null;
+    if (!binding || inspectedRun?.ref === null) {
+      this.current = null;
       this.replaceChildren();
       return;
     }
@@ -111,12 +133,23 @@ class TaskAttempts extends HTMLElement {
       });
     } catch {}
     if (!this.isConnected || this.token !== token) return;
+    if (binding !== this.binding()) {
+      this.replaceChildren();
+      return;
+    }
     if (!response) {
       this.innerHTML =
         '<button class="border" data-refresh>Retry loading sessions</button>';
       return;
     }
     const { items, current: r, reply } = response;
+    if (r && (!items.some(item=>item.ref===r.ref) ||
+        (inspectedRun?.ref!=null && inspectedRun.ref!==r.ref) ||
+        (response.rex && items[0]?.ref!==r.ref))) {
+      this.replaceChildren();
+      return;
+    }
+    this.loadedFor = binding;
     this.current = r;
     if (!items.length) {
       this.replaceChildren();
@@ -144,6 +177,8 @@ class TaskAttempts extends HTMLElement {
    ${
      r
        ? `<div class="note"><strong>${esc(squadStatus[r.status] || r.status)}</strong><small>${esc(new Date(r.at).toLocaleString())}</small>
+    <p>${esc(attemptAdvice(r))}</p>
+    ${r.progress?.phase ? `<small>Last reported stage · ${esc(r.progress.phase)}</small>` : ""}
     ${response.rex ? `<details><summary>Follow in Rex</summary>
       <p>Open a read-only status viewer in a new tab. Copy the session ID from rex ls --json.</p>
       <label class="field">Rex session ID<input data-rex-session placeholder="session:…" autocomplete="off"></label>

@@ -461,7 +461,7 @@ test("Reassign a task during a private attempt without transferring its controls
     /Sending it to a provider starts the session. Approval rules still apply/,
   );
   // Replay holder notifications independently of the owner and the executor.
-  for (const state of ["Queued", "Working", "Waiting", "Expired", "Released"]) {
+  for (const state of ["Queued", "Working", "Waiting", "Expired", "Interrupted", "Released"]) {
     const rendered = await page.evaluate((state) => {
       const t = task(),
         previous = session.holders;
@@ -729,10 +729,10 @@ test("One task reservation across two owner sessions, stale saves, expiry and re
   assert.equal(summary()[1].state, "Working");
   queue.close();
   queue = fixture.restart();
-  assert.equal(summary()[1].state, "Expired");
+  assert.equal(summary()[1].state, "Interrupted");
   assert.equal(queue.acknowledge(calls[2].ticket, "late").accepted, false);
   save({ tasks: tasks.map((t) => ({ ...t, holder })), holders: { 1: holder } });
-  assert.equal(summary()[1].state, "Expired");
+  assert.equal(summary()[1].state, "Interrupted");
   assert.equal(store.read(owner()).shared.tasks[0].holder, undefined);
   save({ archived: [0] });
   assert.throws(

@@ -602,7 +602,7 @@ export function admission(
                   worker?.ticket.attemptId === r.attempt && worker.waiting
                     ? "Waiting"
                     : "Working",
-                interrupted: "Expired",
+                interrupted: "Interrupted",
                 expired: "Expired",
               }[r.status] ?? "Released",
           },
