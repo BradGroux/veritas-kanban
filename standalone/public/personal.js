@@ -1,3 +1,4 @@
+import {deliveryError} from "./deliveries.js";
 import { recovery } from "./personal-backup.js";
 import { proposed as settingsUpdate } from "./transfer.js";
 import { gateError } from "./gates.js";
@@ -223,6 +224,7 @@ export async function openPersonal() {
             state.accounts[0].name = update.name;
           }
           const error =
+            deliveryError(state.shared,content,state.accounts,state.accounts[0].id) ||
             goalError(state.shared, content, state.accounts[0].id) ||
             (content.goalEvents?.[state.shared?.goalEvents?.length ?? 0]?.run &&
               "Agent attempt unavailable on a personal board.") ||

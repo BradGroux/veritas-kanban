@@ -1,3 +1,4 @@
+import {deliveryError} from "./public/deliveries.js";
 import { applyCommand } from "./workspace-api.js";
 import {auditPage,recordWorkspace} from "./audit.js";
 import { notifyTasks, noticePrefs, pruneInbox } from "./notifications.js";
@@ -244,6 +245,7 @@ const shared = z
     tasks: z.array(task),
     messages: z.array(event),
     templates: z.array(template),
+    deliveries: z.array(z.unknown()).max(5000).optional(),
     goalEvents: z
       .array(z.unknown())
       .refine((rows) => !!projectGoals(rows), "Invalid goal history.")
@@ -1106,6 +1108,7 @@ export function storage(dir, clock = Date.now) {
             ...(saved.templateArchive?{templateArchive:saved.templateArchive}:{}),
             ...(saved.resources ? {resources: saved.resources} : {}),
             ...(saved.removedActions ? { removedActions: saved.removedActions } : {}),
+            ...(saved.deliveries ? {deliveries: saved.deliveries} : {}),
             ...(saved.goalEvents ? { goalEvents: saved.goalEvents } : {}),
             ...(saved.helperProfiles
               ? { helperProfiles: saved.helperProfiles }
@@ -1193,6 +1196,8 @@ export function storage(dir, clock = Date.now) {
         "Manage recurring work from Settings.",
         403,
       );
+      const deliveryIssue=deliveryError(old,content,directory,u.id);
+      check(!deliveryIssue,deliveryIssue);
       const goalIssue = goalError(old, content, u.id);
       check(!goalIssue, goalIssue);
       const added = content.goalEvents?.[old?.goalEvents?.length ?? 0];

@@ -1,0 +1,160 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { start, launch, signup, synced } from './support.js';
+import { deliveryError, snapshot, records } from '../public/deliveries.js';
+function item(title) {
+  return {
+    id: 1,
+    title,
+    desc: '',
+    owner: -1,
+    reviewer: -1,
+    minutes: 0,
+    type: 0,
+    date: '',
+    bin: '',
+    p: 0,
+    s: 3,
+    events: [],
+    checks: [],
+    output: 'Pricing changes take effect on July 1.',
+  };
+}
+test('approval follows the reviewed revision, destination, actor and attempt', () => {
+  const accounts = [
+    { id: 'author', role: 'owner' },
+    { id: 'editor', role: 'member' },
+  ];
+  const board = { tasks: [item('Pricing update')], deliveries: [] };
+  const delivery = randomUUID();
+  const plan = {
+    kind: 'preview',
+    id: delivery,
+    delivery,
+    actor: 'author',
+    at: 1,
+    name: 'Pricing',
+    summary: 'Updated terms',
+    target: 'Partners',
+    second: true,
+    items: board.tasks.map(snapshot),
+  };
+  const check = (e) =>
+    deliveryError(board, { ...board, deliveries: [...board.deliveries, e] }, accounts, e.actor);
+  const add = (e) => {
+    assert.equal(check(e), undefined);
+    board.deliveries.push(e);
+  };
+  add(plan);
+  const event = (kind, extra = {}) => ({
+    id: randomUUID(),
+    delivery,
+    actor: 'author',
+    at: board.deliveries.length + 1,
+    target: 'Partners',
+    version: '',
+    note: 'Reviewed',
+    kind,
+    ...extra,
+  });
+  assert.match(check(event('approve')), /different/);
+  board.tasks[0].output = 'Other';
+  assert.match(check(event('approve', { actor: 'editor' })), /changed/);
+  board.tasks[0].output = plan.items[0].evidence.output;
+  add(event('approve', { actor: 'editor' }));
+  assert.match(check(event('confirm', { target: 'Public' })), /destination/);
+  accounts[1].role = 'viewer';
+  assert.match(check(event('confirm')), /lost access/);
+  accounts[1].role = 'member';
+  const confirm = event('confirm');
+  add(confirm);
+  const attempt = confirm.id;
+  add(event('unknown', { attempt }));
+  assert.ok(check(event('confirm')));
+  assert.ok(check(event('applied', { attempt: randomUUID(), version: '1' })));
+  add(event('applied', { attempt, version: '1' }));
+  assert.ok(check(event('verified', { attempt, version: '2' })));
+  add(event('verified', { attempt, version: '1' }));
+  add(event('problem', { attempt, owner: 'editor' }));
+  add(event('respond', { attempt, owner: 'author', task: 1 }));
+  add(event('recover', { attempt }));
+  add(event('recovered', { attempt, version: '2' }));
+  assert.equal(records(board).get(delivery).state, 'recovered');
+  assert.ok(deliveryError(board, { ...board, deliveries: [] }, accounts, 'author'));
+});
+for (const personal of [true, false])
+  test(
+    'manual delivery survives reload on ' + (personal ? 'personal' : 'shared') + ' board',
+    async (t) => {
+      const host = await start();
+      t.after(() => host.close());
+      const browser = await launch();
+      t.after(() => browser.close());
+      const page = await browser.newPage({
+        viewport: { width: personal ? 390 : 1280, height: 880 },
+        colorScheme: personal ? 'dark' : 'light',
+      });
+      page.on('pageerror', (e) => console.error(e.message));
+      if (personal) {
+        await page.goto(host.url + '/?personal');
+        await page.waitForSelector('header');
+        await synced(page);
+      } else await signup(page, host.url);
+      page.setDefaultTimeout(6000);
+      await page.evaluate((row) => {
+        db.tasks.push(row);
+        commit();
+      }, item('Review new pricing'));
+      await synced(page);
+      await page.evaluate(() => {
+        openTask(1);
+        switchSection('Results');
+      });
+      const button = (name) =>
+        page.getByRole('button', { name, exact: true }).first().press('Enter');
+      const submit = async () => {
+        await page.locator('dialog .primary').press('Enter');
+        if (await page.locator('dialog[open] [role=alert]').count())
+          assert.fail(await page.locator('dialog[open] [role=alert]').innerText());
+        await synced(page);
+      };
+      await button('Prepare delivery');
+      await page.fill('dialog [name=target]', 'Partners');
+      await submit();
+      for (const label of [
+        'Approve delivery',
+        'Confirm destination',
+        'Outcome unknown',
+        'Record delivery',
+        'Verify delivery',
+      ]) {
+        await page
+          .locator('summary')
+          .filter({ hasText: 'Review new pricing ·' })
+          .first()
+          .press('Enter');
+        await button(label);
+        await page.fill('dialog [name=note]', label + ' checked');
+        if (await page.locator('dialog [name=version]').count())
+          await page.fill('dialog [name=version]', 'v1');
+        if (label === 'Confirm destination') await page.check('dialog input[type=checkbox]');
+        assert.equal(
+          await page.locator('dialog').evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+          true
+        );
+        await submit();
+      }
+      await page.reload();
+      await page.waitForSelector('header');
+      await synced(page);
+      assert.deepEqual(await page.evaluate(() => db.deliveries.map((e) => e.kind)), [
+        'preview',
+        'approve',
+        'confirm',
+        'unknown',
+        'applied',
+        'verified',
+      ]);
+    }
+  );

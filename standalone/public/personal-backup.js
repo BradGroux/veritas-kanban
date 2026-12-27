@@ -1,3 +1,4 @@
+import {validHistory} from "./deliveries.js";
 import { linkError } from "./links.js";
 
 const format = "veritas-personal-backup";
@@ -54,7 +55,7 @@ function validate(state) {
           btoa(atob(f.bytes)) === f.bytes,
       );
   }
-  check(!linkError(board));
+  check(!linkError(board) && validHistory(board.deliveries));
   check(
     Array.isArray(state.journal) &&
       state.journal.every(

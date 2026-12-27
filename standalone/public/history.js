@@ -23,6 +23,7 @@ export const fields = {
   started: "Timer",
   procedure: "Procedure",
   goalResult: "Check result",
+  delivery: "Delivery",
   gate: "Review rules",
   commits: "Commit evidence",
   importRef: "Import",
@@ -103,11 +104,13 @@ export function changes(old, board, actor, revision, at) {
   // The append-only evidence log retains the full reference in the same write.
   const index = old?.goalEvents?.length ?? 0;
   const added = board.goalEvents?.[index];
+  const delivery = board.deliveries?.[old?.deliveries?.length ?? 0];
+  const plan = delivery && board.deliveries.find(row=>row.id===delivery.delivery && row.kind==="preview");
   for (const task of board.tasks) {
     const previous = prior.get(task.id);
     const delta = {};
     for (const field of Object.keys(fields)) {
-      if (field === "goalResult") continue;
+      if (field === "goalResult" || field === "delivery") continue;
       const a =
           field === "priority" && previous
             ? (previous.priority ?? 2)
@@ -123,6 +126,8 @@ export function changes(old, board, actor, revision, at) {
     ) {
       delta.goalResult = [null, resultLabel(added, index)];
     }
+    if (delivery?.actor === actor && plan?.items.some(item=>item.id===task.id))
+      delta.delivery = [null, delivery.kind];
     if (Object.keys(delta).length)
       rows.push({
         task: task.id,
