@@ -112,7 +112,7 @@ function chooseSopSource() {
   };
   panel.onclose = () => panel.remove();
   document.body.append(panel);
-  panel.showModal();
+  openReview(panel);
 }
 function sopSaveDialog() {
   const panel = document.createElement("dialog");
@@ -136,7 +136,7 @@ function reviewSop(form, panel) {
   panel.querySelector(".wrap").before(fields);
   fields.hidden = false;
   fields.querySelector("textarea").autofocus = true;
-  panel.showModal();
+  openReview(panel);
 }
 function closeSopReview(panel) {
   // Restore the active fields synchronously so an immediate format change copies them.

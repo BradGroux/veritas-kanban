@@ -2696,3 +2696,46 @@ body:has(.undo-notice) #save-status { bottom: 78px; }
   .appearance-panel { grid-template-columns: minmax(0,1fr); max-width:388px; padding:12px 16px 16px; gap:12px; }
   .symbol-choices, .project-tones { grid-template-columns:repeat(6,minmax(0,1fr)); }
 }
+
+/* Reviews occupy the workspace or the active form. Keep the original DOM for
+   unsaved edits, and restore access immediately when the review closes. */
+body dialog.review-page[open] {
+  position: static;
+  inset: auto;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  max-height: none;
+  max-width: 100%;
+  width: 100%;
+  padding: 16px 0;
+  overflow: visible;
+  overflow-wrap: anywhere;
+}
+body > dialog.review-page[open] {
+  width: min(100%, 832px);
+  margin-inline: auto;
+  padding: 32px clamp(16px, 4vw, 32px);
+}
+body:has(> dialog.review-page[open]) > #app > :not(aside),
+body:has(> dialog.review-page[open]) > div:has(> .chat-panel),
+body > dialog.review-page[open]:has(~ dialog.review-page[open]),
+body dialog.review-page[open]:has(> dialog.review-page[open]) > :not(dialog) {
+  display: none;
+}
+body dialog.review-page[open].about-dialog > button { position: static; margin-left: auto; }
+
+.draft-failure { padding-block: 12px; grid-column: 1 / -1; flex-basis: 100%; }
+body:has(> dialog.review-page[open]) > #app > aside { interactivity: inert; pointer-events: none; }
+@media (max-width: 1000px) {
+  body:has(> dialog.review-page[open]) > #app { display: none; }
+}
+@media (min-width: 1001px) {
+  body:has(> #app > aside) { --review-rail: 224px; }
+  body:has(> #app > aside.collapsed) { --review-rail: 64px; }
+  body > dialog.review-page[open] {
+    margin-left: var(--review-rail, auto);
+    width: min(calc(100% - var(--review-rail, 0px)), 832px);
+  }
+}

@@ -46,7 +46,7 @@ function confirmAccess(i, next) {
     panel.close();
     app.querySelector('[data-change="role:' + i + '"]')?.focus();
   };
-  panel.showModal();
+  openReview(panel);
 }
 function roleGuide() {
   return `<details class="role-guide"><summary>Role responsibilities</summary>${Object.entries(
@@ -189,7 +189,7 @@ function switchWorkspace() {
       picker.querySelector("a, input").focus();
     };
   } else workspaceChoices(picker);
-  picker.showModal();
+  openReview(picker);
 }
 function workspaceChoices(picker) {
   picker.innerHTML = `<div class="bar"><h2>Switch workspace</h2><button type="button" aria-label="Close">Close</button></div>
@@ -354,7 +354,7 @@ function showInbox() {
       $(".bell")?.focus({ preventScroll: true });
   };
   document.body.append(panel);
-  panel.showModal();
+  openReview(panel);
 }
 function updateRead(id, read) {
   const ids = new Set(db.alerts);
@@ -602,7 +602,7 @@ function confirmBrowserExit(record, list) {
     } else await teamAction("logout");
     panel.close();
   };
-  panel.showModal();
+  openReview(panel);
 }
 class BrowserList extends HTMLElement {
   connectedCallback() {

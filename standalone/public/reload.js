@@ -291,7 +291,7 @@ function recoverText(drafts) {
   panel.onclose = () => panel.remove();
   panel.append(info, text, close);
   document.body.append(panel);
-  panel.showModal();
+  openReview(panel);
   text.select();
 }
 function restoreDrafts() {

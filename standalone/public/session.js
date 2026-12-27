@@ -350,7 +350,7 @@ async function flush() {
         warning.lastChild.append(retry);
       }
       document.body.append(warning);
-      warning.showModal();
+      openReview(warning);
       if (review) compareConflict(warning, review);
       break;
     }

@@ -572,6 +572,6 @@ export function openImport(initial, migrate = false) {
   find("#preview-import").onclick = preview;
   batches();
   document.body.append(panel);
-  panel.showModal();
+  openReview(panel);
   if(migrate)void showReceipts();
 }

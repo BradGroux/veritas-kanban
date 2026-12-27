@@ -55,34 +55,18 @@ enum UpdateCheck {
     return try JSONDecoder().decode(PublicRelease.self, from: data)
   }
 
-  static func message(_ title: String, _ detail: String) {
-    let alert = NSAlert()
-    alert.messageText = title
-    alert.informativeText = detail
-    alert.runModal()
-  }
-
-  static func check() async {
+  static func check(prompt: @MainActor (PublicRelease, String) async -> NSApplication.ModalResponse,
+    notify: (String, String) -> Void) async {
     guard channel == "direct", !checking,
       let installed = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
     else { return }
     await review(channel: channel, installed: installed, defaults: .standard, fetch: latest,
-      prompt: ask, notify: message, open: { NSWorkspace.shared.open($0) })
-  }
-
-  static func ask(_ release: PublicRelease, _ installed: String) -> NSApplication.ModalResponse {
-    let alert = NSAlert()
-    alert.messageText = "VERITAS \(release.tag_name) is available"
-    alert.informativeText = "You have \(installed). Review the release on GitHub and back up your board before upgrading."
-    alert.addButton(withTitle: "View on GitHub")
-    alert.addButton(withTitle: "Later")
-    alert.addButton(withTitle: "Skip This Release")
-    return alert.runModal()
+      prompt: prompt, notify: notify, open: { NSWorkspace.shared.open($0) })
   }
 
   static func review(channel: String?, installed: String, defaults: UserDefaults,
     fetch: @MainActor () async throws -> PublicRelease,
-    prompt: (PublicRelease, String) -> NSApplication.ModalResponse,
+    prompt: (PublicRelease, String) async -> NSApplication.ModalResponse,
     notify: (String, String) -> Void, open: (URL) -> Void) async {
     guard channel == "direct", !checking else { return }
     checking = true
@@ -93,7 +77,7 @@ enum UpdateCheck {
         notify("VERITAS \(installed)", "No new update to review.")
         return
       }
-      switch prompt(release, installed) {
+      switch await prompt(release, installed) {
       case .alertFirstButtonReturn:
         guard try await fetch() == release else {
           notify("The release changed", "Check again to review the latest version.")

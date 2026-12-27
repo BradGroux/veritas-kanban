@@ -652,7 +652,7 @@ function returnToBoard(t) {
       }
     }
   };
-  panel.showModal();
+  openReview(panel);
 }
 
 function board() {

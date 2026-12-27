@@ -541,5 +541,5 @@ export function open(t, kind = 'preview', ref) {
     commit();
   };
   document.body.append(dialog);
-  dialog.showModal();
+  openReview(dialog);
 }

@@ -51,10 +51,10 @@ function scrollKey() {
     Math.max(0, filter),
   ].join(".");
 }
-function saveProjectScroll() {
+function saveProjectScroll(top = scrollY) {
   if (page !== "project" || !activeProject(p) || screens.length || bulk) return;
   try {
-    localStorage.setItem(scrollKey(), String(scrollY));
+    localStorage.setItem(scrollKey(), String(top));
   } catch {}
 }
 function restoreProjectScroll() {
@@ -222,7 +222,7 @@ function showProjects() {
   dialog.querySelector(".icon").onclick = () => dialog.close();
   dialog.onclose = () => dialog.remove();
   document.body.append(dialog);
-  dialog.showModal();
+  openReview(dialog);
 }
 
 let switchRequest = 0;
@@ -302,7 +302,7 @@ async function switchProject(target, dialog, taskId) {
     }
     return explain("This pinned task is no longer available.");
   }
-  saveProjectScroll();
+  saveProjectScroll(dialog?.dataset.returnScroll);
   dialog?.close();
   screens.length = 0;
   session = state;

@@ -74,3 +74,9 @@ Use `GET /api/changes` with a current team session. Each request checks membersh
 Start with `?limit=50` or an inclusive `since` in epoch milliseconds or ISO date format. Save the returned cursor only after processing the page. Continue with `?cursor=…&limit=50`. The limit ranges from 1 to 200. Deduplicate by workspace, stream generation and sequence. On 410, reload the workspace and begin a new stream. On 401, stop polling and sign back in. Use the ETag with If-None-Match for the same query. A 304 leaves the cursor unchanged.
 
 The [journal field list](../../standalone/public/history.js) defines the scope of this feed. Account administration, private drafts and unrelated workspace settings do not generate task events. The check result field is derived from the appended goal record. File contents, comments, claims and local paths never belong in feed values. The workspace backup contains private board data and needs the same protection as the live database. Redaction of its history section does not sanitize the rest of the backup.
+
+### Decisions inside the workspace
+
+Keep application prompts in the active window. Use the Mac inspector for native permissions, credentials and connections. Use a workspace page for board actions and keep validation next to the affected field. Preserve the draft, scroll position and keyboard focus when returning. Escape cancels without sending or deleting. Never use an application alert, modal sheet, browser prompt or floating confirmation. System file selectors and operating system authorization remain under OS control.
+
+Review each state at the smallest supported width and on desktop, in both themes. Use the board palette and spacing without colored edge highlights. Verify cancellation and failure states as well as successful actions.

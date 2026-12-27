@@ -80,39 +80,7 @@ enum CloudAccount {
       status = SecItemDelete(query as CFDictionary)
     }
     if status == errSecSuccess || (value == nil && status == errSecItemNotFound) { return true }
-    let error = NSAlert()
-    error.messageText = "Couldn’t update the OpenAI key in Keychain."
-    error.informativeText = "Check Keychain Access before trying again. The stored key may still be present."
-    error.runModal()
     return false
-  }
-
-  static func configure() -> String? {
-    let alert = NSAlert()
-    alert.messageText = "OpenAI API key"
-    alert.informativeText = "Use your own API account for Personal Board chat. Saving a key sends nothing to OpenAI."
-    let field = NSSecureTextField()
-    field.placeholderString = "Enter a new API key"
-    let remember = NSButton(checkboxWithTitle: "Save in Keychain on this Mac", target: nil, action: nil)
-    remember.isEnabled = !CloudRehearsal.live
-    let note = NSTextField(wrappingLabelWithString: "Leave unchecked to use this key until you quit and remove any previously saved key.")
-    let box = NSStackView(views: [field, remember, note])
-    box.orientation = .vertical
-    box.alignment = .leading
-    box.frame = NSRect(x: 0, y: 0, width: 360, height: 100)
-    field.widthAnchor.constraint(equalToConstant: 360).isActive = true
-    note.widthAnchor.constraint(equalToConstant: 360).isActive = true
-    alert.accessoryView = box
-    alert.addButton(withTitle: "Save key")
-    alert.addButton(withTitle: "Cancel")
-    alert.window.initialFirstResponder = field
-    CloudRehearsal.fill(alert, field, remember)
-    while alert.runModal() == .alertFirstButtonReturn {
-      let key = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-      guard !key.isEmpty else { alert.messageText = "Enter an OpenAI API key."; continue }
-      return store(remember.state == .on ? key : nil) ? key : nil
-    }
-    return nil
   }
 }
 

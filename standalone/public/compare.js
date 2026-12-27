@@ -57,7 +57,7 @@ async function fieldHistory() {
     void refresh().catch(() => {});
   };
   document.body.append(panel);
-  panel.showModal();
+  openReview(panel);
   async function preview(row, field) {
     const draft = historyModel.proposed(row, field);
     try {

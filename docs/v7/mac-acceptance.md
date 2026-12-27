@@ -13,9 +13,9 @@ With 6.4 installed and reminders enabled, launch the extracted Developer ID app 
 
 ## Personal Board chat
 
-Run the [isolated key and Settings checks](../../mac/README.md) from the matching source revision for both Developer ID and installed TestFlight. The script drives the native dialogs on a disposable board. It cancels the send and checks the backup, session key after reload and Keychain state after relaunch.
+Run the [isolated key and Settings checks](../../mac/README.md) from the matching source revision for both Developer ID and installed TestFlight. The script drives the Mac inspector controls on a disposable board. It cancels the send and checks the backup, session key after reload and Keychain state after relaunch.
 
-Record live delivery separately for each signed build. Use a fictional task and an authorized test account. Compare the composer preview with the approval dialog. Cancel once, then send and confirm one reply. Opt in to follow-ups. Check that a follow-up in that chat uses the existing approval and that changing the task, skill or conversation asks again. Disconnect and reopen the app. A new draft should request setup and stay editable. Keep secrets and private prompts out of the evidence.
+Record live delivery separately for each signed build. Use a fictional task and an authorized test account. Compare the composer preview with the message review in the inspector. Cancel once, then send and confirm one reply. Opt in to follow-ups. Check that a follow-up in that chat uses the existing approval and that changing the task, skill or conversation asks again. Disconnect and reopen the app. A new draft should request setup and stay editable. Keep secrets and private prompts out of the evidence.
 
 ### Live OpenAI check
 
@@ -100,10 +100,10 @@ Review the PNG files and the pagination MP4 and GIF. The two demos are timed seq
 ## Renderer checks that must detect injected failures
 
 - shell-blank · shell does not fill viewport
-- clipped-modal · clipped overlay
+- clipped-modal · clipped review page or unexpected modal
 - heading-offset · inconsistent primary heading/Back geometry
 - context-invalid-header · context-invalid board rail control
-- overlay-padding · inconsistent overlay header padding
+- overlay-padding · uneven review page padding
 - dead-header · dead header control
 
 ## Separate release checks outside the matrix

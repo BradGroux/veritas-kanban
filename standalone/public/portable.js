@@ -343,5 +343,5 @@ export function openTransfer() {
     void syncWorkspace();
   };
   document.body.append(panel);
-  panel.showModal();
+  openReview(panel);
 }

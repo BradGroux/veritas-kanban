@@ -607,7 +607,7 @@ async function changeSetting(action, control, values) {
         void syncWorkspace();
       };
       document.body.append(dialog);
-      dialog.showModal();
+      openReview(dialog);
       control.reset();
       return;
     }
@@ -1076,7 +1076,7 @@ function reviewSettings(title, rows, label, apply) {
     }
   };
   document.body.append(dialog);
-  dialog.showModal();
+  openReview(dialog);
 }
 async function previewSettings(operation, input) {
   const section = document.querySelector(".transfer");
