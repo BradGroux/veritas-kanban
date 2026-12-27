@@ -237,9 +237,13 @@ test("Refresh retains example skill edits, project fields and task template cont
   await click("close");
   await click("project");
   await page.fill(".screen [name=title]", "New project draft");
+  await page.click(".screen .project-trigger");
+  await page.click(".screen [data-symbol-choice=Globe]");
+  await page.click(".screen .custom-toggle");
   await page.fill(".screen [name=hex]", "#234567");
   await reload();
   assert.equal(await page.inputValue(".screen [name=hex]"), "#234567");
+  await page.waitForSelector(".screen .project-trigger [data-symbol=Globe]");
   assert.equal(
     await page.inputValue(".screen [name=title]"),
     "New project draft",

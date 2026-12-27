@@ -3082,6 +3082,7 @@ document.addEventListener("submit", (e) => {
         start: data.start,
         end: data.end,
         landing: +data.landing,
+        icon: projectIcon(data.projectIcon),
         color: data.custom,
       };
       if (a === "project") {
@@ -3251,17 +3252,19 @@ function projectForm(editing) {
   const i = editing ? p : db.projects.length,
     d = projectInfo(i),
     name = editing ? db.projects[p] : "";
-  const html = `<div class="task-fields">${field("Project name", inp("title", name, "Project name", "required"))}${field("Project manager", select("manager", db.people, d.manager, "Project manager"))}</div>
+  const color = editing ? projectColor(i) : typeColors[i % typeColors.length];
+  const html = `<div class="task-fields">${projectNameField(name, d.icon, color)}${field("Project manager", select("manager", db.people, d.manager, "Project manager"))}</div>
+ ${projectAppearance(d.icon, color)}
  <div class="task-options">${field("Start date", inp("start", d.start, "Start date", 'type="date"'))}${field("Target date", inp("end", d.end, "Target date", 'type="date"'))}${field("Default view", select("landing", ["Board", "List", "Backlog", "Archive", "Dashboard"], d.landing === 5 ? 0 : d.landing, "Default view"))}</div>
  <div class="task-fields">${field("Objective", inp("goal", d.goal, "Objective"))}${field("Description", area(d.description, "Description"))}</div>
- <div class="stack"><h2>Project color</h2>${colorFields(editing ? projectColor(i) : typeColors[i % typeColors.length], name)}</div>${guideFields(d)}`;
+ ${guideFields(d)}`;
   if (editing) {
     if (!$("#actions")) actionRow("options", "<button></button>");
     $("#actions").innerHTML =
       `<form class="stack" data-form="rename"><h2>Edit project</h2>${html}<div class="row"><button class="primary">Save</button>${btn("closeActions", "Cancel")}</div></form>`;
   } else show("New project", html, "project", "Create project");
   const form = $(editing ? '[data-form="rename"]' : '[data-form="project"]');
-  bindColors(form);
+  bindProjectAppearance(form);
   const el = form.elements;
   el.start.oninput = () => (el.end.min = el.start.value);
   el.start.oninput();

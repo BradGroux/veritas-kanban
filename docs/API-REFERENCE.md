@@ -54,6 +54,12 @@ sequenceDiagram
 | automation | helperProfiles |
 | messages | messages |
 
+### Project appearance
+
+Run `vk read projects`. Each entry in `data.projectInfo` corresponds to the same index in `data.projects`. An optional `icon` uses a [bundled icon key](../standalone/public/project-icons.js), such as `Flag` or `GitBranch`. Missing icons display as `FolderKanban`. The optional `color` is a six-digit hex string such as `#237b6a`.
+
+When replacing the projects resource, preserve the rest of the project metadata and array slots. Use the latest workspace, version, revision and a new mutation ID. On a conflict, read the projects again before reapplying the change.
+
 ## Operation directory
 
 The [machine-readable directory](../standalone/operations.js) lists the server routes. Availability depends on role, deployment and configured tools. Personal browser storage, file pickers and local draft navigation stay on the device.

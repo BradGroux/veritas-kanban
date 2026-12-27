@@ -2,6 +2,14 @@
 
 Use a disposable project named **Product launch**. Personal work needs only one profile. For review, use a password-protected server and two accounts in separate profiles. Use Sam as the author and Eli as the reviewer. [Recordings and transcripts](demos/README.md) follow this example.
 
+## Choose a project icon and color
+
+Choose **New project** or open **Project options → Edit project**. Click the icon beside **Project name**. Pick a symbol and a color. The icon beside the name previews both choices. For a brand color, expand **Custom color** and enter a six-digit hex value such as `#237b6a`.
+
+Use the arrow keys to move between choices and Space or Enter to select one. Escape closes the picker. **Reset icon** restores the folder and keeps the color. Choose **Create project** or **Save** to apply your changes. Cancel leaves the saved project alone.
+
+Check the sidebar, project heading and project switcher. In a shared workspace, teammates see the same icon and color.
+
 ## 1. Capture and prioritize
 
 Open **New task**, enter **Verify checkout on Safari** and save. Open the task, test checkout in Safari and complete it. Check the result after refresh. On a small screen, return to List and find the title. If the board looks empty, verify the address and workspace, then clear filters and check Backlog and Archive.
