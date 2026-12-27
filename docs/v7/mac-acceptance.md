@@ -53,6 +53,12 @@ Use the verified direct app for `$app`. The validator compares the ZIP with that
 
 Review the PNG files and the pagination MP4 and GIF. The two demos are timed sequences of native snapshots. Existing documentation movies show web journeys. The manifest binds their checked-in bytes to the run and ffmpeg checks decoding. It cannot prove the content of an earlier web recording matches every current screen.
 
+## Reading the captures
+
+Each PNG shows the end of a scenario. Check the steps in [the rehearsal](../../mac/script/rehearsal.js) alongside the images. For example, `command-palette` ends in Reports, `search` ends on the matching task and `confirmation` shows the board after cancellation. Backlog and Archive both end on the board with the task restored. A screenshot alone cannot establish the preceding actions.
+
+The Decisions report uses recorded test events. Compare the totals and labels here. Use a separate reviewer session to verify that a real approval is attached to the correct revision. Both `route-evidence` and `route-scoring` show Results. The second check verifies that a different task’s review note stays out of the selected task.
+
 ## Scenario inventory
 
 | Existing scenario | Verified behavior required for each interaction |

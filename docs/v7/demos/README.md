@@ -7,7 +7,7 @@ These silent recordings use fictional work on a disposable server. Each row desc
 | [Review a GitHub import](github-review.mp4) · [GIF](github-review.gif) | [Follow the steps](#review-a-github-import) to import two tickets with the same number, verify the result after reload and record a review decision. |
 | [First task](first-task.mp4) · [GIF](first-task.gif) | Press N, type “Verify checkout on Safari”, save and complete the task. The title is the only required input. |
 | [Phone](phone.mp4) · [GIF](phone.gif) | Open New task, type “Check mobile pricing” and save. The task opens on the narrow screen. |
-| [Offline pricing review](offline-pricing.mp4) · [GIF](offline-pricing.gif) | Choose the pricing SOP, replace its checks, save the Pro rates, check three steps and complete. Refresh offline to see the saved draft. |
+| [Offline pricing review](offline-pricing.mp4) · [GIF](offline-pricing.gif) | Choose the pricing SOP, replace its checks, save the Pro rates, check three steps and complete. Refresh offline. The task stays Done and the work product still shows $48 in annual savings. |
 | [Submit for review](submit-review.mp4) | Sam starts the pricing review with Eli as reviewer. Sam saves the draft and completes the checks. The task goes to review. |
 | [Approval](approval.mp4) | Eli opens the review and verifies both prices. The saved decision records the reason. |
 | [Original instructions](version-history.mp4) | Sam publishes updated instructions and reopens the earlier task. The task still shows version 1. |

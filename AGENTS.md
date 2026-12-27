@@ -7,8 +7,7 @@
 >
 > **Version:** 7.0.0
 > **Freshness policy:** update within two working days of any toolchain or architecture change.
-> Stale fields (package manager, Node version, provider list, test commands) are caught by
-> `pnpm check:pnpm-settings` and local release checks.
+> Run `pnpm check:pnpm-settings` to detect unsupported manifest settings. Check runtime versions, provider names and test commands against the manifests, picker and runner separately.
 
 ---
 
@@ -17,7 +16,7 @@
 Read the [handbook](docs/README.md), [standards](docs/v7/STANDARDS.md) and [current workspace contracts](standalone/README.md). The redesigned browser and server live in standalone/. The SwiftUI and WebKit client lives in mac/. Neither uses the root Electron build. Preserve the existing GitHub, cadence, security and publication rules below across both stacks.
 
 - Never use edge highlights. Keep icons flat and centered, use fills for selection and preserve keyboard focus rings. Check the sidebar, header and picker in both themes.
-- Use Node 24 or newer for v7. Only standalone/ and mac/ use their own npm lockfiles. From standalone/ use `npm ci`, `npm start` and focused `node --test test/guide.test.js` checks as applicable. Run the full verification plan at release.
+- Use Node 24 or newer for v7. The web app, Mac asset build and optional coding action have separate npm locks in `standalone/`, `mac/` and `mac/runner/`. From standalone/ use `npm ci`, `npm start` and focused `node --test test/guide.test.js` checks as applicable. Run the full verification plan at release.
 - Use [Mac build instructions](mac/README.md) for Swift 6 and macOS 14 or later. Validate direct and Store packages independently. Include `--direct-zip` and `--store-pkg` with absolute paths in the full 7.0 release validation command below.
 - Protect the distinction between local drafts and committed work. Exercise collisions with separate profiles. Use disposable directories and fictional accounts. Keep provider secrets, signing material and recovery data outside the repository.
 - Update journeys, worked examples and transcripts with behavior changes. Report actual coverage and unverified environments separately. The [sample AGENTS.md](docs/v7/examples/AGENTS.md) is for a product launch.
@@ -36,7 +35,7 @@ For each missing mapping, record the source ID, affected count, protected archiv
 
 ## Runtime requirements
 
-Use Node 24 or newer with the pinned pnpm for root checks. The standalone and Mac packages have independent npm locks. For the earlier workspace use the [previous checkout](https://github.com/BradGroux/veritas-kanban/tree/4a72f7af945529eb6d6ea79640d2b9b99f5415e5).
+Use Node 24 or newer with the pinned pnpm for root checks. Use npm in each of the three package directories. For the earlier workspace use the [previous checkout](https://github.com/BradGroux/veritas-kanban/tree/4a72f7af945529eb6d6ea79640d2b9b99f5415e5).
 
 Run `pnpm check:public-docs`, `pnpm check:catalog` and `pnpm check:security-gates` from the root. Install dependencies separately in standalone/ and mac/. Use the version-specific verification commands above.
 
@@ -80,7 +79,7 @@ Run `pnpm check:public-docs`, `pnpm check:catalog` and `pnpm check:security-gate
 - During ordinary implementation, use source inspection, changed-file formatting/linting, and
   touched-package type checking. Do not run workspace unit, coverage, E2E, desktop packaging, or
   Docker contract tests between implementation PRs.
-- When a maintainer explicitly declares a focused diagnostic milestone, run the exact Vitest slice
+- For focused 7.0 diagnostics use Node’s test runner with explicit files, such as `node --test standalone/test/drafts.test.js`. Only in the older Vitest workspace, when a maintainer explicitly declares a focused diagnostic milestone, run the exact Vitest slice
   once with
   `pnpm --filter <package> exec vitest run <exact-test-files>`. Do not use
   `pnpm --filter <package> test -- <test-files>` or
@@ -89,9 +88,7 @@ Run `pnpm check:public-docs`, `pnpm check:catalog` and `pnpm check:security-gate
 - Do not rerun an unchanged passing gate after documentation, comments, or formatting-only edits.
   Rerun only the checks affected by the later change.
 - Use the complete workspace suite once at an explicit integration, critical-security, or release
-  milestone. Pull-request label `ci:full`, scheduled CI, and manual full dispatch are the
-  authoritative broad gates. Critical coverage, unsigned desktop artifacts, and the Docker image
-  contract run only at those milestones.
+  milestone. Run the 7.0 checks locally. Historical `ci:full` labels and scheduled workflows do not establish release readiness.
 - Record local verification and exact evidence on each pull request.
 - Do not wait for optional desktop packaging, artifact previews, or release workflows when the
   change does not touch their product boundary. They are evidence only when declared relevant.

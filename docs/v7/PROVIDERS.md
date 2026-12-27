@@ -212,13 +212,15 @@ The controls below apply to their named routes. Use trusted clients, repositorie
 | Hermes | The installed CLI uses the operator’s model and client configuration. Review its tool permissions before use. |
 | Copilot, Grok Build, Buzz Desktop, Buzz Agent and custom ACP | VERITAS handles permission requests sent over ACP. It cannot enforce an OS boundary around an independently installed client. |
 | Local harness and model endpoints | The server accepts loopback destinations. Check how the configured service handles requests and any forwarding. |
-| Mac chat | On-device requests use the system model. Approved cloud requests send the previewed context to OpenAI. Neither chat route launches a coding client. |
+| On this Mac | Apple’s system model processes the request on your Mac. |
+| OpenAI | VERITAS sends the approved context directly to OpenAI using your API key. API charges may apply. |
+| ChatGPT via Codex | The installed user action starts Codex outside the app sandbox in an empty temporary directory. It sends the approved context to OpenAI using your ChatGPT login. No project checkout is supplied. |
 
 Team sessions cannot use the local owner’s Pi process. Keep shared execution disabled. The checks here do not qualify a common sandbox for other providers.
 
 ## Pi installation check
 
-On a local server, the owner can open **Settings → Agents → Check Pi**. VERITAS starts Pi in a temporary profile and checks the RPC responses. It ignores your usual login. When the temporary profile selects an available model, the panel shows its provider and model ID. If you see **No model in the temporary profile**, open your regular Pi session and use `/model` to check its selection. Keep credentials out of the panel. This check leaves your chosen provider unchanged.
+On a local server, the owner can open **Settings → Find settings**, search for **Check Pi** and select **Providers & routing → Check Pi**. VERITAS starts Pi in a temporary profile and checks the RPC responses. It ignores your usual login. When the temporary profile selects an available model, the panel shows its provider and model ID. If you see **No model in the temporary profile**, open your regular Pi session and use `/model` to check its selection. Keep credentials out of the panel. This check leaves your chosen provider unchanged.
 
 The probe accepts Pi 1.8.0 and 1.10.0. If VERITAS cannot find Pi, check the host’s `VERITAS_PI_CLI` path. If the installation, selected model or provider changed, review the change before restarting the host. A second successful probe can still report a change when the model differs. Shared servers disable this check. The Mac assignment picker does not offer Pi. On a Mac running the standalone web server, the host can enable task reviews separately.
 

@@ -650,7 +650,7 @@ For authenticated board saves and workspace requests the host can set `VERITAS_S
 
 ### Check storage and recovery
 
-Open Settings → Backups & maintenance. At 80% of the configured save limit, personal backup limit or estimated browser quota, make a checked copy before adding more files. Browser quota covers all storage at this origin and can change. An unavailable estimate means capacity is unknown.
+Open Settings → Find settings → Backups & maintenance. At 80% of the configured save limit, personal backup limit or estimated browser quota, make a checked copy before adding more files. Browser quota covers all storage at this origin and can change. An unavailable estimate means capacity is unknown.
 
 For a personal board, select the downloaded file to verify it. This browser records the creation date of the last file checked for this board. A download request alone cannot confirm a saved file. A fresh destination shows its own restore time. On the server, owners can verify the daily copy and see the latest verified database restoration recorded in the audit log. A successful database restore still requires account recovery and comparison of the restored board with the source.
 

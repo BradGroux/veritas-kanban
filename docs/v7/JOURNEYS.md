@@ -24,7 +24,7 @@ Press **⌘K** on Mac or **Ctrl+K** on other platforms. Search for `Safari launc
 
 ## 2. Prepare a pricing review offline
 
-On a personal board, wait for offline readiness before disconnecting. Open **Library → SOPs → Review launch pricing → Start SOP**. Name the task, replace the checklist with the [three checks](examples/README.md) and save. Add the local draft in Results. Check each item against the reference. Complete the task and refresh offline. Confirm both the draft and status survived. Reconnect to the original server if the browser has evicted the app cache.
+On a personal board, wait for offline readiness before disconnecting. Open **Library → SOPs → Review launch pricing → Start SOP**. Name the task, replace the checklist with the [three checks](examples/README.md) and save. Save the prices and annual savings in **Results → Work product**. Check each item against the reference. Complete the task and refresh offline. Confirm the task still shows **Done** and the saved work product. Reconnect to the original server if the browser has evicted the app cache.
 
 Completing this procedure records the work. Publishing the new prices is a separate step.
 
@@ -183,16 +183,27 @@ To check every browser link, run `VK_ALL_TASK_LINKS=1 node --test --test-timeout
 5. Record the observed version and destination, then verify them. To fix a sent document, use **Prepare correction** and review the original audience. To investigate a failed deployment, use **Report problem**, select the owner and link the corrective task. Record the response and verify the recovered version separately.
 
 ```mermaid
-flowchart LR
-  Review --> Approval --> Confirmation
-  Confirmation --> Unconfirmed
-  Confirmation --> Applied
-  Unconfirmed --> Applied
-  Unconfirmed --> Failed
-  Applied --> Verified
-  Failed --> Problem
-  Verified --> Problem
-  Problem --> Response --> Recovery --> Recheck
+flowchart TD
+  Preview --> A[Approve delivery] --> C[Confirm destination]
+  Preview --> Withdraw
+  A --> Withdraw
+  C --> U[Outcome unknown]
+  C --> F[Record failure]
+  C --> D[Record delivery]
+  U --> F
+  U --> D
+  D --> V[Verify delivery]
+  F --> P[Report problem]
+  D --> P
+  V --> P
+  P --> R[Record response]
+  R --> R
+  F --> B[Record correction or rollback]
+  D --> B
+  R --> B
+  B --> K[Verify recovery]
+  B --> P
+  K --> P
 ```
 
 ### Verify a deployment or correct a document

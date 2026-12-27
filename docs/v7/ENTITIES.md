@@ -58,6 +58,10 @@ erDiagram
   workspaces ||--o{ run_approvals : workspace_id
   workspaces ||--o{ run_events : workspace_id
   workspaces ||--o{ run_supervisors : workspace_id
+```
+
+```mermaid
+erDiagram
   workspaces ||--o{ scheduled_deliverable_runs : workspace_id
   workspaces ||--o{ scheduled_deliverables : workspace_id
   workspaces ||--o{ scoring_evaluations : workspace_id
@@ -95,10 +99,6 @@ erDiagram
   users ||--o{ workspace_invitations : invited_by
   workspaces ||--o{ workspace_invitations : workspace_id
   users ||--o{ workspace_memberships : user_id
-```
-
-```mermaid
-erDiagram
   workspaces ||--o{ workspace_memberships : workspace_id
 ```
 

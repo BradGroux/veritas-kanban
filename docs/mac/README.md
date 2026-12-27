@@ -16,7 +16,7 @@ Choose **On this Mac** when Apple Intelligence is available. To use your ChatGPT
 
 Install Git, Node.js 24 or newer and your coding client. Sign in to the client. Review the optional user action and run bash mac/runner/install.sh from the matching source checkout. The app does not install this action for you.
 
-On Personal Board, open a task and choose **Run → Assign coding work**. Choose an agent and a test command. Click **Choose repository…**, select a clean Git folder and click **Check setup**. This checks the folder and tools without starting the agent.
+On Personal Board, open a task and choose **Run → Assign coding work**. Choose an agent and a test command. To check the folder and tools without starting a run, choose **Check setup** in Run. To assign the task, choose **Choose repository…** instead. In either case, select a clean Git folder and click **Check setup** in the folder picker. The setup check does not verify your login or remaining usage.
 
 Review the repository, commit, test command and task instructions in Run. Choose **Assign and run** to start. Leaving Run before approval cancels the request. Once the agent starts, you can switch tasks. Open **Results → Source files** for the patch and test log.
 
@@ -42,7 +42,7 @@ Leave the earlier app and database intact. Read the [migration runbook](https://
 
 ## Move a personal board to another device
 
-Open **Settings → Backups & maintenance**. Download a personal backup and select the saved file to check it. Keep a private copy. On a fresh personal board, select the file, compare the preview and confirm restoration. Reload offline and compare history and files before retiring the original.
+Open **Settings → Find settings → Backups & maintenance**. Download a personal backup and select the saved file to check it. Keep a private copy. On a fresh personal board, select the file, compare the preview and confirm restoration. Reload offline and compare history and files before retiring the original.
 
 ## How do I clear a personal board?
 
