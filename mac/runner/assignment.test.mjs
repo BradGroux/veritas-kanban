@@ -11,7 +11,8 @@ function board() {
   const ctx = createContext({
     HTMLElement: class {},
     customElements: { define() {} },
-    session: { workspace: 'personal' },
+    me: 0,
+    session: { workspace: 'personal', accounts: [{id: 'first', role: 'owner'}] },
     browserBoard: true,
     db: { tasks: [task] },
     window: { webkit: { messageHandlers: { codingTask: { postMessage: () => result.promise } } } },
@@ -66,6 +67,8 @@ for (const [name, change] of Object.entries({
   'task edited': ({ task }) => (task.title = 'new title'),
   'task deleted': ({ ctx }) => (ctx.db.tasks = []),
   'workspace changed': ({ ctx }) => (ctx.session.workspace = 'other'),
+  'owner replaced': ({ ctx }) => (ctx.session.accounts[0].id = 'other'),
+  'role changed': ({ ctx }) => (ctx.session.accounts[0].role = 'viewer'),
   cancelled: ({ ctx }) => runInContext('codingJob.cancelled=true', ctx),
   'lost edit rights': ({ ctx }) => (ctx.cannotEditBoard = () => true),
 })) {
