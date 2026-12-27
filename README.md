@@ -165,10 +165,11 @@ flowchart TD
   A[Review task, repository and tests] --> B{Assign and run?}
   B -->|Cancel| C[Return to task]
   B -->|Confirm| D[User action creates a temporary checkout]
-  D --> E[Coding client edits the copy]
+  D --> I[Send task to the coding client]
+  I --> E[Coding client edits the copy]
   E --> F[Run the selected check]
   F --> G[Inspect patch and test log in Results]
-  E -->|Provider rejects request| H[Read the failure in Run]
+  I -->|Provider rejects request| H[Read the failure in Run]
 ```
 
 [Walk through chat and a coding assignment on Mac](docs/v7/JOURNEYS.md#ask-a-question-about-a-mac-task). You decide whether to apply the patch.
