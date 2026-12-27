@@ -1,3 +1,6 @@
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { backupWorkspace, restoreWorkspace } from '../store.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -181,6 +184,46 @@ for (const personal of [true, false])
       await button('Draft Library reference');
       assert.match(await page.inputValue('.screen [name=body]'), /VK-1.*Results/);
       assert.equal(await page.evaluate(() => db.resources?.length || 0), 0);
+      await page.check('[name=sops][value="0"]');
+      await page.click('.screen .primary');
+      await synced(page);
+      const saved = await page.evaluate(async () => (await api('state')).shared);
+      assert.equal(saved.resources.length, 1);
+      if (personal) {
+        const original = await page.evaluate(() => browserBoard.backup(session));
+        const fresh = await browser.newPage();
+        await fresh.goto(host.url + '/?personal');
+        await fresh.waitForSelector('header');
+        await synced(fresh);
+        await fresh.context().setOffline(true);
+        const restored = await fresh.evaluate(async (raw) => {
+          const plan = await browserBoard.preview(new Blob([raw]), session);
+          return plan.restore();
+        }, JSON.stringify(original));
+        for (const field of ['shared', 'accounts', 'prefs', 'journal'])
+          assert.deepEqual(restored[field], original.state[field]);
+        assert.notEqual(original.state.workspace, restored.workspace);
+      } else {
+        const archive = join(host.dir, 'delivery.json'),
+          dest = join(host.dir, 'restored');
+        backupWorkspace(host.dir, archive);
+        restoreWorkspace(archive, dest);
+        const read = (dir) => {
+          const sql = new DatabaseSync(join(dir, 'veritas.sqlite'), { readOnly: true });
+          try {
+            return {
+              board: JSON.parse(sql.prepare('SELECT data FROM board').get().data),
+              roles: sql.prepare('SELECT id,role FROM users ORDER BY slot').all(),
+              journal: sql.prepare('SELECT * FROM journal ORDER BY seq').all(),
+            };
+          } finally {
+            sql.close();
+          }
+        };
+        const restored = read(dest);
+        assert.deepEqual(restored, read(host.dir));
+        assert.deepEqual(restored.board.deliveries, saved.deliveries);
+      }
     }
   );
 
