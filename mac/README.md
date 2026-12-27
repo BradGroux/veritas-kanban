@@ -77,6 +77,10 @@ node script/verify-keychain.mjs testflight "$STORE_APP" "$(git rev-parse HEAD)"
 
 The walkthrough cancels before sending. Verify a live request on both signed channels separately.
 
+### Check the setup protocol
+
+From the repository root, run `bash mac/script/test-setup.sh`. The check uses temporary local actions. It verifies the four request fields, rejects an outdated action and a mismatched provider, cancels a check and waits for the 20-second timeout. It never calls an agent.
+
 ### Check the local action pipes
 
 From `mac/`, exercise a slow reader and a client that quits before reading a large request. This check uses temporary scripts and requires no provider account.

@@ -188,3 +188,9 @@ Choose an existing follow-up task or create one when reporting the problem. Afte
 ### Recover after the Mac app closes
 
 Open the original task and choose **Run → Recent runs on this Mac**. An unfinished stage records the last signal the app saw. The agent might still have completed the work. Check **Results** and the agent’s history before starting another paid run. The local list retains up to 20 recent attempts per task. Signing in from a different device or restoring to a fresh workspace does not transfer this list.
+
+### Share a support report
+
+Search Settings for **Troubleshooting**. Expand connection diagnostics and choose the problem under **Support report**. Check the suggested fix first. Choose **Preview report** to see exactly what the file will contain. **Discard preview** clears it. **Download report** saves a local copy, including when the board is offline. No report is uploaded.
+
+Use [GitHub Q&A](https://github.com/BradGroux/veritas-kanban/discussions/categories/q-a) for ordinary support. Review any text you add yourself for private names, addresses or project details. Report suspected security problems privately using [the security policy](../../SECURITY.md).

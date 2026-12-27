@@ -184,9 +184,9 @@ final class CodingTask: NSObject, WKScriptMessageHandlerWithReply {
     }
   }
 
-  private struct SetupError: Error { let message: String }
+  struct SetupError: Error { let message: String }
 
-  private func checkSetup(_ script: NSUserUnixTask, _ repository: String, _ profile: String,
+  func checkSetup(_ script: NSUserUnixTask, _ repository: String, _ profile: String,
                           _ test: String) async throws -> [String: String] {
     var data = try JSONEncoder().encode(["operation": "check", "repository": repository,
                                          "profile": profile, "test": test])
@@ -220,6 +220,7 @@ final class CodingTask: NSObject, WKScriptMessageHandlerWithReply {
       response.append(contentsOf: bytes.prefix(count))
       if response.contains(10) { break }
     }
+    guard !cancelled else { throw SetupError(message: "Setup cancelled.") }
     guard let check = try? JSONDecoder().decode([String: [String: String]].self, from: response)["result"],
           check["protocol"] == "setup-v1", check["profile"] == profile, check["test"] == test else {
       throw SetupError(message: "Update veritas-run from the matching VERITAS release and check setup again. No task was sent.")
