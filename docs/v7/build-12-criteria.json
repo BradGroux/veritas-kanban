@@ -1,0 +1,129 @@
+[
+  {
+    "issue": 1967,
+    "criteria": [
+      "Select tasks and versioned results, show outstanding checks and produce an editable summary. Support a manual delivery without a repository.",
+      "Freeze the reviewed contents. Invalidate approval when inputs change and record the person who authorized delivery.",
+      "Test a pricing update and a software package. Preparing or previewing must never send, deploy or publish anything.",
+      "Let the author specify an optional audience or destination, show it before confirmation and invalidate approval if it changes. Keep credentials out of the summary. No destination registry is required.",
+      "Offer optional second-person review per delivery. Keep solo use simple. When requested, require a different authorized human on the exact version. Enforce this in UI and API, respect stronger controls, log approvals and recheck access before sharing. Test revoked access, edits and unavailable reviewers."
+    ]
+  },
+  {
+    "issue": 1969,
+    "criteria": [
+      "Show a dry run and explicit authorized confirmation. Allow a person to record an external outcome with proof. Deduplicate retries.",
+      "Track target, artifact, actor, timestamps, verification, known good version and recovery instructions. Distinguish failed, unknown and verified states.",
+      "Rehearse a rollback and a correction to an already sent document. Never imply an irreversible action has been undone.",
+      "Record the actual audience or destination alongside the version. Confirm sensitive targets explicitly, check access again and test revoked access, unreachable targets and manual delivery without an integration."
+    ]
+  },
+  {
+    "issue": 1970,
+    "criteria": [
+      "Capture impact, owner, related delivery, affected destination and a simple timeline. Allow reports with uncertain cause.",
+      "Link mitigation and recovery evidence. Distinguish detection, response and verified recovery.",
+      "Test duplicate reports, reassignment, reopened problems and restricted project access.",
+      "Use a linked task template for corrective work. Preserve the original decision, impact and evidence. Record an owner and verification or a reason for taking no action.",
+      "Capture optional lessons in Library References with source links, scope, owner and review date. Allow review and withdrawal, respect current access and keep private material within scope. Verify a correction end to end. Never change an SOP automatically."
+    ]
+  },
+  {
+    "issue": 1978,
+    "criteria": [
+      "Run a reviewed document through manual sharing, a correction and follow-up. No API key, Git or deployment target is mandatory.",
+      "Run an isolated software release through preview, confirmation, failure and recovery with duplicate events and denied access.",
+      "Record upgrade and rollback results from 7.0 build 11, verify evidence and follow-up links and prove the basic board is unchanged. Use local tests and never publish real artifacts during rehearsal.",
+      "Test optional second-person approval, changed content and loss of access. Keep live connectors and analytics outside this rehearsal."
+    ]
+  },
+  {
+    "issue": 1987,
+    "criteria": [
+      "Upgrade an offline board and a shared workspace from build 11 using independent backups. Compare tasks, roles, evidence, approvals and linked references before and after recovery.",
+      "Rehearse rollback for a writing project and a software project. Verify access boundaries, no unexpected outbound actions and no provider charges.",
+      "Record accessibility, timing and usability findings. Keep ordinary tasks usable without advanced setup."
+    ]
+  },
+  {
+    "issue": 2373,
+    "criteria": [
+      "Validate the selected Git root, actual worktree identity and commit, including attached and detached HEAD. Handle external metadata and unavailable access explicitly without broadening the user’s selection.",
+      "Run against a detached copy of the selected commit even if the primary checkout points elsewhere. Never change the primary checkout, linked checkout or their branches.",
+      "Reject malformed metadata, dirty inputs and revision changes during authorization or execution. Retain cancellation, cleanup and patch integrity checks.",
+      "Test primary and linked inputs across all profiles with stubs, then verify both Mac distributions. Update the worktree guidance in #2370."
+    ]
+  },
+  {
+    "issue": 2374,
+    "criteria": [
+      "Show what the app can verify. Obtain explicit consent before invoking a separate check operation outside the sandbox. Pass only the approved folder, profile and test choice. Never fall back to running a job on an older action.",
+      "Check the action interface, actual runtime search path, selected provider route, repository state and selected verification dependency independently. Limit each check and separate ready, blocked, unknown and irrelevant results. Never infer authentication from executable presence.",
+      "Do not send task content, start an agent, execute tests, install tools, modify global settings or trigger sign-in. Keep any sign-in instructions separate. Allow a targeted retry without blocking board use.",
+      "Recheck mutable inputs at run time and preserve native confirmation. Test all ten profiles and four verification choices, missing tools, inactive peers, timeout, offline operation, changed HEAD, cancellation and both Mac channels."
+    ]
+  },
+  {
+    "issue": 2375,
+    "criteria": [
+      "Give each actionable failure a stable code, clear explanation, effect on saved work and a next step. Offer Retry only for a safe action. Keep task drafts and selections.",
+      "Bundle version-matched guidance and link it from the failure and Help. Test every code against its handbook topic, including offline and withdrawn guidance.",
+      "Use a shared checklist for manual and assisted setup. Distinguish browser, Mac and private team capabilities, where data lives and which permissions a step needs. Skipping optional AI setup leaves a usable board.",
+      "Explain known workspace identity and last verified connection without scanning networks. Distinguish disconnecting, revoking a browser and deleting data. Confirm identity and backup before destructive steps."
+    ]
+  },
+  {
+    "issue": 2376,
+    "criteria": [
+      "Allowlist symptom code, stage, client mode, build and scoped check outcomes. Align the bug template with these fields and direct sensitive reports to private reporting.",
+      "Preview the exact payload before download. Allow cancellation, discard and offline download. Clear preview state on identity, role or workspace changes. No automatic uploads or public issue creation.",
+      "Use synthetic private strings to prove reports exclude addresses, paths, names, task content, raw logs, identifiers and secrets. Report failing field names without logging their values.",
+      "Verify the preview matches the downloaded content and stale reports cannot cross accounts."
+    ]
+  },
+  {
+    "issue": 2377,
+    "criteria": [
+      "Distinguish board quota, backup storage, temporary checkout space and result storage. Show unknown where measurement is unavailable. Warn only for the affected operation.",
+      "Explain queue, concurrency and budget holds using existing admission state. Do not change host settings, scan unrelated processes or automatically increase limits.",
+      "Derive a minimal per-run description of authorized files, tools, selected test, expected patch and restrictions. Keep enforcement in the runner. Never change global agent instructions or reveal unrelated workspace details.",
+      "Test full scratch storage with a healthy board, unavailable estimates, constrained output and cleanup after cancellation. Existing results and ordinary planning remain accessible."
+    ]
+  },
+  {
+    "issue": 2378,
+    "criteria": [
+      "Show the last confirmed stage, known reason, current attempt and safe next step. Preserve stopped attempts after later successes. Never silently replay interrupted work.",
+      "Revalidate workspace, user authorization, task, attempt and viewer binding after reconnect and before displaying evidence. Discard stale events after replacement or revocation.",
+      "Release only resources owned by that attempt. Do not add remote desktop input, automatic screenshots or access to unrelated host processes.",
+      "Test disconnect during cancellation, timeout, queued restart, running restart, late output, permission loss, replacement sessions and returning to the correct task."
+    ]
+  },
+  {
+    "issue": 2379,
+    "criteria": [
+      "Bind each attempt to the reviewed content, target, audience, actor and operation ID. Change the release from A to B after preview and prove B cannot inherit approval. Stop on withdrawal, changed destination or lost authority.",
+      "Simulate a lost acknowledgement after sending a pricing update. Preserve an unconfirmed outcome until evidence arrives. Prevent blind resend. Link a correction to the original audience and decision.",
+      "Simulate a software deployment interrupted after application. Compare observed version with intended version, retain all attempts, and record verification or rollback separately.",
+      "Show applied, skipped with reasons, preserved and pending work. Test duplicate events and a manual outcome without credentials or a live integration. Link results to #1978."
+    ]
+  },
+  {
+    "issue": 2380,
+    "criteria": [
+      "Bind the operation to the reviewed inventory, source, destination, backup and revisions. Persist the last confirmed phase, ID map, applied rows, skipped reasons, preserved settings and pending decisions.",
+      "After interruption, compare observed state to the plan. Recover the receipt for a completed write, allow a verified safe retry, or stop for review on divergence. Never overwrite the original backup.",
+      "Keep stopped attempts visible across later successes. Distinguish a backup from a verified restore. Keep private reconciliation details out of general support reports.",
+      "Rehearse personal and team upgrades, a same-name target swap, partial writes, lost confirmation, repeated retries, rollback and fresh-destination recovery under #1987."
+    ]
+  },
+  {
+    "issue": 2381,
+    "criteria": [
+      "Show installed build and bundled guide revision offline. Exclude hardware inventories and private identifiers. Keep provider compatibility warnings on the affected route.",
+      "Suppress repeated notices for a declined version. Clear withdrawn candidates, expire stale recommendations when refresh fails and retain unresolved interruptions separately.",
+      "Require fresh review if a target changes. Preserve disabled integrations and local preferences across repair. Do not install agent updates automatically or modify provider hooks.",
+      "Test offline launch, outdated action, declined release, withdrawn candidate, failed refresh, later valid release and channel change. Verify the current board remains usable."
+    ]
+  }
+]

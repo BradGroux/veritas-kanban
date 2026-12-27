@@ -155,3 +155,66 @@ Board only hides Run and Git. Those links open Overview with a message explainin
 Keep both browser paths, every tab alias and the Mac URL handler while saved links exist. The earlier worktree viewer, agent permissions and provider metrics are candidates for retirement only after you export the original records and verify the replacement with the project owner. Keep the 6.4 backup for any operation or evidence without a replacement.
 
 To check every browser link, run `VK_ALL_TASK_LINKS=1 node --test --test-timeout=180000 test/drawer.test.js` from `standalone`. The link test opens both URL paths for each of nine presets, five modes and 19 choices per mode, including the mode alone. The [Mac instructions](../../mac/README.md) cover the native handler separately.
+
+## Review a delivery
+
+1. Finish the tasks for a pricing update. Open **Results** on one of them and choose **Prepare delivery**. Select the text versions you intend to share. Files stay with the tasks.
+2. Name the update, enter the audience and edit the summary. Keep credentials out of the summary and selected work. If VERITAS recognizes a credential, it leaves the draft open so you can remove it. Review the text yourself before you choose **Save preview**. Another editor can approve the exact version if you request a second review.
+3. Review the destination, approve the work and record a recovery plan. Confirm the destination before sharing the document yourself. VERITAS keeps the record. It never sends the document or runs a deployment.
+4. If you lose the confirmation, choose **Outcome unknown**. Check the actual recipient list or deployed version. Record the evidence before trying again.
+5. Record the observed version and destination, then verify them. To fix a sent document, use **Prepare correction** and review the original audience. To investigate a failed deployment, use **Report problem**, select the owner and link the corrective task. Record the response and verify the recovered version separately.
+
+```mermaid
+flowchart LR
+  Review --> Approval --> Confirmation
+  Confirmation --> Unconfirmed
+  Confirmation --> Applied
+  Unconfirmed --> Applied
+  Unconfirmed --> Failed
+  Applied --> Verified
+  Failed --> Problem
+  Verified --> Problem
+  Problem --> Response --> Recovery --> Recheck
+```
+
+### Verify a deployment or correct a document
+
+For a software release, put the tag in **Intended version** when you prepare the delivery. Enter the version you actually see after deployment. If you expected 7.0.1 and see 7.0.2, the record keeps both. You cannot verify the mismatch. Report the problem, document the response, then use **Record correction or rollback** and **Verify recovery** to check the restored version.
+
+For a document, you can leave the version blank at preview. Give the delivered copy a recognizable version when recording the outcome. If the pricing sheet went to the wrong audience, record who received it. A correction has its own preview and approval. Sending a correction cannot recall the original.
+
+Choose an existing follow-up task or create one when reporting the problem. A response keeps the current follow-up owner and linked task unless you change them. If the owner loses editing access, select another editor. After verification, **Draft Library reference** starts an editable note with the source task, delivery, scope, owner and suggested review date. Remove sensitive details before saving. Link an SOP if it helps readers find the lesson. This leaves the procedure unchanged. In the saved reference, choose **Open VK-… results** to see the original delivery. The link requires a visible source task and the original source lines in the reference. Remove the reference from the Library to withdraw it without deleting the delivery history.
+
+### Recover after the Mac app closes
+
+If another task is using the Mac action, choose **Go to VK-…** in Run to return to it. Only that task can cancel the run. If you see **Cancellation unconfirmed**, check the agent before retrying.
+
+Open the original task and choose **Run → Recent runs on this Mac**. An unfinished stage records the last signal the app saw. The agent might still have completed the work. Check **Results** and the agent’s history before starting another paid run. The local list retains up to 20 recent attempts per task. Signing in from a different device or restoring to a fresh workspace does not transfer this list.
+
+### Set up a board with someone or on your own
+
+1. Choose a board. A personal board stays in this browser or Mac app. For shared work, connect to your team’s server over Tailscale. Verify the address and workspace name before signing in.
+2. Create a task. Give it a title and save it. Check that it appears on your board. You can stop here.
+3. For optional coding work on a Mac personal board, open **Run**. Choose the agent and test, then **Check setup**. Approve only the repository you want to use. The check runs outside the app and sends no task text. Assigning work requires separate confirmation. See the [provider guide](PROVIDERS.md).
+
+Disconnecting leaves the server copy in place. Revoking a browser ends its access. Before deleting data, verify the workspace and restore a backup in a separate location.
+
+### Look up a recovery code
+
+Open **Help → Setup and recovery** for the guide bundled with your version. If you’re helping someone else, ask for the code and what they were doing. Keep passwords, tokens and repository paths private.
+
+| Code | Topic | What to do |
+| --- | --- | --- |
+| SETUP-01 | Coding setup | Your task is saved. Check the action and selected tools, sign in separately if needed, then choose **Check setup** again. |
+| GIT-01 | Repository access | Save local edits. Confirm the folder, current commit and worktree registration before approving access again. |
+| SPACE-01 | Temporary storage | Existing results stay on the board. Free space for the temporary checkout on the Mac and check setup again. |
+| SPACE-02 | Result storage | Existing files stay on the board. Check **Run limits** and split the task if the patch or test output is too large. |
+| SYNC-01 | Workspace disconnected | Keep the window open. Confirm the workspace and reconnect to Tailscale. Check save status before closing. |
+| RESTORE-01 | Backup verification | Keep the original and backup. Restore into an empty destination and compare the reconciliation report. |
+| RUN-01 | Interrupted assignment | Check Results and the agent’s history. Another assignment could repeat work and incur a charge. |
+
+### Share a support report
+
+Search Settings for **Troubleshooting**. Expand connection diagnostics and choose the problem under **Support report**. Check the suggested fix first. Choose **Preview report** to see exactly what the file will contain. **Discard preview** clears it. **Download report** saves a local copy, including when the board is offline. No report is uploaded.
+
+Use [GitHub Q&A](https://github.com/BradGroux/veritas-kanban/discussions/categories/q-a) for ordinary support. Review any text you add yourself for private names, addresses or project details. Report suspected security problems privately using [the security policy](../../SECURITY.md).

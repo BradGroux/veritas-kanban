@@ -24,6 +24,14 @@ const acp = {
   ],
   'acp-stdio': ['veritas-acp'],
 };
+export function providerCommand(profile) {
+  if (Object.hasOwn(acp,profile)) return acp[profile][0];
+  if (profile === 'hermes-cli') return 'hermes';
+  if (profile === 'openclaw') return 'openclaw';
+  if (profiles.includes(profile)) return 'codex';
+  throw Error('Invalid assignment.');
+}
+
 export const profiles = [
   ...Object.keys(acp),
   'codex-cli',

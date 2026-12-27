@@ -11,12 +11,17 @@ function board() {
   const ctx = createContext({
     HTMLElement: class {},
     customElements: { define() {} },
-    session: { workspace: 'personal' },
+    me: 0,
+    session: { workspace: 'personal', accounts: [{id: 'first', role: 'owner'}] },
     browserBoard: true,
     db: { tasks: [task] },
+    task: () => ctx.db.tasks[0],
     window: { webkit: { messageHandlers: { codingTask: { postMessage: () => result.promise } } } },
     document: {
-      querySelector: (id) => ({ value: id === '#coding-provider' ? 'copilot' : 'node' }),
+      querySelector: (id) =>
+        id === '.screen,dialog[open]' || id === '[data-a=cancelCoding]'
+          ? null
+          : { value: id === '#coding-provider' ? 'copilot' : 'node' },
     },
     saving: false,
     failed: false,
@@ -25,7 +30,9 @@ function board() {
     sessionBusy: () => false,
     workflow: { stop: () => false },
     cannotEditBoard: () => false,
-    render() {},
+    render() {
+      ctx.message = '';
+    },
     page: 'task',
     taskSection: 'Run',
     log() {},
@@ -61,6 +68,8 @@ for (const [name, change] of Object.entries({
   'task edited': ({ task }) => (task.title = 'new title'),
   'task deleted': ({ ctx }) => (ctx.db.tasks = []),
   'workspace changed': ({ ctx }) => (ctx.session.workspace = 'other'),
+  'owner replaced': ({ ctx }) => (ctx.session.accounts[0].id = 'other'),
+  'role changed': ({ ctx }) => (ctx.session.accounts[0].role = 'viewer'),
   cancelled: ({ ctx }) => runInContext('codingJob.cancelled=true', ctx),
   'lost edit rights': ({ ctx }) => (ctx.cannotEditBoard = () => true),
 })) {
@@ -71,7 +80,15 @@ for (const [name, change] of Object.entries({
     assert.equal(b.ctx.saves, 0);
     assert.equal(b.task.output, 'original');
     assert.equal(b.task.sources, undefined);
-    assert.match(b.ctx.message, /No work was overwritten/);
+    if (['workspace changed','owner replaced','role changed','lost edit rights'].includes(name)) {
+      assert.equal(b.ctx.message, '', 'Never expose an old result in a different access context');
+    } else if (name === 'cancelled') {
+      assert.match(b.ctx.message, /Cancellation unconfirmed/);
+    } else if (name === 'task deleted') {
+      assert.equal(b.ctx.message, 'The task was removed. Check the agent’s history for any work.');
+    } else {
+      assert.match(b.ctx.message, /No work was overwritten/);
+    }
   });
 }
 test('wrong provider cannot attach work', async () => {

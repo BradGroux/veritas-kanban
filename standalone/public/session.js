@@ -1,6 +1,7 @@
 let accessPolicy,
   settingsTransfer,
   gates,
+  deliveries,
   goalModel,
   workflow,
   starterProcedures,
@@ -209,6 +210,7 @@ async function boot() {
   me = session.slot;
   settingsTransfer = await import("./transfer.js");
   gates = await import("./gates.js");
+  deliveries = await import("./deliveries.js");
   goalModel = await import("./goals.js");
   workflow = await import("./workflow.js");
   ({ starterProcedures } = await import("./playbooks.js"));

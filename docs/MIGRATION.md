@@ -4,6 +4,8 @@
 
 [Upgrade audit](v7/UPGRADE-AUDIT.md) · [Entity dictionary and physical ERDs](v7/ENTITIES.md) · [Task mapping](#task-field-map) · [Recovery](#roll-back) · [Support](https://github.com/BradGroux/veritas-kanban/discussions/categories/q-a)
 
+On Mac, VERITAS checks for the earlier app when you open your personal board. You can keep working while the reminder is visible. **Later** hides it for this window. **Don’t remind me** hides it on future launches. Neither choice imports data. You can always open **Projects → Migrate from 6.4** yourself.
+
 ## Decide what to move
 
 ```mermaid
@@ -99,14 +101,14 @@ node standalone/migration-check.js "$bundle" > "$report_dir/rehearsal.json" &&
 
 Run the checker on each scoped export. A multi-workspace task array fails the single-workspace check. Use the source comparison above for the database-wide export. A nonzero exit means stop. The checker compares all 40 filenames and row counts to the manifest, calculates SHA-256 for each file and rehearses task conversion against an empty board. It does not authenticate the original export, verify referenced files or write to a board. Compare hashes with an independently protected inventory. For each table the report lists every zero-based row index, its column names and disposition. Use the file hash and row index together to locate records even in tables without simple primary keys. Task rows also list the original JSON field names. Keep nested values in the original export and use the field map below to check transformations. The report contains private titles and IDs. Never post it publicly.
 
-The browser can preview `tasks.json` alone. It cannot check sibling files. Have the operator complete the bundle check before proceeding. A 6.4 `vk list --json` result lacks the storage and workspace columns. Do not substitute it for the export.
+You can preview `tasks.json` alone. To import, select the matching `rehearsal.json` from the bundle check above. The browser checks the exact task file bytes, workspace and task count against that report. It reads the report locally. It cannot inspect the other files in the export. Keep the report with the protected backup and repeat the bundle check if any file changes. A 6.4 `vk list --json` result lacks the storage and workspace columns. Do not substitute it for the export.
 
 For a synthetic rehearsal, run `node standalone/test/rehearse-64.js` in a checkout containing the 6.4.0 Git history. It creates an in-memory database from all 36 tagged schema migrations and constructs 40 workspace arrays with fictional active, backlog and archived tasks. It checks the six exclusions against the schema and repeats the read-only inspection. This fixture exercises the schema and checker. A real export and restore rehearsal is still required.
 
 ## 3. Preview and import
 
 1. Open a fresh personal board or sign in as the destination owner. On a shared server, review access first. Task descriptions and copied comments become visible to everyone with board access.
-2. Open **Projects → Migrate from 6.4**. Select **data/sqlite/tasks.json**. Optionally select approved originals under **Original attachment files**, then choose **Preview**. Never select a live database. The preview is local. Check the source workspace, project names, original IDs, proposed VK numbers, stages and excluded fields. Cancel leaves the board unchanged.
+2. Open **Projects → Migrate from 6.4**. Select **data/sqlite/tasks.json** and choose **rehearsal.json** under **Backup report**. Optionally select approved originals under **Original attachment files**, then choose **Preview**. Never select a live database. The preview is local. Check the source workspace, project names, original IDs, proposed VK numbers, stages and excluded fields. Cancel leaves the board unchanged.
 3. In **Review changes**, choose **Download preview report**. Compare the preview with the independent 6.4 inventory. Verify that eligible tasks plus excluded soft-deleted rows equal the source task count. Resolve ambiguous projects, malformed data, missing dependencies, cycles or repeated IDs in the source copy and export again. Do not delete records to make validation pass.
 4. Confirm you verified your backup and reviewed access. Choose **Import** only after reviewing the exceptions. Wait for **Save your ID map**, choose **Download import report** before closing the dialog and reload. The normal board save applies revision checks. If a response is lost use **Retry** on the same operation or reopen and check IDs. Never create a new request blindly. Existing legacy IDs or destination project names block a second import.
 5. Compare the preview and final reports by source ID, including each skipped row. Protect both files like the original workspace. A report marked `unconfirmed` cannot establish that a save succeeded. Check the destination before retrying. A rehearsal assumes an empty board. Existing destination IDs change assigned numbers. The input limit is 64 MiB. Preview counts the encoded save request including existing board data and selected files. It warns at 80% and blocks oversized imports. The checker’s empty-board estimate excludes the destination and selected files.
@@ -114,6 +116,12 @@ For a synthetic rehearsal, run `node standalone/test/rehearse-64.js` in a checko
 Keep linked projects together. For shared boards above the default 8 MiB, follow the [host sizing instructions](../standalone/README.md#large-workspaces) before retrying. Personal imports allow up to 64 MiB subject to device storage. If the combined data exceeds capacity, keep the original installation, omit optional files only with owner approval and document every exception. Never split interdependent projects to force a save.
 
 The report includes the source workspace, destination, base revision, committed revision when known, task titles, original and assigned IDs, dependencies, converted states, excluded field names and attachment metadata. It omits transcripts, file contents and descriptions. Attachments labelled `selected` belong to the proposed import until the report says `committed`. Keep the separate bundle inventory for all other entities. Closing the dialog discards its in-memory report.
+
+### Resume with the same backup
+
+The preview shows the first 12 characters of the backup fingerprint. The private download includes the full `backupId`, calculated from all 40 table names, row counts and file checksums in export order. A task-only preview has no backup fingerprint. Neither a fingerprint nor a saved receipt proves that you can restore the original data.
+
+After an interruption, open **Previous migrations on this device** and choose **Check receipt**. If a retry is available, select the same task file, backup report and original attachments. If the report changed or an older receipt has no fingerprint, stop and compare the original files, receipt and destination. Use **End this retry** only after confirming that the earlier write did not reach the board. Keep the stopped record and review the new preview before starting another import.
 
 ## Task field map
 
@@ -160,6 +168,23 @@ Compare the checker’s `attachmentMetadata` count from undeleted tasks with `at
 2. Use HTTPS or localhost for checksum verification. Each selected file must have a unique match, valid status, active or archived retention (missing retention defaults to active), matching size and SHA-256, and a safe original display name. Empty files and files larger than 256 KiB are excluded. The board allows 2,796,204 encoded characters across all task files, subject to the overall board limit.
 3. Check every selected name beneath its task before importing. Everyone who can see the board may see the files. A matching hash establishes byte equality only. Confirm content and sharing permissions separately.
 4. If verification fails, the selection is rejected as a group. Clear the selection to rehearse tasks alone. Record every excluded file, its owner and its protected location. Keep quarantined material isolated. Never rename a different file to force a match. After import, download each source file and compare it with the original before signing off.
+
+### Recover after the window closes
+
+Reopen the 6.4 import on the same device, in the same profile, workspace and owner account. Expand **Previous migrations on this device**. Choose **Check receipt**. The original backup remains separate. A checked backup still needs a test restore.
+
+```mermaid
+flowchart TD
+  A[Review export and files] --> B[Save private ID map on this device]
+  B --> C[Submit one board transaction]
+  C --> D{Receipt and destination match?}
+  D -->|Yes| E[Download record and compare files]
+  D -->|No receipt and unchanged board| F[Reselect files and review before retry]
+  F --> C
+  D -->|Changed destination or partial match| G[Stop and compare the backup]
+```
+
+The private record includes operation and account IDs, source and destination IDs, revision, selected file digests, skipped rows and the ID map. Keep it with your backup. Clearing website data can remove this record. No files are restored from the journal. If you cannot match the original files or account, keep both copies and resolve the differences manually. Agents must stop at the same point and must never submit a new mutation to work around a missing receipt.
 
 ## 4. Reconcile related entities
 
@@ -335,3 +360,9 @@ Run `node --test test/migrate.test.js test/recovery.test.js test/enrollment.test
 from `standalone/` to rehearse interrupted saves, process termination before and
 after commit, simulated disk exhaustion, owner-only storage and recovery
 into a fresh directory. These tests use disposable workspaces.
+
+### Rehearse a Mac build 11 workspace upgrade
+
+Run `cd standalone && node test/upgrade-rehearsal.mjs` from a checkout containing commit `b451d302` with the standalone dependencies installed. The rehearsal extracts that revision to a temporary directory and checks its lockfile against the current one. It opens disposable boards with a pricing document, a software task, test evidence and a reference linked to a procedure. It restores the original backups in separate destinations with each version. Compare the shared roles and journal as well as the tasks. This exercises the embedded web workspace and server code. Check signed packages separately.
+
+**Rollback uses the original backup.** Keep any later changes in a separate backup and reconcile them before switching. An older build may discard new delivery fields. Never open the sole upgraded database in an older app.

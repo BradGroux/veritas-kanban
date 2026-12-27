@@ -1,10 +1,20 @@
 import { pathToFileURL } from 'node:url';
 import { spawn, execFileSync } from 'node:child_process';
 import { createInterface } from 'node:readline';
-import { mkdtemp, realpath, rm, lstat } from 'node:fs/promises';
+import {
+  mkdtemp,
+  realpath,
+  rm,
+  lstat,
+  readFile,
+  stat,
+  access,
+  constants,
+  statfs,
+} from 'node:fs/promises';
 import { dirname, join, isAbsolute } from 'node:path';
 import { tmpdir, homedir } from 'node:os';
-import { dispatch, profiles } from './providers.mjs';
+import { dispatch, profiles, providerCommand, openClawOptions } from './providers.mjs';
 import { fixture } from './fixture.mjs';
 
 const tests = {
@@ -17,12 +27,14 @@ const home = homedir();
 // Follow the Node selected by the action shebang, even with a version manager.
 // A GUI launch must not pick up the rest of the installer’s interactive PATH.
 const nodeBin = dirname(process.execPath);
-if (nodeBin.includes(':')) throw Error('Choose a Node installation outside paths containing a colon.');
+if (nodeBin.includes(':'))
+  throw Error('Choose a Node installation outside paths containing a colon.');
 const env = {
   HOME: home,
   LANG: 'en_US.UTF-8',
   PATH:
-    nodeBin + ':/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:' +
+    nodeBin +
+    ':/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:' +
     join(home, '.local/bin') +
     ':' +
     join(home, '.grok/bin') +
@@ -42,7 +54,9 @@ export function providerSettings(profile, source) {
   function requireDefault(field, endpoint) {
     const value = source[field];
     if (value && value !== endpoint && value !== endpoint + '/')
-      throw Error('Provider setup stopped. The Mac action does not support a custom ' + field + '.');
+      throw Error(
+        'Provider setup stopped. The Mac action does not support a custom ' + field + '.'
+      );
   }
   let keys = auth[profile] || [];
   if (profile === 'buzz-agent') {
@@ -65,7 +79,7 @@ function git(dir, ...args) {
     ['-c', 'core.hooksPath=/dev/null', '-c', 'core.fsmonitor=false', ...args],
     {
       cwd: dir,
-      env,
+      env: { ...env, GIT_OPTIONAL_LOCKS: '0' },
       timeout: 30000,
       maxBuffer: 512 * 1024,
       encoding: 'utf8',
@@ -73,6 +87,139 @@ function git(dir, ...args) {
     }
   );
 }
+async function cleanRevision(root) {
+  const metadata = await lstat(join(root, '.git')).catch((error) => {
+    if (error.code === 'ENOENT') throw Error('Choose a Git repository root.');
+    throw error;
+  });
+  // A gitfile can also represent a submodule or separate Git directory.
+  // Only diagnose a linked worktree when Git reports distinct directories.
+  if (metadata.isFile()) {
+    let paths;
+    try {
+      paths = git(
+        root,
+        'rev-parse',
+        '--path-format=absolute',
+        '--show-toplevel',
+        '--git-dir',
+        '--git-common-dir'
+      )
+        .trimEnd()
+        .split('\n');
+    } catch {
+      throw Error('The repository has invalid or inaccessible Git metadata.');
+    }
+    const [top, admin, common] = paths;
+    if (admin === common)
+      throw Error('Choose a Git repository root with a standalone .git directory.');
+    try {
+      if (
+        paths.length !== 3 ||
+        top !== root ||
+        dirname(admin) !== join(common, 'worktrees') ||
+        (await realpath(admin)) !== admin ||
+        !(await lstat(join(admin, 'gitdir'))).isFile()
+      )
+        throw Error();
+      const backlink = (await readFile(join(admin, 'gitdir'), 'utf8')).replace(/\r?\n$/, '');
+      if (
+        (await realpath(isAbsolute(backlink) ? backlink : join(admin, backlink))) !==
+        join(root, '.git')
+      )
+        throw Error();
+      if (
+        !git(root, 'worktree', 'list', '--porcelain', '-z')
+          .split('\0\0')
+          .some((record) => record.split('\0')[0] === 'worktree ' + root)
+      )
+        throw Error();
+    } catch {
+      throw Error(
+        'The repository has an inaccessible or unregistered worktree. Check its Git metadata or choose a clean clone.'
+      );
+    }
+  } else if (
+    !metadata.isDirectory() ||
+    git(root, 'rev-parse', '--show-toplevel').trimEnd() !== root
+  )
+    throw Error('Choose a Git repository root.');
+  let revision;
+  try {
+    revision = git(root, 'rev-parse', '--verify', '--quiet', 'HEAD').trim();
+  } catch (error) {
+    if (error.status === 1) throw Error('The repository needs an initial commit.');
+    throw error;
+  }
+  if (!/^[0-9a-f]{40,64}$/.test(revision)) throw Error('The repository needs a valid commit.');
+  if (git(root, 'status', '--porcelain').trim())
+    throw Error('The repository has unsaved changes. Choose a clean checkout.');
+  return revision;
+}
+
+async function executable(command, searchPath) {
+  const paths = isAbsolute(command)
+    ? [command]
+    : searchPath
+        .split(':')
+        .filter(isAbsolute)
+        .map((dir) => join(dir, command));
+  for (const path of paths) {
+    try {
+      await access(path, constants.X_OK);
+      if ((await stat(path)).isFile()) return true;
+    } catch {}
+  }
+  return false;
+}
+
+export async function setup(job, searchPath = env.PATH, storage = statfs) {
+  const { profile, test, repository } = job;
+  if (
+    !profiles.includes(profile) ||
+    !Object.hasOwn(tests, test) ||
+    !isAbsolute(repository) ||
+    Object.keys(job).some((key) => !['operation', 'profile', 'test', 'repository'].includes(key))
+  )
+    throw Error('Invalid assignment.');
+  const result = {
+    protocol: 'setup-v1',
+    profile,
+    test,
+    agent: 'missing',
+    verification: 'missing',
+    authentication: 'unknown',
+    scratch: 'unknown',
+  };
+  if (await executable(providerCommand(profile), searchPath)) {
+    result.agent = 'available';
+    try {
+      providerSettings(profile, process.env);
+      if (profile === 'openclaw')
+        openClawOptions(
+          repository,
+          process.env.VERITAS_OPENCLAW_CODEX_STATE,
+          process.env.VERITAS_OPENCLAW_CODEX_MODEL
+        );
+    } catch {
+      result.agent = 'configuration';
+    }
+  }
+  if (await executable(tests[test][0], searchPath)) result.verification = 'available';
+  try {
+    const { bavail, bsize } = await storage(tmpdir());
+    if (bsize > 0 && bavail >= 0) result.scratch = bavail === 0 ? 'full' : 'available';
+  } catch {}
+  try {
+    result.revision = await cleanRevision(await realpath(repository));
+  } catch (error) {
+    result.problem = /^(Choose a Git|The repository)/.test(error.message)
+      ? error.message
+      : 'The repository cannot be read. Check Git and folder access.';
+  }
+  return result;
+}
+
 export async function execute(input, progress, signal, provider = dispatch) {
   const { profile, repository, title, description, test } = input;
   if (
@@ -88,15 +235,15 @@ export async function execute(input, progress, signal, provider = dispatch) {
   signal.throwIfAborted();
   const agentEnv = { ...env, ...providerSettings(profile, process.env) };
   const root = await realpath(repository);
-  if (
-    !(await lstat(join(root, '.git'))).isDirectory() ||
-    git(root, 'rev-parse', '--show-toplevel').trim() !== root
-  )
-    throw Error('Choose a Git repository root.');
-  const revision = git(root, 'rev-parse', '--verify', 'HEAD').trim();
-  if (!/^[0-9a-f]{40,64}$/.test(revision)) throw Error('Commit the initial project first.');
-  if (git(root, 'status', '--porcelain').trim())
-    throw Error('The repository has unsaved changes. Choose a clean checkout.');
+  const revision = await cleanRevision(root);
+  if (input.expectedRevision !== undefined && input.expectedRevision !== revision)
+    throw Error('The repository changed after review. Check the selected commit again.');
+  async function recheck() {
+    signal.throwIfAborted();
+    if ((await cleanRevision(root).catch(() => null)) !== revision)
+      throw Error('The original checkout changed. Run against its new revision.');
+    signal.throwIfAborted();
+  }
   const base = await mkdtemp(join(tmpdir(), 'veritas-job-'));
   const cwd = join(base, 'work');
   const active = new Set();
@@ -144,6 +291,8 @@ export async function execute(input, progress, signal, provider = dispatch) {
   try {
     progress('Preparing an isolated checkout.');
     git(base, 'clone', '--no-local', '--no-checkout', '--', root, cwd);
+    if (git(cwd, 'rev-parse', '--verify', 'HEAD').trim() !== revision)
+      throw Error('The original checkout changed. Run against its new revision.');
     git(cwd, 'remote', 'remove', 'origin');
     git(cwd, 'checkout', '--detach', revision);
     const prompt =
@@ -151,10 +300,14 @@ export async function execute(input, progress, signal, provider = dispatch) {
         ? 'Use only the file reader and SearchReplace tools. Never request Bash or other command execution, even for verification. After editing, finish the turn with a brief summary. VERITAS runs verification separately.\n'
         : '') +
       'Complete this task in the current checkout only. Edit the required files. Do not commit, push, modify tests, or access other folders. VERITAS will run the tests.\n' +
+      'Return a patch under 200 KB. Verification: ' +
+      tests[test].join(' ') +
+      '.\n' +
       title +
       '\n' +
       description;
     progress('Running ' + profile + '.');
+    await recheck();
     await provider({ profile, cwd, prompt, launch, run, progress, signal, env: agentEnv, base });
     signal.throwIfAborted();
     function patch() {
@@ -170,11 +323,7 @@ export async function execute(input, progress, signal, provider = dispatch) {
     signal.throwIfAborted();
     if (patch() !== diff)
       throw Error('The test changed the proposed patch. Review the test before retrying.');
-    if (
-      git(root, 'rev-parse', 'HEAD').trim() !== revision ||
-      git(root, 'status', '--porcelain').trim()
-    )
-      throw Error('The original checkout changed. Run against its new revision.');
+    await recheck();
     return {
       profile,
       revision,
@@ -202,6 +351,25 @@ export function main() {
     lines.on('line', abort);
     try {
       const job = JSON.parse(line);
+      if (job.operation === 'check') {
+        write({ result: await setup(job) });
+        return;
+      }
+      if (job.operation !== undefined) throw Error('Invalid assignment.');
+      if (job.expectedRevision !== undefined) {
+        const checked = await setup({
+          profile: job.profile,
+          test: job.test,
+          repository: job.repository,
+        });
+        if (checked.problem) throw Error(checked.problem);
+        if (
+          checked.agent !== 'available' ||
+          checked.verification !== 'available' ||
+          checked.scratch === 'full'
+        )
+          throw Error('Provider setup changed. Check tools and temporary storage again.');
+      }
       const sample = job.repository === 'Disposable order-total test repository' ? fixture() : null;
       let result;
       try {

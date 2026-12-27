@@ -7,10 +7,11 @@ id=vkdrill$(node -p 'crypto.randomUUID().replaceAll("-","")')
 export PORT=${VERITAS_PORT:-17981}
 export VERITAS_PORT=$PORT VERITAS_LINK_SESSION="$tmp/session"
 unset VERITAS_TEAM_HOST
-compose() {
+compose() (
+  cd "$tmp/context"
   if command -v docker-compose >/dev/null; then docker-compose -p "$id" "$@"
   else docker compose -p "$id" "$@"; fi
-}
+)
 cleanup() {
   id=$source_id
   compose down -v --rmi local || true
@@ -20,9 +21,18 @@ cleanup() {
 }
 source_id=$id
 trap cleanup EXIT
+# Exercise restrictive source permissions even when the host checkout is public.
+mkdir "$tmp/context"
+cp -R Dockerfile .dockerignore compose.yaml package.json package-lock.json ./*.js public "$tmp/context/"
+chmod -R go-rwx "$tmp/context"
 compose up -d --build --wait --wait-timeout 60
 test "$(compose port web "$PORT")" = "127.0.0.1:$PORT"
 test "$(compose exec -T web id -u)" != 0
+compose exec -T web sh -ec '
+  for file in package.json package-lock.json ./*.js public/*; do
+    test -r "$file" && test ! -w "$file" || exit 1
+  done
+'
 account='{"username":"samlee","name":"Sam Lee","password":"test passphrase 52"}'
 echo "$account" | node vk.js api setup --stdin >/dev/null
 version() {

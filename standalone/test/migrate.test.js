@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { attachSelected, planMigration } from "../public/migrate.js";
 import { launch, start, signup, synced } from "./support.js";
+import { backupWorkspace, restoreWorkspace, verifyWorkspaceBackup } from "../store.js";
 const board = { projects: ["Private"], types: ["Work"], order: [0], tasks: [] };
 function row(id, details = {}, storage_state = "active") {
   const base = {
@@ -75,6 +76,64 @@ test("conversion preserves source, records exceptions and rejects collisions or 
   ])
     assert.throws(() => planMigration(board, JSON.stringify(input)));
 });
+async function checkReplacementAndRestore(
+  t,
+  browser,
+  host,
+  { personal, request, destination, folder, original },
+) {
+  const file = join(folder, "original.json");
+  const other = await browser.newPage();
+  if (personal) {
+    await other.goto(host.url + "/?personal");
+    await other.waitForSelector("header");
+    await synced(other);
+    await assert.rejects(
+      other.evaluate((update) => browserBoard.api("save", update), request),
+      /board changed/,
+    );
+    await other.evaluate(async (text) => {
+      const plan = await browserBoard.preview(new Blob([text]), session);
+      await plan.restore();
+    }, original.toString());
+    const restored = await other.evaluate(() => api("state"));
+    assert.deepEqual(restored.shared, JSON.parse(original).state.shared);
+    assert.notEqual(restored.workspace, destination);
+  } else {
+    const replacement = await start();
+    t.after(() => replacement.close());
+    await signup(other, replacement.url);
+    const rejected = await other.evaluate(
+      async ({ workspace, data }) => {
+        const response = await fetch("/api/save", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-Veritas-Workspace": workspace,
+            "X-Veritas-User": session.accounts[me].id,
+          },
+          body: JSON.stringify(data),
+        });
+        return [response.status, (await response.json()).error];
+      },
+      { workspace: destination, data: request },
+    );
+    assert.deepEqual(rejected, [404, "Unknown workspace."]);
+    assert.equal(
+      await other.evaluate(
+        async () => (await api("state")).shared.tasks.length,
+      ),
+      0,
+    );
+    const dest = join(folder, "restored");
+    const copy = join(folder, "copy.json");
+    restoreWorkspace(file, dest);
+    backupWorkspace(dest, copy);
+    const payload = JSON.parse(readFileSync(copy)).payload;
+    payload.audit = payload.audit.filter((row) => row.action !== "restore");
+    assert.deepEqual(payload, JSON.parse(original).payload);
+  }
+}
 for (const personal of [true, false])
   test(
     "6.4 migration preview, cancellation and reload " +
@@ -102,6 +161,7 @@ for (const personal of [true, false])
       async function preview() {
         await page.keyboard.press("Alt+p");
         await page.click(".migrate-start");
+        await selectReport(page, raw);
         await page.setInputFiles(".issue-import [name=file]", {
           name: "tasks.json",
           mimeType: "application/json",
@@ -139,16 +199,31 @@ for (const personal of [true, false])
       }
       assert.equal(await page.isDisabled("#apply-import"), true);
       const before = await report("preview");
+      const expectedRows = disposition => before.rows.map(row =>
+        row.target ? { ...row, disposition } : row,
+      );
       assert.equal(before.committedRevision, null);
       await page.click("#cancel-import");
       assert.equal(await page.evaluate(() => db.tasks.length), 0);
       await preview();
-      await page.check("#backup-ready");
+      const folder = mkdtempSync(join(tmpdir(), "vk-migration-"));
+      t.after(() => rmSync(folder, { recursive: true, force: true }));
+      const file = join(folder, "original.json");
       if (personal) {
-        // Fail after the task writes are staged but before IndexedDB commits.
+        const backup = await page.evaluate(() => browserBoard.backup(session));
+        writeFileSync(file, JSON.stringify(backup), { mode: 0o600 });
+      } else {
+        backupWorkspace(host.dir, file);
+        verifyWorkspaceBackup(file);
+      }
+      const original = readFileSync(file);
+      await page.check("#backup-ready");
+      const requests = [];
+      // First interrupt before commit, then lose the acknowledgement of the retry.
+      if (personal) {
         await page.evaluate(() => {
           const put = IDBObjectStore.prototype.put;
-          IDBObjectStore.prototype.put = function(value, key) {
+          IDBObjectStore.prototype.put = function (value, key) {
             const request = put.call(this, value, key);
             if (key === "personal" && value.shared?.tasks?.length === 3) {
               IDBObjectStore.prototype.put = put;
@@ -156,22 +231,43 @@ for (const personal of [true, false])
             }
             return request;
           };
+          const send = browserBoard.api;
+          window.saves = [];
+          browserBoard.api = async (path, update) => {
+            if (path !== "save") return send(path, update);
+            window.saves.push(structuredClone(update));
+            const response = await send(path, update);
+            if (window.saves.length === 2) throw Error("Lost response");
+            return response;
+          };
         });
       } else {
-        // SQLite has committed, but the browser never sees the response.
-        await page.route("**/api/save", async route => {
-          const response = await route.fetch();
-          assert.ok(response.ok());
-          await route.abort();
-        }, { times: 1 });
+        await page.route("**/api/save", async (route) => {
+          requests.push(route.request().postDataJSON());
+          if (requests.length === 1) return route.abort();
+          if (requests.length === 2) {
+            const response = await route.fetch();
+            assert.ok(response.ok());
+            return route.abort();
+          }
+          await route.continue();
+        });
+      }
+      for (const count of [0, 3]) {
+        await page.click("#apply-import");
+        await page.getByText("Save unconfirmed.", { exact: false }).waitFor();
+        const uncertain = await report("unconfirmed");
+        assert.equal(uncertain.committedRevision, null);
+        assert.deepEqual(uncertain.rows, expectedRows("unconfirmed"));
+        const persisted = await page.evaluate(() => api("state"));
+        assert.equal(persisted.shared.tasks.length, count);
+        assert.equal(
+          persisted.revision,
+          before.baseRevision + Number(count > 0),
+        );
+        assert.equal(await page.innerText("#apply-import"), "Retry");
       }
       await page.click("#apply-import");
-      await page.getByText("Save unconfirmed.", {exact:false}).waitFor();
-      const uncertain = await report("unconfirmed");
-      assert.equal(uncertain.committedRevision, null);
-      const persisted = await page.evaluate(async () => (await api("state")).shared.tasks.length);
-      assert.equal(persisted, personal ? 0 : 3);
-      await page.getByRole("button", {name:"Retry", exact:true}).click();
       await page.waitForFunction(
         () =>
           document.querySelector("#cancel-import").textContent === "Done" ||
@@ -180,7 +276,37 @@ for (const personal of [true, false])
       assert.equal(await page.innerText(".issue-import [role=alert]"), "");
       const after = await report("committed");
       assert.equal(after.committedRevision, before.baseRevision + 1);
-      assert.equal(after.rows[0].target, before.rows[0].target);
+      assert.deepEqual(after.rows, expectedRows("imported"));
+      const saves = personal
+        ? await page.evaluate(() => window.saves)
+        : requests;
+      assert.equal(saves.length, 3);
+      assert.deepEqual(saves[1], saves[0]);
+      assert.deepEqual(saves[2], saves[0]);
+      assert.equal(after.destination, before.destination);
+      // A new mutation with the stale preview cannot replace the committed state.
+      const conflict = await page.evaluate(async (request) => {
+        try {
+          await api("save", { ...request, mutation: crypto.randomUUID() });
+          return null;
+        } catch (error) {
+          return error.status;
+        }
+      }, saves[0]);
+      assert.equal(conflict, 409);
+      assert.equal(
+        await page.evaluate(async () => (await api("state")).revision),
+        after.committedRevision,
+      );
+      assert.deepEqual(readFileSync(file), original);
+      await checkReplacementAndRestore(t, browser, host, {
+        personal,
+        request: saves[0],
+        destination: before.destination,
+        folder,
+        original,
+      });
+      assert.deepEqual(readFileSync(file), original);
       await page.click("#cancel-import");
       await page.reload();
       await page.waitForSelector("header");
@@ -309,6 +435,7 @@ test("oversized linked projects stay together and import only with enough capaci
     await signup(page, host.url);
     await page.keyboard.press("Alt+p");
     await page.click(".migrate-start");
+    await selectReport(page, buffer);
     await page.setInputFiles(".issue-import [name=file]", {
       name: "tasks.json",
       mimeType: "application/json",
@@ -351,4 +478,299 @@ test("oversized linked projects stay together and import only with enough capaci
     }
     await page.context().close();
   }
+});
+
+for (const personal of [true,false]) test("recover missing migration confirmation after closing " + (personal?"personal":"server")+" board", async t=>{
+ const host=await start();
+ t.after(()=>host.close());
+ const browser=await launch();
+ t.after(()=>browser.close());
+ const page=await browser.newPage();
+ if(personal){
+   await page.goto(host.url+"/?personal");
+   await page.waitForSelector("header");
+   await synced(page);
+ }else await signup(page,host.url);
+ page.setDefaultTimeout(8000);
+ const open=async()=>{
+   await page.keyboard.press("Alt+p");
+   await page.click(".migrate-start");
+ };
+ await open();
+ await selectReport(page, raw);
+ await page.setInputFiles(".issue-import [name=file]",{name:"tasks.json",mimeType:"application/json",buffer:Buffer.from(raw)});
+ await page.waitForFunction(()=>document.querySelector(".issue-import textarea").value.length>0);
+ await page.click("#preview-import");
+ await page.check("#backup-ready");
+ if(personal)await page.evaluate(()=>{
+   const send=browserBoard.api;
+   browserBoard.api=async(path,update)=>{
+     const result=await send(path,update);
+     if(path==="save")throw Error("No acknowledgement");
+     return result;
+   };
+ });
+ else await page.route("**/api/save",async route=>{const saved=await route.fetch();assert.ok(saved.ok());return route.abort()},{times:1});
+ await page.click("#apply-import");
+ await page.getByText("Save unconfirmed.",{exact:false}).waitFor();
+ await page.reload();
+ await page.waitForSelector("header");
+ await synced(page);
+ await open();
+ await page.locator("#past summary").click();
+ await page.getByRole("button",{name:"Check receipt"}).click();
+ const download=page.waitForEvent("download");
+ await page.getByRole("button",{name:"Download private record"}).click();
+ const record=JSON.parse(readFileSync(await (await download).path(),"utf8"));
+ assert.equal(record.phase,"committed");
+ assert.equal(record.committedRevision,record.baseRevision+1);
+ assert.equal(record.rows.filter(r=>r.disposition==="imported").length,3);
+ assert.equal(record.rows.length,4);
+ assert.ok(!JSON.stringify(record).includes("EXCLUDED"));
+ assert.equal(await page.evaluate(()=>db.tasks.length),3);
+});
+
+test("same-name destination swaps, partial results and changed files stop migration recovery", async()=>{
+ const {prepareRecord,observed,retryRecord}=await import("../public/migration-receipts.js");
+ const request={mutation:crypto.randomUUID(),revision:3,version:1,name:"Same name",data:{tasks:[{id:1,legacyId:"task_1"}]}};
+ const state={workspace:"destination",revision:3,version:1,accounts:[{id:"owner",role:"owner"}],slot:0,shared:{tasks:[]}};
+ const plan={destination:state.workspace,workspace:"source",backupId:"a".repeat(64)};
+ const report={rows:[{source:"task_1",target:"VK-1"}]};
+ const record=await prepareRecord(plan,request,raw,"owner",report);
+ assert.equal(observed(record,state,null),"retry");
+ assert.equal(observed(record,{...state,workspace:"swap"},null),"review");
+ assert.equal(observed(record,{...state,revision:4},{revision:4}),"review");
+ assert.equal(observed(record,{...state,shared:request.data},null),"review");
+ assert.equal(observed(record,{...state,revision:4,shared:request.data},{revision:4}),"committed");
+ assert.equal(observed(record,{...state,accounts:[{id:"new",role:"owner"}]},null),"review");
+ const again=await prepareRecord(plan,{...request,mutation:crypto.randomUUID()},raw,"owner",report);
+ assert.equal(retryRecord([record],again).mutation,record.mutation);
+ const changed=await prepareRecord(plan,request,raw+" ","owner",report);
+ assert.throws(()=>retryRecord([record],changed),/earlier import/);
+ assert.equal(retryRecord([{...record,phase:"stopped"}],changed),undefined);
+});
+
+for (const stop of [false, true])
+  for (const personal of [true, false])
+    test(
+      (stop
+        ? 'stop an interrupted migration before starting over on '
+        : 'resume interrupted migration with the same operation on ') +
+        (personal ? 'personal' : 'server') +
+        ' board',
+      async (t) => {
+        const host = await start();
+        t.after(() => host.close());
+        const browser = await launch();
+        t.after(() => browser.close());
+        const page = await browser.newPage();
+        if (personal) {
+          await page.goto(host.url + '/?personal');
+          await page.waitForSelector('header');
+          await synced(page);
+        } else await signup(page, host.url);
+        page.setDefaultTimeout(8000);
+        const open = async () => {
+          await page.keyboard.press('Alt+p');
+          await page.click('.migrate-start');
+        };
+        const reload = async () => {
+          await page.reload();
+          await page.waitForSelector('header');
+          await synced(page);
+        };
+        const records = () =>
+          page.evaluate(async () => {
+            const { readRecords } = await import('/migration-receipts.js');
+            return readRecords(session.workspace, session.accounts[me].id);
+          });
+        async function attempt(fail, changed = false) {
+          await open();
+          await selectReport(page, raw, changed);
+          await page.setInputFiles('.issue-import [name=file]', {
+            name: 'tasks.json',
+            mimeType: 'application/json',
+            buffer: Buffer.from(raw),
+          });
+          await page.waitForFunction(
+            () => document.querySelector('.issue-import textarea').value.length > 0
+          );
+          await page.click('#preview-import');
+          await page.check('#backup-ready');
+          if (changed) {
+            await page.click('#apply-import');
+            await page.getByText(/An earlier import covers these tasks/).waitFor();
+            assert.equal(await page.evaluate(() => db.tasks.length), 0);
+            await reload();
+            return;
+          }
+          if (fail) {
+            if (personal)
+              await page.evaluate(() => {
+                const send = browserBoard.api;
+                browserBoard.api = async (path, update) => {
+                  if (path === 'save') throw Error('Offline before send');
+                  return send(path, update);
+                };
+              });
+            else await page.route('**/api/save', (r) => r.abort(), { times: 1 });
+          }
+          await page.click('#apply-import');
+          if (fail) {
+            await page.waitForFunction(
+              () => document.querySelector('.issue-import [role=alert]')?.textContent
+            );
+            assert.match(await page.innerText('.issue-import [role=alert]'), /Save unconfirmed/);
+          } else await page.getByText('Download import report', { exact: true }).waitFor();
+          await reload();
+        }
+        await attempt(true);
+        const original = await records();
+        assert.equal(original.length, 1);
+        assert.match(original[0].backupId, /^[a-f0-9]{64}$/);
+        await attempt(false, true);
+        assert.deepEqual(await records(),original);
+        for (let round = 0; round < 2; round++) {
+          await attempt(true);
+          const again = await records();
+          assert.equal(again.length, 1);
+          assert.ok(again[0].mutation === original[0].mutation);
+          assert.equal(await page.evaluate(() => db.tasks.length), 0);
+        }
+        if (!stop) {
+          await attempt(false);
+          assert.equal(await page.evaluate(() => db.tasks.length), 3);
+          const final = await records();
+          assert.equal(final.length, 1);
+          assert.equal(final[0].phase, 'committed');
+          assert.ok(final[0].mutation === original[0].mutation);
+          return;
+        }
+        await open();
+        await page.click('#past summary');
+        await page.getByText('Check receipt', { exact: true }).click();
+        await page.click('[data-end-retry]');
+        await page.getByText('Retry stopped.', { exact: false }).waitFor();
+        await reload();
+        await attempt(false);
+        assert.equal(await page.evaluate(() => db.tasks.length), 3);
+        const saved = await records();
+        assert.equal(saved.length, 2);
+        assert.ok(saved.some((e) => e.phase === 'stopped' && e.mutation === original[0].mutation));
+        assert.ok(
+          saved.some((e) => e.phase === 'committed' && e.mutation !== original[0].mutation)
+        );
+        assert.ok(saved.every((e) => /Restore unverified/.test(e.backup)));
+        await open();
+        await page.click('#past summary');
+        const text = await page.innerText('#past');
+        assert.ok(text.includes('stopped') && text.includes('committed'));
+      }
+    );
+
+test('migration selection preserves array positions and rejects altered file bytes', async () => {
+  const { prepareRecord } = await import('../public/migration-receipts.js');
+  const key = async (data) =>
+    (
+      await prepareRecord(
+        { workspace: 's', destination: 'd', backupId:'b'.repeat(64) },
+        { revision: 2, version: 1, data },
+        raw,
+        'owner',
+        { rows: [] }
+      )
+    ).selection;
+  const first = { id: 1, files: [{ name: 'a', bytes: 'YQ==' }] };
+  const second = { id: 2 };
+  const original = await key({ tasks: [first, second] });
+  assert.equal(
+    original,
+    await key({ tasks: [{ files: [{ bytes: 'YQ==', name: 'a' }], id: 1 }, second] })
+  );
+  assert.notEqual(original, await key({ tasks: [second, first] }));
+  assert.notEqual(
+    original,
+    await key({ tasks: [{ ...first, files: [{ name: 'a', bytes: 'Yg==' }] }, second] })
+  );
+});
+
+function inventoryFor(bytes) {
+  const inventory = Object.fromEntries(tables.map(name => [name, {
+    rows: name === 'tasks' ? JSON.parse(bytes).length : 0,
+    sha256: createHash('sha256').update(name === 'tasks' ? bytes : '[]').digest('hex'),
+  }]));
+  return {workspace:'local',inventory};
+}
+async function selectReport(page, bytes, changed = false) {
+  const report = inventoryFor(bytes);
+  if (changed) report.inventory.users.sha256 = createHash('sha256').update('[ ]').digest('hex');
+  await page.setInputFiles('.issue-import [name=inventory]', {
+    name:'rehearsal.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(report))
+  });
+}
+
+test('backup identity binds every table and refuses incomplete or unrelated inventories', async () => {
+  const {backupIdentity,prepareRecord,retryRecord} = await import('../public/migration-receipts.js');
+  const report = inventoryFor(raw);
+  const hash = report.inventory.tasks.sha256;
+  const identify = (input) => backupIdentity(input, 'local', hash, rows.length);
+  const id = await identify(report);
+  const entry = (backupId) => prepareRecord(
+    {workspace:'local', destination:'new', backupId},
+    {mutation:crypto.randomUUID(),version:1,revision:2,data:{}},
+    raw, 'owner', {rows:[{source:'source',target:1}]}
+  );
+  const original = await entry(id);
+  assert.equal(tables.length,40);
+  const reordered = {workspace:'local',inventory:Object.fromEntries(Object.entries(report.inventory).reverse())};
+  assert.equal(retryRecord([original],await entry(await identify(reordered))),original);
+  await assert.rejects(entry(undefined),/original backup/);
+  assert.throws(() => retryRecord([{...original,backupId:undefined}],original),/earlier import/);
+  for (const name of tables) {
+    const changed = structuredClone(report);
+    changed.inventory[name].sha256 = 'f'.repeat(64);
+    if (name === 'tasks') await assert.rejects(identify(changed),/same 6.4 export/);
+    else {
+      const next = await entry(await identify(changed));
+      assert.throws(() => retryRecord([original],next),/earlier import/);
+    }
+    delete changed.inventory[name];
+    await assert.rejects(identify(changed),/complete rehearsal/);
+  }
+  await assert.rejects(identify({...report,workspace:'other'}),/same 6.4 export/);
+  report.inventory.tasks.rows++;
+  await assert.rejects(identify(report),/same 6.4 export/);
+  report.inventory.users.sha256='bad';
+  await assert.rejects(identify(report),/incomplete/);
+});
+
+test('a tasks-only preview cannot import until the matching private backup report is selected', async t => {
+  const host = await start();
+  t.after(()=>host.close());
+  const browser = await launch();
+  t.after(()=>browser.close());
+  const page = await browser.newPage({viewport:{width:390,height:844}});
+  page.setDefaultTimeout(6000);
+  await signup(page,host.url);
+  await page.keyboard.press('Alt+p');
+  await page.click('.migrate-start');
+  await page.setInputFiles('.issue-import [name=file]', {
+    name:'tasks.json',mimeType:'application/json',buffer:Buffer.from(raw)
+  });
+  await page.waitForFunction(()=>document.querySelector('.issue-import textarea').value.length);
+  await page.click('#preview-import');
+  await page.getByText(/Preview only\. Open Change/).waitFor();
+  assert.ok(await page.locator('#apply-import').isHidden());
+  await page.click('#sources summary');
+  await selectReport(page,raw+' ');
+  await page.click('#preview-import');
+  await page.getByText(/same 6.4 export/).waitFor();
+  assert.ok(await page.locator('#apply-import').isHidden());
+  await selectReport(page,raw);
+  await page.click('#preview-import');
+  await page.waitForSelector('#backup-ready');
+  assert.ok(await page.locator('#apply-import').isDisabled());
+  await page.check('#backup-ready');
+  assert.ok(await page.locator('#apply-import').isEnabled());
+  assert.equal(await page.evaluate(()=>db.tasks.length),0);
 });

@@ -56,8 +56,10 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
   @Published var connectingLocal = false
   @Published var connecting = false
   @Published var enteredHost = ""
+  private var signOutRetry: Task<Void, Never>?
   @Published var failure: String?
   @Published var confirmingErase = false
+  @Published var finalErase = false
   @Published var offerMigration = false
   @Published private(set) var erasing = false
 
@@ -91,6 +93,10 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
   }
   init(address: URL) {
     self.address = Rehearsal.active ? Rehearsal.address : address
+    // Check once per workspace. A view reappearing must not undo Later.
+    offerMigration = !Rehearsal.active && address == Address.personal
+      && !ProcessInfo.processInfo.arguments.contains("--verify")
+      && NSWorkspace.shared.urlForApplication(withBundleIdentifier: "io.digitalmeld.veritas-kanban") != nil
     if address.host == "127.0.0.1", let port = address.port { enteredPort = String(port) }
     let configuration = WKWebViewConfiguration()
     // HTTP cookies are host-scoped. Keep separate local servers in separate stores.
@@ -106,6 +112,13 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
     if Rehearsal.active {
       configuration.websiteDataStore = Rehearsal.address == Address.personal ? WKWebsiteDataStore(forIdentifier: Rehearsal.store) : .nonPersistent()
     }
+    let bundle = Bundle.main
+    let build = Int(bundle.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "") ?? 0
+    let channel = bundle.object(forInfoDictionaryKey: "VeritasChannel") as? String ?? "development"
+    let distribution = ["store", "direct"].contains(channel) ? channel : "development"
+    configuration.userContentController.addUserScript(WKUserScript(
+      source: "window.veritasBuild = {number: \(build), channel: '\(distribution)'}",
+      injectionTime: .atDocumentStart, forMainFrameOnly: true))
     if self.address == Address.personal {
       configuration.userContentController.addScriptMessageHandler(codingTask, contentWorld: .page, name: "codingTask")
       personalAgent.install(configuration.userContentController)
@@ -591,6 +604,8 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
   }
 
   func load() {
+    signOutRetry?.cancel()
+    signOutRetry = nil
     failure = nil
     codingTask.cancel()
     personalAgent.reset(clearSessionKey: false)
@@ -690,7 +705,31 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
     _ view: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!,
     withError error: Error
   ) {
-    if (error as NSError).code != NSURLErrorCancelled { failure = error.localizedDescription }
+    let cause = error as NSError
+    if cause.domain == NSURLErrorDomain && cause.code == NSURLErrorCancelled { return }
+    let message = error.localizedDescription
+    guard address != Address.personal, signOutRetry == nil,
+      cause.domain == NSURLErrorDomain,
+      [NSURLErrorNetworkConnectionLost, NSURLErrorCannotConnectToHost,
+       NSURLErrorTimedOut, NSURLErrorNotConnectedToInternet].contains(cause.code)
+    else { failure = message; return }
+
+    // Revocation can clear the workspace just as the server restarts. Only
+    // retry a cleared document, always with a fresh GET of the configured root.
+    signOutRetry = Task { [weak self, weak view] in
+      guard let view else { return }
+      let cleared = try? await view.evaluateJavaScript(
+        "typeof ending === 'boolean' && ending && document.body.childElementCount === 0")
+      guard !Task.isCancelled, !view.isLoading else { return }
+      guard cleared as? Bool == true else { self?.failure = message; return }
+      try? await Task.sleep(for: .seconds(1))
+      guard let self, !Task.isCancelled, !view.isLoading, failure == nil else { return }
+      view.load(URLRequest(url: address))
+    }
+  }
+  func webView(_ view: WKWebView, didFinish navigation: WKNavigation!) {
+    signOutRetry?.cancel()
+    signOutRetry = nil
   }
   func webViewWebContentProcessDidTerminate(_ view: WKWebView) {
     failure = "The workspace closed unexpectedly. Reopen it to recover saved work."
@@ -768,6 +807,11 @@ struct BoardCommands: Commands {
         .keyboardShortcut("k", modifiers: [.command, .shift]).disabled(workspace == nil)
     }
     CommandGroup(replacing: .help) {
+      if UpdateCheck.channel == "direct" {
+        Button("Check GitHub for Updates…") { Task { await UpdateCheck.check() } }
+      } else if UpdateCheck.channel == "store" {
+        Button("Open App Store for Updates") { UpdateCheck.openStore() }
+      }
       Button("VERITAS Support") { openWindow(id: "support") }
       Button("Privacy Policy") { openWindow(id: "privacy") }
     }
@@ -813,7 +857,15 @@ struct Board: View {
           Button("Try again") { workspace.load() }
         }
       } else {
-        ClientView(web: workspace.web)
+        VStack(spacing: 0) {
+          // Keep the notice on the board's drawing surface, even during window restoration.
+          if workspace.offerMigration && !migrationNoticeSeen {
+            MigrationNotice(later: {
+              workspace.offerMigration = false
+            }, dismiss: { migrationNoticeSeen = true })
+          }
+          ClientView(web: workspace.web)
+        }
       }
     }
     .frame(minWidth: 720, minHeight: 480)
@@ -853,35 +905,25 @@ struct Board: View {
         }
       }.padding(24).frame(width: 440)
     }
-    .onAppear {
-      #if DEBUG
+    #if DEBUG
+      .onAppear {
         if workspace.address == Address.personal,
           ProcessInfo.processInfo.arguments.contains("--verify"),
           let port = ProcessInfo.processInfo.environment["VK_VERIFY_PORT"],
           Address.local(port) != nil
         {
           openWindow(id: "local", value: port)
-          return
-        }
-      #endif
-      guard !Rehearsal.active, workspace.address == Address.personal, !migrationNoticeSeen,
-        !ProcessInfo.processInfo.arguments.contains("--verify"),
-        NSWorkspace.shared.urlForApplication(withBundleIdentifier: "io.digitalmeld.veritas-kanban") != nil
-      else { return }
-      workspace.offerMigration = true
-    }
-    .alert("Earlier Veritas Kanban installation found", isPresented: $workspace.offerMigration) {
-      Button("Review migration guide") {
-        if let url = URL(string: "https://github.com/BradGroux/veritas-kanban/blob/main/docs/MIGRATION.md") {
-          NSWorkspace.shared.open(url)
         }
       }
-      Button("Don’t remind me") { migrationNoticeSeen = true }
-      Button("Later", role: .cancel) {}
+    #endif
+    .alert("Do you have a backup of this Mac’s personal board?", isPresented: $workspace.confirmingErase) {
+      Button("Cancel", role: .cancel) {}
+      Button("I checked my backup") { workspace.finalErase = true }
+      Button("Continue without a backup", role: .destructive) { workspace.finalErase = true }
     } message: {
-      Text("Your earlier workspace stays separate. Back it up in 6.4, then choose Projects → Migrate from 6.4 to preview tasks. Keep the original for history, attachments and settings.")
+      Text("To keep your work, cancel and export a backup in Settings. Verify it in a separate workspace before erasing this board.")
     }
-    .alert("Erase the personal board on this Mac?", isPresented: $workspace.confirmingErase) {
+    .alert("Erase the personal board on this Mac?", isPresented: $workspace.finalErase) {
       Button("Cancel", role: .cancel) {}
       Button("Erase Personal Board", role: .destructive) {
         Task { await workspace.erasePersonalBoard() }

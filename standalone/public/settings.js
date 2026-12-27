@@ -1275,7 +1275,7 @@ customElements.define(
             throw Error("Finish saving changes first.");
           await action();
         } catch (e) {
-          note.textContent = e.message;
+          note.textContent = e.message + " RESTORE-01 · " + recoveryTopic("RESTORE-01")[2];
           restore.hidden = true;
         } finally {
           input.disabled = download.disabled = restore.disabled = false;

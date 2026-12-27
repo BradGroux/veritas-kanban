@@ -40,7 +40,31 @@ function runPreview(t) {
   ${next ? "" : macAgent() ? btn("askTask", "Ask AI in Chat", "MessageSquare", "border") : `<p>Review the draft in Chat. Sending it to a provider starts the session. Approval rules still apply.</p>${btn("askTask", "Ask in chat", "MessageSquare", "border")}`}
   </div>${codingControls(t, next)}`;
 }
+function attemptAdvice(r) {
+  return {
+    queued: "Waiting for a slot. Check the queue before submitting more work.",
+    running: "Work started. Wait for the result or cancel this attempt in Chat.",
+    cancelled: "Cancellation recorded. Check the agent for any changes before starting again.",
+    interrupted: "The server restarted during this run. Check the agent’s history before assigning again.",
+    expired: "The request timed out. Check for a result before starting another run.",
+    failed: "The agent returned no confirmed result. Check the connection and agent settings.",
+    completed: "Review the reply and record any checks separately.",
+  }[r.status] || "Refresh this task to check the latest status.";
+}
 class TaskAttempts extends HTMLElement {
+  binding() {
+    const row = task();
+    if (!session?.local || browserBoard || !row || row.id !== this.taskId ||
+        !session.holders?.[this.taskId] || cannotEditBoard() || !taskLinks.visibleTask(db,row))
+      return null;
+    return JSON.stringify([session.workspace,session.accounts[me]?.id,session.accounts[me]?.role,
+      row.id,session.holders[this.taskId],inspectedRun?.ref,taskSection]);
+  }
+  disconnectedCallback() {
+    this.token=null;
+    this.current=null;
+    this.replaceChildren();
+  }
   connectedCallback() {
     this.taskId = Number(this.dataset.task);
     if (inspectedRun?.task !== this.taskId) inspectedRun = undefined;
@@ -58,6 +82,9 @@ class TaskAttempts extends HTMLElement {
       if (b.hasAttribute("data-refresh")) this.load();
       if (b.hasAttribute("data-monitor")) {
         const result = this.querySelector("[data-monitor-result]");
+        if (!this.current || this.binding() !== this.loadedFor) return this.load();
+        const token = this.token;
+        const stillCurrent=()=>this.isConnected && token===this.token && this.binding()===this.loadedFor;
         const session = this.querySelector("[data-rex-session]").value.trim();
         if (!session) {
           result.textContent = "Enter a Rex session ID.";
@@ -66,8 +93,9 @@ class TaskAttempts extends HTMLElement {
         b.disabled = true;
         result.textContent = "Opening viewer…";
         api("agent/monitor", { task: this.taskId, ref: this.current.ref, session })
-          .then(() => { result.textContent = "Viewer opened in Rex."; })
+          .then(() => { if(stillCurrent()) result.textContent = "Viewer opened in Rex."; })
           .catch(() => {
+            if(!stillCurrent()) return;
             result.textContent = "Viewer unavailable. Check the Rex session and current attempt.";
             b.disabled = false;
           });
@@ -87,16 +115,10 @@ class TaskAttempts extends HTMLElement {
   async load() {
     const t = task();
     const token = (this.token = {});
-    if (
-      inspectedRun?.ref === null ||
-      !session.holders?.[this.taskId] ||
-      !session.local ||
-      browserBoard ||
-      !t ||
-      t.id !== this.taskId ||
-      cannotEditBoard() ||
-      !taskLinks.visibleTask(db, t)
-    ) {
+    const binding = this.binding();
+    this.loadedFor = null;
+    if (!binding || inspectedRun?.ref === null) {
+      this.current = null;
       this.replaceChildren();
       return;
     }
@@ -111,12 +133,23 @@ class TaskAttempts extends HTMLElement {
       });
     } catch {}
     if (!this.isConnected || this.token !== token) return;
+    if (binding !== this.binding()) {
+      this.replaceChildren();
+      return;
+    }
     if (!response) {
       this.innerHTML =
         '<button class="border" data-refresh>Retry loading sessions</button>';
       return;
     }
     const { items, current: r, reply } = response;
+    if (r && (!items.some(item=>item.ref===r.ref) ||
+        (inspectedRun?.ref!=null && inspectedRun.ref!==r.ref) ||
+        (response.rex && items[0]?.ref!==r.ref))) {
+      this.replaceChildren();
+      return;
+    }
+    this.loadedFor = binding;
     this.current = r;
     if (!items.length) {
       this.replaceChildren();
@@ -144,6 +177,8 @@ class TaskAttempts extends HTMLElement {
    ${
      r
        ? `<div class="note"><strong>${esc(squadStatus[r.status] || r.status)}</strong><small>${esc(new Date(r.at).toLocaleString())}</small>
+    <p>${esc(attemptAdvice(r))}</p>
+    ${r.progress?.phase ? `<small>Last reported stage · ${esc(r.progress.phase)}</small>` : ""}
     ${response.rex ? `<details><summary>Follow in Rex</summary>
       <p>Open a read-only status viewer in a new tab. Copy the session ID from rex ls --json.</p>
       <label class="field">Rex session ID<input data-rex-session placeholder="session:…" autocomplete="off"></label>
@@ -164,6 +199,38 @@ customElements.define("vk-attempts", TaskAttempts);
 
 // Personal Board only. The native confirmation chooses the repository and authorizes one job.
 let codingJob;
+let codingSelection;
+async function checkCoding(t) {
+  const bridge = window.webkit?.messageHandlers?.codingTask;
+  if (!browserBoard || !bridge || codingJob || !t || !codingScope(t.id)) return;
+  const profile = document.querySelector('#coding-provider')?.value;
+  const test = document.querySelector('#coding-test')?.value;
+  if (!Object.hasOwn(codingProfiles,profile) || !test) return;
+  const job = codingJob = {id:t.id,scope:codingScope(t.id),attempt:crypto.randomUUID(),workspace:session.workspace,profile,test,checking:true,status:'Checking setup…'};
+  codingSelection={...job};
+  render();
+  try {
+    const r=await bridge.postMessage({action:'check',attempt:job.attempt,profile,test});
+    if (r.protocol!=='setup-v1'||r.profile!==profile||r.test!==test) throw Error('Update veritas-run and check setup again.');
+    const commit=/^[a-f0-9]{40}([a-f0-9]{24})?$/.test(r.revision)?'Commit '+r.revision.slice(0,12):r.problem||'Check the repository.';
+    codingSelection.code=r.problem?'GIT-01':r.scratch==='full'?'SPACE-01':r.agent!=='available'||r.verification!=='available'?'SETUP-01':undefined;
+    codingSelection.report=[
+      commit, r.agent==='available'?'Agent tool found.':r.agent==='configuration'?'Check the provider settings for '+codingProfiles[profile]+'.':'Check the installation for '+codingProfiles[profile]+'.',
+      r.verification==='available'?'Test tool found.':'Install the selected test tool.',
+      r.scratch==='full'?'Temporary storage is full.':r.scratch==='available'?'Temporary storage has free space.':'Temporary storage unknown.',
+      'Sign-in and service access are unverified. No task was sent.'
+    ].join(' ');
+  } catch (error) {
+    codingSelection.code='SETUP-01';
+    codingSelection.report=error.message || 'Setup stopped. No task was sent.';
+  } finally {
+    if(job.cancelled) codingSelection.report=job.cancelConfirmed ? 'Setup cancelled. No task was sent.' : 'Setup cancellation unconfirmed. No task was sent.';
+    if(job.scope!==codingScope(job.id)) codingSelection=undefined;
+    codingJob=null;
+    if(page==='task'&&taskSection==='Run'&&!document.querySelector('.screen,dialog[open]')) render();
+  }
+}
+
 const codingProfiles = {
   'codex-cli': 'Codex CLI',
   'codex-sdk': 'Codex SDK',
@@ -176,9 +243,88 @@ const codingProfiles = {
   'hermes-cli': 'Hermes',
   openclaw: 'OpenClaw',
 };
+function codingStorage() {
+  const encoded=db.tasks.flatMap(row=>row.sources||[]).reduce((sum,file)=>sum+file.bytes.length,0);
+  return Math.max(0,Math.floor((2796204-encoded)/4)*3);
+}
+// Never retain native messages, repository paths or task text in recovery history.
+function codingScope(id) {
+  const owner=session.accounts[me];
+  if(!browserBoard || !session.workspace || !owner?.id || owner.role !== 'owner' || cannotEditBoard()) return;
+  return JSON.stringify(['vk.coding',session.workspace,owner.id,id]);
+}
+const codingStates = {
+  confirm:'Waiting for confirmation',
+  checkout:'Preparing checkout',
+  agent:'Running agent',
+  test:'Checking changes',
+  cancel:'Cancellation requested',
+  saved:'Saved in Results',
+  failed:'Tests failed. See Results',
+  stopped:'Stopped without a confirmed result'
+};
+function codingEntries(key){
+  try {
+    const data=JSON.parse(localStorage.getItem(key)||'[]');
+    return data.filter(e=>Number.isSafeInteger(e?.at) && Object.hasOwn(codingProfiles,e.profile) && Object.hasOwn(codingStates,e.stage));
+  } catch {return [];}
+}
+const codingReasons = {
+  cancelled:'Cancelled',
+  unconfirmed:'Cancellation unconfirmed',
+  timeout:'Timed out',
+  changed:'Task changed',
+  storage:'Storage limit reached',
+  setup:'Check setup',
+  checkout:'Check the repository',
+  save:'Board save unconfirmed',
+  unknown:'No confirmed result'
+};
+function codingFailureCode(message) {
+  if (/temporary storage is full/i.test(message)) return 'SPACE-01';
+  if (/make room|attachment limit|patch exceeds/i.test(message)) return 'SPACE-02';
+  if (/repository|checkout|worktree/i.test(message)) return 'GIT-01';
+  if (/veritas-run|setup|installation|configuration/i.test(message)) return 'SETUP-01';
+  return 'RUN-01';
+}
+function stopReason(job, message) {
+  if (job.cancelled && !job.cancelConfirmed) return 'unconfirmed';
+  if (job.cancelled || /cancelled/i.test(message)) return 'cancelled';
+  if (/timeout|timed out/i.test(message)) return 'timeout';
+  if (/task changed/i.test(message)) return 'changed';
+  if (/saving the board/i.test(message)) return 'save';
+  if (/storage|make room|attachment limit|patch exceeds/i.test(message)) return 'storage';
+  if (/repository|checkout|worktree/i.test(message)) return 'checkout';
+  if (/veritas-run|setup|installation/i.test(message)) return 'setup';
+  return 'unknown';
+}
+function recordCoding(job,stage,reason){
+  if(!job?.scope || job.scope!==codingScope(job.id))return;
+  const rows=codingEntries(job.scope).filter(e=>e.attempt!==job.attempt);
+  if (['confirm','checkout','agent','test'].includes(stage)) job.lastStage=stage;
+  rows.unshift({attempt:job.attempt,at:Date.now(),profile:job.profile,stage,reason,lastStage:job.lastStage});
+  try {localStorage.setItem(job.scope,JSON.stringify(rows.slice(0,20)));} catch {return;}
+}
+function codingHistory(id){
+ const key=codingScope(id);
+ const entries=key && codingEntries(key).filter(e=>e.attempt!==codingJob?.attempt);
+ if(!entries?.length)return '';
+ return '<details data-coding-history><summary>Recent runs on this Mac</summary><ol>'+entries.map(e=>{
+   const uncertain=!['saved','failed'].includes(e.stage);
+   const last = ['stopped','cancel'].includes(e.stage) && Object.hasOwn(codingStates,e.lastStage) ? codingStates[e.lastStage]+' · ' : '';
+   const state = Object.hasOwn(codingReasons,e.reason) ? codingReasons[e.reason] : codingStates[e.stage];
+   return '<li>'+esc(new Date(e.at).toLocaleString())+' · '+esc(codingProfiles[e.profile])+' · '+esc(last+state)+(uncertain?' · Check Results and the agent’s history before retrying.':'')+'</li>';
+ }).join('')+'</ol></details>';
+}
 function codingControls(t, blocked) {
   if (!browserBoard || !window.webkit?.messageHandlers?.codingTask) return '';
   const running = !!codingJob;
+  const local = running && codingJob.scope === codingScope(codingJob.id) && codingJob.id === t.id;
+  const other = running && !local && codingJob.scope === codingScope(codingJob.id) &&
+    db.tasks.some(row=>row.id===codingJob.id && !row.bin && taskLinks.visibleTask(db,row));
+  const selected=codingSelection?.id===t.id && codingSelection.scope===codingScope(t.id) ? codingSelection : undefined;
+  const code=selected?.code;
+  const remaining=codingStorage();
   return `<div class="stack"><h3>Assign coding work</h3>
     <small>Choose a clean Git repository. Review the changes and test output here before applying the patch.</small>
     <label class="field">Coding agent<select id="coding-provider" ${running ? 'disabled' : ''}>${Object.entries(
@@ -186,7 +332,7 @@ function codingControls(t, blocked) {
     )
       .map(
         ([key, label]) =>
-          `<option value="${key}" ${codingJob?.profile === key ? 'selected' : ''}>${label}</option>`
+          `<option value="${key}" ${selected?.profile === key ? 'selected' : ''}>${label}</option>`
       )
       .join('')}</select></label>
     <label class="field">Verification<select id="coding-test" ${running ? 'disabled' : ''}>${Object.entries(
@@ -198,19 +344,44 @@ function codingControls(t, blocked) {
       }
     )
       .map(
-        ([k, v]) => `<option value="${k}" ${codingJob?.test === k ? 'selected' : ''}>${v}</option>`
+        ([k, v]) => `<option value="${k}" ${selected?.test === k ? 'selected' : ''}>${v}</option>`
       )
       .join('')}</select></label>
-    <div class="wrap">${running ? btn('cancelCoding', 'Cancel run') : blocked ? '' : btn('assignCoding', 'Choose repository…', 'Folder', 'border')}</div>
-    <small id="coding-progress" role="status">${running ? esc('Task ' + codingJob.id + ' · ' + codingJob.status) : 'Requires the optional veritas-run user action and a signed-in agent.'}</small></div>`;
+    <div class="wrap">${running && !local ? (other ? btn('homeTask:'+codingJob.id+':Run', 'Go to VK-'+codingJob.id) : '') : running ? codingJob.saving ? '' : btn('cancelCoding', codingJob.checking?'Cancel check':'Cancel run') : (blocked?'':btn('assignCoding', 'Choose repository…', 'Folder', 'border')) + btn('checkCoding','Check setup')}</div>
+    <small id="coding-progress" role="status">${running && !local ? 'Another task is using the Mac action.' : running ? esc('Task ' + codingJob.id + ' · ' + codingJob.status) : selected?.report ? esc(selected.report) : 'Requires the optional veritas-run user action and a signed-in agent.'}</small>
+    ${code ? `<details data-fix-code><summary>${recoveryTopic(code)[0]} · ${code}</summary><p>${recoveryTopic(code)[2]}</p></details>`:''}
+    ${codingHistory(t.id)}
+    <details><summary>Run limits</summary><p>${Math.floor(remaining/1024)} KiB left for task files across this board. Patches can be up to 200 KB. Each result file must fit within 256 KiB. Check setup for temporary space on your Mac. Check board storage separately in Settings. Free space at the backup destination is unknown.</p></details></div>`;
 }
-function codingProgress(status) {
-  if (!codingJob) return;
+function codingProgress(status, attempt) {
+  if (!codingJob || codingJob.attempt!==attempt || codingJob.scope!==codingScope(codingJob.id)) return;
+  if (codingJob.cancelled && status !== 'Cancelling…') return;
   codingJob.status = status;
+  if (!codingJob.checking) {
+    const stage = codingJob.cancelled ? 'cancel' : /^Preparing/.test(status) ? 'checkout' : /^Checking/.test(status) ? 'test' : 'agent';
+    recordCoding(codingJob,stage);
+  }
   const el = document.querySelector('#coding-progress');
-  if (el) el.textContent = 'Task ' + codingJob.id + ' · ' + status;
+  if (el && page==='task' && task()?.id===codingJob.id) el.textContent = 'Task ' + codingJob.id + ' · ' + status;
 }
 let codingOutcome = '';
+async function cancelCoding(job) {
+  if (job.saving || job.scope!==codingScope(job.id)) return;
+  job.cancelled = true;
+  codingProgress("Cancelling…",job.attempt);
+  try {
+    job.cancelConfirmed = await window.webkit.messageHandlers.codingTask.postMessage({action:"cancel",attempt:job.attempt}) === true;
+  } catch {
+    job.cancelConfirmed = false;
+  }
+  if (!job.cancelConfirmed && codingJob === job && job.workspace === session.workspace) {
+    job.status = "Cancellation unconfirmed. Check the agent before retrying.";
+    if (!job.checking) recordCoding(job,"cancel","unconfirmed");
+    const progress = document.querySelector('#coding-progress');
+    if (page==='task' && task()?.id === job.id && progress) progress.textContent=job.status;
+  }
+}
+
 async function assignCoding(t) {
   codingOutcome = '';
   const bridge = window.webkit?.messageHandlers?.codingTask;
@@ -218,6 +389,7 @@ async function assignCoding(t) {
     !browserBoard ||
     !bridge ||
     !t ||
+    !codingScope(t.id) ||
     codingJob ||
     cannotEditBoard() ||
     t.bin ||
@@ -236,19 +408,24 @@ async function assignCoding(t) {
   const { id, title, desc } = t;
   const snapshot = JSON.stringify(t);
   const workspace = session.workspace;
-  const job = (codingJob = { id, profile, test, status: 'Waiting for confirmation' });
+  const job = (codingJob = { id, profile, test, scope:codingScope(id), workspace, attempt:crypto.randomUUID(), status: 'Waiting for confirmation' });
+  recordCoding(job,'confirm');
+  codingSelection={id,workspace,profile,test,scope:job.scope};
   render();
+  let notice;
   try {
     const result = await bridge.postMessage({
       action: 'run',
+      attempt: job.attempt,
       profile,
       test,
       title,
       description: desc || '',
     });
+    if (job.cancelled) throw Error(job.cancelConfirmed ? 'Run cancelled. No result was saved.' : 'Cancellation unconfirmed. Check the agent before retrying.');
     const current = db.tasks.find((row) => row.id === id);
     if (
-      job.cancelled ||
+      job.scope !== codingScope(id) ||
       session.workspace !== workspace ||
       JSON.stringify(current) !== snapshot ||
       cannotEditBoard() ||
@@ -295,21 +472,36 @@ async function assignCoding(t) {
       current,
       'Assigned to ' + codingProfiles[profile] + ' · ' + result.command + ' exited ' + result.exit
     );
+    job.status="Saving results…";
+    job.saving=true;
+    if (page==="task" && task()?.id===job.id) {
+      document.querySelector("[data-a=cancelCoding]")?.remove();
+      const progress=document.querySelector("#coding-progress");
+      if (progress) progress.textContent=job.status;
+    }
     save();
     await savingDone;
     if (failed)
       throw Error('Run finished. Retry saving the board to keep the patch and test output.');
-    toast(
-      result.exit === 0
-        ? 'Patch and test output ready in Results.'
-        : 'Tests failed. Review the patch in Results.'
-    );
+    recordCoding(job,result.exit===0?'saved':'failed');
+    notice = result.exit === 0
+      ? 'Patch and test output ready in Results.'
+      : 'Tests failed. Review the patch in Results.';
   } catch (error) {
-    codingOutcome = error.message;
-    toast(error.message);
+    if (codingSelection?.scope===codingScope(id) && !job.cancelled)
+      codingSelection.code=codingFailureCode(error.message);
+    if(job.scope && codingEntries(job.scope).some(e=>e.attempt===job.attempt)) recordCoding(job,'stopped',stopReason(job,error.message));
+    notice = error.message;
+    if (job.scope===codingScope(id)) codingOutcome=notice;
   } finally {
     codingJob = null;
     if (page === 'task' && taskSection === 'Run' && !document.querySelector('.screen,dialog[open]'))
       render();
+  }
+  // Rendering the task clears any previous notice. Publish the outcome last.
+  if (workspace===session.workspace && job.scope===codingScope(id)) {
+    if (!db.tasks.some(row=>row.id===id && !row.bin)) toast('The task was removed. Check the agent’s history for any work.');
+    else if (page==='task' && task()?.id===id) toast(notice);
+    else toast('Mac run ended for VK-'+id+'. Check Results and Run.');
   }
 }

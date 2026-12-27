@@ -1,0 +1,49 @@
+// Only the picker-independent setup method runs in this command line check.
+import Foundation
+
+enum Address { static let personal = URL(string: "https://personal.veritas.invalid/")! }
+enum Rehearsal { static let codingCheck = false }
+
+@main @MainActor
+struct VerifySetup {
+  static func main() async throws {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+    defer { try? FileManager.default.removeItem(at: folder) }
+
+    func check(_ body: String, cancel: Bool = false) async throws -> String {
+      let file = folder.appendingPathComponent(UUID().uuidString)
+      let request = file.appendingPathExtension("json")
+      let script = "#!/bin/sh\nIFS= read -r line\nprintf '%s' \"$line\" > \"$0.json\"\n" + body + "\n"
+      try script.write(to: file, atomically: true, encoding: .utf8)
+      try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: file.path)
+      let task = CodingTask()
+      if cancel {
+        Task { try? await Task.sleep(for: .milliseconds(300)); task.cancel() }
+      }
+      let status: String
+      do {
+        let reply = try await task.checkSetup(NSUserUnixTask(url: file), folder.path, "copilot", "node")
+        status = reply["protocol"] ?? ""
+      } catch let failure as CodingTask.SetupError {
+        status = failure.message
+      }
+      let sent = try JSONDecoder().decode([String:String].self, from: Data(contentsOf: request))
+      precondition(sent == ["operation":"check", "profile":"copilot", "test":"node", "repository":folder.path])
+      return status
+    }
+
+    let ok = #"echo '{"result":{"protocol":"setup-v1","profile":"copilot","test":"node"}}'"#
+    let ready = try await check(ok)
+    precondition(ready == "setup-v1")
+    let stale = try await check(ok.replacingOccurrences(of: "copilot", with: "codex-cli"))
+    precondition(stale.hasPrefix("Update veritas-run"))
+    let old = try await check("echo '{}'")
+    precondition(old.hasPrefix("Update veritas-run"))
+    let cancelled = try await check("cat >/dev/null", cancel: true)
+    precondition(cancelled == "Setup cancelled.")
+    let timeout = try await check("cat >/dev/null")
+    precondition(timeout.hasPrefix("Setup timed out"))
+    print("Setup payload, matching response, incompatible action, wrong profile, cancellation and timeout passed.")
+  }
+}

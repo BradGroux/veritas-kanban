@@ -9,11 +9,23 @@ out="$(dirname "$app")"
 [[ ! -e "$out/submission.zip" && ! -e "$out/VERITAS.pkg" && ! -e "$app/Contents/embedded.provisionprofile" ]] ||
   { echo "Use a fresh release build for each channel." >&2; exit 1; }
 codesign --verify --strict "$app"
+# The signature, updated plist and embedded profile must also be readable after installation.
+umask 022
+check_readable() {
+  local blocked
+  blocked=$(find "$app" \( -type d ! -perm -005 \) -o \( -type f ! -perm -004 \))
+  [[ -z "$blocked" ]] || { echo "App contains files other accounts cannot read." >&2; exit 1; }
+}
+check_readable
+case "$channel" in
+direct|store) plutil -insert VeritasChannel -string "$channel" "$app/Contents/Info.plist" ;;
+esac
 case "$channel" in
 direct)
   codesign --force --options runtime --timestamp --entitlements Veritas.entitlements \
     --sign "${DEVELOPER_ID:?Set Developer ID Application identity}" "$app"
   codesign --verify --strict -R '=anchor apple generic and certificate leaf[field.1.2.840.113635.100.6.1.13] exists' "$app"
+  check_readable
   ditto -c -k --keepParent "$app" "$out/submission.zip"
   ;;
 store)
@@ -51,6 +63,7 @@ store)
   fi
   codesign --force --options runtime --entitlements "$out/store.plist" --sign "$STORE_APPLICATION" "$app"
   codesign --verify --strict "$app"
+  check_readable
   productbuild --component "$app" /Applications --sign "$STORE_INSTALLER" "$out/VERITAS.pkg"
   pkgutil --check-signature "$out/VERITAS.pkg"
   ;;

@@ -63,9 +63,9 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 62,checklists.test.js,13,"Editable checklist copies, destination and cancel on phone",Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
 63,checklists.test.js,167,"New task builds, drags, reopens and submits ordered checklist rows",Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
 64,cloud-chat.test.js,5,Mac composer keeps the draft during key setup and previews the dispatched request,Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
-65,diagnostics.test.js,48,"Cursor paging, restart, recovery and task links on signed-in board",Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
-66,diagnostics.test.js,48,"Cursor paging, restart, recovery and task links on personal board",Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
-67,diagnostics.test.js,167,"A paused connection survives disconnect, catches up once and clears on removal",Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
+65,diagnostics.test.js,48,"Cursor paging, restart, recovery and task links on signed-in board",Passed,ada3e5848dcc5b40bc2a46c13d55a6953ec359b4
+66,diagnostics.test.js,48,"Cursor paging, restart, recovery and task links on personal board",Passed,ada3e5848dcc5b40bc2a46c13d55a6953ec359b4
+67,diagnostics.test.js,167,"A paused connection survives disconnect, catches up once and clears on removal",Passed,ada3e5848dcc5b40bc2a46c13d55a6953ec359b4
 68,drafts.test.js,51,"Back, navigation, crash recovery and acknowledged save on personal board",Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
 69,drafts.test.js,51,"Back, navigation, crash recovery and acknowledged save on shared board",Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
 70,drafts.test.js,91,"Cancel, discard and Undo keep independent drafts separate",Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
@@ -156,12 +156,12 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 155,metrics.test.js,36,"Same-owner overlap, distinct owners, missing dates and running timers",Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
 156,metrics.test.js,67,"Latest completion uses local midnight, omits missing dates and filters archived work",Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
 157,metrics.test.js,88,A skipped midnight cannot shift later report days or drop the final date,Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
-158,migrate.test.js,54,"conversion preserves source, records exceptions and rejects collisions or broken dependencies",Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
-159,migrate.test.js,79,"6.4 migration preview, cancellation and reload personal",Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
-160,migrate.test.js,79,"6.4 migration preview, cancellation and reload server",Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
-161,migrate.test.js,208,"format 3 rehearsal reads every exported table, rejects count drift and does not change files",Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
-162,migrate.test.js,264,attachment preview rejects unsafe or ambiguous selections without partial copies,Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
-163,migrate.test.js,292,oversized linked projects stay together and import only with enough capacity,Passed,db7dbe8a97974d4290fcf49d593404e202e307d3
+158,migrate.test.js,55,"conversion preserves source, records exceptions and rejects collisions or broken dependencies",Passed,d0e1a3ccd7b0d681582e87acb7d5352736734f86
+159,migrate.test.js,138,"6.4 migration preview, cancellation and reload personal",Passed,d0e1a3ccd7b0d681582e87acb7d5352736734f86
+160,migrate.test.js,138,"6.4 migration preview, cancellation and reload server",Passed,d0e1a3ccd7b0d681582e87acb7d5352736734f86
+161,migrate.test.js,334,"format 3 rehearsal reads every exported table, rejects count drift and does not change files",Passed,d0e1a3ccd7b0d681582e87acb7d5352736734f86
+162,migrate.test.js,390,attachment preview rejects unsafe or ambiguous selections without partial copies,Passed,d0e1a3ccd7b0d681582e87acb7d5352736734f86
+163,migrate.test.js,418,oversized linked projects stay together and import only with enough capacity,Passed,d0e1a3ccd7b0d681582e87acb7d5352736734f86
 164,modes.test.js,28,Fresh personal board 390 light,Passed,f9d93d8d1fa1055825d1fd506ea38f37952d3678
 165,modes.test.js,28,Fresh personal board 390 dark,Passed,f9d93d8d1fa1055825d1fd506ea38f37952d3678
 166,modes.test.js,28,Fresh personal board 1440 light,Passed,f9d93d8d1fa1055825d1fd506ea38f37952d3678
@@ -377,3 +377,19 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 376,modes.test.js,264,"Find project, Library, Activity and report tools by keyboard at 1440",Passed,f9d93d8d1fa1055825d1fd506ea38f37952d3678
 377,enrollment.test.js,351,Two operators confirming one plan publish one usable owner key,Passed,efb15da6d0b9024140bea3148128008cbfa0afdd
 378,cloud-chat.test.js,52,Chat counts all tasks and unfinished tasks independently,Passed,2cb8d39e652f96043e1345d975534857ca6feca8
+379,assignment-feedback.test.js,5,a rejected Mac assignment stays visible after the Run panel refresh,Passed,ada3e5848dcc5b40bc2a46c13d55a6953ec359b4
+380,deliveries.test.js,27,"approval follows the reviewed revision, destination, actor and attempt",Passed,cffb3090f60e90bfb4b49191e8a4dc41dd8eedeb
+381,deliveries.test.js,99,manual delivery survives reload on personal board,Passed,cffb3090f60e90bfb4b49191e8a4dc41dd8eedeb
+382,deliveries.test.js,99,manual delivery survives reload on shared board,Passed,cffb3090f60e90bfb4b49191e8a4dc41dd8eedeb
+383,deliveries.test.js,313,"staged software delivery separates interruption, rollback and correction",Passed,cffb3090f60e90bfb4b49191e8a4dc41dd8eedeb
+384,diagnostics.test.js,233,offline reports contain only reviewed fields and expire on access changes,Passed,ada3e5848dcc5b40bc2a46c13d55a6953ec359b4
+385,migrate.test.js,483,recover missing migration confirmation after closing personal board,Passed,d0e1a3ccd7b0d681582e87acb7d5352736734f86
+386,migrate.test.js,483,recover missing migration confirmation after closing server board,Passed,d0e1a3ccd7b0d681582e87acb7d5352736734f86
+387,migrate.test.js,533,"same-name destination swaps, partial results and changed files stop migration recovery",Passed,d0e1a3ccd7b0d681582e87acb7d5352736734f86
+388,migrate.test.js,555,resume interrupted migration with the same operation on personal board,Passed,d0e1a3ccd7b0d681582e87acb7d5352736734f86
+389,migrate.test.js,555,resume interrupted migration with the same operation on server board,Passed,d0e1a3ccd7b0d681582e87acb7d5352736734f86
+390,migrate.test.js,555,stop an interrupted migration before starting over on personal board,Passed,d0e1a3ccd7b0d681582e87acb7d5352736734f86
+391,migrate.test.js,555,stop an interrupted migration before starting over on server board,Passed,d0e1a3ccd7b0d681582e87acb7d5352736734f86
+392,migrate.test.js,671,migration selection preserves array positions and rejects altered file bytes,Passed,d0e1a3ccd7b0d681582e87acb7d5352736734f86
+393,migrate.test.js,712,backup identity binds every table and refuses incomplete or unrelated inventories,Passed,d0e1a3ccd7b0d681582e87acb7d5352736734f86
+394,migrate.test.js,747,a tasks-only preview cannot import until the matching private backup report is selected,Passed,d0e1a3ccd7b0d681582e87acb7d5352736734f86

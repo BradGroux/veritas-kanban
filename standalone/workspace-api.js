@@ -7,6 +7,7 @@ export const resources = Object.freeze({
   types: ["types", "order", "swatches"],
   tasks: ["tasks"],
   goals: ["goalEvents"],
+  deliveries: ["deliveries"],
   templates: ["templates", "templateArchive"],
   procedures: ["sops"],
   actions: ["actions", "removedActions"],

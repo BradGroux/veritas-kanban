@@ -8,6 +8,14 @@ Block publication on [workspace migration and recovery](https://github.com/BradG
 
 Keep the 6.4 app, data and updater separate. Verify a fresh installation and coexistence with a populated 6.4 installation. Check recovery, offline relaunch, private team sign-in over Tailscale and concurrent changes on the same task. Test both Mac packages and confirm Store approval before publishing.
 
+## Build 12 release requirements
+
+The [delivery index](https://github.com/BradGroux/veritas-kanban/issues/1952) moves the planned 7.1 and 7.2 work into 7.0. These are acceptance requirements. Each issue tracks implementation and verification separately.
+
+- Check coding setup and the selected Git worktree. Explain interruptions and resource limits. Include offline help and a private support preview (#2373 through #2378).
+- Prepare a delivery, record the outcome and link any corrections. Rehearse a pricing change and a deployment with missing acknowledgements (#1967, #1969, #1970, #1978, #2379).
+- Recover upgrades after interruption and show current version information offline (#1987, #2380, #2381).
+
 ## Release checklist in priority order
 
 All rows block publication. The linked issues carry the current evidence and outstanding checks. A merged implementation still needs verification on the final build.

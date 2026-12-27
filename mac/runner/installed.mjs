@@ -15,20 +15,37 @@ export function launcher(node, folder, environment) {
   ].join('\n');
 }
 
+function readLauncher(action) {
+  if (!lstatSync(action).isFile()) throw Error();
+  const contents = readFileSync(action, 'utf8');
+  const [first, second, third] = contents.split('\n');
+  const node = /^#!(\/[^\s:]+)$/.exec(first)?.[1];
+  const folder = /^import\("\.\/(runner\.[a-zA-Z0-9]+)\//.exec(third)?.[1];
+  const settings = JSON.parse(/^Object\.assign\(process\.env,(.*)\);$/.exec(second)?.[1]);
+  if (!node || !folder || contents !== launcher(node, folder, settings)) throw Error();
+  return { node, folder, settings };
+}
+
+export function repairSettings(action, env) {
+  if (env.VERITAS_RESET_OPENCLAW === '1') return {};
+  if (env.VERITAS_OPENCLAW_CODEX_STATE !== undefined ||
+      env.VERITAS_OPENCLAW_CODEX_MODEL !== undefined) return env;
+  if (!lstatSync(action, { throwIfNoEntry: false })) return {};
+  try {
+    return readLauncher(action).settings;
+  } catch {
+    throw Error('Cannot verify the old action. Supply both OpenClaw settings or set VERITAS_RESET_OPENCLAW=1 to replace it without them.');
+  }
+}
+
 // Compare the files the launcher actually selects. Older runner.* directories
 // may coexist after an update. Never import an installed module to inspect it.
 export function checkInstalled(home = process.env.VERITAS_TEST_ACTION_HOME || homedir(), isolated = false) {
   const dir = join(home, 'Library/Application Scripts/io.digitalmeld.veritas.mac');
   const action = join(dir, isolated ? 'veritas-run-rehearsal' : 'veritas-run');
   try {
-    if (!lstatSync(action).isFile()) throw Error();
     accessSync(action, constants.X_OK);
-    const contents = readFileSync(action, 'utf8');
-    const [first, second, third] = contents.split('\n');
-    const node = /^#!(\/[^\s:]+)$/.exec(first)?.[1];
-    const folder = /^import\("\.\/(runner\.[a-zA-Z0-9]+)\//.exec(third)?.[1];
-    const settings = JSON.parse(/^Object\.assign\(process\.env,(.*)\);$/.exec(second)?.[1]);
-    if (!node || !folder || contents !== launcher(node, folder, settings)) throw Error();
+    const { node, folder } = readLauncher(action);
     if (!statSync(node).isFile()) throw Error();
     accessSync(node, constants.X_OK);
     if (!lstatSync(join(dir, folder)).isDirectory()) throw Error();

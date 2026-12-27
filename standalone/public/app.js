@@ -399,6 +399,7 @@ function helpPage() {
   return `<div class="help-page">
     <div>
       <section><h2>Getting started</h2>${guide(true)}</section>
+      ${offlineHelp()}
       <section><h2>Demo projects</h2><div class="demo-options">${demoOptions()}</div></section>
     </div>
     <div>
@@ -734,7 +735,7 @@ function detail() {
  <small data-editors role="status"></small>
  <button class="edit muted" data-a="edit">${esc(t.desc || "Add a description…")}</button></div>
  ${drawerNav()}
- ${plan ? goalPanel(t, false) + taskFamily(t) + checks + results + linkedTasks(t) + activity : taskSection === "Results" ? `<vk-attempts data-task="${t.id}"></vk-attempts>` + resultFiles(t) + results + verificationPanel(t) + decisionHistory(t) : taskSection === "History" ? checkHistory(t) + activity : drawerPanel(t)}
+ ${plan ? goalPanel(t, false) + taskFamily(t) + checks + results + linkedTasks(t) + activity : taskSection === "Results" ? `<vk-attempts data-task="${t.id}"></vk-attempts>` + resultFiles(t) + results + verificationPanel(t) + decisionHistory(t) + deliveries.panel(t) : taskSection === "History" ? checkHistory(t) + activity : drawerPanel(t)}
  </article>
  <div class="props ${props ? "expanded" : ""}"><h2 class="wide">Properties</h2><div class="fields">
  ${prop("Priority", select("priority",priorityNames,t.priority??2,"Priority"))}${prop("Status", select("s", stages, t.s, "Status"))}${prop("Owner", select("owner", db.people, t.owner, "Owner"))}${prop("Reviewer", select("reviewer", db.people, t.reviewer, "Reviewer"))}${prop("Project", select("p", db.projects, t.p, "Project"))}${prop("Type", select("type", db.types, t.type, "Type"))}${prop("Due date", `<input aria-label="Due date" type="date" data-change="date" value="${esc(t.date)}">`)}
@@ -2236,6 +2237,19 @@ function action(str) {
     case "readReference":
     case "exportSkill":
       return openResource(a,b);
+    case "openDeliverySource": {
+      const source = deliveries.source(resourcesOf("Reference").find((r) => r.id === b));
+      if (!source) return toast("The source is unavailable.");
+      screens.length = 0;
+      openTask(source.task);
+      switchSection("Results");
+      const detail = document.querySelector(`details[data-delivery="${source.delivery}"]`);
+      if (detail) {
+        detail.open = true;
+        detail.querySelector("summary").focus();
+      }
+      return;
+    }
     case "readAction":{
       const row=toolsCatalog()[n];
       if(row&&!db.removedActions?.includes(n))return show(row.name,"<p>"+esc(row.usage)+"</p>"+actionInfo(row));
@@ -2506,13 +2520,17 @@ function action(str) {
       return commit();
     case "run":
       return switchSection(db.boardOnly ? "Overview" : "Run");
+    case "deliveryLesson":
+      return deliveries.lesson(t,b);
+    case "delivery":
+      return deliveries.open(t,b,str.split(":")[2]);
+    case "checkCoding":
+      return checkCoding(t);
     case "assignCoding":
       return assignCoding(t);
     case "cancelCoding":
-      if (codingJob) {
-        codingJob.cancelled = true;
-        codingProgress("Cancelling…");
-        return window.webkit.messageHandlers.codingTask.postMessage({action:"cancel"});
+      if (codingJob && codingJob.id===t?.id && codingJob.workspace===session.workspace) {
+        return cancelCoding(codingJob);
       }
       return;
     case "askTask": {
@@ -3306,3 +3324,13 @@ if (sessionStorage.getItem("vk-access-change")) {
   notice.querySelector("button").onclick = () => notice.remove();
   document.body.append(notice);
 }
+
+document.addEventListener('change',event=>{
+  if(!['coding-provider','coding-test'].includes(event.target.id)||codingJob||!codingSelection)return;
+  codingSelection.profile=document.querySelector('#coding-provider').value;
+  codingSelection.test=document.querySelector('#coding-test').value;
+  codingSelection.report='';
+  codingSelection.code=undefined;
+  document.querySelector('#coding-progress + details[data-fix-code]')?.remove();
+  document.querySelector('#coding-progress').textContent='Check setup for your new selection.';
+});

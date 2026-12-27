@@ -20,6 +20,8 @@ For a signed build, run `node script/verify-projects.mjs direct /path/to/VERITAS
 
 Run `node script/verify-team.mjs direct /path/to/VERITAS.app "$(git rev-parse HEAD)"` for the signed team rehearsal. The script starts a temporary loopback server and two nonpersistent Mac sessions. It checks loading, 500 cards, keyboard feedback, a read-only account, empty projects and task chat. It interrupts the server, confirms a single delivery after retry, archives the task and revokes membership. It removes the test workspace on exit.
 
+Repeat with `--interrupt-signout` appended to the command. The disposable server drops requests for the sign-in page for 800 ms after it revokes access. Once the previous workspace has cleared, the Mac app retries the workspace address once after one second. It never resends task changes or chat. If the server stays offline, choose Try again when it returns.
+
 Verification runs a disposable WebKit session on a personal board, then starts a separate disposable server on loopback. It signs in with a test account, waits for the live connection and saves and reloads a task. The test signs in through WebKit and verifies that one task message produces exactly one request to a disposable provider and displays the reply. The default build is ad hoc signed for development. Never distribute this debug build.
 
 The navigation check exercises the native URL handler with five workspace modes, each alone and with all 18 historical tabs, under nine saved presets. It uses a disposable personal board. The separate task-link check verifies delivery through macOS.
@@ -77,6 +79,10 @@ node script/verify-keychain.mjs testflight "$STORE_APP" "$(git rev-parse HEAD)"
 
 The walkthrough cancels before sending. Verify a live request on both signed channels separately.
 
+### Check the setup protocol
+
+From the repository root, run `bash mac/script/test-setup.sh`. The check uses temporary local actions. It verifies the four request fields, rejects an outdated action and a mismatched provider, cancels a check and waits for the 20-second timeout. It never calls an agent.
+
 ### Check the local action pipes
 
 From `mac/`, exercise a slow reader and a client that quits before reading a large request. This check uses temporary scripts and requires no provider account.
@@ -132,7 +138,7 @@ Hold both channels until the joint release gates pass and the Store build is app
 
 ## Privacy and support
 
-Open Help → Privacy Policy or Help → VERITAS Support to read the bundled pages offline. The source is in [docs/mac](../docs/mac). The Workspace → Erase Personal Board command requires confirmation and clears the personal WebKit origin only. Team sign-out remains a separate action in Settings → Access.
+Open Help → Privacy Policy or Help → VERITAS Support to read the bundled pages offline. The source is in [docs/mac](../docs/mac). The Workspace → Erase Personal Board command asks about your backup, requires a separate final confirmation and clears the personal WebKit origin only. Team sign-out remains a separate action in Settings → Access.
 
 The debug verification uses a nonpersistent WebKit store, creates a temporary personal task and checks removal while a different origin retains its cookie and local storage. Never test deletion on a real workspace.
 
@@ -182,3 +188,9 @@ The check verifies signing identities, sandbox entitlements, TestFlight receipt 
 From this directory on a development Mac with Node 26, Pi 1.10.0 and Apple Intelligence available, run `bash script/build_and_run.sh --build` followed by `node script/verify-pi.mjs`. This checks missing setup, provider selection, preview and persistence using the isolated rehearsal board, a temporary checkout and an on-device model. The script reserves `veritas-pi-rehearsal` in Application Scripts for the test, refuses to replace an existing action there and cleans up its temporary install. Run one rehearsal at a time.
 
 For a signed app run `node script/verify-pi.mjs direct "/path/to/VERITAS.app" "$(git rev-parse HEAD)"` from the matching checkout. Substitute `testflight` for `direct` to check the installed beta and its receipt. The script checks the app signature, entitlements and embedded revision before launch. It leaves the app bundle and the personal board alone.
+
+### Checking for updates
+
+In a direct download, choose **Help → Check GitHub for Updates** to request the latest public release from GitHub. No board data goes into the request. GitHub receives a network request from your Mac. Choose Later to review it again or Skip This Release to silence that revision. VERITAS rechecks the release before opening its page. If the check fails, keep working and try again later.
+
+For a Store installation, choose **Help → Open App Store for Updates**, then Updates. Apple manages those downloads. Development builds have neither command. Neither route changes your provider tools, account settings or pending work. Check your backup before upgrading. Run `bash mac/script/test-updates.sh` from the repository root to test release selection with the command line tools.

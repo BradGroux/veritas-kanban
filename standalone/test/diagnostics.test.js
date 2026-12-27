@@ -80,7 +80,7 @@ for (const personal of [false, true])
       await page.click("[data-download]");
       assert.equal(await readFile(await (await download).path(), "utf8"), preview);
       assert.deepEqual(JSON.parse(preview), {
-        version: "7.0.0", mode: personal ? "personal" : "server",
+        version: "7.0.0", build: "Web", mode: personal ? "personal" : "server",
         browserOnline: true, changeFeed: "connected", savePending: false, saveFailed: false,
       });
       assert.ok(!preview.includes(first) && !preview.includes("Private text"));
@@ -228,4 +228,79 @@ test("A paused connection survives disconnect, catches up once and clears on rem
     (await user.request.get(host.url + "/api/changes")).status(),
     401,
   );
+});
+
+test("offline reports contain only reviewed fields and expire on access changes", async (t) => {
+  const host = await start();
+  t.after(() => host.close());
+  const browser = await launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  page.setDefaultTimeout(6000);
+  await page.goto(host.url + "/?personal");
+  await page.waitForSelector("header");
+  await synced(page);
+  await addTasks(page, 1);
+  await inspect(page);
+  await page.context().setOffline(true);
+  await page.evaluate(() => {
+    const panel = document.querySelector("vk-diagnostics");
+    panel.current.raw = "qa@example.invalid /private/user Sensitive Name token123 https://example.invalid";
+    window.veritasBuild = {number:12,channel:"store"};
+  });
+  const read = () => page.textContent("[data-report] pre");
+  const handbook=await readFile(new URL("../../docs/v7/JOURNEYS.md",import.meta.url),"utf8");
+  for (const [channel,name] of [["direct","Developer ID"],["store","Mac App Store"]]) {
+    const guide=await page.evaluate(channel=>{
+      window.veritasBuild={number:12,channel};
+      return offlineHelp();
+    },channel);
+    assert.ok(guide.includes(name+" · Build 12 · Guide 7.0.0"));
+    assert.ok(guide.includes("You can stop here."));
+    assert.doesNotMatch(guide,/private|Sensitive|token123/);
+  }
+  for (const [code,stage] of Object.entries({"SETUP-01":"setup","GIT-01":"setup","SPACE-01":"checkout","SPACE-02":"results","SYNC-01":"connection","RESTORE-01":"restore","RUN-01":"execution"})) {
+    await page.selectOption("[data-symptom]",code);
+    assert.equal(await read(),"");
+    const [label,,instructions]=await page.evaluate(code=>recoveryTopic(code),code);
+    assert.ok(handbook.includes("| "+code+" | "+label+" |"));
+    assert.equal(await page.textContent("[data-fix]"),instructions);
+    assert.ok((await page.evaluate(()=>offlineHelp())).includes(label+" · "+code+"</summary><p>"+instructions));
+    await page.evaluate(code=>{
+      window.removedTopic=offlineFixes[code];
+      delete offlineFixes[code];
+      document.querySelector("[data-symptom]").dispatchEvent(new Event("change"));
+    },code);
+    assert.match(await page.textContent("[data-fix]"),/Keep your current work/);
+    assert.ok(!(await page.evaluate(()=>offlineHelp())).includes(code));
+    await page.evaluate(code=>{offlineFixes[code]=window.removedTopic},code);
+    await page.selectOption("[data-symptom]",code);
+    await page.click("[data-preview]");
+    const report=JSON.parse(await read());
+    assert.deepEqual(Object.keys(report).sort(),["version","mode","build","symptom","stage","browserOnline","changeFeed","savePending","saveFailed"].sort());
+    assert.equal(report.symptom,code);
+    assert.equal(report.stage,stage);
+    assert.equal(report.build,"Mac App Store · Build 12");
+    assert.equal(report.browserOnline,false);
+    for(const [field,value] of Object.entries(report))
+      assert.ok(!/private|example|Sensitive|token123|Private text/.test(String(value)),field);
+  }
+  const preview=await read();
+  const downloaded=page.waitForEvent("download");
+  await page.click("[data-download]");
+  assert.equal(await readFile(await (await downloaded).path(),"utf8"),preview);
+  await page.click("[data-discard]");
+  assert.equal(await read(),"");
+  for (const key of ["workspace","role","id"]) {
+    await page.click("[data-preview]");
+    assert.ok((await read()).length);
+    await page.evaluate(key=>{
+      const target=key==="workspace"?session:session.accounts[me];
+      const old=target[key];
+      target[key]="different";
+      document.querySelector("[data-download]").click();
+      target[key]=old;
+    },key);
+    assert.equal(await read(),"");
+  }
 });

@@ -1,3 +1,4 @@
+import {backupIdentity,digest,retryRecord,readRecords,saveRecord,prepareRecord,observed,committed} from "./migration-receipts.js";
 import {
   planMigration,
   migrationLimit,
@@ -43,7 +44,74 @@ export function openImport(initial, migrate = false) {
     apply = find("#apply-import"),
     past = find("#past"),
     cancel = find("#cancel-import");
-  let plan, phase, committedRevision;
+  let plan, phase, committedRevision, journalEntry, taskHash;
+  const owner = session.accounts[me].id;
+  const destination = session.workspace;
+  const authorized=()=>!ending && destination===session.workspace && owner===session.accounts[me].id && db.accounts[me].role==="owner";
+  async function showReceipts(){
+    if(!authorized())return;
+    try{
+      const records=(await readRecords(destination,owner)).sort((a,b)=>b.created-a.created);
+      if(!records.length||!panel.isConnected||!authorized())return;
+      const section=document.createElement("details");
+      section.innerHTML="<summary>Previous migrations on this device</summary>";
+      for(const entry of records){
+        const line=document.createElement("p");
+        const check=document.createElement("button");
+        check.type="button";
+        check.className="border";
+        check.textContent="Check receipt";
+        const note=document.createElement("span");
+        note.textContent=new Date(entry.created).toLocaleString()+" · "+entry.phase+" ";
+        check.onclick=async()=>{
+          if(!authorized()||!panel.isConnected)return;
+          check.disabled=true;
+          try{
+            const {receipt}=await api("migration-receipt",{workspace:destination,mutation:entry.mutation});
+            const state=await api("state");
+            if(!authorized()||!panel.isConnected)return;
+            const outcome=observed(entry,state,receipt);
+            if(outcome==="committed"){
+              const current=committed(entry,receipt.revision);
+              await saveRecord(current);
+              note.textContent="Saved at revision "+receipt.revision+". Verify the imported files and a separate restore. ";
+              check.textContent="Download private record";
+              check.onclick=()=>{if(authorized()&&panel.isConnected)downloadJSON(current,"VERITAS-migration-receipt.json")};
+            }else if(outcome==="retry"){
+              note.textContent="No receipt. Select the same export, backup report and files to review a retry. ";
+              if(!line.querySelector("[data-end-retry]")){
+                const stop=document.createElement("button");
+                stop.type="button";
+                stop.dataset.endRetry="";
+                stop.textContent="End this retry";
+                stop.onclick=async()=>{
+                  if(!authorized()||!panel.isConnected)return;
+                  stop.disabled=true;
+                  try{
+                    const current=await api("migration-receipt",{workspace:destination,mutation:entry.mutation});
+                    const latest=await api("state");
+                    if(!authorized()||observed(entry,latest,current.receipt)!=="retry")throw Error();
+                    await saveRecord({...entry,phase:"stopped"});
+                    note.textContent="Retry stopped. Original record retained. ";
+                    stop.remove();
+                    check.remove();
+                  }catch{
+                    note.textContent="Could not verify the original state. Check the receipt again. ";
+                    stop.disabled=false;
+                  }
+                };
+                line.append(stop);
+              }
+            }else note.textContent="The board or receipt differs. Stop and compare the backup and board. ";
+          }catch{note.textContent="Receipt unavailable. Reconnect before retrying. "}
+          finally{check.disabled=false}
+        };
+        line.append(note,check);
+        section.append(line);
+      }
+      past.append(section);
+    }catch{alert.textContent="Private migration history is unavailable. Check device storage."}
+  }
   function migrationStep(step) {
     find("h2").textContent = step;
     panel.scrollTop = 0;
@@ -60,7 +128,7 @@ export function openImport(initial, migrate = false) {
     <label class="wrap"><input type="checkbox" id="backup-ready">I verified my 6.4 backup and reviewed who can see these tasks and files.</label></section>`,
     );
     find("#backup-ready").onchange = (e) => {
-      apply.disabled = !e.target.checked;
+      apply.disabled = !plan?.backupId || !e.target.checked;
     };
     find("#download-map").onclick = () =>
       downloadJSON(
@@ -76,11 +144,12 @@ export function openImport(initial, migrate = false) {
       .closest("label")
       .insertAdjacentHTML(
         "afterend",
-        '<label class="field">Original attachment files (optional, up to 256 KiB each)<input name="attachments" type="file" multiple></label>',
+        '<label class="field">Backup report (required to import)<input name="inventory" type="file" accept=".json"></label><label class="field">Original attachment files (optional, up to 256 KiB each)<input name="attachments" type="file" multiple></label>',
       );
+    find("[name=inventory]").onchange = reset;
     find("[name=attachments]").onchange = reset;
     find("#sources .muted").textContent =
-      "Back up the database and original files. Export one workspace and check the bundle. Choose data/sqlite/tasks.json (up to 64 MiB). Preview runs on this device. Keep 6.4 for records outside this import.";
+      "Choose data/sqlite/tasks.json (up to 64 MiB) to preview on this device. To import, add rehearsal.json from the 6.4 backup check. Keep the original database and files.";
   }
   let source,
     request,
@@ -111,8 +180,8 @@ export function openImport(initial, migrate = false) {
     list.hidden = apply.hidden = true;
   }
   function batches() {
-    past.replaceChildren();
     if (migrate) return;
+    past.replaceChildren();
     const groups = new Map();
     for (const t of db.tasks) {
       const r = t.importRef;
@@ -191,6 +260,17 @@ export function openImport(initial, migrate = false) {
         const selected = Array.from(find("[name=attachments]").files);
         busy = panel.inert = true;
         try {
+          const inventory = find('[name=inventory]').files[0];
+          if (inventory) {
+            if (inventory.size > migrationLimit) throw Error('Choose a backup report up to 64 MiB.');
+            let report;
+            try {
+              report = JSON.parse(await inventory.text());
+            } catch {
+              throw Error('Choose a readable rehearsal.json file from the 6.4 backup check.');
+            }
+            proposed.backupId = await backupIdentity(report, proposed.workspace, taskHash, proposed.report.length);
+          }
           await attachSelected(proposed, selected);
         } finally {
           busy = panel.inert = false;
@@ -262,14 +342,17 @@ export function openImport(initial, migrate = false) {
               "</p>",
           )
           .join("");
-        find("#backup-ready").closest("label").hidden = !fits;
+        find("#backup-ready").closest("label").hidden = !fits || !plan.backupId;
+        summary.textContent += plan.backupId
+          ? ' · Backup ' + plan.backupId.slice(0, 12)
+          : ' · Preview only. Open Change selected files and add rehearsal.json to import.';
         if (!fits)
           alert.textContent =
             "Over the save limit. Keep all projects together. Omit optional files or ask the host to check VERITAS_SAVE_MIB. Keep 6.4 until verified.";
         else if (bytes >= maximum * 0.8)
           alert.textContent =
             "This import would use at least 80% of the save limit. Leave room for future edits.";
-        apply.hidden = !plan.tasks.length || !fits;
+        apply.hidden = !plan.tasks.length || !fits || !plan.backupId;
         apply.textContent = "Import " + plan.tasks.length + " tasks";
         apply.onclick = () => write();
         list.focus({ preventScroll: true });
@@ -308,6 +391,7 @@ export function openImport(initial, migrate = false) {
         if (
           migrate &&
           (!plan ||
+            !plan.backupId ||
             !plan.capacity.fits ||
             !find("#backup-ready").checked ||
             plan.destination !== session.workspace ||
@@ -345,9 +429,28 @@ export function openImport(initial, migrate = false) {
           " · VK-" +
           tasks.map((t) => t.id).join(", VK-");
       }
+      if(migrate){
+        if(!authorized()||plan.destination!==destination)throw Error("Workspace changed. Review the destination again.");
+        if(!journalEntry){
+          const entry=await prepareRecord(plan,request,raw.value,owner,reconciliation(plan,"unconfirmed"));
+          const match=retryRecord(await readRecords(destination,owner),entry);
+          if(match){
+            const {receipt}=await api("migration-receipt",{workspace:destination,mutation:match.mutation});
+            const current=await api("state");
+            if(observed(match,current,receipt)!=="retry")throw Error("Check the saved receipt before importing again.");
+            request.mutation=match.mutation;
+          }
+          const record=match||entry;
+          await saveRecord(record);
+          journalEntry=record;
+        }
+        if(!authorized()||session.revision!==request.revision||session.version!==request.version)
+          throw Error("Check the migration receipt before continuing.");
+      }
       const updated = await api("save", request);
       if (migrate) {
         phase = "committed";
+        await saveRecord(committed(journalEntry,updated.revision)).catch(()=>{ /* Recover from the durable unconfirmed record. */ });
         committedRevision = updated.revision;
         find("#download-map").disabled = false;
         find("#download-map").textContent = "Download import report";
@@ -389,9 +492,10 @@ export function openImport(initial, migrate = false) {
       render();
       panel.scrollTop = 0;
     } catch (e) {
-      if (!request || (e.status >= 400 && e.status < 500)) {
+      if (!request || (migrate&&!journalEntry) || (e.status >= 400 && e.status < 500)) {
         alert.textContent = e.message;
         request = null;
+        journalEntry=undefined;
         apply.hidden = true;
       } else {
         alert.textContent =
@@ -435,10 +539,13 @@ export function openImport(initial, migrate = false) {
     if (!f) return;
     try {
       if (f.size > (migrate ? migrationLimit : limit)) throw Error();
-      const text = new TextDecoder("utf-8", { fatal: true }).decode(
-        await f.arrayBuffer(),
-      );
-      if (token === load && panel.open) raw.value = text;
+      const bytes = await f.arrayBuffer();
+      const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+      const hash = migrate ? await digest(bytes) : undefined;
+      if (token === load && panel.open) {
+        taskHash = hash;
+        raw.value = text;
+      }
     } catch {
       if (token === load)
         alert.textContent = migrate
@@ -466,4 +573,5 @@ export function openImport(initial, migrate = false) {
   batches();
   document.body.append(panel);
   panel.showModal();
+  if(migrate)void showReceipts();
 }

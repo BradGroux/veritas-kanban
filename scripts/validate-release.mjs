@@ -451,7 +451,7 @@ async function main() {
   }
   if (expectedVersion === '7.0.0') {
     try {
-      const { reviewCriteria } = await import('./release-criteria.mjs');
+      const { reviewCriteria, reviewAdditionalCriteria } = await import('./release-criteria.mjs');
       let acceptance;
       if (options.acceptanceComment) {
         if (options.sourceOnly || !options.directZip || !options.storePkg ||
@@ -465,6 +465,7 @@ async function main() {
         const digest = async file => createHash('sha256').update(await readFile(file)).digest('hex');
         acceptance = {
           issue: github('1950'),
+          readIssue: github,
           readEvidence: (id) => github('comments/' + id),
           comment: github('comments/' + options.acceptanceComment),
           revision: run('git', ['rev-parse', 'HEAD']).stdout,
@@ -477,12 +478,16 @@ async function main() {
         await readFile(relativePath('docs/v7/release-cases.csv'), 'utf8'),
         acceptance
       );
-      const detail = count + ' records still require sign-off';
+      const additional = reviewAdditionalCriteria(
+        await readFile(relativePath('docs/v7/build-12-criteria.json'), 'utf8'),
+        acceptance?.readIssue
+      );
+      const detail = count + ' original and ' + additional + ' additional records still require sign-off';
       if (options.sourceOnly) {
         pass('7.0 acceptance inventory structure', detail);
         skip('7.0 acceptance review', 'source preflight only');
       } else {
-        check('7.0 acceptance review', count === 0, detail);
+        check('7.0 acceptance review', count === 0 && additional === 0, detail);
       }
     } catch (error) {
       fail('7.0 acceptance review', error.message);

@@ -552,6 +552,10 @@ async function handle(req, res) {
     "Account changed. Reload before continuing.",
     409,
   );
+  if (action === "migration-receipt") {
+    check(data.workspace===store.workspace,"Choose the original workspace.");
+    return json(store.migrationReceipt(u,data.mutation));
+  }
   if (action === "backups") {
     check(u.role === "owner", "Owner access required.", 403);
     return json({ ...checkBackup(new Date(), data.verify === true), restoredAt: store.lastRestore() });

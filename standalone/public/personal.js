@@ -1,3 +1,4 @@
+import {deliveryError} from "./deliveries.js";
 import { recovery } from "./personal-backup.js";
 import { proposed as settingsUpdate } from "./transfer.js";
 import { gateError } from "./gates.js";
@@ -28,6 +29,7 @@ export async function openPersonal() {
         "state",
         "activity",
         "metrics",
+        "migration-receipt",
         "changes",
         "save",
         "transfer-settings",
@@ -45,6 +47,18 @@ export async function openPersonal() {
       key = [update.workspace, update.mutation];
       const bytes = new TextEncoder().encode(JSON.stringify([path, update]));
       signature = await crypto.subtle.digest("SHA-256", bytes);
+    }
+    if(path==="migration-receipt") {
+      const table=storage.transaction("board").objectStore("board");
+      const receipt=table.get([update.workspace,update.mutation]);
+      const state=table.get("personal");
+      return new Promise((resolve,reject)=>{
+        state.onerror=()=>reject(state.error);
+        state.onsuccess=()=>{
+          if(state.result?.workspace!==update.workspace)return reject(Error("Choose the original workspace."));
+          resolve({receipt:receipt.result?{revision:receipt.result.revision}:null});
+        };
+      });
     }
     return new Promise((resolve, reject) => {
       const tx = storage.transaction("board", "readwrite");
@@ -223,6 +237,7 @@ export async function openPersonal() {
             state.accounts[0].name = update.name;
           }
           const error =
+            deliveryError(state.shared,content,state.accounts,state.accounts[0].id) ||
             goalError(state.shared, content, state.accounts[0].id) ||
             (content.goalEvents?.[state.shared?.goalEvents?.length ?? 0]?.run &&
               "Agent attempt unavailable on a personal board.") ||

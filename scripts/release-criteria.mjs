@@ -103,3 +103,24 @@ function verifySignoff({ comment, revision, zip, pkg, readEvidence }) {
   }
   return new Set(required);
 }
+
+// Keep the initial acceptance ledger immutable. These issues moved to 7.0 after build 11.
+export function reviewAdditionalCriteria(source, readIssue) {
+  const digest = createHash('sha256').update(source.replaceAll('\r\n', '\n')).digest('hex');
+  if (digest !== 'cbeb4bde13233ff1fd971d1ba9c5f787d9fde168b606185eae5b0e3b3a0f1ea7')
+    throw Error('Build 12 acceptance inventory changed');
+  let pending = 0;
+  for (const { issue, criteria } of JSON.parse(source)) {
+    if (!readIssue) {
+      pending += criteria.length;
+      continue;
+    }
+    const live = readIssue(issue);
+    const items = [...live.body.matchAll(/^- \[([ xX])\] (.+)$/gm)];
+    if (live.number !== issue || live.milestone?.title !== 'v7.0.0' ||
+        items.length !== criteria.length || items.some((item, i) => item[2] !== criteria[i]))
+      throw Error('Check the live acceptance criteria for #' + issue);
+    pending += items.filter((item) => item[1] === ' ').length;
+  }
+  return pending;
+}

@@ -12,6 +12,8 @@ export ESBUILD="$PWD/node_modules/.bin/esbuild"
 [[ -x "$ESBUILD" ]] || npm ci --ignore-scripts
 case "$mode" in
 --release)
+  # Installed files belong to root. Keep staging private, but the app readable by every user.
+  umask 022
   revision="$(git rev-parse --verify HEAD)"
   [[ -z "$(git status --porcelain)" ]] || { echo "Release build requires a clean checkout." >&2; exit 1; }
   node script/store-pages.mjs --check
@@ -58,6 +60,7 @@ cp Info.plist "$app/Contents/"
 if [[ "$mode" == --release ]]; then
   [[ "$revision" == "$(git rev-parse HEAD)" && -z "$(git status --porcelain)" ]] ||
     { echo "Checkout changed during build." >&2; exit 1; }
+  chmod -R a+rX "$app"
   plutil -insert VeritasSourceRevision -string "$revision" "$app/Contents/Info.plist"
 fi
 codesign --sign - --options runtime --force --entitlements Veritas.entitlements "$app"

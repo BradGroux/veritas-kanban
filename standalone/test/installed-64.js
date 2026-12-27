@@ -323,6 +323,9 @@ test(`${image ? "Container" : "Installed"} 6.4 export, rollback and 7.0 personal
     const originalAccess = await access();
     await p.keyboard.press("Alt+p");
     await p.click(".migrate-start");
+    await p.setInputFiles(".issue-import [name=inventory]", {
+      name: "rehearsal.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(scoped)),
+    });
     await p.setInputFiles(
       ".issue-import [name=file]",
       join(root, "scope/data/sqlite/tasks.json"),
@@ -342,6 +345,8 @@ test(`${image ? "Container" : "Installed"} 6.4 export, rollback and 7.0 personal
         readFileSync(await (await download).path(), "utf8"),
       );
       assert.equal(map.phase, phase);
+      const identity = tables.map(name => [name, scoped.inventory[name].rows, scoped.inventory[name].sha256]);
+      assert.equal(map.backupId, createHash("sha256").update(JSON.stringify(identity)).digest("hex"));
       assert.equal(map.sourceWorkspace, "local");
       assert.equal(map.rows.length, scoped.tasks);
       assert.equal(new Set(map.rows.map((r) => r.source)).size, scoped.tasks);

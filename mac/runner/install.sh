@@ -28,12 +28,13 @@ cp package.json package-lock.json run.mjs fixture.mjs providers.mjs checkout-too
 "$node" --input-type=module - "$dir" "$node" <<'JS'
 import { writeFileSync } from 'node:fs';
 import { basename } from 'node:path';
-import { launcher } from './installed.mjs';
+import { launcher, repairSettings } from './installed.mjs';
 import { openClawOptions } from './providers.mjs';
 const dir = process.argv[2];
-const {VERITAS_OPENCLAW_CODEX_STATE:state,VERITAS_OPENCLAW_CODEX_MODEL:model}=process.env;
+const options = repairSettings(dir+'/../veritas-run', process.env);
+const {VERITAS_OPENCLAW_CODEX_STATE:state,VERITAS_OPENCLAW_CODEX_MODEL:model}=options;
 openClawOptions('/work',state,model);
-writeFileSync(dir+'/action', launcher(process.argv[3], basename(dir), process.env));
+writeFileSync(dir+'/action', launcher(process.argv[3], basename(dir), options));
 JS
 chmod 700 "$dir/action"
 mv "$dir/action" "$dest/veritas-run"

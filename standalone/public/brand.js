@@ -24,11 +24,41 @@ function creatorLink(i, icon) {
   return `<a href="${url}" aria-label="${label === "X" ? "@BradGroux on X" : label}" target="_blank" rel="noopener noreferrer">${icon ? icons[icon] : `<svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="currentColor">${socialMarks[label]}</svg>`}${label === "X" ? "@BradGroux" : label}</a>`;
 }
 const clientVersion = "7.0.0";
+function clientBuild() {
+  const build = window.veritasBuild;
+  const channels = {store: "Mac App Store", direct: "Developer ID", development: "Mac development"};
+  return Number.isSafeInteger(build?.number) && build.number > 0 && Object.hasOwn(channels,build.channel)
+    ? channels[build.channel] + " · Build " + build.number : "Web";
+}
+const offlineFixes = {
+  "SETUP-01": ["Coding setup", "setup", "The agent or test tool is unavailable. Your task stays on the board. Install the matching veritas-run action and the selected tools, then choose Check setup in Run. Sign in separately if needed."],
+  "GIT-01": ["Repository access", "setup", "Git could not verify the selected checkout. Your files stay in place. Check the folder, commit and worktree registration. Save local edits before checking again."],
+  "SPACE-01": ["Temporary storage", "checkout", "There is no space for a temporary checkout. Existing results stay on the board. Free space on the Mac and check setup again."],
+  "SPACE-02": ["Result storage", "results", "The patch or test output did not fit. Existing files stay on the board. Check Run limits and split the task before assigning more work."],
+  "SYNC-01": ["Workspace disconnected", "connection", "Recent edits may still be local. Keep this window open. Confirm the server address and workspace, reconnect to Tailscale, then check save status. Disconnecting leaves server data intact. Revoking a session ends its access."],
+  "RESTORE-01": ["Backup verification", "restore", "A download alone cannot confirm recovery. Keep the original board and backup. Restore into an empty destination and compare the reconciliation report before replacing anything."],
+  "RUN-01": ["Interrupted assignment", "execution", "The last attempt has no confirmed result. Check Results and the agent’s own history before assigning again. A retry can incur another charge."],
+};
+function recoveryTopic(code) {
+  return Object.hasOwn(offlineFixes,code) ? offlineFixes[code] :
+    ["Recovery help unavailable", "unknown", "Keep your current work and backup. Check Help in the latest compatible version before trying again."];
+}
+function offlineHelp() {
+  return `<section><h2>Setup and recovery</h2><p>${clientBuild()} · Guide ${clientVersion}</p>
+    <ol>
+      <li><b>Choose a board.</b> A personal board stays in this browser or Mac app. For shared work, connect to your team’s server over Tailscale. Verify the address and workspace name before signing in.</li>
+      <li><b>Create a task.</b> Give it a title and save it. Check that it appears on your board. You can stop here.</li>
+      <li><b>Optional Mac coding setup.</b> On a personal task, open Run. Choose the agent and test, then Check setup. Approve only the repository you want to use. The check runs outside the app and sends no task text. Assigning work requires separate confirmation.</li>
+    </ol>
+    <p>Disconnecting leaves the server copy in place. Revoking a browser ends its access. Before deleting data, verify the workspace and restore a backup in a separate location.</p>
+    ${Object.entries(offlineFixes).map(([code,[label,,help]])=>`<details><summary>${label} · ${code}</summary><p>${help}</p></details>`).join("")}</section>`;
+}
 function about(showHistory = false) {
   return `<div class="about">
           ${brand}
           <div><p>Verifiable Execution, Reasoning, Intelligence, Task Automation &amp; Strategy</p>
           <p class="muted"><i>Veritas in actis.</i> Truth in action.</p></div>
+          <p class="muted">${clientBuild()} · Guide ${clientVersion}</p>
           ${showHistory ? `<details class="stack" data-history>
             <summary>Version ${clientVersion} · Release history</summary>
             <h3>7.0 · Personal and team boards</h3>
