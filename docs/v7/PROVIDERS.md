@@ -18,6 +18,24 @@ Server chat uses a separate queue. Save the request and its launch ticket togeth
 
 ## Coding clients
 
+[Build 11 completed all 20 coding assignments](https://github.com/BradGroux/veritas-kanban/issues/2207#issuecomment-8043695124). Each profile below completed a task in both the notarized Mac app and TestFlight using the separately installed action. These runs used no VERITAS server. OpenClaw used an isolated local Codex profile.
+
+| Client and profile | What the action starts |
+| --- | --- |
+| Codex CLI `codex-cli` | `codex exec` in an ephemeral session |
+| Codex SDK `codex-sdk` | OpenAI Codex SDK using the installed Codex executable |
+| Codex app-server `codex-app-server` | A temporary `codex app-server` process over standard input and output |
+| GitHub Copilot `copilot` | GitHub Copilot CLI in ACP mode |
+| Grok Build `grok-build` | `grok agent` in stdio mode |
+| Hermes `hermes-cli` | Configured `hermes` CLI with a model provider |
+| OpenClaw `openclaw` | Local `openclaw agent --local` with a temporary workspace configuration |
+| Buzz Desktop `buzz-goose` | Bundled Goose ACP with Codex GPT-5.5 |
+| Buzz Agent CLI `buzz-agent` | `buzz-agent` speaking Agent Client Protocol (ACP) over stdio |
+| Custom ACP `acp-stdio` | User-supplied `veritas-acp` implementing ACP v1 over stdio |
+
+<details>
+<summary>Earlier test results for builds 6–8 and the debug app</summary>
+
 The table records live runs of a disposable two-test project through Mac task assignment. A pass requires a saved patch for the implementation, unchanged test file and passing test log on the same task. Pending means no verified result for that build. An entry in the picker does not establish that the client is installed or signed in.
 
 | Client and profile | What the action starts | Mac debug | Developer ID (6) | TestFlight (6) | Developer ID (7) | TestFlight (7) | Developer ID (8) | TestFlight (8) |
@@ -33,7 +51,7 @@ The table records live runs of a disposable two-test project through Mac task as
 | Buzz Agent CLI `buzz-agent` | `buzz-agent` speaking Agent Client Protocol (ACP) over stdio | Needs executable | Pending | Pending | Connection closed | Connection closed | Passed with updated action | Passed with updated action |
 | Custom ACP `acp-stdio` | User-supplied `veritas-acp` implementing ACP v1 over stdio | Pending | Passed with Buzz Goose | Passed with Buzz Goose | Passed | Passed | Passed | Passed |
 
-**Build 8** at `f042cc20` completed [all ten assignments on both signed apps](https://github.com/BradGroux/veritas-kanban/issues/2207#issuecomment-8039992908) without a VERITAS server. Nine clients used the matching action. Buzz Agent CLI needed the [updated action](https://github.com/BradGroux/veritas-kanban/commit/913f718367e12faa9590186496a454cdb805e2dd) for checkout access. We tested it with OpenAI and a temporary launcher that supplied credentials to the client. Reinstall the action before trying [Buzz Agent CLI](#buzz-agent-cli). The final packages still need a matching run.
+**Build 8** at `f042cc20` completed [all ten assignments on both signed apps](https://github.com/BradGroux/veritas-kanban/issues/2207#issuecomment-8039992908) without a VERITAS server. Nine clients used the matching action. Buzz Agent CLI needed the [updated action](https://github.com/BradGroux/veritas-kanban/commit/913f718367e12faa9590186496a454cdb805e2dd) for checkout access. We tested it with OpenAI and a temporary launcher that supplied credentials to the client. Reinstall the action before trying [Buzz Agent CLI](#buzz-agent-cli).
 
 **Build 7** used both the stapled Developer ID app and the installed TestFlight app with an Apple receipt from `d2fd32aa` with a freshly installed action. Each run created a new task on the isolated rehearsal board. The app checked the patch name, the implementation and test paths in the diff, the saved output and both test results. The assignments ran directly through the installed Mac action without a VERITAS server. Custom ACP used the same Goose executable as Buzz Desktop. Hermes used Copilot ACP with permission to edit only `price.cjs`. Claude Code 2.1.357 had no signed-in account. Buzz Agent closed its connection before returning a patch. OpenClaw 2026.9.4 with its matching plugin passed on retry in the Developer ID app using the isolated Codex profile and an available model. The older example model and a second model were unavailable to this account. TestFlight passed OpenClaw on the first attempt.
 
@@ -42,6 +60,8 @@ The table records live runs of a disposable two-test project through Mac task as
 On December 23, 2026, we verified the installed TestFlight app’s signature and checked for its Store receipt. We assigned the same pricing fix through each of the eight working paths on build 6, without starting a VERITAS server. Each task saved a patch and a passing `node --test` log covering multiple units and an empty order. OpenClaw used an isolated local Codex profile. Custom ACP used a temporary `veritas-acp` wrapper around Buzz Desktop’s Goose with Codex. Other ACP clients need their own checks.
 
 Grok Build edited the file on its first attempt, then stopped when the runner denied a shell request. An unchanged retry passed. We updated the separate user action to tell Grok to finish after editing and leave tests to VERITAS. Two consecutive assignments passed with that change and the same permissions. To pick up the change, rerun `bash mac/runner/install.sh` from the updated checkout.
+
+</details>
 
 OpenClaw runs on the machine hosting the action. An installation on a different Mac does not automatically become available over Tailscale. For ACP, the action can grant a single file edit inside the checkout. Requests for extra permissions can stop a run.
 
