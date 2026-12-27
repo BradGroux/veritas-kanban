@@ -55,7 +55,7 @@ import {
 } from "node:crypto";
 import { promisify } from "node:util";
 import { z } from "zod";
-import { projectIcons } from "./public/project-icons.js";
+import { projectIcons, projectPalette } from "./public/project-icons.js";
 
 export function check(test, message = "Invalid request.", status = 400) {
   if (!test) throw Object.assign(new Error(message), { status });
@@ -259,6 +259,7 @@ const shared = z
             manager: person,
             landing: index.max(4),
             icon: z.enum(Object.keys(projectIcons)).optional(),
+            color: z.enum(Object.keys(projectPalette)).optional(),
             owner: person.optional(),
             repository: text.optional(),
             environment: text.optional(),

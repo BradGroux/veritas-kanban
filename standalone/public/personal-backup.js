@@ -1,3 +1,4 @@
+import { validProjectColors } from "./project-icons.js";
 import {validHistory} from "./deliveries.js";
 import { linkError } from "./links.js";
 
@@ -20,6 +21,7 @@ function validate(state) {
   const board = state?.shared,
     owner = state?.accounts?.[0];
   check(
+    validProjectColors(board) &&
     state?.personal === true &&
       state.slot === 0 &&
       state.accounts.length === 1 &&

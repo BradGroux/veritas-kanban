@@ -396,7 +396,7 @@ function projectAppearance(icon, color) {
   const symbols = Object.entries(projectIcons);
   const choices = symbols.map(([key, label]) =>
     `<button type="button" data-symbol-choice="${key}" title="${label}" aria-label="${label}">${I(key)}</button>`);
-  const tones = Object.entries(typePalette).map(([label, tone]) =>
+  const tones = Object.entries(projectPalette).map(([label, tone]) =>
     `<button type="button" style="--tone:${tone}" title="${label}" aria-label="${label}"><span>${I("Check")}</span></button>`);
   return `<section id="project-appearance" class="project-appearance" aria-label="Project appearance" hidden>
     <div class="appearance-panel">
@@ -406,53 +406,37 @@ function projectAppearance(icon, color) {
           `<option value="${key}" ${projectIcon(icon) === key ? "selected" : ""}>${label}</option>`).join("")}</select>
         <div class="symbol-choices" role="group" aria-label="Project icon">${choices.join("")}</div>
       </div>
-      <div class="stack color-fields">
+      <div class="stack">
         <h2>Color</h2>
         <div class="project-tones" role="group" aria-label="Project color">${tones.join("")}</div>
-        <button type="button" class="custom-toggle" aria-expanded="false" aria-controls="project-custom">Custom color ${I("ChevronDown")}</button>
-        <div class="row" id="project-custom" hidden>
-          <input type="color" aria-label="Custom project color" name="custom" value="${color}">
-          <input aria-label="Hex color" name="hex" required pattern="#[A-Fa-f0-9]{6}" title="Enter a color like #3063b2" value="${color}">
-        </div>
+        <select name="projectTone" hidden>${Object.entries(projectPalette).map(([label, tone]) =>
+          `<option ${tone === color ? "selected" : ""}>${label}</option>`).join("")}</select>
       </div>
     </div>
   </section>`;
 }
 
 function bindProjectAppearance(form) {
-  const { title, projectIcon: icon, custom, hex } = form.elements;
+  const { title, projectIcon: icon, projectTone: tone } = form.elements;
   const trigger = form.querySelector(".project-trigger");
   const panel = form.querySelector(".project-appearance");
-  const more = panel.querySelector(".custom-toggle");
   const symbols = [...panel.querySelectorAll(".symbol-choices button")];
   const colors = [...panel.querySelectorAll(".project-tones button")];
-  const reveal = (button, region, open) => {
-    region.hidden = !open;
-    button.setAttribute("aria-expanded", String(open));
-  };
-  const showCustom = open => reveal(more, custom.parentElement, open);
   const show = (open, keyboard = false) => {
-    reveal(trigger, panel, open);
+    panel.hidden = !open;
+    trigger.setAttribute("aria-expanded", String(open));
     if (!open) trigger.focus();
     else if (keyboard) panel.querySelector('.symbol-choices [aria-pressed="true"]').focus();
   };
   trigger.onclick = event => show(panel.hidden, event.detail === 0);
-  more.onclick = () => {
-    showCustom(custom.parentElement.hidden);
-    if (!custom.parentElement.hidden) hex.focus();
-  };
-  hex.oninvalid = () => {
-    reveal(trigger, panel, true);
-    showCustom(true);
-  };
   function update() {
-    const color = custom.value.toLowerCase();
+    const color = projectPalette[tone.value];
     panel.style.setProperty("--c", color);
     trigger.querySelector(".project-symbol").outerHTML = projectBadge(icon.value, color);
     trigger.setAttribute("aria-description", projectIcons[icon.value] + ", " +
-      (Object.keys(typePalette)[typeColors.indexOf(color)] || color));
+      tone.value);
     for (const [buttons, index] of [
-      [symbols, icon.selectedIndex], [colors, typeColors.indexOf(color)]
+      [symbols, icon.selectedIndex], [colors, tone.selectedIndex]
     ]) {
       buttons.forEach((button, i) => {
         button.setAttribute("aria-pressed", String(i === index));
@@ -466,19 +450,11 @@ function bindProjectAppearance(form) {
   }
   for (const button of symbols)
     button.onclick = () => pick(icon, button.dataset.symbolChoice);
-  colors.forEach((button, i) => button.onclick = () => pick(custom, typeColors[i]));
+  colors.forEach((button, i) => button.onclick = () => pick(tone, tone.options[i].value));
   panel.querySelector(".reset-symbol").onclick = () => pick(icon, "FolderKanban");
   icon.oninput = update;
   title.oninput = () => title.setCustomValidity("");
-  custom.oninput = () => {
-    hex.value = custom.value;
-    update();
-  };
-  hex.oninput = () => {
-    if (isHex(hex.value)) custom.value = hex.value;
-    update();
-    if (!typeColors.includes(custom.value) || !hex.validity.valid) showCustom(true);
-  };
+  tone.oninput = update;
   form.addEventListener("keydown", event => {
     if (panel.hidden) return;
     if (event.key === "Escape") {
@@ -497,5 +473,5 @@ function bindProjectAppearance(form) {
     event.preventDefault();
     buttons[(next + buttons.length) % buttons.length].focus();
   });
-  hex.oninput();
+  update();
 }

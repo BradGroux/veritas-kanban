@@ -27,7 +27,7 @@ function leaveSession() {
   document.body.replaceChildren();
   location.reload();
 }
-let browserBoard, projectIcons;
+let browserBoard, projectIcons, projectPalette;
 let session,
   me,
   queued,
@@ -211,7 +211,7 @@ async function boot() {
   if (browserBoard && location.hostname === "personal.veritas.invalid") {
     browserBoard.launch = await browserBoard.launchPreferences(["start", "project"].map(key => homeKey(key)));
   }
-  ({ projectIcons } = await import("./project-icons.js"));
+  ({ projectIcons, projectPalette } = await import("./project-icons.js"));
   settingsTransfer = await import("./transfer.js");
   gates = await import("./gates.js");
   deliveries = await import("./deliveries.js");

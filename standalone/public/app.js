@@ -9,8 +9,7 @@ const I = (n) => icons[n] || "",
 const ib = (a, label, icon) =>
   `<button type="button" class="icon" aria-label="${label}" title="${label}" data-a="${a}">${I(icon)}</button>`;
 const stages = ["To do", "In progress", "In review", "Done"],
-  colors = ["#98a1b0", "#e1a02c", "#6574df", "#279673"],
-  palette = ["#5175df", "#d68c46", "#289785", "#a879d2"];
+  colors = ["#98a1b0", "#e1a02c", "#6574df", "#279673"];
 const stage = (i) =>
   `<span class="stage s${i}" style="--c:${colors[i]}">${i === 3 ? I("Check") : ""}</span>`;
 function newBoard() {
@@ -3083,7 +3082,7 @@ document.addEventListener("submit", (e) => {
         end: data.end,
         landing: +data.landing,
         icon: projectIcon(data.projectIcon),
-        color: data.custom,
+        color: data.projectTone,
       };
       if (a === "project") {
         save();
@@ -3240,9 +3239,13 @@ function projectInfo(i) {
     }
   );
 }
+function projectTone(i) {
+  const tone = projectInfo(i).color;
+  const names = Object.keys(projectPalette);
+  return Object.hasOwn(projectPalette, tone) ? tone : names[i % names.length];
+}
 function projectColor(i) {
-  const c = projectInfo(i).color;
-  return isHex(c) ? c : palette[i % palette.length];
+  return projectPalette[projectTone(i)];
 }
 function projectSummary() {
   const d = projectInfo(p);
@@ -3252,7 +3255,7 @@ function projectForm(editing) {
   const i = editing ? p : db.projects.length,
     d = projectInfo(i),
     name = editing ? db.projects[p] : "";
-  const color = editing ? projectColor(i) : typeColors[i % typeColors.length];
+  const color = projectColor(i);
   const html = `<div class="task-fields">${projectNameField(name, d.icon, color)}${field("Project manager", select("manager", db.people, d.manager, "Project manager"))}</div>
  ${projectAppearance(d.icon, color)}
  <div class="task-options">${field("Start date", inp("start", d.start, "Start date", 'type="date"'))}${field("Target date", inp("end", d.end, "Target date", 'type="date"'))}${field("Default view", select("landing", ["Board", "List", "Backlog", "Archive", "Dashboard"], d.landing === 5 ? 0 : d.landing, "Default view"))}</div>

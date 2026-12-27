@@ -56,7 +56,7 @@ sequenceDiagram
 
 ### Project appearance
 
-Run `vk read projects`. Each entry in `data.projectInfo` corresponds to the same index in `data.projects`. An optional `icon` uses a [bundled icon key](../standalone/public/project-icons.js), such as `Flag` or `GitBranch`. Missing icons display as `FolderKanban`. The optional `color` is a six-digit hex string such as `#237b6a`.
+Run `vk read projects`. Each entry in `data.projectInfo` corresponds to the same index in `data.projects`. An optional `icon` uses a [bundled icon key](../standalone/public/project-icons.js), such as `Flag` or `GitBranch`. Missing icons display as `FolderKanban`. The optional `color` accepts one of 12 case-sensitive names — Blue, Purple, Green, Amber, Rose, Cyan, Indigo, Coral, Teal, Lime, Gold or Slate. Hex values are rejected.
 
 When replacing the projects resource, preserve the rest of the project metadata and array slots. Use the latest workspace, version, revision and a new mutation ID. On a conflict, read the projects again before reapplying the change.
 

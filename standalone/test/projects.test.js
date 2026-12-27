@@ -770,7 +770,7 @@ test("Demotion during background refresh closes the picker before selection", as
   await page.waitForSelector('.project-title:has-text("Design")');
 });
 
-test("Project appearance is shared, editable, reversible and safe for old projects", async (t) => {
+test("Project appearance is shared, editable, reversible and uses preset colors", async (t) => {
   const { server, owner, member, read } = await fixture(t);
   const page = await open(t, server, owner);
   const other = await open(t, server, member);
@@ -790,7 +790,7 @@ test("Project appearance is shared, editable, reversible and safe for old projec
   await page.click('[data-form=rename] .primary');
   await synced(page);
   await other.waitForSelector(sidebar + '[data-symbol="GitBranch"]');
-  assert.equal(read(member).shared.projectInfo[0].color, "#129d92");
+  assert.equal(read(member).shared.projectInfo[0].color, "Teal");
   await page.reload();
   await page.waitForSelector(".project-title [data-symbol=GitBranch]");
   await page.keyboard.press("Alt+p");
@@ -806,10 +806,10 @@ test("Project appearance is shared, editable, reversible and safe for old projec
   await page.click('[data-form=rename] .primary');
   await synced(page);
   assert.equal(read(member).shared.projectInfo[0].icon, "FolderKanban");
-  assert.equal(read(member).shared.projectInfo[0].color, "#129d92");
+  assert.equal(read(member).shared.projectInfo[0].color, "Teal");
 });
 
-test("Project appearance works offline with keyboard, custom colors and both themes", async (t) => {
+test("Project appearance works offline with keyboard, preset colors and both themes", async (t) => {
   const server = await start();
   t.after(() => server.close());
   const page = await open(t, server);
@@ -848,6 +848,20 @@ test("Project appearance works offline with keyboard, custom colors and both the
         const symbols = panel.querySelectorAll(".symbol-choices button");
         const colors = panel.querySelectorAll(".project-tones button");
         const failures = [];
+        const ctx = document.createElement("canvas").getContext("2d", {willReadFrequently:true});
+        function luminance(color) {
+          ctx.fillStyle = color;
+          ctx.fillRect(0,0,1,1);
+          const [r,g,b] = Array.from(ctx.getImageData(0,0,1,1).data, n => {
+            const v = n / 255;
+            return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4;
+          });
+          return .2126*r + .7152*g + .0722*b;
+        }
+        function contrast(a,b) {
+          const x = luminance(a), y = luminance(b);
+          return (Math.max(x,y)+.05)/(Math.min(x,y)+.05);
+        }
         for (const button of symbols) {
           button.click();
           const preview = f.querySelector(".project-trigger .project-symbol");
@@ -856,7 +870,13 @@ test("Project appearance works offline with keyboard, custom colors and both the
         }
         for (const button of colors) {
           button.click();
-          if (f.elements.custom.value !== button.style.getPropertyValue("--tone").trim() ||
+          const swatch = getComputedStyle(button.querySelector("span"));
+          const badge = getComputedStyle(f.querySelector(".project-trigger .project-symbol"));
+          if (f.elements.projectTone.value !== button.title ||
+              projectPalette[button.title] !== button.style.getPropertyValue("--tone").trim() ||
+              contrast(swatch.backgroundColor, getComputedStyle(panel.firstElementChild).backgroundColor) < 3 ||
+              contrast(swatch.backgroundColor, swatch.color) < 3 ||
+              contrast(badge.backgroundColor, badge.color) < 3 ||
               button.ariaPressed !== "true") failures.push(button.title);
         }
         return [symbols.length, colors.length, failures, panel.scrollWidth <= panel.clientWidth + 1,
@@ -866,13 +886,13 @@ test("Project appearance works offline with keyboard, custom colors and both the
     }
   }
   await form.locator('[data-symbol-choice="Flag"]').click();
-  await form.locator(".custom-toggle").click();
-  await form.locator("[name=hex]").fill("#237b6a");
+  assert.equal(await form.locator('[type=color],[name=hex],[name=custom]').count(), 0);
+  await form.locator('.project-tones [aria-label="Green"]').click();
   await form.locator(".primary").click();
   await synced(page);
   await page.reload();
   await page.waitForSelector(".project-title [data-symbol=Flag]");
-  assert.equal(await page.evaluate(() => projectInfo(p).color), "#237b6a");
+  assert.equal(await page.evaluate(() => projectInfo(p).color), "Green");
   for (const dark of [false, true]) {
     await page.evaluate(dark => { db.systemTheme = false; db.dark = dark; refreshAppearance(); }, dark);
     await shot(page, dark ? "project-dark" : "project-light");

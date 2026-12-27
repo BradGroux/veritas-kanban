@@ -4,7 +4,7 @@ Use a disposable project named **Product launch**. Personal work needs only one 
 
 ## Choose a project icon and color
 
-Choose **New project** or open **Project options → Edit project**. Click the icon beside **Project name**. Pick a symbol and a color. The icon beside the name previews both choices. For a brand color, expand **Custom color** and enter a six-digit hex value such as `#237b6a`.
+Choose **New project** or open **Project options → Edit project**. Click the icon beside **Project name**. Pick a symbol and a color. The icon beside the name previews both choices. The 12 colors work in both light and dark mode.
 
 Use the arrow keys to move between choices and Space or Enter to select one. Escape closes the picker. **Reset icon** restores the folder and keeps the color. Choose **Create project** or **Save** to apply your changes. Cancel leaves the saved project alone.
 

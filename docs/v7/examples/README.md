@@ -43,4 +43,4 @@ Sam updates the page to “Pro costs $24 a month or $240 a year. The annual plan
 
 ## Distinguish project boards
 
-Give **Product launch** a purple Flag and **Engineering** a teal Branch. Open the project switcher and check both names. The corresponding project metadata fields are `"icon": "Flag", "color": "#8650ad"` and `"icon": "GitBranch", "color": "#129d92"`. See [Project appearance](../../API-REFERENCE.md#project-appearance) before editing an existing project through the CLI.
+Give **Product launch** a purple Flag and **Engineering** a teal Branch. Open the project switcher and check both names. The corresponding project metadata fields are `"icon": "Flag", "color": "Purple"` and `"icon": "GitBranch", "color": "Teal"`. See [Project appearance](../../API-REFERENCE.md#project-appearance) before editing an existing project through the CLI.

@@ -13,3 +13,17 @@ export const projectIcons = Object.freeze({
   Clock: "Clock", Timer: "Timer", Pin: "Pin",
   Inbox: "Inbox", Coffee: "Coffee", Sparkles: "Sparkles",
 });
+
+// Persist the preset name. Only the renderer resolves it to a swatch.
+export const projectPalette = Object.freeze({
+  Blue: "#4679c8", Purple: "#9862bf", Green: "#328543", Amber: "#ba5c23",
+  Rose: "#d14671", Cyan: "#0085a6", Indigo: "#6f6adf", Coral: "#da5540",
+  Teal: "#0a958a", Lime: "#6f901f", Gold: "#b17a00", Slate: "#6c7a92",
+});
+
+export function validProjectColors(board) {
+  return board?.projectInfo === undefined ||
+    (Array.isArray(board.projectInfo) && board.projectInfo.every(info =>
+      info?.color === undefined ||
+      (typeof info.color === "string" && Object.hasOwn(projectPalette, info.color))));
+}
