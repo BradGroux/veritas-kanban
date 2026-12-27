@@ -4,23 +4,26 @@ Use `vk` with a running 7.0 server. A personal board in browser or Mac storage h
 
 ## Start in a private session
 
-Install Node.js 24 or newer. Start the [server](../README.md#quick-start), create your account in the browser, then open a second terminal at the repository root. The examples use zsh. The local function keeps an existing 6.4 binary on disk. Run the script directly with Node in automation.
+Install Node.js 24 or newer. Start the [server](../README.md#quick-start), create your account in the browser, then open a second terminal at the repository root. The examples use zsh. The shell function uses the checkout where you started it, even if you change directories. It leaves any installed CLI untouched. For automation, use Node with the absolute path to `standalone/vk.js`.
 
 ```zsh
 cd standalone
-npm ci
-vk() { node "$PWD/vk.js" "$@"; }
+vk_script="$PWD/vk.js"
+function vk { node "$vk_script" "$@" }
 vk --version
 vk --help
 umask 077
-export VERITAS_LINK_SESSION="$(mktemp -d)/session"
+vk_dir=$(mktemp -d) || return 1
+export VERITAS_LINK_SESSION="$vk_dir/session"
 read -rs 'vkpassword?Workspace password: '
 printf '%s' "$vkpassword" | vk login samlee
 unset vkpassword
 vk list
 ```
 
-Replace `samlee` with your username. Stay in the standalone directory. The default endpoint is loopback on port 7030. Set `PORT` for another port, or `VERITAS_TEAM_HOST` to your private team DNS name ending in `.ts.net` without a scheme or slash. Use a separate session path per account and host. Login creates a new owner-only file containing a live account cookie. Never commit it, print it or share it with an agent. Use `vk logout` before discarding the file. If the device is lost, revoke the session from another signed-in browser.
+Replace `samlee` with your username. The default endpoint is loopback on port 7030. Set `PORT` for another port, or `VERITAS_TEAM_HOST` to your private team DNS name ending in `.ts.net` without a scheme or slash. Use a separate session path per account and host. Login creates a new owner-only file containing a live account cookie. Never commit it, print it or share it with an agent. If the device is lost, revoke the session from another signed-in browser.
+
+After your last command, run `vk logout` to revoke the session and remove the file. Use `rmdir "$vk_dir"` to remove the empty directory.
 
 ## Read and edit a task
 
@@ -42,7 +45,7 @@ printf '%s' '{"desc":"Check the last page of orders."}' | vk update 1 8 5 "$muta
 vk show 1
 ```
 
-The CLI prints JSON on standard output and diagnostics on standard error. Exit 3 indicates a conflict. Re-read the task, compare the other change and confirm the resolution. Use a new mutation for a new decision. A lost response permits retrying only the original body with the same UUID. See the [worked workflow](API-WORKFLOWS.md) for a script that builds writes from a live snapshot.
+Data commands print JSON on standard output. Login and logout are silent on success. Help and version print plain text. Diagnostics go to standard error. Exit 3 indicates a conflict. Re-read the task, compare the other change and confirm the resolution. Use a new mutation for a new decision. A lost response permits retrying only the original body with the same UUID. See the [worked workflow](API-WORKFLOWS.md) for a script that builds writes from a live snapshot.
 
 ## Commands
 
@@ -50,7 +53,8 @@ The CLI prints JSON on standard output and diagnostics on standard error. Exit 3
 | --- | --- |
 | `vk api` or `vk api operations` | Inspect the packaged directory or check the authenticated server directory. Compare them before changing versions. |
 | `vk api NAME` | GET a listed operation. Only changes accepts query arguments. |
-| `vk api NAME --stdin` | POST one JSON object to a listed operation. The summary endpoint takes a raw read-only token on stdin. Use dedicated login and logout commands. |
+| `vk api NAME --stdin` | Send one JSON object to a listed POST operation. Use dedicated login and logout commands. |
+| `vk api agent/summary --stdin` | GET the agent summary. Pipe only the raw read-only token. |
 | `vk initialize` | Owner only. On an uninitialized server, provide the [write envelope](API-REFERENCE.md#workspace-writes) with project and optional type names. Opening a board in the browser may already initialize it. |
 | `vk create` | Pipe the envelope, zero-based project index and task title. Checklists, dates and priority are optional. |
 | `vk replace` | Pipe the envelope, resource name and patch. Preserve unrelated entries when replacing an array. |
@@ -116,4 +120,4 @@ Run `vk read deliveries` to inspect the saved delivery attempts. Work from the c
 printf '%s' '{"workspace":"11111111-1111-4111-8111-111111111111","mutation":"22222222-2222-4222-8222-222222222222"}' | vk api migration-receipt --stdin
 ```
 
-Replace both example values. Compare the returned revision and task IDs with the reviewed import. Keep the private record off public issue threads.
+Replace both example values. A matching receipt contains only the committed revision. Compare it with the private import record. Run `vk list` and check each imported task’s `legacyId` against the original inventory. A null receipt does not establish that it is safe to retry. Keep the private record off public issue threads.

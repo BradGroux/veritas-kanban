@@ -4,23 +4,35 @@ Use a disposable server while porting. Keep 6.4 installed, take a [verified back
 
 ## Create an engineering task
 
-Run these examples in the same zsh shell with Node and jq. Inspect the project and type indices first. This example assumes index zero is an active project. Save the request outside the repository. If you lose the response, replay the saved request with its original mutation ID.
+Run these examples in the same zsh shell with Node and jq. Inspect the project and type indices first. This example assumes project zero is active and exactly one type is named **Engineering**. It stops if that type is missing or ambiguous, the project is unavailable or the two reads disagree on the workspace or version. Save the request outside the repository. If you lose the response, replay the saved request with its original mutation ID.
 
 ```sh
-vk read projects
-vk read types
-work=$(mktemp -d)
-vk list > "$work/before.json"
-jq --arg mutation "$(node -p 'crypto.randomUUID()')" \
-  '{workspace, revision, version, mutation:$mutation, project:0,
-    title:"Verify order pagination", priority:1,
-    checks:["Load page two","Check for duplicate order IDs"]}' \
-  "$work/before.json" > "$work/create.json"
-vk create < "$work/create.json"
-vk list | jq '.data.tasks[] | select(.title=="Verify order pagination") | {id,title,checks}'
+work=$(mktemp -d) || return 1
+(
+  set -eo pipefail
+  umask 077
+  vk read projects | tee "$work/projects.json"
+  vk read types > "$work/types.json"
+  type_index=$(jq -er --slurpfile projects "$work/projects.json" '
+    $projects[0] as $p |
+    if ([.workspace,.revision,.version] != [$p.workspace,$p.revision,$p.version])
+      then error("Workspace changed. Read both resources again.")
+    elif (($p.data.projects[0] | not) or (($p.data.archived // []) | index(0)))
+      then error("Check the destination project")
+    else .data.types end | to_entries | map(select(.value=="Engineering")) |
+    if length == 1 then .[0].key else error("Check the Engineering type") end' "$work/types.json")
+  jq --arg mutation "$(node -p 'crypto.randomUUID()')" \
+    --argjson type "$type_index" \
+    '{workspace, revision, version, mutation:$mutation, project:0, type:$type,
+      title:"Verify order pagination", priority:1,
+      checks:["Load page two","Check for duplicate order IDs"]}' \
+    "$work/types.json" > "$work/create.json"
+  vk create < "$work/create.json"
+  vk list | jq '.data.tasks[] | select(.title=="Verify order pagination") | {id,title,type,checks}'
+)
 ```
 
-Read the ID from the result. If two tasks share a title, compare IDs with the earlier snapshot. Re-read before editing. For example, to inspect task 1, use `vk show 1`. Use `vk add 1 dependsOn 2 REV VERSION UUID` with the current numbers and a fresh UUID only after verifying both tasks. An archived prerequisite may require a human decision.
+Read the ID from the result. To distinguish matching titles, save `vk list` before you start and compare the IDs afterward. Re-read before editing. For example, to inspect task 1, use `vk show 1`. Use `vk add 1 dependsOn 2 REV VERSION UUID` with the current numbers and a fresh UUID only after verifying both tasks. An archived prerequisite may require a human decision.
 
 ## Read a task through HTTP
 
@@ -28,7 +40,7 @@ Use this loopback example in a private terminal. It reads a password silently, k
 
 ```zsh
 (
-  set -e
+  set -eo pipefail
   umask 077
   base=http://127.0.0.1:7030
   dir=$(mktemp -d)
@@ -101,10 +113,14 @@ For server chat, keep the original request and the ticket returned by `agent/lau
 
 ### Follow a queued request with vk
 
-Run these commands in a private directory after signing in to your local server. This example sends a fictional question to the configured **My harness** endpoint. Review its destination before sending. Keep the request file private because it includes your message.
+Run these commands after signing in to your local server. Each run creates a private directory for one request. This example sends a fictional question to the configured **My harness** endpoint. Review its destination before sending. Keep the request file private because it includes your message.
 
 ```sh
 umask 077
+job=$(mktemp -d) || return 1
+(
+set -eo pipefail
+cd "$job"
 node --input-type=module -e '
   import { randomUUID } from "node:crypto"
   console.log(JSON.stringify({
@@ -116,9 +132,10 @@ node --input-type=module -e '
 vk api agent/launch --stdin < request.json > ticket.json
 node -e 'console.log(JSON.stringify({...require("./request.json"), ...require("./ticket.json")}))' > pending.json
 vk api agent/status --stdin < pending.json
+)
 ```
 
-If the status is `queued`, wait at least `retryAfterMs` before repeating the last command. The server has reserved both IDs. Only `running` confirms admission. Verify the queue, attempt and thread IDs stay the same. A server restart can interrupt running work. Check the original ticket before deciding whether to submit a new request. To cancel pending work use `vk api agent/cancel --stdin < pending.json`.
+If the status is `queued`, wait at least `retryAfterMs` before running `vk api agent/status --stdin < "$job/pending.json"` again. The server has reserved both IDs. A poll can go straight to `completed` if the job finishes before you see `running`. Verify the queue, attempt and thread IDs stay the same. A server restart can interrupt running work. Check the original ticket before deciding whether to submit a new request. To cancel pending work use `vk api agent/cancel --stdin < "$job/pending.json"`.
 
 The same ticket format applies to `start`, `follow-up`, `resume`, `fork` and `acp`. Supply the intended thread ID for ongoing conversations. The server records the mode on the ticket and sends the supplied messages to its configured chat endpoint. Selecting `acp` here does not start a local coding agent or restore a provider session.
 

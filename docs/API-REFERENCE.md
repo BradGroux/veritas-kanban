@@ -256,6 +256,6 @@ Each link opens the original 6.4 instructions. For 7.0, see the [migration guide
 
 ## Migration receipts and deliveries
 
-An owner can POST the original `workspace` and `mutation` UUIDs to `/api/migration-receipt`. A response of `{"receipt":{"revision":17}}` identifies the committed revision. A null receipt requires a separate comparison with the original inventory and current destination. This operation never applies an import.
+An owner can POST the original `workspace` and `mutation` UUIDs to `/api/migration-receipt`. A response of `{"receipt":{"revision":17}}` identifies the committed revision for that mutation. Other writes also have receipts. Check the mutation against the saved import request and compare the imported task IDs with the source inventory. A null receipt requires a separate comparison with the original inventory and current destination. This operation never applies an import.
 
 Read the `deliveries` workspace resource before each transition. Use `replace` with the unchanged history plus one event. The server verifies the submitting account, previous history, allowed transition, selected work products and reviewer. A replay must keep the same mutation and body. See the [manual delivery walkthrough](v7/JOURNEYS.md#review-a-delivery) and [event definitions](../standalone/public/deliveries.js).
