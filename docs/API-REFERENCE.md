@@ -46,6 +46,7 @@ sequenceDiagram
 | types | types, order, swatches |
 | tasks | tasks |
 | goals | goalEvents |
+| deliveries | deliveries |
 | templates | templates, templateArchive |
 | procedures | sops |
 | actions | actions, removedActions |
@@ -85,6 +86,7 @@ The [machine-readable directory](../standalone/operations.js) lists the server r
 | POST | `/api/assignments` | Read or change human assignments |
 | POST | `/api/save` | Commit a full browser snapshot including preferences |
 | POST | `/api/history` | Read task history using task and optional before |
+| POST | `/api/migration-receipt` | Check a migration save receipt for this workspace and owner |
 | POST | `/api/restore-field` | Restore a previous task field using its journal sequence |
 | POST | `/api/activity` | Browse workspace activity |
 | POST | `/api/audit` | Read the access and change audit log |
@@ -245,3 +247,9 @@ Each link opens the original 6.4 instructions. For 7.0, see the [migration guide
 <a name="maintenance-center-apiv1maintenance"></a>
 
 **Server in 6.4** · [Configuration](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/API-REFERENCE.md#configuration) · [Settings](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/API-REFERENCE.md#settings) · [Health](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/API-REFERENCE.md#health) · [Maintenance Center (`/api/v1/maintenance`)](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/API-REFERENCE.md#maintenance-center-apiv1maintenance)
+
+## Migration receipts and deliveries
+
+An owner can POST the original `workspace` and `mutation` UUIDs to `/api/migration-receipt`. A response of `{"receipt":{"revision":17}}` identifies the committed revision. A null receipt requires a separate comparison with the original inventory and current destination. This operation never applies an import.
+
+Read the `deliveries` workspace resource before each transition. Use `replace` with the unchanged history plus one event. The server verifies the submitting account, previous history, allowed transition, selected work products and reviewer. A replay must keep the same mutation and body. See the [manual delivery walkthrough](v7/JOURNEYS.md#review-a-delivery) and [event definitions](../standalone/public/deliveries.js).

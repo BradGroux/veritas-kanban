@@ -1613,6 +1613,11 @@ export function storage(dir, clock = Date.now) {
     initial,
     lastRestore: () => get("SELECT MAX(at) AS at FROM audit WHERE action='restore' AND actor='operator' AND workspace=?", workspace).at,
     recurring,
+    migrationReceipt(u, request) {
+      check(u.role==="owner","Owner access required.",403);
+      const row=get("SELECT revision FROM mutations WHERE actor=? AND request=?",u.id,z.uuid().parse(request));
+      return {receipt: row ?? null};
+    },
     saveInbox(u, b) {
       return transaction(() => {
         check(

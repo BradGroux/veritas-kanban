@@ -477,3 +477,52 @@ test("oversized linked projects stay together and import only with enough capaci
     await page.context().close();
   }
 });
+
+for (const personal of [true,false]) test("recover missing migration confirmation after closing " + (personal?"personal":"server")+" board", async t=>{
+ const host=await start();
+ t.after(()=>host.close());
+ const browser=await launch();
+ t.after(()=>browser.close());
+ const page=await browser.newPage();
+ if(personal){
+   await page.goto(host.url+"/?personal");
+   await page.waitForSelector("header");
+   await synced(page);
+ }else await signup(page,host.url);
+ page.setDefaultTimeout(8000);
+ const open=async()=>{
+   await page.keyboard.press("Alt+p");
+   await page.click(".migrate-start");
+ };
+ await open();
+ await page.setInputFiles(".issue-import [name=file]",{name:"tasks.json",mimeType:"application/json",buffer:Buffer.from(raw)});
+ await page.waitForFunction(()=>document.querySelector(".issue-import textarea").value.length>0);
+ await page.click("#preview-import");
+ await page.check("#backup-ready");
+ if(personal)await page.evaluate(()=>{
+   const send=browserBoard.api;
+   browserBoard.api=async(path,update)=>{
+     const result=await send(path,update);
+     if(path==="save")throw Error("No acknowledgement");
+     return result;
+   };
+ });
+ else await page.route("**/api/save",async route=>{const saved=await route.fetch();assert.ok(saved.ok());return route.abort()},{times:1});
+ await page.click("#apply-import");
+ await page.getByText("Save unconfirmed.",{exact:false}).waitFor();
+ await page.reload();
+ await page.waitForSelector("header");
+ await synced(page);
+ await open();
+ await page.locator("#past summary").click();
+ await page.getByRole("button",{name:"Check receipt"}).click();
+ const download=page.waitForEvent("download");
+ await page.getByRole("button",{name:"Download private record"}).click();
+ const record=JSON.parse(readFileSync(await (await download).path(),"utf8"));
+ assert.equal(record.phase,"committed");
+ assert.equal(record.committedRevision,record.baseRevision+1);
+ assert.equal(record.rows.filter(r=>r.disposition==="imported").length,3);
+ assert.equal(record.rows.length,4);
+ assert.ok(!JSON.stringify(record).includes("EXCLUDED"));
+ assert.equal(await page.evaluate(()=>db.tasks.length),3);
+});

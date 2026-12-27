@@ -14,6 +14,8 @@ Confirm the binding is 127.0.0.1 on the configured port. Open http://127.0.0.1:7
 
 The container listens on its Docker network. Keep other containers off that network. Never expose the port on the LAN or run the container flag outside Docker. This recipe covers a local server. For private team hosting use the [enrolled team procedure](../../standalone/README.md). The health check tests HTTP availability. Sign in and verify a saved task separately.
 
+If Colima reports a healthy container but the Mac cannot open the loopback URL, check `docker context show` and the published port. Test the URL from the Mac itself. A broken host port forward can leave the container healthy. A separate disposable Colima profile using the gRPC port forwarder worked in the 7.0 rehearsal. Keep the existing profile and volumes intact.
+
 ## Restart and copy
 
 The named volume holds /data/workspace. Browser-only profiles and drafts need separate backups. To stop, use `docker compose -p veritas7 down` without the volume removal flag. Restart with the same project name and port. For a backup, stop editing and choose a fresh private destination outside the checkout.

@@ -161,6 +161,23 @@ Compare the checker’s `attachmentMetadata` count from undeleted tasks with `at
 3. Check every selected name beneath its task before importing. Everyone who can see the board may see the files. A matching hash establishes byte equality only. Confirm content and sharing permissions separately.
 4. If verification fails, the selection is rejected as a group. Clear the selection to rehearse tasks alone. Record every excluded file, its owner and its protected location. Keep quarantined material isolated. Never rename a different file to force a match. After import, download each source file and compare it with the original before signing off.
 
+### Recover after the window closes
+
+Reopen the 6.4 import on the same device, in the same profile, workspace and owner account. Expand **Previous migrations on this device**. Choose **Check receipt**. The original backup remains separate. A checked backup still needs a test restore.
+
+```mermaid
+flowchart TD
+  A[Review export and files] --> B[Save private ID map on this device]
+  B --> C[Submit one board transaction]
+  C --> D{Receipt and destination match?}
+  D -->|Yes| E[Download record and compare files]
+  D -->|No receipt and unchanged board| F[Reselect files and review before retry]
+  F --> C
+  D -->|Changed destination or partial match| G[Stop and compare the backup]
+```
+
+The private record includes operation and account IDs, source and destination IDs, revision, selected file digests, skipped rows and the ID map. Keep it with your backup. Clearing website data can remove this record. No files are restored from the journal. If you cannot match the original files or account, keep both copies and resolve the differences manually. Agents must stop at the same point and must never submit a new mutation to work around a missing receipt.
+
 ## 4. Reconcile related entities
 
 ```mermaid

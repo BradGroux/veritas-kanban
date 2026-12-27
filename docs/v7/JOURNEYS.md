@@ -155,3 +155,24 @@ Board only hides Run and Git. Those links open Overview with a message explainin
 Keep both browser paths, every tab alias and the Mac URL handler while saved links exist. The earlier worktree viewer, agent permissions and provider metrics are candidates for retirement only after you export the original records and verify the replacement with the project owner. Keep the 6.4 backup for any operation or evidence without a replacement.
 
 To check every browser link, run `VK_ALL_TASK_LINKS=1 node --test --test-timeout=180000 test/drawer.test.js` from `standalone`. The link test opens both URL paths for each of nine presets, five modes and 19 choices per mode, including the mode alone. The [Mac instructions](../../mac/README.md) cover the native handler separately.
+
+## Review a delivery
+
+1. Finish the tasks for a pricing update. Open **Results** on one of them and choose **Prepare delivery**. Select the text versions you intend to share. Files stay with the tasks.
+2. Name the update, enter the audience and edit the summary. Choose **Save preview**. Another editor can approve the exact version if you request a second review.
+3. Review the destination, approve the work and record a recovery plan. Confirm the destination before sharing the document yourself. VERITAS keeps the record. It never sends the document or runs a deployment.
+4. If you lose the confirmation, choose **Outcome unknown**. Check the actual recipient list or deployed version. Record the evidence before trying again.
+5. Record the observed version and destination, then verify them. To fix a sent document, use **Prepare correction** and review the original audience. To investigate a failed deployment, use **Report problem**, select the owner and link the corrective task. Record the response and verify the recovered version separately.
+
+```mermaid
+flowchart LR
+  Review --> Approval --> Confirmation
+  Confirmation --> Unconfirmed
+  Confirmation --> Applied
+  Unconfirmed --> Applied
+  Unconfirmed --> Failed
+  Applied --> Verified
+  Failed --> Problem
+  Verified --> Problem
+  Problem --> Response --> Recovery --> Recheck
+```

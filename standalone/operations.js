@@ -32,6 +32,7 @@ export const operations = {
     assignments: "Read or change human assignments",
     save: "Commit a full browser snapshot including preferences",
     history: "Read task history using task and optional before",
+    "migration-receipt": "Check a migration save receipt for this workspace and owner",
     "restore-field": "Restore a previous task field using its journal sequence",
     activity: "Browse workspace activity",
     audit: "Read the access and change audit log",

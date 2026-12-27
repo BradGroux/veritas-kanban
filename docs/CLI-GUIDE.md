@@ -107,3 +107,13 @@ Each link opens the original 6.4 instructions. For 7.0, see the [migration guide
 <a name="tips--tricks"></a>
 
 **Reference in 6.4** · [Command Reference](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/CLI-GUIDE.md#command-reference) · [Utilities](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/CLI-GUIDE.md#utilities) · [Tips & Tricks](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/CLI-GUIDE.md#tips--tricks)
+
+## Recover a migration or review a delivery
+
+Run `vk read deliveries` to inspect the saved delivery attempts. Work from the current [workspace revision](API-REFERENCE.md#migration-receipts-and-deliveries). For an interrupted import, the workspace owner can check a saved operation with the UUIDs from its private record.
+
+```sh
+printf '%s' '{"workspace":"11111111-1111-4111-8111-111111111111","mutation":"22222222-2222-4222-8222-222222222222"}' | vk api migration-receipt --stdin
+```
+
+Replace both example values. Compare the returned revision and task IDs with the reviewed import. Keep the private record off public issue threads.
