@@ -230,10 +230,12 @@ function openResource(a, id, version) {
     .filter((item) => item.references.includes(id))
     .map((item) => item.name)
     .concat((r?.sops || []).map((i) => procedures()[i].name));
+  const source = a === "readReference" && deliveries.source(r);
   if (a.startsWith("read"))
     return show(
       r.name,
       `<div class="library-read"><p class="muted">${esc(r.summary)}</p><p>${esc(r.body)}</p>
+ ${source ? btn("openDeliverySource:" + r.id, "Open VK-" + source.task + " results", "", "border") : ""}
  ${[
    ["Examples", r.examples],
    ["Test cases", r.tests],
@@ -278,7 +280,7 @@ function openResource(a, id, version) {
        ${field("Reference material", `<textarea name="body" required maxlength="32000" placeholder="Write or paste your guidelines, definitions or notes…">${esc(r?.body)}</textarea>`)}`;
   show(
     (r?.id ? "Edit " : "New ") + label,
-    `<div class="resource-editor"><div class="library-form">${editor}</div>${related}</div>`,
+    `<div class="resource-editor"><div class="library-form">${!skill && version && deliveries.source(version) ? '<p class="muted">Everyone on this board can read the saved reference. Leave private details in the original task.</p>' : ""}${editor}</div>${related}</div>`,
     a + (r?.id ? ":" + id : ""),
     "Save " + label,
   );

@@ -157,11 +157,24 @@ for (const personal of [true, false])
           .first()
           .press('Enter');
         await button(label);
-        await page.fill('dialog [name=note]', label + ' checked');
+        const notes = {
+          'Confirm destination': 'Keep v0 available. Restore it if the amounts differ.',
+          'Outcome unknown': 'The partner portal timed out. Check the published file before retrying.',
+          'Report problem': 'Two partners saw different rates. The cause is unknown.',
+          'Record response': 'Paused further distribution until both partners see the same file.',
+        };
+        await page.fill('dialog [name=note]', notes[label] || label + ' checked');
         if (await page.locator('dialog [name=version]').count())
           await page.fill('dialog [name=version]', 'v1');
+        if (label === 'Record response') {
+          assert.equal(await page.inputValue('dialog [name=task]'), '2');
+          assert.equal(await page.inputValue('dialog [name=owner]'), await page.evaluate(()=>db.deliveries.at(-1).owner));
+        }
         if (label === 'Report problem') await page.selectOption('dialog [name=task]', 'create');
-        if (label === 'Confirm destination') await page.check('dialog input[type=checkbox]');
+        if (label === 'Confirm destination') {
+          assert.equal(await page.locator('dialog form').evaluate(form=>form.checkValidity()),false);
+          await page.check('dialog input[type=checkbox]');
+        }
         assert.equal(
           await page.locator('dialog').evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
           true
@@ -198,14 +211,24 @@ for (const personal of [true, false])
         .press('Enter');
       assert.match(await page.locator('main').innerText(), /Recovery verified/);
       assert.match(await page.locator('main').innerText(), /v1 · Applied/);
+      const proceduresBefore = await page.evaluate(()=>procedures());
       await button('Draft Library reference');
+      await page.getByText(/Everyone on this board can read/).waitFor();
       assert.match(await page.inputValue('.screen [name=body]'), /VK-1.*Results/);
       assert.equal(await page.evaluate(() => db.resources?.length || 0), 0);
+      assert.match(await page.inputValue('.screen [name=body]'), /Owner · .+\nReview by · \d{4}-\d{2}-\d{2}/);
+      assert.equal(await page.locator('[name=sops]:checked').count(),0);
       await page.check('[name=sops][value="0"]');
       await page.click('.screen .primary');
       await synced(page);
       const saved = await page.evaluate(async () => (await api('state')).shared);
       assert.equal(saved.resources.length, 1);
+      assert.doesNotMatch(saved.resources[0].body,/Two partners|paused further/i);
+      assert.ok(saved.deliveries.every(e=>e.actor && e.at && e.target==='Partners'));
+      assert.match(saved.deliveries[2].note,/Restore/);
+      assert.match(saved.deliveries[3].note,/timed out/);
+      assert.match(saved.deliveries[6].note,/cause is unknown/);
+      assert.ok(saved.tasks.find(t=>t.id===2).checks.length===3);
       if (personal) {
         const original = await page.evaluate(() => browserBoard.backup(session));
         const fresh = await browser.newPage();
@@ -241,6 +264,49 @@ for (const personal of [true, false])
         assert.deepEqual(restored, read(host.dir));
         assert.deepEqual(restored.board.deliveries, saved.deliveries);
       }
+      assert.deepEqual(await page.evaluate(()=>procedures()),proceduresBefore);
+      assert.equal(saved.deliveries.find(e=>e.kind==='respond').task,2);
+      await page.evaluate(()=>go('library',4));
+      await button('Read reference');
+      await button('Open VK-1 results');
+      await page.waitForSelector('details[data-delivery][open]');
+      assert.equal(await page.evaluate(()=>task().id),1);
+      assert.equal(await page.locator('details[data-delivery][open]').getAttribute('data-delivery'),saved.deliveries[0].id);
+      await page.evaluate(()=>go('library',4));
+      await button('Read reference');
+      await page.evaluate(()=>{db.archived=[0]});
+      await button('Open VK-1 results');
+      assert.equal(await page.evaluate(()=>page),'library');
+      await page.evaluate(()=>{db.archived=[]; screens.length=0; render()});
+      await page.locator('.library-row [data-a^="removeReference:"]').first().click();
+      await page.click('.screen .primary');
+      await synced(page);
+      assert.equal(await page.evaluate(()=>db.resources.length),0);
+      assert.deepEqual(await page.evaluate(()=>procedures()),proceduresBefore);
+      await page.evaluate(()=>{openTask(1);switchSection('Results')});
+      await button('Prepare delivery');
+      await page.fill('dialog [name=name]','Revised rates');
+      await submit();
+      const revised = page.locator('details[data-delivery]').filter({hasText:'Revised rates'}).first();
+      await revised.locator('summary').first().press('Enter');
+      assert.match(await revised.innerText(), /Pending/);
+      await button('Withdraw');
+      await page.fill('dialog [name=note]','The effective date moved to June.');
+      await submit();
+      await page.locator('[data-a=output]:visible').first().press('Enter');
+      await page.fill('.screen textarea','New date');
+      await page.click('.screen button.primary');
+      await synced(page);
+      await page.reload();
+      await page.waitForSelector('header');
+      await synced(page);
+      await page.evaluate(()=>{openTask(1);switchSection('Results')});
+      await revised.locator('summary').first().press('Enter');
+      assert.match(await revised.innerText(), /Skipped · The effective date moved to June.*Original version preserved/);
+      const originalRow=page.locator('details[data-delivery]').last();
+      await originalRow.locator('summary').first().press('Enter');
+      assert.match(await originalRow.innerText(), /Applied · Original version preserved/);
+      assert.deepEqual(await page.evaluate(()=>db.deliveries.slice(0,10)),saved.deliveries);
     }
   );
 
@@ -298,7 +364,13 @@ test('staged software delivery separates interruption, rollback and correction',
   assert.match(check(event('verified', { attempt, version: '7.0.2' })), /differs/);
   const report = event('problem', { attempt, owner: 'operator', note: 'Unexpected version' });
   add(report);
-  add(event('respond', { attempt, owner: 'operator', note: 'Paused rollout' }));
+  board.archived=[0];
+  assert.match(check(event('respond',{attempt,owner:'operator'})),/Restore the source project/);
+  delete board.archived;
+  assert.match(check(event('respond',{attempt,owner:'observer'})),/active editor/);
+  accounts.push({id:'responder',role:'member'});
+  add(event('respond', { attempt, owner: 'responder', note: 'Paused rollout' }));
+  assert.equal(records(board).get(delivery).history.at(-1).owner,'responder');
   add(event('recover', { attempt, note: 'Rolled back' }));
   add(event('recovered', { attempt, version: '7.0.0' }));
   assert.ok(check({ ...report, id: randomUUID(), at: 10 }));

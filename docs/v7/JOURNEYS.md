@@ -183,7 +183,7 @@ For a software release, put the tag in **Intended version** when you prepare the
 
 For a document, you can leave the version blank at preview. Give the delivered copy a recognizable version when recording the outcome. If the pricing sheet went to the wrong audience, record who received it. A correction has its own preview and approval. Sending a correction cannot recall the original.
 
-Choose an existing follow-up task or create one when reporting the problem. After verification, **Draft Library reference** starts an editable note with the source task, delivery, scope, owner and suggested review date. Remove sensitive details before saving. Link an SOP if it helps readers find the lesson. This leaves the procedure unchanged.
+Choose an existing follow-up task or create one when reporting the problem. A response keeps the current follow-up owner and linked task unless you change them. If the owner loses editing access, select another editor. After verification, **Draft Library reference** starts an editable note with the source task, delivery, scope, owner and suggested review date. Remove sensitive details before saving. Link an SOP if it helps readers find the lesson. This leaves the procedure unchanged. In the saved reference, choose **Open VK-… results** to see the original delivery. The link requires a visible source task and the original source lines in the reference. Remove the reference from the Library to withdraw it without deleting the delivery history.
 
 ### Recover after the Mac app closes
 

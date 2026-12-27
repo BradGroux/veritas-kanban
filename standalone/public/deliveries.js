@@ -1,3 +1,4 @@
+import { localDate } from './metrics.js';
 import { proofIssue, approvalIssue } from './gates.js';
 import { visibleTask } from './links.js';
 import { reviewEvidence } from './review.js';
@@ -212,6 +213,9 @@ export function deliveryError(old, board, accounts, actor) {
   const row = prior.get(e.delivery);
   if (!row || !steps[row.state]?.includes(e.kind) || e.at < row.history.at(-1).at)
     return 'The delivery changed. Check its latest outcome.';
+  if ([old, board].some((state) =>
+    row.plan.items.some((item) => !visibleTask(state, state.tasks.find((task) => task.id === item.id)))
+  )) return 'Restore the source project and tasks before updating this delivery.';
   if (!text(e.note) || !text(e.version, 160, true) || !text(e.target, 240, true))
     return 'Record evidence and check the version and destination.';
   if (e.kind === 'approve' || e.kind === 'confirm') {
@@ -340,7 +344,7 @@ export function panel(t) {
    .map((row) => {
      const p = row.plan;
      const warning = ['preview', 'approve'].includes(row.state) && stale(db, p, db.accounts);
-     return `<details><summary>${esc(p.name)} · ${esc(states[row.state])}</summary><div class="stack">
+     return `<details data-delivery="${esc(p.id)}"><summary>${esc(p.name)} · ${esc(states[row.state])}</summary><div class="stack">
  <p>${esc(p.summary)}</p>${p.intended ? '<p>Intended version · ' + esc(p.intended) + '</p>' : ''}<p>Destination · ${esc(p.target || 'Unspecified')}</p>
  ${row.state === 'applied' && mismatch(row) ? '<p role="alert">The version or destination differs from the preview. Report the problem or record a correction.</p>' : ''}
  ${p.correction ? `<p>Corrects ${esc(all.get(p.correction)?.plan.name)}</p>` : ''}
@@ -371,14 +375,25 @@ export function panel(t) {
    .join('')}</section>`;
 }
 
+export function source(reference) {
+  const match = reference?.body.match(/^Source · VK-(\d+) → Results → [^\n]*\nDelivery · ([0-9a-f-]{36})\n/);
+  if (!match) return;
+  const task = db.tasks.find((t) => t.id === Number(match[1]));
+  const row = records(db).get(match[2]);
+  if (!visibleTask(db, task) || task.bin || !row?.history.some((e) => e.kind === 'recovered') ||
+      !row.plan.items.some((i) => i.id === task.id)) return;
+  return {task: task.id, delivery: row.plan.id};
+}
 export function lesson(t, ref) {
   const row = records(db).get(ref);
   if (
     cannotEditBoard() ||
+    !visibleTask(db, t) ||
     row?.state !== 'recovered' ||
     !row.plan.items.some((item) => item.id === t?.id)
   )
     return;
+  const responsible = row.history.findLast((e) => e.owner)?.owner;
   const review = new Date();
   review.setDate(review.getDate() + 30);
   openResource('editReference', undefined, {
@@ -387,8 +402,8 @@ export function lesson(t, ref) {
     body: [
       'Source · VK-' + t.id + ' → Results → ' + row.plan.name,
       'Delivery · ' + ref,
-      'Owner · ' + person(db.accounts[me].id),
-      'Review by · ' + review.toISOString().slice(0, 10),
+      'Owner · ' + person(edit(db.accounts, responsible) ? responsible : db.accounts[me].id),
+      'Review by · ' + localDate(review),
       '',
       'What happened',
       '',
@@ -397,7 +412,7 @@ export function lesson(t, ref) {
   });
 }
 export function open(t, kind = 'preview', ref) {
-  if (!t || cannotEditBoard() || !Object.hasOwn(labels, kind)) return;
+  if (!visibleTask(db, t) || cannotEditBoard() || !Object.hasOwn(labels, kind)) return;
   const workspace = session.workspace,
     actor = db.accounts[me].id,
     revision = session.revision;
@@ -412,6 +427,8 @@ export function open(t, kind = 'preview', ref) {
     `<label class="field">${label}<input name="${key}" maxlength="${max}" value="${esc(value)}" ${required ? 'required' : ''}></label>`;
   const editors = db.accounts.filter((a) => edit(db.accounts, a.id));
   const previous = row?.history.at(-1);
+  const followUp = kind === 'respond' ? previous : undefined;
+  const owner = followUp?.owner ?? actor;
   const preview = kind === 'preview';
   dialog.innerHTML = `<form class="stack resource-links"><h2 id="delivery-heading">${preview ? (ref ? 'Prepare correction' : 'Prepare delivery') : labels[kind]}</h2>
  <p>This record stays on the board. Share or deploy the work separately. Leave credentials out.</p>
@@ -434,8 +451,8 @@ export function open(t, kind = 'preview', ref) {
  ${row.attempt ? input('target', 'Actual audience or destination', previous.target || p.target, 240, ['applied', 'verified', 'recovered'].includes(kind)) + input('version', 'Observed version', previous.version, 160, ['applied', 'verified', 'recovered'].includes(kind)) : ''}
  ${
    ['problem', 'respond'].includes(kind)
-     ? `<label class="field">Follow-up owner<select name="owner">${editors.map((a) => `<option value="${esc(a.id)}">${esc(a.name)}</option>`).join('')}</select></label>
- <label class="field">Corrective task<select name="task"><option value="">No linked task</option><option value="create">Create corrective task</option>${tasks.map((x) => `<option value="${x.id}">VK-${x.id} · ${esc(x.title)}</option>`).join('')}</select></label>`
+     ? `<label class="field">Follow-up owner<select name="owner" required>${editors.some((a) => a.id === owner) ? '' : '<option value="">Choose an active editor</option>'}${editors.map((a) => `<option value="${esc(a.id)}" ${a.id === owner ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}</select></label>
+ <label class="field">Corrective task<select name="task"><option value="">No linked task</option><option value="create">Create corrective task</option>${tasks.filter((x) => x.id !== t.id).map((x) => `<option value="${x.id}" ${x.id === followUp?.task ? 'selected' : ''}>VK-${x.id} · ${esc(x.title)}</option>`).join('')}</select></label>`
      : ''
  }
  <label class="field">${kind === 'problem' ? 'Impact and what you observed' : kind === 'respond' ? 'Response or reason for taking no action' : kind === 'confirm' ? 'Known good version and recovery plan' : 'Decision and evidence'}<textarea name="note" maxlength="2000" required></textarea></label>`

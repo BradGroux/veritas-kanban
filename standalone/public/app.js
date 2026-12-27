@@ -2237,6 +2237,19 @@ function action(str) {
     case "readReference":
     case "exportSkill":
       return openResource(a,b);
+    case "openDeliverySource": {
+      const source = deliveries.source(resourcesOf("Reference").find((r) => r.id === b));
+      if (!source) return toast("The source is unavailable.");
+      screens.length = 0;
+      openTask(source.task);
+      switchSection("Results");
+      const detail = document.querySelector(`details[data-delivery="${source.delivery}"]`);
+      if (detail) {
+        detail.open = true;
+        detail.querySelector("summary").focus();
+      }
+      return;
+    }
     case "readAction":{
       const row=toolsCatalog()[n];
       if(row&&!db.removedActions?.includes(n))return show(row.name,"<p>"+esc(row.usage)+"</p>"+actionInfo(row));
