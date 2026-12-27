@@ -16,7 +16,7 @@ Run `node scripts/validate-release.mjs --version 7.0.0 --source-only --skip-buil
 ## Proposed listing
 
 **Subtitle**
-Tasks for small teams
+Kanban for teams and AI agents
 
 **Description**
 
@@ -24,7 +24,7 @@ VERITAS is a Kanban app for managing projects on your own, with your team, and w
 
 Working with AI agents
 
-On your personal board, open a task and choose Run → Assign coding work. Pick a clean Git repository and the tests to run. Claude Code, Pi, Codex and GitHub Copilot work on a copy. Review the patch and test results on the task, then decide what to apply.
+On your personal board, open a task and choose Run → Assign coding work. Choose a client and test command, then select a clean Git repository. Claude Code, Pi, Codex and GitHub Copilot work on a copy. Review the patch and test results on the task, then decide what to apply.
 
 Install Git, Node.js 24 or later, the VERITAS user script and your coding client separately. The script runs with your Mac account permissions. Your client may send code to its provider and incur charges.
 
@@ -42,11 +42,11 @@ Press Command-N, give your task a name, and save it. You can fill in the details
 
 Keep ideas in the backlog until you’re ready to work on them. On the board, you can see what’s in progress, what’s waiting on someone else, and what’s ready for review. If a task has a checklist, the next thing to do is right there on the card.
 
-When you’re working on several projects, My Work gives you one place to see everything assigned to you, including work that needs your review. You can also switch to a calendar, see who’s working on what, and track how much time you’re spending on each project.
+My work lists your assignments and review requests across projects. You can also switch to a calendar, see who’s working on what, and track how much time you’re spending on each project.
 
 Working with a team
 
-Assign a task to a teammate and choose who’ll review it. Everyone working on the task can see the original request, the conversation, the files, and the work submitted for review.
+Assign a task to a teammate and choose who’ll review it. Teammates can see the request, shared comments, files and work submitted for review.
 
 If you ask for changes, your reason stays with the version you reviewed. When the work comes back, you can pull up the previous version and compare the two.
 
@@ -72,11 +72,11 @@ For coding assignments, install the separate user action from `mac/runner/` and 
 
 ## Release recovery
 
-If the Store build fails review, keep both channels on hold. Increment the build number for a replacement and repeat exact-build checks. After release, pause distribution of a defective build and prepare a corrected build. Preserve user data and the previous 6.4 download. Never direct an older binary at a newer database.
+If the Store build fails review, hold the web rollout, GitHub download and Store release. Increment the build number for a replacement and repeat exact-build checks. After release, pause distribution of a defective build and prepare a corrected build. Preserve user data and the previous 6.4 download. Never direct an older binary at a newer database.
 
 ## Public listing links
 
 - [Support URL](https://github.com/BradGroux/veritas-kanban/discussions/categories/q-a)
 - [Privacy policy URL](https://github.com/BradGroux/veritas-kanban/blob/main/docs/mac/PRIVACY.md)
 
-The Mac Help menu opens the same information offline. Edit the HTML in `docs/mac`, run `node mac/script/store-pages.mjs` from the repository root and commit both formats. Run `node mac/script/store-pages.mjs --check` before packaging. Before submission, open the support and privacy links above in a signed-out browser. Confirm that support opens Q&A and that the public policy matches the packaged policy, including the sections on coding assignments, on-device processing, OpenAI consent and key storage. A working link can still lead to an older policy.
+The Mac Help menu opens the same information offline. Edit the HTML in `docs/mac`, run `node mac/script/store-pages.mjs` from the repository root and commit both formats. Run `node mac/script/store-pages.mjs --check` before packaging. Before submission, open the support and privacy links above in a signed-out browser. Confirm that support opens Q&A and that the public policy matches the packaged policy, including the sections on coding assignments, on-device processing, ChatGPT via Codex, OpenAI consent and key storage. A working link can still lead to an older policy.
