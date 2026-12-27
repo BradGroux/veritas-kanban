@@ -209,6 +209,8 @@ function acpFixture(mode, seen) {
         if (method === 'session/new') return send({id, result:{sessionId}});
         if (method !== 'session/prompt' || !sessionId.trim() || params.sessionId !== sessionId)
           process.exit(3);
+        if (sessionId === 'depleted')
+          return send({id, error:{code:-32603, message:'HTTP status 402 Payment Required: usage balance exhausted. Private details.'}});
         for (const source of ['unrelated', sessionId])
           send({method:'session/update', params:{sessionId:source, update:{sessionUpdate:'tool_call'}}});
         send({id:id-1,result:{stopReason:'cancelled'}});
@@ -329,4 +331,12 @@ test('Codex chat requires a completed turn and passes no API key or prompt in ar
     if (complete) assert.equal(await reply, 'hello');
     else await assert.rejects(reply, /complete reply/);
   }
+});
+
+test('Grok reports exhausted usage without exposing the raw response', async (t) => {
+  const { job, run } = sample(t);
+  job.profile = 'grok-build';
+  await assert.rejects(run(acpFixture('depleted', [])), {
+    message: 'Provider usage balance exhausted. Check your Grok plan before retrying.',
+  });
 });

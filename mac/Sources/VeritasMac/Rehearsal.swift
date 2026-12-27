@@ -307,7 +307,26 @@ import WebKit
     try await waitForFocus()
     try await Task.sleep(for: .milliseconds(650))
     _ = try await web.evaluateJavaScript("go('project');true")
-    try await waitForFocus()
+    // SwiftUI can publish a key window before its scene commands are enabled.
+    // A disabled menu item can consume the shortcut without running its action.
+    let readyBy = ContinuousClock.now + .seconds(10)
+    while true {
+      try await waitForFocus()
+      let menu = NSApp.mainMenu?.items.compactMap(\.submenu).first {
+        $0.item(withTitle: "New Task") != nil
+      }
+      if let menu {
+        menu.delegate?.menuNeedsUpdate?(menu)
+        menu.update()
+      }
+      if let item = menu?.item(withTitle: "New Task"), item.isEnabled, item.action != nil,
+        window.isKeyWindow, NSApp.isActive { break }
+      guard ContinuousClock.now < readyBy else {
+        print("New Task unavailable in the focused workspace.")
+        exit(31)
+      }
+      try await Task.sleep(for: .milliseconds(100))
+    }
     guard
       let key = NSEvent.keyEvent(
         with: .keyDown, location: .zero, modifierFlags: .command, timestamp: 0,

@@ -125,6 +125,11 @@ async function protocol(child, cwd, prompt, profile, progress) {
       const p = pending.get(id);
       if (!p) return;
       pending.delete(id);
+      if (profile === 'grok-build' && msg.error && /\b402\b/.test(msg.error.message) &&
+          /usage balance (?:is )?exhausted/i.test(msg.error.message)) {
+        p.no(Error('Provider usage balance exhausted. Check your Grok plan before retrying.'));
+        return;
+      }
       if (msg.error)
         p.no(
           Error(
