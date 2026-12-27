@@ -120,7 +120,10 @@ for (const width of [390, 1710])
     await input("title").fill("Release");
     await input("manager").selectOption("0");
     await input("landing").selectOption({ label: "Dashboard" });
-    await input("hex").fill("#123abc");
+    assert.equal(await page.locator("[name=hex]").count(), 0);
+    await page.click(".project-trigger");
+    await page.click('[data-symbol-choice="GitBranch"]');
+    await page.click('.project-tones [aria-label="Teal"]');
     await save();
     assert.match(await page.innerText(".project-summary"), /Sam Lee/);
     await click("options");
@@ -142,8 +145,10 @@ for (const width of [390, 1710])
         db.sops.length,
         db.sops[2].version,
         db.projectInfo[2].manager,
+        db.projectInfo[2].color,
+        db.projectInfo[2].icon,
       ]),
-      [4, 1, 1, 4, 2, 0],
+      [4, 1, 1, 4, 2, 0, "Teal", "GitBranch"],
     );
     assert.deepEqual(errors, []);
   });
