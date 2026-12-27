@@ -2529,10 +2529,8 @@ function action(str) {
     case "assignCoding":
       return assignCoding(t);
     case "cancelCoding":
-      if (codingJob) {
-        codingJob.cancelled = true;
-        codingProgress("Cancelling…");
-        return window.webkit.messageHandlers.codingTask.postMessage({action:"cancel"});
+      if (codingJob && codingJob.id===t?.id && codingJob.workspace===session.workspace) {
+        return cancelCoding(codingJob);
       }
       return;
     case "askTask": {

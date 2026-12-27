@@ -187,6 +187,8 @@ Choose an existing follow-up task or create one when reporting the problem. A re
 
 ### Recover after the Mac app closes
 
+If another task is using the Mac action, choose **Go to VK-…** in Run to return to it. Only that task can cancel the run. If you see **Cancellation unconfirmed**, check the agent before retrying.
+
 Open the original task and choose **Run → Recent runs on this Mac**. An unfinished stage records the last signal the app saw. The agent might still have completed the work. Check **Results** and the agent’s history before starting another paid run. The local list retains up to 20 recent attempts per task. Signing in from a different device or restoring to a fresh workspace does not transfer this list.
 
 ### Share a support report

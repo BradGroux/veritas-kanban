@@ -6,6 +6,7 @@ import WebKit
 @MainActor
 final class CodingTask: NSObject, WKScriptMessageHandlerWithReply {
   private var input: FileHandle?
+  private var activeAttempt: String?
   private var busy = false
   private var cancelled = false
   let providers = [
@@ -35,7 +36,15 @@ final class CodingTask: NSObject, WKScriptMessageHandlerWithReply {
       replyHandler(nil, "Personal Board required.")
       return
     }
+    guard let attempt = body["attempt"], UUID(uuidString: attempt) != nil else {
+      replyHandler(nil, "Reopen the task and try again.")
+      return
+    }
     if body["action"] == "cancel" {
+      guard activeAttempt == attempt else {
+        replyHandler(false, nil)
+        return
+      }
       cancel()
       replyHandler(true, nil)
       return
@@ -51,10 +60,12 @@ final class CodingTask: NSObject, WKScriptMessageHandlerWithReply {
       replyHandler(nil, "Finish the active assignment or check your task.")
       return
     }
+    activeAttempt = attempt
     busy = true
     cancelled = false
     Task {
       defer {
+        activeAttempt = nil
         busy = false
         cancel()
       }
@@ -147,7 +158,7 @@ final class CodingTask: NSObject, WKScriptMessageHandlerWithReply {
             guard line.utf8.count < 1_500_000 else { throw CocoaError(.fileReadTooLarge) }
             let row = Data(line.utf8)
             if let status = try? JSONDecoder().decode([String: String].self, from: row)["status"] {
-              await Self.progress(status, web: web)
+              await Self.progress(status, attempt: attempt, web: web)
             } else {
               return row
             }
@@ -228,9 +239,9 @@ final class CodingTask: NSObject, WKScriptMessageHandlerWithReply {
     return check
   }
 
-  private static func progress(_ status: String, web: WKWebView) async {
+  private static func progress(_ status: String, attempt: String, web: WKWebView) async {
     _ = try? await web.callAsyncJavaScript(
-      "codingProgress(status)", arguments: ["status": status],
+      "codingProgress(status, attempt)", arguments: ["status": status, "attempt": attempt],
       in: nil, contentWorld: .page)
   }
 }

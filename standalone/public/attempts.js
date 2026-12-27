@@ -202,15 +202,15 @@ let codingJob;
 let codingSelection;
 async function checkCoding(t) {
   const bridge = window.webkit?.messageHandlers?.codingTask;
-  if (!browserBoard || !bridge || codingJob || !t) return;
+  if (!browserBoard || !bridge || codingJob || !t || !codingScope(t.id)) return;
   const profile = document.querySelector('#coding-provider')?.value;
   const test = document.querySelector('#coding-test')?.value;
   if (!Object.hasOwn(codingProfiles,profile) || !test) return;
-  const job = codingJob = {id:t.id,workspace:session.workspace,profile,test,checking:true,status:'Checking setup…'};
+  const job = codingJob = {id:t.id,scope:codingScope(t.id),attempt:crypto.randomUUID(),workspace:session.workspace,profile,test,checking:true,status:'Checking setup…'};
   codingSelection={...job};
   render();
   try {
-    const r=await bridge.postMessage({action:'check',profile,test});
+    const r=await bridge.postMessage({action:'check',attempt:job.attempt,profile,test});
     if (r.protocol!=='setup-v1'||r.profile!==profile||r.test!==test) throw Error('Update veritas-run and check setup again.');
     const commit=/^[a-f0-9]{40}([a-f0-9]{24})?$/.test(r.revision)?'Commit '+r.revision.slice(0,12):r.problem||'Check the repository.';
     codingSelection.code=r.problem?'GIT-01':r.scratch==='full'?'SPACE-01':r.agent!=='available'||r.verification!=='available'?'SETUP-01':undefined;
@@ -224,8 +224,8 @@ async function checkCoding(t) {
     codingSelection.code='SETUP-01';
     codingSelection.report=error.message || 'Setup stopped. No task was sent.';
   } finally {
-    if(job.cancelled) codingSelection.report='Setup cancelled. No task was sent.';
-    if(session.workspace!==job.workspace) codingSelection=undefined;
+    if(job.cancelled) codingSelection.report=job.cancelConfirmed ? 'Setup cancelled. No task was sent.' : 'Setup cancellation unconfirmed. No task was sent.';
+    if(job.scope!==codingScope(job.id)) codingSelection=undefined;
     codingJob=null;
     if(page==='task'&&taskSection==='Run'&&!document.querySelector('.screen,dialog[open]')) render();
   }
@@ -254,6 +254,7 @@ function codingScope(id) {
   return JSON.stringify(['vk.coding',session.workspace,owner.id,id]);
 }
 const codingStates = {
+  confirm:'Waiting for confirmation',
   checkout:'Preparing checkout',
   agent:'Running agent',
   test:'Checking changes',
@@ -268,10 +269,33 @@ function codingEntries(key){
     return data.filter(e=>Number.isSafeInteger(e?.at) && Object.hasOwn(codingProfiles,e.profile) && Object.hasOwn(codingStates,e.stage));
   } catch {return [];}
 }
-function recordCoding(job,stage){
+const codingReasons = {
+  cancelled:'Cancelled',
+  unconfirmed:'Cancellation unconfirmed',
+  timeout:'Timed out',
+  changed:'Task changed',
+  storage:'Storage limit reached',
+  setup:'Check setup',
+  checkout:'Check the repository',
+  save:'Board save unconfirmed',
+  unknown:'No confirmed result'
+};
+function stopReason(job, message) {
+  if (job.cancelled && !job.cancelConfirmed) return 'unconfirmed';
+  if (job.cancelled || /cancelled/i.test(message)) return 'cancelled';
+  if (/timeout|timed out/i.test(message)) return 'timeout';
+  if (/task changed/i.test(message)) return 'changed';
+  if (/saving the board/i.test(message)) return 'save';
+  if (/storage|make room|attachment limit/i.test(message)) return 'storage';
+  if (/repository|checkout|worktree/i.test(message)) return 'checkout';
+  if (/veritas-run|setup|installation/i.test(message)) return 'setup';
+  return 'unknown';
+}
+function recordCoding(job,stage,reason){
   if(!job?.scope || job.scope!==codingScope(job.id))return;
   const rows=codingEntries(job.scope).filter(e=>e.attempt!==job.attempt);
-  rows.unshift({attempt:job.attempt,at:Date.now(),profile:job.profile,stage});
+  if (['confirm','checkout','agent','test'].includes(stage)) job.lastStage=stage;
+  rows.unshift({attempt:job.attempt,at:Date.now(),profile:job.profile,stage,reason,lastStage:job.lastStage});
   try {localStorage.setItem(job.scope,JSON.stringify(rows.slice(0,20)));} catch {return;}
 }
 function codingHistory(id){
@@ -280,13 +304,18 @@ function codingHistory(id){
  if(!entries?.length)return '';
  return '<details data-coding-history><summary>Recent runs on this Mac</summary><ol>'+entries.map(e=>{
    const uncertain=!['saved','failed'].includes(e.stage);
-   return '<li>'+esc(new Date(e.at).toLocaleString())+' · '+esc(codingProfiles[e.profile])+' · '+esc(codingStates[e.stage])+(uncertain?' · Check Results and the agent’s history before retrying.':'')+'</li>';
+   const last = ['stopped','cancel'].includes(e.stage) && Object.hasOwn(codingStates,e.lastStage) ? codingStates[e.lastStage]+' · ' : '';
+   const state = Object.hasOwn(codingReasons,e.reason) ? codingReasons[e.reason] : codingStates[e.stage];
+   return '<li>'+esc(new Date(e.at).toLocaleString())+' · '+esc(codingProfiles[e.profile])+' · '+esc(last+state)+(uncertain?' · Check Results and the agent’s history before retrying.':'')+'</li>';
  }).join('')+'</ol></details>';
 }
 function codingControls(t, blocked) {
   if (!browserBoard || !window.webkit?.messageHandlers?.codingTask) return '';
   const running = !!codingJob;
-  const selected=codingSelection?.id===t.id && codingSelection.workspace===session.workspace ? codingSelection : undefined;
+  const local = running && codingJob.scope === codingScope(codingJob.id) && codingJob.id === t.id;
+  const other = running && !local && codingJob.scope === codingScope(codingJob.id) &&
+    db.tasks.some(row=>row.id===codingJob.id && !row.bin && taskLinks.visibleTask(db,row));
+  const selected=codingSelection?.id===t.id && codingSelection.scope===codingScope(t.id) ? codingSelection : undefined;
   const code=selected?.code;
   const remaining=codingStorage();
   return `<div class="stack"><h3>Assign coding work</h3>
@@ -311,23 +340,41 @@ function codingControls(t, blocked) {
         ([k, v]) => `<option value="${k}" ${selected?.test === k ? 'selected' : ''}>${v}</option>`
       )
       .join('')}</select></label>
-    <div class="wrap">${running ? btn('cancelCoding', codingJob.checking?'Cancel check':'Cancel run') : (blocked?'':btn('assignCoding', 'Choose repository…', 'Folder', 'border')) + btn('checkCoding','Check setup')}</div>
-    <small id="coding-progress" role="status">${running ? esc('Task ' + codingJob.id + ' · ' + codingJob.status) : selected?.report ? esc(selected.report) : 'Requires the optional veritas-run user action and a signed-in agent.'}</small>
+    <div class="wrap">${running && !local ? (other ? btn('homeTask:'+codingJob.id+':Run', 'Go to VK-'+codingJob.id) : '') : running ? codingJob.saving ? '' : btn('cancelCoding', codingJob.checking?'Cancel check':'Cancel run') : (blocked?'':btn('assignCoding', 'Choose repository…', 'Folder', 'border')) + btn('checkCoding','Check setup')}</div>
+    <small id="coding-progress" role="status">${running && !local ? 'Another task is using the Mac action.' : running ? esc('Task ' + codingJob.id + ' · ' + codingJob.status) : selected?.report ? esc(selected.report) : 'Requires the optional veritas-run user action and a signed-in agent.'}</small>
     ${code ? `<details data-fix-code><summary>${offlineFixes[code][0]} · ${code}</summary><p>${offlineFixes[code][2]}</p></details>`:''}
     ${codingHistory(t.id)}
     <details><summary>Run limits</summary><p>${Math.floor(remaining/1024)} KiB left for task files across this board. Patches can be up to 200 KB. Each result file must fit within 256 KiB. Check setup for temporary space on your Mac. Check board storage separately in Settings. Backup space depends on where you save the file.</p></details></div>`;
 }
-function codingProgress(status) {
-  if (!codingJob) return;
+function codingProgress(status, attempt) {
+  if (!codingJob || codingJob.attempt!==attempt || codingJob.scope!==codingScope(codingJob.id)) return;
+  if (codingJob.cancelled && status !== 'Cancelling…') return;
   codingJob.status = status;
   if (!codingJob.checking) {
     const stage = codingJob.cancelled ? 'cancel' : /^Preparing/.test(status) ? 'checkout' : /^Checking/.test(status) ? 'test' : 'agent';
     recordCoding(codingJob,stage);
   }
   const el = document.querySelector('#coding-progress');
-  if (el) el.textContent = 'Task ' + codingJob.id + ' · ' + status;
+  if (el && page==='task' && task()?.id===codingJob.id) el.textContent = 'Task ' + codingJob.id + ' · ' + status;
 }
 let codingOutcome = '';
+async function cancelCoding(job) {
+  if (job.saving || job.scope!==codingScope(job.id)) return;
+  job.cancelled = true;
+  codingProgress("Cancelling…",job.attempt);
+  try {
+    job.cancelConfirmed = await window.webkit.messageHandlers.codingTask.postMessage({action:"cancel",attempt:job.attempt}) === true;
+  } catch {
+    job.cancelConfirmed = false;
+  }
+  if (!job.cancelConfirmed && codingJob === job && job.workspace === session.workspace) {
+    job.status = "Cancellation unconfirmed. Check the agent before retrying.";
+    if (!job.checking) recordCoding(job,"cancel","unconfirmed");
+    const progress = document.querySelector('#coding-progress');
+    if (page==='task' && task()?.id === job.id && progress) progress.textContent=job.status;
+  }
+}
+
 async function assignCoding(t) {
   codingOutcome = '';
   const bridge = window.webkit?.messageHandlers?.codingTask;
@@ -335,6 +382,7 @@ async function assignCoding(t) {
     !browserBoard ||
     !bridge ||
     !t ||
+    !codingScope(t.id) ||
     codingJob ||
     cannotEditBoard() ||
     t.bin ||
@@ -353,21 +401,23 @@ async function assignCoding(t) {
   const { id, title, desc } = t;
   const snapshot = JSON.stringify(t);
   const workspace = session.workspace;
-  const job = (codingJob = { id, profile, test, scope:codingScope(id), attempt:crypto.randomUUID(), status: 'Waiting for confirmation' });
-  codingSelection={id,workspace,profile,test};
+  const job = (codingJob = { id, profile, test, scope:codingScope(id), workspace, attempt:crypto.randomUUID(), status: 'Waiting for confirmation' });
+  recordCoding(job,'confirm');
+  codingSelection={id,workspace,profile,test,scope:job.scope};
   render();
   let notice;
   try {
     const result = await bridge.postMessage({
       action: 'run',
+      attempt: job.attempt,
       profile,
       test,
       title,
       description: desc || '',
     });
+    if (job.cancelled) throw Error(job.cancelConfirmed ? 'Run cancelled. No result was saved.' : 'Cancellation unconfirmed. Check the agent before retrying.');
     const current = db.tasks.find((row) => row.id === id);
     if (
-      job.cancelled ||
       job.scope !== codingScope(id) ||
       session.workspace !== workspace ||
       JSON.stringify(current) !== snapshot ||
@@ -415,6 +465,13 @@ async function assignCoding(t) {
       current,
       'Assigned to ' + codingProfiles[profile] + ' · ' + result.command + ' exited ' + result.exit
     );
+    job.status="Saving results…";
+    job.saving=true;
+    if (page==="task" && task()?.id===job.id) {
+      document.querySelector("[data-a=cancelCoding]")?.remove();
+      const progress=document.querySelector("#coding-progress");
+      if (progress) progress.textContent=job.status;
+    }
     save();
     await savingDone;
     if (failed)
@@ -424,9 +481,9 @@ async function assignCoding(t) {
       ? 'Patch and test output ready in Results.'
       : 'Tests failed. Review the patch in Results.';
   } catch (error) {
-    if (codingSelection?.workspace===session.workspace && !job.cancelled)
+    if (codingSelection?.scope===codingScope(id) && !job.cancelled)
       codingSelection.code=/repository|checkout|worktree/i.test(error.message)?'GIT-01':/veritas-run|setup|installation/i.test(error.message)?'SETUP-01':'RUN-01';
-    if(job.scope && codingEntries(job.scope).some(e=>e.attempt===job.attempt)) recordCoding(job,'stopped');
+    if(job.scope && codingEntries(job.scope).some(e=>e.attempt===job.attempt)) recordCoding(job,'stopped',stopReason(job,error.message));
     codingOutcome = error.message;
     notice = codingOutcome;
   } finally {
@@ -435,5 +492,8 @@ async function assignCoding(t) {
       render();
   }
   // Rendering the task clears any previous notice. Publish the outcome last.
-  toast(notice);
+  if (workspace===session.workspace && job.scope===codingScope(id)) {
+    if (page==='task' && task()?.id===id) toast(notice);
+    else toast('Mac run ended for VK-'+id+'. Check Results and Run.');
+  }
 }
