@@ -1,6 +1,6 @@
 # Migrating MCP clients from 6.4
 
-Remove old tool registrations from the client before connecting a test workspace. Use the [CLI login procedure](../CLI-GUIDE.md) with a dedicated authorized member and private session file. Start the adapter from standalone with the same PORT and VERITAS_LINK_SESSION. Never put the password or cookie in client configuration.
+Remove old tool registrations from the client before connecting a test workspace. Use the [CLI login procedure](../CLI-GUIDE.md) with a dedicated authorized member and private session file. Start the adapter from `standalone/` with the same `PORT` and `VERITAS_LINK_SESSION`. Never put the password or cookie in client configuration.
 
 ```sh
 node link-client.js mcp --tasks --assignments
@@ -20,14 +20,16 @@ Read with the new numeric task ID after reconciling it against the migration rep
 
 No old tool name is an alias. Alternatives outside MCP require a separate client and authorization. See the [HTTP directory](../API-REFERENCE.md), [migration runbook](../MIGRATION.md) and [original inventory](surface-audit.csv). For retired operations preserve source IDs, evidence and unresolved requirements in the private reconciliation log. Keep 6.4 available if any required behavior is missing.
 
+The HTTP endpoints for agent launch, status, cancellation, handoff and task attempts require a local connection to a personal server, an owner session and a configured agent. A team session cannot use them. The read-only board summary uses a separate scoped token.
+
 | Former tool | 7.0 disposition |
 | --- | --- |
-| `start_agent` | Local personal owner can submit a fresh request through agent/launch. Never replay an old request. |
-| `stop_agent` | Use agent/cancel only for a current request after checking agent/status. |
+| `start_agent` | Submit a fresh request through `/api/agent/launch`. Never replay an old request. |
+| `stop_agent` | Check `/api/agent/status` before using `/api/agent/cancel` on a current request. |
 | `cancel_agent_recovery` | Retired. Reconcile interrupted runs manually on the original host. |
-| `control_agent_conversation` | Partial. Use agent/handoff for a supported session transfer. |
+| `control_agent_conversation` | Partial. Use `/api/agent/handoff` for a supported session transfer. |
 | `list_pending_automation` | Retired. Review pending work with its owner. |
-| `list_running_automation` | Partial. Inspect current agent/attempts by task. |
+| `list_running_automation` | Partial. Inspect current attempts by task with `/api/agent/attempts`. |
 | `start_automation` | Retired. Review automation rules before starting new work. |
 | `complete_automation` | Retired. Verify outputs and record acceptance separately. |
 | `add_comment` | Use room send for a new task discussion after verifying visibility. |
@@ -52,7 +54,7 @@ No old tool name is an alias. Alternatives outside MCP require a separate client
 | `reorder_sprints` | Retired. Preserve source ordering in the archive. |
 | `get_archive_suggestions` | Retired. Review completed tasks before archiving individually. |
 | `close_sprint` | Retired. Record outstanding work and the decision in a reference. |
-| `get_summary` | Use agent/summary for board totals with a scoped token. |
+| `get_summary` | Use `/api/agent/summary` for board totals with a scoped token. |
 | `get_memory_summary` | Retired. Review permitted context manually before reuse. |
 | `list_tasks` | Use vk list for shared state and select tasks. |
 | `get_task` | Partial MCP replacement through get_task_fields, get_task_assignments and list_task_links. Use vk show for the task record. |
