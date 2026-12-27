@@ -79,7 +79,7 @@ Run `pnpm check:public-docs`, `pnpm check:catalog` and `pnpm check:security-gate
 - During ordinary implementation, use source inspection, changed-file formatting/linting, and
   touched-package type checking. Do not run workspace unit, coverage, E2E, desktop packaging, or
   Docker contract tests between implementation PRs.
-- For focused 7.0 diagnostics use Node’s test runner with explicit files, such as `node --test standalone/test/drafts.test.js`. Only in the older Vitest workspace, when a maintainer explicitly declares a focused diagnostic milestone, run the exact Vitest slice
+- For focused 7.0 diagnostics use Node’s test runner with explicit files, such as `cd standalone && node --test test/drafts.test.js`. Only in the older Vitest workspace, when a maintainer explicitly declares a focused diagnostic milestone, run the exact Vitest slice
   once with
   `pnpm --filter <package> exec vitest run <exact-test-files>`. Do not use
   `pnpm --filter <package> test -- <test-files>` or

@@ -28,8 +28,8 @@ Describe the tests you ran to verify your changes. Provide instructions so revie
 **Verification tier:**
 
 - [ ] Documentation or static checks only
-- [ ] Explicit focused diagnostic (manual workflow dispatch)
-- [ ] Full milestone gate (`ci:full`, critical security, integration, or release)
+- [ ] Explicit focused diagnostic (local command and result)
+- [ ] Full milestone gate (critical security, integration, or release)
 
 **Why this tier is sufficient:** Explain the changed behavior, covered failure
 modes, and why broader gates are or are not required.
@@ -55,4 +55,4 @@ State each boundary as passed, failed, blocked, pending, or not applicable, with
 - [ ] My changes generate no new warnings
 - [ ] Any breaking changes have been documented in the PR description
 - [ ] I did not rerun unchanged passing gates after documentation or formatting-only edits
-- [ ] Optional desktop, artifact, and release workflows are marked relevant only when this PR touches their product boundary
+- [ ] I identified any desktop, packaging or release checks this change needs
