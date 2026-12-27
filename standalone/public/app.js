@@ -598,6 +598,7 @@ function returnToBoard(t) {
       Object.assign(session, updated);
       db = request.data;
       acknowledged.set(session, structuredClone(db));
+      dismissUndo();
       panel.close();
       p = target;
       go("project");

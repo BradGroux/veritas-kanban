@@ -464,3 +464,26 @@ test("Retry returns control to the board after a failed save", async t => {
   await click(page, "go:library");
   await page.waitForSelector("header h1:text-is('Library')");
 });
+
+for (const [move, bin] of [["archive", "archive"], ["defer", "backlog"]]) {
+  test(`Returning a task from ${bin} clears its old Undo only on success`, async (t) => {
+    const { page: p } = await setup(t);
+    await click(p, "new");
+    await p.fill(".compose-title", "Return to board");
+    await p.click(".task-actions .primary");
+    await synced(p);
+    await click(p, "more");
+    await click(p, move);
+    await synced(p);
+    await button(p, "Undo").waitFor();
+    const review = () => p.evaluate(() => returnToBoard(db.tasks[0]));
+    await review();
+    await p.locator("dialog[open]").getByText("Cancel", { exact: true }).click();
+    assert.equal(await p.evaluate(() => db.tasks[0].bin), bin);
+    assert.equal(await button(p, "Undo").count(), 1);
+    await review();
+    await p.click("dialog[open] .primary");
+    await p.waitForFunction(() => !db.tasks[0].bin);
+    assert.equal(await p.locator(".undo-notice").count(), 0);
+  });
+}
