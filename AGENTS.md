@@ -23,7 +23,7 @@ Read the [handbook](docs/README.md), [standards](docs/v7/STANDARDS.md) and [curr
 
 ## Mac agent checks
 
-Keep the [provider matrix](docs/v7/PROVIDERS.md) in sync with the picker and action. Run `node --test mac/runner/*.test.mjs`. Record live runner, Mac debug, Developer ID and Store evidence separately. Use only disposable repositories for rehearsals. Never place provider credentials in tasks or logs.
+Keep the [provider matrix](docs/v7/PROVIDERS.md) in sync with the picker and action. For development, install test dependencies with `(cd mac/runner && npm ci --ignore-scripts --omit=optional)`. Run `node --test mac/runner/*.test.mjs`. Record live runner, Mac debug, Developer ID and Store evidence separately. Use only disposable repositories for rehearsals. Never place provider credentials in tasks or logs.
 
 For [Mac providers](docs/v7/PROVIDERS.md), match the installed action to the app revision. Keep chat, read-only review and coding assignments separate in tests and docs. Record each distribution, client and result. Require the patch and passing verification log in Results before reporting a successful assignment.
 

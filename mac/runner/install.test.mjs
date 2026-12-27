@@ -2,12 +2,19 @@ import test from 'node:test';
 import { checkInstalled } from './installed.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtemp, mkdir, readFile, readdir, rm, stat, symlink, writeFile } from 'node:fs/promises';
+import { copyFile, mkdtemp, mkdir, readFile, readdir, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 test('installer keeps a stable Node path and preserves the last action on failure', async (t) => {
   const home = await mkdtemp('/tmp/veritas-install-');
   t.after(() => rm(home, { recursive: true, force: true }));
+  // Simulate an unpacked source release, even when the developer ran npm ci.
+  const source = join(home, 'source');
+  await mkdir(source);
+  for (const name of await readdir(import.meta.dirname)) {
+    if (name.endsWith('.mjs') || ['install.sh', 'package.json', 'package-lock.json'].includes(name))
+      await copyFile(join(import.meta.dirname, name), join(source, name));
+  }
   const bin = join(home, 'bin');
   await mkdir(bin);
   await symlink(process.execPath, join(bin, 'node'));
@@ -15,7 +22,7 @@ test('installer keeps a stable Node path and preserves the last action on failur
   await writeFile(join(bin, 'npm'), '#!/bin/bash\nexit "${TEST_NPM_EXIT:-0}"\n', { mode: 0o700 });
   const install = (settings = {}) =>
     spawnSync('/bin/bash', ['install.sh'], {
-      cwd: import.meta.dirname,
+      cwd: source,
       env: { HOME: home, PATH: bin + ':/usr/bin:/bin', ...settings },
       encoding: 'utf8',
     });

@@ -2,7 +2,6 @@ import { createInterface } from 'node:readline';
 import { randomUUID } from 'node:crypto';
 import { join, dirname, relative, isAbsolute } from 'node:path';
 import { writeFile, realpath, lstat } from 'node:fs/promises';
-import { Codex } from '@openai/codex-sdk';
 
 const acp = {
   copilot: [
@@ -263,6 +262,9 @@ export async function dispatch({ profile, cwd, prompt, launch, run, progress, si
       prompt
     );
   if (profile === 'codex-sdk') {
+    // The installer imports this module in a clean source tree. Only the
+    // installed action has the SDK, and only this route needs it.
+    const { Codex } = await import('@openai/codex-sdk');
     const sdk = new Codex({ codexPathOverride: 'codex', env, config: { mcp_servers: {} } });
     const thread = sdk.startThread({
       workingDirectory: cwd,

@@ -102,7 +102,7 @@ After a runner update, close any active assignments and rerun `bash mac/runner/i
 
 A normal reinstall keeps the dedicated OpenClaw state directory and model from a recognized launcher. Set both variables to replace them. To clear both settings, run `VERITAS_RESET_OPENCLAW=1 bash mac/runner/install.sh`. This leaves the state directory on disk. If the installer cannot recognize the old launcher, review it before choosing either option.
 
-Run `node mac/runner/installed.mjs` from the matching checkout to compare the installed launcher and the five files it uses with the source. This works offline without starting a provider. It checks that the selected Node executable exists and that the runner modules, package manifest and lockfile match. It does not inspect installed dependencies, provider accounts or the Mac app signature. For release testing, also verify the app revision and run a real assignment.
+From the matching checkout, run `node mac/runner/installed.mjs`. This offline check validates the launcher and checks that its Node executable is available. It compares six installed files byte for byte with this checkout — `run.mjs`, `providers.mjs`, `checkout-tools.mjs`, `fixture.mjs`, `package.json` and `package-lock.json`. It starts no provider. It does not inspect installed dependencies, provider accounts or the Mac app signature. For release testing, also verify the app revision and run a real assignment.
 
 The `--installed` test repeats this check before each assignment. If the check fails, confirm that you chose the checkout for the installed build before reinstalling the action. A TestFlight build can be older than the latest source.
 
@@ -288,7 +288,7 @@ The extra check sends one fictional release-note request through the Pi RPC clie
 
 ## Reproduce the checks
 
-Run `node --test mac/runner/*.test.mjs` for offline checks. After installing dependencies in mac/runner, run `node mac/runner/live.mjs copilot` to exercise only the client and runner. For a complete Mac check launch the build's executable with `--rehearse-release --coding-check --provider=copilot`. Confirm the disposable assignment in the app. This resets the dedicated rehearsal board. Record the result separately for each signed build. Live checks use the selected provider account.
+For development, install test dependencies with `(cd mac/runner && npm ci --ignore-scripts --omit=optional)`. Run `node --test mac/runner/*.test.mjs` for offline checks. Run `node mac/runner/live.mjs copilot` to exercise only the client and runner. For a complete Mac check launch the build's executable with `--rehearse-release --coding-check --provider=copilot`. Confirm the disposable assignment in the app. This resets the dedicated rehearsal board. Record the result separately for each signed build. Live checks use the selected provider account.
 
 ### Verify a signed build without replacing your coding action
 
