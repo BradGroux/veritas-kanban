@@ -359,6 +359,11 @@ async function walkthrough(t, engine) {
   await click(user, "go:library");
   await click(user, "tab:1");
   await click(user, "sop:1");
+  const controlTops = await user.locator(
+    ".screen fieldset:not([hidden]) :is([name=approver], [name=effective], [name=reviewDate])",
+  ).evaluateAll((fields) => fields.map((field) => field.getBoundingClientRect().top));
+  assert.equal(controlTops.length, 3);
+  assert.equal(new Set(controlTops).size, 1, JSON.stringify(controlTops));
   await user.fill(
     ".screen fieldset:not([hidden]) [name=text]",
     "Check regional taxes before launch",
@@ -411,6 +416,12 @@ async function walkthrough(t, engine) {
   await output(user, "First attempt. The task title did not receive focus.");
   await click(user, "review");
   assert.equal(await user.locator("[data-a=approve]").count(), 0);
+  async function showReviewAction(page, key) {
+    if (!recording) return;
+    await action(page, key).evaluate((button) =>
+      button.scrollIntoView({ block: "center", behavior: "instant" }),
+    );
+  }
   async function decide(id, key, text, expected) {
     await reload(reviewer);
     await click(reviewer, "go:mine");
@@ -434,6 +445,7 @@ async function walkthrough(t, engine) {
           button.getBoundingClientRect().left === note.querySelector("p").getBoundingClientRect().left;
       }));
     }
+    if (id === 3 && key === "approve") await showReviewAction(reviewer, key);
     await click(reviewer, key);
     await reviewer.fill(".screen textarea", text);
     await submit(reviewer);
@@ -453,6 +465,7 @@ async function walkthrough(t, engine) {
     "Retry. Task title focused for both pricing and patch starters.",
   );
   await checks(user);
+  await showReviewAction(user, "review");
   await click(user, "review");
   await recording?.();
   await decide(3, "approve", "The keyboard test passes for both starters.");

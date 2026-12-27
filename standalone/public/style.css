@@ -1548,6 +1548,7 @@ button[aria-controls="actions"] {
 }
 .sop-fields {
   display: grid;
+  align-items: start;
   gap: var(--space-16);
   grid-template-columns: repeat(auto-fit, minmax(min(19rem, 100%), 1fr));
 }

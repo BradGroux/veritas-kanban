@@ -10,10 +10,10 @@ These silent recordings use fictional work on a disposable server. Each row desc
 | [Offline pricing review](offline-pricing.mp4) · [GIF](offline-pricing.gif) | Choose the pricing SOP, replace its checks, save the Pro rates, check three steps and complete. Refresh offline. The task stays Done and the work product still shows $48 in annual savings. |
 | [Submit for review](submit-review.mp4) | Sam opens Library → SOPs → Review launch pricing, chooses Start SOP and names the task Update the pricing page. Sam selects Eli Park as reviewer, saves the monthly and annual prices, completes three checks and sends the task to review. |
 | [Approval](approval.mp4) | In **My work → Review requests**, Eli opens the pricing task and chooses **Approve and complete**. He explains why the annual plan saves $48 and selects **Approve**. The task moves to **Done**. |
-| [Original instructions](version-history.mp4) | Sam publishes updated instructions and reopens the earlier task. The task still shows version 1. |
+| [Original instructions](version-history.mp4) | In **Library → SOPs**, edit **Review launch pricing**. Replace the steps with “Check regional taxes before launch” and publish the change from **Review details**. The Library shows v2. Open **Update the pricing page** and select **Review launch pricing · v1** to see the four original steps. |
 | [Request changes](request-changes.mp4) | Eli opens the keyboard bug and chooses **Request changes**. He asks Sam to focus the first visible field and rerun the test. **Send back** moves the task to **In progress**. |
-| [Resubmit](resubmit.mp4) | Sam saves the corrected result and checks each step before requesting another review. |
-| [Approve the fix](accept-revision.mp4) | Eli confirms both starters pass the keyboard test and approves the new revision. |
+| [Resubmit](resubmit.mp4) | Sam edits **Work product**, saves the new keyboard test result, checks all three items and chooses **Send to review**. The task shows “Waiting for Eli Park to review”. |
+| [Approve the fix](accept-revision.mp4) | In **My work → Review requests**, Eli opens the task, compares the two results and chooses **Approve and complete**. Eli adds a decision note and selects **Approve**. The task moves to **Done**. |
 | [Compare revisions](decisions.mp4) | After a server restart, Sam expands **Reviewed work** under each decision in **Activity**. The first attempt shows three pending checks. The approved revision shows all three done. |
 | [Write a skill](skills.mp4) · [GIF](skills.gif) | Choose Library → Skills → New skill → Start with an example. Save and read the new entry. |
 
