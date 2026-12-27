@@ -34,8 +34,8 @@ export function checkMatrix(report, expected, now = Date.now()) {
     assert.match(row.sha256, /^[a-f0-9]{64}$/);
     if (state === 'route-activity')
       assert.deepEqual(
-        row.seeds,
-        seededCases.map(([name]) => name),
+        row.seeds.toSorted(),
+        seededCases.map(([name]) => name).sort(),
         'seeded failures'
       );
   }

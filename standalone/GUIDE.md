@@ -113,7 +113,7 @@ The [workspace audit log](README.md#workspace-audit-log) covers shared changes a
 
 ## Save a procedure
 
-In **Library → SOPs → New SOP**, start from scratch or browse the catalog. Enter a name and at least one step. **Save SOP** opens the review. Choose **Save private draft** or **Publish SOP** to finish. To change the procedure before saving, choose **Back to editing**.
+In **Library → SOPs → New SOP**, start from scratch or browse the catalog. Enter a name and at least one step. For a business procedure, enter revision notes under **Records and revision history** before choosing **Save SOP**. The review asks for start conditions and required proof. Choose **Save private draft** or **Publish SOP** to finish. To change the procedure before saving, choose **Back to editing**.
 
 ## Share an agent skill
 

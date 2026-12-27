@@ -6,7 +6,9 @@ Thanks for your interest in contributing! This guide will help you get started.
 
 Read [AGENTS.md](AGENTS.md) and the [engineering standards](docs/v7/STANDARDS.md). Follow the [standalone setup](standalone/README.md#run-locally) or the [Mac build](mac/README.md#build-and-check). Keep verification local. Document the user journey, including error recovery. The root pnpm and agent integration examples below describe the earlier stack.
 
-## Prerequisites
+For Mac client changes, update the [provider matrix](docs/v7/PROVIDERS.md) and the [support and privacy pages](mac/STORE.md). Regenerate the Markdown copies before signing. A new web page cannot update Help inside an existing signed app.
+
+## Earlier workspace prerequisites
 
 - **Node.js** 22 or later
 - **pnpm** 11+ (package manager)

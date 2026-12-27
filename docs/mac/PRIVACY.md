@@ -20,7 +20,9 @@ On this Mac processes requests on the device. VERITAS does not send a failed loc
 
 In OpenAI chat, expand the preview to see the request. VERITAS asks before sending. You can allow follow-ups in the same open conversation. Changing the board details included in the request or the selected skill requires another review. It can include board or task details, up to 50 recent messages and the selected skill. Linked reference files stay on your Mac. Sending shares the displayed content with OpenAI under your API account. Canceling after dispatch cannot recall submitted data.
 
-Enter your key in the Mac dialog under **Settings → Personal → OpenAI**. The key stays out of your board and its backups. By default, quitting clears it. If you choose Save in Keychain, the key remains on this Mac across restarts. Choose **Workspace → Disconnect OpenAI** to cancel active requests and remove the key from memory and Keychain.
+**ChatGPT via Codex** sends the message and approved context to OpenAI through your installed Codex client. It uses your ChatGPT login and plan limits. The coding action runs outside the app sandbox in an empty temporary folder with shell tools disabled. If your login expires, sign in again. VERITAS never switches to API billing automatically.
+
+Enter your API key under **Settings → Personal → OpenAI**. The key stays out of your board and its backups. By default, quitting clears it. If you choose Save in Keychain, the key remains on this Mac across restarts. Choose **Workspace → Disconnect OpenAI** to cancel active requests and remove the key from memory and Keychain.
 
 ## Optional local server
 

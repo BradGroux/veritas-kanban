@@ -10,6 +10,8 @@ Use the arrow keys to move between choices and Space or Enter to select one. Esc
 
 Check the sidebar, project heading and project switcher. In a shared workspace, teammates see the same icon and color.
 
+![The same project symbol appears in the sidebar and beside the project name on the Mac board](demos/mac-project.png)
+
 ## 1. Capture and prioritize
 
 Open **New task**, enter **Verify checkout on Safari** and save. Open the task, test checkout in Safari and complete it. Check the result after refresh. On a small screen, return to List and find the title. If the board looks empty, verify the address and workspace, then clear filters and check Backlog and Archive.
@@ -83,6 +85,14 @@ In Plan, open Workflow to check the first unfinished step. Record why a step fai
 Use the password-protected local installation as its owner. Configure a [local provider](../../standalone/README.md#chat). In **Settings → Automation**, review the profile instructions, copy a reviewed skill and enable approval before dispatch. Send a test request with fictional material. Inspect Queue in the submitting browser. Cancel a bad request or approve the correct one. Validate the response against the source and record your own decision. Editing a Library skill leaves the profile copy unchanged.
 
 Pause agents if the provider appears stuck. Check the last confirmed attempt and provider outcome before retrying. Turning approval off releases pending work. A run budget counts dispatches, including failures after dispatch. Use [the supervision guide](../../standalone/GUIDE.md#manage-local-agent-work) for pause, cancellation and budget behavior.
+
+### Ask a question about a Mac task
+
+Open **Run → Ask AI in Chat**. Check the task above the draft. Expand **Context** to see what you’re sharing. Remove unrelated tasks before you send.
+
+![Private chat with the pagination task attached and the provider menu below the unsent draft](demos/mac-task-chat.png)
+
+The screenshot shows Board tools. To use your ChatGPT plan, [connect Codex](PROVIDERS.md#chatgpt-via-codex), switch to **ChatGPT via Codex** and ask “Which page should I check?” Review the outgoing text and choose **Send via Codex**. Close the chat and reopen it to require another review. For a patch, use the coding workflow below.
 
 ### Assign a code change on Mac Personal Board
 

@@ -10,7 +10,7 @@ Press Command-1 to open Personal Board. The Mac app, each browser profile and ea
 
 Press Command-1 for Personal Board. Open a task and choose **Run → Ask AI in Chat**, or press Shift-Command-J. Choose a provider and an optional Library skill. Edit the message and press Send.
 
-Choose **On this Mac** when Apple Intelligence is available. To use **OpenAI**, add your API key in **Settings → Personal → OpenAI**. Expand the preview in chat to see which messages and board details will be sent. You can approve one message or allow follow-ups until you close the chat or change context. Neither option needs a VERITAS server.
+Choose **On this Mac** when Apple Intelligence is available. To use your ChatGPT plan, sign in with ChatGPT through Codex, install the coding action described below and select **ChatGPT via Codex**. To use **OpenAI**, add your API key in **Settings → Personal → OpenAI**. Expand the preview in chat to see which messages and board details will be sent. You can approve one message or allow follow-ups until you close the chat or change context. None of these options needs a VERITAS server.
 
 ## Coding agents
 
@@ -20,7 +20,7 @@ On Personal Board, open a task and choose **Run → Assign coding work**. Choose
 
 Review the repository, commit, test command and task instructions in Run. Choose **Assign and run** to start. Leaving Run before approval cancels the request. Once the agent starts, you can switch tasks. Open **Results → Source files** for the patch and test log.
 
-The picker includes Codex CLI, SDK and app-server, GitHub Copilot, Grok Build, Hermes, OpenClaw, Buzz Desktop (Goose with Codex), Buzz Agent CLI and custom ACP. Check [provider setup and verification by build](https://github.com/BradGroux/veritas-kanban/blob/main/docs/v7/PROVIDERS.md) before choosing a client.
+The picker includes Claude Code, Pi (ChatGPT), Codex CLI, SDK and app-server, GitHub Copilot, Grok Build, Hermes, OpenClaw, Buzz Desktop (Goose with Codex), Buzz Agent CLI and custom ACP. Check [provider setup and verification by build](https://github.com/BradGroux/veritas-kanban/blob/main/docs/v7/PROVIDERS.md) before choosing a client.
 
 ## How do I use an existing local server?
 

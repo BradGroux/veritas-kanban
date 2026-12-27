@@ -26,6 +26,8 @@ Read the [handbook](docs/README.md), [standards](docs/v7/STANDARDS.md) and [curr
 
 Keep the [provider matrix](docs/v7/PROVIDERS.md) in sync with the picker and action. Run `node --test mac/runner/*.test.mjs`. Record live runner, Mac debug, Developer ID and Store evidence separately. Use only disposable repositories for rehearsals. Never place provider credentials in tasks or logs.
 
+For [Mac providers](docs/v7/PROVIDERS.md), match the installed action to the app revision. Keep chat, read-only review and coding assignments separate in tests and docs. Record each distribution, client and result. Require the patch and passing verification log in Results before reporting a successful assignment.
+
 ## Migrating an existing workspace
 
 Read the [migration runbook](docs/MIGRATION.md) and [entity dictionary](docs/v7/ENTITIES.md) before touching data. Use only authorized, isolated copies. Run the [offline source comparison](docs/MIGRATION.md#compare-the-exports-with-the-source) for the full 6.4 export and all workspace exports together. Check every task and dependency, plus the original-only entities and file hashes. Keep cutover on hold if a source copy, scope or independent recovery check is missing. Keep source and destination separately restorable. [Compare every restored file root](docs/MIGRATION.md#verify-the-complete-64-restore-before-starting-it) before startup and verify revocations before reconnecting clients. Pair each workspace’s tasks.json with the rehearsal.json generated from that exact export. Check the full backupId in the private download before resuming. Use the same reviewed conversion as the app. Never bypass version, role or history checks with direct writes.

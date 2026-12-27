@@ -1,5 +1,9 @@
 # VERITAS 7.0 release audit
 
+## Build 15 on Mac
+
+[Delivery and verification](https://github.com/BradGroux/veritas-kanban/issues/2211#issuecomment-8130935008) cover the notarized download and private TestFlight installation. [Coding and chat results](PROVIDERS.md#build-15-verification) distinguish this revision from older provider runs. Build 15 ships earlier Help and privacy pages. The updated pages in this tree require a new signed build before they can appear in the offline Help menu.
+
 ## Build 12 additions
 
 The [expanded roadmap](../../standalone/ROADMAP.md#build-12-release-requirements) adds 57 criteria across 14 issues to the original 364. Review [each added requirement](build-12-criteria.json) on its GitHub issue and attach the tested revision and results. The older tables below describe the original review. The joint release stays on hold until the replacement passes all applicable checks and Apple approves it.
@@ -83,7 +87,7 @@ Case 284 at cd2ebd95 recorded cumulative milliseconds from the same starting poi
 
 [Local Rex checks](https://github.com/BradGroux/veritas-kanban/pull/2331) at `0a4fb292` used two actual app attempts with controlled replies at 320 dark and 1440 light. In each run Chromium opened both task links and verified the IDs. Restarting Rex restored one viewer per original block. The second task still needed approval. Two submissions produced two provider calls. Sign-out and server shutdown removed the viewer processes and sockets. Rex can leave a shell in the tab. See [setup and replay](../../standalone/README.md#rex-monitor-qualification).
 
-The separate [live exercise](../../standalone/test/rex-live.mjs) at `33808053` used Codex app-server and Copilot in separate checkouts. Closing the Codex viewer left both runs intact. The test supplied the attempt IDs. Claude Code support is deferred. [Contributions are welcome](PROVIDERS.md#contribute-claude-code-support).
+The separate [live exercise](../../standalone/test/rex-live.mjs) at `33808053` used Codex app-server and Copilot in separate checkouts. Closing the Codex viewer left both runs intact. The test supplied the attempt IDs. That exercise did not cover Claude Code. Build 15 adds [Claude Code assignments on the Mac](PROVIDERS.md#claude-code). The Rex concurrency check remains separate.
 
 [Pi task review](PROVIDERS.md#enable-local-reviews) runs on the standalone web server on macOS. The [optional Mac action](https://github.com/BradGroux/veritas-kanban/pull/2334) passed a local task review and missing-action fallback in Developer ID revision `8bf8f854`. [Installed TestFlight build 8](https://github.com/BradGroux/veritas-kanban/issues/1917#issuecomment-8039832290) passed both checks. Pi reviews produce text. The [coding assignments](#signed-build-7-at-d2fd32aa) have separate patch and test requirements.
 

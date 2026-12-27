@@ -17,6 +17,10 @@ Run the [isolated key and Settings checks](../../mac/README.md) from the matchin
 
 Record live delivery separately for each signed build. Use a fictional task and an authorized test account. Compare the composer preview with the message review in the inspector. Cancel once, then send and confirm one reply. Opt in to follow-ups. Check that a follow-up in that chat uses the existing approval and that changing the task, skill or conversation asks again. Disconnect and reopen the app. A new draft should request setup and stay editable. Keep secrets and private prompts out of the evidence.
 
+### ChatGPT via Codex
+
+Run the [signed app check](PROVIDERS.md#verify-a-signed-build-without-replacing-your-coding-action) with `--chatgpt` in place of the client ID on each distribution. Verify the task title and ID in the saved replies. Close the chat, cancel the next request and check that no message was added. Record API key tests separately.
+
 ### Live OpenAI check
 
 Use a matching build that includes `Contents/Resources/LiveCloud.js`. Run this separately for each distribution on an authorized test Mac. It resets the disposable rehearsal profile. Two requests use API credit.

@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [7.0.0]
 
+- On Mac, choose Claude Code or Pi (ChatGPT) for coding assignments. [Update the user action](docs/v7/PROVIDERS.md#updating-and-checking-the-installed-action) if you installed it with an earlier build.
+- Use ChatGPT via Codex for task chat with a ChatGPT login. OpenAI API billing remains a separate choice.
+- Review outgoing messages in the workspace and coding assignments in Run. Select a project symbol and a preset color in the project editor.
+
 The [7.0.0 release notes](docs/releases/v7.0.0.md) describe the standalone web workspace, new Mac client, private team connections and separate data from 6.4.
 
 ## [6.4.0]

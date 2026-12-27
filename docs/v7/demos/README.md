@@ -21,6 +21,25 @@ These silent recordings use fictional work on a disposable server. Each row desc
 
 [Detailed steps and recovery](../JOURNEYS.md) · [Approved pricing](pricing-approved.png) · [Recovered procedure](restored-procedure.png) · [Skill detail](skill-detail.png) · [Phone task](phone-task.png)
 
+## Repeat the recordings
+
+From `standalone`, use fresh directories outside the checkout. The walkthrough records only the named interactions, excluding registration and recovery. The GitHub test records the developer and reviewer separately.
+
+```sh
+out=$(mktemp -d)
+mkdir "$out/clips" "$out/github"
+WALKTHROUGH_DIR="$out/screens" WALKTHROUGH_CLIPS="$out/clips" node --test test/walkthrough.test.js
+GITHUB_DEMO_DIR="$out/github" node --test test/github-journey.test.js
+```
+
+Use the WebKit binary installed for this checkout. From `standalone`, run `npx playwright install webkit`, then run the following to check both Chrome and WebKit, including offline reload with the test server stopped.
+
+```sh
+TEST_WEBKIT="$(node -p 'require("playwright").webkit.executablePath()')" node --test test/walkthrough.test.js
+```
+
+Use the numbered frames in each clip directory for the MP4 and GIF. Review all frames before sharing. Keep account setup, recovery information and local evidence outside the repository. The [Mac project](mac-project.png) and [private chat](mac-task-chat.png) images come from the signed app’s rehearsal board.
+
 ## Review a GitHub import
 
 Use a disposable shared project with two accounts. Sam owns the workspace and Eli reviews the release. The issues below are fictional. You can paste the export without connecting a GitHub account.

@@ -158,6 +158,21 @@ Open a task on **Personal Board → Run**, select a coding agent such as Claude 
 
 [Claude Code](docs/v7/PROVIDERS.md#claude-code) uses your installed CLI and its existing login.
 
+### What happens when you assign work?
+
+```mermaid
+flowchart TD
+  A[Review task, repository and tests] --> B{Assign and run?}
+  B -->|Cancel| C[Return to task]
+  B -->|Confirm| D[User action creates a temporary checkout]
+  D --> E[Coding client edits the copy]
+  E --> F[Run the selected check]
+  F --> G[Inspect patch and test log in Results]
+  E -->|Provider rejects request| H[Read the failure in Run]
+```
+
+[Walk through chat and a coding assignment on Mac](docs/v7/JOURNEYS.md#ask-a-question-about-a-mac-task). You decide whether to apply the patch.
+
 ## Write a reusable agent skill
 
 Open **Library → Skills → New skill → Start with an example**. Edit the release notes skill and add a test case. If the checkout fix is still open, the agent should flag the claim that the fix shipped and include the task ID. Save the skill and inspect the Markdown preview.

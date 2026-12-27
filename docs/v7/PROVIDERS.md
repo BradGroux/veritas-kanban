@@ -18,9 +18,20 @@ On the Mac Personal Board, finish or cancel the active coding assignment before 
 
 Server chat uses a separate queue. Save the request and its launch ticket together. Use `vk api agent/status --stdin` to check the queue and attempt IDs after a restart. A queued request can resume waiting. A running request interrupted by restart needs review before you submit a new one. Choosing the `acp` mode in a server request does not start a Mac coding assignment.
 
+## Build 15 verification
+
+[Signed Mac results](https://github.com/BradGroux/veritas-kanban/issues/2207#issuecomment-8131013265) for `dc521e29` used temporary copies of the matching action. If you already use VERITAS, update the action separately. Updating the app leaves your installed script in place.
+
+| Test | Developer ID | TestFlight |
+| --- | --- | --- |
+| Claude Code, Pi (ChatGPT), GitHub Copilot and Codex CLI | Four patches with passing tests | Four patches with passing tests |
+| ChatGPT via Codex | Two saved replies and cancellation | Two saved replies and cancellation |
+
+Each coding assignment changed the calculation in a temporary repository and kept both tests intact. Claude used a CLI on the test account’s search path. The earlier Grok run reached the service but stopped at the usage limit (HTTP 402). Check your plan before retrying. The other clients below have earlier results only.
+
 ## Coding clients
 
-[Build 11 completed all 20 coding assignments](https://github.com/BradGroux/veritas-kanban/issues/2207#issuecomment-8043695124). Each profile below completed a task in both the notarized Mac app and TestFlight using the separately installed action. These runs used no VERITAS server. OpenClaw used an isolated local Codex profile.
+[Build 11 completed all 20 coding assignments](https://github.com/BradGroux/veritas-kanban/issues/2207#issuecomment-8043695124). The ten original profiles, excluding Claude Code and Pi added in build 15, each completed a task in both the notarized Mac app and TestFlight using the separately installed action. These runs used no VERITAS server. OpenClaw used an isolated local Codex profile.
 
 | Client and profile | What the action starts |
 | --- | --- |
@@ -183,6 +194,7 @@ If the task or original checkout changes, retry against the latest revision. Spl
 | --- | --- |
 | Board tools | Built-in summaries and procedure drafts. No model account. |
 | On this Mac | Apple Intelligence on a compatible Mac with macOS 26 or later and the model downloaded. Processing stays on device. |
+| ChatGPT via Codex | Sign in to Codex with ChatGPT and install the coding action. Review the message before sending. Your plan limits apply. |
 | OpenAI | Personal Board uses GPT-4.1 mini. Add your API key under Settings → Personal → OpenAI. Keychain storage is optional. Preview the request in chat and approve one send or follow-ups with unchanged context in the same open chat. A Codex subscription does not configure this connection. |
 | Model and harness | [Server setup](../../standalone/README.md) uses loopback OpenAI-compatible Chat Completions endpoints. Set VERITAS_MODEL_URL and VERITAS_MODEL_NAME or VERITAS_HARNESS_URL and VERITAS_HARNESS_NAME. Keep optional tokens on the server. |
 

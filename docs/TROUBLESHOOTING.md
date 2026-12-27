@@ -13,6 +13,9 @@ flowchart TD
 | Symptom | First check | Safe recovery |
 | --- | --- | --- |
 | Empty board after an upgrade | Verify app version, profile, port and selected workspace. | Reopen 6.4 for earlier work. Use the original browser address for browser data. Avoid clearing storage. |
+| A Mac coding client is missing or fails setup | Check that the client is signed in and visible to the installed action. | [Update the coding action](v7/PROVIDERS.md#updating-and-checking-the-installed-action) and run Check setup again. For Claude Code check `claude auth status`. For Pi choose Pi (ChatGPT) in Run to edit code. |
+| ChatGPT via Codex needs a login | Check `codex login status` for a ChatGPT session. | Run `codex login`, choose ChatGPT and review the request again. OpenAI uses separate API billing. |
+| Grok reports an exhausted balance | Review the usage limit on the connected plan. | Wait for available usage before trying again. Check Results before repeating an assignment. |
 | Team connection fails | Check the private hostname and Tailscale connection. | Ask the operator to check enrollment, HTTPS and WebSocket forwarding. Never bypass a certificate error. |
 | Invitation fails | Compare the reserved username and server address. | Have an admin replace the expired or used code privately. |
 | Password lost | Locate the latest offline recovery key. | Use Forgot password. Save the new key and sign in again. [Operator recovery](TEAM-BROWSER.md#recover-or-disable-access) covers a lost owner key. |
