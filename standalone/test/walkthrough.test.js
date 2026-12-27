@@ -101,6 +101,7 @@ async function walkthrough(t, engine) {
       while (!stop) {
         const start = performance.now();
         await page.screenshot({
+          timeout: 30000,
           path: join(path, String(index++).padStart(5, "0") + ".png"),
         });
         await page.waitForTimeout(
@@ -265,18 +266,27 @@ async function walkthrough(t, engine) {
   if (clips) {
     await click(personal, "go:library");
     await click(personal, "tab:3");
+    await personal.setViewportSize({ width: 1280, height: 960 });
     await begin(personal, "skills");
     await personal
       .getByRole("button", { name: "New skill", exact: true })
       .click();
     await click(personal, "editSkill:example");
+    const saveSkill = personal.getByRole("button", { name: "Save skill", exact: true });
+    await saveSkill.waitFor();
+    assert.ok(await saveSkill.evaluate(button => {
+      const { top, bottom, left, right } = button.getBoundingClientRect();
+      return top >= 0 && bottom <= innerHeight && left >= 0 && right <= innerWidth;
+    }), "Show the complete Save skill button in the demo");
+    await personal.waitForTimeout(1200);
     await submit(personal);
-    await personal
-      .getByRole("button", { name: "Read skill", exact: true })
-      .first()
-      .click();
+    const readSkill = personal.getByRole("button", { name: "Read skill", exact: true }).first();
+    await readSkill.waitFor();
+    await personal.waitForTimeout(1500);
+    await readSkill.click();
     await personal.getByText("Download SKILL.md").first().waitFor();
     await recording();
+    await personal.setViewportSize({ width: 1280, height: 900 });
     await capture(personal, "skill-detail", true);
     await click(personal, "pr:0");
     await personal.setViewportSize({ width: 390, height: 844 });

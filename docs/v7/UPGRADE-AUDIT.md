@@ -12,7 +12,9 @@ The comparison enumerated both Git trees recursively and read every blob, includ
 | [HTTP recovery map](route-audit.csv) | All 95 source route modules, including shared registration and permission code | Migration treatment by module |
 | [Interface declarations](surface-audit.csv) | 2,701 matches across both trees | 686 HTTP method registrations, 94 middleware and router mounts, 158 CLI commands, 17 aliases, 390 options, 42 MCP tool declarations, 681 React declarations, 86 Electron functions, 451 browser functions, 61 action comparisons and 35 Swift declarations |
 | [Test declarations](test-audit.csv) | 5,702 literal test and suite declarations | Search by file and line for the original acceptance criteria. These are declarations, not execution results. |
-| [Storage entities](ENTITIES.md) | 65 source tables and indexes, 13 destination workspace tables and 5 admission tables | 40 tables appear in a 6.4 format 3 bundle. Original-only data requires independent retention. |
+| [Storage entities](ENTITIES.md) | 65 source tables including two full-text indexes. The original destination had 13 workspace tables and 5 admission tables. | 40 tables appear in a 6.4 format 3 bundle. Original-only data requires independent retention. |
+
+The current [entity dictionary](ENTITIES.md) includes a sixth admission table, `pi_progress`. It stores the latest Pi phase and usage for each attempt. No 6.4 data goes into this table.
 
 The source indexes use static declaration matching. A router may be mounted more than once. Options and aliases repeat under different parents. Computed paths, generated tests and inline callbacks need inspection in their containing file. Counts do not establish distinct endpoints, UI parity, performance, or test passage. The release checkout, installed packages, external services and real workspace exports require separate verification. Later branches are outside this snapshot.
 
