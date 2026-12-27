@@ -49,6 +49,14 @@ test('approval follows the reviewed revision, destination, actor and attempt', (
     assert.equal(check(e), undefined);
     board.deliveries.push(e);
   };
+  for (const value of ['Bearer example-value', 'api_key=sample', 'https://user:pass@example.test']) {
+    assert.match(check({ ...plan, summary: value }), /credentials/);
+    assert.match(check({ ...plan, target: value }), /credentials/);
+  }
+  assert.equal(check({ ...plan, summary: 'Rotate the API key before the launch' }), undefined);
+  const pasted = structuredClone(plan);
+  pasted.items[0].evidence.output = 'password=example';
+  assert.match(check(pasted), /credentials/);
   add(plan);
   const event = (kind, extra = {}) => ({
     id: randomUUID(),
@@ -61,6 +69,7 @@ test('approval follows the reviewed revision, destination, actor and attempt', (
     kind,
     ...extra,
   });
+  assert.match(check(event('approve', { actor: 'editor', note: 'password=example' })), /credentials/);
   assert.match(check(event('approve')), /different/);
   board.tasks[0].output = 'Other';
   assert.match(check(event('approve', { actor: 'editor' })), /changed/);
@@ -123,6 +132,12 @@ for (const personal of [true, false])
         await synced(page);
       };
       await button('Prepare delivery');
+      await page.fill('dialog [name=summary]', 'api_key=example');
+      await page.locator('dialog .primary').press('Enter');
+      assert.equal(await page.locator('dialog [role=alert]').innerText(), 'Remove credentials before saving this delivery.');
+      assert.equal(await page.inputValue('dialog [name=summary]'), 'api_key=example');
+      assert.equal(await page.evaluate(() => db.deliveries?.length || 0), 0);
+      await page.fill('dialog [name=summary]', 'Review new pricing');
       await page.fill('dialog [name=target]', 'Partners');
       await submit();
       for (const label of [

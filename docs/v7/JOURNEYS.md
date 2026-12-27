@@ -159,7 +159,7 @@ To check every browser link, run `VK_ALL_TASK_LINKS=1 node --test --test-timeout
 ## Review a delivery
 
 1. Finish the tasks for a pricing update. Open **Results** on one of them and choose **Prepare delivery**. Select the text versions you intend to share. Files stay with the tasks.
-2. Name the update, enter the audience and edit the summary. Choose **Save preview**. Another editor can approve the exact version if you request a second review.
+2. Name the update, enter the audience and edit the summary. Keep credentials out of the summary and selected work. If VERITAS recognizes a credential, it leaves the draft open so you can remove it. Review the text yourself before you choose **Save preview**. Another editor can approve the exact version if you request a second review.
 3. Review the destination, approve the work and record a recovery plan. Confirm the destination before sharing the document yourself. VERITAS keeps the record. It never sends the document or runs a deployment.
 4. If you lose the confirmation, choose **Outcome unknown**. Check the actual recipient list or deployed version. Record the evidence before trying again.
 5. Record the observed version and destination, then verify them. To fix a sent document, use **Prepare correction** and review the original audience. To investigate a failed deployment, use **Report problem**, select the owner and link the corrective task. Record the response and verify the recovered version separately.

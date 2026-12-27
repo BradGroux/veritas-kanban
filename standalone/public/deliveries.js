@@ -109,6 +109,20 @@ export const steps = {
   recovered: ['problem'],
   withdraw: [],
 };
+// Reject a new entry rather than editing the evidence that someone will approve.
+const credential =
+  /\b(?:password|passwd|api[_ -]?key|access[_ -]?token|token|secret|authorization)["']?\s*[:=]\s*\S|\bbearer\s+\S|\b(?:sk-|gh[pousr]_|github_pat_)\S{8,}|-----BEGIN [^-]*PRIVATE KEY-----|https?:\/\/[^/\s]+@/i;
+function containsCredential(value) {
+  const fields = [value];
+  while (fields.length) {
+    const field = fields.pop();
+    if (typeof field === 'string' && credential.test(field)) return true;
+    if (field && typeof field === 'object') {
+      for (const child of Object.values(field)) fields.push(child);
+    }
+  }
+  return false;
+}
 export function deliveryError(old, board, accounts, actor) {
   const before = old?.deliveries ?? [],
     after = board.deliveries ?? [];
@@ -146,6 +160,7 @@ export function deliveryError(old, board, accounts, actor) {
   ];
   if (Object.keys(e).some((k) => !allowed.includes(k))) return 'Unexpected delivery fields.';
   if (after.length > 5000) return 'Delivery history is full.';
+  if (containsCredential(e)) return 'Remove credentials before saving this delivery.';
   const prior = records(old);
   if (e.kind === 'preview') {
     if (
