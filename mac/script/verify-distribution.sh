@@ -13,6 +13,9 @@ work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 check_bundle() {
   local bundle="$1" identity="$2" plist="$1/Contents/Info.plist" binary="$1/Contents/MacOS/VeritasMac"
+  local expectedChannel=direct
+  if [[ "$identity" == "3rd Party Mac Developer Application" ]]; then expectedChannel=store; fi
+  [[ "$(plutil -extract VeritasChannel raw "$plist")" == "$expectedChannel" ]]
   codesign --verify --strict --deep --all-architectures "$bundle"
   codesign -dvv "$bundle" 2>&1 | grep -Fx "Authority=$identity: Digital Meld, Inc. ($team)"
   [[ "$(plutil -extract CFBundleIdentifier raw "$plist")" == "$id" ]]

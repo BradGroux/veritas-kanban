@@ -6,6 +6,16 @@ labels: bug
 assignees: ''
 ---
 
+For setup help, use [Q&A](https://github.com/BradGroux/veritas-kanban/discussions/categories/q-a). Send sensitive reports privately to contact@digitalmeld.io. Keep logs, task content, account names, credentials and local paths out of public issues.
+
+## Reviewed support details
+
+Open Connection diagnostics, select the problem and preview the report. Share only the fields you reviewed.
+
+- Problem code and stage
+- Client mode, version and build
+- Connection and save status
+
 ## Description
 
 A clear and concise description of what the bug is.
@@ -38,7 +48,7 @@ If applicable, add screenshots to help explain your problem.
 
 ## Desktop verification boundary
 
-For desktop UI reports, identify what was actually tested: browser, packaged macOS candidate, or installed macOS app. Include the app build/commit, package version, theme, window size, and screenshot or native evidence path when available. Browser screenshots or a simulated desktop bridge do not prove packaged or installed behavior. Record blocked verification explicitly; it is not a passing result.
+For desktop UI reports, identify what was actually tested: browser, packaged macOS candidate, or installed macOS app. Include the app build/commit, package version, theme, window size, and redacted screenshot when available. Browser screenshots or a simulated desktop bridge do not prove packaged or installed behavior. Record blocked verification explicitly; it is not a passing result.
 
 ## Additional Context
 

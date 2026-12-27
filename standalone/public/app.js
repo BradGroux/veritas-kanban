@@ -399,6 +399,7 @@ function helpPage() {
   return `<div class="help-page">
     <div>
       <section><h2>Getting started</h2>${guide(true)}</section>
+      ${offlineHelp()}
       <section><h2>Demo projects</h2><div class="demo-options">${demoOptions()}</div></section>
     </div>
     <div>
@@ -3314,5 +3315,7 @@ document.addEventListener('change',event=>{
   codingSelection.profile=document.querySelector('#coding-provider').value;
   codingSelection.test=document.querySelector('#coding-test').value;
   codingSelection.report='';
+  codingSelection.code=undefined;
+  document.querySelector('#coding-progress + details[data-fix-code]')?.remove();
   document.querySelector('#coding-progress').textContent='Check setup for your new selection.';
 });

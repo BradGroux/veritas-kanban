@@ -178,6 +178,7 @@ async function checkCoding(t) {
     const r=await bridge.postMessage({action:'check',profile,test});
     if (r.protocol!=='setup-v1'||r.profile!==profile||r.test!==test) throw Error('Update veritas-run and check setup again.');
     const commit=/^[a-f0-9]{40}([a-f0-9]{24})?$/.test(r.revision)?'Commit '+r.revision.slice(0,12):r.problem||'Check the repository.';
+    codingSelection.code=r.problem?'GIT-01':r.scratch==='full'?'SPACE-01':r.agent!=='available'||r.verification!=='available'?'SETUP-01':undefined;
     codingSelection.report=[
       commit, r.agent==='available'?'Agent tool found.':'Check the installation for '+codingProfiles[profile]+'.',
       r.verification==='available'?'Test tool found.':'Install the selected test tool.',
@@ -185,6 +186,7 @@ async function checkCoding(t) {
       'Sign-in and service access are unverified. No task was sent.'
     ].join(' ');
   } catch (error) {
+    codingSelection.code='SETUP-01';
     codingSelection.report=error.message || 'Setup stopped. No task was sent.';
   } finally {
     if(job.cancelled) codingSelection.report='Setup cancelled. No task was sent.';
@@ -206,10 +208,16 @@ const codingProfiles = {
   'hermes-cli': 'Hermes',
   openclaw: 'OpenClaw',
 };
+function codingStorage() {
+  const encoded=db.tasks.flatMap(row=>row.sources||[]).reduce((sum,file)=>sum+file.bytes.length,0);
+  return Math.max(0,Math.floor((2796204-encoded)/4)*3);
+}
 function codingControls(t, blocked) {
   if (!browserBoard || !window.webkit?.messageHandlers?.codingTask) return '';
   const running = !!codingJob;
   const selected=codingSelection?.id===t.id && codingSelection.workspace===session.workspace ? codingSelection : undefined;
+  const code=selected?.code;
+  const remaining=codingStorage();
   return `<div class="stack"><h3>Assign coding work</h3>
     <small>Choose a clean Git repository. Review the changes and test output here before applying the patch.</small>
     <label class="field">Coding agent<select id="coding-provider" ${running ? 'disabled' : ''}>${Object.entries(
@@ -233,7 +241,9 @@ function codingControls(t, blocked) {
       )
       .join('')}</select></label>
     <div class="wrap">${running ? btn('cancelCoding', codingJob.checking?'Cancel check':'Cancel run') : (blocked?'':btn('assignCoding', 'Choose repository…', 'Folder', 'border')) + btn('checkCoding','Check setup')}</div>
-    <small id="coding-progress" role="status">${running ? esc('Task ' + codingJob.id + ' · ' + codingJob.status) : selected?.report ? esc(selected.report) : 'Requires the optional veritas-run user action and a signed-in agent.'}</small></div>`;
+    <small id="coding-progress" role="status">${running ? esc('Task ' + codingJob.id + ' · ' + codingJob.status) : selected?.report ? esc(selected.report) : 'Requires the optional veritas-run user action and a signed-in agent.'}</small>
+    ${code ? `<details data-fix-code><summary>${offlineFixes[code][0]} · ${code}</summary><p>${offlineFixes[code][2]}</p></details>`:''}
+    <details><summary>Run limits</summary><p>${Math.floor(remaining/1024)} KiB left for task files across this board. Patches can be up to 200 KB. Each result file must fit within 256 KiB. Check setup for temporary space on your Mac. Check board storage separately in Settings. Backup space depends on where you save the file.</p></details></div>`;
 }
 function codingProgress(status) {
   if (!codingJob) return;
@@ -336,6 +346,8 @@ async function assignCoding(t) {
       ? 'Patch and test output ready in Results.'
       : 'Tests failed. Review the patch in Results.';
   } catch (error) {
+    if (codingSelection?.workspace===session.workspace && !job.cancelled)
+      codingSelection.code=/repository|checkout|worktree/i.test(error.message)?'GIT-01':/veritas-run|setup|installation/i.test(error.message)?'SETUP-01':'RUN-01';
     codingOutcome = error.message;
     notice = codingOutcome;
   } finally {

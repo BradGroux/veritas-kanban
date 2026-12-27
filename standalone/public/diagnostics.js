@@ -3,11 +3,12 @@
   let state;
   class ConnectionDiagnostics extends HTMLElement {
     connectedCallback() {
-      const key = [
-        session.workspace,
-        session.accounts[me].id,
-        session.accounts[me].role,
-      ].join("/");
+      const identity = () => JSON.stringify([
+        session?.workspace,
+        session?.accounts?.[me]?.id,
+        session?.accounts?.[me]?.role,
+      ]);
+      const key = identity();
       if (state?.key !== key)
         state = {
           key,
@@ -27,20 +28,46 @@
       <form class="wrap"><label class="field grow">Resume after cursor<input name="cursor" maxlength="160" autocomplete="off" spellcheck="false" placeholder="Paste a saved position"></label>
       <button class="border">Apply cursor</button></form>
       <div class="wrap"><button type="button" class="border" data-copy>Copy position</button><button type="button" class="border" data-reset>Read from beginning</button><button type="button" class="border" data-retry>Retry connection</button></div>
-      <p class="muted" data-note></p>
+      <p class="muted" data-connection hidden></p><p class="muted" data-note></p>
       <section class="stack"><h3>Support report</h3>
+      <label class="field">Problem<select data-symptom><option value="">General connection check</option>
+        ${Object.entries(offlineFixes).map(([code,[label]])=>`<option value="${code}">${label} · ${code}</option>`).join("")}</select></label>
+      <p data-fix hidden></p>
       <div><button type="button" class="border" data-preview>Preview report</button></div>
       <div data-report hidden>
         <pre></pre>
         <p>Review these details before sharing them in <a href="https://github.com/BradGroux/veritas-kanban/discussions/categories/q-a" target="_blank" rel="noopener noreferrer">GitHub Q&amp;A</a>. Nothing is sent automatically.</p>
         <button type="button" class="border" data-download>Download report</button>
+        <button type="button" data-discard>Discard preview</button>
       </div></section>
       <ol aria-label="Change sequence"></ol>
       </section></details>`;
+      const preview = this.querySelector("[data-report]");
+      const choice = this.querySelector("[data-symptom]");
+      const fix = this.querySelector("[data-fix]");
+      const discard = this.discard = () => {
+        preview.hidden = true;
+        preview.querySelector("pre").textContent = "";
+        preview.querySelector("[data-download]").onclick = null;
+      };
+      choice.onchange = () => {
+        discard();
+        const topic = Object.hasOwn(offlineFixes, choice.value) && offlineFixes[choice.value];
+        fix.textContent = topic ? topic[2] : "";
+        fix.hidden = !topic;
+      };
+      this.querySelector("[data-discard]").onclick = () => {
+        discard();
+        choice.focus();
+      };
       this.querySelector("[data-preview]").onclick = () => {
+        if (!this.isConnected || key !== identity()) return discard();
+        const code = choice.value;
         // Only fixed labels and booleans. Never serialize session, errors or feed rows.
         const report = {
           version: clientVersion,
+          build: clientBuild(),
+          ...(Object.hasOwn(offlineFixes, code) ? {symptom:code, stage:offlineFixes[code][1]} : {}),
           mode: session.personal ? "personal" : "server",
           browserOnline: navigator.onLine,
           changeFeed: this.current.paused ? "paused" :
@@ -49,11 +76,14 @@
           savePending: Boolean(saving || queued),
           saveFailed: Boolean(failed),
         };
-        const preview = this.querySelector("[data-report]");
+
         preview.querySelector("pre").textContent = JSON.stringify(report, null, 2);
         preview.hidden = false;
-        preview.querySelector("button").onclick = () =>
+        preview.querySelector("[data-download]").onclick = () => {
+          if (!this.isConnected || state !== this.current || key !== identity() || ending)
+            return discard();
           downloadJSON(report, "VERITAS-support.json");
+        };
       };
       this.panel = this.querySelector("details");
       this.draft = this.querySelector("[name=cursor]");
@@ -97,8 +127,10 @@
       window.addEventListener("online", this.connectivity);
       this.drawRows();
       this.drawStatus();
+      this.checkPreview = () => { if (key !== identity()) discard(); };
     }
     disconnectedCallback() {
+      this.discard?.();
       window.removeEventListener("offline", this.connectivity);
       window.removeEventListener("online", this.connectivity);
       this.stop();
@@ -131,12 +163,17 @@
       this.drawStatus();
     }
     drawStatus() {
+      this.checkPreview?.();
       const s = this.current;
       const offline =
         !session.personal &&
         (!navigator.onLine ||
           s.disconnected ||
           !!document.querySelector(".refresh-notice"));
+      const connection = this.querySelector("[data-connection]");
+      connection.hidden = session.personal;
+      const last = s.lastVerified ? new Date(s.lastVerified).toLocaleString() : "Not checked this session";
+      connection.textContent = session.personal ? "" : (session.team?.name || location.host) + " · Last verified connection · " + last + (offline ? " · SYNC-01 · " + offlineFixes["SYNC-01"][2] : "");
       const status =
         s.error ||
         [
@@ -213,6 +250,7 @@
         if (this.request !== request || ending) return;
         if (page.workspace !== session.workspace) return leaveSession();
         s.disconnected = false;
+        s.lastVerified = Date.now();
         for (const row of page.events) {
           if (row.seq <= (s.rows.at(-1)?.seq ?? 0)) continue;
           s.rows.push(row);

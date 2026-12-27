@@ -10,6 +10,9 @@ out="$(dirname "$app")"
   { echo "Use a fresh release build for each channel." >&2; exit 1; }
 codesign --verify --strict "$app"
 case "$channel" in
+direct|store) plutil -insert VeritasChannel -string "$channel" "$app/Contents/Info.plist" ;;
+esac
+case "$channel" in
 direct)
   codesign --force --options runtime --timestamp --entitlements Veritas.entitlements \
     --sign "${DEVELOPER_ID:?Set Developer ID Application identity}" "$app"

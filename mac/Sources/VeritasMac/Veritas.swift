@@ -106,6 +106,13 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
     if Rehearsal.active {
       configuration.websiteDataStore = Rehearsal.address == Address.personal ? WKWebsiteDataStore(forIdentifier: Rehearsal.store) : .nonPersistent()
     }
+    let bundle = Bundle.main
+    let build = Int(bundle.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "") ?? 0
+    let channel = bundle.object(forInfoDictionaryKey: "VeritasChannel") as? String ?? "development"
+    let distribution = ["store", "direct"].contains(channel) ? channel : "development"
+    configuration.userContentController.addUserScript(WKUserScript(
+      source: "window.veritasBuild = {number: \(build), channel: '\(distribution)'}",
+      injectionTime: .atDocumentStart, forMainFrameOnly: true))
     if self.address == Address.personal {
       configuration.userContentController.addScriptMessageHandler(codingTask, contentWorld: .page, name: "codingTask")
       personalAgent.install(configuration.userContentController)
