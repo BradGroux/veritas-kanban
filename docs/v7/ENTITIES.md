@@ -31,24 +31,52 @@ erDiagram
   users |o..o{ device_sessions : revoked_by
 ```
 
+**Device sessions**
+
 ```mermaid
 erDiagram
   users ||--o{ device_sessions : user_id
   workspaces ||--o{ device_sessions : workspace_id
+```
+
+**Drift, feedback and decisions**
+
+```mermaid
+erDiagram
   workspaces ||--o{ drift_alerts : workspace_id
   workspaces ||--o{ drift_baselines : workspace_id
   workspaces ||--o{ feedback_records : workspace_id
   workspaces ||--o{ governance_decision_traces : workspace_id
+```
+
+**Ingestion activity**
+
+```mermaid
+erDiagram
   knowledge_ingestion_proposals ||--o{ knowledge_activity_entries : proposal_id
 ```
+
+**Collection contents**
 
 ```mermaid
 erDiagram
   knowledge_collections ||--o{ knowledge_activity_entries : collection_id
   knowledge_collections ||--o{ knowledge_ingestion_proposals : collection_id
   knowledge_collections ||--o{ knowledge_integrity_findings : collection_id
+```
+
+**Pages and sources**
+
+```mermaid
+erDiagram
   knowledge_collections ||--o{ knowledge_pages : collection_id
   knowledge_collections ||--o{ knowledge_sources : collection_id
+```
+
+**Notifications and phases**
+
+```mermaid
+erDiagram
   workspaces ||--o{ notifications : workspace_id
   workspaces ||--o{ phase_transitions : workspace_id
 ```
@@ -68,36 +96,72 @@ erDiagram
   workspaces ||--o{ scoring_profiles : workspace_id
 ```
 
+**Messages, status and tasks**
+
 ```mermaid
 erDiagram
   workspaces ||--o{ squad_messages : workspace_id
   workspaces ||--o{ status_history : workspace_id
-  tasks ||--o{ task_attachments : task_id
-  workspaces ||--o{ task_attachments : workspace_id
-  tasks ||--o{ task_deliverables : task_id
-  workspaces ||--o{ task_deliverables : workspace_id
   workspaces ||--o{ tasks : workspace_id
 ```
+
+**Task files and deliverables**
+
+```mermaid
+erDiagram
+  tasks ||--o{ task_attachments : task_id
+  tasks ||--o{ task_deliverables : task_id
+```
+
+**Workspace ownership of task files and deliverables**
+
+```mermaid
+erDiagram
+  workspaces ||--o{ task_attachments : workspace_id
+  workspaces ||--o{ task_deliverables : workspace_id
+```
+
+**Telemetry, subscriptions and policies**
 
 ```mermaid
 erDiagram
   workspaces ||--o{ telemetry_events : workspace_id
   workspaces ||--o{ thread_subscriptions : workspace_id
   workspaces ||--o{ tool_policies : workspace_id
+  workspaces ||--o{ workflow_acls : workspace_id
+```
+
+**Work products and revisions**
+
+```mermaid
+erDiagram
   workspaces ||--o{ work_product_versions : workspace_id
   work_products ||--o{ work_product_versions : product_id
   workspaces ||--o{ work_products : workspace_id
-  workspaces ||--o{ workflow_acls : workspace_id
 ```
+
+**Workflow history**
 
 ```mermaid
 erDiagram
   workspaces ||--o{ workflow_audit_events : workspace_id
   workspaces ||--o{ workflow_definitions : workspace_id
   workspaces ||--o{ workflow_runs : workspace_id
+```
+
+**Invitations**
+
+```mermaid
+erDiagram
   users |o..o{ workspace_invitations : accepted_by
   users ||--o{ workspace_invitations : invited_by
   workspaces ||--o{ workspace_invitations : workspace_id
+```
+
+**Memberships**
+
+```mermaid
+erDiagram
   users ||--o{ workspace_memberships : user_id
   workspaces ||--o{ workspace_memberships : workspace_id
 ```

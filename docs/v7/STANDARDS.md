@@ -18,7 +18,7 @@ sequenceDiagram
   participant B as Server
   participant D as SQLite
   A->>B: Session, workspace, versions and mutation ID
-  B->>B: Check identity and permission
+  Note over B: Check identity and permission
   B->>D: Check receipt and current versions
   alt Identical retry
     D-->>B: Original receipt

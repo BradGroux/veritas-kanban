@@ -177,12 +177,12 @@ sequenceDiagram
     User->>Action: Authorize one run
     Action->>Agent: Task title and description in temporary Git clone
     Agent-->>Action: File edits
-    Action->>Action: Compare with HEAD and run selected tests
+    Note over Action: Compare with HEAD<br/>and run selected tests
     Action-->>Board: Base revision, patch, exit code and test log
     Board->>User: Review Results
 ```
 
-Only use repositories, scripts and clients you trust. The action runs outside the app sandbox with your account permissions. The clone separates edits from the original checkout. It cannot contain malicious code. The client may send source, Git history and task text to its provider. Tests execute code from the modified checkout. Check for secrets before sharing task attachments or backups. Provider history may remain after you erase the board.
+Only use repositories, scripts and clients you trust. The action runs outside the app sandbox with your account permissions. The temporary clone keeps edits separate from your original checkout. Code running there can still access files outside the clone with your account permissions. The client may send source, Git history and task text to its provider. Tests execute code from the modified checkout. Check for secrets before sharing task attachments or backups. Provider history may remain after you erase the board.
 
 Choose `node --test`, `npm test`, `swift test` or `python3 -m unittest discover`. The action does not install project dependencies. Tracked dependencies and files are available in the clone, ignored files such as node_modules are absent. A failing command still returns a patch and log for review. Exit zero alone cannot tell you whether the right tests ran. No assignment automatically approves, merges or pushes work.
 

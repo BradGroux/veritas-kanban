@@ -125,19 +125,39 @@ After an interruption, open **Previous migrations on this device** and choose **
 
 ## Task field map
 
+**Tasks and their contents in 6.4**
+
 ```mermaid
 erDiagram
   SOURCE_WORKSPACE ||--o{ SOURCE_TASK : contains
+  SOURCE_TASK ||--o{ SOURCE_COMMENT : embeds
+  SOURCE_TASK ||--o{ SOURCE_CHECK : embeds
+```
+
+**Task IDs and selected attachments**
+
+```mermaid
+erDiagram
   SOURCE_TASK ||--o{ ATTACHMENT_METADATA : lists
   ATTACHMENT_METADATA ||..o| SOURCE_FILE : verified_copy
   TARGET_TASK ||--o{ SOURCE_FILE : embeds
-  SOURCE_TASK ||--o{ SOURCE_COMMENT : embeds
-  SOURCE_TASK ||--o{ SOURCE_CHECK : embeds
-  SOURCE_TASK }o--o{ SOURCE_TASK : prerequisites
   SOURCE_TASK ||..o| TARGET_TASK : legacyId
+```
+
+**Projects, types and checks in 7.0**
+
+```mermaid
+erDiagram
   TARGET_PROJECT ||--o{ TARGET_TASK : contains
   TARGET_TYPE ||--o{ TARGET_TASK : classifies
   TARGET_TASK ||--o{ TARGET_CHECK : embeds
+```
+
+**Dependencies before and after import**
+
+```mermaid
+erDiagram
+  SOURCE_TASK }o--o{ SOURCE_TASK : prerequisites
   TARGET_TASK }o--o{ TARGET_TASK : dependsOn
 ```
 

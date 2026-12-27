@@ -33,7 +33,7 @@ sequenceDiagram
   A->>S: Submit earlier revision
   S-->>A: 409 conflict
   A->>S: Read current record
-  A->>A: Compare and resolve
+  Note over A: Compare and resolve
   A->>S: Submit current versions and new UUID
   S-->>A: Committed revision and version
 ```
