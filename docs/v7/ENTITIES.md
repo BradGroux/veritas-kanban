@@ -528,6 +528,7 @@ erDiagram
 | `approvals` | Agent attempt approval markers | admission.sqlite | Created by 7.0 |
 | `controls` | Local execution controls | admission.sqlite | Created by 7.0 |
 | `handoffs` | Requests for control of an agent session | admission.sqlite | Created by 7.0 |
+| `pi_progress` | Latest Pi phase and reported input and output usage for each attempt | admission.sqlite | Created by 7.0 |
 | `requests` | Private queued and running agent requests | admission.sqlite | Created by 7.0 |
 | `usage` | Attempt accounting and terminal state | admission.sqlite | Created by 7.0 |
 
@@ -598,6 +599,12 @@ PK marks the primary key position. NN means SQLite explicitly declares NOT NULL.
 #### 7.0 destination · handoffs
 
 `id` TEXT PK1, `workspace` TEXT NN, `actor` TEXT NN, `task` INTEGER NN, `attempt` TEXT NN, `holder` TEXT NN, `requester` TEXT NN, `binding` TEXT, `created` INTEGER NN, `status` TEXT NN, `resolved` INTEGER, `successor` TEXT
+
+#### 7.0 destination · pi_progress
+
+`attempt` TEXT PK1, `phase` TEXT, `input` INTEGER, `output` INTEGER
+
+The worker replaces the progress row as Pi reports updates. The attempt matches `requests.attempt` by convention. A trigger removes the row when the request is deleted. Startup clears orphaned rows.
 
 #### 7.0 destination · requests
 
