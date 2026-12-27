@@ -1,4 +1,4 @@
-// Only the picker-independent setup method runs in this command line check.
+// Exercise approval and setup without an interactive folder picker.
 import Foundation
 
 enum Address { static let personal = URL(string: "https://personal.veritas.invalid/")! }
@@ -7,6 +7,23 @@ enum Rehearsal { static let codingCheck = false }
 @main @MainActor
 struct VerifySetup {
   static func main() async throws {
+    let approval = CodingTask()
+    let request = CodingTask.Review(dark: false, agent: "Custom ACP", repository: "Fixture",
+      revision: "test", command: "node --test", task: "Fix order total")
+    let other = CodingTask.Review(dark: true, agent: "Codex CLI", repository: "Other",
+      revision: "other", command: "node --test", task: "Other task")
+    Task { @MainActor in
+      precondition(approval.review?.id == request.id)
+      approval.resolve(other, approved: true)
+      precondition(approval.review?.id == request.id)
+      approval.resolve(request, approved: true)
+      approval.resolve(request, approved: false)
+    }
+    let approved = await approval.approve(request)
+    precondition(approved && approval.review == nil)
+    Task { @MainActor in approval.cancel() }
+    let cancelledReview = await approval.approve(other)
+    precondition(!cancelledReview && approval.review == nil)
     let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
     defer { try? FileManager.default.removeItem(at: folder) }

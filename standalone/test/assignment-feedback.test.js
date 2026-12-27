@@ -100,6 +100,34 @@ test('a rejected Mac assignment stays visible after the Run panel refresh', asyn
   assert.equal(await page.locator('#toast').innerText(), reason);
   assert.match(await page.evaluate(()=>codingHistory(task().id)),/Waiting for confirmation · Check the repository/);
   assert.deepEqual(await snapshot(), before);
+  await page.evaluate(() => {
+    window.reviewMessages = [];
+    window.webkit.messageHandlers.codingTask.postMessage = async ({action,attempt}) => {
+      reviewMessages.push([action,attempt]);
+      if (action === 'cancel') {
+        rejectReview(Error('Assignment cancelled.'));
+        return true;
+      }
+      beginCodingReview(attempt);
+      return new Promise((_,reject) => { window.rejectReview = reject; });
+    };
+  });
+  await button('Choose repository…');
+  await page.waitForFunction(() => codingJob?.reviewing);
+  const pending = await page.evaluate(() => codingJob.attempt);
+  await page.evaluate(() => { switchSection('Plan'); switchSection('Run'); });
+  await page.waitForFunction(() => !codingJob);
+  assert.deepEqual(await page.evaluate(() => reviewMessages), [['run',pending],['cancel',pending]]);
+  assert.equal(await page.evaluate(id => finishCodingReview(id),pending),false);
+  await button('Choose repository…');
+  await page.waitForFunction(() => codingJob?.reviewing);
+  const editing = await page.evaluate(() => codingJob.attempt);
+  await page.locator('[data-a=edit]').first().click();
+  await page.waitForFunction(() => !codingJob);
+  assert.deepEqual(await page.evaluate(() => reviewMessages.slice(-2)), [['run',editing],['cancel',editing]]);
+  assert.equal(await page.locator('form[data-form=edit] [name=title]').count(),1);
+  await page.locator('[data-a=close],[data-a=closeActions]').first().click();
+  await page.evaluate(() => switchSection('Run'));
   await page.evaluate(()=>{
     window.webkit.messageHandlers.codingTask.postMessage=({attempt})=>{
       codingProgress('Running private-fixture.',attempt);
@@ -108,6 +136,21 @@ test('a rejected Mac assignment stays visible after the Run panel refresh', asyn
   });
   await button('Choose repository…');
   await page.waitForFunction(()=>codingJob?.status==='Running private-fixture.');
+  assert.deepEqual(await page.evaluate(() => {
+    const attempt = codingJob.attempt;
+    const original = task().title;
+    const checks = [canDispatchCoding(attempt), canDispatchCoding(crypto.randomUUID())];
+    task().title = 'Changed while awaiting approval';
+    checks.push(canDispatchCoding(attempt));
+    task().title = original;
+    taskSection = 'Plan';
+    checks.push(canDispatchCoding(attempt));
+    taskSection = 'Run';
+    codingJob.cancelled = true;
+    checks.push(canDispatchCoding(attempt));
+    codingJob.cancelled = false;
+    return checks;
+  }), [true, false, false, false, false]);
   await page.reload();
   await page.waitForSelector('header');
   await synced(page);
@@ -130,6 +173,9 @@ test('a rejected Mac assignment stays visible after the Run panel refresh', asyn
         if(window.disconnect) throw Error('Lost bridge');
         return true;
       }
+      beginCodingReview(payload.attempt);
+      if (!finishCodingReview(payload.attempt) || finishCodingReview(payload.attempt))
+        throw Error('Expected exactly one approval');
       codingProgress('Running agent.',payload.attempt);
       return new Promise((resolve,reject)=>{window.finish=resolve;window.interrupt=reject;});
     };

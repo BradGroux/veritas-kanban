@@ -78,7 +78,7 @@ Pause agents if the provider appears stuck. Check the last confirmed attempt and
 
 ### Assign a code change on Mac Personal Board
 
-Follow the [provider setup and disposable order example](PROVIDERS.md). Choose **Run → Assign coding work**, select GitHub Copilot and choose the sample repository. Cancel at the confirmation first. Check that Results contains no new files. Repeat the assignment, confirm and wait for the patch and test log. Reopen the task, compare the base revision and rerun the tests on a review branch after applying the patch. Check that the task still needs your review.
+Follow the [provider setup and disposable order example](PROVIDERS.md). Choose **Run → Assign coding work**, select GitHub Copilot and choose the sample repository. After **Check setup**, compare the repository and commit at the bottom of the window with the folder you selected and the output of `git rev-parse HEAD`. Switch to Plan before approving. The review should disappear and Results should contain no new files. Return to Run, choose the repository again and select **Assign and run**. Switch to Plan and back. The job should continue. Wait for the patch and test log. Reopen the task, compare the base revision and rerun the tests on a review branch after applying the patch. Check that the task still needs your review.
 
 ## 8. Investigate and recover
 
