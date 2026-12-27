@@ -42,11 +42,13 @@ Leave the earlier app and database intact. Read the [migration runbook](https://
 
 ## Move a personal board to another device
 
-Open **Settings → Find settings → Backups & maintenance**. Download a personal backup and select the saved file to check it. Keep a private copy. On a fresh personal board, select the file, compare the preview and confirm restoration. Reload offline and compare history and files before retiring the original.
+Open **Settings → Find settings → Backups & maintenance**. Choose **Download personal backup**. Keep the file private. It’s unencrypted and can include a task draft even if you never chose Create task. Finish saving other edits before you download.
+
+Under **Check a backup**, select the file. Compare the counts with the original board. On the new device, open a fresh Personal Board and check the same file. Choose **Restore on this fresh board** to replace the starter board. Reopen it offline and compare history and files before retiring the original.
 
 ## How do I clear a personal board?
 
-Save any work you need elsewhere first. Open Personal Board, choose **Workspace → Erase Personal Board** and review the confirmation. This permanently clears local work in the Mac app. It leaves team workspaces, browser boards and exported files intact.
+Open Personal Board and back up your work first. If you saved an OpenAI key in Keychain, erasing the board leaves it there. To remove it, choose **Workspace → Disconnect OpenAI**. Then choose **Workspace → Erase Personal Board** and review the confirmation. This permanently clears local work in the Mac app. It leaves team workspaces, browser boards and exported files intact.
 
 [Privacy policy](PRIVACY.md)
 

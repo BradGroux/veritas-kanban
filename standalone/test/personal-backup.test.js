@@ -3,6 +3,37 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { launch, start, synced } from "./support.js";
 import { readBackup } from "../public/personal-backup.js";
+test("backup warns about and preserves an autosaved task draft before creation", async (t) => {
+  const host = await start();
+  t.after(() => host.close());
+  const browser = await launch();
+  t.after(() => browser.close());
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  page.setDefaultTimeout(6500);
+  await page.goto(host.url + "/?personal");
+  await page.waitForSelector("header");
+  await synced(page);
+  await page.keyboard.press("n");
+  await page.fill(".screen [name=title]", "Unsubmitted task title");
+  await synced(page);
+  // Keep the editor open and download from a second tab on the same board.
+  const settings = await context.newPage();
+  settings.setDefaultTimeout(6500);
+  await settings.goto(host.url + "/?personal");
+  await settings.waitForSelector("header");
+  await synced(settings);
+  await settings.evaluate(() => visitSettings("maintenance", ""));
+  await settings.waitForSelector("vk-backup input");
+  assert.match(await settings.locator("vk-backup").innerText(), /task draft/);
+  const download = settings.waitForEvent("download");
+  await settings.getByRole("button", { name: "Download personal backup" }).click();
+  const file = await readFile(await (await download).path());
+  const { state } = JSON.parse(file);
+  assert.equal(state.shared.tasks.length, 0);
+  assert.equal(state.shared.taskDraft.title, "Unsubmitted task title");
+});
+
 test("personal backup restores saved work offline, preserves history and protects other tabs", async (t) => {
   const host = await start();
   t.after(() => host.close());

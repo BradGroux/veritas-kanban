@@ -109,6 +109,29 @@ import WebKit
         arguments: [:], in: nil, contentWorld: .page)
       guard ready as? Bool == true, CloudAccount.load() == nil else { exit(40) }
     }
+    if phase == "cancel" || phase == "session" {
+      // Verify both retention choices through the real erase path on the disposable board.
+      guard Rehearsal.active, web.configuration.websiteDataStore.identifier == Rehearsal.store
+      else { exit(45) }
+      _ = try await web.evaluateJavaScript("localStorage.setItem('eraseMarker', 'present')")
+      await workspace.erasePersonalBoard()
+      guard workspace.failure == nil else { exit(46) }
+      var loaded = false
+      for _ in 0..<120 {
+        try await Task.sleep(for: .milliseconds(100))
+        if (try? await web.evaluateJavaScript(
+          "!!document.querySelector('main header') && !localStorage.getItem('eraseMarker')"
+        )) as? Bool == true {
+          loaded = true
+          break
+        }
+      }
+      guard loaded else { exit(47) }
+      let ready = try await web.callAsyncJavaScript(
+        "return await cloudControl('ready')", arguments: [:], in: nil, contentWorld: .page)
+      guard ready as? Bool == (phase == "cancel"),
+        CloudAccount.load() == (phase == "cancel" ? saved : nil) else { exit(48) }
+    }
     print("Cloud settings passed", phase)
     exit(0)
   }

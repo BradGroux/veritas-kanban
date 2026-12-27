@@ -1258,7 +1258,7 @@ customElements.define(
     connectedCallback() {
       if (!browserBoard) return;
       this.innerHTML = `<section class="stack"><h3>Personal backup</h3>
- <p>Save your board, files, Library, conversations, settings and task history. Keep this unencrypted file private. Unsaved forms and device preferences stay here.</p>
+ <p>Save your board, files, Library, conversations, settings and task history. Keep this unencrypted file private. It can include a task draft even if you never chose Create task. Save other edits before downloading.</p>
  <div><button type="button" class="border">Download personal backup</button></div>
  <label class="field">Check a backup<input type="file" accept=".json"></label>
  <p role="status"></p><div><button class="primary" type="button" hidden>Restore on this fresh board</button></div></section>`;

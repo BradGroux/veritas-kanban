@@ -22,7 +22,9 @@ In OpenAI chat, expand the preview to see the request. VERITAS asks before sendi
 
 **ChatGPT via Codex** sends the message and approved context to OpenAI through your installed Codex client. It uses your ChatGPT login and plan limits. The coding action runs outside the app sandbox in an empty temporary folder with shell tools disabled. If your login expires, sign in again. VERITAS never switches to API billing automatically.
 
-Enter your API key under **Settings → Personal → OpenAI**. The key stays out of your board and its backups. By default, quitting clears it. If you choose Save in Keychain, the key remains on this Mac across restarts. Choose **Workspace → Disconnect OpenAI** to cancel active requests and remove the key from memory and Keychain.
+Enter your API key under **Settings → Personal → OpenAI**. The key stays out of your board and its backups. If you leave **Save in Keychain on this Mac** unchecked, saving removes any previous key from Keychain. The new key lasts until you quit, disconnect or erase the board.
+
+A key you save in Keychain survives restarts and board erasure. Choose **Workspace → Disconnect OpenAI** to cancel active OpenAI API requests and remove the key from memory and Keychain. This leaves your separate Codex login intact.
 
 ## Optional local server
 
