@@ -10,7 +10,7 @@
 
 [Install](#install-veritas) · [Homebrew](#homebrew) · [Migrate from 6.4](docs/MIGRATION.md) · [Web](#quick-start) · [Mac](#run-on-mac) · [Team setup](#invite-a-teammate) · [Demos](docs/v7/demos/README.md) · [Handbook](docs/README.md) · [Support Q&A](https://github.com/BradGroux/veritas-kanban/discussions/categories/q-a)
 
-**What happens when two repositories both have issue #42?** Sam imports the API and web tickets, checks that a second import creates no duplicates, and sends the results to Eli for review.
+**What happens when two repositories both have issue #42?** Sam imports the API and web tickets, previews the same export to check for duplicates, and sends the results to Eli for review.
 
 ![Two GitHub issues become separate tasks. A repeat import detects both duplicates. Eli reviews the checks and approves the work.](docs/v7/demos/github-review.gif)
 
@@ -67,9 +67,10 @@ npm start
 ```
 
 1. Leave the server running and open [Personal board](http://127.0.0.1:7030/?personal). You can start without an account.
-2. Press **N** or click **New task**. Type **Verify checkout on Safari** and save. A title is enough.
-3. Set **Due date** to today. The task saves automatically. Open **My project → Calendar** and select the task under today’s date. Once you’ve tested checkout, mark it complete.
-4. Refresh and search for the title to check the result. Bookmark this exact address. **Settings → Access** shows when you can reopen it offline.
+2. Press **N** or click **New task**. Type **Verify checkout on Safari** and choose **Create task**. A title is enough.
+3. Set **Due date** to today. The task saves automatically. Open **My project → Calendar** and select the task under today’s date. Once you’ve tested checkout, choose **Complete**.
+4. Refresh, open **Search** and enter the task title. Open the result and check that its status is **Done**.
+5. Open **Settings → Access**. Wait for **Ready to reopen offline**. Bookmark the [personal board](http://127.0.0.1:7030/?personal) in this browser.
 
 ![Creating and completing a task from the keyboard](docs/v7/demos/first-task.gif)
 
@@ -114,8 +115,15 @@ Already tracking work elsewhere? Download a [Jira CSV](docs/v7/examples/jira.csv
 ## Reuse a project checklist
 
 1. Open **Library → Tasks → New template**. Name it **Rehearse rollback**.
-2. Enter one check per line. Restore the previous build, check existing subscriptions and record recovery time.
-3. Choose **Use template**, select **Atlas Pro launch** and set a deadline before the rollout.
+2. In **Checklist**, paste these three lines.
+
+   ```text
+   Restore the previous build
+   Check existing subscriptions
+   Record recovery time
+   ```
+
+3. Choose **Save**, then **Use template**, select **Atlas Pro launch**, set **Due date** before the rollout and choose **Create task**.
 4. Run the checks in staging. Record the build number, elapsed time and subscription test results on the task.
 
 Use **Library → SOPs** when a procedure needs a version history. Each task keeps the instructions it started with.
@@ -137,7 +145,7 @@ flowchart LR
   C -->|Approve| E[Record decision and reason]
 ```
 
-Open **My work → Review requests** and choose the checkout fix. If a test is missing, select **Request changes** and say what you need. When the task comes back, compare the new **Work product** with the previous version before you approve it. In **History**, expand **Reviewed work** under each decision to see what the reviewer saw.
+Open **My work → Review requests** and choose the checkout fix. If a test is missing, select **Request changes** and say what you need. When the task comes back, compare the new **Work product** with the previous version before you approve it. On the **History** tab, scroll to **Activity** and expand **Reviewed work** under each decision to see what the reviewer saw.
 
 [Watch a change request](docs/v7/demos/request-changes.mp4) · [Resubmit](docs/v7/demos/resubmit.mp4) · [Approve the fix](docs/v7/demos/accept-revision.mp4) · [Compare revisions](docs/v7/demos/decisions.mp4)
 
@@ -147,7 +155,7 @@ Open **My work → Review requests** and choose the checkout fix. If a test is m
 
 ## Assign a coding task on your Mac
 
-Open a task on **Personal Board → Run**, select a coding agent such as Claude Code, GitHub Copilot, Codex, Grok Build or Pi, and choose a test command. Review the repository and task before you start. The optional user action works in a temporary Git checkout and saves the patch and test log under **Results**. You can review the changes without running a VERITAS server.
+On **Personal Board**, open a task and choose **More → Run**. Under **Assign coding work**, select a coding agent such as Claude Code, GitHub Copilot, Codex, Grok Build or Pi, and choose a test command. Review the repository and task before you start. The optional user action works in a temporary Git checkout and saves the patch and test log under **Results**. You can review the changes without running a VERITAS server.
 
 [Install the action and check provider support for each Mac build](docs/v7/PROVIDERS.md)
 

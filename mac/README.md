@@ -45,7 +45,7 @@ Follow the [provider guide](../docs/v7/PROVIDERS.md) for user action installatio
 
 ## Ask AI on Personal Board
 
-Open a task and choose **Run → Ask AI in Chat**, or use **Workspace → Ask AI** (Shift-Command-J). Edit the draft, select a provider and optionally choose a Library skill. Send the message. Find the saved reply in the task’s chat history. Replies are text and cannot execute shell commands, change tasks or grant approval.
+Open a task and choose **More → Run → Ask AI in Chat**, or use **Workspace → Ask AI** (Shift-Command-J). Edit the draft, select a provider and optionally choose a Library skill. Send the message. Find the saved reply in the task’s chat history. Replies are text and cannot execute shell commands, change tasks or grant approval.
 
 - **On this Mac** appears when Apple Intelligence makes its on-device model available. This requires a compatible Mac running macOS 26 or later with the model downloaded. No API key or server is needed. If a long conversation exceeds the model’s context, try a fresh task chat.
 - **[ChatGPT via Codex](../docs/v7/PROVIDERS.md#chatgpt-via-codex)** uses the installed coding action and your Codex login. Check the message before sending. It does not use the API key.
@@ -103,7 +103,7 @@ check=$(mktemp -d) &&
    ```
 
 2. Choose **File → Connect to Local Server** (⌘2). Use the VERITAS port, normally 7030. Verify the address and sign in as owner. The server window and a browser at the same address share saved server tasks. Sign in separately in each client.
-3. Open a task, choose **Run** or **Chat**, select the configured provider and send a message. Check the response in Chat. Use **Settings → Automation** to manage instructions, approvals and the queue. A reply does not execute shell commands or approve work.
+3. Open a task, choose **Chat → Private**, select the configured provider and send a message. Check the response in Chat. Use **Settings → Automation** to manage instructions, approvals and the queue. A reply does not execute shell commands or approve work.
 4. If the server stops, restart it with the same data directory and port, then choose **Try again**. Sign out under **Settings → Access** before changing which service uses a port.
 
 | Workspace | Mac and web behavior |

@@ -1,6 +1,8 @@
 # AI providers and coding assignments
 
-To get a patch, open a task on the Mac Personal Board and choose **Run → Assign coding work**. To discuss a task or draft text, choose **Run → Ask AI in Chat**. Both work without starting a VERITAS server. Cloud services still need network access and may charge for usage.
+To get a patch, open a task on the Mac Personal Board and choose **More → Run → Assign coding work**. To discuss a task or draft text, choose **More → Run → Ask AI in Chat**. Both work without starting a VERITAS server. Cloud services still need network access and may charge for usage.
+
+If **Run** is missing, open **Settings → Find settings → General** and check **Product mode**. **Board only** hides agent controls. Choose **Agent ready** to show them. You still need to set up the coding client.
 
 ## Set up a coding agent
 
@@ -9,7 +11,7 @@ To get a patch, open a task on the Mac Personal Board and choose **Run → Assig
 3. Open Personal Board with Command-1. Create a task with the title “Calculate order totals for multiple units” and put “In price.cjs multiply unit price by quantity. Keep the existing tests.” in the description. Select **GitHub Copilot** and **node --test** under Run. Select **Check setup** and choose a clean Git repository or a registered linked worktree. The folder picker asks permission to run the installed action outside the sandbox. It checks Git, available temporary space, the agent executable and the selected test tool. It sends no task and starts no agent or tests. Sign-in, available credit and service access remain unverified. If the action needs updating, rerun the installer from the matching release. Choose **Choose repository…** to review the commit and task before authorizing a run.
 
    The build 12 action checks the selected folder and its Git registration. It copies that commit into a temporary checkout, even if the main branch points elsewhere. If Git metadata is inaccessible, use a clean clone at the same commit. Older actions require a standalone clone. Pi review has its own detached worktree requirements.
-4. Review the agent, task, repository, commit and test command in the task’s **Run** tab. Leaving Run or opening the task editor dismisses a pending review. Return to Run and choose the repository again to get a fresh review. Choose **Assign and run** to start. After that, you can switch tasks. Keep the app open. To stop, choose **Cancel run**. A stopped run does not resume automatically.
+4. Review the agent, task, repository, commit and test command under **More → Run**. Leaving Run or opening the task editor dismisses a pending review. Return to Run and choose the repository again to get a fresh review. Choose **Assign and run** to start. After that, you can switch tasks. Keep the app open. To stop, choose **Cancel run**. A stopped run does not resume automatically.
 5. Open **Results → Source files**. Download the patch and test log. Compare the recorded base with `git rev-parse HEAD`. Inspect the changes, including any edits to tests. On a clean review branch at the same revision, run `git apply --check /path/to/change.patch` before `git apply /path/to/change.patch`. Run the tests again before approving.
 
 ## Tracking an assignment
@@ -127,7 +129,7 @@ Hermes needs a working model provider and permission to edit the checkout. A rep
 
 Reinstall the [Mac action](../../mac/runner/install.sh) after updating the runner. Standalone Buzz needs file tools to work on assignments. VERITAS starts a local MCP server for this client alone. It can list a directory, read text and write a complete file in the isolated checkout. Use relative paths and UTF-8 text up to 512 KiB per file. Links, Git metadata and shell commands are unavailable through these tools. VERITAS runs the selected tests after Buzz finishes.
 
-For a first run, choose a disposable Git project with a failing test. Open a task, choose **Run → Assign coding work**, select Buzz Agent CLI and approve the assignment. Check the patch and test log on the task. If Buzz can only describe the change, confirm that the installed action includes `checkout-tools.mjs`.
+For a first run, choose a disposable Git project with a failing test. Open a task, choose **More → Run → Assign coding work**, select Buzz Agent CLI and approve the assignment. Check the patch and test log on the task. If Buzz can only describe the change, confirm that the installed action includes `checkout-tools.mjs`.
 
 The standalone `buzz-agent` client needs a provider, a model and credentials in its launch environment. For OpenAI use `BUZZ_AGENT_PROVIDER=openai`, `OPENAI_COMPAT_MODEL` and `OPENAI_COMPAT_API_KEY`. For Anthropic use `BUZZ_AGENT_PROVIDER=anthropic`, `ANTHROPIC_MODEL` and `ANTHROPIC_API_KEY`. A configured `BUZZ_AGENT_MODEL` overrides either model. The action forwards only the selected provider’s key. The installer does not save those values. Terminal exports alone may be unavailable when Finder launches VERITAS. Keep keys out of scripts, task text and repositories.
 
@@ -254,7 +256,7 @@ For the browser, run `cd standalone && node server.js` from that shell. For a pe
 
 The local `.agents/skills` directory stops Pi from searching parent directories. Leave it empty in a fresh review checkout. If it is absent or linked elsewhere, VERITAS disables the review route.
 
-Open a task, select **Run → Ask in chat** and choose **Pi · review**. Enter a question. Check the preview for the task context and conversation that the model will receive, then send it. You can cancel while Pi works. Reloading the page reconnects to the same active request. Open Run to check usage when available or see why a tool request stopped the review. A reply leaves the task and its status unchanged.
+Open a task and choose **Chat → Private**. Select **Pi · review** or the name of your configured Pi model. Enter a question. Check the preview for the task context and conversation that the model will receive, then send it. You can cancel while Pi works. Reloading the page reconnects to the same active request. Open **More → Run** to check usage when available or see why a tool request stopped the review. A reply leaves the task and its status unchanged.
 
 If the picker is missing, check that you signed in as the local owner and that the checkout still points at the specified revision. If the request fails, verify the service and model ID. Restarting the server interrupts active reviews. Review the message again before starting a new request. To disable Pi, unset `VERITAS_PI_REVIEW` and restart the server.
 
@@ -263,7 +265,7 @@ If the picker is missing, check that you signed in as the local owner and that t
 After setting the variables above, run `bash mac/runner/install-pi.sh` from the repository root. This installs an optional user action and its dependencies in your Application Scripts folder. The action stores the checkout, revision, Pi path, model and port locally. Keep the model service running. You can quit the VERITAS server.
 
 1. In **Settings → Personal**, select **Check Pi** each time you launch the app. The check validates the local installation without sending a task. It leaves the default provider alone.
-2. Open a personal task and choose **Run → Ask in chat**. Pick **Pi · review** (or your configured model). Review the message and task details before sending. The action accepts up to 16,000 UTF-16 units including context and stops after a minute.
+2. Open a personal task and choose **Chat**. Pick **Pi · review** (or your configured model). Review the message and task details before sending. The action accepts up to 16,000 UTF-16 units including context and stops after a minute.
 3. Read the saved reply in the task conversation. Pi cannot edit files or change task status through this action. Use a coding provider for assignments.
 
 If the check fails, verify the Pi version and checkout, then rerun the installer. If a message fails, check the model name and local service as well. Rerun the installer and check again after changing the model or revision. To disable the action, quit VERITAS and remove `~/Library/Application Scripts/io.digitalmeld.veritas.mac/veritas-pi`. Its adjacent private `pi.*` installation directories can be removed after confirming they belong to this installer.

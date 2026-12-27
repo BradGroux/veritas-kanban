@@ -39,7 +39,7 @@ Squad Chat is read-only. **External delivery disabled** means VERITAS won’t fo
 
 ### Who owns the checkout change?
 
-Keep the engineer responsible for checkout as the owner and choose a second person as reviewer. On Mac Personal Board, try [assigning a code change](../docs/v7/PROVIDERS.md) in a disposable repository. In **Run → Assign coding work**, select the provider and repository. Review the patch and test output in **Results**. On a shared board, reassigning the task to another engineer leaves control of an active private attempt with its original session.
+Keep the engineer responsible for checkout as the owner and choose a second person as reviewer. On Mac Personal Board, try [assigning a code change](../docs/v7/PROVIDERS.md) in a disposable repository. In **More → Run → Assign coding work**, select the provider and repository. Review the patch and test output in **Results**. On a shared board, reassigning the task to another engineer leaves control of an active private attempt with its original session.
 
 ### Bring over existing issues
 

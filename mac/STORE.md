@@ -24,7 +24,7 @@ VERITAS is a Kanban app for managing projects on your own, with your team, and w
 
 Working with AI agents
 
-On your personal board, open a task and choose Run → Assign coding work. Choose a client and test command, then select a clean Git repository. Claude Code, Pi, Codex and GitHub Copilot work on a copy. Review the patch and test results on the task, then decide what to apply.
+On your personal board, open a task and choose More → Run → Assign coding work. Choose a client and test command, then select a clean Git repository. Claude Code, Pi, Codex and GitHub Copilot work on a copy. Review the patch and test results on the task, then decide what to apply.
 
 Install Git, Node.js 24 or later, the VERITAS user script and your coding client separately. The script runs with your Mac account permissions. Your client may send code to its provider and incur charges.
 
@@ -32,7 +32,7 @@ If you keep giving an agent the same instructions, save them as a skill in your 
 
 For work that needs someone’s approval, set up a procedure. Spell out what the agent should do, what it needs to show you when it’s done, and who gets the final say. Use that procedure to prepare a task. You’ll still see who owns the task and who’s reviewing it.
 
-Open a task and choose Run → Ask AI in Chat. Pick a skill from your Library, edit the message, and send it. You can come back to the reply in the task’s chat history.
+Open a task and choose More → Run → Ask AI in Chat. Pick a skill from your Library, edit the message, and send it. You can come back to the reply in the task’s chat history.
 
 Choose On this Mac to work offline with Apple Intelligence on a supported Mac running macOS 26 or later. Use ChatGPT through the Codex action or enter an OpenAI API key. Preview the messages and project details before you send them. Approve one message or allow follow-ups until you close the chat or change context. API charges may apply. Chat and coding assignments both work without a VERITAS server.
 

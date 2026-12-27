@@ -8,7 +8,7 @@ Press Command-1 to open Personal Board. The Mac app, each browser profile and ea
 
 ## How do I use AI agents on my Mac?
 
-Press Command-1 for Personal Board. Open a task and choose **Run → Ask AI in Chat**, or press Shift-Command-J. Choose a provider and an optional Library skill. Edit the message and press Send.
+Press Command-1 for Personal Board. Open a task and choose **More → Run → Ask AI in Chat**, or press Shift-Command-J. Choose a provider and an optional Library skill. Edit the message and press Send.
 
 Choose **On this Mac** when Apple Intelligence is available. To use your ChatGPT plan, sign in with ChatGPT through Codex, install the coding action described below and select **ChatGPT via Codex**. To use **OpenAI**, add your API key in **Settings → Personal → OpenAI**. Expand the preview in chat to see which messages and board details will be sent. You can approve one message or allow follow-ups until you close the chat or change context. None of these options needs a VERITAS server.
 
@@ -16,7 +16,7 @@ Choose **On this Mac** when Apple Intelligence is available. To use your ChatGPT
 
 Install Git, Node.js 24 or newer and your coding client. Sign in to the client. Review the optional user action and run bash mac/runner/install.sh from the matching source checkout. The app does not install this action for you.
 
-On Personal Board, open a task and choose **Run → Assign coding work**. Choose an agent and a test command. To check the folder and tools without starting a run, choose **Check setup** in Run. To assign the task, choose **Choose repository…** instead. In either case, select a clean Git folder and click **Check setup** in the folder picker. The setup check does not verify your login or remaining usage.
+On Personal Board, open a task and choose **More → Run → Assign coding work**. Choose an agent and a test command. To check the folder and tools without starting a run, choose **Check setup** in Run. To assign the task, choose **Choose repository…** instead. In either case, select a clean Git folder and click **Check setup** in the folder picker. The setup check does not verify your login or remaining usage.
 
 Review the repository, commit, test command and task instructions in Run. Choose **Assign and run** to start. Leaving Run before approval cancels the request. Once the agent starts, you can switch tasks. Open **Results → Source files** for the patch and test log.
 

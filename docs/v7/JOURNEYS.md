@@ -88,7 +88,7 @@ Pause agents if the provider appears stuck. Check the last confirmed attempt and
 
 ### Ask a question about a Mac task
 
-Open **Run → Ask AI in Chat**. Check the task above the draft. Expand **Context** to see what you’re sharing. Remove unrelated tasks before you send.
+Open **More → Run → Ask AI in Chat**. Check the task above the draft. Expand **Context** to see what you’re sharing. Remove unrelated tasks before you send.
 
 ![Private chat with the pagination task attached and the provider menu below the unsent draft](demos/mac-task-chat.png)
 
@@ -96,7 +96,7 @@ The screenshot shows Board tools. To use your ChatGPT plan, [connect Codex](PROV
 
 ### Assign a code change on Mac Personal Board
 
-Follow the [provider setup and disposable order example](PROVIDERS.md). Choose **Run → Assign coding work**, select GitHub Copilot and choose the sample repository. After **Check setup**, compare the repository and commit in Run with the folder you selected and the output of `git rev-parse HEAD`. Switch to Plan before approving. The review should disappear and Results should contain no new files. Return to Run, choose the repository again and select **Assign and run**. Switch to Plan and back. The job should continue. Wait for the patch and test log. Reopen the task, compare the base revision and rerun the tests on a review branch after applying the patch. Check that the task still needs your review.
+Follow the [provider setup and disposable order example](PROVIDERS.md). Choose **More → Run → Assign coding work**, select GitHub Copilot and choose the sample repository. After **Check setup**, compare the repository and commit in Run with the folder you selected and the output of `git rev-parse HEAD`. Switch to Plan before approving. The review should disappear and Results should contain no new files. Return to Run, choose the repository again and select **Assign and run**. Switch to Plan and back. The job should continue. Wait for the patch and test log. Reopen the task, compare the base revision and rerun the tests on a review branch after applying the patch. Check that the task still needs your review.
 
 ## 8. Investigate and recover
 
@@ -218,13 +218,13 @@ Choose an existing follow-up task or create one when reporting the problem. A re
 
 If another task is using the Mac action, choose **Go to VK-…** in Run to return to it. Only that task can cancel the run. If you see **Cancellation unconfirmed**, check the agent before retrying.
 
-Open the original task and choose **Run → Recent runs on this Mac**. An unfinished stage records the last signal the app saw. The agent might still have completed the work. Check **Results** and the agent’s history before starting another paid run. The local list retains up to 20 recent attempts per task. Signing in from a different device or restoring to a fresh workspace does not transfer this list.
+Open the original task and choose **More → Run → Recent runs on this Mac**. An unfinished stage records the last signal the app saw. The agent might still have completed the work. Check **Results** and the agent’s history before starting another paid run. The local list retains up to 20 recent attempts per task. Signing in from a different device or restoring to a fresh workspace does not transfer this list.
 
 ### Set up a board with someone or on your own
 
 1. Choose a board. A personal board stays in this browser or Mac app. For shared work, connect to your team’s server over Tailscale. Verify the address and workspace name before signing in.
 2. Create a task. Give it a title and save it. Check that it appears on your board. You can stop here.
-3. For optional coding work on a Mac personal board, open **Run**. Choose the agent and test, then **Check setup**. Approve only the repository you want to use. The check runs outside the app and sends no task text. Assigning work requires separate confirmation. See the [provider guide](PROVIDERS.md).
+3. For optional coding work on a Mac personal board, choose **More → Run**. Choose the agent and test, then **Check setup**. Approve only the repository you want to use. The check runs outside the app and sends no task text. Assigning work requires separate confirmation. See the [provider guide](PROVIDERS.md).
 
 Disconnecting leaves the server copy in place. Revoking a browser ends its access. Before deleting data, verify the workspace and restore a backup in a separate location.
 

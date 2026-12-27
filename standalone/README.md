@@ -623,7 +623,7 @@ node server.js
 ```
 
 1. Run `rex -S "unix://$REX_LOCAL_SOCKET" --autostart=false ls --json` and copy the intended session ID, including `session:`.
-2. In the same browser session that started the task request, open **Run → Private sessions → Follow in Rex**. Enter the ID and choose **Open viewer**. Only the current attempt is eligible.
+2. In the same browser session that started the task request, open **More → Run → Private sessions → Follow in Rex**. Enter the ID and choose **Open viewer**. Only the current attempt is eligible.
 3. The new tab shows the task link and a short status. Review approval requests in VERITAS. Closing the tab leaves the run alone. The host supports up to eight viewers and rejects duplicate launches.
 
 After a Rex restart, a viewer can reconnect for 30 seconds if Rex restores its exact session, window and block. To enable this, scope the Rex resume rule to your absolute Node and viewer paths and detached checkout. See the [isolated test configuration](test/rex-browser.js). VERITAS never edits your Rex configuration. Signing out or stopping VERITAS ends the viewer. Rex may leave a shell open in the restored tab. A VERITAS restart requires a fresh viewer.
