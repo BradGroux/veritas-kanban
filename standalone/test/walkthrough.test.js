@@ -354,8 +354,8 @@ async function walkthrough(t, engine) {
   );
   assert.equal(await reviewer.evaluate(() => task().decision), "Approved");
   await capture(reviewer, "pricing-approved");
-  await begin(user, "version-history");
   await reload(user);
+  await begin(user, "version-history");
   await click(user, "go:library");
   await click(user, "tab:1");
   await click(user, "sop:1");
@@ -366,24 +366,32 @@ async function walkthrough(t, engine) {
   await submit(user);
   await user.click("dialog.sop-save[open] [value=publish]");
   await synced(user);
+  // Show the normal workflow first. Verify the same snapshot again after recovery.
+  async function viewOriginalProcedure() {
+    await click(user, "pr:0");
+    await click(user, "open:" + sharedId);
+    assert.equal(await user.evaluate(() => task().decision), "Approved");
+    await click(user, "taskSop");
+    assert.match(await user.innerText(".screen"), /Version 1/);
+    assert.doesNotMatch(
+      await user.innerText(".screen"),
+      /Check regional taxes before launch/,
+    );
+    if (recording) await recording();
+    await user.keyboard.press("Escape");
+    assert.ok(
+      await action(user, "taskSop").evaluate(
+        (el) => el === document.activeElement,
+      ),
+    );
+  }
+  if (clips) {
+    await user.waitForTimeout(1600);
+    await viewOriginalProcedure();
+  }
   await server.restart();
   await reload(user);
-  await click(user, "pr:0");
-  await click(user, "open:" + sharedId);
-  assert.equal(await user.evaluate(() => task().decision), "Approved");
-  await click(user, "taskSop");
-  assert.match(await user.innerText(".screen"), /Version 1/);
-  assert.doesNotMatch(
-    await user.innerText(".screen"),
-    /Check regional taxes before launch/,
-  );
-  await recording?.();
-  await user.keyboard.press("Escape");
-  assert.ok(
-    await action(user, "taskSop").evaluate(
-      (el) => el === document.activeElement,
-    ),
-  );
+  await viewOriginalProcedure();
   await capture(user, "pricing-recovered");
   await starter(user, 0);
   await user.fill(
@@ -418,6 +426,14 @@ async function walkthrough(t, engine) {
     await click(reviewer, "open:" + id);
     if (expected)
       await reviewer.getByText(expected, { exact: true }).first().waitFor();
+    if (id === 3 && key === "approve") {
+      const restore = reviewer.getByRole("button", { name: "Restore as draft" });
+      assert.ok(await restore.evaluate((button) => {
+        const note = button.closest(".note");
+        return button.offsetWidth < note.clientWidth / 2 &&
+          button.getBoundingClientRect().left === note.querySelector("p").getBoundingClientRect().left;
+      }));
+    }
     await click(reviewer, key);
     await reviewer.fill(".screen textarea", text);
     await submit(reviewer);
@@ -443,11 +459,23 @@ async function walkthrough(t, engine) {
   await server.restart();
   await reload(user);
   assert.equal(await user.evaluate(() => task().id), 3);
-  await begin(user, "decisions");
   const details = user.locator("article details");
   assert.equal(await details.count(), 2);
-  for (const summary of await details.locator("summary").all())
+  if (clips) {
+    await user.locator("article .entry.decision").first().evaluate((entry) =>
+      entry.scrollIntoView({ block: "start", behavior: "instant" }),
+    );
+  }
+  await begin(user, "decisions");
+  for (const summary of await details.locator("summary").all()) {
+    if (clips) await user.waitForTimeout(1200);
     await summary.press("Enter");
+    if (clips) {
+      await user.locator("article .entry.decision").first().evaluate((entry) =>
+        entry.scrollIntoView({ block: "start", behavior: "instant" }),
+      );
+    }
+  }
   assert.match(await details.first().innerText(), /Retry\./);
   assert.doesNotMatch(await details.first().innerText(), /First attempt/);
   assert.match(await details.last().innerText(), /First attempt/);
@@ -458,8 +486,16 @@ async function walkthrough(t, engine) {
     await user.evaluate(() => task().events.filter(e => e[3] === "decision").map(e => e[2]).reverse()),
   );
   assert.equal(await user.locator("article .entry.decision > div > small[title]").count(), 2);
-  await capture(user, "review-history");
+  if (clips) {
+    // Keep both reviewed revisions on screen before the full-page capture resets scroll.
+    for (const entry of await user.locator("article .entry.decision").all()) {
+      const box = await entry.boundingBox();
+      assert(box && Math.round(box.y) >= 0 && box.y + box.height <= user.viewportSize().height, JSON.stringify(box));
+    }
+    await user.waitForTimeout(4500);
+  }
   await recording?.();
+  await capture(user, "review-history");
   const backup = join(server.dir, "backup.json"),
     destination = join(server.dir, "rehearsal");
   const env = { VERITAS_DATA: server.dir };
