@@ -17,7 +17,6 @@ struct AssignmentReview: View {
         }
         ScrollView {
           VStack(alignment: .leading, spacing: 6) {
-            Text(verbatim: review.task).textSelection(.enabled)
             Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 4) {
               GridRow {
                 Text("Repository").foregroundStyle(.secondary)
@@ -32,13 +31,14 @@ struct AssignmentReview: View {
                 Text(verbatim: review.command).monospaced()
               }
             }.font(.callout).textSelection(.enabled)
+            Text(verbatim: review.task).textSelection(.enabled)
           }.frame(maxWidth: .infinity, alignment: .leading)
         }
         .frame(maxHeight: 132)
         .fixedSize(horizontal: false, vertical: true)
         .scrollBounceBehavior(.basedOnSize)
         Text("This sends the task and a copy of the code to the agent. The agent and tests run outside the sandbox with your Mac permissions. Your provider may charge for this run.")
-          .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+          .font(.callout).foregroundStyle(.primary).fixedSize(horizontal: false, vertical: true)
       }
       .padding(.horizontal, 20).padding(.vertical, 14)
       .background(review.dark ? Color(white: 0.13) : Color(white: 0.965))

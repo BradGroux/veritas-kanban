@@ -10,10 +10,19 @@ final class CodingTask: NSObject, ObservableObject, WKScriptMessageHandlerWithRe
   private var activeAttempt: String?
   private var busy = false
   private var cancelled = false
-  let providers = [
-    "codex-cli", "codex-sdk", "codex-app-server", "copilot",
-    "grok-build", "buzz-agent", "buzz-goose", "acp-stdio", "hermes-cli", "openclaw",
+  private let agents: [(profile: String, name: String)] = [
+    ("codex-cli", "Codex CLI"),
+    ("codex-sdk", "Codex SDK"),
+    ("codex-app-server", "Codex app-server"),
+    ("copilot", "GitHub Copilot"),
+    ("grok-build", "Grok Build"),
+    ("buzz-agent", "Buzz Agent CLI"),
+    ("buzz-goose", "Buzz Desktop · Goose with Codex"),
+    ("acp-stdio", "Custom ACP"),
+    ("hermes-cli", "Hermes"),
+    ("openclaw", "OpenClaw"),
   ]
+  var providers: [String] { agents.map(\.profile) }
   private let tests = [
     "node": "node --test", "npm": "npm test", "swift": "swift test",
     "python": "python3 -m unittest discover",
@@ -78,7 +87,7 @@ final class CodingTask: NSObject, ObservableObject, WKScriptMessageHandlerWithRe
     let title = body["title"] ?? ""
     let description = body["description"] ?? ""
     guard !busy, checking || body["action"] == "run", let profile = body["profile"],
-      providers.contains(profile),
+      let agent = agents.first(where: { $0.profile == profile })?.name,
       checking || !title.isEmpty,
       title.count + description.count <= 16000, let test = body["test"], let command = tests[test]
     else {
@@ -116,7 +125,7 @@ final class CodingTask: NSObject, ObservableObject, WKScriptMessageHandlerWithRe
           panel.title = "Choose a clean Git repository"
           panel.prompt = "Check setup"
           panel.message = """
-            Check \(profile), \(command) and the selected folder with veritas-run outside the sandbox. This step sends no task text and runs no agent or tests.
+            Check \(agent), \(command) and the selected folder with veritas-run outside the sandbox. This step sends no task text and runs no agent or tests.
             """
           panel.canChooseDirectories = true
           panel.canChooseFiles = false
@@ -134,7 +143,7 @@ final class CodingTask: NSObject, ObservableObject, WKScriptMessageHandlerWithRe
           }
           if let problem = check["problem"] { replyHandler(nil, problem); return }
           guard check["agent"] == "available" else {
-            replyHandler(nil, "Check the installation and configuration for " + profile + ". No task was sent.")
+            replyHandler(nil, "Check the installation and configuration for " + agent + ". No task was sent.")
             return
           }
           guard check["scratch"] != "full" else {
@@ -154,12 +163,6 @@ final class CodingTask: NSObject, ObservableObject, WKScriptMessageHandlerWithRe
           replyHandler(nil, "Assignment cancelled.")
           return
         }
-        let names = [
-          "codex-cli": "Codex CLI", "codex-sdk": "Codex SDK", "codex-app-server": "Codex app-server",
-          "copilot": "GitHub Copilot", "grok-build": "Grok Build", "buzz-agent": "Buzz Agent CLI",
-          "buzz-goose": "Buzz Desktop · Goose with Codex", "acp-stdio": "Custom ACP",
-          "hermes-cli": "Hermes", "openclaw": "OpenClaw",
-        ]
         let appearance = try await web.callAsyncJavaScript(
           "return canDispatchCoding(attempt) ? document.body.classList.contains('dark') : null",
           arguments: ["attempt": attempt], in: nil, contentWorld: .page)
@@ -167,7 +170,7 @@ final class CodingTask: NSObject, ObservableObject, WKScriptMessageHandlerWithRe
           replyHandler(nil, "Task changed. Return to Run and review the assignment again.")
           return
         }
-        let request = Review(dark: dark, agent: names[profile] ?? profile, repository: repository,
+        let request = Review(dark: dark, agent: agent, repository: repository,
           revision: revision ?? "Disposable test fixture", command: command,
           task: description.isEmpty ? title : title + "\n" + description)
         guard await approve(request), !cancelled, web.window === owner else {

@@ -1,4 +1,4 @@
-// Only the picker-independent setup method runs in this command line check.
+// Exercise approval and setup without an interactive folder picker.
 import Foundation
 
 enum Address { static let personal = URL(string: "https://personal.veritas.invalid/")! }
