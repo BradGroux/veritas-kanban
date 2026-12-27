@@ -5,7 +5,7 @@ export const reasons = {
   backlog: 'Calendar joins the project tabs above the empty backlog.',
   dashboard: 'Calendar joins the tabs above project progress.',
   demo: 'Launch pricing replaces the old sample project and its summary.',
-  settings6: 'About links the installed version to release history.',
+  settings6: 'About shows the current client version and expandable release history.',
   welcome: 'Creator credit and one responsive VERITAS wordmark.',
   addAction: 'Effect, approval, inputs, output and failure handling.',
   board: 'Calendar, stage counts and the next action on each card.',
@@ -16,8 +16,8 @@ export const reasons = {
   chat: 'Active conversation replaces preview copy over the board.',
   history: 'Conversation history with the current Chat and board controls.',
   mini: 'Minimized Chat leaves the updated board visible.',
-  editProject: 'Project guide fields above the board.',
-  newProject: 'Optional guide in the project creation form.',
+  editProject: 'The icon and preset color picker sits beside the project name above the guide and board.',
+  newProject: 'The icon and preset color picker sits beside the name, replacing the separate color fields.',
   library0: 'Tasks label, Skills and References alongside templates.',
   library1: 'Tasks, Skills and References alongside SOPs.',
   library2: 'Expanded Library tabs, action scope, edit and removal controls and Automation settings.',
@@ -35,7 +35,7 @@ export const reasons = {
   settings0: 'Profile photo controls, settings search and system appearance.',
   settings3: 'Available agent controls replace simulated run instructions.',
   settings4: 'Backup and recovery status replaces the demo reset.',
-  settings5: 'Getting started, launch pricing, Trends and shortcut help.',
+  settings5: 'Getting started, launch pricing, Trends, shortcut help and offline troubleshooting.',
   settings7: 'Workspace, sessions, password, audit log and Tailscale controls.',
 };
 
@@ -54,12 +54,12 @@ const projectHeaders = new Set([
 
 export function reviewReason(key, width) {
   const notes = [reasons[key]];
-  if (width >= 1001) notes.push('Board Chat below Inbox and flat project symbols in the sidebar.');
+  if (width >= 1001) notes.push('Board Chat below Inbox and flat, preset-tinted project symbols in the sidebar.');
   if (
     projectHeaders.has(key) ||
     (width >= 640 && ['chat', 'history'].includes(key)) ||
     (width >= 1001 && key === 'welcome')
   )
-    notes.push('The flat project symbol precedes the title.');
+    notes.push('The flat, preset-tinted project symbol precedes the title.');
   return notes.filter(Boolean).join(' ');
 }
