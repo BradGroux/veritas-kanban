@@ -15,10 +15,11 @@ function board() {
     session: { workspace: 'personal', accounts: [{id: 'first', role: 'owner'}] },
     browserBoard: true,
     db: { tasks: [task] },
+    task: () => ctx.db.tasks[0],
     window: { webkit: { messageHandlers: { codingTask: { postMessage: () => result.promise } } } },
     document: {
       querySelector: (id) =>
-        id === '.screen,dialog[open]'
+        id === '.screen,dialog[open]' || id === '[data-a=cancelCoding]'
           ? null
           : { value: id === '#coding-provider' ? 'copilot' : 'node' },
     },
@@ -79,7 +80,15 @@ for (const [name, change] of Object.entries({
     assert.equal(b.ctx.saves, 0);
     assert.equal(b.task.output, 'original');
     assert.equal(b.task.sources, undefined);
-    assert.match(b.ctx.message, /No work was overwritten/);
+    if (['workspace changed','owner replaced','role changed','lost edit rights'].includes(name)) {
+      assert.equal(b.ctx.message, '', 'Never expose an old result in a different access context');
+    } else if (name === 'cancelled') {
+      assert.match(b.ctx.message, /Cancellation unconfirmed/);
+    } else if (name === 'task deleted') {
+      assert.equal(b.ctx.message, 'The task was removed. Check the agent’s history for any work.');
+    } else {
+      assert.match(b.ctx.message, /No work was overwritten/);
+    }
   });
 }
 test('wrong provider cannot attach work', async () => {

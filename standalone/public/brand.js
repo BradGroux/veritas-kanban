@@ -34,6 +34,7 @@ const offlineFixes = {
   "SETUP-01": ["Coding setup", "setup", "The agent or test tool is unavailable. Your task stays on the board. Install the matching veritas-run action and the selected tools, then choose Check setup in Run. Sign in separately if needed."],
   "GIT-01": ["Repository access", "setup", "Git could not verify the selected checkout. Your files stay in place. Check the folder, commit and worktree registration. Save local edits before checking again."],
   "SPACE-01": ["Temporary storage", "checkout", "There is no space for a temporary checkout. Existing results stay on the board. Free space on the Mac and check setup again."],
+  "SPACE-02": ["Result storage", "results", "The patch or test output did not fit. Existing files stay on the board. Check Run limits and split the task before assigning more work."],
   "SYNC-01": ["Workspace disconnected", "connection", "Recent edits may still be local. Keep this window open. Confirm the server address and workspace, reconnect to Tailscale, then check save status. Disconnecting leaves server data intact. Revoking a session ends its access."],
   "RESTORE-01": ["Backup verification", "restore", "A download alone cannot confirm recovery. Keep the original board and backup. Restore into an empty destination and compare the reconciliation report before replacing anything."],
   "RUN-01": ["Interrupted assignment", "execution", "The last attempt has no confirmed result. Check Results and the agent’s own history before assigning again. A retry can incur another charge."],

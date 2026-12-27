@@ -208,6 +208,7 @@ Open **Help → Setup and recovery** for the guide bundled with your version. If
 | SETUP-01 | Coding setup | Your task is saved. Check the action and selected tools, sign in separately if needed, then choose **Check setup** again. |
 | GIT-01 | Repository access | Save local edits. Confirm the folder, current commit and worktree registration before approving access again. |
 | SPACE-01 | Temporary storage | Existing results stay on the board. Free space for the temporary checkout on the Mac and check setup again. |
+| SPACE-02 | Result storage | Existing files stay on the board. Check **Run limits** and split the task if the patch or test output is too large. |
 | SYNC-01 | Workspace disconnected | Keep the window open. Confirm the workspace and reconnect to Tailscale. Check save status before closing. |
 | RESTORE-01 | Backup verification | Keep the original and backup. Restore into an empty destination and compare the reconciliation report. |
 | RUN-01 | Interrupted assignment | Check Results and the agent’s history. Another assignment could repeat work and incur a charge. |

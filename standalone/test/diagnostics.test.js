@@ -259,7 +259,7 @@ test("offline reports contain only reviewed fields and expire on access changes"
     assert.ok(guide.includes("You can stop here."));
     assert.doesNotMatch(guide,/private|Sensitive|token123/);
   }
-  for (const [code,stage] of Object.entries({"SETUP-01":"setup","GIT-01":"setup","SPACE-01":"checkout","SYNC-01":"connection","RESTORE-01":"restore","RUN-01":"execution"})) {
+  for (const [code,stage] of Object.entries({"SETUP-01":"setup","GIT-01":"setup","SPACE-01":"checkout","SPACE-02":"results","SYNC-01":"connection","RESTORE-01":"restore","RUN-01":"execution"})) {
     await page.selectOption("[data-symptom]",code);
     assert.equal(await read(),"");
     const [label,,instructions]=await page.evaluate(code=>recoveryTopic(code),code);

@@ -136,7 +136,7 @@ Hold both channels until the joint release gates pass and the Store build is app
 
 ## Privacy and support
 
-Open Help → Privacy Policy or Help → VERITAS Support to read the bundled pages offline. The source is in [docs/mac](../docs/mac). The Workspace → Erase Personal Board command requires confirmation and clears the personal WebKit origin only. Team sign-out remains a separate action in Settings → Access.
+Open Help → Privacy Policy or Help → VERITAS Support to read the bundled pages offline. The source is in [docs/mac](../docs/mac). The Workspace → Erase Personal Board command asks about your backup, requires a separate final confirmation and clears the personal WebKit origin only. Team sign-out remains a separate action in Settings → Access.
 
 The debug verification uses a nonpersistent WebKit store, creates a temporary personal task and checks removal while a different origin retains its cookie and local storage. Never test deletion on a real workspace.
 

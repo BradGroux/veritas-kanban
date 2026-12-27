@@ -111,10 +111,14 @@ final class CodingTask: NSObject, WKScriptMessageHandlerWithReply {
             replyHandler(nil, "Check the installation and configuration for " + profile + ". No task was sent.")
             return
           }
-          guard check["verification"] == "available", check["scratch"] != "full",
+          guard check["scratch"] != "full" else {
+            replyHandler(nil, "Temporary storage is full. No task was sent.")
+            return
+          }
+          guard check["verification"] == "available",
             let commit = check["revision"], commit.range(of: "^[0-9a-f]{40}([0-9a-f]{24})?$", options: .regularExpression) != nil
           else {
-            replyHandler(nil, "Check setup for the test tool, Git revision and temporary storage. No task was sent.")
+            replyHandler(nil, "Check setup for the test tool and Git revision. No task was sent.")
             return
           }
           revision = commit
@@ -127,7 +131,9 @@ final class CodingTask: NSObject, WKScriptMessageHandlerWithReply {
           Commit: \(revision ?? "Disposable test fixture")
           Check: \(command)
 
-          Your installed user action runs outside the app sandbox. Only use trusted repositories and agents. The provider can read code and the task below. Tests run code with your account permissions. Changes stay in a separate checkout for review. Provider charges may apply.
+          The agent gets the task below and a copy of this commit. It should edit only the files it needs, leave tests alone and return a patch up to 200 KB without committing or pushing. VERITAS runs the check above and saves the patch and test output in Results.
+
+          The action and tests run outside the app sandbox with your account permissions. Only use trusted code and agents. Provider charges may apply.
           """
         let preview = NSScrollView(frame: NSRect(x: 0, y: 0, width: 420, height: 130))
         preview.hasVerticalScroller = true

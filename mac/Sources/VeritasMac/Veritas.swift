@@ -58,6 +58,7 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
   @Published var enteredHost = ""
   @Published var failure: String?
   @Published var confirmingErase = false
+  @Published var finalErase = false
   @Published var offerMigration = false
   @Published private(set) var erasing = false
 
@@ -893,7 +894,14 @@ struct Board: View {
     } message: {
       Text("Your earlier workspace stays separate. Back it up in 6.4, then choose Projects → Migrate from 6.4 to preview tasks. Keep the original for history, attachments and settings.")
     }
-    .alert("Erase the personal board on this Mac?", isPresented: $workspace.confirmingErase) {
+    .alert("Do you have a backup of this Mac’s personal board?", isPresented: $workspace.confirmingErase) {
+      Button("Cancel", role: .cancel) {}
+      Button("I checked my backup") { workspace.finalErase = true }
+      Button("Continue without a backup", role: .destructive) { workspace.finalErase = true }
+    } message: {
+      Text("To keep your work, cancel and export a backup in Settings. Verify it in a separate workspace before erasing this board.")
+    }
+    .alert("Erase the personal board on this Mac?", isPresented: $workspace.finalErase) {
       Button("Cancel", role: .cancel) {}
       Button("Erase Personal Board", role: .destructive) {
         Task { await workspace.erasePersonalBoard() }

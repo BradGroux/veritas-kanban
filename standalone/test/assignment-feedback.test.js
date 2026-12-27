@@ -53,6 +53,13 @@ test('a rejected Mac assignment stays visible after the Run panel refresh', asyn
   await button('Run options');
   const snapshot = () => page.evaluate(async () => (await api('state')).shared.tasks);
   const before = await snapshot();
+  assert.deepEqual(await page.evaluate(()=>[
+    'Temporary storage is full. No task was sent.',
+    'Run evidence exceeds the attachment limit.',
+    'Make room for the patch and test output before retrying.',
+    'Patch exceeds 200 KB. Split this task.',
+    'Check the repository.', 'Update veritas-run.', 'Timed out.'
+  ].map(codingFailureCode)),['SPACE-01','SPACE-02','SPACE-02','SPACE-02','GIT-01','SETUP-01','RUN-01']);
   await page.selectOption('#coding-provider', 'copilot');
   await page.selectOption('#coding-test', 'swift');
   await button('Check setup');
@@ -68,6 +75,24 @@ test('a rejected Mac assignment stays visible after the Run panel refresh', asyn
     await page.locator('#coding-progress').innerText(),
     /Install the selected test tool.*Temporary storage is full/
   );
+  assert.match(await page.innerText('[data-fix-code]'), /SPACE-01/);
+  assert.match(await page.textContent('body'), /Free space at the backup destination is unknown/);
+  await page.evaluate(()=>{
+    Object.defineProperty(navigator,'storage',{configurable:true,value:{
+      estimate:async()=>{throw Error('No estimate')}
+    }});
+    document.body.append(document.createElement('vk-storage-status'));
+  });
+  await page.waitForFunction(()=>{
+    const size=document.querySelector('vk-storage-status [data-size]').textContent;
+    return size.includes('Estimated personal backup') && size.includes('Browser storage estimate unavailable');
+  });
+  assert.equal(await page.locator('vk-storage-status [role=alert]').count(),0);
+  assert.deepEqual(await snapshot(),before);
+  await page.evaluate(()=>{
+    document.querySelector('vk-storage-status').remove();
+    delete navigator.storage;
+  });
   await page.selectOption('#coding-test', 'node');
   assert.doesNotMatch(await page.locator('#coding-progress').innerText(), /storage is full/);
   await button('Choose repository…');

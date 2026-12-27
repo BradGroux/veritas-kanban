@@ -215,7 +215,7 @@ async function checkCoding(t) {
     const commit=/^[a-f0-9]{40}([a-f0-9]{24})?$/.test(r.revision)?'Commit '+r.revision.slice(0,12):r.problem||'Check the repository.';
     codingSelection.code=r.problem?'GIT-01':r.scratch==='full'?'SPACE-01':r.agent!=='available'||r.verification!=='available'?'SETUP-01':undefined;
     codingSelection.report=[
-      commit, r.agent==='available'?'Agent tool found.':'Check the installation for '+codingProfiles[profile]+'.',
+      commit, r.agent==='available'?'Agent tool found.':r.agent==='configuration'?'Check the provider settings for '+codingProfiles[profile]+'.':'Check the installation for '+codingProfiles[profile]+'.',
       r.verification==='available'?'Test tool found.':'Install the selected test tool.',
       r.scratch==='full'?'Temporary storage is full.':r.scratch==='available'?'Temporary storage has free space.':'Temporary storage unknown.',
       'Sign-in and service access are unverified. No task was sent.'
@@ -280,13 +280,20 @@ const codingReasons = {
   save:'Board save unconfirmed',
   unknown:'No confirmed result'
 };
+function codingFailureCode(message) {
+  if (/temporary storage is full/i.test(message)) return 'SPACE-01';
+  if (/make room|attachment limit|patch exceeds/i.test(message)) return 'SPACE-02';
+  if (/repository|checkout|worktree/i.test(message)) return 'GIT-01';
+  if (/veritas-run|setup|installation|configuration/i.test(message)) return 'SETUP-01';
+  return 'RUN-01';
+}
 function stopReason(job, message) {
   if (job.cancelled && !job.cancelConfirmed) return 'unconfirmed';
   if (job.cancelled || /cancelled/i.test(message)) return 'cancelled';
   if (/timeout|timed out/i.test(message)) return 'timeout';
   if (/task changed/i.test(message)) return 'changed';
   if (/saving the board/i.test(message)) return 'save';
-  if (/storage|make room|attachment limit/i.test(message)) return 'storage';
+  if (/storage|make room|attachment limit|patch exceeds/i.test(message)) return 'storage';
   if (/repository|checkout|worktree/i.test(message)) return 'checkout';
   if (/veritas-run|setup|installation/i.test(message)) return 'setup';
   return 'unknown';
@@ -344,7 +351,7 @@ function codingControls(t, blocked) {
     <small id="coding-progress" role="status">${running && !local ? 'Another task is using the Mac action.' : running ? esc('Task ' + codingJob.id + ' · ' + codingJob.status) : selected?.report ? esc(selected.report) : 'Requires the optional veritas-run user action and a signed-in agent.'}</small>
     ${code ? `<details data-fix-code><summary>${recoveryTopic(code)[0]} · ${code}</summary><p>${recoveryTopic(code)[2]}</p></details>`:''}
     ${codingHistory(t.id)}
-    <details><summary>Run limits</summary><p>${Math.floor(remaining/1024)} KiB left for task files across this board. Patches can be up to 200 KB. Each result file must fit within 256 KiB. Check setup for temporary space on your Mac. Check board storage separately in Settings. Backup space depends on where you save the file.</p></details></div>`;
+    <details><summary>Run limits</summary><p>${Math.floor(remaining/1024)} KiB left for task files across this board. Patches can be up to 200 KB. Each result file must fit within 256 KiB. Check setup for temporary space on your Mac. Check board storage separately in Settings. Free space at the backup destination is unknown.</p></details></div>`;
 }
 function codingProgress(status, attempt) {
   if (!codingJob || codingJob.attempt!==attempt || codingJob.scope!==codingScope(codingJob.id)) return;
@@ -482,10 +489,10 @@ async function assignCoding(t) {
       : 'Tests failed. Review the patch in Results.';
   } catch (error) {
     if (codingSelection?.scope===codingScope(id) && !job.cancelled)
-      codingSelection.code=/repository|checkout|worktree/i.test(error.message)?'GIT-01':/veritas-run|setup|installation/i.test(error.message)?'SETUP-01':'RUN-01';
+      codingSelection.code=codingFailureCode(error.message);
     if(job.scope && codingEntries(job.scope).some(e=>e.attempt===job.attempt)) recordCoding(job,'stopped',stopReason(job,error.message));
-    codingOutcome = error.message;
-    notice = codingOutcome;
+    notice = error.message;
+    if (job.scope===codingScope(id)) codingOutcome=notice;
   } finally {
     codingJob = null;
     if (page === 'task' && taskSection === 'Run' && !document.querySelector('.screen,dialog[open]'))
@@ -493,7 +500,8 @@ async function assignCoding(t) {
   }
   // Rendering the task clears any previous notice. Publish the outcome last.
   if (workspace===session.workspace && job.scope===codingScope(id)) {
-    if (page==='task' && task()?.id===id) toast(notice);
+    if (!db.tasks.some(row=>row.id===id && !row.bin)) toast('The task was removed. Check the agent’s history for any work.');
+    else if (page==='task' && task()?.id===id) toast(notice);
     else toast('Mac run ended for VK-'+id+'. Check Results and Run.');
   }
 }
