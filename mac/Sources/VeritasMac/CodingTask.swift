@@ -1,10 +1,11 @@
 import AppKit
+import Combine
 import WebKit
 
 /// A user-installed Application Script owns the provider process. Neither the web client
 /// nor a restored task supplies a command, executable, repository path or test arguments.
 @MainActor
-final class CodingTask: NSObject, WKScriptMessageHandlerWithReply {
+final class CodingTask: NSObject, ObservableObject, WKScriptMessageHandlerWithReply {
   private var input: FileHandle?
   private var activeAttempt: String?
   private var busy = false
@@ -18,7 +19,31 @@ final class CodingTask: NSObject, WKScriptMessageHandlerWithReply {
     "python": "python3 -m unittest discover",
   ]
 
+  struct Review: Identifiable {
+    let id = UUID()
+    let dark: Bool
+    let agent, repository, revision, command, task: String
+  }
+  @Published private(set) var review: Review?
+  private var decision: CheckedContinuation<Bool, Never>?
+
+  func approve(_ request: Review) async -> Bool {
+    guard decision == nil, !cancelled else { return false }
+    return await withCheckedContinuation { continuation in
+      decision = continuation
+      review = request
+    }
+  }
+
+  func resolve(_ request: Review, approved: Bool) {
+    guard review?.id == request.id, let pending = decision else { return }
+    decision = nil
+    review = nil
+    pending.resume(returning: approved)
+  }
+
   func cancel() {
+    if let review { resolve(review, approved: false) }
     cancelled = true
     try? input?.close()
     input = nil
@@ -95,7 +120,8 @@ final class CodingTask: NSObject, WKScriptMessageHandlerWithReply {
             """
           panel.canChooseDirectories = true
           panel.canChooseFiles = false
-          guard panel.runModal() == .OK, let folder = panel.url else {
+          guard let window = web.window, window.attachedSheet == nil,
+            await panel.beginSheetModal(for: window) == .OK, !cancelled, let folder = panel.url else {
             replyHandler(nil, "Assignment cancelled.")
             return
           }
@@ -124,28 +150,35 @@ final class CodingTask: NSObject, WKScriptMessageHandlerWithReply {
           revision = commit
         }
         guard !checking else { replyHandler(nil, "Choose a local folder outside rehearsal."); return }
-        let alert = NSAlert()
-        alert.messageText = "Assign to " + profile + "?"
-        alert.informativeText = """
-          Repository: \(repository)
-          Commit: \(revision ?? "Disposable test fixture")
-          Check: \(command)
-
-          The agent gets the task below and a copy of this commit. It should edit only the files it needs, leave tests alone and return a patch up to 200 KB without committing or pushing. VERITAS runs the check above and saves the patch and test output in Results.
-
-          The action and tests run outside the app sandbox with your account permissions. Only use trusted code and agents. Provider charges may apply.
-          """
-        let preview = NSScrollView(frame: NSRect(x: 0, y: 0, width: 420, height: 130))
-        preview.hasVerticalScroller = true
-        let text = NSTextView(frame: preview.bounds)
-        text.isEditable = false
-        text.string = title + "\n" + description
-        preview.documentView = text
-        alert.accessoryView = preview
-        alert.addButton(withTitle: "Cancel")
-        alert.addButton(withTitle: "Assign and run")
-        guard alert.runModal() == .alertSecondButtonReturn, !cancelled else {
+        guard let owner = web.window, !cancelled else {
           replyHandler(nil, "Assignment cancelled.")
+          return
+        }
+        let names = [
+          "codex-cli": "Codex CLI", "codex-sdk": "Codex SDK", "codex-app-server": "Codex app-server",
+          "copilot": "GitHub Copilot", "grok-build": "Grok Build", "buzz-agent": "Buzz Agent CLI",
+          "buzz-goose": "Buzz Desktop · Goose with Codex", "acp-stdio": "Custom ACP",
+          "hermes-cli": "Hermes", "openclaw": "OpenClaw",
+        ]
+        let appearance = try await web.callAsyncJavaScript(
+          "return canDispatchCoding(attempt) ? document.body.classList.contains('dark') : null",
+          arguments: ["attempt": attempt], in: nil, contentWorld: .page)
+        guard let dark = appearance as? Bool else {
+          replyHandler(nil, "Task changed. Return to Run and review the assignment again.")
+          return
+        }
+        let request = Review(dark: dark, agent: names[profile] ?? profile, repository: repository,
+          revision: revision ?? "Disposable test fixture", command: command,
+          task: description.isEmpty ? title : title + "\n" + description)
+        guard await approve(request), !cancelled, web.window === owner else {
+          replyHandler(nil, "Assignment cancelled.")
+          return
+        }
+        let current = try await web.callAsyncJavaScript(
+          "return canDispatchCoding(attempt)", arguments: ["attempt": attempt],
+          in: nil, contentWorld: .page)
+        guard current as? Bool == true, !cancelled, web.window === owner else {
+          replyHandler(nil, "Task changed. Return to Run and review the assignment again.")
           return
         }
         var payload = [

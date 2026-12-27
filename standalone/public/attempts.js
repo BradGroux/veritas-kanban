@@ -382,6 +382,15 @@ async function cancelCoding(job) {
   }
 }
 
+function canDispatchCoding(attempt) {
+  const job = codingJob;
+  return !!job && job.attempt === attempt && !job.cancelled && !job.checking &&
+    page === 'task' && taskSection === 'Run' && task()?.id === job.id &&
+    job.scope === codingScope(job.id) && session.workspace === job.workspace &&
+    JSON.stringify(task()) === job.snapshot && !cannotEditBoard() &&
+    !saving && !queued && !failed && !document.querySelector('.screen, dialog[open]');
+}
+
 async function assignCoding(t) {
   codingOutcome = '';
   const bridge = window.webkit?.messageHandlers?.codingTask;
@@ -408,7 +417,7 @@ async function assignCoding(t) {
   const { id, title, desc } = t;
   const snapshot = JSON.stringify(t);
   const workspace = session.workspace;
-  const job = (codingJob = { id, profile, test, scope:codingScope(id), workspace, attempt:crypto.randomUUID(), status: 'Waiting for confirmation' });
+  const job = (codingJob = { id, profile, test, snapshot, scope:codingScope(id), workspace, attempt:crypto.randomUUID(), status: 'Waiting for confirmation' });
   recordCoding(job,'confirm');
   codingSelection={id,workspace,profile,test,scope:job.scope};
   render();

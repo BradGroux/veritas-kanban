@@ -108,6 +108,21 @@ test('a rejected Mac assignment stays visible after the Run panel refresh', asyn
   });
   await button('Choose repository…');
   await page.waitForFunction(()=>codingJob?.status==='Running private-fixture.');
+  assert.deepEqual(await page.evaluate(() => {
+    const attempt = codingJob.attempt;
+    const original = task().title;
+    const checks = [canDispatchCoding(attempt), canDispatchCoding(crypto.randomUUID())];
+    task().title = 'Changed while awaiting approval';
+    checks.push(canDispatchCoding(attempt));
+    task().title = original;
+    taskSection = 'Plan';
+    checks.push(canDispatchCoding(attempt));
+    taskSection = 'Run';
+    codingJob.cancelled = true;
+    checks.push(canDispatchCoding(attempt));
+    codingJob.cancelled = false;
+    return checks;
+  }), [true, false, false, false, false]);
   await page.reload();
   await page.waitForSelector('header');
   await synced(page);

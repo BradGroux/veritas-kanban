@@ -732,6 +732,7 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
     signOutRetry = nil
   }
   func webViewWebContentProcessDidTerminate(_ view: WKWebView) {
+    codingTask.cancel()
     failure = "The workspace closed unexpectedly. Reopen it to recover saved work."
   }
 }
@@ -865,6 +866,8 @@ struct Board: View {
             }, dismiss: { migrationNoticeSeen = true })
           }
           ClientView(web: workspace.web)
+            .onDisappear { workspace.codingTask.cancel() }
+          AssignmentReview(coding: workspace.codingTask)
         }
       }
     }
