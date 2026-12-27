@@ -1,15 +1,12 @@
 # Veritas Kanban v6 Visual Tour
 
-The maintained views below come from the signed and notarized 6.4.0 build at source `ed0ee6f2`. Its 144 native UI states, six seeded fault probes and three large-board checks passed. See the [6.4.0 release source](releases/v6.4.0.md) and [media contract](design/DOCUMENTATION-MEDIA-CONTRACT.md).
+This archive shows Veritas Kanban 6.4.0. For VERITAS 7, see the [current demos](v7/demos/README.md).
 
-Documentation freshness is December 12, 2026. See the [6.4.0 capture provenance](assets/v6.4.0/README.md) and [6.3.0 capture provenance](assets/v6.3.0/README.md). The historical [6.2.0 comparison](releases/v6.2.0-comparison.md) remains available.
+The [capture record](assets/v6.4.0/README.md) identifies the Apple silicon build at `ed0ee6f2` and reports the results of 144 native UI checks, six fault probes and three large-board checks. See the [6.4 release notes](releases/v6.4.0.md) and [6.2 comparison](releases/v6.2.0-comparison.md).
 
-## Board And Task Workspace
+## Board and task workspace
 
-The board uses the current semantic column states, compact task cards, shared
-desktop shell, and Workbench affordance. Opening a task replaces the former
-peer-tab drawer with progressive Overview, Plan, Run, Results, and History
-modes.
+The board has five tasks across four columns. The recording opens “Prepare the release candidate” in Plan, switches to Overview and returns to the board. Three of eight readiness checks pass, which the card rounds to 38%.
 
 ![6.4.0 board overview with release-safe tasks](assets/v6.4.0/board-overview.png)
 
@@ -19,90 +16,45 @@ modes.
 
 ## Grouped Settings And Command Palette
 
-Settings groups all twenty destinations under Core, Collaboration, Automation,
-Governance, and System while keeping transfer and danger-zone actions separate.
-Command+K uses the same current shell and remains bounded to the viewport.
+General shows the Board Only preset. Export Settings, Import Settings and Reset All sit below the scrolling navigation. The command palette opens with New Task selected and lists 19 ready commands and 11 unavailable ones.
 
 ![6.4.0 grouped Settings navigation](assets/v6.4.0/settings-navigation.png)
 
 ![6.4.0 Command+K palette](assets/v6.4.0/command-palette.png)
 
-## Provider Support
+## Provider status
 
-Settings -> Agents shows the normalized support tier, installed version/build,
-configuration readiness, certification freshness, limitations, and
-remediation from the same `harness-support-profile/v1` and
-`harness-compatibility-matrix/v1` records used by `vk doctor --json`, API
-diagnostics, dispatch, and telemetry.
+Settings → Agents lists 14 entries. In this test workspace, VERITAS could not find the Claude Code executable. GitHub Copilot was installed and disabled. These labels describe the capture environment. See [provider support in VERITAS 7](v7/PROVIDERS.md) for current setup instructions.
 
-The release capture must use dummy profile names and contain no login state,
-environment values, provider output, private paths, or credentials.
+![6.4.0 Agents showing Claude Code as Degraded and GitHub Copilot as Detected](assets/v6.4.0/agent-providers.png)
 
-![6.4.0 provider settings with current grouped navigation](assets/v6.4.0/agent-providers.png)
+## Notifications and Buzz
 
-Expected visible behavior:
+Local Squad Chat is working. The webhook, broad notifications, failure alerts and inbound replies are disabled. The Buzz Connection section starts at the bottom of the screenshot. The image gives no delivery result for Buzz.
 
-- Buzz, Grok Build, Codex app-server, Claude Code, and GitHub Copilot CLI show
-  their reviewed exact build and source-availability caveat.
-- Disabled installed profiles read Detected rather than Certified.
-- Stale/unknown builds read Degraded or Unsupported with an actionable reason.
-- Provider controls unsupported by the current manifest are not presented as
-  silently available.
+![6.4.0 communication health and the start of Buzz Connection](assets/v6.4.0/notification-adapters.png)
 
-## Buzz Integration
+## Approval and run evidence
 
-Settings -> Notifications -> Buzz Connection keeps relay communication
-separate from Buzz Agent execution. The connection view exposes reference-only
-URLs, public identity, environment-variable references, compatibility facets,
-one-channel mappings, definition preview/import, trigger rules, and bounded
-audit state.
+The [Run view](assets/v6.4.0/task-expanded-run.png) asks for a worktree. [Results](assets/v6.4.0/task-expanded-results.png) has no work products. [History](assets/v6.4.0/task-expanded-history.png) shows two derived events and no recorded final result. This example ends before execution or approval.
 
-![6.4.0 communication health, Buzz, and reply-adapter settings](assets/v6.4.0/notification-adapters.png)
+The [original tour at the 6.4.0 tag](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/V6-VISUAL-TOUR.md) lists the provider, relay and approval requirements separately.
 
-Expected visible behavior:
+## Chat, maintenance and mobile
 
-- private keys and auth tags appear only as environment reference names;
-- compatibility failure disables delivery;
-- persona/team import is preview-first and creates disabled objects;
-- workflow triggers accept root `message.posted` only;
-- replay, reply, edit, delete, reaction, echo, and disabled-rule dispositions
-  are visible without launching duplicate workflow runs.
-
-## Approval And Run Evidence
-
-Task Detail and shared-run views project the causal `run-event/v1` journal,
-exact-action approval requests, conversation lifecycle controls, tool/MCP
-evidence, worktree/launch identity, usage, artifacts, and authoritative
-completion result.
-
-No public-safe approval was active in the isolated release profile. The text
-contract below is retained instead of fabricating a passing approval state.
-
-Expected visible behavior:
-
-- approval copy identifies the exact action and risk without showing secret
-  values;
-- stale, expired, changed, cancelled, or already-decided requests cannot be
-  approved;
-- resume, steer, fork, compact, archive, interrupt, and close appear only when
-  current provider evidence supports them;
-- reconnect replays causal events by cursor without duplicating completion;
-- mobile-safe questions remain separate from filesystem, command, network,
-  permission, and MCP approval.
-
-## Workbench, Squad Chat, Maintenance, And Mobile
-
-| Surface            | Current 6.4.0 capture                                             |
+| Surface            | Archived 6.4.0 capture                                             |
 | ------------------ | ----------------------------------------------------------------- |
-| Workbench          | ![Workbench](assets/v6.4.0/workbench-panel.png)                   |
-| Squad Chat         | ![Squad Chat](assets/v6.4.0/squad-chat.png)                       |
+| Board Chat         | ![Board Chat in Ask mode](assets/v6.4.0/workbench-panel.png)                   |
+| Squad Chat         | ![Empty Squad Chat](assets/v6.4.0/squad-chat.png)                       |
 | Maintenance        | ![Maintenance](assets/v6.4.0/maintenance-center.png)              |
 | Mobile board       | ![Mobile board](assets/v6.4.0/mobile-board.png)                   |
 | Mobile task        | ![Mobile task workspace](assets/v6.4.0/mobile-task-workspace.png) |
 | Mobile Settings    | ![Mobile Settings](assets/v6.4.0/mobile-settings.png)             |
 | Mobile guided tour | ![Mobile flow](assets/v6.4.0/mobile-flow.gif)                     |
 
-## Capture Rules
+## Capture rules for 6.4 only
+
+These commands require the [6.4 source tree](https://github.com/BradGroux/veritas-kanban/tree/ed0ee6f293d4de5641cdc4d3b8dae7e04e0881c5/scripts/docs-media).
 
 Follow the [documentation media contract](design/DOCUMENTATION-MEDIA-CONTRACT.md).
 Run `pnpm docs:capture-media <candidate.app> <new-external-directory>` from a
