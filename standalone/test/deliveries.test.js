@@ -128,6 +128,10 @@ for (const personal of [true, false])
         'Outcome unknown',
         'Record delivery',
         'Verify delivery',
+        'Report problem',
+        'Record response',
+        'Record correction or rollback',
+        'Verify recovery',
       ]) {
         await page
           .locator('summary')
@@ -138,6 +142,7 @@ for (const personal of [true, false])
         await page.fill('dialog [name=note]', label + ' checked');
         if (await page.locator('dialog [name=version]').count())
           await page.fill('dialog [name=version]', 'v1');
+        if (label === 'Report problem') await page.selectOption('dialog [name=task]', 'create');
         if (label === 'Confirm destination') await page.check('dialog input[type=checkbox]');
         assert.equal(
           await page.locator('dialog').evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
@@ -155,6 +160,26 @@ for (const personal of [true, false])
         'unknown',
         'applied',
         'verified',
+        'problem',
+        'respond',
+        'recover',
+        'recovered',
       ]);
+      assert.equal(
+        await page.evaluate(() => db.tasks.find((t) => t.id === 2)?.links[0]?.target),
+        1
+      );
+      await page.evaluate(() => {
+        openTask(1);
+        switchSection('Results');
+      });
+      await page
+        .locator('summary')
+        .filter({ hasText: 'Review new pricing ·' })
+        .first()
+        .press('Enter');
+      await button('Draft Library reference');
+      assert.match(await page.inputValue('.screen [name=body]'), /VK-1.*Results/);
+      assert.equal(await page.evaluate(() => db.resources?.length || 0), 0);
     }
   );

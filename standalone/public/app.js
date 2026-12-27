@@ -2507,6 +2507,8 @@ function action(str) {
       return commit();
     case "run":
       return switchSection(db.boardOnly ? "Overview" : "Run");
+    case "deliveryLesson":
+      return deliveries.lesson(t,b);
     case "delivery":
       return deliveries.open(t,b,str.split(":")[2]);
     case "checkCoding":

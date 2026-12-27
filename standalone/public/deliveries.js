@@ -180,6 +180,14 @@ export function deliveryError(old, board, accounts, actor) {
       )
     )
       return 'Check the unresolved delivery at this destination before trying again.';
+    if (
+      e.items.some((item) =>
+        Object.keys(item).some(
+          (key) => !['id', 'version', 'evidence', 'decision', 'gate'].includes(key)
+        )
+      )
+    )
+      return 'Check the selected versions.';
     if (e.second && !accounts.some((a) => a.id !== actor && edit(accounts, a.id)))
       return 'Choose a workspace with another editor.';
     return stale(old, e, accounts) || stale(board, e, accounts);
@@ -208,6 +216,17 @@ export function deliveryError(old, board, accounts, actor) {
     if (e.kind === 'confirm' && !edit(accounts, row.approval.actor))
       return 'The reviewer lost access. Request a new review.';
   }
+  if (
+    e.kind === 'problem' &&
+    row.history.some(
+      (x) =>
+        x.kind === 'problem' &&
+        x.note === e.note &&
+        x.target === e.target &&
+        x.version === e.version
+    )
+  )
+    return 'This problem was already reported. Update its response or describe the new occurrence.';
   if (row.attempt ? e.attempt !== row.attempt.id : e.attempt !== undefined)
     return 'Check the original attempt.';
   if (
@@ -291,6 +310,7 @@ export function panel(t) {
      ? `<div class="wrap">${actions(row)
          .map((kind) => btn('delivery:' + kind + ':' + p.id, labels[kind], '', 'border'))
          .join('')}
+ ${row.state === 'recovered' ? btn('deliveryLesson:' + p.id, 'Draft Library reference', '', 'border') : ''}
  ${row.attempt && !['confirm', 'unknown'].includes(row.state) ? btn('delivery:preview:' + p.id, 'Prepare correction', '', 'border') : ''}</div>`
      : ''
  }
@@ -299,6 +319,31 @@ export function panel(t) {
    .join('')}</section>`;
 }
 
+export function lesson(t, ref) {
+  const row = records(db).get(ref);
+  if (
+    cannotEditBoard() ||
+    row?.state !== 'recovered' ||
+    !row.plan.items.some((item) => item.id === t?.id)
+  )
+    return;
+  const review = new Date();
+  review.setDate(review.getDate() + 30);
+  openResource('editReference', undefined, {
+    name: ('Recovery · ' + row.plan.name).slice(0, 120),
+    summary: 'Applies to ' + db.projects[t.p] + '. Review before reusing.',
+    body: [
+      'Source · VK-' + t.id + ' → Results → ' + row.plan.name,
+      'Delivery · ' + ref,
+      'Owner · ' + person(db.accounts[me].id),
+      'Review by · ' + review.toISOString().slice(0, 10),
+      '',
+      'What happened',
+      '',
+      'What to check next time',
+    ].join('\n'),
+  });
+}
 export function open(t, kind = 'preview', ref) {
   if (!t || cannotEditBoard() || !Object.hasOwn(labels, kind)) return;
   const workspace = session.workspace,
@@ -316,7 +361,7 @@ export function open(t, kind = 'preview', ref) {
   const editors = db.accounts.filter((a) => edit(db.accounts, a.id));
   const previous = row?.history.at(-1);
   const preview = kind === 'preview';
-  dialog.innerHTML = `<form class="stack"><h2 id="delivery-heading">${preview ? (ref ? 'Prepare correction' : 'Prepare delivery') : labels[kind]}</h2>
+  dialog.innerHTML = `<form class="stack resource-links"><h2 id="delivery-heading">${preview ? (ref ? 'Prepare correction' : 'Prepare delivery') : labels[kind]}</h2>
  <p>This record stays on the board. Share or deploy the work separately. Leave credentials out.</p>
  ${
    preview
@@ -325,19 +370,19 @@ export function open(t, kind = 'preview', ref) {
  <fieldset><legend>Work products</legend>${tasks
    .map((x) => {
      const why = readiness(db, x, db.accounts);
-     return `<label class="wrap"><input type="checkbox" name="items" value="${x.id}" style="width:auto" ${why ? 'disabled' : x.id === t.id ? 'checked' : ''}>${esc(x.title)} · ${esc(why || 'v' + productVersion(x))}</label>`;
+     return `<label class="check"><input type="checkbox" name="items" value="${x.id}" ${why ? 'disabled' : x.id === t.id ? 'checked' : ''}>${esc(x.title)} · ${esc(why || 'v' + productVersion(x))}</label>`;
    })
    .join('')}</fieldset>
  <label class="field">Summary<textarea name="summary" maxlength="4000" required>${esc(t.title)}</textarea></label>
- ${editors.length > 1 ? '<label class="wrap"><input style="width:auto" type="checkbox" name="second">Require another editor to approve</label>' : ''}`
+ ${editors.length > 1 ? '<label class="check"><input type="checkbox" name="second">Require another editor to approve</label>' : ''}`
      : `<h3>${esc(p.name)}</h3><p>${esc(p.summary)}</p><p>Reviewed destination · ${esc(p.target || 'Unspecified')}</p>
  ${p.items.map((item) => `<p>VK-${item.id} · v${item.version} · ${esc(item.evidence.title)}</p><p>${esc(item.evidence.output)}</p>`).join('')}
- ${kind === 'confirm' ? '<label class="wrap"><input type="checkbox" style="width:auto" required> I checked the audience and this exact version</label>' : ''}
+ ${kind === 'confirm' ? '<label class="check"><input type="checkbox" required> I checked the audience and this exact version</label>' : ''}
  ${row.attempt ? input('target', 'Actual audience or destination', previous.target || p.target, 240, ['applied', 'verified', 'recovered'].includes(kind)) + input('version', 'Observed version', previous.version, 160, ['applied', 'verified', 'recovered'].includes(kind)) : ''}
  ${
    ['problem', 'respond'].includes(kind)
      ? `<label class="field">Follow-up owner<select name="owner">${editors.map((a) => `<option value="${esc(a.id)}">${esc(a.name)}</option>`).join('')}</select></label>
- <label class="field">Corrective task<select name="task"><option value="">No linked task</option>${tasks.map((x) => `<option value="${x.id}">VK-${x.id} · ${esc(x.title)}</option>`).join('')}</select></label>`
+ <label class="field">Corrective task<select name="task"><option value="">No linked task</option><option value="create">Create corrective task</option>${tasks.map((x) => `<option value="${x.id}">VK-${x.id} · ${esc(x.title)}</option>`).join('')}</select></label>`
      : ''
  }
  <label class="field">${kind === 'problem' ? 'Impact and what you observed' : kind === 'respond' ? 'Response or reason for taking no action' : kind === 'confirm' ? 'Known good version and recovery plan' : 'Decision and evidence'}<textarea name="note" maxlength="2000" required></textarea></label>`
@@ -383,14 +428,43 @@ export function open(t, kind = 'preview', ref) {
       });
       if (row.attempt) e.attempt = row.attempt.id;
       if (get('owner')) e.owner = get('owner');
-      if (get('task')) e.task = Number(get('task'));
+      if (get('task') === 'create') e.task = Math.max(0, ...db.tasks.map((x) => x.id)) + 1;
+      else if (get('task')) e.task = Number(get('task'));
     }
     const next = [...(db.deliveries || []), structuredClone(e)];
-    const issue = deliveryError(db, { ...db, deliveries: next }, db.accounts, actor);
+    const updated = { ...db, deliveries: next };
+    if (get('task') === 'create' && ['problem', 'respond'].includes(kind)) {
+      updated.tasks = [
+        ...db.tasks,
+        {
+          id: e.task,
+          p: p.items[0].evidence.project,
+          type: t.type,
+          owner: db.accounts.findIndex((a) => a.id === e.owner),
+          title: ('Follow up on ' + p.name).slice(0, 120),
+          desc: 'Delivery ' + p.id + ' · VK-' + t.id + '\n' + e.note,
+          s: 0,
+          bin: '',
+          date: '',
+          reviewer: -1,
+          minutes: 0,
+          output: '',
+          events: [],
+          checks: [
+            ['Confirm the impact', false],
+            ['Record the change', false],
+            ['Verify recovery with the reporter', false],
+          ],
+          links: [{ v: 1, kind: 'related', target: t.id }],
+        },
+      ];
+    }
+    const issue = deliveryError(db, updated, db.accounts, actor);
     if (issue) {
       alert.textContent = issue;
       return;
     }
+    db.tasks = updated.tasks;
     db.deliveries = next;
     dialog.close();
     commit();
