@@ -176,3 +176,15 @@ flowchart LR
   Verified --> Problem
   Problem --> Response --> Recovery --> Recheck
 ```
+
+### Verify a deployment or correct a document
+
+For a software release, put the tag in **Intended version** when you prepare the delivery. Enter the version you actually see after deployment. If you expected 7.0.1 and see 7.0.2, the record keeps both. You cannot verify the mismatch. Report the problem, document the response, then use **Record correction or rollback** and **Verify recovery** to check the restored version.
+
+For a document, you can leave the version blank at preview. Give the delivered copy a recognizable version when recording the outcome. If the pricing sheet went to the wrong audience, record who received it. A correction has its own preview and approval. Sending a correction cannot recall the original.
+
+Choose an existing follow-up task or create one when reporting the problem. After verification, **Draft Library reference** starts an editable note with the source task, delivery, scope, owner and suggested review date. Remove sensitive details before saving. Link an SOP if it helps readers find the lesson. This leaves the procedure unchanged.
+
+### Recover after the Mac app closes
+
+Open the original task and choose **Run → Recent runs on this Mac**. An unfinished stage records the last signal the app saw. The agent might still have completed the work. Check **Results** and the agent’s history before starting another paid run. The local list retains up to 20 recent attempts per task. Signing in from a different device or restoring to a fresh workspace does not transfer this list.

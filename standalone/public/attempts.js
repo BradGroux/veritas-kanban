@@ -247,6 +247,42 @@ function codingStorage() {
   const encoded=db.tasks.flatMap(row=>row.sources||[]).reduce((sum,file)=>sum+file.bytes.length,0);
   return Math.max(0,Math.floor((2796204-encoded)/4)*3);
 }
+// Never retain native messages, repository paths or task text in recovery history.
+function codingScope(id) {
+  const owner=session.accounts[me];
+  if(!browserBoard || !session.workspace || !owner?.id || owner.role !== 'owner' || cannotEditBoard()) return;
+  return JSON.stringify(['vk.coding',session.workspace,owner.id,id]);
+}
+const codingStates = {
+  checkout:'Preparing checkout',
+  agent:'Running agent',
+  test:'Checking changes',
+  cancel:'Cancellation requested',
+  saved:'Saved in Results',
+  failed:'Tests failed. See Results',
+  stopped:'Stopped without a confirmed result'
+};
+function codingEntries(key){
+  try {
+    const data=JSON.parse(localStorage.getItem(key)||'[]');
+    return data.filter(e=>Number.isSafeInteger(e?.at) && Object.hasOwn(codingProfiles,e.profile) && Object.hasOwn(codingStates,e.stage));
+  } catch {return [];}
+}
+function recordCoding(job,stage){
+  if(!job?.scope || job.scope!==codingScope(job.id))return;
+  const rows=codingEntries(job.scope).filter(e=>e.attempt!==job.attempt);
+  rows.unshift({attempt:job.attempt,at:Date.now(),profile:job.profile,stage});
+  try {localStorage.setItem(job.scope,JSON.stringify(rows.slice(0,20)));} catch {return;}
+}
+function codingHistory(id){
+ const key=codingScope(id);
+ const entries=key && codingEntries(key).filter(e=>e.attempt!==codingJob?.attempt);
+ if(!entries?.length)return '';
+ return '<details data-coding-history><summary>Recent runs on this Mac</summary><ol>'+entries.map(e=>{
+   const uncertain=!['saved','failed'].includes(e.stage);
+   return '<li>'+esc(new Date(e.at).toLocaleString())+' · '+esc(codingProfiles[e.profile])+' · '+esc(codingStates[e.stage])+(uncertain?' · Check Results and the agent’s history before retrying.':'')+'</li>';
+ }).join('')+'</ol></details>';
+}
 function codingControls(t, blocked) {
   if (!browserBoard || !window.webkit?.messageHandlers?.codingTask) return '';
   const running = !!codingJob;
@@ -278,11 +314,16 @@ function codingControls(t, blocked) {
     <div class="wrap">${running ? btn('cancelCoding', codingJob.checking?'Cancel check':'Cancel run') : (blocked?'':btn('assignCoding', 'Choose repository…', 'Folder', 'border')) + btn('checkCoding','Check setup')}</div>
     <small id="coding-progress" role="status">${running ? esc('Task ' + codingJob.id + ' · ' + codingJob.status) : selected?.report ? esc(selected.report) : 'Requires the optional veritas-run user action and a signed-in agent.'}</small>
     ${code ? `<details data-fix-code><summary>${offlineFixes[code][0]} · ${code}</summary><p>${offlineFixes[code][2]}</p></details>`:''}
+    ${codingHistory(t.id)}
     <details><summary>Run limits</summary><p>${Math.floor(remaining/1024)} KiB left for task files across this board. Patches can be up to 200 KB. Each result file must fit within 256 KiB. Check setup for temporary space on your Mac. Check board storage separately in Settings. Backup space depends on where you save the file.</p></details></div>`;
 }
 function codingProgress(status) {
   if (!codingJob) return;
   codingJob.status = status;
+  if (!codingJob.checking) {
+    const stage = codingJob.cancelled ? 'cancel' : /^Preparing/.test(status) ? 'checkout' : /^Checking/.test(status) ? 'test' : 'agent';
+    recordCoding(codingJob,stage);
+  }
   const el = document.querySelector('#coding-progress');
   if (el) el.textContent = 'Task ' + codingJob.id + ' · ' + status;
 }
@@ -312,7 +353,7 @@ async function assignCoding(t) {
   const { id, title, desc } = t;
   const snapshot = JSON.stringify(t);
   const workspace = session.workspace;
-  const job = (codingJob = { id, profile, test, status: 'Waiting for confirmation' });
+  const job = (codingJob = { id, profile, test, scope:codingScope(id), attempt:crypto.randomUUID(), status: 'Waiting for confirmation' });
   codingSelection={id,workspace,profile,test};
   render();
   let notice;
@@ -327,6 +368,7 @@ async function assignCoding(t) {
     const current = db.tasks.find((row) => row.id === id);
     if (
       job.cancelled ||
+      job.scope !== codingScope(id) ||
       session.workspace !== workspace ||
       JSON.stringify(current) !== snapshot ||
       cannotEditBoard() ||
@@ -377,12 +419,14 @@ async function assignCoding(t) {
     await savingDone;
     if (failed)
       throw Error('Run finished. Retry saving the board to keep the patch and test output.');
+    recordCoding(job,result.exit===0?'saved':'failed');
     notice = result.exit === 0
       ? 'Patch and test output ready in Results.'
       : 'Tests failed. Review the patch in Results.';
   } catch (error) {
     if (codingSelection?.workspace===session.workspace && !job.cancelled)
       codingSelection.code=/repository|checkout|worktree/i.test(error.message)?'GIT-01':/veritas-run|setup|installation/i.test(error.message)?'SETUP-01':'RUN-01';
+    if(job.scope && codingEntries(job.scope).some(e=>e.attempt===job.attempt)) recordCoding(job,'stopped');
     codingOutcome = error.message;
     notice = codingOutcome;
   } finally {

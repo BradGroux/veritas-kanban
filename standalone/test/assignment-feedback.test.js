@@ -72,4 +72,22 @@ test('a rejected Mac assignment stays visible after the Run panel refresh', asyn
   await page.waitForFunction(() => !codingJob);
   assert.equal(await page.locator('#toast').innerText(), reason);
   assert.deepEqual(await snapshot(), before);
+  await page.evaluate(()=>{
+    window.webkit.messageHandlers.codingTask.postMessage=()=>{
+      codingProgress('Running private-fixture.');
+      return new Promise(()=>{});
+    };
+  });
+  await button('Choose repository…');
+  await page.waitForFunction(()=>codingJob?.status==='Running private-fixture.');
+  await page.reload();
+  await page.waitForSelector('header');
+  await synced(page);
+  await page.evaluate(()=>{db.automation=true;openTask(db.tasks[0].id);switchSection('Run');});
+  await page.locator('[data-coding-history] summary').click();
+  const history=await page.locator('[data-coding-history]').innerText();
+  assert.match(history,/Running agent.*before retrying/);
+  assert.doesNotMatch(history,/private-fixture|Fix input validation/);
+  assert.equal(await page.evaluate(()=>codingHistory(9999)), '');
+  assert.deepEqual(await snapshot(), before);
 });

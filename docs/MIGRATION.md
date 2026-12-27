@@ -352,3 +352,9 @@ Run `node --test test/migrate.test.js test/recovery.test.js test/enrollment.test
 from `standalone/` to rehearse interrupted saves, process termination before and
 after commit, simulated disk exhaustion, owner-only storage and recovery
 into a fresh directory. These tests use disposable workspaces.
+
+### Rehearse a Mac build 11 workspace upgrade
+
+Run `cd standalone && node test/upgrade-rehearsal.mjs` from a checkout containing commit `b451d302` with the standalone dependencies installed. The rehearsal extracts that revision to a temporary directory and checks its lockfile against the current one. It opens disposable boards with a pricing document, a software task, test evidence and a reference linked to a procedure. It restores the original backups in separate destinations with each version. Compare the shared roles and journal as well as the tasks. This exercises the embedded web workspace and server code. Check signed packages separately.
+
+**Rollback uses the original backup.** Keep any later changes in a separate backup and reconcile them before switching. An older build may discard new delivery fields. Never open the sole upgraded database in an older app.
