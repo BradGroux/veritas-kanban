@@ -4,7 +4,7 @@ import { readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fixture } from './fixture.mjs';
 import { execute, providerSettings } from './run.mjs';
-import { dispatch, profiles, openClawOptions } from './providers.mjs';
+import { dispatch, profiles, openClawOptions, providerCommand } from './providers.mjs';
 
 function sample(t) {
   const job = { ...fixture(), profile: 'codex-cli' };
@@ -80,15 +80,13 @@ test('abort does not deliver a partial patch', async (t) => {
   );
 });
 test('every profile is documented and available in native and web selectors', async () => {
-  assert.ok(!profiles.includes('claude-code'));
-  await assert.rejects(dispatch({ profile: 'claude-code' }), /Unknown provider/);
+  await assert.rejects(dispatch({ profile: 'unknown-client' }), /Unknown provider/);
   for (const file of [
     '../../docs/v7/PROVIDERS.md',
     '../Sources/VeritasMac/CodingTask.swift',
     '../../standalone/public/attempts.js',
   ]) {
     const body = await readFile(new URL(file, import.meta.url), 'utf8');
-    assert.ok(!body.includes('claude-code'));
     for (const profile of profiles) assert.ok(body.includes(profile), file + ' lacks ' + profile);
   }
 });
@@ -274,4 +272,18 @@ test('Codex waits for its own turn even when completion and start arrive togethe
   );
   assert.equal(result.exit, 0);
   assert.equal(seen.length, 1);
+});
+
+test('Claude Code uses login and sends only stdin to a noninteractive editor', async () => {
+  const profile = 'claude-code';
+  const prompt = 'Fix totals in the billing module.';
+  const [command, args, input] = await dispatch({ profile, prompt, run: (...args) => args });
+  assert.equal(command, 'claude');
+  assert.equal(providerCommand(profile), command);
+  assert.equal(input, prompt);
+  assert.ok(!args.includes(prompt));
+  assert.equal(args[args.indexOf('--tools') + 1], 'Read,Edit,Write,Glob,Grep');
+  assert.equal(args[args.indexOf('--permission-mode') + 1], 'dontAsk');
+  assert.ok(args.includes('--strict-mcp-config'));
+  assert.deepEqual(providerSettings(profile, { ANTHROPIC_API_KEY: 'unused' }), {});
 });

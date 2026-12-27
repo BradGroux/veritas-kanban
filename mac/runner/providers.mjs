@@ -26,6 +26,7 @@ const acp = {
 };
 export function providerCommand(profile) {
   if (Object.hasOwn(acp,profile)) return acp[profile][0];
+  if (profile === 'claude-code') return 'claude';
   if (profile === 'hermes-cli') return 'hermes';
   if (profile === 'openclaw') return 'openclaw';
   if (profiles.includes(profile)) return 'codex';
@@ -37,6 +38,7 @@ export const profiles = [
   'codex-cli',
   'codex-sdk',
   'codex-app-server',
+  'claude-code',
   'hermes-cli',
   'openclaw',
 ];
@@ -225,6 +227,14 @@ async function protocol(child, cwd, prompt, profile, progress) {
 
 export async function dispatch({ profile, cwd, prompt, launch, run, progress, signal, env, base }) {
   if (!profiles.includes(profile)) throw Error('Unknown provider.');
+  if (profile === 'claude-code')
+    return run('claude', [
+      '-p', '--no-session-persistence', '--setting-sources', '',
+      '--settings', '{"disableAllHooks":true}', '--strict-mcp-config',
+      '--disable-slash-commands', '--no-chrome', '--max-turns', '25',
+      '--permission-mode', 'dontAsk', '--tools', 'Read,Edit,Write,Glob,Grep',
+      '--allowedTools', 'Read(./**),Edit(./**),Write(./**),Glob,Grep',
+    ], prompt);
   if (profile === 'codex-cli')
     return run(
       'codex',

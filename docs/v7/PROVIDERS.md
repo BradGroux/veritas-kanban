@@ -25,6 +25,7 @@ Server chat uses a separate queue. Save the request and its launch ticket togeth
 | Client and profile | What the action starts |
 | --- | --- |
 | Codex CLI `codex-cli` | `codex exec` in an ephemeral session |
+| Claude Code `claude-code` | Signed-in Claude Code CLI |
 | Codex SDK `codex-sdk` | OpenAI Codex SDK using the installed Codex executable |
 | Codex app-server `codex-app-server` | A temporary `codex app-server` process over standard input and output |
 | GitHub Copilot `copilot` | GitHub Copilot CLI in ACP mode |
@@ -67,11 +68,11 @@ Grok Build edited the file on its first attempt, then stopped when the runner de
 
 OpenClaw runs on the machine hosting the action. An installation on a different Mac does not automatically become available over Tailscale. For ACP, the action can grant a single file edit inside the checkout. Requests for extra permissions can stop a run.
 
-### Contribute Claude Code support
+### Claude Code
 
-VERITAS 7.0 does not offer Claude Code as a coding client. We welcome contributions. Start with [the contribution guide](../../CONTRIBUTING.md) and [the Mac assignment issue](https://github.com/BradGroux/veritas-kanban/issues/2207).
+Install the Claude Code CLI and sign in with `claude` on your Mac. Check `claude auth status`. Install or update the VERITAS coding action, open a task and select **Claude Code** under **Assign coding work**. Run the setup check before assigning it.
 
-Use a disposable repository and an account you control. Demonstrate a real assignment from the task picker through a saved patch and passing test log on both Mac distribution channels. Check cancellation, a signed-out client and two simultaneous tasks with Codex. Closing a Rex viewer must leave both tasks running. Document client permissions and the tested version. Share sanitized results only and keep credentials out of the repository and task history.
+VERITAS passes the task to the installed client through standard input. Claude can read, search and edit files in a disposable checkout. Shell tools, hooks and MCP servers are disabled. VERITAS runs the selected verification command separately and records the patch and test output in Results. The client uses its own login and account limits.
 
 ### Updating and checking the installed action
 

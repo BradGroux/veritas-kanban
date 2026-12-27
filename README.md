@@ -156,7 +156,7 @@ Open a task on **Personal Board → Run**, select a coding agent such as GitHub 
 
 [Install the action and check provider support for each Mac build](docs/v7/PROVIDERS.md)
 
-Claude Code support is deferred for 7.0. [Contributions are welcome](docs/v7/PROVIDERS.md#contribute-claude-code-support).
+[Claude Code](docs/v7/PROVIDERS.md#claude-code) uses your installed CLI and its existing login.
 
 ## Write a reusable agent skill
 

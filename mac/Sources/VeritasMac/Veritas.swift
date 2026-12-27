@@ -345,10 +345,12 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
               panel.innerHTML = codingControls(db.tasks[0], false);
               const menu = panel.querySelector("#coding-provider");
               const options = Array.from(menu.options, option => option.value);
-              // Build 7 also offered Claude Code. Only the previous client may include it.
-              const profiles = previous ? options.filter(id => id !== "claude-code") : options;
-              if (!session.personal || profiles.length !== supported.length ||
-                  new Set(options).size !== options.length || !supported.every(id => profiles.includes(id)) ||
+              // Builds 8–14 omitted Claude Code. Check the full current picker before comparing defaults.
+              const profiles = options.filter(id => id !== "claude-code");
+              const expected = previous ? supported.filter(id => id !== "claude-code") : supported;
+              const actual = previous ? profiles : options;
+              if (!session.personal || actual.length !== expected.length ||
+                  new Set(options).size !== options.length || !expected.every(id => actual.includes(id)) ||
                   !chatProviders().includes("OpenAI") || codingJob)
                 return null;
               return JSON.stringify([profiles, menu.value, chatProviders(), preferredAgent(),
