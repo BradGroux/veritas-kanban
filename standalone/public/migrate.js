@@ -297,6 +297,7 @@ export function reconciliation(plan, phase, revision) {
     version: 1,
     phase,
     sourceWorkspace: plan.workspace,
+    backupId: plan.backupId ?? null,
     destination: plan.destination,
     baseRevision: plan.revision,
     committedRevision: revision ?? null,

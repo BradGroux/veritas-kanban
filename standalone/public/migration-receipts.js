@@ -27,7 +27,7 @@ export const readRecords = (destination, owner) =>
     store.getAll(IDBKeyRange.bound([destination, owner, ''], [destination, owner, '~']))
   );
 export async function digest(value) {
-  const bytes = new TextEncoder().encode(value);
+  const bytes = typeof value === 'string' ? new TextEncoder().encode(value) : value;
   const result = await crypto.subtle.digest('SHA-256', bytes);
   return [...new Uint8Array(result)].map((n) => n.toString(16).padStart(2, '0')).join('');
 }
@@ -42,11 +42,13 @@ function orderedFields(_, value) {
   );
 }
 export async function prepareRecord(plan, request, raw, owner, report) {
+  if (!/^[0-9a-f]{64}$/.test(plan.backupId || '')) throw Error('Check the original backup before continuing.');
   const inventory = await digest(raw);
   const selection = await digest(
     JSON.stringify(
       [
         inventory,
+        plan.backupId,
         plan.workspace,
         plan.destination,
         owner,
@@ -60,6 +62,7 @@ export async function prepareRecord(plan, request, raw, owner, report) {
   );
   return {
     owner,
+    backupId: plan.backupId,
     source: plan.workspace,
     destination: plan.destination,
     mutation: request.mutation,
@@ -129,6 +132,7 @@ export function retryRecord(entries, candidate) {
   if (!pending.length) return;
   if (
     pending.length !== 1 ||
+    pending[0].backupId !== candidate.backupId ||
     pending[0].inventory !== candidate.inventory ||
     pending[0].selection !== candidate.selection
   )
@@ -136,4 +140,65 @@ export function retryRecord(entries, candidate) {
       'An earlier import covers these tasks. Check its receipt and compare the original files and destination before starting again.'
     );
   return pending[0];
+}
+
+export const tables = [
+  "workspaces",
+  "users",
+  "workspace_memberships",
+  "workspace_invitations",
+  "app_config_documents",
+  "tasks",
+  "task_attachments",
+  "task_deliverables",
+  "managed_list_items",
+  "task_templates",
+  "prompt_templates",
+  "prompt_versions",
+  "prompt_usage",
+  "activity_events",
+  "status_history",
+  "telemetry_events",
+  "decision_records",
+  "governance_decision_traces",
+  "feedback_records",
+  "scoring_profiles",
+  "scoring_evaluations",
+  "drift_alerts",
+  "drift_baselines",
+  "audit_entries",
+  "agent_policies",
+  "tool_policies",
+  "workflow_definitions",
+  "workflow_acls",
+  "workflow_audit_events",
+  "workflow_runs",
+  "chat_sessions",
+  "chat_messages",
+  "squad_messages",
+  "notifications",
+  "thread_subscriptions",
+  "scheduled_deliverables",
+  "scheduled_deliverable_runs",
+  "work_products",
+  "work_product_versions",
+  "work_product_artifacts",
+];
+
+// Fingerprint the checked export, independent of report formatting and table order.
+export async function backupIdentity(report, workspace, taskHash, taskCount) {
+  const inventory = report?.inventory;
+  if (!inventory || Object.keys(inventory).length !== tables.length)
+    throw Error('Choose the complete rehearsal.json report from the 6.4 backup check.');
+  const entries = tables.map((name) => {
+    const row = inventory[name];
+    if (!Number.isSafeInteger(row?.rows) || row.rows < 0 ||
+        typeof row.sha256 !== 'string' || !/^[a-f0-9]{64}$/.test(row.sha256))
+      throw Error('Run the 6.4 backup check again. The table inventory is incomplete.');
+    return [name, row.rows, row.sha256];
+  });
+  if (report.workspace !== workspace || inventory.tasks.sha256 !== taskHash ||
+      inventory.tasks.rows !== taskCount)
+    throw Error('Choose tasks.json and rehearsal.json from the same 6.4 export.');
+  return digest(JSON.stringify(entries));
 }

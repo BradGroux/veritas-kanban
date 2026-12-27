@@ -4,48 +4,8 @@ import { join } from "node:path";
 import { createHash } from "node:crypto";
 import { planMigration, capacity } from "./public/migrate.js";
 import { pathToFileURL } from "node:url";
-export const tables = [
-  "workspaces",
-  "users",
-  "workspace_memberships",
-  "workspace_invitations",
-  "app_config_documents",
-  "tasks",
-  "task_attachments",
-  "task_deliverables",
-  "managed_list_items",
-  "task_templates",
-  "prompt_templates",
-  "prompt_versions",
-  "prompt_usage",
-  "activity_events",
-  "status_history",
-  "telemetry_events",
-  "decision_records",
-  "governance_decision_traces",
-  "feedback_records",
-  "scoring_profiles",
-  "scoring_evaluations",
-  "drift_alerts",
-  "drift_baselines",
-  "audit_entries",
-  "agent_policies",
-  "tool_policies",
-  "workflow_definitions",
-  "workflow_acls",
-  "workflow_audit_events",
-  "workflow_runs",
-  "chat_sessions",
-  "chat_messages",
-  "squad_messages",
-  "notifications",
-  "thread_subscriptions",
-  "scheduled_deliverables",
-  "scheduled_deliverable_runs",
-  "work_products",
-  "work_product_versions",
-  "work_product_artifacts",
-];
+import { tables } from "./public/migration-receipts.js";
+export { tables };
 export function openBundle(dir) {
   const read = (path) => {
     if (!lstatSync(path).isFile())

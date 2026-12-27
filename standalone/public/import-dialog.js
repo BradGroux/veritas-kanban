@@ -1,4 +1,4 @@
-import {retryRecord,readRecords,saveRecord,prepareRecord,observed,committed} from "./migration-receipts.js";
+import {backupIdentity,digest,retryRecord,readRecords,saveRecord,prepareRecord,observed,committed} from "./migration-receipts.js";
 import {
   planMigration,
   migrationLimit,
@@ -44,7 +44,7 @@ export function openImport(initial, migrate = false) {
     apply = find("#apply-import"),
     past = find("#past"),
     cancel = find("#cancel-import");
-  let plan, phase, committedRevision, journalEntry;
+  let plan, phase, committedRevision, journalEntry, taskHash;
   const owner = session.accounts[me].id;
   const destination = session.workspace;
   const authorized=()=>!ending && destination===session.workspace && owner===session.accounts[me].id && db.accounts[me].role==="owner";
@@ -78,7 +78,7 @@ export function openImport(initial, migrate = false) {
               check.textContent="Download private record";
               check.onclick=()=>{if(authorized()&&panel.isConnected)downloadJSON(current,"VERITAS-migration-receipt.json")};
             }else if(outcome==="retry"){
-              note.textContent="No receipt. Select the same export and files to review a retry. ";
+              note.textContent="No receipt. Select the same export, backup report and files to review a retry. ";
               if(!line.querySelector("[data-end-retry]")){
                 const stop=document.createElement("button");
                 stop.type="button";
@@ -128,7 +128,7 @@ export function openImport(initial, migrate = false) {
     <label class="wrap"><input type="checkbox" id="backup-ready">I verified my 6.4 backup and reviewed who can see these tasks and files.</label></section>`,
     );
     find("#backup-ready").onchange = (e) => {
-      apply.disabled = !e.target.checked;
+      apply.disabled = !plan?.backupId || !e.target.checked;
     };
     find("#download-map").onclick = () =>
       downloadJSON(
@@ -144,11 +144,12 @@ export function openImport(initial, migrate = false) {
       .closest("label")
       .insertAdjacentHTML(
         "afterend",
-        '<label class="field">Original attachment files (optional, up to 256 KiB each)<input name="attachments" type="file" multiple></label>',
+        '<label class="field">Backup report (required to import)<input name="inventory" type="file" accept=".json"></label><label class="field">Original attachment files (optional, up to 256 KiB each)<input name="attachments" type="file" multiple></label>',
       );
+    find("[name=inventory]").onchange = reset;
     find("[name=attachments]").onchange = reset;
     find("#sources .muted").textContent =
-      "Back up the database and original files. Export one workspace and check the bundle. Choose data/sqlite/tasks.json (up to 64 MiB). Preview runs on this device. Keep 6.4 for records outside this import.";
+      "Choose data/sqlite/tasks.json (up to 64 MiB) to preview on this device. To import, add rehearsal.json from the 6.4 backup check. Keep the original database and files.";
   }
   let source,
     request,
@@ -259,6 +260,17 @@ export function openImport(initial, migrate = false) {
         const selected = Array.from(find("[name=attachments]").files);
         busy = panel.inert = true;
         try {
+          const inventory = find('[name=inventory]').files[0];
+          if (inventory) {
+            if (inventory.size > migrationLimit) throw Error('Choose a backup report up to 64 MiB.');
+            let report;
+            try {
+              report = JSON.parse(await inventory.text());
+            } catch {
+              throw Error('Choose a readable rehearsal.json file from the 6.4 backup check.');
+            }
+            proposed.backupId = await backupIdentity(report, proposed.workspace, taskHash, proposed.report.length);
+          }
           await attachSelected(proposed, selected);
         } finally {
           busy = panel.inert = false;
@@ -330,14 +342,17 @@ export function openImport(initial, migrate = false) {
               "</p>",
           )
           .join("");
-        find("#backup-ready").closest("label").hidden = !fits;
+        find("#backup-ready").closest("label").hidden = !fits || !plan.backupId;
+        summary.textContent += plan.backupId
+          ? ' · Backup ' + plan.backupId.slice(0, 12)
+          : ' · Preview only. Open Change selected files and add rehearsal.json to import.';
         if (!fits)
           alert.textContent =
             "Over the save limit. Keep all projects together. Omit optional files or ask the host to check VERITAS_SAVE_MIB. Keep 6.4 until verified.";
         else if (bytes >= maximum * 0.8)
           alert.textContent =
             "This import would use at least 80% of the save limit. Leave room for future edits.";
-        apply.hidden = !plan.tasks.length || !fits;
+        apply.hidden = !plan.tasks.length || !fits || !plan.backupId;
         apply.textContent = "Import " + plan.tasks.length + " tasks";
         apply.onclick = () => write();
         list.focus({ preventScroll: true });
@@ -376,6 +391,7 @@ export function openImport(initial, migrate = false) {
         if (
           migrate &&
           (!plan ||
+            !plan.backupId ||
             !plan.capacity.fits ||
             !find("#backup-ready").checked ||
             plan.destination !== session.workspace ||
@@ -523,10 +539,13 @@ export function openImport(initial, migrate = false) {
     if (!f) return;
     try {
       if (f.size > (migrate ? migrationLimit : limit)) throw Error();
-      const text = new TextDecoder("utf-8", { fatal: true }).decode(
-        await f.arrayBuffer(),
-      );
-      if (token === load && panel.open) raw.value = text;
+      const bytes = await f.arrayBuffer();
+      const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+      const hash = migrate ? await digest(bytes) : undefined;
+      if (token === load && panel.open) {
+        taskHash = hash;
+        raw.value = text;
+      }
     } catch {
       if (token === load)
         alert.textContent = migrate

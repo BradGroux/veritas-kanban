@@ -161,6 +161,7 @@ for (const personal of [true, false])
       async function preview() {
         await page.keyboard.press("Alt+p");
         await page.click(".migrate-start");
+        await selectReport(page, raw);
         await page.setInputFiles(".issue-import [name=file]", {
           name: "tasks.json",
           mimeType: "application/json",
@@ -434,6 +435,7 @@ test("oversized linked projects stay together and import only with enough capaci
     await signup(page, host.url);
     await page.keyboard.press("Alt+p");
     await page.click(".migrate-start");
+    await selectReport(page, buffer);
     await page.setInputFiles(".issue-import [name=file]", {
       name: "tasks.json",
       mimeType: "application/json",
@@ -495,6 +497,7 @@ for (const personal of [true,false]) test("recover missing migration confirmatio
    await page.click(".migrate-start");
  };
  await open();
+ await selectReport(page, raw);
  await page.setInputFiles(".issue-import [name=file]",{name:"tasks.json",mimeType:"application/json",buffer:Buffer.from(raw)});
  await page.waitForFunction(()=>document.querySelector(".issue-import textarea").value.length>0);
  await page.click("#preview-import");
@@ -531,7 +534,7 @@ test("same-name destination swaps, partial results and changed files stop migrat
  const {prepareRecord,observed,retryRecord}=await import("../public/migration-receipts.js");
  const request={mutation:crypto.randomUUID(),revision:3,version:1,name:"Same name",data:{tasks:[{id:1,legacyId:"task_1"}]}};
  const state={workspace:"destination",revision:3,version:1,accounts:[{id:"owner",role:"owner"}],slot:0,shared:{tasks:[]}};
- const plan={destination:state.workspace,workspace:"source"};
+ const plan={destination:state.workspace,workspace:"source",backupId:"a".repeat(64)};
  const report={rows:[{source:"task_1",target:"VK-1"}]};
  const record=await prepareRecord(plan,request,raw,"owner",report);
  assert.equal(observed(record,state,null),"retry");
@@ -581,8 +584,9 @@ for (const stop of [false, true])
             const { readRecords } = await import('/migration-receipts.js');
             return readRecords(session.workspace, session.accounts[me].id);
           });
-        async function attempt(fail) {
+        async function attempt(fail, changed = false) {
           await open();
+          await selectReport(page, raw, changed);
           await page.setInputFiles('.issue-import [name=file]', {
             name: 'tasks.json',
             mimeType: 'application/json',
@@ -593,6 +597,13 @@ for (const stop of [false, true])
           );
           await page.click('#preview-import');
           await page.check('#backup-ready');
+          if (changed) {
+            await page.click('#apply-import');
+            await page.getByText(/An earlier import covers these tasks/).waitFor();
+            assert.equal(await page.evaluate(() => db.tasks.length), 0);
+            await reload();
+            return;
+          }
           if (fail) {
             if (personal)
               await page.evaluate(() => {
@@ -616,6 +627,9 @@ for (const stop of [false, true])
         await attempt(true);
         const original = await records();
         assert.equal(original.length, 1);
+        assert.match(original[0].backupId, /^[a-f0-9]{64}$/);
+        await attempt(false, true);
+        assert.deepEqual(await records(),original);
         for (let round = 0; round < 2; round++) {
           await attempt(true);
           const again = await records();
@@ -659,7 +673,7 @@ test('migration selection preserves array positions and rejects altered file byt
   const key = async (data) =>
     (
       await prepareRecord(
-        { workspace: 's', destination: 'd' },
+        { workspace: 's', destination: 'd', backupId:'b'.repeat(64) },
         { revision: 2, version: 1, data },
         raw,
         'owner',
@@ -678,4 +692,85 @@ test('migration selection preserves array positions and rejects altered file byt
     original,
     await key({ tasks: [{ ...first, files: [{ name: 'a', bytes: 'Yg==' }] }, second] })
   );
+});
+
+function inventoryFor(bytes) {
+  const inventory = Object.fromEntries(tables.map(name => [name, {
+    rows: name === 'tasks' ? JSON.parse(bytes).length : 0,
+    sha256: createHash('sha256').update(name === 'tasks' ? bytes : '[]').digest('hex'),
+  }]));
+  return {workspace:'local',inventory};
+}
+async function selectReport(page, bytes, changed = false) {
+  const report = inventoryFor(bytes);
+  if (changed) report.inventory.users.sha256 = createHash('sha256').update('[ ]').digest('hex');
+  await page.setInputFiles('.issue-import [name=inventory]', {
+    name:'rehearsal.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(report))
+  });
+}
+
+test('backup identity binds every table and refuses incomplete or unrelated inventories', async () => {
+  const {backupIdentity,prepareRecord,retryRecord} = await import('../public/migration-receipts.js');
+  const report = inventoryFor(raw);
+  const hash = report.inventory.tasks.sha256;
+  const identify = (input) => backupIdentity(input, 'local', hash, rows.length);
+  const id = await identify(report);
+  const entry = (backupId) => prepareRecord(
+    {workspace:'local', destination:'new', backupId},
+    {mutation:crypto.randomUUID(),version:1,revision:2,data:{}},
+    raw, 'owner', {rows:[{source:'source',target:1}]}
+  );
+  const original = await entry(id);
+  assert.equal(tables.length,40);
+  const reordered = {workspace:'local',inventory:Object.fromEntries(Object.entries(report.inventory).reverse())};
+  assert.equal(retryRecord([original],await entry(await identify(reordered))),original);
+  await assert.rejects(entry(undefined),/original backup/);
+  assert.throws(() => retryRecord([{...original,backupId:undefined}],original),/earlier import/);
+  for (const name of tables) {
+    const changed = structuredClone(report);
+    changed.inventory[name].sha256 = 'f'.repeat(64);
+    if (name === 'tasks') await assert.rejects(identify(changed),/same 6.4 export/);
+    else {
+      const next = await entry(await identify(changed));
+      assert.throws(() => retryRecord([original],next),/earlier import/);
+    }
+    delete changed.inventory[name];
+    await assert.rejects(identify(changed),/complete rehearsal/);
+  }
+  await assert.rejects(identify({...report,workspace:'other'}),/same 6.4 export/);
+  report.inventory.tasks.rows++;
+  await assert.rejects(identify(report),/same 6.4 export/);
+  report.inventory.users.sha256='bad';
+  await assert.rejects(identify(report),/incomplete/);
+});
+
+test('a tasks-only preview cannot import until the matching private backup report is selected', async t => {
+  const host = await start();
+  t.after(()=>host.close());
+  const browser = await launch();
+  t.after(()=>browser.close());
+  const page = await browser.newPage({viewport:{width:390,height:844}});
+  page.setDefaultTimeout(6000);
+  await signup(page,host.url);
+  await page.keyboard.press('Alt+p');
+  await page.click('.migrate-start');
+  await page.setInputFiles('.issue-import [name=file]', {
+    name:'tasks.json',mimeType:'application/json',buffer:Buffer.from(raw)
+  });
+  await page.waitForFunction(()=>document.querySelector('.issue-import textarea').value.length);
+  await page.click('#preview-import');
+  await page.getByText(/Preview only\. Open Change/).waitFor();
+  assert.ok(await page.locator('#apply-import').isHidden());
+  await page.click('#sources summary');
+  await selectReport(page,raw+' ');
+  await page.click('#preview-import');
+  await page.getByText(/same 6.4 export/).waitFor();
+  assert.ok(await page.locator('#apply-import').isHidden());
+  await selectReport(page,raw);
+  await page.click('#preview-import');
+  await page.waitForSelector('#backup-ready');
+  assert.ok(await page.locator('#apply-import').isDisabled());
+  await page.check('#backup-ready');
+  assert.ok(await page.locator('#apply-import').isEnabled());
+  assert.equal(await page.evaluate(()=>db.tasks.length),0);
 });
