@@ -1,10 +1,20 @@
 import { pathToFileURL } from 'node:url';
 import { spawn, execFileSync } from 'node:child_process';
 import { createInterface } from 'node:readline';
-import { mkdtemp, realpath, rm, lstat, readFile } from 'node:fs/promises';
+import {
+  mkdtemp,
+  realpath,
+  rm,
+  lstat,
+  readFile,
+  stat,
+  access,
+  constants,
+  statfs,
+} from 'node:fs/promises';
 import { dirname, join, isAbsolute } from 'node:path';
 import { tmpdir, homedir } from 'node:os';
-import { dispatch, profiles } from './providers.mjs';
+import { dispatch, profiles, providerCommand, openClawOptions } from './providers.mjs';
 import { fixture } from './fixture.mjs';
 
 const tests = {
@@ -147,6 +157,69 @@ async function cleanRevision(root) {
   return revision;
 }
 
+async function executable(command, searchPath) {
+  const paths = isAbsolute(command)
+    ? [command]
+    : searchPath
+        .split(':')
+        .filter(isAbsolute)
+        .map((dir) => join(dir, command));
+  for (const path of paths) {
+    try {
+      await access(path, constants.X_OK);
+      if ((await stat(path)).isFile()) return true;
+    } catch {}
+  }
+  return false;
+}
+
+export async function setup(job, searchPath = env.PATH, storage = statfs) {
+  const { profile, test, repository } = job;
+  if (
+    !profiles.includes(profile) ||
+    !Object.hasOwn(tests, test) ||
+    !isAbsolute(repository) ||
+    Object.keys(job).some((key) => !['operation', 'profile', 'test', 'repository'].includes(key))
+  )
+    throw Error('Invalid assignment.');
+  const result = {
+    protocol: 'setup-v1',
+    profile,
+    test,
+    agent: 'missing',
+    verification: 'missing',
+    authentication: 'unknown',
+    scratch: 'unknown',
+  };
+  if (await executable(providerCommand(profile), searchPath)) {
+    result.agent = 'available';
+    try {
+      providerSettings(profile, process.env);
+      if (profile === 'openclaw')
+        openClawOptions(
+          repository,
+          process.env.VERITAS_OPENCLAW_CODEX_STATE,
+          process.env.VERITAS_OPENCLAW_CODEX_MODEL
+        );
+    } catch {
+      result.agent = 'configuration';
+    }
+  }
+  if (await executable(tests[test][0], searchPath)) result.verification = 'available';
+  try {
+    const { bavail, bsize } = await storage(tmpdir());
+    if (bsize > 0 && bavail >= 0) result.scratch = bavail === 0 ? 'full' : 'available';
+  } catch {}
+  try {
+    result.revision = await cleanRevision(await realpath(repository));
+  } catch (error) {
+    result.problem = /^(Choose a Git|The repository)/.test(error.message)
+      ? error.message
+      : 'The repository cannot be read. Check Git and folder access.';
+  }
+  return result;
+}
+
 export async function execute(input, progress, signal, provider = dispatch) {
   const { profile, repository, title, description, test } = input;
   if (
@@ -227,6 +300,9 @@ export async function execute(input, progress, signal, provider = dispatch) {
         ? 'Use only the file reader and SearchReplace tools. Never request Bash or other command execution, even for verification. After editing, finish the turn with a brief summary. VERITAS runs verification separately.\n'
         : '') +
       'Complete this task in the current checkout only. Edit the required files. Do not commit, push, modify tests, or access other folders. VERITAS will run the tests.\n' +
+      'Return a patch under 200 KB. Verification: ' +
+      tests[test].join(' ') +
+      '.\n' +
       title +
       '\n' +
       description;
@@ -275,6 +351,25 @@ export function main() {
     lines.on('line', abort);
     try {
       const job = JSON.parse(line);
+      if (job.operation === 'check') {
+        write({ result: await setup(job) });
+        return;
+      }
+      if (job.operation !== undefined) throw Error('Invalid assignment.');
+      if (job.expectedRevision !== undefined) {
+        const checked = await setup({
+          profile: job.profile,
+          test: job.test,
+          repository: job.repository,
+        });
+        if (checked.problem) throw Error(checked.problem);
+        if (
+          checked.agent !== 'available' ||
+          checked.verification !== 'available' ||
+          checked.scratch === 'full'
+        )
+          throw Error('Provider setup changed. Check tools and temporary storage again.');
+      }
       const sample = job.repository === 'Disposable order-total test repository' ? fixture() : null;
       let result;
       try {

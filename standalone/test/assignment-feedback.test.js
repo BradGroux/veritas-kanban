@@ -9,13 +9,24 @@ test('a rejected Mac assignment stays visible after the Run panel refresh', asyn
   t.after(() => browser.close());
   const page = await browser.newPage();
   page.setDefaultTimeout(4000);
-  const reason =
-    'The repository is a linked Git worktree. Choose a clean standalone clone at the intended commit.';
+  const reason = 'The repository has unsaved changes. Choose a clean checkout.';
   await page.addInitScript((message) => {
     window.webkit = {
       messageHandlers: {
         codingTask: {
-          postMessage: async () => {
+          postMessage: async (payload) => {
+            if (payload.action === 'check') {
+              window.setupRequest = payload;
+              return {
+                protocol: 'setup-v1',
+                profile: payload.profile,
+                test: payload.test,
+                agent: 'available',
+                verification: 'missing',
+                scratch: 'full',
+                revision: 'a'.repeat(40),
+              };
+            }
             throw Error(message);
           },
         },
@@ -42,6 +53,21 @@ test('a rejected Mac assignment stays visible after the Run panel refresh', asyn
   await button('Run options');
   const snapshot = () => page.evaluate(async () => (await api('state')).shared.tasks);
   const before = await snapshot();
+  await page.selectOption('#coding-provider', 'copilot');
+  await page.selectOption('#coding-test', 'swift');
+  await button('Check setup');
+  await page.waitForFunction(() => !codingJob);
+  assert.deepEqual(await page.evaluate(() => window.setupRequest), {
+    action: 'check',
+    profile: 'copilot',
+    test: 'swift',
+  });
+  assert.match(
+    await page.locator('#coding-progress').innerText(),
+    /Install the selected test tool.*Temporary storage is full/
+  );
+  await page.selectOption('#coding-test', 'node');
+  assert.doesNotMatch(await page.locator('#coding-progress').innerText(), /storage is full/);
   await button('Choose repository…');
   await page.waitForFunction(() => !codingJob);
   assert.equal(await page.locator('#toast').innerText(), reason);

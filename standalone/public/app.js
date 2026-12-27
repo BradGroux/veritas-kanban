@@ -2506,6 +2506,8 @@ function action(str) {
       return commit();
     case "run":
       return switchSection(db.boardOnly ? "Overview" : "Run");
+    case "checkCoding":
+      return checkCoding(t);
     case "assignCoding":
       return assignCoding(t);
     case "cancelCoding":
@@ -3306,3 +3308,11 @@ if (sessionStorage.getItem("vk-access-change")) {
   notice.querySelector("button").onclick = () => notice.remove();
   document.body.append(notice);
 }
+
+document.addEventListener('change',event=>{
+  if(!['coding-provider','coding-test'].includes(event.target.id)||codingJob||!codingSelection)return;
+  codingSelection.profile=document.querySelector('#coding-provider').value;
+  codingSelection.test=document.querySelector('#coding-test').value;
+  codingSelection.report='';
+  document.querySelector('#coding-progress').textContent='Check setup for your new selection.';
+});

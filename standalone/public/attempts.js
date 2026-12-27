@@ -164,6 +164,36 @@ customElements.define("vk-attempts", TaskAttempts);
 
 // Personal Board only. The native confirmation chooses the repository and authorizes one job.
 let codingJob;
+let codingSelection;
+async function checkCoding(t) {
+  const bridge = window.webkit?.messageHandlers?.codingTask;
+  if (!browserBoard || !bridge || codingJob || !t) return;
+  const profile = document.querySelector('#coding-provider')?.value;
+  const test = document.querySelector('#coding-test')?.value;
+  if (!Object.hasOwn(codingProfiles,profile) || !test) return;
+  const job = codingJob = {id:t.id,workspace:session.workspace,profile,test,checking:true,status:'Checking setup…'};
+  codingSelection={...job};
+  render();
+  try {
+    const r=await bridge.postMessage({action:'check',profile,test});
+    if (r.protocol!=='setup-v1'||r.profile!==profile||r.test!==test) throw Error('Update veritas-run and check setup again.');
+    const commit=/^[a-f0-9]{40}([a-f0-9]{24})?$/.test(r.revision)?'Commit '+r.revision.slice(0,12):r.problem||'Check the repository.';
+    codingSelection.report=[
+      commit, r.agent==='available'?'Agent tool found.':'Check the installation for '+codingProfiles[profile]+'.',
+      r.verification==='available'?'Test tool found.':'Install the selected test tool.',
+      r.scratch==='full'?'Temporary storage is full.':r.scratch==='available'?'Temporary storage has free space.':'Temporary storage unknown.',
+      'Sign-in and service access are unverified. No task was sent.'
+    ].join(' ');
+  } catch (error) {
+    codingSelection.report=error.message || 'Setup stopped. No task was sent.';
+  } finally {
+    if(job.cancelled) codingSelection.report='Setup cancelled. No task was sent.';
+    if(session.workspace!==job.workspace) codingSelection=undefined;
+    codingJob=null;
+    if(page==='task'&&taskSection==='Run'&&!document.querySelector('.screen,dialog[open]')) render();
+  }
+}
+
 const codingProfiles = {
   'codex-cli': 'Codex CLI',
   'codex-sdk': 'Codex SDK',
@@ -179,6 +209,7 @@ const codingProfiles = {
 function codingControls(t, blocked) {
   if (!browserBoard || !window.webkit?.messageHandlers?.codingTask) return '';
   const running = !!codingJob;
+  const selected=codingSelection?.id===t.id && codingSelection.workspace===session.workspace ? codingSelection : undefined;
   return `<div class="stack"><h3>Assign coding work</h3>
     <small>Choose a clean Git repository. Review the changes and test output here before applying the patch.</small>
     <label class="field">Coding agent<select id="coding-provider" ${running ? 'disabled' : ''}>${Object.entries(
@@ -186,7 +217,7 @@ function codingControls(t, blocked) {
     )
       .map(
         ([key, label]) =>
-          `<option value="${key}" ${codingJob?.profile === key ? 'selected' : ''}>${label}</option>`
+          `<option value="${key}" ${selected?.profile === key ? 'selected' : ''}>${label}</option>`
       )
       .join('')}</select></label>
     <label class="field">Verification<select id="coding-test" ${running ? 'disabled' : ''}>${Object.entries(
@@ -198,11 +229,11 @@ function codingControls(t, blocked) {
       }
     )
       .map(
-        ([k, v]) => `<option value="${k}" ${codingJob?.test === k ? 'selected' : ''}>${v}</option>`
+        ([k, v]) => `<option value="${k}" ${selected?.test === k ? 'selected' : ''}>${v}</option>`
       )
       .join('')}</select></label>
-    <div class="wrap">${running ? btn('cancelCoding', 'Cancel run') : blocked ? '' : btn('assignCoding', 'Choose repository…', 'Folder', 'border')}</div>
-    <small id="coding-progress" role="status">${running ? esc('Task ' + codingJob.id + ' · ' + codingJob.status) : 'Requires the optional veritas-run user action and a signed-in agent.'}</small></div>`;
+    <div class="wrap">${running ? btn('cancelCoding', codingJob.checking?'Cancel check':'Cancel run') : (blocked?'':btn('assignCoding', 'Choose repository…', 'Folder', 'border')) + btn('checkCoding','Check setup')}</div>
+    <small id="coding-progress" role="status">${running ? esc('Task ' + codingJob.id + ' · ' + codingJob.status) : selected?.report ? esc(selected.report) : 'Requires the optional veritas-run user action and a signed-in agent.'}</small></div>`;
 }
 function codingProgress(status) {
   if (!codingJob) return;
@@ -237,6 +268,7 @@ async function assignCoding(t) {
   const snapshot = JSON.stringify(t);
   const workspace = session.workspace;
   const job = (codingJob = { id, profile, test, status: 'Waiting for confirmation' });
+  codingSelection={id,workspace,profile,test};
   render();
   let notice;
   try {
