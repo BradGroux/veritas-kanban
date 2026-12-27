@@ -546,3 +546,136 @@ test("same-name destination swaps, partial results and changed files stop migrat
  assert.throws(()=>retryRecord([record],changed),/earlier import/);
  assert.equal(retryRecord([{...record,phase:"stopped"}],changed),undefined);
 });
+
+for (const stop of [false, true])
+  for (const personal of [true, false])
+    test(
+      (stop
+        ? 'stop an interrupted migration before starting over on '
+        : 'resume interrupted migration with the same operation on ') +
+        (personal ? 'personal' : 'server') +
+        ' board',
+      async (t) => {
+        const host = await start();
+        t.after(() => host.close());
+        const browser = await launch();
+        t.after(() => browser.close());
+        const page = await browser.newPage();
+        if (personal) {
+          await page.goto(host.url + '/?personal');
+          await page.waitForSelector('header');
+          await synced(page);
+        } else await signup(page, host.url);
+        page.setDefaultTimeout(8000);
+        const open = async () => {
+          await page.keyboard.press('Alt+p');
+          await page.click('.migrate-start');
+        };
+        const reload = async () => {
+          await page.reload();
+          await page.waitForSelector('header');
+          await synced(page);
+        };
+        const records = () =>
+          page.evaluate(async () => {
+            const { readRecords } = await import('/migration-receipts.js');
+            return readRecords(session.workspace, session.accounts[me].id);
+          });
+        async function attempt(fail) {
+          await open();
+          await page.setInputFiles('.issue-import [name=file]', {
+            name: 'tasks.json',
+            mimeType: 'application/json',
+            buffer: Buffer.from(raw),
+          });
+          await page.waitForFunction(
+            () => document.querySelector('.issue-import textarea').value.length > 0
+          );
+          await page.click('#preview-import');
+          await page.check('#backup-ready');
+          if (fail) {
+            if (personal)
+              await page.evaluate(() => {
+                const send = browserBoard.api;
+                browserBoard.api = async (path, update) => {
+                  if (path === 'save') throw Error('Offline before send');
+                  return send(path, update);
+                };
+              });
+            else await page.route('**/api/save', (r) => r.abort(), { times: 1 });
+          }
+          await page.click('#apply-import');
+          if (fail) {
+            await page.waitForFunction(
+              () => document.querySelector('.issue-import [role=alert]')?.textContent
+            );
+            assert.match(await page.innerText('.issue-import [role=alert]'), /Save unconfirmed/);
+          } else await page.getByText('Download import report', { exact: true }).waitFor();
+          await reload();
+        }
+        await attempt(true);
+        const original = await records();
+        assert.equal(original.length, 1);
+        for (let round = 0; round < 2; round++) {
+          await attempt(true);
+          const again = await records();
+          assert.equal(again.length, 1);
+          assert.ok(again[0].mutation === original[0].mutation);
+          assert.equal(await page.evaluate(() => db.tasks.length), 0);
+        }
+        if (!stop) {
+          await attempt(false);
+          assert.equal(await page.evaluate(() => db.tasks.length), 3);
+          const final = await records();
+          assert.equal(final.length, 1);
+          assert.equal(final[0].phase, 'committed');
+          assert.ok(final[0].mutation === original[0].mutation);
+          return;
+        }
+        await open();
+        await page.click('#past summary');
+        await page.getByText('Check receipt', { exact: true }).click();
+        await page.click('[data-end-retry]');
+        await page.getByText('Retry stopped.', { exact: false }).waitFor();
+        await reload();
+        await attempt(false);
+        assert.equal(await page.evaluate(() => db.tasks.length), 3);
+        const saved = await records();
+        assert.equal(saved.length, 2);
+        assert.ok(saved.some((e) => e.phase === 'stopped' && e.mutation === original[0].mutation));
+        assert.ok(
+          saved.some((e) => e.phase === 'committed' && e.mutation !== original[0].mutation)
+        );
+        assert.ok(saved.every((e) => /Restore unverified/.test(e.backup)));
+        await open();
+        await page.click('#past summary');
+        const text = await page.innerText('#past');
+        assert.ok(text.includes('stopped') && text.includes('committed'));
+      }
+    );
+
+test('migration selection preserves array positions and rejects altered file bytes', async () => {
+  const { prepareRecord } = await import('../public/migration-receipts.js');
+  const key = async (data) =>
+    (
+      await prepareRecord(
+        { workspace: 's', destination: 'd' },
+        { revision: 2, version: 1, data },
+        raw,
+        'owner',
+        { rows: [] }
+      )
+    ).selection;
+  const first = { id: 1, files: [{ name: 'a', bytes: 'YQ==' }] };
+  const second = { id: 2 };
+  const original = await key({ tasks: [first, second] });
+  assert.equal(
+    original,
+    await key({ tasks: [{ files: [{ bytes: 'YQ==', name: 'a' }], id: 1 }, second] })
+  );
+  assert.notEqual(original, await key({ tasks: [second, first] }));
+  assert.notEqual(
+    original,
+    await key({ tasks: [{ ...first, files: [{ name: 'a', bytes: 'Yg==' }] }, second] })
+  );
+});

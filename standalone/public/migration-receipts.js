@@ -31,19 +31,32 @@ export async function digest(value) {
   const result = await crypto.subtle.digest('SHA-256', bytes);
   return [...new Uint8Array(result)].map((n) => n.toString(16).padStart(2, '0')).join('');
 }
+// Reload and schema validation can change object insertion order. Preserve all
+// values and array positions, including the original export and attachment digests.
+function orderedFields(_, value) {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return value;
+  return Object.fromEntries(
+    Object.keys(value)
+      .sort()
+      .map((key) => [key, value[key]])
+  );
+}
 export async function prepareRecord(plan, request, raw, owner, report) {
   const inventory = await digest(raw);
   const selection = await digest(
-    JSON.stringify([
-      inventory,
-      plan.workspace,
-      plan.destination,
-      owner,
-      request.revision,
-      request.version,
-      request.name,
-      request.data,
-    ])
+    JSON.stringify(
+      [
+        inventory,
+        plan.workspace,
+        plan.destination,
+        owner,
+        request.revision,
+        request.version,
+        request.name,
+        request.data,
+      ],
+      orderedFields
+    )
   );
   return {
     owner,
