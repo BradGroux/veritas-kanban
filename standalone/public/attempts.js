@@ -238,6 +238,7 @@ async function assignCoding(t) {
   const workspace = session.workspace;
   const job = (codingJob = { id, profile, test, status: 'Waiting for confirmation' });
   render();
+  let notice;
   try {
     const result = await bridge.postMessage({
       action: 'run',
@@ -299,17 +300,17 @@ async function assignCoding(t) {
     await savingDone;
     if (failed)
       throw Error('Run finished. Retry saving the board to keep the patch and test output.');
-    toast(
-      result.exit === 0
-        ? 'Patch and test output ready in Results.'
-        : 'Tests failed. Review the patch in Results.'
-    );
+    notice = result.exit === 0
+      ? 'Patch and test output ready in Results.'
+      : 'Tests failed. Review the patch in Results.';
   } catch (error) {
     codingOutcome = error.message;
-    toast(error.message);
+    notice = codingOutcome;
   } finally {
     codingJob = null;
     if (page === 'task' && taskSection === 'Run' && !document.querySelector('.screen,dialog[open]'))
       render();
   }
+  // Rendering the task clears any previous notice. Publish the outcome last.
+  toast(notice);
 }
