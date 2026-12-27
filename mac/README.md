@@ -48,6 +48,7 @@ Follow the [provider guide](../docs/v7/PROVIDERS.md) for user action installatio
 Open a task and choose **Run → Ask AI in Chat**, or use **Workspace → Ask AI** (Shift-Command-J). Edit the draft, select a provider and optionally choose a Library skill. Send the message. Find the saved reply in the task’s chat history. Replies are text and cannot execute shell commands, change tasks or grant approval.
 
 - **On this Mac** appears when Apple Intelligence makes its on-device model available. This requires a compatible Mac running macOS 26 or later with the model downloaded. No API key or server is needed. If a long conversation exceeds the model’s context, try a fresh task chat.
+- **[ChatGPT via Codex](../docs/v7/PROVIDERS.md#chatgpt-via-codex)** uses the installed coding action and your Codex login. Check the message before sending. It does not use the API key.
 - **OpenAI** connects directly to the Chat Completions API using GPT-4.1 mini. Add your API key under **Settings → Personal → OpenAI**. Leave **Save in Keychain** off for a session key. Reloading the board keeps this key and clears follow-up approval. Erasing the board, disconnecting OpenAI or quitting clears the session key. Saving with it off also removes a previously stored key. API charges may apply.
 
 Expand the OpenAI preview above the message to check the task or project, selected skill and recent messages. The first send asks for approval. To skip repeated prompts, check **Allow follow-ups in this chat until I close it**. Closing or switching chats, switching providers or changing the shared context requires approval again. **Workspace → Disconnect OpenAI** cancels active requests and forgets the key, including any saved copy in Keychain. It cannot recall data already sent.
@@ -182,6 +183,8 @@ The check verifies signing identities, sandbox entitlements, TestFlight receipt 
 4. Repeat in reverse, verify 6.4 still opens independently, and record any missing state. Store or TestFlight installation, notarization and signed package verification are separate release checks.
 
 ### Pi on a personal board
+
+For edits, choose [Pi (ChatGPT)](../docs/v7/PROVIDERS.md#pi-coding-assignments) in Run. The instructions below apply to read-only reviews in chat.
 
 [Install the optional Pi action](../docs/v7/PROVIDERS.md#mac-personal-task-reviews) to ask about a task using a local model. The action runs independently of the VERITAS server.
 

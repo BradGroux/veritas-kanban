@@ -10,7 +10,7 @@ import { inspect } from './inspect-signed.mjs';
 
 const [channel, app, selected] = process.argv.slice(2);
 assert.ok(['direct', 'testflight'].includes(channel));
-assert.ok(selected === '--all' || profiles.includes(selected));
+assert.ok(['--all', '--chatgpt'].includes(selected) || profiles.includes(selected));
 const git = (...args) =>
   execFileSync('git', args, { cwd: import.meta.dirname, encoding: 'utf8' }).trim();
 const signed = inspect(app, channel === 'testflight');
@@ -40,7 +40,16 @@ try {
   cpSync(join(stage, dir), modules, { recursive: true, verbatimSymlinks: true });
   copyFileSync(join(stage, 'veritas-run'), action, constants.COPYFILE_EXCL);
   installed = true;
-  for (const profile of selected === '--all' ? profiles : [selected]) {
+  if (selected === '--chatgpt') {
+    checkInstalled(homedir(), true);
+    const output = execFileSync(signed.binary, ['--rehearse-release', '--live-codex'], {
+      timeout: 420000, encoding: 'utf8',
+    });
+    assert.match(output, /Verified two saved task replies, unchanged task and cancellation. ChatGPT via Codex/);
+    console.log(output.trim().split('\n').at(-1));
+  }
+  const assignments = selected === '--chatgpt' ? [] : selected === '--all' ? profiles : [selected];
+  for (const profile of assignments) {
     checkInstalled(homedir(), true);
     const run = spawnSync(signed.binary, [
       '--rehearse-release', '--coding-check', '--isolated-action', '--provider=' + profile,

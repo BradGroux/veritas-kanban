@@ -346,14 +346,17 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
               const menu = panel.querySelector("#coding-provider");
               const options = Array.from(menu.options, option => option.value);
               // Builds 8–14 omitted Claude Code. Check the full current picker before comparing defaults.
-              const profiles = options.filter(id => id !== "claude-code");
-              const expected = previous ? supported.filter(id => id !== "claude-code") : supported;
+              const shared = id => !["claude-code", "pi-cli"].includes(id);
+              const profiles = options.filter(shared);
+              const expected = previous ? supported.filter(shared) : supported;
               const actual = previous ? profiles : options;
               if (!session.personal || actual.length !== expected.length ||
                   new Set(options).size !== options.length || !expected.every(id => actual.includes(id)) ||
                   !chatProviders().includes("OpenAI") || codingJob)
                 return null;
-              return JSON.stringify([profiles, menu.value, chatProviders(), preferredAgent(),
+              const chats = chatProviders();
+              if (!previous && !chats.includes("ChatGPT via Codex")) return null;
+              return JSON.stringify([profiles, menu.value, chats.filter(name => name !== "ChatGPT via Codex"), preferredAgent(),
                 db.defaultAgent, db.tasks[0].executor]);
               """
             var oldRouting: String?

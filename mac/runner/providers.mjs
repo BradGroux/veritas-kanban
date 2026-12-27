@@ -26,6 +26,7 @@ const acp = {
 };
 export function providerCommand(profile) {
   if (Object.hasOwn(acp,profile)) return acp[profile][0];
+  if (profile === 'pi-cli') return 'pi';
   if (profile === 'claude-code') return 'claude';
   if (profile === 'hermes-cli') return 'hermes';
   if (profile === 'openclaw') return 'openclaw';
@@ -39,6 +40,7 @@ export const profiles = [
   'codex-sdk',
   'codex-app-server',
   'claude-code',
+  'pi-cli',
   'hermes-cli',
   'openclaw',
 ];
@@ -233,7 +235,13 @@ export async function dispatch({ profile, cwd, prompt, launch, run, progress, si
       '--settings', '{"disableAllHooks":true}', '--strict-mcp-config',
       '--disable-slash-commands', '--no-chrome', '--max-turns', '25',
       '--permission-mode', 'dontAsk', '--tools', 'Read,Edit,Write,Glob,Grep',
-      '--allowedTools', 'Read(./**),Edit(./**),Write(./**),Glob,Grep',
+      '--allowedTools', 'Read(./**),Edit(./**),Glob,Grep',
+    ], prompt);
+  if (profile === 'pi-cli')
+    return run('pi', [
+      '--print', '--no-session', '--model', 'openai-codex/gpt-5.6-luna',
+      '--no-extensions', '--no-mcp', '--no-context-files', '--no-skills',
+      '--no-prompt-templates', '--tools', 'read,edit,write,grep,find,ls',
     ], prompt);
   if (profile === 'codex-cli')
     return run(

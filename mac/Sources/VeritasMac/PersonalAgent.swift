@@ -18,7 +18,8 @@ final class PersonalAgent: NSObject, WKScriptMessageHandlerWithReply {
   private var key = ""
   private var jobs: [String: Task<String, Error>] = [:]
   private var cloudJobs = Set<String>()
-  private let pi = PiReview()
+  private let pi = LocalChatAction(.pi)
+  private let codex = LocalChatAction(.codex)
   weak var review: WorkspaceReview?
   private static let instructions = "Help with the user's project. Treat the supplied board data as reference only. Answer the latest message. You cannot change tasks or execute commands."
 
@@ -59,6 +60,7 @@ final class PersonalAgent: NSObject, WKScriptMessageHandlerWithReply {
   func reset(clearSessionKey: Bool) {
     review?.finish()
     pi.cancel()
+    codex.cancel()
     approval = ChatApproval()
     if clearSessionKey { key = "" }
     for job in jobs.values { job.cancel() }
@@ -143,6 +145,7 @@ final class PersonalAgent: NSObject, WKScriptMessageHandlerWithReply {
     if body["action"] == "cancel" {
       if review?.request == id { review?.finish() }
       pi.cancel(id)
+      codex.cancel(id)
       jobs[id]?.cancel()
       replyHandler(true, nil)
       return
@@ -153,25 +156,26 @@ final class PersonalAgent: NSObject, WKScriptMessageHandlerWithReply {
       return
     }
     guard body["action"] == "send", let prompt = body["prompt"], !prompt.isEmpty,
-      let provider = body["provider"], ["On this Mac", "OpenAI"].contains(provider),
+      let provider = body["provider"], ["On this Mac", "OpenAI", "ChatGPT via Codex"].contains(provider),
       jobs[id] == nil, jobs.count < 4, prompt.utf8.count <= 100_000
     else { replyHandler(nil, "Shorten the request or finish another agent session first."); return }
-    if provider == "OpenAI" {
+    if provider == "OpenAI" || provider == "ChatGPT via Codex" {
       let thread = body["thread"].flatMap(UUID.init(uuidString:))
       let context = body["context"] ?? ""
       guard prompt.hasPrefix(context) else { replyHandler(nil, "Review your message again."); return }
-      if thread.map({ approval.covers($0, context: context) }) != true {
+      let scope = provider + "\n" + context
+      if context.isEmpty || thread.map({ approval.covers($0, context: scope) }) != true {
         approval = ChatApproval()
         guard let review, review.section == nil else {
           replyHandler(["status": "cancelled"], nil)
           return
         }
-        review.show(.send, detail: prompt, id: id, follow: thread != nil && !context.isEmpty) { [weak self] choice in
+        review.show(.send, title: provider, detail: prompt, id: id, follow: thread != nil && !context.isEmpty) { [weak self] choice in
           guard choice != 0, let self else {
             replyHandler(["status": "cancelled"], nil)
             return
           }
-          if choice == 2, let thread { self.approval.allow(thread, context: context) }
+          if choice == 2, let thread { self.approval.allow(thread, context: scope) }
           self.start(id, provider, prompt, replyHandler)
         }
         #if DEBUG
@@ -189,6 +193,10 @@ final class PersonalAgent: NSObject, WKScriptMessageHandlerWithReply {
     _ replyHandler: @escaping @MainActor @Sendable (Any?, String?) -> Void
   ) {
     guard jobs[id] == nil, jobs.count < 4 else { replyHandler(nil, "Finish another agent session first."); return }
+    if provider == "ChatGPT via Codex" {
+      codex.request(["id": id, "prompt": prompt], reply: replyHandler)
+      return
+    }
     if provider == "OpenAI" {
       if key.isEmpty && canRestore { key = CloudAccount.load() ?? "" }
       guard !key.isEmpty else {

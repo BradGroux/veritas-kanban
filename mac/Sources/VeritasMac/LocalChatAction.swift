@@ -3,7 +3,10 @@ import Foundation
 /// Private pipe to the user-installed action. The action owns all paths and
 /// model settings. A new installation invalidates the previous selection.
 @MainActor
-final class PiReview {
+final class LocalChatAction {
+  enum Client: String { case pi = "veritas-pi", codex = "veritas-run" }
+  private let client: Client
+  init(_ client: Client) { self.client = client }
   private var cancelled = false
   private var input: FileHandle?
   private var current: String?
@@ -21,12 +24,18 @@ final class PiReview {
     reply: @escaping @MainActor @Sendable (Any?, String?) -> Void
   ) {
     guard current == nil, let id = body["id"] else {
-      reply(nil, "Finish the current Pi request first.")
+      reply(nil, "Finish the current chat request first.")
       return
     }
     let probe = body["action"] == "checkPi"
     var payload = ["action": "check"]
-    if probe {
+    if client == .codex {
+      guard let prompt = body["prompt"], !prompt.isEmpty else {
+        reply(nil, "Enter a message.")
+        return
+      }
+      payload = ["operation": "codex-chat", "prompt": prompt]
+    } else if probe {
       route = nil
     } else {
       guard let route, let thread = body["thread"], UUID(uuidString: thread) != nil,
@@ -48,7 +57,7 @@ final class PiReview {
         let dir = try FileManager.default.url(for: .applicationScriptsDirectory,
           in: .userDomainMask, appropriateFor: nil, create: false)
         let script = try NSUserUnixTask(url: dir.appendingPathComponent(
-          Rehearsal.active ? "veritas-pi-rehearsal" : "veritas-pi"))
+          client.rawValue + (Rehearsal.active ? "-rehearsal" : "")))
         let pipes = ActionPipes()
         input = pipes.writer
         var data = try JSONEncoder().encode(payload)
@@ -72,11 +81,11 @@ final class PiReview {
         } else if !probe, let text = result["reply"], !text.isEmpty {
           reply(["status":"completed","reply":text],nil)
         } else {
-          reply(nil, "Check the Pi installation, review checkout and local model in Settings → Personal.")
+          reply(nil, client == .codex ? "Sign in with ChatGPT in Codex and check that the VERITAS coding action is up to date." : "Check the Pi installation, review checkout and local model in Settings → Personal.")
         }
       } catch {
         if cancelled { reply(["status":"cancelled"],nil) }
-        else { reply(nil, "Install or update the veritas-pi user action and check Pi again.") }
+        else { reply(nil, client == .codex ? "Install or update the VERITAS coding action and sign in to Codex." : "Install or update the veritas-pi user action and check Pi again.") }
       }
     }
   }

@@ -269,7 +269,7 @@ function piModel() {
 }
 function chatProviders() {
   const providers = macAgent()
-    ? (window.veritasOnDevice ? ["On this Mac", "OpenAI"] : ["OpenAI"])
+    ? [...(window.veritasOnDevice ? ["On this Mac"] : []), "OpenAI", "ChatGPT via Codex"]
     : session.engines;
   return piModel() && chatTask != null ? [...providers, "Pi"] : providers;
 }

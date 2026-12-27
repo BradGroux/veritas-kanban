@@ -2,7 +2,8 @@ import WebKit
 
 // Disposable Personal Board. Only the operator can approve a live request.
 @MainActor enum CloudRehearsal {
-  static let live = Array(CommandLine.arguments.dropFirst()) == ["--rehearse-release", "--live-cloud"]
+  static let codex = Array(CommandLine.arguments.dropFirst()) == ["--rehearse-release", "--live-codex"]
+  static let live = codex || Array(CommandLine.arguments.dropFirst()) == ["--rehearse-release", "--live-cloud"]
   static let id: UUID? = {
     let args = CommandLine.arguments
     guard args.count == 5, args[1] == "--rehearse-release", args[2] == "--cloud-settings"

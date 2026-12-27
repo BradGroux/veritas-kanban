@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fixture } from './fixture.mjs';
-import { execute, providerSettings } from './run.mjs';
+import { codexChat, execute, providerSettings } from './run.mjs';
 import { dispatch, profiles, openClawOptions, providerCommand } from './providers.mjs';
 
 function sample(t) {
@@ -286,4 +286,47 @@ test('Claude Code uses login and sends only stdin to a noninteractive editor', a
   assert.equal(args[args.indexOf('--permission-mode') + 1], 'dontAsk');
   assert.ok(args.includes('--strict-mcp-config'));
   assert.deepEqual(providerSettings(profile, { ANTHROPIC_API_KEY: 'unused' }), {});
+});
+
+test('Pi coding uses its ChatGPT connection and file tools only', async () => {
+  const profile = 'pi-cli';
+  const [cmd, args, prompt] = await dispatch({profile, prompt: 'Fix totals', run: (...args) => args});
+  assert.equal(cmd, providerCommand(profile));
+  assert.equal(cmd, 'pi');
+  assert.match(args[args.indexOf('--model') + 1], /^openai-codex\//);
+  assert.equal(args[args.indexOf('--tools') + 1], 'read,edit,write,grep,find,ls');
+  assert.ok(args.includes('--no-extensions') && args.includes('--no-mcp'));
+  assert.equal(prompt, 'Fix totals');
+});
+
+test('Codex chat rejects API billing and missing login before sending', async () => {
+  for (const stderr of ['Logged in using an API key', 'Not logged in']) {
+    let calls = 0;
+    await assert.rejects(codexChat('draft', undefined, async (_, args) => {
+      calls++;
+      assert.deepEqual(args, ['login', 'status']);
+      return {stderr, stdout: ''};
+    }), /Sign in/);
+    assert.equal(calls, 1);
+  }
+});
+
+test('Codex chat requires a completed turn and passes no API key or prompt in argv', async () => {
+  for (const complete of [true, false]) {
+    const call = (cmd, args, options) => {
+      assert.equal(cmd, 'codex');
+      if (args[0] === 'login') return {stderr: 'Logged in using ChatGPT', stdout: ''};
+      assert.equal(options.env.OPENAI_API_KEY, undefined);
+      assert.ok(args.includes('read-only') && args.includes('shell_tool'));
+      assert.ok(!args.includes('draft'));
+      const stdout = JSON.stringify({type:'item.completed',item:{type:'agent_message',text:'hello'}}) +
+        (complete ? '\n{"type":"turn.completed"}' : '');
+      return Object.assign(Promise.resolve({stdout}), {child:{stdin:{
+        on() {}, end(text) { assert.equal(text, 'draft'); }
+      }}});
+    };
+    const reply = codexChat('draft', undefined, call);
+    if (complete) assert.equal(await reply, 'hello');
+    else await assert.rejects(reply, /complete reply/);
+  }
 });

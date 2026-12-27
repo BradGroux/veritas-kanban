@@ -25,6 +25,7 @@ Server chat uses a separate queue. Save the request and its launch ticket togeth
 | Client and profile | What the action starts |
 | --- | --- |
 | Codex CLI `codex-cli` | `codex exec` in an ephemeral session |
+| Pi `pi-cli` | Pi CLI with its ChatGPT login (`openai-codex`) |
 | Claude Code `claude-code` | Signed-in Claude Code CLI |
 | Codex SDK `codex-sdk` | OpenAI Codex SDK using the installed Codex executable |
 | Codex app-server `codex-app-server` | A temporary `codex app-server` process over standard input and output |
@@ -67,6 +68,14 @@ Grok Build edited the file on its first attempt, then stopped when the runner de
 </details>
 
 OpenClaw runs on the machine hosting the action. An installation on a different Mac does not automatically become available over Tailscale. For ACP, the action can grant a single file edit inside the checkout. Requests for extra permissions can stop a run.
+
+### Pi coding assignments
+
+Use `pi auth login openai-codex` to connect your ChatGPT account to Pi. Check it with `pi auth check --provider openai-codex`. Update the VERITAS coding action, then choose **Pi (ChatGPT)** in **Assign coding work**. Pi uses `openai-codex/gpt-5.6-luna` and edits a temporary checkout with file tools. VERITAS runs the selected test and saves the patch. The separate Pi review option in Chat stays read-only.
+
+### ChatGPT via Codex
+
+Install Codex, run `codex login` and choose ChatGPT. Check that `codex login status` reports ChatGPT. Install or update the VERITAS coding action. In Personal Board chat choose **ChatGPT via Codex**, check the outgoing message and choose **Send via Codex**. This uses your ChatGPT plan and its limits. Each request runs in an empty temporary folder with shell tools disabled. If sign-in expires, sign in again and retry. VERITAS never falls back to API billing. Select **OpenAI** separately to use an API key.
 
 ### Claude Code
 

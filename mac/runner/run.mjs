@@ -1,5 +1,6 @@
 import { pathToFileURL } from 'node:url';
-import { spawn, execFileSync } from 'node:child_process';
+import { promisify } from 'node:util';
+import { spawn, execFile, execFileSync } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import {
   mkdtemp,
@@ -13,7 +14,7 @@ import {
   statfs,
 } from 'node:fs/promises';
 import { dirname, join, isAbsolute } from 'node:path';
-import { tmpdir, homedir } from 'node:os';
+import { tmpdir, homedir, userInfo } from 'node:os';
 import { dispatch, profiles, providerCommand, openClawOptions } from './providers.mjs';
 import { fixture } from './fixture.mjs';
 
@@ -31,6 +32,7 @@ if (nodeBin.includes(':'))
   throw Error('Choose a Node installation outside paths containing a colon.');
 const env = {
   HOME: home,
+  USER: userInfo().username,
   LANG: 'en_US.UTF-8',
   PATH:
     nodeBin +
@@ -339,6 +341,45 @@ export async function execute(input, progress, signal, provider = dispatch) {
   }
 }
 
+// The Codex client owns login and refresh. Never use an API key for subscription chat.
+const invoke = promisify(execFile);
+export async function codexChat(prompt, signal, call = invoke) {
+  if (typeof prompt !== 'string' || !prompt.trim() || Buffer.byteLength(prompt) > 100000)
+    throw Error('Invalid chat message.');
+  const cwd = await mkdtemp(join(tmpdir(), 'veritas-chat-'));
+  try {
+    const options = {cwd, env, signal, timeout: 120000, maxBuffer: 1024 * 1024};
+    const status = await call('codex', ['login', 'status'], {...options, timeout: 10000});
+    if (!/^Logged in using ChatGPT\s*$/m.test(status.stderr + '\n' + status.stdout))
+      throw Error('Sign in with ChatGPT in Codex.');
+    signal?.throwIfAborted();
+    const job = call('codex', [
+      'exec', '--ephemeral', '--ignore-user-config', '--ignore-rules',
+      '--skip-git-repo-check', '--sandbox', 'read-only', '--json',
+      '--disable', 'shell_tool', '--disable', 'unified_exec', '--disable', 'apps',
+      '--disable', 'hooks', '-c', 'web_search="disabled"', '-c', 'forced_login_method="chatgpt"', '-',
+    ], options);
+    job.child.stdin.on('error', () => {});
+    job.child.stdin.end(prompt);
+    const {stdout} = await job;
+    signal?.throwIfAborted();
+    let reply;
+    let completed = false;
+    for (const line of stdout.trim().split('\n')) {
+      const event = JSON.parse(line);
+      if (event.type === 'turn.failed' || event.type === 'error') throw Error('Chat failed.');
+      if (event.type === 'item.completed' && event.item?.type === 'agent_message')
+        reply = event.item.text;
+      if (event.type === 'turn.completed') completed = true;
+    }
+    if (!completed || typeof reply !== 'string' || !reply.trim() || Buffer.byteLength(reply) > 64000)
+      throw Error('No complete reply.');
+    return reply;
+  } finally {
+    await rm(cwd, {recursive: true, force: true});
+  }
+}
+
 export function main() {
   const write = (value) => process.stdout.write(JSON.stringify(value) + '\n');
   const lines = createInterface({ input: process.stdin });
@@ -351,6 +392,14 @@ export function main() {
     lines.on('line', abort);
     try {
       const job = JSON.parse(line);
+      if (job.operation === 'codex-chat') {
+        try {
+          write({ reply: await codexChat(job.prompt, controller.signal) });
+        } catch {
+          write({ error: 'Codex chat unavailable. Check your ChatGPT login and Codex version.' });
+        }
+        return;
+      }
       if (job.operation === 'check') {
         write({ result: await setup(job) });
         return;

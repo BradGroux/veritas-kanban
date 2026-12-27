@@ -1,5 +1,5 @@
-// Only the isolated --live-cloud profile. The operator enters the credential
-// in AppKit, reviews the request and explicitly authorizes follow-ups.
+// Only isolated live chat rehearsals. The operator approves each initial request.
+const provider = viaCodex ? 'ChatGPT via Codex' : 'OpenAI';
 const q = s => document.querySelector(s);
 const pause = () => new Promise(resolve => setTimeout(resolve, 100));
 async function wait(check) {
@@ -21,12 +21,12 @@ if (!await wait(() => !saving && !queued && db.tasks.some(t => t.title === name)
 const target = db.tasks.find(t => t.title === name);
 const before = JSON.stringify(target);
 go('settings');
-if (!await manageCloud('configure') || !await cloudControl('ready')) return 'Setup cancelled';
+if (!viaCodex && (!await manageCloud('configure') || !await cloudControl('ready'))) return 'Setup cancelled';
 function chooseProvider() {
   const picker = q('.agent-choice');
-  picker.value = 'OpenAI';
+  picker.value = provider;
   picker.dispatchEvent(new Event('change', { bubbles: true }));
-  return engine === 'OpenAI' && chatTask === target.id;
+  return engine === provider && chatTask === target.id;
 }
 async function send(text) {
   const form = q('[data-form=chat]');
@@ -72,5 +72,5 @@ const chat = selectedChat();
 if (chat.notice !== 'Request cancelled.' || chat.messages.filter(m => m.role === 'assistant').length !== 2)
   return 'Cancellation failed';
 if (JSON.stringify(task()) !== before) return 'Task changed';
-if (!await manageCloud('disconnect') || await cloudControl('ready')) return 'Disconnect failed';
+if ((!viaCodex && !await manageCloud('disconnect')) || await cloudControl('ready')) return 'Disconnect failed';
 return 'verified';

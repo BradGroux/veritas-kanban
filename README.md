@@ -93,7 +93,7 @@ npm ci --ignore-scripts
 
 [Mac build and verification](mac/README.md) · [Mac help](docs/mac/README.md) · [Privacy](docs/mac/PRIVACY.md)
 
-On Personal Board, choose **Workspace → Ask AI** (⇧⌘J). Choose **On this Mac** when Apple Intelligence is available, or add your own API key in **Settings → Personal → OpenAI**. Expand the preview in chat to check what you’ll share before sending. Neither option requires a VERITAS server. [Using AI on Mac](mac/README.md#ask-ai-on-personal-board)
+On Personal Board, choose **Workspace → Ask AI** (⇧⌘J). Choose [ChatGPT via Codex](docs/v7/PROVIDERS.md#chatgpt-via-codex) to use your ChatGPT subscription. Choose **On this Mac** when Apple Intelligence is available, or add your own API key in **Settings → Personal → OpenAI**. Expand the preview in chat to check what you’ll share before sending. Neither option requires a VERITAS server. [Using AI on Mac](mac/README.md#ask-ai-on-personal-board)
 
 ### Choose where your work lives
 
@@ -152,7 +152,7 @@ Open **My work → Review requests** and choose the checkout fix. If a test is m
 
 ## Assign a coding task on your Mac
 
-Open a task on **Personal Board → Run**, select a coding agent such as GitHub Copilot, Codex or Grok, and choose a test command. Review the repository and task before you start. The optional user action works in a temporary Git checkout and saves the patch and test log under **Results**. You can review the changes without running a VERITAS server.
+Open a task on **Personal Board → Run**, select a coding agent such as Claude Code, GitHub Copilot, Codex, Grok Build or Pi, and choose a test command. Review the repository and task before you start. The optional user action works in a temporary Git checkout and saves the patch and test log under **Results**. You can review the changes without running a VERITAS server.
 
 [Install the action and check provider support for each Mac build](docs/v7/PROVIDERS.md)
 

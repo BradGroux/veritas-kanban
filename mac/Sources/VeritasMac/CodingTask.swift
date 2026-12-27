@@ -14,6 +14,7 @@ final class CodingTask: NSObject, WKScriptMessageHandlerWithReply {
     ("codex-sdk", "Codex SDK"),
     ("codex-app-server", "Codex app-server"),
     ("claude-code", "Claude Code"),
+    ("pi-cli", "Pi (ChatGPT)"),
     ("copilot", "GitHub Copilot"),
     ("grok-build", "Grok Build"),
     ("buzz-agent", "Buzz Agent CLI"),
