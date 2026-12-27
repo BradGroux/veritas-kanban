@@ -25,7 +25,11 @@ const draftShelf = (() => {
   status.id = "save-status";
   status.setAttribute("role", "status");
   status.setAttribute("aria-live", "polite");
-  document.body.append(status);
+  // Reuse the same live region and Undo handlers across board renders.
+  const notices = document.createElement("div");
+  notices.className = "workspace-notices";
+  notices.append(status);
+  document.body.append(notices);
   const prefix = () => homeKey("draft.");
   const storageKey = (key) => prefix() + key;
   function notice(text = "", linger = 3000) {
@@ -287,7 +291,7 @@ const draftShelf = (() => {
       warning = document.createElement("section");
       warning.className = "draft-failure stack";
       warning.setAttribute("role", "alert");
-      warning.innerHTML = '<strong>Draft not saved</strong><span>Keep editing or discard this draft before leaving.</span><div class="wrap"><button type="button" class="border">Keep editing</button><button type="button" class="danger">Discard draft</button></div>';
+      warning.innerHTML = '<strong>Draft not saved</strong><span>Browser storage is unavailable. Keep editing or discard this draft before leaving.</span><div class="wrap"><button type="button" class="primary">Keep editing</button><button type="button" class="danger border">Discard draft</button></div>';
       const [stay, leave] = warning.querySelectorAll("button");
       const field = lastField?.form === form ? lastField : form.querySelector("textarea,input");
       stay.onclick = () => {
@@ -488,6 +492,7 @@ const draftShelf = (() => {
     });
   }
   return {
+    notices,
     list,
     resume,
     discardLocal,

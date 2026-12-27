@@ -3,12 +3,26 @@ let chatOpen = false,
   threadId = null,
   archivedChats = false,
   chatTrigger;
-const chatButton = () =>
-  '<button type="button" class="chat-launch" data-a="go:chat" aria-label="Chat" title="Chat">' +
-  I("MessageSquare") +
-  "<span>Chat</span>" +
-  badge(roomCount(scopeOfPage())) +
-  "</button>";
+// Resume through the existing header slot. A fixed chat chip obscures page
+// controls as the board scrolls, even with extra padding at the bottom.
+let minimizedChat = null;
+function chatButton() {
+  const resume = minimizedChat !== null;
+  const label = resume ? "Resume chat · " + minimizedChat : "Chat";
+  return `<button type="button" class="chat-launch${resume ? ' chat-mini' : ''}" data-a="${resume ? 'chatResume' : 'go:chat'}" aria-label="${esc(label)}" title="${esc(label)}">${I("MessageSquare")}<span>Chat</span>${badge(roomCount(scopeOfPage()))}</button>`;
+}
+function setMinimizedChat(title) {
+  if (title === minimizedChat) return;
+  minimizedChat = title;
+  const button = document.querySelector("header .chat-launch");
+  if (!button) return;
+  // Preserve the actual trigger node so focus return survives minimizing.
+  const resume = title !== null;
+  button.classList.toggle("chat-mini", resume);
+  button.dataset.a = resume ? "chatResume" : "go:chat";
+  button.title = resume ? "Resume chat · " + title : "Chat";
+  button.setAttribute("aria-label", button.title);
+}
 const chatProject = () =>
   chatOpen
     ? chatScope
@@ -19,8 +33,8 @@ const chatProject = () =>
         : -1;
 const dock = document.createElement("div");
 document.body.append(dock);
-// On phones Chat fills the viewport. Keep covered controls out of Tab order.
-const fullChat = matchMedia("(max-width: 550px)");
+// Below the two-pane breakpoint Chat fills the viewport. Keep covered controls out of Tab order.
+const fullChat = matchMedia("(width < 1250px)");
 function syncChatFocus() {
   document.getElementById("app").inert = chatOpen && fullChat.matches;
 }
@@ -55,6 +69,7 @@ function preferredAgent() {
   return session.engines.includes(db.defaultAgent) ? db.defaultAgent : "";
 }
 function closeChat() {
+  setMinimizedChat(null);
   if (macAgent()) cloudControl("endChat");
   engine = "";
   chatOpen = false;
@@ -72,11 +87,7 @@ function minimizeChat() {
       ? "Board Chat · " + (db.projects[chatScope] || "Workspace")
       : selectedChat()?.title || chatContext().name;
   closeChat();
-  dock.innerHTML =
-    '<div class="chat-mini row">' +
-    btn("chatResume", esc(title), "MessageSquare") +
-    ib("chatClose", "Close chat", "X") +
-    "</div>";
+  setMinimizedChat(title);
 }
 function projectThreads() {
   return (db.chats ??= []).filter(
@@ -266,6 +277,7 @@ function chatTaskCount(count, label = "task") {
   return count + " " + label + (count === 1 ? "" : "s");
 }
 function drawChat() {
+  setMinimizedChat(null);
   chatOpen = true;
   syncChatFocus();
   if (squadOpen) return drawSquad();

@@ -437,7 +437,7 @@ export function open(t, kind = 'preview', ref) {
      ? `${input('name', 'Delivery name', ref ? 'Correction · ' + p.name : t.title, 120)}
  ${input('target', 'Audience or destination (optional)', p?.target || '', 240, false)}
  ${input('intended', 'Intended version (optional)', '', 160, false)}
- <fieldset><legend>Work products</legend>${tasks
+ <fieldset class="delivery-items"><legend>Work products</legend>${tasks
    .map((x) => {
      const why = readiness(db, x, db.accounts);
      return `<label class="check"><input type="checkbox" name="items" value="${x.id}" ${why ? 'disabled' : x.id === t.id ? 'checked' : ''}>${esc(x.title)} · ${esc(why || 'v' + productVersion(x))}</label>`;

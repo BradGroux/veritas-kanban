@@ -276,7 +276,7 @@ function recoverText(drafts) {
   panel.drafts = drafts;
   const info = document.createElement("p");
   info.textContent =
-    "The editor changed. Copy your draft before closing this window.";
+    "The editor changed. Copy your draft before returning to your work.";
   const text = document.createElement("textarea");
   text.readOnly = true;
   text.rows = 10;
@@ -289,6 +289,7 @@ function recoverText(drafts) {
   close.textContent = "Close";
   close.onclick = () => panel.close();
   panel.onclose = () => panel.remove();
+  panel.setAttribute("aria-label", "Recover your work");
   panel.append(info, text, close);
   document.body.append(panel);
   openReview(panel);

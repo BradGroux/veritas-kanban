@@ -22,8 +22,8 @@ function confirmAccess(i, next) {
   panel.className = "sync-warning stack compare";
   panel.setAttribute("aria-labelledby", "access-title");
   panel.innerHTML = `<h2 id="access-title">${remove ? "Remove access?" : "Change role?"}</h2>
-  <p>${esc(account.name)} · @${esc(account.username)}</p>
-  <p>${roleLabels[account.role]} → ${roleLabels[next]}</p>
+  <div class="row"><span class="avatar">${esc(account.name.trim().split(/\s+/).slice(0,2).map(word=>word[0]).join("").toUpperCase())}</span><div class="profile"><b>${esc(account.name)}</b><small>@${esc(account.username)}</small></div></div>
+  <dl class="setting-changes"><div><dt>Current role</dt><dd>${roleLabels[account.role]}</dd></div><div><dt>New access</dt><dd><strong>${roleLabels[next]}</strong></dd></div></dl>
   <p>${remove ? "This signs them out and disables their password and recovery key. Their work stays in the workspace." : responsibilities[next]}</p>
   <div class="wrap"><button class="${remove ? "danger border" : "primary"}">${remove ? "Remove access" : "Change role"}</button><button autofocus>Cancel</button></div>`;
   document.body.append(panel);
@@ -186,6 +186,7 @@ function switchWorkspace() {
     proceed.onclick = () => {
       picker.removeAttribute("aria-describedby");
       workspaceChoices(picker);
+      layoutReview(picker);
       picker.querySelector("a, input").focus();
     };
   } else workspaceChoices(picker);
@@ -585,7 +586,7 @@ function confirmBrowserExit(record, list) {
   <p>${record ? esc(record.client) + " · @" + esc(record.username) + " · " + esc(new Date(record.last).toLocaleString()) : "You’ll need your password to return."}</p>
   <p>Other sessions will stay signed in.</p>
   <div class="wrap"><button class="danger border" data-confirm-exit>${record ? "End session" : "Sign out"}</button><button autofocus>Cancel</button></div>`;
-  (list || document.body).append(panel);
+  document.body.append(panel);
   panel.onclose = () => panel.remove();
   const [yes, no] = panel.querySelectorAll("button");
   no.onclick = () => panel.close();

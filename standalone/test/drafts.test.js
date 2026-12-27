@@ -442,9 +442,9 @@ test("About uses the workspace and Escape restores sidebar focus", async t => {
   await page.keyboard.press("Enter");
   await page.waitForSelector("body > dialog.review-page[open]");
   assert.equal(await page.locator(":modal").count(), 0);
-  assert.equal(await page.locator("#app[inert]").count(), 1);
+  assert.equal(await page.locator("#app > aside[inert]").count(), 1);
   await page.keyboard.press("Escape");
-  await page.waitForSelector("#app:not([inert])");
+  await page.waitForSelector("#app > aside:not([inert])");
   assert.ok(await about.evaluate(el => el === document.activeElement));
 });
 
@@ -460,7 +460,7 @@ test("Retry returns control to the board after a failed save", async t => {
   });
   await page.getByRole("button", { name: "Retry", exact: true }).click();
   await synced(page);
-  await page.waitForSelector("#app:not([inert])");
+  await page.waitForSelector("#app > aside:not([inert])");
   await click(page, "go:library");
   await page.waitForSelector("header h1:text-is('Library')");
 });

@@ -304,6 +304,7 @@ function render() {
  ${is ? `<button type="button" class="back" data-a="back" aria-label="Back to ${esc(backLabel)}">${I("ArrowLeft")}<span class="wide">${esc(backLabel)}</span></button>` + I("ChevronRight") + '<span class="muted">VK-' + id + "</span>" : `<h1 class="crumb">${projectTitle(title)}</h1>`}
   <span class="grow"></span>${inboxButton()}${chatButton()}${is ? '<span class="mobile">' + ib("props", "Properties", "SlidersHorizontal") + "</span>" + ib("more", "Task actions", "Ellipsis") : p < 0 ? btn("project", "New project", "Plus", "primary") : btn("new", "New task", "Plus", "primary")}</header>
  <div class="content ${page === "settings" ? "preferences" : ""}">${{ archive: projectArchive, project: board, task: detail, mine: mine, inbox: inbox, library: library, reports: reports, settings: settings }[page]()}</div></main>`;
+  app.querySelector("main > header").after(draftShelf.notices);
   if (is && workflow.stop(t)) {
     for (const el of app.querySelectorAll(
       '[data-change="s"],[data-change^="check:"],[data-a=step],[data-a^="editCheck:"],[data-a=timer],[data-a=approve],[data-a=revise],[data-a=review],[data-a=complete]',
@@ -1086,7 +1087,7 @@ function mountScreen() {
     $("#toast").textContent = "";
     document.body.append($("#toast"));
   }
-  app.querySelector("main").replaceChildren(screen.header, screen.content);
+  app.querySelector("main").replaceChildren(screen.header, draftShelf.notices, screen.content);
   app
     .querySelectorAll("aside .active")
     .forEach((el) => el.classList.remove("active"));
@@ -1535,8 +1536,8 @@ function show(title, html, a, label = "Save", reviewBeforeSave = false) {
     $("#actions input")?.focus();
     return;
   }
-  const header = document.createElement("header");
-  header.innerHTML = `<span class="mobile">${ib("menu", "Navigation", "Menu")}</span>${ib("close", "Back", "ArrowLeft")}<h1 tabindex="-1">${esc(title)}</h1><span class="grow"></span>${chatButton()}`;
+  const header = screenHeader(title, null, chatButton());
+  header.insertAdjacentHTML("afterbegin", `<span class="mobile">${ib("menu", "Navigation", "Menu")}</span>${ib("close", "Back", "ArrowLeft")}`);
   const content = document.createElement("div");
   content.className = "content screen";
   content.innerHTML = a
@@ -3330,7 +3331,7 @@ if (sessionStorage.getItem("vk-access-change")) {
   notice.innerHTML =
     'Your access changed. Ask your workspace owner to restore permissions. <button class="border">Dismiss</button>';
   notice.querySelector("button").onclick = () => notice.remove();
-  document.body.append(notice);
+  draftShelf.notices.append(notice);
 }
 
 document.addEventListener('change',event=>{

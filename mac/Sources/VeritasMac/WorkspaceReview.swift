@@ -18,7 +18,7 @@ import WebKit
   private(set) var request: String?
   var visible = false
   @Published var boardMode: ColorScheme?
-  @Published var accent = Color(hex: 0x345ae0)
+  @Published var accent = DesignTokens.blue(false)
 
   func finish(_ choice: Int = 0) {
     let callback = answer
@@ -68,16 +68,23 @@ import WebKit
   func consent() { finish(follow && allowFollow ? 2 : 1) }
 }
 
-private struct ActionStyle: ButtonStyle {
+struct WorkspaceButtonStyle: ButtonStyle {
+  @Environment(\.colorScheme) private var mode
+  private final class Hover: ObservableObject { @Published var active = false }
+  @StateObject private var hover = Hover()
   let color: Color?
   @Environment(\.isEnabled) var enabled
   func makeBody(configuration: Configuration) -> some View {
-    configuration.label.font(.system(size: 14, weight: .medium))
-      .padding(.horizontal, 12).frame(minHeight: 36)
-      .foregroundStyle(color == nil ? Color.primary : .white)
-      .background(color ?? .clear, in: RoundedRectangle(cornerRadius: 8))
-      .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(color == nil ? Color.secondary.opacity(0.35) : .clear))
-      .opacity(enabled ? (configuration.isPressed ? 0.75 : 1) : 0.45)
+    let dark = mode == .dark
+    let highlight = hover.active && enabled
+    configuration.label.font(.system(size: DesignTokens.typeBody, weight: .medium))
+      .padding(.horizontal, DesignTokens.space12).frame(minHeight: DesignTokens.controlHeight)
+      .foregroundStyle(color == nil ? DesignTokens.ink(dark) : .white)
+      .background(color ?? (highlight ? DesignTokens.hover(dark) : .clear), in: RoundedRectangle(cornerRadius: DesignTokens.controlRadius))
+      .contentShape(Rectangle())
+      .brightness(highlight && color != nil ? DesignTokens.hoverBrightness - 1 : 0)
+      .opacity(enabled ? (configuration.isPressed ? DesignTokens.pressedOpacity : 1) : DesignTokens.disabledOpacity)
+      .onHover { hover.active = $0 }
   }
 }
 
@@ -87,11 +94,12 @@ struct WorkspaceInspector: View {
   @Environment(\.openWindow) var openWindow
   @FocusState private var editing: Bool
   let section: WorkspaceReview.Section
+  let headerHeight: CGFloat
   @Environment(\.colorScheme) private var systemMode
   private var dark: Bool { (review.boardMode ?? systemMode) == .dark }
-  private var ink: Color { Color(hex: dark ? 0xeeeff3 : 0x202429) }
-  private var paper: Color { Color(hex: dark ? 0x1b1d22 : 0xffffff) }
-  private var muted: Color { Color(hex: dark ? 0xacb1bd : 0x616973) }
+  private var ink: Color { DesignTokens.ink(dark) }
+  private var paper: Color { DesignTokens.paper(dark) }
+  private var muted: Color { DesignTokens.sub(dark) }
 
   private func syncAppearance() async {
     let script = "[document.body.classList.contains('dark') ? 'dark' : 'light', getComputedStyle(document.body).getPropertyValue('--accent').trim()]"
@@ -99,22 +107,54 @@ struct WorkspaceInspector: View {
           values.count == 2, !Task.isCancelled else { return }
     review.boardMode = values[0] == "dark" ? .dark : .light
     if let rgb = Int(values[1].dropFirst(), radix: 16),
-       [0x345ae0, 0x7140c8, 0xb32261, 0xad460e, 0x187143, 0x006e78].contains(rgb) {
+       DesignTokens.accents.contains(rgb) {
       review.accent = Color(hex: rgb)
     }
   }
 
-  var body: some View {
-    ScrollView {
-      VStack(alignment: .leading, spacing: 16) {
-        content
-      }
-      .textFieldStyle(.roundedBorder)
-      .font(.system(size: 14)).lineSpacing(3)
-      .frame(maxWidth: .infinity, alignment: .leading)
-      .padding(24)
+  private var line: Color { DesignTokens.line(dark) }
+  private var danger: Color { DesignTokens.danger(dark) }
+  private var title: String {
+    switch section {
+    case .key: "OpenAI API key"
+    case .send: "Review your message"
+    case .backup: "Back up your personal board"
+    case .erase: "Erase personal board"
+    case .link: "Open task link"
+    case .local: "Connect to local server"
+    case .team: "Connect to a team"
+    case .draft: "Unsaved draft"
+    case .notice, .update: review.title
     }
-    .background(paper)
+  }
+
+  // Mirror .chat-panel and .chat-head. Credentials and consent stay in native controls.
+  var body: some View {
+    VStack(alignment: .leading, spacing: 0) {
+      HStack(spacing: DesignTokens.space4) {
+        Text(title).font(.system(size: DesignTokens.typeHeading, weight: .semibold))
+          .accessibilityAddTraits(.isHeader).padding(.leading, DesignTokens.space6)
+        Spacer(minLength: 0)
+        Button { review.finish() } label: {
+          Image(systemName: "xmark").font(.system(size: DesignTokens.typeCaption, weight: .medium))
+            .frame(width: DesignTokens.controlHeight, height: DesignTokens.controlHeight).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).foregroundStyle(muted)
+        .keyboardShortcut(.cancelAction).accessibilityLabel("Close").help("Close")
+      }
+      .padding(.horizontal, DesignTokens.space18)
+      .frame(minHeight: headerHeight)
+      .overlay(alignment: .bottom) { Rectangle().fill(line).frame(height: 1) }
+      ScrollView {
+        VStack(alignment: .leading, spacing: DesignTokens.space16) {
+          content
+        }
+        .font(.system(size: DesignTokens.typeBody)).lineSpacing(4)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(DesignTokens.space24)
+      }
+    }
+    .background(paper, ignoresSafeAreaEdges: [])
     .foregroundStyle(ink)
     .environment(\.colorScheme, dark ? .dark : .light)
     .tint(review.accent)
@@ -125,62 +165,75 @@ struct WorkspaceInspector: View {
       CloudRehearsal.exercise(review)
     }
     .onDisappear { if review.section == nil { review.visible = false } }
-    .onExitCommand { review.finish() }
   }
 
-  private func heading(_ text: String) -> some View {
-    Text(text).font(.system(size: 20, weight: .semibold)).accessibilityAddTraits(.isHeader)
+  private func field<Control: View>(_ title: String, @ViewBuilder control: () -> Control) -> some View {
+    VStack(alignment: .leading, spacing: DesignTokens.space8) {
+      Text(title)
+      control()
+        .textFieldStyle(.plain)
+        .accessibilityLabel(title)
+        .padding(.horizontal, DesignTokens.space10).frame(minHeight: 37)
+        .overlay(RoundedRectangle(cornerRadius: DesignTokens.controlRadius).strokeBorder(line))
+        .overlay {
+          if editing {
+            RoundedRectangle(cornerRadius: DesignTokens.controlRadius + 3).stroke(dark ? DesignTokens.blue(true) : review.accent, lineWidth: 2)
+              .padding(-3)
+          }
+        }
+    }
+  }
+
+  private func option(_ title: String, value: Binding<Bool>) -> some View {
+    Toggle(isOn: value) { Text(title).font(.system(size: DesignTokens.typeBody)) }
+      .toggleStyle(.checkbox).controlSize(.regular)
   }
 
   private func actions(_ label: String, disabled: Bool = false, destructive: Bool = false,
                        cancel: String = "Cancel", perform: @escaping () -> Void) -> some View {
-    HStack(spacing: 8) {
+    HStack(spacing: DesignTokens.space8) {
       Button(label, action: perform)
-        .buttonStyle(ActionStyle(color: destructive ? Color(hex: 0xb13c39) : review.accent))
+        .buttonStyle(WorkspaceButtonStyle(color: destructive ? DesignTokens.danger(false) : review.accent))
         .disabled(disabled)
-      Button(cancel) { review.finish() }.buttonStyle(ActionStyle(color: nil))
+      Button(cancel) { review.finish() }.buttonStyle(WorkspaceButtonStyle(color: nil))
     }
   }
 
   @ViewBuilder private var content: some View {
     switch section {
     case .key:
-      heading("OpenAI API key")
-      SecureField("API key", text: $review.secret).focused($editing)
-        .accessibilityLabel("OpenAI API key").onSubmit { review.saveKey() }
-      Toggle("Save in Keychain on this Mac", isOn: $review.remember).disabled(CloudRehearsal.live)
+      field("API key") {
+        SecureField("Enter your key", text: $review.secret).focused($editing).onSubmit { review.saveKey() }
+      }
+      option("Save in Keychain on this Mac", value: $review.remember).disabled(CloudRehearsal.live)
       Text(review.remember ? "VERITAS will use this key when you reopen the app." :
         "This key lasts until you quit. Saving it removes any previous key from Keychain.").foregroundStyle(muted)
-      if let error = review.error { Text(error).foregroundStyle(.red) }
+      if let error = review.error { Text(error).foregroundStyle(danger) }
       actions("Save key") { review.saveKey() }
     case .send:
-      heading("Review your message")
-      Text("OpenAI will receive the text below. Your API account may be charged.")
-      Text(verbatim: review.detail).textSelection(.enabled).font(.system(size: 13))
-        .frame(maxWidth: .infinity, alignment: .leading).padding(12)
-        .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
+      Text("OpenAI will receive this message and any included task details. API charges may apply.").foregroundStyle(muted)
+      Text(verbatim: review.detail).textSelection(.enabled)
+        .frame(maxWidth: .infinity, alignment: .leading).padding(DesignTokens.space12)
+        .background(DesignTokens.soft(dark), in: RoundedRectangle(cornerRadius: DesignTokens.controlRadius))
       if review.allowFollow {
-        Toggle("Allow follow-ups in this chat", isOn: $review.follow)
+        option("Allow follow-ups in this chat", value: $review.follow)
         Text("Review again if you close the chat or change the shared details or instructions.").foregroundStyle(muted)
       }
       actions("Send to OpenAI") { review.consent() }
     case .backup:
-      heading("Back up your personal board")
-      Text("Export a backup in Settings and check that you can restore it in a separate workspace before erasing this board.")
+      Text("Export a backup from Settings, then restore it in a separate workspace to check it before you erase this board.").foregroundStyle(muted)
       actions("I checked my backup") { review.show(.erase) }
-      Button("Continue without a backup") { review.show(.erase) }.buttonStyle(.link)
+      Button("Continue without a backup") { review.show(.erase) }.buttonStyle(.plain).foregroundStyle(danger).frame(minHeight: DesignTokens.controlHeight)
     case .erase:
-      heading("Erase personal board")
       Text("This permanently deletes your personal projects, tasks, chats, drafts and settings on this Mac. Team workspaces and exported backups stay intact. You can’t undo this.")
       actions("Erase Personal Board", destructive: true) {
         review.finish()
         Task { await workspace.erasePersonalBoard() }
       }
     case .link:
-      heading("Open task link")
       Text(workspace.address == Address.personal ? "Personal board" : workspace.address.absoluteString)
-      TextField("veritas://task/…", text: $workspace.taskLink).focused($editing)
-      if let error = workspace.linkError { Text(error).foregroundStyle(.red) }
+      field("Task link") { TextField("veritas://task/…", text: $workspace.taskLink).focused($editing) }
+      if let error = workspace.linkError { Text(error).foregroundStyle(danger) }
       actions("Open") {
         guard let url = URL(string: workspace.taskLink), Address.taskFragment(url) != nil else {
           workspace.linkError = "Enter a valid VERITAS task link."
@@ -192,21 +245,23 @@ struct WorkspaceInspector: View {
         }
       }
     case .local:
-      heading("Connect to local server")
       Text("Enter the port for the VERITAS server running on this Mac. Your personal board stays separate.")
-      TextField("Port", text: $workspace.enteredPort).focused($editing)
-      Text(Address.local(workspace.enteredPort)?.absoluteString ?? "Enter a port from 1 to 65535.")
+      field("Port") { TextField("7030", text: $workspace.enteredPort).focused($editing) }
+      if let address = Address.local(workspace.enteredPort) {
+        Text(address.absoluteString).foregroundStyle(muted)
+      } else {
+        Text("Enter a port from 1 to 65535.").foregroundStyle(danger)
+      }
       actions("Connect", disabled: Address.local(workspace.enteredPort) == nil) {
         guard Address.local(workspace.enteredPort) != nil else { return }
         review.finish()
         openWindow(id: "local", value: workspace.enteredPort)
       }
     case .team:
-      heading("Connect to a team")
       Text("Connect to Tailscale and enter your team’s private VERITAS address.")
-      TextField("board.example.ts.net", text: $workspace.enteredHost).focused($editing)
+      field("Team address") { TextField("board.example.ts.net", text: $workspace.enteredHost).focused($editing) }
       if !workspace.enteredHost.isEmpty && Address.team(workspace.enteredHost) == nil {
-        Text("Enter a Tailscale hostname without a path or port.")
+        Text("Enter a Tailscale hostname without a path or port.").foregroundStyle(danger)
       }
       actions("Connect", disabled: Address.team(workspace.enteredHost) == nil) {
         guard let url = Address.team(workspace.enteredHost) else { return }
@@ -214,15 +269,14 @@ struct WorkspaceInspector: View {
         openWindow(id: "team", value: url.absoluteString)
       }
     case .notice, .update, .draft:
-      heading(review.title)
-      Text(review.detail)
+      Text(review.detail).foregroundStyle(muted)
       if section == .notice {
-        Button("Done") { review.finish() }.buttonStyle(ActionStyle(color: nil))
+        Button("Done") { review.finish() }.buttonStyle(WorkspaceButtonStyle(color: review.accent))
       } else if section == .draft {
         actions("Discard changes", destructive: true, cancel: "Stay") { review.finish(1) }
       } else {
         actions("View on GitHub", cancel: "Later") { review.finish(1) }
-        Button("Skip This Release") { review.finish(2) }.buttonStyle(.link)
+        Button("Skip this release") { review.finish(2) }.buttonStyle(.link)
       }
     }
   }
@@ -234,19 +288,25 @@ struct WorkspaceLayout<Content: View>: View {
   @ViewBuilder let content: () -> Content
 
   var body: some View {
-    HStack(spacing: 0) {
-      content().frame(maxWidth: .infinity, maxHeight: .infinity)
-      if let section = review.section {
-        Divider()
-        WorkspaceInspector(review: review, workspace: workspace, section: section)
-          .id(section).frame(width: 396)
+    GeometryReader { bounds in
+      HStack(spacing: 0) {
+        content().frame(maxWidth: .infinity, maxHeight: .infinity)
+        if let section = review.section {
+          let width: CGFloat = 396
+          let dark = review.boardMode == .dark
+          Rectangle().fill(DesignTokens.line(dark)).frame(width: 1)
+          WorkspaceInspector(review: review, workspace: workspace, section: section,
+                             headerHeight: bounds.size.width - width - 1 <= DesignTokens.compactWidth
+                               ? DesignTokens.compactHeaderHeight : DesignTokens.headerHeight)
+            .id(section).frame(width: width)
+        }
       }
     }
     .onDisappear { review.finish() }
   }
 }
 
-private extension Color {
+extension Color {
   init(hex: Int) {
     self.init(.sRGB, red: Double(hex >> 16) / 255,
       green: Double((hex >> 8) & 255) / 255, blue: Double(hex & 255) / 255)

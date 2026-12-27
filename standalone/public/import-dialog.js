@@ -26,11 +26,11 @@ export function openImport(initial, migrate = false) {
  <p class="muted">Choose a UTF-8 file or paste up to 500 issues (1 MB). Only the reference and title are imported. Status starts at To do. Labels and assignments are skipped.</p>
  <label class="field">Export file<input name="file" type="file" accept=".csv,.json"></label>
  <label class="field">Paste export<textarea name="raw" rows="4"></textarea></label>
- <div class="wrap"><button class="border" id="preview-import">Preview</button></div></div></details>
+ </div></details>
  <div id="mapping" class="wrap"></div><div id="summary" role="status"></div>
  <div id="rows" tabindex="0" role="region" aria-label="Import report" hidden></div>
  <p role="alert" class="danger"></p>
- <div class="wrap"><button id="apply-import" class="primary" hidden>Import</button><button id="cancel-import">Cancel</button></div>
+ <div class="wrap import-actions"><button class="primary" id="preview-import">Preview</button><button id="apply-import" class="primary" hidden>Import</button><button id="cancel-import">Cancel</button></div>
  <div class="stack" id="past"></div></div>`;
   const find = (s) => panel.querySelector(s);
   const [dest, format] = panel.querySelectorAll("select");
@@ -113,7 +113,7 @@ export function openImport(initial, migrate = false) {
     }catch{alert.textContent="Private migration history is unavailable. Check device storage."}
   }
   function migrationStep(step) {
-    find("h2").textContent = step;
+    find("#issues-heading").textContent = step;
     panel.scrollTop = 0;
   }
   if (migrate) {
