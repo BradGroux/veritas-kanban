@@ -149,3 +149,20 @@ test('only checked release decisions with owner evidence for both frozen package
   ])
     assert.throws(() => verify(change));
 });
+
+test('Build 12 requires every added checkbox on the original milestone', async () => {
+  const { reviewAdditionalCriteria } = await import('./release-criteria.mjs');
+  const source = readFileSync(new URL('../docs/v7/build-12-criteria.json', import.meta.url), 'utf8');
+  const reports = new Map(JSON.parse(source).map(({ issue, criteria }) => [issue, {
+    number: issue, milestone: { title: 'v7.0.0' }, body: criteria.map(s => '- [x] ' + s).join('\r\n')
+  }]));
+  const check = () => reviewAdditionalCriteria(source, id => reports.get(id));
+  assert.equal(reviewAdditionalCriteria(source), 57);
+  assert.throws(() => reviewAdditionalCriteria(source.slice(1)), /inventory/);
+  assert.equal(check(), 0);
+  const report = reports.get(2381);
+  report.body = report.body.replace('[x]', '[ ]');
+  assert.equal(check(), 1);
+  report.body += '\n- [x] inserted';
+  assert.throws(check, /2381/);
+});

@@ -1,5 +1,11 @@
 # VERITAS 7.0 release audit
 
+## Build 12 additions
+
+The [expanded roadmap](../../standalone/ROADMAP.md#build-12-release-requirements) adds 57 criteria across 14 issues to the original 364. Review [each added requirement](build-12-criteria.json) on its GitHub issue and attach the tested revision and results. The older tables below describe the original review. The joint release stays on hold until the replacement passes all applicable checks and Apple approves it.
+
+The final validator checks the added criteria against the live milestone. An unchecked, missing, reordered or edited requirement blocks release. Source preflight checks the inventory only. Document signed results on [#1950](https://github.com/BradGroux/veritas-kanban/issues/1950) using the [package verification procedure](mac-acceptance.md#freeze-the-candidate).
+
 **Publication is on hold.** Track findings in [#2211](https://github.com/BradGroux/veritas-kanban/issues/2211) and release acceptance in [#1950](https://github.com/BradGroux/veritas-kanban/issues/1950). This is an interim review. No final integrated revision has passed acceptance.
 
 See the [delivery review](DELIVERY.md) for every issue, its related PRs and its remaining checks in dependency order.
@@ -24,7 +30,7 @@ The [acceptance worksheet](release-criteria.csv) covers all 100 milestone issues
 
 ### GitHub cross-check on December 24
 
-The 101 milestone issues include the 100 in the worksheet and the [release hold](https://github.com/BradGroux/veritas-kanban/issues/2211). All 364 checkboxes occupy the recorded issue and line. Of those, 361 match the worksheet wording exactly. The other three rows summarize the launch examples. The full requirements still apply.
+The original 101 milestone issues include the 100 in the worksheet and the [release hold](https://github.com/BradGroux/veritas-kanban/issues/2211). All 364 checkboxes occupy the recorded issue and line. Of those, 361 match the worksheet wording exactly. The other three rows summarize the launch examples. The full requirements still apply.
 
 | Issue | What the test checks |
 | --- | --- |
