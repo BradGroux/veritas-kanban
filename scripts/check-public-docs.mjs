@@ -19,6 +19,12 @@ const violations = [];
 const counts = new Map();
 const headings = new Map();
 
+// Retain bookmark pages. Binary captures for retired releases live with their tags.
+for (const file of trackedFiles) {
+  if (/^(?:docs\/)?assets\/demo-overview\.mp4$|^docs\/assets\/v[56](?:\.[0-9]+)*\/.*\.(?:gif|png|jpe?g|mp4)$/i.test(file))
+    violations.push(`${file}: link to the tagged capture instead of shipping retired media`);
+}
+
 for (const file of markdownFiles) {
   const content = readFileSync(path.join(repoRoot, file), 'utf8');
   const forbiddenReason = internalArtifactReason(file, content);

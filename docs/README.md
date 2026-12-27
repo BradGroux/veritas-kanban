@@ -24,8 +24,8 @@ Start with [your first task](GETTING-STARTED.md) or [watch a workflow](v7/demos/
 
 ## Earlier versions
 
-Use the [6.4 tree](https://github.com/BradGroux/veritas-kanban/tree/v6.4.0/docs) for the earlier Electron, React, CLI and MCP stack. The [design map](design/V7-JOURNEYS.md) records proposals. The journeys above describe the redesigned application. [Historical release notes](releases/) retain their original links.
+Use the [6.4 tree](https://github.com/BradGroux/veritas-kanban/tree/v6.4.0/docs) for the earlier Electron, React, CLI and MCP stack. The [design map](design/V7-JOURNEYS.md) records proposals. The journeys above describe the redesigned application. For [historical release notes](https://github.com/BradGroux/veritas-kanban/tree/v6.4.0/docs/releases), use the matching tag.
 
 ## Documentation maintenance
 
-Keep public guides, versioned release sources, runtime templates, contributor policies and test fixtures in their respective directories. Preserve historical links. Keep private reports, credentials, raw audits and temporary handoffs outside the public tree. Run `node scripts/check-public-docs.mjs` after staging to verify categories, relative links and heading targets. Follow the [media contract](design/DOCUMENTATION-MEDIA-CONTRACT.md#veritas-7) for release captures.
+Keep public guides, versioned release sources, runtime templates, contributor policies and test fixtures in their respective directories. Keep earlier guide addresses and linked sections available as pointers to the original tag. Keep old screenshots and recordings in that tag. Keep private reports, credentials, raw audits and temporary handoffs outside the public tree. Run `node scripts/check-public-docs.mjs` after staging to verify categories, relative links and heading targets. Follow the [media contract](design/DOCUMENTATION-MEDIA-CONTRACT.md#veritas-7) for release captures.

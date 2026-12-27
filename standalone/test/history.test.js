@@ -83,6 +83,7 @@ test("History and change cursors share committed writes through retries, rollbac
   assert.deepEqual(empty.events, []);
   assert.deepEqual((await call("changes?cursor=" + empty.cursor)).events, []);
   const first = await call("changes?limit=1");
+  assert.deepEqual(Object.keys(first).sort(), ["cursor", "events", "more", "workspace"]);
   assert(first.more);
   const cursor = first.cursor;
   const last = await call("changes?cursor=" + cursor);
@@ -101,6 +102,10 @@ test("History and change cursors share committed writes through retries, rollbac
     "if-none-match": res.headers.get("etag"),
   });
   await call("changes?cursor=unknown", null, 410);
+  await call("changes?cursor=latest", null, 410);
+  await call("changes?cursor=" + cursor + "&since=1", null, 400);
+  await call("changes?limit=1&limit=2", null, 400);
+  await call("changes?limit=201", null, 400);
   await call("changes?limit=0", null, 400);
   await call("changes", null, 404, {
     "x-veritas-workspace": crypto.randomUUID(),

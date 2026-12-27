@@ -68,7 +68,7 @@ The [machine-readable directory](../standalone/operations.js) lists the server r
 | --- | --- | --- |
 | GET | `/api/operations` | Authenticated API directory and resource keys |
 | GET | `/api/state` | Board snapshot, account version, permissions and personal preferences |
-| GET | `/api/changes` | Change feed. Use cursor or since with an optional limit of 1–200 |
+| GET | `/api/changes` | [Change feed](features/polling.md). Use cursor or since with an optional limit of 1–200 |
 | GET | `/api/personal` | Availability of the offline personal client |
 | GET | `/api/agent/summary` | Read-only board totals using a scoped bearer token |
 | POST | `/api/setup` | Create the first local account |
