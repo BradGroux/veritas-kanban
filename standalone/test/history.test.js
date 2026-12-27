@@ -679,7 +679,10 @@ test("Every journal field produces an ordered value-free change event", async (t
       const next = structuredClone(board);
       if (field === "goalResult")
         next.goalEvents.push({ kind: "record", task: 1, actor, outcome: "Passed", note: value });
-      else next.tasks[0][field] = value;
+      else if (field === "delivery") {
+        const id = String(expected.length);
+        (next.deliveries ??= []).push({ kind: "preview", id, delivery: id, actor, items: [{ id: 1 }], summary: value });
+      } else next.tasks[0][field] = value;
       const seq = expected.length + 1;
       record(sql, board, next, { id: actor }, seq, at);
       expected.push({ seq, revision: seq, task: 1, actor, at, kind: "updated", fields: [field] });
@@ -694,6 +697,7 @@ test("Every journal field produces an ordered value-free change event", async (t
   for (const row of rows) {
     for (const [field, pair] of Object.entries(row.delta)) {
       if (field === "goalResult") assert.match(pair[1], /^#\d+ · Passed$/);
+      else if (field === "delivery") assert.deepEqual(pair, [null, "preview"]);
       else assert.deepEqual(pair, [field === "priority" && row.seq <= names.length ? 2 : null, null]);
     }
   }

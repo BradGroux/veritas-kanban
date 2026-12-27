@@ -183,3 +183,69 @@ for (const personal of [true, false])
       assert.equal(await page.evaluate(() => db.resources?.length || 0), 0);
     }
   );
+
+test('staged software delivery separates interruption, rollback and correction', () => {
+  const accounts = [
+    { id: 'operator', role: 'owner' },
+    { id: 'observer', role: 'viewer' },
+  ];
+  const task = item('Publish the Mac download');
+  task.output = 'Release archive and checksums';
+  const board = { tasks: [task], deliveries: [] };
+  const delivery = randomUUID();
+  const plan = {
+    kind: 'preview',
+    id: delivery,
+    delivery,
+    actor: 'operator',
+    at: 1,
+    name: 'Desktop',
+    summary: 'Test installer',
+    target: 'Staging',
+    intended: '7.0.1',
+    second: false,
+    items: [snapshot(task)],
+  };
+  const check = (e) =>
+    deliveryError(board, { ...board, deliveries: [...board.deliveries, e] }, accounts, e.actor);
+  function add(e) {
+    assert.equal(check(e), undefined);
+    board.deliveries.push(e);
+  }
+  const event = (kind, extra = {}) => ({
+    kind,
+    delivery,
+    id: randomUUID(),
+    actor: 'operator',
+    at: board.deliveries.length + 1,
+    note: 'Checked staging',
+    target: 'Staging',
+    version: '',
+    ...extra,
+  });
+  add(plan);
+  assert.ok(check(event('approve', { actor: 'observer' })));
+  add(event('approve'));
+  const confirmation = event('confirm', { note: 'Restore 7.0.0 if needed' });
+  add(confirmation);
+  assert.ok(check(confirmation));
+  const attempt = confirmation.id;
+  add(event('unknown', { attempt }));
+  const ref = randomUUID();
+  const correction = { ...plan, id: ref, delivery: ref, correction: delivery, at: 10 };
+  assert.ok(check(correction));
+  add(event('applied', { attempt, version: '7.0.2' }));
+  assert.match(check(event('verified', { attempt, version: '7.0.2' })), /differs/);
+  const report = event('problem', { attempt, owner: 'operator', note: 'Unexpected version' });
+  add(report);
+  add(event('respond', { attempt, owner: 'operator', note: 'Paused rollout' }));
+  add(event('recover', { attempt, note: 'Rolled back' }));
+  add(event('recovered', { attempt, version: '7.0.0' }));
+  assert.ok(check({ ...report, id: randomUUID(), at: 10 }));
+  add(event('problem', { attempt, owner: 'operator', note: 'Old copy still cached' }));
+  add(correction);
+  add(event('withdraw', { delivery: ref, at: 12 }));
+  assert.ok(check(event('approve', { delivery: ref, at: 13 })));
+  assert.equal(records(board).get(ref).plan.correction, delivery);
+  assert.equal(task.output, 'Release archive and checksums');
+});

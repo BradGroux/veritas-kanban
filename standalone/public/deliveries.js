@@ -49,6 +49,7 @@ export function validHistory(events) {
         e.id !== e.delivery ||
         !text(e.name, 120) ||
         !text(e.summary, 4000) ||
+        (e.intended !== undefined && !text(e.intended, 160)) ||
         !text(e.target, 240, true) ||
         !Array.isArray(e.items) ||
         !e.items.length ||
@@ -140,7 +141,7 @@ export function deliveryError(old, board, accounts, actor) {
     'at',
     'kind',
     ...(e.kind === 'preview'
-      ? ['name', 'summary', 'target', 'second', 'items', 'correction']
+      ? ['name', 'summary', 'target', 'second', 'items', 'correction', 'intended']
       : ['note', 'version', 'target', 'owner', 'task', 'attempt']),
   ];
   if (Object.keys(e).some((k) => !allowed.includes(k))) return 'Unexpected delivery fields.';
@@ -151,6 +152,7 @@ export function deliveryError(old, board, accounts, actor) {
       e.id !== e.delivery ||
       !text(e.name, 120) ||
       !text(e.summary, 4000) ||
+      (e.intended !== undefined && !text(e.intended, 160)) ||
       !text(e.target, 240, true) ||
       typeof e.second !== 'boolean' ||
       !Array.isArray(e.items) ||
@@ -238,6 +240,7 @@ export function deliveryError(old, board, accounts, actor) {
     const observed = row.history.at(-1);
     if (
       e.version !== observed.version ||
+      (row.plan.intended && e.version !== row.plan.intended) ||
       e.target !== observed.target ||
       (row.plan.target && e.target !== row.plan.target)
     )
@@ -245,7 +248,8 @@ export function deliveryError(old, board, accounts, actor) {
   }
   if (['problem', 'respond'].includes(e.kind) && !edit(accounts, e.owner))
     return 'Choose an active editor to follow up.';
-  if (e.owner !== undefined && !edit(accounts, e.owner)) return 'Check the owner.';
+  if ((e.owner !== undefined || e.task !== undefined) && !['problem', 'respond'].includes(e.kind))
+    return 'Link follow-up work to a problem or response.';
   if (
     e.task !== undefined &&
     !board.tasks.some(
@@ -270,11 +274,19 @@ const labels = {
   recovered: 'Verify recovery',
 };
 const person = (id) => db.accounts.find((a) => a.id === id)?.name || 'Former member';
+function mismatch(row) {
+  const observed = row.history.at(-1);
+  return (
+    (row.plan.intended && row.plan.intended !== observed.version) ||
+    (row.plan.target && row.plan.target !== observed.target)
+  );
+}
 function actions(row) {
   const issue = stale(db, row.plan, db.accounts);
   return steps[row.state].filter((kind) => {
     if (kind === 'approve')
       return !issue && (!row.plan.second || row.plan.actor !== db.accounts[me].id);
+    if (kind === 'verified') return !mismatch(row);
     if (kind === 'confirm') return !issue && edit(db.accounts, row.approval.actor);
     return true;
   });
@@ -292,7 +304,8 @@ export function panel(t) {
      const p = row.plan;
      const warning = ['preview', 'approve'].includes(row.state) && stale(db, p, db.accounts);
      return `<details><summary>${esc(p.name)} · ${esc(row.state)}</summary><div class="stack">
- <p>${esc(p.summary)}</p><p>Destination · ${esc(p.target || 'Unspecified')}</p>
+ <p>${esc(p.summary)}</p>${p.intended ? '<p>Intended version · ' + esc(p.intended) + '</p>' : ''}<p>Destination · ${esc(p.target || 'Unspecified')}</p>
+ ${row.state === 'applied' && mismatch(row) ? '<p role="alert">The version or destination differs from the preview. Report the problem or record a correction.</p>' : ''}
  ${p.correction ? `<p>Corrects ${esc(all.get(p.correction)?.plan.name)}</p>` : ''}
  ${p.second ? '<p>Another editor must approve this version.</p>' : ''}
  ${p.items.map((i) => `<details><summary>VK-${i.id} · ${esc(i.evidence.title)} · v${i.version}</summary><p>${esc(i.evidence.output)}</p></details>`).join('')}
@@ -367,6 +380,7 @@ export function open(t, kind = 'preview', ref) {
    preview
      ? `${input('name', 'Delivery name', ref ? 'Correction · ' + p.name : t.title, 120)}
  ${input('target', 'Audience or destination (optional)', p?.target || '', 240, false)}
+ ${input('intended', 'Intended version (optional)', '', 160, false)}
  <fieldset><legend>Work products</legend>${tasks
    .map((x) => {
      const why = readiness(db, x, db.accounts);
@@ -375,7 +389,7 @@ export function open(t, kind = 'preview', ref) {
    .join('')}</fieldset>
  <label class="field">Summary<textarea name="summary" maxlength="4000" required>${esc(t.title)}</textarea></label>
  ${editors.length > 1 ? '<label class="check"><input type="checkbox" name="second">Require another editor to approve</label>' : ''}`
-     : `<h3>${esc(p.name)}</h3><p>${esc(p.summary)}</p><p>Reviewed destination · ${esc(p.target || 'Unspecified')}</p>
+     : `<h3>${esc(p.name)}</h3><p>${esc(p.summary)}</p>${p.intended ? '<p>Intended version · ' + esc(p.intended) + '</p>' : ''}<p>Reviewed destination · ${esc(p.target || 'Unspecified')}</p>
  ${p.items.map((item) => `<p>VK-${item.id} · v${item.version} · ${esc(item.evidence.title)}</p><p>${esc(item.evidence.output)}</p>`).join('')}
  ${kind === 'confirm' ? '<label class="check"><input type="checkbox" required> I checked the audience and this exact version</label>' : ''}
  ${row.attempt ? input('target', 'Actual audience or destination', previous.target || p.target, 240, ['applied', 'verified', 'recovered'].includes(kind)) + input('version', 'Observed version', previous.version, 160, ['applied', 'verified', 'recovered'].includes(kind)) : ''}
@@ -419,6 +433,7 @@ export function open(t, kind = 'preview', ref) {
         second: data.has('second'),
         items: tasks.filter((x) => ids.includes(x.id)).map(snapshot),
       });
+      if (get('intended')) e.intended = get('intended');
       if (ref) e.correction = ref;
     } else {
       Object.assign(e, {
