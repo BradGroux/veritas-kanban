@@ -452,7 +452,7 @@ function compareConflict(panel, review) {
         panel.scrollTop = 0;
         return;
       }
-      panel.remove();
+      panel.close();
       savingDone = flush();
     } catch (error) {
       message.textContent = error.message;

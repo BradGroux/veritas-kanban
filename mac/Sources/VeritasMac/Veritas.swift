@@ -186,7 +186,7 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
       for _ in 0..<80 where !board.connectingLocal { try await Task.sleep(for: .milliseconds(50)) }
       guard board.connectingLocal, !board.connecting else { exit(48) }
       board.connectingLocal = false
-      print("Personal workspace link opened the local server sheet.")
+      print("Personal workspace link opened the local server inspector.")
       let prepare = try await personal.callAsyncJavaScript("""
         const pause = () => new Promise(resolve => setTimeout(resolve, 80));
         document.querySelector('header [data-a=new]').click();

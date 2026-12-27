@@ -323,6 +323,7 @@ async function flush() {
       const warning = document.createElement("dialog");
       warning.className = "stack sync-warning";
       warning.oncancel = (e) => e.preventDefault();
+      warning.onclose = () => warning.remove();
       warning.innerHTML =
         '<h2>Changes not saved</h2><p></p><div class="wrap"><button class="border">Download my copy</button><button>Reload</button></div>';
       warning.querySelector("p").textContent = error.message;
@@ -344,7 +345,7 @@ async function flush() {
         retry.onclick = () => {
           window.removeEventListener("online",reconnect);
           failed = false;
-          warning.remove();
+          warning.close();
           savingDone = flush();
         };
         warning.lastChild.append(retry);

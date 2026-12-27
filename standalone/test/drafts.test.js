@@ -447,3 +447,20 @@ test("About uses the workspace and Escape restores sidebar focus", async t => {
   await page.waitForSelector("#app:not([inert])");
   assert.ok(await about.evaluate(el => el === document.activeElement));
 });
+
+test("Retry returns control to the board after a failed save", async t => {
+  const { page } = await setup(t, false);
+  await page.evaluate(() => {
+    const original = api;
+    api = async (...args) => {
+      api = original;
+      throw Error("Temporary connection failure");
+    };
+    save();
+  });
+  await page.getByRole("button", { name: "Retry", exact: true }).click();
+  await synced(page);
+  await page.waitForSelector("#app:not([inert])");
+  await click(page, "go:library");
+  await page.waitForSelector("header h1:text-is('Library')");
+});
