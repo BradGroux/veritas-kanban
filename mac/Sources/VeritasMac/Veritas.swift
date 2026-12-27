@@ -867,7 +867,6 @@ struct Board: View {
           }
           ClientView(web: workspace.web)
             .onDisappear { workspace.codingTask.cancel() }
-          AssignmentReview(coding: workspace.codingTask)
         }
       }
     }

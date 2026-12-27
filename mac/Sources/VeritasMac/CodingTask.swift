@@ -1,11 +1,10 @@
 import AppKit
-import Combine
 import WebKit
 
 /// A user-installed Application Script owns the provider process. Neither the web client
 /// nor a restored task supplies a command, executable, repository path or test arguments.
 @MainActor
-final class CodingTask: NSObject, ObservableObject, WKScriptMessageHandlerWithReply {
+final class CodingTask: NSObject, WKScriptMessageHandlerWithReply {
   private var input: FileHandle?
   private var activeAttempt: String?
   private var busy = false
@@ -30,22 +29,36 @@ final class CodingTask: NSObject, ObservableObject, WKScriptMessageHandlerWithRe
 
   struct Review: Identifiable {
     let id = UUID()
-    let dark: Bool
     let agent, repository, revision, command, task: String
   }
-  @Published private(set) var review: Review?
+  private(set) var review: Review?
   private var decision: CheckedContinuation<Bool, Never>?
 
-  func approve(_ request: Review) async -> Bool {
+  func approve(_ request: Review, in web: WKWebView? = nil) async -> Bool {
     guard decision == nil, !cancelled else { return false }
     return await withCheckedContinuation { continuation in
       decision = continuation
       review = request
+      guard let web else { return }
+      web.callAsyncJavaScript(AssignmentReview.present, arguments: [
+        "agent": request.agent, "repository": request.repository, "revision": request.revision,
+        "command": request.command, "task": request.task,
+      ], in: nil, in: AssignmentReview.world) { [weak self] result in
+        self?.resolve(request, approved: (try? result.get() as? Bool) == true)
+      }
+      dismissReview = { [weak web] in
+        web?.callAsyncJavaScript("globalThis.dismissAssignment?.()", arguments: [:],
+          in: nil, in: AssignmentReview.world, completionHandler: nil)
+      }
     }
   }
 
+  private var dismissReview: (() -> Void)?
+
   func resolve(_ request: Review, approved: Bool) {
     guard review?.id == request.id, let pending = decision else { return }
+    dismissReview?()
+    dismissReview = nil
     decision = nil
     review = nil
     pending.resume(returning: approved)
@@ -163,17 +176,17 @@ final class CodingTask: NSObject, ObservableObject, WKScriptMessageHandlerWithRe
           replyHandler(nil, "Assignment cancelled.")
           return
         }
-        let appearance = try await web.callAsyncJavaScript(
+        let ready = try await web.callAsyncJavaScript(
           "return beginCodingReview(attempt)",
           arguments: ["attempt": attempt], in: nil, contentWorld: .page)
-        guard let dark = appearance as? Bool else {
+        guard ready as? Bool == true, !cancelled else {
           replyHandler(nil, "Task changed. Return to Run and review the assignment again.")
           return
         }
-        let request = Review(dark: dark, agent: agent, repository: repository,
+        let request = Review(agent: agent, repository: repository,
           revision: revision ?? "Disposable test fixture", command: command,
           task: description.isEmpty ? title : title + "\n" + description)
-        guard await approve(request), !cancelled, web.window === owner else {
+        guard await approve(request, in: web), !cancelled, web.window === owner else {
           replyHandler(nil, "Assignment cancelled.")
           return
         }

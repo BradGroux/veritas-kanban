@@ -396,7 +396,7 @@ function canDispatchCoding(attempt) {
 function beginCodingReview(attempt) {
   if (!canDispatchCoding(attempt)) return null;
   codingJob.reviewing = true;
-  return document.body.classList.contains('dark');
+  return true;
 }
 
 function finishCodingReview(attempt) {
