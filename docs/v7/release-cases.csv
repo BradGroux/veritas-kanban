@@ -377,7 +377,7 @@ Case,Source under standalone/test,Line,Runtime test name,Result,Source revision
 376,modes.test.js,264,"Find project, Library, Activity and report tools by keyboard at 1440",Passed,f9d93d8d1fa1055825d1fd506ea38f37952d3678
 377,enrollment.test.js,351,Two operators confirming one plan publish one usable owner key,Passed,efb15da6d0b9024140bea3148128008cbfa0afdd
 378,cloud-chat.test.js,52,Chat counts all tasks and unfinished tasks independently,Passed,2cb8d39e652f96043e1345d975534857ca6feca8
-379,assignment-feedback.test.js,5,a rejected Mac assignment stays visible after the Run panel refresh,Passed,c2c3a32f8b47454f34f562d6f855ddf93c4714d3
+379,assignment-feedback.test.js,5,a rejected Mac assignment stays visible after the Run panel refresh,Passed,7b0a339a6f302ea95f8f44c32289c626a2e25dd9
 380,deliveries.test.js,27,"approval follows the reviewed revision, destination, actor and attempt",Passed,cffb3090f60e90bfb4b49191e8a4dc41dd8eedeb
 381,deliveries.test.js,99,manual delivery survives reload on personal board,Passed,cffb3090f60e90bfb4b49191e8a4dc41dd8eedeb
 382,deliveries.test.js,99,manual delivery survives reload on shared board,Passed,cffb3090f60e90bfb4b49191e8a4dc41dd8eedeb
