@@ -11,6 +11,17 @@ test("Verify GitHub repository identity and review the import with a teammate", 
   const owner = await browser.newPage(),
     peer = await browser.newPage();
   const dest = process.env.GITHUB_DEMO_DIR;
+  let frame = 0;
+  async function show(page, control) {
+    if (!dest) return;
+    if (control) await page.locator(control).first().evaluate((button) =>
+      button.scrollIntoView({ block: "center", behavior: "instant" }),
+    );
+    await page.screenshot({
+      path: join(dest, String(++frame).padStart(2, "0") + ".png"),
+      animations: "disabled", caret: "hide",
+    });
+  }
   const pause = (ms) =>
     dest ? new Promise((r) => setTimeout(r, ms)) : Promise.resolve();
   const click = async (p, k) => {
@@ -71,19 +82,26 @@ test("Verify GitHub repository identity and review the import with a teammate", 
     },
     { number: 42, repository: "shop/web", title: "Load more orders on scroll" },
   ];
-  async function preview() {
+  async function preview(firstImport = false) {
     await user.keyboard.press("Alt+p");
+    if (firstImport) await show(user);
     await user.click(".import-start");
     await user.selectOption(".issue-import [name=format]", "github");
     await user.fill(".issue-import textarea", JSON.stringify(issues, null, 1));
     await pause(1200);
+    if (firstImport) await show(user, "#preview-import");
     await user.click("#preview-import");
     await pause(1700);
+    assert.equal(await user.locator(".issue-import.review-page[open]").count(), 1);
+    await show(user);
     return user.innerText("#summary");
   }
-  assert.equal(await preview(), "2 new · 0 duplicate · 0 invalid");
+  assert.equal(await preview(true), "2 new · 0 duplicate · 0 invalid");
   await user.click("#apply-import");
-  await user.locator("#cancel-import").filter({ hasText: "Done" }).click();
+  const done = user.locator("#cancel-import").filter({ hasText: "Done" });
+  await done.waitFor();
+  await show(user);
+  await done.click();
   await user.reload();
   await user.waitForSelector("header");
   await synced(user);
@@ -97,9 +115,11 @@ test("Verify GitHub repository identity and review the import with a teammate", 
   );
   await click(user, "pr:0");
   await pause(1500);
+  await show(user);
   await click(user, "go:library");
   await click(user, "tab:1");
   await pause(900);
+  await show(user);
   await click(user, "startSop:0");
   await user.fill(
     ".screen [name=title]",
@@ -119,35 +139,50 @@ test("Verify GitHub repository identity and review the import with a teammate", 
     );
   await user.selectOption("[name=reviewBy]", "1");
   await pause(2100);
+  await show(user);
   await submit(user);
   await click(user, "output");
   const result =
     "public/imports.js checks the repository and issue number within each project. Both titles survived reload. The second preview found two duplicates and zero new tasks.";
   await user.fill(".screen textarea", result);
   await pause(2200);
+  await show(user);
   await submit(user);
   for (let i = 0; i < 3; i++) {
     await user.locator('[data-change="check:' + i + '"]').press("Space");
     await synced(user);
     await pause(450);
+    await show(user);
   }
+  await show(user, '[data-a="review"]');
   await click(user, "review");
   assert.equal(await user.evaluate(() => task().s), 2);
+  await show(user);
   await finish(user, "developer");
   const reviewer = await session(peer);
   await click(reviewer, "go:mine");
   await click(reviewer, "tab:1");
   await pause(1200);
+  await show(reviewer);
   await click(reviewer, "open:3");
   await reviewer.getByText(result, { exact: true }).first().waitFor();
   await pause(2400);
+  await show(reviewer, '[data-a="approve"]');
   await click(reviewer, "approve");
   await reviewer.fill(
     ".screen textarea",
     "Verified both #42 tasks and the repeat import. Ready to ship.",
   );
   await pause(1700);
+  await show(reviewer);
   await submit(reviewer);
   assert.equal(await reviewer.evaluate(() => task().decision), "Approved");
+  assert.deepEqual(
+    await reviewer.evaluate(() =>
+      Object.fromEntries(db.tasks.map((t) => [t.importRef?.repo ?? t.id, t.s])),
+    ),
+    { "shop/api": 0, "shop/web": 0, 3: 3 },
+  );
+  await show(reviewer);
   await finish(reviewer, "reviewer");
 });

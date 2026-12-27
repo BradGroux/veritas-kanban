@@ -1,6 +1,6 @@
 # Watch VERITAS 7 in a browser
 
-These silent recordings use fictional work on a disposable server. Each row describes the action and visible outcome. Open an MP4 for playback or use the text as a walkthrough. The phone uses a 390 × 844 browser viewport. The skill editor uses a 1280 × 960 Chrome viewport so the entire form fits on screen. The GitHub video includes captions and close-ups in a 1280 × 1012 frame. The remaining desktop videos use 1280 × 900. The two-profile review uses local accounts and requires no live team network.
+These silent recordings use fictional work on a disposable server. Each row describes the action and visible outcome. Open an MP4 for playback or use the text as a walkthrough. The phone uses a 390 × 844 browser viewport. The skill editor uses a 1280 × 960 Chrome viewport so the entire form fits on screen. The GitHub video shows 18 steps with captions above the 1280 × 900 browser view. The remaining desktop videos use 1280 × 900. The two-profile review uses local accounts and requires no live team network.
 
 | Recording | Text walkthrough |
 | --- | --- |
@@ -58,4 +58,4 @@ Use a disposable shared project with two accounts. Sam owns the workspace and El
 4. Record the results in **Work product**. The [importer](../../../standalone/public/imports.js) compares project, source, repository and external ID. If any check fails, record what happened and leave it open. Otherwise complete the checklist and request review.
 5. In a separate browser profile, Eli opens **My work → Review requests**, checks the results against the brief and selects **Approve and complete**. Record why the check passed. If the evidence is incomplete, request changes instead. Approval completes the verification task. It leaves the two imported tickets in To do.
 
-Run the [browser test](../../../standalone/test/github-journey.test.js) from `standalone/` with `node --test test/github-journey.test.js` after installing dependencies and Chrome. Set `GITHUB_DEMO_DIR` to an empty private directory to capture both sessions as WebM files. Recording starts after sign-in. Inspect the footage before sharing.
+Run the [browser test](../../../standalone/test/github-journey.test.js) from `standalone/` with `node --test test/github-journey.test.js` after installing dependencies and Chrome. For recordings, run `npx playwright install ffmpeg` and set `GITHUB_DEMO_DIR` to the absolute path of an empty private directory. The test saves both sessions as WebM files and captures 18 PNGs. Recording starts after sign-in. Inspect the footage before sharing.
