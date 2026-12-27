@@ -471,3 +471,9 @@ See [the individual requirements](release-criteria.csv) for test cases, limitati
 - [recovery with pending work](https://github.com/BradGroux/veritas-kanban/issues/1910#issuecomment-8007897655)
 
 The criteria file also records four historical scope decisions.
+
+## Build 12 integration run
+
+All 387 standalone tests ran with Rex enabled, with no skips. The captured test events matched the [case index](release-cases.csv) using the strict replay reporter. The run began at `c2c3a32f`. Cases 379–387 cover the native bridge UI, manual delivery, support reports and interrupted migration. The four delivery cases passed again after the timeline change at `f4b04b79`. Run `node test/upgrade-rehearsal.mjs` from standalone separately to exercise the earlier app and current workspace code.
+
+All 32 Mac runner tests passed at `9360cecf`. A disposable installation checked ten provider profiles with four test choices. Three CLI tools required the isolated QA paths. Native setup and development launch checks passed at `95c7e184`. Setup only checks tool availability. Record live execution on both signed channels against the final revision before release.
