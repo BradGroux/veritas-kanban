@@ -7,10 +7,10 @@ cd standalone
 export VERITAS_PORT=7030
 docker compose -p veritas7 up -d --build --wait
 docker compose -p veritas7 ps
-docker compose -p veritas7 port web 7030
+docker compose -p veritas7 port web "$VERITAS_PORT"
 ```
 
-Confirm the binding is 127.0.0.1 on the configured port. Open http://127.0.0.1:7030 and create the owner. Save the recovery key privately. If another installation owns the port, choose a different unused port for both Compose and the browser. Keep this port stable for browser storage.
+Confirm the binding is 127.0.0.1 on the configured port. Open the address reported by Compose in your browser (by default http://127.0.0.1:7030) and create the owner. Save the recovery key privately. If another installation owns the port, choose a different unused port for both Compose and the browser. Keep this port stable for browser storage.
 
 The container listens on its Docker network. Keep other containers off that network. Never expose the port on the LAN or run the container flag outside Docker. This recipe covers a local server. For private team hosting use the [enrolled team procedure](../../standalone/README.md). The health check tests HTTP availability. Sign in and verify a saved task separately.
 
@@ -18,25 +18,27 @@ If Colima reports a healthy container but the Mac cannot open the loopback URL, 
 
 ## Restart and copy
 
-The named volume holds /data/workspace. Browser-only profiles and drafts need separate backups. To stop, use `docker compose -p veritas7 down` without the volume removal flag. Restart with the same project name and port. For a backup, stop editing and choose a fresh private destination outside the checkout.
+The named volume holds /data/workspace. Browser-only profiles and drafts need separate backups. To stop, use `docker compose -p veritas7 down` without the volume removal flag. Restart with the same project name and port. For a backup, leave the server running, stop editing and choose a fresh private destination outside the checkout.
 
 ```sh
 umask 077
 copy=$(mktemp -d)
-docker compose -p veritas7 exec -T web node workspace.js backup /data/snapshot.json &&
-docker compose -p veritas7 exec -T web node workspace.js verify /data/snapshot.json &&
-docker compose -p veritas7 exec -T web cat /data/snapshot.json >"$copy/snapshot.json"
+snapshot="/data/$(basename "$copy").json"
+docker compose -p veritas7 exec -T web node workspace.js backup "$snapshot" &&
+docker compose -p veritas7 exec -T web node workspace.js verify "$snapshot" &&
+docker compose -p veritas7 exec -T web cat "$snapshot" >"$copy/snapshot.json"
 ```
 
-Use a unique filename each time. Keep an encrypted off-host copy. Review the [backup exclusions and account recovery steps](../../standalone/README.md).
+Continue in this terminal so `$copy` still points to the private directory. The verified snapshot also remains in the source volume at `$snapshot`. Keep an encrypted off-host copy. Review the [backup exclusions and account recovery steps](../../standalone/README.md).
 
 ## Restore and roll back
 
 Choose an unused Compose project. Keep the original volume intact and stop its server before starting the recovered instance. Verify the copy again in the new volume.
 
 ```sh
-docker compose -p veritas7 down
-docker compose -p recovered7 build web
+test -s "${copy:?Set copy to the backup directory}/snapshot.json" &&
+docker compose -p veritas7 down &&
+docker compose -p recovered7 build web &&
 docker compose -p recovered7 run --rm -T web sh -ec '
   umask 077
   cat >/data/copy.json
@@ -48,7 +50,7 @@ docker compose -p recovered7 run --rm -T web sh -ec '
 Stop on any error. Confirm the owner in the report. Replace samlee with that username. Read the returned keyFile privately inside the recovered volume with `docker compose -p recovered7 run --rm -T web cat KEY_FILE_PATH`.
 
 ```sh
-docker compose -p recovered7 run --rm -T web node server.js reset samlee
+docker compose -p recovered7 run --rm -T web node server.js reset samlee &&
 docker compose -p recovered7 up -d --wait
 ```
 
@@ -61,17 +63,21 @@ Run `sh test/container.sh` from standalone with Node 24+, jq and a free port (de
 Use an isolated Docker host with Git history, Node 24 or later, Chrome and a checkout containing the 6.4.0 tag. From the repository root, build the original production image. The archive must include the whole tree.
 
 ```sh
+sh <<'REHEARSAL'
 set -eu
 test "$(git rev-parse 'v6.4.0^{commit}')" = 206b89fa5ca35675a117c2de03b879c5774bd080
-git archive v6.4.0 | docker build -t vk-rehearsal:206b89fa -
-image=$(docker image inspect --format '{{.Id}}' vk-rehearsal:206b89fa)
+tag="vk-rehearsal:$(node -p 'crypto.randomUUID()')"
+trap 'docker image rm "$tag"' EXIT
+git archive v6.4.0 | docker build -t "$tag" -
+image=$(docker image inspect --format '{{.Id}}' "$tag")
 cd standalone
 npm ci
 VERITAS_TEST_64_IMAGE="$image" node --test test/installed-64.js
+REHEARSAL
 ```
 
 The test runs the old server modules without network access and attaches a new anonymous volume at `/app/data`. The 6.4 SQLite safety check can reject the container overlay because locking is unverified. Use a Docker volume on a supported local filesystem. Leave the check enabled.
 
-The rehearsal creates four fictional tasks, exports a scoped workspace and a full backup, restores the backup to a separate database and compares each exported table. It checks the titles, locations and dependency in offline personal and signed-in team imports. The test removes its own container and anonymous volume on completion. Run the same test without the environment variable on macOS to exercise an installed 6.4 app separately.
+The rehearsal creates four fictional tasks, exports a scoped workspace and a full backup, restores the backup to a separate database and compares each exported table. It checks the titles, locations and dependency in offline personal and signed-in team imports. The test removes its own container and anonymous volume on completion. The shell removes only the unique image tag created for this run. If cleanup fails, check for a leftover test container before removing the tag. Keep any image used by a running service. Run the same test without the environment variable on macOS to exercise an installed 6.4 app separately.
 
 For real data, follow the [migration runbook](../MIGRATION.md). Keep the original image, volume and validated full backup until reconciliation and rollback are complete.
