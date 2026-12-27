@@ -52,7 +52,7 @@
       };
       choice.onchange = () => {
         discard();
-        const topic = Object.hasOwn(offlineFixes, choice.value) && offlineFixes[choice.value];
+        const topic = choice.value && recoveryTopic(choice.value);
         fix.textContent = topic ? topic[2] : "";
         fix.hidden = !topic;
       };
@@ -173,7 +173,7 @@
       const connection = this.querySelector("[data-connection]");
       connection.hidden = session.personal;
       const last = s.lastVerified ? new Date(s.lastVerified).toLocaleString() : "Not checked this session";
-      connection.textContent = session.personal ? "" : (session.team?.name || location.host) + " · Last verified connection · " + last + (offline ? " · SYNC-01 · " + offlineFixes["SYNC-01"][2] : "");
+      connection.textContent = session.personal ? "" : (session.team?.name || location.host) + " · Last verified connection · " + last + (offline ? " · SYNC-01 · " + recoveryTopic("SYNC-01")[2] : "");
       const status =
         s.error ||
         [

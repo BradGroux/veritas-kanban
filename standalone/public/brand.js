@@ -38,9 +38,18 @@ const offlineFixes = {
   "RESTORE-01": ["Backup verification", "restore", "A download alone cannot confirm recovery. Keep the original board and backup. Restore into an empty destination and compare the reconciliation report before replacing anything."],
   "RUN-01": ["Interrupted assignment", "execution", "The last attempt has no confirmed result. Check Results and the agent’s own history before assigning again. A retry can incur another charge."],
 };
+function recoveryTopic(code) {
+  return Object.hasOwn(offlineFixes,code) ? offlineFixes[code] :
+    ["Recovery help unavailable", "unknown", "Keep your current work and backup. Check Help in the latest compatible version before trying again."];
+}
 function offlineHelp() {
   return `<section><h2>Setup and recovery</h2><p>${clientBuild()} · Guide ${clientVersion}</p>
-    <p>Personal boards live in this browser or Mac app. Create a task to get started. AI setup is optional. To run a coding agent on a personal board, use the Mac app and approve a folder in Run. For shared work, confirm the team server and sign in with your own account.</p>
+    <ol>
+      <li><b>Choose a board.</b> A personal board stays in this browser or Mac app. For shared work, connect to your team’s server over Tailscale. Verify the address and workspace name before signing in.</li>
+      <li><b>Create a task.</b> Give it a title and save it. Check that it appears on your board. You can stop here.</li>
+      <li><b>Optional Mac coding setup.</b> On a personal task, open Run. Choose the agent and test, then Check setup. Approve only the repository you want to use. The check runs outside the app and sends no task text. Assigning work requires separate confirmation.</li>
+    </ol>
+    <p>Disconnecting leaves the server copy in place. Revoking a browser ends its access. Before deleting data, verify the workspace and restore a backup in a separate location.</p>
     ${Object.entries(offlineFixes).map(([code,[label,,help]])=>`<details><summary>${label} · ${code}</summary><p>${help}</p></details>`).join("")}</section>`;
 }
 function about(showHistory = false) {

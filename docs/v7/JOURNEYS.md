@@ -191,6 +191,27 @@ If another task is using the Mac action, choose **Go to VK-…** in Run to retur
 
 Open the original task and choose **Run → Recent runs on this Mac**. An unfinished stage records the last signal the app saw. The agent might still have completed the work. Check **Results** and the agent’s history before starting another paid run. The local list retains up to 20 recent attempts per task. Signing in from a different device or restoring to a fresh workspace does not transfer this list.
 
+### Set up a board with someone or on your own
+
+1. Choose a board. A personal board stays in this browser or Mac app. For shared work, connect to your team’s server over Tailscale. Verify the address and workspace name before signing in.
+2. Create a task. Give it a title and save it. Check that it appears on your board. You can stop here.
+3. For optional coding work on a Mac personal board, open **Run**. Choose the agent and test, then **Check setup**. Approve only the repository you want to use. The check runs outside the app and sends no task text. Assigning work requires separate confirmation. See the [provider guide](PROVIDERS.md).
+
+Disconnecting leaves the server copy in place. Revoking a browser ends its access. Before deleting data, verify the workspace and restore a backup in a separate location.
+
+### Look up a recovery code
+
+Open **Help → Setup and recovery** for the guide bundled with your version. If you’re helping someone else, ask for the code and what they were doing. Keep passwords, tokens and repository paths private.
+
+| Code | Topic | What to do |
+| --- | --- | --- |
+| SETUP-01 | Coding setup | Your task is saved. Check the action and selected tools, sign in separately if needed, then choose **Check setup** again. |
+| GIT-01 | Repository access | Save local edits. Confirm the folder, current commit and worktree registration before approving access again. |
+| SPACE-01 | Temporary storage | Existing results stay on the board. Free space for the temporary checkout on the Mac and check setup again. |
+| SYNC-01 | Workspace disconnected | Keep the window open. Confirm the workspace and reconnect to Tailscale. Check save status before closing. |
+| RESTORE-01 | Backup verification | Keep the original and backup. Restore into an empty destination and compare the reconciliation report. |
+| RUN-01 | Interrupted assignment | Check Results and the agent’s history. Another assignment could repeat work and incur a charge. |
+
 ### Share a support report
 
 Search Settings for **Troubleshooting**. Expand connection diagnostics and choose the problem under **Support report**. Check the suggested fix first. Choose **Preview report** to see exactly what the file will contain. **Discard preview** clears it. **Download report** saves a local copy, including when the board is offline. No report is uploaded.

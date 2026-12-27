@@ -342,7 +342,7 @@ function codingControls(t, blocked) {
       .join('')}</select></label>
     <div class="wrap">${running && !local ? (other ? btn('homeTask:'+codingJob.id+':Run', 'Go to VK-'+codingJob.id) : '') : running ? codingJob.saving ? '' : btn('cancelCoding', codingJob.checking?'Cancel check':'Cancel run') : (blocked?'':btn('assignCoding', 'Choose repository…', 'Folder', 'border')) + btn('checkCoding','Check setup')}</div>
     <small id="coding-progress" role="status">${running && !local ? 'Another task is using the Mac action.' : running ? esc('Task ' + codingJob.id + ' · ' + codingJob.status) : selected?.report ? esc(selected.report) : 'Requires the optional veritas-run user action and a signed-in agent.'}</small>
-    ${code ? `<details data-fix-code><summary>${offlineFixes[code][0]} · ${code}</summary><p>${offlineFixes[code][2]}</p></details>`:''}
+    ${code ? `<details data-fix-code><summary>${recoveryTopic(code)[0]} · ${code}</summary><p>${recoveryTopic(code)[2]}</p></details>`:''}
     ${codingHistory(t.id)}
     <details><summary>Run limits</summary><p>${Math.floor(remaining/1024)} KiB left for task files across this board. Patches can be up to 200 KB. Each result file must fit within 256 KiB. Check setup for temporary space on your Mac. Check board storage separately in Settings. Backup space depends on where you save the file.</p></details></div>`;
 }

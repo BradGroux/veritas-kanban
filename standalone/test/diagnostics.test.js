@@ -249,10 +249,32 @@ test("offline reports contain only reviewed fields and expire on access changes"
     window.veritasBuild = {number:12,channel:"store"};
   });
   const read = () => page.textContent("[data-report] pre");
+  const handbook=await readFile(new URL("../../docs/v7/JOURNEYS.md",import.meta.url),"utf8");
+  for (const [channel,name] of [["direct","Developer ID"],["store","Mac App Store"]]) {
+    const guide=await page.evaluate(channel=>{
+      window.veritasBuild={number:12,channel};
+      return offlineHelp();
+    },channel);
+    assert.ok(guide.includes(name+" · Build 12 · Guide 7.0.0"));
+    assert.ok(guide.includes("You can stop here."));
+    assert.doesNotMatch(guide,/private|Sensitive|token123/);
+  }
   for (const [code,stage] of Object.entries({"SETUP-01":"setup","GIT-01":"setup","SPACE-01":"checkout","SYNC-01":"connection","RESTORE-01":"restore","RUN-01":"execution"})) {
     await page.selectOption("[data-symptom]",code);
     assert.equal(await read(),"");
-    assert.ok((await page.textContent("[data-fix]")).length>40);
+    const [label,,instructions]=await page.evaluate(code=>recoveryTopic(code),code);
+    assert.ok(handbook.includes("| "+code+" | "+label+" |"));
+    assert.equal(await page.textContent("[data-fix]"),instructions);
+    assert.ok((await page.evaluate(()=>offlineHelp())).includes(label+" · "+code+"</summary><p>"+instructions));
+    await page.evaluate(code=>{
+      window.removedTopic=offlineFixes[code];
+      delete offlineFixes[code];
+      document.querySelector("[data-symptom]").dispatchEvent(new Event("change"));
+    },code);
+    assert.match(await page.textContent("[data-fix]"),/Keep your current work/);
+    assert.ok(!(await page.evaluate(()=>offlineHelp())).includes(code));
+    await page.evaluate(code=>{offlineFixes[code]=window.removedTopic},code);
+    await page.selectOption("[data-symptom]",code);
     await page.click("[data-preview]");
     const report=JSON.parse(await read());
     assert.deepEqual(Object.keys(report).sort(),["version","mode","build","symptom","stage","browserOnline","changeFeed","savePending","saveFailed"].sort());
