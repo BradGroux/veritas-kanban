@@ -79,6 +79,8 @@ If you use a Node version manager, select the version you want and check `node -
 
 After a runner update, close any active assignments and rerun `bash mac/runner/install.sh` from the matching checkout. Existing actions keep their original code until you reinstall. The installer now keeps the Node path returned by `command -v node`, so a stable Homebrew symlink keeps working across upgrades. If you move Node, reinstall the action. A failed dependency install or invalid OpenClaw configuration leaves the previous action in place.
 
+A normal reinstall keeps the dedicated OpenClaw state directory and model from a recognized launcher. Set both variables to replace them. To clear both settings, run `VERITAS_RESET_OPENCLAW=1 bash mac/runner/install.sh`. This leaves the state directory on disk. If the installer cannot recognize the old launcher, review it before choosing either option.
+
 Run `node mac/runner/installed.mjs` from the matching checkout to compare the installed launcher and the five files it uses with the source. This works offline without starting a provider. It checks that the selected Node executable exists and that the runner modules, package manifest and lockfile match. It does not inspect installed dependencies, provider accounts or the Mac app signature. For release testing, also verify the app revision and run a real assignment.
 
 The `--installed` test repeats this check before each assignment. If the check fails, confirm that you chose the checkout for the installed build before reinstalling the action. A TestFlight build can be older than the latest source.
