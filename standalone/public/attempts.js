@@ -227,7 +227,7 @@ async function checkCoding(t) {
     if(job.cancelled) codingSelection.report=job.cancelConfirmed ? 'Setup cancelled. No task was sent.' : 'Setup cancellation unconfirmed. No task was sent.';
     if(job.scope!==codingScope(job.id)) codingSelection=undefined;
     codingJob=null;
-    if(page==='task'&&taskSection==='Run'&&!document.querySelector('.screen,dialog[open]')) render();
+    if(page==='task'&&taskSection==='Run'&&!document.querySelector('.screen,.inline-editor,dialog[open]')) render();
   }
 }
 
@@ -388,7 +388,31 @@ function canDispatchCoding(attempt) {
     page === 'task' && taskSection === 'Run' && task()?.id === job.id &&
     job.scope === codingScope(job.id) && session.workspace === job.workspace &&
     JSON.stringify(task()) === job.snapshot && !cannotEditBoard() &&
-    !saving && !queued && !failed && !document.querySelector('.screen, dialog[open]');
+    !saving && !queued && !failed && !document.querySelector('.screen, .inline-editor, dialog[open]');
+}
+
+// Only the native review can advance an attempt to dispatch. Leaving Run
+// invalidates that review, without interrupting work already in progress.
+function beginCodingReview(attempt) {
+  if (!canDispatchCoding(attempt)) return null;
+  codingJob.reviewing = true;
+  return document.body.classList.contains('dark');
+}
+
+function finishCodingReview(attempt) {
+  if (!codingJob?.reviewing || !canDispatchCoding(attempt)) return false;
+  codingJob.reviewing = false;
+  return true;
+}
+
+function dismissCodingReview() {
+  const job = codingJob;
+  if (!job?.reviewing) return;
+  job.reviewing = false;
+  job.cancelled = true;
+  // The old scope may already have gone away. Send only the attempt ID.
+  window.webkit.messageHandlers.codingTask.postMessage({action:'cancel', attempt:job.attempt})
+    .catch(() => {}); // Even if the bridge closes, finishCodingReview will refuse dispatch.
 }
 
 async function assignCoding(t) {
@@ -504,7 +528,7 @@ async function assignCoding(t) {
     if (job.scope===codingScope(id)) codingOutcome=notice;
   } finally {
     codingJob = null;
-    if (page === 'task' && taskSection === 'Run' && !document.querySelector('.screen,dialog[open]'))
+    if (page === 'task' && taskSection === 'Run' && !document.querySelector('.screen,.inline-editor,dialog[open]'))
       render();
   }
   // Rendering the task clears any previous notice. Publish the outcome last.

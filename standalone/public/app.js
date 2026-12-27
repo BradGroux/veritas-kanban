@@ -262,6 +262,7 @@ function restrictedAction(a) {
   );
 }
 function render() {
+  if (codingJob?.reviewing && !canDispatchCoding(codingJob.attempt)) dismissCodingReview();
   scheduleSnoozes();
   if (page === "project" && activeProject(p)) homePreference("project", p);
   if (app.contains($("#toast"))) {
@@ -1528,6 +1529,7 @@ function taskActions() {
   return `<div class="wrap task-actions">${backlog ? backlogButton + boardButton : boardButton + backlogButton}${btn("close", "Cancel")}</div>`;
 }
 function show(title, html, a, label = "Save", reviewBeforeSave = false) {
+  dismissCodingReview();
   if ($("#actions") && ["saveview", "block", "edit"].includes(a)) {
     $("#actions").innerHTML =
       `<form class="inline-editor" data-form="${a}"><b>${esc(title)}</b>${html}<button class="primary">${label}</button>${btn("closeActions", "Cancel")}</form>`;

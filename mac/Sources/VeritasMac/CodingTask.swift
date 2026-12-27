@@ -164,7 +164,7 @@ final class CodingTask: NSObject, ObservableObject, WKScriptMessageHandlerWithRe
           return
         }
         let appearance = try await web.callAsyncJavaScript(
-          "return canDispatchCoding(attempt) ? document.body.classList.contains('dark') : null",
+          "return beginCodingReview(attempt)",
           arguments: ["attempt": attempt], in: nil, contentWorld: .page)
         guard let dark = appearance as? Bool else {
           replyHandler(nil, "Task changed. Return to Run and review the assignment again.")
@@ -178,7 +178,7 @@ final class CodingTask: NSObject, ObservableObject, WKScriptMessageHandlerWithRe
           return
         }
         let current = try await web.callAsyncJavaScript(
-          "return canDispatchCoding(attempt)", arguments: ["attempt": attempt],
+          "return finishCodingReview(attempt)", arguments: ["attempt": attempt],
           in: nil, contentWorld: .page)
         guard current as? Bool == true, !cancelled, web.window === owner else {
           replyHandler(nil, "Task changed. Return to Run and review the assignment again.")
