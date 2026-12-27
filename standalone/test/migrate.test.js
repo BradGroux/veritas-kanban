@@ -526,3 +526,23 @@ for (const personal of [true,false]) test("recover missing migration confirmatio
  assert.ok(!JSON.stringify(record).includes("EXCLUDED"));
  assert.equal(await page.evaluate(()=>db.tasks.length),3);
 });
+
+test("same-name destination swaps, partial results and changed files stop migration recovery", async()=>{
+ const {prepareRecord,observed,retryRecord}=await import("../public/migration-receipts.js");
+ const request={mutation:crypto.randomUUID(),revision:3,version:1,name:"Same name",data:{tasks:[{id:1,legacyId:"task_1"}]}};
+ const state={workspace:"destination",revision:3,version:1,accounts:[{id:"owner",role:"owner"}],slot:0,shared:{tasks:[]}};
+ const plan={destination:state.workspace,workspace:"source"};
+ const report={rows:[{source:"task_1",target:"VK-1"}]};
+ const record=await prepareRecord(plan,request,raw,"owner",report);
+ assert.equal(observed(record,state,null),"retry");
+ assert.equal(observed(record,{...state,workspace:"swap"},null),"review");
+ assert.equal(observed(record,{...state,revision:4},{revision:4}),"review");
+ assert.equal(observed(record,{...state,shared:request.data},null),"review");
+ assert.equal(observed(record,{...state,revision:4,shared:request.data},{revision:4}),"committed");
+ assert.equal(observed(record,{...state,accounts:[{id:"new",role:"owner"}]},null),"review");
+ const again=await prepareRecord(plan,{...request,mutation:crypto.randomUUID()},raw,"owner",report);
+ assert.equal(retryRecord([record],again).mutation,record.mutation);
+ const changed=await prepareRecord(plan,request,raw+" ","owner",report);
+ assert.throws(()=>retryRecord([record],changed),/earlier import/);
+ assert.equal(retryRecord([{...record,phase:"stopped"}],changed),undefined);
+});

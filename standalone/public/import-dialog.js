@@ -1,4 +1,4 @@
-import {readRecords,saveRecord,prepareRecord,observed,committed} from "./migration-receipts.js";
+import {retryRecord,readRecords,saveRecord,prepareRecord,observed,committed} from "./migration-receipts.js";
 import {
   planMigration,
   migrationLimit,
@@ -77,7 +77,32 @@ export function openImport(initial, migrate = false) {
               note.textContent="Saved at revision "+receipt.revision+". Verify the imported files and a separate restore. ";
               check.textContent="Download private record";
               check.onclick=()=>{if(authorized()&&panel.isConnected)downloadJSON(current,"VERITAS-migration-receipt.json")};
-            }else note.textContent=outcome==="retry"?"No receipt. Select the same export and files to review a retry. ":"The board or receipt differs. Stop and compare the backup and board. ";
+            }else if(outcome==="retry"){
+              note.textContent="No receipt. Select the same export and files to review a retry. ";
+              if(!line.querySelector("[data-end-retry]")){
+                const stop=document.createElement("button");
+                stop.type="button";
+                stop.dataset.endRetry="";
+                stop.textContent="End this retry";
+                stop.onclick=async()=>{
+                  if(!authorized()||!panel.isConnected)return;
+                  stop.disabled=true;
+                  try{
+                    const current=await api("migration-receipt",{workspace:destination,mutation:entry.mutation});
+                    const latest=await api("state");
+                    if(!authorized()||observed(entry,latest,current.receipt)!=="retry")throw Error();
+                    await saveRecord({...entry,phase:"stopped"});
+                    note.textContent="Retry stopped. Original record retained. ";
+                    stop.remove();
+                    check.remove();
+                  }catch{
+                    note.textContent="Could not verify the original state. Check the receipt again. ";
+                    stop.disabled=false;
+                  }
+                };
+                line.append(stop);
+              }
+            }else note.textContent="The board or receipt differs. Stop and compare the backup and board. ";
           }catch{note.textContent="Receipt unavailable. Reconnect before retrying. "}
           finally{check.disabled=false}
         };
@@ -392,8 +417,7 @@ export function openImport(initial, migrate = false) {
         if(!authorized()||plan.destination!==destination)throw Error("Workspace changed. Review the destination again.");
         if(!journalEntry){
           const entry=await prepareRecord(plan,request,raw.value,owner,reconciliation(plan,"unconfirmed"));
-          const previous=(await readRecords(destination,owner)).filter(row=>row.inventory===entry.inventory);
-          const match=previous.find(row=>row.selection===entry.selection && row.phase==="unconfirmed");
+          const match=retryRecord(await readRecords(destination,owner),entry);
           if(match){
             const {receipt}=await api("migration-receipt",{workspace:destination,mutation:match.mutation});
             const current=await api("state");

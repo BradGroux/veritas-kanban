@@ -101,3 +101,26 @@ export function committed(record, revision) {
     rows: record.rows.map((r) => (r.target ? { ...r, disposition: 'imported' } : r)),
   };
 }
+
+// A new preview must not silently replace an unresolved import of the same rows.
+export function retryRecord(entries, candidate) {
+  const ids = new Set(candidate.rows.filter((r) => r.target).map((r) => r.source));
+  const pending = entries.filter(
+    (entry) =>
+      entry.phase === 'unconfirmed' &&
+      entry.owner === candidate.owner &&
+      entry.destination === candidate.destination &&
+      entry.source === candidate.source &&
+      entry.rows.some((r) => ids.has(r.source))
+  );
+  if (!pending.length) return;
+  if (
+    pending.length !== 1 ||
+    pending[0].inventory !== candidate.inventory ||
+    pending[0].selection !== candidate.selection
+  )
+    throw Error(
+      'An earlier import covers these tasks. Check its receipt and compare the original files and destination before starting again.'
+    );
+  return pending[0];
+}
