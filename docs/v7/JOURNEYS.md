@@ -265,6 +265,10 @@ Search Settings for **Troubleshooting**. Expand connection diagnostics and choos
 
 Use [GitHub Q&A](https://github.com/BradGroux/veritas-kanban/discussions/categories/q-a) for ordinary support. Review any text you add yourself for private names, addresses or project details. Report suspected security problems privately using [the security policy](../../SECURITY.md).
 
+### Verify a software change
+
+For a task started from **Verify a software change**, open **Work product**. Enter the build ID and use **Actual assertions** to describe what you checked and what happened. Put session details and links in **Test notes**. You can save partial work. Review and completion require both the build ID and the assertions. A video can help the reviewer check what happened. The reviewer still needs to judge whether the evidence supports the result.
+
 ### Reuse a completed checklist
 
 In **Library → SOPs → New SOP**, choose **Reuse completed work**. This appears when there is a completed task with 1–100 checked items. Pick the task and check the proposed steps. The copy keeps their order and common verbs. Unknown actions start as **Check**. Edit them to fit the new work. The copy leaves behind the original values, task details, people and tool permissions.

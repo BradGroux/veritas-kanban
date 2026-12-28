@@ -623,3 +623,20 @@ test("two sessions retain a decision note through exception expiry and a new pro
   await decisions.locator('[data-outcome="returned"]').getByText('Show the retry test.', {exact:false}).first().waitFor();
   t.diagnostic(JSON.stringify({browser:browser.version(), source:process.env.VERITAS_TEST_REVISION || 'local workspace'}));
 });
+
+test("Software proof applies to direct completion and delivery even without a project gate", async () => {
+  const { gateError, proofIssue, softwareEvidence } = await import("../public/gates.js");
+  const task = { id: 1, s: 1, p: 0, procedure: { starterId: "pilot-software" } };
+  const board = t => ({ projects: ["Launch"], tasks: [t] });
+  const check = output => {
+    const done = { ...task, s: 3, output };
+    const error = gateError(board(task), board(done), [], { id: "owner", role: "owner" });
+    assert.equal(error, proofIssue(board(done), done, []));
+    return error;
+  };
+  assert.match(check("Recording attached"), /build ID/);
+  assert.match(check("Build ID · git-18\nActual assertions ·  "), /actual assertions/);
+  assert.match(check("Build ID · \nActual assertions · Draft recovered"), /build ID/);
+  assert.equal(check("Build ID · git-18\nActual assertions · Draft recovered"), undefined);
+  assert.equal(softwareEvidence({...task, procedure: {starterId:"pilot-service"}}), undefined);
+});

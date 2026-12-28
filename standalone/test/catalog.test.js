@@ -206,8 +206,10 @@ function registrationReport() {
 
 test('Service reconciliation survives personal completion and team review', t =>
   reviewStarters(t, s => s.id === 'pilot-service'));
+test('Software evidence blocks a clip alone and allows a documented check', t =>
+  reviewStarters(t, s => s.id === 'pilot-software'));
 test('Other catalog starters complete offline and through a separate team reviewer', t =>
-  reviewStarters(t, s => s.id !== 'pilot-service'));
+  reviewStarters(t, s => !['pilot-service', 'pilot-software'].includes(s.id)));
 
 async function reviewStarters(t, include) {
   const host = await start();
@@ -225,8 +227,8 @@ async function reviewStarters(t, include) {
     release: 'Hold version 2.1. Staging passed, but Operations still needs to name a rollback owner.',
   };
   const calls = [];
-  const profile = async () => {
-    const page = await browser.newPage();
+  const profile = async (dark = false) => {
+    const page = await browser.newPage({colorScheme: dark ? 'dark' : 'light'});
     page.setDefaultTimeout(7000);
     page.on('request', r => {
       if (/\/api\/(agent|run)/.test(r.url())) calls.push(r.url());
@@ -242,7 +244,7 @@ async function reviewStarters(t, include) {
     await synced(page);
   };
   for (const personal of [true, false]) {
-    const page = await profile();
+    const page = await profile(personal && include({id:'pilot-software'}));
     let reviewer;
     if (personal) {
       await page.goto(host.url + '/?personal');
@@ -287,11 +289,29 @@ async function reviewStarters(t, include) {
       assert.deepEqual(current.procedure.steps, starter.steps);
       assert.ok(!current.executor);
       await click(page, 'output');
-      await page.fill('.screen textarea', outcomes[starter.id]);
+      await page.fill('.screen textarea', starter.id === 'pilot-software' ? 'Recording only' : outcomes[starter.id]);
       await submit(page);
       for (const j of starter.steps.keys()) {
         await page.locator('[data-change="check:' + j + '"]').press('Space');
         await synced(page);
+      }
+      if (starter.id === 'pilot-software') {
+        const move = reviewer ? 'review' : 'complete';
+        await click(page, move);
+        assert.match(await page.innerText('#toast'), /build ID/);
+        assert.ok(await page.evaluate(() => task().s < 2));
+        await click(page, 'output');
+        await page.getByLabel('Build ID').fill('test-17');
+        await submit(page);
+        await click(page, move);
+        assert.match(await page.innerText('#toast'), /actual assertions/);
+        await click(page, 'output');
+        assert.equal(await page.getByLabel('Build ID').inputValue(), 'test-17');
+        assert.equal(await page.getByLabel('Test notes').inputValue(), 'Recording only');
+        await page.getByLabel('Actual assertions').fill('Expired approval rejected. Draft recovered.');
+        await page.getByLabel('Test notes').fill('Two local sessions.');
+        await submit(page);
+        outcomes[starter.id] = 'Build ID · test-17\nActual assertions · Expired approval rejected. Draft recovered.\nTwo local sessions.';
       }
       await click(page, reviewer ? 'review' : 'complete');
       if (reviewer) {

@@ -2423,12 +2423,19 @@ function action(str) {
           field("Description", area(t.desc)),
         "edit",
       );
-    case "output":
+    case "output": {
+      const proof = gates.softwareEvidence(t);
       return show(
         "Work product",
-        area(t.output, "Write or paste your work here…"),
+        proof
+          ? field("Build ID", inp("build", proof.build, "Build ID")) +
+            field("Actual assertions", inp("assertions", proof.assertions, "Actual assertions")) +
+            '<small>Record what you checked and what happened. Both fields are required before review or completion.</small>' +
+            field("Test notes", area(proof.notes, "Test notes"))
+          : area(t.output, "Write or paste your work here…"),
         "output",
       );
+    }
     case "step":
       return taskEditor("step",
         "Add check",
@@ -3196,6 +3203,11 @@ document.addEventListener("submit", (e) => {
       }
       break;
     case "output":
+      if (gates.softwareEvidence(t)) {
+        const build = data.build?.trim(), assertions = data.assertions?.trim();
+        if (build || assertions)
+          y = "Build ID · " + (build || "") + "\nActual assertions · " + (assertions || "") + (y ? "\n" + y : "");
+      }
       if (t.output !== y) {
         if (t.output) (t.versions ??= []).push(t.output);
         changeWork(t);

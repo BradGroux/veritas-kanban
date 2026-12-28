@@ -99,7 +99,26 @@ export function evidenceState(t, g, c, accounts) {
   if (recheckReason(t, g, c, r, author)) return "Needs recheck";
   return r.outcome;
 }
+// Keep the build and observations in the reviewed, versioned work product.
+export function softwareEvidence(t) {
+  if (t.procedure?.starterId !== "pilot-software") return;
+  const output = t.output || "";
+  const match = /^Build ID · ([^\n]*)\nActual assertions · ([^\n]*)\n?/.exec(output);
+  return match
+    ? { build: match[1].trim(), assertions: match[2].trim(), notes: output.slice(match[0].length) }
+    : { build: "", assertions: "", notes: output };
+}
+
+function softwareIssue(t) {
+  const evidence = softwareEvidence(t);
+  if (!evidence) return;
+  if (!evidence.build) return "Add the build ID to the work product.";
+  if (!evidence.assertions) return "Add the actual assertions to the work product.";
+}
+
 export function proofIssue(board, t, accounts) {
+  const issue = softwareIssue(t);
+  if (issue) return issue;
   if (!t.gate?.proof) return;
   const goals = [...projectGoals(board.goalEvents).values()].filter((g) =>
     g.tasks.has(t.id),
@@ -124,7 +143,12 @@ export function approvalIssue(t, accounts) {
     return "An editor must assign an active reviewer other than the owner.";
 }
 export function stageIssue(board, t, destination, accounts) {
-  if (!t.gate || destination <= t.s) return;
+  if (destination <= t.s) return;
+  if (destination >= 2) {
+    const issue = softwareIssue(t);
+    if (issue) return issue;
+  }
+  if (!t.gate) return;
   if (t.gate.proof && destination >= t.gate.proof) {
     const issue = proofIssue(board, t, accounts);
     if (issue) return issue;
@@ -150,6 +174,10 @@ export function gateError(old, board, accounts, actor) {
       : null;
   for (const t of board.tasks) {
     const before = previous.get(t.id);
+    if (t.s >= 2 && (!before || before.s < t.s || before.output !== t.output)) {
+      const issue = softwareIssue(t);
+      if (issue) return issue;
+    }
     if (!before?.gate && !t.gate) continue;
     const gate = t.gate;
     if (
