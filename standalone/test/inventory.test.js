@@ -818,3 +818,49 @@ test('a second browser changing a shared source preserves both the private draft
   await field.waitFor();
   assert.equal(await field.inputValue(),'My private instructions');
 });
+
+test('a cited edition changes twice, disappears, recovers and loses permission without stale follow-ups', async t => {
+  const host = await start(), browser = await launch();
+  t.after(async () => { await browser.close(); await host.close(); });
+  const {createHash} = await import('node:crypto');
+  const original = '# Fees\nAnnual fee waived';
+  const hash = createHash('sha256').update(original).digest('hex');
+  const file = (name, text) => ({name,mimeType:'text/plain',buffer:Buffer.from(text)});
+  const source = file('reference.md','# Reference\nSource: [Rates](fees.md) SHA-256 '+hash);
+  for (const colorScheme of ['light','dark']) {
+    const page = await browser.newPage({colorScheme,viewport:{width:390,height:820}});
+    page.setDefaultTimeout(3000);
+    await page.goto(host.url+'/?personal');
+    await page.waitForSelector('header');
+    const inspect = async (value,expected,extra=[]) => {
+      await page.evaluate(()=>projectInventory.open(true));
+      const screen=page.locator('.screen').last();
+      const files=[source,...extra];
+      if(value) files.push(file('fees.md',value));
+      await screen.locator('input[type=file]').first().setInputFiles(files);
+      await screen.getByRole('button',{name:'Review sources'}).press('Enter');
+      const summary=screen.getByText('reference.md · '+expected,{exact:true});
+      await summary.press('Enter');
+      return summary.locator('..');
+    };
+    const first = await inspect('# Fees\nPrivate rate A','failed');
+    await first.getByText('Preview follow-up task').press('Enter');
+    await page.getByRole('button',{name:'Create task',exact:true}).last().click();
+    await page.waitForFunction(()=>db.tasks.length===1 && !saving);
+    const before=await page.evaluate(()=>db.tasks[0].desc);
+    assert.doesNotMatch(before,/Private rate|fees.md/);
+    const same=await inspect('# Fees\nPrivate rate A','failed',[file('extra.md','# Other')]);
+    await same.getByText('Open VK-1').waitFor();
+    assert.equal(await same.getByText('Preview follow-up task').count(),0);
+    const next=await inspect('# Fees\nPrivate rate B','failed');
+    await next.getByText(/earlier task has different/).waitFor();
+    const gone=await inspect(null,'failed');
+    assert.match(await gone.innerText(),/missing|Select one current copy/);
+    const fixed=await inspect(original,'checked');
+    assert.equal(await fixed.getByText('Preview follow-up task').count(),0);
+    assert.deepEqual(await page.evaluate(()=>db.tasks.map(t=>t.desc)),[before]);
+    await page.evaluate(()=>screens.at(-1).onBoardChange(db,[]));
+    assert.equal(await page.locator('.screen').last().locator('[data-inventory]').count(),0);
+    await page.close();
+  }
+});

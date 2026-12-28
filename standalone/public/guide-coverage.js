@@ -70,6 +70,7 @@ export function coverage(rows,now=new Date()) {
     if (row.retired) return { location, state: 'retired', findings: ['Retain for history only.'] };
     if (row.conflict) findings.push('Compare current editions and resolve the disagreement.');
     if (row.gap) findings.push(row.gap);
+    const changedSources = new Set();
     const headings = new Set();
     const markdown = /\.mdx?$/i.test(location);
     let uncertain = false;
@@ -95,10 +96,12 @@ export function coverage(rows,now=new Date()) {
         for (const link of listed) {
           const target = paths.get(link.target)?.[0];
           if (!target) continue;
-          if (f.expected && target.hash !== f.expected)
+          if (f.expected && target.hash !== f.expected) {
+            changedSources.add(JSON.stringify([link.target, target.hash]));
             findings.push(
               prefix + 'The source changed. Compare ' + link.target + ' with this guide.'
             );
+          }
           if (
             f.reference.toLowerCase() === 'decision index' &&
             !target.facts.some((x) => x.label.startsWith('Decision · '))
@@ -129,7 +132,7 @@ export function coverage(rows,now=new Date()) {
     const failed = findings.some(
       (text) => !text.endsWith('Check the outside reference separately.')
     );
-    return { location, findings, state: failed ? 'failed' : uncertain ? 'unverified' : 'checked' };
+    return { location, findings, ...(changedSources.size ? {changedSources:[...changedSources].sort()} : {}), state: failed ? 'failed' : uncertain ? 'unverified' : 'checked' };
   });
   const count = (state) => items.filter((i) => i.state === state).length;
   return {
@@ -145,9 +148,13 @@ export function coverage(rows,now=new Date()) {
 export async function showCoverage(root, rows, digest, current) {
   const report = coverage(rows);
   // A linked source can change the findings even when this source is unchanged.
-  const stamps = await Promise.all(report.items.map(item =>
-    item.findings.length ? digest(new TextEncoder().encode(JSON.stringify([...item.findings].sort()))) : null
-  ));
+  const stamps = await Promise.all(report.items.map(item => {
+    if (!item.findings.length) return null;
+    const messages = [...item.findings].sort();
+    // A second edit to a stale citation can produce the exact same warning.
+    const identity = item.changedSources ? [messages, item.changedSources] : messages;
+    return digest(new TextEncoder().encode(JSON.stringify(identity)));
+  }));
   if (!current()) return;
   const panel = document.createElement('section');
   panel.className = 'stack section';
