@@ -42,7 +42,11 @@ export function generate(rows, format) {
       continue;
     }
     const facts = [...row.facts];
-    if (row.owner && row.owner !== 'Unknown')
+    if (
+      row.owner &&
+      row.owner !== 'Unknown' &&
+      !facts.some((fact) => fact.label === 'Owner · ' + row.owner)
+    )
       facts.unshift({ label: 'Owner · ' + row.owner, anchor: 'owner' });
     for (const f of facts) {
       const [kind, ...rest] = String(f.label).split(' · ');

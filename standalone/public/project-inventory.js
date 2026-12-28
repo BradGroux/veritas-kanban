@@ -4,7 +4,29 @@ const projectInventory = (() => {
     const hash = await crypto.subtle.digest('SHA-256', bytes);
     return Array.from(new Uint8Array(hash), (x) => x.toString(16).padStart(2, '0')).join('');
   }
-  function declarations(name, text) {
+  // Keep line numbers intact when excluding examples from live instructions.
+  function sourceLines(name, text) {
+    const lines = text.split(/\r?\n/);
+    if (!/\.mdx?$/i.test(name)) return lines;
+    let fence;
+    return lines.map((line) => {
+      const match = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line);
+      if (fence) {
+        if (
+          match &&
+          match[1][0] === fence[0] &&
+          match[1].length >= fence.length &&
+          !match[2].trim()
+        )
+          fence = null;
+        return '';
+      }
+      if (!match || (match[1][0] === '`' && match[2].includes('`'))) return line;
+      fence = match[1];
+      return '';
+    });
+  }
+  function declarations(name, text, lines = sourceLines(name, text)) {
     if (/(^|\/)package\.json$/i.test(name)) {
       const manifest = JSON.parse(text);
       return [
@@ -51,7 +73,7 @@ const projectInventory = (() => {
       [/^(?:app|router)\.(?:get|put|post|patch|delete)\(['"]([^'"]+)['"]/i, 'Route'],
       [/^.*?REFERENCES\s+([\w.]+)/i, 'Related table'],
     ];
-    return text.split(/\r?\n/).flatMap((line, i) => {
+    return lines.flatMap((line, i) => {
       const instruction =
         /^(Setup|Step|Exception|Proof|Failure|Recovery|Rollback|Progress|Check|Command)\s*[:·]\s*(.+)$/i.exec(
           line.trim()
@@ -102,16 +124,23 @@ const projectInventory = (() => {
           throw Error();
         const bytes = await file.arrayBuffer();
         const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
-        const facts = declarations(name, text);
+        const lines = sourceLines(name, text);
+        const facts = declarations(name, text, lines);
         if (/\.mdx?$/i.test(name)) {
-          text.split(/\r?\n/).forEach((line, i) => {
+          lines.forEach((line, i) => {
             for (const match of line.matchAll(/\[[^\]]+\]\(([^)\s]+)\)/g)) {
-              const link = decodeURIComponent(match[1].split(/[?#]/)[0]);
+              let link, fragment;
+              try {
+                link = decodeURIComponent(match[1].split(/[?#]/)[0]);
+                fragment = decodeURIComponent(match[1].split('#')[1] || '');
+              } catch {
+                facts.push({ label: 'Unreadable link', invalidLink: true, anchor: 'L' + (i + 1) });
+                continue;
+              }
               if (link.startsWith('/') || link.includes(':')) {
                 facts.push({ label: 'Outside reference', external: true, anchor: 'L' + (i + 1) });
                 continue;
               }
-              const fragment = decodeURIComponent(match[1].split('#')[1] || '');
               if (!link && !fragment) continue;
               const base = name.split('/').slice(0, -1);
               for (const part of link.split('/')) {

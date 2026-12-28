@@ -35,6 +35,7 @@ export function coverage(rows) {
         if (!slug || headings.has(slug)) findings.push(prefix + 'Use a distinct heading.');
         headings.add(slug);
       }
+      if (f.invalidLink) findings.push(prefix + 'Correct the link address and check again.');
       if (f.external) {
         uncertain = true;
         findings.push(prefix + 'Check the outside reference separately.');

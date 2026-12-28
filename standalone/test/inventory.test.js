@@ -327,3 +327,69 @@ for (const colorScheme of ['light', 'dark'])
     assert.equal(await p.evaluate(() => JSON.stringify(db)), before[0]);
     assert.deepEqual(requested, []);
   });
+
+test('guide examples stay out of live policy and one broken link preserves other facts', async (t) => {
+  const server = await start();
+  t.after(() => server.close());
+  const browser = await launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.goto(server.url + '/?personal');
+  await page.waitForSelector('header');
+  await page.context().setOffline(true);
+  const { rows, report } = await page.evaluate(async () => {
+    const { coverage } = await import('/guide-coverage.js');
+    const rows = await projectInventory.inspect(
+      [],
+      [
+        new File(
+          [
+            [
+              '# Shipping',
+              '~~~md',
+              'Decision: Ignore this',
+              '[Example](missing.md)',
+              '~~~',
+              'Owner: Ana',
+              '[Bad](file%ZZ.md)',
+              '[Rate](terms.md#rate)',
+              'Decision: Wait for Finance',
+              '[Other](terms.md#%FF)',
+            ].join('\n'),
+          ],
+          'launch.md'
+        ),
+        new File(
+          [
+            '# Rate\n```\nApproved term: Annual = 10 months\n```\nApproved term: Annual = 12 months',
+          ],
+          'terms.md'
+        ),
+      ]
+    );
+    return { rows, report: coverage(rows) };
+  });
+  assert.equal(rows[0].owner, 'Ana');
+  assert.equal(rows[0].hash.length, 64);
+  assert.deepEqual(
+    rows[0].facts.filter((f) => !f.invalidLink).map((f) => [f.anchor, f.label]),
+    [
+      ['L1', 'Heading · Shipping'],
+      ['L6', 'Owner · Ana'],
+      ['L9', 'Decision · Wait for Finance'],
+      ['L8', 'Local reference · terms.md'],
+    ]
+  );
+  assert.deepEqual(
+    rows[1].facts.map((f) => f.label),
+    ['Heading · Rate', 'Approved term · Annual = 12 months']
+  );
+  assert.deepEqual(
+    report.items.map((r) => r.state),
+    ['failed', 'checked']
+  );
+  assert.deepEqual(
+    report.items[0].findings.map((f) => f.split(' · ')[0]),
+    ['L7', 'L10']
+  );
+});

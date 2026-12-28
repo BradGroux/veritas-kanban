@@ -58,7 +58,7 @@ test('prepare, edit, preview, download and discard a private guide without board
     await p.close();
   }
 });
-import { compareDraft } from '../public/guide-draft.js';
+import { compareDraft, generate } from '../public/guide-draft.js';
 test('matching sources retain original text and flag changed, missing, added and uncertain facts', () => {
   const fact = (title, text) => ({
     title,
@@ -168,13 +168,11 @@ test('editing a new section during comparison preserves it on disk and on a seco
       return JSON.parse(await readFile(await (await wait).path(), 'utf8'));
     };
     const compare = async (saved) => {
-      await p
-        .locator('[data-compare]')
-        .setInputFiles({
-          name: 'draft.json',
-          mimeType: 'application/json',
-          buffer: Buffer.from(JSON.stringify(saved)),
-        });
+      await p.locator('[data-compare]').setInputFiles({
+        name: 'draft.json',
+        mimeType: 'application/json',
+        buffer: Buffer.from(JSON.stringify(saved)),
+      });
       await p.locator('[data-draft] textarea').first().waitFor();
     };
     await prepare('Approved term: Annual = $300\n1. Check the invoice');
@@ -206,5 +204,22 @@ test('editing a new section during comparison preserves it on disk and on a seco
     assert.equal(await p.getByRole('button', { name: 'Use source update' }).count(), 0);
     assert.equal((await download()).sections.at(-1).body, 'Read the date on the renewal notice.');
     await p.close();
+  }
+});
+
+test('the owner appears once with the original line in every applicable guide', () => {
+  const file = {
+    location: 'terms.md',
+    owner: 'Ana',
+    hash: 'a'.repeat(64),
+    facts: [{ label: 'Owner · Ana', anchor: 'L4' }],
+  };
+  for (const format of ['Procedure', 'Project overview', 'Decision record', 'Recovery guide']) {
+    const owners = (row) =>
+      generate([row], format)
+        .filter((s) => s.title === 'Owner' && !s.gap)
+        .map((s) => s.source);
+    assert.deepEqual(owners(file), ['terms.md · L4']);
+    assert.deepEqual(owners({ ...file, location: 'VK-1', facts: [] }), ['VK-1 · owner']);
   }
 });

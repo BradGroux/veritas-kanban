@@ -1,0 +1,32 @@
+# Draft a guide from project records
+
+In the local 7.0 preview, open **Project options → Document this project**. You can also start from **Task actions**. Select only the records and files you have permission to use.
+
+## Check your sources
+
+1. Enter the audience. For example, a finance teammate who checks renewal prices.
+2. Select the pricing procedure and the reference that defines the annual rate. To include local material, use **Choose files** or **Choose a folder**. The file limit is 2 MB each.
+3. Choose **Review sources**. Expand a source, then expand a fact to see where it came from. Check the owner and edition before using it.
+4. Read **Check documentation**. If a link address is unreadable, open the original file at the reported line, correct the address and select the file again. Other facts remain available. Check external links yourself.
+
+For a local example, save the following as `renewals.md` and select it. Copy only the lines inside the block. VERITAS skips fenced examples in Markdown so their sample decisions do not become project instructions.
+
+```text
+# Annual renewals
+Owner: Finance
+Approved term: Annual = 12 months
+1. Compare the invoice with the approved rate sheet.
+Handoff: Send any mismatch to the billing owner.
+Check: The invoice covers the full year.
+Proof: Record the invoice number and the rate sheet edition.
+```
+
+## Save and revise a private draft
+
+Under **Write a guide**, choose **Procedure** and **Prepare draft**. Check that Finance appears once and points to line 2. Fill in any missing exceptions with the owner. Choose **Preview** and **Check language**. Review the suggestions before changing the text.
+
+Choose **Download private draft** to save the editable JSON. Keep it private. For a readable copy, use **Download Markdown** or **Download HTML** in the preview.
+
+When the rate changes, select the current sources, choose **Review sources** and load the JSON under **Compare a saved draft**. Review each difference. Download a fresh draft and keep the previous copy until you have checked the result. A draft does not record approval or update the original files.
+
+To show the steps on screen, see [Record a browser walkthrough locally](LOCAL-DEMO-STUDIO.md).
