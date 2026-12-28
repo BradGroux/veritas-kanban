@@ -311,7 +311,7 @@ test('an independent local caller can propose but only an owner creates the exac
     workspace,
     action: 'replace',
     resource: 'procedures',
-    patch: { sops: [sop, { ...sop, name: 'Needs inputs', steps: ['Review {{text:Client}}'] }] },
+    patch: { sops: [sop, { ...sop, name: 'Needs inputs', steps: ['Review {{text:Client}}'] }, { ...sop, name: 'Unresolved', missingActions: ['Send'] }] },
     revision: latest.revision,
     version: latest.version,
     mutation: crypto.randomUUID(),
@@ -325,6 +325,8 @@ test('an independent local caller can propose but only an owner creates the exac
   };
   await owner('create', { ...pin, workflowVersion: 2 }, 409);
   await owner('create', { ...pin, workflow: 1, workflowName: 'Needs inputs' }, 409);
+  assert.ok((await owner('capabilities', {})).caller.includes('workflow.start'));
+  await owner('create', { ...pin, workflow: 2, workflowName: 'Unresolved' }, 409);
   const flow = await owner('create', pin);
   code = flow.code;
   await owner('resume', { grantId: flow.grantId });

@@ -26,7 +26,8 @@ export function connectionHost(dir, store) {
     check(u.role === 'owner', 'Owner required.', 403);
     const { command, grantId, job } = data;
     if (command === 'capabilities') {
-      const procedures = store.read(u).shared?.sops ?? [];
+      const board = store.read(u).shared;
+      const procedures = board?.sops ?? [];
       const eligible = procedures.some(s => s.version && !procedureProblem(s, board.actions, board.removedActions) && !s.agent &&
         !s.tools?.length && !s.allowed?.length && s.steps?.length && !s.steps.some(recipeStep));
       return {version:1,caller:['task.create','task.update',...(eligible?['workflow.start']:[])],
@@ -112,7 +113,7 @@ export function connectionHost(dir, store) {
         const s = board?.sops?.[index];
         check(
           s &&
-            !s.retired &&
+            !procedureProblem(s, board.actions, board.removedActions) &&
             !s.agent &&
             !s.tools?.length &&
             !s.allowed?.length &&
