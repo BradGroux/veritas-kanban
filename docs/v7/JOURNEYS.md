@@ -272,3 +272,9 @@ Report {{text:Product}} by {{date:Deadline}}
 ```
 
 Save a private draft. Review the name, steps, scope and exceptions before publishing to the Library. Choose **Start SOP**, choose the destination project, enter the values and review the checklist. Everyone who can read the task can see these values. Keep passwords and keys out. This creates a manual checklist. Connected apps cannot start procedures that need these inputs.
+
+### Try a workflow before you use it
+
+In Settings, open Automation and choose **Preview a workflow**. Switch between Map and List to edit the same steps. Follow both branches with fictional requests. At an approval, review the proposed result and continue or cancel. Changing the steps, example, edition or access invalidates the preview.
+
+The preview uses a simulated clock and agent. It cannot send messages, spend credits or change a task. Reload the same tab to recover an interrupted preview if browser storage is available. Choose **Download workflow** to keep the definition. Example values, access and approval decisions stay out of the file. Opening it does not activate a workflow.

@@ -1093,7 +1093,7 @@ function settings() {
       `<div class="stack"><div class="bar"><h2>Profile</h2>${btn("directory", "Find settings", "Search", "border")}</div>${profileControls()}<div class="bar sectionhead"><h2>Appearance</h2>${btn("theme", isDark(db) ? "Use light appearance" : "Use dark appearance", isDark(db) ? "Sun" : "Moon", "border")}</div><label class="check"><input type="checkbox" role="switch" data-change="systemTheme" ${db.systemTheme ? "checked" : ""}>Use system appearance</label>${highlightPicker()}<h2 class="sectionhead">Sidebar</h2><label class="check"><input type="checkbox" role="switch" data-change="showDemos" ${db.hideDemos ? "" : "checked"}>Show Demo Projects</label><label class="check"><input type="checkbox" role="switch" data-change="showHelp" ${db.hideHelp ? "" : "checked"}>Show Help</label><label class="check"><input type="checkbox" role="switch" data-change="notify" ${db.notify ? "checked" : ""}>Show unread count in the sidebar</label></div>`,
       typeList(),
       peoplePage(),
-      `<div class="stack">${session.engines.length&&view===3?"<vk-oversight></vk-oversight>":""}<label class="check"><input type="checkbox" role="switch" data-change="auto" ${db.automation ? "checked" : ""}>Show agent options on all tasks</label><p class="muted">${session.engines.length ? "Available in Chat · " + esc(session.engines.join(", ")) : "Local board tools are available in Chat. Configure a local model or harness on the server to enable agent replies."}</p></div>`,
+      `<div class="stack"><div class="bar"><h2>Workflows</h2>${btn("automationEditor","Preview a workflow","ListChecks","border")}</div>${session.engines.length&&view===3?"<vk-oversight></vk-oversight>":""}<label class="check"><input type="checkbox" role="switch" data-change="auto" ${db.automation ? "checked" : ""}>Show agent options on all tasks</label><p class="muted">${session.engines.length ? "Available in Chat · " + esc(session.engines.join(", ")) : "Local board tools are available in Chat. Configure a local model or harness on the server to enable agent replies."}</p></div>`,
       `<div class="stack"><h2>Workspace data</h2>${!session.personal&&db.accounts[me].role==="owner"&&view===4?"<vk-backups></vk-backups>":""}<p>${session.personal ? "Download this browser’s board and chat history as JSON." : "Download shared work and your private conversations as JSON."} Store the file privately.</p>${btn("export", "Download my copy", "FileText", "border")}${session.personal ? btn("workspaces", "Switch workspace", "", "border") : btn("logout", "Sign out", "", "border")}</div>`,
       view === 5 ? helpPage() : "",
       view === 6 ? about(true) : "",
@@ -2261,6 +2261,8 @@ function action(str) {
       const body = steps || defaults?.description || defaults?.taskTitle || db.types[defaults?.kind ?? 0];
       return show("Task template", `<h2>${esc(title)}</h2><p class="muted" style="white-space:pre-wrap">${esc(body)}</p>`);
     }
+    case "automationEditor":
+      return import("./automation-editor.js").then(module=>module.openAutomation());
     case "fromCompleted":
       return fromCompletedTask();
     case "newSop":

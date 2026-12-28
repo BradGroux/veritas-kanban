@@ -1595,7 +1595,7 @@ select,
 .check {
   min-height: var(--control-height);
 }
-:is(input[data-change^="check:"], .resource-links input[type="checkbox"]) {
+:is(input[data-change^="check:"], .resource-links input[type="checkbox"], .check > input[type="checkbox"]:where(:not([role="switch"]))) {
   width: 18px;
   height: 18px;
   flex: none;
@@ -1605,7 +1605,7 @@ select,
   cursor: pointer;
 }
 @media (forced-colors: none) {
-  :is(input[data-change^="check:"], .resource-links input[type="checkbox"]) {
+  :is(input[data-change^="check:"], .resource-links input[type="checkbox"], .check > input[type="checkbox"]:where(:not([role="switch"]))) {
     appearance: none;
     display: grid;
     place-items: center;
@@ -1613,22 +1613,22 @@ select,
     border-radius: 5px;
     background: transparent;
   }
-  .check:hover :is(input[data-change^="check:"], .resource-links input[type="checkbox"]):enabled:not(:checked) {
+  .check:hover :is(input[data-change^="check:"], .resource-links input[type="checkbox"], .check > input[type="checkbox"]:where(:not([role="switch"]))):enabled:not(:checked) {
     background: var(--tint);
     border-color: var(--blue);
   }
-  :is(input[data-change^="check:"], .resource-links input[type="checkbox"]):checked {
+  :is(input[data-change^="check:"], .resource-links input[type="checkbox"], .check > input[type="checkbox"]:where(:not([role="switch"]))):checked {
     border-color: var(--blue);
     background: var(--blue);
   }
-  :is(input[data-change^="check:"], .resource-links input[type="checkbox"]):checked::before {
+  :is(input[data-change^="check:"], .resource-links input[type="checkbox"], .check > input[type="checkbox"]:where(:not([role="switch"]))):checked::before {
     content: "";
     width: 14px;
     height: 14px;
     background: var(--paper);
     mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m2.5 8.3 3.6 3.5 7.4-7.6' fill='none' stroke='black' stroke-width='2.3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
   }
-  :is(input[data-change^="check:"], .resource-links input[type="checkbox"]):disabled {
+  :is(input[data-change^="check:"], .resource-links input[type="checkbox"], .check > input[type="checkbox"]:where(:not([role="switch"]))):disabled {
     cursor: default;
     opacity: .65;
   }
@@ -2826,3 +2826,17 @@ vk-notes select { max-width: 100%; min-width: 0; }
 .note-image { position: relative; width: fit-content; max-width: 100%; }
 .note-image img { display: block; max-width: 100%; }
 .note-image span { position: absolute; transform: translate(-50%, -50%); width: 12px; height: 12px; border-radius: 50%; background: var(--accent); pointer-events: none; }
+
+.workflow-steps > section {
+  display: grid;
+  gap: var(--space-12);
+  min-width: 0;
+}
+.workflow-steps > section + section {
+  padding-top: var(--space-16);
+  border-top: 1px solid var(--line);
+}
+.workflow-steps details > .wrap {margin-top:var(--space-12)}
+.workflow-steps summary {cursor:pointer}
+.workflow-steps .field {min-width:0;max-width:100%}
+.workflow-steps .wrap {align-items:end}
