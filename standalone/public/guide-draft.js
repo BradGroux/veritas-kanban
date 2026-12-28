@@ -370,6 +370,26 @@ export function offerDraft(container, rows, audience) {
         a.download = 'guide-draft.json';
         a.click();
       } catch (error) {
+        // A source refresh withdraws the editor. Keep only hand edits recoverable
+        // beside the surviving private download. A role change removes both.
+        if (!downloadStatus.isConnected && save.isConnected) {
+          const recovery = document.createElement('div');
+          recovery.className = 'stack';
+          recovery.append(downloadStatus);
+          sections.forEach((section, index) => {
+            const original = draft.children[index].querySelector('textarea');
+            if (section.omit || original.value === section.text) return;
+            const label = document.createElement('label');
+            label.className = 'field';
+            label.textContent = section.title + ' · Private edit';
+            const edit = document.createElement('textarea');
+            edit.value = original.value;
+            edit.oninput = () => { original.value = edit.value; };
+            label.append(edit);
+            recovery.append(label);
+          });
+          save.parentElement.before(recovery);
+        }
         downloadStatus.textContent = 'Download failed. Your edits are still here. ' +
           (error instanceof DOMException ? 'Try downloading again.' : error.message);
         downloadStatus.hidden = false;

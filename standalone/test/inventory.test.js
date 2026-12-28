@@ -555,16 +555,23 @@ test('a changed source keeps hand edits private and a role change withdraws the 
  const button=name=>p.getByRole('button',{name,exact:true});
  await button('Review sources').click();
  await button('Prepare draft').click();
- await p.locator('[data-draft] textarea').first().fill('My private revision');
+ await p.locator('[data-draft] textarea').first().evaluate(field => field.value = '界'.repeat(1_700_000));
  await p.evaluate(()=>screens.at(-1).onBoardChange({...db,projects:['Updated']},db.accounts));
  await p.getByText(/Workspace sources changed/).waitFor();
  assert.equal(await button('Download Markdown').count(),0);
  assert.equal(await p.locator('[data-draft]').count(),0);
+ await button('Download private draft').click();
+ await p.getByText(/Shorten the draft to 5 MB/).waitFor();
+ const edit=p.locator('.library-form textarea');
+ assert.equal(await edit.count(),1);
+ assert.equal(await edit.evaluate(field=>field.value.length),1_700_000);
+ await edit.fill('My private revision');
  const [file]=await Promise.all([p.waitForEvent('download'),button('Download private draft').click()]);
  const {readFile}=await import('node:fs/promises');
  assert.equal(JSON.parse(await readFile(await file.path(),'utf8')).sections[0].body,'My private revision');
  await p.evaluate(()=>screens.at(-1).onBoardChange(db,[]));
  assert.equal(await button('Download private draft').count(),0);
+ assert.equal(await edit.count(),0);
 });
 
 test('documentation follow-up preserves another draft and reuses only the open edition', async (t) => {
