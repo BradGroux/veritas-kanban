@@ -96,4 +96,32 @@ test('an independent local caller can propose but only an owner creates the exac
   assert.deepEqual(await caller('status', { job }), approved);
   await owner('revoke', { grantId });
   await caller('status', { job }, 401);
+  const update = await owner('create', {
+    policy: { ...policy, action: 'task.update', fields: ['task', 'desc', 'revision'] },
+  });
+  const grant2 = { grantId: update.grantId };
+  await owner('resume', grant2);
+  code = update.code;
+  const current = await caller('discover');
+  const edit = {
+    ...request,
+    action: 'task.update',
+    fields: { task: '1', desc: 'Compare both tiers', revision: String(current.revision) },
+  };
+  await caller('submit', { request }, 409);
+  await caller('submit', { request: { ...edit, fields: { ...edit.fields, title: 'Other' } } }, 409);
+  const editJob = await caller('submit', { request: edit });
+  const opts = { ...grant2, job: editJob.id };
+  const preview2 = await owner('preview', opts);
+  assert.equal(preview2.previous.title, preview.title);
+  assert.equal(preview2.previous.desc, '');
+  assert.deepEqual(preview2.patch, { desc: edit.fields.desc });
+  await owner('accept', { ...opts, revision: preview2.revision - 1 }, 409);
+  const saved = await owner('accept', { ...opts, revision: preview2.revision });
+  assert.equal(saved.status, 'succeeded');
+  assert.deepEqual(await caller('submit', { request: edit }), saved);
+  const updated = (await member('state')).shared.tasks;
+  assert.equal(updated.length, 1);
+  assert.equal(updated[0].title, preview.title);
+  assert.equal(updated[0].desc, edit.fields.desc);
 });

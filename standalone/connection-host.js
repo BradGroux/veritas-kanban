@@ -1,19 +1,17 @@
 import { z } from 'zod';
 import { check, token, digest } from './store.js';
 import { connectionRuns } from './connection-runs.js';
-import { connectionTasks } from './connection-tasks.js';
+import { connectionTasks, fields, changes } from './connection-tasks.js';
 
-const request = z.strictObject({
-  action: z.literal('task.create'),
+const base = z.strictObject({
   edition: z.literal('1'),
   key: z.string().trim().min(1).max(128),
   project: z.string().regex(/^(0|[1-9]\d*)$/),
-  fields: z.strictObject({
-    revision: z.string().regex(/^(0|[1-9]\d*)$/),
-    title: z.string().trim().min(1).max(500),
-    desc: z.string().max(12000).optional(),
-  }),
 });
+const request = z.discriminatedUnion('action', [
+  base.extend({ action: z.literal('task.create'), fields }),
+  base.extend({ action: z.literal('task.update'), fields: changes }),
+]);
 
 // Local shared host only. Credentials last at most as long as the issuing session.
 export function connectionHost(dir, store) {
@@ -33,15 +31,22 @@ export function connectionHost(dir, store) {
     if (command === 'create') {
       const rules = data.policy;
       check(
-        rules?.action === 'task.create' &&
+        ['task.create', 'task.update'].includes(rules?.action) &&
           rules.edition === '1' &&
           rules.approval === true &&
           rules.maxCents === 0 &&
           rules.expires <= Date.now() + 900000 &&
           Array.isArray(rules.fields) &&
-          rules.fields.includes('title') &&
+          (rules.action === 'task.create'
+            ? rules.fields.includes('title')
+            : rules.fields.includes('task') &&
+              (rules.fields.includes('title') || rules.fields.includes('desc'))) &&
           rules.fields.includes('revision') &&
-          rules.fields.every((f) => ['title', 'desc', 'revision'].includes(f)),
+          rules.fields.every(
+            (f) =>
+              ['title', 'desc', 'revision'].includes(f) ||
+              (rules.action === 'task.update' && f === 'task')
+          ),
         'Allow only reviewed task proposals for up to 15 minutes.'
       );
       const board = store.read(u).shared;

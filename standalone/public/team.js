@@ -729,7 +729,7 @@ customElements.define("vk-callers", class extends HTMLElement {
   connectedCallback() {
     this.innerHTML = `<section class="stack">
       <h2 class="sectionhead">Local task requests</h2>
-      <p>Connected apps can suggest tasks. You decide which ones to create.</p>
+      <p>Review task requests from local apps before they change your project.</p>
       <div class="wrap"><button type="button" class="border">View connections</button></div>
       <p role="status"></p><div class="stack" data-results></div></section>`;
     const workspace = session.workspace;
@@ -777,17 +777,26 @@ customElements.define("vk-callers", class extends HTMLElement {
       const body = document.createElement("p");
       body.textContent = item.desc;
       body.style.whiteSpace = "pre-wrap";
-      parent.append(text, title, body);
+      parent.append(text);
+      if(item.previous){
+        const before=document.createElement("p");
+        before.style.whiteSpace="pre-wrap";
+        before.textContent="Current task VK-"+item.task+"\n"+item.previous.title+"\n"+item.previous.desc;
+        const after=document.createElement("strong");
+        after.textContent="Proposed changes";
+        parent.append(before,after);
+      }
+      parent.append(title,body);
       const actions = controls(parent);
       const decide = async (command) => {
         const reply = await call(command, { grantId, job, revision: item.revision });
         await load();
-        message.textContent = reply.status === "succeeded" ? "Task created." : "Request cancelled.";
+        message.textContent = reply.status === "succeeded" ? (item.previous ? "Task updated." : "Task created.") : "Request cancelled.";
       };
       if (item.stale) message.textContent = "The project changed. Ask the app for a new request.";
       else {
-        message.textContent = "Review the task before adding it to the project.";
-        button(actions, "Create task", () => decide("accept"), "primary");
+        message.textContent = item.previous ? "Review the changes before updating this task." : "Review the task before adding it to the project.";
+        button(actions, item.previous ? "Update task" : "Create task", () => decide("accept"), "primary");
       }
       button(actions, "Cancel request", () => decide("cancel"));
       button(actions, "Back", () => requests(parent, grantId), "");
@@ -815,6 +824,52 @@ customElements.define("vk-callers", class extends HTMLElement {
       if (before) button(controls(parent),"Latest requests",()=>requests(parent,grantId));
       parent.querySelector("button")?.focus();
     }
+    function showCode(grant) {
+      if (!ready()) return;
+      list.replaceChildren();
+      message.textContent = "Connection paused. Save the code now, then resume the connection.";
+      const box = document.createElement("section");
+      box.className = "stack";
+      box.innerHTML = `<p>Give the code only to ${esc(grant.caller)}. It expires at ${esc(new Date(grant.expires).toLocaleTimeString())} or when you sign out or restart the server.</p>
+        <label class="field">Workspace ID<input readonly></label>
+        <label class="field">Connection code<input type="password" autocomplete="off" readonly></label>`;
+      const [id,secret]=box.querySelectorAll("input");
+      id.value=workspace;
+      secret.value=grant.code;
+      list.append(box);
+      const actions=controls(box);
+      button(actions,"Show code",async()=>{
+        secret.type=secret.type==="password"?"text":"password";
+        actions.firstElementChild.textContent=secret.type==="password"?"Show code":"Hide code";
+        message.textContent="The code is available here only once.";
+        secret.select();
+      },"");
+      button(actions,"Done",()=>load());
+      secret.focus();
+    }
+    function configure() {
+      const form=document.createElement("form");
+      form.className="stack";
+      form.innerHTML=`<label class="field">App name<input name="caller" required maxlength="128" autocomplete="off"></label>
+        <label class="field">Project<select required name="project">${db.projects.map((name,i)=>name&&!db.archived?.includes(i)?`<option value="${i}">${esc(name)}</option>`:"").join("")}</select></label>
+        <label class="field">Allow requests to<select name="action"><option value="task.create">Create tasks</option><option value="task.update">Update tasks</option></select></label>
+        <label class="field">Fields<select name="scope"><option value="title">Title</option><option value="both">Title and description</option></select></label>
+        <label class="field">Request limit<input name="limit" type="number" required min="1" max="100" value="5"></label>
+        <p>Access lasts 15 minutes. You review each request. Only one change can run at a time. No paid calls.</p>
+        <div class="wrap"><button class="primary" type="submit">Create connection</button></div>`;
+      button(form.lastElementChild,"Cancel",()=>load(),"");
+      form.onsubmit=(event)=>{
+        event.preventDefault();
+        const {caller,project,action,scope,limit}=Object.fromEntries(new FormData(form));
+        const fields=["title","revision"];
+        if(scope==="both") fields.push("desc");
+        if(action==="task.update") fields.push("task");
+        run(async()=>showCode(await call("create",{policy:{caller,project,action,fields,edition:"1",maxRequests:Number(limit),maxConcurrent:1,maxMillis:15000,maxCents:0,expires:Date.now()+900000,approval:true}})));
+      };
+      message.textContent="Connect a local app";
+      list.replaceChildren(form);
+      form.elements.caller.focus();
+    }
     async function load(before) {
       const {entries, paused, next} = await call("list",{before});
       if (!ready()) return;
@@ -825,6 +880,7 @@ customElements.define("vk-callers", class extends HTMLElement {
         await call(command,{grantId});
         await load(before);
       };
+      button(controls(list),"Connect an app",configure);
       if (entries.length || paused) button(controls(list),paused ? "Resume all requests":"Pause all requests",()=>change(paused?"resumeAll":"pauseAll"));
       for (const app of entries) {
         const {grantId,state}=app;
@@ -835,13 +891,20 @@ customElements.define("vk-callers", class extends HTMLElement {
         item.innerHTML=`<h3>${esc(app.caller)} · ${esc(expired && state!=="revoked"?"expired":state)}</h3>
           <p>${esc(db.projects[Number(app.project)] || "Project unavailable")} · ${app.used} of ${app.maxRequests} requests · ${app.active} in progress or uncertain</p>
           <small>Expires ${esc(new Date(app.expires).toLocaleString())} · No paid calls</small>
-          <small>Allowed fields · ${esc(app.fields.join(", "))}</small>`;
+          <small>${app.action==="task.update"?"Update tasks":"Create tasks"} · ${esc(app.fields.join(", "))}</small>`;
         const actions=controls(item);
         const detail=document.createElement("div");
         detail.className="stack";
         button(actions,"View requests",()=>requests(detail,grantId));
         if(state!=="revoked" && !expired) {
           if(!paused) button(actions,state==="paused"?"Resume connection":"Pause connection",()=>change(state==="paused"?"resume":"pause",grantId));
+          button(actions,"Replace code",async()=>{
+            message.textContent="Replacing the code pauses requests and invalidates the previous code.";
+            detail.replaceChildren();
+            const row=controls(detail);
+            button(row,"Pause and replace",async()=>showCode(await call("rotate",{grantId})));
+            button(row,"Cancel",()=>load(before),"");
+          },"");
           button(actions,"Revoke access",()=>change("revoke",grantId),"");
         }
         item.append(detail);

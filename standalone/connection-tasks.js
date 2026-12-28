@@ -2,11 +2,21 @@ import { z } from 'zod';
 import { parseCommand } from './workspace-api.js';
 import { check } from './store.js';
 
-const fields = z.strictObject({
+export const fields = z.strictObject({
   title: z.string().trim().min(1).max(500),
   desc: z.string().max(12000).optional(),
   revision: z.string().regex(/^(0|[1-9]\d*)$/),
 });
+
+export const changes = fields
+  .partial({ title: true })
+  .extend({
+    task: z
+      .string()
+      .regex(/^[1-9]\d*$/)
+      .refine((v) => Number.isSafeInteger(Number(v))),
+  })
+  .refine((v) => v.title !== undefined || v.desc !== undefined, 'Include a title or description.');
 
 // The owner inspects the stored input. Approval names the exact receipt and board revision.
 // An external caller never supplies the actor, mutation ID or approval decision.
@@ -14,10 +24,13 @@ export function connectionTasks(store, runs) {
   function preview(owner, grant, job) {
     const { receipt, request, policy } = runs.inspect(owner, grant, job);
     check(
-      request.action === 'task.create' && policy.approval && policy.maxCents === 0,
-      'Choose a request for a new task.'
+      ['task.create', 'task.update'].includes(request.action) &&
+        policy.approval &&
+        policy.maxCents === 0,
+      'Choose a task request.'
     );
-    const { title, desc, revision } = fields.parse(request.fields);
+    const updating = request.action === 'task.update';
+    const { title, desc, revision, task } = (updating ? changes : fields).parse(request.fields);
     const state = store.read(owner),
       project = Number(request.project);
     check(
@@ -28,13 +41,29 @@ export function connectionTasks(store, runs) {
       'Choose an active project.',
       409
     );
+    const prior =
+      updating &&
+      state.shared.tasks.find(
+        (t) => t.id === Number(task) && t.p === project && ['', 'backlog'].includes(t.bin ?? '')
+      );
+    check(!updating || prior, 'Task unavailable in this project.', 409);
     return {
+      ...(updating
+        ? {
+            task: prior.id,
+            previous: { title: prior.title, desc: prior.desc ?? '' },
+            patch: {
+              ...(title !== undefined ? { title } : {}),
+              ...(desc !== undefined ? { desc } : {}),
+            },
+          }
+        : {}),
       receipt,
       caller: policy.caller,
       project,
       destination: state.shared.projects[project],
-      title,
-      desc: desc ?? '',
+      title: title ?? prior.title,
+      desc: desc ?? prior?.desc ?? '',
       revision: Number(revision),
       version: state.version,
       stale: Number(revision) !== state.revision,
@@ -48,20 +77,32 @@ export function connectionTasks(store, runs) {
       'The project changed. Request a new preview.',
       409
     );
-    const command = parseCommand({
-      workspace: store.workspace,
-      action: 'create',
-      title: item.title,
-      desc: item.desc,
-      revision,
-      project: item.project,
-      version: item.version,
-      mutation: job,
-    });
+    const command = item.task
+      ? {
+          workspace: store.workspace,
+          action: 'edit',
+          mutation: job,
+          revision,
+          version: item.version,
+          task: item.task,
+          patch: item.patch,
+        }
+      : parseCommand({
+          workspace: store.workspace,
+          action: 'create',
+          title: item.title,
+          desc: item.desc,
+          revision,
+          project: item.project,
+          version: item.version,
+          mutation: job,
+        });
     if (item.receipt.status === 'pending approval') runs.advance(grant, job, 'approve', owner);
     runs.advance(grant, job, 'start');
     try {
-      const result = store.write(owner, command, false, 'workspace');
+      const result = item.task
+        ? store.taskOperation(owner, command, 'tasks')
+        : store.write(owner, command, false, 'workspace');
       return runs.advance(grant, job, 'succeeded', owner, 'revision-' + result.revision);
     } catch (error) {
       // A missing reply is not evidence of failure. Never rerun the write here.
