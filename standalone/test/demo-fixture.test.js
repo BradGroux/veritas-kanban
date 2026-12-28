@@ -52,7 +52,13 @@ test('inspect before interaction, reveal the address, then stop on a changed for
   const page = await studio(browser, browser, dir, path);
   await page.fill('[name=goal]', 'Choose delivery method');
   await page.click('[data-plan=suggest]');
+  await page.waitForSelector('[data-scenes] [name=control]');
   assert.equal(await page.inputValue('[data-scenes] [name=control]'), 'Delivery method');
+  assert.equal(
+    await page.inputValue('[data-scenes] [name=caption]'),
+    'Select an option for Delivery method.'
+  );
+  assert.equal(await page.inputValue('[data-scenes] [name=input]'), 'example1');
   await page.close();
   assert.equal((await runner.rehearse(plan)).steps, 3);
   await appendFile(join(dir, 'request.html'), '<!-- changed -->');

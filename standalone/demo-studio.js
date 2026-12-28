@@ -139,7 +139,8 @@ export async function studio(browser, player, parent = homedir(), manifest, reco
       }
       const mb = Math.min(await capacity(tmpdir()), await capacity(parent));
       if (action === 'capacity') return mb;
-      if (!['rehearse', 'record'].includes(action)) throw Error('Review a completed take first.');
+      if (!['inspect', 'rehearse', 'record'].includes(action))
+        throw Error('Review a completed take first.');
       if (action === 'record' && mb < 256) throw Error('Free at least 256 MB to start recording.');
       values = data.values;
       theme = data.theme === 'dark' ? 'dark' : 'light';
@@ -154,7 +155,7 @@ export async function studio(browser, player, parent = homedir(), manifest, reco
             )
             .catch(() => {}),
       });
-      if (action === 'rehearse') return result;
+      if (action !== 'record') return result;
       const { recoveryId: id, ...recorded } = result;
       recoveryId = id;
       take = { ...recorded, plan: data.plan };

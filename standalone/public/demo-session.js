@@ -215,6 +215,7 @@ export function setupSession(root, button, status, config) {
         values,
         theme: document.body.classList.contains('dark') ? 'dark' : 'light',
       });
+      if (action === 'inspect') return result;
       if (action === 'rehearse') {
         ready = true;
         status.textContent =

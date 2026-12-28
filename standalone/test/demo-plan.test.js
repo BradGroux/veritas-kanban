@@ -129,3 +129,20 @@ async function assertCheckboxSpacing(page) {
   );
   assert.ok(rows.length && rows.every(Boolean));
 }
+
+import { studio } from '../demo-studio.js';
+test('changing the starting page makes Studio inspect a fresh task before suggesting review', async (t) => {
+  const browser = await launch();
+  t.after(() => browser.close());
+  const p = await studio(browser, browser);
+  p.setDefaultTimeout(12000);
+  await p.fill('[name=goal]', 'Send this task for review');
+  await p.getByText('Test setup', { exact: true }).click();
+  await p.fill('[name=start]', 'task');
+  await p.click('[data-plan=suggest]');
+  await p.waitForSelector('[data-scenes] [name=control]');
+  assert.equal(await p.inputValue('[data-scenes] [name=control]'), 'Send to review');
+  assert.equal(await p.inputValue('[data-scenes] [name=expected]'), 'In review');
+  assert.equal(await p.locator('video').count(), 0);
+  assert.equal(await p.isVisible('[data-plan=record]'), false);
+});

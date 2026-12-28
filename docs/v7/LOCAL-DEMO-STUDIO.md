@@ -4,7 +4,7 @@ Use a test workspace and fictional text. This development version runs Chrome on
 
 1. From the source checkout, open `standalone` with the project dependencies installed. You need Chrome, Playwright, FFmpeg and ffprobe. Run `npm run demo`.
 2. In **Test setup**, select a downloaded plan or use the fields to plan a walkthrough. Use `local` for the environment and `example` for the data set. Choose `project`, `library` or `task` for the start. The task is “Check launch pricing”.
-3. For a first run, use `project` and 1280 × 800. Enter a goal and audience. Choose **Add step** for each row below. Use the exact labels shown in the app.
+3. **Suggest steps** inspects a fresh copy of the selected starting page. Name visible controls in your goal. Review the captions and enter the result you expect after each action. Hidden fields may appear later. Add those steps by hand and check them during rehearsal. For a first run, use `project` and 1280 × 800. Enter a goal and audience. Choose **Add step** for each row below. Use the exact labels shown in the app.
 
 | Control | Fictional input name | Expected result |
 | --- | --- | --- |

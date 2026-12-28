@@ -58,8 +58,8 @@ export function openPlanner(config) {
   closeActions();
   const start =
     config?.start ?? (page === 'task' ? 'task' : page === 'library' ? 'library' : 'project');
-  const state = config?.state ?? visibleControls(location.origin);
-  const names = [
+  let state = config?.state ?? visibleControls(location.origin);
+  const namesForPage = () => [
     ...new Set(state.controls.map((c) => c.name).filter((n) => safe(n) && n.length <= 240)),
   ];
   const field = (title, key, placeholder, value = '') =>
@@ -143,7 +143,7 @@ export function openPlanner(config) {
   }
   const choices = document.createElement('datalist');
   choices.id = 'demo-controls';
-  for (const n of names) choices.append(new Option(n, n));
+  for (const n of namesForPage()) choices.append(new Option(n, n));
   root.append(choices);
   let edited = false;
   root.oninput = (event) => {
@@ -184,7 +184,7 @@ export function openPlanner(config) {
       status.textContent = 'Choose a valid version 1 demo plan under 1 MB.';
     }
   };
-  root.onclick = (e) => {
+  root.onclick = async (e) => {
     const target = e.target.closest('[data-plan]');
     if (!target) return;
     const action = target.dataset.plan;
@@ -204,11 +204,29 @@ export function openPlanner(config) {
     if (action === 'add') return add();
     if (action === 'suggest') {
       const goal = read('goal').toLowerCase();
+      if (!safe(goal)) {
+        status.textContent = 'Describe what you want to show without links or private details.';
+        return;
+      }
+      if (run) {
+        const selected = await run('inspect', {
+          start: read('start'),
+          fixture: read('fixture'),
+          environment: read('environment'),
+          width: Number(read('width')),
+          height: Number(read('height')),
+        });
+        if (!selected || !root.isConnected) return;
+        state = selected;
+        choices.replaceChildren(...namesForPage().map((name) => new Option(name, name)));
+        refresh();
+      }
+      const names = namesForPage();
       // Offer the known task transition only on a VERITAS task with one enabled action.
       const review = state.controls.filter((c) => c.name === 'Send to review');
       if (
         !config &&
-        start === 'task' &&
+        read('start') === 'task' &&
         !list.children.length &&
         /^send(?: (?:this |the |a )?task)? (?:to|for) review[.!]?$/.test(goal) &&
         review.length === 1 &&
@@ -221,16 +239,55 @@ export function openPlanner(config) {
         status.textContent = 'Check the proposed caption and result before rehearsal.';
         return;
       }
-      const match = names.filter((n) => n.length > 2 && goal.includes(n.toLowerCase()));
+      // Prefer a complete label over a shorter label contained within it.
+      const spans = names
+        .flatMap((name) => {
+          const label = name.toLowerCase();
+          if (label.length < 3) return [];
+          const at = goal.indexOf(label);
+          if (
+            at < 0 ||
+            /[\p{L}\p{N}]/u.test(goal[at - 1] ?? '') ||
+            /[\p{L}\p{N}]/u.test(goal[at + label.length] ?? '')
+          )
+            return [];
+          return [{ name, at, end: at + label.length }];
+        })
+        .sort((a, b) => a.at - b.at || b.end - a.end);
+      const match = spans
+        .filter((s, i) => !spans.slice(0, i).some((prior) => prior.end >= s.end))
+        .map((s) => s.name);
+      if (
+        match.some(
+          (name) =>
+            state.controls.filter((c) => c.name.toLowerCase() === name.toLowerCase()).length !== 1
+        )
+      ) {
+        status.textContent = 'More than one control has that label. Choose a unique label.';
+        return;
+      }
       if (!match.length || match.length > 10) {
         status.textContent = 'Name a visible control in the goal or add a step yourself.';
         return;
       }
-      for (const n of match.sort(
-        (a, b) => goal.indexOf(a.toLowerCase()) - goal.indexOf(b.toLowerCase())
-      )) {
-        if (![...list.children].some((r) => read('control', r) === n)) add(n);
+      for (const n of match) {
+        if ([...list.children].some((r) => read('control', r) === n)) continue;
+        add(n);
+        const step = list.lastElementChild;
+        const { action } = state.controls.find((c) => c.name === n);
+        const label = {
+          click: 'Choose',
+          navigate: 'Open',
+          select: 'Select an option for',
+          fill: 'Fill in',
+          check: 'Check',
+        }[action];
+        const caption = label + ' ' + n + '.';
+        if (safe(caption)) step.querySelector('[name=caption]').value = caption;
+        if (['select', 'fill'].includes(action))
+          step.querySelector('[name=input]').value = 'example' + list.children.length;
       }
+      run?.('loaded');
       status.textContent = 'Check the order and describe what should happen after each step.';
       return;
     }
