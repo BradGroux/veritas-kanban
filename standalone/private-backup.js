@@ -76,7 +76,8 @@ export function validatePrivate(rows, accounts) {
     requests = new Set();
   for (const g of rows.connection_policies) {
     requireValid(!policies.has(g.id) && validPolicy(g.policy));
-    policies.set(g.id, { ...g, count: 0, total: 0 });
+    const saved=JSON.parse(g.policy);
+    policies.set(g.id, { ...g, count: saved.subscription?.history.length??0, total: 0 });
   }
   for (const entry of rows.connection_inputs) {
     requireValid(!inputs.has(entry.job));

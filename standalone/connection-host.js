@@ -23,6 +23,7 @@ export function connectionHost(dir, store) {
     check(u.role === 'owner', 'Owner required.', 403);
     const { command, grantId, job } = data;
     runs.expire();
+    if (command === 'resend') return runs.resend(u, grantId, data.seq, data.attempt);
     if (command === 'list') return runs.list(u, data.before);
     if (command === 'requests') return runs.requests(u, grantId, data.before);
     if (command === 'preview') return tasks.preview(u, grantId, job);
@@ -31,26 +32,42 @@ export function connectionHost(dir, store) {
     if (command === 'cancel') return runs.advance(grantId, job, 'cancel', u);
     if (command === 'create') {
       const rules = data.policy;
-      check(
-        ['task.create', 'task.update'].includes(rules?.action) &&
+      check(rules && !Object.hasOwn(rules, 'subscription'), 'Choose event types only.');
+      if (rules.action === 'events.read') {
+        check(
           rules.edition === '1' &&
-          rules.approval === true &&
-          rules.maxCents === 0 &&
-          rules.expires <= Date.now() + 900000 &&
-          Array.isArray(rules.fields) &&
-          (rules.action === 'task.create'
-            ? rules.fields.includes('title')
-            : rules.fields.includes('task') &&
-              (rules.fields.includes('title') || rules.fields.includes('desc'))) &&
-          rules.fields.includes('revision') &&
-          (rules.source === undefined || validSource(rules.source, rules.fields)) &&
-          rules.fields.every(
-            (f) =>
-              ['title', 'desc', 'revision'].includes(f) ||
-              (rules.action === 'task.update' && f === 'task')
-          ),
-        'Allow only reviewed task proposals for up to 15 minutes.'
-      );
+            rules.approval === true &&
+            rules.expires <= Date.now() + 900000 &&
+            rules.maxCents === 0 &&
+            rules.maxRequests <= 100 &&
+            !rules.source &&
+            Array.isArray(rules.fields) &&
+            rules.fields.length <= 2 &&
+            rules.fields.every((k) => ['task', 'revision'].includes(k)),
+          'Choose task number or revision only.'
+        );
+        rules.subscription = store.startStream(data.events);
+      } else
+        check(
+          ['task.create', 'task.update'].includes(rules?.action) &&
+            rules.edition === '1' &&
+            rules.approval === true &&
+            rules.maxCents === 0 &&
+            rules.expires <= Date.now() + 900000 &&
+            Array.isArray(rules.fields) &&
+            (rules.action === 'task.create'
+              ? rules.fields.includes('title')
+              : rules.fields.includes('task') &&
+                (rules.fields.includes('title') || rules.fields.includes('desc'))) &&
+            rules.fields.includes('revision') &&
+            (rules.source === undefined || validSource(rules.source, rules.fields)) &&
+            rules.fields.every(
+              (f) =>
+                ['title', 'desc', 'revision'].includes(f) ||
+                (rules.action === 'task.update' && f === 'task')
+            ),
+          'Allow only reviewed task proposals for up to 15 minutes.'
+        );
       const board = store.read(u).shared;
       const p = Number(rules.project);
       check(
@@ -97,6 +114,32 @@ export function connectionHost(dir, store) {
       'Project unavailable.',
       403
     );
+    if (active.action === 'events.read') {
+      check(
+        active.subscription && active.fields.every((k) => ['task', 'revision'].includes(k)),
+        'Invalid subscription.',
+        403
+      );
+      if (data.command === 'discover')
+        return {
+          version: 1,
+          grantId: identity.grantId,
+          expires: active.expires,
+          project: active.project,
+          caller: [],
+          worker: [],
+          reviewer: [],
+          subscriber: active.subscription.events,
+          fields: active.fields,
+          cursor: active.subscription.epoch + '.' + active.subscription.cursor,
+        };
+      return runs.poll(
+        identity,
+        (stream, pending) => store.journalPage(stream, board.shared, active.project, pending),
+        data,
+        code
+      );
+    }
     if (data.command === 'discover')
       return {
         version: 1,

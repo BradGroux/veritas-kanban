@@ -847,7 +847,7 @@ customElements.define("vk-callers", class extends HTMLElement {
       button(actions,"Done",()=>load());
       secret.focus();
     }
-    async function configure() {
+    async function configure(subscriber=false) {
       const {sourceEditor}=await import("./event-source.js");
       if(!ready())return;
       const form=document.createElement("form");
@@ -871,7 +871,16 @@ customElements.define("vk-callers", class extends HTMLElement {
         if(action==="task.update") fields.push("task");
         run(async()=>showCode(await call("create",{policy:{caller,project,action,fields,source:source(),edition:"1",maxRequests:Number(limit),maxConcurrent:1,maxMillis:15000,maxCents:0,expires:Date.now()+900000,approval:true}})));
       };
-      message.textContent="Connect a local app";
+      if(subscriber){
+        const {subscribe}=await import("./subscriptions.js");
+        if(!ready())return;
+        for(const key of ["action","scope","mode"])form.elements.namedItem(key).closest("label").remove();
+        form.querySelector("[data-mapping]").remove();
+        form.querySelector("p").remove();
+        form.elements.limit.parentElement.firstChild.textContent="Notification limit";
+        subscribe(form,data=>run(async()=>showCode(await call("create",data))));
+      }
+      message.textContent=subscriber?"Receive notifications":"Connect a local app";
       list.replaceChildren(form);
       form.elements.caller.focus();
     }
@@ -885,7 +894,9 @@ customElements.define("vk-callers", class extends HTMLElement {
         await call(command,{grantId});
         await load(before);
       };
-      button(controls(list),"Connect an app",configure);
+      const add=controls(list);
+      button(add,"Connect an app",()=>configure());
+      button(add,"Add subscriber",()=>configure(true));
       if (entries.length || paused) button(controls(list),paused ? "Resume all requests":"Pause all requests",()=>change(paused?"resumeAll":"pauseAll"));
       for (const app of entries) {
         const {grantId,state}=app;
@@ -896,7 +907,7 @@ customElements.define("vk-callers", class extends HTMLElement {
         item.innerHTML=`<h3>${esc(app.caller)} · ${esc(expired && state!=="revoked"?"expired":state)}</h3>
           <p>${esc(db.projects[Number(app.project)] || "Project unavailable")} · ${app.used} of ${app.maxRequests} requests · ${app.active} in progress or uncertain</p>
           <small>Expires ${esc(new Date(app.expires).toLocaleString())} · No paid calls</small>
-          <small>${app.action==="task.update"?"Update tasks":"Create tasks"} · ${esc(app.fields.join(", "))}</small>`;
+          <small>${app.subscription?esc(app.subscription.events.join(", ")):app.action==="task.update"?"Update tasks":"Create tasks"} · ${esc(app.fields.join(", "))}</small>`;
         if(app.source){
           const source=document.createElement("p");
           source.textContent=[app.source.type,...Object.entries(app.source.map).map(([to,from])=>from+" → "+to)].join(" · ");
@@ -905,7 +916,16 @@ customElements.define("vk-callers", class extends HTMLElement {
         const actions=controls(item);
         const detail=document.createElement("div");
         detail.className="stack";
-        button(actions,"View requests",()=>requests(detail,grantId));
+        if(app.subscription)button(actions,"Delivery history",async()=>{
+          const {history}=await import("./subscriptions.js");
+          if(!ready())return;
+          history(detail,app,button,async row=>{
+            await call("resend",{grantId,seq:row.seq,attempt:row.attempts});
+            await load(before);
+          });
+          message.textContent="Delivery history for "+app.caller;
+        });
+        else button(actions,"View requests",()=>requests(detail,grantId));
         if(state!=="revoked" && !expired) {
           if(!paused) button(actions,state==="paused"?"Resume connection":"Pause connection",()=>change(state==="paused"?"resume":"pause",grantId));
           button(actions,"Replace code",async()=>{

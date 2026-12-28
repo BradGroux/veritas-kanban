@@ -78,3 +78,16 @@ Correct missing or unexpected fields before retrying. If the reply went missing,
 ## After a workspace restore
 
 Treat operator backups as private. They include mapped fields and request receipts. They exclude live connection codes. Restored connections stay paused or revoked. A request that was running becomes uncertain. Check the workspace receipt before taking further action. Replace the code on an unexpired grant only after reviewing its scope. Resume deliberately. An expired grant needs a new connection.
+
+## Receive local task and review notifications
+
+From Settings → Access, open **View connections → Add subscriber**. Choose the app and project. Choose which events to share. Task number and board revision are optional. Review the subscriber, give the one-time code only to the intended app, then resume access. The receiving app connects to the local host. VERITAS does not open a public callback or contact a third party.
+
+The subscriber uses the same local POST endpoint and headers as a caller. Keep the workspace and version on every request. A subscription grants no task changes. Use these commands in order.
+
+1. Use `discover` to get the permitted events and last confirmed cursor.
+2. Send `next` with that cursor. If the host returns `more`, save the returned cursor and continue while it is true. If it returns `retryAfterMs`, wait that long. When there is no work, wait before polling again.
+3. Check the lowercase hex HMAC-SHA256 signature over the exact UTF-8 string in `body` using the connection code as a UTF-8 key. Compare in constant time before parsing the event. The 4 KiB limit applies to this string. Check the version and event types. Record the event ID before responding and handle a repeated ID only once.
+4. Send `ack` with `event` set to the ID and `attempt` set to the attempt number. Save the returned cursor. For a temporary failure, include `retryAfterMs` from 0 to 900000. For a lost reply, repeat the acknowledgement or rediscover the cursor.
+
+One event is outstanding per subscription. Missed acknowledgements wait 15, 30, 60 and 120 seconds. On the next poll after four failures, delivery stops for that event. The owner can open **Delivery history**, inspect the receipt and preview up to three additional attempts. Retrying a notification leaves the original task untouched. History covers up to 100 requested events per subscription. A connection expires within 15 minutes. Replacing a code pauses access and keeps its position. After a workspace restore, compare the current records before starting a new subscription. Events before a new subscription are excluded.

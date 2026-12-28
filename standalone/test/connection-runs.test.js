@@ -167,3 +167,131 @@ test('two simultaneous clients, a restart and a lost response leave one reservat
     reopened.close();
   }
 });
+
+test('a down subscriber resumes in order, honors throttling and isolates failed notifications', (t) => {
+  const { db, open, manage, identity, grantId, tick } = setup(t, {
+    action: 'events.read',
+    expires: 990000,
+    fields: ['task'],
+    subscription: { epoch: crypto.randomUUID(), cursor: 0, events: ['task.created'], history: [] },
+  });
+  manage('resume', grantId);
+  const read = (stream, pending) =>
+    pending
+      ? true
+      : {
+          seq: stream.cursor + 1,
+          types: ['task.created'],
+          task: 1,
+          revision: 1,
+          at: 50,
+          origin: 'human',
+          attempts: 0,
+          next: 0,
+          firstFailure: null,
+          status: 'pending',
+        };
+  const poll = (input = { command: 'next' }) => db.poll(identity, read, input, 'fixture');
+  const event = JSON.parse(poll().body);
+  const later = { command: 'ack', attempt: 1, event: event.id, retryAfterMs: 30000 };
+  assert.equal(poll(later).status, 'pending');
+  tick(100);
+  assert.equal(poll(later).status, 'pending');
+  assert.equal(poll().retryAfterMs, 29900);
+  assert.equal(open().poll(identity, read, { command: 'next' }, 'fixture').retryAfterMs, 29900);
+  for (let i = 2; i <= 4; i++) {
+    tick(125000);
+    const next = JSON.parse(poll().body);
+    assert.equal(next.id, event.id);
+    assert.equal(next.attempt, i);
+  }
+  tick(125000);
+  assert.equal(poll().status, 'quarantined');
+  const second = JSON.parse(poll().body);
+  assert.notEqual(second.id, event.id);
+  assert.throws(() => db.resend('owner', grantId, 1, 4), /Refresh/);
+  const ack = poll({ command: 'ack', event: second.id, attempt: 1 });
+  assert.throws(() => db.resend('member', grantId, 1, 4), /Owner/);
+  db.resend('owner', grantId, 1, 4);
+  const retry = JSON.parse(poll().body);
+  assert.equal(retry.id, event.id);
+  assert.equal(poll({ command: 'ack', event: event.id, attempt: 5 }).cursor, ack.cursor);
+  assert.equal(manage('inspect', grantId).used, 2);
+});
+
+import { DatabaseSync } from 'node:sqlite';
+import { journalPage, startStream } from '../connection-events.js';
+import { readPrivate, restorePrivate, validatePrivate } from '../private-backup.js';
+test('nested journal pages exclude other projects, moves and archives before a retry', (t) => {
+  const sql = new DatabaseSync(':memory:');
+  t.after(() => sql.close());
+  sql.exec(
+    'CREATE TABLE journal(seq INTEGER PRIMARY KEY,revision INTEGER,task INTEGER,at INTEGER,origin TEXT,created INTEGER,delta TEXT);CREATE TABLE stream(epoch TEXT);CREATE INDEX journal_task ON journal(task,seq);'
+  );
+  sql.prepare('INSERT INTO stream VALUES(?)').run(crypto.randomUUID());
+  const stream = startStream(sql, ['review.changed', 'task.completed', 'review.requested']);
+  const board = {
+    tasks: [
+      { id: 1, p: 0 },
+      { id: 2, p: 1 },
+      { id: 3, p: 0, bin: 'archive' },
+    ],
+  };
+  const add = (id, change) =>
+    sql
+      .prepare('INSERT INTO journal(revision,task,at,origin,created,delta) VALUES(1,?,2,?,0,?)')
+      .run(id, 'human', JSON.stringify(change));
+  for (let i = 0; i < 101; i++) add(2, { s: [2, 3] });
+  add(3, { s: [2, 3] });
+  add(1, { s: [1, 2] });
+  assert.equal(journalPage(sql, stream, board, '0'), true);
+  assert.equal(stream.cursor, 100);
+  const event = journalPage(sql, stream, board, '0');
+  assert.deepEqual(event.types, ['review.requested']);
+  add(1, { p: [0, 1] });
+  add(1, { p: [1, 0] });
+  assert.equal(journalPage(sql, stream, board, '0', event), false);
+  add(1, { s: [2, 3] });
+  assert.deepEqual(journalPage(sql, stream, board, '0').types, [
+    'task.completed',
+    'review.changed',
+  ]);
+  sql.prepare('UPDATE stream SET epoch=?').run(crypto.randomUUID());
+  assert.throws(() => journalPage(sql, stream, board, '0'), /restored/);
+});
+test('operator backup preserves delivery attempts and pauses the restored subscriber', (t) => {
+  const { dir, db, manage, identity, grantId } = setup(t, {
+    action: 'events.read',
+    fields: ['revision'],
+    project: '0',
+    subscription: { epoch: crypto.randomUUID(), cursor: 0, events: ['task.created'], history: [] },
+  });
+  manage('resume', grantId);
+  db.poll(
+    identity,
+    () => ({
+      seq: 1,
+      types: ['task.created'],
+      task: 1,
+      revision: 1,
+      at: 50,
+      origin: 'human',
+      attempts: 0,
+      next: 0,
+      firstFailure: null,
+      status: 'pending',
+    }),
+    { command: 'next' },
+    'not-saved'
+  );
+  const snapshot = readPrivate(dir, 'team');
+  validatePrivate(snapshot, []);
+  assert.ok(!JSON.stringify(snapshot).includes('not-saved'));
+  const dest = mkdtempSync(join(tmpdir(), 'vk-recovery-'));
+  t.after(() => rmSync(dest, { recursive: true, force: true }));
+  restorePrivate(dest, 'team', snapshot);
+  const copy = readPrivate(dest, 'team');
+  validatePrivate(copy, []);
+  assert.equal(copy.connection_policies[0].state, 'paused');
+  assert.equal(JSON.parse(copy.connection_policies[0].policy).subscription.history[0].attempts, 1);
+});

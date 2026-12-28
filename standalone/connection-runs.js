@@ -1,3 +1,4 @@
+import { subscription, deliver } from './connection-events.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { join } from 'node:path';
@@ -17,7 +18,8 @@ const policy = z.strictObject({
   maxMillis: z.int().positive(),
   maxCents: amount,
   approval: z.boolean(),
-  source: z.strictObject({type:id,map:z.record(id,id)}).optional(),
+  subscription: subscription.optional(),
+  source: z.strictObject({ type: id, map: z.record(id, id) }).optional(),
 });
 const submission = z.strictObject({
   key: id,
@@ -70,6 +72,12 @@ export function connectionRuns(dir, workspace, owner, now = Date.now) {
   const get = (q, ...args) => sql.prepare(q).get(workspace, ...args);
   const run = (q, ...args) => sql.prepare(q).run(workspace, ...args);
   const stopped = () => !!get('SELECT paused FROM connection_stop WHERE workspace=?')?.paused;
+  function persist({ policy, id }) {
+    const updated = sql
+      .prepare('UPDATE connection_policies SET policy=?,used=? WHERE workspace=? AND id=?')
+      .run(JSON.stringify(policy), policy.subscription.history.length, workspace, id);
+    requireThat(updated.changes === 1, 'Refresh the subscription.');
+  }
   function find(grantId) {
     const row = get('SELECT * FROM connection_policies WHERE workspace=? AND id=?', grantId);
     requireThat(row, 'Connection unavailable.');
@@ -354,6 +362,48 @@ export function connectionRuns(dir, workspace, owner, now = Date.now) {
         return lookup(grant.id, job);
       });
     },
+    resend(actor, grantId, seq, attempt) {
+      requireThat(owner(actor) === true, 'Owner required.');
+      return transaction(() => {
+        const row = find(id.parse(grantId));
+        enabled(row);
+        const stream = row.policy.subscription;
+        requireThat(stream && row.policy.expires > now(), 'Reconnect this subscriber.');
+        const r = stream.history.find((r) => r.seq === seq);
+        requireThat(
+          r?.status === 'quarantined' &&
+            r.attempts === attempt &&
+            !stream.history.some((h) => h.status === 'pending'),
+          'Refresh delivery history before retrying.'
+        );
+        requireThat((r.manual ?? 0) < 3, 'Manual retry limit reached.');
+        r.status = 'pending';
+        r.manual = (r.manual ?? 0) + 1;
+        r.deferred = true;
+        persist(row);
+        return { status: r.status };
+      });
+    },
+    poll(identity, read, input, secret) {
+      return transaction(() => {
+        const grant = authorize(identity);
+        enabled(grant);
+        const rules = grant.policy;
+        requireThat(rules.action === 'events.read' && rules.subscription, 'Choose a subscription.');
+        const before = JSON.stringify(rules);
+        const result = deliver(
+          rules,
+          (pending) => read(rules.subscription, pending),
+          input,
+          now(),
+          grant.id,
+          secret
+        );
+        subscription.parse(rules.subscription);
+        if (JSON.stringify(rules) !== before) persist(grant);
+        return result;
+      });
+    },
     manage,
     submit,
     history,
@@ -363,12 +413,20 @@ export function connectionRuns(dir, workspace, owner, now = Date.now) {
 }
 
 export function validPolicy(raw) {
- return policy.safeParse(JSON.parse(raw)).success;
+  return policy.safeParse(JSON.parse(raw)).success;
 }
-export function validJob(job,raw,policyText) {
- const input=submission.parse(JSON.parse(raw)), rules=policy.parse(JSON.parse(policyText));
- const keys=Object.keys(input.fields).sort();
- return input.key===job.requestKey && input.edition===job.edition && input.edition===rules.edition &&
- input.project===rules.project && input.action===rules.action && keys.every(k=>rules.fields.includes(k)) &&
- job.fingerprint===digest([input.project,input.action,input.edition,keys.map(k=>[k,input.fields[k]])]);
+export function validJob(job, raw, policyText) {
+  const input = submission.parse(JSON.parse(raw)),
+    rules = policy.parse(JSON.parse(policyText));
+  const keys = Object.keys(input.fields).sort();
+  return (
+    input.key === job.requestKey &&
+    input.edition === job.edition &&
+    input.edition === rules.edition &&
+    input.project === rules.project &&
+    input.action === rules.action &&
+    keys.every((k) => rules.fields.includes(k)) &&
+    job.fingerprint ===
+      digest([input.project, input.action, input.edition, keys.map((k) => [k, input.fields[k]])])
+  );
 }

@@ -1,3 +1,4 @@
+import { createHmac } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
@@ -99,6 +100,11 @@ test('an independent local caller can propose but only an owner creates the exac
   assert.equal(pending.status, 'pending approval');
   assert.equal((await member('state')).shared.tasks.length, 0);
   const job = pending.id;
+  const listener = await owner('create', {
+    policy: { ...policy, action: 'events.read', fields: ['task'] },
+    events: ['task.created'],
+  });
+  await owner('resume', { grantId: listener.grantId });
   const preview = await owner('preview', { grantId, job });
   assert.equal(preview.title, request.fields.title);
   await owner('pauseAll');
@@ -106,6 +112,29 @@ test('an independent local caller can propose but only an owner creates the exac
   await owner('resumeAll');
   const approved = await owner('accept', { grantId, job, revision: preview.revision });
   assert.equal(approved.status, 'succeeded');
+  const originalCode = code;
+  code = listener.code;
+  await caller('submit', { request }, 403);
+  const { cursor } = await caller('discover');
+  const sent = await caller('next', { cursor });
+  assert.equal(sent.signature, createHmac('sha256', code).update(sent.body).digest('hex'));
+  const event = JSON.parse(sent.body);
+  assert.deepEqual(event.types, ['task.created']);
+  assert.deepEqual(event.fields, { task: 1 });
+  assert.ok((await caller('next', { cursor })).retryAfterMs > 0);
+  const ack = { event: event.id, attempt: event.attempt };
+  await caller('ack', { ...ack, attempt: 10 }, 409);
+  const confirmed = await caller('ack', ack);
+  assert.deepEqual(await caller('ack', ack), confirmed);
+  await caller('next', { cursor }, 409);
+  const changed = await owner('rotate', { grantId: listener.grantId });
+  await caller('next', {}, 401);
+  code = changed.code;
+  await owner('resume', { grantId: listener.grantId });
+  assert.equal((await caller('next', { cursor: confirmed.cursor })).more, false);
+  await owner('revoke', { grantId: listener.grantId });
+  await caller('next', {}, 401);
+  code = originalCode;
   assert.deepEqual(await caller('submit', { request }), approved);
   assert.deepEqual(await caller('status', { job }), approved);
   assert.deepEqual((await caller('history')).receipts, [approved]);

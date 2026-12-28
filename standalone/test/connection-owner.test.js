@@ -119,6 +119,20 @@ test('owner reviews a real local request by keyboard in both themes', async (t) 
     await press('Done');
     await press('Revoke access');
     await panel.getByText(label+' · revoked', { exact: true }).first().waitFor();
+    await press('Add subscriber');
+    await panel.getByLabel('App name').fill('Delivery example '+label);
+    await press('Create connection');
+    await panel.getByText('Choose at least one event.').waitFor();
+    await panel.getByLabel('Task completed').press('Space');
+    await panel.getByLabel('Task number').press('Space');
+    await press('Create connection');
+    await secret.waitFor();
+    await press('Done');
+    await press('Delivery history');
+    await panel.getByText(/0 shown/).waitFor();
+    assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    await press('Revoke access');
+    await panel.getByText('Delivery example '+label+' · revoked',{exact:true}).waitFor();
     await panel
       .getByText(/· revoked/)
       .first()

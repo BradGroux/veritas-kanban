@@ -1,3 +1,4 @@
+import {startStream,journalPage} from './connection-events.js';
 import {noteError} from './public/work-notes.js';
 import {galleryError} from './public/collection.js';
 import { reviewRounds } from './review-rounds.js';
@@ -1694,6 +1695,8 @@ export function storage(dir, clock = Date.now) {
     initial,
     lastRestore: () => get("SELECT MAX(at) AS at FROM audit WHERE action='restore' AND actor='operator' AND workspace=?", workspace).at,
     recurring,
+    startStream(events) {return startStream(sql,events);},
+    journalPage(stream,board,project,pending){return journalPage(sql,stream,board,project,pending);},
     createdTask(u, revision) {
       check(u.role==="owner","Owner access required.",403);
       const rows=sql.prepare("SELECT task FROM journal WHERE actor=? AND revision=? AND created=1 LIMIT 2").all(u.id,revision);

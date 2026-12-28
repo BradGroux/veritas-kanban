@@ -1,0 +1,159 @@
+const types = {
+  'task.created': 'Task created',
+  'task.completed': 'Task completed',
+  'review.requested': 'Review requested',
+  'review.changed': 'Review changed',
+};
+const labels = { task: 'Task number', revision: 'Board revision' };
+const checks = (values, name) =>
+  Object.entries(values)
+    .map(
+      ([key, text]) =>
+        `<label class="check"><input type="checkbox" name="${name}" value="${key}"><span>${text}</span></label>`
+    )
+    .join('');
+export function subscribe(form, save) {
+  const area = document.createElement('section');
+  area.className = 'stack resource-links';
+  area.innerHTML =
+    '<h3>Events</h3>' +
+    checks(types, 'events') +
+    '<h3>Optional fields</h3>' +
+    checks(labels, 'fields') +
+    '<p>The app can read signed notifications for this project for 15 minutes. It cannot change tasks. Give the code only to the app you trust.</p><p role="alert"></p>';
+  form.querySelector('[name=project]').closest('label').after(area);
+  form.onsubmit = (e) => {
+    e.preventDefault();
+    const data = new FormData(form),
+      events = data.getAll('events');
+    if (!events.length) {
+      area.querySelector('[role=alert]').textContent = 'Choose at least one event.';
+      return;
+    }
+    save({
+      events,
+      policy: {
+        caller: data.get('caller'),
+        project: data.get('project'),
+        action: 'events.read',
+        edition: '1',
+        fields: data.getAll('fields'),
+        maxRequests: Number(data.get('limit')),
+        maxConcurrent: 1,
+        maxMillis: 15000,
+        maxCents: 0,
+        expires: Date.now() + 900000,
+        approval: true,
+      },
+    });
+  };
+}
+export function history(parent, app, button, resend) {
+  const records = app.subscription.history;
+  const filters = document.createElement('div');
+  filters.className = 'wrap';
+  filters.innerHTML =
+    '<label class="field">Outcome<select><option value="">All</option><option>pending</option><option>delivered</option><option>quarantined</option><option>unavailable</option></select></label><label class="field">Since<input type="datetime-local"></label><label class="field">Receipt<input type="search"></label>';
+  const results = document.createElement('div');
+  results.className = 'stack';
+  parent.replaceChildren(filters, results);
+  const [state, since, receipt] = filters.querySelectorAll('input,select');
+  function draw() {
+    const pending = records.filter((r) => r.status === 'pending');
+    const list = records.filter(
+      (r) =>
+        (!state.value || state.value === r.status) &&
+        (!since.value || r.at >= new Date(since.value).getTime()) &&
+        (app.grantId + '.' + r.seq).includes(receipt.value.trim())
+    );
+    results.replaceChildren();
+    const count = document.createElement('p');
+    count.setAttribute('role', 'status');
+    count.textContent =
+      list.length +
+      ' shown · ' +
+      pending.length +
+      ' awaiting confirmation' +
+      (pending.length ? ' since ' + new Date(pending[0].at).toLocaleString() : '') +
+      '. This list covers events the app has requested.';
+    results.append(count);
+    for (const r of list.toReversed()) {
+      const card = document.createElement('details');
+      card.className = 'project-guide';
+      const title = document.createElement('summary');
+      title.textContent = r.types.map((t) => types[t]).join(', ') + ' · ' + r.status;
+      card.append(title);
+      const info = document.createElement('div');
+      info.className = 'stack';
+      const fields =
+        app.fields.map((f) => labels[f] + ' ' + r[f]).join(', ') || 'No optional fields';
+      for (const text of [
+        'Receipt ' + app.grantId + '.' + r.seq,
+        new Date(r.at).toLocaleString() + ' · ' + r.origin,
+        fields,
+        r.attempts + ' attempts · No charge',
+        r.firstFailure !== null
+          ? 'First failure · ' + new Date(r.firstFailure).toLocaleString()
+          : '',
+        r.status === 'pending' ? 'Next request after ' + new Date(r.next).toLocaleString() : '',
+      ]) {
+        if (!text) continue;
+        const line = document.createElement('p');
+        line.textContent = text;
+        info.append(line);
+      }
+      if (
+        r.status === 'quarantined' &&
+        app.state === 'active' &&
+        !app.pausedAll &&
+        app.expires > Date.now() &&
+        (r.manual || 0) < 3
+      ) {
+        const row = document.createElement('div');
+        row.className = 'wrap';
+        info.append(row);
+        button(row, 'Preview retry', async () => {
+          row.replaceChildren();
+          const message = document.createElement('p');
+          message.textContent =
+            'Offer the same notification to ' +
+            app.caller +
+            ' on its next request. The task stays unchanged.';
+          row.append(message);
+          button(row, 'Retry notification', () => resend(r));
+          button(row, 'Cancel', async () => draw(), '');
+        });
+      }
+      card.append(info);
+      results.append(card);
+    }
+    if (list.length) {
+      const row = document.createElement('div');
+      row.className = 'wrap';
+      results.append(row);
+      button(row, 'Export shown history', async () => {
+        const link = document.createElement('a');
+        const data = list.map(
+          ({ seq, types, status, attempts, at, firstFailure, next, origin }) => ({
+            receipt: app.grantId + '.' + seq,
+            types,
+            status,
+            attempts,
+            at,
+            firstFailure,
+            next,
+            origin,
+          })
+        );
+        link.href = URL.createObjectURL(
+          new Blob([JSON.stringify(data)], { type: 'application/json' })
+        );
+        link.download = 'notifications.json';
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+      });
+    }
+  }
+  filters.oninput = draw;
+  draw();
+}
