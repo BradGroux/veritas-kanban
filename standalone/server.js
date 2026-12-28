@@ -16,7 +16,7 @@ import { join } from "node:path";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { ZodError } from "zod";
-import { check, storage } from "./store.js";
+import { check, storage, digest, token } from "./store.js";
 
 process.umask(0o077);
 // A copied 6.4 environment must not give the impression those keys protect 7.0.
@@ -51,6 +51,19 @@ if (domain) {
   }
 }
 const store = storage(dir);
+// An owner can opt in to a local read. Restarting the host revokes these grants.
+const changeReaders = new Map();
+function changeReader(req) {
+  const code = req.headers["x-veritas-reader"];
+  if (code === undefined) return;
+  const grant = changeReaders.get(digest(code));
+  check(grant && grant.expires > Date.now(), "Reconnect the reader.", 401);
+  const owner = store.sessionByHash(grant.session);
+  check(owner?.role === "owner" && owner.id === grant.actor, "Reconnect the reader.", 401);
+  check(req.headers["x-veritas-workspace"] === store.workspace, "Choose the original workspace.", 403);
+  check(req.headers["x-veritas-connection-version"] === "1", "Use connection version 1.", 406);
+  return owner;
+}
 const checkBackup = automaticBackups(dir, store);
 if (
   (domain && store.team?.host !== domain) ||
@@ -304,6 +317,10 @@ function authorize(req, upgrade = false) {
       "Private HTTPS required.",
       403,
     );
+  if (req.headers["x-veritas-reader"] !== undefined)
+    check(!upgrade && !remote && !req.headers.cookie && req.method === "GET" &&
+      ["/api/connections/capabilities", "/api/changes"].includes(req.url.split("?")[0]),
+      "Reader grants allow local change reads only.", 403);
   if (req.headers.authorization !== undefined)
     check(
       !upgrade && req.method === "GET" && req.url === "/api/agent/summary",
@@ -411,6 +428,7 @@ async function handle(req, res) {
       req.method === "POST" &&
       res.statusCode === 200 &&
       !readingWorkspace &&
+      action !== "connections/reader" &&
       action !== "browsers" &&
       action !== "pi/check" &&
       action !== "metrics" &&
@@ -437,6 +455,16 @@ async function handle(req, res) {
         (value ? 1209600 : 0) +
         (remote ? "; Secure" : ""),
     );
+  if (action === "connections/capabilities" && req.method === "GET") {
+    const member = changeReader(req) ?? store.session(key, false);
+    check(member && member.id === req.headers["x-veritas-user"], "Sign in again.", 401);
+    check(req.headers["x-veritas-connection-version"] === "1", "Use connection version 1.", 406);
+    return json({
+      version: 1, workspace: store.workspace, direction: "read",
+      caller: ["changes.read"], subscriber: [], worker: [], reviewer: [],
+      changes: { path: "/api/changes", maxPage: 200 },
+    });
+  }
   if (action === "operations" && req.method === "GET") {
     const user = store.session(key, false);
     check(user && req.headers["x-veritas-user"] === user.id, "Sign in again.", 401);
@@ -450,7 +478,7 @@ async function handle(req, res) {
     return json(store.agentSummary(code));
   }
   if (action === "changes" && req.method === "GET") {
-    const reader = store.session(key);
+    const reader = changeReader(req) ?? store.session(key);
     check(reader, "Sign in again.", 401);
     check(
       !req.headers["x-veritas-user"] ||
@@ -552,6 +580,25 @@ async function handle(req, res) {
     "Account changed. Reload before continuing.",
     409,
   );
+  if (action === "connections/reader") {
+    check(!remote && u.role === "owner" && data.workspace === store.workspace, "Local owner required.", 403);
+    check(data.version === 1, "Use connection version 1.", 406);
+    const now = Date.now();
+    for (const [hash, grant] of changeReaders)
+      if (grant.expires <= now) changeReaders.delete(hash);
+    if (data.disconnect) {
+      check(typeof data.disconnect === "string" && Object.keys(data).length === 3);
+      for (const [hash, grant] of changeReaders)
+        if (grant.id === data.disconnect && grant.actor === u.id) changeReaders.delete(hash);
+      return json({ disconnected: true });
+    }
+    check(data.scope === "changes.read" && Object.keys(data).length === 3);
+    check(changeReaders.size < 32, "Disconnect an unused reader.", 429);
+    const code = token();
+    const grant = { id: randomUUID(), expires: now + 15 * 60_000, actor: u.id };
+    changeReaders.set(digest(code), { ...grant, session: digest(key) });
+    return json({ ...grant, code, workspace: store.workspace });
+  }
   if (action === "migration-receipt") {
     check(data.workspace===store.workspace,"Choose the original workspace.");
     return json(store.migrationReceipt(u,data.mutation));

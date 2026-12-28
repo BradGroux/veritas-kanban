@@ -1,0 +1,37 @@
+# Read change records from a shared workspace
+
+Use this local version 1 example to follow changes without editing tasks. Personal boards need no connection. An authorized host opens one reader for a signed-in member. Keep the member credential in the host. Give trusted local client code only the reader's read function. This limits the interface within the process. It does not create a separately scoped service credential for a remote app.
+
+## Connect a separate local reader
+
+With explicit owner consent, send a same-origin authenticated POST to /api/connections/reader with JSON `{"workspace":"example","version":1,"scope":"changes.read"}`. Replace example with the current workspace ID. The owner receives the grant ID, expiry in Unix milliseconds, actor, workspace and one temporary code. Supply only the code to the reader as X-Veritas-Reader along with the three identification headers below. Do not pass cookies or log the code. The reader can only discover capabilities and read the change feed on this local host. This covers all change metadata in the workspace.
+
+To revoke it, the owner posts `{"workspace":"example","version":1,"disconnect":"grant-id"}` to the same endpoint. Expiry after 15 minutes, server restart and sign-out also invalidate the grant. Request a new grant only with permission. Never retry a rejected version as a different operation.
+
+## Discover operations
+
+Send GET /api/connections/capabilities with the existing authenticated transport and headers X-Veritas-Workspace and X-Veritas-User set to the selected workspace and member IDs. Set X-Veritas-Connection-Version to 1.
+
+```json
+{"version":1,"workspace":"example","direction":"read","caller":["changes.read"],"subscriber":[],"worker":[],"reviewer":[],"changes":{"path":"/api/changes","maxPage":200}}
+```
+
+Only callers can read changes. Empty lists grant no capabilities. Check version and operation before every page. Version 0, an unknown version or a missing version returns HTTP 406 with `{"error":"Use connection version 1."}`. Keep older change feed clients on their existing interface until they can discover version 1. Never infer additional rights from a new version.
+
+## Read a page and resume
+
+Send GET /api/changes?limit=1 with the same headers. This example abbreviates the IDs and opaque cursor.
+
+```json
+{"workspace":"example","cursor":"example.epoch.1","more":true,"events":[{"seq":1,"task":7,"revision":1,"actor":"member","at":1780000000000,"kind":"created","fields":["title"]}]}
+```
+
+Use example-connection.js with connection-reader.js. Call nextPage(reader.read, null, 1). Upsert each record under its workspace and task ID within the connection. Commit the checkpoint in the same transaction. Pass that checkpoint to nextPage on reconnect. Continue while more is true. An empty page ends the current read. The client schedules no polling. task is a number within this workspace. Fields identify what changed without exposing the values.
+
+## Recover from failures
+
+Stop on 401 or 403. Reconnect only after the owner restores access. A 410 means the cursor expired. Read from the start into a fresh projection and replace the old one only after reconciliation. Never use a cursor from another workspace. On a malformed page, a sequence gap or timeout, keep the last committed checkpoint. Retry 429 and 503 at most twice after 250 and 500 milliseconds or a longer Retry-After delay up to ten seconds. Stop for other delays. Each request times out after ten seconds.
+
+Disconnect with reader.disconnect(). This stops current and future reads through that reader. Signing out revokes the session. The legacy tracker adapter reads audit history. The GitHub adapter reads sync status. Both use an existing service instance. Neither starts a second synchronization loop. Neither adapter establishes live compatibility.
+
+From standalone run `node --test test/connection.test.js test/history.test.js` to exercise the local server and independent client.
