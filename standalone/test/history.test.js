@@ -683,7 +683,9 @@ test("Every journal field produces an ordered value-free change event", async (t
   for (const value of privateValues) {
     for (const field of names) {
       const next = structuredClone(board);
-      if (field === "briefSubmission")
+      if (field === "agentStatus")
+        (next.tasks[0].agentNotices ??= []).push({status:"failed",ref:value});
+      else if (field === "briefSubmission")
         (next.tasks[0].briefs ??= []).push({kind:"submit",edition:1,reason:value});
       else if (field === "galleryEntry")
         (next.gallery ??= []).push({actor, task: 1, project: next.tasks[0].p, audience: value});
@@ -712,6 +714,7 @@ test("Every journal field produces an ordered value-free change event", async (t
   for (const row of rows) {
     for (const [field, pair] of Object.entries(row.delta)) {
       if (field === "goalResult") assert.match(pair[1], /^#\d+ · Passed$/);
+      else if (field === "agentStatus") assert.deepEqual(pair,[null,"failed"]);
       else if (field === "galleryEntry") assert.deepEqual(pair,[null, Math.ceil(row.seq / names.length)]);
       else if (field === "newlyBlocked" || field === "briefSubmission") assert.deepEqual(pair,[null,1]);
       else if (field === "delivery") assert.deepEqual(pair, [null, "preview"]);

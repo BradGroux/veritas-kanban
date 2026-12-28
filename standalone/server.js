@@ -800,6 +800,8 @@ async function handle(req, res) {
         dispatcher && {
           ...dispatcher.capacity(),
           reserved: dispatcher.reservations(),
+          attemptStatus: (task, ref) => !remote && !store.team &&
+            dispatcher.attempts(key, u, task, ref).current?.status,
           mayCite: (task, ref) =>
             !remote &&
             !store.team &&

@@ -136,6 +136,8 @@ After a timeout, use the same file. The combination of workspace and receipt pre
 
 Select **Brief submitted for approval** to receive `approval.requested` while the edition still awaits a decision. VERITAS checks the current edition again before retrying. The notice omits the brief and review notes. The reviewer must open the task to decide.
 
+For agent updates, select **Agent completion shared** or **Agent failure shared**. In the local workspace, the owner opens the task, selects a finished attempt under **Private sessions** and chooses **Share agent status → Share status**. That adds the status and a session reference to the task. Subscribers receive `agent.completed` or `agent.failed` and their permitted fields. They receive no prompt, reply or session reference. A completed run still needs review. Private runs send no notification by default.
+
 ## Share a file for one completed request
 
 The owner who issued the current code can open **View requests → Manage file access** for a successful task request. Check the app, task number, file name and size. Choose **Share file**. You can share one attachment per receipt. Each request starts with no access.

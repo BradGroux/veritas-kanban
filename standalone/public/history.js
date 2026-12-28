@@ -1,5 +1,6 @@
 // Shared by SQLite and the browser-only board. Never serialize an arbitrary task into history.
 export const fields = {
+  agentStatus: "Agent status shared",
   briefSubmission: "Brief submitted for approval",
   galleryEntry: "Gallery edition",
   newlyBlocked: "Work blocked",
@@ -52,6 +53,7 @@ const restricted =
 export function visibleValue(field, value) {
   if (value === undefined || value === null) return null;
   if (field === "galleryEntry" || field === "briefSubmission") return Number.isSafeInteger(value) && value > 0 ? value : null;
+  if (field === "agentStatus") return ["completed","failed"].includes(value) ? value : null;
   if (field === "newlyBlocked") return value === 1 ? 1 : null;
   if (field === "goalResult")
     return typeof value === "string" &&
@@ -117,7 +119,7 @@ export function changes(old, board, actor, revision, at) {
     const previous = prior.get(task.id);
     const delta = {};
     for (const field of Object.keys(fields)) {
-      if (["goalResult","delivery","galleryEntry","newlyBlocked","briefSubmission"].includes(field)) continue;
+      if (["goalResult","delivery","galleryEntry","newlyBlocked","briefSubmission","agentStatus"].includes(field)) continue;
       const a =
           field === "priority" && previous
             ? (previous.priority ?? 2)
@@ -137,6 +139,9 @@ export function changes(old, board, actor, revision, at) {
       delta.delivery = [null, delivery.kind];
     if (entry?.actor === actor && !entry.withdraw && entry.task === task.id && entry.project === task.p)
       delta.galleryEntry = [null, galleryIndex + 1];
+    const notice = task.agentNotices?.at(-1);
+    if (notice && task.agentNotices.length === (previous?.agentNotices?.length ?? 0) + 1 &&
+        visibleValue("agentStatus",notice.status)) delta.agentStatus = [null, notice.status];
     const submitted = task.briefs?.at(-1);
     if (submitted?.kind === "submit" && task.briefs.length === (previous?.briefs?.length ?? 0) + 1 &&
         Number.isSafeInteger(submitted.edition) && submitted.edition > 0)

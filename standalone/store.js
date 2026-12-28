@@ -160,6 +160,11 @@ const briefRow = z.discriminatedUnion("kind", [
   z.strictObject({...briefBase,kind:z.enum(["accept","return"]),reason:briefText.trim().min(1),correction:briefText.trim().min(1).optional()})
 ]);
 const task = z.looseObject({
+  agentNotices: z.array(z.strictObject({
+    ref: z.string().regex(/^[0-9a-f]{64}$/),
+    project: index,
+    status: z.enum(["completed","failed"]),
+  })).optional(),
   briefs:z.array(briefRow).optional(),
   planUndos:z.array(z.strictObject({actor:index,receipt:z.uuid(),removed:z.array(z.string().max(64)).min(1).max(10000)})).optional(),
   planReceipts:z.array(z.strictObject({
@@ -1262,6 +1267,17 @@ export function storage(dir, clock = Date.now, reviewerRegistry = () => []) {
       const priorTasks = new Map(old?.tasks.map(t => [t.id, t]));
       for (const task of content.tasks) {
         const prior = priorTasks.get(task.id);
+        const before = prior?.agentNotices ?? [];
+        const after = task.agentNotices ?? [];
+        if (!equal(before, after)) {
+          const notice = after.at(-1);
+          check(prior && !task.bin && task.p === prior.p && notice?.project === task.p &&
+            !old.archived?.includes(task.p) && !content.archived?.includes(task.p) &&
+            after.length === before.length + 1 && equal(before,after.slice(0,-1)) &&
+            !before.some(item => item.ref === notice.ref) && u.role === "owner" &&
+            queue?.attemptStatus?.(task.id,notice.ref) === notice.status,
+            "Check the project and the selected agent session before sharing its status.",409);
+        }
         if (["Approved", "Changes requested"].includes(task.decision) && prior?.decision === task.decision &&
             ((prior.s === 3 && task.s !== 3) ||
               (task.s !== 3 && !equal(reviewEvidence(prior), reviewEvidence(task)))))

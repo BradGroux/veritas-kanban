@@ -1169,6 +1169,12 @@ for (const width of [320, 1440])
           .getByText("Completed", { exact: true })
           .waitFor();
       }
+      assert.equal(await page.evaluate(()=>task().agentNotices),undefined);
+      await press("vk-attempts .project-guide summary");
+      await press("vk-attempts [data-share-status]");
+      await page.getByText('Agent status added to task history.',{exact:true}).waitFor();
+      assert.deepEqual(await page.evaluate(()=>task().agentNotices.map(n=>n.status)),['completed']);
+      assert.equal(await page.locator('vk-attempts [data-share-status]').count(),0);
       await press("vk-attempts [data-view]");
       await page.waitForSelector(".private-reply");
       assert.equal(await page.innerText(".private-reply"), "reply updated");
@@ -1619,4 +1625,44 @@ test("vk keeps queued ownership for all five modes through restart", async (t) =
   }
   assert.equal(api("status", ticket).status, "cancelled");
   assert.deepEqual(calls, ["hold the queue", ...modes.map((mode) => "hold " + mode)]);
+});
+
+test("Share one verified agent failure without disclosing private messages or granting approval", async t => {
+  const dir = await mkdtemp(join(tmpdir(), "veritas-notice-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const db = storage(dir);
+  t.after(() => db.close());
+  const {key} = await db.auth("setup", credentials);
+  const state = () => db.read(db.session(key));
+  const submit = (version,data,mutation,queue) => {
+    const user=db.session(key);
+    return db.write(user,{ ...version,data,name:user.name,mutation },false,false,[],queue);
+  };
+  const initial=state();
+  const data={ ...initial.prefs, projects:["First","Second"], types:["Content"], messages:[],templates:[],
+    tasks:[{id:1,p:0,title:"Review",owner:0,reviewer:-1,s:0,type:0,minutes:0,date:"",bin:"",checks:[],events:[]}]};
+  submit(initial,data,randomUUID());
+  const ref=digest(randomUUID());
+  const queue={ attemptStatus:(task,id)=>task===1&&ref===id?"failed":undefined };
+  const notice={ref,project:0,status:"completed"};
+  data.tasks[0].agentNotices=[notice];
+  const changed=state(), mutation=randomUUID();
+  const save=()=>submit(changed,data,mutation,queue);
+  assert.throws(save,/selected agent session/);
+  notice.status="failed";
+  assert.throws(()=>submit(changed,data,mutation),/selected agent session/);
+  data.tasks[0].p=notice.project=1;
+  assert.throws(save,/selected agent session/);
+  data.tasks[0].p=notice.project=0;
+  const receipt=save();
+  assert.deepEqual(save(),receipt);
+  const latest=state();
+  assert.equal(latest.shared.tasks[0].s,0);
+  const history=db.history({task:1}).rows;
+  assert.deepEqual(history[0].delta,{agentStatus:[null,"failed"]});
+  assert.ok(!JSON.stringify(history).includes(ref));
+  for(const values of [[],[notice,notice],[{...notice,status:"completed"}]]){
+    data.tasks[0].agentNotices=values;
+    assert.throws(()=>submit(latest,data,randomUUID(),queue),/selected agent session/);
+  }
 });

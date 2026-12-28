@@ -102,6 +102,8 @@ export function journalPage(sql, stream, board, project, pending, accounts = [])
       const ready = galleryType(task, delta.galleryEntry[1]);
       if (ready) types.push(ready);
     }
+    const status = delta.agentStatus?.[1];
+    if (status === 'completed' || status === 'failed') types.push('agent.' + status);
     if (delta.briefSubmission && awaitingDecision(task,delta.briefSubmission[1]))
       types.push('approval.requested');
     if (row.created) types.push('task.created');

@@ -407,6 +407,15 @@ test('subscriptions announce a new blocker once and only current gallery edition
   assert.ok(revised.seq>request.seq);
   assert.deepEqual(revised.types,['approval.requested']);
   stream.cursor=revised.seq;
+  for(const status of ['failed','completed']){
+    (task.agentNotices??=[]).push({status,project:0,ref:'private'});
+    save();
+    const shared=read();
+    assert.deepEqual(shared.types,['agent.'+status]);
+    assert.doesNotMatch(JSON.stringify(shared),/private/i);
+    stream.cursor=shared.seq;
+    assert.equal(read(),false);
+  }
   task.block = 'Private reason';
   save();
   task.block = 'Another reason';

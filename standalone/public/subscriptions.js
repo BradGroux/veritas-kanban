@@ -1,4 +1,6 @@
 export const types = {
+  'agent.completed': 'Agent completion shared',
+  'agent.failed': 'Agent failure shared',
   'approval.requested': 'Brief submitted for approval',
   'project.blocked': 'Work blocked in project',
   'document.ready': 'Approved document added to gallery',
