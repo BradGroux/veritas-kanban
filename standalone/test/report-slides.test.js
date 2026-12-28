@@ -74,7 +74,10 @@ test('local PowerPoint export in light and dark keeps private work out and autho
     await area.getByRole('button', { name: 'Refresh', exact: true }).click();
     await open();
     assert.equal(await text.inputValue(), 'Confirm the schedule');
-    await slides.getByText(/Figures changed/).waitFor();
+    const changes=slides.getByText(/Figures changed.*Blocked changed from 1 to 0/);
+    await changes.waitFor();
+    await text.fill('Confirm the revised schedule');
+    assert.ok(await changes.isVisible());
     const save = slides.getByRole('button', { name: 'Download PowerPoint' });
     await save.click();
     await slides.getByText('Check the audience and figures first.').waitFor();
@@ -89,15 +92,30 @@ test('local PowerPoint export in light and dark keeps private work out and autho
       });
       await save.click();
       await slides.getByText(/Could not build the file/).waitFor();
-      assert.equal(await text.inputValue(), 'Confirm the schedule');
+      assert.equal(await text.inputValue(), 'Confirm the revised schedule');
+      assert.ok(await changes.isVisible());
     } else {
       await p.evaluate(() => {
-        session.revision++;
+        window.savedRole=db.accounts[me].role;
+        db.accounts[me].role='viewer';
       });
       await save.click();
       await slides.getByText(/Refresh the report before exporting/).waitFor();
       await p.evaluate(() => {
+        db.accounts[me].role=window.savedRole;
+        session.revision++;
+      });
+      await text.fill('Check the next release');
+      await slides.getByLabel(/I checked/).check();
+      await save.click();
+      await slides.getByText(/Refresh the report before exporting/).waitFor();
+      await p.evaluate(() => {
         session.revision--;
+      });
+      await text.fill('Confirm the revised schedule');
+      await slides.getByLabel(/I checked/).check();
+      await p.evaluate(() => {
+        delete window.savedRole;
       });
     }
     const file = p.waitForEvent('download', { timeout: 4500 });
@@ -105,6 +123,7 @@ test('local PowerPoint export in light and dark keeps private work out and autho
     const downloaded = await file.catch(async (err) => {
       throw Error(await slides.innerText(), { cause: err });
     });
+    await changes.waitFor({state:'detached'});
     const bytes = await readFile(await downloaded.path());
     assert.ok(bytes.length > 10000);
     if (process.env.SLIDE_EVIDENCE)

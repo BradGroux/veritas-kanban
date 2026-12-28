@@ -102,8 +102,8 @@
           <div class="wrap"><button type="button" class="border">Download report</button><button type="button" data-clear>Clear summary</button></div><p role="status"></p>
           <details class="project-guide"><summary>Prepare slides ${I("ChevronDown")}</summary><div class="stack" data-slides></div></details></div>`;
         const audience=panel.querySelector('select'),note=panel.querySelector('textarea'),preview=panel.querySelector('[data-summary]');
-        const workspace=session.workspace, actor=db.accounts[me]?.id;
-        const current=()=>revision===session.revision && workspace===session.workspace && actor===db.accounts[me]?.id && !failed && !saving && !queued && this.isConnected;
+        const workspace=session.workspace, actor=db.accounts[me]?.id, role=db.accounts[me]?.role;
+        const current=()=>revision===session.revision && workspace===session.workspace && actor===db.accounts[me]?.id && role===db.accounts[me]?.role && !failed && !saving && !queued && this.isConnected;
         const render=()=>{
           if(!current()){
             preview.replaceChildren();

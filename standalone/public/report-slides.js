@@ -168,8 +168,21 @@ export function offerSlides(panel, snapshot, current, key) {
       }
     };
     const numbers = totals(snapshot);
-    if (String(draft.figures) !== String(numbers))
-      status.textContent = 'Figures changed. Check your wording against the new totals.';
+    const changes = document.createElement('p');
+    changes.className = 'delivery-copy';
+    const previous = draft.figures;
+    if (Array.isArray(previous) && previous.length === numbers.length && previous.every(Number.isSafeInteger)) {
+      const labels = ['Open', 'Finished', 'With activity', 'Blocked', 'In review'];
+      const changed = numbers.flatMap((n,i) => n === previous[i] ? [] :
+        [labels[i] + ' changed from ' + previous[i] + ' to ' + n + '.']);
+      if (changed.length) {
+        changes.textContent = 'Figures changed. ' + changed.join(' ') + ' Check your wording before downloading.';
+        host.before(changes);
+      }
+    } else {
+      changes.textContent = 'Earlier totals unavailable. Check each figure before downloading.';
+      host.before(changes);
+    }
     function render() {
       host.replaceChildren();
       draft.rows.forEach((row, i) => {
@@ -246,6 +259,7 @@ export function offerSlides(panel, snapshot, current, key) {
           file,
           'project-update-' + snapshot.last + '-' + crypto.randomUUID().slice(0, 8) + '.pptx'
         );
+        changes.remove();
         draft.figures = numbers;
         persist();
       } catch {
