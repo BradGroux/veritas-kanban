@@ -130,6 +130,17 @@ for (const personal of [false, true])
     assert.equal(second.briefs[1].outcomes[0].id, second.briefs[0].outcomes[0].id);
     await click('Preview work');
     await p.getByText('Reuse', { exact: true }).waitFor();
+    await p.setViewportSize({ width: 390, height: 810 });
+    for (const colorScheme of ['light', 'dark']) {
+      await p.emulateMedia({ colorScheme });
+      const order = p.locator('details').filter({ has: p.getByText('Work order', { exact: true }) });
+      await order.getByText('Launch', { exact: true }).waitFor();
+      assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      await order.locator('summary').focus();
+      await p.keyboard.press('Enter');
+      assert.equal(await order.evaluate(el => el.open), false);
+      await p.keyboard.press('Enter');
+    }
     await click('Submit brief');
     await synced(p);
     if (personal) {
@@ -233,4 +244,25 @@ test('shared server preserves winning revision, rejects stale edits and binds re
   assert.equal(after.s, 0);
   assert.equal(after.briefs.at(-1).reason, 'Verified total');
   assert.equal(after.briefs[0].actor, 0);
+});
+
+test('work order includes shared prerequisites once and omits blocked paths', () => {
+  const tasks = [1,2,3,4,5].map(id => ({id, title: 'Task ' + id}));
+  const needs = (...ids) => ids.map(target => ({kind:'dependsOn',target}));
+  tasks[0].links = needs(2,3);
+  tasks[1].links = needs(4);
+  tasks[2].links = needs(4,5);
+  const order = () => {
+    const stages = [];
+    preview({tasks}, { outcomes:[{...outcome, targets:[1,1]}] }, stages);
+    return stages.map(group => group.map(t => t.id).sort());
+  };
+  assert.deepEqual(order(), [[4,5],[2,3],[1]]);
+  tasks[3].s = 3;
+  assert.deepEqual(order(), [[2,5],[3],[1]]);
+  tasks[4].bin = 'archive';
+  assert.deepEqual(order(), []);
+  tasks[4].bin = '';
+  tasks[4].links = needs(1);
+  assert.deepEqual(order(), []);
 });

@@ -91,9 +91,14 @@ export function transition(before, after, actor, workspace, personal, reviewer, 
     ['accept', 'return'].includes(row.kind)
   );
 }
-export function preview(board, draft) {
+export function preview(board, draft, stages = []) {
   const visible = new Map(board.tasks.filter((t) => visibleTask(board, t)).map((t) => [t.id, t]));
   const groups = { Reuse: [], Create: [], Change: [], 'Needs a decision': [] };
+  const levels = new Map();
+  const scheduled = new Set();
+  function prerequisites(task) {
+    return task.links?.filter((l) => l.kind === 'dependsOn' && visible.get(l.target)?.s !== 3) ?? [];
+  }
   function order(start) {
     const stack = [[start, 0]],
       path = [],
@@ -118,6 +123,10 @@ export function preview(board, draft) {
       }
       const link = t.links?.[i];
       if (!link) {
+        const level = prerequisites(t).reduce(
+          (max, l) => Math.max(max, levels.get(l.target) + 1), 0
+        );
+        levels.set(id, level);
         done.add(id);
         seen.delete(id);
         path.pop();
@@ -127,10 +136,18 @@ export function preview(board, draft) {
       stack.at(-1)[1]++;
       if (link.kind === 'dependsOn' && !done.has(link.target)) stack.push([link.target, 0]);
     }
-    const deps =
-      visible
-        .get(start)
-        .links?.filter((l) => l.kind === 'dependsOn' && visible.get(l.target).s !== 3) ?? [];
+    // Add only fully resolved paths. A partial traversal can end at a hidden task.
+    const pending = [start];
+    while (pending.length) {
+      const id = pending.pop();
+      const task = visible.get(id);
+      if (scheduled.has(id) || task.s === 3) continue;
+      scheduled.add(id);
+      (stages[levels.get(id)] ??= []).push(task);
+      for (const link of prerequisites(task)) pending.push(link.target);
+    }
+    if (visible.get(start).s === 3) return 'Complete';
+    const deps = prerequisites(visible.get(start));
     return deps.length
       ? 'Wait for ' + deps.map((l) => visible.get(l.target).title).join(', ')
       : 'Can start now';
@@ -141,6 +158,8 @@ export function preview(board, draft) {
         outcome,
         reason: outcome.proposal ? 'Proposed task' : 'No linked task',
       });
+    if (!outcome.targets.length && outcome.proposal)
+      (stages[0] ??= []).push({ title: outcome.proposal, proposed: true });
     for (const id of outcome.targets) {
       const task = visible.get(id),
         reason = order(id);

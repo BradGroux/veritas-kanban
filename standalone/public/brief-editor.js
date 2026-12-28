@@ -65,7 +65,8 @@ export function openBrief(action, id, saved) {
  ${group('Technical details', inputs(['data', 'load', 'dependencies', 'compatibility', 'rollback']))}
  <div class="wrap">${control('save', 'Save edition', 'primary')}${btn('close', 'Cancel')}</div>`;
   function review() {
-    const rows = Object.entries(preview(db, draft))
+    const stages = [];
+    const rows = Object.entries(preview(db, draft, stages))
       .map(([name, items]) =>
         !items.length
           ? ''
@@ -135,6 +136,11 @@ export function openBrief(action, id, saved) {
      )
      .join('')
  )}</section>
+ ${stages.length ? group('Work order', stages.map((tasks, index) =>
+   '<section class="stack"><h3>' + (index ? 'Stage ' + (index + 1) : 'Can start together') +
+   '</h3><ul>' + tasks.map((task) => '<li>' + esc(task.title) +
+   (task.proposed ? ' · Proposed' : '') + '</li>').join('') + '</ul></section>'
+ ).join(''), true) : ''}
  ${rows}
  <section class="stack"><h2>Brief review</h2>
  <p>${decisionOwner}</p>
