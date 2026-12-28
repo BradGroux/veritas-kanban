@@ -358,6 +358,21 @@ test('the assigned reviewer starts, saves, reopens and submits from Results in l
     await press('Submit response');
     await panel.getByText('Response recorded.').waitFor();
     assert.match(await panel.innerText(), /1 of 2 responses/);
+    await panel.getByText('Get advice manually').click();
+    const packet=JSON.parse(await panel.getByLabel('Copy for review').inputValue());
+    assert.ok(!JSON.stringify(packet).includes('Currency shown'));
+    await panel.getByLabel('Assistant and version').fill('Local exercise');
+    await panel.getByLabel('Returned advice').fill('Check sales tax');
+    await press('Preview advice');
+    await panel.getByLabel('Returned advice').fill('Check sales tax again');
+    assert.equal(await panel.getByText('Save advice').count(),0);
+    await press('Preview advice');
+    await press('Save advice');
+    await panel.getByText('Advice saved. Review counts are unchanged.').waitFor();
+    await press('Review rounds');
+    await panel.getByText('Unverified advice · Local exercise').click();
+    await panel.getByText('Check sales tax again',{exact:true}).waitFor();
+    assert.match(await panel.innerText(), /1 of 2 responses/);
   }
 });
 test('a completed round permits only the reviewed edition and requires continuing eligibility', (t) => {
@@ -475,4 +490,16 @@ test('sealed agents see only their assigned work, keep dissent and cannot decide
  profiles[0].qualified=true;
  tick(401);
  assert.throws(()=>db.exchange(state,one,1,next.id,{...reply,revision:fresh.revision}),/closed/);
+});
+test('manual advice stays private, binds the edition and never adds a vote',t=>{
+ const {send,ids,open,board}=setup(t);
+ const {id,adviceEdition}=send(1,'open',{...open,mode:'result',seats:ids.slice(2,4)});
+ const note={id,revision:adviceEdition,source:'External',body:'Check currency'};
+ assert.throws(()=>send(2,'advice',note));
+ send(1,'advice',note);
+ assert.equal(send(1,'advice',note).advisories.length,1);
+ assert.equal(send(2,'read').advisories,undefined);
+ assert.equal(send(1,'read').received,0);
+ board.tasks[0].output='Another price';
+ assert.throws(()=>send(1,'advice',note));
 });

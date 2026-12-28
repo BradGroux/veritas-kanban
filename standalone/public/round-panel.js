@@ -75,6 +75,18 @@ function recoveredNote(r) {
  }catch{}
  return details('Your earlier private draft','<p>Copy any notes you still need. Check the new edition before submitting a response.</p>'+lines.map(line=>'<p class="delivery-copy">'+esc(line)+'</p>').join(''));
 }
+function advisory(r) {
+  const saved=(r.advisories||[]).map(a=>details('Unverified advice · '+a.source,
+    '<p class="delivery-copy">'+esc(a.body)+'</p><small>Imported by the decision owner · '+esc(new Date(a.at).toLocaleString())+'</small>')).join('');
+  if(!r.adviceEdition)return saved;
+  const packet={round:r.id,revision:r.adviceEdition,question:r.question,
+    checks:r.edition.checks.map(c=>c.title),result:r.edition.work.output};
+  return saved+details('Get advice manually',`
+    <p>No verified reviewer connection is needed. Only share material you have permission to send. A separate assistant may charge for use.</p>
+    <label class="field">Copy for review<textarea readonly rows="6">${esc(JSON.stringify(packet,null,2))}</textarea></label>
+    <form class="stack">${field('source','Assistant and version','','text')}${field('body','Returned advice')}
+    ${row(action('previewAdvice','Preview advice'))}<div class="stack" data-import></div></form>`);
+}
 function show(r, user) {
   const name = (id) => id.startsWith('agent:') ? r.panel.profiles.find(p=>p.id===id.slice(6))?.identity : db.accounts.find((a) => a.id === id)?.name || 'Former member';
   const choices =
@@ -114,6 +126,7 @@ function show(r, user) {
  ${r.stale ? '<p>The work changed. Start a new round.</p>' : ''}
  ${details('Work under review', `<h3>${esc(work.title)}</h3><p>${esc(work.description)}</p><p>${esc(work.output)}</p>${r.edition.checks.map((c) => '<p>' + esc(c.title) + '</p>').join('')}${r.edition.procedure ? '<p>' + esc(work.procedure) + ' · Edition ' + work.version + '</p>' : ''}${r.edition.references.map((ref) => '<p>' + esc(ref.name) + ' · ' + esc(ref.body || '') + '</p>').join('')}`)}
  ${recoveredNote(r)}
+ ${r.adviceEdition||r.advisories?.length?'<div class="stack" data-advice>'+advisory(r)+'</div>':''}
  ${r.starting ? details('Starting view', view(r.starting)) : ''}
  ${r.seats.map((id, i) => (r.replies[id] ? details(r.roles[i] + ' · ' + name(id), response(r.replies[id].body)) : '')).join('')}
  ${!r.closed && !r.stale && !r.historical && r.seats.includes(user) && !r.replies[user] && !r.withdrawn.includes(user) ? answer(r) : ''}
@@ -175,6 +188,19 @@ customElements.define(
             return;
           }
           const id = r?.id;
+          if(op==='previewAdvice'){
+            const target=f.querySelector('[data-import]');
+            target.innerHTML='<h3>Unverified advice · '+esc(d.source)+'</h3><p class="delivery-copy">'+esc(d.body)+'</p><small>Only the decision owner sees this note. It does not count toward the review.</small>'+row(action('saveAdvice','Save advice','primary'));
+            f.oninput=()=>target.replaceChildren();
+            target.querySelector('button').focus();
+            return;
+          }
+          if(op==='saveAdvice'){
+            r=await send('advice',{id,revision:r.adviceEdition,...d});
+            area.querySelector('[data-advice]').innerHTML=advisory(r);
+            status.textContent='Advice saved. Review counts are unchanged.';
+            return;
+          }
           if (op.startsWith('open-')) {
             const mode = op.slice(5);
             const ids = (r.profiles||[]).map(p=>p.id).filter(id=>d['agent-'+id]);

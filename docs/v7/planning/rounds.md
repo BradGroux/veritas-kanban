@@ -56,3 +56,16 @@ Open **Project options → Check documentation**. Select the workspace records, 
 In Markdown, place each reference on a separate line. For example, use `Decision index: [Price change](decisions.md#rates)`, with a `Decision:` entry in that file. Use `Project map:` for links to sections and `Evidence:` for a supporting record. For a source that must match a particular revision, write `Source: [Terms](terms.md) SHA-256` followed by a space and the 64 digits from Source details. Check the wording again if the source changes.
 
 Expand a finding and choose **Show source**. Recheck your corrected selection. A follow-up task requires a separate preview and confirmation. Check for related work with a different title before adding a task.
+
+## Bring back advice from a separate assistant
+
+The decision owner can open **Get advice manually** during a result round.
+If you also have a seat, submit your own findings first. Check the question,
+result and list of checks. Share only material you have permission to send.
+VERITAS does not contact an assistant when you open this section.
+
+Enter the assistant and version, paste its response and choose **Preview
+advice**. Correct any mistakes and preview the changes again. **Save advice**
+keeps the note with this round for the decision owner. The assistant's
+identity is unverified. The note cannot fill a seat or approve the result.
+If the work changes, review the new edition before asking again.

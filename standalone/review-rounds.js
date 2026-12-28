@@ -36,6 +36,7 @@ function complete(r,reply){
  return reply.revision===revision(r)&&reply.body.length===r.edition.checks.length&&
  r.edition.checks.every(c=>reply.body.some(f=>f.check===c.key));
 }
+const manualAdvice=z.strictObject({source:text,body:text,revision:z.string().length(64),at:z.int().positive()});
 const roles = {
   advice: [],
   choice: ['Customer impact', 'Delivery feasibility', 'Weakest assumption'],
@@ -301,7 +302,17 @@ export function reviewRounds(dir, workspace, clock = Date.now, registry = () => 
       );
       return { receipt: sealed.receipt };
     }
-    if (command === 'draft' || command === 'submit' || command === 'withdraw') {
+    if(command==='advice'){
+      need(owner && !stale && !r.decision && !r.closed && r.mode==='result' &&
+        (!r.seats.includes(actor)||sealed) && input.revision===revision(r),'Reopen the current review before saving advice.');
+      const entry=manualAdvice.parse({source:input.source,body:input.body,revision:input.revision,at:now});
+      const notes=r.advisories??=[];
+      if(!notes.some(x=>x.source===entry.source&&x.body===entry.body)){
+        need(notes.length<10,'This round already has ten advice notes.');
+        notes.push(entry);
+        save();
+      }
+    } else if (command === 'draft' || command === 'submit' || command === 'withdraw') {
       need(!r.closed && r.seats.includes(actor) && eligibleSeat(actor), 'This seat is closed.');
       if (command === 'withdraw') r.withdrawn.push(actor);
       else {
@@ -374,9 +385,11 @@ export function reviewRounds(dir, workspace, clock = Date.now, registry = () => 
     } else need(['read', 'open'].includes(command), 'Unknown review action.', 400);
     const ids = active();
     const reveal = ['collected', 'deadline', 'approve', 'choose', 'return'].includes(r.closed);
-    const { drafts, seals, agentReplies, starting, previousDisputes, ...shared } = r;
+    const { drafts, seals, agentReplies, advisories, starting, previousDisputes, ...shared } = r;
     return {
       ...shared,
+      advisories:actor===r.owner?advisories:undefined,
+      adviceEdition:owner&&!stale&&!r.closed&&r.mode==='result'&&(!r.seats.includes(actor)||r.seals[actor])?revision(r):undefined,
       profiles:options(),
       agentProgress:progress(r),
       agentReplies:reveal ? agentReplies : undefined,
@@ -428,6 +441,8 @@ export function reviewRounds(dir, workspace, clock = Date.now, registry = () => 
 
 export function validRound(row,people){
  const r=JSON.parse(row.data);
+ if(r.advisories!==undefined&&(!z.array(manualAdvice).max(10).safeParse(r.advisories).success||
+ r.mode!=='result'||r.advisories.some(a=>a.revision!==revision(r)||a.at<r.started||a.at>=r.deadline)))return false;
  if(r.panel!==undefined||r.mode==='advice'||r.agentReplies!==undefined){
  if(!r.panel||r.mode==='choice'||!validPanel(r.panel,new Set([r.owner,r.author]))||!r.agentReplies||Array.isArray(r.agentReplies)||typeof r.agentReplies!=='object')return false;
  const attempts=new Set();
