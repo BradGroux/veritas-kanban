@@ -50,6 +50,29 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
   let review = WorkspaceReview()
   let web: WKWebView
   let address: URL
+  // Use the same click path as the sidebar so draft and permission checks still run.
+  // Compact boards omit Library and Reports. Task detail omits the New task button.
+  func boardCommand(_ action: String) {
+    guard review.section == nil, !erasing else { return }
+    web.callAsyncJavaScript("""
+      const root = document.getElementById('app');
+      if (!root?.querySelector('main header') || document.querySelector('dialog[open]')) return;
+      if (document.querySelector('.screen [data-form^="create:"]') && key === 'new') {
+        document.querySelector('.screen [name=title]')?.focus();
+        return;
+      }
+      const scope = key === 'new' ? 'main header' : 'aside';
+      const target = root.querySelector(scope + ' [data-a="' + key + '"]');
+      if (target) { target.click(); return; }
+      const trigger = document.createElement('button');
+      trigger.type = 'button';
+      trigger.hidden = true;
+      trigger.dataset.a = key;
+      root.append(trigger);
+      try { trigger.click(); } finally { trigger.remove(); }
+      """, arguments: ["key": action], in: nil, in: .page, completionHandler: nil)
+  }
+
   var localPort: Int? {
     address.host == "127.0.0.1" ? address.port : nil
   }
@@ -809,7 +832,7 @@ struct BoardCommands: Commands {
   var body: some Commands {
     CommandGroup(replacing: .newItem) {
       Button("New Task") {
-        workspace?.web.evaluateJavaScript("document.querySelector('header [data-a=new]')?.click()")
+        workspace?.boardCommand("new")
       }.keyboardShortcut("n").disabled(workspace == nil)
       Button("Open Task Link…") {
         workspace?.taskLink = ""
@@ -851,8 +874,7 @@ struct BoardCommands: Commands {
       ForEach(["My Work", "Inbox", "Library", "Reports", "Settings"], id: \.self) { title in
         Button(title) {
           let action = title == "My Work" ? "mine" : title.lowercased()
-          workspace?.web.evaluateJavaScript(
-            "document.querySelector('aside [data-a=\(action)]')?.click()")
+          workspace?.boardCommand("go:" + action)
         }.disabled(workspace == nil)
       }
       Divider()

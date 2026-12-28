@@ -91,6 +91,11 @@ import WebKit
         }
         try await Task.sleep(for: .milliseconds(100))
       }
+      if args.contains("--verify-commands") {
+        guard !server, !resume, !projects, !codingCheck, !CloudRehearsal.live, CloudRehearsal.id == nil else { exit(20) }
+        try await commands(workspace, window: window, dark: dark)
+        exit(0)
+      }
       if args.contains("--live-cloud") || CloudRehearsal.codex {
         guard !server, CloudRehearsal.live, CloudAccount.load() == nil,
           let script = Bundle.main.url(forResource: "LiveCloud", withExtension: "js")

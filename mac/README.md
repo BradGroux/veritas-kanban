@@ -197,3 +197,7 @@ For a signed app run `node script/verify-pi.mjs direct "/path/to/VERITAS.app" "$
 In a direct download, choose **Help → Check GitHub for Updates** to request the latest public release from GitHub. No board data goes into the request. GitHub receives a network request from your Mac. Choose Later to review it again or Skip This Release to silence that revision. VERITAS rechecks the release before opening its page. If the check fails, keep working and try again later.
 
 For a Store installation, choose **Help → Open App Store for Updates**, then Updates. Apple manages those downloads. Development builds have neither command. Neither route changes your provider tools, account settings or pending work. Check your backup before upgrading. Run `bash mac/script/test-updates.sh` from the repository root to test release selection with the command line tools.
+
+### Check the Mac menus locally
+
+Run `open -n -W -a "$app" --stdout "$PWD/commands.log" --args --rehearse-release --verify-commands --minimum` with `app` set to the absolute path of the app you want to check. Repeat with `--dark` and a separate log. Keep the test window in front. The rehearsal uses a disposable board and a separate Keychain item. It opens the native menus, checks the resulting workspace or pane, cancels the erase request and checks that the task remains. The final record should say “Board retained”. It checks which update command is available without contacting GitHub or the App Store.

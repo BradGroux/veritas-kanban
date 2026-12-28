@@ -15,6 +15,9 @@ enum CloudAccount {
     if let id = rehearsalID ?? CloudRehearsal.id {
       return "io.digitalmeld.veritas.mac.openai.restart." + id.uuidString
     }
+    if Rehearsal.active {
+      return "io.digitalmeld.veritas.mac.openai.rehearsal." + UUID().uuidString
+    }
     #if DEBUG
       return ProcessInfo.processInfo.arguments.contains("--verify-ai")
         ? "io.digitalmeld.veritas.mac.openai.test." + UUID().uuidString
