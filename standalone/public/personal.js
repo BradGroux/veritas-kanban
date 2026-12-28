@@ -242,6 +242,13 @@ export async function openPersonal() {
           } else {
             const { people, accounts, invites, ...data } = update.data;
             content = data;
+            const schedules = state.shared?.recurring;
+            if (content.recurring === undefined && schedules) content.recurring = schedules;
+            else if (JSON.stringify(content.recurring ?? []) !== JSON.stringify(schedules ?? [])) {
+              reject(Error("Manage recurring work from Settings."));
+              tx.abort();
+              return;
+            }
             state.accounts[0].name = update.name;
           }
           const error =

@@ -56,6 +56,8 @@ test('Settings backs up one personal video, restores two links and rejects damag
     for (const task of db.tasks)
       await store.save(task.id, new Blob([new Uint8Array(320000)], { type: 'video/mp4' }));
     store.close();
+    await api('recurring', { action:'add', revision:session.revision, project:0, kind:'task', title:'Check totals', frequency:'daily', next:Date.now()+3600000 });
+    await syncWorkspace();
     visitSettings('maintenance', '');
     return session.workspace;
   });
@@ -138,6 +140,7 @@ test('Settings backs up one personal video, restores two links and rejects damag
   await q.waitForFunction(
     () => window.session?.restoredAt || (typeof session !== 'undefined' && session?.restoredAt)
   );
+  assert.deepEqual(await q.evaluate(() => db.recurring.map(r=>[r.title,r.paused])), [['Check totals',true]]);
   const result = await q.evaluate(async () => {
     const { openRecordingStore } = await import('./recording-store.js');
     const store = await openRecordingStore(session.workspace, () => true);

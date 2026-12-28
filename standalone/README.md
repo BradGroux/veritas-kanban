@@ -413,7 +413,9 @@ In Settings → Personal → Find settings, search for "recurring work". Schedul
 - A queue monitor samples the selected project's To do, In progress or In review stage. It posts to Inbox → Discussions for that project when the count reaches the threshold. It rearms after sampling a lower count.
 - Scheduled reports post stage counts in project discussions. Reports and queue monitors use the board as it stood at the start of each check. Archived and backlog tasks do not count.
 
-Timed triggers repeat hourly, daily or weekly from the first run in UTC. Leave the first run empty for the next check. The list shows the next run in local time. The server checks at startup and every 15 seconds. A personal board checks when open and visible. A missed interval produces one catch-up run. No external messages or model calls occur.
+Choose the time zone for the first run. UTC is the default. Leave the first run empty to start at the next check. The preview shows up to three runs in the selected zone. The saved list shows the next run in your device’s local time. Hourly schedules repeat every 60 minutes. Daily and weekly schedules keep the local time. If clocks advance past it, that run moves forward by the clock change. If a time occurs twice, only the first counts.
+
+The server checks at startup and every 15 seconds. A personal board checks when open and visible. After an outage, run once or skip work at least a minute late. You can skip a task while the last one is open, set a last day and limit the number of runs. Only completed schedule actions use the limit. These schedules do not send external messages or call models.
 
 Turn off a schedule to pause it. A paused schedule can be removed. Resuming skips missed intervals and attributes future activity to the person resuming the schedule. A project found archived during a check pauses its schedules. Removing or demoting an admin pauses their schedules. A restored backup starts with all schedules paused.
 

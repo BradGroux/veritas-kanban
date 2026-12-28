@@ -1,3 +1,4 @@
+import {validRule} from "./recurrence.js";
 import {validNote} from './work-notes.js';
 import {validEntry} from './collection.js';
 import { openRecordingStore } from "./recording-store.js";
@@ -43,6 +44,10 @@ function validate(state) {
       Array.isArray(board.types) &&
       board.types.every((x) => typeof x === "string")
   );
+  if (board.recurring !== undefined)
+    check(Array.isArray(board.recurring) && board.recurring.length <= 50 &&
+      board.recurring.every(rule => validRule(rule) && rule.actor === 0 && rule.project < board.projects.length) &&
+      new Set(board.recurring.map(rule => rule.id)).size === board.recurring.length);
   for (const field of ["tasks", "templates", "messages", "views", "alerts"])
     check(Array.isArray(board[field]));
   for (const t of board.tasks) {
@@ -327,7 +332,9 @@ export function recovery(storage, channel) {
         recordings: data.recordings?.count ?? 0,
         restore: async () => {
           const workspace = crypto.randomUUID();
-          const replacement = { ...data.state, workspace };
+          const replacement = { ...data.state, workspace, shared: {...shared} };
+          if (shared.recurring)
+            replacement.shared.recurring = shared.recurring.map(rule => ({...rule, paused:true}));
           if (!data.media) return transaction(destination, replacement);
           if (!navigator.locks)
             throw Error(

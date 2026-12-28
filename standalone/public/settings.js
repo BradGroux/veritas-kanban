@@ -657,7 +657,13 @@ function recurringWork(queue) {
  <label class="field">Name<input name="title" placeholder="Weekly review" maxlength="120" required></label>
  <div class="schedule-fields" data-timed ${queue ? "hidden" : ""}>
  <label class="field">Repeat<select name="frequency"><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="hourly">Hourly</option></select></label>
- <label class="field">First run (UTC)<input type="datetime-local" name="first"></label>
+ <label class="field">First run<input type="datetime-local" name="first"></label>
+ <label class="field">Time zone<select name="zone"><option>UTC</option>${Intl.supportedValuesOf("timeZone").map(zone=>`<option>${esc(zone)}</option>`).join("")}</select></label>
+ <label class="field">Last day<input type="date" name="end"></label>
+ <label class="field">Missed runs<select name="missed"><option value="once">Run once when available</option><option value="skip">Skip after one minute</option></select></label>
+ <label class="field" data-overlap>Previous task still open<select name="overlap"><option value="allow">Create another task</option><option value="skip">Skip this run</option></select></label>
+ <label class="field">Maximum runs<input type="number" name="budget" min="1" max="10000" placeholder="No limit"></label>
+ <output class="muted" data-upcoming></output>
  </div>
  <div class="schedule-fields" data-queue ${queue ? "" : "hidden"}>
  <label class="field">Queue<select name="stage">${stages
@@ -684,8 +690,7 @@ function recurringWork(queue) {
         ? stages[r.stage] + " ≥ " + r.threshold
         : r.frequency +
           " · " +
-          new Date(r.next).toISOString().slice(11, 16) +
-          " UTC";
+          esc(r.zone || "UTC") + (r.budget === undefined ? "" : " · Runs left " + r.budget);
       const action = queue
         ? r.triggered
           ? "Waiting for the queue to drop below the threshold"
@@ -696,11 +701,12 @@ function recurringWork(queue) {
       return `<section class="stack sectionhead"><div class="bar"><h2>${esc(r.title)}</h2>${canEdit ? `<label class="check"><input type="checkbox" role="switch" aria-label="Run ${esc(r.title)}" data-change="schedule:${r.id}" ${r.paused ? "" : "checked"}>${r.paused ? "Paused" : "Active"}</label>` : ""}</div>
    <p>${esc(db.projects[r.project])} · ${recurrence.kinds[r.kind]} · ${trigger}</p>
    <p class="muted">${r.paused ? "No upcoming run" : action}${r.last ? " · Last run " + time(r.last) : ""}</p>
+   ${r.receipt ? `<p class="muted">Scheduled for ${time(r.receipt.due)} · ${esc(r.receipt.result)}</p>` : ""}
    <div class="wrap">${r.kind === "task" ? (activeProject(r.project) ? btn("pr:" + r.project, "Open board", "ArrowUpRight", "border") : "") : btn("schedulePosts:" + r.project, "Project discussions", "MessageSquare", "border")}
    ${canEdit && r.paused ? btn("removeSchedule:" + r.id, "Remove schedule", "", "danger") : ""}</div></section>`;
     })
     .join("");
-  return `<p class="muted">${session.personal ? "Checks run every 15 seconds while this board is visible." : "The host checks every 15 seconds."} Missed runs produce one update. ${canEdit ? "Switch off a schedule to pause it." : "Ask an owner or admin to change the schedule."}</p>
+  return `<p class="muted">${session.personal ? "Checks run every 15 seconds while this board is visible." : "The host checks every 15 seconds."} Missed runs produce at most one update. ${canEdit ? "Switch off a schedule to pause it." : "Ask an owner or admin to change the schedule."}</p>
  ${editor || (canEdit ? "<p>Choose an active project to schedule work.</p>" : "")}
  ${rows || '<p class="muted">No recurring work yet.</p>'}`;
 }
@@ -714,6 +720,21 @@ function scheduleHelp(kind) {
     " Leave the first run blank to start on the next check."
   );
 }
+function previewSchedule(form) {
+  if (!form?.matches('[data-form="recurring"]')) return;
+  const data=Object.fromEntries(new FormData(form));
+  const queue=data.kind==="queue";
+  form.querySelector("[data-overlap]").hidden=data.kind!=="task";
+  for (const control of form.querySelectorAll("[data-timed] input, [data-timed] select"))
+    control.disabled=queue;
+  if (queue) return;
+  const times=recurrence.upcoming({...recurrence.options(data),frequency:data.frequency});
+  form.querySelector("[data-upcoming]").textContent=times.length ? "Next runs · "+times.join(" · ") : "Check the first run, last day and run limit.";
+}
+document.addEventListener("input", ({target})=>previewSchedule(target.form));
+document.addEventListener("toggle", ({target})=>{
+  if(target.matches?.(".schedule-editor[open]"))previewSchedule(target.querySelector("form"));
+},true);
 document.addEventListener("change", ({ target }) => {
   if (!target.matches('[data-form="recurring"] [name="kind"]')) return;
   const form = target.form;
@@ -721,7 +742,7 @@ document.addEventListener("change", ({ target }) => {
   form.querySelector("[data-timed]").hidden = queue;
   form.querySelector("[data-queue]").hidden = !queue;
   form.elements.threshold.disabled = !queue;
-  form.elements.first.disabled = queue;
+  previewSchedule(form);
   form.querySelector("[data-outcome]").textContent = scheduleHelp(target.value);
 });
 async function changeSchedule(command, control) {

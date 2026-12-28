@@ -58,7 +58,6 @@ test("Schedules, sampled queues and reports commit once, survive restart and res
   });
   command(task);
   command({ ...task, kind: "report", title: "Progress", frequency: "weekly" });
-  command({ ...task, kind: "queue", stage: 0, threshold: 1, title: "Intake" });
   assert.throws(() => update((board) => (board.recurring = [])), {
     status: 403,
   });
@@ -70,7 +69,11 @@ test("Schedules, sampled queues and reports commit once, survive restart and res
   assert.equal(db.history({ task: 1 }).rows.length, 0);
   sql.exec("DROP TRIGGER no_output");
   sql.close();
-  assert(db.recurring());
+  const second = storage(root, () => now);
+  try {
+    assert(db.recurring());
+    assert.equal(second.recurring(), false);
+  } finally { second.close(); }
   assert.equal(db.history({ task: 1 }).rows[0].actor, owner().id);
   assert.equal(db.activity({ actor: "system" }).rows[0].origin, "system");
   assert.equal(db.activity({ actor: owner().id }).rows.length, 0);
@@ -79,6 +82,7 @@ test("Schedules, sampled queues and reports commit once, survive restart and res
   assert.equal(state().shared.messages.length, 1);
   assert.match(state().shared.messages[0][1], /Scheduled report/);
   assert.equal(state().shared.messages[0][3], 1);
+  command({ ...task, kind: "queue", stage: 0, threshold: 1, title: "Intake" });
   assert(db.recurring());
   assert.match(state().shared.messages[1][1], /Queue monitor/);
   assert.equal(db.recurring(), false);

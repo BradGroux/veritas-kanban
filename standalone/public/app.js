@@ -2966,7 +2966,7 @@ document.addEventListener("submit", (e) => {
         project: +data.project,
         kind: data.kind,
         frequency: data.frequency,
-        next: data.first ? Date.parse(data.first + "Z") : null,
+        ...(data.kind === "queue" ? {} : recurrence.options(data)),
         threshold: +data.threshold,
         stage: +data.stage,
       },
