@@ -580,3 +580,49 @@ test('undo keeps edited and shared tasks, and a new market leaves prior evidence
   assert.deepEqual(editionChanges(updated), [{ label: 'France', state: 'Added' }]);
   assert.deepEqual(updated.briefs.slice(0, 2), previous);
 });
+test('private meeting intake leaves existing proposals intact and never assigns work',async t=>{
+ const s=await start(),b=await launch();
+ t.after(async()=>{await b.close();await s.close()});
+ for(const dark of [false,true]){
+ const p=await b.newPage({viewport:{width:dark?390:1180,height:820}});
+ p.setDefaultTimeout(3500);
+ await p.goto(s.url+'/?personal');
+ await p.waitForSelector('header');
+ await p.evaluate(d=>{if(isDark(db)!==d)action('theme')},dark);
+ await p.click('header [data-a=new]');
+ await p.fill('.screen [name=title]','Launch');
+ await p.click('.screen .primary');await synced(p);
+ const press=name=>p.getByRole('button',{name,exact:true}).first().click();
+ await press('Prepare a brief');
+ const expand=()=>p.getByText('Review meeting notes',{exact:true}).click();
+ await expand();
+ const permit=p.getByLabel(/I can use these notes/);
+ await permit.click();assert.equal(await permit.isChecked(),false);
+ await p.fill('.screen [name=audience]','Project team');
+ await p.getByLabel('Meeting name and date').fill('Launch 2026-05-01');
+ const load=async title=>{
+ await permit.check();
+ await p.getByLabel('Private notes').fill('Sam: Decision: Private pricing\n[10:15] Pat: Task: '+title+'\nUnknown line');
+ await press('Review statements');
+ };
+ await load('Check dates');
+ await p.getByText('Confirm the speaker and type.').waitFor();
+ await p.getByLabel('Speaker').nth(1).fill('Lee');
+ await p.getByRole('textbox',{name:'Proposed owner'}).fill('Kim');
+ await p.locator('[data-work]:visible input[type=date]').fill('2026-05-04');
+ await p.getByRole('checkbox',{name:'Include in brief'}).check();
+ await press('Add selected proposals');
+ assert.equal(await p.locator('[name=proposal]').inputValue(),'Check dates');
+ assert.match(await p.locator('[name=label]').inputValue(),/10:15.*Lee.*Kim.*2026-05-04/);
+ await expand();
+ await load('Check launch dates');
+ await p.getByText(/This statement changed/).waitFor();
+ assert.equal(await p.getByRole('checkbox',{name:'Include in brief'}).isDisabled(),true);
+ await press('Clear private notes');
+ assert.equal(await p.locator('[data-notes] textarea').inputValue(),'');
+ assert.equal(await p.locator('[data-outcome]').count(),1);
+ assert.equal(await p.evaluate(()=>task().briefs?.length||0),0);
+ assert.ok(await p.evaluate(()=>!JSON.stringify(localStorage).includes('Private pricing')&&document.documentElement.scrollWidth<=innerWidth));
+ await p.close();
+ }
+});

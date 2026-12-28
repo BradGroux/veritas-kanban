@@ -29,3 +29,28 @@ Open **Applied work → Preview undo**. Check what will be archived, unlinked or
 Open **Plan → Preview work** to read earlier decisions. The restored board keeps the task numbers, outcome links, decisions and receipts. The original self-check cannot authorize another change on this board. Choose **Edit brief**, check the work and save a new edition. Submit that edition and check it before applying new work. Undo is available only for work applied on this board.
 
 A project transfer copies tasks into a different workspace. It leaves behind approvals, review notes and plan history. Use a backup to preserve the original history.
+
+## Review meeting notes
+
+Open a task and choose **Plan → Prepare a brief**. Enter the audience.
+In **Review meeting notes**, identify the meeting and date. Confirm that
+you have permission to use the notes for that audience. Paste one statement
+per line. Keep the original in an approved location.
+
+```text
+[10:14] Lee: Decision: Keep the annual plan available.
+[10:15] Pat: Task: Check the annual price on the order page
+[10:16] Lee: Question: Who will test refunds?
+```
+
+Choose **Review statements**. Correct the names and statement types. Check
+any unclear lines. Select the tasks you want to propose, review the suggested
+owners and dates, then choose **Add selected proposals**. This clears the
+private input. It adds text to the draft without assigning work. Add the
+checks and verifiers, save the edition and use **Preview work**.
+
+The brief keeps the meeting label and time or line number. Use the same
+label and timestamps when checking revised notes. Compare changed statements
+with existing outcomes. A different label or shifted line number can break
+the match. Check for related tasks before applying. Clearing private notes
+does not remove text already copied into the brief.

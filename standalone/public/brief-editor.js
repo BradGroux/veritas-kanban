@@ -1,3 +1,4 @@
+import {meeting} from './transcript.js';
 import { projectGoals } from './goals.js';
 import { compareImpact } from './plan-evidence.js';
 export { outcomePanel } from './plan-evidence.js';
@@ -359,6 +360,7 @@ export function openBrief(action, id, saved) {
       ? saved.order.map((k) => draft?.outcomes.find((o) => o.id === k) ?? {})
       : (draft?.outcomes ?? [{}]);
     for (const o of items) add(o);
+    meeting(form,list,add,markEdited);
     form.briefSnapshot = () => ({
       workspace,
       task: id,
