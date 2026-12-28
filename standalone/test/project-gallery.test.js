@@ -2,7 +2,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { launch, start, synced, signup, credentials } from './support.js';
 import { execFileSync } from 'node:child_process';
-import { readFile } from 'node:fs/promises';
+import { readFile, mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { workspace } from '../demo-workspace.js';
+import { createRunner } from '../demo-runner.js';
+import { save } from '../demo-studio.js';
+import { clipGuide } from '../public/clip-guide.js';
 import { pathToFileURL } from 'node:url';
 import { createHash } from 'node:crypto';
 import { galleryError, entries, currentTask } from '../public/collection.js';
@@ -57,38 +62,95 @@ test('a project owner can replace an approved edition and withdraw without erasi
   assert.equal(entries(board, 0, 'Support').size, 0);
   assert.ok(galleryError(board, { ...board, gallery: [] }, accounts, 'b'));
 });
-const clip = execFileSync('ffmpeg', [
-  '-loglevel',
-  'error',
-  '-f',
-  'lavfi',
-  '-i',
-  'color=blue:size=320x180:rate=10',
-  '-t',
-  '4',
-  '-vcodec',
-  'libx264',
-  '-movflags',
-  'frag_keyframe+empty_moov',
-  '-f',
-  'mp4',
-  'pipe:1',
-]);
-const guide = {
-  version: 1,
-  video: createHash('sha256').update(clip).digest('hex'),
-  title: 'Pricing',
-  audience: 'Support',
-  steps: [
-    {
-      time: 1,
-      title: 'Billing',
-      action: 'Choose annual',
-      outcome: 'Annual price',
-      note: 'Confirm totals',
-    },
-  ],
-};
+function quickClip() {
+  const clip = execFileSync('ffmpeg', [
+    '-loglevel',
+    'error',
+    '-f',
+    'lavfi',
+    '-i',
+    'color=blue:size=320x180:rate=10',
+    '-t',
+    '4',
+    '-vcodec',
+    'libx264',
+    '-movflags',
+    'frag_keyframe+empty_moov',
+    '-f',
+    'mp4',
+    'pipe:1',
+  ]);
+  const guide = {
+    version: 1,
+    video: createHash('sha256').update(clip).digest('hex'),
+    title: 'Pricing',
+    audience: 'Support',
+    steps: [
+      {
+        time: 1,
+        title: 'Billing',
+        action: 'Choose annual',
+        outcome: 'Annual price',
+        note: 'Confirm totals',
+      },
+    ],
+  };
+  return { clip, guide };
+}
+async function capture(t, browser, team) {
+  const root = await mkdtemp(tmpdir() + '/gallery-take-');
+  t.after(() => rm(root, { force: true, recursive: true }));
+  const title = team ? 'Fix duplicate charges on retry' : 'Schedule the product launch';
+  const runner = createRunner(browser, () => workspace({ title }, team ? 'dark' : 'light'));
+  const plan = {
+    version: 1,
+    goal: team ? 'Report a checkout defect' : 'Schedule launch work',
+    audience: team ? 'Engineering' : 'Operations',
+    environment: 'local',
+    start: 'project',
+    fixture: 'example',
+    width: 1280,
+    height: 800,
+    steps: [
+      { control: 'New task', expected: 'Create task', caption: 'Choose New task.' },
+      { control: 'Task title', input: 'title', expected: title, caption: 'Name the task.' },
+      { control: 'Create task', expected: 'Add subtask', caption: 'Create the task.' },
+    ],
+  };
+  await runner.rehearse(plan);
+  const take = { ...(await runner.record(plan)), plan };
+  const selection = take.chapters.map((c, index) => ({
+    index,
+    title: c.control,
+    action: c.caption,
+    outcome: c.expected,
+    note: index ? '' : 'Confirm totals',
+    alt: c.expected,
+  }));
+  const dir = await save(take, root, selection);
+  const clip = await readFile(dir + '/demo.mp4');
+  const guide = clipGuide(
+    JSON.parse(await readFile(dir + '/guide.json', 'utf8')),
+    createHash('sha256').update(clip).digest('hex')
+  );
+  const html = await readFile(dir + '/guide.html', 'utf8');
+  for (const [index, step] of guide.steps.entries()) {
+    assert.ok(html.includes('demo.mp4#t=' + step.time.toFixed(3)));
+    assert.ok(html.includes(step.outcome));
+    assert.ok((await readFile(dir + '/step-' + (index + 1) + '.jpg')).length > 0);
+  }
+  t.diagnostic(
+    JSON.stringify({
+      title,
+      revision: take.revision,
+      browser: browser.version(),
+      duration: take.duration,
+      bytes: clip.length,
+      chapters: guide.steps.length,
+    })
+  );
+  return { clip, guide };
+}
 for (const team of [false, true])
   test(
     'approved chapters, caption playback, private notes and offline export ' +
@@ -98,6 +160,8 @@ for (const team of [false, true])
       t.after(() => host.close());
       const b = await launch();
       t.after(() => b.close());
+      const { clip, guide } =
+        process.env.RECORD_GALLERY === '1' ? await capture(t, b, team) : quickClip();
       const page = await b.newPage({ viewport: { width: 390, height: 800 } });
       page.setDefaultTimeout(4000);
       page.on('pageerror', (e) => console.error(e.message));
@@ -179,11 +243,13 @@ for (const team of [false, true])
         await page.getByText('Preview as reader', { exact: true }).click();
         await page.locator('[data-search]').fill('Field team');
         await page.locator('[data-list] summary').press('Enter');
-        await page.locator('[data-list] button').press('Enter');
-        await page.waitForFunction(() => {
-          const v = document.querySelector('[data-list] video');
-          return v?.currentTime >= 1 && v.textTracks[0]?.activeCues?.[0]?.text === 'Choose annual';
-        });
+        for (const [index, step] of guide.steps.entries()) {
+          await page.locator('[data-list] button').nth(index).press('Enter');
+          await page.waitForFunction(({ time, action }) => {
+            const v = document.querySelector('[data-list] video');
+            return v?.currentTime >= time && v.textTracks[0]?.activeCues?.[0]?.text === action;
+          }, step);
+        }
         assert.equal(
           await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
           true
@@ -229,10 +295,15 @@ for (const team of [false, true])
         await readCollection();
         assert.equal(await reader.locator('[data-owner] button,[data-tools] button').count(), 0);
         await reader.locator('[data-list] summary').press('Enter');
-        await reader.locator('[data-list] button').press('Enter');
-        await reader.waitForFunction(
-          () => document.querySelector('[data-list] video')?.currentTime >= 1
-        );
+        for (const [index, step] of guide.steps.entries()) {
+          await reader.locator('[data-list] button').nth(index).press('Enter');
+          await reader.waitForFunction(({ time, action }) => {
+            const video = document.querySelector('[data-list] video');
+            return (
+              video?.currentTime >= time && video.textTracks[0]?.activeCues?.[0]?.text === action
+            );
+          }, step);
+        }
         assert.doesNotMatch(
           await reader.locator('[data-list]').innerText(),
           /Private|Internal notes/
@@ -257,7 +328,7 @@ for (const team of [false, true])
         await gallery(false);
         await page.getByText(/Readers cannot see this entry/).waitFor();
         await page.getByText('Withdraw entry', { exact: true }).click();
-        await page.getByText('Collection saved.', {exact:true}).waitFor();
+        await page.getByText('Collection saved.', { exact: true }).waitFor();
         await synced(page);
         assert.deepEqual(await page.evaluate(() => db.gallery.map((e) => e.withdraw)), [
           false,
@@ -269,7 +340,8 @@ for (const team of [false, true])
       await offline.context().setOffline(true);
       await offline.goto(pathToFileURL(file).href);
       await offline.waitForFunction(
-        () => document.querySelector('video').textTracks[0]?.cues?.length === 1
+        (count) => document.querySelector('video').textTracks[0]?.cues?.length === count,
+        guide.steps.length
       );
       await offline.evaluate(() => document.querySelector('video').play());
       await offline.waitForFunction(() => document.querySelector('video').currentTime > 0);

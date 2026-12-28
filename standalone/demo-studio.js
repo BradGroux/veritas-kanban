@@ -14,7 +14,7 @@ async function capacity(path) {
   const disk = await statfs(path);
   return Math.floor((disk.bavail * disk.bsize) / 1048576);
 }
-async function save(take, parent, selection) {
+export async function save(take, parent, selection) {
   const doc = guide(take, selection);
   spec.parse(doc.plan);
   const { video, captions, walkthrough, stills, ...report } = take;
