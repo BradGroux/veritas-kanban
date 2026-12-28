@@ -1,3 +1,4 @@
+import {preservePersonalHistory} from "./plan-apply.js";
 import {noteError,images,imageKey} from './work-notes.js';
 import {galleryError} from './collection.js';
 import { validProjectColors } from "./project-icons.js";
@@ -244,6 +245,7 @@ export async function openPersonal() {
             state.accounts[0].name = update.name;
           }
           const error =
+            (path==="save" && preservePersonalHistory(state.shared, content)) ||
             (!validProjectColors(content) && "Choose a project color from the palette.") ||
             noteError(state.shared,content,state.accounts,state.accounts[0].id,bytes=>bytes===file?.bytes?keyForFile:null) ||
             galleryError(state.shared,content,state.accounts,state.accounts[0].id) ||

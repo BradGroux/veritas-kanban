@@ -14,6 +14,8 @@ const task = {
   desc: "PRIVATE",
   owner: 1,
   events: ["PRIVATE"],
+  decision:"Approved",briefs:[{kind:"accept",reason:"PRIVATE"}],
+  planReceipts:[{id:"PRIVATE"}],planUndos:[{receipt:"PRIVATE"}],workNotes:["PRIVATE"],
 };
 const original = {
   projects: ["API", "Web"],
@@ -29,6 +31,7 @@ test("portable export excludes private content and remaps all project and task r
   assert.doesNotMatch(JSON.stringify(file), /PRIVATE/);
   const { data, mapped } = prepareTransfer(original, file, "new");
   assert.equal(mapped[0].links[0].target, 4);
+  for(const t of mapped)for(const k of ["decision","briefs","planReceipts","planUndos","workNotes"])assert.equal(t[k],undefined);
   assert.equal(mapped[0].s, 0);
   assert.equal(mapped[0].owner, -1);
   assert.throws(() => prepareTransfer(data, file, "new"), /already exists/);

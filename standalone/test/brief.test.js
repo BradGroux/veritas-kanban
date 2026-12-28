@@ -188,6 +188,48 @@ for (const personal of [false, true])
     await button('Planning guide').focus();
     await p.keyboard.press('Enter');
     await p.getByText('Fix a gap', { exact: true }).waitFor();
+    if (personal) {
+      const audit = await p.evaluate(async () => {
+        const before = await api('state');
+        const write = async (state, explicit = false) => {
+          const data = structuredClone(state.shared);
+          for (const t of data.tasks) {
+            delete t.briefs;
+            delete t.planReceipts;
+            delete t.planUndos;
+            if (explicit) t.briefs = [];
+          }
+          data.tasks[0].desc = 'Edited in an older client';
+          return api('save', {
+            data,
+            name: state.accounts[0].name,
+            revision: state.revision,
+            mutation: crypto.randomUUID(),
+          });
+        };
+        const history = (state) =>
+          JSON.stringify(state.shared.tasks.map((t) => [t.briefs, t.planReceipts, t.planUndos]));
+        const expected = history(before);
+        let rejected = false;
+        try {
+          await write(before, true);
+        } catch {
+          rejected = true;
+        }
+        const after = await api('state');
+        await write(after);
+        const first = await api('state');
+        await write(first);
+        const second = await api('state');
+        return [
+          rejected,
+          before.revision === after.revision,
+          ...[first, second].map((x) => history(x) === expected),
+          second.shared.tasks[0].desc,
+        ];
+      });
+      assert.deepEqual(audit, [true, true, true, true, 'Edited in an older client']);
+    }
     assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   });
 function client(server) {
@@ -374,6 +416,17 @@ test('shared server preserves winning revision, rejects stale edits and binds re
     );
   };
   await submit(next.tasks, 200);
+  const legacy = next.tasks.map(({ briefs, planReceipts, planUndos, ...task }) => task);
+  legacy[0].desc = 'Older writer';
+  for (let pass = 0; pass < 2; pass++) {
+    await submit(legacy, 200);
+    const check = (await owner('state')).shared.tasks;
+    assert.equal(check[0].desc, legacy[0].desc);
+    for (const k of ['briefs', 'planReceipts', 'planUndos'])
+      assert.deepEqual(check[1][k], next.tasks[1][k]);
+  }
+  legacy[0].desc = next.tasks[0].desc;
+  await submit(legacy, 200);
   const beforeUndo = (await owner('state')).shared;
   const pendingUndo = undoSelection(beforeUndo, 1, newRequest.id, 0, latest.workspace);
   await peer('room', {

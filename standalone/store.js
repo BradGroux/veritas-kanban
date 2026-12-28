@@ -2,7 +2,7 @@ import {startStream,journalPage} from './connection-events.js';
 import {noteError} from './public/work-notes.js';
 import {galleryError} from './public/collection.js';
 import { reviewRounds } from './review-rounds.js';
-import {applySelection,undoSelection} from "./public/plan-apply.js";
+import {applySelection,undoSelection,planningHistory} from "./public/plan-apply.js";
 import {fields as briefFields, transition as validBrief} from "./public/brief-model.js";
 import {deliveryError} from "./public/deliveries.js";
 import { applyCommand } from "./workspace-api.js";
@@ -1158,6 +1158,7 @@ export function storage(dir, clock = Date.now) {
             );
           const row = { ...t };
           for (const key of [
+            ...planningHistory,
             "gate",
             "parent",
             "priority",
@@ -1212,6 +1213,8 @@ export function storage(dir, clock = Date.now) {
       );
       // Routing metadata is server-owned. The user controls only read state and preferences.
       const storedPrefs = JSON.parse(u.prefs);
+      if (prefs.procedureDrafts === undefined && storedPrefs.procedureDrafts)
+        prefs.procedureDrafts=storedPrefs.procedureDrafts;
       if (prefs.avatar === undefined && storedPrefs.avatar)
         prefs.avatar = storedPrefs.avatar;
       if (storedPrefs.notices) prefs.notices = storedPrefs.notices;

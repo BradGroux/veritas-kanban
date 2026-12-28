@@ -223,3 +223,28 @@ function proposedTask(id, title, task) {
     output: '',
   };
 }
+
+// Called only for existing tasks on a revision-checked save. Transfers start fresh.
+export const planningHistory = ['briefs', 'planReceipts', 'planUndos'];
+export function preservePersonalHistory(old, board) {
+  if (!old) return;
+  for (const k of ['workNotes', 'gallery', 'goalEvents', 'deliveries', 'procedureDrafts']) {
+    if (board[k] === undefined && old[k] !== undefined) board[k] = old[k];
+  }
+  const tasks = new Map(board.tasks.map((t) => [t.id, t]));
+  for (const prior of old.tasks) {
+    const current = tasks.get(prior.id);
+    for (const field of planningHistory) {
+      const history = prior[field];
+      if (!history?.length) continue;
+      if (!current) return 'Archive tasks to keep their planning history.';
+      if (current[field] === undefined) current[field] = history;
+      else if (
+        !Array.isArray(current[field]) ||
+        history.length > current[field].length ||
+        history.some((item, i) => JSON.stringify(item) !== JSON.stringify(current[field][i]))
+      )
+        return 'Keep earlier plan editions and decisions. Open the latest version to make a change.';
+    }
+  }
+}
