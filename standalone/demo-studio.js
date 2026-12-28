@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { guide } from './demo-guide.js';
 import { spec } from './demo-plan.js';
 import { chromium } from 'playwright';
-import { statfs, mkdtemp, writeFile, rm } from 'node:fs/promises';
+import { statfs, mkdtemp, writeFile, rm, rename } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { testApp } from './demo-fixture.js';
@@ -18,14 +18,14 @@ async function save(take, parent, selection) {
   const doc = guide(take, selection);
   spec.parse(doc.plan);
   const { video, captions, walkthrough, stills, ...report } = take;
-  const dir = await mkdtemp(join(parent, take.name + '-'));
+  const dir = await mkdtemp(join(parent, '.veritas-saving-'));
+  const destination = join(parent, take.name + '-' + dir.slice(-6));
   try {
     for (const [file, content] of [
       ['demo.mp4', video],
       ['plan.json', JSON.stringify(report.plan, null, 2)],
       ['captions.vtt', captions],
       ['steps.txt', walkthrough],
-      ['receipt.json', JSON.stringify(report, null, 2)],
       ['guide.html', doc.html],
       ['guide-plan.json', JSON.stringify(doc.plan, null, 2)],
       [
@@ -43,10 +43,12 @@ async function save(take, parent, selection) {
         ),
       ],
       ...doc.images,
+      ['receipt.json', JSON.stringify(report, null, 2)],
     ]) {
-      await writeFile(join(dir, file), content, { mode: 0o600 });
+      await writeFile(join(dir, file), content, { mode: 0o600, flush: true, flag: 'wx' });
     }
-    return dir;
+    await rename(dir, destination);
+    return destination;
   } catch {
     await rm(dir, { recursive: true, force: true });
     throw Error('Check the free space and try saving again.');

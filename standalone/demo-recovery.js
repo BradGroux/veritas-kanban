@@ -152,7 +152,9 @@ export function recoveryShelf(root, parent) {
   }
   async function recover(id, signal) {
     const path = await claim(id);
-    let out, scratch;
+    let out,
+      scratch,
+      complete = false;
     try {
       const m = await load(id);
       scratch = await mkdtemp(join(path, 'encode-'));
@@ -179,14 +181,18 @@ export function recoveryShelf(root, parent) {
         ],
       ])
         await writeFile(join(out, name), body, { mode: 0o600, flush: true });
+      complete = true;
     } catch (e) {
       if (out) await rm(out, { recursive: true, force: true });
       throw e;
     } finally {
-      if (scratch) await rm(scratch, { recursive: true, force: true });
-      await rm(join(path, 'owner'), { force: true });
+      try {
+        if (complete) await rm(path, { recursive: true, force: true });
+        else if (scratch) await rm(scratch, { recursive: true, force: true });
+      } finally {
+        await rm(join(path, 'owner'), { force: true });
+      }
     }
-    await discard(id);
     return out;
   }
   return { begin, list, discard, recover };

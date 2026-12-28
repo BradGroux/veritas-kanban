@@ -110,7 +110,9 @@ test('author reviews VERITAS recording before saving', async (t) => {
   t.after(() => rm(dir, { recursive: true, force: true }));
   const browser = await chromium.launch({ channel: 'chrome' });
   t.after(() => browser.close());
-  const p = await studio(browser, browser, dir);
+  const recovery = await mkdtemp(tmpdir() + '/veritas-takes-');
+  t.after(() => rm(recovery, { recursive: true, force: true }));
+  const p = await studio(browser, browser, dir, undefined, recovery);
   const errors = [];
   p.on('pageerror', (e) => errors.push(e.message));
   p.setDefaultTimeout(4500);
@@ -143,8 +145,11 @@ test('author reviews VERITAS recording before saving', async (t) => {
       if (!v.videoWidth) throw Error('No video');
     });
     assert.deepEqual(await readdir(dir), []);
+    assert.equal((await readdir(recovery)).length, 1);
+    assert.deepEqual(await p.evaluate(() => window.demoStudio('drafts')), []);
     await p.getByText('Save recording and files', { exact: true }).click();
     await p.getByText(/^Saved in /).waitFor();
+    assert.deepEqual(await readdir(recovery), []);
     const saved = await readdir(dir);
     assert.equal(saved.length, 1);
     assert.equal((await readdir(dir + '/' + saved[0])).length, 8);
