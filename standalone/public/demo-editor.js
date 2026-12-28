@@ -87,7 +87,7 @@ export function openPlanner(config) {
     <p role="status" data-plan-status></p></div>`
   );
   const root = screens.at(-1).content;
-  if (session.personal && page === 'task' && task()) void attachments(root, task().id);
+  if (page === 'task' && task()) void attachments(root, task().id);
   const status = root.querySelector('[data-plan-status]');
   const run = setupSession(root, button, status, config);
   const list = root.querySelector('[data-scenes]');

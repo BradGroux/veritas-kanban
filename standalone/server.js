@@ -1,3 +1,5 @@
+import { teamRecordings } from "./team-recordings.js";
+let mediaStore;
 import { requestLimits } from "./request-limits.js";
 import { operations } from "./operations.js";
 import { parseCommand, readResource, resources } from "./workspace-api.js";
@@ -442,6 +444,7 @@ async function handle(req, res) {
       req.method === "POST" &&
       res.statusCode === 200 &&
       !readingWorkspace &&
+      action !== "recordings" &&
       action !== "connections/reader" &&
       action !== "browsers" &&
       action !== "pi/check" &&
@@ -596,6 +599,13 @@ async function handle(req, res) {
     "Account changed. Reload before continuing.",
     409,
   );
+  if (action === "recordings") {
+    check(data.workspace === store.workspace, "Unknown workspace.", 404);
+    mediaStore ??= teamRecordings(dir, store.workspace);
+    return json(mediaStore.handle(u, data, (task) => {
+      store.taskOperation(u, { workspace: store.workspace, task, action: "list" }, "tasks");
+    }));
+  }
   if (action === "connections/reader") {
     check(!remote && u.role === "owner" && data.workspace === store.workspace, "Local owner required.", 403);
     check(data.version === 1, "Use connection version 1.", 406);

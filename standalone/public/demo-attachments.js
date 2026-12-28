@@ -1,12 +1,14 @@
+import { teamStore } from './team-recordings.js';
 import { renderChapters } from './clip-guide.js';
 import { openRecordingStore } from './recording-store.js';
 export async function attachments(root, id) {
   const board = session.workspace;
+  const personal = !!session.personal;
   const allowed = (key, action) =>
-    session.personal &&
+    personal === !!session.personal &&
     board === session.workspace &&
     db.tasks.some((t) => t.id === key && taskLinks.visibleTask(db, t)) &&
-    (!['link', 'unlink'].includes(action) || !cannotEditBoard());
+    (!['link', 'unlink', 'save'].includes(action) || !cannotEditBoard());
   const section = document.createElement('section');
   section.className = 'section stack';
   root.querySelector('.library-form').prepend(section);
@@ -17,6 +19,29 @@ export async function attachments(root, id) {
  <div class="stack"><p>Back up all visible task recordings separately. Restore links on this same board.</p><div class="wrap"><button type="button" class="border" data-backup>Download backup</button></div>
  <label class="field">Restore a recording backup<input type="file" accept=".vkclips" data-restore></label></div></details>
  <p role="status"></p>`;
+  const input = section.querySelector('[data-clip]');
+  const save = document.createElement('button');
+  save.type = 'button';
+  save.className = 'primary';
+  save.textContent = 'Save to team';
+  save.disabled = true;
+  if (!personal) {
+    section.querySelector('details').hidden = true;
+    const hint = input.closest('label').nextElementSibling;
+    hint.textContent =
+      'Choose an MP4 or WebM up to 4 MiB and an optional guide.json. Saving shares them with everyone who can see this task. Keep a copy for backup.';
+    input.closest('label').firstChild.textContent = 'Choose a video';
+    const row = document.createElement('div');
+    row.className = 'wrap';
+    row.append(save);
+    hint.after(row);
+    input.onchange = () => {
+      save.disabled = !input.files.length;
+    };
+    if (cannotEditBoard()) {
+      row.hidden = hint.hidden = input.closest('label').hidden = true;
+    }
+  }
   const status = section.querySelector('[role=status]');
   const list = section.querySelector('[data-clips]');
   const urls = new Set();
@@ -59,7 +84,8 @@ export async function attachments(root, id) {
     for (const ref of refs) {
       const item = document.createElement('div');
       item.className = 'stack';
-      item.innerHTML = `<div class="wrap"><span>Local video · ${ref.id.slice(0, 8)}</span><button type="button" class="border" data-play>Play</button><button type="button" data-export>Download</button><button type="button" data-remove>Remove link</button></div>`;
+      item.innerHTML = `<div class="wrap"><span>${personal ? 'Local' : 'Team'} video · ${ref.id.slice(0, 8)}</span><button type="button" class="border" data-play>Play</button><button type="button" data-export>Download</button><button type="button" data-remove>Remove link</button></div>`;
+      item.querySelector('[data-remove]').hidden = cannotEditBoard();
       const key = JSON.stringify(['clip-position', board, id, ref.id]);
       const play = item.querySelector('[data-play]');
       let startAt = null;
@@ -101,7 +127,7 @@ export async function attachments(root, id) {
           if (pos > 0 && pos < video.duration) video.currentTime = pos;
         };
         video.onseeking = () => store.access(ref, 'seek').catch(deny);
-        video.onplay = () => store.access(ref, 'play').catch(deny);
+        video.onplay = () => store.access(ref, 'seek').catch(deny);
         video.ontimeupdate = () => {
           if (!allowed(id, 'play')) return deny();
           sessionStorage.setItem(key, String(video.currentTime));
@@ -124,15 +150,17 @@ export async function attachments(root, id) {
       list.append(item);
     }
     section.querySelector('[data-capacity]').textContent =
-      Math.floor((await store.capacity()) / 1048576) + ' MB available on this device.';
+      Math.floor((await store.capacity()) / 1048576) +
+      (personal ? ' MB available on this device.' : ' MB available for team recordings.');
   }
   try {
-    store = await openRecordingStore(board, allowed);
+    store = personal ? await openRecordingStore(board, allowed) : teamStore(board, allowed);
     if (!root.isConnected) {
       store.close();
       return;
     }
-    section.querySelector('[data-clip]').onchange = safe(async (el) => {
+    const attach = safe(async () => {
+      const el = input;
       if (!el.files.length) return;
       const files = [...el.files];
       const video = files.find((f) => f.type.startsWith('video/'));
@@ -141,8 +169,20 @@ export async function attachments(root, id) {
         throw Error('Choose one video and optionally its guide.json file.');
       await store.save(id, video, undefined, guide ? JSON.parse(await guide.text()) : undefined);
       await refresh();
+      el.value = '';
       status.textContent = 'Video attached.';
     });
+    if (personal) input.onchange = attach;
+    else
+      save.onclick = async (event) => {
+        input.disabled = true;
+        try {
+          await attach(event);
+        } finally {
+          input.disabled = false;
+          save.disabled = !input.files.length;
+        }
+      };
     section.querySelector('[data-backup]').onclick = safe(async () =>
       download(
         await store.backup(db.tasks.filter((t) => allowed(t.id, 'export')).map((t) => t.id)),
@@ -157,6 +197,8 @@ export async function attachments(root, id) {
     });
     await refresh();
   } catch {
-    section.textContent = 'Could not open local recordings. Check browser storage and try again.';
+    section.textContent = personal
+      ? 'Could not open local recordings. Check browser storage and try again.'
+      : 'Could not open team recordings. Check your connection and reopen the task.';
   }
 }

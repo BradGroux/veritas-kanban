@@ -11,6 +11,7 @@ export const operations = {
     "agent/summary": "Read-only board totals using a scoped bearer token",
   },
   POST: {
+    recordings: "List, save, play, seek, export or unlink a task recording",
     "connections/reader": "Grant or revoke local change reads as an owner",
     setup: "Create the first local account",
     join: "Accept an invitation",

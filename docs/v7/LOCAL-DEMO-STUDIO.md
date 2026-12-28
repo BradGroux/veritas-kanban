@@ -34,3 +34,15 @@ From `standalone`, run `npm run demo -- examples/request/app.json`. The studio o
 To try your own trusted test page, copy the example manifest. Set the starting HTML file in `entry`. List it and its assets once each in `files`. Use plain filenames in the same directory. The studio accepts up to 100 HTML, CSS, JS, PNG, SVG or WOFF2 files totaling 20 MiB. It rejects symbolic links and blocks live requests. Use fictional content throughout. The flag `fictional` records your declaration. It cannot verify what your files contain.
 
 Choose short names for the environment, starting page and data set. Start each name with a letter. Use only letters, numbers, underscores and hyphens. Set the window width and height in pixels. Restart the studio to inspect a revised page. Rehearse again whenever the files change.
+
+## Attach a recording on a team server
+
+Open the saved task and choose **Task actions → Record demo**. Choose a short video and optionally its matching `guide.json`. Review the selection before you choose **Save to team**. Everyone who can read that task can see its recording. A viewer or reviewer cannot attach or remove a recording. Attaching a video does not approve any work.
+
+The local preview accepts MP4 or WebM files up to 4 MiB. It reserves 16 MiB of free disk space and allows up to 1 GiB of video per workspace. The browser loads a whole clip for playback. The server checks the session, workspace and task on each request. Revoking access cannot recall a file the viewer already downloaded.
+
+A second task can use the same video. Choose the file again on the other task. The server stores the bytes once. **Remove link** deletes the video when you remove its last link. Keep an original before removing links.
+
+### Back up team recordings separately
+
+The normal workspace export **omits recordings**. Stop writes and stop the server cleanly before copying its data directory. Keep the recording database named `recordings-<workspace ID>.sqlite` with the matching workspace from that same point in time. Protect the backup like the original. Never copy a recording database into another board or relabel it to fit a different workspace. For recovery, use an isolated copy of the same stopped workspace. Check the task links, chapter times and playback before resuming work. Automatic recording backup and recovery across workspace IDs remain unverified.
