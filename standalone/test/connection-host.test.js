@@ -362,6 +362,42 @@ test('an independent local caller can propose but only an owner creates the exac
     sop.steps.map((s) => [s, false])
   );
   assert.equal(task.executor ?? null, null);
+  const invite = await member('invite', {label:'Reviewer'});
+  const authorSession = {cookie, actor};
+  cookie = actor = '';
+  await member('join', {...credentials, name:'Eli', username:'eli', code:invite.code});
+  const reviewer = {cookie, actor};
+  ({cookie, actor} = authorSession);
+  async function updateWork(edit) {
+    const state = await member('state');
+    const data = {...state.shared, ...state.prefs};
+    edit(data.tasks.find(t=>t.id===task.id), state.slot);
+    await member('save', {...state, name:state.accounts[state.slot].name, data});
+  }
+  await updateWork(t=>{
+    t.owner=0;
+    t.reviewer=1;
+    t.output='Annual total £360';
+    for (const step of t.checks) step[1]=true;
+    t.s=2;
+  });
+  assert.deepEqual((await owner('files',pick)).files,[]);
+  ({cookie, actor} = reviewer);
+  const {reviewEvidence}=await import('../public/review.js');
+  await updateWork((t,slot)=>{
+    t.events.push([slot,'Approved','today','decision',reviewEvidence(t)]);
+    t.s=3;
+    t.decision='Approved';
+  });
+  ({cookie, actor} = authorSession);
+  await caller('attachment',{job:receipt.id},403);
+  const [output]=(await owner('files',pick)).files;
+  assert.ok(output?.output);
+  await owner('shareFile',{...pick,previous:null,fingerprint:output.fingerprint});
+  const download=await independent('attachment','--job',receipt.id);
+  assert.equal(Buffer.from(download.attachment.bytes,'base64').toString(),'Annual total £360');
+  await owner('withdrawFile',pick);
+  await caller('attachment',{job:receipt.id},403);
 });
 
 test('a registered local webhook rejects stale or unexpected input and deduplicates retries', async (t) => {
