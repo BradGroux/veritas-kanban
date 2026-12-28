@@ -413,3 +413,56 @@ test('replay stops when a matching confirmation belongs to a different destinati
   fixture.values.level = 'High';
   await assert.rejects(runner.rehearse({ ...base, steps: [base.steps[2]] }), /Step 1.*option/);
 });
+
+test('captions stay clear of the subject across the whole pointer path and stop before a blocked take', async (t) => {
+  const browser = await chromium.launch({ channel: 'chrome' });
+  t.after(() => browser.close());
+  const { overlay } = await import('../demo-runner.js');
+  for (const colorScheme of ['light', 'dark']) {
+    const p = await browser.newPage({ colorScheme, viewport: { width: 320, height: 320 } });
+    await p.evaluate(overlay);
+    for (const [y, height] of [
+      [0, 120],
+      [105, 92],
+      [231, 89],
+    ]) {
+      const positions = await p.evaluate(
+        ({ y, height }) =>
+          Array.from({ length: 13 }, (_, step) =>
+            window.paintScene({
+              x: 120,
+              y: step * 25,
+              area: { y, height },
+              caption: 'Check the selected price.',
+            })
+          ),
+        { y, height }
+      );
+      assert.equal(new Set(positions).size, 1);
+      const top = parseFloat(positions[0]);
+      assert.ok(top >= y + height + 12 || top + 39 <= y - 12);
+    }
+    await p.close();
+  }
+  const fixture = {
+    ...base,
+    entry: '/',
+    version: '1',
+    values: {},
+    files: new Map([
+      [
+        '/',
+        '<button style="position:fixed;inset:0" onclick="document.body.innerHTML=\'Done\'">Submit</button>',
+      ],
+    ]),
+  };
+  const runner = createRunner(browser, () => fixture);
+  const plan = {
+    ...base,
+    width: 320,
+    height: 320,
+    steps: [{ control: 'Submit', expected: 'Done' }],
+  };
+  await assert.rejects(runner.rehearse(plan), /Step 1.*taller screen/);
+  await assert.rejects(runner.record(plan), /Rehearse/);
+});

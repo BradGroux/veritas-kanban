@@ -16,7 +16,7 @@ const setup = spec.pick({
 const origin = 'http://127.0.0.1:7831';
 const digest = (value) => createHash('sha256').update(value).digest('hex');
 const hash = (value) => digest(JSON.stringify(value));
-function overlay() {
+export function overlay() {
   const host = document.createElement('div');
   host.style = 'display:block;position:fixed;inset:0;pointer-events:none;z-index:2147483647';
   const root = host.attachShadow({ mode: 'closed' });
@@ -30,16 +30,25 @@ function overlay() {
   window.hideScene = () => {
     host.style.visibility = 'hidden';
   };
-  window.paintScene = ({ x, y, caption }) => {
+  window.paintScene = ({ x, y, caption, area, measure }) => {
     const layer = document.querySelector('dialog:modal') ?? document.documentElement;
     if (host.parentNode !== layer) layer.append(host);
     host.style.visibility = 'visible';
     dot.style.left = x + 'px';
     dot.style.top = y + 'px';
     label.textContent = caption;
-    label.style.top = y > innerHeight / 2 ? '12px' : 'auto';
-    label.style.bottom = y > innerHeight / 2 ? 'auto' : Math.min(84, innerHeight / 6) + 'px';
-    if (label.offsetHeight + 28 > innerHeight / 2) throw Error('Shorten the caption.');
+    // Anchor the caption to the subject, not the moving pointer.
+    const height = label.offsetHeight;
+    const above = area.y - 12 - height;
+    const below = area.y + area.height + 12;
+    const last = innerHeight - height - 12;
+    const canFitBelow = below <= last;
+    const canFitAbove = above >= 12;
+    if (!canFitAbove && !canFitBelow) throw Error('Shorten the caption or choose a taller screen.');
+    const useTop = canFitAbove && (!canFitBelow || area.y + area.height / 2 > innerHeight / 2);
+    label.style.top = (useTop ? 12 : Math.max(below, last - 72)) + 'px';
+    if (measure) host.remove();
+    return label.style.top;
   };
 }
 async function privacy(page) {
@@ -184,8 +193,8 @@ export function createRunner(browser, load) {
       if (record) {
         draft = await shelf?.begin();
         dir = draft?.dir ?? (await mkdtemp(join(tmpdir(), 'veritas-take-')));
-        await page.addInitScript(overlay);
       }
+      if (!inspect) await page.addInitScript(overlay);
       await page.goto(origin + entry);
       await page.waitForSelector(
         'button:visible,input:visible,select:visible,textarea:visible,a:visible,[role=button]:visible'
@@ -210,10 +219,33 @@ export function createRunner(browser, load) {
         guard();
         return snapshot;
       }
+      let area;
+      async function focus(subject, caption, resultText) {
+        // A confirmation may be a text node directly inside a full-page container.
+        area =
+          resultText &&
+          (await subject.evaluate((el, text) => {
+            if (el.matches('button,input,select,textarea,a,[role=button]')) return null;
+            const clean = (value) => value.trim().replace(/\s+/g, ' ');
+            const node = [...el.childNodes].find(
+              (n) => n.nodeType === Node.TEXT_NODE && clean(n.textContent) === clean(text)
+            );
+            if (!node) return null;
+            const range = document.createRange();
+            range.selectNodeContents(node);
+            const rect = range.getBoundingClientRect();
+            return rect.height ? rect.toJSON() : null;
+          }, resultText));
+        if (!area) area = await subject.boundingBox();
+        if (!area) throw Error('The control or result disappeared.');
+        if (!record)
+          await page.evaluate((p) => window.paintScene(p), { x, y, caption, area, measure: true });
+        return area;
+      }
       async function frame(caption) {
         guard();
         await privacy(page);
-        await page.evaluate((p) => window.paintScene(p), { x, y, caption });
+        await page.evaluate((p) => window.paintScene(p), { x, y, caption, area });
         const bytes = await page.screenshot({ type: 'jpeg', quality: 90, caret: 'hide' });
         frames.push(performance.now());
         if (draft) hashes.push(digest(bytes));
@@ -283,8 +315,8 @@ export function createRunner(browser, load) {
         await target.click({ trial: true });
         if (await result(page, expected))
           throw Error('Choose a result that appears only after this action.');
+        const b = await focus(target, caption);
         if (record) {
-          const b = await target.boundingBox();
           chapters.push({
             control: s.control,
             input: s.input,
@@ -342,9 +374,8 @@ export function createRunner(browser, load) {
           throw Error('The result appeared on a different page. Check the destination.');
         outcomes.push(outcome);
         await found.scrollIntoViewIfNeeded();
+        await focus(found, caption, expected);
         if (record) {
-          const area = await found.boundingBox();
-          if (!area) throw Error('The result disappeared.');
           // Keep the marker in the gutter on narrow screens, away from adjacent controls.
           const beside = area.x >= 24 ? area.x - 13 : Math.max(10, area.x / 2);
           await glide(beside, Math.min(plan.height - 11, area.y + area.height / 2), caption, 8);
