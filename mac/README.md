@@ -200,4 +200,13 @@ For a Store installation, choose **Help → Open App Store for Updates**, then U
 
 ### Check the Mac menus locally
 
-Run `open -n -W -a "$app" --stdout "$PWD/commands.log" --args --rehearse-release --verify-commands --minimum` with `app` set to the absolute path of the app you want to check. Repeat with `--dark` and a separate log. Keep the test window in front. The rehearsal uses a disposable board and a separate Keychain item. It opens the native menus, checks the resulting workspace or pane, cancels the erase request and checks that the task remains. The final record should say “Board retained”. It checks which update command is available without contacting GitHub or the App Store.
+Use the Developer ID app and the matching installation from TestFlight. macOS can reject a production provisioning profile before the app starts. Keep the Store submission package for static verification with `script/verify-distribution.sh`. [Apple explains how it signs Store apps](https://developer.apple.com/documentation/technotes/tn3161-inside-code-signing-certificates).
+
+From `mac/`, set `REVISION` to the full source commit recorded for the candidate. Set `DIRECT_APP` to the absolute path of its Developer ID app. Run each command separately.
+
+```sh
+node script/verify-commands.mjs direct "$DIRECT_APP" "$REVISION"
+node script/verify-commands.mjs testflight /Applications/VERITAS.app "$REVISION"
+```
+
+The verifier checks the channel, signature and revision before launch. For TestFlight, it also checks for a receipt. A matching build number alone does not identify the source. Each run checks the commands in light and dark mode. Keep the test window in front. The rehearsal uses a disposable board and a separate Keychain item. It opens the native menus, checks the resulting workspace or pane, cancels the erase request and checks that the task remains. The last check in each result must be “Board retained”. It checks which update command is available without contacting GitHub or the App Store.
