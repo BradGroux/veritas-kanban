@@ -469,6 +469,8 @@ async function refresh(savedControl) {
     return leaveSession();
   if (state.holders && state.accounts[me].role === session.accounts[me].role)
     updateHolders(state.holders);
+  if (screens.length && state.revision !== session.revision)
+    for (const screen of screens) screen.onBoardChange?.(state.shared, state.accounts);
   // Task comments are already buffered per task. Keep editing through assignment updates.
   const editor = document.activeElement;
   const comment =

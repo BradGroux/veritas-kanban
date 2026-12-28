@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { launch, start, synced, signup } from './support.js';
+import { launch, start, synced, signup, credentials } from './support.js';
 import { execFileSync } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
@@ -145,14 +145,12 @@ for (const team of [false, true])
           t.s = 3;
           t.decision = 'Approved';
           log(t, 'Approved · Internal review', 'decision');
-          t.events
-            .at(-1)
-            .push(reviewEvidence(t), {
-              at: Date.now(),
-              alternatives: 'Private',
-              goalCount: db.goalEvents?.length ?? 0,
-              product: 1,
-            });
+          t.events.at(-1).push(reviewEvidence(t), {
+            at: Date.now(),
+            alternatives: 'Private',
+            goalCount: db.goalEvents?.length ?? 0,
+            product: 1,
+          });
           save();
         },
         { team, guide, clip: clip.toString('base64') }
@@ -200,6 +198,72 @@ for (const team of [false, true])
       const html = await readFile(file, 'utf8');
       assert.doesNotMatch(html, /Internal notes|Internal review|Private/);
       assert.match(html, /Confirm totals/);
+      if (team) {
+        const reader = await b.newPage();
+        reader.setDefaultTimeout(5000);
+        const code = await page.evaluate(
+          async () => (await api('invite', { label: 'Observer' })).code
+        );
+        await reader.goto(host.url);
+        await reader.click('[data-mode=join]');
+        for (const [field, value] of Object.entries({
+          code,
+          name: 'Observer',
+          username: 'observer',
+          password: credentials.password,
+          confirm: credentials.password,
+        }))
+          await reader.fill('[name=' + field + ']', value);
+        await reader.click('.primary');
+        await reader.click('text=I saved my key');
+        await reader.waitForSelector('header');
+        const id = await reader.evaluate(() => db.accounts[me].id);
+        await page.evaluate((id) => api('role', { id, role: 'viewer' }), id);
+        const readCollection = async () => {
+          await reader.reload();
+          await reader.waitForFunction(
+            () => typeof viewer === 'function' && db?.accounts?.length && viewer()
+          );
+          await reader.evaluate(async () => (await import('/project-gallery.js')).openGallery(0));
+        };
+        await readCollection();
+        assert.equal(await reader.locator('[data-owner] button,[data-tools] button').count(), 0);
+        await reader.locator('[data-list] summary').press('Enter');
+        await reader.locator('[data-list] button').press('Enter');
+        await reader.waitForFunction(
+          () => document.querySelector('[data-list] video')?.currentTime >= 1
+        );
+        assert.doesNotMatch(
+          await reader.locator('[data-list]').innerText(),
+          /Private|Internal notes/
+        );
+        await page.reload();
+        await page.waitForSelector('header');
+        await synced(page);
+        await page.evaluate(() => {
+          const task = db.tasks.find((t) => t.id === 1);
+          task.s = 1;
+          task.versions = [task.output];
+          task.output = 'Unreviewed billing procedure';
+          delete task.decision;
+          log(task, 'Revised the guide');
+          save();
+        });
+        await synced(page);
+        await reader.evaluate(() => syncWorkspace());
+        await reader.locator('[data-list] video').waitFor({ state: 'detached' });
+        await readCollection();
+        assert.equal(await reader.locator('[data-list]').innerText(), 'No matching entries.');
+        await gallery(false);
+        await page.getByText(/Readers cannot see this entry/).waitFor();
+        await page.getByText('Withdraw entry', { exact: true }).click();
+        await page.getByText('Collection saved.', {exact:true}).waitFor();
+        await synced(page);
+        assert.deepEqual(await page.evaluate(() => db.gallery.map((e) => e.withdraw)), [
+          false,
+          true,
+        ]);
+      }
       const offline = await b.newPage();
       offline.setDefaultTimeout(4000);
       await offline.context().setOffline(true);

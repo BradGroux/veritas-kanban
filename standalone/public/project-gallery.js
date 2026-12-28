@@ -52,7 +52,8 @@ export function openGallery(project) {
  <div class="wrap" data-tools></div>
  <p role="status"></p><div class="stack" data-list></div></div>`
   );
-  const root = screens.at(-1).content;
+  const screen = screens.at(-1);
+  const root = screen.content;
   const find = (k) => root.querySelector(k);
   const list = find('[data-list]'),
     status = find('[role=status]'),
@@ -73,6 +74,11 @@ export function openGallery(project) {
     db.tasks.some((t) => t.id === id && t.p === project && taskLinks.visibleTask(db, t) && !t.bin);
   const own = () => live() && !cannotEditBoard() && curator(db, project, db.accounts, actor);
   function clean() {
+    for (const video of list.querySelectorAll('video')) {
+      video.pause();
+      video.removeAttribute('src');
+      video.load();
+    }
     for (const url of urls) URL.revokeObjectURL(url);
     urls.clear();
     list.replaceChildren();
@@ -346,6 +352,27 @@ export function openGallery(project) {
       });
     }
   }
+  // Screen editors hold their own draft while the board refreshes. Never keep
+  // playing an edition that has lost its approval or left this collection.
+  screen.onBoardChange = (board, accounts) => {
+    if (!live() || !board) return;
+    const current = entries(board, project, pick.value);
+    const changed = [...entries(db, project, pick.value).values()].some((e) => {
+      const updated = current.get(e.task);
+      return (
+        currentTask(db, e, db.accounts) &&
+        (!updated || updated.edition !== e.edition || !currentTask(board, e, accounts))
+      );
+    });
+    if (!changed) return;
+    delete screen.onBoardChange;
+    ++generation;
+    clean();
+    tools.replaceChildren();
+    controls.replaceChildren();
+    pick.disabled = search.disabled = true;
+    status.textContent = 'This collection changed. Reopen the gallery to see approved entries.';
+  };
   pick.onchange = draw;
   search.oninput = draw;
   draw();
