@@ -73,6 +73,10 @@ select,
 summary {
   cursor: pointer;
 }
+/* Layout styles must respect the native hidden state. */
+[hidden]:not([hidden="until-found" i]) {
+  display: none !important;
+}
 button,
 .row,
 .bar,

@@ -379,3 +379,21 @@ test("Revoking membership during offline conflict review clears protected work o
   const row = await owner.evaluate(async () => (await api("state")).shared.tasks[0]);
   assert.equal(row.date, "2027-06-02");
 });
+
+test("Queued edits recheck links, stopped workflows and approval rules", () => {
+  const edge = target => ({v:1,kind:"dependsOn",target});
+  const archived=scenario();
+  archived.mine.links=[edge(2)];
+  archived.latest.tasks[1].bin="archive";
+  assert.match(archived.plan().blocked,/linked task was archived/);
+  for (const [change, expected] of [
+    [s=>{s.mine.links=[edge(2)];s.latest.tasks[1].links=[edge(1)]},/cycle|circular|loop/i],
+    [s=>{s.mine.s=1;s.live.procedure={};s.live.events=[[0,'Stopped',1,'work-cancelled']]},/Resume the workflow/],
+    [s=>{s.mine.gate={approval:true,proof:0};s.latest.accounts=[{role:"member"}]},/Only an owner/],
+  ]){
+    const s=scenario();
+    change(s);
+    const plan=s.plan();
+    assert.throws(()=>plan.build(plan.changes),expected);
+  }
+});

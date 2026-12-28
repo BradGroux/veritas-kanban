@@ -72,6 +72,8 @@ On a shared board, reconnect before your session expires. An unsent form can reo
 
 Start editing a title. Wait for **Draft saved**, then refresh the same tab. Use **My work → Drafts → Resume** if needed. Check unsent text before sending and reattach files. On a shared board, a local draft does not prove the server accepted the edit. Keep the tab open after a connection failure and download your copy before reloading.
 
+If **Draft not saved** appears when you try to leave, choose **Keep editing** to return to the field. Copy your text somewhere safe before choosing **Discard draft**. If you see **Saved · Could not remove this draft**, the board accepted your changes. Open **My work → Drafts**, compare the remaining copy with the saved work and discard the copy when storage is available again.
+
 Have Sam and Eli edit different fields, then reopen the task to check both. Next edit the same title in both profiles. Save Sam’s first. Eli opens **Review changes**, compares both values and chooses **Use latest** or selects the intended changes and chooses **Apply selected edits**. Check the saved revision. If someone edits again, repeat the comparison. For a previous value, open task Activity and review the field restore before applying it.
 
 ## 6. Build a reusable Library
@@ -109,6 +111,10 @@ Open Reports and check the selected project and time range before interpreting t
 To restore an earlier title, open task history, choose **Compare title** and check both values. **Restore field** adds a history entry. It leaves the current assignment and earlier review decisions alone. If someone edits the task before you confirm, choose **Compare again**. If you lose editing access while comparing, the comparison closes on refresh. You can still copy your unsent comment while you have access to the task.
 
 For accidental removal, try Undo immediately, then check Archive. For a server loss, [restore into a separate directory](../../standalone/README.md#back-up-and-recover-a-used-workspace). Verify counts, recover the owner privately and inspect a known decision and its pinned SOP. Preserve the original until the recovered copy is verified. A server backup cannot restore a browser or Mac personal board.
+
+### Check an interrupted 6.4 import
+
+Return to the destination workspace and choose **Check receipt** before importing again. If you see a saved revision, choose **Download private record** and verify the imported files. If VERITAS offers a retry, select the original export, backup report and files. Choose **End this retry** to stop instead. If the board or receipt has changed, compare the board with your backup before continuing.
 
 ### Move a personal board to another device
 

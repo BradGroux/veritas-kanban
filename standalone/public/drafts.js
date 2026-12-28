@@ -75,8 +75,10 @@ const draftShelf = (() => {
     if (!key || superseded.has(key)) return;
     try {
       localStorage.removeItem(storageKey(key));
+      return true;
     } catch {
       notice("Could not remove this draft", 0);
+      return false;
     }
   }
   function clearAccount() {
@@ -212,10 +214,10 @@ const draftShelf = (() => {
   }
   function discard(form) {
     dirty.delete(form);
-    remove(keyFor(form));
+    const removed = remove(keyFor(form));
     ids.delete(form);
     conversations.delete(thread(form));
-    notice();
+    if (removed !== false) notice();
   }
   function flushDrafts() {
     clearTimeout(pendingTimer);
@@ -230,7 +232,11 @@ const draftShelf = (() => {
       return;
     if (!form.matches(".rename-task") && !thread(form) && !captureEditor(form))
       return;
-    form.querySelector(".draft-failure")?.remove();
+    // Moving focus to the warning commits the text field and fires change.
+    // Keep the warning until the user edits again or chooses a response.
+    const warning = form.querySelector(".draft-failure");
+    if (warning && e.type === "change") return;
+    warning?.remove();
     dirty.add(form);
     notice("Saving…", 0);
     clearTimeout(pendingTimer);
@@ -338,9 +344,13 @@ const draftShelf = (() => {
     notice("Saving…", 0);
     return () => {
       if (key && !form.isConnected) {
-        remove(key);
+        const removed = remove(key);
         for (const [name, value] of conversations)
           if (value === key) conversations.delete(name);
+        if (removed === false) {
+          notice("Saved · Could not remove this draft", 0);
+          return;
+        }
       }
       if (!dirty.size && !failed && !queued) notice("Saved");
     };
@@ -480,12 +490,12 @@ const draftShelf = (() => {
     const row = records().find((r) => r.key === key);
     if (!row) return;
     superseded.delete(key);
+    if (!remove(key)) return;
     if (row.name && conversations.get(row.name) === key) {
       if (row.chat) unsent.delete(row.name);
       else commentDrafts.delete(row.task);
       conversations.delete(row.name);
     }
-    remove(key);
     render();
     offerUndo("Draft discarded", () => {
       localStorage.setItem(storageKey(key), JSON.stringify(row));

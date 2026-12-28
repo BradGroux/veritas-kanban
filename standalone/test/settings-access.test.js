@@ -276,6 +276,7 @@ test("Settings permissions across five roles, an agent, active demotion and stal
   await audit.locator("[name=actor]").selectOption(id);
   await audit.getByText("Issued agent token").first().waitFor();
   await audit.locator("[name=category]").selectOption("messages");
+  await audit.getByText("25 events shown").waitFor();
   await audit.getByText("Older events").press("Enter");
   await audit.getByText("26 events shown").waitFor();
   await audit.getByText("Refresh log").focus();

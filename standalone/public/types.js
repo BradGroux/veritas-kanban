@@ -117,14 +117,20 @@ document.addEventListener("keydown", (e) => {
 });
 document.addEventListener("pointerdown", (e) => {
   const grip = e.target.closest(".grip");
-  if (!grip || e.button !== 0 || $("#edit-type")) return;
+  if (!grip || !e.isPrimary || e.button !== 0 || $("#edit-type")) return;
   const row = grip.parentElement,
     rows = [...row.parentElement.children],
     i = +row.dataset.type;
   let target = row,
     dragging = false;
+  // Captured drags can produce a click on the grip after the drop.
+  // A fresh pointerdown replaces this handler. Keyboard clicks still work.
+  grip.onclick = (event) => {
+    if (dragging && event.detail) event.stopPropagation();
+  };
   grip.setPointerCapture(e.pointerId);
   grip.onpointermove = (ev) => {
+    if (ev.pointerId !== e.pointerId) return;
     if (Math.abs(ev.clientY - e.clientY) < 5 && !dragging) return;
     dragging = true;
     row.classList.add("moving");
@@ -137,15 +143,13 @@ document.addEventListener("pointerdown", (e) => {
         rows.indexOf(target) < rows.indexOf(row) ? "before" : "after",
       );
   };
-  grip.onlostpointercapture = (ev) => {
-    grip.onpointermove = null;
+  grip.onpointerup = grip.onlostpointercapture = grip.onpointercancel = (ev) => {
+    if (ev.pointerId !== e.pointerId) return;
+    grip.onpointermove = grip.onpointerup = grip.onlostpointercapture = grip.onpointercancel = null;
     target.classList.remove("before", "after");
     row.classList.remove("moving");
-    if (dragging && ev.type === "lostpointercapture" && grip.isConnected)
+    if (dragging && ev.type === "pointerup" && target !== row && grip.isConnected)
       moveType(i, rows.indexOf(target));
-  };
-  grip.onpointercancel = () => {
-    dragging = false;
   };
 });
 

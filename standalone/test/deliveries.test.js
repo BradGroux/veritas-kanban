@@ -80,8 +80,13 @@ test('approval follows the reviewed revision, destination, actor and attempt', (
   assert.match(check(event('confirm')), /lost access/);
   accounts[1].role = 'member';
   const confirm = event('confirm');
+  board.tasks[0].bin = 'archive';
+  assert.match(check(confirm), /Restore the source/);
+  board.tasks[0].bin = '';
   add(confirm);
   const attempt = confirm.id;
+  assert.match(check(event('unknown', { attempt, task: 1 })), /Link follow-up/);
+  assert.match(check(event('applied', { attempt })), /observed version/);
   add(event('unknown', { attempt }));
   assert.ok(check(event('confirm')));
   assert.ok(check(event('applied', { attempt: randomUUID(), version: '1' })));
@@ -95,9 +100,10 @@ test('approval follows the reviewed revision, destination, actor and attempt', (
   assert.equal(records(board).get(delivery).state, 'recovered');
   assert.ok(deliveryError(board, { ...board, deliveries: [] }, accounts, 'author'));
 });
+for (const dark of [false, true])
 for (const personal of [true, false])
   test(
-    'manual delivery survives reload on ' + (personal ? 'personal' : 'shared') + ' board',
+    'manual delivery survives reload on ' + (personal ? 'personal' : 'shared') + ' board, dark=' + dark,
     async (t) => {
       const host = await start();
       t.after(() => host.close());
@@ -105,7 +111,7 @@ for (const personal of [true, false])
       t.after(() => browser.close());
       const page = await browser.newPage({
         viewport: { width: personal ? 390 : 1280, height: 880 },
-        colorScheme: personal ? 'dark' : 'light',
+        colorScheme: dark ? 'dark' : 'light',
       });
       page.on('pageerror', (e) => console.error(e.message));
       if (personal) {
@@ -114,6 +120,9 @@ for (const personal of [true, false])
         await synced(page);
       } else await signup(page, host.url);
       page.setDefaultTimeout(6000);
+      await page.evaluate(d => { if (isDark(db) !== d) action("theme"); }, dark);
+      await synced(page);
+      await page.waitForSelector(dark ? "body.dark" : "body:not(.dark)");
       await page.evaluate((row) => {
         db.tasks.push(row);
         commit();
@@ -131,6 +140,19 @@ for (const personal of [true, false])
           assert.fail(await page.locator('dialog[open] [role=alert]').innerText());
         await synced(page);
       };
+      const choices = await page.evaluate(() => {
+        const other = {id:crypto.randomUUID(),name:'Taylor',role:'member'};
+        db.accounts.push(other);
+        try {
+          deliveries.open(task());
+          const dialog=document.querySelector('dialog[open]');
+          const offered=!!dialog.querySelector('[name=second]');
+          dialog.close();
+          dialog.remove();
+          return offered;
+        } finally {db.accounts.pop()}
+      });
+      assert.equal(choices,true);
       await button('Prepare delivery');
       await page.fill('dialog [name=summary]', 'api_key=example');
       await page.locator('dialog .primary').press('Enter');
@@ -211,6 +233,15 @@ for (const personal of [true, false])
         .press('Enter');
       assert.match(await page.locator('main').innerText(), /Recovery verified/);
       assert.match(await page.locator('main').innerText(), /v1 · Applied/);
+      const mismatch = await page.evaluate(() => {
+        const previous = db.deliveries;
+        try {
+          db.deliveries = previous.slice(0,5);
+          db.deliveries[4]={...db.deliveries[4],target:'Different audience'};
+          return deliveries.panel(task());
+        } finally {db.deliveries=previous}
+      });
+      assert.match(mismatch,/version or destination differs/);
       const proceduresBefore = await page.evaluate(()=>procedures());
       await button('Draft Library reference');
       await page.getByText(/Everyone on this board can read/).waitFor();

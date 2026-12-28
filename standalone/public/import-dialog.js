@@ -65,6 +65,7 @@ export function openImport(initial, migrate = false) {
         note.textContent=new Date(entry.created).toLocaleString()+" · "+entry.phase+" ";
         check.onclick=async()=>{
           if(!authorized()||!panel.isConnected)return;
+          line.querySelector("[data-end-retry]")?.remove();
           check.disabled=true;
           try{
             const {receipt}=await api("migration-receipt",{workspace:destination,mutation:entry.mutation});
@@ -79,29 +80,29 @@ export function openImport(initial, migrate = false) {
               check.onclick=()=>{if(authorized()&&panel.isConnected)downloadJSON(current,"VERITAS-migration-receipt.json")};
             }else if(outcome==="retry"){
               note.textContent="No receipt. Select the same export, backup report and files to review a retry. ";
-              if(!line.querySelector("[data-end-retry]")){
-                const stop=document.createElement("button");
-                stop.type="button";
-                stop.dataset.endRetry="";
-                stop.textContent="End this retry";
-                stop.onclick=async()=>{
-                  if(!authorized()||!panel.isConnected)return;
-                  stop.disabled=true;
-                  try{
-                    const current=await api("migration-receipt",{workspace:destination,mutation:entry.mutation});
-                    const latest=await api("state");
-                    if(!authorized()||observed(entry,latest,current.receipt)!=="retry")throw Error();
-                    await saveRecord({...entry,phase:"stopped"});
-                    note.textContent="Retry stopped. Original record retained. ";
-                    stop.remove();
-                    check.remove();
-                  }catch{
-                    note.textContent="Could not verify the original state. Check the receipt again. ";
-                    stop.disabled=false;
-                  }
-                };
-                line.append(stop);
-              }
+              const stop=document.createElement("button");
+              stop.type="button";
+              stop.dataset.endRetry="";
+              stop.textContent="End this retry";
+              stop.onclick=async()=>{
+                if(!authorized()||!panel.isConnected)return;
+                stop.disabled=check.disabled=true;
+                try{
+                  const current=await api("migration-receipt",{workspace:destination,mutation:entry.mutation});
+                  const latest=await api("state");
+                  if(!authorized()||observed(entry,latest,current.receipt)!=="retry")throw Error();
+                  await saveRecord({...entry,phase:"stopped"});
+                  note.textContent="Retry stopped. Original record retained. ";
+                  stop.remove();
+                  check.remove();
+                }catch{
+                  note.textContent="Could not verify the original state. Check the receipt again. ";
+                  stop.remove();
+                  check.disabled=false;
+                  check.focus();
+                }
+              };
+              line.append(stop);
             }else note.textContent="The board or receipt differs. Stop and compare the backup and board. ";
           }catch{note.textContent="Receipt unavailable. Reconnect before retrying. "}
           finally{check.disabled=false}
@@ -382,6 +383,7 @@ export function openImport(initial, migrate = false) {
     if (busy) return;
     busy = true;
     panel.inert = true;
+    let sent = false;
     alert.textContent = "";
     try {
       await savingDone;
@@ -447,6 +449,7 @@ export function openImport(initial, migrate = false) {
         if(!authorized()||session.revision!==request.revision||session.version!==request.version)
           throw Error("Check the migration receipt before continuing.");
       }
+      sent = true;
       const updated = await api("save", request);
       if (migrate) {
         phase = "committed";
@@ -492,7 +495,7 @@ export function openImport(initial, migrate = false) {
       render();
       panel.scrollTop = 0;
     } catch (e) {
-      if (!request || (migrate&&!journalEntry) || (e.status >= 400 && e.status < 500)) {
+      if (!sent || (e.status >= 400 && e.status < 500)) {
         alert.textContent = e.message;
         request = null;
         journalEntry=undefined;

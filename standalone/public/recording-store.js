@@ -64,6 +64,7 @@ export async function openRecordingStore(boardId, allowed) {
       const key = [boardId, id];
       const req = clips.getKey(key);
       req.onsuccess = () => {
+        if (allowed(task, 'link') !== true) return tx.abort();
         if (!req.result) {
           if (available < blob.size) {
             full = true;
@@ -96,13 +97,14 @@ export async function openRecordingStore(boardId, allowed) {
       throw Error('Unknown recording.');
     const { id, task } = ref;
     check(task, action);
-    const value = await run(action === 'unlink' ? 'readwrite' : 'readonly', (clips, uses, done) => {
+    const value = await run(action === 'unlink' ? 'readwrite' : 'readonly', (clips, uses, done, tx) => {
       const key = [boardId, task, id],
         clip = [boardId, id];
       const link = uses.getKey(key);
       link.onsuccess = () => {
         if (!link.result) return;
         if (action === 'unlink') {
+          if (allowed(task, action) !== true) return tx.abort();
           uses.delete(key);
           const count = uses.index('byClip').count(clip);
           count.onsuccess = () => {
