@@ -167,6 +167,8 @@ test('an independent local caller can propose but only an owner creates the exac
   const subscription = await caller('discover');
   z.fromJSONSchema(contract.Subscription).parse(subscription);
   const { cursor } = subscription;
+  for (const extra of [{fields:['revision']},{project:'1'},{events:['review.changed']},{limit:99}])
+    await caller('next', { cursor, ...extra }, 403);
   const sent = await named('next', { cursor });
   z.fromJSONSchema(contract.Notification).parse(sent);
   assert.equal(sent.signature, createHmac('sha256', code).update(sent.body).digest('hex'));
@@ -176,6 +178,7 @@ test('an independent local caller can propose but only an owner creates the exac
   assert.ok((await caller('next', { cursor })).retryAfterMs > 0);
   const ack = { event: event.id, attempt: event.attempt };
   await caller('ack', { ...ack, attempt: 10 }, 409);
+  await caller('ack', {...ack,fields:['title']},403);
   const confirmed = await caller('ack', ack);
   assert.deepEqual(await named('ack',ack),confirmed);
   z.fromJSONSchema(contract.Progress).parse(confirmed);

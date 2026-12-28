@@ -512,3 +512,25 @@ test('subscriptions announce a new blocker once and only current gallery edition
     assert.doesNotMatch(row.delta, /reason|Guide|Recording|Sales/);
   }
 });
+
+test('standing event consent survives restart with the same limit and stops at expiry', t => {
+  const {db, open, manage, identity, grantId, tick} = setup(t, {
+    action:'events.read', maxRequests:1, fields:['task'], approval:true,
+    subscription:{epoch:crypto.randomUUID(),cursor:0,events:['task.created'],history:[]},
+  });
+  manage('resume',grantId);
+  const read = stream => ({
+    seq:stream.cursor+1,types:['task.created'],task:1,revision:1,at:99,origin:'human',
+    attempts:0,next:0,firstFailure:null,status:'pending'
+  });
+  const next = {command:'next'};
+  const event = JSON.parse(db.poll(identity,read,next,'fixture').body);
+  const reopened = open();
+  const ack = {command:'ack',event:event.id,attempt:event.attempt};
+  assert.equal(reopened.poll(identity,read,ack,'fixture').status,'delivered');
+  assert.throws(()=>reopened.poll(identity,read,next,'fixture'),/Notification limit/);
+  assert.throws(()=>db.poll({...identity,project:'other'},read,next,'fixture'),/unavailable/);
+  assert.equal(manage('inspect',grantId).subscription.history.length,1);
+  tick(900);
+  assert.throws(()=>db.poll(identity,read,ack,'fixture'),/expired/);
+});

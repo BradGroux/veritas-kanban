@@ -197,6 +197,13 @@ export function connectionHost(dir, store, engines = [], capacity) {
         'Invalid subscription.',
         403
       );
+      // A poll or receipt cannot amend the owner's saved scope.
+      const allowed = ['command', 'workspace', 'version'];
+      if (data.command === 'next') allowed.push('cursor');
+      if (data.command === 'ack') allowed.push('event', 'attempt', 'retryAfterMs');
+      check(['discover', 'next', 'ack'].includes(data.command) &&
+        Object.keys(data).every(key => allowed.includes(key)),
+        'Use the saved subscription. Ask the owner for a new one to change access.', 403);
       if (data.command === 'discover')
         return {
           version: 1,
