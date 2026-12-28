@@ -47,6 +47,25 @@ test('a project owner can replace an approved edition and withdraw without erasi
   assert.equal(check(e), undefined);
   board.gallery.push(e);
   assert.ok(check(e));
+  const newer=structuredClone(t);
+  newer.id=9;
+  newer.events[0][4]=reviewEvidence(newer);
+  board.tasks.push(newer);
+  const swap={...e,task:9,replaces:0};
+  assert.ok(check({...swap,collection:'Release'}));
+  assert.ok(check({...swap,replaces:1}));
+  assert.ok(check({...swap,withdraw:true}));
+  newer.output='Pending';
+  assert.ok(check(swap));
+  assert.equal(entries(board,0,'Support').get(7),e);
+  newer.output=t.output;
+  assert.equal(check(swap),undefined);
+  const updated={...board,gallery:[e,swap]};
+  assert.deepEqual([...entries(updated,0,'Support').keys()],[9]);
+  const restore={...e,replaces:1};
+  assert.equal(galleryError(updated,{...updated,gallery:[e,swap,restore]},accounts,'b'),undefined);
+  assert.deepEqual([...entries({...updated,gallery:[e,swap,restore]},0,'Support').keys()],[7]);
+  assert.ok(galleryError(updated,{...updated,gallery:[e,swap,{...restore,replaces:0}]},accounts,'b'));
   t.output = 'Two';
   assert.equal(currentTask(board, e, accounts), undefined);
   assert.ok(check({ ...e, edition: 1 }));
@@ -187,7 +206,7 @@ for (const team of [false, true])
           events: [],
           output: guideCopy(guide),
         };
-        db.tasks.push(row);
+        db.tasks.push(row,{...row,id:2,title:'Replacement rates',output:'Rates by region',checks:[],events:[]});
         save();
       }, guide);
       await synced(page);
@@ -205,7 +224,7 @@ for (const team of [false, true])
             guide
           );
           store.close();
-          const t = db.tasks.find((t) => t.id === 1);
+          for (const t of db.tasks.filter(t=>[1,2].includes(t.id))) {
           t.s = 3;
           t.decision = 'Approved';
           log(t, 'Approved · Internal review', 'decision');
@@ -215,6 +234,7 @@ for (const team of [false, true])
             goalCount: db.goalEvents?.length ?? 0,
             product: 1,
           });
+          }
           save();
         },
         { team, guide, clip: clip.toString('base64') }
@@ -234,6 +254,18 @@ for (const team of [false, true])
       await page.locator('[data-owner] input').fill('Field team');
       await page.getByText('Add to collection', { exact: true }).click();
       await synced(page);
+      for (const [task,target] of [[2,0],[1,1]]) {
+        await page.getByText('Collection saved.', {exact:true}).waitFor();
+        await page.locator('[data-owner] summary').press('Enter');
+        await page.getByLabel('Approved work').selectOption(String(task));
+        await page.locator('[data-replace]').selectOption(String(target));
+        await page.getByText('Replace VK-'+(3-task),{exact:true}).click();
+        await page.waitForFunction(n=>db.gallery.length===n,target+2);
+        await synced(page);
+        await page.getByText('Collection saved.',{exact:true}).waitFor();
+        const entries=await page.evaluate(async()=>[...(await import('/collection.js')).entries(db,0,'Onboarding').keys()]);
+        assert.deepEqual(entries,[task]);
+      }
       for (const dark of [false, true]) {
         if (dark) {
           await page.reload();
@@ -331,7 +363,7 @@ for (const team of [false, true])
         await page.getByText('Collection saved.', { exact: true }).waitFor();
         await synced(page);
         assert.deepEqual(await page.evaluate(() => db.gallery.map((e) => e.withdraw)), [
-          false,
+          false, false, false,
           true,
         ]);
       }

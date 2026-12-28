@@ -172,17 +172,26 @@ export function openGallery(project) {
  ${
    options.length
      ? `<label class="field">Approved work<select>${options.map((t) => `<option value="${t.id}">VK-${t.id} · ${esc(t.title)}</option>`).join('')}</select></label>
+ <label class="field" hidden>Replace an entry<select data-replace><option value="">Keep existing entries</option>${[...items.values()].map(e=>`<option value="${db.gallery.indexOf(e)}">VK-${e.task} · ${esc(e.audience)}</option>`).join('')}</select></label>
  <label class="field">Audience<input maxlength="120"></label><p data-edition class="delivery-copy"></p>
  <div class="wrap"><button class="border" type="button"></button></div>`
      : '<p>Send a task with a guide to review. Approved work will appear here.</p>'
  }
- ${history.length ? `<h3>Collection history</h3><ol>${history.map((e) => `<li>VK-${e.task} · ${e.withdraw ? 'Withdrawn' : 'Added'} · ${esc(e.audience)} · ${esc(new Date(e.at).toLocaleString())}</li>`).join('')}</ol>` : ''}</div></details>`;
+ ${history.length ? `<h3>Collection history</h3><ol>${history.map((e) => `<li>VK-${e.task} · ${e.withdraw ? 'Withdrawn' : e.replaces!==undefined ? 'Replaced VK-'+db.gallery[e.replaces]?.task : 'Added'} · ${esc(e.audience)} · ${esc(new Date(e.at).toLocaleString())}</li>`).join('')}</ol>` : ''}</div></details>`;
       if (options.length) {
         const select = controls.querySelector('select'),
+          replace = controls.querySelector('[data-replace]'),
           audience = controls.querySelector('input'),
           add = controls.querySelector('button');
         const selected = () => options.find((t) => t.id === Number(select.value));
+        replace.onchange = () => {
+          const previous = db.gallery?.[replace.value];
+          audience.value = previous?.audience ?? '';
+          add.textContent = previous ? 'Replace VK-' + previous.task : 'Add to collection';
+        };
         select.onchange = () => {
+          replace.value='';
+          replace.parentElement.hidden = !items.size || items.has(selected().id);
           const task = selected();
           controls.querySelector('[data-edition]').textContent = task.output;
           audience.value = items.get(task.id)?.audience ?? '';
@@ -192,11 +201,22 @@ export function openGallery(project) {
         bind(add, async () => {
           const task = selected(),
             edition = approvedEdition(db, task, db.accounts),
-            name = audience.value.trim();
+            name = audience.value.trim(),
+            target = replace.value;
           if (!name) throw Error('Enter an audience.');
           await check(revision);
-          if (run === generation)
+          const video = task.output.match(/\n\nRecording · ([0-9a-f]{64})$/)?.[1];
+          if (video && run===generation) {
+            const store = await (storePromise ??= session.personal
+              ? openRecordingStore(workspace, allowed) : Promise.resolve(teamStore(workspace, allowed)));
+            const ref = (await store.list(task.id)).find(r=>r.id===video);
+            if(!ref?.guide || guideCopy(ref.guide)!==task.output || await fingerprint(await store.access(ref,'play'))!==video)
+              throw Error('Check the recording and guide. The collection has not changed.');
+            await check(revision);
+          }
+          if (run === generation && selected()===task && target===replace.value && name===audience.value.trim())
             update({
+              ...(target!=='' ? {replaces:Number(target)} : {}),
               project,
               task: task.id,
               collection,
@@ -228,7 +248,10 @@ export function openGallery(project) {
         row.innerHTML = '<button type="button" class="border">Withdraw entry</button>';
         bind(row.firstChild, async () => {
           await check(revision);
-          if (run === generation) update({ ...e, withdraw: true });
+          if (run === generation) {
+            const {replaces,...entry}=e;
+            update({ ...entry, withdraw: true });
+          }
         });
         section.append(row);
       }

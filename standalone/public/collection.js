@@ -45,7 +45,11 @@ export function entries(board, project, collection) {
   for (const e of board.gallery ?? [])
     if (e.project === project && e.collection === collection) {
       if (e.withdraw) latest.delete(e.task);
-      else latest.set(e.task, e);
+      else {
+        const previous = board.gallery[e.replaces];
+        if (previous && latest.get(previous.task) === previous) latest.delete(previous.task);
+        latest.set(e.task, e);
+      }
     }
   return latest;
 }
@@ -60,7 +64,8 @@ export function currentTask(board, entry, accounts) {
 export function validEntry(e) {
   return (
     e &&
-    Object.keys(e).sort().join(',') ===
+    (!Object.hasOwn(e,'replaces') || (!e.withdraw && Number.isSafeInteger(e.replaces) && e.replaces>=0)) &&
+    Object.keys(e).filter(k=>k!=='replaces').sort().join(',') ===
       'actor,at,audience,collection,edition,project,task,withdraw' &&
     typeof e.actor === 'string' &&
     typeof e.withdraw === 'boolean' &&
@@ -91,7 +96,13 @@ export function galleryError(old, board, accounts, actor) {
     !curator(board, e.project, accounts, actor)
   )
     return 'Only the project owner can change this collection.';
-  const prior = entries(old, e.project, e.collection).get(e.task);
+  const active = entries(old, e.project, e.collection);
+  const prior = active.get(e.task);
+  if (e.replaces !== undefined) {
+    const target = before[e.replaces];
+    if (prior || !target || target.task===e.task || active.get(target.task)!==target)
+      return 'Check which entry to replace. The collection changed.';
+  }
   if (e.withdraw) {
     if (!prior || prior.edition !== e.edition || prior.audience !== e.audience)
       return 'Check the current entry before withdrawing it.';

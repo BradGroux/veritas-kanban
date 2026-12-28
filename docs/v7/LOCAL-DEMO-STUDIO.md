@@ -74,6 +74,12 @@ Keep the exported folder together and open `guide.html` in Chrome. The player us
 
 A changed work product needs another review. The owner can replace the entry after approval or withdraw it. The history lists earlier changes. If the video link disappears, restore the matching recording and guide or withdraw the entry. Previously downloaded copies stay with their recipients.
 
+### Replace a guide without a gap
+
+Keep the current task approved. Prepare and review the new guide and recording on a separate task. Under **Manage entries**, choose the new approved work. Under **Replace an entry**, choose the task readers see now. Check the audience and choose **Replace VK-…**. The gallery checks the recording against the guide before saving both changes together.
+
+To go back, choose the earlier approved task and replace the new entry the same way. Both changes stay in the collection history. Editing the original work directly hides it from readers until it passes review again.
+
 ### Recheck changed steps
 
 Reopen an earlier receipt and rehearse the updated plan. An inserted step
