@@ -65,3 +65,45 @@ test('five pilot procedures use editable copies, include every skill and open wi
   assert.deepEqual(skills, new Set(starters.map((s) => s.name + ' · Draft 1')));
   assert.equal(await p.evaluate(() => db.tasks.length), 0);
 });
+
+// Synthetic regressions exercise retention only. They are not participant results.
+test('a reviewer can restore the edition before a held change without losing history', async t => {
+  const host = await start();
+  t.after(() => host.close());
+  const browser = await launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  page.setDefaultTimeout(3000);
+  await page.goto(host.url + '/?personal');
+  await page.waitForSelector('header');
+  const originals = await page.evaluate(async starters => {
+    db.resources = starters.map(({name,summary,examples,tests,body}) => ({
+      id:crypto.randomUUID(),kind:'Skill',name,summary,body,examples,tests,references:[],sops:[]
+    }));
+    save();
+    await savingDone;
+    go('library',3);
+    return structuredClone(db.resources);
+  },starters);
+  for (const original of originals) {
+    await page.evaluate(id=>action('editSkill:'+id),original.id);
+    await page.fill('.screen [name=body]','Held draft');
+    await page.getByRole('button',{name:'Save skill',exact:true}).press('Enter');
+    await page.waitForFunction(()=>!saving && !queued);
+    await page.evaluate(id=>action('readSkill:'+id),original.id);
+    await page.locator('.library-read summary').first().press('Enter');
+    await page.getByRole('button',{name:'Restore as draft'}).press('Enter');
+    assert.equal(await page.inputValue('.screen [name=body]'),original.body);
+    assert.equal(await page.evaluate(id=>db.resources.find(r=>r.id===id).body,original.id),'Held draft');
+    await page.getByRole('button',{name:'Save skill',exact:true}).press('Enter');
+    await page.waitForFunction(()=>!saving && !queued);
+  }
+  await page.reload();
+  await page.waitForSelector('header');
+  const saved=await page.evaluate(()=>db.resources);
+  assert.equal(saved.length,originals.length);
+  for(const [i,{versions,...skill}] of saved.entries()){
+    assert.deepEqual(skill,originals[i]);
+    assert.deepEqual(versions.map(v=>v.body),[skill.body,'Held draft']);
+  }
+});
