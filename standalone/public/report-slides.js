@@ -72,7 +72,10 @@ export async function buildSlides(snapshot, audience, slides) {
     if (text) line(text, 2.04, chart ? 1.15 : 3.6, chart ? 18 : 24);
     if (chart) {
       const [labels, values] = chart;
-      const description = labels.map((label, j) => label + ' ' + values[j]).join(', ');
+      const maximum = Math.max(...values);
+      const description = maximum === 0
+        ? (labels.length === 2 ? 'No tasks finished or updated in this period.' : 'No open, blocked or in-review tasks.')
+        : labels.map((label, j) => values[j] + ' ' + label.toLowerCase()).join(' · ');
       line(description, 3.34, 0.52, 20, { bold: true });
       slide.addChart(doc.ChartType.bar, [{ name: 'Tasks', labels, values }], {
         x: 0.74,
@@ -87,7 +90,8 @@ export async function buildSlides(snapshot, audience, slides) {
         catAxisLabelFontSize: 15,
         valAxisLabelFontSize: 12,
         valAxisMinVal: 0,
-        valAxisMaxVal: Math.max(1, ...values) * 1.2,
+        // Counts use whole units. Leave the maximum automatic for later spreadsheet edits.
+        valAxisMajorUnit: Math.max(1, Math.ceil(maximum / 6)),
         dataLabelPosition: 'outEnd',
         dataLabelFormatCode: '0',
         dataLabelFormatBold: true,
