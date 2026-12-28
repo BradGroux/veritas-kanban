@@ -632,7 +632,7 @@ export const verifyWorkspaceBackup = (file) => inspectBackup(file, models);
 export const backupWorkspace = (dir, file) => backup(dir, file, models);
 export const restoreWorkspace = (file, dest) =>
   restore(file, dest, models, base);
-export function storage(dir, clock = Date.now) {
+export function storage(dir, clock = Date.now, reviewerRegistry = () => []) {
   refuseIncomplete(dir);
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   const sql = new DatabaseSync(join(dir, "veritas.sqlite"));
@@ -668,7 +668,7 @@ export function storage(dir, clock = Date.now) {
     name: teamName,
   } = get("SELECT * FROM installation");
   let privateRounds;
-  const rounds=()=>privateRounds??=reviewRounds(dir,workspace,clock);
+  const rounds=()=>privateRounds??=reviewRounds(dir,workspace,clock,reviewerRegistry);
   const team = host ? { host, name: teamName } : null;
   const audit = (actor, action, target = null, queue = false) =>
     run(
@@ -1935,6 +1935,17 @@ export function storage(dir, clock = Date.now) {
     },
     discussion,
     sessionByHash,
+    exchangeReview(profile, expires, {task,round,reply}) {
+      return transaction(() => {
+        const {revision,data}=board();
+        const shared=JSON.parse(data);
+        activeTask(shared,task);
+        const accounts=sql.prepare("SELECT id,role FROM users ORDER BY slot").all();
+        const principal={workspace,task,round,expires,id:profile.id,identity:profile.identity,
+          role:profile.role,registered:profile};
+        return rounds().exchange({workspace,shared,revision,accounts},principal,task,round,reply);
+      });
+    },
     reviewRound(u, input) {
       return transaction(() => {
         const member=get("SELECT id,role,credential FROM users WHERE slot=?", u.slot);

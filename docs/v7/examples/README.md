@@ -108,3 +108,47 @@ reads one JSON object from standard input and writes one JSON result.
 From `standalone`, run `node vk.js compare-agents ../docs/v7/examples/agent-comparison.json`. The two fictional configurations use the same three prompts. The writing example checks an exact answer. Other reasonable wording may fail that check. Read the output before deciding which agent to use.
 
 Keep a separate file for observed runs. Use one unique attempt ID per answer. Record the exact configuration on every answer. Leave an unknown charge as `null`. A zero estimate does not establish that the run was free. Changing settings requires fresh results for that configuration. The command reads the file locally. It cannot verify the source of a report, qualify a provider, change permissions or assign work.
+
+### Connect a local reviewer
+
+Use a disposable shared host. Personal boards stay offline. Only the host operator can register a client. Each client needs its own identity and a private random key. Keep the key in the client's secret store. Put only its SHA-256 digest in the operator file. Set `VERITAS_REVIEWERS` to the path of that file outside the workspace and web root before starting the host. Omit the setting to disable this route.
+
+Use this structure. Replace the workspace, digest and expiry. The expiry is in milliseconds since the Unix epoch. Set it to a short time in the future. Keep each profile tied to its tested version and identity. The operator must check the evidence before marking a client qualified. VERITAS trusts this local decision. It cannot verify a provider from the file.
+
+```json
+{
+  "version": 1,
+  "workspace": "WORKSPACE_ID",
+  "reviewers": [{
+    "profile": {
+      "id": "proofreader", "identity": "reviewer-1", "operator": "local-studio",
+      "provider": "Local example", "model": "offline", "path": "local",
+      "version": "1", "role": "reviewer", "qualified": true
+    },
+    "keyHash": "REPLACE_WITH_64_LOWERCASE_HEX_DIGITS",
+    "expires": 0,
+    "evidence": "Replace with the record of the version and checks you verified"
+  }]
+}
+```
+
+The assigned person selects the reviewers in Results and starts a round. Share the workspace ID, numeric task ID and round ID from the review response with the invited client. The key can read and answer every active invitation for that identity until expiry. Remove its entry to withdraw access. The host checks the file on each request. A changed panel needs a new round.
+
+Run `python3 pull-review.py PORT WORKSPACE_ID TASK_ID ROUND_ID` on the host. The client asks for the key. Read the question, output and checks. Use the returned attempt and revision in a reply file. Include one finding for each check. Use `supported` or `concern`. Leave unknown usage or cost as `null`.
+
+```json
+{
+  "attempt": "ATTEMPT_ID",
+  "revision": "REVISION",
+  "elapsedMs": 1000,
+  "usage": null,
+  "actualCents": null,
+  "body": [{
+    "check": "task-0", "finding": "concern", "location": "Price",
+    "observation": "The price has no currency.", "evidence": "10 monthly",
+    "uncertainty": "The market is unknown.", "suggestion": "Include the currency."
+  }]
+}
+```
+
+Run the same command with `--reply answer.json`. Save the receipt. If the connection drops, send the identical file again. If the round changed, ask for a fresh invitation. A reviewer key cannot edit tasks or make the final decision. Protect response files as carefully as the original work.

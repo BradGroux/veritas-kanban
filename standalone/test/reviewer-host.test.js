@@ -1,0 +1,175 @@
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { DatabaseSync } from 'node:sqlite';
+import { validRound } from '../review-rounds.js';
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { digest, token } from '../store.js';
+import { client } from './round-client.js';
+import { start, credentials } from './support.js';
+test('two independent local clients pull only their invitation and resume after restart', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'local-reviewer-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const path = join(dir, 'profiles.json');
+  const s = await start({ VERITAS_REVIEWERS: path });
+  t.after(() => s.close());
+  const author = client(s),
+    human = client(s);
+  await author('setup', credentials);
+  const { code } = await author('invite', { label: 'Alex' });
+  await human('join', { ...credentials, code, username: 'alex', name: 'Alex' });
+  const state = await author('state');
+  const { workspace } = state;
+  const task = {
+    id: 1,
+    p: 0,
+    s: 1,
+    owner: 0,
+    reviewer: 1,
+    type: 0,
+    date: '',
+    minutes: 0,
+    bin: '',
+    title: 'Pricing',
+    desc: 'Do not share this',
+    output: '10 monthly',
+    events: [],
+    checks: [['Currency', true]],
+  };
+  await author('save', {
+    ...state,
+    data: {
+      ...state.prefs,
+      projects: ['Trial'],
+      types: ['Content'],
+      messages: [],
+      templates: [],
+      tasks: [task],
+    },
+    name: credentials.name,
+  });
+  const keys = [token(), token()];
+  const reviewers = keys.map((key, i) => ({
+    keyHash: digest(key),
+    expires: Date.now() + 120000,
+    evidence: 'Synthetic local protocol test',
+    profile: {
+      id: i ? 'custom' : 'constructor',
+      identity: 'fixture' + i,
+      provider: 'Fixture ' + i,
+      model: 'offline',
+      operator: null,
+      path: 'local',
+      version: '1',
+      role: 'reviewer',
+      qualified: true,
+    },
+  }));
+  const set = (list) =>
+    writeFileSync(path, JSON.stringify({ workspace, version: 1, reviewers: list }));
+  const call = (command, opts = {}) =>
+    human('reviews', { workspace, apiVersion: 1, task: 1, command, ...opts });
+  assert.deepEqual((await call('read')).profiles, []);
+  set([reviewers[0], reviewers[0]]);
+  assert.deepEqual((await call('read')).profiles, []);
+  set(reviewers);
+  const ids = (await call('read')).profiles.map((p) => p.id);
+  assert.equal(ids.length, 2);
+  const { revision } = await human('state');
+  const { id: round, invitations } = await call('open', {
+    mode: 'advice',
+    previous: null,
+    revision,
+    deadline: Date.now() + 60000,
+    question: 'Is the currency clear?',
+    seats: [],
+    panel: { ids, minimum: 2, required: ids, diversity: 'identity' },
+  });
+  assert.equal(invitations, undefined);
+  const pull = async (key, reply, status = 200, endpoint = 'connections/reviewer') => {
+    const res = await fetch(s.url + '/api/' + endpoint, {
+      method: 'POST',
+      headers: { origin: s.url, 'content-type': 'application/json', 'x-veritas-reviewer': key },
+      body: JSON.stringify({
+        workspace,
+        version: 1,
+        task: 1,
+        round,
+        command: reply ? 'submit' : 'read',
+        reply,
+      }),
+    });
+    const result = await res.json();
+    assert.equal(res.status, status, result.error);
+    return result;
+  };
+  await pull(token(), undefined, 403);
+  await pull(keys[0], undefined, 403, 'save');
+  const [first, second] = await Promise.all(keys.map((k) => pull(k)));
+  async function external(reply) {
+    const args = [
+      '-I',
+      '../docs/v7/examples/pull-review.py',
+      new URL(s.url).port,
+      workspace,
+      '1',
+      round,
+    ];
+    if (reply) {
+      const file = join(dir, 'answer.json');
+      writeFileSync(file, JSON.stringify(reply));
+      args.push('--reply', file);
+    }
+    const proc = spawn('python3', args, { stdio: ['pipe', 'pipe', 'inherit'] });
+    let out = '';
+    proc.stdout.on('data', (buf) => (out += buf));
+    proc.stdin.end(keys[0] + '\n');
+    assert.equal((await once(proc, 'close'))[0], 0);
+    return JSON.parse(out);
+  }
+  assert.deepEqual(await external(), first);
+  assert.notEqual(first.attempt, second.attempt);
+  assert.ok(!JSON.stringify(first).includes(task.desc));
+  const reply = {
+    attempt: first.attempt,
+    revision: first.revision,
+    body: [
+      {
+        check: first.checks[0].key,
+        finding: 'concern',
+        location: 'Offer',
+        observation: 'No currency',
+        evidence: '10 monthly',
+        uncertainty: 'Low',
+        suggestion: 'Add USD',
+      },
+    ],
+    elapsedMs: 5,
+    usage: null,
+    actualCents: null,
+  };
+  await pull(keys[1], reply, 409);
+  const receipt = await external(reply);
+  assert.equal((await call('read')).agentReplies, undefined);
+  await s.restart();
+  assert.deepEqual(await pull(keys[0], reply), receipt);
+  await pull(keys[1], { ...reply, attempt: second.attempt });
+  const final = await call('read');
+  assert.equal(final.agentProgress.received, 2);
+  assert.equal(final.closed, 'collected');
+  const db = new DatabaseSync(join(s.dir, 'private-reviews.sqlite'), { readOnly: true });
+  const row = db.prepare('SELECT * FROM rounds WHERE id=?').get(round);
+  db.close();
+  const people = new Set((await human('state')).accounts.map((p) => p.id));
+  assert.ok(validRound(row, people));
+  const altered = JSON.parse(row.data);
+  altered.invitations.custom = altered.invitations.constructor;
+  assert.equal(validRound({ ...row, data: JSON.stringify(altered) }, people), false);
+  assert.equal(final.agentReplies.constructor.body[0].finding, 'concern');
+  set([]);
+  await pull(keys[0], reply, 403);
+  assert.equal((await call('read')).stale, true);
+});

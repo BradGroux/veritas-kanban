@@ -54,7 +54,9 @@ if (domain) {
     db.close();
   }
 }
-const store = storage(dir);
+import { reviewerHost } from "./reviewer-host.js";
+const reviewerAccess = reviewerHost(process.env.VERITAS_REVIEWERS);
+const store = storage(dir,Date.now,reviewerAccess.profiles);
 // An owner can opt in to a local read. Restarting the host revokes these grants.
 const changeReaders = new Map();
 let readersPaused = false;
@@ -335,6 +337,9 @@ function authorize(req, upgrade = false) {
       "Private HTTPS required.",
       403,
     );
+  if (req.headers["x-veritas-reviewer"] !== undefined)
+    check(!upgrade && !remote && !req.headers.cookie && req.method === "POST" &&
+      req.url === "/api/connections/reviewer", "Use the local review endpoint.", 403);
   if (req.headers["x-veritas-caller"] !== undefined)
     check(!upgrade && !remote && !req.headers.cookie && req.method === "POST" &&
       req.url === "/api/connections/caller", "Caller grants require the local caller endpoint.", 403);
@@ -571,6 +576,10 @@ async function handle(req, res) {
     "Unknown workspace.",
     404,
   );
+  if (action === "connections/reviewer") {
+    check(!remote && req.headers["x-veritas-reviewer"],"Review unavailable.",403);
+    return json(reviewerAccess.handle(store,req.headers["x-veritas-reviewer"],data));
+  }
   if (action === "connections/caller") {
     check(!remote && data.workspace === store.workspace && data.version === 1, "Use the local workspace and version 1.", 403);
     check(localConnections && req.headers["x-veritas-caller"], "Reconnect the caller.", 401);

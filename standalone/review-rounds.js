@@ -133,6 +133,10 @@ export function reviewRounds(dir, workspace, clock = Date.now, registry = () => 
     const profile=r?.panel?.profiles.find(p=>p.identity===principal.identity&&p.id===principal.id);
     const t=state.shared.tasks.find(t=>t.id===task);
     need(profile&&r.id===id&&t&&principal.round===id&&principal.task===task,'Review unavailable.',403);
+    if(principal.registered){
+      need(same(principal.registered,profile)&&Object.hasOwn(r.invitations??{},profile.id),'Review unavailable.',403);
+      principal={...principal,attempt:r.invitations[profile.id]};
+    }
     const owner=state.accounts[t.reviewer];
     const edition=material(state.shared,t);
     need(owner?.id===r.owner&&eligible(owner,'reviewer')&&state.accounts[t.owner]?.id===r.author&&
@@ -141,7 +145,7 @@ export function reviewRounds(dir, workspace, clock = Date.now, registry = () => 
     if(body!==undefined){
       const reply=returned.parse(body);
       need(complete(r,reply)&&principal.attempt===reply.attempt,'Check the invitation and answer every check once.');
-      const prior=r.agentReplies[profile.id];
+      const prior=Object.hasOwn(r.agentReplies,profile.id)&&r.agentReplies[profile.id];
       if(prior){
         const {at,receipt,...previous}=prior;
         need(same(previous,reply),'A different response is already sealed.');
@@ -156,7 +160,7 @@ export function reviewRounds(dir, workspace, clock = Date.now, registry = () => 
       return {receipt};
     }
     need(!r.closed&&!r.decision&&now<r.deadline&&now<principal.expires,'Review closed.');
-    return {round:id,revision:revision(r),deadline:Math.min(r.deadline,principal.expires),question:r.question,
+    return {...(principal.registered?{attempt:principal.attempt}:{}),round:id,revision:revision(r),deadline:Math.min(r.deadline,principal.expires),question:r.question,
       checks:r.edition.checks.map(({key,title})=>({key,title})),output:r.edition.work.output};
   }
   function transaction(fn){
@@ -244,7 +248,7 @@ export function reviewRounds(dir, workspace, clock = Date.now, registry = () => 
         id: randomUUID(),
         mode,
         seats,
-        ...(panel ? {panel, agentReplies:{}} : {}),
+        ...(panel ? {panel, agentReplies:{},invitations:Object.fromEntries(panel.profiles.map(p=>[p.id,randomUUID()]))} : {}),
         owner: actor,
         author,
         question,
@@ -385,7 +389,7 @@ export function reviewRounds(dir, workspace, clock = Date.now, registry = () => 
     } else need(['read', 'open'].includes(command), 'Unknown review action.', 400);
     const ids = active();
     const reveal = ['collected', 'deadline', 'approve', 'choose', 'return'].includes(r.closed);
-    const { drafts, seals, agentReplies, advisories, starting, previousDisputes, ...shared } = r;
+    const { drafts, seals, invitations, agentReplies, advisories, starting, previousDisputes, ...shared } = r;
     return {
       ...shared,
       advisories:actor===r.owner?advisories:undefined,
@@ -443,6 +447,13 @@ export function validRound(row,people){
  const r=JSON.parse(row.data);
  if(r.advisories!==undefined&&(!z.array(manualAdvice).max(10).safeParse(r.advisories).success||
  r.mode!=='result'||r.advisories.some(a=>a.revision!==revision(r)||a.at<r.started||a.at>=r.deadline)))return false;
+ if(r.invitations!==undefined){
+   const invitations=z.record(z.string(),z.uuid()).safeParse(r.invitations);
+   if(!invitations.success||!Array.isArray(r.panel?.profiles)||
+     Object.keys(r.invitations).length!==r.panel.profiles.length||
+     new Set(Object.values(r.invitations)).size!==r.panel.profiles.length||
+     !r.panel.profiles.every(p=>Object.hasOwn(r.invitations,p.id)))return false;
+ }
  if(r.panel!==undefined||r.mode==='advice'||r.agentReplies!==undefined){
  if(!r.panel||r.mode==='choice'||!validPanel(r.panel,new Set([r.owner,r.author]))||!r.agentReplies||Array.isArray(r.agentReplies)||typeof r.agentReplies!=='object')return false;
  const attempts=new Set();

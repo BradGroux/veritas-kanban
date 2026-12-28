@@ -3,7 +3,7 @@ import { isDeepStrictEqual as same } from 'node:util';
 
 const label = z.string().trim().min(1).max(160);
 const key = z.string().regex(/^[a-z0-9][a-z0-9._:-]{0,119}$/);
-const profile = z.strictObject({
+export const reviewerProfile = z.strictObject({
   id: key,
   identity: key,
   provider: label,
@@ -24,7 +24,7 @@ function check(ok, message) {
 }
 export function candidates(registry, excluded) {
   const parsed = registry
-    .map((p) => profile.safeParse(p))
+    .map((p) => reviewerProfile.safeParse(p))
     .filter((p) => p.success)
     .map((p) => p.data);
   return parsed.filter(
