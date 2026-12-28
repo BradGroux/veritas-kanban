@@ -85,7 +85,7 @@
                         "type": "string"
                       },
                       "command": {
-                        "const": "status"
+                        "enum": ["status", "decision"]
                       },
                       "job": {
                         "type": "string",
@@ -216,7 +216,7 @@
         },
         "responses": {
           "200": {
-            "description": "Capabilities, one receipt or a page of receipts.",
+            "description": "Capabilities, a decision, one receipt or a page of receipts.",
             "content": {
               "application/json": {
                 "schema": {
@@ -242,6 +242,39 @@
                             },
                             {
                               "$ref": "#/components/schemas/Receipt"
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "required": ["decision"],
+                      "additionalProperties": false,
+                      "properties": {
+                        "decision": {
+                          "oneOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "object",
+                              "required": ["choice", "at", "reason"],
+                              "additionalProperties": false,
+                              "properties": {
+                                "choice": {
+                                  "enum": ["approve", "reject", "return"]
+                                },
+                                "at": {
+                                  "type": "integer",
+                                  "minimum": 0
+                                },
+                                "reason": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 500
+                                }
+                              }
                             }
                           ]
                         }

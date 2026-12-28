@@ -106,12 +106,31 @@ test('an independent local caller can propose but only an owner creates the exac
   });
   await owner('resume', { grantId: listener.grantId });
   const preview = await owner('preview', { grantId, job });
+  assert.deepEqual(
+    (await owner('approvals', { project: '0', urgent: true })).entries.map((x) => x.id),
+    [job]
+  );
+  assert.equal((await owner('approvals', { project: '1' })).entries.length, 0);
+  await owner('accept', { grantId, job, revision: preview.revision }, 400);
   assert.equal(preview.title, request.fields.title);
   await owner('pauseAll');
-  await owner('accept', { grantId, job, revision: preview.revision }, 409);
+  await owner(
+    'accept',
+    { reason: 'Verified the request', grantId, job, revision: preview.revision },
+    409
+  );
   await owner('resumeAll');
-  const approved = await owner('accept', { grantId, job, revision: preview.revision });
+  const approved = await owner('accept', {
+    reason: 'Verified the request',
+    grantId,
+    job,
+    revision: preview.revision,
+  });
   assert.equal(approved.status, 'succeeded');
+  const vote = await caller('decision', { job });
+  assert.equal(vote.decision.reason, 'Verified the request');
+  assert.equal(vote.decision.actor, undefined);
+  await owner('return', { grantId, job, revision: preview.revision, reason: 'Too late' }, 409);
   const originalCode = code;
   code = listener.code;
   await caller('submit', { request }, 403);
@@ -185,8 +204,16 @@ test('an independent local caller can propose but only an owner creates the exac
   assert.equal(preview2.previous.title, preview.title);
   assert.equal(preview2.previous.desc, '');
   assert.deepEqual(preview2.patch, { desc: edit.fields.desc });
-  await owner('accept', { ...opts, revision: preview2.revision - 1 }, 409);
-  const saved = await owner('accept', { ...opts, revision: preview2.revision });
+  await owner(
+    'accept',
+    { reason: 'Verified the request', ...opts, revision: preview2.revision - 1 },
+    409
+  );
+  const saved = await owner('accept', {
+    reason: 'Verified the request',
+    ...opts,
+    revision: preview2.revision,
+  });
   assert.equal(saved.status, 'succeeded');
   assert.deepEqual(await caller('submit', { request: edit }), saved);
   const updated = (await member('state')).shared.tasks;
@@ -196,7 +223,8 @@ test('an independent local caller can propose but only an owner creates the exac
   const latest = await member('state');
   const sop = {
     name: 'Review a quote',
-    author:actor,change:'First edition',
+    author: actor,
+    change: 'First edition',
     steps: ['Check the price', 'Record the terms'],
     owner: 0,
     kind: 0,
@@ -240,7 +268,7 @@ test('an independent local caller can propose but only an owner creates the exac
   const pick = { grantId: flow.grantId, job: receipt.id };
   const plan = await owner('preview', pick);
   assert.deepEqual(plan.workflow.steps, sop.steps);
-  await owner('accept', { ...pick, revision: plan.revision });
+  await owner('accept', { reason: 'Verified the request', ...pick, revision: plan.revision });
   const task = (await member('state')).shared.tasks[0];
   assert.equal(task.procedure.version, 1);
   assert.deepEqual(
@@ -334,7 +362,12 @@ test('a registered local webhook rejects stale or unexpected input and deduplica
   assert.equal((await member('state')).shared.tasks.length, 0);
   const preview = await owner('preview', { grantId, job: first.id });
   assert.equal(preview.title, event.fields.subject);
-  await owner('accept', { grantId, job: first.id, revision: preview.revision });
+  await owner('accept', {
+    reason: 'Verified the request',
+    grantId,
+    job: first.id,
+    revision: preview.revision,
+  });
   assert.equal((await caller('event', { event })).status, 'succeeded');
   assert.equal((await member('state')).shared.tasks.length, 1);
   await caller(

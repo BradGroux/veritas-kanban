@@ -843,7 +843,7 @@ function inbox() {
     "" +
     tabs(["Notifications", "Discussions", "Activity"]) +
     (view === 0
-      ? inboxContent()
+      ? (localProviderOwner()?'<vk-callers data-inbox></vk-callers>':'') + inboxContent()
       : view === 1
         ? `<div class="stack">${select("channel", ["Squad", ...db.projects], channel, "Audience")}${form("message", inp("title", "", "Write a local message…", "required"), "Send")}${events(db.messages.filter((m) => m[3] === channel)) || empty("No messages yet.")}</div>`
         : "<vk-activity></vk-activity>")

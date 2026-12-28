@@ -727,6 +727,10 @@ customElements.define("vk-local-readers", class extends HTMLElement {
 
 customElements.define("vk-callers", class extends HTMLElement {
   connectedCallback() {
+    if(this.sameScope?.())return;
+    const scope=()=>JSON.stringify([session.workspace,db.accounts[me].id,db.projects,db.archived]);
+    const initial=scope();
+    this.sameScope=()=>localProviderOwner() && initial===scope();
     this.innerHTML = `<section class="stack">
       <h2 class="sectionhead">Local task requests</h2>
       <p>Review task requests from local apps before they change your project.</p>
@@ -736,19 +740,26 @@ customElements.define("vk-callers", class extends HTMLElement {
     const message = this.querySelector('[role="status"]');
     const list = this.querySelector("[data-results]");
     const refresh = this.querySelector("button");
+    const inbox=this.hasAttribute("data-inbox");
+    if(inbox){
+      this.querySelector("h2").textContent="Approval requests";
+      this.querySelector("p").remove();
+      refresh.textContent="View requests";
+    }
     const ready = () => this.isConnected && workspace === session.workspace && localProviderOwner();
     const call = (command, params = {}) => api("connections/owner", { workspace, version: 1, command, ...params });
     const run = async (job) => {
       if (!ready() || refresh.disabled) return;
       refresh.disabled = true;
-      list.querySelectorAll("button").forEach(el => el.disabled = true);
+      const locked=list.querySelectorAll("button:enabled, input:enabled, select:enabled");
+      locked.forEach(el => el.disabled = true);
       message.textContent = "Checking requests…";
       try {
         await job();
       } catch (error) {
         message.textContent = error.message + " Refresh connections to check the current status.";
       } finally {
-        list.querySelectorAll("button").forEach(el => el.disabled = false);
+        locked.forEach(el => el.disabled = false);
         refresh.disabled = false;
       }
     };
@@ -787,6 +798,12 @@ customElements.define("vk-callers", class extends HTMLElement {
         parent.append(before,after);
       }
       parent.append(title,body);
+      const terms=document.createElement("p");
+      terms.textContent="No charge · Expires "+new Date(item.expires).toLocaleString()+". The app receives the task number, revision and your decision. No task content is returned.";
+      parent.append(terms);
+      const reason=document.createElement("label");
+      reason.className="field";reason.textContent="Reason shared with "+item.caller;
+      const note=document.createElement("textarea");note.rows=2;note.required=true;note.maxLength=500;reason.append(note);
       if(item.workflow){
         const description=document.createElement("p");
         description.textContent=item.workflow.name+" · Version "+item.workflow.version;
@@ -796,19 +813,22 @@ customElements.define("vk-callers", class extends HTMLElement {
         }
         parent.append(description,steps);
       }
+      parent.append(reason);
       const actions = controls(parent);
       const decide = async (command) => {
-        const reply = await call(command, { grantId, job, revision: item.revision });
+        if(!note.value.trim()){message.textContent="Give the app a reason for your decision.";note.focus();return;}
+        const reply = await call(command, { grantId, job, revision: item.revision,reason:note.value.trim() });
         await load();
-        message.textContent = reply.status === "succeeded" ? (item.previous ? "Task updated." : "Task created.") : "Request cancelled.";
+        message.textContent = reply.status === "succeeded" ? (item.previous ? "Task updated." : "Task created.") : command==="return"?"Returned for changes.":"Request rejected.";
       };
       if (item.stale) message.textContent = "The project changed. Ask the app for a new request.";
       else {
         message.textContent = item.previous ? "Review the changes before updating this task." : "Review the task before adding it to the project.";
         button(actions, item.workflow?"Start workflow":item.previous ? "Update task" : "Create task", () => decide("accept"), "primary");
       }
-      button(actions, "Cancel request", () => decide("cancel"));
-      button(actions, "Back", () => requests(parent, grantId), "");
+      button(actions, "Return for changes", () => decide("return"));
+      button(actions, "Reject", () => decide("reject"));
+      button(actions, "Back", () => inbox?load():requests(parent, grantId), "");
       actions.querySelector("button").focus();
     }
     async function requests(parent, grantId, before) {
@@ -907,7 +927,42 @@ customElements.define("vk-callers", class extends HTMLElement {
       list.replaceChildren(form);
       form.elements.caller.focus();
     }
+    let filter="",urgent=false;
     async function load(before) {
+      if(inbox){
+        const {entries,paused,next}=await call("approvals",{project:filter||undefined,urgent,before});
+        if(!ready())return;
+        refresh.textContent="Refresh requests";
+        message.textContent=paused?"Requests are paused.":entries.length?"Review the details before deciding.":"No matching requests.";
+        list.innerHTML=`<div class="wrap"><label class="field">Project<select><option value="">All projects</option></select></label><label class="check"><input type="checkbox"><span>Due within five minutes</span></label></div>`;
+        const project=list.querySelector("select"),due=list.querySelector("input");
+        db.projects.forEach((name,i)=>{if(name&&!db.archived?.includes(i))project.add(new Option(name,String(i)))});
+        project.value=filter;due.checked=urgent;
+        project.onchange=due.onchange=event=>{
+          const control=event.target===project?"select":"input";
+          filter=project.value;
+          urgent=due.checked;
+          run(async()=>{
+            await load();
+            list.querySelector(control)?.focus();
+          });
+        };
+        if(paused)return;
+        for(const entry of entries){
+          const row=document.createElement("section");
+          row.className="stack section";
+          const heading=document.createElement("h3");
+          const description=document.createElement("p");
+          heading.textContent=entry.caller+" · "+(db.projects[Number(entry.project)]||"Project unavailable");
+          description.textContent=({"task.update":"Update task","task.create":"Create task","workflow.start":"Start workflow"})[entry.action]+" · Revision "+entry.revision+" · No charge · Due "+new Date(entry.expires).toLocaleTimeString();
+          row.append(heading,description);
+          button(controls(row),"Review request",()=>review(row,entry.grantId,entry.id));
+          list.append(row);
+        }
+        if(next)button(controls(list),"Older requests",()=>load(next));
+        if(before)button(controls(list),"Latest requests",()=>load());
+        return;
+      }
       const {entries, paused, next} = await call("list",{before});
       if (!ready()) return;
       refresh.textContent = "Refresh connections";
@@ -966,6 +1021,6 @@ customElements.define("vk-callers", class extends HTMLElement {
       if(next)button(controls(list),"Older connections",()=>load(next));
       list.querySelector("button")?.focus();
     }
-    refresh.onclick = () => run(()=>load());
+    refresh.onclick = () => {this.dataset.open="";run(()=>load());};
   }
 });

@@ -74,6 +74,7 @@ export function connectionTasks(store, runs) {
       ...(sop ? { workflow: { ...workflow, steps: sop.steps } } : {}),
       receipt,
       caller: policy.caller,
+      expires: policy.expires,
       project,
       destination: state.shared.projects[project],
       title: title ?? prior.title,
@@ -83,7 +84,7 @@ export function connectionTasks(store, runs) {
       stale: Number(revision) !== state.revision,
     };
   }
-  function accept(owner, grant, job, revision) {
+  function accept(owner, grant, job, revision, reason) {
     const item = preview(owner, grant, job);
     if (item.receipt.status === 'succeeded') return item.receipt;
     check(
@@ -113,7 +114,8 @@ export function connectionTasks(store, runs) {
         });
     // Only the host can add the validated Library selection after parsing.
     if (item.workflow) command.workflow = item.workflow.index;
-    if (item.receipt.status === 'pending approval') runs.advance(grant, job, 'approve', owner);
+    if (item.receipt.status === 'pending approval')
+      runs.advance(grant, job, 'approve', owner, null, { choice: 'approve', reason });
     runs.advance(grant, job, 'start');
     try {
       const result = item.task

@@ -74,7 +74,7 @@ test('a lost reply after the actual workspace write can be reconciled without cr
   );
   assert.equal(tasks.preview(owner(), grantId, job).destination, 'Launch');
   assert.equal(store.read(owner()).shared.tasks.length, 0);
-  assert.throws(() => tasks.accept(owner(), grantId, job, first.revision), /Reply lost/);
+  assert.throws(() => tasks.accept(owner(), grantId, job, first.revision,'Verified'), /Reply lost/);
   assert.equal(runs.status(identity, job).status, 'uncertain');
   runs.close();
   store.close();
@@ -83,7 +83,7 @@ test('a lost reply after the actual workspace write can be reconciled without cr
   tasks = connectionTasks(store, runs);
   const receipt = tasks.reconcile(owner(), grantId, job);
   assert.equal(receipt.status, 'succeeded');
-  assert.deepEqual(tasks.accept(owner(), grantId, job, first.revision), receipt);
+  assert.deepEqual(tasks.accept(owner(), grantId, job, first.revision,'Verified'), receipt);
   assert.deepEqual(runs.submit(identity, request, 0), receipt);
   assert.throws(() => tasks.accept(owner(), grantId, stale, first.revision), /new preview/);
   assert.deepEqual(

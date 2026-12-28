@@ -24,12 +24,12 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("port", type=int)
     parser.add_argument("workspace")
-    parser.add_argument("command", choices=["discover", "submit", "history", "status", "cancel"])
+    parser.add_argument("command", choices=["discover", "submit", "history", "status", "decision", "cancel"])
     parser.add_argument("--job")
     parser.add_argument("--request", type=json.loads)
     args = parser.parse_args()
     options = {}
-    if args.command in ("status", "cancel"):
+    if args.command in ("status", "decision", "cancel"):
         if not args.job:
             parser.error("Provide --job with the receipt ID.")
         options["job"] = args.job

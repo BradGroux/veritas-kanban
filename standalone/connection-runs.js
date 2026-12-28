@@ -36,6 +36,13 @@ const submission = z.strictObject({
   action: id,
   fields: z.record(id, z.string().max(12000)),
 });
+const vote = z.strictObject({
+  actor: z.uuid(),
+  at: amount,
+  choice: z.enum(['approve', 'reject', 'return']),
+  reason: z.string().trim().min(1).max(500),
+});
+const stored = submission.extend({ decision: vote.optional() });
 function requireThat(ok, message) {
   if (!ok) throw Object.assign(Error(message), { status: 409 });
 }
@@ -241,11 +248,33 @@ export function connectionRuns(dir, workspace, owner, now = Date.now) {
       )
       .all(workspace, row.id, amount.parse(before), z.int().min(1).max(200).parse(limit));
   }
-  function advance(grantId, job, command, actor, reference = null) {
+  function advance(grantId, job, command, actor, reference = null, decision = null) {
     return transaction(() => {
       const row = find(grantId),
         current = lookup(grantId, job);
       requireThat(current, 'Receipt unavailable.');
+      if (decision) {
+        enabled(row);
+        requireThat(
+          owner(actor) === true &&
+            row.policy.expires > now() &&
+            current.status === 'pending approval',
+          'Review a current, unanswered request.'
+        );
+        const entry = vote.parse({ ...decision, actor: actor.id, at: now() });
+        requireThat(
+          command === (entry.choice === 'approve' ? 'approve' : 'cancel'),
+          'Check the decision.'
+        );
+        const storedInput = get(
+          'SELECT payload FROM connection_inputs WHERE workspace=? AND job=?',
+          job
+        );
+        const request = submission.parse(JSON.parse(storedInput.payload));
+        sql
+          .prepare('UPDATE connection_inputs SET payload=? WHERE workspace=? AND job=?')
+          .run(JSON.stringify({ ...request, decision: entry }), workspace, job);
+      }
       const status = current.status;
       let next,
         deadline = current.deadline;
@@ -315,6 +344,52 @@ export function connectionRuns(dir, workspace, owner, now = Date.now) {
   }
   expire();
   return {
+    approvals(actor, { project, urgent, before = Number.MAX_SAFE_INTEGER }) {
+      requireThat(owner(actor) === true, 'Owner required.');
+      const time = now();
+      const rows = sql
+        .prepare(
+          `SELECT j.seq,j.id,j.grantId,j.cents,j.created,
+        json_extract(p.policy,'$.caller') caller,json_extract(p.policy,'$.expires') expires,
+        json_extract(p.policy,'$.project') project,json_extract(p.policy,'$.action') action,
+        json_extract(i.payload,'$.fields.revision') revision
+        FROM connection_jobs j JOIN connection_policies p ON p.workspace=j.workspace AND p.id=j.grantId
+        JOIN connection_inputs i ON i.workspace=j.workspace AND i.job=j.id
+        WHERE j.workspace=? AND j.status='pending approval' AND j.seq<?
+        AND p.state='active' AND json_extract(p.policy,'$.expires')>?
+        AND (? IS NULL OR json_extract(p.policy,'$.project')=?)
+        AND json_extract(p.policy,'$.expires')<=?
+        ORDER BY j.seq DESC LIMIT 26`
+        )
+        .all(
+          workspace,
+          amount.parse(before),
+          time,
+          project ?? null,
+          project ?? null,
+          urgent ? time + 300000 : Number.MAX_SAFE_INTEGER
+        );
+      return {
+        paused: stopped(),
+        entries: rows.slice(0, 25),
+        next: rows.length > 25 ? rows[24].seq : null,
+      };
+    },
+    decision(identity, job) {
+      const row = authorize(identity);
+      enabled(row);
+      requireThat(lookup(row.id, job), 'Receipt unavailable.');
+      const { decision } = stored.parse(
+        JSON.parse(
+          get('SELECT payload FROM connection_inputs WHERE workspace=? AND job=?', job).payload
+        )
+      );
+      return {
+        decision: decision
+          ? { choice: decision.choice, at: decision.at, reason: decision.reason }
+          : null,
+      };
+    },
     list(actor, before = Number.MAX_SAFE_INTEGER) {
       requireThat(owner(actor) === true, 'Owner required.');
       const rows = sql
@@ -345,7 +420,7 @@ export function connectionRuns(dir, workspace, owner, now = Date.now) {
       const input = get('SELECT payload FROM connection_inputs WHERE workspace=? AND job=?', job);
       return {
         receipt,
-        request: submission.parse(JSON.parse(input.payload)),
+        request: stored.parse(JSON.parse(input.payload)),
         policy: find(grantId).policy,
       };
     },
@@ -424,10 +499,16 @@ export function validPolicy(raw) {
   return policy.safeParse(JSON.parse(raw)).success;
 }
 export function validJob(job, raw, policyText) {
-  const input = submission.parse(JSON.parse(raw)),
+  const input = stored.parse(JSON.parse(raw)),
     rules = policy.parse(JSON.parse(policyText));
   const keys = Object.keys(input.fields).sort();
   return (
+    (!input.decision ||
+      (rules.approval &&
+        input.decision.at >= job.created &&
+        input.decision.at < rules.expires &&
+        job.status !== 'pending approval' &&
+        (input.decision.choice === 'approve' || job.status === 'cancelled'))) &&
     input.key === job.requestKey &&
     input.edition === job.edition &&
     input.edition === rules.edition &&

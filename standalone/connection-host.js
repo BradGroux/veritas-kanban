@@ -28,7 +28,21 @@ export function connectionHost(dir, store) {
     if (command === 'list') return runs.list(u, data.before);
     if (command === 'requests') return runs.requests(u, grantId, data.before);
     if (command === 'preview') return tasks.preview(u, grantId, job);
-    if (command === 'accept') return tasks.accept(u, grantId, job, data.revision);
+    if (command === 'approvals')
+      return runs.approvals(u, {
+        project: z.string().optional().parse(data.project),
+        urgent: data.urgent === true,
+        before: data.before,
+      });
+    if (command === 'accept') return tasks.accept(u, grantId, job, data.revision, data.reason);
+    if (command === 'return' || command === 'reject') {
+      const item = tasks.preview(u, grantId, job);
+      check(data.revision === item.revision, 'Open this proposal again.', 409);
+      return runs.advance(grantId, job, 'cancel', u, null, {
+        choice: command,
+        reason: data.reason,
+      });
+    }
     if (command === 'reconcile') return tasks.reconcile(u, grantId, job);
     if (command === 'cancel') return runs.advance(grantId, job, 'cancel', u);
     if (command === 'create') {
@@ -185,6 +199,7 @@ export function connectionHost(dir, store) {
         worker: [],
         reviewer: [],
       };
+    if (data.command === 'decision') return runs.decision(identity, z.uuid().parse(data.job));
     if (data.command === 'event') {
       const source = active.source;
       check(source, 'Use a registered event source.', 403);

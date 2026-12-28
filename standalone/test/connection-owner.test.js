@@ -83,22 +83,26 @@ test('owner reviews a real local request by keyboard in both themes', async (t) 
     await press('Review request');
     await panel.getByText('Verify launch pricing', { exact: true }).waitFor();
     assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await panel.getByLabel(/Reason shared/).fill('Matches the current launch plan.');
     await press('Create task');
     await panel.getByText('Task created.', { exact: true }).waitFor();
     assert.equal((await caller('history')).receipts[0].status, 'succeeded');
     await press('Revoke access');
-    await panel.getByText((dark?'Dark':'Light')+' example · revoked',{exact:true}).waitFor();
+    await panel
+      .getByText((dark ? 'Dark' : 'Light') + ' example · revoked', { exact: true })
+      .waitFor();
     await press('Connect an app');
-    const label=dark?'Night planner':'Day planner';
+    const label = dark ? 'Night planner' : 'Day planner';
     await panel.getByLabel('App name').fill(label);
     await panel.getByLabel('Allow requests to').selectOption('task.update');
     await panel.locator('[name=mode]').selectOption('event');
-    const sample=panel.getByLabel('Fictional event fields');
-    const original=await sample.inputValue();
+    const sample = panel.getByLabel('Fictional event fields');
+    const original = await sample.inputValue();
     await sample.fill('{"number":"0","extra":"unexpected"}');
     await press('Test mapping');
-    const result=await panel.locator('[data-mapping] p').innerText();
-    for(const issue of ['Invalid task','Unexpected field','Missing field']) assert.ok(result.includes(issue));
+    const result = await panel.locator('[data-mapping] p').innerText();
+    for (const issue of ['Invalid task', 'Unexpected field', 'Missing field'])
+      assert.ok(result.includes(issue));
     await sample.fill(original);
     await press('Test mapping');
     await panel.getByText(/Preview only/).waitFor();
@@ -111,16 +115,24 @@ test('owner reviews a real local request by keyboard in both themes', async (t) 
     assert.equal(await secret.getAttribute('type'), 'text');
     assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await press('Done');
-    await panel.getByText(label+' · paused', { exact: true }).waitFor().catch(async e=>{throw Error(await panel.innerText(),{cause:e})});
+    await panel
+      .getByText(label + ' · paused', { exact: true })
+      .waitFor()
+      .catch(async (e) => {
+        throw Error(await panel.innerText(), { cause: e });
+      });
     assert.equal(await secret.count(), 0);
     await press('Replace code');
     await press('Pause and replace');
     await secret.waitFor();
     await press('Done');
     await press('Revoke access');
-    await panel.getByText(label+' · revoked', { exact: true }).first().waitFor();
+    await panel
+      .getByText(label + ' · revoked', { exact: true })
+      .first()
+      .waitFor();
     await press('Add subscriber');
-    await panel.getByLabel('App name').fill('Delivery example '+label);
+    await panel.getByLabel('App name').fill('Delivery example ' + label);
     await press('Create connection');
     await panel.getByText('Choose at least one event.').waitFor();
     await panel.getByLabel('Task completed').press('Space');
@@ -130,12 +142,103 @@ test('owner reviews a real local request by keyboard in both themes', async (t) 
     await press('Done');
     await press('Delivery history');
     await panel.getByText(/0 shown/).waitFor();
-    assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await press('Revoke access');
-    await panel.getByText('Delivery example '+label+' · revoked',{exact:true}).waitFor();
+    await panel.getByText('Delivery example ' + label + ' · revoked', { exact: true }).waitFor();
     await panel
       .getByText(/· revoked/)
       .first()
       .waitFor();
+  }
+});
+
+test('owner returns or rejects requests from Inbox without changing the project', async (t) => {
+  const s = await start();
+  t.after(() => s.close());
+  const browser = await launch();
+  t.after(() => browser.close());
+  const p = await browser.newPage({ viewport: { width: 390, height: 820 } });
+  p.setDefaultTimeout(3800);
+  await signup(p, s.url);
+  const { workspace, code, revision } = await p.evaluate(async () => {
+    const workspace = session.workspace;
+    const policy = {
+      caller: 'Local orders',
+      project: '0',
+      action: 'task.create',
+      edition: '1',
+      fields: ['title', 'revision'],
+      maxRequests: 2,
+      maxConcurrent: 1,
+      maxMillis: 15000,
+      maxCents: 0,
+      expires: Date.now() + 120000,
+      approval: true,
+    };
+    const grant = await api('connections/owner', {
+      command: 'create',
+      policy,
+      version: 1,
+      workspace,
+    });
+    await api('connections/owner', {
+      command: 'resume',
+      workspace,
+      version: 1,
+      grantId: grant.grantId,
+    });
+    return { workspace, code: grant.code, revision: session.revision };
+  });
+  const call = async (command, fields) => {
+    const res = await fetch(s.url + '/api/connections/caller', {
+      method: 'POST',
+      headers: { origin: s.url, 'content-type': 'application/json', 'x-veritas-caller': code },
+      body: JSON.stringify({ command, workspace, version: 1, ...fields }),
+    });
+    assert.equal(res.status, 200);
+    return res.json();
+  };
+  for (const choice of ['return', 'reject']) {
+    const request = {
+      action: 'task.create',
+      edition: '1',
+      project: '0',
+      key: choice,
+      fields: { title: 'Review draft', revision: String(revision) },
+    };
+    const { id } = await call('submit', { request });
+    await p.evaluate((choice) => {
+      if (isDark(db) !== (choice === 'reject')) action('theme');
+      go('inbox', 0);
+    }, choice);
+    const panel = p.locator('vk-callers[data-inbox]');
+    const press = (name) => panel.getByRole('button', { name, exact: true }).press('Enter');
+    await press('View requests');
+    await Promise.all([
+      p.waitForResponse(
+        (res) =>
+          res.url().endsWith('/connections/owner') && res.request().postDataJSON().urgent === true
+      ),
+      panel.getByLabel('Due within five minutes').press('Space'),
+    ]);
+    await p.waitForFunction(
+      () => document.activeElement?.type === 'checkbox' && document.activeElement.checked
+    );
+    await press('Review request');
+    await panel.getByText('Review draft', { exact: true }).waitFor();
+    assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    const button = choice === 'return' ? 'Return for changes' : 'Reject';
+    await press(button);
+    await panel.getByText(/Give the app a reason/).waitFor();
+    await panel.getByLabel(/Reason shared/).fill('Missing billing unit.');
+    await press(button);
+    await panel
+      .getByText(choice === 'return' ? 'Returned for changes.' : 'Request rejected.')
+      .waitFor();
+    const { decision } = await call('decision', { job: id });
+    assert.equal(decision.choice, choice);
+    assert.equal(decision.reason, 'Missing billing unit.');
+    assert.equal((await call('status', { job: id })).status, 'cancelled');
+    assert.equal(await p.evaluate(() => db.tasks.length), 0);
   }
 });

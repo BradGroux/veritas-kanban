@@ -101,3 +101,11 @@ python3 examples/task-caller.py 7030 WORKSPACE submit --request '{"key":"quote-4
 ```
 
 The owner sees the exact steps before choosing **Start workflow**. The new task keeps that edition and its checklist. The receipt confirms task creation. It does not certify that anyone finished the steps. A changed or retired procedure requires a new connection.
+
+## Review a request
+
+As the workspace owner, open **Inbox → View requests**. Filter by project or choose **Due within five minutes**. Open **Review request** to check the work and revision. Write a reason the requesting app can read. Keep private details out of it.
+
+Approve to start the work. **Return for changes** and **Reject** both end this request without changing the project. To correct a returned request, submit a new one with a fresh key and the current revision.
+
+Run `python3 examples/task-caller.py 7030 WORKSPACE decision --job RECEIPT_ID` with the same active connection. The reply contains `decision: null` until an owner decides. A decision includes the choice, time in Unix milliseconds and reason. Use **status** to check the actual result. Approval alone does not guarantee success.

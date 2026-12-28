@@ -570,7 +570,16 @@ async function refresh(savedControl) {
   const guideOpen = document.querySelector(".role-guide")?.open;
   const restoreBrowsers = document.querySelector("vk-browsers")?.preserveView();
   const restoreAudit = document.querySelector("vk-audit-log")?.preserveView();
+  const requests = !changedRole && localProviderOwner() && document.querySelector("vk-callers");
+  const restoreFocus = requests && requests.contains(document.activeElement) && document.activeElement;
   renderBoardUpdate();
+  if (requests && requests.matches("[data-open]")) {
+    const target = document.querySelector("vk-callers");
+    if (target && target.hasAttribute("data-inbox") === requests.hasAttribute("data-inbox") && requests.sameScope?.()) {
+      target.replaceWith(requests);
+      restoreFocus?.focus({ preventScroll: true });
+    }
+  }
   restoreAudit?.();
   restoreBrowsers?.();
   if (comment && page === "task" && task().id === comment.id) {
