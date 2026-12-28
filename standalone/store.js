@@ -1394,7 +1394,7 @@ export function storage(dir, clock = Date.now, reviewerRegistry = () => []) {
     run("UPDATE board SET data=?", JSON.stringify(data));
   }
 
-  function recurring(user, command) {
+  function recurring(user, command, routes = []) {
     return transaction(() => {
       const { data, revision } = board();
       const content = JSON.parse(data);
@@ -1414,7 +1414,7 @@ export function storage(dir, clock = Date.now, reviewerRegistry = () => []) {
           "Workspace changed. Refresh and retry.",
           409,
         );
-        const error = configure(content, command, user.slot, clock());
+        const error = configure(content, command, user.slot, clock(), user.role === "owner" ? routes : []);
         if (!error) audit(user.id, "recurrence");
         check(!error, error);
       } else {
@@ -1424,7 +1424,7 @@ export function storage(dir, clock = Date.now, reviewerRegistry = () => []) {
           .all();
         const before = content.tasks.length;
         const now = clock();
-        if (!runDue(content, accounts, now)) return false;
+        if (!runDue(content, accounts, now, routes)) return false;
         for (const task of content.tasks.slice(
           0,
           content.tasks.length - before,

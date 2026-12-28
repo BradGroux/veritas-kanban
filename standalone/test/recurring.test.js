@@ -136,7 +136,7 @@ for (const personal of [false, true])
     "Recurring work from Settings in " +
       (personal ? "a personal board" : "a signed-in workspace"),
     async (t) => {
-      const host = await start();
+      const host = await start({ VERITAS_MODEL_URL: "http://127.0.0.1:1" });
       t.after(() => host.close());
       const browser = await launch();
       t.after(() => browser.close());
@@ -172,6 +172,10 @@ for (const personal of [false, true])
       const add = async (kind, name) => {
         await page.click(".schedule-editor summary");
         await page.selectOption("[name=kind]", kind);
+        if (!personal && kind === "task") {
+          await page.selectOption("[name=executor]", "Veritas");
+          assert.match(await page.locator("[data-outcome]").innerText(), /for Veritas/);
+        } else assert.equal(await page.locator("[name=executor]").isVisible(), false);
         await page.fill("[name=title]", name);
         await page.press("[name=title]", "Enter");
         await page.getByRole("switch", { name: "Run " + name }).waitFor();
@@ -192,6 +196,7 @@ for (const personal of [false, true])
         assert.match(text, next);
         assert.ok(await section.getByRole("switch").isChecked());
       }
+      assert.equal(await page.evaluate(() => db.recurring[0].executor), personal ? undefined : "Veritas");
       const toggle = page.getByRole("switch", { name: "Run Intake" });
       await toggle.press("Space");
       await page.waitForFunction(() => db.recurring[2].paused);
@@ -204,6 +209,7 @@ for (const personal of [false, true])
           db.messages.length === 1,
       );
       assert.equal(await toggle.isChecked(), false);
+      assert.equal(await page.evaluate(() => db.tasks[0].executor ?? null), personal ? null : "Veritas");
       assert.equal(
         await page.evaluate(
           () => document.documentElement.scrollWidth <= innerWidth,

@@ -297,3 +297,11 @@ For development, install test dependencies with `(cd mac/runner && npm ci --igno
 Use a clean checkout of the signed app’s exact revision. Install the runner dependencies as described above. From the repository root, run `node mac/script/verify-coding.mjs direct "/path/to/VERITAS.app" copilot` for the Developer ID app. For an installed beta use `testflight` instead of `direct`. The beta check requires a Store receipt.
 
 The check creates a temporary action named `veritas-run-rehearsal` and resets the separate rehearsal board. It leaves the regular `veritas-run` installation in place. Review the confirmation for the disposable order-total repository. Each assignment uses a real provider account and may incur charges. Use `--all` instead of the provider ID to run every route. Each passing result requires a patch and test log saved on the task. Record failures separately for each distribution.
+
+## Schedule a task for a local agent
+
+On a local server with a configured text agent, sign in as the owner. In Settings, find **Scheduled work**, open **Add recurring work** and choose a project and a task agent. Set the dates, time zone and maximum number of tasks. Choose **Skip this run** to wait for the previous task to close.
+
+When a task is due, the server checks your access, the configured agent and its project limits. A skipped assignment leaves the run count unchanged. Check **Earlier results** for the reason. If the owner loses access, the schedule pauses.
+
+Open the new task to start the agent. Scheduling alone sends no request to a provider. The maximum counts assignments. It does not limit provider fees. Offline personal boards and shared servers can schedule unassigned tasks.

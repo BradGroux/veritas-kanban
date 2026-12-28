@@ -2979,6 +2979,7 @@ document.addEventListener("submit", (e) => {
         title: x,
         project: +data.project,
         kind: data.kind,
+        ...(data.kind === "task" && data.executor ? { executor: data.executor } : {}),
         frequency: data.frequency,
         ...(data.kind === "queue" ? {} : recurrence.options(data)),
         threshold: +data.threshold,

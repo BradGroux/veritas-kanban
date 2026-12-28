@@ -691,7 +691,7 @@ async function handle(req, res) {
     return json({ ...checkBackup(new Date(), data.verify === true), restoredAt: store.lastRestore() });
   }
   if (action === "recurring")
-    return json({ changed: store.recurring(u, data) });
+    return json({ changed: store.recurring(u, data, remote ? [] : Object.keys(engines)) });
   if (action === "save-inbox") return json(store.saveInbox(u, data));
   if (action === "transfer-settings")
     return json(store.transferSettings(u, data));
@@ -936,7 +936,7 @@ if (process.argv[2] === "reset") {
     }
     function checkSchedules() {
       try {
-        if (store.recurring()) notify();
+        if (store.recurring(null, null, Object.keys(engines))) notify();
       } catch {
         console.error(
           "Recurring work could not be saved. Retrying on the next check.",

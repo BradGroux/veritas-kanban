@@ -1,3 +1,4 @@
+import { adapters, helperChoices } from './assignments.js';
 // Shared by the host and the personal board's IndexedDB writer.
 export const intervals = {
   hourly: 3600000,
@@ -29,6 +30,7 @@ export function validRule(r) {
     (r.last === undefined ||
       (Number.isSafeInteger(r.last) && r.last >= 0 && r.last < 8640000000000000)) &&
     Object.hasOwn(kinds, r.kind) &&
+    (r.executor === undefined || (r.kind === 'task' && adapters.includes(r.executor))) &&
     typeof r.paused === 'boolean' &&
     validLimits(r) &&
     (r.kind === 'queue'
@@ -166,7 +168,13 @@ export function upcoming(rule) {
   }
   return times;
 }
-export function configure(board, command, actor, now) {
+function assignmentLimit(board, rule, routes = []) {
+  if (!routes.includes(rule.executor)) return 'Agent unavailable';
+  const agent = helperChoices(board, { p: rule.project, type: 0 }, [], routes)
+    .find(c => c.agent && c.key === rule.executor);
+  return agent ? agent.limits[0] : 'Agent unavailable';
+}
+export function configure(board, command, actor, now, routes) {
   const rules = (board.recurring ??= []);
   const { action, id } = command;
   if (action === 'add') {
@@ -178,6 +186,7 @@ export function configure(board, command, actor, now) {
       project,
       kind,
       actor,
+      ...(command.executor !== undefined ? { executor: command.executor } : {}),
       paused: false,
       ...(kind === 'queue'
         ? { stage, threshold, triggered: false }
@@ -193,6 +202,10 @@ export function configure(board, command, actor, now) {
     };
     if (!validRule(rule)) return 'Check the name, project and trigger.';
     if (!active(board, project)) return 'Choose an active project.';
+    if (rule.executor) {
+      const limit = assignmentLimit(board, rule, routes);
+      if (limit) return limit;
+    }
     if (kind !== 'queue') {
       if (rule.next >= rule.until || rule.budget === 0) return 'Check the end date and run limit.';
       if (rule.zone)
@@ -212,6 +225,10 @@ export function configure(board, command, actor, now) {
     if (!active(board, rule.project)) return 'Restore this project before resuming.';
     if (now >= rule.until || rule.budget === 0)
       return 'This schedule has ended. Add a new schedule.';
+    if (rule.executor) {
+      const limit = assignmentLimit(board, rule, routes);
+      if (limit) return limit;
+    }
     const resumed = { ...rule };
     if (rule.kind !== 'queue') advance(resumed, now);
     if (resumed.next >= rule.until) return 'No runs remain before the end date.';
@@ -248,7 +265,9 @@ function pauseInactive(board, accounts, now) {
   for (const rule of board.recurring || []) {
     if (
       !rule.paused &&
-      (!active(board, rule.project) || !['owner', 'admin'].includes(accounts[rule.actor]?.role))
+      (!active(board, rule.project) ||
+        (rule.executor && accounts[rule.actor]?.role !== 'owner') ||
+        !['owner', 'admin'].includes(accounts[rule.actor]?.role))
     ) {
       rule.paused = true;
       remember(rule);
@@ -260,7 +279,7 @@ function pauseInactive(board, accounts, now) {
 }
 // One run per missed window, even if the host was asleep for a week.
 // A queue alert rearms only after a sample below its threshold.
-export function runDue(board, accounts, now) {
+export function runDue(board, accounts, now, routes) {
   if (!board?.recurring?.length) return false;
   let changed = pauseInactive(board, accounts, now);
   const at = new Date(now).toISOString();
@@ -293,6 +312,13 @@ export function runDue(board, accounts, now) {
         r.receipt = { due, result: 'Skipped because the run was at least a minute late' };
         continue;
       }
+      if (r.executor) {
+        const limit = assignmentLimit(board, r, routes);
+        if (limit) {
+          r.receipt = { due, result: 'Skipped · ' + limit };
+          continue;
+        }
+      }
       if (r.kind === 'task' && r.overlap === 'skip') {
         const pending = new Set(r.pending);
         r.pending = snapshot
@@ -307,7 +333,9 @@ export function runDue(board, accounts, now) {
       if (r.budget !== undefined && --r.budget === 0) r.paused = true;
       r.receipt = {
         due,
-        result: r.kind === 'task' ? 'Created task ' + (nextId + 1) : 'Posted report',
+        result: r.executor
+          ? 'Assigned VK-' + (nextId + 1) + ' to ' + r.executor + ' · Start manually'
+          : r.kind === 'task' ? 'Created task ' + (nextId + 1) : 'Posted report',
       };
     }
     if (r.kind === 'task') {
@@ -318,6 +346,7 @@ export function runDue(board, accounts, now) {
         s: 0,
         type: 0,
         owner: -1,
+        ...(r.executor ? { executor: r.executor } : {}),
         reviewer: -1,
         minutes: 0,
         date: '',

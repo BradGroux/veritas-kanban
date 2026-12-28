@@ -661,6 +661,7 @@ function recurringWork(queue) {
  <label class="field">Time zone<select name="zone"><option>UTC</option>${Intl.supportedValuesOf("timeZone").map(zone=>`<option>${esc(zone)}</option>`).join("")}</select></label>
  <label class="field">Last day<input type="date" name="end"></label>
  <label class="field">Missed runs<select name="missed"><option value="once">Run once when available</option><option value="skip">Skip after one minute</option></select></label>
+ ${canChooseAgent() && !db.boardOnly ? `<label class="field" data-task-agent>Task agent<select name="executor"><option value="">Unassigned</option>${session.engines.map(x => `<option>${esc(x)}</option>`).join("")}</select><small>Open the task to start the agent. Scheduling never sends a request.</small></label>` : ""}
  <label class="field" data-overlap>Previous task still open<select name="overlap"><option value="allow">Create another task</option><option value="skip">Skip this run</option></select></label>
  <label class="field">Maximum runs<input type="number" name="budget" min="1" max="10000" placeholder="No limit"></label>
  <output class="muted" data-upcoming></output>
@@ -700,7 +701,7 @@ function recurringWork(queue) {
           " · " +
           time(r.next, r.zone);
       return `<section class="stack sectionhead"><div class="bar"><h2>${esc(r.title)}</h2>${canEdit ? `<label class="check"><input type="checkbox" role="switch" aria-label="Run ${esc(r.title)}" data-change="schedule:${r.id}" ${r.paused ? "" : "checked"}>${r.paused ? "Paused" : "Active"}</label>` : ""}</div>
-   <p>${esc(db.projects[r.project])} · ${recurrence.kinds[r.kind]} · ${trigger}</p>
+   <p>${esc(db.projects[r.project])} · ${recurrence.kinds[r.kind]}${r.executor ? " · " + esc(r.executor) : ""} · ${trigger}</p>
    <p class="muted">${r.paused ? "No upcoming run" : action}${r.last ? " · Last run " + time(r.last, r.zone) : ""}</p>
    ${r.receipt ? `<p class="muted">${time(r.receipt.due, r.zone)} · ${esc(r.receipt.result)}</p>` : ""}
    ${r.history?.length ? `<details><summary>Earlier results</summary><ol>${r.history.map(row => `<li>${time(row.due, r.zone)} · ${esc(row.result)}</li>`).join("")}</ol></details>` : ""}
@@ -712,7 +713,9 @@ function recurringWork(queue) {
  ${editor || (canEdit ? "<p>Choose an active project to schedule work.</p>" : "")}
  ${rows || '<p class="muted">No recurring work yet.</p>'}`;
 }
-function scheduleHelp(kind) {
+function scheduleHelp(kind, agent) {
+  if (kind === "task" && agent)
+    return "Create a task for " + agent + " in To do. Runs skip unavailable agents and projects at their workload limit.";
   if (kind === "checks")
     return "Post task numbers and counts of unfinished checklist items in project discussions. Task titles and checklist text stay out of the report.";
   if (kind === "queue")
@@ -731,6 +734,11 @@ function previewSchedule(form) {
   form.querySelector("[data-overlap]").hidden=data.kind!=="task";
   for (const control of form.querySelectorAll("[data-timed] input, [data-timed] select"))
     control.disabled=queue;
+  if (form.elements.executor) {
+    form.querySelector("[data-task-agent]").hidden = data.kind !== "task";
+    form.elements.executor.disabled = data.kind !== "task";
+  }
+  form.querySelector("[data-outcome]").textContent = scheduleHelp(data.kind, form.elements.executor?.value);
   if (queue) return;
   const times=recurrence.upcoming({...recurrence.options(data),frequency:data.frequency});
   form.querySelector("[data-upcoming]").textContent=times.length ? "Next runs · "+times.join(" · ") : "Check the first run, last day and run limit.";
@@ -747,7 +755,7 @@ document.addEventListener("change", ({ target }) => {
   form.querySelector("[data-queue]").hidden = !queue;
   form.elements.threshold.disabled = !queue;
   previewSchedule(form);
-  form.querySelector("[data-outcome]").textContent = scheduleHelp(target.value);
+
 });
 async function changeSchedule(command, control) {
   if (control.matches("input")) control.checked = !control.checked;

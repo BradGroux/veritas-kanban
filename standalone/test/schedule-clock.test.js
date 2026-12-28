@@ -147,3 +147,35 @@ test('recent results survive restart with skipped occurrences and permission sto
   assert(!validRule({ ...copy, history: [{ due: 9e15, result: 'Bad date' }] }));
   assert.equal(board.tasks.length, 1);
 });
+
+test('scheduled agent assignments respect access, limits, same-tick work and missed runs', () => {
+  const board = { projects: ['Trial'], tasks: [], messages: [] };
+  const rule = { action: 'add', project: 0, title: 'Check costs', kind: 'task',
+    frequency: 'daily', executor: 'Veritas', budget: 2 };
+  const routes = ['Veritas'];
+  const owner = [{ role: 'owner' }];
+  assert.match(configure(board, rule, 0, 10), /unavailable/);
+  assert.match(configure(board, { ...rule, kind: 'report' }, 0, 10, routes), /Check/);
+  assert.equal(configure(board, rule, 0, 10, routes), undefined);
+  assert.equal(configure(board, rule, 0, 10, routes), undefined);
+  const [a, b] = board.recurring;
+  const profile = { key: 'Veritas', project: 0, types: [0], maxOpen: 1, budgetHold: true };
+  board.helperProfiles = [profile];
+  runDue(board, owner, a.next, routes);
+  assert.match(a.receipt.result, /Budget/);
+  profile.budgetHold = false;
+  runDue(board, owner, a.next);
+  assert.match(a.receipt.result, /unavailable/);
+  const late = a.next + 3 * intervals.daily;
+  assert(runDue(board, owner, late, routes));
+  assert(!runDue(board, owner, late, routes));
+  assert.equal(board.tasks.length, 1);
+  assert.equal(board.tasks[0].executor, 'Veritas');
+  assert.match(a.receipt.result, /Start manually/);
+  assert.match(b.receipt.result, /workload/);
+  assert.equal(b.budget, 2);
+  assert.equal(a.budget, 1);
+  runDue(board, [{role:'admin'}], a.next, routes);
+  assert(a.paused && b.paused);
+  assert.match(configure(board, { action:'resume', id:b.id }, 0, late), /unavailable/);
+});
