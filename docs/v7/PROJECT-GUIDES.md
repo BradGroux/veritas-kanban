@@ -34,3 +34,11 @@ When the rate changes, select the current sources, choose **Review sources** and
 To show the steps on screen, see [Record a browser walkthrough locally](LOCAL-DEMO-STUDIO.md).
 
 If a line moves within a file, the comparison follows its text when there is one clear match. Your edits stay in place and the citation follows the line. If several sections share the same source and the match is unclear, check each section by hand.
+
+## Resolve a change before sharing
+
+Choose **Use source update** to replace the original wording inside your edited section. If the editor cannot find that wording exactly once, edit the section yourself. Choose **Keep my text** to compare your wording against the new source. Correct any differences in dates, rates, units or obligations before sharing.
+
+If a source disappears or the match is uncertain, check that you selected the right files. Use **Omit section** to leave the old section out of downloads and the task. **Undo omission** brings it back while the draft is open. Keep the original private draft if you may need it later.
+
+Choose **Use this guide on a task**, select a task and choose **Preview task update**. Check the existing and proposed text before choosing **Save to task**. If the task changed, preview again. Open the saved task and choose **Send to review** when you are ready.

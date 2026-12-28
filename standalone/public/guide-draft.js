@@ -140,6 +140,7 @@ export function offerDraft(container, rows, audience) {
       const field = row.querySelector('textarea');
       field.value = s.body ?? s.text;
       const change = updates?.[index];
+      if (change?.original && !s.gap && change.state !== 'Unchanged') s.pending = true;
       if (change && !change.original) {
         // A suggested addition stays out of the copy until accepted or written by the author.
         field.addEventListener('input', () => {
@@ -148,6 +149,8 @@ export function offerDraft(container, rows, audience) {
       }
       if (change) {
         const status = document.createElement('p');
+        status.setAttribute('role', 'status');
+        status.style.overflowWrap = 'anywhere';
         status.textContent =
           change.state +
           ' · ' +
@@ -155,6 +158,29 @@ export function offerDraft(container, rows, audience) {
             change.candidate?.text ??
             'Check the original source before removing this section.');
         row.append(status);
+        if (s.pending && (!change.candidate || change.candidate.gap)) {
+          const reason = change.reason || 'This source is missing or no longer current.';
+          const omit = document.createElement('button');
+          omit.type = 'button';
+          omit.className = 'border';
+          const toggle = () => {
+            status.textContent = s.omit
+              ? 'Excluded from this guide.'
+              : reason + ' Omit this section or compare again with the correct source.';
+            omit.textContent = s.omit ? 'Undo omission' : 'Omit section';
+            field.disabled = !!s.omit;
+          };
+          toggle();
+          omit.onclick = () => {
+            s.omit = !s.omit;
+            toggle();
+            draft.dispatchEvent(new Event('input'));
+          };
+          const actions = document.createElement('div');
+          actions.className = 'wrap';
+          actions.append(omit);
+          row.append(actions);
+        }
         if (change.candidate && !change.candidate.gap && change.state !== 'Unchanged') {
           const buttons = document.createElement('div');
           buttons.className = 'wrap';
@@ -183,10 +209,11 @@ export function offerDraft(container, rows, audience) {
               return;
             } else field.value = next.text;
             Object.assign(s, next, { omit: false });
+            delete s.pending;
             row.querySelector('small').textContent = next.source + ' · SHA-256 · ' + next.hash;
             status.textContent = 'Updated in this draft.';
             buttons.remove();
-            preview.replaceChildren();
+            field.dispatchEvent(new Event('input', { bubbles: true }));
           };
           if (!change.original) {
             field.addEventListener('input', () => {
@@ -194,6 +221,12 @@ export function offerDraft(container, rows, audience) {
             });
           }
           keep.onclick = () => {
+            if (change.original) {
+              Object.assign(s, change.candidate);
+              delete s.pending;
+              row.querySelector('small').textContent = s.source + ' · SHA-256 · ' + s.hash;
+              field.dispatchEvent(new Event('input', { bubbles: true }));
+            }
             status.textContent = s.omit ? 'Omitted.' : 'Your text kept.';
             buttons.remove();
           };
@@ -370,6 +403,8 @@ export function compareDraft(file, current) {
     }
     const candidate = matches[0];
     unused.delete(candidate);
+    if (original.gap && candidate.gap && !candidate.source && original.text === candidate.text)
+      return { original, candidate, state: 'Unchanged' };
     return { original, candidate, state: candidate.gap ? 'Uncertain' : 'Changed' };
   });
   for (const candidate of unused)

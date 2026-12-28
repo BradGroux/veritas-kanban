@@ -81,6 +81,7 @@ const protectedTerms = (text) =>
 export function checkGuide({ sections }) {
   const usable = sections.filter((s) => s.body.trim() && (!s.gap || s.text !== s.body));
   for (const s of sections) {
+    if (s.pending) throw Error(s.title + ' · Resolve the source change before sharing this guide.');
     if (s.gap || !s.text) continue;
     if (protectedTerms(s.text) !== protectedTerms(s.body))
       throw Error(

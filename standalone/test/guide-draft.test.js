@@ -185,6 +185,13 @@ test('editing a new section during comparison preserves it on disk and on a seco
       'Approved term: Annual = $330\n1. Check the invoice\n2. Confirm the renewal date'
     );
     await compare(saved);
+    await click('Download HTML');
+    await p.getByText(/Resolve the source change/).waitFor();
+    await click('Keep my text');
+    await click('Download Markdown');
+    await p.getByText(/Restore the original terms/).waitFor();
+    await click('Discard draft');
+    await compare(saved);
     await p.getByRole('button', { name: 'Use source update' }).first().click();
     const extra = p
       .locator('[data-draft] section')
@@ -203,6 +210,24 @@ test('editing a new section during comparison preserves it on disk and on a seco
     await compare(edited);
     assert.equal(await p.getByRole('button', { name: 'Use source update' }).count(), 0);
     assert.equal((await download()).sections.at(-1).body, 'Read the date on the renewal notice.');
+    await click('Discard draft');
+    await prepare('Approved term: Annual = $330\n1. Check the invoice');
+    await compare(edited);
+    await click('Download Markdown');
+    await p.getByText(/Restore the original terms/).waitFor();
+    await fields.first().fill('Annual = $330');
+    await click('Download Markdown');
+    await p.getByText(/Resolve the source change/).waitFor();
+    await click('Omit section');
+    assert.ok(!(await download()).sections.some((s) => s.body.includes('renewal notice')));
+    await click('Undo omission');
+    assert.equal((await download()).sections.at(-1).body, 'Read the date on the renewal notice.');
+    await click('Omit section');
+    const [copy] = await Promise.all([p.waitForEvent('download'), click('Download HTML')]);
+    const html = await readFile(await copy.path(), 'utf8');
+    assert.doesNotMatch(html, /renewal notice/);
+    assert.match(html, /Annual = \$330/);
+    assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await p.close();
   }
 });
