@@ -2,7 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { credentials, start } from './support.js';
 import { openReader, legacyReader } from '../connection-reader.js';
-import { nextPage } from '../example-connection.js';
+import { DatabaseSync } from 'node:sqlite';
+import { join } from 'node:path';
+import { importPage, nextPage } from '../example-connection.js';
 
 test('member reads a page, checkpoints, reconnects and loses access after logout', async (t) => {
   const server = await start();
@@ -86,6 +88,13 @@ test('member reads a page, checkpoints, reconnects and loses access after logout
     return { id, read: local.read };
   };
   const local = await connect();
+  const file = join(server.dir, 'test-projection.sqlite');
+  let projection = new DatabaseSync(file);
+  assert.deepEqual(await importPage(projection, local.read, workspace, 1), {
+    count: 1,
+    more: true,
+  });
+  projection.close();
   const head = await nextPage(local.read, null, 1);
   assert.equal(head.records.length, 1);
   await call('connections/reader', { workspace, version: 1, disconnect: local.id });
@@ -107,6 +116,32 @@ test('member reads a page, checkpoints, reconnects and loses access after logout
   await server.restart();
   await assert.rejects(nextPage(pending.read), { status: 401 });
   const second = await connect();
+  projection = new DatabaseSync(file);
+  t.after(() => projection.close());
+  projection.exec(
+    "CREATE TRIGGER stop_write BEFORE INSERT ON checkpoints BEGIN SELECT RAISE(ABORT,'Disk failure'); END"
+  );
+  await assert.rejects(importPage(projection, second.read, workspace, 1), /Disk failure/);
+  assert.equal(projection.prepare('SELECT seq FROM records').get().seq, 1);
+  assert.equal(projection.prepare('SELECT seq FROM checkpoints').get().seq, 1);
+  projection.exec('DROP TRIGGER stop_write');
+  const concurrent = await Promise.allSettled([
+    importPage(projection, second.read, workspace, 1),
+    importPage(projection, second.read, workspace, 1),
+  ]);
+  assert.equal(concurrent.filter((r) => r.status === 'fulfilled').length, 1);
+  assert.match(
+    concurrent.find((r) => r.status === 'rejected').reason.message,
+    /Checkpoint changed/
+  );
+  assert.equal((await importPage(projection, second.read, workspace)).count, 0);
+  assert.deepEqual(
+    projection
+      .prepare('SELECT seq FROM records')
+      .all()
+      .map((r) => r.seq),
+    [2]
+  );
   const saved = JSON.parse(JSON.stringify(first.checkpoint));
   const last = await nextPage(second.read, saved);
   assert.equal(last.records.length, 1);

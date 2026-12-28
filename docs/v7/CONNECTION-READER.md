@@ -35,3 +35,24 @@ Stop on 401 or 403. Reconnect only after the owner restores access. A 410 means 
 Disconnect with reader.disconnect(). This stops current and future reads through that reader. Signing out revokes the session. The legacy tracker adapter reads audit history. The GitHub adapter reads sync status. Both use an existing service instance. Neither starts a second synchronization loop. Neither adapter establishes live compatibility.
 
 From standalone run `node --test test/connection.test.js test/history.test.js` to exercise the local server and independent client.
+
+## Keep a local checkpoint
+
+Use a separate client database for each connection. Keep it in a private directory. The example stores the workspace, task ID, sequence, revision and cursor. It never stores the reader code. Give the function a reader that already has permission.
+
+```js
+import { DatabaseSync } from 'node:sqlite';
+import { importPage } from './example-connection.js';
+
+const db = new DatabaseSync('local-reader.sqlite');
+try {
+  const { count, more } = await importPage(db, reader.read, workspace, 50);
+  console.log({ count, more });
+} finally {
+  db.close();
+}
+```
+
+Call again with the same file to resume. A failed commit leaves both tables at their previous position. If another process advanced the checkpoint, read again. A page contains change metadata. You cannot rebuild the task text from it.
+
+A rejected version returns HTTP 406 with `{"error":"Use connection version 1."}`. Stop the old client and disconnect it. Check the supported roles before opting in again. If the cursor format changes, start a separate database and compare the two sets of records before switching. Do not add permissions during migration.

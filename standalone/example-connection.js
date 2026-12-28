@@ -85,3 +85,32 @@ export async function nextPage(
     checkpoint: { workspace: caps.workspace, cursor: page.cursor, seq },
   };
 }
+
+// Use a caller-owned SQLite database dedicated to this example. No remote writes.
+export async function importPage(db, read, workspace, limit = 50) {
+  db.exec(`CREATE TABLE IF NOT EXISTS checkpoints(workspace TEXT PRIMARY KEY, cursor TEXT NOT NULL, seq INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS records(workspace TEXT NOT NULL, task INTEGER NOT NULL, seq INTEGER NOT NULL, revision INTEGER NOT NULL, PRIMARY KEY(workspace,task));`);
+  const position = db.prepare('SELECT workspace,cursor,seq FROM checkpoints WHERE workspace=?');
+  const previous = position.get(workspace);
+  const page = await nextPage(read, previous, limit);
+  if (page.checkpoint.workspace !== workspace) throw Error('Choose the original workspace.');
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const live = position.get(workspace);
+    if (previous?.cursor !== live?.cursor || previous?.seq !== live?.seq)
+      throw Error('Checkpoint changed. Read again.');
+    const put = db.prepare(`INSERT INTO records VALUES(?,?,?,?) ON CONFLICT(workspace,task)
+      DO UPDATE SET seq=excluded.seq, revision=excluded.revision WHERE excluded.seq>records.seq`);
+    for (const event of page.records) put.run(workspace, event.task, event.seq, event.revision);
+    db.prepare('INSERT OR REPLACE INTO checkpoints VALUES(?,?,?)').run(
+      workspace,
+      page.checkpoint.cursor,
+      page.checkpoint.seq
+    );
+    db.exec('COMMIT');
+    return { count: page.records.length, more: page.more };
+  } catch (error) {
+    db.exec('ROLLBACK');
+    throw error;
+  }
+}
