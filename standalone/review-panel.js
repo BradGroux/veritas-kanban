@@ -13,6 +13,7 @@ export const reviewerProfile = z.strictObject({
   version: label,
   role: z.literal('reviewer'),
   qualified: z.literal(true),
+  estimateCents: z.int().nonnegative().optional(),
 });
 const rules = z.strictObject({
   minimum: z.int().min(1).max(12),

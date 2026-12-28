@@ -167,6 +167,8 @@ Use this structure. Replace the workspace, digest and expiry. The expiry is in m
 }
 ```
 
+Add an optional `estimateCents` to a reviewer profile for an estimated cost per reply. Use a whole number of cents. Omit it when unknown. The invitation identifies reviewers that share a model. The results show reported charges separately. A missing reply does not establish whether the reviewer incurred a charge.
+
 The assigned person selects the reviewers in Results and starts a round. Share the workspace ID, numeric task ID and round ID from **Reviewer connection details** with the invited client. The key can read and answer every active invitation for that identity until expiry. Remove its entry to withdraw access. The host checks the file on each request. A changed panel needs a new round.
 
 Run `python3 pull-review.py PORT WORKSPACE_ID TASK_ID ROUND_ID` on the host. The client asks for the key. Read the question, output and checks. Use the returned attempt and revision in a reply file. Include one finding for each check. Use `supported`, `concern` or `abstain`. An abstention on any check excludes the reply from the required count. Leave unknown usage or cost as `null`.

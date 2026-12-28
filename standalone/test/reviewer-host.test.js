@@ -61,6 +61,7 @@ test('two independent local clients pull only their invitation and resume after 
       identity: 'fixture' + i,
       provider: 'Fixture ' + i,
       model: 'offline',
+      ...(i ? {estimateCents:7} : {}),
       operator: null,
       path: 'local',
       version: '1',
@@ -128,6 +129,9 @@ test('two independent local clients pull only their invitation and resume after 
     const shown=await invite.innerText();
     for(const value of [task.output,'Currency','Fixture 0','Fixture 1',proposed.question]) assert.ok(shown.includes(value),value);
     assert.ok(!shown.includes(task.desc));
+    assert.equal(shown.match(/Shared model/g)?.length,2);
+    assert.match(shown,/Estimate unknown/);
+    assert.match(shown,/Estimate 7 cents/);
     assert.ok(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth));
     await press('Edit invitation');
     assert.equal(await panel.locator('[name=question]').inputValue(),proposed.question);
@@ -148,7 +152,7 @@ test('two independent local clients pull only their invitation and resume after 
     assert.ok(!text.includes('0 of 0'));
     assert.ok(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth));
   }
-  await page.close();
+
 
   const pull = async (key, reply, status = 200, endpoint = 'connections/reviewer') => {
     const res = await fetch(s.url + '/api/' + endpoint, {
@@ -225,10 +229,21 @@ test('two independent local clients pull only their invitation and resume after 
   assert.equal((await call('read')).agentReplies, undefined);
   await s.restart();
   assert.deepEqual(await pull(keys[0], reply), receipt);
-  await pull(keys[1], { ...reply, attempt: second.attempt });
+  await pull(keys[1], { ...reply, attempt: second.attempt, actualCents:0 });
   const final = await call('read');
   assert.equal(final.agentProgress.received, 2);
   assert.equal(final.closed, 'collected');
+  await page.reload();
+  await page.waitForSelector('header');
+  await page.evaluate(()=>{openTask(1);switchSection('Results')});
+  const panel=page.locator('vk-rounds');
+  await panel.getByRole('button',{name:'Review rounds', exact:true}).press('Enter');
+  await panel.getByText('fixture1',{exact:true}).press('Enter');
+  await panel.getByText('fixture0',{exact:true}).press('Enter');
+  const evidence=await panel.innerText();
+  for(const value of ['Estimate 7 cents','Reported cost 0 cents','Reported cost unknown', first.attempt,second.attempt,first.revision])assert.ok(evidence.includes(value),value);
+  assert.ok(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth));
+  await page.close();
   const db = new DatabaseSync(join(s.dir, 'private-reviews.sqlite'), { readOnly: true });
   const row = db.prepare('SELECT * FROM rounds WHERE id=?').get(round);
   db.close();

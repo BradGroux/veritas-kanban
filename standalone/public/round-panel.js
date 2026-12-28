@@ -24,8 +24,21 @@ function panelFields(profiles){
  }).join('');
  return '<p>Choose each identity once. An agent’s operator cannot also take a human seat.</p>'+picks+'<label class="field">Minimum agent replies<input type="number" name="minimum" min="1" max="'+profiles.length+'" value="1"></label><label class="field">Require different<select name="diversity"><option value="identity">Identities</option><option value="model">Models</option><option value="operator">Operators</option><option value="both">Models and operators</option></select></label>';
 }
+function reviewerLabel(p, profiles) {
+  const shared = p.model && profiles.some(other => other.id !== p.id &&
+    other.model?.toLowerCase() === p.model.toLowerCase());
+  return [p.provider, p.model || 'Model unknown', shared ? 'Shared model' : '',
+    p.identity, p.path, p.version, p.estimateCents == null ? 'Estimate unknown' : 'Estimate '+p.estimateCents+' cents'
+  ].filter(Boolean).join(' · ');
+}
+function reviewerStatus(r,p) {
+  const reply = Object.hasOwn(r.agentReplies || {}, p.id) && r.agentReplies[p.id];
+  if (reply) return reply.body.some(item=>item.finding==='abstain') ? ' · Abstained' : ' · Responded';
+  if (r.agentReplies) return ' · No reply received · Reported cost unknown';
+  return r.agentProgress.missing.includes(p.id) ? ' · Required response missing' : '';
+}
 function invitation(preview) {
-  const names = preview.profiles.map(p=>'<li>'+esc([p.provider,p.model || 'Model unknown',p.identity,p.path,p.version].join(' · '))+'</li>').join('');
+  const names = preview.profiles.map(p=>'<li>'+esc(reviewerLabel(p,preview.profiles))+'</li>').join('');
   return '<section class="section stack" data-invitation><h3>Review the invitation</h3><ul>'+names+'</ul>'+
     '<p>These reviewers can read the question, checks and result below. Each can reply once. They cannot change the task or approve it.</p>'+
     '<p>Reply by '+esc(new Date(preview.deadline).toLocaleString())+'. Access may expire sooner.</p>'+
@@ -154,7 +167,7 @@ function show(r, user, workspace, task) {
     : '';
   return `<h3>${esc(r.question)}</h3><p>${humans}${findings}${roundStatus(r.closed)}</p>
  ${r.withdrawn.length?'<p>People who withdrew or lost access · '+r.withdrawn.length+'</p>':''}
- ${r.panel?'<p>Agent replies that count · '+r.agentProgress.received+' of '+r.panel.minimum+' needed<br>Abstentions · '+r.agentProgress.abstentions+'</p>'+r.panel.profiles.map(p=>'<p>'+esc([p.provider,p.model||'Model unknown',p.version,p.identity].join(' · ')+(r.agentProgress.missing.includes(p.id)?' · Required response missing':''))+'</p>').join(''):''}
+ ${r.panel?'<p>Agent replies that count · '+r.agentProgress.received+' of '+r.panel.minimum+' needed<br>Abstentions · '+r.agentProgress.abstentions+'</p>'+r.panel.profiles.map(p=>'<p>'+esc(reviewerLabel(p,r.panel.profiles)+reviewerStatus(r,p))+'</p>').join(''):''}
  ${invitation}
  ${Object.entries(r.agentReplies||{}).map(([id,a])=>details(name('agent:'+id),response(a.body)+'<small class="delivery-copy">'+esc(a.elapsedMs+' ms · Usage '+(a.usage??'unknown')+' · Reported cost '+(a.actualCents===null?'unknown':a.actualCents+' cents')+' · Attempt '+a.attempt+' · Review revision '+a.revision)+'</small>')).join('')}
  ${r.escalation ? `<section class="section stack" role="status"><h3>Owner decision needed</h3><p>${esc(r.escalation)} Revise the work, defer it or stop. A new round cannot settle this unchanged question.</p></section>` : ''}
