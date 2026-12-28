@@ -27,7 +27,7 @@ function leaveSession() {
   document.body.replaceChildren();
   location.reload();
 }
-let briefEditor, browserBoard, projectIcons, projectPalette;
+let guideDraft, briefEditor, browserBoard, projectIcons, projectPalette;
 let session,
   me,
   queued,
@@ -215,6 +215,7 @@ async function boot() {
   settingsTransfer = await import("./transfer.js");
   gates = await import("./gates.js");
   deliveries = await import("./deliveries.js");
+  guideDraft = await import("./guide-draft.js");
   briefEditor = await import("./brief-editor.js");
   goalModel = await import("./goals.js");
   workflow = await import("./workflow.js");

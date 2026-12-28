@@ -1,0 +1,260 @@
+// Only explicitly selected facts enter the draft. No board writes or model calls.
+const formats = {
+  Tutorial: ['Setup', 'Step', 'Check', 'Failure', 'Recovery'],
+  Procedure: ['Approved term', 'Owner', 'Step', 'Handoff', 'Exception', 'Check', 'Proof'],
+  'Project overview': ['Owner', 'Rule', 'Decision', 'Progress', 'Handoff'],
+  'Technical reference': [
+    'Entry point',
+    'Module',
+    'Interface',
+    'Route',
+    'Related table',
+    'Configuration',
+    'Dependency',
+  ],
+  'Contributor guide': [
+    'Setup',
+    'Command',
+    'Configuration',
+    'Interface',
+    'Check',
+    'Failure',
+    'Rollback',
+  ],
+  'Decision record': ['Decision', 'Owner', 'Exception', 'Proof'],
+  'Release notes': ['Progress', 'Decision', 'Check', 'Proof', 'Rollback'],
+  'Recovery guide': ['Failure', 'Recovery', 'Rollback', 'Check', 'Owner'],
+};
+export function generate(rows, format) {
+  const sections = [];
+  const seen = new Set();
+  for (const row of rows) {
+    if (row.retired) continue;
+    if (!row.hash || row.conflict || row.gap) {
+      sections.push({
+        title: 'Check this source',
+        text: row.conflict ? 'Resolve competing editions.' : row.gap,
+        source: row.location || 'Unreadable selection',
+        hash: row.hash || '',
+        gap: true,
+      });
+      continue;
+    }
+    const facts = [...row.facts];
+    if (row.owner && row.owner !== 'Unknown')
+      facts.unshift({ label: 'Owner · ' + row.owner, anchor: 'owner' });
+    for (const f of facts) {
+      const [kind, ...rest] = String(f.label).split(' · ');
+      if (!formats[format].includes(kind) || !rest.length) continue;
+      const value = rest.join(' · ').trim();
+      if (!value) continue;
+      seen.add(kind);
+      const description =
+        {
+          Check: 'Check that ',
+          Proof: 'Recorded evidence — ',
+          Command: 'Run ',
+          Failure: 'If this happens — ',
+          Configuration: 'Set up ',
+        }[kind] || '';
+      sections.push({
+        title: kind,
+        text: description + value,
+        source: row.location + ' · ' + f.anchor,
+        hash: row.hash,
+        gap: false,
+      });
+    }
+  }
+  for (const kind of formats[format])
+    if (!seen.has(kind))
+      sections.push({
+        title: kind,
+        text: 'No supporting source selected.',
+        gap: true,
+        source: '',
+        hash: '',
+      });
+  return sections;
+}
+export function offerDraft(container, rows, audience) {
+  const bar = document.createElement('div');
+  bar.className = 'stack';
+  bar.innerHTML =
+    '<h2>Write a guide</h2><label class="field">Format<select></select></label><small>Only the selected sources are used. The draft stays here until you download a copy.</small><div class="wrap"><button type="button" class="border">Prepare draft</button></div><label class="field">Compare a saved draft<input type="file" accept=".json" data-compare></label><small role="status"></small><div class="stack" data-draft></div>';
+  container.append(bar);
+  const select = bar.querySelector('select');
+  for (const format of Object.keys(formats)) select.append(new Option(format, format));
+  const draft = bar.querySelector('[data-draft]');
+  const create = bar.querySelector('button');
+  const compare = bar.querySelector('[data-compare]');
+  const notice = bar.querySelector('[role=status]');
+  compare.onchange = async () => {
+    const file = compare.files[0];
+    compare.value = '';
+    if (!file) return;
+    try {
+      if (file.size > 5000000) throw Error();
+      const prior = JSON.parse(await file.text());
+      if (prior.audience !== audience) throw Error();
+      const updates = compareDraft(prior, generate(rows, prior.format));
+      if (!bar.isConnected || create.disabled) return;
+      select.value = prior.format;
+      edit(updates);
+    } catch {
+      notice.textContent = 'Choose a saved draft for this audience under 5 MB.';
+    }
+  };
+  create.onclick = () => edit();
+  function edit(updates) {
+    notice.textContent = '';
+    compare.disabled = true;
+    const locked = [
+      ...container
+        .closest('.library-form')
+        .querySelectorAll('input:not(:disabled),[data-a=inspectSources],.wrap button'),
+    ].filter((el) => !container.contains(el) && !el.disabled && el.textContent !== 'Cancel');
+    locked.forEach((el) => (el.disabled = true));
+    const format = select.value;
+    const sections = updates
+      ? updates.map((u) => u.original ?? { ...u.candidate, body: '', omit: true })
+      : generate(rows, format);
+    select.disabled = create.disabled = true;
+    for (const [index, s] of sections.entries()) {
+      const row = document.createElement('section');
+      row.className = 'section stack';
+      row.innerHTML =
+        '<label class="field"><span></span><textarea rows="2"></textarea></label><small></small>';
+      row.querySelector('span').textContent = s.title + (s.gap ? ' · Needs review' : '');
+      const field = row.querySelector('textarea');
+      field.value = s.body ?? s.text;
+      const change = updates?.[index];
+      if (change) {
+        const status = document.createElement('p');
+        status.textContent =
+          change.state +
+          ' · ' +
+          (change.candidate?.text ?? 'Check the original source before removing this section.');
+        row.append(status);
+        if (change.candidate && !change.candidate.gap && change.state !== 'Unchanged') {
+          const buttons = document.createElement('div');
+          buttons.className = 'wrap';
+          const apply = document.createElement('button');
+          apply.type = 'button';
+          apply.className = 'border';
+          apply.textContent = 'Use source update';
+          const keep = document.createElement('button');
+          keep.type = 'button';
+          keep.textContent = change.original ? 'Keep my text' : 'Omit';
+          buttons.append(apply, keep);
+          row.append(buttons);
+          apply.onclick = () => {
+            const next = change.candidate;
+            if (change.original && field.value !== s.text) {
+              const index = field.value.indexOf(s.text);
+              if (index < 0 || index !== field.value.lastIndexOf(s.text)) {
+                status.textContent =
+                  'Edit this section by hand. The source now says “' + next.text + '”.';
+                return;
+              }
+              field.value = field.value.replace(s.text, () => next.text);
+            } else if (!change.original && field.value) {
+              status.textContent =
+                'Keep your own wording or clear the field before adding the source.';
+              return;
+            } else field.value = next.text;
+            Object.assign(s, next, { omit: false });
+            row.querySelector('small').textContent = next.source + ' · SHA-256 · ' + next.hash;
+            status.textContent = 'Updated in this draft.';
+            buttons.remove();
+            preview.replaceChildren();
+          };
+          keep.onclick = () => {
+            status.textContent = change.original ? 'Original kept.' : 'Omitted.';
+            buttons.remove();
+          };
+        }
+      }
+      row.querySelector('small').textContent = s.source + (s.hash ? ' · SHA-256 · ' + s.hash : '');
+      row.querySelector('small').style.overflowWrap = 'anywhere';
+      draft.append(row);
+    }
+    const controls = document.createElement('div');
+    controls.className = 'wrap';
+    controls.innerHTML =
+      '<button type="button" class="border">Preview</button><button type="button" class="primary">Download private draft</button><button type="button">Discard draft</button>';
+    const preview = document.createElement('div');
+    preview.style.whiteSpace = 'pre-wrap';
+    preview.style.overflowWrap = 'anywhere';
+    draft.append(controls, preview);
+    const [show, save, discard] = controls.children;
+    const snapshot = () => ({
+      version: 1,
+      format,
+      audience,
+      sections: sections
+        .map((s, i) => ({
+          ...s,
+          body: draft.children[i].querySelector('textarea').value,
+        }))
+        .filter((s) => !s.omit),
+    });
+    show.onclick = () => {
+      preview.textContent =
+        format +
+        ' for ' +
+        audience +
+        '\n\n' +
+        snapshot()
+          .sections.map((s) => s.title + '\n' + s.body + '\n' + s.source)
+          .join('\n\n');
+    };
+    draft.oninput = () => preview.replaceChildren();
+    save.onclick = () => {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(
+        new Blob([JSON.stringify(snapshot(), null, 2)], { type: 'application/json' })
+      );
+      a.download = 'guide-draft.json';
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+    };
+    discard.onclick = () => {
+      draft.replaceChildren();
+      locked.forEach((el) => (el.disabled = false));
+      compare.disabled = create.disabled = select.disabled = false;
+      create.focus();
+    };
+  }
+}
+
+export function compareDraft(file, current) {
+  if (
+    file?.version !== 1 ||
+    !Object.hasOwn(formats, file.format) ||
+    !Array.isArray(file.sections) ||
+    !file.sections.length ||
+    file.sections.length > 5000
+  )
+    throw Error('Choose a downloaded guide draft.');
+  const unused = new Set(current);
+  const changes = file.sections.map((raw) => {
+    if (
+      !raw ||
+      ['source', 'hash', 'body', 'title', 'text'].some((k) => typeof raw[k] !== 'string') ||
+      typeof raw.gap !== 'boolean'
+    )
+      throw Error('Check the draft sections.');
+    const { source, hash, body, title, text, gap } = raw;
+    const original = { source, hash, body, title, text, gap };
+    const matches = [...unused].filter((s) => s.title === title && s.source === source);
+    if (matches.length !== 1) return { original, state: matches.length ? 'Uncertain' : 'Missing' };
+    const candidate = matches[0];
+    unused.delete(candidate);
+    const state = candidate.gap ? 'Uncertain' : candidate.text === text ? 'Unchanged' : 'Changed';
+    return { original, candidate, state };
+  });
+  for (const candidate of unused)
+    changes.push({ candidate, state: candidate.gap ? 'Uncertain' : 'Added' });
+  return changes;
+}

@@ -15,6 +15,9 @@ const projectInventory = (() => {
           ? [manifest.exports]
           : Object.keys(manifest.exports || {})
         ).map((k) => 'Interface · ' + k),
+        ...Object.keys(manifest.scripts || {})
+          .filter((k) => /^[a-zA-Z0-9:_-]+$/.test(k))
+          .map((k) => 'Command · npm run ' + k),
         ...Object.keys({ ...manifest.dependencies, ...manifest.devDependencies }).map(
           (k) => 'Dependency · ' + k
         ),
@@ -27,6 +30,8 @@ const projectInventory = (() => {
       [/^\s*(?:[-*]\s*)?Approved term\s*[:·]\s*(.+)/i, 'Approved term'],
       [/^\s*(?:[-*]\s*)?Owner\s*[:·]\s*(.+)/i, 'Owner'],
       [/^\s*[-*]\s+\[[ xX]\]\s+(.+)/, 'Check'],
+      [/^Configuration\s*[:·]\s*([A-Za-z_][A-Za-z_0-9]*)/i, 'Configuration'],
+      [/^\d+\.\s+(.+)/, 'Step'],
       [/^export\s+(?:const|let|var)\s+([\w$]+)/, 'Interface'],
       [/^#{1,6}\s+(.+)/, 'Heading'],
       [
@@ -41,6 +46,16 @@ const projectInventory = (() => {
       [/^.*?REFERENCES\s+([\w.]+)/i, 'Related table'],
     ];
     return text.split(/\r?\n/).flatMap((line, i) => {
+      const instruction =
+        /^(Setup|Step|Exception|Proof|Failure|Recovery|Rollback|Progress|Check|Command)\s*[:·]\s*(.+)$/i.exec(
+          line.trim()
+        );
+      if (instruction) {
+        const kind = instruction[1][0].toUpperCase() + instruction[1].slice(1).toLowerCase();
+        if (kind === 'Command' && !/^(npm|pnpm|yarn|node) [a-zA-Z0-9: ._/-]+$/.test(instruction[2]))
+          return [];
+        return [{ label: kind + ' · ' + instruction[2].trim(), anchor: 'L' + (i + 1) }];
+      }
       for (const [regex, kind] of labels) {
         const m = line.trim().match(regex);
         if (m) return [{ label: kind + ' · ' + m[1].slice(0, 200), anchor: 'L' + (i + 1) }];
@@ -145,7 +160,7 @@ const projectInventory = (() => {
         owner: person(t.owner),
         location: db.projects[t.p] + ' / VK-' + t.id,
         facts: [
-          { label: stages[t.s], anchor: 'status' },
+          { label: 'Progress · ' + stages[t.s], anchor: 'status' },
           { label: 'Review · ' + person(t.reviewer), anchor: 'reviewer' },
           ...(t.checks || []).map((c, i) => ({
             label: 'Check · ' + (c.title || c[0] || 'Untitled'),
@@ -168,7 +183,7 @@ const projectInventory = (() => {
         retired: !!s.retired,
         facts: [
           { label: s.purpose, anchor: 'purpose' },
-          ...s.steps.map((label, i) => ({ label, anchor: 'steps/' + i })),
+          ...s.steps.map((label, i) => ({ label: 'Step · ' + label, anchor: 'steps/' + i })),
         ],
       })
     );
@@ -207,7 +222,8 @@ const projectInventory = (() => {
     const button = el.querySelector('[data-a=inspectSources]');
     button.removeAttribute('data-a');
     let revision = 0;
-    el.oninput = () => {
+    el.oninput = (event) => {
+      if (result.contains(event.target)) return;
       revision++;
       result.replaceChildren();
     };
@@ -219,9 +235,9 @@ const projectInventory = (() => {
         el.querySelectorAll('input:checked'),
         (node) => records[node.value]
       );
-      const files = Array.from(el.querySelectorAll('[type=file]')).flatMap((input) =>
-        Array.from(input.files)
-      );
+      const files = Array.from(
+        [...el.querySelectorAll('[type=file]')].filter((el) => !result.contains(el))
+      ).flatMap((input) => Array.from(input.files));
       if (!selected.length && !files.length) {
         result.textContent = 'Choose at least one source.';
         return;
@@ -254,6 +270,7 @@ const projectInventory = (() => {
           <details class="project-guide"><summary>Source details ${I('ChevronDown')}</summary><small>SHA-256 · ${r.hash}</small></details></details>`
             )
             .join('');
+        if (turn === revision) guideDraft.offerDraft(result, rows, audience.value.trim());
       } catch {
         if (turn === revision) result.textContent = 'Could not read the selection. Try again.';
       } finally {
