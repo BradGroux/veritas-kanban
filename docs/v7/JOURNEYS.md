@@ -288,3 +288,11 @@ The preview uses a simulated clock and agent. It cannot send messages, spend cre
 3. Check the figures. A task may appear in several counts. Costs are unknown. Confirm your review and choose **Download PowerPoint**. The file stays on your device. Use the source link on a slide to see the report time and definitions.
 4. To update the figures, refresh the same report in this tab. Reopen the outline and review the totals. If tab storage is available, your wording and slide order stay with the original filters and audience. Changing the audience opens a separate outline.
 5. Download the new edition. Keep the old one if you edited it in PowerPoint. VERITAS does not read those edits back. If a download fails, check the destination before trying again. If the board changes during export, refresh the report first.
+
+## Dictate a title or hear a task status
+
+In a browser that offers on-device dictation, choose **New task → Dictate title**. The current preview uses US English. It checks for an installed language pack. If the browser cannot process speech locally or you decline microphone access, type the title instead.
+
+Choose **Cancel dictation** to stop. After dictation, edit the title as you would any draft. VERITAS does not save audio. The transcript becomes part of your task draft. Saying a name does not assign the task. Select the owner in Properties, then choose **Create task** or **Save to backlog**.
+
+For a saved task, open **Task actions → Read status aloud**. With a local English voice, the browser reads the task number and stage on your current audio output. Choose **Stop reading** to interrupt. For a private check, read the stage beside the task title. This control does not send a request to another app or retry a failed save.

@@ -1563,7 +1563,10 @@ function taskFields(
   </div>`;
   return `<div class="task-compose">
     <div class="compose-body">
-      ${inp("title", taskTitle || "", "Task title", 'class="compose-title" required')}
+      <div class="compose-heading">
+        ${inp("title", taskTitle || "", "Task title", 'class="compose-title" required')}
+        <vk-task-voice></vk-task-voice>
+      </div>
       <label class="field">Description<textarea name="description" rows="4" placeholder="What needs to be done?">${esc(values.description || "")}</textarea></label>
     </div>
     <section class="compose-properties"><h2>Properties</h2>
@@ -2517,6 +2520,7 @@ function action(str) {
               btn("unblock", "Resolve blocker", "Check")
             : btn("block", "Mark as blocked", "CircleAlert")) +
           btn("edit:both", "Edit task", "Pencil") +
+          (taskLinks.visibleTask(db,t) ? `<vk-task-voice data-task="${t.id}"></vk-task-voice>` : "") +
           (taskLinks.visibleTask(db, t)
             ? btn("pinTask", pinnedTask(t) ? "Unpin task" : "Pin task", "Pin")
             : "") +

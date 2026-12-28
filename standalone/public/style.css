@@ -2398,6 +2398,10 @@ form[data-form="boardDefaults"] { max-width: 40rem }
 }
 .compose-body, .compose-checks, .compose-properties { min-width:0 }
 .compose-body { display:grid; gap:var(--space-24); grid-template-columns:minmax(0,1fr) }
+.compose-heading { display:flex; flex-wrap:wrap; align-items:center; gap:var(--space-8) }
+.compose-heading .compose-title { flex:1 1 240px; min-width:0 }
+vk-task-voice { min-width:0; max-width:100% }
+vk-task-voice small:empty { display:none }
 .compose-title {
   padding:var(--space-6) 0 var(--space-10);
   font-size:var(--type-title);
@@ -2462,7 +2466,11 @@ form[data-form="boardDefaults"] { max-width: 40rem }
 @container (width < 24rem) {
   .compose-properties { grid-template-columns:minmax(0,1fr); padding:var(--space-12); gap:var(--space-8) }
   .compose-properties .field { grid-template-columns:74px minmax(0,1fr) }
-  .compose-title { font-size:21px }
+  .compose-heading { display:flex; flex-wrap:wrap; align-items:center; gap:var(--space-8) }
+.compose-heading .compose-title { flex:1 1 240px; min-width:0 }
+vk-task-voice { min-width:0; max-width:100% }
+vk-task-voice small:empty { display:none }
+.compose-title { font-size:21px }
 }
 @container (width < 17rem) {
   .compose-properties .field { grid-template-columns:minmax(0,1fr) }
