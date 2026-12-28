@@ -354,6 +354,7 @@ function codingControls(t, blocked) {
           `<option value="${key}" ${selected?.profile === key ? 'selected' : ''}>${label}</option>`
       )
       .join('')}</select></label>
+    <vk-agent-comparison></vk-agent-comparison>
     <label class="field">Verification<select id="coding-test" ${running ? 'disabled' : ''}>${Object.entries(
       {
         node: 'node --test',

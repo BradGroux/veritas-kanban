@@ -162,6 +162,7 @@ function sopForm(s, draft = false) {
     const review = `<div class="sop-fields sop-review" ${expanded ? "" : "hidden"}>${extra.map((k) => sopInput(k, s || {}, agent)).join("")}</div>`;
     return (
       review +
+      (agent ? '<vk-agent-comparison></vk-agent-comparison>' : '') +
       (agent ? agentSections : businessSections)
         .map(
           ([title, keys], i) =>
@@ -677,6 +678,7 @@ function bindRecipe(form,s){
     section.textContent=error.message;
   }
   section.append(list);
+  if (!db.boardOnly) section.append(document.createElement("vk-agent-comparison"));
   box.querySelector("h2").after(section);
   for(const el of box.querySelectorAll(".step-list,.add-step,[data-adapt]"))el.hidden=true;
   const message=document.createElement("small");

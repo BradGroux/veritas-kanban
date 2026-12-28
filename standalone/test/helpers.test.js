@@ -185,7 +185,7 @@ for (const personal of [true, false])
       };
       await open();
       assert.match(await picker.innerText(), /No recorded match/);
-      const edit = async () => picker.locator("summary").press("Enter");
+      const edit = async () => picker.locator("[data-summary] summary").press("Enter");
       const save = async () => {
         await picker
           .getByRole("button", { name: "Save profile" })

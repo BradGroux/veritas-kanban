@@ -102,6 +102,10 @@ for (const team of [true, false])
       ['Deadline', '2027-01-04'],
     ])
       await p.getByLabel(name, { exact: true }).fill(value);
+    const compare = p.locator('.screen vk-agent-comparison');
+    await compare.locator('summary').press('Enter');
+    await compare.locator('input').setInputFiles('../docs/v7/examples/agent-comparison.json');
+    await compare.getByText('Writing · Failed').waitFor();
     assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     await submit();
     await p.reload();
@@ -112,6 +116,7 @@ for (const team of [true, false])
       row?.checks.map((c) => c[0]),
       ['Plan Desk', 'Review 24 units', 'Report Desk by 2027-01-04']
     );
+    assert.doesNotMatch(JSON.stringify(row), /Fixture A|agent-comparison.json/);
     assert.equal(row.procedure.version, 1);
     assert.deepEqual(row.procedure.allowed, []);
     assert.doesNotMatch(JSON.stringify(row.procedure), /Desk|private|Original campaign/);

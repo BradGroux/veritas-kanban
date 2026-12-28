@@ -122,6 +122,8 @@ reads one JSON object from standard input and writes one JSON result.
 
 ### Compare recorded agent results
 
+Open **Compare agent results** in Run options, an agent procedure or a recipe with inputs. Choose [the example file](agent-comparison.json) and expand **Writing · Failed**. Compare the requested wording with the returned answer. Review the cost, estimate, duration and interventions for each case. The file stays on this device. Choose a helper separately. A comparison never changes the task, the procedure or your access.
+
 From `standalone`, run `node vk.js compare-agents ../docs/v7/examples/agent-comparison.json`. The two fictional configurations use the same three prompts. The writing example checks an exact answer. Other reasonable wording may fail that check. Read the output before deciding which agent to use.
 
 Keep a separate file for observed runs. Use one unique attempt ID per answer. Record the exact configuration on every answer. Leave an unknown charge as `null`. A zero estimate does not establish that the run was free. Changing settings requires fresh results for that configuration. The command reads the file locally. It cannot verify the source of a report, qualify a provider, change permissions or assign work.

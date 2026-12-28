@@ -72,7 +72,7 @@ class HelperPicker extends HTMLElement {
         ? '<button type="button" class="blue" data-capacity>Check availability</button>'
         : "") +
       btn("section:Plan", "Back to plan") +
-      "</div></div>";
+      "</div>" + (this.candidates.some(c=>c.agent) ? "<vk-agent-comparison></vk-agent-comparison>" : "") + "</div>";
     this.picker = this.querySelector("select");
     for (const c of this.candidates) {
       this.picker.add(
@@ -258,3 +258,32 @@ class HelperPicker extends HTMLElement {
   }
 }
 customElements.define("vk-helpers", HelperPicker);
+
+// Imported observations are private and never set a task's executor.
+customElements.define('vk-agent-comparison',class extends HTMLElement {
+  connectedCallback(){
+    if(this.firstChild)return;
+    this.innerHTML=`<details class="project-guide"><summary>Compare agent results ${I('ChevronDown')}</summary>
+      <div class="stack"><label class="field">Comparison file<input type="file" accept=".json,application/json"></label>
+      <small>Choose a version 1 JSON file up to 1 MB. Results stay on this device and do not change access.</small>
+      <p role="status"></p><div class="stack" data-comparison></div></div></details>`;
+    const file=this.querySelector('input'),out=this.querySelector('[data-comparison]'),status=this.querySelector('[role=status]');
+    out.style.overflowWrap='anywhere';
+    file.oninput=e=>e.stopPropagation();
+    file.onchange=async e=>{
+      e.stopPropagation();
+      const selected=file.files[0];
+      out.replaceChildren();
+      status.textContent='';
+      if(!selected)return;
+      if(selected.size>1048576){status.textContent='Choose a file up to 1 MB.';return;}
+      try{
+        const {renderComparison}=await import('./agent-cases.js');
+        const input=JSON.parse(await selected.text());
+        if(this.isConnected&&file.files[0]===selected) renderComparison(out,input);
+      }catch(error){
+        if(file.files[0]===selected)status.textContent=error.name==='Error'?error.message:'Choose a valid version 1 comparison file.';
+      }
+    };
+  }
+});

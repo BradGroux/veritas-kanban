@@ -47,3 +47,83 @@ test('selection checks eligibility again after configuration change or revocatio
   runs[0].results[0].output = 'wrong';
   assert.throws(() => chooseAgent(runs, a, () => [a]), /eligible/);
 });
+
+import { start, launch, synced, signup } from './support.js';
+test('private comparisons in procedures, helper selection and Mac coding controls never launch work', async (t) => {
+  const host = await start({ VERITAS_HARNESS_URL: 'http://127.0.0.1:1' });
+  const browser = await launch();
+  t.after(async () => {
+    await browser.close();
+    await host.close();
+  });
+  for (const personal of [true, false]) {
+    const p = await browser.newPage({ colorScheme:personal?'dark':'light',viewport: { width: 390, height: 820 } });
+    p.setDefaultTimeout(4000);
+    const errors = [];
+    p.on('pageerror', (e) => errors.push(e.message));
+    p.on('request', (r) => {
+      if (r.postData()?.includes('Fixture A')) errors.push('Sent comparison data');
+    });
+    if (personal) {
+      await p.addInitScript(() => {
+        window.webkit = {
+          messageHandlers: {
+            codingTask: {
+              postMessage() {
+                window.started = true;
+              },
+            },
+          },
+        };
+      });
+      await p.goto(host.url + '/?personal');
+      await p.waitForSelector('header');
+      await synced(p);
+    } else await signup(p, host.url);
+    await p.keyboard.press('n');
+    await p.fill('.screen [name=title]', 'Verify launch');
+    await p.click('.screen button.primary');
+    await synced(p);
+    await p.evaluate(() => {
+      db.automation = true;
+      render();
+    });
+    await p.locator('[data-a="taskSections"]').press('Enter');
+    await p.locator('[data-a="section:Run"]').press('Enter');
+    const check = async (root) => {
+      await root.locator('summary').first().press('Enter');
+      const upload = root.locator('input[type=file]');
+      await upload.setInputFiles(file);
+      await root.getByText('Fictional examples. No agent ran.').waitFor();
+      await root.getByText('Writing · Failed').press('Enter');
+      await root.locator("details[open] > div > p").filter({hasText:/Cost · unknown/}).waitFor();
+      assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      const bad = load();
+      bad[0].results[1].input = 'different';
+      await upload.setInputFiles({
+        name: 'bad.json',
+        mimeType: 'application/json',
+        buffer: Buffer.from(JSON.stringify(bad)),
+      });
+      await root.getByText(/Check the input/).waitFor();
+      assert.equal(await root.locator('[data-comparison] section').count(), 0);
+    };
+    const picker = p.locator(personal ? '#coding-provider' : 'vk-helpers select');
+    const before = await picker.inputValue();
+    if (personal) await p.context().setOffline(true);
+    await check(
+      p.locator(
+        personal
+          ? '#coding-provider >> xpath=../following-sibling::vk-agent-comparison'
+          : 'vk-helpers vk-agent-comparison'
+      )
+    );
+    assert.equal(await picker.inputValue(), before);
+    assert.ok(await p.evaluate(() => !window.started && !db.tasks[0].executor));
+    await p.evaluate(() => action('sop'));
+    await p.selectOption('select[name=format]', 'agent');
+    await check(p.locator('fieldset[data-format=agent] vk-agent-comparison'));
+    assert.deepEqual(errors, []);
+    await p.close();
+  }
+});
