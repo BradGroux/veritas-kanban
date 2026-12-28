@@ -119,7 +119,7 @@ test('reconnect preserves competing changes and failed commits do not spend cons
   const first = open().pending(scope, '', 1);
   assert.deepEqual(
     [...first, ...open().pending(scope, first[0].key)].map((p) => p.key),
-    [a.key, b.key].sort()
+    [a.key, b.key]
   );
   assert.throws(() => open().pending({ ...scope, project: 'elsewhere' }), /permissions/);
   assert.throws(() => open().decide(a.key, 'accept'), /Source changed/);
@@ -135,4 +135,23 @@ test('reconnect preserves competing changes and failed commits do not spend cons
   rights.write = true;
   assert.equal(open().decide(a.key, 'cancel').state, 'cancelled');
   assert.deepEqual(open().pending(scope), []);
+});
+
+test('pending pages keep newly arrived changes after a decision and reject a different scope', t=>{
+  const db=new DatabaseSync(':memory:');
+  t.after(()=>db.close());
+  const scope={workspace:'team',project:'launch',connection:'tracker',direction:'import'};
+  const open=()=>openProposals(db,'team',p=>({
+    ...scope,project:p.project,paused:false,human:true,read:true,write:true,expires:Date.now()+10000
+  }));
+  const input=version=>({...scope,current:null,base:null,incoming:{id:'item',version:String(version),fields:{title:'Launch'}}});
+  const requests=Array.from({length:6},(_,i)=>input(i))
+    .sort((a,b)=>previewChange(b).key.localeCompare(previewChange(a).key));
+  const first=open().preview(requests[0]);
+  assert.deepEqual(open().pending(scope,'',1),[first]);
+  open().decide(first.key,'cancel');
+  const rest=requests.slice(1).map(request=>open().preview(request));
+  const page=open().pending(scope,first.key,2);
+  assert.deepEqual([...page,...open().pending(scope,page.at(-1).key)],rest);
+  assert.throws(()=>open().pending({...scope,project:'other'},first.key),/Refresh/);
 });

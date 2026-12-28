@@ -124,14 +124,20 @@ export function openProposals(db, workspace, authorize, readCurrent, write, read
     z.string()
       .regex(/^(?:[a-f0-9]{64})?$/)
       .parse(after);
+    // Use the retained proposal as the cursor, even after a decision.
+    // A new fingerprint can sort before any previously displayed fingerprint.
+    const scopeSQL = `workspace=? AND json_extract(request,'$.connection')=?
+      AND json_extract(request,'$.project')=? AND json_extract(request,'$.direction')=?`;
+    const bindings = [workspace, filter.connection, filter.project, filter.direction];
+    const anchor = after
+      ? db.prepare(`SELECT rowid AS position FROM connection_proposals WHERE ${scopeSQL} AND id=?`)
+          .get(...bindings, after)
+      : { position: 0 };
+    if (!anchor) throw Error('Refresh the list of proposals for this connection.');
     const rows = db
-      .prepare(
-        `SELECT id, request FROM connection_proposals
-      WHERE workspace=? AND state='pending' AND id>?
-      AND json_extract(request,'$.connection')=? AND json_extract(request,'$.project')=?
-      AND json_extract(request,'$.direction')=? ORDER BY id LIMIT ?`
-      )
-      .all(workspace, after, filter.connection, filter.project, filter.direction, limit);
+      .prepare(`SELECT id, request FROM connection_proposals
+        WHERE ${scopeSQL} AND state='pending' AND rowid>? ORDER BY rowid LIMIT ?`)
+      .all(...bindings, anchor.position, limit);
     return rows.map(({ id, request }) => {
       const item = previewChange(JSON.parse(request));
       if (item.key !== id) throw Error('Review the proposal again.');
