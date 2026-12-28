@@ -1,3 +1,4 @@
+import { callerRoutes } from './caller-actions.js';
 // Public operation names are also the CLI command paths. Do not infer authority
 // from this directory. Each handler checks the active session and role.
 export const operations = {
@@ -12,6 +13,8 @@ export const operations = {
   },
   POST: {
     reviews: "Read or participate in a version 1 review round",
+    ...callerRoutes,
+    "connections/reviewer": "Read or answer an invitation with a local reviewer key",
     "connections/caller": "Use an approved local connection with its own code",
     "connections/owner": "Manage local grants and review requests as the owner",
     recordings: "List, save, play, seek, export or unlink a task recording",

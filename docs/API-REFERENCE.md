@@ -74,6 +74,18 @@ The [machine-readable directory](../standalone/operations.js) lists the server r
 | GET | `/api/agent/summary` | Read-only board totals using a scoped bearer token |
 | POST | `/api/reviews` | [Read or participate in a review round](v7/planning/rounds.md) |
 | POST | `/api/connections/owner` | [Manage local grants and review requests](v7/CONNECTION-CALLER.md) |
+| POST | `/api/connections/reviewer` | [Read or answer an invitation with a separate reviewer key](v7/planning/rounds.md#invite-a-local-reviewer) |
+| POST | `/api/connections/caller/v1/discover` | [Read granted access](v7/CONNECTION-CALLER.md#use-named-actions-locally) |
+| POST | `/api/connections/caller/v1/task.create` | [Propose a task](v7/CONNECTION-CALLER.md#use-named-actions-locally) |
+| POST | `/api/connections/caller/v1/task.update` | [Propose a task edit](v7/CONNECTION-CALLER.md#use-named-actions-locally) |
+| POST | `/api/connections/caller/v1/workflow.start` | [Request a saved procedure](v7/CONNECTION-CALLER.md#use-named-actions-locally) |
+| POST | `/api/connections/caller/v1/status` | [Read a receipt](v7/CONNECTION-CALLER.md#use-named-actions-locally) |
+| POST | `/api/connections/caller/v1/decision` | [Read a decision](v7/CONNECTION-CALLER.md#use-named-actions-locally) |
+| POST | `/api/connections/caller/v1/attachment` | [Read an approved file](v7/CONNECTION-CALLER.md#use-named-actions-locally) |
+| POST | `/api/connections/caller/v1/cancel` | [Cancel a request](v7/CONNECTION-CALLER.md#use-named-actions-locally) |
+| POST | `/api/connections/caller/v1/history` | [List receipts](v7/CONNECTION-CALLER.md#use-named-actions-locally) |
+| POST | `/api/connections/caller/v1/next` | [Poll for an event](v7/CONNECTION-CALLER.md#use-named-actions-locally) |
+| POST | `/api/connections/caller/v1/ack` | [Confirm or defer delivery](v7/CONNECTION-CALLER.md#use-named-actions-locally) |
 | POST | `/api/connections/caller` | [Send a request with an approved caller code](v7/CONNECTION-CALLER.md) |
 | POST | `/api/recordings` | [List, save, play, seek, export or unlink a team task recording](v7/LOCAL-DEMO-STUDIO.md#attach-a-recording-on-a-team-server) |
 | POST | `/api/connections/reader` | [Grant or revoke local change reads as an owner](v7/CONNECTION-READER.md) |
@@ -281,4 +293,4 @@ Only owners, admins and members can save or unlink. A different guide on an exis
 
 ### Planning on a shared board
 
-POST to `/api/workspace` with `preview-plan`, `apply-plan` or `undo-plan` as the action. The body is the same JSON used by [vk](CLI-GUIDE.md#preview-apply-and-undo-a-shared-plan). Preview returns the brief edition, decision, progress, choices and applied receipts. Apply and undo use the account and workspace revisions. Read again after a successful write to see the result. A viewer can preview but cannot apply or undo work. Conflicting changes return HTTP 409.
+POST to `/api/workspace` with `preview-plan`, `apply-plan` or `undo-plan` as the action. The body is the same JSON used by [vk](CLI-GUIDE.md#preview-apply-and-undo-a-shared-plan). Preview returns the brief edition, decision, progress, choices and applied receipts. Check `canApply` and each receipt’s `canUndo` flag. Read `reason` for any restrictions. Apply and undo use the account and workspace revisions. Read again after a successful write to see the result. A viewer can preview but cannot apply or undo work. Conflicting changes return HTTP 409.

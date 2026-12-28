@@ -783,7 +783,7 @@ async function handle(req, res) {
   if (action === "restore-field") return json(store.write(u, data, true));
   if (action === "workspace" && data.action === "preview-plan") {
     readingWorkspace = true;
-    return json(previewPlan(data, store.read(u), check));
+    return json(previewPlan(data, store.read(u), check, store.discussedTasks()));
   }
   if (action === "workspace" && data.action === "read") {
     readingWorkspace = true;

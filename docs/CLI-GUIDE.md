@@ -134,7 +134,9 @@ Run `printf '%s\n' '{"workspace":"example","task":1,"action":"list"}' | vk api r
 
 ### Preview, apply and undo a shared plan
 
-Use `vk api workspace --stdin` for each request below. Use the workspace ID from `vk list` and the task number from the board.
+Run `vk preview-plan 1` for task VK-1. Check `canApply` and each receipt’s `canUndo`. Read `reason` if the action is unavailable. Pipe the JSON for a change into `vk apply-plan` or `vk undo-plan`. The command supplies the action and signed-in workspace.
+
+For the full request, use `vk api workspace --stdin` for each step below. Use the workspace ID from `vk list` and the task number from the board.
 
 1. Send `{"action":"preview-plan","workspace":"WORKSPACE","task":1}`. Read the edition, last decision, progress and choices. A preview grants no permission. If no edition exists, prepare a brief in Plan.
 2. After the assigned reviewer accepts the edition, send `apply-plan` with the same workspace and task, the returned `edition`, `version` and `revision`, a new UUID as `mutation` and the chosen keys in `selected`. The server checks ownership and the review again.
@@ -147,3 +149,7 @@ Use `vk read notes` for shared feedback and `vk read gallery` for the collection
 ### Connect a local caller
 
 Use `vk api connections/owner --stdin` on the local host with the signed-in owner. For example, send `{"workspace":"WORKSPACE","version":1,"command":"list"}`. Follow the [setup guide](v7/CONNECTION-CALLER.md) to grant access. A caller uses `vk api connections/caller --stdin` on the same host. Pipe a JSON object with the temporary code in `code` and the request body in `request`. Keep codes out of arguments and logs. This command sends no user session.
+
+### Local connections
+
+Pipe a JSON object with `code` and `request` to `vk api connections/caller/v1/discover --stdin`. The request contains the workspace ID. Use the same envelope for the other [named actions](v7/CONNECTION-CALLER.md#use-named-actions-locally). For `vk api connections/reviewer --stdin` use a separate reviewer key as the code. The request contains version 1, workspace, task number, round ID and command `read` or `submit`. Only a submission includes a reply. See the [reviewer example](v7/examples/README.md#connect-a-local-reviewer). Keep codes out of shell history and use the local host.

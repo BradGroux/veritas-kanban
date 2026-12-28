@@ -11,6 +11,7 @@ const help = `VERITAS 7 · vk
   login USER                     pipe password on stdin
   logout                         revoke and remove session
   list | show ID | read RESOURCE
+  preview-plan ID | apply-plan | undo-plan   pipe versioned JSON for writes
   update ID REVISION VERSION [UUID]   pipe task patch on stdin
   initialize | create | archive | restore | backlog | board | replace
                                  pipe versioned JSON on stdin
@@ -72,7 +73,7 @@ async function api([name, ...args]) {
     throw Error("Use vk login USER or vk logout.");
   requireArgs(Object.hasOwn(operations.POST, name) && piped);
   const body = await input();
-  if (name === "connections/caller") {
+  if (name === "connections/caller" || name.startsWith("connections/caller/v1/") || name === "connections/reviewer") {
     const { code, request: payload } = z.strictObject({
       code: z.string().regex(/^[a-zA-Z0-9_-]{43}$/),
       request: z.record(z.string(), z.unknown()),
@@ -136,10 +137,17 @@ async function run([command, ...args]) {
     return;
   }
   if (command === "api") return api(args);
+  if (command === "preview-plan") {
+    requireArgs(args.length === 1 && /^[1-9]\d*$/.test(args[0]) && Number.isSafeInteger(Number(args[0])));
+    const auth = await load();
+    return print((await request("workspace", {action:command,workspace:auth.workspace,task:Number(args[0])},auth)).data);
+  }
   if (
     [
       "read",
       "list",
+      "apply-plan",
+      "undo-plan",
       "initialize",
       "create",
       "replace",

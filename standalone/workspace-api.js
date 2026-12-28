@@ -1,4 +1,4 @@
-import {applySelection, linkedDraft, options, undoSelection, undoPreview} from './public/plan-apply.js';
+import {applicationProblem, ownsReceipt, applySelection, linkedDraft, options, undoSelection, undoPreview} from './public/plan-apply.js';
 import {outcomeEvidence} from './public/plan-evidence.js';
 import {visibleTask} from './public/links.js';
 import {recipeStep} from './public/playbooks.js';
@@ -36,21 +36,30 @@ const write = z.strictObject({
 });
 const taskId = { task: index };
 const planRead = z.strictObject({workspace:z.uuid(),action:z.literal("preview-plan"),task:index});
-export function previewPlan(input,state,check){
+export function previewPlan(input,state,check,discussed){
   const {task}=planRead.parse(input);
   const {workspace,revision,version,shared}=state;
   const source=shared?.tasks.find(t=>t.id===task);
   check(source && !source.bin && visibleTask(shared,source),"Task unavailable.",404);
   const draft=linkedDraft(source);
+  const editable = ['owner','admin','member'].includes(state.accounts[state.slot]?.role);
+  const choices = options(shared,source);
+  const reason = !editable ? 'Editing access required.' :
+    applicationProblem(shared,source,state.slot,workspace,false,draft?.edition) ??
+    (choices.length ? null : 'No changes are available. Check the brief and applied work.');
   return {workspace,revision,version,task,edition:draft?.edition??null,
     decision:source.briefs?.at(-1)?.kind??null,
-    choices:options(shared,source),progress:outcomeEvidence({...shared,accounts:state.accounts},source),
-    applied:(source.planReceipts??[]).map(receipt=>({
-      id:receipt.id,edition:receipt.edition,
-      undone:!!source.planUndos?.some(undo=>undo.receipt===receipt.id),
-      undo:receipt.workspace===workspace && !source.planUndos?.some(undo=>undo.receipt===receipt.id)
-        ? undoPreview(shared,source,receipt):[]
-    }))};
+    canApply:reason===null, reason, choices,
+    progress:outcomeEvidence({...shared,accounts:state.accounts},source),
+    applied:(source.planReceipts??[]).map(receipt=>{
+      const undone=!!source.planUndos?.some(undo=>undo.receipt===receipt.id);
+      const undo=editable && !undone && ownsReceipt(shared,source,receipt,state.slot,workspace)
+        ? undoPreview(shared,source,receipt) : [];
+      const blocked = undo.some((row,i)=>row.action==='Archive' && discussed.has(receipt.rows[i].task));
+      return {id:receipt.id,edition:receipt.edition,undone,undo,
+        reason:blocked ? 'A task has a shared discussion. Keep the work and review it with the team.' : null,
+        canUndo:!blocked && undo.some(row=>row.action!=='Keep')};
+    })};
 }
 const command = z.discriminatedUnion("action", [
   write.extend({action:z.literal("apply-plan"),task:index,edition:index.positive(),selected:z.array(z.string().min(1).max(64)).min(1).max(10000)}),

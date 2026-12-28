@@ -4,6 +4,8 @@ import { compareImpact } from './plan-evidence.js';
 export { outcomePanel } from './plan-evidence.js';
 import {
   options,
+  applicationProblem,
+  ownsReceipt,
   applySelection,
   linkedDraft,
   undoPreview,
@@ -82,13 +84,9 @@ export function openBrief(action, id, saved) {
  <div class="wrap">${control('save', 'Save edition', 'primary')}${btn('close', 'Cancel')}</div>`;
   const revision = session.revision;
   const restored = draft && draft.workspace !== workspace;
-  const choices =
-    !edit && !restored &&
-    !cannotEditBoard() &&
-    (owner === actor || (owner < 0 && draft.actor === actor)) &&
-    last.kind === (session.personal ? 'self' : 'accept')
-      ? options(db, t)
-      : [];
+  const choices = !edit && !cannotEditBoard() &&
+    !applicationProblem(db,t,actor,workspace,session.personal,draft.edition)
+    ? options(db,t) : [];
   function review() {
     const differences = editionChanges(t);
     const impact = compareImpact(db, t)
@@ -228,7 +226,7 @@ export function openBrief(action, id, saved) {
        const undone = t.planUndos?.some((u) => u.receipt === r.id);
        if (undone) return '<p>Undo recorded · Edition ' + r.edition + '</p>';
        const report = undoPreview(db, t, r);
-       const allowed = r.workspace === workspace && !cannotEditBoard() && (owner === actor || (owner < 0 && r.actor === actor));
+       const allowed = !cannotEditBoard() && ownsReceipt(db,t,r,actor,workspace);
        const changes = report.some((row) => row.action !== 'Keep');
        return group(
          'Applied work · Edition ' + r.edition,
@@ -373,6 +371,33 @@ export function openBrief(action, id, saved) {
       e.preventDefault();
       e.stopPropagation();
     };
+  }
+  if (!session.personal) for (const button of root.querySelectorAll('[data-brief^="undo:"]')) {
+    const details = button.closest('details');
+    const message = document.createElement('p');
+    message.setAttribute('role','status');
+    button.parentElement.before(message);
+    let attempt = 0;
+    button.disabled = true;
+    details.addEventListener('toggle', async () => {
+      const turn = ++attempt;
+      button.disabled = true;
+      if (!details.open) return;
+      message.textContent = 'Checking for changes…';
+      try {
+        const state = await api('workspace',{workspace,task:id,action:'preview-plan'});
+        if (!button.isConnected || turn !== attempt) return;
+        const receipt = state.applied?.find(r => r.id === button.dataset.brief.slice(5));
+        if (revision !== state.revision || workspace !== state.workspace || !receipt?.canUndo) {
+          message.textContent = receipt?.reason || 'Open a fresh preview in the current workspace before undoing work.';
+          return;
+        }
+        message.textContent = '';
+        button.disabled = false;
+      } catch {
+        if (turn === attempt) message.textContent = 'Could not check the task. Reconnect and reopen Preview undo.';
+      }
+    });
   }
   root.addEventListener('click', (event) => {
     const button = event.target.closest('[data-brief]');

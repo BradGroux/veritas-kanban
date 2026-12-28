@@ -1933,6 +1933,9 @@ export function storage(dir, clock = Date.now, reviewerRegistry = () => []) {
       check(revoke === undefined, "Browser session unavailable.", 404);
       return list;
     },
+    discussedTasks() {
+      return new Set(sql.prepare("SELECT DISTINCT task FROM room_messages WHERE task IS NOT NULL").all().map(row=>row.task));
+    },
     discussion,
     sessionByHash,
     exchangeReview(profile, expires, {task,round,reply}) {

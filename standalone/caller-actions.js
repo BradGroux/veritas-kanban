@@ -35,6 +35,9 @@ const operations = {
   ],
 };
 export const prefix = '/api/connections/caller/v1/';
+export const callerRoutes = Object.fromEntries(
+  Object.entries(operations).map(([id,[label]]) => [prefix.slice(5)+id,label])
+);
 export function callerAction(path) {
   const id = path.slice(prefix.length);
   return path.startsWith(prefix) && Object.hasOwn(operations, id) ? id : null;

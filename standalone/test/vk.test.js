@@ -86,7 +86,11 @@ test('vk shares the HTTP directory, permissions and optimistic workspace transac
       request: { ...target, command: 'discover' },
     });
   await ownerCommand('resume', { grantId: grant.grantId });
-  assert.deepEqual((await discover()).caller, ['task.create']);
+  const permissions=await discover();
+  assert.deepEqual(permissions.caller, ['task.create']);
+  assert.deepEqual(await vk('api connections/caller/v1/discover --stdin',{
+    code:grant.code, request:{workspace:tasks.workspace}
+  }),permissions);
   await ownerCommand('pause', { grantId: grant.grantId });
   const preview = await vk('api workspace --stdin', {
     action: 'preview-plan',
@@ -151,7 +155,8 @@ test('HTTP handlers, vk directory and documented routes agree', async () => {
     .split('function admin(')[1]
     .split('\n  function ')[0];
   const docs = await readFile('../docs/API-REFERENCE.md', 'utf8');
-  const handlers = new Set();
+  const swagger=JSON.parse(await readFile('../docs/v7/examples/local-actions.swagger.json','utf8'));
+  const handlers = new Set(Object.keys(swagger.paths).map(path=>(swagger.basePath+path).slice(5)));
   for (const [, name] of (source + admin).matchAll(/(?<![.\w])action === "([\w/-]+)"/g))
     handlers.add(name);
   for (const [, names] of source.matchAll(/\[([\s"\w,/-]+)\]\.includes\(action\)/g))
@@ -161,7 +166,7 @@ test('HTTP handlers, vk directory and documented routes agree', async () => {
     Object.keys(paths).map((path) => method + ' ' + path)
   );
   assert.deepEqual(
-    [...docs.matchAll(/^\| (GET|POST) \| `\/api\/([\w/-]+)` \|/gm)]
+    [...docs.matchAll(/^\| (GET|POST) \| `\/api\/([\w./-]+)` \|/gm)]
       .map(([, method, path]) => method + ' ' + path)
       .sort(),
     routes.sort()

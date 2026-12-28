@@ -47,15 +47,31 @@ export function options(board, source) {
   return result;
 }
 
+function ownsPlan(board, task, actor) {
+  return visibleTask(board, task) && !task.bin &&
+    (task.owner === actor || (task.owner < 0 && current(task.briefs)?.actor === actor));
+}
+export function applicationProblem(board, task, actor, workspace, personal, edition) {
+  const decision = task?.briefs?.at(-1);
+  if (!decision) return 'Prepare a brief in Plan first.';
+  if (!ownsPlan(board,task,actor))
+    return 'Only the task owner or the author of an unassigned brief can apply work.';
+  if (decision.kind !== (personal ? 'self' : 'accept') ||
+      decision.edition !== edition || decision.workspace !== workspace ||
+      current(task.briefs)?.edition !== edition ||
+      (!personal && decision.actor !== (task.reviewer >= 0 ? task.reviewer : task.owner)))
+    return 'Review the current edition and assignment again.';
+  return null;
+}
+export function ownsReceipt(board, source, receipt, actor, workspace) {
+  return !!receipt && receipt.workspace === workspace &&
+    visibleTask(board,source) && !source.bin &&
+    (source.owner === actor || (source.owner < 0 && receipt.actor === actor));
+}
 export function applySelection(board, request, actor, workspace, personal) {
   const { source, edition, selected, id } = request;
   const task = board.tasks.find((t) => t.id === source);
-  const decision = task?.briefs?.at(-1);
-  if (
-    !visibleTask(board, task) ||
-    task.bin ||
-    !(task.owner === actor || (task.owner < 0 && current(task.briefs)?.actor === actor))
-  )
+  if (!ownsPlan(board,task,actor))
     throw Error('Only the task owner or the author of an unassigned brief can apply work.');
   if (!Array.isArray(selected) || !selected.length || new Set(selected).size !== selected.length)
     throw Error('Select each change once.');
@@ -70,15 +86,8 @@ export function applySelection(board, request, actor, workspace, personal) {
       throw Error('This request already has a different selection.');
     return { tasks: board.tasks, receipt: prior };
   }
-  if (
-    !decision ||
-    decision.kind !== (personal ? 'self' : 'accept') ||
-    decision.edition !== edition ||
-    decision.workspace !== workspace ||
-    current(task.briefs)?.edition !== edition ||
-    (!personal && decision.actor !== (task.reviewer >= 0 ? task.reviewer : task.owner))
-  )
-    throw Error('Review the current edition and assignment again.');
+  const problem = applicationProblem(board,task,actor,workspace,personal,edition);
+  if (problem) throw Error(problem);
   const available = new Map(options(board, task).map((o) => [o.key, o]));
   const tasks = structuredClone(board.tasks);
   const byId = new Map(tasks.map((t) => [t.id, t]));
@@ -179,13 +188,7 @@ export function undoPreview(board, source, receipt) {
 export function undoSelection(board, sourceId, receiptId, actor, workspace) {
   const source = board.tasks.find((t) => t.id === sourceId);
   const receipt = source?.planReceipts?.find((r) => r.id === receiptId);
-  if (
-    !receipt ||
-    receipt.workspace !== workspace ||
-    !visibleTask(board, source) ||
-    source.bin ||
-    !(source.owner === actor || (source.owner < 0 && receipt.actor === actor))
-  )
+  if (!ownsReceipt(board,source,receipt,actor,workspace))
     throw Error('Check the assignment and applied edition.');
   const prior = source.planUndos?.find((u) => u.receipt === receiptId);
   if (prior) return { tasks: board.tasks, undo: prior };

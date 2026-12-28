@@ -6,6 +6,8 @@ import {
   undoPreview,
   editionChanges,
 } from '../public/plan-apply.js';
+import { spawnSync } from 'node:child_process';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { start, launch, signup, synced, credentials } from './support.js';
@@ -359,6 +361,8 @@ test('shared server preserves winning revision, rejects stale edits and binds re
   const previewBody = { workspace: latest.workspace, action: 'preview-plan', task: 1 };
   const plan = await owner('workspace', previewBody);
   assert.equal(plan.edition, 1);
+  assert.equal(plan.canApply,true);
+  assert.equal((await peer('workspace',previewBody)).canApply,false);
   assert.deepEqual(plan.choices, JSON.parse(JSON.stringify(choices)));
   const applyBody = {
     workspace: plan.workspace,
@@ -372,6 +376,8 @@ test('shared server preserves winning revision, rejects stale edits and binds re
   };
   const readerPlan = await reader('workspace', previewBody);
   assert.deepEqual(readerPlan.progress, plan.progress);
+  assert.equal(readerPlan.canApply,false);
+  assert.match(readerPlan.reason,/Editing access/);
   await reader(
     'workspace',
     { ...applyBody, version: readerPlan.version, mutation: crypto.randomUUID() },
@@ -425,7 +431,19 @@ test('shared server preserves winning revision, rejects stale edits and binds re
     revision: currentState.revision,
     version: currentState.version,
   };
-  const rolledBack = await owner('workspace', rollback);
+  const cli = (args, input='')=>{
+    const result=spawnSync(process.execPath,['vk.js',...args],{encoding:'utf8',timeout:5000,
+      env:{PATH:process.env.PATH,PORT:new URL(s.url).port,VERITAS_LINK_SESSION:join(s.dir,'planning-cli')},
+      input:typeof input==='string'?input:JSON.stringify(input)});
+    assert.equal(result.status,0,result.stderr);
+    return result.stdout?JSON.parse(result.stdout):null;
+  };
+  cli(['login',credentials.username],credentials.password);
+  const cliPlan=cli(['preview-plan','1']);
+  assert.deepEqual(cliPlan,await owner('workspace',previewBody));
+  assert.equal(cliPlan.applied[0].canUndo,true);
+  assert.equal((await reader('workspace',previewBody)).applied[0].canUndo,false);
+  const rolledBack = cli(['undo-plan'],rollback);
   assert.deepEqual(await owner('workspace', rollback), rolledBack);
   const archivedAt = (await owner('state')).shared.tasks[0].archivedAt;
   assert.ok(Number.isSafeInteger(archivedAt));
@@ -461,7 +479,7 @@ test('shared server preserves winning revision, rejects stale edits and binds re
     version: currentPlan.version,
     revision: currentPlan.revision,
   };
-  const response = await owner('workspace', secondApply);
+  const response = cli(['apply-plan'],secondApply);
   assert.deepEqual(await owner('workspace', secondApply), response);
   assert.deepEqual((await owner('state')).shared.tasks, next.tasks);
   await owner('workspace', { ...secondApply, mutation: crypto.randomUUID() }, 409);
@@ -488,6 +506,29 @@ test('shared server preserves winning revision, rejects stale edits and binds re
   });
   const currentUndo = await owner('workspace', previewBody);
   assert.equal(currentUndo.applied.at(-1).id, newRequest.id);
+  assert.equal(currentUndo.applied.at(-1).canUndo,false);
+  assert.match(currentUndo.applied.at(-1).reason,/discussion/);
+  const browser=await launch();
+  t.after(()=>browser.close());
+  for(const dark of [false,true]){
+    const page=await browser.newPage({viewport:{width:dark?390:1180,height:820}});
+    page.setDefaultTimeout(4000);
+    await page.goto(s.url);
+    await page.fill('[name=username]',credentials.username);
+    await page.fill('[name=password]',credentials.password);
+    await page.click('.gate .primary');
+    await page.waitForSelector('header');
+    await page.evaluate(d=>{
+      if(isDark(db)!==d)action('theme');
+      openTask(1);
+    },dark);
+    await page.getByRole('button',{name:'Preview work',exact:true}).click();
+    await page.getByText('Applied work · Edition 1',{exact:true}).press('Enter');
+    await page.getByText('Preview undo',{exact:true}).press('Enter');
+    await page.getByText(/A task has a shared discussion/).waitFor();
+    assert.ok(await page.getByRole('button',{name:'Undo selected work'}).isDisabled());
+    await page.close();
+  }
   await owner(
     'workspace',
     {

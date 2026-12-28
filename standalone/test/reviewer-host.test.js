@@ -157,6 +157,14 @@ test('two independent local clients pull only their invitation and resume after 
     return JSON.parse(out);
   }
   assert.deepEqual(await external(), first);
+  const cli=spawn(process.execPath,['vk.js','api','connections/reviewer','--stdin'],{
+    env:{PATH:process.env.PATH,PORT:new URL(s.url).port}
+  });
+  let output='';
+  cli.stdout.on('data',b=>output+=b);
+  cli.stdin.end(JSON.stringify({code:keys[0],request:{workspace,task:1,version:1,round,command:'read'}}));
+  assert.equal((await once(cli,'close'))[0],0);
+  assert.deepEqual(JSON.parse(output),first);
   assert.notEqual(first.attempt, second.attempt);
   assert.ok(!JSON.stringify(first).includes(task.desc));
   const reply = {
