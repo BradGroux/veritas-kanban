@@ -6,7 +6,7 @@ let accessPolicy,
   noteModel,
   goalModel,
   workflow,
-  starterProcedures,
+  starterProcedures, recipeFrom, recipeFields, fillRecipe, recipeStep,
   catalog,
   assignments,
   reportMath,
@@ -225,7 +225,7 @@ async function boot() {
   await import("./notes-panel.js");
   goalModel = await import("./goals.js");
   workflow = await import("./workflow.js");
-  ({ starterProcedures } = await import("./playbooks.js"));
+  ({ starterProcedures, recipeFrom, recipeFields, fillRecipe, recipeStep } = await import("./playbooks.js"));
   catalog = await import("./catalog.js");
   accessPolicy = await import("./access.js");
   assignments = await import("./assignments.js");

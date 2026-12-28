@@ -237,7 +237,7 @@ test('an independent local caller can propose but only an owner creates the exac
     workspace,
     action: 'replace',
     resource: 'procedures',
-    patch: { sops: [sop] },
+    patch: { sops: [sop, { ...sop, name: 'Needs inputs', steps: ['Review {{text:Client}}'] }] },
     revision: latest.revision,
     version: latest.version,
     mutation: crypto.randomUUID(),
@@ -250,6 +250,7 @@ test('an independent local caller can propose but only an owner creates the exac
     revision: (await member('state')).revision,
   };
   await owner('create', { ...pin, workflowVersion: 2 }, 409);
+  await owner('create', { ...pin, workflow: 1, workflowName: 'Needs inputs' }, 409);
   const flow = await owner('create', pin);
   code = flow.code;
   await owner('resume', { grantId: flow.grantId });

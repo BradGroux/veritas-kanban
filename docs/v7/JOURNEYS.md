@@ -258,3 +258,17 @@ Open **Help → Setup and recovery** for the guide bundled with your version. If
 Search Settings for **Troubleshooting**. Expand connection diagnostics and choose the problem under **Support report**. Check the suggested fix first. Choose **Preview report** to see exactly what the file will contain. **Discard preview** clears it. **Download report** saves a local copy, including when the board is offline. No report is uploaded.
 
 Use [GitHub Q&A](https://github.com/BradGroux/veritas-kanban/discussions/categories/q-a) for ordinary support. Review any text you add yourself for private names, addresses or project details. Report suspected security problems privately using [the security policy](../../SECURITY.md).
+
+### Reuse a completed checklist
+
+In **Library → SOPs → New SOP**, choose **Reuse completed work**. This appears when there is a completed task with 1–100 checked items. Pick the task and check the proposed steps. The copy keeps their order and common verbs. Unknown actions start as **Check**. Edit them to fit the new work. The copy leaves behind the original values, task details, people and tool permissions.
+
+Name a field once and reuse the same name and type wherever you need the same value. For example, enter these three steps on separate lines.
+
+```text
+Plan {{text:Product}}
+Review {{number:Units}} units
+Report {{text:Product}} by {{date:Deadline}}
+```
+
+Save a private draft. Review the name, steps, scope and exceptions before publishing to the Library. Choose **Start SOP**, choose the destination project, enter the values and review the checklist. Everyone who can read the task can see these values. Keep passwords and keys out. This creates a manual checklist. Connected apps cannot start procedures that need these inputs.

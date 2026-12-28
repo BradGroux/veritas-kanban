@@ -236,7 +236,7 @@ function shortcut(action, label, icon, hide) {
   return `<div class="shortcut">${btn(action, label, icon)}${ib(hide, "Hide " + label + " from sidebar", "X")}</div>`;
 }
 const sharedActions = new Set(
-  "newSop subtask bulkEdit goal browseTemplates workflow chooseSource requirement removeRequirement deliver editCheck editBlock handoff linkTask unlinkTask demo removeDemo position type archiveProject restoreProject archiveMany sop starter resumeSop suggestSop discardCorrection copyDraft retireSop restoreSop publishSop importSop addAction removeAction editSkill editReference removeSkill removeReference startSop new use edit output step template project rename block unblock duplicate archive defer restore review reopen complete approve revise timer chatSop bulk".split(
+  "newSop fromCompleted extractRecipe subtask bulkEdit goal browseTemplates workflow chooseSource requirement removeRequirement deliver editCheck editBlock handoff linkTask unlinkTask demo removeDemo position type archiveProject restoreProject archiveMany sop starter resumeSop suggestSop discardCorrection copyDraft retireSop restoreSop publishSop importSop addAction removeAction editSkill editReference removeSkill removeReference startSop new use edit output step template project rename block unblock duplicate archive defer restore review reopen complete approve revise timer chatSop bulk".split(
     " ",
   ),
 );
@@ -1499,6 +1499,7 @@ function chooseChecklist(form, chosen) {
   form.innerHTML =
     taskFields(template, false, stage, chosen, s, index) + taskActions();
   bindChecklist(form, source === "copy" ? item : null);
+  bindRecipe(form,s);
   if (destination >= 0 && !activeProject(destination)) {
     const select = form.elements.projectId;
     select.prepend(new Option("Choose an active project", "", true, true));
@@ -2260,6 +2261,8 @@ function action(str) {
       const body = steps || defaults?.description || defaults?.taskTitle || db.types[defaults?.kind ?? 0];
       return show("Task template", `<h2>${esc(title)}</h2><p class="muted" style="white-space:pre-wrap">${esc(body)}</p>`);
     }
+    case "fromCompleted":
+      return fromCompletedTask();
     case "newSop":
       return chooseSopSource();
     case "catalog":
@@ -3004,6 +3007,7 @@ document.addEventListener("submit", (e) => {
     f.elements.title.focus();
     return;
   }
+  if (a === "extractRecipe") return editRecipe(data.source);
   if (a === "suggestSop") return prepareRevision(+b, Number(f.dataset.form.split(":")[2]),data);
   if (a === "publishSop") publishPrior(+b, f.dataset.form.split(":")[2], x);
   if (a === "sop") {
@@ -3028,6 +3032,7 @@ document.addEventListener("submit", (e) => {
   }
   if (a === "create") {
     if (!f.isConnected || cannotEditBoard()) return;
+    if (f.recipeReady && (!f.recipeReady() || f.elements.text.value.trim()!==y)) return toast("Check the recipe inputs and preview the checklist.");
     if (
       data.edition &&
       (!procedures()[data.procedure] ||

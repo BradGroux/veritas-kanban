@@ -891,7 +891,7 @@ customElements.define("vk-callers", class extends HTMLElement {
         <p>Access lasts 15 minutes. You review each request. Only one change can run at a time. No paid calls.</p>
         <div class="wrap"><button class="primary" type="submit">Create connection</button></div>`;
       const revision=session.revision;
-      const choices=(db.sops||[]).map((s,i)=>({s,i})).filter(({s})=>s.version&&!s.agent&&!s.retired&&!s.tools?.length&&!s.allowed?.length&&s.steps?.length);
+      const choices=(db.sops||[]).map((s,i)=>({s,i})).filter(({s})=>s.version&&!s.agent&&!s.retired&&!s.tools?.length&&!s.allowed?.length&&s.steps?.length&&!s.steps.some(recipeStep));
       if(choices.length&&!subscriber){
         const action=form.elements.namedItem("action");
         action.add(new Option("Start a saved workflow","workflow.start"));

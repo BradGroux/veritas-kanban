@@ -1,3 +1,4 @@
+import { recipeStep } from './public/playbooks.js';
 import { validSource, mapEvent } from './public/event-map.js';
 import { z } from 'zod';
 import { check, token, digest } from './store.js';
@@ -97,6 +98,7 @@ export function connectionHost(dir, store) {
             !s.tools?.length &&
             !s.allowed?.length &&
             s.steps.length &&
+            !s.steps.some(recipeStep) &&
             s.version === data.workflowVersion &&
             s.name === data.workflowName &&
             data.revision === store.read(u).revision,

@@ -106,6 +106,7 @@ function chooseSopSource() {
   panel.innerHTML = `<div class="stack"><div class="bar"><h2>New SOP</h2><button type="button" class="icon" aria-label="Cancel">${I("X")}</button></div>
     <p class="muted">Write your own procedure or adapt one from the catalog.</p>
     <div class="wrap">${btn("sop", "Start from scratch", "Plus", "primary")}
+    ${procedureCases().some(t=>recipeFrom(t))?btn("fromCompleted","Reuse completed work","ListChecks","border"):""}
     ${btn("catalog", "Browse catalog or import", "BookOpen", "border")}</div></div>`;
   panel.querySelector('[data-a="sop"]').autofocus = true;
   panel.onclick = (event) => {
@@ -289,6 +290,9 @@ function saveProcedure(f, data, b, privateDraft) {
   for (const k of Object.keys(fieldNames))
     if (k !== "text" && k !== "tools" && data[k] != null)
       entry[k] = data[k].trim();
+  if(!agent && !privateDraft && entry.steps.some(recipeStep)){
+    try{recipeFields(entry.steps);}catch(error){toast(error.message);return false;}
+  }
   const source = f.starterSource || priorDraft || prev;
   if (source?.starterId) {
     entry.starterId = source.starterId;
@@ -605,4 +609,78 @@ function prepareRevision(index, version, data) {
   save();
   go("library",1);
   toast("Private draft saved");
+}
+
+function fromCompletedTask() {
+  const choices=procedureCases().filter(t=>recipeFrom(t));
+  if(!choices.length)return toast("Finish a task with a completed checklist first.");
+  show("Reuse completed work",
+    `<label class="field">Completed task<select name="source">${choices.map(t=>`<option value="${t.id}">VK-${t.id} · ${esc(t.title)}</option>`).join("")}</select></label>
+     <p>Only the order and common actions carry over. Names, values, files and permissions stay on the original task.</p>
+     <h2>Steps to copy</h2><ol class="steps"></ol>`,"extractRecipe","Edit recipe");
+  const form=screens.at(-1).content.querySelector("form");
+  function preview(){
+    const selected=choices.find(t=>String(t.id)===form.elements.source.value);
+    form.querySelector("ol").innerHTML=recipeFrom(selected).map(line=>"<li>"+esc(line)+"</li>").join("");
+  }
+  form.elements.source.onchange=preview;
+  preview();
+}
+function editRecipe(id){
+  const steps=recipeFrom(procedureCases().find(t=>String(t.id)===id));
+  if(!steps)return toast("Choose completed work again.");
+  show("Edit recipe",'<p>Name each input in the steps. For example, use {{text:Product}}, {{number:Units}} or {{date:Deadline}}. Reuse a name to ask once. Keep private values out of the instructions.</p>'+
+    sopForm({name:"",steps,owner:me,kind:0,agent:false,tools:[]},true),"sop","Publish SOP");
+}
+function bindRecipe(form,s){
+  delete form.recipeReady;
+  if(!s||s.agent||!s.steps.some(recipeStep))return;
+  const box=form.querySelector(".compose-checks");
+  const section=document.createElement("section");
+  section.className="stack";
+  const list=document.createElement("ol");
+  list.className="steps";
+  const fields=new Map();
+  try{
+    for(const [name,type] of recipeFields(s.steps)){
+      const label=document.createElement("label");
+      label.className="field";
+      label.textContent=name;
+      const input=document.createElement("input");
+      input.type=type;
+      input.autocomplete="off";
+      input.required=true;
+      input.maxLength=180;
+      if(type==="number")input.step="any";
+      label.append(input);
+      section.append(label);
+      fields.set(name,input);
+    }
+  }catch(error){
+    section.textContent=error.message;
+  }
+  section.append(list);
+  box.querySelector("h2").after(section);
+  for(const el of box.querySelectorAll(".step-list,.add-step,[data-adapt]"))el.hidden=true;
+  const message=document.createElement("small");
+  message.textContent="These values will appear on the task. Leave out passwords and access codes.";
+  section.prepend(message);
+  function update(){
+    const text=form.elements.text;
+    let lines=s.steps;
+    text.value="";
+    try{
+      lines=fillRecipe(s.steps,new Map([...fields].map(([k,input])=>[k,input.value])));
+      text.value=lines.join("\n");
+    }catch{}
+    list.replaceChildren(...lines.map(line=>{
+      const row=document.createElement("li");
+      row.textContent=line;
+      return row;
+    }));
+    return !!text.value;
+  }
+  section.oninput=update;
+  form.recipeReady=update;
+  update();
 }

@@ -152,6 +152,9 @@ export function playbookError(old, board, actor, slot) {
       return "Record the publisher and change summary.";
     if (!next.name.trim() || !next.steps.some((x) => x.trim()))
       return "Enter a procedure name and step.";
+    if(!next.retired && !next.agent && next.steps.some(recipeStep)){
+      try {recipeFields(next.steps);} catch(error){return error.message;}
+    }
     if (next.retired && (!before || before.retired))
       return "Retire an active procedure.";
     if (
@@ -191,4 +194,43 @@ export function playbookError(old, board, actor, slot) {
     )
       return "Preview the current procedure before starting a task.";
   }
+}
+
+// A recipe is a manual procedure. No values, tools or accounts travel with it.
+const operations = ["Plan","Compare","Check","Confirm","Draft","Prepare","Review","Record","Report","Test","Verify"];
+const types=["text","number","date"];
+export function recipeFrom(task){
+  if(!task||task.bin||task.s!==3||!task.checks?.length||task.checks.length>100||
+    task.checks.some(([,done])=>!done))return;
+  return task.checks.map(([line],i)=>{
+    const first=line.trim().split(/\s/)[0].toLowerCase();
+    const verb=operations.find(x=>x.toLowerCase()===first)||"Check";
+    return verb+" {{text:Item "+(i+1)+"}}";
+  });
+}
+export const recipeStep = line=>/\{\{(?:text|date|number):/.test(line);
+export function recipeFields(lines){
+  const fields=new Map();
+  for(const line of lines){
+    const literal=line.replace(/\{\{([a-z]+):([A-Za-z][A-Za-z0-9 ]{0,39})\}\}/g,(_,type,name)=>{
+      if(name!==name.trim() || !types.includes(type) || (fields.has(name)&&fields.get(name)!==type))
+        throw Error("Give each input one name and one type. Use text, number or date.");
+      fields.set(name,type);
+      return "";
+    });
+    if(/\{\{|\}\}/.test(literal))throw Error("Check the input format. For example, {{date:Deadline}}.");
+  }
+  if(fields.size>100)throw Error("Use up to 100 inputs.");
+  return fields;
+}
+export function fillRecipe(lines,values){
+  const fields=recipeFields(lines);
+  for(const [name,type] of fields){
+    const value=values.get(name)?.trim();
+    if(!value || value.length>180 || /[\r\n]|\{\{|\}\}/.test(value) ||
+       (type==="number" && (!/^-?\d+(\.\d+)?$/.test(value)||!Number.isFinite(Number(value)))) ||
+       (type==="date" && (!/^\d{4}-\d{2}-\d{2}$/.test(value) || !Number.isFinite(Date.parse(value)) ||
+         new Date(value).toISOString().slice(0,10)!==value)))throw Error("Check "+name+".");
+  }
+  return lines.map(line=>line.replace(/\{\{[a-z]+:([^}]+)\}\}/g,(_,name)=>values.get(name).trim()));
 }

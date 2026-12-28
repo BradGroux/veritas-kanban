@@ -1,3 +1,4 @@
+import {recipeStep} from './public/playbooks.js';
 import {edition} from './public/playbooks.js';
 import { z } from "zod";
 
@@ -106,7 +107,7 @@ export function applyCommand(data, change, check) {
     const id = data.tasks.reduce((max, t) => Math.max(max, t.id), 0) + 1;
     check(Number.isSafeInteger(id), "Task IDs exhausted.");
     const sop=change.workflow===undefined?null:data.sops?.[change.workflow];
-    if(change.workflow!==undefined)check(sop&&!sop.retired&&!sop.agent&&!sop.tools?.length&&!sop.allowed?.length&&data.types[sop.kind??0],"Review the current procedure first.",409);
+    if(change.workflow!==undefined)check(sop&&!sop.retired&&!sop.agent&&!sop.tools?.length&&!sop.allowed?.length&&!sop.steps.some(recipeStep)&&data.types[sop.kind??0],"Review the current procedure first.",409);
     data.tasks.unshift({
       id,
       title,
