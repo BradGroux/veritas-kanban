@@ -1,148 +1,215 @@
 import { independentCaller } from './local-caller.js';
-import { test } from 'node:test';
+import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { start, launch, signup, synced } from './support.js';
 
-test('owner reviews a real local request by keyboard in both themes', async (t) => {
-  const s = await start({VERITAS_HARNESS_URL:'http://127.0.0.1:1'});
-  t.after(() => s.close());
-  const browser = await launch();
-  t.after(() => browser.close());
-  for (const dark of [false, true]) {
-    const p = await browser.newPage();
-    p.setDefaultTimeout(4000);
-    if (!dark) await signup(p, s.url);
-    else {
-      await p.context().addCookies(await browser.contexts()[0].cookies());
-      await p.goto(s.url);
-      await p.waitForSelector('header');
-    }
-    const { workspace, code, grantId } = await p.evaluate(async (dark) => {
-      const workspace = session.workspace;
-      const policy = {
-        caller: dark ? 'Dark example' : 'Light example',
-        project: '0',
-        action: 'task.create',
-        edition: '1',
-        fields: ['title', 'revision', 'executor'], executor:'My harness',
-        maxRequests: 2,
-        maxConcurrent: 1,
-        maxMillis: 15000,
-        maxCents: 0,
-        expires: Date.now() + 120000,
-        approval: true,
-      };
-      const grant = await api('connections/owner', {
-        command: 'create',
-        policy,
-        version: 1,
-        workspace,
-      });
-      await api('connections/owner', {
-        command: 'resume',
-        workspace,
-        version: 1,
-        grantId: grant.grantId,
-      });
-      if (isDark(db) !== dark) action('theme');
-      go('settings');
-      return { ...grant, workspace };
-    }, dark);
-    const caller = async (command, request) => {
-      const res = await fetch(s.url + '/api/connections/caller', {
-        method: 'POST',
-        headers: { origin: s.url, 'content-type': 'application/json', 'x-veritas-caller': code },
-        body: JSON.stringify({ command, request, workspace, version: 1 }),
-      });
-      assert.equal(res.status, 200);
-      return res.json();
-    };
-    const { revision } = await caller('discover');
-    const independent = (...args) => independentCaller(s,workspace,code,...args);
-    const request = {
+// Reuse the browser and signed-in workspace. Each scenario opens its own page
+// and creates its own permission, so a focused run can start with any scenario.
+let sOwner, ownerBrowser, cookies;
+after(async () => {
+  try {
+    await ownerBrowser?.close();
+  } finally {
+    await sOwner?.close();
+  }
+});
+function scenario(label, run) {
+  for (const dark of [false, true])
+    test(label + (dark ? ' dark' : ' light'), async (t) => {
+      const s = (sOwner ??= await start({ VERITAS_HARNESS_URL: 'http://127.0.0.1:1' }));
+      const browser = (ownerBrowser ??= await launch());
+      const p = await browser.newPage();
+      t.after(() => p.close());
+      p.setDefaultTimeout(4000);
+      if (!cookies) {
+        await signup(p, s.url);
+        cookies = await p.context().cookies();
+      } else {
+        await p.context().addCookies(cookies);
+        await p.goto(s.url);
+        await p.waitForSelector('header');
+      }
+      const workspace = await p.evaluate((dark) => {
+        if (isDark(db) !== dark) action('theme');
+        go('settings');
+        return session.workspace;
+      }, dark);
+      await p.getByRole('button', { name: 'Access', exact: true }).click();
+      await p.setViewportSize({ width: 390, height: 820 });
+      const panel = p.locator('vk-callers');
+      const press = (name) =>
+        panel.getByRole('button', { name, exact: true }).first().press('Enter');
+      await press('View connections');
+      await run({ s, p, workspace, dark, panel, press });
+    });
+}
+scenario('owner reviews a real local request by keyboard', async ({ s, p, dark, panel, press }) => {
+  const { workspace, code, grantId } = await p.evaluate(async (dark) => {
+    const workspace = session.workspace;
+    const policy = {
+      caller: dark ? 'Dark example' : 'Light example',
       project: '0',
       action: 'task.create',
       edition: '1',
-      key: 'check',
-      fields: { executor:'My harness', title: dark ? 'Verify renewal pricing' : 'Verify launch pricing', revision: String(revision) },
+      fields: ['title', 'revision', 'executor'],
+      executor: 'My harness',
+      maxRequests: 2,
+      maxConcurrent: 1,
+      maxMillis: 15000,
+      maxCents: 0,
+      expires: Date.now() + 120000,
+      approval: true,
     };
-    if (!dark) await assert.rejects(independent('submit','--request',JSON.stringify({
-      ...request,action:'workflow.start',fields:{title:request.fields.title,revision:request.fields.revision}
-    })),/40[139]/);
-    const pending = await caller('submit',request);
-    if (!dark) assert.deepEqual(await independent('submit','--request',JSON.stringify(request)),pending);
-    assert.equal(pending.status, 'pending approval');
-    await p.getByRole('button', { name: 'Access', exact: true }).click();
-    await p.setViewportSize({ width: 390, height: 820 });
-    const panel = p.locator('vk-callers');
-    const press = (name) => panel.getByRole('button', { name, exact: true }).first().press('Enter');
-    await press('View connections');
-    const access = panel.locator('section').filter({
-      has: p.getByRole('heading', {name: (dark ? 'Dark' : 'Light') + ' example · active'}),
-    }).last();
-    await access.getByText('App access only · No verified individual sender').waitFor();
-    assert.match(await access.innerText(), /Title, Revision, Task agent · My harness/);
-    assert.ok(!(await access.innerText()).includes(code));
-    await press('Pause all requests');
-    await press('Resume all requests');
-    await panel.getByText('Local connections', { exact: true }).waitFor();
-    await press('View requests');
-    await panel
-      .getByText('Requests for this connection', { exact: true })
-      .waitFor()
-      .catch(async (e) => {
-        throw Error(await panel.innerText(), { cause: e });
+    const grant = await api('connections/owner', {
+      command: 'create',
+      policy,
+      version: 1,
+      workspace,
+    });
+    await api('connections/owner', {
+      command: 'resume',
+      workspace,
+      version: 1,
+      grantId: grant.grantId,
+    });
+    return { ...grant, workspace };
+  }, dark);
+  const caller = async (command, request) => {
+    const res = await fetch(s.url + '/api/connections/caller', {
+      method: 'POST',
+      headers: { origin: s.url, 'content-type': 'application/json', 'x-veritas-caller': code },
+      body: JSON.stringify({ command, request, workspace, version: 1 }),
+    });
+    assert.equal(res.status, 200);
+    return res.json();
+  };
+  const { revision } = await caller('discover');
+  const independent = (...args) => independentCaller(s, workspace, code, ...args);
+  const request = {
+    project: '0',
+    action: 'task.create',
+    edition: '1',
+    key: 'check',
+    fields: {
+      executor: 'My harness',
+      title: dark ? 'Verify renewal pricing' : 'Verify launch pricing',
+      revision: String(revision),
+    },
+  };
+  if (!dark)
+    await assert.rejects(
+      independent(
+        'submit',
+        '--request',
+        JSON.stringify({
+          ...request,
+          action: 'workflow.start',
+          fields: { title: request.fields.title, revision: request.fields.revision },
+        })
+      ),
+      /40[139]/
+    );
+  const pending = await caller('submit', request);
+  if (!dark)
+    assert.deepEqual(await independent('submit', '--request', JSON.stringify(request)), pending);
+  assert.equal(pending.status, 'pending approval');
+  await press('Refresh connections');
+  const access = panel
+    .locator('section')
+    .filter({
+      has: p.getByRole('heading', { name: (dark ? 'Dark' : 'Light') + ' example · active' }),
+    })
+    .last();
+  await access.getByText('App access only · No verified individual sender').waitFor();
+  assert.match(await access.innerText(), /Title, Revision, Task agent · My harness/);
+  assert.ok(!(await access.innerText()).includes(code));
+  await press('Pause all requests');
+  await press('Resume all requests');
+  await panel.getByText('Local connections', { exact: true }).waitFor();
+  await press('View requests');
+  await panel
+    .getByText('Requests for this connection', { exact: true })
+    .waitFor()
+    .catch(async (e) => {
+      throw Error(await panel.innerText(), { cause: e });
+    });
+  await press('Review request');
+  await panel.getByText(/No individual sender was verified/).waitFor();
+  await panel.getByText(request.fields.title, { exact: true }).waitFor();
+  assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await panel.getByText(/My harness.*sends no message/).waitFor();
+  await panel.getByLabel(/Reason shared/).fill('Matches the current launch plan.');
+  await press('Create task');
+  await panel.getByText('Task created.', { exact: true }).waitFor();
+  const receipt = (await caller('history')).receipts[0];
+  assert.equal(receipt.status, 'succeeded');
+  if (!dark) assert.deepEqual((await independent('history')).receipts, [receipt]);
+  assert.equal(receipt.id, pending.id);
+  if (!dark)
+    assert.equal(
+      (await independent('decision', '--job', receipt.id)).decision.reason,
+      'Matches the current launch plan.'
+    );
+  const tasks = await p.evaluate(
+    async (title) => (await api('state')).shared.tasks.filter((t) => t.title === title),
+    request.fields.title
+  );
+  assert.equal(tasks.length, 1);
+  assert.equal('VK-' + tasks[0].id, receipt.result.split('@')[0]);
+  await p.evaluate(
+    async (id) => {
+      const current = await api('state');
+      current.shared.tasks.find((t) => t.id === id).sources = [{ name: 'rate.txt', bytes: 'VVNE' }];
+      await api('save', {
+        ...current,
+        data: { ...current.shared, ...current.prefs },
+        name: current.accounts[current.slot].name,
       });
-    await press('Review request');
-    await panel.getByText(/No individual sender was verified/).waitFor();
-    await panel.getByText(request.fields.title, { exact: true }).waitFor();
-    assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-    await panel.getByText(/My harness.*sends no message/).waitFor();
-    await panel.getByLabel(/Reason shared/).fill('Matches the current launch plan.');
-    await press('Create task');
-    await panel.getByText('Task created.', { exact: true }).waitFor();
-    const receipt=(await caller('history')).receipts[0];
-    assert.equal(receipt.status,'succeeded');
-    if (!dark) assert.deepEqual((await independent('history')).receipts,[receipt]);
-    assert.equal(receipt.id,pending.id);
-    if (!dark) assert.equal((await independent('decision','--job',receipt.id)).decision.reason,
-      'Matches the current launch plan.');
-    const tasks=await p.evaluate(async title=>(await api('state')).shared.tasks.filter(t=>t.title===title),request.fields.title);
-    assert.equal(tasks.length,1);
-    assert.equal('VK-'+tasks[0].id,receipt.result.split('@')[0]);
-    await p.evaluate(async id=>{
-      const current=await api('state');
-      current.shared.tasks.find(t=>t.id===id).sources=[{name:'rate.txt',bytes:'VVNE'}];
-      await api('save',{...current,data:{...current.shared,...current.prefs},name:current.accounts[current.slot].name});
-    },Number(receipt.result.split('@')[0].slice(3)));
-    await press('View requests');
-    await press('Manage file access');
-    await panel.getByText('rate.txt · 3 bytes').waitFor().catch(()=>panel.innerText().then(msg=>{throw Error(msg)}));
-    await press('Share file');
-    await press('Stop sharing');
-    await panel.getByRole('button',{name:'Share file',exact:true}).waitFor();
-    assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-    await press('Back to requests');
-    await panel.getByRole('button',{name:'Manage file access'}).waitFor();
-    await press('Revoke access');
-    await panel
-      .getByText((dark ? 'Dark' : 'Light') + ' example · revoked', { exact: true })
-      .waitFor();
-    if (!dark) await assert.rejects(independent('history'),/40[13]/);
+    },
+    Number(receipt.result.split('@')[0].slice(3))
+  );
+  await press('View requests');
+  await press('Manage file access');
+  await panel
+    .getByText('rate.txt · 3 bytes')
+    .waitFor()
+    .catch(() =>
+      panel.innerText().then((msg) => {
+        throw Error(msg);
+      })
+    );
+  await press('Share file');
+  await press('Stop sharing');
+  await panel.getByRole('button', { name: 'Share file', exact: true }).waitFor();
+  assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await press('Back to requests');
+  await panel.getByRole('button', { name: 'Manage file access' }).waitFor();
+  await press('Revoke access');
+  await panel
+    .getByText((dark ? 'Dark' : 'Light') + ' example · revoked', { exact: true })
+    .waitFor();
+  if (!dark) await assert.rejects(independent('history'), /40[13]/);
+});
+scenario(
+  'owner maps fields and replaces access by keyboard',
+  async ({ s, p, workspace, dark, panel, press }) => {
     await press('Connect an app');
     const label = dark ? 'Night planner' : 'Day planner';
     await panel.getByLabel('App name').fill(label);
-    const pick=panel.getByLabel('Allowed task agent');
+    const pick = panel.getByLabel('Allowed task agent');
     await pick.selectOption('My harness');
     await panel.locator('[name=mode]').selectOption('event');
-    const agentSample=panel.getByLabel('Fictional event fields');
-    const valid=await agentSample.inputValue();
-    await agentSample.fill(valid.replace('My harness','Veritas'));
+    const agentSample = panel.getByLabel('Fictional event fields');
+    const valid = await agentSample.inputValue();
+    await agentSample.fill(valid.replace('My harness', 'Veritas'));
     await press('Test mapping');
     await panel.getByText(/Invalid executor/).waitFor();
     await agentSample.fill(valid);
     await press('Test mapping');
-    assert.match(await panel.locator("[data-mapping] p").innerText(),/Project · .*Task agent · My harness/s);
+    assert.match(
+      await panel.locator('[data-mapping] p').innerText(),
+      /Project · .*Task agent · My harness/s
+    );
     await panel.locator('[name=mode]').selectOption('request');
     await panel.getByLabel('Allow requests to').selectOption('task.update');
     assert.ok(await pick.isHidden());
@@ -162,12 +229,15 @@ test('owner reviews a real local request by keyboard in both themes', async (t) 
     await secret.waitFor();
     assert.equal(await secret.getAttribute('type'), 'password');
     const originalCode = await secret.inputValue();
-    const discover = async value => (await fetch(s.url + '/api/connections/caller', {
-      method: 'POST',
-      headers: { origin:s.url, 'content-type':'application/json', 'x-veritas-caller':value },
-      body: JSON.stringify({command:'discover',workspace,version:1})
-    })).status;
-    assert.equal(await discover(originalCode),403);
+    const discover = async (value) =>
+      (
+        await fetch(s.url + '/api/connections/caller', {
+          method: 'POST',
+          headers: { origin: s.url, 'content-type': 'application/json', 'x-veritas-caller': value },
+          body: JSON.stringify({ command: 'discover', workspace, version: 1 }),
+        })
+      ).status;
+    assert.equal(await discover(originalCode), 403);
     await press('Show code');
     await panel.getByRole('button', { name: 'Hide code' }).waitFor();
     assert.equal(await secret.getAttribute('type'), 'text');
@@ -180,55 +250,63 @@ test('owner reviews a real local request by keyboard in both themes', async (t) 
         throw Error(await panel.innerText(), { cause: e });
       });
     assert.equal(await secret.count(), 0);
-    const card = panel.locator('section').filter({has:p.getByRole('heading',{name:label+' · paused',exact:true})}).last();
+    const card = panel
+      .locator('section')
+      .filter({ has: p.getByRole('heading', { name: label + ' · paused', exact: true }) })
+      .last();
     const details = await card.innerText();
-    assert.ok(details.includes(await p.evaluate(()=>db.projects[0])));
-    assert.match(details,/0 of [1-9]\d* requests/);
-    assert.match(details,/Expires .+No paid calls/);
-    for (const field of ['Title','Task number','Revision','No verified individual sender'])
-      assert.ok(details.includes(field),field);
+    assert.ok(details.includes(await p.evaluate(() => db.projects[0])));
+    assert.match(details, /0 of [1-9]\d* requests/);
+    assert.match(details, /Expires .+No paid calls/);
+    for (const field of ['Title', 'Task number', 'Revision', 'No verified individual sender'])
+      assert.ok(details.includes(field), field);
     assert.ok(!details.includes(originalCode));
     await press('Resume connection');
-    await panel.getByText(label+' · active',{exact:true}).waitFor();
-    assert.equal(await discover(originalCode),200);
+    await panel.getByText(label + ' · active', { exact: true }).waitFor();
+    assert.equal(await discover(originalCode), 200);
     await press('Replace code');
     await press('Pause and replace');
     await secret.waitFor();
-    assert.equal(await secret.getAttribute('type'),'password');
+    assert.equal(await secret.getAttribute('type'), 'password');
     const replacement = await secret.inputValue();
     assert.ok(replacement && replacement !== originalCode);
     await press('Done');
     await press('Resume connection');
-    await panel.getByText(label+' · active',{exact:true}).waitFor();
-    assert.ok([401,403].includes(await discover(originalCode)));
-    assert.equal(await discover(replacement),200);
+    await panel.getByText(label + ' · active', { exact: true }).waitFor();
+    assert.ok([401, 403].includes(await discover(originalCode)));
+    assert.equal(await discover(replacement), 200);
     await press('Revoke access');
     await panel
       .getByText(label + ' · revoked', { exact: true })
       .first()
       .waitFor();
-    assert.ok([401,403].includes(await discover(replacement)));
+    assert.ok([401, 403].includes(await discover(replacement)));
     assert.ok(!(await panel.innerText()).includes(replacement));
-    await press('Add subscriber');
-    await panel.getByLabel('App name').fill('Delivery example ' + label);
-    await press('Create connection');
-    await panel.getByText('Choose at least one event.').waitFor();
-    await panel.getByLabel('Task completed').press('Space');
-    await panel.getByLabel('Task number').press('Space');
-    await press('Create connection');
-    await secret.waitFor();
-    await press('Done');
-    await press('Delivery history');
-    await panel.getByText(/0 shown/).waitFor();
-    assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-    await press('Revoke access');
-    await panel.getByText('Delivery example ' + label + ' · revoked', { exact: true }).waitFor();
-    await panel
-      .getByText(/· revoked/)
-      .first()
-      .waitFor();
   }
+);
+scenario('owner chooses subscriber fields by keyboard', async ({ p, dark, panel, press }) => {
+  const label = dark ? 'Night planner' : 'Day planner';
+  const secret = panel.getByLabel('Connection code');
+  await press('Add subscriber');
+  await panel.getByLabel('App name').fill('Delivery example ' + label);
+  await press('Create connection');
+  await panel.getByText('Choose at least one event.').waitFor();
+  await panel.getByLabel('Task completed').press('Space');
+  await panel.getByLabel('Task number').press('Space');
+  await press('Create connection');
+  await secret.waitFor();
+  await press('Done');
+  await press('Delivery history');
+  await panel.getByText(/0 shown/).waitFor();
+  assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await press('Revoke access');
+  await panel.getByText('Delivery example ' + label + ' · revoked', { exact: true }).waitFor();
+  await panel
+    .getByText(/· revoked/)
+    .first()
+    .waitFor();
 });
+;
 
 test('owner returns or rejects requests from Inbox without changing the project', async (t) => {
   const s = await start();
