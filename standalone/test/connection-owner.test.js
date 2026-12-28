@@ -70,6 +70,12 @@ test('owner reviews a real local request by keyboard in both themes', async (t) 
     const panel = p.locator('vk-callers');
     const press = (name) => panel.getByRole('button', { name, exact: true }).first().press('Enter');
     await press('View connections');
+    const access = panel.locator('section').filter({
+      has: p.getByRole('heading', {name: (dark ? 'Dark' : 'Light') + ' example · active'}),
+    }).last();
+    await access.getByText('App access only · No verified individual sender').waitFor();
+    assert.match(await access.innerText(), /Title, Revision, Task agent · My harness/);
+    assert.ok(!(await access.innerText()).includes(code));
     await press('Pause all requests');
     await press('Resume all requests');
     await panel.getByText('Local connections', { exact: true }).waitFor();
@@ -81,6 +87,7 @@ test('owner reviews a real local request by keyboard in both themes', async (t) 
         throw Error(await panel.innerText(), { cause: e });
       });
     await press('Review request');
+    await panel.getByText(/No individual sender was verified/).waitFor();
     await panel.getByText('Verify launch pricing', { exact: true }).waitFor();
     assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await panel.getByText(/My harness.*sends no message/).waitFor();

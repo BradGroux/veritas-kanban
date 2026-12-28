@@ -818,7 +818,9 @@ customElements.define("vk-callers", class extends HTMLElement {
       const body = document.createElement("p");
       body.textContent = item.desc;
       body.style.whiteSpace = "pre-wrap";
-      parent.append(text);
+      const identity = document.createElement("small");
+      identity.textContent = "This request identifies the app only. No individual sender was verified.";
+      parent.append(text, identity);
       if(item.previous){
         const task=document.createElement("h3");
         task.textContent="VK-"+item.task+" · "+item.previous.title;
@@ -1081,10 +1083,16 @@ customElements.define("vk-callers", class extends HTMLElement {
         item.className="stack section";
         item.style.overflowWrap="anywhere";
         const expired=app.expires<=Date.now();
+        const labels = {
+          desc: "Description", title: "Title", task: "Task number", revision: "Revision",
+          executor: "Task agent · " + app.executor,
+        };
+        const allowed = app.fields.map(field => Object.hasOwn(labels, field) ? labels[field] : field);
         item.innerHTML=`<h3>${esc(app.caller)} · ${esc(expired && state!=="revoked"?"expired":state)}</h3>
           <p>${esc(db.projects[Number(app.project)] || "Project unavailable")} · ${app.used} of ${app.maxRequests} requests · ${app.active} in progress or uncertain</p>
           <small>Expires ${esc(new Date(app.expires).toLocaleString())} · No paid calls</small>
-          <small>${worker?"Find open items":app.subscription?esc(app.subscription.events.join(", ")):app.workflow?esc(app.workflow.name)+" · Version "+app.workflow.version:app.action==="task.update"?"Update tasks":"Create tasks"} · ${esc(app.fields.map(field=>field==="executor"?app.executor:field).join(", "))}</small>`;
+          <small>${worker?"Find open items":app.subscription?esc(app.subscription.events.join(", ")):app.workflow?esc(app.workflow.name)+" · Version "+app.workflow.version:app.action==="task.update"?"Update tasks":"Create tasks"} · ${esc(allowed.join(", ") || "No optional fields")}</small>
+          ${worker || app.subscription ? "" : "<small>App access only · No verified individual sender</small>"}`;
         if(app.source){
           const source=document.createElement("p");
           source.textContent=[app.source.type,...Object.entries(app.source.map).map(([to,from])=>from+" → "+to)].join(" · ");
