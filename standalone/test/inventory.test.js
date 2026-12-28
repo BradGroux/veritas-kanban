@@ -530,3 +530,69 @@ test('a changed source keeps hand edits private and a role change withdraws the 
  await p.evaluate(()=>screens.at(-1).onBoardChange(db,[]));
  assert.equal(await button('Download private draft').count(),0);
 });
+
+test('documentation follow-up preserves another draft and reuses only the open edition', async (t) => {
+  const s = await start(),
+    b = await launch();
+  t.after(async () => {
+    await b.close();
+    await s.close();
+  });
+  for (const colorScheme of ['light', 'dark']) {
+    const page = await b.newPage({ colorScheme, viewport: { width: 390, height: 800 } });
+    page.setDefaultTimeout(3500);
+    const errors = [];
+    page.on('pageerror', (err) => errors.push(err.message));
+    await page.goto(s.url + '/?personal');
+    await page.waitForSelector('header');
+    await page.evaluate(() => {
+      db.draft = 'Unfinished estimate';
+      db.taskDraft = { description: 'Private costs' };
+      db.draftSteps = 'Existing item';
+      db.tasks.push({
+        id: 81,
+        p: 0,
+        s: 0,
+        bin: '',
+        title: 'Check documentation for prices.md',
+        desc: 'A different issue',
+      });
+    });
+    const click = (name) => page.getByRole('button', { name, exact: true }).last().click();
+    async function report() {
+      await page.evaluate(() => projectInventory.open(true));
+      await page
+        .locator('.screen input[type=file]')
+        .first()
+        .setInputFiles({
+          name: 'prices.md',
+          mimeType: 'text/plain',
+          buffer: Buffer.from('# Prices\n[Internal](private-pricing.md)'),
+        });
+      await click('Review sources');
+      await page.getByText('prices.md · failed', { exact: true }).last().click();
+    }
+    await report();
+    await click('Preview follow-up task');
+    const form = page.locator('form[data-form="create:0"]').last();
+    assert.equal(
+      await form.locator('[name=title]').inputValue(),
+      'Check documentation for prices.md'
+    );
+    const description = await form.locator('[name=description]').inputValue();
+    assert.match(description, /Source edition · [a-f0-9]{64}/);
+    assert.doesNotMatch(description, /private-pricing|Private costs/);
+    assert.equal(await page.evaluate(() => db.tasks.length), 1);
+    await click('Create task');
+    await page.waitForFunction(() => db.tasks.length === 2);
+    assert.deepEqual(
+      await page.evaluate(() => [db.draft, db.taskDraft.description, db.draftSteps]),
+      ['Unfinished estimate', 'Private costs', 'Existing item']
+    );
+    await report();
+    await page.getByRole('button', { name: 'Open VK-82', exact: true }).waitFor();
+    assert.equal(await page.getByRole('button', { name: 'Preview follow-up task' }).count(), 0);
+    assert.deepEqual(errors, []);
+    await page.close();
+  }
+});

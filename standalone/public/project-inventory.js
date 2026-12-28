@@ -202,6 +202,7 @@ const projectInventory = (() => {
           location: name,
           owner: facts.find((f) => f.label.startsWith('Owner · '))?.label.slice(8) || 'Unknown',
           hash: await digest(bytes),
+          locationId: await digest(new TextEncoder().encode(name)),
           facts,
           retired: /(^|[._/ -])(retired|archive|archived)([._/ -]|$)/i.test(name),
           gap: facts.length ? '' : 'No recognized declarations. Check the source.',

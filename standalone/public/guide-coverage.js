@@ -148,6 +148,12 @@ export function showCoverage(root, rows) {
     report.retired + ' retired',
   ].join(' · ');
   const sources = root.querySelectorAll(':scope > details');
+  const followUps = new Map();
+  for (const task of db.tasks) {
+    if (task.p !== p || task.s === 3 || !taskLinks.visibleTask(db, task)) continue;
+    for (const line of (task.desc || '').split('\n'))
+      if (line.startsWith('Source edition · ')) followUps.set(line, task);
+  }
   let position = 0;
   for (const [index, item] of report.items.entries()) {
     const entry = document.createElement('details');
@@ -178,26 +184,30 @@ export function showCoverage(root, rows) {
       }
     }
     if (item.findings.length && !['retired', 'inaccessible'].includes(item.state)) {
-      const title = ('Check documentation for ' + item.location).slice(0, 120);
+      // Only the filename and edition travel to a proposed task. Findings can quote private sources.
+      const name = item.location.split('/').at(-1).trim();
+      const title = ('Check documentation for ' + name).slice(0, 120);
+      const edition = 'Source edition · ' + rows[index].hash +
+        (rows[index].locationId ? ' · ' + rows[index].locationId : '');
       const row = document.createElement('div');
       row.className = 'wrap';
-      const task = db.tasks.find(
-        (t) => t.title === title && t.p === p && taskLinks.visibleTask(db, t)
-      );
+      const task = followUps.get(edition);
       if (task) row.innerHTML = btn('open:' + task.id, 'Open VK-' + task.id, '', 'border');
-      else if (!cannotEditBoard() && p >= 0) {
+      else if (!cannotEditBoard() && activeProject(p)) {
         const button = document.createElement('button');
         button.type = 'button';
         button.className = 'border';
         button.textContent = 'Preview follow-up task';
         button.onclick = () => {
-          if (cannotEditBoard()) return;
-          action('new');
-          const field = screens.at(-1)?.content.querySelector('[name=title]');
-          if (field && !field.value) {
-            field.value = title;
-            field.dispatchEvent(new Event('input', { bubbles: true }));
-          }
+          if (cannotEditBoard() || !activeProject(p)) return;
+          const description = 'Review the documentation findings for ' + name +
+            '. Run Check documentation again after correcting them.\n\n' + edition;
+          // Use the template path so this preview cannot inherit or erase another task draft.
+          show('New task', taskFields([title, '', { description, projectId: p }]), 'create:0');
+          const form = screens.at(-1).content.querySelector('form');
+          form.dataset.template = '-1';
+          bindChecklist(form);
+          form.elements.title.focus();
         };
         row.append(button);
       }
