@@ -89,6 +89,7 @@ function show(r, user) {
   const canDecide =
     own && r.closed === 'collected' && !missing.length && !r.concerns.some((c) => c.open);
   return `<h3>${esc(r.question)}</h3><p>${r.received} of ${r.seats.length} responses · ${r.concerns.filter((c) => c.open).length} open concerns · ${esc(r.closed || 'Collecting responses')}</p>
+ ${r.escalation ? `<section class="section stack" role="status"><h3>Owner decision needed</h3><p>${esc(r.escalation)} Revise the work, defer it or stop. A new round cannot settle this unchanged question.</p></section>` : ''}
  <p>Decision owner · ${esc(name(r.owner))}<br>Reply by ${esc(new Date(r.deadline).toLocaleString())}</p>
  ${missing.length ? '<p>Waiting for ' + esc(missing.join(', ')) + '</p>' : ''}
  ${r.stale ? '<p>The work changed. Start a new round.</p>' : ''}

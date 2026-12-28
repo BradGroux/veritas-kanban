@@ -91,6 +91,19 @@ function concerns(r, active) {
     open: c.history.at(-1)?.outcome !== 'resolved',
   }));
 }
+const normalized = value => value.trim().replace(/\s+/g,' ').toLowerCase();
+function disputes(r, ids) {
+  if (!['collected','deadline','return'].includes(r.closed)) return [];
+  if (r.mode === 'result') return concerns(r, ids).filter(c => c.open).map(c => c.key);
+  const positions = [...new Set([r.starting,...ids.map(id => r.seals[id].body)].map(o => normalized(o.recommendation)))];
+  return positions.length > 1 ? [hash(positions.sort())] : [];
+}
+function escalation(r, ids) {
+  if (r.closed === 'budget') return 'The review reached its budget.';
+  if (['approve','choose'].includes(r.closed)) return;
+  if (disputes(r,ids).some(key => r.previousDisputes?.includes(key))) return 'The same disagreement came up twice.';
+  if (r.attempts >= 3 && ['deadline','return','cancel'].includes(r.closed)) return 'Three rounds ended without a decision.';
+}
 export function reviewRounds(dir, workspace, clock = Date.now) {
   const sql = new DatabaseSync(join(dir, 'private-reviews.sqlite'));
   sql.exec(
@@ -155,10 +168,12 @@ export function reviewRounds(dir, workspace, clock = Date.now) {
           (edition.checks.length > 0 && edition.checks.length <= 200 && edition.work.output.trim()),
         'Add a result and 1 to 200 checks first.'
       );
-      const repeat = r && same(r.edition, edition) && r.question === question;
+      const repeat = r && same(r.edition, edition) && normalized(r.question) === normalized(question);
+      const priorIds = repeat ? r.seats.filter(id => valid(id) && !r.withdrawn.includes(id) && r.seals[id]) : [];
+      const previousDisputes = repeat && r.mode === mode ? disputes(r,priorIds) : [];
       const attempts = repeat ? r.attempts + 1 : 1;
       need(
-        attempts <= 3 && !(repeat && r.closed === 'budget'),
+        attempts <= 3 && !(repeat && escalation(r,priorIds)),
         'Ask the owner to revise, defer or stop this work.'
       );
       if (r && !r.closed) {
@@ -177,6 +192,7 @@ export function reviewRounds(dir, workspace, clock = Date.now) {
         edition,
         started: now,
         attempts,
+        previousDisputes,
         closed: null,
         drafts: {},
         seals: {},
@@ -298,9 +314,10 @@ export function reviewRounds(dir, workspace, clock = Date.now) {
     } else need(['read', 'open'].includes(command), 'Unknown review action.', 400);
     const ids = active();
     const reveal = ['collected', 'deadline', 'approve', 'choose', 'return'].includes(r.closed);
-    const { drafts, seals, starting, ...shared } = r;
+    const { drafts, seals, starting, previousDisputes, ...shared } = r;
     return {
       ...shared,
+      escalation: owner && !stale ? escalation(r,ids) : undefined,
       canOwn,
       current: canOwn ? (command==='open'?r.id:current) : null,
       historical: command!=='open' && r.id !== current,

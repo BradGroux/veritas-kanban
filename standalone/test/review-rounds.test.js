@@ -114,7 +114,7 @@ test('deadline, lost access, cancellation and changes never supply missing votes
   const last = send(1, 'open', { ...open, previous: next.id, deadline: 800 });
   assert.equal(send(1, 'read', { id: next.id }).closed, 'superseded');
   assert.throws(() => send(1, 'open', { ...open, previous: last.id, deadline: 900 }), /defer/);
-  send(1, 'cancel', { id: last.id, reason: 'Hold' });
+  assert.match(send(1, 'cancel', { id: last.id, reason: 'Hold' }).escalation, /Three rounds/);
   assert.throws(() => send(1, 'return', { id: last.id, reason: 'Another' }), /cannot/);
   assert.equal(send(1, 'history').length, 3);
   board.tasks[0].output = '20 monthly';
@@ -343,4 +343,34 @@ test('a completed round permits only the reviewed edition and requires continuin
   accounts[2].role = 'member';
   board.tasks[0].output = 'Prices updated';
   assert.throws(complete, /independent review/);
+});
+test('only the owner sees repeated disputes and a changed edition starts fresh', t => {
+ const {send,open,board} = setup(t);
+ let previous = null;
+ for (let i=0; i<2;i++) {
+   const {id} = send(1,'open',{...open,previous});
+   previous=id;
+   for(const n of [2,3,4]) send(n,'submit',{id,body:n===4?{...opinion,recommendation:i?' WAIT ':'Wait'}:opinion});
+   assert.equal(send(2,'read').escalation,undefined);
+   assert.equal('previousDisputes' in send(1,'read'),false);
+   assert.equal(Boolean(send(1,'read').escalation),i===1);
+   send(1,'return',{id,reason:'Check the delivery date'});
+ }
+ assert.throws(()=>send(1,'open',{...open,previous,question:open.question.toUpperCase()}), /defer/);
+ board.tasks[0].output='Updated forecast';
+ const fresh=send(1,'open',{...open,previous});
+ assert.equal(fresh.attempts,1);
+ assert.match(send(1,'budget',{id:fresh.id,reason:'Time limit'}).escalation,/budget/);
+ assert.throws(()=>send(1,'open',{...open,previous:fresh.id}),/defer/);
+});
+test('a repeated open concern goes to the owner without reducing the review count',t=>{
+ const {send,open,ids}=setup(t);
+ let previous=null;
+ for (let i=0;i<2;i++){
+   const {id}=send(1,'open',{...open,previous,mode:'result',seats:ids.slice(1,3)});
+   previous=id;
+   for (const n of [1,2]) send(n,'submit',{id,body:[result]});
+ }
+ assert.match(send(1,'read').escalation,/twice/);
+ assert.throws(()=>send(1,'approve',{id:previous,reason:'Enough'}),/concern/);
 });
