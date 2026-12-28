@@ -22,6 +22,13 @@ export const changes = fields
   })
   .refine((v) => v.title !== undefined || v.desc !== undefined, 'Include a title or description.');
 
+export function currentWorkflow(board, pin) {
+  const sop = pin && board?.sops?.[pin.index];
+  return !!sop && digest(JSON.stringify(sop)) === pin.hash &&
+    !procedureProblem(sop, board.actions, board.removedActions) &&
+    !sop.agent && !sop.tools?.length && !sop.allowed?.length;
+}
+
 // The owner inspects the stored input. Approval names the exact receipt and board revision.
 // An external caller never supplies the actor, mutation ID or approval decision.
 export function connectionTasks(store, runs, engines = [], capacity = () => ({})) {
@@ -51,12 +58,7 @@ export function connectionTasks(store, runs, engines = [], capacity = () => ({})
     const sop = workflow && state.shared.sops?.[workflow.index];
     if (request.action === 'workflow.start')
       check(
-        sop &&
-          digest(JSON.stringify(sop)) === workflow.hash &&
-          !procedureProblem(sop, state.shared.actions, state.shared.removedActions) &&
-          !sop.agent &&
-          !sop.tools?.length &&
-          !sop.allowed?.length,
+        currentWorkflow(state.shared, workflow),
         'The procedure changed. Review a new connection.',
         409
       );

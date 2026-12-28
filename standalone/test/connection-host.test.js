@@ -390,6 +390,32 @@ test('an independent local caller can propose but only an owner creates the exac
   assert.equal(Buffer.from(download.attachment.bytes,'base64').toString(),'Annual total £360');
   await owner('withdrawFile',pick);
   await caller('attachment',{job:receipt.id},403);
+  {
+    const beforeUpgrade = await member('state');
+    const [prior,...others] = beforeUpgrade.shared.sops;
+    const {history,...edition} = prior;
+    const upgraded = {...prior,version:2,author:actor,history:[edition],
+      steps:[...prior.steps,'Confirm delivery date'],change:'Check timing'};
+    await member('workspace', {
+      workspace, action:'replace', resource:'procedures', patch:{sops:[upgraded,...others]},
+      revision:beforeUpgrade.revision, version:beforeUpgrade.version, mutation:crypto.randomUUID(),
+    });
+    const current = await member('state');
+    const outdated = (await owner('list')).entries.find(e=>e.grantId===flow.grantId);
+    assert.equal(outdated.workflowBlocked,true);
+    assert.equal(outdated.workflow.version,1);
+    await caller('discover',{},409);
+    await caller('submit',{request:{...body,key:'new',fields:{...body.fields,revision:String(current.revision)}}},409);
+    assert.equal((await caller('submit',{request:body})).id,receipt.id);
+    assert.equal((await caller('status',{job:receipt.id})).status,'succeeded');
+    await owner('pause',{grantId:flow.grantId});
+    for (const command of ['resume','rotate']) await owner(command,{grantId:flow.grantId},409);
+    await owner('revoke',{grantId:flow.grantId});
+    assert.equal((await owner('requests',{grantId:flow.grantId})).entries.length,1);
+    const replacement = await owner('create',{...pin,workflowVersion:2,revision:current.revision});
+    assert.equal(replacement.state,'paused');
+    assert.deepEqual((await member('state')).shared.sops,current.shared.sops);
+  }
 });
 
 test('a registered local webhook rejects stale or unexpected input and deduplicates retries', async (t) => {

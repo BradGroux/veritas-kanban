@@ -753,7 +753,7 @@ customElements.define("vk-callers", class extends HTMLElement {
       refresh.disabled = true;
       const locked=list.querySelectorAll("button:enabled, input:enabled, select:enabled, textarea:enabled");
       locked.forEach(el => el.disabled = true);
-      message.textContent = "Checking requests…";
+      message.textContent = "";
       try {
         await job();
       } catch (error) {
@@ -1088,8 +1088,13 @@ customElements.define("vk-callers", class extends HTMLElement {
           executor: "Task agent · " + app.executor,
         };
         const allowed = app.fields.map(field => Object.hasOwn(labels, field) ? labels[field] : field);
-        item.innerHTML=`<h3>${esc(app.caller)} · ${esc(expired && state!=="revoked"?"expired":state)}</h3>
-          <p>${esc(db.projects[Number(app.project)] || "Project unavailable")} · ${app.used} of ${app.maxRequests} requests · ${app.active} in progress or uncertain</p>
+        const blocked = app.workflowBlocked && !expired && state !== "revoked";
+        const usage = app.subscription
+          ? app.subscription.history.length + " of " + app.maxRequests + " notifications"
+          : app.used + " of " + app.maxRequests + " requests";
+        item.innerHTML=`<h3>${esc(app.caller)} · ${esc(expired && state!=="revoked"?"expired":blocked?"blocked":state)}</h3>
+          ${blocked ? "<p>The procedure changed. Review the current version and create a new connection. Earlier requests are still available.</p>" : ""}
+          <p>${esc(db.projects[Number(app.project)] || "Project unavailable")} · ${esc(usage)} · ${app.active} in progress or uncertain</p>
           <small>Expires ${esc(new Date(app.expires).toLocaleString())} · No paid calls</small>
           <small>${worker?"Find open items":app.subscription?esc(app.subscription.events.join(", ")):app.workflow?esc(app.workflow.name)+" · Version "+app.workflow.version:app.action==="task.update"?"Update tasks":"Create tasks"} · ${esc(allowed.join(", ") || "No optional fields")}</small>
           ${worker || app.subscription ? "" : "<small>App access only · No verified individual sender</small>"}`;
@@ -1114,8 +1119,8 @@ customElements.define("vk-callers", class extends HTMLElement {
         if(worker && !paused && !expired && state==="active" && app.used<app.maxRequests && !app.active)
           button(actions,"Check a list",()=>checklist(detail,app));
         if(state!=="revoked" && !expired) {
-          if(!paused) button(actions,state==="paused"?"Resume connection":"Pause connection",()=>change(state==="paused"?"resume":"pause",grantId));
-          if(!worker)button(actions,"Replace code",async()=>{
+          if(!paused && !blocked) button(actions,state==="paused"?"Resume connection":"Pause connection",()=>change(state==="paused"?"resume":"pause",grantId));
+          if(!worker && !blocked)button(actions,"Replace code",async()=>{
             message.textContent="Replacing the code pauses requests and invalidates the previous code.";
             detail.replaceChildren();
             const row=controls(detail);

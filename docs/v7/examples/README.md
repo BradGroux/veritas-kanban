@@ -255,3 +255,14 @@ review. Check what the team will see before creating the task.
 The request leaves the finding open. The assigned reviewer records the
 decision on the task. When the source changes, run the check again with the
 updated file and the material that cites it.
+
+### Reconnect after a procedure changes
+
+Open **Settings → Access → View connections**. A connection marked **blocked**
+still points to its original procedure. Use **View requests** to check earlier
+receipts. Review the new procedure, create a connection for that edition and
+resume it when ready. Revoke the old connection when you no longer need it.
+Replacing a code cannot approve a changed procedure.
+
+**Check local access** confirms what the local host supports. It grants no
+access and does not verify an outside app.

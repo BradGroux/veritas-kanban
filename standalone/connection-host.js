@@ -5,7 +5,7 @@ import { validSource, mapEvent } from './public/event-map.js';
 import { z } from 'zod';
 import { check, token, digest } from './store.js';
 import { connectionRuns } from './connection-runs.js';
-import { connectionTasks, createFields, fields, changes } from './connection-tasks.js';
+import { currentWorkflow, connectionTasks, createFields, fields, changes } from './connection-tasks.js';
 
 const base = z.strictObject({
   edition: z.literal('1'),
@@ -38,10 +38,22 @@ export function connectionHost(dir, store, engines = [], capacity) {
     runs.expire();
     if (['workers','addWorker','previewWorker','runWorker'].includes(command))
       return workers.handle(u,key,data);
-    if (command === 'rotate')
-      check(runs.manage(u,'inspect',grantId).action!=='work.run','Workers have no connection code.',409);
     if (command === 'resend') return runs.resend(u, grantId, data.seq, data.attempt);
-    if (command === 'list') return runs.list(u, data.before);
+    if (command === 'list') {
+      const result = runs.list(u, data.before);
+      if (result.entries.some(entry => entry.workflow)) {
+        const board = store.read(u).shared;
+        for (const entry of result.entries)
+          if (entry.workflow && !currentWorkflow(board, entry.workflow)) entry.workflowBlocked = true;
+      }
+      return result;
+    }
+    if (command === 'resume' || command === 'rotate') {
+      const entry = runs.manage(u, 'inspect', grantId);
+      if (command === 'rotate') check(entry.action !== 'work.run','Workers have no connection code.',409);
+      if (entry.workflow) check(currentWorkflow(store.read(u).shared, entry.workflow),
+        'The procedure changed. Review a new connection.', 409);
+    }
     if (command === 'requests') return runs.requests(u, grantId, data.before);
     if (['files','shareFile','withdrawFile'].includes(command)) {
       const identity=[...codes.values()].find(i=>i.grantId===grantId && i.issuer===u.id && i.session===digest(key) && i.expires>Date.now());
@@ -224,6 +236,8 @@ export function connectionHost(dir, store, engines = [], capacity) {
         code
       );
     }
+    if (data.command === 'discover' && active.workflow)
+      check(currentWorkflow(board.shared, active.workflow), 'The procedure changed. Review a new connection.', 409);
     if (data.command === 'discover')
       return {
         version: 1,
@@ -251,6 +265,9 @@ export function connectionHost(dir, store, engines = [], capacity) {
     const submit = input => runs.submit(identity, input, 0, {
       revision: board.revision,
       baseline: request => {
+        // Replays resolve to the original receipt before this check.
+        if (request.action === 'workflow.start')
+          check(currentWorkflow(board.shared, active.workflow), 'The procedure changed. Review a new connection.', 409);
         if (request.action !== 'task.update') return;
         const task = board.shared.tasks.find(t=>t.id === Number(request.fields.task) &&
           t.p === p && ['', 'backlog'].includes(t.bin ?? ''));

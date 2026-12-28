@@ -55,6 +55,13 @@ test('separate owner discovery, role preview and paused activation in both theme
     const search = panel.getByRole('searchbox');
     await search.fill(dark ? 'subscriber' : 'caller');
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    const endpoint = '**/api/connections/owner';
+    await page.route(endpoint, route => dark
+      ? route.fulfill({status:403,json:{error:'example private detail'}})
+      : route.abort('failed'), {times:1});
+    await press('Check local access');
+    await panel.getByText(dark ? /Sign in as the local owner/ : /Could not reach the local host/).waitFor();
+    assert.doesNotMatch(await panel.innerText(), /example private detail|Checking requests/);
     await press('Check local access');
     await press('Preview access');
     assert.equal(await panel.getByLabel('App name').inputValue(), app.name);
@@ -76,10 +83,49 @@ test('separate owner discovery, role preview and paused activation in both theme
     await press('Done');
     await panel.getByText('Trial planner · paused').first().waitFor();
     assert.equal(await count(), dark ? 2 : 1);
+    const item = panel.locator('section').filter({has:page.getByText('Trial planner · paused',{exact:true})}).last();
+    await item.getByRole('button',{name:'Resume connection'}).press('Enter');
+    await panel.getByText('Trial planner · active',{exact:true}).first().waitFor();
+    if (dark) await panel.getByText(/0 of 5 notifications/).waitFor();
     if (!dark) {
       await page.reload();
       await page.waitForSelector('header');
       await synced(page);
     }
+  }
+});
+
+test('blocked workflow retains history and revocation controls in both themes', async t => {
+  const s = await start();
+  t.after(() => s.close());
+  const browser = await launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  page.setDefaultTimeout(3500);
+  await signup(page,s.url);
+  await synced(page);
+  // The HTTP test exercises a real upgrade. Render its blocked state in isolation.
+  await page.route('**/api/connections/owner',route=>route.fulfill({json:{
+    paused:false,entries:[{
+      caller:'Field team',action:'workflow.start',workflowBlocked:true,workflow:{name:'Quote',version:1},
+      grantId:'example',project:'0',expires:Date.now()+60000,used:1,maxRequests:5,active:0,
+      fields:['title','revision'],state:'paused'
+    }]
+  }}));
+  for (const dark of [false,true]) {
+    await page.setViewportSize({width:dark?320:1180,height:800});
+    await page.evaluate(dark=>{
+      if(isDark(db)!==dark) action('theme');
+      go('settings');
+    },dark);
+    await synced(page);
+    await page.getByRole('button',{name:'Access',exact:true}).click();
+    const panel = page.locator('vk-callers:not([data-inbox])');
+    await panel.getByRole('button',{name:/^(View|Refresh) connections$/}).press('Enter');
+    await panel.getByText('Field team · blocked').waitFor();
+    await panel.getByText(/The procedure changed/).waitFor();
+    assert.equal(await panel.getByRole('button',{name:/Resume connection|Replace code/}).count(),0);
+    assert.equal(await panel.getByRole('button',{name:/View requests|Revoke access/}).count(),2);
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   }
 });
