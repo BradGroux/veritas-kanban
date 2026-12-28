@@ -1,3 +1,4 @@
+import { eligible } from './assignments.js';
 import { current, preview } from './brief-model.js';
 import { visibleTask } from './links.js';
 
@@ -61,6 +62,8 @@ export function applicationProblem(board, task, actor, workspace, personal, edit
       current(task.briefs)?.edition !== edition ||
       (!personal && decision.actor !== (task.reviewer >= 0 ? task.reviewer : task.owner)))
     return 'Review the current edition and assignment again.';
+  if (!personal && board.accounts && !eligible(board.accounts[decision.actor], 'reviewer'))
+    return 'The reviewer no longer has review access. Choose a reviewer and submit a new edition.';
   return null;
 }
 export function ownsReceipt(board, source, receipt, actor, workspace) {

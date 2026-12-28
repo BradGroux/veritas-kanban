@@ -45,7 +45,7 @@ export function previewPlan(input,state,check,discussed){
   const editable = ['owner','admin','member'].includes(state.accounts[state.slot]?.role);
   const choices = options(shared,source);
   const reason = !editable ? 'Editing access required.' :
-    applicationProblem(shared,source,state.slot,workspace,false,draft?.edition) ??
+    applicationProblem({...shared, accounts: state.accounts},source,state.slot,workspace,false,draft?.edition) ??
     (choices.length ? null : 'No changes are available. Check the brief and applied work.');
   return {workspace,revision,version,task,edition:draft?.edition??null,
     decision:source.briefs?.at(-1)?.kind??null,

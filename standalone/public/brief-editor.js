@@ -84,9 +84,10 @@ export function openBrief(action, id, saved) {
  <div class="wrap">${control('save', 'Save edition', 'primary')}${btn('close', 'Cancel')}</div>`;
   const revision = session.revision;
   const restored = draft && draft.workspace !== workspace;
-  const choices = !edit && !cannotEditBoard() &&
-    !applicationProblem(db,t,actor,workspace,session.personal,draft.edition)
-    ? options(db,t) : [];
+  const problem = !edit && !cannotEditBoard() && last.kind === (session.personal ? 'self' : 'accept')
+    ? applicationProblem(db, t, actor, workspace, session.personal, draft.edition)
+    : '';
+  const choices = problem === null ? options(db,t) : [];
   function review() {
     const differences = editionChanges(t);
     const impact = compareImpact(db, t)
@@ -271,6 +272,7 @@ export function openBrief(action, id, saved) {
      : ''
  }
  <section class="stack"><h2>Brief review</h2>
+ ${problem ? '<p role="status">' + esc(problem) + '</p>' : ''}
  <p>${decisionOwner}</p>
  ${restored ? '<p>This decision history belongs to the original board. Edit the brief and save a new edition before reviewing or applying work here.</p>' : ''}
  ${!session.personal && ['draft', 'submit'].includes(last.kind) && (assignee < 0 || assignee === draft.actor) ? '<p>Choose a reviewer other than the author in task Properties. No one can approve this edition until you do.</p>' : ''}<p>${{ draft: 'Draft', submit: 'Awaiting review', accept: 'Accepted', return: 'Changes requested', self: 'Personal self-check' }[last.kind]}${last.reason ? ' · ' + esc(last.reason) : ''}</p>

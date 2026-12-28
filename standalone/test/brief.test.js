@@ -1,3 +1,4 @@
+import { previewPlan } from '../workspace-api.js';
 import {
   applySelection,
   options,
@@ -362,6 +363,15 @@ test('shared server preserves winning revision, rejects stale edits and binds re
   const plan = await owner('workspace', previewBody);
   assert.equal(plan.edition, 1);
   assert.equal(plan.canApply,true);
+  for (const role of ['viewer', 'removed']) {
+    const changed = structuredClone(latest);
+    changed.accounts[1].role = role;
+    const stale = previewPlan(previewBody, changed, assert.ok, new Set());
+    assert.equal(stale.canApply, false);
+    assert.match(stale.reason, /review access/);
+    assert.throws(() => applySelection({...changed.shared, accounts: changed.accounts},
+      selection, 0, changed.workspace, false), /review access/);
+  }
   assert.equal((await peer('workspace',previewBody)).canApply,false);
   assert.deepEqual(plan.choices, JSON.parse(JSON.stringify(choices)));
   const applyBody = {
