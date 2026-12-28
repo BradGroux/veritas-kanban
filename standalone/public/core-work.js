@@ -42,7 +42,7 @@ function taskFamily(t) {
   return (
     heading +
     (!children.length
-      ? add
+      ? (add ? '<div class="wrap subtask-start">' + add + "</div>" : "")
       : '<section><div class="bar"><h2>Subtasks · ' +
         children.filter((r) => r.s === 3).length +
         " of " +
@@ -64,22 +64,29 @@ function taskFamily(t) {
   );
 }
 function childForm(t) {
-  if (!cannotEditBoard() && t.parent == null && !t.bin && t.s !== 3)
-    show(
-      "Add subtask",
-      "<small>Choose an owner and deadline for this step. Complete it before closing the parent task.</small>" +
-        field(
-          "Title",
-          inp("title", "", "Subtask title", "required maxlength=500"),
-        ) +
-        field("Owner", select("assignee", db.people, -1, "Owner")) +
-        field("Due date", '<input type="date" name="date">'),
-      "subtask",
-      "Create subtask",
-    );
+  const trigger = app.querySelector('[data-a="subtask"]');
+  if (!trigger || !t || cannotEditBoard() || t.parent != null || t.bin ||
+      t.s === 3 || !activeProject(t.p)) return;
+  actionRow("subtask", `<form class="stack subtask-editor" data-form="subtask" aria-label="Add subtask">
+    <div class="wrap">
+      <input name="title" aria-label="Subtask title" placeholder="Subtask title" required maxlength="500">
+      <div class="wrap"><button class="primary">Add</button>${btn("closeActions", "Cancel")}</div>
+    </div>
+    <details class="project-guide"><summary>Owner and due date ${I("ChevronDown")}</summary>
+      <div class="wrap">${field("Owner", select("assignee", db.people, -1, "Owner"))}
+      ${field("Due date", '<input type="date" name="date">')}</div>
+    </details>
+  </form>`);
+  const form = app.querySelector('[data-form="subtask"]');
+  if (!form) return;
+  form.parentElement.setAttribute("aria-label", "Add subtask");
+  form.elements.assignee.removeAttribute("data-change");
+  const input = form.elements.title;
+  input.oninput = () => input.setCustomValidity(input.value.trim() ? "" : "Enter a subtask title.");
+  input.focus();
 }
 function addChild(t, data) {
-  if (cannotEditBoard() || t.parent != null || t.bin || t.s === 3)
+  if (!t || !activeProject(t.p) || !data.title.trim() || cannotEditBoard() || t.parent != null || t.bin || t.s === 3)
     return render();
   db.tasks.unshift({
     id: Math.max(...db.tasks.map((r) => r.id)) + 1,
@@ -99,6 +106,7 @@ function addChild(t, data) {
     output: "",
   });
   commit("Subtask created");
+  app.querySelector('[data-a="subtask"]')?.focus({preventScroll:true});
 }
 function editSelected() {
   if (cannotEditBoard() || !bulk) return;

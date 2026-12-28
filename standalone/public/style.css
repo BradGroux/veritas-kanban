@@ -2196,6 +2196,9 @@ form:is([data-form=project],[data-form=rename]) > .task-fields { align-items:sta
 .detail .task-nav {margin:0 0 0 auto;gap:var(--space-4)}
 .detail .task-nav button {padding:0 var(--space-8);font-size:.875rem}
 .detail h1:focus {outline:none}
+.detail .task-brief + :is(button, .note, .subtask-start) { margin-top:var(--space-16) }
+.detail .task-brief .bar { flex-wrap:wrap; gap:var(--space-8) var(--space-16) }
+.detail .task-brief [data-a=briefHelp] { padding-inline:0 }
 .detail .check-line {justify-content:space-between}
 .check-line .icon {color:var(--sub)}
 .detail .check-line label {overflow-wrap:anywhere}
@@ -2805,3 +2808,13 @@ form:has(> .sop-save[open]) > :not(.sop-save) { display: none; }
 .brief-form .project-guide p { margin:0 }
 .brief-form .project-guide summary { min-height:var(--space-32) }
 .brief-form .project-guide .stack { gap:var(--space-12) }
+
+.subtask-start > button { padding-inline:0 }
+.detail #actions:has(> .subtask-editor) { padding-block:var(--space-8); border:0 }
+.subtask-editor { width:100%; min-width:0; gap:var(--space-8) }
+.subtask-editor .project-guide .wrap { margin-top:var(--space-8) }
+.subtask-editor summary { border-radius:var(--control-radius) }
+.subtask-editor .wrap > :is(input, .field) { min-width:0; flex:1 1 12rem }
+.subtask-editor .project-guide { margin:0 }
+.subtask-editor summary { min-height:var(--control-height); color:var(--sub) }
+.subtask-editor input,.subtask-editor select { min-width:0; max-width:100% }

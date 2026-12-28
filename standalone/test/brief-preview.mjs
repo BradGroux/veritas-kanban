@@ -79,6 +79,81 @@ try {
   await page.getByRole('button', { name: 'Preview work', exact: true }).waitFor();
   await page.context().setOffline(true);
   if (check) {
+    for (const theme of ['light', 'dark']) {
+      await page.setViewportSize({ width: 1180, height: 860 });
+      if (theme === 'dark') await page.click('[data-a=theme]');
+      for (const width of [1180, 694, 390, 320]) {
+        await page.setViewportSize({ width, height: 850 });
+        const bounds = await page.evaluate(() => {
+          const rect = (selector) => document.querySelector(selector).getBoundingClientRect();
+          const bar = rect('.task-tools'),
+            section = rect('.task-brief'),
+            first = rect('.task-brief .bar'),
+            last = rect('.task-brief > .wrap'),
+            subtask = rect('[data-a=subtask]');
+          return {
+            width: section.width,
+            top: first.top - bar.bottom,
+            bottom: section.bottom - last.bottom,
+            next: subtask.top - section.bottom,
+            overflow: document.documentElement.scrollWidth - innerWidth,
+          };
+        });
+        assert.equal(bounds.overflow, 0);
+        assert.ok(bounds.top >= 20 && bounds.bottom === bounds.top + 1 && bounds.next >= 16);
+        console.log(theme, width, bounds);
+        if (process.env.VK_PREVIEW_DIR)
+          await page
+            .locator('.detail article')
+            .evaluate((article) => article.scrollIntoView({ block: 'start' }));
+        if (process.env.VK_PREVIEW_DIR) {
+          const clip = await page.locator('.detail article').boundingBox();
+          clip.height = Math.min(540, clip.height);
+          const pad = Math.min(clip.x, 16);
+          clip.x -= pad;
+          clip.width += 2 * pad;
+          await page.screenshot({
+            path: process.env.VK_PREVIEW_DIR + '/plan-' + theme + width + '.png',
+            clip,
+          });
+        }
+        await page.click('[data-a=subtask]');
+        const inline = page.locator('[data-form=subtask]');
+        await inline.locator('[name=title]').fill('Check the annual total');
+        await inline.locator('summary').click();
+        assert.equal(
+          await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
+          0
+        );
+        assert.ok(
+          await inline.evaluate((el) => {
+            const box = (n) => el.querySelector(n).getBoundingClientRect();
+            return (
+              el.scrollWidth <= el.clientWidth &&
+              box('input').left ===
+                document.querySelector('.task-tools').getBoundingClientRect().left &&
+              box('.primary').top === box('[data-a=closeActions]').top
+            );
+          })
+        );
+        await page.mouse.move(1, 1);
+        if (process.env.VK_PREVIEW_DIR) {
+          const clip = await page.locator('.task-tools').boundingBox();
+          const box = await inline.boundingBox();
+          clip.height = box.y + box.height - clip.y + 20;
+          const pad = Math.min(clip.x, 16);
+          clip.x -= pad;
+          clip.width += 2 * pad;
+          await page.screenshot({
+            clip,
+            path: process.env.VK_PREVIEW_DIR + '/inline-' + theme + width + '.png',
+          });
+        }
+        await page.keyboard.press('Escape');
+        assert.equal(await inline.count(), 0);
+      }
+    }
+    await page.setViewportSize({ width: 1180, height: 860 });
     assert.equal(await page.evaluate(() => task().briefs.length), 1);
     await page.getByRole('button', { name: 'Preview work', exact: true }).click();
     for (const title of ['Reuse', 'Needs a decision'])

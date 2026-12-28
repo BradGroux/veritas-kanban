@@ -50,16 +50,29 @@ for (const personal of [true, false])
       await page.selectOption(".screen [name=priority]", "1");
       await submit();
       const id = await page.evaluate(() => task().id);
+      const editor = page.locator('[data-form="subtask"]');
       await click("subtask");
-      await page.fill(".screen [name=title]", "A small step");
+      assert.equal(await page.locator(".screen").count(), 0);
+      assert.equal(await page.evaluate(()=>document.activeElement.name),"title");
+      await page.keyboard.press("Escape");
+      assert.equal(await editor.count(),0);
+      assert.equal(await page.evaluate(()=>document.activeElement.dataset.a),"subtask");
+      await click("subtask");
+      await editor.locator("[name=title]").fill("A small step");
+      await editor.locator("summary").click();
+      await editor.locator("[name=assignee]").selectOption("0");
+      await editor.locator("[name=date]").fill("2027-04-01");
       await page.reload();
-      await page.waitForSelector(".screen [name=assignee]");
-      assert.equal(
-        await page.inputValue(".screen [name=title]"),
-        "A small step",
-      );
-      await page.selectOption(".screen [name=assignee]", "0");
-      await submit();
+      await editor.waitFor();
+      assert.equal(await editor.locator("[name=title]").inputValue(),"A small step");
+      assert.equal(await editor.locator("[name=assignee]").inputValue(),"0");
+      await editor.locator("[name=title]").press("Enter");
+      await synced(page);
+      assert.equal(await page.evaluate(()=>db.tasks[0].date),"2027-04-01");
+      await click("subtask");
+      await editor.locator("[name=title]").fill("Canceled step");
+      await editor.getByRole("button",{name:"Cancel"}).click();
+      assert.equal(await page.evaluate(()=>db.tasks.filter(r=>r.parent===task().id).length),1);
       assert.deepEqual(
         await page.evaluate(() => [
           task().priority,

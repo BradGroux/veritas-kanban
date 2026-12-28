@@ -854,11 +854,21 @@ function saveLibraryDefaults() {
   db.actions ??= toolsCatalog();
 }
 function briefActions(t) {
-  if(t.bin || !activeProject(t.p)) return "";
-  const last=t.briefs?.at(-1);
-  return '<div class="wrap">'+(cannotEditBoard()?"":btn("brief:"+t.id,last?"Edit brief":"Prepare a brief","FileText","border"))+
-    (last?btn("briefPreview:"+t.id,"Preview work")+'<small>Edition '+last.edition+' · '+({draft:"Draft",submit:"Awaiting review",return:"Changes requested",accept:"Accepted",self:"Personal self-check"})[last.kind]+'</small>':"")+
-    btn("briefHelp","Planning guide","BookOpen","blue")+"</div>";
+  if (t.bin || !activeProject(t.p)) return "";
+  const last = t.briefs?.at(-1);
+  const guide = btn("briefHelp", "Planning guide", "BookOpen", "blue");
+  const edit = cannotEditBoard() ? "" :
+    btn("brief:" + t.id, last ? "Edit brief" : "Prepare a brief", "FileText", "border");
+  if (!last)
+    return `<section class="task-brief" aria-label="Planning"><div class="bar">${edit}${guide}</div></section>`;
+  const status = {
+    draft: "Draft", submit: "Awaiting review", return: "Changes requested",
+    accept: "Accepted", self: "Personal self-check",
+  }[last.kind];
+  return `<section class="task-brief" aria-label="Brief">
+    <div class="bar"><div class="wrap"><h2>Brief</h2><small>Edition ${last.edition} · ${status}</small></div>${guide}</div>
+    <div class="wrap">${edit}${btn("briefPreview:" + t.id, "Preview work")}</div>
+  </section>`;
 }
 function library(){return libraryContent()+libraryArchive()}
 function libraryContent() {
