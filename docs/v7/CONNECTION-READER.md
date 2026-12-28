@@ -10,6 +10,8 @@ To revoke it, the owner posts `{"workspace":"example","version":1,"disconnect":"
 
 ## Discover operations
 
+Use the [OpenAPI file for version 1](connection-v1.openapi.json) to build a reader. It covers the two requests a reader can make. Only the owner can manage grants.
+
 Send GET /api/connections/capabilities with the existing authenticated transport and headers X-Veritas-Workspace and X-Veritas-User set to the selected workspace and member IDs. Set X-Veritas-Connection-Version to 1.
 
 ```json

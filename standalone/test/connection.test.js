@@ -1,3 +1,13 @@
+import { z } from 'zod';
+import contract from '../../docs/v7/connection-v1.openapi.json' with { type: 'json' };
+
+function verifyResponse(path, status, body) {
+  const media = contract.paths[path].get.responses[status].content['application/json'];
+  const schema = z.fromJSONSchema(contract.components.schemas[media.schema.$ref.split('/').at(-1)]);
+  if (media.example) schema.parse(media.example);
+  schema.parse(body);
+}
+
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { credentials, start } from './support.js';
@@ -121,6 +131,11 @@ test('member reads a page, checkpoints, reconnects and loses access after logout
   await nextPage(fresh.read);
   await call('connections/reader', { workspace, version: 1, disconnect: other.id });
   await assert.rejects(nextPage(fresh.read), { status: 401 });
+  for (const path of Object.keys(contract.paths)) {
+    const response = await local.read(path);
+    assert.equal(response.status, 200);
+    verifyResponse(path, 200, await response.json());
+  }
   const file = join(server.dir, 'test-projection.sqlite');
   let projection = new DatabaseSync(file);
   assert.deepEqual(await importPage(projection, local.read, workspace, 1), {
@@ -135,7 +150,8 @@ test('member reads a page, checkpoints, reconnects and loses access after logout
   const pending = await connect();
   const reader = grant();
   for (const version of ['0', '2', '99'])
-    await call('connections/capabilities', null, 406, { 'x-veritas-connection-version': version });
+    verifyResponse('/api/connections/capabilities', 406,
+      await call('connections/capabilities', null, 406, { 'x-veritas-connection-version': version }));
   await call('connections/capabilities', null, 401, {
     'x-veritas-connection-version': '1',
     'x-veritas-user': crypto.randomUUID(),
