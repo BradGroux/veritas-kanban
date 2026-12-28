@@ -146,6 +146,13 @@ test('owner reviews a real local request by keyboard in both themes', async (t) 
     const secret = panel.getByLabel('Connection code');
     await secret.waitFor();
     assert.equal(await secret.getAttribute('type'), 'password');
+    const originalCode = await secret.inputValue();
+    const discover = async value => (await fetch(s.url + '/api/connections/caller', {
+      method: 'POST',
+      headers: { origin:s.url, 'content-type':'application/json', 'x-veritas-caller':value },
+      body: JSON.stringify({command:'discover',workspace,version:1})
+    })).status;
+    assert.equal(await discover(originalCode),403);
     await press('Show code');
     await panel.getByRole('button', { name: 'Hide code' }).waitFor();
     assert.equal(await secret.getAttribute('type'), 'text');
@@ -158,15 +165,35 @@ test('owner reviews a real local request by keyboard in both themes', async (t) 
         throw Error(await panel.innerText(), { cause: e });
       });
     assert.equal(await secret.count(), 0);
+    const card = panel.locator('section').filter({has:p.getByRole('heading',{name:label+' · paused',exact:true})}).last();
+    const details = await card.innerText();
+    assert.ok(details.includes(await p.evaluate(()=>db.projects[0])));
+    assert.match(details,/0 of [1-9]\d* requests/);
+    assert.match(details,/Expires .+No paid calls/);
+    for (const field of ['Title','Task number','Revision','No verified individual sender'])
+      assert.ok(details.includes(field),field);
+    assert.ok(!details.includes(originalCode));
+    await press('Resume connection');
+    await panel.getByText(label+' · active',{exact:true}).waitFor();
+    assert.equal(await discover(originalCode),200);
     await press('Replace code');
     await press('Pause and replace');
     await secret.waitFor();
+    assert.equal(await secret.getAttribute('type'),'password');
+    const replacement = await secret.inputValue();
+    assert.ok(replacement && replacement !== originalCode);
     await press('Done');
+    await press('Resume connection');
+    await panel.getByText(label+' · active',{exact:true}).waitFor();
+    assert.ok([401,403].includes(await discover(originalCode)));
+    assert.equal(await discover(replacement),200);
     await press('Revoke access');
     await panel
       .getByText(label + ' · revoked', { exact: true })
       .first()
       .waitFor();
+    assert.ok([401,403].includes(await discover(replacement)));
+    assert.ok(!(await panel.innerText()).includes(replacement));
     await press('Add subscriber');
     await panel.getByLabel('App name').fill('Delivery example ' + label);
     await press('Create connection');
