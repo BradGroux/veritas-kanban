@@ -32,7 +32,8 @@ export function compareSources(rows, choices, criteria) {
     const validDate =
       /^\d{4}-\d{2}-\d{2}$/.test(date) &&
       Number.isFinite(Date.parse(date)) &&
-      new Date(date).toISOString().startsWith(date);
+      new Date(date).toISOString().startsWith(date) &&
+      date <= new Date().toISOString().slice(0, 10);
     if (row.gap || row.facts.some((f) => f.external || f.invalidLink))
       warnings.push(row.location + ' · Verify the source and its links.');
     for (const fact of row.facts) {
@@ -40,16 +41,14 @@ export function compareSources(rows, choices, criteria) {
       if (!parts) continue;
       const id = JSON.stringify([key(parts[1]), key(parts[2])]);
       if (!evidence.has(id)) evidence.set(id, []);
-      evidence
-        .get(id)
-        .push({
-          value: parts[3].trim(),
-          source: row.location,
-          hash: row.hash,
-          anchor: fact.anchor,
-          origin: origin || null,
-          date: validDate ? date : null,
-        });
+      evidence.get(id).push({
+        value: parts[3].trim(),
+        source: row.location,
+        hash: row.hash,
+        anchor: fact.anchor,
+        origin: origin || null,
+        date: validDate ? date : null,
+      });
     }
   }
   const cells = tests.flatMap((test) =>
@@ -84,7 +83,7 @@ export function offerComparison(root, rows) {
     out = panel.querySelector('[data-comparison]'),
     notice = panel.querySelector('[role=status]');
   const [question, scope, deadline, options, criteria] = form.querySelectorAll('input,textarea');
-  const notes = new Map();
+  const drafts = new Map();
   form.oninput = (e) => {
     if (!out.contains(e.target)) {
       out.replaceChildren();
@@ -105,6 +104,9 @@ export function offerComparison(root, rows) {
       return;
     }
     const { cells, warnings } = comparison;
+    const topic = JSON.stringify([key(question.value),key(scope.value)]);
+    const notes = drafts.get(topic) || new Map();
+    drafts.set(topic,notes);
     const heading =
       warnings.length || cells.some((c) => c.status !== 'Cited')
         ? 'Conditional. Check the gaps before deciding.'
@@ -126,7 +128,8 @@ export function offerComparison(root, rows) {
       line.textContent = warning;
       out.append(line);
     }
-    const sections = [];
+    const sections = [],
+      changes = [];
     for (const c of cells) {
       const title = c.test + ' · ' + c.option;
       const state =
@@ -136,14 +139,24 @@ export function offerComparison(root, rows) {
       section.innerHTML =
         '<h3></h3><p></p><div class="delivery-copy"></div><label class="field">Interpretation, correction or next check and owner<textarea maxlength="2000"></textarea></label>';
       section.querySelector('h3').textContent = title;
-      section.querySelector('p').textContent = state;
+      const line = section.querySelector('p');
+      line.textContent = state;
+      const change = document.createElement('small');
+      changes.push(change);
+      line.append(change);
       section.querySelector('.delivery-copy').textContent = citations(c).join('\n');
       const note = section.querySelector('textarea'),
         id = JSON.stringify([c.test, c.option]);
       note.value = notes.get(id) || '';
       note.oninput = () => notes.set(id, note.value);
       sections.push(() =>
-        [title, state, ...citations(c), 'Interpretation · ' + (note.value || 'None')].join('\n')
+        [
+          title,
+          state,
+          ...(change.textContent ? [change.textContent.slice(3)] : []),
+          ...citations(c),
+          'Interpretation · ' + (note.value || 'None'),
+        ].join('\n')
       );
       out.append(section);
     }
@@ -169,5 +182,137 @@ export function offerComparison(root, rows) {
       downloadBlob(new Blob([text], { type: 'text/plain;charset=utf-8' }), 'comparison.txt');
     };
     out.append(end);
+    comparisonRecord(question.value, scope.value, cells)
+      .then((record) => {
+        if (end.isConnected) offerRefresh(end, record, deadline.value, changes);
+      })
+      .catch(() => {
+        if (end.isConnected)
+          notice.textContent = heading + ' Could not prepare a comparison record.';
+      });
+  };
+}
+
+async function fingerprint(value) {
+  const bytes = new TextEncoder().encode(JSON.stringify(value));
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+export async function comparisonRecord(question, scope, cells) {
+  const topic = await fingerprint([key(question), key(scope)]);
+  const entries = await Promise.all(
+    cells.map(async (c) => {
+      const id = await fingerprint([key(c.test), key(c.option)]);
+      const claims = c.citations
+        .map(({ value, source, origin, date }) => JSON.stringify([value, source, origin, date]))
+        .sort();
+      const editions = c.citations.map(({ hash, anchor }) => JSON.stringify([hash, anchor])).sort();
+      return {
+        id,
+        count: claims.length,
+        claims: await fingerprint(claims),
+        editions: await fingerprint(editions),
+      };
+    })
+  );
+  return { version: 1, topic, entries };
+}
+
+export function comparisonChanges(record, prior) {
+  const invalid =
+    'Choose a VERITAS comparison record for the same question, scope, options and criteria.';
+  if (
+    prior?.version !== 1 ||
+    prior.topic !== record.topic ||
+    !Array.isArray(prior.entries) ||
+    prior.entries.length !== record.entries.length
+  )
+    throw Error(invalid);
+  const byId = new Map(prior.entries.map((e) => [e?.id, e]));
+  return record.entries.map((e) => {
+    const old = byId.get(e.id);
+    if (
+      !old ||
+      !Number.isSafeInteger(old.count) ||
+      old.count < 0 ||
+      ![old.claims, old.editions].every((x) => typeof x === 'string' && /^[a-f0-9]{64}$/.test(x))
+    )
+      throw Error(invalid);
+    if (old.count > e.count) return e.count ? 'Fewer citations' : 'Evidence no longer available';
+    if (old.count < e.count) return 'New citations';
+    if (old.claims !== e.claims) return 'Claim or source details changed';
+    if (old.editions !== e.editions) return 'Edition or location changed';
+    return 'No change';
+  });
+}
+
+function offerRefresh(end, record, date, sections) {
+  const panel = document.createElement('details');
+  panel.className = 'project-guide';
+  panel.innerHTML =
+    '<summary>Review changes later ' +
+    I('ChevronDown') +
+    '</summary><div class="stack"><p>Save a record and import the reminder into your calendar. On the review date, select the sources again and compare them with the same question, scope, options and criteria.</p><p>The record contains fingerprints and citation counts. Keep it private. It leaves out your notes and source text.</p><div class="wrap"><button type="button" class="border">Save comparison record</button><button type="button" class="border">Download reminder</button></div><label class="field">Compare with earlier record<input type="file" accept=".json"></label><p role="status"></p></div>';
+  end.prepend(panel);
+  const [save, remind] = panel.querySelectorAll('button'),
+    picker = panel.querySelector('input'),
+    status = panel.querySelector('[role=status]');
+  save.onclick = () =>
+    downloadBlob(
+      new Blob([JSON.stringify(record)], { type: 'application/json' }),
+      'comparison-record.json'
+    );
+  remind.onclick = () => {
+    const lines = [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'PRODID:-//VERITAS//Research//EN',
+      'BEGIN:VEVENT',
+      'UID:' + record.topic.slice(0, 32) + '@veritas.invalid',
+      'DTSTAMP:' +
+        new Date()
+          .toISOString()
+          .replace(/[-:]/g, '')
+          .replace(/\.\d+Z$/, 'Z'),
+      'DTSTART;VALUE=DATE:' + date.replaceAll('-', ''),
+      'SUMMARY:Review VERITAS comparison',
+      'TRANSP:TRANSPARENT',
+      'END:VEVENT',
+      'END:VCALENDAR',
+      '',
+    ];
+    downloadBlob(
+      new Blob([lines.join('\r\n')], { type: 'text/calendar' }),
+      'comparison-review.ics'
+    );
+  };
+  let turn = 0;
+  picker.onchange = async () => {
+    const revision = ++turn,
+      file = picker.files[0];
+    sections.forEach((p) => (p.textContent = ''));
+    status.textContent = '';
+    if (!file) return;
+    if (file.size > 65536) {
+      status.textContent = 'Choose a comparison record under 64 KB.';
+      return;
+    }
+    let prior;
+    try {
+      prior = JSON.parse(await file.text());
+    } catch {}
+    if (turn !== revision || !panel.isConnected) return;
+    try {
+      const changes = comparisonChanges(record, prior);
+      sections.forEach((p, i) => (p.textContent = ' · ' + changes[i]));
+      status.textContent =
+        changes.filter((x) => x !== 'No change').length +
+        ' of ' +
+        sections.length +
+        ' results changed. Check the original sources before deciding.';
+    } catch (e) {
+      status.textContent = e.message;
+    }
   };
 }

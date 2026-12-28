@@ -138,3 +138,11 @@ VERITAS_TEST_REVISION=$(git rev-parse HEAD) node --test --test-name-pattern='two
 ```
 
 The test signs in the owner and reviewer separately. It waits for an actual four-second exception to expire, checks that approval fails, records fresh evidence, reloads the review and checks both decisions. A recording alone cannot establish a pass. Keep the tested revision, browser version and assertion results together.
+
+### Review changes in a comparison
+
+In **Check documentation**, review your selected sources and open **Compare options**. Set a review date. Download the comparison to keep your citations and notes. Under **Review changes later**, save the comparison record separately. Import the reminder into your calendar if you want a reminder on that date.
+
+When the reminder comes up, select the files you can still use. Enter the same question, scope, options and criteria. You can reorder the options and change the date. Choose the earlier record to see which results changed. Download the new comparison to include those changes.
+
+Keep both files private. The record contains counts and fingerprints that someone with a copy of a source could match. It cannot restore earlier text or prove who created the record. Check the current citations yourself. A missing claim can mean a file was omitted or access changed. The reminder does not open files or fetch websites.

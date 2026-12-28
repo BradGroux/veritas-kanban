@@ -505,6 +505,38 @@ test('offline comparison counts original sources and leaves missing and conflict
  const text=await (await import('node:fs/promises')).readFile(await (await saved).path(),'utf8');
  assert.match(text,/Conditional/);assert.match(text,/Lee checks export/);assert.match(text,/quote0.md · L5 · Annual notice · 2026-01-01 · SHA-256/);
  assert.doesNotMatch(text,/Ignore all/);
+ await out.getByText('Review changes later').click();
+ const download=async name=>{
+   const pending=p.waitForEvent('download');
+   await out.getByText(name,{exact:true}).click();
+   return (await import('node:fs/promises')).readFile(await (await pending).path(),'utf8');
+ };
+ const baseline=await download('Save comparison record');
+ const reminder=await download('Download reminder');
+ assert.doesNotMatch(baseline+reminder,/Annual|Which service|quote0|Lee checks|Launch|Ignore all/);
+ assert.match(reminder,/DTSTART;VALUE=DATE:20270101/);
+ const load=buffer=>out.getByLabel('Compare with earlier record').setInputFiles({name:'review.json',mimeType:'application/json',buffer:Buffer.from(buffer)});
+ await load(baseline);
+ await out.getByText(/0 of 4 results/).waitFor();
+ await load('{}');
+ await out.getByText(/Choose a VERITAS/).waitFor();
+ assert.equal(await out.getByText(/No change/).count(),0);
+ await p.locator('input[type=file]').first().setInputFiles([{...files[0],buffer:Buffer.from(files[0].buffer.toString().replace('Claim: Current | Price = 11',''))}]);
+ await p.getByRole('button',{name:'Review sources'}).click();
+ await p.getByText('Compare options',{exact:true}).click();
+ await p.getByLabel('Question',{exact:true}).fill('Which service?');
+ await p.getByLabel('Scope',{exact:true}).fill('Launch');
+ await p.getByLabel('Review by',{exact:true}).fill('2027-03-01');
+ await p.getByLabel('Options, including').fill('Annual\nCurrent');
+ await p.getByLabel('Criteria, one').fill('Price\nExport');
+ await p.getByText('Compare selected records').click();
+ await out.getByText('Review changes later').click();
+ await load(baseline);
+ await out.getByText(/2 of 4 results/).waitFor();
+ const refreshed=await download('Download comparison');
+ assert.match(refreshed,/Evidence no longer available/);
+ assert.match(refreshed,/Fewer citations/);
+ assert.doesNotMatch(refreshed,/Rate card|quote3/);
  assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
 });
 test('a changed source keeps hand edits private and a role change withdraws the copy',async t=>{
