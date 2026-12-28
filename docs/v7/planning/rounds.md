@@ -17,6 +17,10 @@ Enter a question and deadline. Starting a replacement closes the previous collec
 
 Ask the operator to [set up the client](../examples/README.md#connect-a-local-reviewer) first. Check the identity, operator, model and version. Two tools that use the same identity cannot take two seats. Choose **Require response** for each reviewer whose answer you need. Set **Minimum agent replies** and decide whether models or operators must differ too.
 
+Choose **Preview invitation**. Check the recipients, question, deadline, checks and result. **Edit invitation** takes you back without losing the form. Choose **Skip** to remove a reviewer. **Cancel** leaves any current review open. Choose **Start round** only when you are ready to give the selected reviewers access. If the reviewer profile or the work changes, preview it again.
+
+VERITAS makes no paid request when you invite a local reviewer. The reviewer's own tools may have a cost. An unknown reported cost is not a zero charge.
+
 The client receives the question, checks, output and review identifiers. Share only material you have permission to send. Open **Reviewer connection details** to find the workspace, task and round IDs. The client pulls its own assignment. Starting a round does not launch an external app.
 
 If a reviewer abstains on any check, its response cannot meet the minimum. A required reviewer who abstains leaves that seat open. Review the findings after collection. If you need a replacement, start a new round. Replies from the old round stay with that round.

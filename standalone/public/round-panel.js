@@ -24,6 +24,17 @@ function panelFields(profiles){
  }).join('');
  return picks+'<label class="field">Minimum agent replies<input type="number" name="minimum" min="1" max="'+profiles.length+'" value="1"></label><label class="field">Require different<select name="diversity"><option value="identity">Identities</option><option value="model">Models</option><option value="operator">Operators</option><option value="both">Models and operators</option></select></label>';
 }
+function invitation(preview) {
+  const names = preview.profiles.map(p=>'<li>'+esc([p.provider,p.model || 'Model unknown',p.identity,p.path,p.version].join(' · '))+'</li>').join('');
+  return '<section class="section stack" data-invitation><h3>Review the invitation</h3><ul>'+names+'</ul>'+
+    '<p>These reviewers can read the question, checks and result below. Each can reply once. They cannot change the task or approve it.</p>'+
+    '<p>Reply by '+esc(new Date(preview.deadline).toLocaleString())+'. Access may expire sooner.</p>'+
+    '<p>VERITAS makes no paid call. Check the cost with the reviewer before inviting them.</p>'+
+    '<h3>Question</h3><p>'+esc(preview.question)+'</p><h3>Checks</h3><ul>'+
+    preview.checks.map(c=>'<li>'+esc(c.title)+'</li>').join('')+
+    '</ul><h3>Result</h3><p style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(preview.output)+'</p>'+
+    row(action('confirmInvitation','Start round','primary'),action('editInvitation','Edit invitation',''),action('read','Cancel',''))+'</section>';
+}
 function form(mode, t, profiles=[]) {
   const choice = mode === 'choice';
   const roles = mode==='advice'?[]:choice
@@ -46,7 +57,7 @@ function form(mode, t, profiles=[]) {
  ${!choice&&profiles.length ? (mode==='advice'?panelFields(profiles):details('Invite agents',panelFields(profiles))) : ''}
  ${field('deadline', 'Reply by', '', 'datetime-local')}
  ${choice ? '<h3>Your starting view</h3>' + fields(opinions) : ''}
- ${row(action(mode === 'choice' ? 'open-choice' : 'open-result', 'Start round', 'primary'), action('read', 'Cancel', ''))}</form>`;
+ ${row(action('open-'+mode,mode==='advice'?'Preview invitation':'Start round','primary'), action('read', 'Cancel', ''))}</form>`;
 }
 function answer(r) {
   let draft = {};
@@ -82,7 +93,8 @@ function advisory(r) {
   const packet={round:r.id,revision:r.adviceEdition,question:r.question,
     checks:r.edition.checks.map(c=>c.title),result:r.edition.work.output};
   return saved+details('Get advice manually',`
-    <p>No verified reviewer connection is needed. Only share material you have permission to send. A separate assistant may charge for use.</p>
+    <p>Only share material you have permission to send. A separate assistant may charge for use. Pasted advice stays private and never counts as a vote.</p>
+    <p>Meta Muse and Grok Bot have no verified way to collect invitations and return signed-in replies here. Check the source and version before using their advice.</p>
     <label class="field">Copy for review<textarea readonly rows="6">${esc(JSON.stringify(packet,null,2))}</textarea></label>
     <form class="stack">${field('source','Assistant and version','','text')}${field('body','Returned advice')}
     ${row(action('previewAdvice','Preview advice'))}<div class="stack" data-import></div></form>`);
@@ -125,9 +137,9 @@ function show(r, user, workspace, task) {
     : '';
   return `<h3>${esc(r.question)}</h3><p>${humans}${r.concerns.filter((c) => c.open).length} open concerns · ${esc(r.closed || 'Collecting responses')}</p>
  ${r.withdrawn.length?'<p>People who withdrew or lost access · '+r.withdrawn.length+'</p>':''}
- ${r.panel?'<p>Agent replies that count · '+r.agentProgress.received+' of '+r.panel.minimum+' needed<br>Abstentions · '+r.agentProgress.abstentions+'</p>'+r.panel.profiles.map(p=>'<p>'+esc(p.provider+' · '+p.identity+(r.agentProgress.missing.includes(p.id)?' · Required response missing':''))+'</p>').join(''):''}
+ ${r.panel?'<p>Agent replies that count · '+r.agentProgress.received+' of '+r.panel.minimum+' needed<br>Abstentions · '+r.agentProgress.abstentions+'</p>'+r.panel.profiles.map(p=>'<p>'+esc([p.provider,p.model||'Model unknown',p.version,p.identity].join(' · ')+(r.agentProgress.missing.includes(p.id)?' · Required response missing':''))+'</p>').join(''):''}
  ${invitation}
- ${Object.entries(r.agentReplies||{}).map(([id,a])=>details(name('agent:'+id),response(a.body)+'<small>'+esc(a.elapsedMs+' ms · Usage '+(a.usage??'unknown')+' · Cost '+(a.actualCents===null?'unknown':a.actualCents+' cents')+' · Attempt '+a.attempt)+'</small>')).join('')}
+ ${Object.entries(r.agentReplies||{}).map(([id,a])=>details(name('agent:'+id),response(a.body)+'<small class="delivery-copy">'+esc(a.elapsedMs+' ms · Usage '+(a.usage??'unknown')+' · Reported cost '+(a.actualCents===null?'unknown':a.actualCents+' cents')+' · Attempt '+a.attempt+' · Review revision '+a.revision)+'</small>')).join('')}
  ${r.escalation ? `<section class="section stack" role="status"><h3>Owner decision needed</h3><p>${esc(r.escalation)} Revise the work, defer it or stop. A new round cannot settle this unchanged question.</p></section>` : ''}
  <p>Decision owner · ${esc(name(r.owner))}<br>Reply by ${esc(new Date(r.deadline).toLocaleString())}</p>
  ${missing.length ? '<p>Waiting for ' + esc(missing.join(', ')) + '</p>' : ''}
@@ -155,7 +167,7 @@ customElements.define(
         status = this.querySelector('[role=status]');
       const send = (command, body = {}) =>
         api('reviews', { apiVersion: 1, workspace, task, command, ...body });
-      let r,
+      let pending, r,
         busy = false,
         history = [];
       this.onsubmit = (e) => e.preventDefault();
@@ -175,7 +187,12 @@ customElements.define(
               op,
               db.tasks.find((t) => t.id === task),r.profiles
             );
-            area.querySelector('input').focus();
+            const formNode = area.querySelector('form');
+            const start = formNode.querySelector('[data-review^="open-"]');
+            formNode.onchange = () => {
+              start.textContent = op === 'advice' || [...formNode.querySelectorAll('[name^="agent-"]')].some(el=>el.value) ? 'Preview invitation' : 'Start round';
+            };
+            formNode.querySelector('textarea,input').focus();
             return;
           }
           if (op === 'history' || op === 'older') {
@@ -209,10 +226,21 @@ customElements.define(
             status.textContent='Advice saved. Review counts are unchanged.';
             return;
           }
-          if (op.startsWith('open-')) {
+          if (op==='editInvitation') {
+            area.querySelector('[data-invitation]').remove();
+            const original=area.querySelector('form');
+            original.hidden=false;
+            original.querySelector('[name=question]').focus();
+            pending=null;
+            return;
+          }
+          if (op==='confirmInvitation') {
+            if (!pending) return;
+            r=await send('open',pending);
+          } else if (op.startsWith('open-')) {
             const mode = op.slice(5);
             const ids = (r.profiles||[]).map(p=>p.id).filter(id=>d['agent-'+id]);
-            r = await send('open', {
+            const request = {
               panel:ids.length?{ids,required:ids.filter(id=>d['agent-'+id]==='required'),minimum:Number(d.minimum),diversity:d.diversity}:undefined,
               mode,
               question: d.question,
@@ -221,7 +249,18 @@ customElements.define(
               revision: session.revision,
               seats: [d.seat0, d.seat1, d.seat2].filter(Boolean),
               starting: Object.fromEntries(Object.keys(opinions).map((k) => [k, d[k]])),
-            });
+            };
+            if (ids.length) {
+              const preview=await send('preview',request);
+              if (!f.isConnected || workspace!==session.workspace || db.accounts[me]?.id!==user) return;
+              if (JSON.stringify(d)!==JSON.stringify(Object.fromEntries(new FormData(f)))) throw Error('The form changed. Preview it again.');
+              pending={...request,consent:preview.consent};
+              f.hidden=true;
+              area.insertAdjacentHTML('beforeend',invitation(preview));
+              area.querySelector('[data-review="confirmInvitation"]').focus();
+              return;
+            }
+            r=await send('open',request);
           } else if (op === 'read' || op.startsWith('past-'))
             r = await send('read', op === 'read' ? {} : { id: history[Number(op.slice(5))].id });
           else if (op === 'submit') {
@@ -250,6 +289,7 @@ customElements.define(
               c = r.concerns[i];
             r = await send('resolve', { id, key: c.key, version: c.history.length, outcome, ...d });
           } else r = await send(op, { id, ...d });
+          pending=null;
           area.innerHTML = show(r, user, workspace, task);
         } catch (err) {
           status.textContent = err.message;

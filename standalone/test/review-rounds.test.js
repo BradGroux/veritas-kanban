@@ -58,12 +58,16 @@ function setup(t,registry) {
   ].map((role) => ({ role, id: crypto.randomUUID() }));
   const ids = accounts.map((a) => a.id);
   const board = { tasks: [structuredClone(work)] };
-  const send = (index, command, body = {}) =>
+  const raw = (index, command, body = {}) =>
     db.handle({ workspace: 'local', shared: board, accounts, revision: 1 }, ids[index], {
       command,
       task: 1,
       ...body,
     });
+  const send = (index, command, body = {}) => {
+    if(command==='open' && body.panel) body={...body,consent:raw(index,'preview',body).consent};
+    return raw(index,command,body);
+  };
   const open = {
     mode: 'choice',
     previous: null,
@@ -359,6 +363,7 @@ test('the assigned reviewer starts, saves, reopens and submits from Results in l
     await panel.getByText('Response recorded.').waitFor();
     assert.match(await panel.innerText(), /1 of 2 responses/);
     await panel.getByText('Get advice manually').click();
+    await panel.getByText(/Meta Muse and Grok Bot have no verified way/).waitFor();
     const packet=JSON.parse(await panel.getByLabel('Copy for review').inputValue());
     assert.ok(!JSON.stringify(packet).includes('Currency shown'));
     await panel.getByLabel('Assistant and version').fill('Local exercise');
@@ -524,3 +529,39 @@ test('an abstention never fills a required seat even after the minimum is reache
  assert.equal(closed.concerns.length,1);
  assert.throws(()=>send(1,'approve',{id:r.id,reason:'Enough'}));
 });
+
+for(const selected of [['muse'],['grok-bot'],['muse','grok-bot']]){
+ test('simulated invitation checks only · '+selected.join(' and '),t=>{
+  const profiles=selected.map(id=>reviewer(id));
+  const {send,ids,board,accounts,open,db,tick}=setup(t,()=>profiles);
+  const state={workspace:'local',shared:board,accounts,revision:1};
+  let previous=null;
+  for(const scenario of ['objection','revoked','timeout','changed']){
+    const round=send(1,'open',{...open,mode:'advice',question:'Check '+scenario,previous,seats:[],
+       panel:{ids:selected,required:selected,minimum:selected.length,diversity:'identity'}});
+    previous=round.id;
+    const seats=selected.map(id=>({role:'reviewer',id,identity:id,workspace:'local',task:1,round:round.id,attempt:crypto.randomUUID(),expires:open.deadline}));
+    const exchange=(seat,body)=>db.exchange(state,seat,1,round.id,body);
+    const replies=seats.map(seat=>({revision:exchange(seat).revision,attempt:seat.attempt,
+      body:[{...result,uncertainty:'Low',suggestion:'Specify currency'}],elapsedMs:2,usage:null,actualCents:null}));
+    assert.throws(()=>exchange({...seats[0],role:'caller'},replies[0]));
+    if(seats.length===2)assert.throws(()=>exchange(seats[1],replies[0]));
+    if(scenario==='objection'){
+      seats.forEach((seat,i)=>exchange(seat,replies[i]));
+      const final=send(1,'read');
+      assert.equal(final.agentProgress.received,selected.length);
+      assert.ok(final.concerns.some(c=>c.open));
+      assert.throws(()=>send(1,'approve',{id:round.id,reason:'Not permitted'}));
+      continue;
+    }
+    const saved=profiles.slice();
+    if(scenario==='revoked')profiles.length=0;
+    if(scenario==='timeout')tick(500);
+    if(scenario==='changed')board.tasks[0].output='New price';
+    seats.forEach((seat,i)=>assert.throws(()=>exchange(seat,replies[i])));
+    assert.equal(send(1,'read').agentProgress.received,0);
+    if(scenario==='revoked')profiles.push(...saved);
+    if(scenario==='timeout'){open.deadline=1000; tick(501);}
+  }
+ });
+}

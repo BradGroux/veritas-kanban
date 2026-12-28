@@ -294,3 +294,9 @@ Only owners, admins and members can save or unlink. A different guide on an exis
 ### Planning on a shared board
 
 POST to `/api/workspace` with `preview-plan`, `apply-plan` or `undo-plan` as the action. The body is the same JSON used by [vk](CLI-GUIDE.md#preview-apply-and-undo-a-shared-plan). Preview returns the brief edition, decision, progress, choices and applied receipts. Check `canApply` and each receipt’s `canUndo` flag. Read `reason` for any restrictions. Apply and undo use the account and workspace revisions. Read again after a successful write to see the result. A viewer can preview but cannot apply or undo work. Conflicting changes return HTTP 409.
+
+### Preview an agent invitation
+
+Use `POST /api/reviews` as the assigned reviewer. For an agent panel send `command` set to `preview`, the workspace ID, `apiVersion` 1, the task number, current workspace revision, previous round ID (null for the first round), question, deadline in Unix milliseconds and mode. Use `advice` with empty `seats` for advice alone. Use `result` with two eligible human IDs in `seats` to check a result.
+
+Set `panel.ids` to the selected profile IDs from `read`, `panel.required` to the required subset, `panel.minimum` to the minimum response count and `panel.diversity` to `identity`, `operator`, `model` or `both`. Display the returned profiles, question, checks, result and deadline to the reviewer. Preview grants no access. After confirmation repeat the request with `command` set to `open` and the returned `consent` value. If the request conflicts, read the round again before previewing. A human-only round uses `open` without a panel or consent value.

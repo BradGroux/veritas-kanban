@@ -79,7 +79,7 @@ test('two independent local clients pull only their invitation and resume after 
   const ids = (await call('read')).profiles.map((p) => p.id);
   assert.equal(ids.length, 2);
   const { revision } = await human('state');
-  const { id: round, invitations } = await call('open', {
+  const proposed = {
     mode: 'advice',
     previous: null,
     revision,
@@ -87,8 +87,17 @@ test('two independent local clients pull only their invitation and resume after 
     question: 'Is the currency clear?',
     seats: [],
     panel: { ids, minimum: 2, required: ids, diversity: 'identity' },
-  });
-  assert.equal(invitations, undefined);
+  };
+  const preview=await call('preview',proposed);
+  assert.equal(preview.output,task.output);
+  assert.equal((await call('read')).current,null);
+  const stale=(change)=>human('reviews',{workspace,apiVersion:1,task:1,command:'open',...proposed,consent:preview.consent,...change},409);
+  await stale({consent:undefined});
+  await stale({question:'Changed?'});
+  set([{...reviewers[0],profile:{...reviewers[0].profile,model:'Changed'}},reviewers[1]]);
+  await stale({});
+  set(reviewers);
+  let round;
   const browser = await launch();
   t.after(() => browser.close());
   const page = await browser.newPage();
@@ -107,7 +116,33 @@ test('two independent local clients pull only their invitation and resume after 
     }, dark);
     const panel = page.locator('vk-rounds');
     await panel.getByRole('button', { name: 'Review rounds', exact: true }).press('Enter');
+    const press=name=>panel.getByRole('button',{name,exact:true}).press('Enter');
+    await press('Ask agents for advice');
+    await panel.locator('[name=question]').fill(proposed.question);
+    for(const id of ids) await panel.locator('[name="agent-'+id+'"]').selectOption('required');
+    await panel.locator('[name=minimum]').fill('2');
+    await panel.locator('[name=deadline]').fill('2099-04-05T10:00');
+    await press('Preview invitation');
+    const invite=panel.locator('[data-invitation]');
+    await invite.waitFor();
+    const shown=await invite.innerText();
+    for(const value of [task.output,'Currency','Fixture 0','Fixture 1',proposed.question]) assert.ok(shown.includes(value),value);
+    assert.ok(!shown.includes(task.desc));
+    assert.ok(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth));
+    await press('Edit invitation');
+    assert.equal(await panel.locator('[name=question]').inputValue(),proposed.question);
+    await press('Preview invitation');
+    await invite.waitFor();
+    const before=await call('read');
+    assert.equal(before.current,round??null);
+    if(dark)await press('Cancel');
+    else await press('Start round');
     await panel.getByText('Reviewer connection details', { exact: true }).press('Enter');
+    const opened=await call('read');
+    assert.equal(opened.mode,'advice');
+    assert.equal(opened.invitations,undefined);
+    if(dark)assert.equal(opened.id,round);
+    round=opened.id;
     const text = await panel.innerText();
     assert.ok(text.includes(round) && text.includes(workspace));
     assert.ok(!text.includes('0 of 0'));

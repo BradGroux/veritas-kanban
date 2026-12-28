@@ -203,7 +203,7 @@ export function reviewRounds(dir, workspace, clock = Date.now, registry = () => 
         )
         .all(...args, before, actor, actor);
     }
-    if (command === 'open') {
+    if (command === 'open' || command === 'preview') {
       need(
         canOwn,
         'Only the assigned reviewer can open a round. Choose someone other than the author.',
@@ -240,6 +240,15 @@ export function reviewRounds(dir, workspace, clock = Date.now, registry = () => 
         attempts <= 3 && !(repeat && escalation(r,priorIds)),
         'Ask the owner to revise, defer or stop this work.'
       );
+      if (panel) {
+        const consent = hash([workspace,task,actor,author,current,state.revision,mode,seats,panel,question,deadline,edition]);
+        if (command === 'preview') return {
+          consent, profiles:panel.profiles, question, deadline,
+          checks:edition.checks.map(({key,title})=>({key,title})),
+          output:edition.work.output
+        };
+        need(input.consent === consent,'The review changed. Preview the recipients and work again.');
+      } else need(command !== 'preview' && input.consent === undefined,'Choose the reviewers again.');
       if (r && !r.closed) {
         r.closed = 'superseded';
         save();
