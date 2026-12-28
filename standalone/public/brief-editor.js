@@ -31,7 +31,7 @@ function help() {
  <section class="stack"><h2>Check the result</h2><p>Open Results, then Outcomes. Choose Show failures only to see what needs another check. A missing result stays unverified.</p></section>
  <section class="stack"><h2>Undo an addition</h2><p>Under Applied work, choose Preview undo. Check what will stay, what will be unlinked and what will move to the archive. If someone has started work, check with them before making changes.</p></section>
  <section class="stack"><h2>What the fields mean</h2><p>An outcome is a promise. A check says what would prove it. A verifier checks the proof. A prerequisite must finish before dependent work starts. Leave an unknown baseline blank and record who can confirm it.</p></section>
- <section class="stack"><h2>How editions work</h2><p>Each save keeps the earlier text. Submit the edition to the assigned reviewer or, if none, the task owner. A new edition needs a new decision. A personal self-check stays on this board. Approval of a brief does not approve the finished work.</p></section>${btn('close', 'Back to Plan')}</div>`
+ <section class="stack"><h2>How editions work</h2><p>Each save keeps the earlier text. Open Changes since the last decision to compare the brief with the last accepted edition. Submit the edition to the assigned reviewer or, if none, the task owner. A new edition needs a new decision. A personal self-check stays on this board. Approval of a brief does not approve the finished work.</p></section>${btn('close', 'Back to Plan')}</div>`
   );
 }
 export function openBrief(action, id, saved) {
@@ -226,7 +226,12 @@ export function openBrief(action, id, saved) {
      : ''
  }
  ${group('Compare expected and actual work', '<p>Only directly linked tasks you can open appear here. Check other projects and external documents separately.</p>' + impact)}
- ${differences.length ? group('Changes since the last decision', differences.map((d) => '<p>' + d.state + ' · ' + esc(d.label) + '</p>').join('')) : ''}
+ ${differences.length ? group('Changes since the last decision', differences.map((d) =>
+   'from' in d
+     ? `<section class="stack"><h3>${d.state} · ${esc(d.label)}</h3>
+        <p><b>Earlier</b> ${esc(d.from || 'None')}</p>
+        <p><b>Now</b> ${esc(d.to || 'None')}</p></section>`
+     : '<p>' + d.state + ' · ' + esc(d.label) + '</p>').join('')) : ''}
  ${rows}
  ${
    t.planReceipts

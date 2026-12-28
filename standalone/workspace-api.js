@@ -1,5 +1,5 @@
 import {planSummary} from './public/brief-model.js';
-import {applicationProblem, ownsReceipt, applySelection, linkedDraft, options, undoSelection, undoPreview} from './public/plan-apply.js';
+import {editionChanges, applicationProblem, ownsReceipt, applySelection, linkedDraft, options, undoSelection, undoPreview} from './public/plan-apply.js';
 import {outcomeEvidence} from './public/plan-evidence.js';
 import {visibleTask} from './public/links.js';
 import {recipeStep, procedureProblem} from './public/playbooks.js';
@@ -52,6 +52,7 @@ export function previewPlan(input,state,check,discussed){
     decision:source.briefs?.at(-1)?.kind??null,
     canApply:reason===null, reason, choices,
     summary:planSummary(shared,draft),
+    changes:editionChanges(source),
     progress:outcomeEvidence({...shared,accounts:state.accounts},source),
     applied:(source.planReceipts??[]).map(receipt=>{
       const undone=!!source.planUndos?.some(undo=>undo.receipt===receipt.id);

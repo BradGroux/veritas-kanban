@@ -193,6 +193,15 @@ for (const personal of [false, true])
       assert.equal((await data()).planUndos.length, 1);
       await click('Preview work');
       assert.equal(await p.locator('[data-plan-row]').count(), 1);
+      await click('Close preview');
+      await click('Edit brief');
+      await fill('audience', 'Customers <Europe>');
+      await click('Save edition');
+      await synced(p);
+      await click('Preview work');
+      await p.getByText('Changes since the last decision', { exact: true }).press('Enter');
+      await p.getByText('Earlier Buyers', { exact: true }).waitFor();
+      await p.getByText('Now Customers <Europe>', { exact: true }).waitFor();
     }
     await click('Close preview');
     await p.setViewportSize({ width: 390, height: 810 });
@@ -638,7 +647,7 @@ test('undo keeps edited and shared tasks, and a new market leaves prior evidence
     nextDraft(
       updated.briefs,
       {},
-      [...first.outcomes, { ...outcome, label: 'France', targets: [] }],
+      [...linkedDraft(updated).outcomes, { ...outcome, label: 'France', targets: [] }],
       0,
       'w'
     )
@@ -714,4 +723,20 @@ test('work order respects paused procedures, manual blockers and backlog prerequ
   board.tasks[2]={...dependency,s:3,links:[{kind:'dependsOn',target:99}]};
   assert.equal(planSummary(board,draft).rows[0].reason,'Can start now');
   assert.equal(options(board,source).length,1);
+});
+
+test('all brief fields compare against the last accepted edition across intervening drafts', () => {
+  const values = text => Object.fromEntries(Object.keys(fields).map(key => [key,text]));
+  const briefs = [nextDraft([], values('Original'), [], 0, 'w')];
+  assert.deepEqual(editionChanges({briefs}), []);
+  briefs.push({kind:'accept',edition:1});
+  briefs.push(nextDraft(briefs, values('Intermediate'), [], 0, 'w'));
+  briefs.push(nextDraft(briefs, values('Current'), [], 0, 'w'));
+  assert.deepEqual(editionChanges({briefs}), Object.values(fields).map(label =>
+    ({label,state:'Changed',from:'Original',to:'Current'})));
+  briefs.push(nextDraft(briefs, {}, [], 0, 'w'));
+  assert.ok(editionChanges({briefs}).every(row=>row.state==='Removed'));
+  briefs.push({kind:'self',edition:4});
+  briefs.push(nextDraft(briefs, {cost:'Free'}, [], 0, 'w'));
+  assert.deepEqual(editionChanges({briefs}),[{label:'Cost',state:'Added',from:'',to:'Free'}]);
 });

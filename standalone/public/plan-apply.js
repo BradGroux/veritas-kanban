@@ -1,9 +1,8 @@
 import { eligible } from './assignments.js';
-import { current, preview } from './brief-model.js';
+import { current, preview, fields } from './brief-model.js';
 import { visibleTask } from './links.js';
 
-export function linkedDraft(source) {
-  const draft = current(source.briefs);
+export function linkedDraft(source, draft = current(source.briefs)) {
   if (!draft) return;
   const created = new Map();
   for (const receipt of source.planReceipts ?? []) {
@@ -116,6 +115,7 @@ export function applySelection(board, request, actor, workspace, personal) {
 }
 
 export function editionChanges(source) {
+  if (!source.briefs?.length) return [];
   const accepted = new Set(
     source.briefs.filter((r) => ['accept', 'self'].includes(r.kind)).map((r) => r.edition)
   );
@@ -124,8 +124,14 @@ export function editionChanges(source) {
     (r) => r.kind === 'draft' && r.edition < latest.edition && accepted.has(r.edition)
   );
   if (!prior) return [];
-  const before = new Map(prior.outcomes.map((o) => [o.id, o]));
+  const before = new Map(linkedDraft(source, prior).outcomes.map((o) => [o.id, o]));
   const rows = [];
+  for (const [key, label] of Object.entries(fields)) {
+    const from = prior.values[key] ?? '';
+    const to = latest.values[key] ?? '';
+    if (from !== to)
+      rows.push({ label, state: !from ? 'Added' : !to ? 'Removed' : 'Changed', from, to });
+  }
   for (const o of latest.outcomes) {
     const old = before.get(o.id);
     before.delete(o.id);
