@@ -106,3 +106,11 @@ Open the earlier recording receipt and rehearse the revised plan. After you reco
 For a written draft, open **Use this guide on a task**. Select **New task** in the project, enter a title and choose **Preview task update**. Check the proposed text before choosing **Create task with guide**.
 
 For an attached recording, open **Attach to another issue**. Select **New task**, enter a title and choose a starting chapter. Choose **Create task and attach**. VERITAS saves the task first. If the link fails, leave that task selected and choose **Attach recording** again. After reopening, use the saved task number. The original video stays in place.
+
+### Prepare a GitHub issue update
+
+Open **Results → Task recordings** on a task linked to a GitHub issue. Pause at the moment you want the reviewer to see. Choose **Prepare GitHub update**. Check the repository, issue number, timestamp and file names.
+
+Download the video and the guide if available. The guide omits step notes. If a step looks like a local file path, VERITAS leaves out the guide. Check the video and text for private details yourself. If the destination changed, reopen the task and check the preview again.
+
+VERITAS does not send the update. When you have permission to share it, attach the files to the issue and copy the previewed comment. Check the issue before trying again if the connection drops. A recording alone cannot approve the work.

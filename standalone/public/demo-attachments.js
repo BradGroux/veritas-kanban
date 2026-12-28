@@ -1,7 +1,7 @@
 import {offerTask,allowNewTask} from './guide-task.js';
 import {guideCopy} from './collection.js';
 import { teamStore } from './team-recordings.js';
-import { renderChapters } from './clip-guide.js';
+import { hasLocalPath, renderChapters } from './clip-guide.js';
 import { openRecordingStore } from './recording-store.js';
 export async function attachments(root, id) {
   const board = session.workspace;
@@ -223,7 +223,9 @@ export async function attachments(root, id) {
           try{
             const destination=recipient();
             const seconds=item.querySelector('video')?.currentTime ?? ref.guide?.start ?? 0;
-            const video=await store.access(ref,'export');
+            const metadata = await store.access(ref, 'seek');
+            // Older team servers return only an acknowledgement.
+            const video = metadata?.type ? metadata : await store.access(ref, 'export');
             if(token!==version||!panel.isConnected||!panel.open)return;
             if(recipient()!==destination)throw Error('Check the destination again.');
             const base='demo-'+ref.id.slice(0,8);
@@ -234,22 +236,22 @@ export async function attachments(root, id) {
             const copy=preview.querySelector('textarea');
             copy.value='Watch '+movie+' at '+when+'.';
             copy.onfocus=()=>copy.select();
-            const add=(name,make)=>{
+            const add=(name,make,action)=>{
               const button=document.createElement('button');
               button.type='button';
               button.className='border';
               button.textContent='Download '+name;
               button.onclick=safe(async()=>{
-                const fresh=await store.access(ref,'export');
+                const fresh=await store.access(ref,action);
                 if(token!==version||!panel.open||!panel.isConnected||recipient()!==destination)return;
                 download(make(fresh),name);
               });
               preview.querySelector('.wrap').append(button);
             };
-            add(movie,file=>file);
+            add(movie,file=>file,'export');
             if(ref.guide){
               const text=guideCopy({...ref.guide,steps:ref.guide.steps.map(step=>({...step,note:''}))});
-              if(/file:|(?:^|\s)(?:~?\/|[a-z]:[\/])|\\/im.test(text)){
+              if(hasLocalPath(text)){
                 const warning=document.createElement('small');
                 warning.textContent='Check the guide for local paths before sharing it. Only the video is available here.';
                 preview.append(warning);
@@ -261,7 +263,7 @@ export async function attachments(root, id) {
                 label.innerHTML='Guide without notes<textarea readonly rows="6"></textarea>';
                 label.querySelector('textarea').value=text;
                 preview.querySelector('.wrap').before(label);
-                add(guide,()=>new Blob([text],{type:'text/plain;charset=utf-8'}));
+                add(guide,()=>new Blob([text],{type:'text/plain;charset=utf-8'}),'seek');
               }
             }
           }catch(error){

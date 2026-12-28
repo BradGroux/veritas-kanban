@@ -116,7 +116,7 @@ test('team access, retry, two tasks, restart, and removal', async (t) => {
   await server.restart();
   const read = (action, task = 1, status = 200) =>
     call('recordings', { workspace, action, task, id: ref.id }, status);
-  assert.deepEqual(await read('seek'), { ok: true });
+  assert.deepEqual(await read('seek'), { ok: true, type: upload.type });
   assert.equal((await read('export')).data, upload.data);
   await read('play', 42, 404);
   await read('unlink');

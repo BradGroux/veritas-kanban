@@ -37,8 +37,9 @@ for (const team of [false, true])
         await p.evaluate((dark) => {
           if (isDark(db) !== dark) action('theme');
         }, colorScheme === 'dark');
-        let uploads = 0;
+        let uploads = 0, exports = 0;
         p.on('request', (r) => {
+          if (r.url().endsWith('/api/recordings') && r.postDataJSON()?.action === 'export') exports++;
           if (r.url().endsWith('/api/recordings') && r.postDataJSON()?.action === 'save') uploads++;
         });
         const submit = () => p.getByRole('button', { name: 'Save to team' }).click();
@@ -174,6 +175,12 @@ for (const team of [false, true])
         const saved=p.waitForEvent('download');
         await p.getByText('Download '+base+'.txt').click();
         assert.equal((await saved).suggestedFilename(),base+'.txt');
+        assert.equal(exports, 0);
+        const movieDownload = p.waitForEvent('download');
+        await p.getByText('Download '+base+'.mp4').click();
+        const { readFile } = await import('node:fs/promises');
+        assert.deepEqual(await readFile(await (await movieDownload).path()), clip);
+        assert.equal(exports, team ? 1 : 0);
         assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
         await p.getByText('Prepare GitHub update').click();
         await p.locator('[data-play]').click();
@@ -184,3 +191,10 @@ for (const team of [false, true])
       }
     }
   );
+
+test('the manual issue handoff catches local paths inside guide text', async () => {
+  const { hasLocalPath } = await import('../public/clip-guide.js');
+  for (const text of ['See “/Users/Sam/draft”', 'Open (~/Movies/demo)', 'File=../draft',
+    'View file:///tmp/check', 'Save to C:/Work', 'See ./draft']) assert.ok(hasLocalPath(text), text);
+  assert.equal(hasLocalPath('Open https://example.org/help and select Review.'), false);
+});

@@ -78,3 +78,8 @@ export function renderChapters(item, guide, seek) {
   }
   item.append(panel);
 }
+
+// Quotes and brackets often surround paths in an instruction or expected result.
+export function hasLocalPath(text) {
+  return /\bfile:|\\|(?:^|[\s"'“‘(\[<=:])(?:~?\/|\.\.?\/|[a-z]:\/)/im.test(text.replace(/\bhttps?:\/\//gi, "https-"));
+}

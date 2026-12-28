@@ -60,13 +60,13 @@ export function teamRecordings(dir, workspace) {
       const row = db
         .prepare(
           'SELECT ' +
-            (action === 'seek' ? '1' : 'type,video') +
+            (action === 'seek' ? 'type' : 'type,video') +
             ' FROM links JOIN clips USING(id) WHERE task=? AND id=?'
         )
         .get(task, d.id);
       requireState(row, 'Recording unavailable.', 404);
       return action === 'seek'
-        ? { ok: true }
+        ? { ok: true, type: row.type }
         : { type: row.type, data: Buffer.from(row.video).toString('base64') };
     }
     requireState(['owner', 'admin', 'member'].includes(user.role), 'You need edit access.', 403);

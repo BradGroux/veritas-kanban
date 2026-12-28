@@ -50,6 +50,7 @@ export function teamStore(workspace, allowed) {
     },
     async access({ task, id }, action) {
       const result = await call(task, action, { id });
+      if (action === 'seek') return result;
       if (action === 'play' || action === 'export')
         return new Blob([Uint8Array.from(atob(result.data), (c) => c.charCodeAt(0))], {
           type: result.type,
