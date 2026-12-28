@@ -99,7 +99,8 @@
           <label class="field">Summary and decisions needed<textarea maxlength="4000" rows="3"></textarea></label>
           <div class="stack" data-summary></div>
           <small>This download stays on your device. Check the audience and text before sharing it.</small>
-          <div class="wrap"><button type="button" class="border">Download report</button><button type="button" data-clear>Clear summary</button></div><p role="status"></p></div>`;
+          <div class="wrap"><button type="button" class="border">Download report</button><button type="button" data-clear>Clear summary</button></div><p role="status"></p>
+          <details class="project-guide"><summary>Prepare slides ${I("ChevronDown")}</summary><div class="stack" data-slides></div></details></div>`;
         const audience=panel.querySelector('select'),note=panel.querySelector('textarea'),preview=panel.querySelector('[data-summary]');
         const workspace=session.workspace, actor=db.accounts[me]?.id;
         const current=()=>revision===session.revision && workspace===session.workspace && actor===db.accounts[me]?.id && !failed && !saving && !queued && this.isConnected;
@@ -136,9 +137,10 @@
             feedback.textContent='Summary restored. Check it against the refreshed totals.';
           }
         }catch{feedback.textContent='Tab storage unavailable. Copy your summary before refreshing.'}
-        panel.oninput=()=>{
+        panel.oninput=(event)=>{
+          if(event?.target.closest("[data-slides]"))return;
           try{
-            if(note.value)sessionStorage.setItem(draftKey,JSON.stringify({text:note.value,audience:audience.value}));
+            if(note.value||audience.selectedIndex!==0)sessionStorage.setItem(draftKey,JSON.stringify({text:note.value,audience:audience.value}));
             else sessionStorage.removeItem(draftKey);
             feedback.textContent=note.value?'Summary saved in this tab.':'';
           }catch{feedback.textContent='Copy your summary before refreshing. This tab could not save it.'}
@@ -150,6 +152,14 @@
         panel.querySelector('button').onclick=()=>{
           const file=render();
           if(file)downloadBlob(new Blob([file],{type:'text/html;charset=utf-8'}),'project-update-'+snapshot.last+'.html');
+        };
+        const slides=panel.querySelector('[data-slides]');
+        slides.parentElement.ontoggle=async()=>{
+          if(!slides.parentElement.open||slides.childElementCount)return;
+          try{
+            const {offerSlides}=await import('./report-slides.js');
+            if(slides.isConnected&&!slides.childElementCount)offerSlides(panel,snapshot,()=>current() && panel.isConnected,draftKey);
+          }catch{slides.textContent='Could not open the outline. Close and reopen this section to retry.';}
         };
         this.output.append(panel);
       }

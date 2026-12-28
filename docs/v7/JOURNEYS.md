@@ -280,3 +280,11 @@ Save a private draft. Review the name, steps, scope and exceptions before publis
 In Settings, open Automation and choose **Preview a workflow**. Switch between Map and List to edit the same steps. Follow both branches with fictional requests. At an approval, review the proposed result and continue or cancel. Changing the steps, example, edition or access invalidates the preview.
 
 The preview uses a simulated clock and agent. It cannot send messages, spend credits or change a task. Reload the same tab to recover an interrupted preview if browser storage is available. Choose **Download workflow** to keep the definition. Example values, access and approval decisions stay out of the file. Opening it does not activate a workflow.
+
+## Prepare slides for a project update
+
+1. In **Reports → Trends**, select the project, owner and dates. Open **Prepare a project update**. Choose who will read it.
+2. Open **Prepare slides**. Choose sections and use **Move up** or **Move down** to arrange them. Write the slide titles and text for that audience. The report summary and task names stay out of the deck. Check anything you type for private details.
+3. Check the figures. A task may appear in several counts. Costs are unknown. Confirm your review and choose **Download PowerPoint**. The file stays on your device. Use the source link on a slide to see the report time and definitions.
+4. To update the figures, refresh the same report in this tab. Reopen the outline and review the totals. If tab storage is available, your wording and slide order stay with the original filters and audience. Changing the audience opens a separate outline.
+5. Download the new edition. Keep the old one if you edited it in PowerPoint. VERITAS does not read those edits back. If a download fails, check the destination before trying again. If the board changes during export, refresh the report first.
