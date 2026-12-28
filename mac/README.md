@@ -210,3 +210,9 @@ node script/verify-commands.mjs testflight /Applications/VERITAS.app "$REVISION"
 ```
 
 The verifier checks the channel, signature and revision before launch. For TestFlight, it also checks for a receipt. A matching build number alone does not identify the source. Each run checks the commands in light and dark mode. Keep the test window in front. The rehearsal uses a disposable board and a separate Keychain item. It opens the native menus, checks the resulting workspace or pane, cancels the erase request and checks that the task remains. The last check in each result must be “Board retained”. It checks which update command is available without contacting GitHub or the App Store.
+
+### Check the nine interaction fixes in a signed app
+
+Launch the exact app with `open -n -W -a "$app" --stdout "$log" --args --rehearse-release --verify-interactions --minimum`. Choose a new log path for each run. Repeat with `--dark`. Verify the signature, build number, source revision and, for TestFlight, the installed receipt before each pair. Check the JSON for the requested appearance and nine unique passing IDs. Launch Services can return successfully when a check failed.
+
+The fixed rehearsal uses a separate personal board. It simulates permission changes during recording storage (1), checks hidden controls (2) and comparison text (3), interrupts receipt checks (4), simulates drag endings (5), fails draft deletion (6), changes the board before import (7), checks Escape during a failed draft write (8) and reports failed cleanup after cancel and save (9). Run 7 prepares the record for 4. Synthetic pointer events test the handlers. They do not exercise a physical trackpad. The recording check exercises local storage only.

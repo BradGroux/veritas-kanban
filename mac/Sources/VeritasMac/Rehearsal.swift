@@ -91,6 +91,18 @@ import WebKit
         }
         try await Task.sleep(for: .milliseconds(100))
       }
+      if args.contains("--verify-interactions") {
+        guard !server, !resume, !projects, !codingCheck, !CloudRehearsal.live,
+          CloudRehearsal.id == nil,
+          let file = Bundle.main.url(forResource: "InteractionChecks", withExtension: "js")
+        else { exit(20) }
+        let result = try await web.callAsyncJavaScript(
+          String(contentsOf: file, encoding: .utf8), arguments: ["dark": dark],
+          in: nil, contentWorld: .page)
+        guard let rows = result as? [[String: Any]] else { exit(71) }
+        try emit(["dark": dark, "checks": rows])
+        exit(rows.count == 9 && rows.allSatisfy { $0["passed"] as? Bool == true } ? 0 : 71)
+      }
       if args.contains("--verify-commands") {
         guard !server, !resume, !projects, !codingCheck, !CloudRehearsal.live, CloudRehearsal.id == nil else { exit(20) }
         try await commands(workspace, window: window, dark: dark)

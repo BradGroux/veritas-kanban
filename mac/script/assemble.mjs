@@ -18,6 +18,9 @@ const sources = names.map(read);
 const modules = new Set(
   sources.flatMap((s) => [...s.matchAll(/import\("(\.\/[^"]+)"\)/g)].map((m) => m[1]))
 );
+// Include the offline recording store and receipt schema in signed rehearsals.
+modules.add('./recording-store.js');
+modules.add('./migration-receipts.js');
 const input =
   'window.vkModules={' +
   [...modules].map((m) => JSON.stringify(m) + ':()=>import(' + JSON.stringify(m) + ')').join(',') +
