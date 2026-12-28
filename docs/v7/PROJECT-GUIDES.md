@@ -9,6 +9,8 @@ In the local 7.0 preview, open **Project options → Document this project**. Yo
 3. Choose **Review sources**. Expand a source, then expand a fact to see where it came from. Check the owner and edition before using it.
 4. Read **Check documentation**. If a link address is unreadable, open the original file at the reported line, correct the address and select the file again. Other facts remain available. Check external links yourself.
 
+The check follows local Markdown links and single-line reference definitions within the selected files. For example, `[Price][terms]` can point to `[terms]: rates.md#annual` later on the page. If the label is missing or has competing destinations, check the reported line. Review multiline links and embedded HTML separately. Outside links stay offline.
+
 For a local example, save the following as `renewals.md` and select it. Copy only the lines inside the block. VERITAS skips fenced examples in Markdown so their sample decisions do not become project instructions.
 
 ```text

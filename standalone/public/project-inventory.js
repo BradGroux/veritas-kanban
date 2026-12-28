@@ -34,6 +34,51 @@ const projectInventory = (() => {
       return '';
     });
   }
+  // Resolve references at the line of use, including forward definitions.
+  function markdownLinks(lines) {
+    const definitions = new Map();
+    const key = value => value.trim().replace(/\s+/g, ' ').toLowerCase();
+    const definition = /^ {0,3}\[([^\[\]]{1,999})\]:\s*(?:<([^<>]+)>|(\S+))(?:\s+.*)?$/;
+    for (const line of lines) {
+      const match = definition.exec(line);
+      if (!match) continue;
+      const id = key(match[1]);
+      const path = match[2] || match[3];
+      if (!definitions.has(id)) definitions.set(id, path);
+      else if (definitions.get(id) !== path) definitions.set(id, null);
+    }
+    return function* links(line) {
+      if (definition.test(line)) return;
+      const text = line.replace(/`[^`]*`/g, '');
+      const label = /\[([^\[\]]{0,999})\]/g;
+      let match;
+      while ((match = label.exec(text))) {
+        const at = label.lastIndex;
+        if (text[at] === '(') {
+          let depth = 1, angle = false, quote = '', end = at + 1;
+          for (; end < text.length; end++) {
+            const char = text[end];
+            if (char === '\\') { end++; continue; }
+            if (quote) { if (char === quote) quote = ''; continue; }
+            if (angle) { if (char === '>') angle = false; continue; }
+            if (char === '<') angle = true;
+            else if ((char === '"' || char === "'") && /\s/.test(text[end-1])) quote = char;
+            else if (char === '(') depth++;
+            else if (char === ')' && !--depth) break;
+          }
+          const value = text.slice(at + 1, end).trim();
+          const path = /^(?:<([^<>]+)>|(\S+?))(?:\s+(?:"[^"]*"|'[^']*'|\([^)]*\)))?$/.exec(value);
+          yield !depth && path ? (path[1] || path[2]).replace(/\\([()])/g, '$1') : null;
+          label.lastIndex = end + 1;
+        } else if (text[at] === '[') {
+          const end = text.indexOf(']', at + 1);
+          if (end < 0) { yield null; break; }
+          yield definitions.get(key(text.slice(at + 1, end) || match[1]));
+          label.lastIndex = end + 1;
+        } else if (definitions.has(key(match[1]))) yield definitions.get(key(match[1]));
+      }
+    };
+  }
   function declarations(name, text, lines = sourceLines(name, text)) {
     if (/(^|\/)package\.json$/i.test(name)) {
       const manifest = JSON.parse(text);
@@ -150,6 +195,7 @@ const projectInventory = (() => {
         const lines = sourceLines(name, text);
         const facts = declarations(name, text, lines);
         if (/\.mdx?$/i.test(name)) {
+          const links = markdownLinks(lines);
           lines.forEach((line, i) => {
             const reference = /^\s*(Project map|Decision index|Evidence|Source)\s*:\s*(.*)$/i.exec(
               line
@@ -164,11 +210,12 @@ const projectInventory = (() => {
                 ...(expected ? { expected } : {}),
               });
             }
-            for (const match of line.matchAll(/\[[^\]]+\]\(([^)\s]+)\)/g)) {
+            for (const path of links(line)) {
               let link, fragment;
               try {
-                link = decodeURIComponent(match[1].split(/[?#]/)[0]);
-                fragment = decodeURIComponent(match[1].split('#')[1] || '');
+                if (!path) throw Error();
+                link = decodeURIComponent(path.split(/[?#]/)[0]);
+                fragment = decodeURIComponent(path.split('#')[1] || '');
               } catch {
                 facts.push({ label: 'Unreadable link', invalidLink: true, anchor: 'L' + (i + 1) });
                 continue;

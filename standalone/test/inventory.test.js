@@ -596,3 +596,33 @@ test('documentation follow-up preserves another draft and reuses only the open e
     await page.close();
   }
 });
+
+test('local documentation resolves reference labels, image links, titles and balanced paths offline', async t => {
+  const server = await start();
+  t.after(() => server.close());
+  const browser = await launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.goto(server.url + '/?personal');
+  await page.waitForSelector('header');
+  await page.context().setOffline(true);
+  const {links, items} = await page.evaluate(async () => {
+    const { coverage } = await import('/guide-coverage.js');
+    const rows = await projectInventory.inspect([], [
+      new File([[
+        '# Home', 'Project map: [Current][ Rate  Sheet ]',
+        '[Rate sheet][]', '[Rate sheet]', '[See](rate(annual).md#rates "Title (annual)")',
+        '![Figure](<Rate guide.md> "Overview")', '[rate sheet]: rate(annual).md#rates',
+        '`[Example][missing]`',
+      ].join('\n')], 'index.md'),
+      new File(['# Rates'], 'rate(annual).md'),
+      new File(['# Guide'], 'Rate guide.md'),
+      new File(['# Broken\n[missing][none]\n[dupe][]\n[dupe]: a.md\n[dupe]: b.md\n[empty]()'], 'wrong.md'),
+      new File(['# Outside\n[Portal][web]\n[web]: https://example.org'], 'outside.md'),
+    ]);
+    return {links:rows[0].facts.filter(f=>f.target).map(f=>f.anchor), items:coverage(rows).items};
+  });
+  assert.deepEqual(links,['L2','L3','L4','L5','L6']);
+  assert.deepEqual(items.map(x=>x.state), ['checked','checked','checked','failed','unverified']);
+  assert.deepEqual(items[3].findings.map(f=>f.split(' · ')[0]), ['L2','L3','L6']);
+});
