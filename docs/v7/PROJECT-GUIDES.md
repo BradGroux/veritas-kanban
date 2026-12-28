@@ -29,7 +29,7 @@ Under **Write a guide**, choose **Procedure** and **Prepare draft**. Check that 
 
 Choose **Download private draft** to save the editable JSON. Keep it private. For a readable copy, use **Download Markdown** or **Download HTML** in the preview.
 
-If the workspace changes while you edit, download your private draft before closing. The editor removes sharing and export controls until you check the new sources. If your access changes, the draft may close immediately. Save a private copy as you work.
+If the workspace changes while you edit, download your private draft before closing. The editor removes sharing and export controls until you check the new sources. If the private download exceeds 5 MB, copy your edits elsewhere, shorten them and try the download again. If your access changes, the draft may close immediately. Save a private copy as you work.
 
 When the rate changes, select the current sources, choose **Review sources** and load the JSON under **Compare a saved draft**. Review each difference. Download a fresh draft and keep the previous copy until you have checked the result. A draft does not record approval or update the original files.
 
