@@ -121,7 +121,7 @@ export async function buildSlides(snapshot, audience, slides) {
   line('Back to the first slide', 6.75, 0.37, 15, { hyperlink: { slide: 1 } });
   return doc.write({ outputType: 'blob' });
 }
-export function offerSlides(panel, snapshot, current, key) {
+export function offerSlides(panel, snapshot, current, key, verifySource) {
   const area = panel.querySelector('[data-slides]');
   const audience = panel.querySelector('[name=report-audience]');
   const choices = new Map();
@@ -249,6 +249,10 @@ export function offerSlides(panel, snapshot, current, key) {
       save.disabled = true;
       try {
         const file = await buildSlides(snapshot, selected, rows);
+        if (!(await verifySource())) {
+          status.textContent = 'Refresh the report before exporting. Your outline is still here.';
+          return;
+        }
         if (
           !current() ||
           editVersion !== exporting ||

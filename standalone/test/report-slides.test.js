@@ -115,6 +115,21 @@ test('local PowerPoint export in light and dark keeps private work out and autho
       await text.fill('Confirm the revised schedule');
       await slides.getByLabel(/I checked/).check();
       await p.evaluate(() => {
+        const original = api;
+        api = async (...args) => {
+          const state = await original(...args);
+          if (args[0] !== 'state') return state;
+          const withdrawn = structuredClone(state);
+          withdrawn.accounts[withdrawn.slot].role = 'viewer';
+          return withdrawn;
+        };
+        window.restoreSource = () => { api = original; };
+      });
+      await save.click();
+      await slides.getByText(/Your outline is still here/).waitFor();
+      assert.equal(await text.inputValue(),'Confirm the revised schedule');
+      await p.evaluate(() => { window.restoreSource(); delete window.restoreSource; });
+      await p.evaluate(() => {
         delete window.savedRole;
       });
     }

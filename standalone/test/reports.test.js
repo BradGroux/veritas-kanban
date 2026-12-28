@@ -104,10 +104,34 @@ for (const { personal, midnight } of [
         await panel.getByText('Prepare a project update').click();
         assert.equal(await panel.getByLabel('Summary and decisions needed').inputValue(),'Review <draft> & confirm');
         assert.equal(await panel.getByLabel('Audience').inputValue(),'External readers');
+        if (!personal) {
+          await page.evaluate(() => {
+            const original = api;
+            api = async (...args) => {
+              const state = await original(...args);
+              if (args[0] !== 'state') return state;
+              return { ...state, revision: state.revision + 1 };
+            };
+            window.restoreReportState = () => { api = original; };
+          });
+          await panel.getByText('Download report').click();
+          await panel.getByText(/Refresh the report before exporting/).waitFor();
+          assert.equal(await report.innerText(), '');
+          assert.equal(await summary.inputValue(),'Review <draft> & confirm');
+          await page.evaluate(() => { window.restoreReportState(); delete window.restoreReportState; });
+        }
         const download=page.waitForEvent('download');
         await panel.getByText('Download report').click();
         const {readFile}=await import('node:fs/promises');
         const html=await readFile(await (await download).path(),'utf8');
+        const offline = await browser.newPage({viewport:{width:320,height:720}});
+        await offline.context().setOffline(true);
+        await offline.setContent(html);
+        assert.equal(await offline.getByRole('heading',{level:1}).count(),1);
+        assert.equal(await offline.getByRole('heading',{level:3}).count(),4);
+        assert.ok(await offline.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+        assert.match(await offline.innerText('main'),/Costs unknown/);
+        await offline.close();
         await panel.getByText('Clear summary').click();
         assert.equal(await panel.getByLabel('Summary and decisions needed').inputValue(),'');
         assert.doesNotMatch(html,/Review issue|My project|<draft>|data-a=|Internal budget|Leadership forecast/);

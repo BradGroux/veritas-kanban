@@ -36,7 +36,7 @@
         this.status = this.querySelector("[role=status]");
         this.onchange = (event) => {
           if (!event.target.closest(".report-controls")) return;
-          range = [...this.querySelectorAll("input")].map((el) => el.value);
+          range = [...this.querySelectorAll(".report-controls input[type=date]")].map((el) => el.value);
           owner = this.querySelector("[name=owner]").value;
           metric = this.querySelector("[name=metric]").value;
           detail = null;
@@ -104,6 +104,14 @@
         const audience=panel.querySelector('select'),note=panel.querySelector('textarea'),preview=panel.querySelector('[data-summary]');
         const workspace=session.workspace, actor=db.accounts[me]?.id, role=db.accounts[me]?.role;
         const current=()=>revision===session.revision && workspace===session.workspace && actor===db.accounts[me]?.id && role===db.accounts[me]?.role && !failed && !saving && !queued && this.isConnected;
+        // A teammate can change the source before our next board refresh.
+        const verifySource = async () => {
+          if (!current() || !panel.isConnected) return false;
+          const live = await api("state");
+          return current() && panel.isConnected && !live.login &&
+            live.workspace === workspace && live.revision === revision &&
+            live.accounts?.[live.slot]?.id === actor && live.accounts[live.slot].role === role;
+        };
         const render=()=>{
           if(!current()){
             preview.replaceChildren();
@@ -176,16 +184,34 @@
         panel.querySelector('[data-clear]').onclick=()=>{
           note.value='';panel.oninput();note.focus();
         };
-        panel.querySelector('button').onclick=()=>{
-          const file=render();
-          if(file)downloadBlob(new Blob([file],{type:'text/html;charset=utf-8'}),'project-update-'+snapshot.last+'.html');
+        const download = panel.querySelector('button');
+        download.onclick = async () => {
+          const file = render();
+          if (!file) return;
+          download.disabled = true;
+          try {
+            if (!(await verifySource())) {
+              preview.replaceChildren();
+              feedback.textContent = 'Refresh the report before exporting. Your summary is still here.';
+              return;
+            }
+            if (file !== render()) {
+              feedback.textContent = 'The report changed. Review it again.';
+              return;
+            }
+            downloadBlob(new Blob([file],{type:'text/html;charset=utf-8'}),'project-update-'+snapshot.last+'.html');
+          } catch {
+            feedback.textContent = 'Could not export the report. Check your connection and try again. Your summary is still here.';
+          } finally {
+            download.disabled = false;
+          }
         };
         const slides=panel.querySelector('[data-slides]');
         slides.parentElement.ontoggle=async()=>{
           if(!slides.parentElement.open||slides.childElementCount)return;
           try{
             const {offerSlides}=await import('./report-slides.js');
-            if(slides.isConnected&&!slides.childElementCount)offerSlides(panel,snapshot,()=>current() && panel.isConnected,draftKey);
+            if(slides.isConnected&&!slides.childElementCount)offerSlides(panel,snapshot,()=>current() && panel.isConnected,draftKey,verifySource);
           }catch{slides.textContent='Could not open the outline. Close and reopen this section to retry.';}
         };
         this.output.append(panel);
