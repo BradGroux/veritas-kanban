@@ -27,15 +27,24 @@ function claimIssues(rows,today){
       if(!claims.has(key))claims.set(key,new Map());
       const values=claims.get(key);
       const value=match[2].trim();
-      if(!values.has(value))values.set(value,new Set());
-      values.get(value).add(row);
+      if (!values.has(value)) values.set(value, []);
+      values.get(value).push({row, anchor});
     }
   }
   for(const [key,values] of claims){
     if(values.size<2)continue;
-    const rows=[...new Set([...values.values()].flatMap(group=>[...group]))];
-    const where=rows.map(row=>row.location+' ('+(row.owner||'Unknown')+')').join(', ');
-    for(const row of rows)flag(row,'Compare conflicting values for “'+key+'” in '+where+'.');
+    // A different selection order must not create another follow-up. A
+    // different claim at the same location must change the finding.
+    const affected = new Set();
+    const evidence = new Set();
+    for (const [value, entries] of values)
+      for (const {row, anchor} of entries) {
+        affected.add(row);
+        evidence.add([row.location, anchor, row.owner || 'Unknown', value].join(' · '));
+      }
+    const finding = 'Compare conflicting values for “' + key + '”\n' +
+      [...evidence].sort().join('\n');
+    for (const row of affected) flag(row, finding);
   }
   return issues;
 }
@@ -171,6 +180,8 @@ export async function showCoverage(root, rows, digest, current) {
     entry.append(summary);
     for (const finding of item.findings) {
       const text = document.createElement('p');
+      text.className = 'delivery-copy';
+      text.style.whiteSpace = 'pre-wrap';
       text.textContent = finding;
       entry.append(text);
     }

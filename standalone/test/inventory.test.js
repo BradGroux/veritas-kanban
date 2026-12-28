@@ -458,6 +458,12 @@ test('conflicting claims and overdue evidence track active editions and disappea
  const rows=[task,guide,sop,hidden,retired];
  assert.equal(coverage(rows,day).failed,3);
  assert.doesNotMatch(JSON.stringify(coverage(rows,day).items[0]),/Private|Earlier/);
+ const finding=()=>coverage(rows,day).items[0].findings;
+ const original=finding();
+ assert.deepEqual(coverage([...rows].reverse(),day).items.at(-1).findings,original);
+ guide.facts[0].label='Claim · Price = $33';
+ assert.notDeepEqual(finding(),original);
+ assert.match(finding().join(' '),/Library.*L1.*Ari.*\$33/);
  guide.facts[0].label='Claim · Price = $30';
  assert.equal(coverage(rows,day).failed,0);
  for(const date of ['2026-04-01','2026-02-29','2026-04-02']){
