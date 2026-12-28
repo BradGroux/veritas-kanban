@@ -517,3 +517,90 @@ test("Exceptions require an owner opt-in, current authority, one grant and a mat
     2,
   );
 });
+
+test("two sessions retain a decision note through exception expiry and a new proof", async (t) => {
+  const host = await start();
+  t.after(() => host.close());
+  const { client } = await import("./round-client.js");
+  const owner = client(host);
+  await owner("setup", credentials);
+  const { code } = await owner("invite", { label: "Reviewer" });
+  await client(host)("join", { ...credentials, code, username: "eli", name: "Eli" });
+  const change = async (apply) => {
+    const state = await owner("state");
+    const data = { ...state.prefs, ...state.shared };
+    apply(data, state.accounts[0].id);
+    await owner("save", { ...state, data, name: credentials.name });
+  };
+  await change(data => Object.assign(data, {
+    projects: ["Launch"], types: ["Release"], messages: [], templates: [],
+    tasks: [{ id: 1, p: 0, title: "Check the checkout fix", output: "Retry creates one order",
+      owner: 0, reviewer: 1, type: 0, s: 0, minutes: 0, bin: "", date: "", checks: [], events: [] }],
+  }));
+  await change(data => data.tasks[0].s = 2);
+  const browser = await launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  page.setDefaultTimeout(5000);
+  await page.goto(host.url);
+  await page.fill("[name=username]", "eli");
+  await page.fill("[name=password]", credentials.password);
+  await page.click(".gate .primary");
+  await page.waitForSelector("header");
+  const open = async (op) => {
+    await page.evaluate(op => {openTask(1); action(op)}, op);
+    await page.waitForSelector(".screen [name=text]");
+  };
+  const submit = async () => {
+    await page.locator(".screen .primary").first().press("Enter");
+    await synced(page);
+  };
+  await open("revise");
+  await page.fill(".screen [name=text]", "Show the retry test.");
+  await submit();
+  const state = () => owner("state").then(x => x.shared);
+  assert.equal((await state()).tasks[0].decision, "Changes requested");
+  await change(data => data.tasks[0].gate = { proof: 3, approval: true });
+  const event = async (kind, fields) => {
+    const id = crypto.randomUUID();
+    await change((data, actor) => (data.goalEvents ??= []).push({
+      id, actor, kind, at: Date.now(), task: 1, ...fields,
+    }));
+    return id;
+  };
+  const goal = await event("create", { title: "Verify checkout" });
+  const check = await event("add", {goal, title:"Verify a single order", method:"Human review"});
+  const scope = checkScope((await state()).tasks[0]);
+  const proof = {goal, check, product:1, revision:1, edition:1};
+  const permission = await event("allow", {...proof, scope});
+  await change(data => { data.tasks[0].s = 2; delete data.tasks[0].decision; });
+  const expires = Date.now() + 4000;
+  await event("waive", {goal, check, permission, expires, note:"Manual verification pending", role:"owner"});
+  await page.reload();
+  await page.waitForSelector("header");
+  await open("approve");
+  assert.match(await page.innerText("[data-review-checks]"), /Manual verification pending/);
+  const note = "One order after a second click.";
+  await page.fill(".screen [name=text]", note);
+  await new Promise(resolve => setTimeout(resolve, Math.max(0, expires - Date.now() + 5)));
+  await submit();
+  assert.match(await page.innerText("[data-review-error]"), /passing evidence/);
+  assert.equal(await page.inputValue(".screen [name=text]"), note);
+  assert.equal((await state()).tasks[0].s, 2);
+  await event("record",{...proof, note:"Retried and counted one saved order", outcome:"Passed"});
+  await page.reload();
+  await page.waitForSelector("header");
+  await page.waitForSelector(".screen [name=text]");
+  assert.equal(await page.inputValue(".screen [name=text]"), note);
+  await submit();
+  const final = (await state()).tasks[0];
+  assert.equal(final.s, 3);
+  assert.deepEqual(final.events.filter(e=>e[3]==="decision").map(e=>e[1]),
+    ["Changes requested · Show the retry test.","Approved · "+note]);
+  await page.goto(host.url + "/task/1?tab=results");
+  const decisions = page.locator("vk-decisions");
+  await decisions.waitFor();
+  await decisions.locator('[data-outcome="approved"]').getByText(note, {exact:false}).first().waitFor();
+  await decisions.locator('[data-outcome="returned"]').getByText('Show the retry test.', {exact:false}).first().waitFor();
+  t.diagnostic(JSON.stringify({browser:browser.version(), source:process.env.VERITAS_TEST_REVISION || 'local workspace'}));
+});

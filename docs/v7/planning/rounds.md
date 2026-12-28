@@ -123,3 +123,18 @@ The same origin label counts once per option and criterion. Check whether
 different labels refer to the same original. The date and origin come from
 the file. Verify both before deciding. Download the text comparison before
 closing or changing the source selection. No request or order is sent.
+
+## Recover a decision after an exception expires
+
+1. In the review form, check which requirement the exception covers and when it expires. If it expires while you write, VERITAS keeps the task in review. The error explains which evidence is missing.
+2. Keep your decision note. Ask the person checking the work to record a passing result under **Goals** for the current edition.
+3. Refresh and check the restored note against the new evidence. Approve only if the current work meets the requirement.
+4. Open **Results**. Check the earlier request for changes and the new approval. Use **View evidence** to inspect the record for each decision.
+
+For a local rehearsal with fictional data, run this from the standalone folder.
+
+```sh
+VERITAS_TEST_REVISION=$(git rev-parse HEAD) node --test --test-name-pattern='two sessions retain' test/gates.test.js
+```
+
+The test signs in the owner and reviewer separately. It waits for an actual four-second exception to expire, checks that approval fails, records fresh evidence, reloads the review and checks both decisions. A recording alone cannot establish a pass. Keep the tested revision, browser version and assertion results together.
