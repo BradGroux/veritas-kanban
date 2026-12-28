@@ -76,6 +76,7 @@ function form(mode, t, profiles=[], resultReady) {
  <p>${mode==='advice'?'Only agents respond. Advice cannot approve the result.':choice ? 'Record your view first. Three other people respond independently.' : 'Two people check every item. You can take one seat.'} You make the final decision. Starting a new round closes the previous one.</p>
  ${requirements.length ? requirements.map(message => '<p>' + message + '</p>').join('') +
    row(action('read', 'Back to rounds')) : `
+ ${mode === 'result' && !profiles.length ? '<p>No read-only agent is available. Choose two people to review the result.</p>' : ''}
  ${field('question', 'Question', '', 'text')}
  ${roles.map((role, i) => `<label class="field">${role}<select name="seat${i}" required><option value="">Choose a person</option>${choices}</select></label>`).join('')}
  ${!choice&&profiles.length ? (mode==='advice'?panelFields(profiles):details('Invite agents',panelFields(profiles))) : ''}
@@ -110,16 +111,24 @@ function recoveredNote(r) {
  }catch{}
  return details('Your earlier private draft','<p>Copy any notes you still need. Check the new edition before submitting a response.</p>'+lines.map(line=>'<p class="delivery-copy">'+esc(line)+'</p>').join(''));
 }
+function manualCopy(r, includeResult = false) {
+  return JSON.stringify({
+    round: r.id,
+    revision: r.adviceEdition,
+    question: r.question,
+    checks: r.edition.checks.map(c => c.title),
+    ...(includeResult ? { result: r.edition.work.output } : {}),
+  }, null, 2);
+}
 function advisory(r) {
   const saved=(r.advisories||[]).map(a=>details('Unverified advice · '+a.source,
     '<p class="delivery-copy">'+esc(a.body)+'</p><small>Imported by the decision owner · '+esc(new Date(a.at).toLocaleString())+'</small>')).join('');
   if(!r.adviceEdition)return saved;
-  const packet={round:r.id,revision:r.adviceEdition,question:r.question,
-    checks:r.edition.checks.map(c=>c.title),result:r.edition.work.output};
   return saved+details('Get advice manually',`
     <p>Only share material you have permission to send. A separate assistant may charge for use. Pasted advice stays private and never counts as a vote.</p>
     <p>Meta Muse and Grok Bot have no verified way to collect invitations and return signed-in replies here. Check the source and version before using their advice.</p>
-    <label class="field">Copy for review<textarea readonly rows="6">${esc(JSON.stringify(packet,null,2))}</textarea></label>
+    <label class="check"><input type="checkbox" data-include-result><span>Include the work product</span></label>
+    <label class="field">Copy for review<textarea data-manual-copy readonly rows="6">${esc(manualCopy(r))}</textarea></label>
     <form class="stack">${field('source','Assistant and version','','text')}${field('body','Returned advice')}
     ${row(action('previewAdvice','Preview advice'))}<div class="stack" data-import></div></form>`);
 }
@@ -230,6 +239,12 @@ customElements.define(
         busy = false,
         history = [];
       this.onsubmit = (e) => e.preventDefault();
+      this.onchange = (e) => {
+        if (!e.target.matches('[data-include-result]')) return;
+        const copy = area.querySelector('[data-manual-copy]');
+        copy.value = manualCopy(r, e.target.checked);
+        copy.setSelectionRange(0, 0);
+      };
       this.onclick = async (e) => {
         const b = e.target.closest('[data-review]');
         if (!b || busy || workspace !== session.workspace || db.accounts[me]?.id !== user) return;
@@ -361,6 +376,10 @@ customElements.define(
           area.innerHTML = show(r, user, workspace, task);
         } catch (err) {
           status.textContent = err.message;
+          if (op === 'confirmInvitation' || op === 'open-advice' ||
+              (op === 'open-result' && f?.querySelector('[name^="agent-"]'))) {
+            status.textContent += ' Check Review rounds before trying again. Choose Check a result to review with people.';
+          }
         } finally {
           busy = false;
           this.removeAttribute('aria-busy');

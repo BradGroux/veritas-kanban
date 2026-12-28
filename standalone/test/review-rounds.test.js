@@ -332,6 +332,7 @@ test('the assigned reviewer starts, saves, reopens and submits from Results in l
     await press('Back to rounds');
     await press('Check a result');
     await panel.getByText(/Two people check every item/).waitFor();
+    await panel.getByText(/No read-only agent is available/).waitFor();
     await panel.getByLabel('Question').fill(dark ? 'Check prices again' : 'Check prices');
     await panel.getByLabel('First reviewer').selectOption({ index: 1 });
     assert.ok(await panel.getByLabel('Second reviewer').locator('option').nth(1).isDisabled());
@@ -375,6 +376,18 @@ test('the assigned reviewer starts, saves, reopens and submits from Results in l
     await panel.getByText(/Meta Muse and Grok Bot have no verified way/).waitFor();
     const packet=JSON.parse(await panel.getByLabel('Copy for review').inputValue());
     assert.ok(!JSON.stringify(packet).includes('Currency shown'));
+    assert.ok(!Object.hasOwn(packet, 'result'));
+    const include = panel.getByLabel('Include the work product');
+    const sent = [];
+    const record = req => { if (req.method() === 'POST') sent.push(req.url()); };
+    p.on('request', record);
+    await include.press('Space');
+    const withResult = JSON.parse(await panel.getByLabel('Copy for review').inputValue());
+    assert.equal(withResult.result, await p.evaluate(() => task().output));
+    await include.press('Space');
+    assert.deepEqual(JSON.parse(await panel.getByLabel('Copy for review').inputValue()), packet);
+    p.off('request', record);
+    assert.deepEqual(sent, []);
     await panel.getByLabel('Assistant and version').fill('Local exercise');
     await panel.getByLabel('Returned advice').fill('Check sales tax');
     await press('Preview advice');
