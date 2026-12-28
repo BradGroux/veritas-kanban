@@ -122,8 +122,11 @@ async function fieldHistory() {
     }
   }
   async function load(before, button) {
+    if (button) button.disabled = true;
+    status.textContent = "Loading changes…";
     try {
       const result = await api("history", { task: target, before });
+      if (!panel.isConnected) return;
       button?.remove();
       status.textContent = result.rows.length
         ? ""
@@ -194,6 +197,18 @@ async function fieldHistory() {
         list.append(more);
       }
     } catch (e) {
+      if (!panel.isConnected) return;
+      if ([401, 403, 404].includes(e.status)) {
+        list.replaceChildren();
+      } else if (button) {
+        button.disabled = false;
+      } else {
+        const retry = document.createElement("button");
+        retry.className = "border";
+        retry.textContent = "Retry";
+        retry.onclick = () => load(undefined, retry);
+        list.append(retry);
+      }
       status.textContent = e.message;
     }
   }

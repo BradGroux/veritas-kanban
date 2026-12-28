@@ -65,7 +65,7 @@ try {
       const { key } = await db.auth('login', { username, password: credentials.password });
       const proc = spawn(
         app + '/Contents/MacOS/VeritasMac',
-        ['--rehearse-release', '--team-recovery'],
+        ['--rehearse-release', '--team-recovery', ...(process.argv.includes('--dark') ? ['--dark'] : [])],
         {
           env: {
             ...process.env,

@@ -372,6 +372,13 @@ async function loadRoom(view, older = false) {
     await mark();
   } catch (e) {
     if (currentRoom(view)) {
+      if (older && (e instanceof TypeError || e.status >= 500 || e.status === 429)) {
+        const retry = log.querySelector("[data-a=olderMessages]");
+        if (retry) {
+          retry.textContent = "Retry earlier messages";
+          return;
+        }
+      }
       if ([401, 403, 404].includes(e.status)) {
         const form = dock.querySelector("[data-form=room]");
         if (form) form.remove();

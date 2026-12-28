@@ -171,7 +171,16 @@
           ? n + " event" + (n === 1 ? "" : "s") + " shown"
           : "No matching events.";
       } catch (error) {
-        if (token !== this.token) return;
+        if (!this.isConnected || token !== this.token) return;
+        // A failed next page can be retried at the same cursor. Never retain
+        // rows after permission loss or a change of filters.
+        if (before && (error instanceof TypeError || error.status >= 500 || error.status === 429)) {
+          this.more.disabled = false;
+          this.status.textContent = (error.status ? error.message : "Connection lost.") +
+            " Choose Older events to try again.";
+          return;
+        }
+        this.before = null;
         this.list.replaceChildren();
         this.more.hidden = true;
         this.status.textContent = error.message;

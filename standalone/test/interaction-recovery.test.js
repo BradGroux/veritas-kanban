@@ -89,6 +89,87 @@ for (const dark of [false, true]) {
     assert.equal(resets, 1);
   });
 
+  test("Older audit events retry in place and access loss clears the list · " + mode, async t => {
+    const { owner } = await workspace(t, dark);
+    await owner.evaluate(async () => {
+      for (let i = 0; i < 26; i++)
+        await api("room", {
+          workspace: session.workspace, action: "send", request: crypto.randomUUID(),
+          project: -1, task: null, body: "Fixture " + i,
+        });
+      go("settings", 7);
+    });
+    const log = owner.locator("vk-audit-log");
+    await log.locator("summary").press("Enter");
+    await log.locator("[name=category]").selectOption("messages");
+    const more = log.getByRole("button", { name: "Older events" });
+    await log.getByText("25 events shown").waitFor();
+    const first = await log.locator("li").allTextContents();
+    const fail = (status, error) => owner.route("**/api/audit",
+      route => route.fulfill({ status, json: { error } }), { times: 1 });
+    await fail(503, "Service interrupted");
+    await more.press("Enter");
+    await log.getByText("Service interrupted", { exact: false }).waitFor();
+    assert.deepEqual(await log.locator("li").allTextContents(), first);
+    assert.equal(await more.isEnabled(), true);
+    await more.press("Enter");
+    await log.getByText("26 events shown").waitFor();
+    assert.deepEqual((await log.locator("li").allTextContents()).slice(0, 25), first);
+    await log.getByText("Refresh log").press("Enter");
+    await log.getByText("25 events shown").waitFor();
+    await fail(403, "Access changed");
+    await more.press("Enter");
+    await log.getByText("Access changed").waitFor();
+    assert.equal(await log.locator("li").count(), 0);
+    assert.equal(await more.isVisible(), false);
+  });
+
+  test("Earlier messages retry without clearing the conversation or draft · " + mode, async t => {
+    const { owner } = await workspace(t, dark);
+    await owner.evaluate(async () => {
+      for (let i = 0; i < 51; i++)
+        await roomApi({ action: "send", request: crypto.randomUUID(),
+          project: -1, task: null, body: "Message " + i });
+    });
+    await owner.click("aside [data-a=boardChat]");
+    const earlier = owner.locator("[data-a=olderMessages]");
+    await earlier.waitFor();
+    await owner.fill("[data-form=room] textarea", "Draft");
+    let failures = 0;
+    await owner.route("**/api/room", route => {
+      if (route.request().postDataJSON()?.before && !failures++) {
+        return route.fulfill({ status: 503, json: { error: "Unavailable" } });
+      }
+      return route.continue();
+    });
+    await earlier.press("Enter");
+    await owner.getByText("Retry earlier messages").waitFor();
+    assert.equal(await owner.locator(".chat-log article").count(), 50);
+    await earlier.press("Enter");
+    await owner.locator(".chat-log").getByText("Message 0", { exact: true }).waitFor();
+    assert.equal(await owner.locator(".chat-log article").count(), 51);
+    assert.equal(await owner.inputValue("[data-form=room] textarea"), "Draft");
+  });
+
+  test("Task history retries a failed first page in place · " + mode, async t => {
+    const { owner } = await workspace(t, dark);
+    await owner.evaluate(() => loadDemo(1));
+    await synced(owner);
+    await owner.evaluate(() => openTask(1));
+    await owner.route("**/api/history", route => route.fulfill({
+      status: 503, json: { error: "Service interrupted" },
+    }), { times: 1 });
+    await owner.evaluate(() => fieldHistory());
+    const panel = owner.locator("[data-field-history]");
+    await panel.getByText("Service interrupted").waitFor();
+    await panel.getByRole("button", { name: "Retry" }).press("Enter");
+    await owner.waitForFunction(() => {
+      const panel = document.querySelector("[data-field-history]");
+      return panel && !panel.textContent.includes("Service interrupted") &&
+        (panel.querySelector(".history-list section") || panel.textContent.includes("No recorded"));
+    });
+  });
+
   test("A failed network check clears the busy status and allows retry · " + mode, async t => {
     const { owner } = await workspace(t, dark);
     await owner.evaluate(() => go("settings", 7));

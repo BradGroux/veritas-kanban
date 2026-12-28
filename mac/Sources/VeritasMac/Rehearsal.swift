@@ -54,7 +54,7 @@ import WebKit
       window.setContentSize(
         NSSize(width: size.width, height: size.height + size.height - web.bounds.height))
       // The board defers refreshes while WebKit reports a hidden document.
-      if gallery || (!server && !codingCheck && !projects) {
+      if gallery || team || (!server && !codingCheck && !projects) {
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
       }
