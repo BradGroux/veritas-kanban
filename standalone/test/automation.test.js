@@ -156,7 +156,9 @@ test('workflow preview retains a paused decision in a new page without writing p
     await open();
     await press('Resume local run');
     await press('Approve example');
-    await p.getByText('All steps matched the preview.').waitFor();
+    await p.getByText('Steps matched. The result differs from the preview.').waitFor();
+    await p.getByText('Preview result · Example reply from Review assistant').waitFor();
+    await p.getByText('Local result · No open checklist items').waitFor();
     assert.equal(await p.locator('[data-exercise]').getByText(/Open items returned/).count(),1);
     assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     await press('Clear local run');
@@ -165,7 +167,7 @@ test('workflow preview retains a paused decision in a new page without writing p
     await press('Preview workflow');
     await p.getByText('5. Incomplete request · Review launch pricing').waitFor();
     await press('Run example locally');
-    await p.getByText('All steps matched the preview.').waitFor();
+    await p.getByText('Steps and result matched the preview.').waitFor();
     await press('Clear local run');
     await p.locator('[data-exercise] button:has-text("Clear local run")').waitFor({state:'detached'});
     const download = p.waitForEvent('download');
@@ -194,7 +196,13 @@ test('local run measures waits, pins inputs, respects changes in access and reco
   const check=actOnExercise(wait,'owner','continue',10101);
   const end=actOnExercise(check,'owner','approve',10102);
   assert.equal(end.result,event.title);
-  assert.equal(compareSteps(end),'All steps matched the preview.');
+  assert.match(compareSteps(end),/result differs/);
+  const earlier = structuredClone(end);
+  delete earlier.expectedResult;
+  assert.match(compareSteps(earlier),/no saved result/);
+  const longWait=structuredClone(flow);
+  longWait.steps[2].seconds=3600;
+  assert.equal(simulate(longWait,sample,'owner',['answer','advance']).status,'expired');
   assert.throws(()=>actOnExercise(end,'owner','approve',10103));
   assert.equal(actOnExercise(check,'owner','reject',10102).status,'rejected');
   assert.equal(actOnExercise(check,'reader','cancel',10102).status,'cancelled');

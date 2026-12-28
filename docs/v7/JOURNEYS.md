@@ -283,7 +283,7 @@ In Settings, open Automation and choose **Preview a workflow**. Switch between M
 
 The preview uses a simulated clock and agent. It cannot send messages, spend credits or change a task. Reload the same tab to recover an interrupted preview if browser storage is available. Choose **Download workflow** to keep the definition. Example values, access and approval decisions stay out of the file. Opening it does not activate a workflow.
 
-After a successful preview, choose **Run example locally**. This uses the real clock. For an agent step, choose **Check open items**. The bundled reader looks for an unchecked line such as `- [ ] Check stock` in the selected input. It never calls the named provider. Compare the route with the preview, especially if a branch depends on the reply.
+After a successful preview, choose **Run example locally**. This uses the real clock. For an agent step, choose **Check open items**. The bundled reader looks for an unchecked line such as `- [ ] Check stock` in the selected input. It never calls the named provider. Compare the steps and the final result separately. The reader may take the same route and return different text. Local elapsed time includes pauses and time spent reviewing. Both clocks stop the run at one hour.
 
 Pause before a decision, reload and reopen the editor. Choose **Resume local run**. An example approval only advances this exercise. Another tab must reload if you already advanced the step. The browser keeps one local run per account and workspace outside project backups. Use **Clear local run** after completion or cancellation. After an hour you need a fresh run.
 

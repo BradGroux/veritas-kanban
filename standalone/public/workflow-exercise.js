@@ -19,6 +19,8 @@ export function beginExercise(def, event, access, preview, now, id) {
     event,
     access,
     expected: expected.trace.map((t) => t.step),
+    expectedResult: expected.result,
+    expectedSeconds: expected.seconds,
     values: event,
     started: now,
     updated: now,
@@ -113,9 +115,17 @@ export function actOnExercise(previous, access, command, now) {
 export function compareSteps(run) {
   const observed = run.trace.map((t) => t.step);
   const difference = observed.findIndex((step, i) => run.expected[i] !== step);
-  if (difference >= 0) return 'Path changed at step ' + (observed[difference] + 1) + '.';
-  if (run.status === 'complete' && observed.length === run.expected.length)
-    return 'All steps matched the preview.';
+  if (difference >= 0) {
+    const expected = run.expected[difference];
+    return 'Path changed. Expected ' + (expected === undefined ? 'the end' : 'step ' + (expected + 1)) +
+      ' and reached step ' + (observed[difference] + 1) + '.';
+  }
+  if (run.status === 'complete') {
+    if (observed.length !== run.expected.length) return 'The run ended before the preview did.';
+    if (!Object.hasOwn(run, 'expectedResult')) return 'Steps matched. This earlier preview has no saved result to compare.';
+    if (run.result !== run.expectedResult) return 'Steps matched. The result differs from the preview.';
+    return 'Steps and result matched the preview.';
+  }
   return 'Matched ' + observed.length + ' of ' + run.expected.length + ' preview entries.';
 }
 // Check and write in one transaction. The worker is pure and has no external effects.
@@ -242,6 +252,14 @@ export function exercisePanel(panel, scope, current) {
       add(body, 'p', saved.def.name + ' · Edition ' + saved.def.edition + ' · ' + saved.status);
       for (const line of saved.trace) add(body, 'p', line.step + 1 + '. ' + line.detail);
       add(body, 'small', compareSteps(saved));
+      if (saved.status === 'complete' && Object.hasOwn(saved, 'expectedResult')) {
+        if (saved.result !== saved.expectedResult) {
+          add(body, 'p', 'Preview result · ' + saved.expectedResult);
+          add(body, 'p', 'Local result · ' + saved.result);
+        }
+        add(body, 'small', 'Test clock · ' + saved.expectedSeconds + ' s. Local time including pauses · ' +
+          Math.ceil((saved.updated - saved.started) / 1000) + ' s.');
+      }
       if (finished(saved)) action('clear', 'Clear local run');
       else {
         if (saved.status === 'approval') {

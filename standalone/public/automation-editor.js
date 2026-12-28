@@ -90,6 +90,7 @@ export function openAutomation() {
       report,
       'Example only · ' + sample.title + ' · No records change. Nothing leaves this browser.'
     );
+    if (state.status === 'expired') text(report, 'The workflow reached the one-hour limit. Shorten the waits and preview again.');
     for (const line of state.trace) text(report, line.step + 1 + '. ' + line.summary);
     const bar = document.createElement('div');
     bar.className = 'wrap';

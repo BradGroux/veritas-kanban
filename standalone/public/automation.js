@@ -117,7 +117,7 @@ export function simulate(def, event, access, commands = []) {
   const record = (summary, extra = {}) => trace.push({ step: i, seconds, summary, ...extra });
   while (status === 'running') {
     const s = def.steps[i];
-    if (seconds > 3600) return finish('expired');
+    if (seconds >= 3600) return finish('expired');
     if (paused || waiting) {
       if (cursor === commands.length) return finish(paused ? 'paused' : waiting);
       const command = commands[cursor++];
