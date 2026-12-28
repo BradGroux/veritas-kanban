@@ -107,6 +107,7 @@ export function connectionHost(dir, store) {
         worker: [],
         reviewer: [],
       };
+    if (data.command === 'cancel') return runs.cancel(identity, z.uuid().parse(data.job));
     if (data.command === 'submit') return runs.submit(identity, request.parse(data.request), 0);
     if (data.command === 'history')
       return { receipts: runs.history(identity, data.before, data.limit) };

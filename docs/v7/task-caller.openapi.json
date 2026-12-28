@@ -1,0 +1,500 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "VERITAS local task requests",
+    "version": "1.0.0"
+  },
+  "security": [
+    {
+      "Caller": []
+    }
+  ],
+  "paths": {
+    "/api/connections/caller": {
+      "post": {
+        "operationId": "localTaskRequest",
+        "parameters": [
+          {
+            "name": "Origin",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "required": ["version", "workspace", "command"],
+                    "properties": {
+                      "version": {
+                        "const": 1
+                      },
+                      "workspace": {
+                        "type": "string"
+                      },
+                      "command": {
+                        "const": "discover"
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "required": ["version", "workspace", "command", "request"],
+                    "properties": {
+                      "version": {
+                        "const": 1
+                      },
+                      "workspace": {
+                        "type": "string"
+                      },
+                      "command": {
+                        "const": "submit"
+                      },
+                      "request": {
+                        "oneOf": [
+                          {
+                            "$ref": "#/components/schemas/Create"
+                          },
+                          {
+                            "$ref": "#/components/schemas/Update"
+                          }
+                        ]
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "required": ["version", "workspace", "command", "job"],
+                    "properties": {
+                      "version": {
+                        "const": 1
+                      },
+                      "workspace": {
+                        "type": "string"
+                      },
+                      "command": {
+                        "const": "status"
+                      },
+                      "job": {
+                        "type": "string",
+                        "format": "uuid"
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "required": ["version", "workspace", "command"],
+                    "properties": {
+                      "version": {
+                        "const": 1
+                      },
+                      "workspace": {
+                        "type": "string"
+                      },
+                      "command": {
+                        "const": "history"
+                      },
+                      "before": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "limit": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 200
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "required": ["version", "workspace", "command", "job"],
+                    "properties": {
+                      "version": {
+                        "const": 1
+                      },
+                      "workspace": {
+                        "type": "string"
+                      },
+                      "command": {
+                        "const": "cancel"
+                      },
+                      "job": {
+                        "type": "string",
+                        "format": "uuid"
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Capabilities, one receipt or a page of receipts.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Capabilities"
+                    },
+                    {
+                      "$ref": "#/components/schemas/History"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Receipt"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Reconnect",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Paused or incompatible",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Workspace or receipt unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Check scope, limits, key or state before retrying",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Wait before retrying",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["error"],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "Caller": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-Veritas-Caller"
+      }
+    },
+    "schemas": {
+      "Create": {
+        "type": "object",
+        "required": ["action", "edition", "key", "project", "fields"],
+        "properties": {
+          "action": {
+            "const": "task.create"
+          },
+          "edition": {
+            "const": "1"
+          },
+          "key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "project": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)$"
+          },
+          "fields": {
+            "type": "object",
+            "required": ["revision", "title"],
+            "properties": {
+              "revision": {
+                "type": "string",
+                "pattern": "^(0|[1-9][0-9]*)$"
+              },
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "desc": {
+                "type": "string",
+                "maxLength": 12000
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "additionalProperties": false
+      },
+      "Update": {
+        "type": "object",
+        "required": ["action", "edition", "key", "project", "fields"],
+        "properties": {
+          "action": {
+            "const": "task.update"
+          },
+          "edition": {
+            "const": "1"
+          },
+          "key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "project": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)$"
+          },
+          "fields": {
+            "type": "object",
+            "required": ["revision", "task"],
+            "properties": {
+              "revision": {
+                "type": "string",
+                "pattern": "^(0|[1-9][0-9]*)$"
+              },
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "desc": {
+                "type": "string",
+                "maxLength": 12000
+              },
+              "task": {
+                "type": "string",
+                "pattern": "^[1-9][0-9]*$"
+              }
+            },
+            "additionalProperties": false,
+            "anyOf": [
+              {
+                "required": ["title"]
+              },
+              {
+                "required": ["desc"]
+              }
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "Receipt": {
+        "type": "object",
+        "required": [
+          "seq",
+          "id",
+          "requestKey",
+          "edition",
+          "status",
+          "created",
+          "deadline",
+          "cents",
+          "result"
+        ],
+        "properties": {
+          "seq": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "id": {
+            "type": "string"
+          },
+          "requestKey": {
+            "type": "string"
+          },
+          "edition": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "pending approval",
+              "queued",
+              "running",
+              "succeeded",
+              "failed",
+              "uncertain",
+              "cancelled"
+            ]
+          },
+          "created": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "deadline": {
+            "type": ["integer", "null"]
+          },
+          "cents": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "result": {
+            "type": ["string", "null"]
+          }
+        },
+        "additionalProperties": false
+      },
+      "Capabilities": {
+        "type": "object",
+        "required": [
+          "version",
+          "project",
+          "revision",
+          "caller",
+          "fields",
+          "approval",
+          "subscriber",
+          "worker",
+          "reviewer"
+        ],
+        "properties": {
+          "version": {
+            "const": 1
+          },
+          "project": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "caller": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "approval": {
+            "const": true
+          },
+          "subscriber": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "worker": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "reviewer": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "History": {
+        "type": "object",
+        "required": ["receipts"],
+        "properties": {
+          "receipts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Receipt"
+            }
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  }
+}

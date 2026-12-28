@@ -1,3 +1,8 @@
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { z } from 'zod';
+import spec from '../../docs/v7/task-caller.openapi.json' with { type: 'json' };
+const contract = spec.components.schemas;
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { start, credentials } from './support.js';
@@ -69,7 +74,27 @@ test('an independent local caller can propose but only an owner creates the exac
     key: 'check',
     fields: { revision: String(caps.revision), title: 'Check the upgrade offer' },
   };
+  async function independent(command, ...args) {
+    const script = fileURLToPath(new URL('../../docs/v7/examples/task-caller.py', import.meta.url));
+    const proc = spawn('python3', [script, new URL(s.url).port, workspace, command, ...args]);
+    proc.stdin.end(code + '\n');
+    let out = '',
+      errors = '';
+    proc.stdout.on('data', (buf) => (out += buf));
+    proc.stderr.on('data', (buf) => (errors += buf));
+    const status = await new Promise((resolve, reject) => {
+      proc.on('error', reject);
+      proc.on('close', resolve);
+    });
+    assert.equal(status, 0, errors);
+    return JSON.parse(out);
+  }
+  z.fromJSONSchema(contract.Capabilities).parse(caps);
+  assert.deepEqual(await independent('discover'), caps);
+  z.fromJSONSchema(contract.Create).parse(request);
   const pending = await caller('submit', { request });
+  z.fromJSONSchema(contract.Receipt).parse(pending);
+  assert.deepEqual(await independent('submit', '--request', JSON.stringify(request)), pending);
   assert.equal(pending.status, 'pending approval');
   assert.equal((await member('state')).shared.tasks.length, 0);
   const job = pending.id;
@@ -87,6 +112,16 @@ test('an independent local caller can propose but only an owner creates the exac
     (await member('state')).shared.tasks.map((t) => t.title),
     [preview.title]
   );
+  const second = await independent(
+    'submit',
+    '--request',
+    JSON.stringify({ ...request, key: 'withdraw' })
+  );
+  const cancelled = await independent('cancel', '--job', second.id);
+  assert.equal(cancelled.status, 'cancelled');
+  assert.deepEqual(await caller('cancel', { job: second.id }), cancelled);
+  await caller('cancel', { job }, 409);
+  assert.deepEqual((await independent('history')).receipts, [cancelled, approved]);
   await s.restart();
   await caller('status', { job }, 401);
   const rotated = await owner('rotate', { grantId });

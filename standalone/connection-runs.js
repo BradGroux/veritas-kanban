@@ -328,6 +328,25 @@ export function connectionRuns(dir, workspace, owner, now = Date.now) {
     },
     close: () => sql.close(),
     expire,
+    cancel(identity, job) {
+      return transaction(() => {
+        const grant = authorize(identity);
+        enabled(grant);
+        const receipt = lookup(grant.id, job);
+        requireThat(receipt, 'Receipt unavailable.');
+        if (receipt.status === 'cancelled') return receipt;
+        requireThat(
+          ['pending approval', 'queued'].includes(receipt.status),
+          'Only waiting work can be cancelled.'
+        );
+        run(
+          "UPDATE connection_jobs SET status='cancelled' WHERE workspace=? AND grantId=? AND id=?",
+          grant.id,
+          job
+        );
+        return lookup(grant.id, job);
+      });
+    },
     manage,
     submit,
     history,
