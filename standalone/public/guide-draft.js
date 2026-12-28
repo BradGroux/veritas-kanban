@@ -156,12 +156,13 @@ export function offerDraft(container, rows, audience) {
         const status = document.createElement('p');
         status.setAttribute('role', 'status');
         status.style.overflowWrap = 'anywhere';
-        status.textContent =
-          change.state +
-          ' · ' +
-          (change.reason ??
-            change.candidate?.text ??
-            'Check the original source before removing this section.');
+        status.textContent = change.state + ' · ' + change.reason;
+        if (change.candidate && ['Changed', 'Added'].includes(change.state)) {
+          const proposed = document.createElement('span');
+          proposed.className = 'delivery-copy';
+          proposed.textContent = change.candidate.text;
+          status.append(document.createElement('br'), proposed);
+        }
         row.append(status);
         if (s.pending && (!change.candidate || change.candidate.gap)) {
           const reason = change.reason || 'This source is missing or no longer current.';
@@ -171,7 +172,7 @@ export function offerDraft(container, rows, audience) {
           const toggle = () => {
             status.textContent = s.omit
               ? 'Excluded from this guide.'
-              : reason + ' Omit this section or compare again with the correct source.';
+              : change.state + ' · ' + reason + ' Omit this section or compare again with the correct source.';
             omit.textContent = s.omit ? 'Undo omission' : 'Omit section';
             field.disabled = !!s.omit;
           };
@@ -484,6 +485,18 @@ export function compareDraft(file, current) {
     const key = fact(candidate);
     const skip = excluded.has(key) && updated.get(key).length === 1;
     changes.push({ candidate, state: candidate.gap ? 'Uncertain' : skip ? 'Excluded' : 'Added' });
+  }
+  for (const change of changes) {
+    const { original, candidate } = change;
+    change.reason ??= {
+      Unchanged: candidate?.gap ? 'The same information is still missing.'
+        : original?.source === candidate?.source ? 'The source text matches.' : 'The same text moved to a new line.',
+      Changed: 'The source text changed at this location.',
+      Missing: 'The selected sources no longer contain this section.',
+      Uncertain: 'The source does not confirm this information.',
+      Added: 'This section was absent from the saved draft.',
+      Excluded: 'You left this section out of the previous draft.',
+    }[change.state];
   }
   return changes;
 }

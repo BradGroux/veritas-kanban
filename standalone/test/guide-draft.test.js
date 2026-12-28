@@ -108,6 +108,7 @@ test('matching sources retain original text and flag changed, missing, added and
     changes.map((s) => s.state),
     ['Changed', 'Changed', 'Unchanged', 'Missing', 'Added', 'Uncertain']
   );
+  assert.ok(changes.every(change => change.reason?.length));
   assert.deepEqual(prior, saved);
   assert.equal(changes[0].original.body, '20 + my example');
 });
@@ -213,7 +214,7 @@ test('editing a new section during comparison preserves it on disk and on a seco
     await p.getByRole('button', { name: 'Use source update' }).first().click();
     const extra = p
       .locator('[data-draft] section')
-      .filter({ hasText: 'Added · Confirm the renewal date' });
+      .filter({ hasText: 'Confirm the renewal date' });
     await extra.locator('textarea').fill('Read the date on the renewal notice.');
     const edited = await download();
     assert.deepEqual(
@@ -258,7 +259,7 @@ test('editing a new section during comparison preserves it on disk and on a seco
     await click('Discard draft');
     await prepare('Approved term: Annual = $330\n1. Check the invoice\n2. Confirm the renewal month');
     await compare(omitted);
-    await p.getByText('Added · Confirm the renewal month').waitFor();
+    await p.locator('[data-draft] [role=status]').filter({hasText:'Added · This section was absent'}).getByText('Confirm the renewal month',{exact:true}).waitFor();
     await click('Omit');
     await click('Restore section');
     assert.equal((await download()).sections.at(-1).body,'Confirm the renewal month');

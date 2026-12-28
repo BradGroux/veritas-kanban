@@ -779,3 +779,42 @@ test('a correction stays with its cited edition in a dark offline comparison', a
   await source.selectOption({index:0});
   assert.equal(await correction.inputValue(), '');
 });
+
+test('a second browser changing a shared source preserves both the private draft and the new board text', async t=>{
+  const s=await start(), browser=await launch();
+  t.after(async()=>{await browser.close();await s.close()});
+  const p=await browser.newPage({viewport:{width:390,height:820}});
+  await signup(p,s.url);
+  const peer=await browser.newPage();
+  await peer.context().addCookies(await p.context().cookies());
+  await peer.goto(s.url);
+  await peer.waitForSelector('header');
+  const open=async()=>{
+    await p.evaluate(()=>projectInventory.open());
+    await p.fill('[name=audience]','Support');
+    await p.getByLabel(/Review launch pricing/).check();
+    await p.getByRole('button',{name:'Review sources'}).click();
+  };
+  await open();
+  await p.getByRole('button',{name:'Prepare draft'}).click();
+  const field=p.locator('[data-draft] textarea').first();
+  await field.fill('My private instructions');
+  await peer.evaluate(async()=>{
+    db.projects[0]='New launch schedule';
+    save();
+    await savingDone;
+  });
+  await p.evaluate(()=>syncWorkspace());
+  await p.getByText(/Workspace sources changed/).waitFor();
+  assert.equal(await p.locator('[data-draft]').count(),0);
+  const [file]=await Promise.all([p.waitForEvent('download'),p.getByRole('button',{name:'Download private draft'}).click()]);
+  await p.reload();
+  await p.waitForSelector('header');
+  const current=await p.evaluate(()=>db);
+  assert.equal(current.projects[0],'New launch schedule');
+  assert.ok(!JSON.stringify(current).includes('My private instructions'));
+  await open();
+  await p.locator('[data-compare]').setInputFiles(await file.path());
+  await field.waitFor();
+  assert.equal(await field.inputValue(),'My private instructions');
+});
