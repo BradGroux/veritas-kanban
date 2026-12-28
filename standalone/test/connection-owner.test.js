@@ -1,3 +1,4 @@
+import { independentCaller } from './local-caller.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { start, launch, signup, synced } from './support.js';
@@ -57,13 +58,19 @@ test('owner reviews a real local request by keyboard in both themes', async (t) 
       return res.json();
     };
     const { revision } = await caller('discover');
-    const pending = await caller('submit', {
+    const independent = (...args) => independentCaller(s,workspace,code,...args);
+    const request = {
       project: '0',
       action: 'task.create',
       edition: '1',
       key: 'check',
-      fields: { executor:'My harness', title: 'Verify launch pricing', revision: String(revision) },
-    });
+      fields: { executor:'My harness', title: dark ? 'Verify renewal pricing' : 'Verify launch pricing', revision: String(revision) },
+    };
+    if (!dark) await assert.rejects(independent('submit','--request',JSON.stringify({
+      ...request,action:'workflow.start',fields:{title:request.fields.title,revision:request.fields.revision}
+    })),/40[139]/);
+    const pending = await caller('submit',request);
+    if (!dark) assert.deepEqual(await independent('submit','--request',JSON.stringify(request)),pending);
     assert.equal(pending.status, 'pending approval');
     await p.getByRole('button', { name: 'Access', exact: true }).click();
     await p.setViewportSize({ width: 390, height: 820 });
@@ -88,7 +95,7 @@ test('owner reviews a real local request by keyboard in both themes', async (t) 
       });
     await press('Review request');
     await panel.getByText(/No individual sender was verified/).waitFor();
-    await panel.getByText('Verify launch pricing', { exact: true }).waitFor();
+    await panel.getByText(request.fields.title, { exact: true }).waitFor();
     assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await panel.getByText(/My harness.*sends no message/).waitFor();
     await panel.getByLabel(/Reason shared/).fill('Matches the current launch plan.');
@@ -96,6 +103,13 @@ test('owner reviews a real local request by keyboard in both themes', async (t) 
     await panel.getByText('Task created.', { exact: true }).waitFor();
     const receipt=(await caller('history')).receipts[0];
     assert.equal(receipt.status,'succeeded');
+    if (!dark) assert.deepEqual((await independent('history')).receipts,[receipt]);
+    assert.equal(receipt.id,pending.id);
+    if (!dark) assert.equal((await independent('decision','--job',receipt.id)).decision.reason,
+      'Matches the current launch plan.');
+    const tasks=await p.evaluate(async title=>(await api('state')).shared.tasks.filter(t=>t.title===title),request.fields.title);
+    assert.equal(tasks.length,1);
+    assert.equal('VK-'+tasks[0].id,receipt.result.split('@')[0]);
     await p.evaluate(async id=>{
       const current=await api('state');
       current.shared.tasks.find(t=>t.id===id).sources=[{name:'rate.txt',bytes:'VVNE'}];
@@ -114,6 +128,7 @@ test('owner reviews a real local request by keyboard in both themes', async (t) 
     await panel
       .getByText((dark ? 'Dark' : 'Light') + ' example · revoked', { exact: true })
       .waitFor();
+    if (!dark) await assert.rejects(independent('history'),/40[13]/);
     await press('Connect an app');
     const label = dark ? 'Night planner' : 'Day planner';
     await panel.getByLabel('App name').fill(label);
