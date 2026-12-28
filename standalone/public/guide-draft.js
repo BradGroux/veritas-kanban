@@ -1,6 +1,7 @@
 import { offerTask } from './guide-task.js';
 import { checkGuide, review, renderGuide } from './guide-review.js';
 // Only explicitly selected facts enter the draft. Task changes require a separate preview and confirmation.
+const draftBytes = 5_000_000;
 const formats = {
   Tutorial: ['Setup', 'Step', 'Check', 'Failure', 'Recovery'],
   Procedure: ['Approved term', 'Owner', 'Step', 'Handoff', 'Exception', 'Check', 'Proof'],
@@ -103,7 +104,7 @@ export function offerDraft(container, rows, audience) {
     compare.value = '';
     if (!file) return;
     try {
-      if (file.size > 5000000) throw Error();
+      if (file.size > draftBytes) throw Error();
       const prior = JSON.parse(await file.text());
       if (prior.audience !== audience) throw Error();
       if (!Object.hasOwn(formats, prior.format)) throw Error();
@@ -353,14 +354,28 @@ export function offerDraft(container, rows, audience) {
       preview.replaceChildren();
       feedback.textContent = '';
     };
+    const downloadStatus = document.createElement('p');
+    downloadStatus.setAttribute('role', 'status');
+    controls.after(downloadStatus);
+    downloadStatus.hidden = true;
     save.onclick = () => {
+      downloadStatus.hidden = true;
+      const copy = { ...snapshot(), excluded: [...excluded] };
       const a = document.createElement('a');
-      a.href = URL.createObjectURL(
-        new Blob([JSON.stringify({ ...snapshot(), excluded: [...excluded] }, null, 2)], { type: 'application/json' })
-      );
-      a.download = 'guide-draft.json';
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+      try {
+        draftSections(copy);
+        const file = new Blob([JSON.stringify(copy, null, 2)], { type: 'application/json' });
+        if (file.size > draftBytes) throw Error('Shorten the draft to 5 MB or less.');
+        a.href = URL.createObjectURL(file);
+        a.download = 'guide-draft.json';
+        a.click();
+      } catch (error) {
+        downloadStatus.textContent = 'Download failed. Your edits are still here. ' +
+          (error instanceof DOMException ? 'Try downloading again.' : error.message);
+        downloadStatus.hidden = false;
+      } finally {
+        if (a.href) setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+      }
     };
     discard.onclick = () => {
       draft.replaceChildren();
@@ -371,7 +386,7 @@ export function offerDraft(container, rows, audience) {
   }
 }
 
-export function compareDraft(file, current) {
+function draftSections(file) {
   if (
     file?.version !== 1 ||
     !Object.hasOwn(formats, file.format) ||
@@ -381,9 +396,8 @@ export function compareDraft(file, current) {
     (!file.sections.length && !file.excluded?.length) ||
     file.sections.length > 5000
   )
-    throw Error('Choose a downloaded guide draft.');
-  const unused = new Set(current);
-  const originals = file.sections.map((raw) => {
+    throw Error('Keep at least one section or exclusion and no more than 5,000 of each.');
+  return file.sections.map((raw) => {
     if (
       !raw ||
       ['source', 'hash', 'body', 'title', 'text'].some((k) => typeof raw[k] !== 'string') ||
@@ -393,6 +407,10 @@ export function compareDraft(file, current) {
     const { source, hash, body, title, text, gap } = raw;
     return { source, hash, body, title, text, gap };
   });
+}
+export function compareDraft(file, current) {
+  const originals = draftSections(file);
+  const unused = new Set(current);
   // A new line near the top of a file can shift every subsequent source anchor.
   // Reserve unique unchanged facts before matching edits at the same line.
   const location = (s) => JSON.stringify([s.title, s.source]);

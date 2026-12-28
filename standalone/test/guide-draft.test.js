@@ -58,6 +58,14 @@ test('prepare, edit, preview, download and discard a private guide without board
     ])
       assert.ok(text.includes(label), label);
     assert.doesNotMatch(text, /private-value|do not include this/);
+    if (colorScheme === 'light') {
+      const field = p.locator('[data-draft] textarea').first();
+      await field.evaluate(el => { el.value = '界'.repeat(1_700_000); });
+      await click('Download private draft');
+      await p.getByText(/Shorten the draft to 5 MB/).waitFor();
+      assert.equal(await field.evaluate(el => el.value.length), 1_700_000);
+      await field.fill('Install Node locally.');
+    }
     const saved = p.waitForEvent('download');
     await click('Download private draft');
     assert.equal((await saved).suggestedFilename(), 'guide-draft.json');
