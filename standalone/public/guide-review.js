@@ -106,11 +106,20 @@ const facts =
   /(?:[$€£])?\d+(?:[.,:/-]\d+)*(?:\s?(?:%|kg|mg|ml|km|mm|gb|mb|hours?|minutes?|days?|weeks?|months?|years?|usd|eur)(?![a-z]))?|\b(?:january|february|march|april|may|june|july|august|september|october|november|december|monday|tuesday|wednesday|thursday|friday|saturday|sunday|must|shall|required|optional|should|cannot|unless|except|never|not|only|before|after|per\s+\w+)\b/gi;
 const protectedTerms = (text) =>
   (text.match(facts) || []).map((v) => v.toLowerCase().replace(/\s/g, '')).join('|');
+const failure = /\b(fails?|failed|failure|error|unable)\b/i;
+const remedy = /\b(retry|restore|contact|ask|stop|reopen|recover|restart|roll back)\b/i;
+const recoverySection = (s) => s.title === 'Recovery' || s.title === 'Rollback';
+
 export function checkGuide({ sections }) {
   const usable = sections.filter((s) => s.body.trim() && (!s.gap || s.text !== s.body));
   for (const s of sections) {
     if (s.pending) throw Error(s.title + ' · Resolve the source change before sharing this guide.');
     if (s.gap || !s.text) continue;
+    if (
+      (recoverySection(s) && !s.body.trim()) ||
+      (failure.test(s.text) && remedy.test(s.text) && !remedy.test(s.body))
+    )
+      throw Error(s.title + ' · Restore the recovery step from ' + s.source + ' before sharing.');
     if (protectedTerms(s.text) !== protectedTerms(s.body))
       throw Error(
         s.title +
@@ -120,12 +129,8 @@ export function checkGuide({ sections }) {
       );
   }
   if (
-    usable.some(
-      (s) => s.title === 'Failure' || /\b(fails?|failure|error|unable)\b/i.test(s.body)
-    ) &&
-    !usable.some((s) =>
-      /\b(retry|restore|contact|ask|stop|reopen|recover|restart|roll back)\b/i.test(s.body)
-    )
+    usable.some((s) => s.title === 'Failure' || failure.test(s.body)) &&
+    !usable.some((s) => recoverySection(s) || (s.title !== 'Owner' && remedy.test(s.body)))
   )
     throw Error('Add a recovery step. Tell the reader how to resume or who to contact.');
 }

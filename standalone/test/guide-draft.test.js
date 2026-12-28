@@ -543,3 +543,24 @@ test('offline readers can reach every exported section including repeated headin
     await p.close();
   }
 });
+
+test('removing a sourced recovery step cannot be masked by an unrelated contact', () => {
+  const share = (body, title = 'Recovery') => taskText({
+    format: 'Recovery guide',
+    audience: 'Support',
+    sections: [
+      { title: 'Owner', text: 'Contact Sam.', body: 'Contact Sam.' },
+      { title: 'Failure', text: 'Export failed.', body: 'Export failed.' },
+      { title, text: 'Select the previous edition.', source: 'Operations', body },
+    ],
+  });
+  for (const kind of ['Recovery', 'Rollback']) {
+    assert.throws(() => share('  ', kind), /recovery/);
+    assert.match(share('Select the previous edition.', kind), /previous edition/);
+  }
+  const step = body => taskText({
+    sections: [{title: 'Step', source: 'Runbook', text: 'If it fails, retry.', body}],
+  });
+  assert.throws(() => step('Continue.'), /recovery/);
+  assert.match(step('If it fails, reopen the file.'), /reopen/);
+});
