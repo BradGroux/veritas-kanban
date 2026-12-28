@@ -449,7 +449,7 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
                   let checked = try? await web.callAsyncJavaScript(
                     """
                     const file = await browserBoard.backup(session);
-                    const plan = await browserBoard.preview(new Blob([JSON.stringify(file)]),session);
+                    const plan = await browserBoard.preview(file.blob ?? new Blob([JSON.stringify(file)]),session);
                     return plan.tasks === 1 && plan.changes > 0;
                     """, arguments: [:], in: nil, contentWorld: .page)
                   guard checked as? Bool == true else {

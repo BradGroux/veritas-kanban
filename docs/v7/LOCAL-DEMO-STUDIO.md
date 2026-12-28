@@ -16,11 +16,17 @@ Use a test workspace and fictional text. This development version runs Chrome on
 5. Choose **Rehearse**. Each run starts fresh. If it stops, check the step number, label, screen size and expected result. Pick a result that appears only after the action. A missing or duplicate control needs correction before recording.
 6. Choose **Record**. You can stop a take. Rehearse again after a stop or an edit. A changed app or data set also requires another rehearsal.
 7. Play the video and use the chapter buttons. Review every frame for private information before sharing. Edit the written guide. Clear a step’s checkbox to leave it out of the guide. The video and full walkthrough still contain all steps. To remove sensitive material, correct the plan and record again. Add an image description only for steps that need a still.
-8. Choose **Save recording and files**. The studio shows the local folder in your home directory. Keep the files together. Each new take saves separately. Closing the studio discards unsaved work.
+8. Choose **Save recording and files**. The studio shows the local folder in your home directory. Keep the files together. Each new take saves separately. Save before closing to keep guide edits.
+
+### Recover an interrupted take
+
+Reopen Studio with `npm run demo`. Under **Unsaved recordings**, check the time and number of verified steps. Choose **Recover draft**. Studio saves a draft MP4, captions and a note with the step count in a new folder under your home directory. Rehearse again to record a complete take. A draft has no completion receipt.
+
+Studio keeps the frames and captions on this computer in `~/.veritas-demo-recovery`. They can show anything visible during the demo. Use fictional data. If you run out of space, free space before retrying. A stop before the first verified step has no usable footage. If a frame has changed, record again. Choose **Delete draft** and **Delete permanently** to remove an unwanted copy. Board backups exclude these working files.
 
 The folder contains an MP4, timed WebVTT captions, a text walkthrough, an HTML guide, selected stills, the guide source, a receipt and two plans. Use `plan.json` to repeat the complete recording. Use `guide-plan.json` to review a plan based on the written guide. Reordering or removing steps may break the sequence. Both plans require rehearsal. Reenter the fictional values. The expected results, captions, notes and images can contain those values.
 
-On a personal task, choose **Task actions → Record demo → Attach a local video** to link an MP4 or WebM. Select the matching `guide.json` and MP4 in the same file picker to include written steps and chapter buttons. VERITAS checks the video hash before linking them. A match identifies the file, not the author. Native footage can be attached separately. A file does not prove that a rehearsal passed. Use **Recording backup** separately from your board backup. Restore recording links only on the original board. Opening a restored board with a new workspace ID requires relinking the files.
+On a personal task, choose **Task actions → Record demo → Attach a local video** to link an MP4 or WebM. Select the matching `guide.json` and MP4 in the same file picker to include written steps and chapter buttons. VERITAS checks the video hash before linking them. A match identifies the file, not the author. Native footage can be attached separately. A file does not prove that a rehearsal passed. Use **Download personal backup** in Settings. A board with linked recordings downloads as one `.vkbackup` file. Boards without recordings still use JSON. **Check a backup** checks the board, video hashes and guides before you restore on a fresh board. Check the recording count. After restoring, open each linked task and try the chapter buttons. **Recording backup** on a task still creates a separate `.vkclips` file that works only on its original board.
 
 ## Try a form from a different web app
 
@@ -43,9 +49,11 @@ The local preview accepts MP4 or WebM files up to 4 MiB. It reserves 16 MiB of f
 
 A second task can use the same video. Choose the file again on the other task. The server stores the bytes once. **Remove link** deletes the video when you remove its last link. Keep an original before removing links.
 
-### Back up team recordings separately
+### Back up team recordings
 
-The normal workspace export **omits recordings**. Stop writes and stop the server cleanly before copying its data directory. Keep the recording database named `recordings-<workspace ID>.sqlite` with the matching workspace from that same point in time. Protect the backup like the original. Never copy a recording database into another board or relabel it to fit a different workspace. For recovery, use an isolated copy of the same stopped workspace. Check the task links, chapter times and playback before resuming work. Automatic recording backup and recovery across workspace IDs remain unverified.
+Manual server backups and daily backups include saved videos, task links, guides and recording history in one JSON file. A backup with recording data uses format version 2. Keep the original file intact and private. Base64 encoding adds about a third to the video size. Allow space for seven daily backups and an extra copy during verification.
+
+Pause team edits while making a manual backup. Verify the file, then restore into a new directory. VERITAS checks the videos and reopens the recording database before it allows startup. Reissue access and verify the task links and playback. If verification fails, keep the original workspace and try a known good backup in another new directory. Old backups that omitted video cannot recreate it. Keep the original server data directory until you verify a new backup.
 
 ## Watch a saved guide offline
 

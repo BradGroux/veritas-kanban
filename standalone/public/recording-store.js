@@ -146,15 +146,30 @@ export async function openRecordingStore(boardId, allowed) {
   }
   async function backup(tasks) {
     const entries = new Map();
-    for (const task of new Set(tasks)) {
-      check(task, 'export');
-      for (const ref of await list(task)) {
-        const blob = await access(ref, 'export');
-        if (!entries.has(ref.id)) entries.set(ref.id, { blob, tasks: [], guides: {} });
-        entries.get(ref.id).tasks.push(task);
-        if (ref.guide) entries.get(ref.id).guides[task] = ref.guide;
-      }
-    }
+    const selected = new Set(tasks);
+    for (const task of selected) check(task, 'export');
+    await run('readonly', (clips, uses, done, tx) => {
+      const request = uses.getAll(IDBKeyRange.bound([boardId], [boardId, []]));
+      request.onsuccess = () => {
+        for (const ref of request.result) {
+          if (!selected.has(ref.task)) continue;
+          if (!entries.has(ref.id)) {
+            const entry = { tasks: [], guides: {} };
+            entries.set(ref.id, entry);
+            const clip = clips.get([boardId, ref.id]);
+            clip.onsuccess = () => {
+              if (!clip.result) return tx.abort();
+              entry.blob = clip.result;
+            };
+          }
+          const entry = entries.get(ref.id);
+          entry.tasks.push(ref.task);
+          if (ref.guide) entry.guides[ref.task] = ref.guide;
+        }
+      };
+    });
+    for (const [id, entry] of entries)
+      if ((await fingerprint(entry.blob)) !== id) throw Error('A recording is damaged.');
     const files = Array.from(entries, ([id, { blob, tasks, guides }]) => ({
       id,
       tasks,
@@ -171,7 +186,7 @@ export async function openRecordingStore(boardId, allowed) {
       type: 'application/octet-stream',
     });
   }
-  async function restore(bundle, signal) {
+  async function restore(bundle, signal, { source = boardId, verifyOnly = false } = {}) {
     const invalid = () => {
       throw Error('Invalid recording backup for this board.');
     };
@@ -180,7 +195,7 @@ export async function openRecordingStore(boardId, allowed) {
     let offset = 4 + size;
     if (size > 1048576 || offset > bundle.size) invalid();
     const index = JSON.parse(await bundle.slice(4, offset).text());
-    if (index?.version !== 1 || index.boardId !== boardId || !Array.isArray(index.files)) invalid();
+    if (index?.version !== 1 || index.boardId !== source || !Array.isArray(index.files)) invalid();
     const files = new Map();
     for (const file of index.files) {
       signal?.throwIfAborted();
@@ -190,6 +205,7 @@ export async function openRecordingStore(boardId, allowed) {
         files.has(file.id) ||
         !Array.isArray(file.tasks) ||
         !file.tasks.length ||
+        new Set(file.tasks).size !== file.tasks.length ||
         !Number.isSafeInteger(file.size) ||
         file.size < 1 ||
         offset + file.size > bundle.size ||
@@ -206,6 +222,7 @@ export async function openRecordingStore(boardId, allowed) {
       offset += file.size;
     }
     if (offset !== bundle.size) invalid();
+    if (verifyOnly) return files.size;
     signal?.throwIfAborted();
     return run('readwrite', (clips, uses, done, tx) => {
       const cancel = () => tx.abort();

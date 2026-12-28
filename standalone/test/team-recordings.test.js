@@ -1,3 +1,6 @@
+import { backupWorkspace, verifyWorkspaceBackup, restoreWorkspace } from '../store.js';
+import { automaticBackups } from '../automatic-backups.js';
+import { readFile, writeFile } from 'node:fs/promises';
 import { mkdtemp, copyFile, stat, rm, mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import test from 'node:test';
@@ -77,6 +80,39 @@ test('team access, retry, two tasks, restart, and removal', async (t) => {
   assert.equal(db.prepare('SELECT count(*) n FROM clips').get().n, 1);
   assert.equal(db.prepare('SELECT count(*) n FROM history').get().n, 2);
   assert.equal((await call('state')).revision, state.revision);
+  const file = join(server.dir, 'manual.json');
+  const meta = backupWorkspace(server.dir, file);
+  assert.equal(meta.recordings.clips, 1);
+  assert.equal(meta.recordings.links, 2);
+  assert.equal(meta.recordings.history, 2);
+  assert.equal(verifyWorkspaceBackup(file).recordings.bytes, 320000);
+  const check = automaticBackups(server.dir, { initial: () => false });
+  assert.equal(check(new Date('2099-01-01')).error, false);
+  const daily = join(server.dir, 'automatic-backups', '2099-01-01.json');
+  assert.deepEqual(verifyWorkspaceBackup(daily).recordings, meta.recordings);
+  const contents = await readFile(file, 'utf8');
+  assert.equal(JSON.parse(contents).manifest.version, 2);
+  const bad = join(server.dir, 'broken.json');
+  await writeFile(bad, contents.replace(upload.data, 'x' + upload.data.slice(1)));
+  assert.throws(() => restoreWorkspace(bad, join(server.dir, 'bad')));
+  for (const [i, backup] of [daily, file].entries()) {
+    const dest = join(server.dir, 'restored-' + i);
+    restoreWorkspace(backup, dest);
+    const copy = teamRecordings(dest, workspace);
+    try {
+      const read = (task, action) =>
+        copy.handle(
+          { id: actor, role: 'owner' },
+          { workspace, task, id: ref.id, action },
+          () => {}
+        );
+      assert.equal(read(1, 'play').data, upload.data);
+      read(1, 'unlink');
+      assert.equal(read(2, 'export').data, upload.data);
+    } finally {
+      copy.close();
+    }
+  }
   await server.restart();
   const read = (action, task = 1, status = 200) =>
     call('recordings', { workspace, action, task, id: ref.id }, status);

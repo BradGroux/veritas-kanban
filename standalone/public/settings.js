@@ -1258,9 +1258,9 @@ customElements.define(
     connectedCallback() {
       if (!browserBoard) return;
       this.innerHTML = `<section class="stack"><h3>Personal backup</h3>
- <p>Save your board, files, Library, conversations, settings and task history. Keep this unencrypted file private. It can include a task draft even if you never chose Create task. Save other edits before downloading.</p>
+ <p>Save your board, linked recordings, files, Library, conversations, settings and task history. Keep this unencrypted file private. It can include a task draft even if you never chose Create task. Save other edits before downloading.</p>
  <div><button type="button" class="border">Download personal backup</button></div>
- <label class="field">Check a backup<input type="file" accept=".json"></label>
+ <label class="field">Check a backup<input type="file" accept=".json,.vkbackup"></label>
  <p role="status"></p><div><button class="primary" type="button" hidden>Restore on this fresh board</button></div></section>`;
       const [download, restore] = this.querySelectorAll("button"),
         input = this.querySelector("input"),
@@ -1286,11 +1286,9 @@ customElements.define(
           restore.hidden = true;
           input.value = "";
           const file = await browserBoard.backup(session);
-          downloadJSON(
-            file,
-            "VERITAS-personal-" + file.created.slice(0, 10) + ".json",
-            0,
-          );
+          const name = "VERITAS-personal-" + file.created.slice(0, 10);
+          if (file.blob) downloadBlob(file.blob, name + ".vkbackup");
+          else downloadJSON(file, name + ".json", 0);
           note.textContent =
             "Download requested. Select the saved file below to check it.";
         });
@@ -1310,7 +1308,7 @@ customElements.define(
             plan.tasks +
             " tasks · " +
             plan.changes +
-            " history entries. ";
+            " history entries · " + plan.recordings + " recordings. ";
           if (session.revision !== 1 || session.restoredAt)
             note.textContent +=
               "Use a new browser profile or a fresh personal installation to restore.";

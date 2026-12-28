@@ -89,6 +89,7 @@ import WebKit
     let snapshot = try await web.callAsyncJavaScript("""
       await savingDone;
       const backup = await browserBoard.backup(session);
+      if (backup.blob) await browserBoard.preview(backup.blob, session);
       if (!backup.state || !backup.sha256) return null;
       return JSON.stringify([backup, localStorage, sessionStorage, document.body.innerText]);
       """, arguments: [:], in: nil, contentWorld: .page)

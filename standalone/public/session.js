@@ -394,12 +394,13 @@ function exportCopy(data) {
   );
 }
 function downloadJSON(value, name, spaces = 2) {
+  downloadBlob(new Blob([JSON.stringify(value, null, spaces)], {
+    type: "application/json",
+  }), name);
+}
+function downloadBlob(blob, name) {
   const a = document.createElement("a");
-  a.href = URL.createObjectURL(
-    new Blob([JSON.stringify(value, null, spaces)], {
-      type: "application/json",
-    }),
-  );
+  a.href = URL.createObjectURL(blob);
   a.download = name;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);

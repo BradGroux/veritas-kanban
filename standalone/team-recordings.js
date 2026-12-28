@@ -23,13 +23,7 @@ function requireState(ok, message, status = 400) {
 }
 // This database belongs to one installation. It is never serialized with a board save.
 export function teamRecordings(dir, workspace) {
-  const db = new DatabaseSync(join(dir, 'recordings-' + workspace + '.sqlite'));
-  db.exec(`
- CREATE TABLE IF NOT EXISTS clips(id TEXT PRIMARY KEY,type TEXT NOT NULL,video BLOB NOT NULL);
- CREATE TABLE IF NOT EXISTS links(task INTEGER,id TEXT REFERENCES clips(id),guide TEXT,PRIMARY KEY(task,id));
- CREATE INDEX IF NOT EXISTS by_video ON links(id);
- CREATE TABLE IF NOT EXISTS history(actor TEXT,action TEXT,task INTEGER,id TEXT,at INTEGER);
- `);
+  const db = openRecordings(dir, workspace);
   function available() {
     const disk = statfsSync(dir);
     return Math.max(
@@ -129,4 +123,15 @@ export function teamRecordings(dir, workspace) {
     }
   }
   return { handle, close: () => db.close() };
+}
+
+export function openRecordings(dir, workspace) {
+  const db = new DatabaseSync(join(dir, 'recordings-' + workspace + '.sqlite'));
+  db.exec(`
+ CREATE TABLE IF NOT EXISTS clips(id TEXT PRIMARY KEY,type TEXT NOT NULL,video BLOB NOT NULL);
+ CREATE TABLE IF NOT EXISTS links(task INTEGER,id TEXT REFERENCES clips(id),guide TEXT,PRIMARY KEY(task,id));
+ CREATE INDEX IF NOT EXISTS by_video ON links(id);
+ CREATE TABLE IF NOT EXISTS history(actor TEXT,action TEXT,task INTEGER,id TEXT,at INTEGER);
+ `);
+  return db;
 }
