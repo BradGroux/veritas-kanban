@@ -3308,7 +3308,10 @@ document.addEventListener("keydown", (e) => {
 });
 document.addEventListener("dragstart", (e) => {
   drag = e.target.closest(".card");
-  if (drag) e.dataTransfer.setData("text/plain", drag.dataset.a);
+  if (drag) {
+    e.dataTransfer.setData("text/plain", drag.dataset.a);
+    drag.closest(".board")?.classList.add("is-dragging");
+  }
 });
 document.addEventListener("dragover", (e) => {
   let c = e.target.closest(".column");
@@ -3325,18 +3328,19 @@ document.addEventListener("drop", (e) => {
   if (c && drag) {
     e.preventDefault();
     const source = drag;
-    drag = null;
-    c.classList.remove("over");
+    finishCardDrag();
     move(
       db.tasks.find((t) => t.id === +source.dataset.a.split(":")[1]),
       +c.dataset.stage,
     );
   }
 });
-document.addEventListener("dragend", () => {
+function finishCardDrag() {
+  drag?.closest(".board")?.classList.remove("is-dragging");
   drag = null;
-  document.querySelectorAll(".over").forEach((c) => c.classList.remove("over"));
-});
+  document.querySelectorAll(".column.over").forEach((c) => c.classList.remove("over"));
+}
+document.addEventListener("dragend", finishCardDrag);
 // Existing boards may predate the library. Reading defaults must leave
 // their shared revision unchanged when saving personal preferences.
 if (!session.shared) {

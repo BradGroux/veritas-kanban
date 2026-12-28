@@ -408,6 +408,9 @@ header button.back {
   gap: var(--space-16);
   align-items: start;
 }
+.board.is-dragging {
+  align-items: stretch;
+}
 .column {
   background: var(--soft);
   border-radius: 12px;

@@ -1009,3 +1009,46 @@ for (const compact of [false, true])
     await page.waitForSelector(".refresh-notice", {state:"detached"});
     await unchanged();
   });
+
+for (const dark of [false, true]) {
+  test(`Drop below a short column in ${dark ? "dark" : "light"} mode`, async (t) => {
+    const { page } = await setup(t);
+    await page.evaluate((dark) => {
+      if (isDark(db) !== dark) action("theme");
+      for (const task of db.tasks) task.s = 0;
+      commit();
+      go("project", 0);
+    }, dark);
+    await synced(page);
+    const target = page.locator('.column[data-stage="1"]');
+    const box = await target.boundingBox();
+    const last = page.locator('.column[data-stage="0"] .card').last();
+    const id = Number((await last.getAttribute("data-a")).split(":")[1]);
+    const source = await last.boundingBox();
+    const x = source.x + source.width / 2;
+    const y = source.y + source.height / 2;
+    const tx = box.x + box.width / 2;
+    assert.ok(y > box.y + box.height);
+    const stage = () => page.evaluate(async (id) =>
+      (await api("state")).shared.tasks.find((task) => task.id === id).s, id);
+    await page.route("**/api/save", (route) =>
+      route.fulfill({ status: 403, json: { error: "Cannot move this task." } }),
+      { times: 1 },
+    );
+    for (const attempt of ["cancel", "denied", "retry"]) {
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(tx, y, { steps: 12 });
+      await page.mouse.move(tx + 1, y);
+      assert.ok(await target.evaluate((el) => el.classList.contains("over")));
+      if (attempt === "cancel") await page.keyboard.press("Escape");
+      await page.mouse.up();
+      await synced(page);
+      if (attempt === "denied") assert.match(await page.innerText("#toast"), /Move rejected/);
+      const expected = attempt === "retry" ? 1 : 0;
+      assert.equal(await stage(), expected);
+      assert.equal(await card(page, id).evaluate((el) => Number(el.closest(".column").dataset.stage)), expected);
+      assert.equal(await page.locator(".board.is-dragging, .column.over").count(), 0);
+    }
+  });
+}
