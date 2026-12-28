@@ -1,0 +1,192 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright';
+import { createRunner } from '../demo-runner.js';
+const base = {
+  version: 1,
+  goal: 'Prepare launch',
+  audience: 'Owners',
+  environment: 'local',
+  start: 'project',
+  fixture: 'example',
+  width: 900,
+  height: 640,
+  steps: [
+    { control: 'New task', expected: 'Title' },
+    { control: 'Title', input: 'title', expected: 'Check pricing' },
+    { control: 'Priority', input: 'level', expected: 'High' },
+    { control: 'Save', expected: 'Saved', caption: 'Save your task' },
+  ],
+};
+const html =
+  '<button onclick="hidden=true;document.querySelector(\'div\').hidden=false">New task</button><div hidden><label>Title<input></label><label>Priority<select><option>Low</option><option>High</option></select></label><button onclick="document.body.innerHTML=\'Saved\'">Save</button></div>';
+test('offline rehearsal, edits, failure, cancellation, capture and playback', async (t) => {
+  const browser = await chromium.launch({ channel: 'chrome' });
+  t.after(() => browser.close());
+  const fixture = {
+    ...base,
+    entry: '/',
+    version: '1',
+    values: { title: 'Check pricing', level: 'High' },
+    files: new Map([['/', html]]),
+  };
+  const runner = createRunner(browser, () => fixture);
+  const run = (plan = base) => runner.rehearse(plan, { timeout: 700 });
+  await assert.rejects(runner.record(base), /Rehearse/);
+  await run();
+  fixture.version = '2';
+  await assert.rejects(runner.record(base), /data/);
+  await run();
+  await assert.rejects(runner.record({ ...base, width: 360 }), /viewport/);
+  await assert.rejects(
+    run({ ...base, steps: [{ control: 'New task', expected: 'wrong' }] }),
+    /Step 1/
+  );
+  await assert.rejects(runner.record(base), /Rehearse/);
+  fixture.values.level = 'Other';
+  await assert.rejects(run(), /Step 3.*option/);
+  fixture.values.level = 'High';
+  const cancel = new AbortController();
+  await assert.rejects(
+    runner.rehearse(base, { signal: cancel.signal, progress: () => cancel.abort() }),
+    /Stopped/
+  );
+  for (const width of [900, 390]) {
+    fixture.theme = width === 390 ? 'dark' : 'light';
+    const plan = { ...base, width };
+    await run(plan);
+    const take = await runner.record(plan);
+    assert.equal(take.stills.length, 4);
+    assert.match(take.captions, /Save your task/);
+    assert.ok(take.duration > 5);
+    const page = await browser.newPage();
+    await page.route('**/*', (r) => r.fulfill({ contentType: 'video/mp4', body: take.video }));
+    await page.setContent('<video muted src="http://127.0.0.1:7831/video"></video>');
+    await page.evaluate(
+      async (times) => {
+        const v = document.querySelector('video');
+        await v.play();
+        v.pause();
+        for (const time of times) {
+          await new Promise((resolve, reject) => {
+            v.onseeked = resolve;
+            v.onerror = reject;
+            v.currentTime = time;
+          });
+        }
+        if (!v.videoWidth) throw Error('No playback');
+      },
+      take.chapters.map((c) => c.time + 0.1)
+    );
+    await page.close();
+  }
+});
+import { workspace } from '../demo-workspace.js';
+test('actual VERITAS personal project', async (t) => {
+  const browser = await chromium.launch({ channel: 'chrome' });
+  t.after(() => browser.close());
+  const runner = createRunner(browser, () => workspace({ title: 'Launch schedule' }));
+  const plan = {
+    ...base,
+    width: 1280,
+    height: 800,
+    steps: [
+      { control: 'New task', expected: 'Create task' },
+      { control: 'Task title', input: 'title', expected: 'Launch schedule' },
+      { control: 'Create task', expected: 'Add subtask' },
+    ],
+  };
+  await runner.rehearse(plan, { timeout: 2000 });
+});
+import { studio } from '../demo-studio.js';
+import { mkdtemp, rm, readdir } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+test('author reviews VERITAS recording before saving', async (t) => {
+  const dir = await mkdtemp(tmpdir() + '/veritas-demo-test-');
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const browser = await chromium.launch({ channel: 'chrome' });
+  t.after(() => browser.close());
+  const p = await studio(browser, browser, dir);
+  const errors = [];
+  p.on('pageerror', (e) => errors.push(e.message));
+  p.setDefaultTimeout(4500);
+  const plan = {
+    ...base,
+    width: 1280,
+    height: 800,
+    steps: [
+      { control: 'New task', expected: 'Create task' },
+      { control: 'Task title', input: 'title', expected: 'Launch schedule' },
+      { control: 'Create task', expected: 'Add subtask' },
+    ],
+  };
+  const status = p.locator('[data-plan-status]');
+  try {
+    await p.locator('[data-load-plan]').setInputFiles({
+      name: 'demo.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify(plan)),
+    });
+    await p.locator('[data-key=title] input').fill('Launch schedule');
+    await p.click('[data-plan=rehearse]');
+    await p.waitForSelector('[data-plan=record]:visible');
+    await p.click('[data-plan=record]');
+    await p.waitForSelector('video', { timeout: 60000 });
+    await p.locator('video').evaluate(async (v) => {
+      v.muted = true;
+      await v.play();
+      v.pause();
+      if (!v.videoWidth) throw Error('No video');
+    });
+    assert.deepEqual(await readdir(dir), []);
+    await p.getByText('Save recording and files', { exact: true }).click();
+    await p.getByText(/^Saved in /).waitFor();
+    const saved = await readdir(dir);
+    assert.equal(saved.length, 1);
+    assert.equal((await readdir(dir + '/' + saved[0])).length, 8);
+    assert.deepEqual(errors, []);
+  } catch (e) {
+    console.log(await status.innerText(), errors);
+    throw e;
+  }
+});
+test('rejects ambiguity, renamed controls, external actions, changed results and private fields', async (t) => {
+  const b = await chromium.launch({ channel: 'chrome' });
+  t.after(() => b.close());
+  const f = { ...base, files: new Map(), entry: '/', values: {}, version: 1 };
+  const runner = createRunner(b, () => f);
+  const plan = { ...base, steps: [base.steps[0]] };
+  const check = (html) => {
+    f.files.set('/', html);
+    return runner.rehearse(plan, { timeout: 500 });
+  };
+  for (const [page, error] of [
+    ['<button>Start task</button>', /Control missing/],
+    ['<button>New task</button>'.repeat(2), /More than one/],
+    ['<button disabled>New task</button>', /unavailable/],
+    ['<button>New task</button><input type=password>', /private fields/],
+    [
+      "<button onclick=\"fetch('/send',{method:'POST'})\">New task</button>",
+      /local test workspace/,
+    ],
+    [
+      '<button onclick="this.textContent=\'Task name\'">New task</button>',
+      /expected result did not appear/,
+    ],
+  ])
+    await assert.rejects(check(page), error);
+  await check(html);
+  f.files.set('/', html + ' ');
+  await assert.rejects(runner.record(plan), /revision/);
+});
+test('task and library test pages reset without recording setup', async (t) => {
+  const b = await chromium.launch({ channel: 'chrome' });
+  t.after(() => b.close());
+  const runner = createRunner(b, (p) => workspace({}, 'dark', p.start));
+  for (const [start, control, expected] of [
+    ['task', 'Task actions', 'Record demo'],
+    ['library', 'Skills', 'New skill'],
+  ]) {
+    await runner.rehearse({ ...base, start, steps: [{ control, expected }] }, { timeout: 1700 });
+  }
+});

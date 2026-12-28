@@ -11,6 +11,7 @@
     "vk": "node vk.js",
     "start": "node server.js",
     "test": "node --test test/*.test.js",
+    "demo": "node demo-studio.js",
     "visual": "node test/visual.js",
     "accessibility": "node test/accessibility.js",
     "zoom": "node test/zoom.js"

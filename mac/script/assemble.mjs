@@ -52,7 +52,7 @@ sources[sources.length - 1] = session
     'This Mac can open your personal board offline.'
   );
 const policy =
-  "default-src 'none'; script-src 'nonce-vk-build'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; base-uri 'none'; form-action 'none'";
+  "default-src 'none'; script-src 'nonce-vk-build'; style-src 'unsafe-inline'; img-src data: blob:; media-src blob:; connect-src 'none'; base-uri 'none'; form-action 'none'";
 const page = shell
   .replace('<html', '<html data-personal-offline')
   .replace(

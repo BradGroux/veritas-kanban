@@ -1,3 +1,5 @@
+import { attachments } from './demo-attachments.js';
+import { setupSession } from './demo-session.js';
 import { visibleControls } from './demo-controls.js';
 const safe = (value) =>
   typeof value === 'string' &&
@@ -41,9 +43,12 @@ function validPlan(data) {
     data.steps.length <= 100 &&
     data.steps.every(
       (step) =>
-        shape(step, ['control', 'expected', 'input', 'recovery']) &&
+        shape(step, ['control', 'expected', 'input', 'recovery', 'caption', 'pause']) &&
         safe(step.control) &&
         safe(step.expected) &&
+        (step.pause === undefined ||
+          (Number.isInteger(step.pause) && step.pause >= 1 && step.pause <= 20)) &&
+        (step.caption === undefined || safe(step.caption)) &&
         (step.input === undefined || alias(step.input)) &&
         (step.recovery === undefined || typeof step.recovery === 'boolean')
     )
@@ -75,12 +80,15 @@ export function openPlanner() {
     <div class="wrap">${field('Width', 'width', '1280', state.width)}${field('Height', 'height', '800', state.height)}</div></div></details>
     <div class="wrap">${button('suggest', 'Suggest steps', 'primary')}${button('add', 'Add step')}</div></section>
     <div class="stack" data-scenes></div>
+    ${window.demoStudio ? '' : '<small>Open the downloaded plan in the local recording studio. Run npm run demo in the standalone folder on a computer with Chrome and FFmpeg.</small>'}
     <div class="wrap">${button('download', 'Download plan')}${btn('close', 'Cancel')}</div>
     ${cannotEditBoard() ? '' : '<div class="wrap">' + button('skill', 'Create reusable skill') + '</div>'}
     <p role="status" data-plan-status></p></div>`
   );
   const root = screens.at(-1).content;
+  if (session.personal && page === 'task' && task()) void attachments(root, task().id);
   const status = root.querySelector('[data-plan-status]');
+  const run = setupSession(root, button, status);
   const list = root.querySelector('[data-scenes]');
   const read = (key, node = root) => node.querySelector('[name=' + key + ']').value.trim();
   function refresh() {
@@ -125,6 +133,8 @@ export function openPlanner() {
     <label class="field">Button or field name<input name="control" maxlength="240" list="demo-controls" autocomplete="off" value="${esc(name)}"></label>
     <small></small>
     ${field('Expected result', 'expected', 'What should the viewer see?')}
+    <label class="field">Caption (optional)<input name="caption" maxlength="240" placeholder="Describe this step"></label>
+    <label class="field">Pause in seconds (optional)<input name="pause" type="number" min="1" max="20" placeholder="Allow time to read"></label>
     <label class="field">Fictional input name (optional)<input name="input" autocomplete="off" maxlength="61" placeholder="Use a field name, never a real value"></label>
     <label class="check"><input type="checkbox" name="recovery"><span>Recovery step</span></label>`;
     list.append(row);
@@ -159,12 +169,15 @@ export function openPlanner() {
       for (const step of data.steps) {
         add(step.control);
         const row = list.lastElementChild;
+        row.querySelector('[name=pause]').value = step.pause || '';
+        row.querySelector('[name=caption]').value = step.caption || '';
         row.querySelector('[name=expected]').value = step.expected;
         row.querySelector('[name=input]').value = step.input || '';
         row.querySelector('[name=recovery]').checked = !!step.recovery;
       }
       edited = true;
       refresh();
+      run?.('loaded');
       status.textContent = 'Plan opened. Check the steps against this page before rehearsal.';
     } catch {
       status.textContent = 'Choose a valid version 1 demo plan under 1 MB.';
@@ -206,7 +219,8 @@ export function openPlanner() {
     if (action === 'up') list.insertBefore(row, row.previousElementSibling);
     if (action === 'down') list.insertBefore(row.nextElementSibling, row);
     if (action === 'remove') row.remove();
-    if (action !== 'download') return refresh();
+    if (action === 'stop') return run?.('stop');
+    if (!['download', 'rehearse', 'record'].includes(action)) return refresh();
     const data = {
       version: 1,
       goal: read('goal'),
@@ -246,18 +260,32 @@ export function openPlanner() {
         input = step.querySelector('[name=input]').closest('label').hidden
           ? ''
           : read('input', step);
-      if (!safe(control) || !safe(expected) || (input && !alias(input))) {
+      const pause = read('pause', step);
+      if (pause && (!Number.isInteger(+pause) || +pause < 1 || +pause > 20)) {
+        status.textContent = 'Choose a pause between 1 and 20 seconds.';
+        return;
+      }
+      const caption = read('caption', step);
+      if (
+        (caption && !safe(caption)) ||
+        !safe(control) ||
+        !safe(expected) ||
+        (input && !alias(input))
+      ) {
         status.textContent =
           'Check the control, expected result and fictional input name. Leave out credentials and links.';
         return;
       }
       data.steps.push({
+        ...(pause ? { pause: +pause } : {}),
+        ...(caption ? { caption } : {}),
         control,
         expected,
         ...(input ? { input } : {}),
         recovery: step.querySelector('[name=recovery]').checked,
       });
     }
+    if (action !== 'download') return run?.(action, data);
     const a = document.createElement('a');
     a.download = 'veritas-demo-plan.json';
     a.href = URL.createObjectURL(

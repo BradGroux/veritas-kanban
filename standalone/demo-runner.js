@@ -1,0 +1,344 @@
+import { visibleControls } from './public/demo-controls.js';
+import { createHash } from 'node:crypto';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { setTimeout as wait } from 'node:timers/promises';
+import { inspectPage, propose, spec } from './demo-plan.js';
+import { encode } from './demo-media.js';
+const origin = 'http://127.0.0.1:7831';
+const digest = (value) => createHash('sha256').update(value).digest('hex');
+const hash = (value) => digest(JSON.stringify(value));
+function overlay() {
+  const host = document.createElement('div');
+  host.style = 'display:block;position:fixed;inset:0;pointer-events:none;z-index:2147483647';
+  const root = host.attachShadow({ mode: 'closed' });
+  const dot = document.createElement('div'),
+    label = document.createElement('div');
+  dot.style =
+    'position:absolute;width:16px;height:16px;background:#3559dc;border:2px solid white;border-radius:50%;transform:translate(-50%,-50%)';
+  label.style =
+    'position:absolute;left:50%;transform:translateX(-50%);width:max-content;max-width:85%;background:#191b21;color:white;padding:8px 12px;border-radius:8px;font:16px/1.4 system-ui;overflow-wrap:anywhere';
+  root.append(dot, label);
+  window.paintScene = ({ x, y, caption }) => {
+    if (!host.isConnected) document.documentElement.append(host);
+    dot.style.left = x + 'px';
+    dot.style.top = y + 'px';
+    label.textContent = caption;
+    label.style.top = y > innerHeight / 2 ? '12px' : 'auto';
+    label.style.bottom = y > innerHeight / 2 ? 'auto' : '12px';
+    if (label.offsetHeight + 28 > innerHeight / 2) throw Error('Shorten the caption.');
+  };
+}
+async function privacy(page) {
+  if (
+    await page
+      .locator(
+        'iframe:visible,input[type=password]:visible,[autocomplete=one-time-code]:visible,[data-private]:visible'
+      )
+      .count()
+  )
+    throw Error('Remove private fields and embedded pages from the fixture.');
+}
+async function result(page, text) {
+  const found = page
+    .getByText(text, { exact: true })
+    .and(page.locator(':not(option):not(select)'))
+    .filter({ visible: true });
+  if (await found.count()) return found.first();
+  const fields = page.locator('input:visible,textarea:visible,select:visible');
+  const index = await fields.evaluateAll(
+    (els, t) =>
+      els.findIndex(
+        (e) => e.type !== 'password' && (e.selectedOptions?.[0]?.label ?? e.value) === t
+      ),
+    text
+  );
+  return index < 0 ? null : fields.nth(index);
+}
+// The author supplies an in-memory snapshot of a trusted static test app.
+// Never use an existing profile or let a request reach a running server.
+export function createRunner(browser, load) {
+  let receipt,
+    busy = false;
+  async function execute(
+    input,
+    record,
+    { signal = new AbortController().signal, progress = () => {}, timeout = 4000 } = {}
+  ) {
+    if (busy) throw Error('Stop the current run first.');
+    busy = true;
+    let context,
+      dir,
+      step = 0,
+      state,
+      expected,
+      violation;
+    const stop = () => context?.close().catch(() => {});
+    try {
+      signal.throwIfAborted();
+      const plan = spec.parse(input);
+      const fixture = await load(plan);
+      const {
+        files,
+        entry,
+        values,
+        version,
+        environment,
+        start,
+        fixture: name,
+        theme = 'light',
+      } = fixture;
+      if (
+        plan.start !== start ||
+        plan.fixture !== name ||
+        plan.environment !== environment ||
+        new URL(entry, origin).origin !== origin ||
+        !files.has(new URL(entry, origin).pathname)
+      )
+        throw Error('Choose the configured test page and data set.');
+      const identity = {
+        edition: hash(plan.steps),
+        details: hash([plan.goal, plan.audience, environment, start, name, entry]),
+        revision: hash([...files].map(([k, v]) => [k, digest(v)]).sort()),
+        viewport: [plan.width, plan.height, theme].join(' × '),
+        data: hash([version, values]),
+      };
+      if (record) {
+        const changed = Object.keys(identity).filter((k) => identity[k] !== receipt?.[k]);
+        if (changed.length) throw Error('Rehearse again. Check ' + changed.join(', ') + '.');
+      }
+      const previous = receipt;
+      receipt = null;
+      context = await browser.newContext({
+        viewport: { width: plan.width, height: plan.height },
+        colorScheme: theme,
+        serviceWorkers: 'block',
+        acceptDownloads: false,
+        offline: true,
+      });
+      signal.addEventListener('abort', stop, { once: true });
+      signal.throwIfAborted();
+      await context.routeWebSocket('**/*', (ws) => {
+        violation = 'Live connections are unavailable.';
+        return ws.close();
+      });
+      await context.route('**/*', (route) => {
+        const req = route.request(),
+          url = new URL(req.url());
+        if (req.method() !== 'GET' || url.origin !== origin || !files.has(url.pathname)) {
+          if (url.pathname !== '/favicon.ico')
+            violation = 'Use only files in the local test workspace.';
+          return route.abort();
+        }
+        const type =
+          {
+            js: 'text/javascript',
+            css: 'text/css',
+            svg: 'image/svg+xml',
+            png: 'image/png',
+            json: 'application/json',
+            woff2: 'font/woff2',
+            html: 'text/html',
+          }[url.pathname.split('.').at(-1)] || 'text/html';
+        return route.fulfill({
+          body: files.get(url.pathname),
+          contentType: type + '; charset=utf-8',
+        });
+      });
+      const page = await context.newPage();
+      page.setDefaultTimeout(timeout);
+      context.on('page', (p) => {
+        violation = 'Keep the demo in one tab.';
+        p.close().catch(() => {});
+      });
+      page.on('dialog', (d) => {
+        violation = 'Resolve the dialog in the fixture.';
+        d.dismiss().catch(() => {});
+      });
+      page.on('download', () => {
+        violation = 'Remove the download step.';
+      });
+      if (record) {
+        dir = await mkdtemp(join(tmpdir(), 'veritas-take-'));
+        await page.addInitScript(overlay);
+      }
+      await page.goto(origin + entry);
+      await page.waitForSelector(
+        'button:visible,input:visible,select:visible,textarea:visible,a:visible,[role=button]:visible'
+      );
+      await fixture.prepare?.(page);
+      const frames = [],
+        chapters = [],
+        stills = [],
+        actions = [];
+      let x = 24,
+        y = 24;
+      function guard() {
+        signal.throwIfAborted();
+        if (violation) throw Error(violation);
+        if (new URL(page.url()).origin !== origin) throw Error('Return to the local page.');
+      }
+      async function frame(caption) {
+        guard();
+        await privacy(page);
+        await page.evaluate((p) => window.paintScene(p), { x, y, caption });
+        const bytes = await page.screenshot({ type: 'jpeg', quality: 90, caret: 'hide' });
+        frames.push(performance.now());
+        await writeFile(join(dir, frames.length - 1 + '.jpg'), bytes);
+        return bytes;
+      }
+      for (const [i, s] of plan.steps.entries()) {
+        step = i + 1;
+        expected = s.expected;
+        guard();
+        progress({ step, total: plan.steps.length, record });
+        await privacy(page);
+        state = await inspectPage(page, origin);
+        const scene = propose({ ...plan, steps: [s] }, [state]).scenes[0];
+        if (scene.problem) throw Error(scene.problem);
+        const { action, caption } = scene;
+        const value = Object.hasOwn(values, s.input) ? values[s.input] : undefined;
+        const field = ['fill', 'select'].includes(action);
+        if (
+          field &&
+          (typeof value !== 'string' || !value || value.length > 240 || /[\r\n]/.test(value))
+        )
+          throw Error('Choose a short fictional value.');
+        if (!field && s.input) throw Error('Check the control type.');
+        if (
+          action === 'select' &&
+          state.controls.find((c) => c.name === s.control).choices.filter((c) => c === value)
+            .length !== 1
+        )
+          throw Error('Choose one available option.');
+        const target = (
+          await page.evaluateHandle(
+            '(' +
+              visibleControls.toString() +
+              ')(' +
+              JSON.stringify(origin) +
+              ',' +
+              JSON.stringify(s.control) +
+              ')'
+          )
+        ).asElement();
+        if (!target) throw Error('Control changed.');
+        const signature = hash([
+          page.url(),
+          action,
+          await target.evaluate((el) => [el.tagName, el.type, el.getAttribute('href')]),
+        ]);
+        if (record && previous.actions[i] !== signature)
+          throw Error('The page or control changed.');
+        actions.push(signature);
+        await target.scrollIntoViewIfNeeded();
+        await target.click({ trial: true });
+        if (await result(page, expected))
+          throw Error('Choose a result that appears only after this action.');
+        if (record) {
+          const b = await target.boundingBox();
+          const left = x,
+            top = y;
+          chapters.push({
+            control: s.control,
+            input: s.input,
+            time: frames.length ? (performance.now() - frames[0]) / 1000 : 0,
+            caption,
+            expected,
+          });
+          for (let j = 1; j <= 12; j++) {
+            const t = (1 - Math.cos((Math.PI * j) / 12)) / 2;
+            x = left + (b.x + b.width / 2 - left) * t;
+            y = top + (b.y + b.height / 2 - top) * t;
+            await page.mouse.move(x, y);
+            await frame(caption);
+          }
+          await wait(300, null, { signal });
+        }
+        if (action === 'fill') {
+          await target.fill('');
+          await target.focus();
+          if (record) {
+            for (const c of value) {
+              await page.keyboard.type(c);
+              await frame(caption);
+              await wait(45, null, { signal });
+            }
+          } else await page.keyboard.type(value);
+          if ((await target.inputValue()) !== value) throw Error('The field changed the value.');
+        } else if (action === 'select') {
+          await target.selectOption({ label: value });
+          if ((await target.evaluate((el) => el.selectedOptions[0]?.label)) !== value)
+            throw Error('Check the selected option.');
+        } else if (action === 'check') await target.check();
+        else await target.click();
+        const deadline = performance.now() + timeout;
+        let found;
+        do {
+          await wait(75, null, { signal });
+          guard();
+          await privacy(page);
+          found = await result(page, expected);
+        } while (!found && performance.now() < deadline);
+        if (!found) throw Error('The expected result did not appear.');
+        await found.scrollIntoViewIfNeeded();
+        if (record) {
+          y = await found.evaluate(
+            (el) => el.getBoundingClientRect().top + el.getBoundingClientRect().height / 2
+          );
+          x = 10;
+          stills.push(await frame(caption));
+          await wait(s.pause ? s.pause * 1000 : Math.max(1400, caption.length * 55), null, {
+            signal,
+          });
+        }
+        guard();
+        if (!(await result(page, expected))) throw Error('The result disappeared.');
+      }
+      const report = { ...identity, actions, version, steps: step, source: 'Browser' };
+      if (!record) {
+        receipt = report;
+        return structuredClone(report);
+      }
+      await context.close();
+      const media = await encode(dir, frames, chapters, signal);
+      signal.throwIfAborted();
+      return { ...report, ...media, chapters, stills, name: 'demo-' + hash(identity).slice(0, 12) };
+    } catch (error) {
+      receipt = null;
+      if (signal.aborted) throw Error('Stopped. Rehearse again in a fresh workspace.');
+      const reason =
+        violation ||
+        (error.name === 'TimeoutError'
+          ? 'Action timed out.'
+          : error.name === 'ZodError'
+            ? 'Check the demo plan.'
+            : error.message.split('\n')[0]);
+      if (!step) throw Error(reason);
+      throw Error(
+        'Step ' +
+          step +
+          '. ' +
+          reason +
+          ' Expected “' +
+          expected +
+          '”. Controls before this step included ' +
+          (state?.controls
+            .slice(0, 8)
+            .map((c) => c.name)
+            .join(', ') || 'none') +
+          '. Correct the step and rehearse again.'
+      );
+    } finally {
+      signal.removeEventListener('abort', stop);
+      await stop();
+      if (dir) await rm(dir, { recursive: true, force: true });
+      busy = false;
+    }
+  }
+  return {
+    rehearse: (plan, opts) => execute(plan, false, opts),
+    record: (plan, opts) => execute(plan, true, opts),
+  };
+}

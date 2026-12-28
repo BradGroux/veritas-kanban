@@ -1,0 +1,134 @@
+import { guide } from './demo-guide.js';
+import { spec } from './demo-plan.js';
+import { chromium } from 'playwright';
+import { statfs, mkdtemp, writeFile, rm } from 'node:fs/promises';
+import { homedir, tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { workspace } from './demo-workspace.js';
+import { createRunner } from './demo-runner.js';
+const origin = 'http://127.0.0.1:7832';
+async function capacity(path) {
+  const disk = await statfs(path);
+  return Math.floor((disk.bavail * disk.bsize) / 1048576);
+}
+async function save(take, parent, selection) {
+  const doc = guide(take, selection);
+  spec.parse(doc.plan);
+  const { video, captions, walkthrough, stills, ...report } = take;
+  const dir = await mkdtemp(join(parent, take.name + '-'));
+  try {
+    for (const [file, content] of [
+      ['demo.mp4', video],
+      ['plan.json', JSON.stringify(report.plan, null, 2)],
+      ['captions.vtt', captions],
+      ['steps.txt', walkthrough],
+      ['receipt.json', JSON.stringify(report, null, 2)],
+      ['guide.html', doc.html],
+      ['guide-plan.json', JSON.stringify(doc.plan, null, 2)],
+      ['guide.json', JSON.stringify(doc.steps, null, 2)],
+      ...doc.images,
+    ]) {
+      await writeFile(join(dir, file), content, { mode: 0o600 });
+    }
+    return dir;
+  } catch {
+    await rm(dir, { recursive: true, force: true });
+    throw Error('Check the free space and try saving again.');
+  }
+}
+export async function studio(browser, player, parent = homedir()) {
+  const page = await browser.newPage({
+    viewport: { width: 1280, height: 800 },
+    serviceWorkers: 'block',
+    offline: true,
+  });
+  const { files } = await workspace();
+  let controller, take, values, theme, saved;
+  const runner = createRunner(player, (plan) => workspace(values, theme, plan.start));
+  await page.route('**/*', (r) => {
+    const url = new URL(r.request().url());
+    if (url.origin !== origin || r.request().method() !== 'GET') return r.abort();
+    if (take && url.pathname === '/' + take.name + '.mp4') {
+      const range = /^bytes=(\d+)-(\d*)$/.exec(r.request().headers().range || '');
+      const size = take.video.length;
+      const start = range ? Number(range[1]) : 0,
+        end = Math.min(size - 1, Number(range?.[2] || size - 1));
+      if (start > end) return r.fulfill({ status: 416 });
+      return r.fulfill({
+        status: range ? 206 : 200,
+        headers: {
+          'Cache-Control': 'no-store',
+          'Accept-Ranges': 'bytes',
+          ...(range ? { 'Content-Range': 'bytes ' + start + '-' + end + '/' + size } : {}),
+        },
+        contentType: 'video/mp4',
+        body: take.video.subarray(start, end + 1),
+      });
+    }
+    if (take && url.pathname === '/' + take.name + '.vtt')
+      return r.fulfill({ contentType: 'text/vtt', body: take.captions });
+    if (!files.has(url.pathname)) return r.abort();
+    return r.fulfill({
+      body: files.get(url.pathname),
+      contentType:
+        { css: 'text/css', js: 'text/javascript', png: 'image/png' }[
+          url.pathname.split('.').at(-1)
+        ] || 'text/html',
+    });
+  });
+  page.on('close', () => controller?.abort());
+  await page.exposeBinding('demoStudio', async ({ frame }, action, data) => {
+    if (frame !== page.mainFrame() || page.url() !== origin + '/?personal')
+      throw Error('Open the local planner.');
+    if (action === 'stop') {
+      controller?.abort();
+      return;
+    }
+    if (controller) throw Error('A run is in progress.');
+    controller = new AbortController();
+    try {
+      if (action === 'save' && take && data.name === take.name)
+        return (saved ??= await save(take, parent, data.selection));
+      const mb = Math.min(await capacity(tmpdir()), await capacity(parent));
+      if (action === 'capacity') return mb;
+      if (!['rehearse', 'record'].includes(action)) throw Error('Review a completed take first.');
+      if (action === 'record' && mb < 256) throw Error('Free at least 256 MB to start recording.');
+      values = data.values;
+      theme = data.theme === 'dark' ? 'dark' : 'light';
+      const result = await runner[action](data.plan, {
+        signal: controller.signal,
+        progress: ({ step, total }) =>
+          page
+            .evaluate(
+              (info) => window.dispatchEvent(new CustomEvent('demoProgress', { detail: info })),
+              { step, total }
+            )
+            .catch(() => {}),
+      });
+      if (action === 'rehearse') return result;
+      take = { ...result, plan: data.plan };
+      saved = null;
+      return { name: take.name, duration: take.duration, chapters: take.chapters };
+    } finally {
+      controller = null;
+    }
+  });
+  await page.goto(origin + '/?personal');
+  await page.waitForSelector('header');
+  await page.evaluate(() => import('./demo-editor.js').then((m) => m.openPlanner()));
+  return page;
+}
+if (import.meta.main) {
+  const browser = await chromium.launch({ channel: 'chrome', headless: false });
+  try {
+    const player = await chromium.launch({ channel: 'chrome' });
+    try {
+      const page = await studio(browser, player);
+      await page.waitForEvent('close', { timeout: 0 });
+    } finally {
+      await player.close();
+    }
+  } finally {
+    await browser.close();
+  }
+}

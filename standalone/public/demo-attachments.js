@@ -1,0 +1,136 @@
+import { openRecordingStore } from './recording-store.js';
+export async function attachments(root, id) {
+  const board = session.workspace;
+  const allowed = (key, action) =>
+    session.personal &&
+    board === session.workspace &&
+    db.tasks.some((t) => t.id === key && taskLinks.visibleTask(db, t)) &&
+    (!['link', 'unlink'].includes(action) || !cannotEditBoard());
+  const section = document.createElement('section');
+  section.className = 'section stack';
+  root.querySelector('.library-form').prepend(section);
+  section.innerHTML = `<h2>Task recordings</h2><small data-capacity></small><div class="stack" data-clips></div>
+ <label class="field">Attach a local video<input type="file" accept="video/mp4,video/webm" data-clip></label>
+ <small>Browser and Mac clips stay on this device. A recording does not approve a check.</small>
+ <details class="project-guide"><summary>Recording backup ${I('ChevronDown')}</summary>
+ <div class="stack"><p>Back up all visible task recordings separately. Restore links on this same board.</p><div class="wrap"><button type="button" class="border" data-backup>Download backup</button></div>
+ <label class="field">Restore a recording backup<input type="file" accept=".vkclips" data-restore></label></div></details>
+ <p role="status"></p>`;
+  const status = section.querySelector('[role=status]');
+  const list = section.querySelector('[data-clips]');
+  const urls = new Set();
+  let store;
+  const clean = () => {
+    for (const url of urls) URL.revokeObjectURL(url);
+    urls.clear();
+  };
+  const observer = new MutationObserver(() => {
+    if (root.isConnected) return;
+    observer.disconnect();
+    clean();
+    store?.close();
+  });
+  observer.observe(document.body, { subtree: true, childList: true });
+  const download = (data, name) => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(data);
+    a.download = name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+  };
+  const safe = (fn) => async (event) => {
+    const el = event.currentTarget;
+    el.disabled = true;
+    status.textContent = '';
+    try {
+      await fn(el);
+    } catch (error) {
+      status.textContent = error.message;
+    } finally {
+      el.disabled = false;
+      if (el.type === 'file') el.value = '';
+    }
+  };
+  async function refresh() {
+    clean();
+    list.replaceChildren();
+    const refs = await store.list(id);
+    for (const ref of refs) {
+      const item = document.createElement('div');
+      item.className = 'stack';
+      item.innerHTML = `<div class="wrap"><span>Local video · ${ref.id.slice(0, 8)}</span><button type="button" class="border" data-play>Play</button><button type="button" data-export>Download</button><button type="button" data-remove>Remove link</button></div>`;
+      const key = JSON.stringify(['clip-position', board, id, ref.id]);
+      const play = item.querySelector('[data-play]');
+      play.onclick = safe(async () => {
+        const data = await store.access(ref, 'play');
+        const video = document.createElement('video');
+        video.controls = true;
+        video.style.maxWidth = '100%';
+        video.src = URL.createObjectURL(data);
+        urls.add(video.src);
+        const deny = () => {
+          video.pause();
+          URL.revokeObjectURL(video.src);
+          video.remove();
+          play.hidden = false;
+          status.textContent = 'Recording unavailable.';
+        };
+        video.onloadedmetadata = () => {
+          const pos = Number(sessionStorage.getItem(key));
+          if (pos > 0 && pos < video.duration) video.currentTime = pos;
+        };
+        video.onseeking = () => store.access(ref, 'seek').catch(deny);
+        video.onplay = () => store.access(ref, 'play').catch(deny);
+        video.ontimeupdate = () => {
+          if (!allowed(id, 'play')) return deny();
+          sessionStorage.setItem(key, String(video.currentTime));
+        };
+        video.onerror = deny;
+        item.append(video);
+        play.hidden = true;
+        await video.play();
+      });
+      item.querySelector('[data-export]').onclick = safe(async () => {
+        const blob = await store.access(ref, 'export');
+        download(blob, 'demo-' + ref.id.slice(0, 8) + '.' + blob.type.split('/')[1]);
+      });
+      item.querySelector('[data-remove]').onclick = safe(async () => {
+        await store.access(ref, 'unlink');
+        sessionStorage.removeItem(key);
+        await refresh();
+        status.textContent = 'Link removed.';
+      });
+      list.append(item);
+    }
+    section.querySelector('[data-capacity]').textContent =
+      Math.floor((await store.capacity()) / 1048576) + ' MB available on this device.';
+  }
+  try {
+    store = await openRecordingStore(board, allowed);
+    if (!root.isConnected) {
+      store.close();
+      return;
+    }
+    section.querySelector('[data-clip]').onchange = safe(async (el) => {
+      if (!el.files.length) return;
+      await store.save(id, el.files[0]);
+      await refresh();
+      status.textContent = 'Video attached.';
+    });
+    section.querySelector('[data-backup]').onclick = safe(async () =>
+      download(
+        await store.backup(db.tasks.filter((t) => allowed(t.id, 'export')).map((t) => t.id)),
+        'recordings.vkclips'
+      )
+    );
+    section.querySelector('[data-restore]').onchange = safe(async (el) => {
+      if (!el.files.length) return;
+      await store.restore(el.files[0]);
+      await refresh();
+      status.textContent = 'Recording links restored.';
+    });
+    await refresh();
+  } catch {
+    section.textContent = 'Could not open local recordings. Check browser storage and try again.';
+  }
+}

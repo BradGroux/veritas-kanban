@@ -1,4 +1,4 @@
-export function visibleControls(expected) {
+export function visibleControls(expected, target) {
   if (location.origin !== expected) throw Error('Page changed.');
   const controls = [];
   for (const el of document.querySelectorAll(
@@ -44,6 +44,7 @@ export function visibleControls(expected) {
           : el.matches('input:not([type=submit],[type=button]),textarea')
             ? 'fill'
             : 'click';
+    if (target === name) return el;
     controls.push({
       name,
       action,

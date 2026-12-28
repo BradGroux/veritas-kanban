@@ -16,10 +16,12 @@ const label = z.string().regex(/^[a-zA-Z][a-zA-Z0-9_-]{0,60}$/);
 const step = z.strictObject({
   control: text,
   expected: text,
+  caption: text.optional(),
+  pause: z.int().min(1).max(20).optional(),
   input: label.optional(),
   recovery: z.boolean().default(false),
 });
-const spec = z.strictObject({
+export const spec = z.strictObject({
   version: z.literal(1).default(1),
   goal: text,
   audience: text,
@@ -60,8 +62,9 @@ export function propose(input, states) {
       ...step,
       action,
       caption:
+        step.caption ||
         (action === 'fill' ? 'Fill in ' : action === 'navigate' ? 'Open ' : 'Choose ') +
-        step.control,
+          step.control,
       check: step.expected,
     };
   });
