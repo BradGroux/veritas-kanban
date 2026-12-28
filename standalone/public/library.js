@@ -470,7 +470,7 @@ function libraryEntries() {
       name,
       kind: "Task template",
       key: "template:" + encodeURIComponent(name),
-      action: "use:" + i,
+      action: (cannotEditBoard() ? "readTemplate:" : "use:") + i,
       terms: [body],
     })),
     ...procedures().flatMap((s, i) =>
@@ -528,8 +528,7 @@ function libraryFavorites() {
   const links = libraryEntries()
     .filter(
       (r) =>
-        keys.includes(r.key ?? r.action) &&
-        !(cannotEditBoard() && r.kind === "Task template"),
+        keys.includes(r.key ?? r.action),
     )
     .map((r) => btn(r.action, esc(r.name), "", "border"))
     .join("");

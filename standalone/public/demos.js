@@ -156,6 +156,15 @@ function demoPicker() {
   show("Explore demo projects", demoOptions());
 }
 function demoOptions() {
+  if (cannotEditBoard()) {
+    const links = demos.flatMap(([name, , lesson], i) => {
+      const project = db.demoIds?.indexOf(i) ?? -1;
+      return project >= 0 && activeProject(project)
+        ? [btn("pr:" + project, `<b>${esc(name)}</b><small>${esc(lesson)}</small>`, "", "lesson")]
+        : [];
+    });
+    return links.join("") || '<p class="muted">No demo projects are open. Ask a teammate who can edit projects to add one.</p>';
+  }
   return demos
     .map(([name, kind, lesson], i) =>
       btn(

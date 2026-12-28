@@ -236,7 +236,7 @@ function shortcut(action, label, icon, hide) {
   return `<div class="shortcut">${btn(action, label, icon)}${ib(hide, "Hide " + label + " from sidebar", "X")}</div>`;
 }
 const sharedActions = new Set(
-  "subtask bulkEdit goal browseTemplates workflow chooseSource requirement removeRequirement deliver editCheck editBlock handoff linkTask unlinkTask demo removeDemo position type archiveProject restoreProject archiveMany sop starter resumeSop copyDraft retireSop restoreSop publishSop importSop addAction removeAction editSkill editReference removeSkill removeReference startSop new use edit output step template project rename block unblock duplicate archive defer restore review reopen complete approve revise timer chatSop bulk".split(
+  "newSop subtask bulkEdit goal browseTemplates workflow chooseSource requirement removeRequirement deliver editCheck editBlock handoff linkTask unlinkTask demo removeDemo position type archiveProject restoreProject archiveMany sop starter resumeSop copyDraft retireSop restoreSop publishSop importSop addAction removeAction editSkill editReference removeSkill removeReference startSop new use edit output step template project rename block unblock duplicate archive defer restore review reopen complete approve revise timer chatSop bulk".split(
     " ",
   ),
 );
@@ -368,6 +368,9 @@ const row = (t) =>
   );
 const list = (arr) => arr.map(row).join("") || empty("No tasks here.");
 function guide(inHelp = false) {
+  if (cannotEditBoard())
+    return `<p>Open a project to read its tasks. Search by task name or number.${reviewerOnly() ? " Check My work for reviews assigned to you." : ""}</p>
+      ${inHelp ? "" : btn("go:library", "Open Library", "BookOpen", "border")}`;
   return `<ol class="steps">
     <li><b>Name a task.</b> Enter a title and choose Create task or Save to backlog.</li>
     <li><b>Choose who’s responsible.</b> Set the owner and due date when you create the task or later in Properties.</li>
@@ -880,7 +883,7 @@ function libraryContent() {
         ? cannotEditBoard()
           ? btn("catalog", "Catalog", "BookOpen", "border")
           : btn("newSop", "New SOP", "Plus", "border")
-        : btn("template", "New template", "Plus", "border"),
+        : cannotEditBoard() ? "" : btn("template", "New template", "Plus", "border"),
   )+libraryFavorites();
   if (view >= 3) return top + resourceRows(view === 3 ? "Skill" : "Reference");
   if (view === 2) return top + actionRows();
@@ -898,7 +901,7 @@ function libraryContent() {
     top +
     (cannotEditBoard()?"":'<div class="wrap">'+btn("briefLibrary","Prepare a brief","FileText","border")+'</div>')+
     (db.templates.length ? "" : empty("No templates yet. Save repeatable steps as a template or restore one from Archive.")) +
-    `<div class="grid">${db.templates.map(([n, c, defaults], i) => `<div class="stack panel"><b>${I("ListChecks")}${esc(n)}</b><p class="muted" style="white-space:pre-wrap">${esc(c || defaults?.description || defaults?.taskTitle || db.types[defaults?.kind ?? 0])}</p><div class="wrap">${btn("use:" + i, "Use template", "", "border")}${btn("template:" + i, "Edit")}${favoriteButton("template:"+encodeURIComponent(n))}${cannotEditBoard()?"":ib("archiveTemplate:"+i,"Archive template","Archive")}</div></div>`).join("")}</div>`
+    `<div class="grid">${db.templates.map(([n, c, defaults], i) => `<div class="stack panel"><b>${I("ListChecks")}${esc(n)}</b><p class="muted" style="white-space:pre-wrap">${esc(c || defaults?.description || defaults?.taskTitle || db.types[defaults?.kind ?? 0])}</p><div class="wrap">${cannotEditBoard() ? "" : btn("use:" + i, "Use template", "", "border") + btn("template:" + i, "Edit")}${favoriteButton("template:"+encodeURIComponent(n))}${cannotEditBoard()?"":ib("archiveTemplate:"+i,"Archive template","Archive")}</div></div>`).join("")}</div>`
   );
 }
 let reportProject = -1;
@@ -1652,6 +1655,7 @@ function returnFromScreen() {
     app.querySelector("header button")
   ).focus({ preventScroll: true });
   scrollTo(0, screen.scroll);
+  if (screen.refreshMembers) void syncWorkspace();
 }
 function toast(s) {
   clearTimeout(timer);
@@ -2238,6 +2242,13 @@ function action(str) {
           "Archive",
         );
       return toast("Select tasks first.");
+    case "readTemplate": {
+      const template = db.templates[n];
+      if (!template) return toast("This template is no longer available.");
+      const [title, steps, defaults] = template;
+      const body = steps || defaults?.description || defaults?.taskTitle || db.types[defaults?.kind ?? 0];
+      return show("Task template", `<h2>${esc(title)}</h2><p class="muted" style="white-space:pre-wrap">${esc(body)}</p>`);
+    }
     case "newSop":
       return chooseSopSource();
     case "catalog":
@@ -2400,9 +2411,16 @@ function action(str) {
         "Create invitation",
       );
     case "resendInvite":
-      return teamAction("invite",{resend:b,label:db.invites.find(x=>x.id===b).label});
-    case "revoke":
-      return teamAction("revoke",{id:session.team?b:db.invites[n].id});
+    case "revoke": {
+      const invitation = db.invites.find(x => x.id === b);
+      if (!invitation || invitation.accepted) {
+        void syncWorkspace();
+        return toast("This invitation is no longer available.");
+      }
+      return a === "revoke"
+        ? teamAction("revoke", { id: b })
+        : teamAction("invite", { resend: b, label: invitation.label });
+    }
     case "password":
       return show(
         "Change password",
@@ -3012,6 +3030,14 @@ document.addEventListener("submit", (e) => {
       return toast("Choose an open column for pending checks or review.");
     b = String(stage);
   }
+  if (a === "invite" || a === "resetMember") {
+    const submit = f.querySelector("button.primary");
+    if (submit.disabled) return;
+    submit.disabled = true;
+    return teamAction(a, a === "invite"
+        ? { label: x, ...(session.team ? { username: data.username, role: data.role, verified: data.verified === "yes" } : {}) }
+        : { id: db.accounts[+b].id }).finally(() => { submit.disabled = false; });
+  }
   screens.length = 0;
   switch (a) {
     case "workflow":
@@ -3160,10 +3186,6 @@ document.addEventListener("submit", (e) => {
     case "saveview":
       db.views.push({ title: x, p, view, filter, tasks:projectPrefs().tasks??0 });
       break;
-    case "invite":
-      return teamAction("invite", { label:x,...(session.team?{username:data.username,role:data.role,verified:data.verified==="yes"}:{}) });
-    case "resetMember":
-      return teamAction("resetMember", { id: db.accounts[+b].id });
     case "name":
       db.people[me] = x;
       break;

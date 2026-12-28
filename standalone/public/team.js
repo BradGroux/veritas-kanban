@@ -96,7 +96,7 @@ function peoplePage(includePolicy = false) {
                  ? "Revoke and issue a verified invitation"
                  : "Pending · expires " +
                    esc(new Date(x.expires).toLocaleString());
-             return `<div class="wrap"><span class="grow">${esc(x.label)}${recipient}<br><small>${state}</small></span>${x.accepted ? "" : (x.username ? btn("resendInvite:" + x.id, "Replace code", "", "border") : "") + btn("revoke:" + (session.team ? x.id : i), "Revoke", "", "danger")}</div>`;
+             return `<div class="wrap"><span class="grow">${esc(x.label)}${recipient}<br><small>${state}</small></span>${x.accepted ? "" : (x.username ? btn("resendInvite:" + x.id, "Replace code", "", "border") : "") + btn("revoke:" + x.id, "Revoke", "", "danger")}</div>`;
            })
            .join("") || '<p class="muted">No pending invitations.</p>'
        }`
@@ -125,8 +125,17 @@ async function teamAction(action, data) {
   try {
     if (action === "network") {
       const el = $("#network-status");
+      const button = $("[data-a=network]");
+      if (!el || !button || button.disabled) return;
+      button.disabled = true;
       el.textContent = "Checking…";
-      el.textContent = (await api("tailscale", {})).message;
+      try {
+        el.textContent = (await api("tailscale", {})).message;
+      } catch (error) {
+        el.textContent = error.message || "Could not check Tailscale. Try again.";
+      } finally {
+        button.disabled = false;
+      }
       return;
     }
     if (action === "export") return exportCopy(db);
@@ -141,18 +150,19 @@ async function teamAction(action, data) {
       return leaveSession();
     }
     const result = await api(action, data);
-    const updated = await api("state");
-    if (action === "role" || action === "remove") {
-      session = updated;
-      db = workspace(updated);
-    }
-    db.invites = session.invites = updated.invites;
-    render();
-    if (result.code)
+    // A one-time code belongs to the completed change. A failed list refresh
+    // must never hide it or prompt a second invitation or password reset.
+    if (result.code) {
+      screens.length = 0;
       show(
         action === "invite" ? "Invitation code" : "Recovery key",
         `<p>Share this single-use code privately. ${action === "invite" ? "It expires in 24 hours. Choose Join workspace at sign-in. Replacing a code invalidates the previous one." : "The previous sessions and key have been revoked. Choose Forgot password at sign-in."}</p><code class="note" style="user-select:all;overflow-wrap:anywhere">${esc(result.code)}</code>${btn("close", "Done", "", "primary")}`,
       );
+      screens.at(-1).refreshMembers = true;
+      return;
+    }
+    // The write succeeded. Retry only the read if the connection drops.
+    await syncWorkspace();
   } catch (err) {
     if (action === "role") render();
     toast(err.message);
