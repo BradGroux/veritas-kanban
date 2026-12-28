@@ -242,3 +242,88 @@ test('selected nested software and launch files have the expected facts and anch
   ];
   assert.deepEqual(actual, expected);
 });
+
+for (const colorScheme of ['light', 'dark'])
+  test('customer launch from task, procedure and reference only · ' + colorScheme, async (t) => {
+    const server = await start();
+    t.after(() => server.close());
+    const browser = await launch();
+    t.after(() => browser.close());
+    const p = await browser.newPage({
+      colorScheme,
+      viewport: { width: colorScheme === 'dark' ? 390 : 1180, height: 800 },
+    });
+    p.setDefaultTimeout(9000);
+    await p.goto(server.url + '/?personal');
+    await p.waitForSelector('header');
+    await p.context().setOffline(true);
+    const requested = [];
+    p.on('request', (r) => requested.push(r.url()));
+    const before = await p.evaluate(() => {
+      db.tasks.push({
+        id: 1,
+        title: 'Launch annual billing',
+        owner: 0,
+        reviewer: -1,
+        minutes: 0,
+        p: 0,
+        s: 0,
+        type: 0,
+        bin: '',
+        date: '',
+        desc: 'Rule: Use the approved rate',
+        handoff: 'Finance checks invoices',
+        checks: [['Confirm total', false]],
+        events: [
+          [0, 'Hold until Friday', now(), 'decision'],
+          [0, 'Drafted terms', now(), 'activity'],
+        ],
+      });
+      db.sops = [
+        {
+          name: 'Check charges',
+          owner: 0,
+          version: 2,
+          purpose: 'Confirm bill',
+          steps: ['Compare prices', 'Check rounding'],
+        },
+      ];
+      db.resources = [
+        {
+          kind: 'Reference',
+          name: 'Customer terms',
+          id: crypto.randomUUID(),
+          summary: 'Pricing terms',
+          body: 'Approved term: Annual = 12 months\nProof: Example invoice',
+        },
+      ];
+      projectInventory.open();
+      return [JSON.stringify(db), stages[0]];
+    });
+    await p.fill('[name=audience]', 'Launch owner');
+    for (const name of ['Launch annual billing', 'Check charges', 'Customer terms'])
+      await p.getByLabel(new RegExp(name)).check();
+    await p.getByRole('button', { name: 'Review sources', exact: true }).click();
+    const output = p.locator('[data-inventory]');
+    await output.locator('[data-source-fact]').first().waitFor({ state: 'attached' });
+    const labels = await output
+      .locator('[data-source-fact] summary')
+      .evaluateAll((els) => els.map((el) => el.textContent.trim()));
+    assert.deepEqual(labels, [
+      'Handoff · Finance checks invoices',
+      'Rule · Use the approved rate',
+      'Progress · ' + before[1],
+      'Review · Unassigned',
+      'Check · Confirm total',
+      'Decision · Hold until Friday',
+      'History · Drafted terms',
+      'Confirm bill',
+      'Step · Compare prices',
+      'Step · Check rounding',
+      'Pricing terms',
+      'Approved term · Annual = 12 months',
+      'Proof · Example invoice',
+    ]);
+    assert.equal(await p.evaluate(() => JSON.stringify(db)), before[0]);
+    assert.deepEqual(requested, []);
+  });
