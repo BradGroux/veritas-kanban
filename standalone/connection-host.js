@@ -231,6 +231,19 @@ export function connectionHost(dir, store, engines = [], capacity) {
     if (data.command === 'attachment')
       return connectionFiles(identity,board,active,runs.status(identity,z.uuid().parse(data.job)),data.command);
     if (data.command === 'decision') return runs.decision(identity, z.uuid().parse(data.job));
+    // Only save the fields an edit touches, from the host's current revision.
+    // Receipt retries return before looking up a task that may since have moved.
+    const submit = input => runs.submit(identity, input, 0, {
+      revision: board.revision,
+      baseline: request => {
+        if (request.action !== 'task.update') return;
+        const task = board.shared.tasks.find(t=>t.id === Number(request.fields.task) &&
+          t.p === p && ['', 'backlog'].includes(t.bin ?? ''));
+        check(task, 'Task unavailable in this project.', 409);
+        return Object.fromEntries(['title','desc'].filter(k=>Object.hasOwn(request.fields,k))
+          .map(k=>[k,task[k] ?? '']));
+      }
+    });
     if (data.command === 'event') {
       const source = active.source;
       check(source, 'Use a registered event source.', 403);
@@ -259,7 +272,7 @@ export function connectionHost(dir, store, engines = [], capacity) {
         action: active.action,
         fields: mapped,
       });
-      return runs.submit(identity, input, 0, { revision: board.revision });
+      return submit(input);
     }
     if (active.source && ['submit', 'lookup'].includes(data.command))
       check(false, 'Send a registered event with its original ID.', 403);
@@ -269,7 +282,7 @@ export function connectionHost(dir, store, engines = [], capacity) {
         receipt: runs.submit(identity, request.parse(data.request), 0, { lookupOnly: true }),
       };
     if (data.command === 'submit')
-      return runs.submit(identity, request.parse(data.request), 0, { revision: board.revision });
+      return submit(request.parse(data.request));
     if (data.command === 'history')
       return { receipts: runs.history(identity, data.before, data.limit) };
     check(data.command === 'status' && typeof data.job === 'string');

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { start, launch, signup } from './support.js';
+import { start, launch, signup, synced } from './support.js';
 
 test('owner reviews a real local request by keyboard in both themes', async (t) => {
   const s = await start({VERITAS_HARNESS_URL:'http://127.0.0.1:1'});
@@ -362,6 +362,59 @@ test('delivery history explains blocked retries and exports only the filtered su
         assert.equal(await p.getByText('Preview retry').count(), 0);
       }
     }
+    await p.close();
+  }
+});
+
+test('Inbox compares original, current and proposed edits and blocks stale approval by keyboard', async t=>{
+  const browser=await launch();
+  t.after(()=>browser.close());
+  for(const dark of [false,true]){
+    const host=await start();
+    t.after(()=>host.close());
+    const p=await browser.newPage({viewport:{width:390,height:800}});
+    p.setDefaultTimeout(4000);
+    await signup(p,host.url);
+    await p.click('header [data-a=new]');
+    await p.fill('.screen [name=title]','Review monthly price');
+    await p.click('.screen .primary');
+    await synced(p);
+    const {workspace,code,revision,id}=await p.evaluate(async d=>{
+      if(isDark(db)!==d)action('theme');
+      const {workspace,revision}=await api('state');
+      const policy={caller:'Pricing',project:'0',action:'task.update',edition:'1',
+        fields:['title','revision','task'],maxRequests:1,maxConcurrent:1,maxMillis:15000,
+        maxCents:0,expires:Date.now()+120000,approval:true};
+      const grant=await api('connections/owner',{command:'create',policy,version:1,workspace});
+      await api('connections/owner',{command:'resume',grantId:grant.grantId,version:1,workspace});
+      return {workspace,revision,id:task().id,code:grant.code};
+    },dark);
+    const res=await fetch(host.url+'/api/connections/caller',{
+      method:'POST', headers:{origin:host.url,'content-type':'application/json','x-veritas-caller':code},
+      body:JSON.stringify({workspace,version:1,command:'submit',request:{
+        key:'edit',project:'0',action:'task.update',edition:'1',
+        fields:{title:'Check team price',revision:String(revision),task:String(id)}}})
+    });
+    assert.equal(res.status,200);
+    await p.evaluate(async()=>{
+      task().title='Review annual price';
+      commit();
+    });
+    await synced(p);
+    await p.evaluate(()=>go('inbox',0));
+    const panel=p.locator('vk-callers[data-inbox]');
+    const press=name=>panel.getByRole('button',{name,exact:true}).press('Enter');
+    await press('View requests');
+    await press('Review request');
+    await panel.getByText('When requested',{exact:true}).waitFor();
+    const text=await panel.innerText();
+    assert.match(text,/When requested\s+Review monthly price\s+Current\s+Review annual price\s+Proposed\s+Check team price/);
+    assert.equal(await panel.getByRole('button',{name:'Update task'}).count(),0);
+    assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    await panel.getByLabel(/Reason shared/).fill('Check the new title.');
+    await press('Return for changes');
+    await panel.getByText('Returned for changes.').waitFor();
+    assert.equal(await p.evaluate(()=>db.tasks[0].title),'Review annual price');
     await p.close();
   }
 });

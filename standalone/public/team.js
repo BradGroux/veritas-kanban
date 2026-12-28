@@ -820,14 +820,31 @@ customElements.define("vk-callers", class extends HTMLElement {
       body.style.whiteSpace = "pre-wrap";
       parent.append(text);
       if(item.previous){
-        const before=document.createElement("p");
-        before.style.whiteSpace="pre-wrap";
-        before.textContent="Current task VK-"+item.task+"\n"+item.previous.title+"\n"+item.previous.desc;
-        const after=document.createElement("strong");
-        after.textContent="Proposed changes";
-        parent.append(before,after);
-      }
-      parent.append(title,body);
+        const task=document.createElement("h3");
+        task.textContent="VK-"+item.task+" · "+item.previous.title;
+        parent.append(task);
+        for (const [key, value] of Object.entries(item.patch)) {
+          const section=document.createElement("section");
+          section.className="section stack";
+          const field=document.createElement("h3");
+          field.textContent=key==="title"?"Title":"Description";
+          section.append(field);
+          const print=(caption,text)=>{
+            const label=document.createElement("strong");
+            label.textContent=caption;
+            const copy=document.createElement("p");
+            copy.className="delivery-copy";
+            copy.style.whiteSpace="pre-wrap";
+            copy.textContent=text || "Empty";
+            section.append(label,copy);
+          };
+          if(item.stale && item.baseline && item.baseline[key]!==item.previous[key])
+            print("When requested",item.baseline[key]);
+          print("Current",item.previous[key]);
+          print("Proposed",value);
+          parent.append(section);
+        }
+      } else parent.append(title,body);
       if(item.executor){
         const agent=document.createElement("p");
         agent.textContent="Task agent · "+item.executor+". Creating the task sends no message.";

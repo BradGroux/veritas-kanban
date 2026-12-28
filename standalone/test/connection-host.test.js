@@ -290,6 +290,7 @@ test('an independent local caller can propose but only an owner creates the exac
     { reason: 'Verified the request', ...opts, revision: preview2.revision - 1 },
     409
   );
+  const competing = await caller('submit', {request:{...edit,key:'other', fields:{...edit.fields,desc:'Use annual rates'}}});
   const saved = await owner('accept', {
     reason: 'Verified the request',
     ...opts,
@@ -297,6 +298,16 @@ test('an independent local caller can propose but only an owner creates the exac
   });
   assert.equal(saved.status, 'succeeded');
   assert.deepEqual(await caller('submit', { request: edit }), saved);
+  const competingItem = { ...grant2, job:competing.id };
+  const stale=await owner('preview',competingItem);
+  assert.equal(stale.stale,true);
+  assert.deepEqual(stale.baseline,{desc:''});
+  assert.equal(stale.previous.desc,edit.fields.desc);
+  assert.equal(stale.patch.desc,'Use annual rates');
+  await owner('accept',{...competingItem, revision:stale.revision, reason:'Test race'},409);
+  await owner('return',{...competingItem,revision:stale.revision,reason:'Reconcile rates'});
+  assert.deepEqual((await owner('preview',competingItem)).baseline,{desc:''});
+  assert.equal((await caller('status',{job:competing.id})).baseline,undefined);
   const updated = (await member('state')).shared.tasks;
   assert.equal(updated.length, 1);
   assert.equal(updated[0].title, preview.title);

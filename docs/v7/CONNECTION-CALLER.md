@@ -29,6 +29,8 @@ python3 examples/task-caller.py 7030 WORKSPACE submit --request '{"action":"task
 
 The receipt means the host saved the request. Open **View requests → Review request** to inspect it. Only **Create task** changes the project. For an update grant use `task.update` and include the existing task number as a string in `fields.task`. Omitted fields keep their previous values.
 
+For an edit, the host saves the original value of each requested field with the private receipt. If someone changes the field before you decide, compare **When requested**, **Current** and **Proposed** in Inbox. Older receipts may lack an original value. Use **Return for changes** to request a new proposal. The caller sees the reason you type. Keep private task details out of the reason.
+
 ## Check or cancel
 
 ```sh

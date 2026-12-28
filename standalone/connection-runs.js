@@ -43,7 +43,10 @@ const vote = z.strictObject({
   choice: z.enum(['approve', 'reject', 'return']),
   reason: z.string().trim().min(1).max(500),
 });
-const stored = submission.extend({ decision: vote.optional() });
+const stored = submission.extend({
+  decision: vote.optional(),
+  baseline: z.strictObject({title:z.string().optional(), desc:z.string().optional()}).optional(),
+});
 function requireThat(ok, message) {
   if (!ok) throw Object.assign(Error(message), { status: 409 });
 }
@@ -180,7 +183,7 @@ export function connectionRuns(dir, workspace, owner, now = Date.now) {
       grantId,
       job
     );
-  function submit(identity, input, estimate, { lookupOnly = false, revision } = {}) {
+  function submit(identity, input, estimate, { lookupOnly = false, revision, baseline } = {}) {
     return transaction(() => {
       const row = authorize(identity);
       enabled(row);
@@ -231,7 +234,8 @@ export function connectionRuns(dir, workspace, owner, now = Date.now) {
         now(),
         cents
       );
-      run('INSERT INTO connection_inputs VALUES(?,?,?)', job, JSON.stringify(request));
+      const payload = baseline ? stored.parse({...request, baseline:baseline(request)}) : request;
+      run('INSERT INTO connection_inputs VALUES(?,?,?)', job, JSON.stringify(payload));
       sql
         .prepare(
           'UPDATE connection_policies SET used=used+1,cents=cents+? WHERE workspace=? AND id=?'
@@ -281,7 +285,7 @@ export function connectionRuns(dir, workspace, owner, now = Date.now) {
         'SELECT payload FROM connection_inputs WHERE workspace=? AND job=?',
         job
       );
-      const request = submission.parse(JSON.parse(storedInput.payload));
+      const request = stored.parse(JSON.parse(storedInput.payload));
       sql
         .prepare('UPDATE connection_inputs SET payload=? WHERE workspace=? AND job=?')
         .run(JSON.stringify({ ...request, decision: entry }), workspace, job);
@@ -520,6 +524,8 @@ export function validJob(job, raw, policyText) {
     rules = policy.parse(JSON.parse(policyText));
   const keys = Object.keys(input.fields).sort();
   return (
+    (!input.baseline || (input.action === 'task.update' &&
+      Object.keys(input.baseline).every(field=>Object.hasOwn(input.fields,field)))) &&
     (!input.decision ||
       (rules.approval &&
         input.decision.at >= job.created &&

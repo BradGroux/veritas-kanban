@@ -71,6 +71,7 @@ export function connectionTasks(store, runs, engines = [], capacity = () => ({})
         ? {
             task: prior.id,
             previous: { title: prior.title, desc: prior.desc ?? '' },
+            ...(request.baseline ? { baseline: request.baseline } : {}),
             patch: {
               ...(title !== undefined ? { title } : {}),
               ...(desc !== undefined ? { desc } : {}),
