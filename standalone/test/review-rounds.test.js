@@ -287,10 +287,10 @@ test('the assigned reviewer starts, saves, reopens and submits from Results in l
   t.after(() => s.close());
   const owner = client(s);
   await owner('setup', credentials);
-  const drew = client(s);
+  const drew = client(s), alex = client(s);
   for (const username of ['alex', 'drew']) {
     const { code } = await owner('invite', { label: username });
-    await (username === 'drew' ? drew : client(s))('join', { ...credentials, code, username, name: username });
+    await (username === 'drew' ? drew : alex)('join', { ...credentials, code, username, name: username });
   }
   const state = await owner('state');
   const data = {
@@ -397,6 +397,14 @@ test('the assigned reviewer starts, saves, reopens and submits from Results in l
     await panel.getByText('Evidence · Offer in USD', {exact:true}).waitFor();
     await panel.getByText('Evidence · Phone checkout', {exact:true}).waitFor();
     assert.equal(await panel.getByRole('button',{name:'Approve result'}).count(),0);
+    const note = panel.getByLabel('Reason for your decision');
+    await note.fill('Keep the unit price visible on mobile.');
+    const firstDecision = 'Show the currency next to the order total.';
+    await alex('reviews', { ...request, command: 'return', id, reason: firstDecision });
+    await press('Return for changes');
+    await panel.getByText(/cannot accept a decision/).waitFor();
+    assert.equal(await note.inputValue(), 'Keep the unit price visible on mobile.');
+    assert.equal((await alex('reviews', { ...request, command: 'read' })).decision.reason, firstDecision);
     assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   }
 });
