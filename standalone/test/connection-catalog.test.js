@@ -129,3 +129,40 @@ test('blocked workflow retains history and revocation controls in both themes', 
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   }
 });
+
+test('failed review shows only the attempt and estimate in both themes', async t => {
+  const s = await start();
+  t.after(() => s.close());
+  const browser = await launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  page.setDefaultTimeout(3500);
+  await signup(page,s.url);
+  await synced(page);
+
+  await page.route('**/api/connections/owner', route => {
+    const {command}=route.request().postDataJSON();
+    const row = command==='requests'
+      ? {id:'trial-7',requestKey:'hidden',result:'private note',status:'failed',cents:3}
+      : {caller:'Editor',action:'review.read',fields:['payload','binding'],state:'active',
+         grantId:'example',project:'0',expires:Date.now()+60000,used:1,maxRequests:5,active:0};
+    return route.fulfill({json:{paused:false,entries:[row]}});
+  });
+  for (const dark of [false,true]) {
+    await page.setViewportSize({width:dark?320:1180,height:800});
+    await page.evaluate(dark=>{
+      if(isDark(db)!==dark) action('theme');
+      go('settings');
+    },dark);
+    await synced(page);
+    await page.getByRole('button',{name:'Access',exact:true}).click();
+    const panel = page.locator('vk-callers:not([data-inbox])');
+    await panel.getByRole('button',{name:/^(View|Refresh) connections$/}).press('Enter');
+    await panel.getByText(/Read-only review/).waitFor();
+    await panel.getByRole('button',{name:'View requests'}).press('Enter');
+    await panel.getByText('Attempt trial-7 · failed').waitFor();
+    assert.match(await panel.innerText(),/Estimate 3 cents/);
+    assert.doesNotMatch(await panel.innerText(),/private note|hidden|Replace code|Create tasks/);
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  }
+});

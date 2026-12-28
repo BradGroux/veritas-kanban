@@ -389,6 +389,13 @@ test('read-only attempts pin consent, budget, deadline and receipt across two qu
   db.advance(grantId, first.job.id, 'failed', 'owner', 'No finding received');
   const second = startAttempt(peer, current, current().consent, 141);
   assert.ok(second.packet);
+  const reopened = open();
+  const list = reopened.requests('owner',grantId).entries;
+  const failed = list.find(job=>job.id===first.job.id);
+  assert.equal(failed.status,'failed');
+  assert.equal(failed.cents,3);
+  assert.deepEqual(reopened.history(current().identity),list);
+  assert.doesNotMatch(JSON.stringify(list),/No finding received|Notes|Ten|Check the price/);
   manage('pause', grantId);
   assert.ok(current().manual);
 });

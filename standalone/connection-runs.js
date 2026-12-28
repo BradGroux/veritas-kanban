@@ -176,6 +176,10 @@ export function connectionRuns(dir, workspace, owner, now = Date.now) {
   function enabled(row) {
     requireThat(!stopped() && row.state === 'active', 'Automation is paused.');
   }
+  // Review reconciliation notes are private. History only needs the receipt.
+  const historyFields = row => row.policy.action === 'review.read'
+    ? 'seq,id,requestKey,edition,status,created,deadline,cents,NULL AS result'
+    : projection;
   const projection = 'seq,id,requestKey,edition,status,created,deadline,cents,result';
   const lookup = (grantId, job) =>
     get(
@@ -249,7 +253,7 @@ export function connectionRuns(dir, workspace, owner, now = Date.now) {
     return sql
       .prepare(
         'SELECT ' +
-          projection +
+          historyFields(row) +
           ' FROM connection_jobs WHERE workspace=? AND grantId=? AND seq<? ORDER BY seq DESC LIMIT ?'
       )
       .all(workspace, row.id, amount.parse(before), z.int().min(1).max(200).parse(limit));
@@ -423,11 +427,11 @@ export function connectionRuns(dir, workspace, owner, now = Date.now) {
     },
     requests(actor, grantId, before = Number.MAX_SAFE_INTEGER) {
       requireThat(owner(actor) === true, 'Owner required.');
-      find(grantId);
+      const row = find(grantId);
       const rows = sql
         .prepare(
           'SELECT ' +
-            projection +
+            historyFields(row) +
             ' FROM connection_jobs WHERE workspace=? AND grantId=? AND seq<? ORDER BY seq DESC LIMIT 26'
         )
         .all(workspace, grantId, amount.parse(before));
