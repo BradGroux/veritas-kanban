@@ -1,0 +1,314 @@
+import { createHash, randomUUID } from 'node:crypto';
+import { DatabaseSync } from 'node:sqlite';
+import { join } from 'node:path';
+import { z } from 'zod';
+
+const id = z.string().trim().min(1).max(128);
+const amount = z.int().nonnegative();
+const policy = z.strictObject({
+  caller: id,
+  project: id,
+  action: id,
+  edition: id,
+  fields: z.array(id).max(100),
+  expires: amount,
+  maxRequests: z.int().positive(),
+  maxConcurrent: z.int().positive(),
+  maxMillis: z.int().positive(),
+  maxCents: amount,
+  approval: z.boolean(),
+});
+const submission = z.strictObject({
+  key: id,
+  project: id,
+  edition: id,
+  action: id,
+  fields: z.record(id, z.string().max(12000)),
+});
+function requireThat(ok, message) {
+  if (!ok) throw Object.assign(Error(message), { status: 409 });
+}
+function digest(value) {
+  return createHash('sha256').update(JSON.stringify(value)).digest('hex');
+}
+
+// Internal host interface. The host authenticates the caller and prices the action.
+// No request body can supply a credential, owner decision, approval flag or unit cost.
+export function connectionRuns(dir, workspace, owner, now = Date.now) {
+  id.parse(workspace);
+  const sql = new DatabaseSync(join(dir, 'connection-runs.sqlite'));
+  function transaction(fn) {
+    sql.exec('BEGIN IMMEDIATE');
+    try {
+      const value = fn();
+      sql.exec('COMMIT');
+      return value;
+    } catch (error) {
+      sql.exec('ROLLBACK');
+      throw error;
+    }
+  }
+  try {
+    sql.exec('PRAGMA busy_timeout=1500; PRAGMA synchronous=FULL;');
+    sql.exec(`CREATE TABLE IF NOT EXISTS connection_stop(workspace TEXT PRIMARY KEY, paused INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS connection_policies(workspace TEXT, id TEXT, policy TEXT NOT NULL,
+      state TEXT NOT NULL, generation INTEGER NOT NULL, used INTEGER NOT NULL, cents INTEGER NOT NULL,
+      PRIMARY KEY(workspace,id));
+    CREATE TABLE IF NOT EXISTS connection_jobs(seq INTEGER PRIMARY KEY, workspace TEXT, grantId TEXT,
+      id TEXT UNIQUE, requestKey TEXT, fingerprint TEXT, edition TEXT, status TEXT, created INTEGER,
+      deadline INTEGER, cents INTEGER, result TEXT,
+      UNIQUE(workspace,grantId,requestKey));
+    CREATE TABLE IF NOT EXISTS connection_inputs(workspace TEXT, job TEXT, payload TEXT NOT NULL,
+      PRIMARY KEY(workspace,job));
+    CREATE INDEX IF NOT EXISTS connection_history ON connection_jobs(workspace,grantId,seq);
+    CREATE INDEX IF NOT EXISTS connection_active ON connection_jobs(workspace,grantId,status);`);
+  } catch (error) {
+    sql.close();
+    throw error;
+  }
+  const get = (q, ...args) => sql.prepare(q).get(workspace, ...args);
+  const run = (q, ...args) => sql.prepare(q).run(workspace, ...args);
+  const stopped = () => !!get('SELECT paused FROM connection_stop WHERE workspace=?')?.paused;
+  function find(grantId) {
+    const row = get('SELECT * FROM connection_policies WHERE workspace=? AND id=?', grantId);
+    requireThat(row, 'Connection unavailable.');
+    return { ...row, policy: JSON.parse(row.policy) };
+  }
+  function inFlight(grantId) {
+    return get(
+      "SELECT count(*) n FROM connection_jobs WHERE workspace=? AND grantId=? AND status IN ('running','uncertain')",
+      grantId
+    ).n;
+  }
+  function manage(actor, command, value) {
+    return transaction(() => {
+      requireThat(owner(actor) === true, 'Only an owner can manage connections.');
+      if (['pauseAll', 'resumeAll'].includes(command)) {
+        run('INSERT OR REPLACE INTO connection_stop VALUES(?,?)', Number(command === 'pauseAll'));
+        return {
+          paused: stopped(),
+          active: get(
+            "SELECT count(*) n FROM connection_jobs WHERE workspace=? AND status IN ('running','uncertain')"
+          ).n,
+        };
+      }
+      let grantId;
+      if (command === 'create') {
+        const rules = policy.parse(value);
+        requireThat(rules.expires > now(), 'Set a future expiry.');
+        grantId = randomUUID();
+        run(
+          "INSERT INTO connection_policies VALUES(?,?,?,'paused',1,0,0)",
+          grantId,
+          JSON.stringify(rules)
+        );
+      } else {
+        grantId = id.parse(value);
+        const row = find(grantId);
+        if (command !== 'inspect') {
+          requireThat(row.state !== 'revoked', 'Access was revoked.');
+          requireThat(
+            ['revoke', 'pause', 'resume', 'rotate'].includes(command),
+            'Choose a connection action.'
+          );
+          const state =
+            command === 'revoke' ? 'revoked' : command === 'resume' ? 'active' : 'paused';
+          sql
+            .prepare(
+              'UPDATE connection_policies SET state=?,generation=generation+? WHERE workspace=? AND id=?'
+            )
+            .run(state, Number(command === 'rotate'), workspace, grantId);
+        }
+      }
+      const { policy: rules, generation, state, used, cents } = find(grantId);
+      return {
+        ...rules,
+        grantId,
+        generation,
+        state,
+        used,
+        cents,
+        pausedAll: stopped(),
+        active: inFlight(grantId),
+      };
+    });
+  }
+  function authorize(identity) {
+    const row = find(identity.grantId);
+    requireThat(
+      identity.caller === row.policy.caller &&
+        identity.generation === row.generation &&
+        row.state !== 'revoked' &&
+        identity.project === row.policy.project,
+      'Connection unavailable.'
+    );
+    requireThat(row.policy.expires > now(), 'Connection expired.');
+    return row;
+  }
+  function enabled(row) {
+    requireThat(!stopped() && row.state === 'active', 'Automation is paused.');
+  }
+  const projection = 'seq,id,requestKey,edition,status,created,deadline,cents,result';
+  const lookup = (grantId, job) =>
+    get(
+      'SELECT ' + projection + ' FROM connection_jobs WHERE workspace=? AND grantId=? AND id=?',
+      grantId,
+      job
+    );
+  function submit(identity, input, estimate) {
+    return transaction(() => {
+      const row = authorize(identity);
+      enabled(row);
+      const p = row.policy;
+      const request = submission.parse(input);
+      const keys = Object.keys(request.fields).sort();
+      requireThat(
+        request.project === p.project &&
+          request.action === p.action &&
+          request.edition === p.edition &&
+          keys.every((k) => p.fields.includes(k)),
+        'Review the project, edition, action and fields.'
+      );
+      const hash = digest([
+        request.project,
+        request.action,
+        request.edition,
+        keys.map((k) => [k, request.fields[k]]),
+      ]);
+      const existing = get(
+        'SELECT id,fingerprint FROM connection_jobs WHERE workspace=? AND grantId=? AND requestKey=?',
+        row.id,
+        request.key
+      );
+      if (existing) {
+        requireThat(existing.fingerprint === hash, 'Use a new request key for changed input.');
+        return lookup(row.id, existing.id);
+      }
+      const cents = amount.parse(estimate);
+      requireThat(row.used < p.maxRequests, 'Request limit reached.');
+      requireThat(cents <= p.maxCents - row.cents, 'Spending limit reached.');
+      const job = randomUUID();
+      run(
+        'INSERT INTO connection_jobs(workspace,grantId,id,requestKey,fingerprint,edition,status,created,cents) VALUES(?,?,?,?,?,?,?,?,?)',
+        row.id,
+        job,
+        request.key,
+        hash,
+        p.edition,
+        p.approval ? 'pending approval' : 'queued',
+        now(),
+        cents
+      );
+      run('INSERT INTO connection_inputs VALUES(?,?,?)', job, JSON.stringify(request));
+      sql
+        .prepare(
+          'UPDATE connection_policies SET used=used+1,cents=cents+? WHERE workspace=? AND id=?'
+        )
+        .run(cents, workspace, row.id);
+      return lookup(row.id, job);
+    });
+  }
+  function history(identity, before = Number.MAX_SAFE_INTEGER, limit = 50) {
+    const row = authorize(identity);
+    return sql
+      .prepare(
+        'SELECT ' +
+          projection +
+          ' FROM connection_jobs WHERE workspace=? AND grantId=? AND seq<? ORDER BY seq DESC LIMIT ?'
+      )
+      .all(workspace, row.id, amount.parse(before), z.int().min(1).max(200).parse(limit));
+  }
+  function advance(grantId, job, command, actor, reference = null) {
+    return transaction(() => {
+      const row = find(grantId),
+        current = lookup(grantId, job);
+      requireThat(current, 'Receipt unavailable.');
+      const status = current.status;
+      let next,
+        deadline = current.deadline;
+      if (command === 'start' || command === 'approve') {
+        enabled(row);
+        requireThat(row.policy.expires > now(), 'Connection expired.');
+        if (command === 'approve') {
+          requireThat(
+            status === 'pending approval' && owner(actor) === true,
+            'Owner decision required.'
+          );
+          next = 'queued';
+        } else {
+          requireThat(status === 'queued', 'Work is not queued.');
+          requireThat(
+            inFlight(grantId) < row.policy.maxConcurrent,
+            'Concurrent run limit reached.'
+          );
+          deadline = Math.min(now() + row.policy.maxMillis, row.policy.expires);
+          next = 'running';
+        }
+      } else if (command === 'cancel') {
+        requireThat(
+          owner(actor) === true && ['pending approval', 'queued'].includes(status),
+          'Only waiting work can be cancelled.'
+        );
+        next = 'cancelled';
+      } else if (status === 'running') {
+        requireThat(
+          ['succeeded', 'failed', 'uncertain'].includes(command),
+          'Report the run outcome.'
+        );
+        next = now() >= deadline ? 'uncertain' : command;
+      } else {
+        requireThat(
+          status === 'uncertain' &&
+            owner(actor) === true &&
+            reference &&
+            ['succeeded', 'failed'].includes(command),
+          'Reconcile the effect with evidence.'
+        );
+        next = command;
+      }
+      sql
+        .prepare(
+          'UPDATE connection_jobs SET status=?,deadline=?,result=? WHERE workspace=? AND grantId=? AND id=?'
+        )
+        .run(
+          next,
+          deadline,
+          reference === null ? null : id.parse(reference),
+          workspace,
+          grantId,
+          job
+        );
+      return lookup(grantId, job);
+    });
+  }
+  function expire() {
+    return transaction(
+      () =>
+        run(
+          "UPDATE connection_jobs SET status='uncertain' WHERE workspace=? AND status='running' AND deadline<=?",
+          now()
+        ).changes
+    );
+  }
+  expire();
+  return {
+    inspect(actor, grantId, job) {
+      requireThat(owner(actor) === true, 'Owner required.');
+      const receipt = lookup(grantId, job);
+      requireThat(receipt, 'Receipt unavailable.');
+      const input = get('SELECT payload FROM connection_inputs WHERE workspace=? AND job=?', job);
+      return {
+        receipt,
+        request: submission.parse(JSON.parse(input.payload)),
+        policy: find(grantId).policy,
+      };
+    },
+    close: () => sql.close(),
+    expire,
+    manage,
+    submit,
+    history,
+    advance,
+    status: (identity, job) => lookup(authorize(identity).id, job),
+  };
+}
