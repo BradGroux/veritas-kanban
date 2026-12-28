@@ -31,7 +31,8 @@ function overlay() {
     host.style.visibility = 'hidden';
   };
   window.paintScene = ({ x, y, caption }) => {
-    if (!host.isConnected) document.documentElement.append(host);
+    const layer = document.querySelector('dialog:modal') ?? document.documentElement;
+    if (host.parentNode !== layer) layer.append(host);
     host.style.visibility = 'visible';
     dot.style.left = x + 'px';
     dot.style.top = y + 'px';
@@ -53,13 +54,17 @@ async function privacy(page) {
 }
 async function result(page, text) {
   // Status text can sit directly beside a nested badge in the same row.
-  const found = page
+  const modal = page.locator('dialog:modal');
+  const count = await modal.count();
+  if (count > 1) throw Error('Close the extra dialog and rehearse again.');
+  const scope = count ? modal : page;
+  const found = scope
     .getByText(text, { exact: true })
-    .or(page.locator(':text-is(' + JSON.stringify(text) + ')'))
+    .or(scope.locator(':text-is(' + JSON.stringify(text) + ')'))
     .and(page.locator(':not(option):not(select)'))
     .filter({ visible: true });
   if (await found.count()) return found.first();
-  const fields = page.locator('input:visible,textarea:visible,select:visible');
+  const fields = scope.locator('input:visible,textarea:visible,select:visible');
   const index = await fields.evaluateAll(
     (els, t) =>
       els.findIndex(

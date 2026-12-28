@@ -1,9 +1,11 @@
 export function visibleControls(expected, target) {
   if (location.origin !== expected) throw Error('Page changed.');
   const controls = [];
-  for (const el of document.querySelectorAll(
-    'button,input,select,textarea,a[href],[role=button]'
-  )) {
+  // The browser makes controls behind a modal inert without adding an inert attribute.
+  const dialogs = document.querySelectorAll('dialog:modal');
+  if (dialogs.length > 1) throw Error('Close the extra dialog and rehearse again.');
+  const scope = dialogs[0] ?? document;
+  for (const el of scope.querySelectorAll('button,input,select,textarea,a[href],[role=button]')) {
     if (
       !el.checkVisibility({ visibilityProperty: true, opacityProperty: true }) ||
       !el.getClientRects().length ||

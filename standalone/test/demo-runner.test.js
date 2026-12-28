@@ -300,3 +300,42 @@ test('Stop restores only verified steps after a restart and failed export', asyn
   assert.equal((await readFile(out + '/captions.vtt', 'utf8')).split('-->').length, 2);
   assert.deepEqual(await shelf.list(), []);
 });
+
+test('movie crosses navigation, text entry and a modal without targeting background controls', async (t) => {
+  const browser = await chromium.launch({ channel: 'chrome' });
+  t.after(() => browser.close());
+  const plan = {
+    ...base,
+    steps: [
+      { control: 'Request materials', expected: 'Request details' },
+      { control: 'Event name', input: 'name', expected: 'Launch day' },
+      { control: 'Review request', expected: 'Check request' },
+      { control: 'Confirm', expected: 'Request saved' },
+    ],
+  };
+  const fixture = {
+    ...base,
+    entry: '/',
+    version: '1',
+    values: { name: 'Launch day' },
+    files: new Map([
+      ['/', '<a href="/request.html">Request materials</a>'],
+      [
+        '/request.html',
+        `<h1>Request details</h1><label>Event name<input></label>
+ <button onclick="document.querySelector('dialog').showModal()">Review request</button>
+ <button onclick="document.body.innerHTML='Wrong action'">Confirm</button>
+ <dialog><h2>Check request</h2><button onclick="this.closest('dialog').close();document.body.innerHTML='<h2>Request saved</h2>'">Confirm</button></dialog>`,
+      ],
+    ]),
+  };
+  const runner = createRunner(browser, () => fixture);
+  await runner.rehearse(plan);
+  const take = await runner.record(plan);
+  assert.equal(take.chapters.length, 4);
+  assert.equal(take.stills.length, 4);
+  assert.equal(take.captions.split('-->').length, 5);
+  assert.ok(take.duration > take.chapters[3].time);
+  if (process.env.VK_MOVIE_CHECK)
+    await writeFile(process.env.VK_MOVIE_CHECK, take.video, { mode: 0o600 });
+});
