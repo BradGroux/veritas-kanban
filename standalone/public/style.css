@@ -1887,9 +1887,6 @@ input[role="switch"]:checked::before {
   border-radius: 16px;
   background: var(--soft);
 }
-.chat-panel form:focus-within {
-  border-color: var(--blue);
-}
 .chat-panel textarea {
   display: block;
   padding: 2px;
