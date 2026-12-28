@@ -116,15 +116,15 @@ function quickClip() {
   };
   return { clip, guide };
 }
-async function capture(t, browser, team) {
+async function capture(t, browser, team, page, previous) {
   const root = await mkdtemp(tmpdir() + '/gallery-take-');
   t.after(() => rm(root, { force: true, recursive: true }));
-  const title = team ? 'Fix duplicate charges on retry' : 'Schedule the product launch';
+  const title = team ? 'Verify the checkout fix before launch' : 'Schedule the product launch';
   const runner = createRunner(browser, () => workspace({ title }, team ? 'dark' : 'light'));
   const plan = {
     version: 1,
-    goal: team ? 'Report a checkout defect' : 'Schedule launch work',
-    audience: team ? 'Engineering' : 'Operations',
+    goal: 'Schedule launch work',
+    audience: 'Operations',
     environment: 'local',
     start: 'project',
     fixture: 'example',
@@ -138,14 +138,20 @@ async function capture(t, browser, team) {
   };
   await runner.rehearse(plan);
   const take = { ...(await runner.record(plan)), plan };
-  const selection = take.chapters.map((c, index) => ({
-    index,
-    title: c.control,
-    action: c.caption,
-    outcome: c.expected,
-    note: index ? '' : 'Confirm totals',
-    alt: c.expected,
-  }));
+  const edited = await page.evaluate(async ({chapters, previous}) => {
+    const {editGuide} = await import('/demo-guide-editor.js');
+    const host = document.createElement('div');
+    const read = editGuide(host, {chapters}, document.createElement('video'), previous);
+    if (!previous) {
+      host.querySelector('[name=note]').value = 'Check the launch date with operations.';
+    }
+    return read();
+  }, {chapters:take.chapters, previous});
+  assert.equal(edited[0].fields.note,'Check the launch date with operations.');
+  assert.deepEqual(edited.map(row=>row.include), [true,!previous,true]);
+  // Only the task title changed. Recheck its outcome before including that step.
+  assert.equal(edited[1].fields.outcome,title);
+  const selection = edited.map(({index,fields})=>({...fields,index,alt:fields.outcome}));
   const dir = await save(take, root, selection);
   const clip = await readFile(dir + '/demo.mp4');
   const guide = clipGuide(
@@ -168,8 +174,9 @@ async function capture(t, browser, team) {
       chapters: guide.steps.length,
     })
   );
-  return { clip, guide };
+  return { clip, guide, edited };
 }
+let recordings;
 for (const team of [false, true])
   test(
     'approved chapters, caption playback, private notes and offline export ' +
@@ -179,8 +186,6 @@ for (const team of [false, true])
       t.after(() => host.close());
       const b = await launch();
       t.after(() => b.close());
-      const { clip, guide } =
-        process.env.RECORD_GALLERY === '1' ? await capture(t, b, team) : quickClip();
       const page = await b.newPage({ viewport: { width: 390, height: 800 } });
       page.setDefaultTimeout(4000);
       page.on('pageerror', (e) => console.error(e.message));
@@ -188,7 +193,15 @@ for (const team of [false, true])
       else await page.goto(host.url + '/?personal');
       await page.waitForSelector('header [data-a=new]');
       await synced(page);
-      await page.evaluate(async (guide) => {
+      if (process.env.RECORD_GALLERY === '1' && !recordings) {
+        const original = await capture(t,b,false,page);
+        const replacement = await capture(t,b,true,page,original.edited);
+        assert.notEqual(original.guide.video,replacement.guide.video);
+        recordings = [original,replacement];
+      }
+      const pair = recordings || [quickClip()];
+      const {guide} = pair[0];
+      await page.evaluate(async ([guide, replacement]) => {
         const { guideCopy } = await import('/collection.js');
         const row = {
           id: 1,
@@ -206,40 +219,37 @@ for (const team of [false, true])
           events: [],
           output: guideCopy(guide),
         };
-        db.tasks.push(row,{...row,id:2,title:'Replacement rates',output:'Rates by region',checks:[],events:[]});
+        db.tasks.push(row,{...row,id:2,title:'Replacement rates',output:replacement ? guideCopy(replacement) : 'Rates by region',checks:[],events:[]});
         save();
-      }, guide);
+      }, pair.map(item=>item.guide));
       await synced(page);
       await page.evaluate(
-        async ({ team, guide, clip }) => {
+        async ({ team, files }) => {
           const store = team
             ? (await import('/team-recordings.js')).teamStore(session.workspace, () => true)
             : await (
                 await import('/recording-store.js')
               ).openRecordingStore(session.workspace, () => true);
-          await store.save(
-            1,
+          for (const [index,{guide,clip}] of files.entries()) await store.save(
+            index+1,
             new Blob([Uint8Array.from(atob(clip), (c) => c.charCodeAt(0))], { type: 'video/mp4' }),
             undefined,
             guide
           );
           store.close();
-          for (const t of db.tasks.filter(t=>[1,2].includes(t.id))) {
-          t.s = 3;
-          t.decision = 'Approved';
-          log(t, 'Approved · Internal review', 'decision');
-          t.events.at(-1).push(reviewEvidence(t), {
-            at: Date.now(),
-            alternatives: 'Private',
-            goalCount: db.goalEvents?.length ?? 0,
-            product: 1,
-          });
-          }
-          save();
         },
-        { team, guide, clip: clip.toString('base64') }
+        { team, files:pair.map(({clip,guide})=>({guide,clip:clip.toString('base64')})) }
       );
-      await synced(page);
+      for (const id of [1,2]) {
+        await page.evaluate(id=>{ openTask(id); switchSection('Results'); },id);
+        await page.locator('[data-a=approve]').first().press('Enter');
+        await page.locator('.screen textarea').first().fill('Internal review');
+        await page.getByRole('button',{name:'Approve',exact:true}).press('Enter');
+        await synced(page);
+        const task = await page.evaluate(id=>db.tasks.find(t=>t.id===id),id);
+        assert.equal(task.decision,'Approved');
+        assert.equal(task.events.find(e=>e[3]==='decision')[5].product,1);
+      }
       const gallery = async (dark) => {
         await page.evaluate(async (dark) => {
           if (isDark(db) !== dark) action('theme');
@@ -311,7 +321,7 @@ for (const team of [false, true])
       await download.saveAs(file);
       const html = await readFile(file, 'utf8');
       assert.doesNotMatch(html, /Internal notes|Internal review|Private/);
-      assert.match(html, /Confirm totals/);
+      assert.ok(html.includes(guide.steps[0].note));
       if (team) {
         const reader = await b.newPage();
         reader.setDefaultTimeout(5000);
