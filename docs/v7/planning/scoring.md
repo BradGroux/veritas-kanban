@@ -36,3 +36,20 @@ node test/skill-trial.js assess "$TRIAL/status.json" "$TRIAL/pairs.json"
 ```
 
 Keep the previous edition for any skill on hold or still untested. The report cannot change a Library item or authorize publication. Use a new filename for each report. Repeat both attempts if the request or skill changes.
+
+## Read-only assistance trial
+
+The owner included V61 through V64 in 7.0. Run the local exercise with
+fictional cases only. The spending limit is zero. No provider has permission
+to receive a case. Keep every live configuration disabled until the owner
+reviews new evidence and authorizes a specific trial.
+
+The proposed benefit is less time finding missing checks without losing
+objections. For each prompt edition, compare the same 44 requests with and
+without guidance. Record elapsed time, errors, missed concerns, citations
+and actual cost. Leave unavailable measurements unknown. A local fixture
+can check the controls but cannot establish a provider's quality or savings.
+
+Declining or stopping a trial leaves the manual procedures and the human
+decision in place. Keep an uncertain request on hold until an owner checks
+its receipt. Never send a second request to find out whether the first ran.

@@ -248,7 +248,7 @@ export function connectionRuns(dir, workspace, owner, now = Date.now) {
       )
       .all(workspace, row.id, amount.parse(before), z.int().min(1).max(200).parse(limit));
   }
-  function advance(grantId, job, command, actor, reference = null, decision = null) {
+  function advance(grantId, job, command, actor, reference = null, decision = null, attempt = null) {
     return transaction(() => {
       const row = find(grantId),
         current = lookup(grantId, job);
@@ -294,6 +294,11 @@ export function connectionRuns(dir, workspace, owner, now = Date.now) {
             'Concurrent run limit reached.'
           );
           deadline = Math.min(now() + row.policy.maxMillis, row.policy.expires);
+          if(row.policy.action==='review.read'){
+            requireThat(attempt && authorize(attempt.identity).id===grantId,'Review permission required.');
+            deadline=Math.min(deadline,amount.parse(attempt.deadline));
+            requireThat(deadline>now(),'The review deadline passed.');
+          }
           next = 'running';
         }
       } else if (command === 'cancel') {
