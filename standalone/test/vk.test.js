@@ -40,6 +40,13 @@ test('vk shares the HTTP directory, permissions and optimistic workspace transac
   });
   assert.equal((await vk('api state')).slot, 0);
   assert.deepEqual(await vk('api operations'), { operations, resources });
+  const caps = await vk('api connections/capabilities');
+  assert.deepEqual(caps.caller, ['changes.read']);
+  const target = { workspace: caps.workspace, version: 1 };
+  const { id } = await vk('api connections/reader --stdin', { ...target, scope: 'changes.read' });
+  assert.ok(id);
+  assert.deepEqual(await vk('api connections/reader --stdin', { ...target, disconnect: id }),
+    { disconnected: true });
   function write({ version, revision, workspace }) {
     return { version, revision, workspace, mutation: crypto.randomUUID() };
   }

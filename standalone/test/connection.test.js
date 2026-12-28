@@ -69,6 +69,8 @@ test('member reads a page, checkpoints, reconnects and loses access after logout
 
   assert.deepEqual(await call('save', edit), a);
   const workspace = (await call('changes')).workspace;
+  for (const version of ['0', '2'])
+    await call('changes', null, 406, { 'x-veritas-connection-version': version });
   const grant = () =>
     openReader(server.url, workspace, actor, (url, options) =>
       fetch(url, { ...options, headers: { ...options.headers, cookie } })

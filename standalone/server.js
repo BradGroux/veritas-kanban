@@ -59,7 +59,7 @@ function changeReader(req) {
   const grant = changeReaders.get(digest(code));
   check(grant && grant.expires > Date.now(), "Reconnect the reader.", 401);
   const owner = store.sessionByHash(grant.session);
-  check(owner?.role === "owner" && owner.id === grant.actor, "Reconnect the reader.", 401);
+  check(owner?.role === "owner" && owner.id === grant.actor && req.headers["x-veritas-user"] === grant.actor, "Reconnect the reader.", 401);
   check(req.headers["x-veritas-workspace"] === store.workspace, "Choose the original workspace.", 403);
   check(req.headers["x-veritas-connection-version"] === "1", "Use connection version 1.", 406);
   return owner;
@@ -478,6 +478,8 @@ async function handle(req, res) {
     return json(store.agentSummary(code));
   }
   if (action === "changes" && req.method === "GET") {
+    const version = req.headers["x-veritas-connection-version"];
+    check(version === undefined || version === "1", "Use connection version 1.", 406);
     const reader = changeReader(req) ?? store.session(key);
     check(reader, "Sign in again.", 401);
     check(
@@ -585,7 +587,7 @@ async function handle(req, res) {
     check(data.version === 1, "Use connection version 1.", 406);
     const now = Date.now();
     for (const [hash, grant] of changeReaders)
-      if (grant.expires <= now) changeReaders.delete(hash);
+      if (grant.expires <= now || !store.sessionByHash(grant.session)) changeReaders.delete(hash);
     if (data.disconnect) {
       check(typeof data.disconnect === "string" && Object.keys(data).length === 3);
       for (const [hash, grant] of changeReaders)

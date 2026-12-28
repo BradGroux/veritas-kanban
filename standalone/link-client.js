@@ -72,6 +72,7 @@ const session = z.strictObject({
 });
 export async function request(path, body, auth, token) {
   const headers = { origin, "content-type": "application/json" };
+  if (path === "connections/capabilities") headers["x-veritas-connection-version"] = "1";
   if (token) headers.authorization = "Bearer " + token;
   if (auth)
     Object.assign(headers, {

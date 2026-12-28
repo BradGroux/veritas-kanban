@@ -121,3 +121,9 @@ printf '%s' '{"workspace":"11111111-1111-4111-8111-111111111111","mutation":"222
 ```
 
 Replace both example values. A matching receipt contains only the committed revision. Compare it with the private import record. Run `vk list` and check each imported task’s `legacyId` against the original inventory. A null receipt does not establish that it is safe to retry. Keep the private record off public issue threads.
+
+## Read local changes
+
+Run `vk api connections/capabilities` after signing in to see the workspace ID and supported roles. The CLI requests version 1.
+
+A local owner can pipe a [reader request](v7/CONNECTION-READER.md) to `vk api connections/reader --stdin`. Send the response directly to the reader. It contains a temporary access code. Keep it out of terminal history, logs and checkpoints. To revoke access, use the same command with the workspace ID, version 1 and the grant ID in `disconnect` in place of `scope`.

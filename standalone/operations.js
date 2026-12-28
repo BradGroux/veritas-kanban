@@ -5,11 +5,13 @@ export const operations = {
     operations: "Authenticated API directory and resource keys",
     state:
       "Board snapshot, account version, permissions and personal preferences",
+    "connections/capabilities": "Discover version 1 connection permissions",
     changes: "Change feed. Use cursor or since with an optional limit of 1–200",
     personal: "Availability of the offline personal client",
     "agent/summary": "Read-only board totals using a scoped bearer token",
   },
   POST: {
+    "connections/reader": "Grant or revoke local change reads as an owner",
     setup: "Create the first local account",
     join: "Accept an invitation",
     login: "Start a browser session",
