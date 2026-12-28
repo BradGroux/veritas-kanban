@@ -67,7 +67,7 @@ export function previewChange(input) {
 }
 // The host supplies authenticated rights and a synchronous local commit or outbox writer.
 // The writer must use this database and must not send to the network inside the transaction.
-export function openProposals(db, workspace, authorize, readCurrent, write) {
+export function openProposals(db, workspace, authorize, readCurrent, write, readSource) {
   db.exec(`CREATE TABLE IF NOT EXISTS connection_proposals (
  workspace TEXT NOT NULL, id TEXT NOT NULL, request TEXT NOT NULL,
  state TEXT NOT NULL, receipt TEXT, PRIMARY KEY(workspace,id));
@@ -114,6 +114,31 @@ export function openProposals(db, workspace, authorize, readCurrent, write) {
     );
     return { ...proposal, state: get(proposal.key).state };
   }
+  // Recover each version independently. Never collapse competing edits by record ID.
+  function pending(scope, after = '', limit = 50) {
+    const filter = request
+      .pick({ workspace: true, connection: true, project: true, direction: true })
+      .parse(scope);
+    check(filter, 'read');
+    z.number().int().min(1).max(200).parse(limit);
+    z.string()
+      .regex(/^(?:[a-f0-9]{64})?$/)
+      .parse(after);
+    const rows = db
+      .prepare(
+        `SELECT id, request FROM connection_proposals
+      WHERE workspace=? AND state='pending' AND id>?
+      AND json_extract(request,'$.connection')=? AND json_extract(request,'$.project')=?
+      AND json_extract(request,'$.direction')=? ORDER BY id LIMIT ?`
+      )
+      .all(workspace, after, filter.connection, filter.project, filter.direction, limit);
+    return rows.map(({ id, request }) => {
+      const item = previewChange(JSON.parse(request));
+      if (item.key !== id) throw Error('Review the proposal again.');
+      check(item, 'read');
+      return { ...item, state: 'pending' };
+    });
+  }
   function decide(id, decision) {
     return transaction(() => {
       const saved = get(id);
@@ -129,8 +154,15 @@ export function openProposals(db, workspace, authorize, readCurrent, write) {
         ).run(state, JSON.stringify(receipt), workspace, id);
         return receipt;
       };
-      if (decision === 'cancel') return finish('cancelled', { id, state: 'cancelled' });
+      if (decision === 'cancel') {
+        if (check(proposal, 'write').human !== true)
+          throw Error('A person must cancel this change.');
+        return finish('cancelled', { id, state: 'cancelled' });
+      }
       if (proposal.status === 'skip') return finish('skipped', { id, state: 'skipped' });
+      const source = readSource(structuredClone(proposal));
+      if (fingerprint(row.nullable().parse(source)) !== fingerprint(input.incoming))
+        throw Error('Source changed. Compare both versions again.');
       const current = readCurrent(structuredClone(proposal));
       if (fingerprint(row.nullable().parse(current)) !== fingerprint(input.current))
         throw Error('Destination changed. Compare both versions again.');
@@ -179,5 +211,5 @@ export function openProposals(db, workspace, authorize, readCurrent, write) {
       return finish('applied', { id, state: 'applied', result });
     });
   }
-  return { preview, decide };
+  return { preview, pending, decide };
 }
