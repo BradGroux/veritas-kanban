@@ -244,7 +244,6 @@ test('two independent local clients pull only their invitation and resume after 
   for(const value of [first.question, first.checks[0].title, 'Offer', 'No currency', '10 monthly',
       'Estimate unknown', 'Estimate 7 cents','Reported cost 0 cents','Reported cost unknown', first.attempt,second.attempt,first.revision])assert.ok(evidence.includes(value),value);
   assert.ok(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth));
-  await page.close();
   const db = new DatabaseSync(join(s.dir, 'private-reviews.sqlite'), { readOnly: true });
   const row = db.prepare('SELECT * FROM rounds WHERE id=?').get(round);
   db.close();
@@ -256,5 +255,16 @@ test('two independent local clients pull only their invitation and resume after 
   assert.equal(final.agentReplies.constructor.body[0].finding, 'concern');
   set([]);
   await pull(keys[0], reply, 403);
-  assert.equal((await call('read')).stale, true);
+  const after=await call('read');
+  assert.equal(after.stale,true);
+  assert.deepEqual(after.agentReplies,final.agentReplies);
+  assert.deepEqual(after.concerns,final.concerns);
+  await page.reload();
+  await page.waitForSelector('header');
+  await page.evaluate(()=>{openTask(1);switchSection('Results')});
+  await panel.getByRole('button',{name:'Review rounds',exact:true}).press('Enter');
+  await panel.getByText(/An agent changed or is unavailable/).waitFor();
+  assert.equal(await panel.getByText(/The work changed/).count(),0);
+  assert.equal(await panel.getByRole('button',{name:'Ask agents for advice'}).count(),0);
+  await page.close();
 });

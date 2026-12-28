@@ -759,3 +759,43 @@ test('personal Results gives no authority to start or approve a team review', as
   assert.equal(await p.locator('vk-rounds').count(), 0);
   assert.deepEqual(calls, []);
 });
+
+test('disabling reviewers preserves pending private drafts and final human decisions', t => {
+  for(const decided of [false,true]){
+    const profiles=[reviewer('one'),reviewer('two')];
+    const {send,open,ids,db,board,accounts}=setup(t,()=>profiles);
+    const state={workspace:'local',shared:board,accounts,revision:1};
+    const {id}=send(1,'open',{...open,mode:'result',seats:ids.slice(2,4),panel:{...invite,minimum:2}});
+    send(2,'draft',{id,text:'Check the rate first',version:0});
+    if(decided){
+      for(const actor of [2,3]) send(actor,'submit',{id,body:[{...result,finding:'supported'}]});
+      for(const profile of profiles){
+        const person={role:'reviewer',identity:profile.identity,id:profile.id,workspace:'local',
+          task:1,round:id,expires:open.deadline,attempt:crypto.randomUUID()};
+        const packet=db.exchange(state,person,1,id);
+        db.exchange(state,person,1,id,{attempt:person.attempt,revision:packet.revision,
+          body:[{...result,finding:'supported',observation:'Matches the price',uncertainty:'Low',suggestion:'Keep'}],
+          elapsedMs:1,usage:null,actualCents:null});
+      }
+      send(1,'approve',{id,reason:'Checked against the rate sheet'});
+    }
+    const before=send(1,'read');
+    profiles.length=0;
+    const after=send(1,'read');
+    assert.equal(after.reviewerChanged,!decided);
+    assert.equal(after.profiles.length,0);
+    if(decided){
+      assert.equal(after.decision.action,'approve');
+      assert.deepEqual(after.decision,before.decision);
+      assert.deepEqual(after.agentReplies,before.agentReplies);
+    } else {
+      assert.equal(after.closed,'changed');
+      assert.equal(after.draft,undefined);
+      assert.equal(send(2,'read').draft.text,'Check the rate first');
+      assert.throws(()=>send(1,'approve',{id,reason:'Skip'}));
+      const next=send(1,'open',{...open,previous:id,mode:'result',seats:ids.slice(2,4)});
+      assert.equal(next.closed,null);
+      assert.equal(send(2,'read',{id}).draft.text,'Check the rate first');
+    }
+  }
+});

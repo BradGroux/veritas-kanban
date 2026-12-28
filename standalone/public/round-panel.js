@@ -193,7 +193,7 @@ function show(r, user, workspace, task) {
  ${r.escalation ? `<section class="section stack" role="status"><h3>Owner decision needed</h3><p>${esc(r.escalation)} Revise the work, defer it or stop. A new round cannot settle this unchanged question.</p></section>` : ''}
  <p>Decision owner · ${esc(name(r.owner))}<br>Reply by ${esc(new Date(r.deadline).toLocaleString())}</p>
  ${missing.length ? '<p>' + (r.closed ? 'Missing responses · ' : 'Waiting for ') + esc(missing.join(', ')) + '</p>' : ''}
- ${r.accessChanged ? '<p>Reviewer access changed. Start a new round.</p>' : r.stale ? '<p>The work changed. Start a new round.</p>' : ''}
+ ${r.accessChanged ? '<p>Reviewer access changed. Start a new round.</p>' : r.reviewerChanged ? '<p>An agent changed or is unavailable. Start a new round with people or choose another available agent. Your saved notes stay in this round.</p>' : r.stale ? '<p>The work changed. Start a new round.</p>' : ''}
  ${details('Work under review', `<h3>${esc(work.title)}</h3><p>${esc(work.description)}</p><p>${esc(work.output)}</p>${r.edition.checks.map((c) => '<p>' + esc(c.title) + '</p>').join('')}${r.edition.procedure ? '<p>' + esc(work.procedure) + ' · Edition ' + work.version + '</p>' : ''}${r.edition.references.map((ref) => '<p>' + esc(ref.name) + ' · ' + esc(ref.body || '') + '</p>').join('')}`)}
  ${recoveredNote(r)}
  ${r.adviceEdition||r.advisories?.length?'<div class="stack" data-advice>'+advisory(r)+'</div>':''}

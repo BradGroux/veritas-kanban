@@ -297,7 +297,9 @@ export function reviewRounds(dir, workspace, clock = Date.now, registry = () => 
       return { ...setup, canOwn, profiles:options(), current: canOwn ? current : null };
     }
     const owner = actor === r.owner && canOwn;
-    const stale = r.accessChanged === true || !independentSeats(r.panel,r.seats) || (!r.decision && r.panel && !currentPanel(r.panel,available())) || !same(edition, r.edition) || assigned !== r.owner || author !== r.author;
+    const reviewerChanged = !r.decision && !!r.panel && !currentPanel(r.panel,available());
+    const stale = r.accessChanged === true || !independentSeats(r.panel,r.seats) ||
+      reviewerChanged || !same(edition, r.edition) || assigned !== r.owner || author !== r.author;
     if (!r.decision && r.id === current) {
       for (const id of r.seats)
         if (!valid(id) && !r.withdrawn.includes(id)) {
@@ -418,6 +420,7 @@ export function reviewRounds(dir, workspace, clock = Date.now, registry = () => 
       adviceEdition:owner&&!stale&&!r.closed&&r.mode==='result'&&(!r.seats.includes(actor)||r.seals[actor])?revision(r):undefined,
       ...setup,
       profiles:options(),
+      reviewerChanged,
       agentProgress:progress(r),
       agentReplies:reveal ? agentReplies : undefined,
       escalation: owner && !stale ? escalation(r,ids) : undefined,
