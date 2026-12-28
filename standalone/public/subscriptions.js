@@ -66,6 +66,9 @@ export function history(parent, app, button, resend) {
   const [state, since, receipt] = filters.querySelectorAll('input,select');
   function draw() {
     const pending = records.filter((r) => r.status === 'pending');
+    const oldest = pending.reduce((at, r) => Math.min(at, r.at), Date.now());
+    const minutes = Math.floor((Date.now() - oldest) / 60000);
+    const age = minutes ? minutes + (minutes === 1 ? " minute" : " minutes") : "less than a minute";
     const list = records.filter(
       (r) =>
         (!state.value || state.value === r.status) &&
@@ -80,7 +83,7 @@ export function history(parent, app, button, resend) {
       ' shown · ' +
       pending.length +
       ' awaiting confirmation' +
-      (pending.length ? ' since ' + new Date(pending[0].at).toLocaleString() : '') +
+      (pending.length ? ' · Oldest event created ' + age + ' ago' : '') +
       '. This list covers events the app has requested.';
     results.append(count);
     const canRetry = app.state === 'active' && !app.pausedAll && app.expires > Date.now();
@@ -139,7 +142,9 @@ export function history(parent, app, button, resend) {
           message.textContent =
             'Offer the same notification to ' +
             app.caller +
-            ' on its next request. The task stays unchanged.';
+            ' on its next request. The task stays unchanged. Receipt ' +
+            app.grantId + '.' + r.seq + ' · ' + fields + '.';
+          message.style.overflowWrap = 'anywhere';
           row.append(message);
           button(row, 'Retry notification', () => resend(r));
           button(row, 'Cancel', async () => draw(), '');

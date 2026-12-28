@@ -334,6 +334,13 @@ test('delivery history explains blocked retries and exports only the filtered su
     });
     const press = (name) => p.getByRole('button', { name, exact: true }).press('Enter');
     const open = () => p.locator('summary').filter({ hasText: 'quarantined' }).press('Enter');
+    assert.match(await p.locator('main').innerText(), /1 awaiting confirmation · Oldest event created less than a minute ago/);
+    await p.getByLabel('Since').fill('2099-01-01T00:00');
+    assert.equal(await p.locator('summary').count(),0);
+    await p.getByLabel('Since').fill('');
+    await p.getByLabel('Receipt').fill('.1');
+    assert.equal(await p.locator('summary').count(),1);
+    await p.getByLabel('Receipt').fill('');
     await p.getByLabel('Outcome').selectOption('quarantined');
     await open();
     assert.match(await p.locator('main').innerText(), /after the current notification/);
@@ -361,6 +368,10 @@ test('delivery history explains blocked retries and exports only the filtered su
       await open();
       if (state === 'active') {
         await press('Preview retry');
+        const preview = await p.locator('main').innerText();
+        assert.ok(preview.includes('Receipt ' + data[0].receipt + ' · Task number 137.'));
+        assert.doesNotMatch(preview, /Board revision 900/);
+        assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
         assert.equal(await p.evaluate(() => !!window.resent), false);
         await press('Retry notification');
         assert.ok(await p.evaluate(() => window.resent));

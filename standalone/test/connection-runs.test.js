@@ -123,6 +123,10 @@ test('approval and cancellation require the owner', (t) => {
   assert.equal(db.advance(grantId, a.id, 'approve', 'owner').status, 'queued');
   assert.equal(db.advance(grantId, a.id, 'cancel', 'owner').status, 'cancelled');
   assert.equal(db.submit(identity, request, 0).status, 'cancelled');
+  const rerun = db.submit(identity, {...request, key:'deliberate-second-run'}, 0);
+  assert.notEqual(rerun.id,a.id);
+  assert.equal(rerun.status,'pending approval');
+  assert.throws(()=>db.advance(grantId, rerun.id, 'start'), /approval|queued|start|transition/i);
 });
 
 import { Worker } from 'node:worker_threads';
@@ -169,7 +173,7 @@ test('two simultaneous clients, a restart and a lost response leave one reservat
 });
 
 test('a down subscriber resumes in order, honors throttling and isolates failed notifications', (t) => {
-  const { db, open, manage, identity, grantId, tick } = setup(t, {
+  const { db, open, manage, identity, grantId, tick, policy } = setup(t, {
     action: 'events.read',
     expires: 990000,
     fields: ['task'],
@@ -198,6 +202,32 @@ test('a down subscriber resumes in order, honors throttling and isolates failed 
   tick(100);
   assert.equal(poll(later).status, 'pending');
   assert.equal(poll().retryAfterMs, 29900);
+  const sibling = manage('create', {...policy,caller:'independent',fields:[]});
+  manage('resume', sibling.grantId);
+  const destination = {
+    caller:'independent', project:policy.project, generation:sibling.generation, grantId:sibling.grantId,
+  };
+  const receive = (input={command:'next'}) => db.poll(destination, read, input, 'other fixture');
+  const first = JSON.parse(receive().body);
+  assert.deepEqual(first.fields,{});
+  assert.equal(first.id,event.id);
+  assert.notEqual(first.receipt,event.receipt);
+  const confirmed = receive({command:'ack',event:first.id,attempt:1});
+  assert.equal(confirmed.status,'delivered');
+  assert.equal(poll().retryAfterMs,29900);
+  assert.throws(()=>receive({command:'next',cursor:'old'}),/current cursor/);
+  const rotated = manage('rotate', sibling.grantId);
+  manage('resume', sibling.grantId);
+  assert.throws(()=>receive(), /unavailable/);
+  destination.generation = rotated.generation;
+  const following = JSON.parse(receive({command:'next',cursor:confirmed.cursor}).body);
+  assert.equal(following.id,policy.subscription.epoch+'.2');
+  assert.equal(receive({command:'ack',event:first.id,attempt:1}).cursor,confirmed.cursor);
+  assert.throws(()=>receive({command:'ack',event:following.id,attempt:2}),/current delivery/);
+  manage('revoke',sibling.grantId);
+  assert.throws(()=>receive(),/unavailable/);
+  assert.deepEqual(open().manage('owner','inspect',sibling.grantId).subscription.history.map(r=>r.status),
+    ['delivered','pending']);
   assert.equal(open().poll(identity, read, { command: 'next' }, 'fixture').retryAfterMs, 29900);
   for (let i = 2; i <= 4; i++) {
     tick(125000);
