@@ -45,7 +45,7 @@ const drafts = [
     [
       'Coordinator — find the order before opening a case. Add each report to the same timeline with its time and source. Keep conflicting accounts.',
       'Coordinator — confirm earlier credits and replacements with the ledger and dispatch log. Stop if either is uncertain.',
-      'Analyst — match dates and units. Count each exception ID once and list unexplained records.',
+      'Analyst — match dates and units. Set aside registrations with attendance. Count each remaining registration ID once, even if it appears in both the duplicate and cancellation lists. List unexplained IDs.',
       'Writer — draft the customer reply using confirmed facts only. Keep internal theories separate.',
       'Service owner — name who will update the customer and when. Record the evidence needed to close the case. Issue no credit or replacement.',
     ],
@@ -98,7 +98,7 @@ export const pilots = drafts.map(
     steps,
     proof,
     exceptions,
-    version: ['offer', 'supplier', 'service'].includes(id) ? 2 : 1,
+    version: { offer: 2, supplier: 2, service: 3 }[id] ?? 1,
     type: 'Planning',
     trigger: 'Start when the owner asks you to ' + name.toLowerCase() + '.',
     scope: 'One case. Keep evidence with the task. Do not send or publish anything.',

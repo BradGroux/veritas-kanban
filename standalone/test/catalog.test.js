@@ -187,7 +187,29 @@ for (const personal of [true, false])
     }
   );
 
-test('Every catalog starter completes offline and through a separate team reviewer', async (t) => {
+// The analyst supplies the reconciliation. VERITAS keeps it with the reviewed work.
+function registrationReport() {
+  const registrations = Array.from({length: 106}, (_, i) => i + 1);
+  const attended = new Set(registrations.slice(0, 98));
+  const unmatched = registrations.filter(id => !attended.has(id));
+  const duplicates = new Set([99, 100, 101, 102, 99]);
+  const cancellations = new Set([102, 103, 104, 105, 105]);
+  const distinct = unmatched.filter(id => duplicates.has(id));
+  const separate = unmatched.filter(id => !duplicates.has(id) && cancellations.has(id));
+  const unknown = unmatched.filter(id => !duplicates.has(id) && !cancellations.has(id));
+  assert.deepEqual(distinct, [99, 100, 101, 102]);
+  assert.deepEqual(separate, [103, 104, 105]);
+  assert.deepEqual(unknown, [106]);
+  return '106 registrations, 98 attendees. Duplicates ' + distinct.join(', ') +
+    '. Other cancellations ' + separate.join(', ') + '. Unexplained ID ' + unknown.join(', ') + '.';
+}
+
+test('Service reconciliation survives personal completion and team review', t =>
+  reviewStarters(t, s => s.id === 'pilot-service'));
+test('Other catalog starters complete offline and through a separate team reviewer', t =>
+  reviewStarters(t, s => s.id !== 'pilot-service'));
+
+async function reviewStarters(t, include) {
   const host = await start();
   t.after(() => host.close());
   const browser = await launch();
@@ -195,7 +217,7 @@ test('Every catalog starter completes offline and through a separate team review
   const outcomes = {
     'pilot-offer': 'US terms, 3 May. Per workspace, 12 × $30 = $360. Annual price $300. Email advertised $90 off. Replace with $60. Help article said $60 but lacked a unit. Add per workspace. Offer page lacked a market. Add US. Keep the offer on hold until all three revisions are checked.',
     'pilot-supplier': 'Keep the current service. It costs $120 a month and exports every record. A costs $80 and B costs $100. Three articles repeat A’s 1 June announcement, a single origin. A could save $40 monthly but lacks a full export test. B lacks weekend support. Lee will compare A’s export with the source before we reconsider. No order placed.',
-    'pilot-service': 'Order 414. Tuesday tracking shows delivery. Wednesday email and two chats report it missing. Retain one case. Hold a second replacement until Sam checks dispatch. Sam will update the customer by Thursday noon. Close only after confirmed receipt. Customer draft — We have your report and will update you by noon Thursday.',
+    'pilot-service': registrationReport() + ' Order 414. Tuesday tracking shows delivery. Wednesday email and two chats report it missing. Retain one case. Hold a second replacement until Sam checks dispatch. Sam will update the customer by Thursday noon. Close only after confirmed receipt. Customer draft — We have your report and will update you by noon Thursday.',
     'pilot-meeting': 'Lee owns the quote due 12 May 2027. Workshop remains a question.',
     'pilot-software': 'Hold. A recording alone does not identify the tested build or assertions.',
     intake: 'Sam reproduced the blank page. The organizer will check for a registration number after submission.',
@@ -248,6 +270,7 @@ test('Every catalog starter completes offline and through a separate team review
       await page.waitForSelector('header');
     }
     for (const [i, starter] of choices.entries()) {
+      if (!include(starter)) continue;
       await click(page, 'go:library');
       await click(page, 'tab:1');
       await click(page, 'newSop');
@@ -297,7 +320,8 @@ test('Every catalog starter completes offline and through a separate team review
         await page.waitForFunction(() => task().decision === 'Approved');
       }
       assert.equal(await page.evaluate(() => task().s), 3);
+      assert.equal(await page.evaluate(() => task().output), outcomes[starter.id]);
     }
   }
   assert.deepEqual(calls, []);
-});
+}
