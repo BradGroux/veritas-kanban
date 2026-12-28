@@ -34,7 +34,8 @@
         this.querySelector("[name=metric]").value = metric;
         this.output = this.querySelector("[data-output]");
         this.status = this.querySelector("[role=status]");
-        this.onchange = () => {
+        this.onchange = (event) => {
+          if (!event.target.closest(".report-controls")) return;
           range = [...this.querySelectorAll("input")].map((el) => el.value);
           owner = this.querySelector("[name=owner]").value;
           metric = this.querySelector("[name=metric]").value;
@@ -75,12 +76,82 @@
               (owner === "all" || t.owner === Number(owner)),
           );
           this.status.textContent = "";
-          this.draw(reportMath.metrics(tasks, data.events, days, Date.now()));
+          const now=Date.now();
+          const totals=reportMath.metrics(tasks,data.events,days,now);
+          this.draw(totals);
+          this.report(reportMath.projectUpdate(totals,tasks,days,now),data.revision);
         } catch {
           if (this.isConnected && token === this.token)
             this.status.textContent =
               "Couldn’t load this period. Check your connection and refresh.";
         }
+      }
+      report(snapshot, revision){
+        const panel=document.createElement("details");
+        panel.className="project-guide";
+        const project=reportProject===-1?"All projects":db.projects[reportProject];
+        const person=owner==="all"?"All owners":ownerLabel(Number(owner));
+        const scope=[project,person,snapshot.first+" through "+snapshot.last,Intl.DateTimeFormat().resolvedOptions().timeZone].join(" · ");
+        const at=new Date(snapshot.asOf).toISOString();
+        const counts=snapshot.open+" open now · "+snapshot.undated+" done without a date · Costs unknown";
+        panel.innerHTML=`<summary>Prepare a project update ${I("ChevronDown")}</summary><div class="stack">
+          <label class="field">Audience<select name="report-audience"><option>Project owners</option><option>Leadership</option><option>External readers</option></select></label>
+          <label class="field">Summary and decisions needed<textarea maxlength="4000" rows="3"></textarea></label>
+          <div class="stack" data-summary></div>
+          <small>This download stays on your device. Check the audience and text before sharing it.</small>
+          <div class="wrap"><button type="button" class="border">Download report</button><button type="button" data-clear>Clear summary</button></div><p role="status"></p></div>`;
+        const audience=panel.querySelector('select'),note=panel.querySelector('textarea'),preview=panel.querySelector('[data-summary]');
+        const workspace=session.workspace, actor=db.accounts[me]?.id;
+        const current=()=>revision===session.revision && workspace===session.workspace && actor===db.accounts[me]?.id && !failed && !saving && !queued && this.isConnected;
+        const render=()=>{
+          if(!current()){
+            preview.replaceChildren();
+            panel.querySelector('[role=status]').textContent='The board changed. Keep your summary and refresh the report before exporting.';
+            return;
+          }
+          const internal=audience.value==='Project owners';
+          const title=audience.value==='External readers'?'Project update':scope;
+          const when='As of '+at;
+          const privacy=internal?'Task titles are included.':'Totals only. Task names and links are excluded.';
+          const groups=snapshot.groups.map(({label,items})=>{
+            const heading='<h3>'+esc(label)+' · '+items.length+'</h3>';
+            return heading+(!internal||!items.length?'':'<ul>'+items.map(t=>'<li>'+btn('open:'+t.id,esc('VK-'+t.id+' · '+t.title),'','item')+'</li>').join('')+'</ul>');
+          }).join('');
+          const html='<h2>'+esc(title)+'</h2><p>'+esc(audience.value+' · '+when)+'</p>'+
+            (audience.value==='External readers'?'<p>'+esc(snapshot.first+' through '+snapshot.last)+'</p>':'')+
+            '<p class="delivery-copy">'+esc(note.value)+'</p><p>'+esc(counts)+'</p>';
+          preview.innerHTML=html+'<small>'+privacy+'</small>'+groups;
+          const copy=preview.cloneNode(true);
+          for(const button of copy.querySelectorAll('button'))button.replaceWith(button.textContent);
+          return '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Project update</title><style>body{font:1rem/1.5 system-ui;max-width:65ch;margin:auto;padding:1rem;overflow-wrap:anywhere}p{white-space:pre-wrap}</style><main><h1>Project update</h1>'+copy.innerHTML+'</main></html>';
+        };
+        panel.ontoggle=()=>{if(panel.open)render()};
+        const draftKey=JSON.stringify(['report-summary',workspace,actor,db.accounts[me]?.role,reportProject,owner,scope]);
+        const feedback=panel.querySelector('[role=status]');
+        try{
+          const saved=JSON.parse(sessionStorage.getItem(draftKey));
+          if(saved&&typeof saved.text==='string'&&saved.text.length<=4000&&[...audience.options].some(o=>o.value===saved.audience)){
+            audience.value=saved.audience;
+            note.value=saved.text;
+            feedback.textContent='Summary restored. Check it against the refreshed totals.';
+          }
+        }catch{feedback.textContent='Tab storage unavailable. Copy your summary before refreshing.'}
+        panel.oninput=()=>{
+          try{
+            if(note.value)sessionStorage.setItem(draftKey,JSON.stringify({text:note.value,audience:audience.value}));
+            else sessionStorage.removeItem(draftKey);
+            feedback.textContent=note.value?'Summary saved in this tab.':'';
+          }catch{feedback.textContent='Copy your summary before refreshing. This tab could not save it.'}
+          render();
+        };
+        panel.querySelector('[data-clear]').onclick=()=>{
+          note.value='';panel.oninput();note.focus();
+        };
+        panel.querySelector('button').onclick=()=>{
+          const file=render();
+          if(file)downloadBlob(new Blob([file],{type:'text/html;charset=utf-8'}),'project-update-'+snapshot.last+'.html');
+        };
+        this.output.append(panel);
       }
       draw(result) {
         const { rows, open, blocked, checks, missing, undated } = result;

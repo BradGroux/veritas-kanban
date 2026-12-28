@@ -84,6 +84,30 @@ for (const { personal, midnight } of [
       assert.equal(await owner.inputValue(), "0");
       await panel.getByText("1 open task", { exact: true }).waitFor();
       await panel.getByText("2 unfinished checks", { exact: true }).waitFor();
+      if(!midnight){
+        await panel.getByText('Prepare a project update').click();
+        const report=panel.locator('[data-summary]');
+        await report.getByText(/Costs unknown/).waitFor();
+        assert.ok(await report.locator('button').count()>0);
+        await panel.getByLabel('Summary and decisions needed').fill('Review <draft> & confirm');
+        await panel.getByLabel('Audience').selectOption({label:'External readers'});
+        await report.getByText(/Totals only/).waitFor();
+        assert.ok(!await report.locator('button').count());
+        await panel.getByRole('button',{name:'Refresh',exact:true}).click();
+        await panel.getByText('Prepare a project update').click();
+        assert.equal(await panel.getByLabel('Summary and decisions needed').inputValue(),'Review <draft> & confirm');
+        assert.equal(await panel.getByLabel('Audience').inputValue(),'External readers');
+        const download=page.waitForEvent('download');
+        await panel.getByText('Download report').click();
+        const {readFile}=await import('node:fs/promises');
+        const html=await readFile(await (await download).path(),'utf8');
+        await panel.getByText('Clear summary').click();
+        assert.equal(await panel.getByLabel('Summary and decisions needed').inputValue(),'');
+        assert.doesNotMatch(html,/Review issue|My project|<draft>|data-a=/);
+        assert.match(html,/Review &lt;draft&gt; &amp; confirm/);
+        assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+        await panel.getByText('Prepare a project update').click();
+      }
       const inputs = panel.locator("input");
       const end = await inputs.last().inputValue();
       await panel.getByText("1 blocked task", { exact: true }).waitFor();
