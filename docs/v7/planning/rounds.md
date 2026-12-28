@@ -84,3 +84,26 @@ Add `Review by: 2027-05-31` on a separate line to flag a review after that
 date in your local time zone. Retired and unreadable records do not supply
 current values. Select the updated records and check them again after a
 correction.
+
+### Compare alternatives with the same evidence rules
+
+Use one original source per file. In a selected Markdown file, include the
+origin, evidence date and one claim per line.
+
+```text
+Origin: April rate card
+Evidence date: 2026-04-08
+Claim: Current | Annual fee = $120
+Claim: Proposed | Annual fee = $110
+```
+
+In **Check documentation**, review the files and expand **Compare options**.
+Enter the question, scope and review date. List Current and Proposed on
+separate lines. Add Annual fee and Export test as separate criteria.
+The missing export test keeps the comparison conditional. Record who will
+test it, the strongest contrary evidence and when to reconsider.
+
+The same origin label counts once per option and criterion. Check whether
+different labels refer to the same original. The date and origin come from
+the file. Verify both before deciding. Download the text comparison before
+closing or changing the source selection. No request or order is sent.

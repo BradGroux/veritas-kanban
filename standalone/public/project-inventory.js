@@ -52,6 +52,8 @@ const projectInventory = (() => {
       ].map((label) => ({ label, anchor: 'manifest / ' + label }));
     }
     const labels = [
+      [/^\s*Origin\s*[:·]\s*(.+)/i,'Origin'],
+      [/^\s*Evidence date\s*[:·]\s*(.+)/i,'Evidence date'],
       [/^\s*(?:[-*]\s*)?Review by\s*[:·]\s*(.+)/i, 'Review by'],
       [/^\s*(?:[-*]\s*)?Claim\s*[:·]\s*(.+)/i, 'Claim'],
       [/^\s*(?:[-*]\s*)?(?:Rule|Policy|Standard)\s*[:·]\s*(.+)/i, 'Rule'],
@@ -386,6 +388,10 @@ const projectInventory = (() => {
             )
             .join('');
         if (turn === revision) guideDraft.showCoverage(result, rows);
+        if(checkOnly && turn===revision){
+          const {offerComparison}=await import('./source-comparison.js');
+          if(turn===revision)offerComparison(result,rows);
+        }
         if (!checkOnly && turn === revision)
           guideDraft.offerDraft(result, rows, audience.value.trim());
       } catch {
