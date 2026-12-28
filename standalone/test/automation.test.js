@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { advancePreview, simulate, compile } from '../public/automation.js';
+import { previewImpact, advancePreview, simulate, compile } from '../public/automation.js';
 const flow = {
   name: 'Review stock',
   edition: 1,
@@ -15,6 +15,15 @@ const flow = {
   ],
 };
 const sample = { title: 'Desk', units: 0, ready: true };
+test('forecast includes only the reached fields, reviewers and delays', () => {
+  assert.deepEqual(previewImpact(flow, sample), {
+    steps:[0,1,2,3,4], agents:[{step:1,label:'Stock checker',field:'title'}],
+    reviewers:[{step:3,label:'Sales lead'}], seconds:10, expired:false,
+  });
+  assert.deepEqual(previewImpact(flow, {...sample,units:1}), {
+    steps:[0,5], agents:[], reviewers:[], seconds:0, expired:false,
+  });
+});
 test('separate branches, typed data, retry delays, restart at approval and single completion', () => {
   const original = JSON.stringify([flow, sample]);
   const start = advancePreview(null, flow, sample, 'owner');
@@ -118,6 +127,10 @@ test('workflow preview retains a paused decision in a new page without writing p
     await p.locator('[data-k=no]').first().selectOption('4');
     await press('Map');
     await press('Preview workflow');
+    const impact = p.locator('[data-report] details');
+    await impact.locator('summary').press('Enter');
+    assert.match(await impact.innerText(), /1 agent request · 1 approval[\s\S]*Task title[\s\S]*Project owner must approve[\s\S]*unknown/);
+    assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await press('Use example reply');
     await press('Pause');
     await p.reload();

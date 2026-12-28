@@ -1,5 +1,5 @@
 import { exercisePanel } from './workflow-exercise.js';
-import { advancePreview, compile, kinds, triggers, simulate, previewKey } from './automation.js';
+import { previewImpact, advancePreview, compile, kinds, triggers, simulate, previewKey } from './automation.js';
 const starter = () => ({
   name: 'Review a request',
   trigger: 'manual',
@@ -97,6 +97,26 @@ export function openAutomation() {
       report,
       'Example only · ' + sample.title + ' · No records change. Nothing leaves this browser.'
     );
+    const impact = previewImpact(flow, sample);
+    const details = document.createElement('details');
+    details.className = 'project-guide';
+    const heading = document.createElement('summary');
+    const count = (n, label) => n + ' ' + label + (n === 1 ? '' : 's');
+    heading.textContent = 'Example path · ' + count(impact.agents.length, 'agent request') +
+      ' · ' + count(impact.reviewers.length, 'approval');
+    details.append(heading);
+    text(details, triggers[flow.trigger] + ' · Steps ' + impact.steps.map(i => i + 1).join(' → '));
+    text(details, 'This path assumes successful replies and approvals. No permission is granted.');
+    for (const agent of impact.agents)
+      text(details, 'Step ' + (agent.step + 1) + ' · ' + agent.label + ' needs permission to receive ' +
+        fields(agent.step)[agent.field] + '.');
+    for (const reviewer of impact.reviewers)
+      text(details, 'Step ' + (reviewer.step + 1) + ' · ' + reviewer.label + ' must approve.');
+    text(details, impact.expired ? 'The scheduled waits reach the one-hour limit.' :
+      'Scheduled waits · ' + impact.seconds + ' seconds.');
+    if (impact.agents.length) text(details, 'Provider charges and response times are unknown.');
+    if (impact.reviewers.length) text(details, 'Review time depends on the people assigned.');
+    report.append(details);
     if (state.status === 'expired') text(report, 'The workflow reached the one-hour limit. Shorten the waits and preview again.');
     for (const line of state.trace) text(report, line.step + 1 + '. ' + line.summary);
     const bar = document.createElement('div');

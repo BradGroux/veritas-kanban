@@ -322,3 +322,9 @@ In a browser that offers on-device dictation, choose **New task → Dictate titl
 Choose **Cancel dictation** to stop. After dictation, edit the title as you would any draft. VERITAS does not save audio. The transcript becomes part of your task draft. Saying a name does not assign the task. Select the owner in Properties, then choose **Create task** or **Save to backlog**.
 
 For a saved task, open **Task actions → Read status aloud**. With a local English voice, the browser reads the task number and stage on your current audio output. Choose **Stop reading** to interrupt. For a private check, read the stage beside the task title. This control does not send a request to another app or retry a failed save.
+
+### Preview a workflow
+
+In Settings, open Automation and choose **Preview a workflow**. Use a fictional task title and example values. Choose **Preview workflow** and expand **Example path**. Check the steps, the field each agent would receive, the people who would approve the work and the scheduled waits. The estimate assumes each request succeeds. Real response times and charges are unknown.
+
+Try a different branch by changing the example event. Simulate a failure or rejection and compare it with the successful path. The preview changes no project records, grants no permissions and sends no requests to agents.

@@ -90,6 +90,23 @@ export function compile(def) {
   return fields;
 }
 export function simulate(def, event, access, commands = []) {
+  return walk(def, event, commands, false);
+}
+
+// Walk the same branches once with example answers. No approval is recorded.
+export function previewImpact(def, event) {
+  const state = walk(def, event, [], true);
+  const steps = [...new Set(state.trace.map(line => line.step))];
+  const agents = [], reviewers = [];
+  for (const i of steps) {
+    const step = def.steps[i];
+    if (step.kind === 'agent') agents.push({ step: i, label: step.label, field: step.field });
+    if (step.kind === 'approval') reviewers.push({ step: i, label: step.label });
+  }
+  return { steps, agents, reviewers, seconds: state.seconds, expired: state.status === 'expired' };
+}
+
+function walk(def, event, commands, forecast) {
   compile(def);
   insist(
     exact(event, 'title units ready') &&
@@ -119,8 +136,10 @@ export function simulate(def, event, access, commands = []) {
     const s = def.steps[i];
     if (seconds >= 3600) return finish('expired');
     if (paused || waiting) {
-      if (cursor === commands.length) return finish(paused ? 'paused' : waiting);
-      const command = commands[cursor++];
+      if (!forecast && cursor === commands.length) return finish(paused ? 'paused' : waiting);
+      const command = forecast
+        ? { approval: 'approve', agent: 'answer', wait: 'advance' }[waiting]
+        : commands[cursor++];
       if (command === 'cancel') return finish('cancelled');
       if (paused) {
         insist(command === 'resume', 'Resume the preview first.');
