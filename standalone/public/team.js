@@ -777,6 +777,36 @@ customElements.define("vk-callers", class extends HTMLElement {
       parent.append(row);
       return row;
     }
+    async function shareFile(parent,grantId,job) {
+      const item=await call("files",{grantId,job});
+      if(!ready())return;
+      parent.replaceChildren();
+      const heading=document.createElement("h3");
+      heading.textContent="Share one file with "+item.caller;
+      const note=document.createElement("p");
+      note.textContent=item.files.length
+        ? "The app can download the selected file from VK-"+item.task+" until its code expires or you stop sharing. Copies already downloaded stay with the app."
+        : "VK-"+item.task+" has no attached files.";
+      parent.append(heading,note);
+      for(const file of item.files){
+        const row=controls(parent);
+        const label=document.createElement("span");
+        label.textContent=file.name+" · "+file.size+" bytes";
+        row.append(label);
+        if(item.shared===file.fingerprint)row.append("Shared");
+        else button(row,item.shared?"Replace shared file":"Share file",async()=>{
+          await call("shareFile",{grantId,job,fingerprint:file.fingerprint,previous:item.shared});
+          await shareFile(parent,grantId,job);
+        });
+      }
+      const actions=controls(parent);
+      if(item.shared)button(actions,"Stop sharing",async()=>{
+        await call("withdrawFile",{grantId,job});
+        await shareFile(parent,grantId,job);
+      });
+      button(actions,"Back to requests",()=>requests(parent,grantId));
+      parent.querySelector("button")?.focus();
+    }
     async function review(parent, grantId, job) {
       const item = await call("preview", { grantId, job });
       if (!ready()) return;
@@ -843,6 +873,8 @@ customElements.define("vk-callers", class extends HTMLElement {
         line.append(label);
         if (["pending approval","queued"].includes(row.status))
           button(line,"Review request",()=>review(parent,grantId,row.id));
+        if (row.status==="succeeded" && /^VK-/.test(row.result))
+          button(line,"Manage file access",()=>shareFile(parent,grantId,row.id));
         if (["running","uncertain"].includes(row.status))
           button(line,"Check workspace receipt",async()=>{
             await call("reconcile",{grantId,job:row.id});

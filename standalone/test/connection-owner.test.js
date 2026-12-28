@@ -86,7 +86,22 @@ test('owner reviews a real local request by keyboard in both themes', async (t) 
     await panel.getByLabel(/Reason shared/).fill('Matches the current launch plan.');
     await press('Create task');
     await panel.getByText('Task created.', { exact: true }).waitFor();
-    assert.equal((await caller('history')).receipts[0].status, 'succeeded');
+    const receipt=(await caller('history')).receipts[0];
+    assert.equal(receipt.status,'succeeded');
+    await p.evaluate(async id=>{
+      const current=await api('state');
+      current.shared.tasks.find(t=>t.id===id).sources=[{name:'rate.txt',bytes:'VVNE'}];
+      await api('save',{...current,data:{...current.shared,...current.prefs},name:current.accounts[current.slot].name});
+    },Number(receipt.result.split('@')[0].slice(3)));
+    await press('View requests');
+    await press('Manage file access');
+    await panel.getByText('rate.txt · 3 bytes').waitFor().catch(()=>panel.innerText().then(msg=>{throw Error(msg)}));
+    await press('Share file');
+    await press('Stop sharing');
+    await panel.getByRole('button',{name:'Share file',exact:true}).waitFor();
+    assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await press('Back to requests');
+    await panel.getByRole('button',{name:'Manage file access'}).waitFor();
     await press('Revoke access');
     await panel
       .getByText((dark ? 'Dark' : 'Light') + ' example · revoked', { exact: true })

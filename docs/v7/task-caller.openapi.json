@@ -85,7 +85,7 @@
                         "type": "string"
                       },
                       "command": {
-                        "enum": ["status", "decision"]
+                        "enum": ["status", "decision", "attachment"]
                       },
                       "job": {
                         "type": "string",
@@ -227,6 +227,9 @@
               "application/json": {
                 "schema": {
                   "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/SharedFile"
+                    },
                     {
                       "$ref": "#/components/schemas/Capabilities"
                     },
@@ -412,6 +415,22 @@
       }
     },
     "schemas": {
+      "SharedFile": {
+        "type": "object",
+        "required": ["attachment"],
+        "additionalProperties": false,
+        "properties": {
+          "attachment": {
+            "type": "object",
+            "required": ["name", "bytes"],
+            "additionalProperties": false,
+            "properties": {
+              "name": {"type": "string", "maxLength": 512},
+              "bytes": {"type": "string", "maxLength": 349528, "contentEncoding": "base64"}
+            }
+          }
+        }
+      },
       "Create": {
         "type": "object",
         "required": ["action", "edition", "key", "project", "fields"],

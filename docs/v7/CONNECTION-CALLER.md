@@ -131,3 +131,19 @@ python3 receive-event.py 7030 WORKSPACE ./received.sqlite
 The receiver discovers the current cursor and asks for one event. It verifies the HMAC-SHA256 signature over the exact UTF-8 body using the subscriber code. It checks the stream, receipt, event types and fields. It saves the event locally before acknowledging the attempt. The file contains project data. Delete it when you finish testing.
 
 After a timeout, use the same file. The combination of workspace and receipt prevents duplicate inserts. Respect any returned `retryAfterMs`. If `more` is true, run again to examine the next page. A delivery confirms that the event reached the receiver. It does not approve or complete a task.
+
+## Share a file for one completed request
+
+The owner who issued the current code can open **View requests → Manage file access** for a successful task request. Check the app, task number, file name and size. Choose **Share file**. You can share one attachment per receipt. Each request starts with no access.
+
+Use the receipt ID to retrieve the file.
+
+```sh
+python3 examples/task-caller.py 7030 WORKSPACE attachment --job RECEIPT_ID
+```
+
+The response contains the file name and Base64 bytes. Choose a safe local filename before saving. The app cannot list other files. If access changes while you choose a replacement, open the request again and check the current selection.
+
+Choose **Stop sharing** to prevent another download. A new code, restart or sign-out also ends access. Previously downloaded copies stay with the app. If an attachment changes, review it again before sharing.
+
+For a separate client that checks work, see [Connect a local reviewer](examples/README.md#connect-a-local-reviewer). Caller codes cannot answer reviews.

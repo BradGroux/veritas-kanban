@@ -1,3 +1,4 @@
+import { connectionFiles } from './connection-files.js';
 import { recipeStep } from './public/playbooks.js';
 import { validSource, mapEvent } from './public/event-map.js';
 import { z } from 'zod';
@@ -35,6 +36,17 @@ export function connectionHost(dir, store) {
     if (command === 'resend') return runs.resend(u, grantId, data.seq, data.attempt);
     if (command === 'list') return runs.list(u, data.before);
     if (command === 'requests') return runs.requests(u, grantId, data.before);
+    if (['files','shareFile','withdrawFile'].includes(command)) {
+      const identity=[...codes.values()].find(i=>i.grantId===grantId && i.issuer===u.id && i.session===digest(key) && i.expires>Date.now());
+      check(identity,'Use the session that issued the current connection code.',403);
+      if(command==='withdrawFile'){
+        identity.files?.delete(job);
+        return {shared:null};
+      }
+      const policy=runs.manage(u,'inspect',grantId);
+      check(policy.state==='active' && !policy.pausedAll && policy.generation===identity.generation,'Resume the current connection first.',409);
+      return connectionFiles(identity,store.read(u),policy,runs.status(identity,z.uuid().parse(job)),command,data.fingerprint,data.previous);
+    }
     if (command === 'preview') return tasks.preview(u, grantId, job);
     if (command === 'approvals')
       return runs.approvals(u, {
@@ -208,6 +220,8 @@ export function connectionHost(dir, store) {
         worker: [],
         reviewer: [],
       };
+    if (data.command === 'attachment')
+      return connectionFiles(identity,board,active,runs.status(identity,z.uuid().parse(data.job)),data.command);
     if (data.command === 'decision') return runs.decision(identity, z.uuid().parse(data.job));
     if (data.command === 'event') {
       const source = active.source;

@@ -185,6 +185,24 @@ test('an independent local caller can propose but only an owner creates the exac
     [preview.title]
   );
   assert.match(approved.result, /^VK-1@/);
+  const loaded=await member('state');
+  const approvedFile={name:'offer.txt',bytes:'VVNE'};
+  loaded.shared.tasks[0].sources=[{name:'internal.txt',bytes:'Tk8='},approvedFile];
+  await member('save',{...loaded,data:{...loaded.shared,...loaded.prefs},name:credentials.name});
+  await caller('attachment',{job},403);
+  const access=await owner('files',{grantId,job});
+  assert.equal(access.files.length,2);
+  assert.equal(access.files[0].bytes,undefined);
+  const fingerprint=access.files[1].fingerprint;
+  await owner('shareFile',{grantId,job,previous:null,fingerprint:'stale'},409);
+  await owner('shareFile',{grantId,job,previous:null,fingerprint});
+  await owner('shareFile',{grantId,job,previous:null,fingerprint:access.files[0].fingerprint},409);
+  const response=await independent('attachment','--job',job);
+  z.fromJSONSchema(contract.SharedFile).parse(response);
+  assert.deepEqual(response,{attachment:approvedFile});
+  await owner('withdrawFile',{grantId,job});
+  await caller('attachment',{job},403);
+  await owner('shareFile',{grantId,job,previous:null,fingerprint});
   assert.deepEqual((await caller('lookup', { request })).receipt, approved);
   await caller('submit', { request: { ...request, key: 'stale' } }, 409);
   request.fields.revision = String((await caller('discover')).revision);
@@ -204,6 +222,7 @@ test('an independent local caller can propose but only an owner creates the exac
   await owner('resume', { grantId });
   await caller('status', { job }, 401);
   code = rotated.code;
+  await caller('attachment',{job},403);
   assert.deepEqual(await caller('status', { job }), approved);
   await owner('revoke', { grantId });
   await caller('status', { job }, 401);
