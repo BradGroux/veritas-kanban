@@ -6,6 +6,7 @@ import pkg from "./package.json" with { type: "json" };
 import { z } from "zod";
 
 const help = `VERITAS 7 · vk
+  extract FILE                   preview local evidence as JSON on stdout
   login USER                     pipe password on stdin
   logout                         revoke and remove session
   list | show ID | read RESOURCE
@@ -90,6 +91,17 @@ async function run([command, ...args]) {
   if (!command || ["--help", "help", "-h"].includes(command))
     return console.log(help);
   if (command === "--version") return console.log(pkg.version);
+  if (command === "extract") {
+    requireArgs(args.length === 1 && !!args[0]);
+    const {spawnSync} = await import("node:child_process");
+    const {fileURLToPath} = await import("node:url");
+    const result = spawnSync("python3",["-I",fileURLToPath(new URL("./extract-document.py",import.meta.url)),args[0]],{
+      timeout:12000,encoding:"utf8",maxBuffer:2*1024*1024,
+    });
+    if(result.status!==0) throw Error(result.stderr?.trim()||"Extraction stopped. Check Python 3 and try a smaller file.");
+    process.stdout.write(result.stdout);
+    return;
+  }
   if (command === "operator") {
     const [action, ...rest] = args;
     const counts = {

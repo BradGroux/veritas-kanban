@@ -271,6 +271,12 @@ function openResource(a, id, version) {
     a + (r?.id ? ":" + id : ""),
     "Save " + label,
   );
+  if (!skill) {
+    const panel=$(".screen .resource-editor .library-form");
+    import("./reference-source.js").then(({referenceSource})=>{
+      if(panel?.isConnected)referenceSource(panel);
+    });
+  }
   if (example) $(".screen form").dataset.example = starter?.code || "true";
 }
 function saveResource(a, id, f, d) {

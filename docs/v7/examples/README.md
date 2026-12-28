@@ -44,3 +44,38 @@ Sam updates the page to “Pro costs $24 a month or $240 a year. The annual plan
 ## Distinguish project boards
 
 Give **Product launch** a purple Flag and **Engineering** a teal Branch. Open the project switcher and check both names. The corresponding project metadata fields are `"icon": "Flag", "color": "Purple"` and `"icon": "GitBranch", "color": "Teal"`. See [Project appearance](../../API-REFERENCE.md#project-appearance) before editing an existing project through the CLI.
+
+## Add evidence to a Library reference
+
+In Library, choose References, then New reference. Open **Add source excerpts**.
+For a UTF-8 text or Markdown file, choose the file directly. For a PDF,
+workbook, slide deck or CSV, make a preview on your Mac or Linux computer.
+Run this from the standalone directory with Python 3 available. PDF files
+also need Poppler's `pdftotext`.
+
+```sh
+umask 077
+preview=$(mktemp -d)
+node vk.js extract ../docs/v7/examples/jira.csv > "$preview/issues.json"
+echo "$preview/issues.json"
+```
+
+Choose the JSON file in **Source preview**. Check the file name, edition and
+locations against the original. A JSON file can be edited. For an independent
+check on macOS, run `shasum -a 256` on the original file and compare the result.
+Select the records you need, choose **Add selected excerpts** and review the
+draft. Give it a name and summary. Save only text everyone on this board can
+read. Delete the temporary preview when finished.
+
+The command stops after 10 seconds. It reads up to 8 MiB, 200 pages, slides
+or sheets, 1,000 excerpts and 160,000 characters of text. The picker accepts
+up to 2 MiB and each saved reference holds up to 32,000 characters. To retry,
+select a smaller source. Clear preview discards unselected material. It
+leaves text already added to the draft intact.
+
+Check PDF reading order, spreadsheet dates and units against the original.
+Scans need a text version. The XLSX reader shows stored values and skips
+formulas and hidden rows or columns. The PPTX reader extracts slide text.
+Charts, speaker notes and embedded files need separate review. A saved
+excerpt is a copy. Removing or replacing the original does not revoke or
+refresh that copy. Edit or remove the Library reference separately.
