@@ -7,7 +7,8 @@ export function linkedDraft(source) {
   const created = new Map();
   for (const receipt of source.planReceipts ?? []) {
     if (receipt.edition !== draft.edition) continue;
-    for (const row of receipt.rows) if (row.created) created.set(row.outcome, row.task);
+    for (const row of activeRows(source, receipt))
+      if (row.created) created.set(row.outcome, row.task);
   }
   return {
     ...draft,
@@ -23,7 +24,7 @@ export function options(board, source) {
   const applied = new Set(
     (source.planReceipts ?? [])
       .filter((r) => r.edition === draft.edition)
-      .flatMap((r) => r.rows.map((row) => row.key))
+      .flatMap((r) => activeRows(source, r).map((row) => row.key))
   );
   const result = [];
   for (const [group, items] of Object.entries(preview(board, draft))) {
@@ -90,23 +91,7 @@ export function applySelection(board, request, actor, workspace, personal) {
     if (created) {
       if (!Number.isSafeInteger(++next) || !change.title.trim())
         throw Error('Check the proposed task.');
-      target = {
-        id: next,
-        title: change.title,
-        p: task.p,
-        type: task.type,
-        priority: 2,
-        owner: -1,
-        reviewer: -1,
-        s: 0,
-        minutes: 0,
-        bin: '',
-        date: '',
-        desc: '',
-        checks: [],
-        events: [],
-        output: '',
-      };
+      target = proposedTask(next, change.title, task);
       tasks.unshift(target);
     }
     const added = !!change.add && !target.checks.some(([label]) => label === change.add);
@@ -116,4 +101,125 @@ export function applySelection(board, request, actor, workspace, personal) {
   const receipt = { id, actor, workspace, edition, selected: [...selected], rows };
   (byId.get(source).planReceipts ??= []).push(receipt);
   return { tasks, receipt };
+}
+
+export function editionChanges(source) {
+  const accepted = new Set(
+    source.briefs.filter((r) => ['accept', 'self'].includes(r.kind)).map((r) => r.edition)
+  );
+  const latest = current(source.briefs);
+  const prior = source.briefs.findLast(
+    (r) => r.kind === 'draft' && r.edition < latest.edition && accepted.has(r.edition)
+  );
+  if (!prior) return [];
+  const before = new Map(prior.outcomes.map((o) => [o.id, o]));
+  const rows = [];
+  for (const o of latest.outcomes) {
+    const old = before.get(o.id);
+    before.delete(o.id);
+    if (!old) rows.push({ label: o.label, state: 'Added' });
+    else if (old.checkId !== o.checkId) rows.push({ label: o.label, state: 'Check changed' });
+    else if (
+      old.label !== o.label ||
+      old.verifier !== o.verifier ||
+      old.change !== o.change ||
+      old.proposal !== o.proposal ||
+      JSON.stringify([...old.targets].sort()) !== JSON.stringify([...o.targets].sort())
+    )
+      rows.push({ label: o.label, state: 'Changed' });
+  }
+  for (const o of before.values()) rows.push({ label: o.label, state: 'Removed' });
+  return rows;
+}
+
+function activeRows(task, receipt) {
+  const removed = task.planUndos?.find((u) => u.receipt === receipt.id)?.removed ?? [];
+  return receipt.rows.filter((row) => !removed.includes(row.key));
+}
+function sharedTasks(board) {
+  const shared = new Set((board.goalEvents ?? []).map((e) => e.task));
+  for (const task of board.tasks) {
+    if (task.parent != null) shared.add(task.parent);
+    for (const link of task.links ?? []) shared.add(link.target);
+    for (const draft of task.briefs ?? [])
+      for (const o of draft.outcomes ?? []) for (const id of o.targets) shared.add(id);
+    for (const receipt of task.planReceipts ?? [])
+      for (const row of activeRows(task, receipt)) if (!row.created) shared.add(row.task);
+  }
+  for (const item of board.deliveries ?? [])
+    for (const ref of item.plan?.items ?? []) shared.add(ref.id);
+  return shared;
+}
+export function undoPreview(board, source, receipt) {
+  const draft = source.briefs.find((r) => r.kind === 'draft' && r.edition === receipt.edition);
+  const shared = sharedTasks(board);
+  const tasks = new Map(board.tasks.map((t) => [t.id, t]));
+  return receipt.rows.map((row) => {
+    const t = tasks.get(row.task);
+    const outcome = draft.outcomes.find((o) => o.id === row.outcome);
+    const result = {
+      key: row.key,
+      action: 'Keep',
+      title: visibleTask(board, t) ? t.title : 'Unavailable task',
+    };
+    if (!visibleTask(board, t) || t.bin || !outcome) return result;
+    if (!row.created) {
+      if (!row.added) result.action = 'Unlink';
+      return result;
+    }
+    const initial = proposedTask(row.task, outcome.proposal, source);
+    initial.checks.push([outcome.proof, false]);
+    const unchanged =
+      Object.keys(initial).length === Object.keys(t).length &&
+      Object.keys(initial).every((k) => JSON.stringify(initial[k]) === JSON.stringify(t[k]));
+    if (unchanged && !shared.has(t.id)) result.action = 'Archive';
+    return result;
+  });
+}
+export function undoSelection(board, sourceId, receiptId, actor, workspace) {
+  const source = board.tasks.find((t) => t.id === sourceId);
+  const receipt = source?.planReceipts?.find((r) => r.id === receiptId);
+  if (
+    !receipt ||
+    receipt.workspace !== workspace ||
+    !visibleTask(board, source) ||
+    source.bin ||
+    !(source.owner === actor || (source.owner < 0 && receipt.actor === actor))
+  )
+    throw Error('Check the assignment and applied edition.');
+  const prior = source.planUndos?.find((u) => u.receipt === receiptId);
+  if (prior) return { tasks: board.tasks, undo: prior };
+  const actions = undoPreview(board, source, receipt);
+  const tasks = structuredClone(board.tasks);
+  const byId = new Map(tasks.map((t) => [t.id, t]));
+  const removed = [];
+  for (const [index, row] of actions.entries()) {
+    if (row.action === 'Keep') continue;
+    if (row.action === 'Archive') byId.get(receipt.rows[index].task).bin = 'archive';
+    removed.push(row.key);
+  }
+  if (!removed.length) throw Error('No unchanged additions can be undone.');
+  const undo = { actor, receipt: receiptId, removed };
+  (byId.get(sourceId).planUndos ??= []).push(undo);
+  return { tasks, undo };
+}
+
+function proposedTask(id, title, task) {
+  return {
+    id,
+    title,
+    p: task.p,
+    type: task.type,
+    priority: 2,
+    owner: -1,
+    reviewer: -1,
+    s: 0,
+    minutes: 0,
+    bin: '',
+    date: '',
+    desc: '',
+    checks: [],
+    events: [],
+    output: '',
+  };
 }

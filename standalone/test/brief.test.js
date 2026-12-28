@@ -1,4 +1,11 @@
-import { applySelection, options, linkedDraft } from '../public/plan-apply.js';
+import {
+  applySelection,
+  options,
+  linkedDraft,
+  undoSelection,
+  undoPreview,
+  editionChanges,
+} from '../public/plan-apply.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { start, launch, signup, synced, credentials } from './support.js';
@@ -161,6 +168,13 @@ for (const personal of [false, true])
       assert.equal((await data()).planReceipts[0].rows.length, 1);
       await click('Preview work');
       assert.equal(await p.locator('[data-plan-row]').count(), 0);
+      await p.getByText('Applied work · Edition 2', { exact: true }).click();
+      await p.getByText('Preview undo', { exact: true }).click();
+      await click('Undo selected work');
+      await synced(p);
+      assert.equal((await data()).planUndos.length, 1);
+      await click('Preview work');
+      assert.equal(await p.locator('[data-plan-row]').count(), 1);
     }
     await click('Close preview');
     await p.setViewportSize({ width: 390, height: 810 });
@@ -298,16 +312,45 @@ test('shared server preserves winning revision, rejects stale edits and binds re
   assert.deepEqual(await owner('save', save), result);
   const board = (await owner('state')).shared;
   assert.equal(board.tasks.length, 2);
-  const linked=linkedDraft(board.tasks[1]).outcomes;
-  assert.deepEqual(linked[1].targets,[2]);
-  assert.equal(linked[1].proposal,'');
-  assert.equal(linked[2].proposal,'Check discount');
+  const linked = linkedDraft(board.tasks[1]).outcomes;
+  assert.deepEqual(linked[1].targets, [2]);
+  assert.equal(linked[1].proposal, '');
+  assert.equal(linked[2].proposal, 'Check discount');
   assert.equal(options(board, board.tasks[1]).length, 1);
   assert.deepEqual(board.tasks[1].checks, [['Verify totals', false]]);
   assert.deepEqual(
     applySelection(board, selection, 0, latest.workspace, false).receipt,
     applied.receipt
   );
+  const undo = undoSelection(board, 1, selection.id, 0, latest.workspace);
+  const currentState = await owner('state');
+  await owner('save', {
+    ...currentState,
+    mutation: crypto.randomUUID(),
+    name: credentials.name,
+    data: { ...currentState.shared, ...currentState.prefs, tasks: undo.tasks },
+  });
+  const restored = (await owner('state')).shared;
+  assert.equal(restored.tasks[0].bin, 'archive');
+  assert.deepEqual(restored.tasks[1].checks, [['Verify totals', false]]);
+  assert.deepEqual(
+    undoSelection(restored, 1, selection.id, 0, latest.workspace).tasks,
+    restored.tasks
+  );
+  const remaining=options(restored,restored.tasks[1]);
+  const newRequest={...selection,id:crypto.randomUUID(),selected:[remaining[0].key]};
+  const next=applySelection(restored,newRequest,0,latest.workspace,false);
+  const submit=async (tasks,status)=>{
+    const state=await owner('state');
+    return owner('save',{...state,name:credentials.name,mutation:crypto.randomUUID(),data:{...state.shared,...state.prefs,tasks}},status);
+  };
+  await submit(next.tasks,200);
+  const beforeUndo=(await owner('state')).shared;
+  const pendingUndo=undoSelection(beforeUndo,1,newRequest.id,0,latest.workspace);
+  await peer('room',{workspace:latest.workspace,project:0,task:next.receipt.rows[0].task,body:'Please keep this task',action:'send',request:crypto.randomUUID()});
+  await submit(pendingUndo.tasks,409);
+  assert.deepEqual((await owner('state')).shared.tasks,beforeUndo.tasks);
+
 });
 
 test('work order includes shared prerequisites once and omits blocked paths', () => {
@@ -329,4 +372,60 @@ test('work order includes shared prerequisites once and omits blocked paths', ()
   tasks[4].bin = '';
   tasks[4].links = needs(1);
   assert.deepEqual(order(), []);
+});
+
+test('undo keeps edited and shared tasks, and a new market leaves prior evidence intact', () => {
+  const first = nextDraft(
+    [],
+    {},
+    ['US', 'Canada', 'UK'].map((label) => ({
+      ...outcome,
+      label,
+      targets: [],
+      proposal: 'Check ' + label,
+    })),
+    0,
+    'w'
+  );
+  const source = {
+    id: 1,
+    title: 'Launch',
+    owner: 0,
+    p: 0,
+    type: 0,
+    bin: '',
+    briefs: [first, { kind: 'self', actor: 0, edition: 1, workspace: 'w' }],
+  };
+  const board = { tasks: [source] };
+  const selected = options(board, source).map((o) => o.key);
+  const { tasks, receipt } = applySelection(
+    board,
+    { source: 1, edition: 1, id: crypto.randomUUID(), selected },
+    0,
+    'w',
+    true
+  );
+  const updated = tasks.at(-1);
+  tasks[0].desc = 'Edited';
+  tasks[0].links = [{ kind: 'related', target: tasks[1].id, v: 1 }];
+  assert.deepEqual(
+    undoPreview({ tasks }, updated, receipt).map((r) => r.action),
+    ['Archive', 'Keep', 'Keep']
+  );
+  const after = undoSelection({ tasks }, 1, receipt.id, 0, 'w');
+  assert.equal(after.tasks[0].desc, 'Edited');
+  assert.equal(after.tasks[1].bin, '');
+  assert.equal(after.tasks[2].bin, 'archive');
+  const previous = structuredClone(updated.briefs);
+  updated.briefs.push(
+    nextDraft(
+      updated.briefs,
+      {},
+      [...first.outcomes, { ...outcome, label: 'France', targets: [] }],
+      0,
+      'w'
+    )
+  );
+  assert.deepEqual(editionChanges(updated), [{ label: 'France', state: 'Added' }]);
+  assert.deepEqual(updated.briefs.slice(0, 2), previous);
 });

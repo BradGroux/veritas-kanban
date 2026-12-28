@@ -2540,6 +2540,7 @@ function action(str) {
       delete copy.legacyId;
       delete copy.briefs;
       delete copy.planReceipts;
+      delete copy.planUndos;
       delete copy.sources;
       delete copy.versions;
       copy.output = "";

@@ -1,4 +1,4 @@
-import {options,applySelection,linkedDraft} from './plan-apply.js';
+import {options,applySelection,linkedDraft,undoPreview,undoSelection,editionChanges} from './plan-apply.js';
 import { fields, nextDraft, transition, preview } from './brief-model.js';
 import { visibleTask } from './links.js';
 const field = (key, label, value = '', required = false) =>
@@ -69,6 +69,7 @@ export function openBrief(action, id, saved) {
   const choices = !edit && !cannotEditBoard() && (owner===actor || (owner<0 && draft.actor===actor)) &&
     last.kind===(session.personal?'self':'accept') ? options(db,t) : [];
   function review() {
+    const differences=editionChanges(t);
     const stages = [];
     const rows = Object.entries(preview(db, draft, stages))
       .map(([name, items]) =>
@@ -145,8 +146,18 @@ export function openBrief(action, id, saved) {
    '</h3><ul>' + tasks.map((task) => '<li>' + esc(task.title) +
    (task.proposed ? ' · Proposed' : '') + '</li>').join('') + '</ul></section>'
  ).join(''), true) : ''}
+ ${differences.length?group('Changes since the last decision',differences.map(d=>'<p>'+d.state+' · '+esc(d.label)+'</p>').join('')):''}
  ${rows}
- ${t.planReceipts?.filter(r=>r.edition===draft.edition).map(r=>'<p>Applied · '+r.rows.map(row=>'VK-'+row.task).join(', ')+'</p>').join('')??''}
+ ${t.planReceipts?.map(r=>{
+   const undone=t.planUndos?.some(u=>u.receipt===r.id);
+   if(undone)return '<p>Undo recorded · Edition '+r.edition+'</p>';
+   const report=undoPreview(db,t,r);
+   const allowed=!cannotEditBoard() && (owner===actor || (owner<0 && r.actor===actor));
+   const changes=report.some(row=>row.action!=='Keep');
+   return group('Applied work · Edition '+r.edition,report.map(row=>'<p>'+esc(row.title)+'</p>').join('')+
+     (allowed?group('Preview undo',report.map(row=>'<p>'+row.action+' · '+esc(row.title)+'</p>').join('')+
+       (changes?'<div class="wrap">'+control('undo:'+r.id,'Undo selected work','border')+'</div>':'<p>No unchanged additions can be undone.</p>')):''));
+ }).join('')??''}
  ${choices.length ? '<section class="stack"><h2>Choose work</h2>'+choices.map((c,i)=>
    '<label class="check"><input type="checkbox" data-plan-row="'+i+'"><span>'+esc(c.label)+' · '+
    (c.task===null?'Create ':'Link VK-'+c.task+' · ')+esc(c.title)+(c.add?' · Add check · '+esc(c.add):'')+'</span></label>'
@@ -259,17 +270,17 @@ export function openBrief(action, id, saved) {
         'This task changed. Keep your edits and compare the latest edition before saving.';
       return;
     }
-    if (key === 'apply') {
+    if (key === 'apply' || key.startsWith('undo:')) {
       if (revision !== session.revision || cannotEditBoard()) {
         status.textContent = 'The workspace changed. Open a fresh preview.';
         return;
       }
       try {
         const selected=[...root.querySelectorAll('[data-plan-row]:checked')].map(el=>choices[Number(el.dataset.planRow)].key);
-        const result=applySelection(db,{source:id,edition:draft.edition,id:crypto.randomUUID(),selected},actor,workspace,session.personal);
+        const result=key.startsWith("undo:") ? undoSelection(db,id,key.slice(5),actor,workspace) : applySelection(db,{source:id,edition:draft.edition,id:crypto.randomUUID(),selected},actor,workspace,session.personal);
         db.tasks=result.tasks;
         button.disabled=true;
-        save(false,undefined,()=>toast('Selected work saved.'));
+        save(false,undefined,()=>toast(result.undo?'Undo saved.':'Selected work saved.'));
         returnFromScreen();
       } catch(error) {
         status.textContent=error.message;

@@ -1,4 +1,4 @@
-import {applySelection} from "./public/plan-apply.js";
+import {applySelection,undoSelection} from "./public/plan-apply.js";
 import {fields as briefFields, transition as validBrief} from "./public/brief-model.js";
 import {deliveryError} from "./public/deliveries.js";
 import { applyCommand } from "./workspace-api.js";
@@ -156,6 +156,7 @@ const briefRow = z.discriminatedUnion("kind", [
 ]);
 const task = z.looseObject({
   briefs:z.array(briefRow).optional(),
+  planUndos:z.array(z.strictObject({actor:index,receipt:z.uuid(),removed:z.array(z.string().max(64)).min(1).max(10000)})).optional(),
   planReceipts:z.array(z.strictObject({
     id:z.uuid(), actor:index, workspace:z.uuid(), edition:z.int().positive(),
     selected:z.array(z.string().max(64)).min(1).max(10000),
@@ -424,7 +425,7 @@ function verifyReviewer(old, board, user) {
   );
 }
 
-function verifyHistory(old, board, user, gitChange, directory, workspace) {
+function verifyHistory(old, board, user, gitChange, directory, workspace, discussed) {
   const tasks = new Map(board.tasks.map((t) => [t.id, t]));
   const prefix = (before, after) =>
     check(
@@ -443,6 +444,20 @@ function verifyHistory(old, board, user, gitChange, directory, workspace) {
     check(tasks.has(id), "Archive tasks to preserve their history.");
   for (const t of board.tasks) {
     const prior = previous.get(t.id);
+    if (!equal(prior?.planUndos,t.planUndos)) {
+      const undo=t.planUndos?.at(-1);
+      check(prior && undo && !["viewer","reviewer"].includes(user.role),"Only the owner can undo work.",409);
+      let result;
+      try { result=undoSelection(old,t.id,undo.receipt,user.slot,workspace); }
+      catch { check(false,"Check the latest undo preview.",409); }
+      for(const row of result.tasks) {
+        if(row.bin==="archive" && previous.get(row.id)?.bin!=="archive") {
+          check(!discussed(row.id),"A task has a shared discussion. Keep the work and review it with the team.",409);
+          row.archivedAt=tasks.get(row.id)?.archivedAt;
+        }
+      }
+      check(equal({...old,tasks:result.tasks},board),"The work changed. Preview undo again.",409);
+    }
     if (!equal(prior?.planReceipts, t.planReceipts)) {
       const receipt=t.planReceipts?.at(-1);
       check(prior && receipt && !["viewer","reviewer"].includes(user.role),"Review the plan before applying changes.",409);
@@ -1302,7 +1317,8 @@ export function storage(dir, clock = Date.now) {
         (prefs.avatar ?? null) !== (storedPrefs.avatar ?? null);
       if (json !== state.data || profileChanged) {
         if (u.role === "reviewer") verifyReviewer(old, content, u);
-        verifyHistory(old, content, u, gitChange, directory, workspace);
+        verifyHistory(old, content, u, gitChange, directory, workspace,
+          id => get("SELECT 1 FROM room_messages WHERE task=? LIMIT 1",id));
         check(
           !old || content.projects.length >= old.projects.length,
           "Archive projects to keep their history.",
