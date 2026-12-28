@@ -19,10 +19,10 @@ const details = (label, html) =>
   `<details class="project-guide"><summary>${esc(label)} ${I('ChevronDown')}</summary><div class="stack">${html}</div></details>`;
 function panelFields(profiles){
  const picks=profiles.map(p=>{
- const shared=['model','operator'].map(k=>!p[k]?'Unknown '+k:profiles.some(x=>x.id!==p.id&&x[k]?.toLowerCase()===p[k].toLowerCase())?'Shared '+k:'').filter(Boolean);
+ const shared=['identity','model','operator'].map(k=>!p[k]?'Unknown '+k:profiles.some(x=>x.id!==p.id&&x[k]?.toLowerCase()===p[k].toLowerCase())?'Shared '+k:'').filter(Boolean);
  return '<label class="field">'+esc([p.provider,p.model,p.identity,p.path,p.version,p.operator,...shared].filter(Boolean).join(' · '))+'<select name="agent-'+esc(p.id)+'"><option value="">Skip</option><option value="optional">Invite</option><option value="required">Require response</option></select></label>';
  }).join('');
- return picks+'<label class="field">Minimum agent replies<input type="number" name="minimum" min="1" max="'+profiles.length+'" value="1"></label><label class="field">Require different<select name="diversity"><option value="identity">Identities</option><option value="model">Models</option><option value="operator">Operators</option><option value="both">Models and operators</option></select></label>';
+ return '<p>Choose each identity once. An agent’s operator cannot also take a human seat.</p>'+picks+'<label class="field">Minimum agent replies<input type="number" name="minimum" min="1" max="'+profiles.length+'" value="1"></label><label class="field">Require different<select name="diversity"><option value="identity">Identities</option><option value="model">Models</option><option value="operator">Operators</option><option value="both">Models and operators</option></select></label>';
 }
 function invitation(preview) {
   const names = preview.profiles.map(p=>'<li>'+esc([p.provider,p.model || 'Model unknown',p.identity,p.path,p.version].join(' · '))+'</li>').join('');

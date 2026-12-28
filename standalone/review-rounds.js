@@ -31,6 +31,11 @@ const returned = z.strictObject({
   actualCents:z.int().nonnegative().nullable()
 });
 const sealed = returned.extend({receipt:z.uuid(), at:z.int().nonnegative()});
+function independentSeats(panel, seats) {
+  if (!panel) return true;
+  const people = new Set(seats);
+  return !panel.profiles.some(p => people.has(p.identity) || people.has(p.operator));
+}
 function revision(r){return hash([r.id,r.edition,r.question,r.deadline,r.panel]);}
 function complete(r,reply){
  return reply.revision===revision(r)&&reply.body.length===r.edition.checks.length&&
@@ -132,7 +137,7 @@ export function reviewRounds(dir, workspace, clock = Date.now, registry = () => 
     const r=row&&JSON.parse(row.data);
     const profile=r?.panel?.profiles.find(p=>p.identity===principal.identity&&p.id===principal.id);
     const t=state.shared.tasks.find(t=>t.id===task);
-    need(profile&&r.id===id&&t&&principal.round===id&&principal.task===task,'Review unavailable.',403);
+    need(profile&&independentSeats(r.panel,r.seats)&&r.id===id&&t&&principal.round===id&&principal.task===task,'Review unavailable.',403);
     if(principal.registered){
       need(same(principal.registered,profile)&&Object.hasOwn(r.invitations??{},profile.id),'Review unavailable.',403);
       principal={...principal,attempt:r.invitations[profile.id]};
@@ -223,6 +228,8 @@ export function reviewRounds(dir, workspace, clock = Date.now, registry = () => 
           seats.every((id) => valid(id) && !authors.has(id) && (mode !== 'choice' || id !== actor)),
         'Choose different active people for each independent role.'
       );
+      need(independentSeats(panel, seats),
+        'An agent or its operator also has a human seat. Choose a different reviewer.');
       const question = text.parse(input.question),
         deadline = z.int().positive().parse(input.deadline);
       need(deadline > now, 'Choose a future deadline.');
@@ -288,7 +295,7 @@ export function reviewRounds(dir, workspace, clock = Date.now, registry = () => 
       return { canOwn, profiles:options(), current: canOwn ? current : null };
     }
     const owner = actor === r.owner && canOwn;
-    const stale = (!r.decision && r.panel && !currentPanel(r.panel,available())) || !same(edition, r.edition) || assigned !== r.owner || author !== r.author;
+    const stale = !independentSeats(r.panel,r.seats) || (!r.decision && r.panel && !currentPanel(r.panel,available())) || !same(edition, r.edition) || assigned !== r.owner || author !== r.author;
     if (!r.decision && r.id === current) {
       for (const id of r.seats)
         if (!valid(id) && !r.withdrawn.includes(id)) {
@@ -433,6 +440,7 @@ export function reviewRounds(dir, workspace, clock = Date.now, registry = () => 
       const r = JSON.parse(row.data);
       need(
         r.closed === 'approve' &&
+          independentSeats(r.panel, r.seats) &&
           r.owner === accounts[t.reviewer]?.id &&
           [r.owner, ...r.seats].every((id) =>
             eligible(

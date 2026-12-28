@@ -565,3 +565,22 @@ for(const selected of [['muse'],['grok-bot'],['muse','grok-bot']]){
   }
  });
 }
+
+test('a human reviewer cannot count again as an agent identity or operator', t => {
+  const profiles = [reviewer('one'), reviewer('two')];
+  const {send, open, ids, accounts} = setup(t, () => profiles);
+  const request = {...open, mode:'result', seats:ids.slice(2,4), panel:invite};
+  for (const key of ['identity','operator']) {
+    profiles[0]=reviewer('one',{[key]:ids[2]});
+    accounts[2].name='Renamed reviewer';
+    assert.throws(()=>send(1,'preview',request),/human seat/);
+    assert.throws(()=>send(1,'open',request),/human seat/);
+    assert.deepEqual(send(1,'history'),[]);
+  }
+  const alternate={...request,seats:ids.slice(3,5)};
+  const active=send(1,'open',alternate);
+  assert.equal(active.stale,false);
+  profiles[0]=reviewer('one',{operator:ids[3]});
+  assert.equal(send(1,'read').stale,true);
+  assert.throws(()=>send(1,'approve',{id:active.id,reason:'Skip'}),/cannot/);
+});
