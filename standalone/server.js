@@ -53,6 +53,17 @@ if (domain) {
 const store = storage(dir);
 // An owner can opt in to a local read. Restarting the host revokes these grants.
 const changeReaders = new Map();
+let readersPaused = false;
+function readerStatus(grant) {
+  const { id, actor, paused, expires, remaining } = grant;
+  return {
+    id, actor, paused, expires, remaining,
+    scope: "changes.read",
+    projects: "all",
+    fields: ["seq", "revision", "task", "actor", "at", "kind", "fields"],
+    spend: 0,
+  };
+}
 function changeReader(req) {
   const code = req.headers["x-veritas-reader"];
   if (code === undefined) return;
@@ -62,6 +73,9 @@ function changeReader(req) {
   check(owner?.role === "owner" && owner.id === grant.actor && req.headers["x-veritas-user"] === grant.actor, "Reconnect the reader.", 401);
   check(req.headers["x-veritas-workspace"] === store.workspace, "Choose the original workspace.", 403);
   check(req.headers["x-veritas-connection-version"] === "1", "Use connection version 1.", 406);
+  check(!readersPaused && !grant.paused, "The owner paused this reader.", 403);
+  check(grant.remaining > 0, "Reader request limit reached. Ask the owner to reconnect.", 429);
+  grant.remaining--;
   return owner;
 }
 const checkBackup = automaticBackups(dir, store);
@@ -588,6 +602,28 @@ async function handle(req, res) {
     const now = Date.now();
     for (const [hash, grant] of changeReaders)
       if (grant.expires <= now || !store.sessionByHash(grant.session)) changeReaders.delete(hash);
+    if (data.manage) {
+      const keyCount = Object.keys(data).length;
+      const all = ["list", "pauseAll", "resumeAll"].includes(data.manage);
+      check(all ? keyCount === 3 : keyCount === 4 && typeof data.id === "string");
+      const owned = [...changeReaders].filter(([, g]) => g.actor === u.id);
+      if (all) {
+        if (data.manage !== "list") readersPaused = data.manage === "pauseAll";
+        return json({ readersPaused, readers: owned.map(([, g]) => readerStatus(g)) });
+      }
+      check(["pause", "resume", "rotate"].includes(data.manage));
+      const entry = owned.find(([, g]) => g.id === data.id);
+      check(entry, "Check the reader and try again.", 404);
+      const [old, grant] = entry;
+      if (data.manage === "rotate") {
+        const replacement = token();
+        changeReaders.set(digest(replacement), grant);
+        changeReaders.delete(old);
+        return json({ ...readerStatus(grant), code: replacement, workspace: store.workspace });
+      }
+      grant.paused = data.manage === "pause";
+      return json({ readersPaused, reader: readerStatus(grant) });
+    }
     if (data.disconnect) {
       check(typeof data.disconnect === "string" && Object.keys(data).length === 3);
       for (const [hash, grant] of changeReaders)
@@ -595,11 +631,12 @@ async function handle(req, res) {
       return json({ disconnected: true });
     }
     check(data.scope === "changes.read" && Object.keys(data).length === 3);
+    check(!readersPaused, "Resume readers before connecting.", 403);
     check(changeReaders.size < 32, "Disconnect an unused reader.", 429);
     const code = token();
-    const grant = { id: randomUUID(), expires: now + 15 * 60_000, actor: u.id };
+    const grant = { id: randomUUID(), expires: now + 15 * 60_000, actor: u.id, paused: false, remaining: 1000 };
     changeReaders.set(digest(code), { ...grant, session: digest(key) });
-    return json({ ...grant, code, workspace: store.workspace });
+    return json({ ...readerStatus(grant), code, workspace: store.workspace });
   }
   if (action === "migration-receipt") {
     check(data.workspace===store.workspace,"Choose the original workspace.");

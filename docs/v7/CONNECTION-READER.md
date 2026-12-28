@@ -56,3 +56,20 @@ try {
 Call again with the same file to resume. A failed commit leaves both tables at their previous position. If another process advanced the checkpoint, read again. A page contains change metadata. You cannot rebuild the task text from it.
 
 A rejected version returns HTTP 406 with `{"error":"Use connection version 1."}`. Stop the old client and disconnect it. Check the supported roles before opting in again. If the cursor format changes, start a separate database and compare the two sets of records before switching. Do not add permissions during migration.
+
+## Pause or disconnect a local reader
+
+On the host, open Settings → Access → View readers as the local owner. Pause an individual reader, pause all local readers, or disconnect one. Resuming all readers preserves individual pauses. Disconnecting a reader invalidates its code. Refresh the list after an interruption to check what happened.
+
+These grants cover change metadata across the entire workspace. Do not grant one if the reader should see only one project. They allow no spending, task edits, agent execution or callbacks. Each grant lasts up to 15 minutes and allows 1,000 requests. Discovery and each feed read count separately, including retries. Rotation preserves the remaining allowance and expiration. A request already answered cannot be recalled.
+
+To manage the reader programmatically, use the same owner session and POST endpoint as for creation. Send the workspace and version with one of these operations.
+
+| Operation | Additional field | Result |
+| --- | --- | --- |
+| `"manage":"list"` | None | Current grants and overall pause state, without codes |
+| `"manage":"pause"` or `"manage":"resume"` | `id` | Updated individual state |
+| `"manage":"pauseAll"` or `"manage":"resumeAll"` | None | Updated state for this host process |
+| `"manage":"rotate"` | `id` | One replacement code. The prior code stops working immediately. |
+
+If the rotation reply is lost, disconnect the grant by ID. Obtain fresh permission before granting access again. A restart drops both the grants and pause state. It never reconnects a previous reader.

@@ -117,6 +117,7 @@ function accessSettings() {
   return `<div class="stack access"><div class="bar"><h2>${session.team ? "Team account" : "Local account"}</h2><div class="wrap">${btn("workspaces", "Switch workspace", "", "border")}${btn("logout", "Sign out", "", "border")}</div></div><p>${esc(db.people[me])} · @${esc(user.username)}</p><small>Member ID · ${esc(user.id)}</small><p>Changing your display name keeps your username and member ID.</p>
  ${tokenManager() ? "<vk-audit-log></vk-audit-log>" : ""}
  <vk-browsers></vk-browsers>
+ ${localProviderOwner() ? "<vk-local-readers></vk-local-readers>" : ""}
  <h2 class="sectionhead">Sign-in and recovery</h2><p>Each team member signs in with a username and password.</p>
  ${btn("password", "Change password", "", "border")}<details><summary>Forgot your password?</summary><p>Sign out, select Forgot password and use your single-use recovery key. Resetting signs you out on every device and replaces your old key. Save the new key offline.</p><p>Lost your key? Ask the owner for a reset. The server operator can reset the owner’s access locally. Recovery does not use email.</p></details>
  <h2 class="sectionhead">Tailscale</h2>${session.local && me === 0 ? `<div class="row">${btn("network", "Check Tailscale", "Laptop", "border")}</div><p role="status" id="network-status">Check the host and its private Serve route.</p>` : "<p>Connect to your team's tailnet and open the HTTPS address supplied by the owner.</p>"}</div>`;
@@ -670,3 +671,56 @@ class BrowserList extends HTMLElement {
   }
 }
 customElements.define("vk-browsers", BrowserList);
+
+customElements.define("vk-local-readers", class extends HTMLElement {
+  connectedCallback() {
+    this.innerHTML = '<div class="stack"><h2 class="sectionhead">Local change readers</h2><p>Readers can see change records for every project. They cannot edit tasks or run agents.</p><div class="wrap"><button type="button" class="border" data-list>View readers</button></div><p role="status"></p><div class="stack" data-readers></div></div>';
+    const workspace = session.workspace;
+    const list = this.querySelector("[data-readers]");
+    const message = this.querySelector("[role=status]");
+    const refresh = this.querySelector("[data-list]");
+    const call = (data) => api("connections/reader", { workspace, version: 1, ...data });
+    const update = async (action) => {
+      if (!localProviderOwner() || workspace !== session.workspace || refresh.disabled) return;
+      refresh.disabled = true;
+      list.replaceChildren();
+      message.textContent = "Checking readers…";
+      try {
+        if (action) await call(action);
+        const { readers, readersPaused } = await call({ manage: "list" });
+        if (!this.isConnected || workspace !== session.workspace) return;
+        message.textContent = readersPaused ? "All local readers are paused." : readers.length ? "Readers with current access" : "No readers connected.";
+        refresh.textContent = "Refresh readers";
+        function option(container, text, data) {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "border";
+          button.textContent = text;
+          button.onclick = () => update(data);
+          container.append(button);
+        }
+        const row = document.createElement("div");
+        row.className = "wrap";
+        option(row, readersPaused ? "Resume all readers" : "Pause all readers", { manage: readersPaused ? "resumeAll" : "pauseAll" });
+        list.append(row);
+        for (const reader of readers) {
+          const item = document.createElement("section");
+          item.className = "stack section";
+          item.innerHTML = '<h3></h3><p></p><small></small><div class="wrap"></div>';
+          item.querySelector("h3").textContent = "Reader " + reader.id.slice(0, 8) + (reader.paused ? " · Paused individually" : "");
+          item.querySelector("p").textContent = reader.remaining + " requests left · Expires " + new Date(reader.expires).toLocaleTimeString();
+          item.querySelector("small").textContent = "Read-only fields · " + reader.fields.join(", ");
+          const actions = item.querySelector(".wrap");
+          if (!readersPaused) option(actions, reader.paused ? "Resume reader" : "Pause reader", { manage: reader.paused ? "resume" : "pause", id: reader.id });
+          option(actions, "Disconnect reader", { disconnect: reader.id });
+          list.append(item);
+        }
+      } catch {
+        message.textContent = "Could not confirm reader access. Refresh the list before trying again.";
+      } finally {
+        refresh.disabled = false;
+      }
+    };
+    refresh.onclick = () => update();
+  }
+});

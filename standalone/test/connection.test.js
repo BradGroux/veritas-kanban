@@ -88,6 +88,39 @@ test('member reads a page, checkpoints, reconnects and loses access after logout
     return { id, read: local.read };
   };
   const local = await connect();
+  const manage = (manage, id) =>
+    call('connections/reader', { workspace, version: 1, manage, ...(id ? { id } : {}) });
+  const other = await connect();
+  const listing = await manage('list');
+  assert.equal(listing.readers.length, 2);
+  for (const item of listing.readers) {
+    assert.equal(item.remaining, 1000);
+    assert.equal(item.scope, 'changes.read');
+    assert.equal(item.spend, 0);
+    assert.equal(item.code, undefined);
+    assert.equal(item.session, undefined);
+  }
+  await manage('pause', other.id);
+  await assert.rejects(nextPage(other.read), { status: 403 });
+  await manage('pauseAll');
+  await assert.rejects(nextPage(local.read), { status: 403 });
+  await call('connections/reader', request, 403);
+  await manage('resumeAll');
+  await assert.rejects(nextPage(other.read), { status: 403 });
+  await manage('resume', other.id);
+  await nextPage(other.read);
+  const replacement = await manage('rotate', other.id);
+  assert.equal(replacement.remaining, 998);
+  await assert.rejects(nextPage(other.read), { status: 401 });
+  const fresh = openReader(server.url, workspace, actor, (url, options) =>
+    fetch(url, {
+      ...options,
+      headers: { ...options.headers, 'x-veritas-reader': replacement.code },
+    })
+  );
+  await nextPage(fresh.read);
+  await call('connections/reader', { workspace, version: 1, disconnect: other.id });
+  await assert.rejects(nextPage(fresh.read), { status: 401 });
   const file = join(server.dir, 'test-projection.sqlite');
   let projection = new DatabaseSync(file);
   assert.deepEqual(await importPage(projection, local.read, workspace, 1), {
