@@ -292,6 +292,29 @@ export function connectionRuns(dir, workspace, owner, now = Date.now) {
   }
   expire();
   return {
+    list(actor, before = Number.MAX_SAFE_INTEGER) {
+      requireThat(owner(actor) === true, 'Owner required.');
+      const rows = sql
+        .prepare(
+          `SELECT rowid AS seq, id FROM connection_policies
+        WHERE workspace=? AND rowid<? ORDER BY rowid DESC LIMIT 26`
+        )
+        .all(workspace, amount.parse(before));
+      const entries = rows.slice(0, 25).map(({ id }) => manage(actor, 'inspect', id));
+      return { entries, paused: stopped(), next: rows.length > 25 ? rows[24].seq : null };
+    },
+    requests(actor, grantId, before = Number.MAX_SAFE_INTEGER) {
+      requireThat(owner(actor) === true, 'Owner required.');
+      find(grantId);
+      const rows = sql
+        .prepare(
+          'SELECT ' +
+            projection +
+            ' FROM connection_jobs WHERE workspace=? AND grantId=? AND seq<? ORDER BY seq DESC LIMIT 26'
+        )
+        .all(workspace, grantId, amount.parse(before));
+      return { entries: rows.slice(0, 25), next: rows.length > 25 ? rows[24].seq : null };
+    },
     inspect(actor, grantId, job) {
       requireThat(owner(actor) === true, 'Owner required.');
       const receipt = lookup(grantId, job);

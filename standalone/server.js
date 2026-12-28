@@ -1,5 +1,7 @@
 import { teamRecordings } from "./team-recordings.js";
 let mediaStore;
+import { connectionHost } from "./connection-host.js";
+let localConnections;
 import { requestLimits } from "./request-limits.js";
 import { operations } from "./operations.js";
 import { parseCommand, readResource, resources } from "./workspace-api.js";
@@ -333,6 +335,9 @@ function authorize(req, upgrade = false) {
       "Private HTTPS required.",
       403,
     );
+  if (req.headers["x-veritas-caller"] !== undefined)
+    check(!upgrade && !remote && !req.headers.cookie && req.method === "POST" &&
+      req.url === "/api/connections/caller", "Caller grants require the local caller endpoint.", 403);
   if (req.headers["x-veritas-reader"] !== undefined)
     check(!upgrade && !remote && !req.headers.cookie && req.method === "GET" &&
       ["/api/connections/capabilities", "/api/changes"].includes(req.url.split("?")[0]),
@@ -445,7 +450,7 @@ async function handle(req, res) {
       res.statusCode === 200 &&
       !readingWorkspace &&
       action !== "recordings" &&
-      action !== "connections/reader" &&
+      !action.startsWith("connections/") &&
       action !== "browsers" &&
       action !== "pi/check" &&
       action !== "metrics" &&
@@ -565,6 +570,11 @@ async function handle(req, res) {
     "Unknown workspace.",
     404,
   );
+  if (action === "connections/caller") {
+    check(!remote && data.workspace === store.workspace && data.version === 1, "Use the local workspace and version 1.", 403);
+    check(localConnections && req.headers["x-veritas-caller"], "Reconnect the caller.", 401);
+    return json(localConnections.caller(req.headers["x-veritas-caller"],data));
+  }
   if (["setup", "join", "login", "recover"].includes(action)) {
     check(
       action !== "setup" || (!remote && !store.team),
@@ -605,6 +615,13 @@ async function handle(req, res) {
     return json(mediaStore.handle(u, data, (task) => {
       store.taskOperation(u, { workspace: store.workspace, task, action: "list" }, "tasks");
     }));
+  }
+  if (action === "connections/owner") {
+    check(!remote && u.role === "owner" && data.workspace === store.workspace && data.version === 1, "Local owner and version 1 required.", 403);
+    localConnections ??= connectionHost(dir,store);
+    const result = localConnections.owner(u,key,data);
+    if (data.command === "accept" && result.status === "succeeded") notify();
+    return json(result);
   }
   if (action === "connections/reader") {
     check(!remote && u.role === "owner" && data.workspace === store.workspace, "Local owner required.", 403);

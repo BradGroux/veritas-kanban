@@ -117,7 +117,7 @@ function accessSettings() {
   return `<div class="stack access"><div class="bar"><h2>${session.team ? "Team account" : "Local account"}</h2><div class="wrap">${btn("workspaces", "Switch workspace", "", "border")}${btn("logout", "Sign out", "", "border")}</div></div><p>${esc(db.people[me])} · @${esc(user.username)}</p><small>Member ID · ${esc(user.id)}</small><p>Changing your display name keeps your username and member ID.</p>
  ${tokenManager() ? "<vk-audit-log></vk-audit-log>" : ""}
  <vk-browsers></vk-browsers>
- ${localProviderOwner() ? "<vk-local-readers></vk-local-readers>" : ""}
+ ${localProviderOwner() ? "<vk-local-readers></vk-local-readers><vk-callers></vk-callers>" : ""}
  <h2 class="sectionhead">Sign-in and recovery</h2><p>Each team member signs in with a username and password.</p>
  ${btn("password", "Change password", "", "border")}<details><summary>Forgot your password?</summary><p>Sign out, select Forgot password and use your single-use recovery key. Resetting signs you out on every device and replaces your old key. Save the new key offline.</p><p>Lost your key? Ask the owner for a reset. The server operator can reset the owner’s access locally. Recovery does not use email.</p></details>
  <h2 class="sectionhead">Tailscale</h2>${session.local && me === 0 ? `<div class="row">${btn("network", "Check Tailscale", "Laptop", "border")}</div><p role="status" id="network-status">Check the host and its private Serve route.</p>` : "<p>Connect to your team's tailnet and open the HTTPS address supplied by the owner.</p>"}</div>`;
@@ -722,5 +722,134 @@ customElements.define("vk-local-readers", class extends HTMLElement {
       }
     };
     refresh.onclick = () => update();
+  }
+});
+
+customElements.define("vk-callers", class extends HTMLElement {
+  connectedCallback() {
+    this.innerHTML = `<section class="stack">
+      <h2 class="sectionhead">Local task requests</h2>
+      <p>Connected apps can suggest tasks. You decide which ones to create.</p>
+      <div class="wrap"><button type="button" class="border">View connections</button></div>
+      <p role="status"></p><div class="stack" data-results></div></section>`;
+    const workspace = session.workspace;
+    const message = this.querySelector('[role="status"]');
+    const list = this.querySelector("[data-results]");
+    const refresh = this.querySelector("button");
+    const ready = () => this.isConnected && workspace === session.workspace && localProviderOwner();
+    const call = (command, params = {}) => api("connections/owner", { workspace, version: 1, command, ...params });
+    const run = async (job) => {
+      if (!ready() || refresh.disabled) return;
+      refresh.disabled = true;
+      list.querySelectorAll("button").forEach(el => el.disabled = true);
+      message.textContent = "Checking requests…";
+      try {
+        await job();
+      } catch (error) {
+        message.textContent = error.message + " Refresh connections to check the current status.";
+      } finally {
+        list.querySelectorAll("button").forEach(el => el.disabled = false);
+        refresh.disabled = false;
+      }
+    };
+    function button(parent, text, fn, style = "border") {
+      const el = document.createElement("button");
+      el.type = "button";
+      el.className = style;
+      el.textContent = text;
+      el.onclick = () => run(fn);
+      parent.append(el);
+    }
+    function controls(parent) {
+      const row = document.createElement("div");
+      row.className = "wrap";
+      parent.append(row);
+      return row;
+    }
+    async function review(parent, grantId, job) {
+      const item = await call("preview", { grantId, job });
+      if (!ready()) return;
+      parent.replaceChildren();
+      const text = document.createElement("p");
+      text.textContent = item.caller + " → " + item.destination + " · Revision " + item.revision;
+      const title = document.createElement("h3");
+      title.textContent = item.title;
+      const body = document.createElement("p");
+      body.textContent = item.desc;
+      body.style.whiteSpace = "pre-wrap";
+      parent.append(text, title, body);
+      const actions = controls(parent);
+      const decide = async (command) => {
+        const reply = await call(command, { grantId, job, revision: item.revision });
+        await load();
+        message.textContent = reply.status === "succeeded" ? "Task created." : "Request cancelled.";
+      };
+      if (item.stale) message.textContent = "The project changed. Ask the app for a new request.";
+      else {
+        message.textContent = "Review the task before adding it to the project.";
+        button(actions, "Create task", () => decide("accept"), "primary");
+      }
+      button(actions, "Cancel request", () => decide("cancel"));
+      button(actions, "Back", () => requests(parent, grantId), "");
+      actions.querySelector("button").focus();
+    }
+    async function requests(parent, grantId, before) {
+      const { entries, next } = await call("requests", { grantId, before });
+      if (!ready()) return;
+      parent.replaceChildren();
+      message.textContent = entries.length ? "Requests for this connection" : "No requests yet.";
+      for (const row of entries) {
+        const line = controls(parent);
+        const label = document.createElement("span");
+        label.textContent = row.requestKey + " · " + row.status;
+        line.append(label);
+        if (["pending approval","queued"].includes(row.status))
+          button(line,"Review request",()=>review(parent,grantId,row.id));
+        if (["running","uncertain"].includes(row.status))
+          button(line,"Check workspace receipt",async()=>{
+            await call("reconcile",{grantId,job:row.id});
+            await requests(parent,grantId);
+          });
+      }
+      if (next) button(controls(parent),"Older requests",()=>requests(parent,grantId,next));
+      if (before) button(controls(parent),"Latest requests",()=>requests(parent,grantId));
+      parent.querySelector("button")?.focus();
+    }
+    async function load(before) {
+      const {entries, paused, next} = await call("list",{before});
+      if (!ready()) return;
+      refresh.textContent = "Refresh connections";
+      list.replaceChildren();
+      message.textContent = paused ? "All task requests are paused." : entries.length ? "Local connections" : "No apps connected.";
+      const change = async (command, grantId) => {
+        await call(command,{grantId});
+        await load(before);
+      };
+      if (entries.length || paused) button(controls(list),paused ? "Resume all requests":"Pause all requests",()=>change(paused?"resumeAll":"pauseAll"));
+      for (const app of entries) {
+        const {grantId,state}=app;
+        const item=document.createElement("section");
+        item.className="stack section";
+        item.style.overflowWrap="anywhere";
+        const expired=app.expires<=Date.now();
+        item.innerHTML=`<h3>${esc(app.caller)} · ${esc(expired && state!=="revoked"?"expired":state)}</h3>
+          <p>${esc(db.projects[Number(app.project)] || "Project unavailable")} · ${app.used} of ${app.maxRequests} requests · ${app.active} in progress or uncertain</p>
+          <small>Expires ${esc(new Date(app.expires).toLocaleString())} · No paid calls</small>
+          <small>Allowed fields · ${esc(app.fields.join(", "))}</small>`;
+        const actions=controls(item);
+        const detail=document.createElement("div");
+        detail.className="stack";
+        button(actions,"View requests",()=>requests(detail,grantId));
+        if(state!=="revoked" && !expired) {
+          if(!paused) button(actions,state==="paused"?"Resume connection":"Pause connection",()=>change(state==="paused"?"resume":"pause",grantId));
+          button(actions,"Revoke access",()=>change("revoke",grantId),"");
+        }
+        item.append(detail);
+        list.append(item);
+      }
+      if(next)button(controls(list),"Older connections",()=>load(next));
+      list.querySelector("button")?.focus();
+    }
+    refresh.onclick = () => run(()=>load());
   }
 });

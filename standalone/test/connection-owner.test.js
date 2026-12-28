@@ -1,0 +1,95 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { start, launch, signup } from './support.js';
+
+test('owner reviews a real local request by keyboard in both themes', async (t) => {
+  const s = await start();
+  t.after(() => s.close());
+  const browser = await launch();
+  t.after(() => browser.close());
+  for (const dark of [false, true]) {
+    const p = await browser.newPage();
+    p.setDefaultTimeout(4000);
+    if (!dark) await signup(p, s.url);
+    else {
+      await p.context().addCookies(await browser.contexts()[0].cookies());
+      await p.goto(s.url);
+      await p.waitForSelector('header');
+    }
+    const { workspace, code, grantId } = await p.evaluate(async (dark) => {
+      const workspace = session.workspace;
+      const policy = {
+        caller: dark ? 'Dark example' : 'Light example',
+        project: '0',
+        action: 'task.create',
+        edition: '1',
+        fields: ['title', 'revision'],
+        maxRequests: 2,
+        maxConcurrent: 1,
+        maxMillis: 15000,
+        maxCents: 0,
+        expires: Date.now() + 120000,
+        approval: true,
+      };
+      const grant = await api('connections/owner', {
+        command: 'create',
+        policy,
+        version: 1,
+        workspace,
+      });
+      await api('connections/owner', {
+        command: 'resume',
+        workspace,
+        version: 1,
+        grantId: grant.grantId,
+      });
+      if (isDark(db) !== dark) action('theme');
+      go('settings');
+      return { ...grant, workspace };
+    }, dark);
+    const caller = async (command, request) => {
+      const res = await fetch(s.url + '/api/connections/caller', {
+        method: 'POST',
+        headers: { origin: s.url, 'content-type': 'application/json', 'x-veritas-caller': code },
+        body: JSON.stringify({ command, request, workspace, version: 1 }),
+      });
+      assert.equal(res.status, 200);
+      return res.json();
+    };
+    const { revision } = await caller('discover');
+    const pending = await caller('submit', {
+      project: '0',
+      action: 'task.create',
+      edition: '1',
+      key: 'check',
+      fields: { title: 'Verify launch pricing', revision: String(revision) },
+    });
+    assert.equal(pending.status, 'pending approval');
+    await p.getByRole('button', { name: 'Access', exact: true }).click();
+    await p.setViewportSize({ width: 390, height: 820 });
+    const panel = p.locator('vk-callers');
+    const press = (name) => panel.getByRole('button', { name, exact: true }).first().press('Enter');
+    await press('View connections');
+    await press('Pause all requests');
+    await press('Resume all requests');
+    await panel.getByText('Local connections', { exact: true }).waitFor();
+    await press('View requests');
+    await panel
+      .getByText('Requests for this connection', { exact: true })
+      .waitFor()
+      .catch(async (e) => {
+        throw Error(await panel.innerText(), { cause: e });
+      });
+    await press('Review request');
+    await panel.getByText('Verify launch pricing', { exact: true }).waitFor();
+    assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await press('Create task');
+    await panel.getByText('Task created.', { exact: true }).waitFor();
+    assert.equal((await caller('history')).receipts[0].status, 'succeeded');
+    await press('Revoke access');
+    await panel
+      .getByText(/· revoked/)
+      .first()
+      .waitFor();
+  }
+});

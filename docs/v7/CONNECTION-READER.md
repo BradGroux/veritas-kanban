@@ -81,3 +81,15 @@ If the rotation reply is lost, disconnect the grant by ID. Obtain fresh permissi
 Run `node --test test/connection.test.js` in `standalone`. The example starts a disposable local workspace. It reads one page, closes the client database and resumes with a new connection. It also checks permission loss, expired cursors and retry limits.
 
 The reader applies an identical event once. If two copies of a sequence number disagree within a page, the sequence skips a number or a task revision goes backwards, the reader stops. The previous checkpoint stays in place. Check the source before retrying. Never edit the cursor to skip the failed page.
+
+## Review a local task request
+
+In the development version, owners of a local shared workspace can open **Settings → Access → Local task requests**. Choose **View connections** and **View requests**. Compare the caller, destination, revision and task text. **Create task** adds one task. **Cancel request** leaves the project alone. If the board changed, ask the caller to prepare a new request against the current revision.
+
+Choose **Pause all requests** to stop new requests and approvals. Resuming all requests preserves individual pauses. Revoking a connection ends its access. If a reply was lost, choose **Check workspace receipt** with the original owner account. A missing receipt requires investigation. Do not submit a second request to try to recover it.
+
+This local test interface covers reviewed task creation only. It uses a separate grant. A change reader cannot submit work. The local caller cannot approve its own work, spend money or start an agent. The personal board has no caller endpoint.
+
+From standalone, run `node --test test/connection-host.test.js` for a complete local HTTP example with fictional data. The owner posts to `/api/connections/owner`. Create starts paused and returns a temporary code once. Resume the grant explicitly. The caller posts to `/api/connections/caller` with the local Origin, JSON content type and X-Veritas-Caller. Send the workspace ID, version 1 and a command. Discover reports the current revision and permitted fields. Submit returns a receipt. Use status with the receipt ID or history with the previous page’s last sequence number as before. Reuse the same request key and unchanged fields after a lost reply.
+
+Codes expire within 15 minutes. Restart or sign-out ends access. Rotation requires the owner to resume the connection. Local requests and receipts live in connection-runs.sqlite beside the board database. Use fictional data while backup integration is pending. The board export does not include this file.
