@@ -2,6 +2,7 @@ let accessPolicy,
   settingsTransfer,
   gates,
   deliveries,
+  skillStarters,
   noteModel,
   goalModel,
   workflow,
@@ -219,6 +220,7 @@ async function boot() {
   guideDraft = await import("./guide-draft.js");
   briefEditor = await import("./brief-editor.js");
   await import("./round-panel.js");
+  ({starters: skillStarters} = await import("./pilot-skills.js"));
   noteModel = await import("./work-notes.js");
   await import("./notes-panel.js");
   goalModel = await import("./goals.js");

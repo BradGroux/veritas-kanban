@@ -147,6 +147,7 @@ function resourceRows(kind) {
     skill && !cannotEditBoard()
       ? `<div id="skill-options" class="wrap" hidden role="group" aria-label="New skill">
       <button type="button" data-a="editSkill" class="border">Blank skill</button>
+      <select aria-label="Skill example"><option value="example">Review release notes</option>${skillStarters.map(s=>`<option value="${s.code}">${esc(s.title)}</option>`).join("")}</select>
       ${btn("editSkill:example", "Start with an example")}</div>`
       : "";
   return (
@@ -194,10 +195,13 @@ function openResource(a, id, version) {
   const skill = a.endsWith("Skill"),
     kind = skill ? "Skill" : "Reference",
     label = kind.toLowerCase();
-  const example = skill && id === "example" && a === "editSkill";
+  if (skill && a === "editSkill" && id === "example")
+    id = $("#skill-options select")?.value || id;
+  const starter = skill && a === "editSkill" && skillStarters.find(s => s.code === id);
+  const example = starter || (skill && id === "example" && a === "editSkill");
   const r =
     version ??
-    (example ? skillExample : resourcesOf(kind).find((item) => item.id === id));
+    (example ? starter || skillExample : resourcesOf(kind).find((item) => item.id === id));
   if (id && !r) return toast("This item is unavailable.");
   if (a === "exportSkill") {
     const link = document.createElement("a");
@@ -267,7 +271,7 @@ function openResource(a, id, version) {
     a + (r?.id ? ":" + id : ""),
     "Save " + label,
   );
-  if (example) $(".screen form").dataset.example = "true";
+  if (example) $(".screen form").dataset.example = starter?.code || "true";
 }
 function saveResource(a, id, f, d) {
   if (cannotEditBoard()) return;

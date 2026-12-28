@@ -194,7 +194,7 @@ function reopenEditor(saved) {
     useStarter(Number(starter));
   else if (route === "goal" && Array.isArray(goal)) goalEditor(task(), ...goal);
   else if (route === "editSkill" && saved.example)
-    openResource(route, "example");
+    openResource(route, saved.example === "true" ? "example" : saved.example);
   else if (route === "rules") editRules(task());
   else if (route === "linkTask") {
     action("more");
