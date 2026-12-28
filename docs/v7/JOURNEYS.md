@@ -275,6 +275,8 @@ Report {{text:Product}} by {{date:Deadline}}
 
 Save a private draft. Review the name, steps, scope and exceptions before publishing to the Library. Choose **Start SOP**, choose the destination project, enter the values and review the checklist. Everyone who can read the task can see these values. Keep passwords and keys out. This creates a manual checklist. Connected apps cannot start procedures that need these inputs.
 
+Open the SOP and choose a previous version. Expand **Compare with version** to see which fields changed. **Export version** downloads that edition. **Copy SOP** opens a separate draft with no owner or actions selected. **Restore as draft** lets you review the old steps before publishing them as a new version. Running tasks keep their original instructions.
+
 When you import an SOP, select the actions it may use here. VERITAS leaves them unchecked. If an action is missing, select a replacement or revise the steps so they no longer need it. Confirm the change and publish the edition. Until then, new work stays blocked. Existing tasks keep the edition they started with.
 
 ### Try a workflow before you use it

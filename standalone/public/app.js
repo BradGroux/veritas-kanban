@@ -236,7 +236,7 @@ function shortcut(action, label, icon, hide) {
   return `<div class="shortcut">${btn(action, label, icon)}${ib(hide, "Hide " + label + " from sidebar", "X")}</div>`;
 }
 const sharedActions = new Set(
-  "newSop fromCompleted extractRecipe subtask bulkEdit goal browseTemplates workflow chooseSource requirement removeRequirement deliver editCheck editBlock handoff linkTask unlinkTask demo removeDemo position type archiveProject restoreProject archiveMany sop starter resumeSop suggestSop discardCorrection copyDraft retireSop restoreSop publishSop importSop addAction removeAction editSkill editReference removeSkill removeReference startSop new use edit output step template project rename block unblock duplicate archive defer restore review reopen complete approve revise timer chatSop bulk".split(
+  "newSop fromCompleted extractRecipe subtask bulkEdit goal browseTemplates workflow chooseSource requirement removeRequirement deliver editCheck editBlock handoff linkTask unlinkTask demo removeDemo position type archiveProject restoreProject archiveMany sop starter resumeSop suggestSop discardCorrection copyDraft cloneSop retireSop restoreSop publishSop importSop addAction removeAction editSkill editReference removeSkill removeReference startSop new use edit output step template project rename block unblock duplicate archive defer restore review reopen complete approve revise timer chatSop bulk".split(
     " ",
   ),
 );
@@ -1839,16 +1839,22 @@ function action(str) {
       btn("exportSop:" + n, "Export SOP", "FileText") +
         (cannotEditBoard()
           ? ""
-          : (!procedures()[n].retired && procedures()[n].owner===me
+          : btn("cloneSop:" + n, "Copy SOP", "Copy") + (!procedures()[n].retired && procedures()[n].owner===me
               ?btn("suggestSop:"+n,"Propose a change","Pencil"):"")+btn(
               "retireSop:" + n,
               procedures()[n].retired ? "Restore SOP" : "Retire SOP",
               "Archive",
             )),
     );
-  if (a === "exportSop") {
+  if (a === "exportSop" || a === "cloneSop") {
     closeActions();
-    return exportSop(procedures()[n]);
+    const version = str.split(":")[2];
+    const current = procedures()[n];
+    const selected = version === undefined ? current : current?.history?.[Number(version)];
+    if (!selected) return toast("Reopen the SOP to see its versions.");
+    if (a === "exportSop") return exportSop(selected);
+    if (!cannotEditBoard()) return reviewSopPackage(sopPackage(selected), true);
+    return;
   }
   if (a === "pr") return switchProject(n);
   if (a === "pinTask") return togglePin(t);
@@ -2330,15 +2336,15 @@ function action(str) {
       const s = procedures()[n].history[+str.split(":")[2]];
       return show(
         s.name,
-        sopDocument(s) +
-          (cannotEditBoard()
-            ? ""
-            : btn(
-                "restoreSop:" + n + ":" + str.split(":")[2],
-                "Restore as draft",
-                "RotateCcw",
-                "border",
-              )),
+        compareSopEditions(s, procedures()[n]) +
+          sopDocument(s) +
+          '<div class="wrap">' +
+          btn("exportSop:" + b + ":" + str.split(":")[2], "Export version", "FileText") +
+          (cannotEditBoard() ? "" :
+            btn("cloneSop:" + b + ":" + str.split(":")[2], "Copy SOP", "Copy") +
+            (procedures()[n].retired ? "" :
+              btn("restoreSop:" + b + ":" + str.split(":")[2], "Restore as draft", "RotateCcw", "border"))) +
+          '</div>',
       );
     }
     case "copyCommit": {

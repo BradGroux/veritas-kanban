@@ -418,13 +418,16 @@ function publishPrior(index, version, summary) {
     change: summary,
   };
 }
-function exportSop(s) {
-  const data = {
+function sopPackage(s) {
+  return {
     format: "veritas-playbook",
     version: 1,
     procedure: sopSnapshot(s),
     type: db.types[s.kind],
   };
+}
+function exportSop(s) {
+  const data = sopPackage(s);
   const a = document.createElement("a");
   a.href = URL.createObjectURL(
     new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }),
@@ -439,13 +442,13 @@ async function importSop(input) {
   input.value = "";
   try {
     if (file.size > 1024 * 1024) throw Error();
-    const {
-      format,
-      version,
-      procedure: s,
-      type,
-    } = JSON.parse(await file.text());
-    if (!input.isConnected || cannotEditBoard()) return;
+    const data = JSON.parse(await file.text());
+    if (input.isConnected && !cannotEditBoard()) reviewSopPackage(data);
+  } catch {
+    toast("Choose a valid Veritas playbook JSON file up to 1 MB.");
+  }
+}
+function reviewSopPackage({format, version, procedure: s, type}, copy = false) {
     if (
       format !== "veritas-playbook" ||
       version !== 1 ||
@@ -457,7 +460,7 @@ async function importSop(input) {
     )
       throw Error();
     const entry = {
-      name: s.name,
+      name: copy ? "Copy of " + s.name : s.name,
       agent: s.agent === true,
       steps: s.steps,
       kind: Math.max(0, db.types.indexOf(type)),
@@ -496,17 +499,40 @@ async function importSop(input) {
         .filter(Boolean)
         .join("\n");
     }
+    if (copy) entry.change = "";
     show(
-      "Review imported SOP",
+      copy ? "Copy SOP" : "Review imported SOP",
       `<p>Choose a local owner and check the task type before publishing. No workflow will start.</p>${available.length ? `<p>Choose the local actions to allow. The original used ${esc(available.join(", "))}.</p>` : ""}` +
         sopForm(entry, true),
       "sop",
       "Publish SOP",
     );
     $(".screen form").starterSource = entry;
-  } catch {
-    toast("Choose a valid Veritas playbook JSON file up to 1 MB.");
-  }
+}
+function compareSopEditions(before, after) {
+  const values = (s) => ({
+    Name: s.name,
+    Format: sopType(s),
+    Owner: db.people[s.owner] || "Unassigned",
+    "Task type": db.types[s.kind],
+    ...Object.fromEntries(Object.entries(fieldNames)
+      .filter(([k]) => k !== "text" && k !== "tools")
+      .map(([k, label]) => [label, s[k] || ""])),
+    Steps: s.steps.join("\n"),
+    Actions: sopSnapshot(s).allowed.map(t => [
+      t.name, t.usage, t.effect, t.approval,
+      ...actionFields.map(([key, label]) => t[key] && label + " · " + t[key]),
+    ].filter(Boolean).join("\n")).join("\n"),
+    "Missing actions": missingActions(s).join("\n"),
+  });
+  const a = values(before), b = values(after);
+  const changes = Object.keys(a).filter(k => a[k] !== b[k]);
+  const edition = (s, value) => '<b>Version ' + sopVersion(s) + '</b><p>' +
+    esc(value || "None").replaceAll("\n", "<br>") + '</p>';
+  return '<details><summary>Compare with version ' + sopVersion(after) +
+    '</summary><div class="sop-doc">' + (changes.map(k => '<section><h2>' +
+    esc(k) + '</h2>' + edition(before, a[k]) + edition(after, b[k]) +
+    '</section>').join("") || "<p>No content changes.</p>") + '</div></details>';
 }
 document.addEventListener("change", ({ target }) => {
   if (target.id === "import-sop") void importSop(target);
