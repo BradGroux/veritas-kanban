@@ -15,6 +15,7 @@ export function compareSources(rows, choices, criteria) {
     throw Error('Use 2 to 10 distinct options and 1 to 20 criteria. Put each on its own line.');
   const evidence = new Map(),
     warnings = [];
+  const selected = new Set(rows.filter(r => !r.retired && r.hash).map(r => r.location));
   for (const row of rows) {
     if (row.retired) continue;
     if (!row.hash) {
@@ -34,8 +35,15 @@ export function compareSources(rows, choices, criteria) {
       Number.isFinite(Date.parse(date)) &&
       new Date(date).toISOString().startsWith(date) &&
       date <= new Date().toISOString().slice(0, 10);
-    if (row.gap || row.facts.some((f) => f.external || f.invalidLink))
-      warnings.push(row.location + ' · Verify the source and its links.');
+    const before = warnings.length;
+    for (const fact of row.facts) {
+      const at = row.location + ' · ' + fact.anchor + ' · ';
+      if (fact.invalidLink) warnings.push(at + 'Link unreadable. Check the original.');
+      else if (fact.external) warnings.push(at + 'Outside link. Verify it separately.');
+      else if (fact.target && !selected.has(fact.target))
+        warnings.push(at + 'Linked source missing or retired. Check the original.');
+    }
+    if (row.gap && before === warnings.length) warnings.push(row.location + ' · ' + row.gap);
     for (const fact of row.facts) {
       const parts = /^Claim · ([^|]+)\|([^=]+)=(.+)$/.exec(fact.label);
       if (!parts) continue;
@@ -137,7 +145,7 @@ export function offerComparison(root, rows) {
       const section = document.createElement('section');
       section.className = 'section stack';
       section.innerHTML =
-        '<h3></h3><p></p><div class="delivery-copy"></div><label class="field">Interpretation, correction or next check and owner<textarea maxlength="2000"></textarea></label>';
+        '<h3></h3><p></p><div class="delivery-copy"></div><label class="field">Interpretation or next check and owner<textarea maxlength="2000"></textarea></label>';
       section.querySelector('h3').textContent = title;
       const line = section.querySelector('p');
       line.textContent = state;
@@ -146,15 +154,68 @@ export function offerComparison(root, rows) {
       line.append(change);
       section.querySelector('.delivery-copy').textContent = citations(c).join('\n');
       const note = section.querySelector('textarea'),
-        id = JSON.stringify([c.test, c.option]);
+        id = JSON.stringify([key(c.test), key(c.option)]);
       note.value = notes.get(id) || '';
       note.oninput = () => notes.set(id, note.value);
+      const corrections = [];
+      if (c.citations.length) {
+        const details = document.createElement('details');
+        details.className = 'project-guide';
+        details.innerHTML = `<summary>Correct a claim ${I('ChevronDown')}</summary>
+          <div class="stack"><small>The report keeps the original evidence. Explain the correction and where you checked it.</small></div>`;
+        const group = details.querySelector('div');
+        const source = document.createElement('label');
+        source.className = 'field';
+        source.textContent = 'Source';
+        const picker = document.createElement('select');
+        source.append(picker);
+        source.hidden = c.citations.length === 1;
+        const label = document.createElement('label');
+        label.className = 'field';
+        const edit = document.createElement('textarea');
+        edit.maxLength = 2000;
+        edit.rows = 2;
+        const claim = document.createElement('p');
+        claim.className = 'delivery-copy';
+        const locations = c.citations.map(citation => citation.source + ' · ' + citation.anchor);
+        const repeated = new Set();
+        const seen = new Set();
+        for (const location of locations) {
+          if (seen.has(location)) repeated.add(location);
+          seen.add(location);
+        }
+        c.citations.forEach((citation, index) => {
+          const ref = JSON.stringify([id, citation.source, citation.hash, citation.anchor]);
+          corrections.push(ref);
+          const location = repeated.has(locations[index])
+            ? locations[index] + ' · ' + citation.hash.slice(0, 10) + ' · ' + (index + 1)
+            : locations[index];
+          picker.add(new Option(location, String(index)));
+          if (notes.get(ref)) {
+            if (!details.open) picker.value = String(index);
+            details.open = true;
+          }
+        });
+        picker.onchange = () => {
+          claim.textContent = c.citations[picker.selectedIndex].value;
+          label.textContent = 'Correction for ' + picker.selectedOptions[0].textContent;
+          edit.value = notes.get(corrections[picker.selectedIndex]) || '';
+          label.append(edit);
+        };
+        edit.oninput = () => notes.set(corrections[picker.selectedIndex], edit.value);
+        picker.onchange();
+        group.append(source, claim, label);
+        section.querySelector('.field').before(details);
+      }
       sections.push(() =>
         [
           title,
           state,
           ...(change.textContent ? [change.textContent.slice(3)] : []),
-          ...citations(c),
+          ...citations(c).flatMap((original, index) => {
+            const correction = notes.get(corrections[index])?.trim();
+            return correction ? [original, 'Author correction · ' + correction] : [original];
+          }),
           'Interpretation · ' + (note.value || 'None'),
         ].join('\n')
       );

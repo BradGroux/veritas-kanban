@@ -60,3 +60,18 @@ The CLI accepts PDF, XLSX, PPTX, CSV, TXT and Markdown files up to 8 MiB. PDF ex
 The reference editor accepts previews up to 2 MiB with at most 1,000 excerpts. Choose **Cancel reading** to stop. If the read takes longer than ten seconds, select the file again or try a smaller one. Your existing text stays in the draft.
 
 Check the location and edition before choosing **Add selected excerpts**. Selecting the same excerpt twice adds it once. Review who can read the reference before saving.
+
+## Compare claims from different sources
+
+In **Document this project**, select the permitted files and choose **Review sources → Compare options**. For each source, use a short record like this one.
+
+```text
+Origin: Approved price sheet
+Evidence date: 2026-01-01
+Claim: Monthly | Cost = $30 per workspace each month
+Claim: Annual | Cost = $300 per workspace each year
+```
+
+Enter your question, scope and review date. Enter Monthly and Annual on separate lines under options. Enter Cost under criteria. Choose **Compare selected records**. The comparison uses only the selected records. It makes no paid calls and does not visit outside links.
+
+To correct a value, expand **Correct a claim** under that result. Choose the source if there is more than one. Check the quoted value and explain your correction. **Download comparison** puts the correction directly below the original evidence. The source stays unchanged. Save the report before leaving. The separate comparison record stores fingerprints and counts for later checks. It omits the text of your corrections.
