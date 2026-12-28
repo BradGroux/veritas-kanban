@@ -72,10 +72,11 @@ test('workflow preview retains a paused decision in a new page without writing p
   const b = await launch();
   t.after(() => b.close());
   for (const personal of [true, false]) {
-    const p = await b.newPage({
+    const context = await b.newContext({
       colorScheme: personal ? 'dark' : 'light',
       viewport: { width: personal ? 320 : 1280, height: 850 },
     });
+    const p = await context.newPage();
     p.setDefaultTimeout(3200);
     const errors = [],
       requests = [];
@@ -130,9 +131,43 @@ test('workflow preview retains a paused decision in a new page without writing p
       await p.locator('[data-report]').getByText('2. Received an example reply').count(),
       1
     );
+    await press('Run example locally');
+    await p.getByRole('button',{name:'Check open items'}).waitFor();
+    const other=await p.context().newPage();
+    other.setDefaultTimeout(4500);
+    await other.goto(p.url());
+    await other.waitForSelector('header');
+    await synced(other);
+    await other.evaluate(()=>go('settings',3));
+    await other.locator('[data-a=automationEditor]').press('Enter');
+    await other.getByRole('button',{name:'Check open items'}).waitFor();
+    await press('Check open items');
+    await p.getByRole('button',{name:'Approve example'}).waitFor();
+    await other.getByRole('button',{name:'Check open items'}).press('Enter');
+    await other.getByText(/The run changed/).waitFor();
+    await other.getByRole('button',{name:'Reload local run'}).press('Enter');
+    await other.getByRole('button',{name:'Approve example'}).waitFor();
+    await other.close();
+    await press('Pause local run');
+    await p.getByText(/Edition 1 · paused/).waitFor();
+    await p.reload();
+    await p.waitForSelector('header');
+    await synced(p);
+    await open();
+    await press('Resume local run');
+    await press('Approve example');
+    await p.getByText('All steps matched the preview.').waitFor();
+    assert.equal(await p.locator('[data-exercise]').getByText(/Open items returned/).count(),1);
+    assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    await press('Clear local run');
+    await p.locator('[data-exercise] button:has-text("Clear local run")').waitFor({state:'detached'});
     await p.locator('[data-ready]').uncheck();
     await press('Preview workflow');
     await p.getByText('5. Incomplete request · Review launch pricing').waitFor();
+    await press('Run example locally');
+    await p.getByText('All steps matched the preview.').waitFor();
+    await press('Clear local run');
+    await p.locator('[data-exercise] button:has-text("Clear local run")').waitFor({state:'detached'});
     const download = p.waitForEvent('download');
     await press('Download workflow');
     const file = await readFile(await (await download).path(), 'utf8');
@@ -141,6 +176,33 @@ test('workflow preview retains a paused decision in a new page without writing p
     assert.equal(await p.evaluate(() => JSON.stringify(db.tasks)), before);
     assert.deepEqual(requests, []);
     assert.deepEqual(errors, []);
-    await p.close();
+    await context.close();
   }
+});
+
+import {beginExercise,actOnExercise,compareSteps} from '../public/workflow-exercise.js';
+test('local run measures waits, pins inputs, respects changes in access and records a changed path',()=>{
+  const def=structuredClone(flow);
+  const event={...sample,title:'- [ ] Verify stock'};
+  const start=advancePreview(null,def,event,'owner');
+  const preview={...start,commands:['answer','advance','approve']};
+  const run=beginExercise(def,event,'owner',preview,100,'example');
+  def.steps.length=0;
+  assert.throws(()=>actOnExercise(run,'reader','run',101),/Access/);
+  const wait=actOnExercise(run,'owner','run',101);
+  assert.throws(()=>actOnExercise(wait,'owner','continue',110),/not ended/);
+  const check=actOnExercise(wait,'owner','continue',10101);
+  const end=actOnExercise(check,'owner','approve',10102);
+  assert.equal(end.result,event.title);
+  assert.equal(compareSteps(end),'All steps matched the preview.');
+  assert.throws(()=>actOnExercise(end,'owner','approve',10103));
+  assert.equal(actOnExercise(check,'owner','reject',10102).status,'rejected');
+  assert.equal(actOnExercise(check,'reader','cancel',10102).status,'cancelled');
+  assert.equal(actOnExercise(check,'owner','approve',3600100).status,'expired');
+  assert.equal(actOnExercise(check,'owner','approve',10000).status,'expired');
+  const changed=structuredClone(flow);
+  changed.steps[3]={kind:'condition',field:'reply2',equals:event.title,yes:4,no:5};
+  const altered=beginExercise(changed,event,'owner',{...advancePreview(null,changed,event,'owner'),commands:['answer','advance']},1,'two');
+  const result=actOnExercise(actOnExercise(altered,'owner','run',2),'owner','continue',10002);
+  assert.match(compareSteps(result),/Path changed/);
 });

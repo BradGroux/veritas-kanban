@@ -1,3 +1,4 @@
+import { exercisePanel } from './workflow-exercise.js';
 import { advancePreview, compile, kinds, triggers, simulate, previewKey } from './automation.js';
 const starter = () => ({
   name: 'Review a request',
@@ -15,7 +16,7 @@ export function openAutomation() {
   show(
     'Workflow preview',
     `<div class="library-form stack">
- <p>Try a workflow with fictional data. No tasks change, no messages leave this browser and no agent runs.</p>
+ <p>Try a workflow with fictional data. No tasks change, no messages leave this browser and no external agent runs.</p>
  <div class="wrap"><button class="border" data-open>Open workflow</button><input hidden type="file" accept=".json" data-file><button class="border" data-save>Download workflow</button></div>
  <label class="field">Workflow name<input maxlength="120" data-name></label>
  <div class="wrap"><label class="field">Start<select data-trigger></select></label><label class="field">Edition<input type="number" min="1" max="1000000" data-edition></label></div>
@@ -28,7 +29,7 @@ export function openAutomation() {
  <label class="check"><input type="checkbox" data-ready>Ready for review</label>
  <div class="wrap"><button class="primary" data-test>Preview workflow</button><button data-clear>Clear preview</button></div>
  <small>Preview progress stays in this tab. Download the workflow to keep its steps without example values.</small>
- <p role="status"></p><div data-report class="stack"></div></section></div>`
+ <p role="status"></p><div data-report class="stack"></div></section><section hidden class="section stack" data-exercise></section></div>`
   );
   const root = screens.at(-1).content;
   const find = (q) => root.querySelector(q);
@@ -41,6 +42,12 @@ export function openAutomation() {
     sample = { title: 'Review launch pricing', units: 12, ready: true },
     mode = 'map',
     run;
+  const displayExercise = exercisePanel(find('[data-exercise]'), key, () => ({
+    def: flow,
+    event: sample,
+    access: access(),
+    preview: run,
+  }));
   const options = (map, value) =>
     Object.entries(map)
       .map(
@@ -69,14 +76,20 @@ export function openAutomation() {
     else status.textContent = '';
     run = null;
     report.replaceChildren();
+    displayExercise();
     persist();
   }
   function present() {
     report.replaceChildren();
+    displayExercise();
     if (!run) return;
     const state = run.state;
     status.textContent =
       'Simulation · ' + state.status + ' · ' + state.seconds + ' seconds on the test clock';
+    text(
+      report,
+      'Example only · ' + sample.title + ' · No records change. Nothing leaves this browser.'
+    );
     for (const line of state.trace) text(report, line.step + 1 + '. ' + line.summary);
     const bar = document.createElement('div');
     bar.className = 'wrap';
@@ -109,6 +122,7 @@ export function openAutomation() {
     } catch (e) {
       run = null;
       report.replaceChildren();
+      displayExercise();
       status.textContent = e.message;
       persist();
     }
@@ -255,6 +269,7 @@ export function openAutomation() {
   find('[data-clear]').onclick = () => {
     run = null;
     report.replaceChildren();
+    displayExercise();
     status.textContent = 'Preview cleared.';
     persist();
   };

@@ -1,3 +1,4 @@
+import { openItems } from './public/checklist-worker.js';
 import { z } from 'zod';
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -33,11 +34,7 @@ export const localWorker = {
     const { text } = fields.parse(input);
     return {
       attempt,
-      output: text
-        .split(/\r?\n/)
-        .filter((line) => /^ *[-*] \[ \] +\S/.test(line))
-        .map((line) => line.trim())
-        .join('\n'),
+      output: openItems(text),
     };
   },
 };
