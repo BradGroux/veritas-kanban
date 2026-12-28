@@ -361,3 +361,14 @@ export function connectionRuns(dir, workspace, owner, now = Date.now) {
     status: (identity, job) => lookup(authorize(identity).id, job),
   };
 }
+
+export function validPolicy(raw) {
+ return policy.safeParse(JSON.parse(raw)).success;
+}
+export function validJob(job,raw,policyText) {
+ const input=submission.parse(JSON.parse(raw)), rules=policy.parse(JSON.parse(policyText));
+ const keys=Object.keys(input.fields).sort();
+ return input.key===job.requestKey && input.edition===job.edition && input.edition===rules.edition &&
+ input.project===rules.project && input.action===rules.action && keys.every(k=>rules.fields.includes(k)) &&
+ job.fingerprint===digest([input.project,input.action,input.edition,keys.map(k=>[k,input.fields[k]])]);
+}

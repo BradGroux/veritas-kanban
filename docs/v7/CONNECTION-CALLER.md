@@ -74,3 +74,7 @@ Use the same local endpoint and caller header as above. Run **discover** for the
 ```
 
 Correct missing or unexpected fields before retrying. If the reply went missing, reuse the same ID and field values with a fresh timestamp. The same connection returns the existing receipt. An accepted request still needs owner approval. If you intend a different change, check the first receipt before using a new ID. A webhook grant cannot send ordinary task submissions. This preview accepts task changes only. It does not expose a public endpoint or start an agent.
+
+## After a workspace restore
+
+Treat operator backups as private. They include mapped fields and request receipts. They exclude live connection codes. Restored connections stay paused or revoked. A request that was running becomes uncertain. Check the workspace receipt before taking further action. Replace the code on an unexpired grant only after reviewing its scope. Resume deliberately. An expired grant needs a new connection.

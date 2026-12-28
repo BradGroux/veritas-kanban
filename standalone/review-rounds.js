@@ -371,3 +371,25 @@ export function reviewRounds(dir, workspace, clock = Date.now) {
     close: () => sql.close(),
   };
 }
+
+export function validRound(row,people){
+ const r=JSON.parse(row.data);
+ if(r.id!==row.id||!people.has(r.owner)||!people.has(r.author)||!Object.hasOwn(roles,r.mode)||
+ !Array.isArray(r.seats)||new Set(r.seats).size!==roles[r.mode].length||r.seats.length!==roles[r.mode].length||
+ !r.seats.every(id=>people.has(id)&&id!==r.author&&(r.mode!=='choice'||id!==r.owner))||
+ !r.withdrawn.every(id=>r.seats.includes(id))||!Number.isSafeInteger(r.deadline)||!Number.isSafeInteger(r.started)||
+ r.started>=r.deadline||!text.safeParse(r.question).success||!Array.isArray(r.edition.checks)||!Array.isArray(r.resolutions)||
+ ![null,'approve','choose','changed','superseded','collected','deadline','cancel','budget','return'].includes(r.closed)||
+ (r.mode==='choice'&&!opinion.safeParse(r.starting).success))return false;
+ for(const [id,draft] of Object.entries(r.drafts))if(!r.seats.includes(id)||typeof draft.text!=='string'||!Number.isSafeInteger(draft.version))return false;
+ for(const [id,seal] of Object.entries(r.seals)){
+ if(!r.seats.includes(id)||!z.uuid().safeParse(seal.receipt).success||!Number.isSafeInteger(seal.at)||seal.at>=r.deadline||
+ !(r.mode==='choice'?opinion:review).safeParse(seal.body).success)return false;
+ if(r.mode==='result'&&(seal.body.length!==r.edition.checks.length||!r.edition.checks.every(c=>seal.body.some(f=>f.check===c.key))))return false;
+ }
+ if(['approve','choose'].includes(r.closed)){
+ if(r.decision?.actor!==r.owner||r.decision.action!==r.closed||r.withdrawn.length||!r.seats.every(id=>r.seals[id])||
+ (r.closed==='approve')!==(r.mode==='result')||concerns(r,r.seats).some(c=>c.open))return false;
+ }
+ return true;
+}

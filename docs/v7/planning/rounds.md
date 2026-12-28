@@ -21,9 +21,9 @@ After collection, expand each response to compare the evidence. A full response 
 
 As the assigned reviewer, explain your decision. Return the work for changes if the result needs an edit. A changed result needs a fresh review. Completing a result round does not send anything. Finish the normal task review before preparing a manual delivery.
 
-## Local preview limits
+## Recover private reviews
 
-The shared host stores private rounds in `private-reviews.sqlite` alongside the workspace. A board export omits private replies. Do not rely on a board export to restore this preview. Recovery of the private database with a workspace backup is still under review.
+The shared host stores private rounds in `private-reviews.sqlite` alongside the workspace. A board export omits private replies. Use an operator workspace backup for recovery. It contains private replies and drafts in readable form. Restrict the file to trusted operators. Pause edits during a manual backup. Restore into a new private directory. Check the review count, original deadlines and sealed responses before reopening access. A previous backup that omitted these records cannot recreate them.
 
 ## Check the recipient’s copy
 
