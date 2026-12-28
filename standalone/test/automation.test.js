@@ -176,6 +176,16 @@ test('workflow preview retains a paused decision in a new page without writing p
     assert.doesNotMatch(file, /Review launch pricing/);
     compile(JSON.parse(file));
     assert.equal(await p.evaluate(() => JSON.stringify(db.tasks)), before);
+    if (!personal) {
+      await p.evaluate(() => { db.accounts[me].role = 'viewer'; });
+      await press('List');
+      assert.equal(await p.locator('[data-report]').innerText(), '');
+      assert.equal(await p.evaluate(() => {
+        const saved = JSON.parse(sessionStorage.getItem(homeKey('workflow-preview')));
+        return Object.hasOwn(saved, 'commands');
+      }), false);
+      await p.getByText('Access changed. Preview the workflow again.').waitFor();
+    }
     assert.deepEqual(requests, []);
     assert.deepEqual(errors, []);
     await context.close();

@@ -61,11 +61,18 @@ export function openAutomation() {
     el.append(p);
   };
   function persist() {
-    if (access()[0] !== key) return;
+    const permissions = access();
+    if (permissions[0] !== key) return;
+    // A view switch can save the tab after a permission change.
+    if (run && run.key !== previewKey(flow, sample, permissions)) {
+      run = null;
+      present();
+      status.textContent = 'Access changed. Preview the workflow again.';
+    }
     try {
       sessionStorage.setItem(
         key,
-        JSON.stringify({ flow, sample, mode, commands: run?.commands, access: access() })
+        JSON.stringify({ flow, sample, mode, commands: run?.commands, access: permissions })
       );
     } catch {
       status.textContent = 'Tab storage unavailable. Download your workflow before leaving.';
