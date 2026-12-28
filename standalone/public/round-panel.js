@@ -58,6 +58,15 @@ function answer(r) {
           .join('');
   return `<form class="stack">${body}<small>Only you can see your draft. Once submitted, your answer is final. Participants can compare answers when collection closes.</small>${row(action('submit', 'Submit response', 'primary'), action('draft', 'Save private draft'), action('withdraw', 'Withdraw', ''))}</form>`;
 }
+function recoveredNote(r) {
+ if(!r.draft || (!r.closed && !r.stale && !r.historical))return '';
+ let lines=[r.draft.text];
+ try{
+   const data=JSON.parse(r.draft.text);
+   if(data && typeof data==='object') lines=Object.values(data).filter(x=>typeof x==='string'&&x.trim());
+ }catch{}
+ return details('Your earlier private draft','<p>Copy any notes you still need. Check the new edition before submitting a response.</p>'+lines.map(line=>'<p class="delivery-copy">'+esc(line)+'</p>').join(''));
+}
 function show(r, user) {
   const name = (id) => db.accounts.find((a) => a.id === id)?.name || 'Former member';
   const choices =
@@ -94,6 +103,7 @@ function show(r, user) {
  ${missing.length ? '<p>Waiting for ' + esc(missing.join(', ')) + '</p>' : ''}
  ${r.stale ? '<p>The work changed. Start a new round.</p>' : ''}
  ${details('Work under review', `<h3>${esc(work.title)}</h3><p>${esc(work.description)}</p><p>${esc(work.output)}</p>${r.edition.checks.map((c) => '<p>' + esc(c.title) + '</p>').join('')}${r.edition.procedure ? '<p>' + esc(work.procedure) + ' · Edition ' + work.version + '</p>' : ''}${r.edition.references.map((ref) => '<p>' + esc(ref.name) + ' · ' + esc(ref.body || '') + '</p>').join('')}`)}
+ ${recoveredNote(r)}
  ${r.starting ? details('Starting view', view(r.starting)) : ''}
  ${r.seats.map((id, i) => (r.replies[id] ? details(r.roles[i] + ' · ' + name(id), response(r.replies[id].body)) : '')).join('')}
  ${!r.closed && !r.stale && !r.historical && r.seats.includes(user) && !r.replies[user] && !r.withdrawn.includes(user) ? answer(r) : ''}

@@ -32,3 +32,7 @@ In Results, choose **Prepare delivery**. Enter the recipient or destination and 
 After you share the work yourself, record the outcome. If the destination did not acknowledge it, choose **Outcome unknown**. Check the destination before retrying. Record the result on the original attempt, then use **Prepare correction** if needed.
 
 An owner sees **Owner decision needed** when a disagreement repeats, three rounds fail or the review reaches its budget. Repeated concerns match the same check, location and observation. For a choice, the service compares the set of recommendations, ignoring case and extra spaces. It cannot tell whether different wording means the same thing. Revise the work, defer the decision or stop. The required response count stays the same.
+
+## Recover an earlier response
+
+If a new edition closes your round, open **Earlier rounds** and choose the original question. Expand **Your earlier private draft**. Copy the details you still need and check the new edition. A draft on an older edition never counts as a response on a newer one.

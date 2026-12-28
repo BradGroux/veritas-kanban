@@ -1,3 +1,4 @@
+import {client} from './round-client.js';
 import {backupWorkspace,verifyWorkspaceBackup,restoreWorkspace} from '../store.js';
 import {connectionRuns} from '../connection-runs.js';
 import {teamRecordings} from '../team-recordings.js';
@@ -160,32 +161,6 @@ test('different claims remain separate and a changed reference blocks approval',
   assert.throws(() => send(1, 'approve', { id, reason: 'OK' }), /cannot/);
   assert.equal(send(1, 'read').edition.references[0].body, 'Original');
 });
-function client(server) {
-  let cookie = '',
-    actor = '';
-  return async (action, data, status = 200, origin = server.url) => {
-    const response = await fetch(server.url + '/api/' + action, {
-      method: data ? 'POST' : 'GET',
-      headers: {
-        origin,
-        cookie,
-        'x-veritas-user': actor,
-        'content-type': 'application/json',
-      },
-      body: data ? JSON.stringify(data) : undefined,
-    });
-    const result = await response.json();
-    if (result.actor) actor = result.actor;
-    if (Array.isArray(status)) {
-      assert.ok(status.includes(response.status), action + ' ' + response.status);
-      return response.status;
-    }
-    assert.equal(response.status, status, action + ' ' + (result.error ?? ''));
-    if (response.headers.get('set-cookie'))
-      cookie = response.headers.get('set-cookie').split(';')[0];
-    return result;
-  };
-}
 test('independent HTTP sessions keep drafts private across restart and serialize final decisions', async (t) => {
   const s = await start();
   t.after(() => s.close());
@@ -342,7 +317,7 @@ test('the assigned reviewer starts, saves, reopens and submits from Results in l
     }, dark);
     await press('Review rounds');
   };
-  for (const dark of [false, true]) {
+  for (const [dark,change] of [[false,false],[true,false],[true,true]]) {
     await p.setViewportSize({ width: dark ? 390 : 1180, height: 820 });
     await open(dark);
     await press('Check a result');
@@ -366,6 +341,20 @@ test('the assigned reviewer starts, saves, reopens and submits from Results in l
     await panel.getByLabel('Where did you check?').fill('Offer');
     await panel.getByLabel('Evidence', { exact: true }).fill('Rate sheet');
     assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    if(change){
+      const live=await owner('state');
+      const data={...live.shared,...live.prefs};
+      data.tasks[0].versions=[data.tasks[0].output];
+      data.tasks[0].output='New amount';
+      await owner('save',{...live,data,name:credentials.name});
+      await p.reload();
+      await p.waitForSelector('header');
+      await open(true);
+      await panel.getByText('Your earlier private draft').click();
+      await panel.getByText('Currency shown',{exact:true}).waitFor();
+      assert.equal(await panel.getByText('Submit response').count(),0);
+      break;
+    }
     await press('Submit response');
     await panel.getByText('Response recorded.').waitFor();
     assert.match(await panel.innerText(), /1 of 2 responses/);
