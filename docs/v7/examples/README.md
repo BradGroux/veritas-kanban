@@ -121,6 +121,14 @@ reader and [a Python worker](open_items.py). Each returns the unchecked
 lines. Neither sends data over a network. Only a local owner can start a run.
 The public worker connection is still disabled.
 
+Local checks covered version 1 of both readers with Node.js 26.15.1. The
+separate Python process used Python 3.9.6. The adapter starts `python3`
+with a minimal environment, so your terminal may show a different version.
+These checks cover checklist text only. Neither reader accepts code assignments,
+file uploads or permission to change the board. An interrupted run reports an
+uncertain outcome with its original receipt. It never hands the input to the
+other reader.
+
 The local adapter starts the selected program with fixed arguments. Use
 only a program you trust. It runs with your account permissions. The program
 reads one JSON object from standard input and writes one JSON result.

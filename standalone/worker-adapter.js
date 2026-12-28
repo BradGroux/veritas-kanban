@@ -131,18 +131,20 @@ export async function performWork(
     AbortSignal.timeout(Math.max(1, started.deadline - Date.now())),
   ]);
   const attempt = job.id;
-  let answer;
+  let answer, interrupt;
   try {
     progress({ attempt, status: 'running' });
-    const pending = adapter.execute({ attempt, input }, abort);
-    answer = result.parse(
-      await Promise.race([
-        pending,
-        new Promise((_, reject) =>
-          abort.addEventListener('abort', () => reject(Error('Interrupted')), { once: true })
-        ),
-      ])
-    );
+    abort.throwIfAborted();
+    // Listen before dispatch. An adapter can cancel synchronously at startup.
+    const interrupted = new Promise((_, reject) => {
+      interrupt = () => reject(Error('Interrupted'));
+      abort.addEventListener('abort', interrupt, { once: true });
+    });
+    const pending = Promise.resolve().then(() => {
+      abort.throwIfAborted();
+      return adapter.execute({ attempt, input }, abort);
+    });
+    answer = result.parse(await Promise.race([pending, interrupted]));
     abort.throwIfAborted();
     if (answer.attempt !== attempt || Buffer.byteLength(answer.output) > profile.maxBytes)
       throw Error('Check the returned result.');
@@ -156,7 +158,11 @@ export async function performWork(
     )
       throw Error('Worker changed.');
   } catch {
-    return { job: queue.advance(identity.grantId, attempt, 'uncertain') };
+    const job = queue.advance(identity.grantId, attempt, 'uncertain');
+    progress({ attempt, status: job.status });
+    return { job };
+  } finally {
+    if (interrupt) abort.removeEventListener('abort', interrupt);
   }
   const done = queue.advance(identity.grantId, attempt, 'succeeded', null, hash(answer));
   progress({ attempt, status: done.status });

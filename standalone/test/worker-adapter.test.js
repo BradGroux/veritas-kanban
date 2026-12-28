@@ -78,7 +78,7 @@ test('late, oversized, wrong, cancelled or revoked output stays unavailable', as
           notify();
         }),
     };
-    const { run, controller, revoke } = await setup(t, adapter, problem === 'late' ? 40 : 1500);
+    const { run, controller, revoke, events } = await setup(t, adapter, problem === 'late' ? 40 : 1500);
     const result = run();
     await started;
     const keep = setTimeout(finish, 200);
@@ -90,5 +90,36 @@ test('late, oversized, wrong, cancelled or revoked output stays unavailable', as
     finish();
     assert.equal(answer.job.status, 'uncertain', problem);
     assert.equal(answer.output, undefined);
+    assert.deepEqual(events.map(e=>e.status),['running','uncertain']);
+    assert.ok(events.every(e=>e.attempt===answer.job.id));
+  }
+});
+
+test('synchronous cancellation cannot lose its receipt or start a second attempt', async t => {
+  let controller, calls=0;
+  const adapter = {
+    ...localWorker,
+    execute() {
+      calls++;
+      controller.abort();
+      return new Promise(()=>{});
+    }
+  };
+  const trial=await setup(t,adapter);
+  controller=trial.controller;
+  const job=(await trial.run()).job;
+  assert.equal(job.status,'uncertain');
+  assert.deepEqual(trial.events.map(e=>e.status),['running','uncertain']);
+  assert.equal(calls,1);
+});
+
+test('workers with unsupported limits or operations cannot use a previous preview', async t=>{
+  const adapter={...localWorker,execute(){assert.fail('unexpected dispatch')}};
+  const trial=await setup(t,adapter);
+  const original=await localWorker.discover();
+  for(const change of [{version:2},{actions:['send']},{cancel:false},{maxBytes:16001},{cents:1}]){
+    adapter.discover=async()=>({...original,...change});
+    await assert.rejects(trial.run());
+    assert.equal(trial.grant().used,0);
   }
 });
