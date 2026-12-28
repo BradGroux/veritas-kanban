@@ -1,9 +1,54 @@
 import { visibleControls } from './demo-controls.js';
 const safe = (value) =>
+  typeof value === 'string' &&
+  value.length <= 240 &&
   value.trim() &&
+  !/[\r\n]/.test(value) &&
   !/(?:password|passcode|token|authorization|session|secret|api.?key|https?:\/\/|[?&]\w+=)/i.test(
     value
   );
+const alias = (v) => safe(v) && /^[a-zA-Z][a-zA-Z0-9_-]{0,60}$/.test(v);
+function validPlan(data) {
+  const shape = (value, fields) =>
+    value &&
+    typeof value === 'object' &&
+    !Array.isArray(value) &&
+    Object.keys(value).every((k) => fields.includes(k));
+  return (
+    shape(data, [
+      'version',
+      'goal',
+      'audience',
+      'environment',
+      'start',
+      'fixture',
+      'width',
+      'height',
+      'steps',
+    ]) &&
+    data.version === 1 &&
+    safe(data.goal) &&
+    safe(data.audience) &&
+    [data.start, data.environment, data.fixture].every(alias) &&
+    Number.isInteger(data.width) &&
+    data.width >= 320 &&
+    data.width <= 3840 &&
+    Number.isInteger(data.height) &&
+    data.height >= 320 &&
+    data.height <= 2160 &&
+    Array.isArray(data.steps) &&
+    data.steps.length > 0 &&
+    data.steps.length <= 100 &&
+    data.steps.every(
+      (step) =>
+        shape(step, ['control', 'expected', 'input', 'recovery']) &&
+        safe(step.control) &&
+        safe(step.expected) &&
+        (step.input === undefined || alias(step.input)) &&
+        (step.recovery === undefined || typeof step.recovery === 'boolean')
+    )
+  );
+}
 export function openPlanner() {
   closeActions();
   const start = page === 'task' ? 'task' : page === 'library' ? 'library' : 'project';
@@ -23,6 +68,7 @@ export function openPlanner() {
     ${field('What do you want to show?', 'goal', 'Send a task to review')}
     ${field('Audience', 'audience', 'Project owners')}
     <details class="project-guide"><summary>Test setup ${I('ChevronDown')}</summary><div class="stack">
+    <label class="field">Open a saved plan<input data-load-plan type="file" accept=".json"></label>
     ${field('Test environment name', 'environment', 'Local test workspace', 'local')}
     ${field('Starting page name', 'start', 'task', start)}
     ${field('Fictional data set', 'fixture', 'launch', 'example')}
@@ -30,6 +76,7 @@ export function openPlanner() {
     <div class="wrap">${button('suggest', 'Suggest steps', 'primary')}${button('add', 'Add step')}</div></section>
     <div class="stack" data-scenes></div>
     <div class="wrap">${button('download', 'Download plan')}${btn('close', 'Cancel')}</div>
+    ${cannotEditBoard() ? '' : '<div class="wrap">' + button('skill', 'Create reusable skill') + '</div>'}
     <p role="status" data-plan-status></p></div>`
   );
   const root = screens.at(-1).content;
@@ -87,12 +134,59 @@ export function openPlanner() {
   choices.id = 'demo-controls';
   for (const n of names) choices.append(new Option(n, n));
   root.append(choices);
-  root.oninput = refresh;
+  let edited = false;
+  root.oninput = (event) => {
+    if (event.target.matches('[data-load-plan]')) return;
+    edited = true;
+    refresh();
+  };
+  const picker = root.querySelector('[data-load-plan]');
+  picker.onchange = async () => {
+    const file = picker.files[0];
+    picker.value = '';
+    if (!file) return;
+    try {
+      if (file.size > 1048576) throw Error();
+      const data = JSON.parse(await file.text());
+      if (!validPlan(data)) throw Error();
+      if (edited || list.children.length) {
+        status.textContent =
+          'Download your current plan first. Open Record demo again to load another plan.';
+        return;
+      }
+      for (const key of ['goal', 'audience', 'environment', 'start', 'fixture', 'width', 'height'])
+        root.querySelector('[name=' + key + ']').value = data[key];
+      for (const step of data.steps) {
+        add(step.control);
+        const row = list.lastElementChild;
+        row.querySelector('[name=expected]').value = step.expected;
+        row.querySelector('[name=input]').value = step.input || '';
+        row.querySelector('[name=recovery]').checked = !!step.recovery;
+      }
+      edited = true;
+      refresh();
+      status.textContent = 'Plan opened. Check the steps against this page before rehearsal.';
+    } catch {
+      status.textContent = 'Choose a valid version 1 demo plan under 1 MB.';
+    }
+  };
   root.onclick = (e) => {
     const target = e.target.closest('[data-plan]');
     if (!target) return;
     const action = target.dataset.plan;
     const row = target.closest('section');
+    if (action === 'skill' && !cannotEditBoard()) {
+      openResource('editSkill', '', {
+        name: 'planning-a-demo',
+        summary: 'Use this skill to plan a walkthrough in a test workspace.',
+        body: 'Choose Record demo. Name the audience and goal. Check the starting page, fictional data and screen size in Test setup. Suggest steps. Match each control to its visible label. Describe the expected result and a recovery path. Download the plan and rehearse before recording. Stop if the page changes.',
+        examples:
+          'Show a project lead how to send a launch task for review. Check that the task moves to In review.',
+        tests:
+          'Two controls share a label. Ask which one to use before continuing. Leave out passwords and private details.',
+      });
+      return;
+    }
     if (action === 'add') return add();
     if (action === 'suggest') {
       const goal = read('goal').toLowerCase();
@@ -124,7 +218,7 @@ export function openPlanner() {
       height: Number(read('height')),
       steps: [],
     };
-    const alias = (v) => /^[a-zA-Z][a-zA-Z0-9_-]{0,60}$/.test(v) && safe(v);
+
     if (!safe(data.goal) || !safe(data.audience)) {
       status.textContent = 'Enter a goal and audience without links or sensitive information.';
       return;

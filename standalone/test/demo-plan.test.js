@@ -58,6 +58,28 @@ test('inspect task review and conditional form without acting', async (t) => {
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await page.setViewportSize({ width: 1100, height: 760 });
 
+  const loadPlan = (data) =>
+    page.locator('[data-load-plan]').setInputFiles({
+      name: 'demo.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify(data)),
+    });
+  await loadPlan({ ...exported, goal: 'Another plan' });
+  await page.getByText(/Download your current plan first/).waitFor();
+  assert.equal(await page.inputValue('[name=goal]'), 'Send to review');
+  await button('Cancel').click();
+  await button('Task actions').click();
+  await button('Record demo').click();
+  await loadPlan({ ...exported, session: 'invalid' });
+  await page.getByText(/Choose a valid version/).waitFor();
+  assert.equal(await page.inputValue('[name=goal]'), '');
+  await loadPlan(exported);
+  await page.getByText(/Plan opened/).waitFor();
+  assert.equal(await page.inputValue('[name=expected]'), 'In review');
+  assert.equal(await page.inputValue('[name=control]'), 'Send to review');
+  await button('Create reusable skill').click();
+  assert.equal(await page.inputValue('.screen [name=title]'), 'planning-a-demo');
+  assert.deepEqual(errors, []);
   const form = (show) =>
     '<label>Delivery<select required><option>Collect</option><option>Ship</option></select></label><label ' +
     (show ? '' : 'hidden') +
