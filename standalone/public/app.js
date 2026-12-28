@@ -2115,6 +2115,11 @@ function action(str) {
       filter = 0;
       rememberProjectLayout();
       return commit();
+    case "inventorySkill":
+      if (!cannotEditBoard()) projectInventory.skill();
+      return;
+    case "inventory":
+      return projectInventory.open();
     case "options":
       return actionRow(
         a,
@@ -2131,6 +2136,7 @@ function action(str) {
             projectPrefs().tasks || 0,
             "Filter tasks",
           ) +
+          btn("inventory", "Document this project", "FileText") +
           btn("resetProjectView", "Reset my project view", "RotateCcw") +
           btn("saveview", "Save current view", "Pin") +
           db.views
@@ -2407,6 +2413,7 @@ function action(str) {
           db.tasks.some((x) => x.id !== t.id && taskLinks.visibleTask(db, x))
             ? btn("linkTask", "Link task", "GitBranch")
             : "") +
+          btn("inventory", "Document this project", "FileText") +
           btn("duplicate", "Duplicate", "Copy") +
           (t.bin
             ? btn(

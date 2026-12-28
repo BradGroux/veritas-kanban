@@ -1,0 +1,248 @@
+// Local snapshots only. No persistence, remote requests or code execution.
+const projectInventory = (() => {
+  async function digest(bytes) {
+    const hash = await crypto.subtle.digest('SHA-256', bytes);
+    return Array.from(new Uint8Array(hash), (x) => x.toString(16).padStart(2, '0')).join('');
+  }
+  function declarations(name, text) {
+    if (/(^|\/)package\.json$/i.test(name)) {
+      const manifest = JSON.parse(text);
+      return [
+        ...['main', 'module', 'types']
+          .filter((k) => typeof manifest[k] === 'string')
+          .map((k) => 'Entry point · ' + manifest[k]),
+        ...(typeof manifest.exports === 'string'
+          ? [manifest.exports]
+          : Object.keys(manifest.exports || {})
+        ).map((k) => 'Interface · ' + k),
+        ...Object.keys({ ...manifest.dependencies, ...manifest.devDependencies }).map(
+          (k) => 'Dependency · ' + k
+        ),
+      ].map((label) => ({ label, anchor: 'manifest' }));
+    }
+    const labels = [
+      [/^\s*(?:[-*]\s*)?(?:Rule|Policy|Standard)\s*[:·]\s*(.+)/i, 'Rule'],
+      [/^\s*(?:[-*]\s*)?Decision\s*[:·]\s*(.+)/i, 'Decision'],
+      [/^\s*(?:[-*]\s*)?(?:Handoff|Next owner)\s*[:·]\s*(.+)/i, 'Handoff'],
+      [/^\s*(?:[-*]\s*)?Approved term\s*[:·]\s*(.+)/i, 'Approved term'],
+      [/^\s*(?:[-*]\s*)?Owner\s*[:·]\s*(.+)/i, 'Owner'],
+      [/^\s*[-*]\s+\[[ xX]\]\s+(.+)/, 'Check'],
+      [/^export\s+(?:const|let|var)\s+([\w$]+)/, 'Interface'],
+      [/^#{1,6}\s+(.+)/, 'Heading'],
+      [
+        /^(?:export )?(?:default )?(?:async )?(?:function|class|interface|type)\s+([\w$]+)/,
+        'Declaration',
+      ],
+      [/^import .*?from ['"]([^'"]+)['"]/, 'Module'],
+      [/^(?:app|router)\.(?:get|put|post|patch|delete)\(['"]([^'"]+)['"]/i, 'Route'],
+      [/^.*?REFERENCES\s+([\w.]+)/i, 'Related table'],
+    ];
+    return text.split(/\r?\n/).flatMap((line, i) => {
+      for (const [regex, kind] of labels) {
+        const m = line.trim().match(regex);
+        if (m) return [{ label: kind + ' · ' + m[1].slice(0, 200), anchor: 'L' + (i + 1) }];
+      }
+      return [];
+    });
+  }
+  async function inspect(records, files) {
+    const rows = [];
+    for (const record of records) {
+      const bytes = new TextEncoder().encode(JSON.stringify(record));
+      rows.push({ ...record, hash: await digest(bytes) });
+    }
+    for (const file of files) {
+      try {
+        const name = file.webkitRelativePath || file.name;
+        if (
+          !/\.(md|mdx|txt|js|ts|mjs|jsx|tsx|sql)$|(^|\/)package\.json$/i.test(name) ||
+          file.size > 2_000_000
+        )
+          throw Error();
+        const bytes = await file.arrayBuffer();
+        const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+        const facts = declarations(name, text);
+        if (/\.mdx?$/i.test(name)) {
+          text.split(/\r?\n/).forEach((line, i) => {
+            for (const match of line.matchAll(/\[[^\]]+\]\(([^)\s]+)\)/g)) {
+              const link = match[1].split(/[?#]/)[0];
+              if (!link || link.startsWith('/') || link.includes(':')) continue;
+              const base = name.split('/').slice(0, -1);
+              for (const part of link.split('/')) {
+                if (part === '..') base.pop();
+                else if (part && part !== '.') base.push(part);
+              }
+              facts.push({
+                label: 'Local reference · ' + link,
+                anchor: 'L' + (i + 1),
+                target: base.join('/'),
+              });
+            }
+          });
+        }
+        rows.push({
+          name,
+          location: name,
+          owner: facts.find((f) => f.label.startsWith('Owner · '))?.label.slice(8) || 'Unknown',
+          hash: await digest(bytes),
+          facts,
+          retired: /(^|[._/ -])(retired|archive|archived)([._/ -]|$)/i.test(name),
+          gap: facts.length ? '' : 'No recognized declarations. Check the source.',
+        });
+      } catch {
+        rows.push({
+          gap: 'A selected file could not be read. Choose a supported text file up to 2 MB.',
+        });
+      }
+    }
+    const groups = new Map();
+    const selectedPaths = new Set(rows.filter((r) => r.hash && !r.retired).map((r) => r.location));
+    for (const row of rows) {
+      if (!row.hash || row.retired) continue;
+      for (const fact of row.facts) {
+        if (fact.target && !selectedPaths.has(fact.target))
+          row.gap = 'A linked source is missing from this selection or retired.';
+      }
+    }
+    for (const row of rows) {
+      if (row.retired || !row.name) continue;
+      const key = row.name.split('/').pop().toLowerCase();
+      if (!groups.has(key)) groups.set(key, new Set());
+      groups.get(key).add(row.hash);
+    }
+    for (const row of rows)
+      if (!row.retired && row.name && groups.get(row.name.split('/').pop().toLowerCase()).size > 1)
+        row.conflict = true;
+    return rows;
+  }
+  function sources() {
+    const person = (i) => db.people[i] || 'Unassigned';
+    const list = [];
+    for (const t of db.tasks.filter(
+      (t) => taskLinks.visibleTask(db, t) && (page === 'library' || t.p === p)
+    )) {
+      list.push({
+        name: t.title,
+        owner: person(t.owner),
+        location: db.projects[t.p] + ' / VK-' + t.id,
+        facts: [
+          { label: stages[t.s], anchor: 'status' },
+          { label: 'Review · ' + person(t.reviewer), anchor: 'reviewer' },
+          ...(t.checks || []).map((c, i) => ({
+            label: 'Check · ' + (c.title || c[0] || 'Untitled'),
+            anchor: 'checks/' + i,
+          })),
+          ...(t.events || []).map((e, i) => ({
+            label: (e[3] === 'decision' ? 'Decision' : 'History') + ' · ' + e[1],
+            anchor: 'events/' + i,
+          })),
+        ],
+        edition: t,
+      });
+    }
+    procedures().forEach((s, i) =>
+      list.push({
+        name: s.name,
+        owner: person(s.owner),
+        location: 'Library / SOP ' + (i + 1),
+        edition: s,
+        retired: !!s.retired,
+        facts: [
+          { label: s.purpose, anchor: 'purpose' },
+          ...s.steps.map((label, i) => ({ label, anchor: 'steps/' + i })),
+        ],
+      })
+    );
+    for (const r of resourcesOf('Reference'))
+      list.push({
+        name: r.name,
+        location: 'Library / Reference ' + r.id,
+        owner: person(r.owner),
+        edition: r,
+        facts: [
+          { label: r.summary || 'No summary', anchor: 'summary' },
+          ...declarations('reference.md', r.body || ''),
+        ],
+      });
+    return list;
+  }
+  function open() {
+    const records = structuredClone(sources());
+    show(
+      'Document this project',
+      `
+      <label class="field">Who will use the guide?<input name="audience" required placeholder="For example, a new project manager"></label>
+      <section class="stack"><h2>Workspace sources</h2>
+      ${records.map((r, i) => `<label class="check"><input type="checkbox" value="${i}"><span>${esc(r.name)} · ${esc(r.location)}${r.retired ? ' · Retired' : ''}</span></label>`).join('')}
+      </section>
+      <section class="stack"><h2>Local sources</h2>
+      <p class="muted">Select guides, JavaScript, TypeScript, SQL or package.json files up to 2 MB each. Files stay on this device.</p>
+      <label class="field">Choose files<input type="file" multiple></label>
+      <label class="field">Choose a folder<input type="file" webkitdirectory multiple></label></section>
+      <div class="wrap">${btn('inspectSources', 'Review sources', '', 'primary')}${btn('close', 'Cancel')}</div>
+      ${cannotEditBoard() ? '' : '<div class="wrap">' + btn('inventorySkill', 'Create reusable skill', 'FileText', 'border') + '</div>'}
+      <section aria-live="polite" class="stack" data-inventory></section>`
+    );
+    const el = screens.at(-1).content;
+    const result = el.querySelector('[data-inventory]');
+    const button = el.querySelector('[data-a=inspectSources]');
+    button.removeAttribute('data-a');
+    let revision = 0;
+    el.oninput = () => {
+      revision++;
+      result.replaceChildren();
+    };
+    button.onclick = async () => {
+      const audience = el.querySelector('[name=audience]');
+      audience.setCustomValidity(audience.value.trim() ? '' : 'Enter a reader.');
+      if (!audience.reportValidity()) return;
+      const selected = Array.from(
+        el.querySelectorAll('input:checked'),
+        (node) => records[node.value]
+      );
+      const files = Array.from(el.querySelectorAll('[type=file]')).flatMap((input) =>
+        Array.from(input.files)
+      );
+      if (!selected.length && !files.length) {
+        result.textContent = 'Choose at least one source.';
+        return;
+      }
+      const turn = ++revision;
+      button.disabled = true;
+      try {
+        const rows = await inspect(selected, files);
+        if (turn !== revision) return;
+        result.innerHTML =
+          '<h2>Sources for ' +
+          esc(audience.value.trim()) +
+          '</h2>' +
+          rows
+            .map((r) =>
+              !r.hash
+                ? `<p>${esc(r.gap)}</p>`
+                : `<details class="section"><summary>${esc(r.name)}${r.retired ? ' · Retired' : ''}${r.conflict ? ' · Compare editions' : ''}${r.gap ? ' · Needs review' : ''}</summary>
+          <p>${esc(r.location)} · ${esc(r.owner)}</p><small>Edition · ${r.hash}</small>
+          ${r.gap ? `<p>${esc(r.gap)}</p>` : ''}
+          <ul>${r.facts.map((f) => `<li>${esc(f.label)} <small>· ${esc(f.anchor)}</small></li>`).join('')}</ul></details>`
+            )
+            .join('');
+      } catch {
+        if (turn === revision) result.textContent = 'Could not read the selection. Try again.';
+      } finally {
+        button.disabled = false;
+      }
+    };
+  }
+  function skill() {
+    openResource('editSkill', '', {
+      name: 'mapping-project-documentation',
+      summary: 'Use this skill to find current project guides before drafting instructions.',
+      body: 'Ask who needs the guide and which sources you may read. In Document this project, select only those sources. Review the inventory. Cite each filename or workspace record, edition and line or step. Flag competing versions and missing references. Keep retired material separate. Do not change files or contact outside services.',
+      examples:
+        'For a launch, find the pricing procedure and name who checks the rates before approval.',
+      tests:
+        'Two current guides disagree. Show both sources and ask the owner to resolve the difference. A retired guide cannot establish current policy.',
+    });
+  }
+  return { inspect, open, skill };
+})();

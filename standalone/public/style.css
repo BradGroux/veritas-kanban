@@ -2795,3 +2795,5 @@ form:has(> .sop-save[open]) > :not(.sop-save) { display: none; }
   overflow-wrap: anywhere;
 }
 .review-page .wrap input[type=checkbox] { width: 16px; height: 16px; flex: none; accent-color: var(--accent); }
+
+[data-inventory], [data-inventory] details { min-width: 0; overflow-wrap: anywhere; }
