@@ -8,6 +8,7 @@ export function editGuide(parent, take, video, previous = []) {
       row.querySelector('[data-down]').disabled = !row.nextElementSibling;
     }
   }
+  const retained = [];
   for (const [index, c] of take.chapters.entries()) {
     const row = document.createElement('section');
     row.className = 'section stack';
@@ -24,6 +25,10 @@ export function editGuide(parent, take, video, previous = []) {
  <label class="field">Visible result<input name="outcome" maxlength="240"></label>
  <label class="field">Reader note (optional)<textarea name="note" maxlength="2000"></textarea></label>
  <label class="field">Image description (leave blank to omit the image)<input name="alt" maxlength="500"></label>`;
+    if (same) {
+      row.querySelector('[type=checkbox]').checked = prior.include;
+      retained.push({ order: previous.indexOf(prior), row });
+    }
     row.querySelector('[data-seek]').textContent = c.time.toFixed(1) + 's · ' + c.control;
     row.querySelector('[data-seek]').onclick = () => {
       video.currentTime = c.time;
@@ -57,6 +62,13 @@ export function editGuide(parent, take, video, previous = []) {
       row.prepend(info);
     }
     list.append(row);
+  }
+  // Preserve the author's reading order for unambiguous matches.
+  if (previous.length) {
+    const matched = new Set(retained.map((x) => x.row));
+    const ordered = retained.sort((a, b) => a.order - b.order);
+    const rows = [...list.children].map((row) => (matched.has(row) ? ordered.shift().row : row));
+    list.replaceChildren(...rows);
   }
   refresh();
   return () =>

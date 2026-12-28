@@ -1,3 +1,41 @@
+export function takeChanges(previous, current) {
+  if (!previous) return [];
+  const diff = [];
+  if (previous.revision !== current.revision)
+    diff.push(
+      'Browser build changed from ' +
+        previous.revision.slice(0, 12) +
+        ' to ' +
+        current.revision.slice(0, 12) +
+        '.'
+    );
+  if (previous.viewport !== current.viewport)
+    diff.push('Screen changed from ' + previous.viewport + ' to ' + current.viewport + '.');
+  if (previous.details !== current.details)
+    diff.push('The audience, goal or starting page changed.');
+  if (previous.data !== current.data) diff.push('The example data changed.');
+  const a = previous.plan.steps,
+    b = current.plan.steps;
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    const label = 'Step ' + (i + 1) + ' · ';
+    if (!a[i]) diff.push(label + 'Added ' + b[i].control);
+    else if (!b[i]) diff.push(label + 'Removed ' + a[i].control);
+    else {
+      const changes = Object.entries({
+        control: 'control',
+        input: 'input',
+        caption: 'caption',
+        pause: 'pause',
+        expected: 'result',
+        recovery: 'recovery',
+      })
+        .filter(([key]) => (a[i][key] || null) !== (b[i][key] || null))
+        .map(([, label]) => label);
+      if (changes.length) diff.push(label + b[i].control + ' · Changed ' + changes.join(', '));
+    }
+  }
+  return diff;
+}
 import { editGuide } from './demo-guide-editor.js';
 export function setupSession(root, button, status, config) {
   if (!window.demoStudio) return;
@@ -98,6 +136,8 @@ export function setupSession(root, button, status, config) {
           'Check your disk space before recording.')
     );
   function invalidate() {
+    lastRehearsal = null;
+    changes.replaceChildren();
     ready = false;
     render();
     const list = group.querySelector('[data-values]');
@@ -139,7 +179,25 @@ export function setupSession(root, button, status, config) {
   });
   gone.observe(document.body, { subtree: true, childList: true });
   window.addEventListener('demoProgress', progress);
-  let readGuide;
+  let readGuide, prior, lastRehearsal;
+  const changes = document.createElement('section');
+  changes.className = 'stack';
+  group.querySelector('[data-space]').after(changes);
+  function compare() {
+    changes.replaceChildren();
+    if (!lastRehearsal) return;
+    const title = document.createElement('h3');
+    title.textContent =
+      'Browser build ' + lastRehearsal.revision.slice(0, 12) + ' · ' + lastRehearsal.viewport;
+    changes.append(title);
+    const diff = takeChanges(prior, lastRehearsal);
+    if (prior && !diff.length) diff.push('The plan, build and screen match the previous take.');
+    for (const item of diff) {
+      const line = document.createElement('p');
+      line.textContent = item;
+      changes.append(line);
+    }
+  }
   function review(take) {
     preview.replaceChildren();
     const video = document.createElement('video');
@@ -217,6 +275,8 @@ export function setupSession(root, button, status, config) {
       });
       if (action === 'inspect') return result;
       if (action === 'rehearse') {
+        lastRehearsal = { ...result, plan: structuredClone(plan) };
+        compare();
         ready = true;
         status.textContent =
           (result.steps === 1 ? 'One step' : 'All ' + result.steps + ' steps') +
@@ -224,6 +284,7 @@ export function setupSession(root, button, status, config) {
           result.viewport +
           '. Record when ready.';
       } else {
+        prior = lastRehearsal;
         review(result);
         status.textContent =
           'Check the recording before saving. Save before closing to keep your guide edits.';

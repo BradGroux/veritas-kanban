@@ -28,3 +28,24 @@ test('guide order, omission, image selection, escaping and replay use original t
   );
   assert.throws(() => guide(take, [sections[0], sections[0]]));
 });
+
+import { takeChanges } from '../public/demo-session.js';
+test('compare the previous take with a narrow rerun, step edits and a new browser build', () => {
+  const previous = {
+    revision: 'aaaaaaaaaaaa',
+    viewport: '1280 × 800 × light',
+    plan: { steps: [{ control: 'Save', caption: 'Save it' }, { control: 'Close' }] },
+  };
+  assert.deepEqual(takeChanges(previous, structuredClone(previous)), []);
+  const current = {
+    revision: 'bbbbbbbbbbbb',
+    viewport: '390 × 840 × dark',
+    plan: { steps: [{ control: 'Save', caption: 'Save your work', pause: 3 }] },
+  };
+  const changes = takeChanges(previous, current);
+  assert.equal(changes.length, 4);
+  assert.match(changes[0], /aaaaaaaaaaaa to bbbbbbbbbbbb/);
+  assert.match(changes[1], /390 × 840 × dark/);
+  assert.match(changes[2], /Step 1 .*caption, pause/);
+  assert.match(changes[3], /Removed Close/);
+});

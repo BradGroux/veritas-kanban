@@ -190,6 +190,26 @@ test('author reviews VERITAS recording before saving', async (t) => {
       /Check the annual price twice/
     );
 
+    await p.locator('[data-down]').first().click();
+    await p.locator('[data-preview] input[type=checkbox]').last().uncheck();
+    await p.locator('[name=caption]').first().fill('Open the task editor');
+    assert.equal(await p.locator('[data-plan=record]:visible').count(), 0);
+    await p.click('[data-plan=rehearse]');
+    await p.getByText(/Step 1 .*Changed caption/).waitFor();
+    await p.click('[data-plan=record]');
+    await p.getByText(/Compare your edits with the new recording/).waitFor({ timeout: 60000 });
+    assert.equal(
+      await p.locator('[name=note]').nth(1).inputValue(),
+      'Check the annual price twice.'
+    );
+    assert.equal(await p.locator('[data-preview] input[type=checkbox]').last().isChecked(), false);
+    assert.equal((await readdir(dir)).length, 2);
+    assert.equal(
+      createHash('sha256')
+        .update(await readFile(root + 'demo.mp4'))
+        .digest('hex'),
+      hash
+    );
     assert.deepEqual(errors, []);
   } catch (e) {
     console.log(await status.innerText(), errors);
