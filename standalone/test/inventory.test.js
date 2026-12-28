@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { start, launch, signup } from './support.js';
+import { start, launch, signup, credentials, synced } from './support.js';
 for (const personal of [true, false])
   test('selected sources stay local, ' + (personal ? 'offline' : 'shared'), async (t) => {
     const server = await start();
@@ -885,4 +885,92 @@ test('a cited edition changes twice, disappears, recovers and loses permission w
     assert.equal(await page.locator('.screen').last().locator('[data-inventory]').count(),0);
     await page.close();
   }
+});
+
+
+test('assigned reviewer approves a dated documentation exception on the exact edition', async t => {
+  const server = await start();
+  t.after(() => server.close());
+  const browser = await launch();
+  t.after(() => browser.close());
+  const owner = await browser.newPage({colorScheme: 'light'});
+  const peer = await browser.newPage({colorScheme: 'dark'});
+  for (const client of [owner,peer]) client.setDefaultTimeout(4000);
+  const click = async (p, k) => {
+    await p
+      .locator('[data-a="' + k + '"]:visible')
+      .first()
+      .click();
+    await synced(p);
+  };
+  const submit = async (p) => {
+    await p.click(".screen button.primary");
+    await synced(p);
+  };
+  await signup(owner, server.url);
+  await click(owner, "go:settings");
+  await click(owner, "tab:2");
+  await click(owner, "invite");
+  await owner.fill(".screen [name=title]", "Eli Park");
+  await submit(owner);
+  const code = await owner.innerText(".screen code");
+  await peer.goto(server.url);
+  await peer.click("[data-mode=join]");
+  for (const [k, v] of Object.entries({
+    code,
+    name: "Eli Park",
+    username: "elipark",
+    password: credentials.password,
+    confirm: credentials.password,
+  }))
+    await peer.fill("[name=" + k + "]", v);
+  await peer.click(".primary");
+  await peer.click("text=I saved my key");
+  await peer.waitForSelector("header");
+
+  await owner.reload();
+  await owner.waitForSelector('header');
+  await owner.evaluate(() => projectInventory.open(true));
+  await owner.locator('.screen input[type=file]').first().setInputFiles({
+    name: 'prices.md', mimeType: 'text/plain',
+    buffer: Buffer.from('# Prices\n[Internal](private-pricing.md)')
+  });
+  const button = name => owner.getByRole('button',{name,exact:true}).last().click();
+  await button('Review sources');
+  await owner.getByText('prices.md · failed', {exact:true}).last().click();
+  await button('Preview follow-up task');
+  const form = owner.locator('form[data-form="create:0"]').last();
+  await form.getByLabel('Request a temporary exception').check();
+  await form.locator('.compose-body textarea:not([name])').fill('Await the signed schedule.');
+  await form.locator('[name=reviewBy]').selectOption('1');
+  await form.locator('[name=due]').fill('2099-06-05');
+  const details = form.locator('[name=description]');
+  await details.fill(await details.inputValue()+'\nUse the existing rates.');
+  await button('Create task');
+  await synced(owner);
+  const issue = await owner.evaluate(()=>db.tasks.find(t=>t.title==='Check documentation for prices.md'));
+  assert.equal(issue.reviewer,1);
+  assert.doesNotMatch(issue.desc,/private-pricing/);
+  await owner.evaluate(id=>{openTask(id);switchSection('Results');},issue.id);
+  await click(owner,'output');
+  await owner.fill('.screen textarea','Keep the existing rates until the next review.');
+  await submit(owner);
+  await click(owner,'review');
+  assert.equal(await owner.evaluate(()=>task().s),2);
+  await peer.reload();
+  await peer.waitForSelector('header');
+  await peer.evaluate(id=>openTask(id),issue.id);
+  assert.equal(await peer.evaluate(()=>task().desc),issue.desc);
+  await click(peer,'approve');
+  await peer.fill('.screen textarea','Review again on June 5.');
+  await submit(peer);
+  await owner.reload();
+  await owner.waitForSelector('header');
+  const final = await owner.evaluate(id=>db.tasks.find(t=>t.id===id),issue.id);
+  assert.equal(final.decision,'Approved');
+  assert.equal(final.desc,issue.desc);
+  assert.match(final.desc,/Use the existing rates\.[\s\S]*Await the signed schedule\.[\s\S]*2099-06-05/);
+  const decision = final.events.find(e=>e[3]==='decision');
+  assert.equal(decision[0],1);
+  assert.match(decision[1],/Review again on June 5/);
 });
