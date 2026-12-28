@@ -403,7 +403,11 @@ export function reviewRounds(dir, workspace, clock = Date.now, registry = () => 
       }
       save();
     } else need(['read', 'open'].includes(command), 'Unknown review action.', 400);
-    const ids = active();
+    // A later role change must not rewrite the evidence behind a final decision.
+    // Current access, approval and completion still require live eligibility.
+    const ids = r.decision
+      ? r.seats.filter(id => r.seals[id] && !r.withdrawn.includes(id))
+      : active();
     const reveal = ['collected', 'deadline', 'approve', 'choose', 'return'].includes(r.closed);
     const { drafts, seals, invitations, agentReplies, advisories, starting, previousDisputes, ...shared } = r;
     return {

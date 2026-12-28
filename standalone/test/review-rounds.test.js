@@ -411,8 +411,14 @@ test('a completed round permits only the reviewed edition and requires continuin
   send(1, 'approve', { id, reason: 'Checked against the rate sheet' });
   board.tasks[0].s = 3;
   complete();
+  const record = send(1, 'read');
   accounts[2].role = 'viewer';
   assert.throws(complete, /independent review/);
+  const historical = send(1, 'read');
+  assert.equal(historical.received, 2);
+  assert.deepEqual(historical.replies, record.replies);
+  assert.deepEqual(historical.decision, record.decision);
+  assert.throws(() => send(2, 'read'), /unavailable/i);
   accounts[2].role = 'member';
   board.tasks[0].output = 'Prices updated';
   assert.throws(complete, /independent review/);
