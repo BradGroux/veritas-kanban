@@ -591,16 +591,16 @@ test('documentation follow-up preserves another draft and reuses only the open e
       });
     });
     const click = (name) => page.getByRole('button', { name, exact: true }).last().click();
-    async function report() {
+    async function report(extra = []) {
       await page.evaluate(() => projectInventory.open(true));
       await page
         .locator('.screen input[type=file]')
         .first()
-        .setInputFiles({
+        .setInputFiles([{
           name: 'prices.md',
           mimeType: 'text/plain',
-          buffer: Buffer.from('# Prices\n[Internal](private-pricing.md)'),
-        });
+          buffer: Buffer.from('# Prices\n[Internal](private-pricing.md)\n[Other](other.md)'),
+        }, ...extra]);
       await click('Review sources');
       await page.getByText('prices.md · failed', { exact: true }).last().click();
     }
@@ -624,6 +624,12 @@ test('documentation follow-up preserves another draft and reuses only the open e
     await report();
     await page.getByRole('button', { name: 'Open VK-82', exact: true }).waitFor();
     assert.equal(await page.getByRole('button', { name: 'Preview follow-up task' }).count(), 0);
+    await report([{name:'other.md',mimeType:'text/plain',buffer:Buffer.from('# Other')}]);
+    await page.getByText(/earlier task has different/).last().waitFor();
+    await click('Preview follow-up task');
+    const changed = await form.locator('[name=description]').inputValue();
+    assert.notEqual(changed, description);
+    assert.doesNotMatch(changed, /private-pricing|other.md/);
     assert.deepEqual(errors, []);
     await page.close();
   }

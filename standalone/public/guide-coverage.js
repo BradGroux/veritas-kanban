@@ -133,8 +133,13 @@ export function coverage(rows,now=new Date()) {
     retired: count('retired'),
   };
 }
-export function showCoverage(root, rows) {
+export async function showCoverage(root, rows, digest, current) {
   const report = coverage(rows);
+  // A linked source can change the findings even when this source is unchanged.
+  const stamps = await Promise.all(report.items.map(item =>
+    item.findings.length ? digest(new TextEncoder().encode(JSON.stringify([...item.findings].sort()))) : null
+  ));
+  if (!current()) return;
   const panel = document.createElement('section');
   panel.className = 'stack section';
   panel.innerHTML =
@@ -152,7 +157,10 @@ export function showCoverage(root, rows) {
   for (const task of db.tasks) {
     if (task.p !== p || task.s === 3 || !taskLinks.visibleTask(db, task)) continue;
     for (const line of (task.desc || '').split('\n'))
-      if (line.startsWith('Source edition · ')) followUps.set(line, task);
+      if (line.startsWith('Source edition · ')) {
+        if (!followUps.has(line)) followUps.set(line, []);
+        followUps.get(line).push(task);
+      }
   }
   let position = 0;
   for (const [index, item] of report.items.entries()) {
@@ -191,7 +199,15 @@ export function showCoverage(root, rows) {
         (rows[index].locationId ? ' · ' + rows[index].locationId : '');
       const row = document.createElement('div');
       row.className = 'wrap';
-      const task = followUps.get(edition);
+      const stamp = 'Findings · ' + stamps[index];
+      const related = followUps.get(edition) || [];
+      const task = related.find(t => t.desc.split('\n').includes(stamp));
+      if (!task && related.length) {
+        const message = document.createElement('p');
+        message.textContent = 'The earlier task has different or unrecorded findings. Compare them before creating another task.';
+        entry.append(message);
+        row.innerHTML = btn('open:' + related[0].id, 'Open VK-' + related[0].id, '', 'border');
+      }
       if (task) row.innerHTML = btn('open:' + task.id, 'Open VK-' + task.id, '', 'border');
       else if (!cannotEditBoard() && activeProject(p)) {
         const button = document.createElement('button');
@@ -201,7 +217,7 @@ export function showCoverage(root, rows) {
         button.onclick = () => {
           if (cannotEditBoard() || !activeProject(p)) return;
           const description = 'Review the documentation findings for ' + name +
-            '. Run Check documentation again after correcting them.\n\n' + edition;
+            '. Run Check documentation again after correcting them.\n\n' + edition + '\n' + stamp;
           // Use the template path so this preview cannot inherit or erase another task draft.
           show('New task', taskFields([title, '', { description, projectId: p }]), 'create:0');
           const form = screens.at(-1).content.querySelector('form');

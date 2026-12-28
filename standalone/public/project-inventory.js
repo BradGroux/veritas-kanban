@@ -467,7 +467,7 @@ const projectInventory = (() => {
           <details class="project-guide"><summary>Source details ${I('ChevronDown')}</summary><small>SHA-256 · ${r.hash}</small></details></details>`
             )
             .join('');
-        if (turn === revision) guideDraft.showCoverage(result, rows);
+        if (turn === revision) await guideDraft.showCoverage(result, rows, digest, () => turn === revision && result.isConnected);
         if(checkOnly && turn===revision){
           const {offerComparison}=await import('./source-comparison.js');
           if(turn===revision)offerComparison(result,rows);
