@@ -26,6 +26,10 @@ for (const team of [false, true])
         'mp4',
         'pipe:1',
       ]);
+      const corrected = execFileSync('ffmpeg', [
+        '-loglevel','error','-f','lavfi','-i','color=blue:size=320x180:rate=24',
+        '-t','2','-vcodec','libx264','-movflags','frag_keyframe+empty_moov','-f','mp4','pipe:1'
+      ]);
       for (const colorScheme of ['light', 'dark']) {
         const s = await start();
         t.after(() => s.close());
@@ -202,6 +206,19 @@ for (const team of [false, true])
         await p.waitForFunction(() => document.querySelector('video')?.currentTime >= 2);
         assert.equal(await p.locator('[data-play]').count(), 1);
         assert.equal(uploads, team ? 2 : 0);
+        const video = p.locator('[data-clips] video');
+        await video.evaluate(v=>{v.pause(); v.currentTime=3;});
+        await p.getByRole('button',{name:'Reference this moment'}).press('Enter');
+        const reference = p.getByLabel('Review reference');
+        await reference.waitFor();
+        assert.equal(await reference.inputValue(),'VK-'+other+' · Video '+base.slice(5)+' · 00:00:03');
+        assert.ok(await reference.evaluate(el=>document.activeElement===el&&el.selectionEnd===el.value.length));
+        await p.locator('[data-clip]').setInputFiles({...movie,buffer:corrected});
+        if (team) await submit();
+        await p.getByText('Video attached.',{exact:true}).waitFor();
+        assert.equal(await p.locator('[data-play]').count(),2);
+        const list = await p.locator('[data-clips]').innerText();
+        for(const bytes of [clip,corrected]) assert.ok(list.includes(createHash('sha256').update(bytes).digest('hex').slice(0,8)));
         await p.close();
       }
     }

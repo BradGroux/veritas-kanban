@@ -116,3 +116,9 @@ Open **Results → Task recordings** on a task linked to a GitHub issue. Pause a
 Download the video and the guide if available. The guide omits step notes. If a step looks like a local file path, VERITAS leaves out the guide. Check the video and text for private details yourself. If the destination changed, reopen the task and check the preview again.
 
 VERITAS does not send the update. When you have permission to share it, attach the files to the issue and copy the previewed comment. Check the issue before trying again if the connection drops. A recording alone cannot approve the work.
+
+### Refer to a moment in a review
+
+In **Results → Task recordings**, play the video and choose **Reference this moment**. Playback pauses. Copy the selected task number, video ID and time into your review. Nothing is posted automatically.
+
+If you have edit access, attach the corrected recording to the same task. Both takes remain available under separate IDs. Include the new ID in your reply. Removing a link on one task leaves links on other tasks intact.

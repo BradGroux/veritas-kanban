@@ -120,6 +120,7 @@ export async function attachments(root, id) {
           video.pause();
           URL.revokeObjectURL(video.src);
           video.remove();
+          moment.remove();
           play.hidden = false;
           status.textContent = 'Recording unavailable.';
         };
@@ -137,7 +138,25 @@ export async function attachments(root, id) {
           try { sessionStorage.setItem(key, String(video.currentTime)); } catch { /* Position is optional. */ }
         };
         video.onerror = deny;
-        item.append(video);
+        const moment = document.createElement('div');
+        moment.className = 'stack';
+        moment.innerHTML = '<div><button type="button" class="border">Reference this moment</button></div>' +
+          '<label hidden class="field">Review reference<input readonly></label>';
+        const label = moment.querySelector('label'), input = moment.querySelector('input');
+        moment.querySelector('button').onclick = safe(async () => {
+          label.hidden = true;
+          video.pause();
+          const time = Math.floor(video.currentTime);
+          await store.access(ref, 'seek');
+          if (!video.isConnected || !allowed(id, 'seek')) return;
+          const stamp = [Math.floor(time / 3600), Math.floor(time / 60) % 60, time % 60]
+            .map(n => String(n).padStart(2,'0')).join(':');
+          input.value = 'VK-' + id + ' · Video ' + ref.id.slice(0,8) + ' · ' + stamp;
+          label.hidden = false;
+          input.focus();
+          input.select();
+        });
+        item.append(video, moment);
         play.hidden = true;
         await video.play();
       });
