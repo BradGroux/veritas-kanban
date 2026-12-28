@@ -124,6 +124,9 @@ test('team access, retry, two tasks, restart, and removal', async (t) => {
   await read('play', 1, 404);
   assert.equal((await read('play', 2)).data, upload.data);
   await call('logout', {});
+  const denied = await call('recordings', { workspace, action: 'list', task: 2 }, 401);
+  assert.equal(denied.items, undefined);
+  assert.ok(!JSON.stringify(denied).includes(ref.id));
   await read('play', 2, 401);
 });
 

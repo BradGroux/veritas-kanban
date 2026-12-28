@@ -147,6 +147,21 @@ for (const team of [false, true])
         assert.equal(await p.locator('[data-play]').count(), 1);
         assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
         assert.equal(uploads, team ? 2 : 0);
+        const player = p.locator('[data-clips] video');
+        await player.evaluate(async video => {
+          video.pause();
+          const done = new Promise(resolve => video.addEventListener('seeked', () => resolve(), {once:true}));
+          video.currentTime = 4;
+          await done;
+        });
+        await p.reload();
+        await p.waitForSelector('header');
+        await p.evaluate(n => openTask(n), original);
+        await open();
+        await p.locator('[data-play]').click();
+        await p.waitForFunction(() => document.querySelector('video')?.readyState >= 2);
+        const resumed = await player.evaluate(video => { video.pause(); return video.currentTime; });
+        assert.ok(resumed >= 4 && resumed < 5, 'Expected resume at 4s, got ' + resumed);
         await p.click('[data-clips] [data-remove]');
         await p.getByText('Link removed.', { exact: true }).waitFor();
         assert.equal(await p.locator('[data-play]').count(), 0);
