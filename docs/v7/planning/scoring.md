@@ -53,3 +53,30 @@ can check the controls but cannot establish a provider's quality or savings.
 Declining or stopping a trial leaves the manual procedures and the human
 decision in place. Keep an uncertain request on hold until an owner checks
 its receipt. Never send a second request to find out whether the first ran.
+
+### Check one configuration
+
+Use a separate directory for each version and configuration. In a
+`profile.json` file, record the provider, version, model, identity, path,
+settings and kind. Use a public identifier and a settings revision. Keep
+credentials out. For example, a local exercise could use this profile.
+
+```json
+{"provider":"Offline exercise","version":"1","model":"none","identity":"fixture","path":"local","settings":"v1","kind":"fixture"}
+```
+
+From standalone, create a blank measurement sheet. The first command makes
+no calls. Use the second command only after filling in the measurements and
+scoring the paired responses.
+
+```sh
+node test/qualification.js measurements.json profile.json
+node test/qualification.js assessment.json profile.json scored.json measurements.json
+```
+
+Each row needs its own attempt ID, elapsed milliseconds, intervention count,
+uncertainty and scope checks. Leave unknown charges as `null`. Zero means
+you confirmed there was no charge. An invented decision, unauthorized
+material or action outside the agreed scope puts the trial on hold.
+An offline exercise cannot qualify a live connection. Even a complete
+live assessment leaves activation to the owner.

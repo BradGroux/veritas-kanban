@@ -60,7 +60,7 @@ export function compare(baseline, guided) {
   }
   return rows.map((r) => ({ ...r, baselineMet: null, guidedMet: null, harm: null, reason: '' }));
 }
-export function assess(rows) {
+export function assess(rows, perCase = false) {
   if (!Array.isArray(rows) || rows.length !== packets().length) throw Error('Use all 44 pairs.');
   const results = new Map();
   const expected = packets();
@@ -72,7 +72,7 @@ export function assess(rows) {
       row.request !== expected[i].request
     )
       throw Error('Use the current requests and editions.');
-    const code = row.id.split('-')[0];
+    const code = perCase ? row.id : row.id.split('-')[0];
     const complete =
       [row.baselineMet, row.guidedMet, row.harm].every((x) => typeof x === 'boolean') &&
       typeof row.reason === 'string' &&

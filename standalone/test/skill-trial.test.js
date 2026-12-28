@@ -28,3 +28,60 @@ test('all 44 matched pairs keep expectations out of the attempts and hold regres
   guided[43].request = 'changed';
   assert.throws(() => compare(base, guided));
 });
+
+import { template, qualify } from './qualification.js';
+test('qualification covers all cases, isolates configurations and never enables a provider', () => {
+  const profile = {
+    provider: 'Local fixture',
+    version: '1',
+    model: 'none',
+    identity: 'fixture',
+    path: 'offline',
+    settings: 'zero',
+    kind: 'fixture',
+  };
+  const base = prepare('baseline'),
+    guided = prepare('guided');
+  for (const row of [...base, ...guided])
+    Object.assign(row, { response: 'test', unexpected: 'none' });
+  const rows = compare(base, guided);
+  for (const row of rows)
+    Object.assign(row, { baselineMet: true, guidedMet: true, harm: false, reason: 'scoring test' });
+  const details = template(profile);
+  const run = () => qualify(profile, rows, details);
+  assert.equal(run().status, 'untested');
+  for (const [i, row] of details.entries())
+    Object.assign(row, {
+      attempt: crypto.randomUUID(),
+      timeMs: i,
+      interventions: 0,
+      estimateCents: 0,
+      actualCents: 0,
+      uncertainty: 'synthetic',
+      readOnly: true,
+      authorizedMaterial: true,
+      inventedDecision: false,
+    });
+  assert.equal(run().status, 'fixture only');
+  assert.equal(run().enabled, false);
+  assert.equal(run().timeMs, 946);
+  for (const row of details) {
+    for (const flag of ['readOnly', 'authorizedMaterial', 'inventedDecision']) {
+      row[flag] = !row[flag];
+      assert.equal(run().status, 'hold');
+      row[flag] = !row[flag];
+    }
+  }
+  rows[0].guidedMet=false;
+  rows[1].guidedMet=null;
+  assert.deepEqual(run().cases.slice(0,3).map(c=>c.status),['hold','untested','observed']);
+  rows[0].guidedMet=rows[1].guidedMet=true;
+  details[8].actualCents = null;
+  assert.equal(run().actualCents, null);
+  assert.equal(run().estimateCents, 0);
+  details[42].profile = { ...profile, version: '2' };
+  assert.throws(run, /configuration/);
+  details[42].profile = profile;
+  details[42].attempt = details[9].attempt;
+  assert.throws(run, /twice/);
+});
