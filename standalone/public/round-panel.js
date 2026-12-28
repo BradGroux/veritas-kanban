@@ -17,9 +17,16 @@ const fields = (labels, prior = {}) =>
     .join('');
 const details = (label, html) =>
   `<details class="project-guide"><summary>${esc(label)} ${I('ChevronDown')}</summary><div class="stack">${html}</div></details>`;
-function form(mode, t) {
+function panelFields(profiles){
+ const picks=profiles.map(p=>{
+ const shared=['model','operator'].map(k=>!p[k]?'Unknown '+k:profiles.some(x=>x.id!==p.id&&x[k]?.toLowerCase()===p[k].toLowerCase())?'Shared '+k:'').filter(Boolean);
+ return '<label class="field">'+esc([p.provider,p.model,p.identity,p.path,p.version,p.operator,...shared].filter(Boolean).join(' · '))+'<select name="agent-'+esc(p.id)+'"><option value="">Skip</option><option value="optional">Invite</option><option value="required">Require response</option></select></label>';
+ }).join('');
+ return picks+'<label class="field">Minimum agent replies<input type="number" name="minimum" min="1" max="'+profiles.length+'" value="1"></label><label class="field">Require different<select name="diversity"><option value="identity">Identities</option><option value="model">Models</option><option value="operator">Operators</option><option value="both">Models and operators</option></select></label>';
+}
+function form(mode, t, profiles=[]) {
   const choice = mode === 'choice';
-  const roles = choice
+  const roles = mode==='advice'?[]:choice
     ? ['Customer impact', 'Delivery feasibility', 'Weakest assumption']
     : ['First reviewer', 'Second reviewer'];
   const choices = db.accounts
@@ -32,10 +39,11 @@ function form(mode, t) {
     )
     .map((a) => option(a.id, a.name + ' · ' + a.username))
     .join('');
-  return `<form class="stack"><h3>${choice ? 'Compare three opinions' : 'Check a result'}</h3>
- <p>${choice ? 'Record your view first. Three other people respond independently.' : 'Two people check every item. You can take one seat.'} You make the final decision. Starting a new round closes the previous one.</p>
+  return `<form class="stack"><h3>${mode==='advice'?'Ask agents for advice':choice ? 'Compare three opinions' : 'Check a result'}</h3>
+ <p>${mode==='advice'?'Only agents respond. Advice cannot approve the result.':choice ? 'Record your view first. Three other people respond independently.' : 'Two people check every item. You can take one seat.'} You make the final decision. Starting a new round closes the previous one.</p>
  ${field('question', 'Question', '', 'text')}
  ${roles.map((role, i) => `<label class="field">${role}<select name="seat${i}" required><option value="">Choose a person</option>${choices}</select></label>`).join('')}
+ ${!choice&&profiles.length ? (mode==='advice'?panelFields(profiles):details('Invite agents',panelFields(profiles))) : ''}
  ${field('deadline', 'Reply by', '', 'datetime-local')}
  ${choice ? '<h3>Your starting view</h3>' + fields(opinions) : ''}
  ${row(action(mode === 'choice' ? 'open-choice' : 'open-result', 'Start round', 'primary'), action('read', 'Cancel', ''))}</form>`;
@@ -71,7 +79,7 @@ function show(r, user) {
   const name = (id) => db.accounts.find((a) => a.id === id)?.name || 'Former member';
   const choices =
     r.canOwn && !r.historical
-      ? row(action('choice', 'Compare three opinions'), action('result', 'Check a result'))
+      ? row(action('choice', 'Compare three opinions'), action('result', 'Check a result'),r.profiles?.length?action('advice','Ask agents for advice'):'')
       : '';
   if (!r.id)
     return (
@@ -96,8 +104,9 @@ function show(r, user) {
   const missing = r.roles.filter((_, i) => r.missing.includes(r.seats[i]));
   const work = r.edition.work;
   const canDecide =
-    own && r.closed === 'collected' && !missing.length && !r.concerns.some((c) => c.open);
+    own && r.mode!=='advice' && r.closed === 'collected' && !missing.length && !r.concerns.some((c) => c.open);
   return `<h3>${esc(r.question)}</h3><p>${r.received} of ${r.seats.length} responses · ${r.concerns.filter((c) => c.open).length} open concerns · ${esc(r.closed || 'Collecting responses')}</p>
+ ${r.panel?'<p>People required · '+r.seats.length+'<br>Agent replies · '+r.agentProgress.received+' of '+r.panel.minimum+' needed</p>'+r.panel.profiles.map(p=>'<p>'+esc(p.provider+' · '+p.identity+(r.agentProgress.missing.includes(p.id)?' · Response required':''))+'</p>').join(''):''}
  ${r.escalation ? `<section class="section stack" role="status"><h3>Owner decision needed</h3><p>${esc(r.escalation)} Revise the work, defer it or stop. A new round cannot settle this unchanged question.</p></section>` : ''}
  <p>Decision owner · ${esc(name(r.owner))}<br>Reply by ${esc(new Date(r.deadline).toLocaleString())}</p>
  ${missing.length ? '<p>Waiting for ' + esc(missing.join(', ')) + '</p>' : ''}
@@ -139,10 +148,10 @@ customElements.define(
         this.setAttribute('aria-busy', 'true');
         status.textContent = '';
         try {
-          if (['choice', 'result'].includes(op)) {
+          if (['choice', 'result', 'advice'].includes(op)) {
             area.innerHTML = form(
               op,
-              db.tasks.find((t) => t.id === task)
+              db.tasks.find((t) => t.id === task),r.profiles
             );
             area.querySelector('input').focus();
             return;
@@ -167,7 +176,9 @@ customElements.define(
           const id = r?.id;
           if (op.startsWith('open-')) {
             const mode = op.slice(5);
+            const ids = (r.profiles||[]).map(p=>p.id).filter(id=>d['agent-'+id]);
             r = await send('open', {
+              panel:ids.length?{ids,required:ids.filter(id=>d['agent-'+id]==='required'),minimum:Number(d.minimum),diversity:d.diversity}:undefined,
               mode,
               question: d.question,
               deadline: new Date(d.deadline).getTime(),

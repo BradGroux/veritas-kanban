@@ -38,10 +38,10 @@ const work = {
   events: [],
   output: '10 monthly',
 };
-function setup(t) {
+function setup(t,registry) {
   const dir = mkdtempSync(join(tmpdir(), 'vk-round-'));
   let now = 100;
-  const db = reviewRounds(dir, 'local', () => now);
+  const db = reviewRounds(dir, 'local', () => now,registry);
   t.after(() => {
     db.close();
     rmSync(dir, { recursive: true, force: true });
@@ -406,4 +406,29 @@ test('a repeated open concern goes to the owner without reducing the review coun
  }
  assert.match(send(1,'read').escalation,/twice/);
  assert.throws(()=>send(1,'approve',{id:previous,reason:'Enough'}),/concern/);
+});
+const reviewer=(id,extra={})=>({id,identity:id,version:'1',model:'local',operator:'op',provider:'Fixture',path:'offline',role:'reviewer',qualified:true,...extra});
+const invite={ids:['one','two'],required:['one'],diversity:'identity',minimum:1};
+test('only qualified independent identities can join, and an agent never takes a human seat',t=>{
+ const registry=[reviewer('one'),reviewer('two'),reviewer('alias',{identity:'one'}),reviewer('caller',{role:'caller'}),reviewer('pending',{qualified:false}),reviewer('unknown',{operator:null})];
+ const {send,ids,open}=setup(t,()=>registry);
+ registry.push(reviewer('own',{operator:ids[0]}),reviewer('self',{identity:ids[1]}));
+ assert.deepEqual(send(1,'read').profiles.map(p=>p.id),['one','two','alias','unknown']);
+ const start=(changes)=>send(1,'open',{...open,mode:'result',seats:ids.slice(2,4),panel:invite,...changes});
+ for(const changes of [{ids:['one','alias']},{minimum:3},{diversity:'model'},{diversity:'operator',ids:['one','unknown']},{required:['alias']},{ids:['one','caller']}]){
+ assert.throws(()=>start({panel:{...invite,...changes}}));
+ }
+ assert.throws(()=>start({seats:[]}));
+ const {id,panel}=start();
+ assert.equal(panel.minimum,1);
+ for(const person of [2,3])send(person,'submit',{id,body:[{...result,finding:'supported'}]});
+ const read=send(1,'read');
+ assert.equal(read.received,2);assert.equal(read.agentProgress.met,false);assert.equal(read.closed,null);
+ assert.throws(()=>send(1,'approve',{id,reason:'Waiting'}));
+ registry[0].version='2';
+ assert.equal(send(1,'read').stale,true);
+ const next=start({mode:'advice',seats:[],previous:id});
+ assert.notEqual(id,next.id);
+ assert.equal(next.closed,null);
+ assert.throws(()=>send(1,'approve',{id:next.id,reason:'Advice'}));
 });

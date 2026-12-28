@@ -1,3 +1,4 @@
+import { candidates,createPanel,currentPanel,validPanel,progress } from './review-panel.js';
 import { DatabaseSync } from 'node:sqlite';
 import { join } from 'node:path';
 import { randomUUID, createHash } from 'node:crypto';
@@ -24,6 +25,7 @@ const answer = z.strictObject({
 });
 const review = z.array(answer).min(1).max(200);
 const roles = {
+  advice: [],
   choice: ['Customer impact', 'Delivery feasibility', 'Weakest assumption'],
   result: ['First reviewer', 'Second reviewer'],
 };
@@ -104,7 +106,7 @@ function escalation(r, ids) {
   if (disputes(r,ids).some(key => r.previousDisputes?.includes(key))) return 'The same disagreement came up twice.';
   if (r.attempts >= 3 && ['deadline','return','cancel'].includes(r.closed)) return 'Three rounds ended without a decision.';
 }
-export function reviewRounds(dir, workspace, clock = Date.now) {
+export function reviewRounds(dir, workspace, clock = Date.now, registry = () => []) {
   const sql = new DatabaseSync(join(dir, 'private-reviews.sqlite'));
   sql.exec(
     'PRAGMA busy_timeout=1500; PRAGMA synchronous=FULL; CREATE TABLE IF NOT EXISTS rounds(seq INTEGER PRIMARY KEY, workspace TEXT, task INTEGER, id TEXT UNIQUE, data TEXT); CREATE INDEX IF NOT EXISTS round_history ON rounds(workspace,task,seq)'
@@ -123,6 +125,8 @@ export function reviewRounds(dir, workspace, clock = Date.now) {
       author = accounts[t.owner]?.id;
     const authors = new Set([author, accounts[edition.brief?.actor]?.id]);
     const canOwn = assigned === actor && !!author && !authors.has(actor);
+    const available = () => candidates(registry(workspace),new Set([...authors,assigned]));
+    const options = () => canOwn ? available() : undefined;
     const args = [workspace, task];
     const latest = sql
       .prepare('SELECT data FROM rounds WHERE workspace=? AND task=? ORDER BY seq DESC LIMIT 1')
@@ -152,7 +156,10 @@ export function reviewRounds(dir, workspace, clock = Date.now) {
         input.previous === current && input.revision === state.revision,
         'Review the current task and round again.'
       );
-      const mode = z.enum(['choice', 'result']).parse(input.mode);
+      const mode = z.enum(['choice', 'result', 'advice']).parse(input.mode);
+      const panel = input.panel ? createPanel(input.panel,available()) : undefined;
+      need(mode !== 'advice' || panel,'Choose at least one agent.');
+      need(mode !== 'choice' || !panel,'Use a result round for agent findings.');
       const seats = z.array(z.uuid()).length(roles[mode].length).parse(input.seats);
       need(
         new Set(seats).size === seats.length &&
@@ -184,6 +191,7 @@ export function reviewRounds(dir, workspace, clock = Date.now) {
         id: randomUUID(),
         mode,
         seats,
+        ...(panel ? {panel, agentReplies:{}} : {}),
         owner: actor,
         author,
         question,
@@ -211,10 +219,10 @@ export function reviewRounds(dir, workspace, clock = Date.now) {
     } else if (command !== 'read') need(r && input.id === current, 'Open the latest round.');
     if (!r || (!r.seats.includes(actor) && actor !== r.owner)) {
       need(command === 'read', 'Review unavailable.', 403);
-      return { canOwn, current: canOwn ? current : null };
+      return { canOwn, profiles:options(), current: canOwn ? current : null };
     }
     const owner = actor === r.owner && canOwn;
-    const stale = !same(edition, r.edition) || assigned !== r.owner || author !== r.author;
+    const stale = (!r.decision && r.panel && !currentPanel(r.panel,available())) || !same(edition, r.edition) || assigned !== r.owner || author !== r.author;
     if (!r.decision && r.id === current) {
       for (const id of r.seats)
         if (!valid(id) && !r.withdrawn.includes(id)) {
@@ -228,7 +236,7 @@ export function reviewRounds(dir, workspace, clock = Date.now) {
       if (!r.closed) {
         if (stale) r.closed = 'changed';
         else if (now >= r.deadline) r.closed = 'deadline';
-        else if (active().length === r.seats.length) r.closed = 'collected';
+        else if (active().length === r.seats.length && (!r.panel || progress(r).met)) r.closed = 'collected';
         if (r.closed) save();
       }
     };
@@ -292,7 +300,7 @@ export function reviewRounds(dir, workspace, clock = Date.now) {
       } else {
         if (['approve', 'choose'].includes(command)) {
           need(
-            (command === 'choose') === (r.mode === 'choice') &&
+            r.mode !== 'advice' && (!r.panel || progress(r).met) && (command === 'choose') === (r.mode === 'choice') &&
               r.closed === 'collected' &&
               active().length === r.seats.length,
             'Complete the required independent responses first.'
@@ -314,9 +322,12 @@ export function reviewRounds(dir, workspace, clock = Date.now) {
     } else need(['read', 'open'].includes(command), 'Unknown review action.', 400);
     const ids = active();
     const reveal = ['collected', 'deadline', 'approve', 'choose', 'return'].includes(r.closed);
-    const { drafts, seals, starting, previousDisputes, ...shared } = r;
+    const { drafts, seals, agentReplies, starting, previousDisputes, ...shared } = r;
     return {
       ...shared,
+      profiles:options(),
+      agentProgress:progress(r),
+      agentReplies:reveal ? agentReplies : undefined,
       escalation: owner && !stale ? escalation(r,ids) : undefined,
       canOwn,
       current: canOwn ? (command==='open'?r.id:current) : null,
@@ -374,6 +385,10 @@ export function reviewRounds(dir, workspace, clock = Date.now) {
 
 export function validRound(row,people){
  const r=JSON.parse(row.data);
+ if(r.panel!==undefined||r.mode==='advice'||r.agentReplies!==undefined){
+ if(!r.panel||r.mode==='choice'||!validPanel(r.panel,new Set([r.owner,r.author]))||!r.agentReplies||Object.keys(r.agentReplies).length)return false;
+ if(['approve','choose','collected'].includes(r.closed))return false;
+ }
  if(r.id!==row.id||!people.has(r.owner)||!people.has(r.author)||!Object.hasOwn(roles,r.mode)||
  !Array.isArray(r.seats)||new Set(r.seats).size!==roles[r.mode].length||r.seats.length!==roles[r.mode].length||
  !r.seats.every(id=>people.has(id)&&id!==r.author&&(r.mode!=='choice'||id!==r.owner))||
