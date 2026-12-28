@@ -1,3 +1,5 @@
+import { clipGuide, fingerprint } from './clip-guide.js';
+
 // Bind the open sheet to the account and workspace that opened it.
 export function teamStore(workspace, allowed) {
   const actor = session.accounts[me].id;
@@ -25,6 +27,14 @@ export function teamStore(workspace, allowed) {
     capacity: async () => available,
     async save(task, video, signal, guide) {
       if (video.size > 4194304) throw Error('Choose a video up to 4 MiB.');
+      check(task, 'save');
+      signal?.throwIfAborted();
+      if (guide !== undefined) {
+        const id = await fingerprint(video);
+        guide = clipGuide(guide, id);
+        signal?.throwIfAborted();
+        check(task, 'save');
+      }
       const reader = new FileReader();
       const data = await new Promise((resolve, reject) => {
         reader.onload = () => resolve(reader.result.split(',')[1]);

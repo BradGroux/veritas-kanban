@@ -1,4 +1,4 @@
-import { clipGuide } from './clip-guide.js';
+import { clipGuide, fingerprint } from './clip-guide.js';
 // Personal board only. No upload and no board mutation.
 export async function openRecordingStore(boardId, allowed) {
   if (!boardId || typeof allowed !== 'function') throw Error('Choose a personal board.');
@@ -54,7 +54,13 @@ export async function openRecordingStore(boardId, allowed) {
     const id = await fingerprint(blob);
     check(task, 'link');
     signal?.throwIfAborted();
-    const ref = { v: 1, id, task, boardId, ...(guide ? { guide: clipGuide(guide, id) } : {}) };
+    const ref = {
+      v: 1,
+      id,
+      task,
+      boardId,
+      ...(guide !== undefined ? { guide: clipGuide(guide, id) } : {}),
+    };
     let full = false;
     return run('readwrite', (clips, uses, done, tx) => {
       const cancel = () => tx.abort();
@@ -138,11 +144,6 @@ export async function openRecordingStore(boardId, allowed) {
     if (!value) throw Error('Recording unavailable.');
     if (action !== 'unlink') check(task, action);
     return value;
-  }
-  async function fingerprint(blob) {
-    const bytes = await blob.arrayBuffer();
-    const digest = await crypto.subtle.digest('SHA-256', bytes);
-    return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
   }
   async function backup(tasks) {
     const entries = new Map();

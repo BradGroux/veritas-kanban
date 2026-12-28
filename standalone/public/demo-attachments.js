@@ -167,7 +167,15 @@ export async function attachments(root, id) {
       const guide = files.find((f) => f.name === 'guide.json');
       if (!video || files.length !== (guide ? 2 : 1) || guide?.size > 1048576)
         throw Error('Choose one video and optionally its guide.json file.');
-      await store.save(id, video, undefined, guide ? JSON.parse(await guide.text()) : undefined);
+      let chapters;
+      if (guide) {
+        try {
+          chapters = JSON.parse(await guide.text());
+        } catch {
+          throw Error('Choose the guide.json saved with this video.');
+        }
+      }
+      await store.save(id, video, undefined, chapters);
       await refresh();
       el.value = '';
       status.textContent = 'Video attached.';

@@ -17,7 +17,7 @@ for (const team of [false, true])
         '-i',
         'testsrc2=size=640x360:rate=25',
         '-t',
-        '4',
+        '6',
         '-vcodec',
         'libx264',
         '-movflags',
@@ -77,13 +77,17 @@ for (const team of [false, true])
         await p.locator('[data-clip]').setInputFiles([movie, json('wrong')]);
         assert.equal(uploads, 0);
         if (team) await submit();
-        await p
-          .getByText(
-            team
-              ? 'Choose the matching guide.json.'
-              : 'Choose the guide.json saved with this video.'
-          )
-          .waitFor();
+        await p.getByText('Choose the guide.json saved with this video.').waitFor();
+        assert.equal(uploads, 0);
+        assert.ok(clip.length > 256 * 1024);
+        for (const text of ['null', '{']) {
+          await p
+            .locator('[data-clip]')
+            .setInputFiles([movie, { ...json('wrong'), buffer: Buffer.from(text) }]);
+          if (team) await submit();
+          await p.getByText('Choose the guide.json saved with this video.').waitFor();
+          assert.equal(uploads, 0);
+        }
         assert.equal(await p.locator('[data-play]').count(), 0);
         for (let i = 0; i < 2; i++) {
           await p
@@ -103,6 +107,7 @@ for (const team of [false, true])
         await p.waitForFunction(() => document.querySelector('video')?.videoWidth);
         assert.equal(await p.locator('[data-play]').count(), 1);
         assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+        assert.equal(uploads, team ? 2 : 0);
         await p.click('[data-clips] [data-remove]');
         await p.getByText('Link removed.', { exact: true }).waitFor();
         assert.equal(await p.locator('[data-play]').count(), 0);

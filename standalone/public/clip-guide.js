@@ -1,3 +1,9 @@
+export async function fingerprint(blob) {
+  const bytes = await blob.arrayBuffer();
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
 export function clipGuide(value, id) {
   const invalid = () => {
     throw Error('Choose the guide.json saved with this video.');
@@ -15,7 +21,9 @@ export function clipGuide(value, id) {
   )
     invalid();
   const times = new Set();
-  const steps = value.steps.map(({ time, title, action, outcome, note }) => {
+  const steps = value.steps.map((step) => {
+    if (!step || typeof step !== 'object') invalid();
+    const { time, title, action, outcome, note } = step;
     if (
       !Number.isFinite(time) ||
       time < 0 ||
