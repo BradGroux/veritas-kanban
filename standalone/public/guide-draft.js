@@ -1,4 +1,5 @@
-import { offerTask } from './guide-task.js';
+import { approvedEdition } from './collection.js';
+import { offerTask, taskText } from './guide-task.js';
 import { guideImages, checkGuide, review, renderGuide } from './guide-review.js';
 // Only explicitly selected facts enter the draft. Task changes require a separate preview and confirmation.
 const draftBytes = 5_000_000;
@@ -87,6 +88,21 @@ export function generate(rows, format) {
 // Remember only the generated fact. Private edits never become exclusion keys.
 const factKey = s => JSON.stringify([s.title, s.source.replace(/ · L[0-9]+$/, ''), s.text]);
 
+// A saved file cannot establish an approval. Compare only the shared text
+// against decisions that still apply in this workspace.
+function approvedCopies(prior, updates) {
+  if (!updates.some(u => !['Unchanged', 'Excluded'].includes(u.state))) return [];
+  let text;
+  try {
+    text = taskText({ ...prior, sections: updates.filter(u => u.original).map(u => u.original) });
+  } catch {
+    return []; // A private draft can be incomplete.
+  }
+  return db.tasks.filter(t => t.output === text && !t.bin &&
+    (page === 'library' || t.p === p) && taskLinks.visibleTask(db, t) &&
+    approvedEdition(db, t, db.accounts) !== undefined).map(t => 'VK-' + t.id);
+}
+
 export function offerDraft(container, rows, audience) {
   const bar = document.createElement('div');
   bar.className = 'stack';
@@ -111,7 +127,17 @@ export function offerDraft(container, rows, audience) {
       const updates = compareDraft(prior, generate(rows, prior.format));
       if (!bar.isConnected || create.disabled) return;
       select.value = prior.format;
-      edit(updates, new Set(prior.excluded), guideImages(prior.images));
+      const images = guideImages(prior.images);
+      const matches = approvedCopies(prior, updates);
+      edit(updates, new Set(prior.excluded), images);
+      if (matches.length) {
+        const reminder = document.createElement('p');
+        reminder.setAttribute('role', 'status');
+        reminder.textContent = 'Check this guide again. The sources differ from the saved draft. ' +
+          'Its text matches approved work on ' + matches.join(', ') +
+          '. Changes need a new review.';
+        draft.prepend(reminder);
+      }
     } catch {
       notice.textContent = 'Choose a saved draft for this audience under 5 MB.';
     }

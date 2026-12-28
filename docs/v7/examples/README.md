@@ -266,3 +266,12 @@ Replacing a code cannot approve a changed procedure.
 
 **Check local access** confirms what the local host supports. It grants no
 access and does not verify an outside app.
+
+### Check a guide after its sources change
+
+Review the updated sources for the same audience, then choose **Compare a
+saved draft** and select your private JSON file. If the sources differ,
+VERITAS lists visible tasks whose approved text matches the saved draft.
+This check compares text only. Check images separately. You can keep your
+edits or accept individual updates. Save the revised text to an open task
+and send it for review. The original approval stays with its edition.

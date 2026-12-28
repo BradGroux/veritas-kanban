@@ -361,6 +361,9 @@ for (const team of [false,true]) test('guide author previews exact shared text, 
   await p.getByText(/The task or draft changed/).waitFor();
   assert.equal(await p.evaluate(() => task().output), 'Original');
   await click('Preview task update');
+  const download = p.waitForEvent('download');
+  await click('Download private draft');
+  const prior = await (await download).path();
   // Lose the reply after a real commit. Retry must return the same saved edition.
   const mutations=[];
   if(team) await p.route('**/api/save',async route=>{
@@ -416,6 +419,21 @@ for (const team of [false,true]) test('guide author previews exact shared text, 
   assert.equal(approved.output,saved.output);
   const decision=approved.events.find(e=>e[3]==='decision');
   assert.equal(decision[5].product,2);
+  await p.evaluate(() => projectInventory.open());
+  await p.fill('[name=audience]', 'Billing');
+  await p.locator('input[type=file]').first().setInputFiles({
+    name: 'private.md', mimeType: 'text/plain', buffer: Buffer.from('1. Compare both plans')
+  });
+  await click('Review sources');
+  await p.locator('[data-compare]').setInputFiles(prior);
+  const reminder = p.getByText(/Check this guide again/);
+  assert.deepEqual((await reminder.innerText()).match(/VK-\d+/g), ['VK-'+saved.id]);
+  assert.equal(await p.locator('[data-draft] textarea').first().inputValue(), 'Review both rates');
+  await click('Discard draft');
+  assert.equal(await reminder.count(), 0);
+  assert.deepEqual(await p.evaluate(id => db.tasks.find(t=>t.id===id), saved.id), approved);
+  await p.reload();
+  await p.waitForSelector('header');
   await p.evaluate(id => { openTask(id); switchSection('Results'); }, saved.id);
   await control('reopen');
   await control('oldOutput:0');
