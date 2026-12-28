@@ -73,7 +73,10 @@ const session = z.strictObject({
 export async function request(path, body, auth, token) {
   const headers = { origin, "content-type": "application/json" };
   if (path === "connections/capabilities") headers["x-veritas-connection-version"] = "1";
-  if (token) headers.authorization = "Bearer " + token;
+  if (path === "connections/caller") {
+    if (host || auth || !token) throw Error("Use a local caller code.");
+    headers["x-veritas-caller"] = token;
+  } else if (token) headers.authorization = "Bearer " + token;
   if (auth)
     Object.assign(headers, {
       cookie: auth.cookie,

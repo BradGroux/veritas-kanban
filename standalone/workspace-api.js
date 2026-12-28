@@ -1,3 +1,6 @@
+import {applySelection, linkedDraft, options, undoSelection, undoPreview} from './public/plan-apply.js';
+import {outcomeEvidence} from './public/plan-evidence.js';
+import {visibleTask} from './public/links.js';
 import {recipeStep} from './public/playbooks.js';
 import {edition} from './public/playbooks.js';
 import { z } from "zod";
@@ -9,6 +12,8 @@ export const resources = Object.freeze({
   types: ["types", "order", "swatches"],
   tasks: ["tasks"],
   goals: ["goalEvents"],
+  notes: ["workNotes"],
+  gallery: ["gallery"],
   deliveries: ["deliveries"],
   templates: ["templates", "templateArchive"],
   procedures: ["sops"],
@@ -30,7 +35,26 @@ const write = z.strictObject({
   mutation: z.uuid(),
 });
 const taskId = { task: index };
+const planRead = z.strictObject({workspace:z.uuid(),action:z.literal("preview-plan"),task:index});
+export function previewPlan(input,state,check){
+  const {task}=planRead.parse(input);
+  const {workspace,revision,version,shared}=state;
+  const source=shared?.tasks.find(t=>t.id===task);
+  check(source && !source.bin && visibleTask(shared,source),"Task unavailable.",404);
+  const draft=linkedDraft(source);
+  return {workspace,revision,version,task,edition:draft?.edition??null,
+    decision:source.briefs?.at(-1)?.kind??null,
+    choices:options(shared,source),progress:outcomeEvidence({...shared,accounts:state.accounts},source),
+    applied:(source.planReceipts??[]).map(receipt=>({
+      id:receipt.id,edition:receipt.edition,
+      undone:!!source.planUndos?.some(undo=>undo.receipt===receipt.id),
+      undo:receipt.workspace===workspace && !source.planUndos?.some(undo=>undo.receipt===receipt.id)
+        ? undoPreview(shared,source,receipt):[]
+    }))};
+}
 const command = z.discriminatedUnion("action", [
+  write.extend({action:z.literal("apply-plan"),task:index,edition:index.positive(),selected:z.array(z.string().min(1).max(64)).min(1).max(10000)}),
+  write.extend({action:z.literal("undo-plan"),task:index,receipt:z.uuid()}),
   write.extend({
     action: z.literal("initialize"),
     project: z.string().trim().min(1),
@@ -78,8 +102,18 @@ export function parseCommand(input) {
 
 // Called only after checking the actor, mutation receipt and both revisions,
 // inside the same transaction that validates, journals and saves browser edits.
-export function applyCommand(data, change, check) {
+export function applyCommand(data, change, check, user) {
   check(data, "Initialize the workspace before editing.", 409);
+  if (change.action === "apply-plan" || change.action === "undo-plan") {
+    check(["owner","admin","member"].includes(user?.role),"Editing access required.",403);
+    const {task,workspace,mutation,edition,selected,receipt}=change;
+    try {
+      data.tasks=change.action==="apply-plan"
+        ? applySelection(data,{source:task,edition,selected,id:mutation},user.slot,workspace,false).tasks
+        : undoSelection(data,task,receipt,user.slot,workspace).tasks;
+    } catch(error){check(false,error.message,409)}
+    return;
+  }
   if (change.action === "replace") {
     const keys = Object.keys(change.patch);
     check(

@@ -1073,7 +1073,7 @@ export function storage(dir, clock = Date.now) {
         } else if (taskChange === "workspace") {
           if (b.action === "replace")
             b.patch = z.strictObject(shared.shape).partial().parse(b.patch);
-          applyCommand(data, b, check);
+          applyCommand(data, b, check, u);
         } else if (b.action === "edit") {
           const task = activeTask(data, b.task);
           check(task.s !== 3, "Reopen the task before editing.");

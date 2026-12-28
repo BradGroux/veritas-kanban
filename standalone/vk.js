@@ -70,6 +70,13 @@ async function api([name, ...args]) {
     throw Error("Use vk login USER or vk logout.");
   requireArgs(Object.hasOwn(operations.POST, name) && piped);
   const body = await input();
+  if (name === "connections/caller") {
+    const { code, request: payload } = z.strictObject({
+      code: z.string().regex(/^[a-zA-Z0-9_-]{43}$/),
+      request: z.record(z.string(), z.unknown()),
+    }).parse(body);
+    return print((await request(name, payload, undefined, code)).data);
+  }
   if (["setup", "join", "recover"].includes(name))
     return print(await startSession(name, body));
   const auth = await load();

@@ -4,7 +4,7 @@ import { connectionHost } from "./connection-host.js";
 let localConnections;
 import { requestLimits } from "./request-limits.js";
 import { operations } from "./operations.js";
-import { parseCommand, readResource, resources } from "./workspace-api.js";
+import { parseCommand, previewPlan, readResource, resources } from "./workspace-api.js";
 import { automaticBackups } from "./automatic-backups.js";
 import { gitChange } from "./git-evidence.js";
 import { localPi } from "./pi-local.js";
@@ -769,6 +769,10 @@ async function handle(req, res) {
   if (action === "audit") return json(store.auditLog(u, data));
   if (action === "history") return json(store.history(data));
   if (action === "restore-field") return json(store.write(u, data, true));
+  if (action === "workspace" && data.action === "preview-plan") {
+    readingWorkspace = true;
+    return json(previewPlan(data, store.read(u), check));
+  }
   if (action === "workspace" && data.action === "read") {
     readingWorkspace = true;
     return json(readResource(data, store.read(u)));

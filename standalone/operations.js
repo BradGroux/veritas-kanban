@@ -11,6 +11,9 @@ export const operations = {
     "agent/summary": "Read-only board totals using a scoped bearer token",
   },
   POST: {
+    reviews: "Read or participate in a version 1 review round",
+    "connections/caller": "Use an approved local connection with its own code",
+    "connections/owner": "Manage local grants and review requests as the owner",
     recordings: "List, save, play, seek, export or unlink a task recording",
     "connections/reader": "Grant or revoke local change reads as an owner",
     setup: "Create the first local account",
@@ -29,7 +32,7 @@ export const operations = {
     issueToken: "Create a read-only agent token with label and revision",
     revokeToken: "Revoke an agent token by id and revision",
     workspace:
-      "Read or replace a shared resource, initialize a board or manage task lifecycle",
+      "Read or replace shared data, manage tasks, preview-plan, apply-plan or undo-plan",
     tasks: "Read or edit title, description and due date",
     links: "Read, add or remove a typed task relationship",
     assignments: "Read or change human assignments",

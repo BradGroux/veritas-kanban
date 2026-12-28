@@ -131,3 +131,19 @@ A local owner can pipe a [reader request](v7/CONNECTION-READER.md) to `vk api co
 ### Check team recordings
 
 Run `printf '%s\n' '{"workspace":"example","task":1,"action":"list"}' | vk api recordings --stdin` with the workspace and task you need. See the [recording requests](API-REFERENCE.md#team-recording-requests) for each action. Playback and export return base64 video. Keep the output out of logs. Use the task player for chapter navigation.
+
+### Preview, apply and undo a shared plan
+
+Use `vk api workspace --stdin` for each request below. Use the workspace ID from `vk list` and the task number from the board.
+
+1. Send `{"action":"preview-plan","workspace":"WORKSPACE","task":1}`. Read the edition, last decision, progress and choices. A preview grants no permission. If no edition exists, prepare a brief in Plan.
+2. After the assigned reviewer accepts the edition, send `apply-plan` with the same workspace and task, the returned `edition`, `version` and `revision`, a new UUID as `mutation` and the chosen keys in `selected`. The server checks ownership and the review again.
+3. Preview again. Find the receipt under `applied` and check what undo would keep or archive. Send `undo-plan` with the workspace, task, current version and revision, a new mutation UUID and the receipt ID in `receipt`. A new discussion can prevent undo.
+
+After a timeout, repeat the identical request with the same mutation ID. For a conflict (exit 3), preview again and review the changes before sending a new request. Older clients can use the web Plan tab. These commands cannot access a personal board.
+
+Use `vk read notes` for shared feedback and `vk read gallery` for the collection history. These are workspace records. Use the gallery preview to export approved entries. Private round actions use `vk api reviews --stdin` with the [round rules](v7/planning/rounds.md).
+
+### Connect a local caller
+
+Use `vk api connections/owner --stdin` on the local host with the signed-in owner. For example, send `{"workspace":"WORKSPACE","version":1,"command":"list"}`. Follow the [setup guide](v7/CONNECTION-CALLER.md) to grant access. A caller uses `vk api connections/caller --stdin` on the same host. Pipe a JSON object with the temporary code in `code` and the request body in `request`. Keep codes out of arguments and logs. This command sends no user session.

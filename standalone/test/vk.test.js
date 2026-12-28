@@ -45,8 +45,9 @@ test('vk shares the HTTP directory, permissions and optimistic workspace transac
   const target = { workspace: caps.workspace, version: 1 };
   const { id } = await vk('api connections/reader --stdin', { ...target, scope: 'changes.read' });
   assert.ok(id);
-  assert.deepEqual(await vk('api connections/reader --stdin', { ...target, disconnect: id }),
-    { disconnected: true });
+  assert.deepEqual(await vk('api connections/reader --stdin', { ...target, disconnect: id }), {
+    disconnected: true,
+  });
   function write({ version, revision, workspace }) {
     return { version, revision, workspace, mutation: crypto.randomUUID() };
   }
@@ -62,6 +63,43 @@ test('vk shares the HTTP directory, permissions and optimistic workspace transac
   await vk('create', create);
   await vk('create', { ...create, mutation: crypto.randomUUID() }, 3);
   const tasks = await vk('list');
+  const ownerCommand = (command, extra) =>
+    vk('api connections/owner --stdin', { ...target, command, ...extra });
+  const grant = await ownerCommand('create', {
+    policy: {
+      caller: 'Local test',
+      project: '0',
+      action: 'task.create',
+      edition: '1',
+      fields: ['title', 'revision'],
+      maxRequests: 2,
+      maxConcurrent: 1,
+      maxMillis: 15000,
+      maxCents: 0,
+      expires: Date.now() + 120000,
+      approval: true,
+    },
+  });
+  const discover = () =>
+    vk('api connections/caller --stdin', {
+      code: grant.code,
+      request: { ...target, command: 'discover' },
+    });
+  await ownerCommand('resume', { grantId: grant.grantId });
+  assert.deepEqual((await discover()).caller, ['task.create']);
+  await ownerCommand('pause', { grantId: grant.grantId });
+  const preview = await vk('api workspace --stdin', {
+    action: 'preview-plan',
+    workspace: tasks.workspace,
+    task: 1,
+  });
+  assert.equal(preview.edition, null);
+  assert.deepEqual(preview.choices, []);
+  await vk(
+    'api workspace --stdin',
+    { action: 'apply-plan', ...write(tasks), task: 1, edition: 1, selected: ['missing'] },
+    3
+  );
   assert.equal(tasks.data.tasks.length, 1);
   assert.equal((await vk('show 1')).title, 'Saturday');
   for (const resource of Object.keys(resources))
@@ -71,19 +109,32 @@ test('vk shares the HTTP directory, permissions and optimistic workspace transac
   await vk('replace', {
     ...write(tasks),
     resource: 'projects',
-    patch: { projects: ['Library', 'Science'], projectInfo: [null, { manager: -1, landing: 0, icon: 'GitBranch', color: 'Teal' }] },
+    patch: {
+      projects: ['Library', 'Science'],
+      projectInfo: [null, { manager: -1, landing: 0, icon: 'GitBranch', color: 'Teal' }],
+    },
   });
   const projects = await vk('read projects');
   assert.equal(projects.data.projectInfo[1].icon, 'GitBranch');
   assert.equal(projects.data.projectInfo[1].color, 'Teal');
-  await vk('replace', {
-    ...write(projects), resource: 'projects',
-    patch: { projectInfo: [null, { manager: -1, landing: 0, icon: 'Unknown' }] },
-  }, 1);
-  await vk('replace', {
-    ...write(projects), resource: 'projects',
-    patch: { projectInfo: [null, { manager: -1, landing: 0, color: '#123456' }] },
-  }, 1);
+  await vk(
+    'replace',
+    {
+      ...write(projects),
+      resource: 'projects',
+      patch: { projectInfo: [null, { manager: -1, landing: 0, icon: 'Unknown' }] },
+    },
+    1
+  );
+  await vk(
+    'replace',
+    {
+      ...write(projects),
+      resource: 'projects',
+      patch: { projectInfo: [null, { manager: -1, landing: 0, color: '#123456' }] },
+    },
+    1
+  );
   assert.equal((await vk('read projects')).data.projectInfo[1].color, 'Teal');
   for (const action of ['backlog', 'board', 'archive', 'restore'])
     await vk(action, { ...write(await vk('list')), task: 1 });

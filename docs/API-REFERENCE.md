@@ -72,6 +72,9 @@ The [machine-readable directory](../standalone/operations.js) lists the server r
 | GET | `/api/changes` | [Change feed](features/polling.md). Use cursor or since with an optional limit of 1–200 |
 | GET | `/api/personal` | Availability of the offline personal client |
 | GET | `/api/agent/summary` | Read-only board totals using a scoped bearer token |
+| POST | `/api/reviews` | [Read or participate in a review round](v7/planning/rounds.md) |
+| POST | `/api/connections/owner` | [Manage local grants and review requests](v7/CONNECTION-CALLER.md) |
+| POST | `/api/connections/caller` | [Send a request with an approved caller code](v7/CONNECTION-CALLER.md) |
 | POST | `/api/recordings` | [List, save, play, seek, export or unlink a team task recording](v7/LOCAL-DEMO-STUDIO.md#attach-a-recording-on-a-team-server) |
 | POST | `/api/connections/reader` | [Grant or revoke local change reads as an owner](v7/CONNECTION-READER.md) |
 | POST | `/api/setup` | Create the first local account |
@@ -275,3 +278,7 @@ Send the workspace ID, numeric task ID and action in each authenticated request.
 | unlink | `id` | Removes only this link and deletes the video after the last link goes away |
 
 Only owners, admins and members can save or unlink. A different guide on an existing link returns 409. Keep the original while you compare the guides. If the response is lost, list the task again before retrying. A repeated save of the same file and guide leaves one link. No operation changes the approval state.
+
+### Planning on a shared board
+
+POST to `/api/workspace` with `preview-plan`, `apply-plan` or `undo-plan` as the action. The body is the same JSON used by [vk](CLI-GUIDE.md#preview-apply-and-undo-a-shared-plan). Preview returns the brief edition, decision, progress, choices and applied receipts. Apply and undo use the account and workspace revisions. Read again after a successful write to see the result. A viewer can preview but cannot apply or undo work. Conflicting changes return HTTP 409.

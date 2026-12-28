@@ -266,6 +266,15 @@ test('shared server preserves winning revision, rejects stale edits and binds re
   await owner('setup', credentials);
   const { code } = await owner('invite', { label: 'Eli' });
   await peer('join', { ...credentials, code, username: 'eli', name: 'Eli Park' });
+  const reader = client(s);
+  const invite = await owner('invite', { label: 'Viewer' });
+  const { actor } = await reader('join', {
+    ...credentials,
+    code: invite.code,
+    username: 'observer',
+    name: 'Viewer',
+  });
+  await owner('role', { id: actor, role: 'viewer' });
   const state = await owner('state');
   const data = {
     ...state.prefs,
@@ -347,6 +356,28 @@ test('shared server preserves winning revision, rejects stale edits and binds re
     () => apply({ ...selection, selected: [choices[0].key, 'missing'] }),
     /fresh preview/
   );
+  const previewBody = { workspace: latest.workspace, action: 'preview-plan', task: 1 };
+  const plan = await owner('workspace', previewBody);
+  assert.equal(plan.edition, 1);
+  assert.deepEqual(plan.choices, JSON.parse(JSON.stringify(choices)));
+  const applyBody = {
+    workspace: plan.workspace,
+    action: 'apply-plan',
+    task: 1,
+    mutation: selection.id,
+    edition: 1,
+    revision: plan.revision,
+    version: plan.version,
+    selected: selection.selected,
+  };
+  const readerPlan = await reader('workspace', previewBody);
+  assert.deepEqual(readerPlan.progress, plan.progress);
+  await reader(
+    'workspace',
+    { ...applyBody, version: readerPlan.version, mutation: crypto.randomUUID() },
+    403
+  );
+  await owner('workspace', { ...applyBody, edition: 2 }, 409);
   const applied = apply(selection);
   assert.equal(latest.shared.tasks.length, 1);
   const save = {
@@ -386,12 +417,19 @@ test('shared server preserves winning revision, rejects stale edits and binds re
   );
   const undo = undoSelection(board, 1, selection.id, 0, latest.workspace);
   const currentState = await owner('state');
-  await owner('save', {
-    ...currentState,
+  const rollback = {
+    ...previewBody,
+    action: 'undo-plan',
     mutation: crypto.randomUUID(),
-    name: credentials.name,
-    data: { ...currentState.shared, ...currentState.prefs, tasks: undo.tasks },
-  });
+    receipt: selection.id,
+    revision: currentState.revision,
+    version: currentState.version,
+  };
+  const rolledBack = await owner('workspace', rollback);
+  assert.deepEqual(await owner('workspace', rollback), rolledBack);
+  const archivedAt = (await owner('state')).shared.tasks[0].archivedAt;
+  assert.ok(Number.isSafeInteger(archivedAt));
+  assert.deepEqual((await owner('state')).shared.tasks, [{ ...undo.tasks[0], archivedAt }, ...undo.tasks.slice(1)]);
   const restored = (await owner('state')).shared;
   assert.equal(restored.tasks[0].bin, 'archive');
   assert.deepEqual(restored.tasks[1].checks, [['Verify totals', false]]);
@@ -415,7 +453,18 @@ test('shared server preserves winning revision, rejects stale edits and binds re
       status
     );
   };
-  await submit(next.tasks, 200);
+  const currentPlan = await owner('workspace', previewBody);
+  const secondApply = {
+    ...applyBody,
+    mutation: newRequest.id,
+    selected: newRequest.selected,
+    version: currentPlan.version,
+    revision: currentPlan.revision,
+  };
+  const response = await owner('workspace', secondApply);
+  assert.deepEqual(await owner('workspace', secondApply), response);
+  assert.deepEqual((await owner('state')).shared.tasks, next.tasks);
+  await owner('workspace', { ...secondApply, mutation: crypto.randomUUID() }, 409);
   const legacy = next.tasks.map(({ briefs, planReceipts, planUndos, ...task }) => task);
   legacy[0].desc = 'Older writer';
   for (let pass = 0; pass < 2; pass++) {
@@ -437,6 +486,20 @@ test('shared server preserves winning revision, rejects stale edits and binds re
     action: 'send',
     request: crypto.randomUUID(),
   });
+  const currentUndo = await owner('workspace', previewBody);
+  assert.equal(currentUndo.applied.at(-1).id, newRequest.id);
+  await owner(
+    'workspace',
+    {
+      ...previewBody,
+      action: 'undo-plan',
+      mutation: crypto.randomUUID(),
+      receipt: newRequest.id,
+      version: currentUndo.version,
+      revision: currentUndo.revision,
+    },
+    409
+  );
   await submit(pendingUndo.tasks, 409);
   assert.deepEqual((await owner('state')).shared.tasks, beforeUndo.tasks);
 });
