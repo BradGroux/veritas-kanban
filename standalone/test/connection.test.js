@@ -309,3 +309,35 @@ test('replays are idempotent and inconsistent pages leave the prior checkpoint i
   assert.equal((await run()).count, 1);
   assert.equal(db.prepare('SELECT count(*) n FROM records').get().n, 2);
 });
+
+test('existing service reads share one call, isolate returned records and stop on disconnect', async () => {
+  for(const [kind,method,value] of [
+    ['tracker','listAudits',[{id:'audit-7',status:'success',validation:{warnings:[]}}]],
+    ['github','getSyncState',{lastSyncAt:null,issueMappings:{'42':'task-7'}}],
+  ]) {
+    const original=structuredClone(value);
+    let calls=0, release;
+    const service={ [method]() {
+      assert.equal(this,service);
+      calls++;
+      return new Promise(resolve=>{release=()=>resolve(value)});
+    }};
+    const client=legacyReader(service,kind);
+    const reads=Promise.all([client.read(),client.read()]);
+    await Promise.resolve();
+    assert.equal(calls,1);
+    release();
+    const [first,second]=await reads;
+    if(kind==='tracker')first[0].validation.warnings.push('local note');
+    else first.issueMappings['42']='changed';
+    assert.deepEqual(second,original);
+    assert.deepEqual(value,original);
+    const late=client.read();
+    await Promise.resolve();
+    client.disconnect();
+    await assert.rejects(late,{name:'AbortError'});
+    release();
+    await assert.rejects(client.read(),{name:'AbortError'});
+    assert.equal(calls,2);
+  }
+});

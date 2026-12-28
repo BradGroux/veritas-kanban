@@ -31,5 +31,29 @@ export function legacyReader(service, kind) {
   const method = { tracker: 'listAudits', github: 'getSyncState' }[kind];
   if (!['tracker', 'github'].includes(kind) || typeof service?.[method] !== 'function')
     throw Error('Unsupported service.');
-  return { read: () => service[method](), direction: 'read', qualified: false };
+  const controller = new AbortController();
+  let pending;
+  async function read() {
+    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(10000)]);
+    signal.throwIfAborted();
+    // The service owns the underlying read. Never start a second one on a timeout.
+    pending ??= Promise.resolve().then(() => {
+      controller.signal.throwIfAborted();
+      return service[method]();
+    }).finally(() => { pending = undefined; });
+    let stop;
+    const cancelled = new Promise((_, reject) => {
+      stop = () => reject(signal.reason);
+      signal.addEventListener('abort', stop, {once: true});
+    });
+    try {
+      const value = await Promise.race([pending, cancelled]);
+      signal.throwIfAborted();
+      // listAudits returns a shallow slice of mutable entries.
+      return structuredClone(value);
+    } finally {
+      signal.removeEventListener('abort', stop);
+    }
+  }
+  return { read, direction: 'read', qualified: false, disconnect: () => controller.abort() };
 }
