@@ -262,6 +262,16 @@ function openTaskLink() {
       tab === "workflow" && item.procedure ? "Workflow" : taskSections[tab],
       true,
     );
+    if (tab === "history" && targetParams.has("note")) {
+      const entry = [...app.querySelectorAll("vk-notes [data-note-id]")].find(
+        el => el.dataset.noteId === targetParams.get("note"),
+      );
+      if (!entry || !taskLinks.visibleTask(db, item)) return toast("Note unavailable.");
+      entry.closest("details").open = true;
+      entry.focus();
+      entry.scrollIntoView({block:"center"});
+      return;
+    }
     if (targetParams.has("attempt") || targetParams.has("check")) {
       const attempt = targetParams.has("attempt");
       const key = targetParams.get(attempt ? "attempt" : "check");
@@ -570,6 +580,36 @@ function handoffBrief(board, t) {
       "?tab=results";
     lines.push({ label: label + " · Version " + version(task), path });
   };
+  const path = (session.personal ? "/?personal" : "/") + "#task/" + t.id + "?tab=";
+  const history = (label, key, value) => lines.push({
+    label, path: path + "history&" + key + "=" + encodeURIComponent(value),
+  });
+  if (t.minutes) lines.push("Time logged · " + t.minutes + " min");
+  const decision = board.workNotes?.findLast(n => n.task === t.id && n.kind === "decision");
+  if (decision) {
+    history("Last decision · " + person(board.accounts.findIndex(a => a.id === decision.actor)),
+      "note", decision.id);
+    if (decision.edition !== goalModel.productVersion(t))
+      lines.push("The work changed after this decision. Check whether it still applies.");
+  }
+  const open = noteModel.threads(board.workNotes, t.id)
+    .map(group => group.at(-1)).filter(n => !["decision", "resolve"].includes(n.kind));
+  const checks = goalModel.evidenceTrail(board, t.id)
+    .filter(entry => ["Stale", "Failed"].includes(entry.status));
+  for (const {result, status, reason} of checks) {
+    history(status + " · " + result.title, "attempt", result.id);
+    if (reason) lines.push(reason);
+  }
+  if (open.length) lines.push("Open feedback · " + open.length);
+  if (open.length || checks.length || (decision && t.s !== 3)) {
+    const reply = open.find(n => n.kind === "reply");
+    const next = reply || open[0];
+    const who = person(reply || (!next && !checks.length && t.s === 2) ? t.reviewer : t.owner);
+    if (next) history((reply ? "Check the response" : "Respond to feedback") + " · " + who, "note", next.id);
+    else if (checks.length) history("Recheck the result · " + who, "attempt", checks[0].result.id);
+    else lines.push({label: (t.s === 2 ? "Review results" : "Review remaining work") + " · " + who,
+      path: path + (t.s === 2 ? "results" : "plan")});
+  }
   if (t.output?.trim()) result("Work product", t);
   for (const r of t.requirements ?? []) {
     if (r.version)

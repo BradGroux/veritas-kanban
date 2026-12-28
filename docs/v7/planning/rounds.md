@@ -44,3 +44,7 @@ In Results, choose **Leave feedback** and select a paragraph. For an image, choo
 Open the thread to respond. Select the replacement and explain the change. If another response arrives first, compare it with your draft before trying again. Keep the tab open until you save. The assigned reviewer can resolve the thread or reopen it with a reason. A moved paragraph keeps its note when there is one exact match. Check the original if the paragraph disappears or matches twice. A mark only appears on the same image.
 
 Choose **Record decision** to explain a choice and when to reconsider it. Use **Replace decision** to preserve the earlier choice in History. This records the decision for this task only. It grants no permissions and changes no review rules.
+
+## Pick up an interrupted task
+
+Open Handoff on the task or expand the task in the team handoff. Follow **Last decision** to read the choice in History. If the work changed, compare the current result with the decision. A failed or outdated check links to its recorded attempt. Opening a link never runs that check. Follow the next action to see who should respond or verify the change. Copying checks for changes first. Review an updated handoff before copying again.

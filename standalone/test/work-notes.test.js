@@ -130,7 +130,7 @@ for (const team of [true, false])
       await synced(p);
       await p.evaluate(() => returnToBoard(db.tasks.find((t) => t.id === 1)));
       await p.locator('dialog .primary').click();
-      await p.waitForSelector("dialog[open]",{state:"detached"});
+      await p.waitForSelector('dialog[open]', { state: 'detached' });
       await synced(p);
       await p.reload();
       await p.waitForSelector('header');
@@ -153,6 +153,17 @@ for (const team of [true, false])
       ])
         assert.ok(copy.includes(s), copy);
       assert.equal(await panel.locator('img').count(), 1);
+      await p.evaluate(() => switchSection('Handoff'));
+      const brief = p.locator('.handoff-text');
+      assert.match(await brief.innerText(), /Open feedback · 2/);
+      assert.doesNotMatch(await brief.innerText(), /Three plans|Research|Fewer customers/);
+      await brief.getByText(/Last decision/).click();
+      await p.waitForSelector('vk-notes [data-note-id]:focus');
+      assert.match(await p.locator('vk-notes [data-note-id]:focus').innerText(), /Three plans/);
+      await panel
+        .getByText(/Open feedback/)
+        .first()
+        .press('Enter');
       await press('Respond');
       const draft = panel.locator('textarea[name=body]');
       await draft.fill('Mine');
