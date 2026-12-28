@@ -23,3 +23,9 @@ A cancelled attempt or missing result cannot verify an outcome. If the check cha
 ## Undo an addition
 
 Open **Applied work → Preview undo**. Check what will be archived, unlinked or kept. Choose **Undo selected work** only after reviewing the list. If a teammate has started a discussion on an affected task, the server stops the undo. Review that work together. Checks added to existing tasks stay in place.
+
+### After restoring a personal backup
+
+Open **Plan → Preview work** to read earlier decisions. The restored board keeps the task numbers, outcome links, decisions and receipts. The original self-check cannot authorize another change on this board. Choose **Edit brief**, check the work and save a new edition. Submit that edition and check it before applying new work. Undo is available only for work applied on this board.
+
+A project transfer copies tasks into a different workspace. It leaves behind approvals, review notes and plan history. Use a backup to preserve the original history.

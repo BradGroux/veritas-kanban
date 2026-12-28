@@ -864,7 +864,7 @@ function briefActions(t) {
     btn("brief:" + t.id, last ? "Edit brief" : "Prepare a brief", "FileText", "border");
   if (!last)
     return `<section class="task-brief" aria-label="Planning"><div class="bar">${edit}${guide}</div></section>`;
-  const status = {
+  const status = last.workspace!==session.workspace ? "Restored history" : {
     draft: "Draft", submit: "Awaiting review", return: "Changes requested",
     accept: "Accepted", self: "Personal self-check",
   }[last.kind];

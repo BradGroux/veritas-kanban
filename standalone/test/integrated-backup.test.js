@@ -22,6 +22,34 @@ test('Settings backs up one personal video, restores two links and rejects damag
     await p.click('.screen button.primary');
     await synced(p);
   }
+  const click = async (page, name) => {
+    await page.getByRole('button', { name, exact: true }).first().click();
+    await synced(page);
+  };
+  await click(p, 'Prepare a brief');
+  for (const [key, value] of Object.entries({
+    audience: 'Buyers',
+    promise: 'See the total',
+    label: 'Check total',
+    proof: 'Verify units',
+    verifier: 'Sam',
+  }))
+    await p.fill('.screen [name=' + key + ']', value);
+  await p.locator('summary').filter({ hasText: 'Link or propose work' }).click();
+  await p.locator('[data-outcome] input[type=checkbox]').first().check();
+  await click(p, 'Save edition');
+  await click(p, 'Preview work');
+  await click(p, 'Submit brief');
+  await p.fill('.screen [name=reason]', 'Checked the total');
+  await click(p, 'Record personal self-check');
+  await p.locator('[data-plan-row]').first().check();
+  await click(p, 'Apply selected work');
+  const history = await p.evaluate(() => ({
+    id: task().id,
+    briefs: task().briefs,
+    receipts: task().planReceipts,
+  }));
+  assert.equal(history.receipts.length, 1);
   const source = await p.evaluate(async () => {
     const { openRecordingStore } = await import('./recording-store.js');
     const store = await openRecordingStore(session.workspace, () => true);
@@ -122,6 +150,25 @@ test('Settings backs up one personal video, restores two links and rejects damag
     store.close();
     return { sizes, id: session.workspace };
   });
+  await q.evaluate((id) => openTask(id), history.id);
+  assert.deepEqual(
+    await q.evaluate(() => ({
+      id: task().id,
+      briefs: task().briefs,
+      receipts: task().planReceipts,
+    })),
+    history
+  );
+  await click(q, 'Preview work');
+  await q.getByText(/decision history belongs/).waitFor();
+  assert.equal(await q.getByText('Preview undo', { exact: true }).count(), 0);
+  assert.equal(await q.getByText('Apply selected work', { exact: true }).count(), 0);
+  await click(q, 'Edit brief');
+  await click(q, 'Save edition');
+  assert.deepEqual(
+    await q.evaluate(() => [task().briefs.at(-1).workspace, task().briefs.at(-1).kind]),
+    [result.id, 'draft']
+  );
   assert.notEqual(source, result.id);
   assert.deepEqual(result.sizes, [320000, 320000]);
 });
