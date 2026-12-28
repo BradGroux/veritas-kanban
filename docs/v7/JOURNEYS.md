@@ -265,6 +265,10 @@ Search Settings for **Troubleshooting**. Expand connection diagnostics and choos
 
 Use [GitHub Q&A](https://github.com/BradGroux/veritas-kanban/discussions/categories/q-a) for ordinary support. Review any text you add yourself for private names, addresses or project details. Report suspected security problems privately using [the security policy](../../SECURITY.md).
 
+### Replace a reviewer
+
+If a required reviewer loses access, their answer stops counting. Restoring access leaves that seat open. The assigned reviewer starts a new round and checks the seats. Each reviewer answers again. Earlier decisions remain in history. A past approval cannot authorize completion after a required reviewer loses access.
+
 ### Verify a software change
 
 For a task started from **Verify a software change**, open **Work product**. Enter the build ID and use **Actual assertions** to describe what you checked and what happened. Put session details and links in **Test notes**. You can save partial work. Review and completion require both the build ID and the assertions. A video can help the reviewer check what happened. The reviewer still needs to judge whether the evidence supports the result.

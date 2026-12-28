@@ -434,7 +434,11 @@ test('a completed round permits only the reviewed edition and requires continuin
   assert.deepEqual(historical.replies, record.replies);
   assert.deepEqual(historical.decision, record.decision);
   assert.throws(() => send(2, 'read'), /unavailable/i);
+  db.withdrawAccount(ids[2]);
   accounts[2].role = 'member';
+  assert.throws(complete, /independent review/);
+  assert.equal(send(1, 'read').stale, true);
+  assert.deepEqual(send(1, 'read').decision, record.decision);
   board.tasks[0].output = 'Prices updated';
   assert.throws(complete, /independent review/);
 });
@@ -641,4 +645,96 @@ test('the assigned reviewer sees the same result requirements that opening enfor
   task.checks.pop();
   assert.equal(send(1, 'read').resultReady, true);
   assert.ok(send(1, 'open', result).id);
+});
+
+test('temporary loss of a review seat survives promotion and restart until a corrected round', async t => {
+  const server = await start();
+  t.after(() => server.close());
+  const [owner, reviewer, peer] = [client(server),client(server),client(server)];
+  await owner('setup', credentials);
+  for (const [user, username] of [[reviewer,'alex'],[peer,'drew']]) {
+    const {code} = await owner('invite', {label: username});
+    await user('join', {...credentials, code, username, name:username});
+  }
+  const state = await owner('state');
+  const data = {...state.prefs, projects:['Launch'], types:['Content'], messages:[], templates:[], tasks:[work]};
+  await owner('save', {...state, data, name:credentials.name});
+  const {workspace,accounts,revision} = await reviewer('state');
+  const call = (user,command,body={},status) =>
+    user('reviews',{command,workspace,apiVersion:1,task:1,...body},status);
+  const setup = {mode:'result',question:'Check the quote',revision,previous:null,
+    deadline:Date.now()+60000,seats:accounts.slice(1).map(a=>a.id)};
+  const {id} = await call(reviewer,'open',setup);
+  const browser = await launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  page.setDefaultTimeout(4000);
+  const frames = [];
+  page.on('websocket', socket => socket.on('framereceived', f => frames.push(f.payload)));
+  await page.goto(server.url);
+  await page.fill('[name=username]', 'alex');
+  await page.fill('[name=password]', credentials.password);
+  await page.click('.gate .primary');
+  await page.waitForSelector('header [data-a=new]');
+  const secret = 'PrivateObservation349';
+  const body = [{...result,finding:'supported', observation:secret}];
+  await call(peer,'draft',{id,text:'UnsharedDraft921',version:0});
+  await call(peer,'submit',{id,body});
+  const privateText = /PrivateObservation349|UnsharedDraft921/;
+  await page.keyboard.press('Control+k');
+  const query = page.locator('[name=query]');
+  await query.fill('Pricing');
+  await page.locator('#hits [data-a="open:1"]').waitFor();
+  await query.fill(secret);
+  assert.equal(await page.locator('#hits [data-a="open:1"]').count(),0);
+  await query.press('Escape');
+  const out = page.waitForEvent('download');
+  await page.evaluate(() => exportCopy(db));
+  const { readFileSync } = await import('node:fs');
+  const file = readFileSync(await (await out).path(),'utf8');
+  assert.match(file,/Pricing/);
+  assert.doesNotMatch(file,privateText);
+  const visible = await page.evaluate(async () => {
+    const {portable} = await import('/portable.js');
+    return [inboxContent(),await api('activity',{}),portable(db,session.workspace,[0],true)];
+  });
+  assert.doesNotMatch(JSON.stringify([visible,await owner('audit',{}),await call(reviewer,'read')]),privateText);
+  assert.ok(frames.length);
+  assert.doesNotMatch(JSON.stringify(frames),privateText);
+  await page.close();
+  const lost = accounts[2].id;
+  for (const role of ['viewer','member']) await owner('role',{id:lost,role});
+  await server.restart();
+  const view = await call(reviewer,'read');
+  assert.ok(view.withdrawn.includes(lost));
+  assert.equal(view.received,0);
+  await call(reviewer,'submit',{id,body});
+  await call(reviewer,'approve',{id,reason:'Ready'},409);
+  const next = await call(reviewer,'open',{...setup,previous:id,revision:(await reviewer('state')).revision});
+  assert.notEqual(next.id,id);
+  assert.equal(next.received,0);
+  for (const user of [reviewer,peer]) await call(user,'submit',{id:next.id,body});
+  await call(reviewer,'approve',{id:next.id,reason:'Checked again'});
+});
+
+test('personal Results gives no authority to start or approve a team review', async t => {
+  const host = await start();
+  t.after(() => host.close());
+  const browser = await launch();
+  t.after(() => browser.close());
+  const p = await browser.newPage();
+  const calls = [];
+  p.on('request', req => { if (req.url().endsWith('/api/reviews')) calls.push(req.url()); });
+  await p.goto(host.url + '/?personal');
+  await p.waitForSelector('header [data-a=new]');
+  const denied = await p.evaluate(async task => {
+    db.tasks.push(task);
+    openTask(task.id);
+    switchSection('Results');
+    return Promise.all(['open','approve'].map(command =>
+      api('reviews',{command,task:1}).then(()=>'allowed', error=>error.message)));
+  },work);
+  assert.deepEqual(denied, Array(2).fill('Open the signed-in workspace for this action.'));
+  assert.equal(await p.locator('vk-rounds').count(), 0);
+  assert.deepEqual(calls, []);
 });

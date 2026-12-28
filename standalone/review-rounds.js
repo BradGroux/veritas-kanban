@@ -137,7 +137,7 @@ export function reviewRounds(dir, workspace, clock = Date.now, registry = () => 
     const r=row&&JSON.parse(row.data);
     const profile=r?.panel?.profiles.find(p=>p.identity===principal.identity&&p.id===principal.id);
     const t=state.shared.tasks.find(t=>t.id===task);
-    need(profile&&independentSeats(r.panel,r.seats)&&r.id===id&&t&&principal.round===id&&principal.task===task,'Review unavailable.',403);
+    need(profile&&!r.accessChanged&&independentSeats(r.panel,r.seats)&&r.id===id&&t&&principal.round===id&&principal.task===task,'Review unavailable.',403);
     if(principal.registered){
       need(same(principal.registered,profile)&&Object.hasOwn(r.invitations??{},profile.id),'Review unavailable.',403);
       principal={...principal,attempt:r.invitations[profile.id]};
@@ -297,7 +297,7 @@ export function reviewRounds(dir, workspace, clock = Date.now, registry = () => 
       return { ...setup, canOwn, profiles:options(), current: canOwn ? current : null };
     }
     const owner = actor === r.owner && canOwn;
-    const stale = !independentSeats(r.panel,r.seats) || (!r.decision && r.panel && !currentPanel(r.panel,available())) || !same(edition, r.edition) || assigned !== r.owner || author !== r.author;
+    const stale = r.accessChanged === true || !independentSeats(r.panel,r.seats) || (!r.decision && r.panel && !currentPanel(r.panel,available())) || !same(edition, r.edition) || assigned !== r.owner || author !== r.author;
     if (!r.decision && r.id === current) {
       for (const id of r.seats)
         if (!valid(id) && !r.withdrawn.includes(id)) {
@@ -437,6 +437,27 @@ export function reviewRounds(dir, workspace, clock = Date.now, registry = () => 
     };
   }
   return {
+    // The account may regain access before the next read. Retain the
+    // historical decision, but never count it as a fresh authorization.
+    withdrawAccount(id) {
+      transaction(() => {
+        const rows = sql.prepare(`SELECT seq,data FROM rounds WHERE seq IN (
+          SELECT max(seq) FROM rounds WHERE workspace=? GROUP BY task,json_extract(data,'$.mode')
+        )`).all(workspace);
+        const write = sql.prepare('UPDATE rounds SET data=? WHERE seq=? AND workspace=?');
+        for (const row of rows) {
+          const r = JSON.parse(row.data);
+          if (r.owner !== id && !r.seats.includes(id)) continue;
+          if (r.decision || r.owner === id) {
+            r.accessChanged = true;
+            if (!r.decision) r.closed = 'changed';
+          }
+          if (!r.decision && r.seats.includes(id) && !r.withdrawn.includes(id))
+            r.withdrawn.push(id);
+          write.run(JSON.stringify(r), row.seq, workspace);
+        }
+      });
+    },
     checkCompletion(board, t, accounts) {
       const row = sql
         .prepare(
@@ -446,7 +467,7 @@ export function reviewRounds(dir, workspace, clock = Date.now, registry = () => 
       if (!row) return;
       const r = JSON.parse(row.data);
       need(
-        r.closed === 'approve' &&
+        r.closed === 'approve' && !r.accessChanged &&
           independentSeats(r.panel, r.seats) &&
           r.owner === accounts[t.reviewer]?.id &&
           [r.owner, ...r.seats].every((id) =>
@@ -469,6 +490,7 @@ export function reviewRounds(dir, workspace, clock = Date.now, registry = () => 
 
 export function validRound(row,people){
  const r=JSON.parse(row.data);
+ if(r.accessChanged!==undefined && r.accessChanged!==true)return false;
  if(r.advisories!==undefined&&(!z.array(manualAdvice).max(10).safeParse(r.advisories).success||
  r.mode!=='result'||r.advisories.some(a=>a.revision!==revision(r)||a.at<r.started||a.at>=r.deadline)))return false;
  if(r.invitations!==undefined){

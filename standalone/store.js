@@ -1527,6 +1527,8 @@ export function storage(dir, clock = Date.now, reviewerRegistry = () => []) {
       );
     // Preserve the reviewed revision while retiring the current verdict.
     function retireApprovals(id) {
+      if (privateRounds || existsSync(join(dir, "private-reviews.sqlite")))
+        rounds().withdrawAccount(id);
       const member = get("SELECT slot,role,prefs FROM users WHERE id=?", id);
       const { slot } = member;
       const state = board();
