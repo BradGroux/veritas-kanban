@@ -20,6 +20,7 @@ for (const dark of [false, true])
       openTask(db.tasks[0].id);
       const base = api;
       window.operations = [];
+      db.sops = [{ name: 'Plan launch', steps: ['Check dates'], version: 1, tools: [] }];
       session.engines = ['Fixture'];
       db.resources = [
         {
@@ -64,6 +65,45 @@ for (const dark of [false, true])
       await panel.locator('textarea').inputValue(),
       /Current profile[\s\S]*Compare unit prices/
     );
+    const picker = panel.getByLabel('Copy SOP instructions');
+    const profile = panel.locator('textarea');
+    const original = await profile.inputValue();
+    await picker.selectOption('0');
+    assert.equal(await profile.inputValue(), original);
+    await panel.getByRole('button', {name:'Add instructions'}).press('Enter');
+    const v1 = await profile.inputValue();
+    assert.ok(v1.startsWith(original));
+    assert.match(v1, /Check dates/);
+    await p.evaluate(() => {
+      const old = db.sops[0];
+      db.sops[0] = {...old, history:[old], version:2, steps:['Check dates and prices']};
+    });
+    assert.equal(await profile.inputValue(), v1);
+    await picker.selectOption('0');
+    const comparison = panel.locator('[data-comparison]');
+    assert.match(await comparison.innerText(), /Current copy[\s\S]*Check dates[\s\S]*Proposed copy[\s\S]*Check dates and prices/);
+    const apply = comparison.getByRole('button', {name:'Replace copy'});
+    await profile.fill(v1 + '\nKeep this note');
+    await apply.press('Enter');
+    assert.match(await comparison.innerText(), /instructions changed/);
+    await picker.selectOption('');
+    await picker.selectOption('0');
+    await apply.press('Enter');
+    const v2 = await profile.inputValue();
+    assert.ok(v2.startsWith(original) && v2.endsWith('Keep this note'));
+    assert.doesNotMatch(v2, /Version 1/);
+    assert.match(v2, /Check dates and prices/);
+    await picker.selectOption('0');
+    assert.match(await comparison.innerText(), /already has/);
+    await profile.fill(v2.replace('unit prices','unit quantities'));
+    await picker.selectOption('');
+    await picker.selectOption('0');
+    assert.match(await comparison.innerText(), /already has/);
+    await profile.fill(v2.replace('dates and prices','dates and quantities'));
+    await picker.selectOption('');
+    await picker.selectOption('0');
+    assert.match(await comparison.innerText(), /edited or multiple/);
+    assert.equal(await p.evaluate(() => operations.includes('configure')), false);
     const res = await p.evaluate(async () => {
       const elem = document.querySelector('#vk-helpers');
       const output = [];

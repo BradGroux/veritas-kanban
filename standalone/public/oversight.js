@@ -1,3 +1,85 @@
+// Profile instructions are plain text. Only replace a complete, unchanged copy.
+function profileProcedure(s, index) {
+  return [
+    "SOP " + (index + 1) + " · Version " + sopVersion(s) + " · " + s.name,
+    ...Object.keys(fieldNames).filter(k => k !== "tools" && k !== "change")
+      .flatMap(k => {
+        const text = k === "text" ? s.steps.join("\n") : s[k];
+        return text ? [(s.agent && agentNames[k] || fieldNames[k]) + "\n" + text] : [];
+      }),
+    "End of SOP " + (index + 1),
+  ].join("\n").replace(/\r\n?/g, "\n");
+}
+
+function profileProcedurePicker() {
+  const options = procedures().map((s, index) =>
+    procedureProblem(s, toolsCatalog(), db.removedActions) ? "" :
+      '<option value="' + index + '">' + esc(s.name) + " · Version " + sopVersion(s) + "</option>"
+  ).join("");
+  return options ? '<div class="stack"><label class="field">Copy SOP instructions<select data-procedure>' +
+    '<option value="">Choose an SOP</option>' + options + '</select></label>' +
+    '<div data-comparison hidden></div></div>' : "";
+}
+
+function reviewProfileProcedure(select) {
+  const section = select.closest("details");
+  const input = section.querySelector("textarea");
+  const review = section.querySelector("[data-comparison]");
+  review.replaceChildren();
+  review.hidden = !select.value;
+  if (review.hidden) return;
+  const index = Number(select.value);
+  const current = procedures()[index];
+  const problem = procedureProblem(current, toolsCatalog(), db.removedActions);
+  if (problem) { review.textContent = problem; return; }
+  select.selectedOptions[0].textContent = current.name + " · Version " + sopVersion(current);
+  const original = input.value;
+  const prefix = "SOP " + (index + 1) + " · Version ";
+  const offset = original.indexOf(prefix);
+  const copy = profileProcedure(current, index);
+  let previous;
+  let proposed;
+  if (offset < 0) {
+    proposed = [original, copy].filter(Boolean).join("\n");
+  } else {
+    const match = [current, ...(current.history || [])].find(s => {
+      const text = profileProcedure(s, index);
+      const end = offset + text.length;
+      return (offset === 0 || original[offset - 1] === "\n") &&
+        original.startsWith(text, offset) && (end === original.length || original[end] === "\n");
+    });
+    if (!match || offset !== original.lastIndexOf(prefix)) {
+      review.textContent = "This profile contains edited or multiple copies. Check the instructions before replacing them.";
+      return;
+    }
+    if (match === current) { review.textContent = "This profile already has this version."; return; }
+    previous = profileProcedure(match, index);
+    proposed = original.slice(0, offset) + copy + original.slice(offset + previous.length);
+  }
+  if (proposed.length > input.maxLength) {
+    review.textContent = "Shorten the profile before adding this SOP.";
+    return;
+  }
+  review.innerHTML = '<div class="stack"><p>Saving sends these instructions with future requests to this provider. Action permissions stay unchanged.</p>' +
+    (previous ? '<b>Current copy</b><p class="field-value">' + esc(previous) + '</p>' : '') +
+    '<b>Proposed copy</b><p class="field-value">' + esc(copy) + '</p>' +
+    '<div><button type="button" class="border">' + (previous ? "Replace copy" : "Add instructions") + '</button></div></div>';
+  review.querySelector("button").onclick = () => {
+    const latest = procedures()[index];
+    if (original !== input.value || procedureProblem(latest, toolsCatalog(), db.removedActions) ||
+        profileProcedure(latest, index) !== copy) {
+      review.textContent = "The instructions changed. Select the SOP again to compare.";
+      return;
+    }
+    input.value = proposed;
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    select.value = "";
+    review.replaceChildren();
+    review.hidden = true;
+    input.focus();
+  };
+}
+
 customElements.define(
   "vk-oversight",
   class extends HTMLElement {
@@ -31,6 +113,7 @@ customElements.define(
           label +
           "</button>";
         const skills = resourcesOf("Skill");
+        const picker = profileProcedurePicker();
         this.innerHTML =
           '<div class="bar"><h2>Agent oversight</h2><div class="wrap">' +
           control("read", "Refresh") +
@@ -94,7 +177,7 @@ customElements.define(
                 i +
                 '">' +
                 esc(profiles[name]) +
-                "</textarea></label>" +
+                "</textarea></label>" + picker +
                 skills
                   .map(
                     (s, j) =>
@@ -129,6 +212,9 @@ customElements.define(
             )
             .join("") +
           "</details>";
+        this.onchange = (event) => {
+          if (event.target.matches("[data-procedure]")) reviewProfileProcedure(event.target);
+        };
         this.onclick = (e) => {
           const b = e.target.closest("button");
           if (!b) return;

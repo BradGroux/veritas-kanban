@@ -1312,12 +1312,25 @@ test("Local owner can set a profile and review held runs from Home", async (t) =
   const controls = page.locator("vk-oversight");
   await controls.locator("summary").first().click();
   await controls.locator("textarea").first().fill("Use plain language");
+  const picker = controls.getByLabel("Copy SOP instructions").first();
+  await picker.selectOption({ index: 1 });
+  await controls.getByRole("button", { name: "Add instructions" }).press("Enter");
+  const saved = await controls.locator("textarea").first().inputValue();
+  assert.match(saved, /^Use plain language\nSOP 1 · Version 1/);
   await controls.locator("[name=approve]").check();
   await controls.locator("[name=limit]").fill("2");
   await controls.locator("button.primary").click();
   await page.waitForFunction(() =>
     document.querySelector("vk-oversight")?.innerText.includes("0 of 2"),
   );
+  const readProfile = () => page.evaluate(async () =>
+    (await api("agent/controls", { action: "read" })).profiles[session.engines[0]]);
+  assert.equal(await readProfile(), saved);
+  await page.evaluate(() => {
+    saveLibraryDefaults();
+    db.sops[0].steps = ["A separate local change"];
+  });
+  assert.equal(await readProfile(), saved);
   await page.evaluate(
     (input) => api("agent/launch", input),
     turn("await my review"),

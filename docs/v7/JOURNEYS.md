@@ -91,6 +91,10 @@ In Plan, open Workflow to check the first unfinished step. Record why a step fai
 
 Use the password-protected local installation as its owner. Configure a [local provider](../../standalone/README.md#chat). In **Settings → Automation**, review the profile instructions, copy a reviewed skill and enable approval before dispatch. Send a test request with fictional material. Inspect Queue in the submitting browser. Cancel a bad request or approve the correct one. Validate the response against the source and record your own decision. Editing a Library skill leaves the profile copy unchanged.
 
+To include a procedure, open the provider profile and choose **Copy SOP instructions**. Read the proposed text. Select **Add instructions** and then **Save agent settings**. Future requests to that provider include the saved text. The copy grants no action permissions.
+
+When the Library changes, select the same SOP to compare both copies. **Replace copy** changes only that part of the draft. Save the settings when you’re ready. If you edited the copy or have more than one copy, review the text yourself. VERITAS leaves it alone.
+
 Pause agents if the provider appears stuck. Check the last confirmed attempt and provider outcome before retrying. Turning approval off releases pending work. A run budget counts dispatches, including failures after dispatch. Use [the supervision guide](../../standalone/GUIDE.md#manage-local-agent-work) for pause, cancellation and budget behavior.
 
 ### Ask a question about a Mac task
