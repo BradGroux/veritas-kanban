@@ -37,7 +37,15 @@ export function clipGuide(value, id) {
     times.add(time);
     return { time, title, action, outcome, note };
   });
-  return { version: 1, video: id, title: value.title, audience: value.audience, steps };
+  if (value.start !== undefined && !times.has(value.start)) invalid();
+  return {
+    version: 1,
+    video: id,
+    title: value.title,
+    audience: value.audience,
+    steps,
+    ...(value.start === undefined ? {} : { start: value.start }),
+  };
 }
 export function renderChapters(item, guide, seek) {
   const panel = document.createElement('details');

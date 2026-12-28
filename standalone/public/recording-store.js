@@ -100,6 +100,32 @@ export async function openRecordingStore(boardId, allowed) {
       throw error;
     });
   }
+  async function link(ref, task, start) {
+    check(task, 'link');
+    check(ref.task, 'seek');
+    if (ref.boardId !== boardId) throw Error('Choose a recording from this board.');
+    const result = await run('readwrite', (_, uses, done, tx) => {
+      const from = uses.get([boardId, ref.task, ref.id]);
+      from.onsuccess = () => {
+        if (!from.result) return;
+        const guide = from.result.guide;
+        if (start !== undefined && !guide?.steps.some((s) => s.time === start)) return;
+        const next = { ...from.result, task };
+        if (guide) next.guide = clipGuide({ ...guide, start }, ref.id);
+        const key = [boardId, task, ref.id];
+        const target = uses.get(key);
+        target.onsuccess = () => {
+          if (!allowed(task, 'link') || !allowed(ref.task, 'seek')) return tx.abort();
+          if (target.result && JSON.stringify(target.result.guide) !== JSON.stringify(next.guide))
+            return;
+          if (!target.result) uses.add(next, key);
+          done(next);
+        };
+      };
+    });
+    if (!result) throw Error('Check recording access, chapter and existing links.');
+    return result;
+  }
   async function list(task) {
     check(task, 'list');
     const result = await run('readonly', (_, uses, done) => {
@@ -253,5 +279,5 @@ export async function openRecordingStore(boardId, allowed) {
       done(files.size);
     });
   }
-  return { backup, restore, capacity, save, access, list, close: () => db.close() };
+  return { backup, restore, capacity, save, access, link, list, close: () => db.close() };
 }

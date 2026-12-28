@@ -44,6 +44,10 @@ export function teamStore(workspace, allowed) {
       signal?.throwIfAborted();
       return call(task, 'save', { type: video.type, data, guide });
     },
+    async link(ref, task, start) {
+      check(ref.task, 'seek');
+      return call(task, 'link', { source: ref.task, id: ref.id, start });
+    },
     async access({ task, id }, action) {
       const result = await call(task, action, { id });
       if (action === 'play' || action === 'export')

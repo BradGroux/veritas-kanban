@@ -86,7 +86,7 @@ export async function attachments(root, id) {
       item.className = 'stack';
       item.innerHTML = `<div class="wrap"><span>${personal ? 'Local' : 'Team'} video · ${ref.id.slice(0, 8)}</span><button type="button" class="border" data-play>Play</button><button type="button" data-export>Download</button><button type="button" data-remove>Remove link</button></div>`;
       item.querySelector('[data-remove]').hidden = cannotEditBoard();
-      const key = JSON.stringify(['clip-position', board, id, ref.id]);
+      const key = JSON.stringify(['clip-position', board, db.accounts[me].id, id, ref.id]);
       const play = item.querySelector('[data-play]');
       let startAt = null;
       if (ref.guide)
@@ -122,7 +122,7 @@ export async function attachments(root, id) {
           status.textContent = 'Recording unavailable.';
         };
         video.onloadedmetadata = () => {
-          const pos = startAt ?? Number(sessionStorage.getItem(key));
+          const pos = startAt ?? Number(sessionStorage.getItem(key) ?? ref.guide?.start ?? 0);
           startAt = null;
           if (pos > 0 && pos < video.duration) video.currentTime = pos;
         };
@@ -147,6 +147,60 @@ export async function attachments(root, id) {
         await refresh();
         status.textContent = 'Link removed.';
       });
+      const destinations = db.tasks.filter((t) => t.id !== id && allowed(t.id, 'link'));
+      if (destinations.length) {
+        const link = document.createElement('details');
+        link.className = 'project-guide';
+        link.innerHTML = `<summary>Attach to another issue ${I('ChevronDown')}</summary><div class="stack">
+        <label class="field">Destination task<select data-target><option value="">Choose a task</option></select></label>
+        <label class="field">Start at<select data-moment><option value="">Beginning</option></select></label>
+        <small>Everyone who can open the destination task can see this recording and its guide.</small>
+        <div class="wrap"><button type="button" class="border">Attach recording</button></div></div>`;
+        const target = link.querySelector('[data-target]'),
+          moment = link.querySelector('[data-moment]');
+        for (const t of destinations)
+          target.add(
+            new Option(db.projects[t.p] + ' · VK-' + t.id + ' · ' + t.title, String(t.id))
+          );
+        moment.closest('label').hidden = !ref.guide;
+        for (const step of ref.guide?.steps ?? [])
+          moment.add(
+            new Option(
+              new Date(step.time * 1000).toISOString().slice(11, 19) + ' · ' + step.title,
+              String(step.time)
+            )
+          );
+        link.querySelector('button').onclick = safe(async () => {
+          const dest = destinations.find((t) => String(t.id) === target.value);
+          if (!dest || !allowed(dest.id, 'link')) throw Error('Choose an available destination.');
+          await store.link(ref, dest.id, moment.value === '' ? undefined : Number(moment.value));
+          status.textContent = 'Attached to VK-' + dest.id + '.';
+        });
+        item.append(link);
+      }
+      const origin = db.tasks.find((t) => t.id === id)?.importRef;
+      if (origin?.origin === 'github' && allowed(id, 'export')) {
+        const panel = document.createElement('details');
+        panel.className = 'project-guide';
+        panel.innerHTML = `<summary>Prepare GitHub update ${I('ChevronDown')}</summary><div class="stack"><p></p><label class="field">Issue comment<textarea readonly rows="4"></textarea></label><small>Download the video and attach it manually with this text. Nothing has been sent.</small></div>`;
+        panel.querySelector('p').textContent =
+          'https://github.com/' + origin.repo + '/issues/' + origin.externalId;
+        const copy = panel.querySelector('textarea');
+        const setComment = () => {
+          const seconds = item.querySelector('video')?.currentTime ?? ref.guide?.start ?? 0;
+          copy.value =
+            'See the attached recording at ' +
+            new Date(seconds * 1000).toISOString().slice(11, 19) +
+            ' (demo-' +
+            ref.id.slice(0, 8) +
+            ').';
+        };
+        panel.ontoggle = () => {
+          if (panel.open) setComment();
+        };
+        copy.onfocus = () => copy.select();
+        item.append(panel);
+      }
       list.append(item);
     }
     section.querySelector('[data-capacity]').textContent =

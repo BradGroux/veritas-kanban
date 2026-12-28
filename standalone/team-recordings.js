@@ -16,6 +16,12 @@ const request = z.discriminatedUnion('action', [
     data: z.base64().min(4).max(5592408),
     guide: z.unknown().optional(),
   }),
+  z.strictObject({
+    ...link,
+    action: z.literal('link'),
+    source: z.int().nonnegative(),
+    start: z.number().nonnegative().optional(),
+  }),
   z.strictObject({ ...link, action: z.enum(['play', 'seek', 'export', 'unlink']) }),
 ]);
 function requireState(ok, message, status = 400) {
@@ -50,7 +56,7 @@ export function teamRecordings(dir, workspace) {
         })),
       };
     }
-    if (!['save', 'unlink'].includes(action)) {
+    if (!['save', 'link', 'unlink'].includes(action)) {
       const row = db
         .prepare(
           'SELECT ' +
@@ -64,11 +70,35 @@ export function teamRecordings(dir, workspace) {
         : { type: row.type, data: Buffer.from(row.video).toString('base64') };
     }
     requireState(['owner', 'admin', 'member'].includes(user.role), 'You need edit access.', 403);
+    if (action === 'link') verify(d.source);
     db.exec('BEGIN IMMEDIATE');
     try {
       let id = d.id;
       let changed = false;
-      if (action === 'save') {
+      if (action === 'link') {
+        const original = db
+          .prepare('SELECT guide FROM links WHERE task=? AND id=?')
+          .get(d.source, id);
+        requireState(original, 'Recording unavailable.', 404);
+        const material = original.guide ? JSON.parse(original.guide) : null;
+        requireState(
+          d.start === undefined || material?.steps.some((s) => s.time === d.start),
+          'Choose a chapter.'
+        );
+        const guide = material
+          ? JSON.stringify(clipGuide({ ...material, start: d.start }, id))
+          : null;
+        const prior = db.prepare('SELECT guide FROM links WHERE task=? AND id=?').get(task, id);
+        requireState(
+          !prior || prior.guide === guide,
+          'This task already has a different link. Check the existing guide.',
+          409
+        );
+        if (!prior) {
+          db.prepare('INSERT INTO links VALUES(?,?,?)').run(task, id, guide);
+          changed = true;
+        }
+      } else if (action === 'save') {
         const video = Buffer.from(d.data, 'base64');
         requireState(video.length <= 4194304, 'Choose a video up to 4 MiB.', 413);
         requireState(
@@ -110,7 +140,7 @@ export function teamRecordings(dir, workspace) {
       if (changed)
         db.prepare('INSERT INTO history VALUES(?,?,?,?,?)').run(
           user.id,
-          action,
+          action === 'link' ? 'save' : action,
           task,
           id,
           Date.now()

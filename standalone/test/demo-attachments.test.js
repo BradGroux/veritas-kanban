@@ -46,6 +46,13 @@ for (const team of [false, true])
         await p.fill('.screen [name=title]', 'Review launch');
         await p.click('.screen .primary');
         await synced(p);
+        const original = await p.evaluate(() => task().id);
+        await p.evaluate(() => action('new'));
+        await p.fill('.screen [name=title]', 'Review follow-up');
+        await p.click('.screen .primary');
+        await synced(p);
+        const other = await p.evaluate(() => task().id);
+        await p.evaluate((n) => openTask(n), original);
         const open = async () => {
           await p.getByRole('button', { name: 'Task actions', exact: true }).click();
           await p.getByRole('button', { name: 'Record demo', exact: true }).click();
@@ -100,6 +107,13 @@ for (const team of [false, true])
         }
         await p.reload();
         await open();
+        await p.getByText('Attach to another issue').click();
+        await p.locator('[data-target]').selectOption(String(other));
+        await p.locator('[data-moment]').selectOption('2');
+        for (let retry = 0; retry < 2; retry++) {
+          await p.getByRole('button', { name: 'Attach recording' }).click();
+          await p.getByText('Attached to VK-' + other + '.', { exact: true }).waitFor();
+        }
         await p.getByText('Launch task · Owners').click();
         await p.getByText('Verify the annual plan.').waitFor();
         await p.getByText('Play at 00:00:02').click();
@@ -111,6 +125,17 @@ for (const team of [false, true])
         await p.click('[data-clips] [data-remove]');
         await p.getByText('Link removed.', { exact: true }).waitFor();
         assert.equal(await p.locator('[data-play]').count(), 0);
+        await p.reload();
+        await p.waitForSelector('header');
+        await p.evaluate((n) => {
+          openTask(n);
+          switchSection('Results');
+        }, other);
+        await p.getByRole('button', { name: 'Task recordings', exact: true }).click();
+        await p.locator('[data-play]').click();
+        await p.waitForFunction(() => document.querySelector('video')?.currentTime >= 2);
+        assert.equal(await p.locator('[data-play]').count(), 1);
+        assert.equal(uploads, team ? 2 : 0);
         await p.close();
       }
     }
