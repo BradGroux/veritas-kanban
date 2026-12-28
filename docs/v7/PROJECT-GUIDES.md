@@ -46,3 +46,17 @@ Choose **Use source update** to replace the original wording inside your edited 
 If a source disappears or the match is uncertain, check that you selected the right files. Use **Omit section** to leave the old section out of downloads and the task. **Undo omission** brings it back while the draft is open. Keep the original private draft if you may need it later.
 
 Choose **Use this guide on a task**, select a task and choose **Preview task update**. Check the existing and proposed text before choosing **Save to task**. If the task changed, preview again. Open the saved task and choose **Send to review** when you are ready.
+
+## Add excerpts to a Library reference
+
+Open **Library → References → New reference → Add source excerpts**. Choose a text or Markdown file, or select a JSON preview from the local CLI. For example, run this command with a spreadsheet you can read.
+
+```sh
+vk extract rates.xlsx > rates-preview.json
+```
+
+The CLI accepts PDF, XLSX, PPTX, CSV, TXT and Markdown files up to 8 MiB. PDF extraction needs `pdftotext`. Check each warning against the original. A scanned page can be unreadable even when other pages work. Hidden rows and formulas may be missing.
+
+The reference editor accepts previews up to 2 MiB with at most 1,000 excerpts. Choose **Cancel reading** to stop. If the read takes longer than ten seconds, select the file again or try a smaller one. Your existing text stays in the draft.
+
+Check the location and edition before choosing **Add selected excerpts**. Selecting the same excerpt twice adds it once. Review who can read the reference before saving.

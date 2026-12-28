@@ -18,8 +18,30 @@ export function referenceSource(root) {
   revision.hidden = true;
   list.after(revision);
   let generation = 0;
+  let active;
+  const read = async (source) => {
+    active?.abort();
+    const reader = new FileReader();
+    active = reader;
+    clear.textContent = 'Cancel reading';
+    status.textContent = 'Reading source…';
+    const timeout = setTimeout(() => reader.abort(), 10000);
+    try {
+      return await readSource(source, reader);
+    } finally {
+      clearTimeout(timeout);
+      if (reader === active) {
+        active = null;
+        clear.textContent = 'Clear preview';
+        status.textContent = '';
+      }
+    }
+  };
   const reset = () => {
     generation++;
+    active?.abort();
+    active = null;
+    clear.textContent = 'Clear preview';
     list.replaceChildren();
     revision.replaceChildren();
     revision.hidden = true;
@@ -38,7 +60,7 @@ export function referenceSource(root) {
     if (!source) return;
     const token = generation;
     try {
-      const data = await readSource(source);
+      const data = await read(source);
       if (token !== generation || !root.isConnected) return;
       const line = (value) => {
         const el = document.createElement('p');
@@ -137,7 +159,7 @@ export function referenceSource(root) {
             output.replaceChildren();
             if (!replacement) return;
             try {
-              const next = await readSource(replacement);
+              const next = await read(replacement);
               if (generation !== token || request !== attempt || !output.isConnected) return;
               if (!next.parts.length) throw Error();
               const select = document.createElement('label');
@@ -169,9 +191,11 @@ export function referenceSource(root) {
               }
               output.append(select, text, controls);
               status.textContent = 'Check the new location, text and edition against the original.';
-            } catch {
+            } catch (error) {
               if (generation === token && request === attempt)
-                status.textContent = 'Choose a readable text file or a VERITAS preview.';
+                status.textContent = error.name === 'AbortError'
+                  ? 'Reading took too long. Select the replacement again.'
+                  : 'Choose a readable text file or a VERITAS preview.';
             }
           };
           loader.focus();
@@ -202,17 +226,23 @@ export function referenceSource(root) {
         body.dispatchEvent(new Event('input', { bubbles: true }));
         status.textContent = 'Added to the draft. Review the reference before saving.';
       };
-    } catch {
+    } catch (error) {
       if (token === generation)
-        status.textContent =
-          'Choose a UTF-8 text file or a VERITAS preview up to 2 MiB with at most 1,000 excerpts.';
+        status.textContent = error.name === 'AbortError'
+          ? 'Reading took too long. Select the file again.'
+          : 'Choose a UTF-8 text file or a VERITAS preview up to 2 MiB with at most 1,000 excerpts.';
     }
   };
 }
 
-async function readSource(source) {
+async function readSource(source, reader) {
   if (source.size > 2 * 1024 * 1024 || !source.size) throw Error();
-  const raw = await source.arrayBuffer();
+  const raw = await new Promise((resolve, reject) => {
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(reader.error);
+    reader.onabort = () => reject(new DOMException('Reading stopped.', 'AbortError'));
+    reader.readAsArrayBuffer(source);
+  });
   const text = new TextDecoder('utf-8', { fatal: true }).decode(raw);
   const sum = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', raw)), (n) =>
     n.toString(16).padStart(2, '0')
@@ -224,10 +254,7 @@ async function readSource(source) {
         edition: sum,
         name: source.name,
         warnings: [],
-        parts: text
-          .split(/\r\n?|\n/)
-          .map((line, i) => ({ location: 'Line ' + (i + 1), text: line.trim() }))
-          .filter((p) => p.text),
+        parts: textParts(text),
       };
   const valid = (x, max) =>
     typeof x === 'string' && !!x.trim() && x.length <= max && !x.includes('\0');
@@ -237,6 +264,7 @@ async function readSource(source) {
     /[\\/\r\n]/.test(data.name) ||
     !/^[a-f0-9]{64}$/.test(data.edition) ||
     !Array.isArray(data.warnings) ||
+    data.warnings.length > 1000 ||
     !data.warnings.every((w) => valid(w, 500)) ||
     !Array.isArray(data.parts) ||
     data.parts.length > 1000 ||
@@ -247,4 +275,17 @@ async function readSource(source) {
     throw Error();
 
   return data;
+}
+
+function textParts(text) {
+  const parts = [];
+  let line = 0;
+  for (const match of text.matchAll(/([^\r\n]*)(?:\r\n?|\n|$)/g)) {
+    line++;
+    const value = match[1].trim();
+    if (!value) continue;
+    if (parts.length >= 1000) throw Error();
+    parts.push({ location: 'Line ' + line, text: value });
+  }
+  return parts;
 }

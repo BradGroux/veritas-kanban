@@ -220,3 +220,52 @@ test('each local preview can be replaced and cleared and disappears on role loss
     t.diagnostic(ext + ' preview replaced, cleared and revoked');
   }
 });
+
+test('cancel a stalled file read and retry without changing existing reference text', async t => {
+  const host = await start();
+  const browser = await launch();
+  t.after(async () => { await browser.close(); await host.close(); });
+  const p = await browser.newPage();
+  p.setDefaultTimeout(3500);
+  await p.goto(host.url + '/?personal');
+  await p.waitForSelector('header');
+  await p.evaluate(() => go('library', 4));
+  await p.getByRole('button', {name:'New reference'}).click();
+  const body = p.getByLabel('Reference material');
+  await body.fill('Preserve this.');
+  await p.getByText('Add source excerpts').click();
+  const input = p.getByLabel('Source preview');
+  const source = { name:'check.txt', mimeType:'text/plain', buffer:Buffer.from('\r\n\n<button>Click me</button>') };
+  await p.evaluate(() => {
+    const Original = window.FileReader;
+    const timer = window.setTimeout;
+    window.aborts = 0;
+    window.FileReader = class {
+      readAsArrayBuffer() {}
+      abort() { window.aborts++; this.onabort(); }
+    };
+    window.setTimeout = (fn, ms, ...args) => {
+      if (ms === 10000) window.expireRead = fn;
+      return timer(fn, ms, ...args);
+    };
+    window.restoreRead = () => { window.FileReader = Original; window.setTimeout = timer; };
+  });
+  await input.setInputFiles(source);
+  await p.getByText('Cancel reading').click();
+  await input.setInputFiles(source);
+  await p.evaluate(() => window.expireRead());
+  await p.getByText(/Reading took too long/).waitFor();
+  assert.equal(await p.evaluate(() => window.aborts), 2);
+  await p.evaluate(() => window.restoreRead());
+  assert.equal(await body.inputValue(), 'Preserve this.');
+  await input.setInputFiles({...source,buffer:Buffer.from('line\n'.repeat(1001))});
+  await p.getByText(/at most 1,000 excerpts/).waitFor();
+  await input.setInputFiles(source);
+  await p.getByRole('checkbox', {name:/Line 3/}).check();
+  assert.equal(await p.getByRole('button', {name:'Click me'}).count(), 0);
+  await p.getByText('Add selected excerpts').click();
+  const saved = await body.inputValue();
+  assert.match(saved, /^Preserve this\.\n\ncheck.txt · Line 3/);
+  await p.getByText('Add selected excerpts').click();
+  assert.equal(await body.inputValue(), saved);
+});
