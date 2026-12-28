@@ -1,0 +1,217 @@
+// Local synthetic load. The case texts are inputs, not simulated human judgments.
+import assert from 'node:assert/strict';
+import { readdirSync, statSync } from 'node:fs';
+import os from 'node:os';
+import { join } from 'node:path';
+import { backupWorkspace, restoreWorkspace, storage } from '../store.js';
+import { readPrivate } from '../private-backup.js';
+import { start, credentials } from './support.js';
+import { client } from './round-client.js';
+import { fields, nextDraft } from '../public/brief-model.js';
+import cases from '../../docs/v7/planning/cases.json' with { type: 'json' };
+const size = (dir) =>
+  readdirSync(dir, { withFileTypes: true }).reduce((n, d) => {
+    const path = join(dir, d.name);
+    return n + (d.isDirectory() ? size(path) : statSync(path).size);
+  }, 0);
+console.log(
+  JSON.stringify({
+    node: process.version,
+    platform: os.platform(),
+    release: os.release(),
+    cpu: os.cpus()[0].model,
+    cores: os.cpus().length,
+    ram: os.totalmem(),
+  })
+);
+for (const scale of [1, 10, 100]) {
+  const server = await start();
+  try {
+    const owner = client(server),
+      peer = client(server),
+      reader = client(server);
+    await owner('setup', credentials);
+    for (const [i, account] of [peer, reader].entries()) {
+      const name = 'reviewer' + i;
+      const { code } = await owner('invite', { label: name });
+      await account('join', { ...credentials, name, username: name, code });
+    }
+    const initial = await owner('state'),
+      workspace = initial.workspace;
+    const tasks = Array.from({ length: scale * cases.length }, (_, i) => {
+      const c = cases[i % cases.length];
+      return {
+        id: i + 1,
+        p: 0,
+        s: 1,
+        owner: 0,
+        reviewer: 1,
+        type: 0,
+        date: '',
+        minutes: 0,
+        bin: '',
+        title: c.title,
+        desc: c.records.join('\n'),
+        output: c.trigger,
+        checks: [[c.goal, true]],
+        events: [],
+      };
+    });
+    const save = async (state, data) =>
+      owner('save', {
+        workspace,
+        revision: state.revision,
+        version: state.version,
+        name: credentials.name,
+        data: { ...state.prefs, ...data },
+      });
+    await save(initial, {
+      tasks,
+      types: ['Trial'],
+      projects: ['Trial'],
+      templates: [],
+      messages: [],
+    });
+    const before = await owner('state');
+    for (const task of before.shared.tasks) {
+      const c = cases[(task.id - 1) % cases.length];
+      if (c.id === 'T6') continue;
+      task.briefs = [
+        nextDraft(
+          [],
+          Object.fromEntries(Object.keys(fields).map((k) => [k, ''])),
+          [
+            {
+              label: c.title,
+              proof: c.goal,
+              verifier: 'Reviewer',
+              targets: [task.id],
+              proposal: '',
+              change: '',
+            },
+          ],
+          0,
+          workspace
+        ),
+      ];
+    }
+    await save(before, before.shared);
+    const current = await peer('state');
+    const timings = {};
+    async function measure(key, fn) {
+      const start = performance.now();
+      const value = await fn();
+      (timings[key] ??= []).push(performance.now() - start);
+      return value;
+    }
+    const ids = [];
+    for (const task of current.shared.tasks) {
+      const response = await measure('preview', () =>
+        owner('workspace', { action: 'preview-plan', task: task.id, workspace })
+      );
+      assert.equal(response.progress.length, task.briefs ? 1 : 0);
+      if (!task.briefs) continue;
+      const review = (account, command, params) =>
+        account('reviews', { workspace, task: task.id, apiVersion: 1, command, ...params });
+      const round = await measure('open', () =>
+        review(peer, 'open', {
+          mode: 'result',
+          question: task.title,
+          seats: current.accounts.slice(1).map((a) => a.id),
+          revision: current.revision,
+          deadline: Date.now() + 60000,
+          previous: null,
+        })
+      );
+      const id = round.id;
+      ids.push(id);
+      const body = round.edition.checks.map(({ key }) => ({
+        check: key,
+        finding: 'supported',
+        location: task.title,
+        evidence: task.output,
+        observation: 'Synthetic load only',
+      }));
+      await Promise.all(
+        [peer, reader].map((account) =>
+          measure('submit', () => review(account, 'submit', { id, body }))
+        )
+      );
+      const decision = await measure('decision', () =>
+        review(peer, 'approve', { id, reason: 'Synthetic load only' })
+      );
+      assert.equal(decision.received, 2);
+      assert.equal(decision.decision.action, 'approve');
+      if (ids.length % 25 === 0) assert(size(server.dir) < 90000000);
+    }
+    const source = await owner('state');
+    const command = {
+      action: 'create',
+      workspace,
+      version: source.version,
+      revision: source.revision,
+      project: 0,
+      title: 'Concurrent change',
+    };
+    const edits = Array.from({ length: Math.min(scale + 1, 20) }, () => ({
+      ...command,
+      mutation: crypto.randomUUID(),
+    }));
+    const statuses = await Promise.all(
+      edits.map((edit) => measure('contest', () => owner('workspace', edit, [200, 409])))
+    );
+    assert.equal(statuses.filter((code) => code === 200).length, 1);
+    await owner('workspace', edits[statuses.indexOf(200)]);
+    const final = await owner('state');
+    assert.equal(final.shared.tasks.length, tasks.length + 1);
+    const disk = size(server.dir);
+    const privateData = readPrivate(server.dir, workspace);
+    assert.deepEqual(
+      privateData.rounds.map((r) => r.id),
+      ids
+    );
+    const file = join(server.dir, 'snapshot'),
+      dest = join(server.dir, 'restored');
+    await measure('backup', () => backupWorkspace(server.dir, file));
+    await measure('restore', () => restoreWorkspace(file, dest));
+    assert.deepEqual(readPrivate(dest, workspace).rounds, privateData.rounds);
+    const restored = storage(dest);
+    try {
+      const { key } = await restored.auth('recover', {
+        ...credentials,
+        password: crypto.randomUUID(),
+        code: restored.operatorReset(credentials.username),
+      });
+      assert.deepEqual(restored.read(restored.session(key)).shared.tasks, final.shared.tasks);
+    } finally {
+      restored.close();
+    }
+    assert(size(server.dir) < 100000000);
+    const metrics = Object.fromEntries(
+      Object.entries(timings).map(([k, a]) => {
+        a.sort((a, b) => a - b);
+        return [
+          k,
+          {
+            count: a.length,
+            p95ms: +a[Math.ceil(a.length * 0.95) - 1].toFixed(2),
+            maxms: +a.at(-1).toFixed(2),
+          },
+        ];
+      })
+    );
+    console.log(
+      JSON.stringify({
+        scale,
+        tasks: tasks.length,
+        rounds: ids.length,
+        disk,
+        backup: statSync(file).size,
+        conflicts: statuses.length - 1,
+        metrics,
+      })
+    );
+  } finally {
+    await server.close();
+  }
+}
