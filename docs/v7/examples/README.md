@@ -189,3 +189,15 @@ Run `python3 pull-review.py PORT WORKSPACE_ID TASK_ID ROUND_ID` on the host. The
 ```
 
 Run the same command with `--reply answer.json`. Save the receipt. If the connection drops, send the identical file again. If the round changed, ask for a fresh invitation. A reviewer key cannot edit tasks or make the final decision. Protect response files as carefully as the original work.
+
+### Rehearse two local browser steps
+
+From the standalone folder with Chrome and the development dependencies installed, run the example below. Use only trusted test pages and fictional data. The example runs the supplied HTML locally. The two addresses identify test pages. You do not need servers listening on them.
+
+```sh
+node vk.js rehearse ../docs/v7/examples/browser-rehearsal.json
+```
+
+Check the site, button and expected result. Repeat the command with `--confirm KEY`, replacing KEY with the value from the preview. This runs one step. Run the original command again for the next preview. Use the new key for the second step. The final receipt should show two completed steps.
+
+VERITAS saves progress under `~/.veritas-browser-work`. Keep the same plan ID to resume. If a result is uncertain, check the destination receipt and refresh the test page with the verified result. Do not start a second submission. Use a fresh UUID only for a separate trial. This command cannot connect to live sites.

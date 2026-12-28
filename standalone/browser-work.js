@@ -35,7 +35,7 @@ export function browserWork(browser, file, snapshot) {
       throw Error('The plan changed. Check the earlier receipt before starting a new plan.');
     if (row.next === plan.steps.length) return { status: 'complete', completed: row.next };
     const step = plan.steps[row.next];
-    const context = await browser.newContext({ serviceWorkers: 'block', acceptDownloads: false });
+    const context = await browser.newContext({ offline: true, serviceWorkers: 'block', acceptDownloads: false });
     let blocked = false;
     try {
       const page = await context.newPage();

@@ -6,6 +6,7 @@ import pkg from "./package.json" with { type: "json" };
 import { z } from "zod";
 
 const help = `VERITAS 7 · vk
+  rehearse FILE [--confirm KEY]  preview or confirm one offline browser step
   compare-agents FILE            compare recorded results offline without assigning work
   extract FILE                   preview local evidence as JSON on stdout
   login USER                     pipe password on stdin
@@ -93,6 +94,11 @@ async function run([command, ...args]) {
   if (!command || ["--help", "help", "-h"].includes(command))
     return console.log(help);
   if (command === "--version") return console.log(pkg.version);
+  if (command === "rehearse") {
+    requireArgs(args.length === 1 || (args.length === 3 && args[1] === "--confirm" && /^[a-f0-9]{64}$/.test(args[2])));
+    const { rehearse } = await import("./browser-rehearsal.js");
+    return print(await rehearse(args[0], args[2]));
+  }
   if (command === "compare-agents") {
     requireArgs(args.length === 1 && !!args[0]);
     const {readFileSync,statSync} = await import("node:fs");

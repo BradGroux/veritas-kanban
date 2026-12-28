@@ -24,6 +24,7 @@ test('two local applications require separate consent and resume a lost reply wi
   ]);
   const receipts=[];
   const instrumented={async newContext(options){
+    assert.equal(options.offline,true);
     const context=await browser.newContext(options);
     await context.exposeFunction('submitFixture',()=>receipts.push('Submission 123 received'));
     return context;
@@ -42,6 +43,8 @@ test('two local applications require separate consent and resume a lost reply wi
   assert.equal((await runner.run(plan, preview.key)).status, 'verified');
   const next = await runner.run(plan, preview.key);
   assert.equal(next.status, 'confirm');
+  pages.set(sites[1], '<img src="http://127.0.0.1:9013/x"><button>Send to review</button>');
+  await assert.rejects(runner.run(plan,next.key),/Unexpected destination/);
   pages.set(sites[1], '<button>Submit for review</button>');
   await assert.rejects(runner.run(plan, next.key), /changed control/);
   pages.set(sites[1], '<input type=password value="private-phrase">');
@@ -59,4 +62,21 @@ test('two local applications require separate consent and resume a lost reply wi
   assert.deepEqual(await runner.run(plan, revised.key), { status: 'complete', completed: 2 });
   assert.equal(receipts.length,1);
   assert.ok(!readFileSync(file).includes('private-phrase'));
+});
+
+import { execFileSync } from 'node:child_process';
+test('vk rehearses the documented local bundle across process restarts', t => {
+  const home = mkdtempSync(join(tmpdir(), 'vk-rehearsal-'));
+  t.after(() => rmSync(home, {recursive:true,force:true}));
+  const run = (...args) => JSON.parse(execFileSync(process.execPath,
+    ['vk.js','rehearse','../docs/v7/examples/browser-rehearsal.json',...args],
+    {env:{...process.env,HOME:home},timeout:15000,encoding:'utf8'}));
+  const first = run();
+  assert.equal(first.step.control,'Save brief');
+  assert.doesNotMatch(JSON.stringify(first),/onclick/);
+  assert.equal(run('--confirm', first.key).status,'verified');
+  const second = run('--confirm', first.key);
+  assert.equal(second.step.control,'Send to review');
+  assert.deepEqual(run('--confirm', second.key),{status:'complete',completed:2});
+  assert.deepEqual(run(),{status:'complete',completed:2});
 });
