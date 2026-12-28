@@ -37,7 +37,17 @@ test('prepare, edit, preview, download and discard a private guide without board
     await click('Prepare draft');
     await p.locator('[data-draft] textarea').first().fill('Install Node locally.');
     await click('Preview');
-    const text = await p.locator('[data-draft]').innerText();
+    const preview = p.locator('[data-guide-preview]');
+    const links = preview.locator('nav a');
+    const headings = preview.locator('section h2');
+    assert.ok(await links.count()>1);
+    assert.equal(await links.count(),await headings.count());
+    assert.ok(await preview.locator('strong').count());
+    for(let i=0;i<await links.count();i++){
+      await links.nth(i).press('Enter');
+      assert.ok(await headings.nth(i).evaluate(el=>el===document.activeElement));
+    }
+    const text = await preview.innerText();
     for (const label of [
       'Install Node locally.',
       'npm run test',

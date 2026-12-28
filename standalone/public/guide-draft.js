@@ -262,6 +262,8 @@ export function offerDraft(container, rows, audience) {
     controls.innerHTML =
       '<button type="button" class="border">Preview</button><button type="button" class="primary" data-private-copy>Download private draft</button><button type="button">Discard draft</button>';
     const preview = document.createElement('div');
+    preview.className = 'stack';
+    preview.dataset.guidePreview = '';
     preview.style.whiteSpace = 'pre-wrap';
     preview.style.overflowWrap = 'anywhere';
     draft.append(controls, preview);
@@ -278,14 +280,23 @@ export function offerDraft(container, rows, audience) {
         .filter((s) => !s.omit),
     });
     show.onclick = () => {
-      preview.textContent =
-        format +
-        ' for ' +
-        audience +
-        '\n\n' +
-        snapshot()
-          .sections.map((s) => s.title + '\n' + s.body + '\n' + s.source)
-          .join('\n\n');
+      const copy = new DOMParser().parseFromString(renderGuide(snapshot(), 'html'), 'text/html');
+      const main = copy.querySelector('main');
+      const title = document.createElement('h2');
+      title.textContent = main.querySelector('h1').textContent;
+      title.tabIndex = -1;
+      main.querySelector('h1').replaceWith(title);
+      const headings = main.querySelectorAll('section h2');
+      for (const [i, link] of main.querySelectorAll('nav a').entries()) {
+        link.onclick = event => {
+          event.preventDefault();
+          headings[i].focus();
+        };
+      }
+      for (const heading of headings) heading.removeAttribute('id');
+      for (const section of main.querySelectorAll('section')) section.className='section stack';
+      preview.replaceChildren(...main.children);
+      title.focus();
     };
     const tools = document.createElement('div');
     tools.className = 'wrap';
