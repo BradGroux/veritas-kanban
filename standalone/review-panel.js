@@ -72,12 +72,14 @@ export function validPanel(panel, excluded) {
 }
 export function progress(r) {
   if (!r.panel) return;
-  const received = r.panel.profiles
-    .filter((p) => r.agentReplies?.[p.id]?.body?.length)
+  const replied = r.panel.profiles.filter((p) => r.agentReplies?.[p.id]?.body?.length);
+  const received = replied
+    .filter((p) => !r.agentReplies[p.id].body.some((f) => f.finding === 'abstain'))
     .map((p) => p.id);
   const missing = r.panel.required.filter((id) => !received.includes(id));
   return {
     received: received.length,
+    abstentions: replied.length - received.length,
     missing,
     met: !missing.length && received.length >= r.panel.minimum,
   };

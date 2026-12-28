@@ -2,6 +2,8 @@
 
 Use a test workspace and fictional text. This development version runs Chrome on the same computer as VERITAS. It supports VERITAS and local copies of trusted static web apps. It cannot use an existing account or a live server.
 
+To prepare a plan in VERITAS, choose **Record demo** under **Project options**, **Task actions** or **Library → Skills**. The starting page follows where you opened the planner. On a task, you can also use **Results → Task recordings**. The following steps use the separate local studio to rehearse and record.
+
 1. From the source checkout, open `standalone` with the project dependencies installed. You need Chrome, Playwright, FFmpeg and ffprobe. Run `npm run demo`.
 2. In **Test setup**, select a downloaded plan or use the fields to plan a walkthrough. Use `local` for the environment and `example` for the data set. Choose `project`, `library` or `task` for the start. The task is “Check launch pricing”.
 3. **Suggest steps** inspects a fresh copy of the selected starting page. Name visible controls in your goal. If two labels overlap, name each action separately. If a control is unavailable, check the starting page before trying again. Review the captions and enter the result you expect after each action. Hidden fields may appear later. Add those steps by hand and check them during rehearsal. For a first run, use `project` and 1280 × 800. Enter a goal and audience. Choose **Add step** for each row below. Use the exact labels shown in the app.

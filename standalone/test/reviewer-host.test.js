@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { digest, token } from '../store.js';
 import { client } from './round-client.js';
-import { start, credentials } from './support.js';
+import { start, credentials, launch } from './support.js';
 test('two independent local clients pull only their invitation and resume after restart', async (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'local-reviewer-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
@@ -89,6 +89,32 @@ test('two independent local clients pull only their invitation and resume after 
     panel: { ids, minimum: 2, required: ids, diversity: 'identity' },
   });
   assert.equal(invitations, undefined);
+  const browser = await launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  page.setDefaultTimeout(3500);
+  await page.goto(s.url);
+  await page.fill('[name=username]', 'alex');
+  await page.fill('[name=password]', credentials.password);
+  await page.click('.gate .primary');
+  await page.waitForSelector('header');
+  for (const dark of [false, true]) {
+    await page.setViewportSize({ width: dark ? 390 : 1180, height: 820 });
+    await page.evaluate((d) => {
+      if (isDark(db) !== d) action('theme');
+      openTask(1);
+      switchSection('Results');
+    }, dark);
+    const panel = page.locator('vk-rounds');
+    await panel.getByRole('button', { name: 'Review rounds', exact: true }).press('Enter');
+    await panel.getByText('Reviewer connection details', { exact: true }).press('Enter');
+    const text = await panel.innerText();
+    assert.ok(text.includes(round) && text.includes(workspace));
+    assert.ok(!text.includes('0 of 0'));
+    assert.ok(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth));
+  }
+  await page.close();
+
   const pull = async (key, reply, status = 200, endpoint = 'connections/reviewer') => {
     const res = await fetch(s.url + '/api/' + endpoint, {
       method: 'POST',

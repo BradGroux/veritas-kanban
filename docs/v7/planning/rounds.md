@@ -4,12 +4,22 @@ Use the usual task review for everyday work. For a difficult choice or a second 
 
 ## Start a round
 
-Open the task and go to **Results → Review rounds**. As the assigned reviewer, choose one of two paths.
+Open the task and go to **Results → Review rounds**. As the assigned reviewer, choose the kind of review you need.
 
 - **Compare three opinions** when you need a decision. Pick a different person for customer impact, delivery feasibility and the weakest assumption. Write your starting view before opening the round. For example, should annual pricing launch in every market at once? Record another option, your evidence and what would change your mind.
 - **Check a result** when a work product is ready. Add the result and its checks first. Pick two reviewers. You can take one seat. Each reviewer must address every check.
 
+- **Ask agents for advice** appears when the host has eligible reviewers. This path has no human seats and cannot approve work. For a result that needs a human decision, use **Check a result → Invite agents** instead. Both people must still respond.
+
 Enter a question and deadline. Starting a replacement closes the previous collection. Tell participants which task to open. They can find the question and the saved edition in Results.
+
+## Invite a local reviewer
+
+Ask the operator to [set up the client](../examples/README.md#connect-a-local-reviewer) first. Check the identity, operator, model and version. Two tools that use the same identity cannot take two seats. Choose **Require response** for each reviewer whose answer you need. Set **Minimum agent replies** and decide whether models or operators must differ too.
+
+The client receives the question, checks, output and review identifiers. Share only material you have permission to send. Open **Reviewer connection details** to find the workspace, task and round IDs. The client pulls its own assignment. Starting a round does not launch an external app.
+
+If a reviewer abstains on any check, its response cannot meet the minimum. A required reviewer who abstains leaves that seat open. Review the findings after collection. If you need a replacement, start a new round. Replies from the old round stay with that round.
 
 ## Respond and compare
 

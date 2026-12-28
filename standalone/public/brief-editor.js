@@ -26,6 +26,8 @@ function help() {
  <section class="stack"><h2>Preview a plan</h2><p>Open Plan on an existing task and choose Prepare a brief. Describe the result, how to check it and who will check it. Save the edition, then choose Preview work.</p>
  <p>After acceptance or a personal self-check, select the work to link or create. Apply selected work saves those changes together. It does not run tasks or deliver a result.</p></section>
  <section class="stack"><h2>Fix a gap</h2><p>Look under Needs a decision. Open the outcome, then choose Edit brief. Clear any incorrect task and select the task that will supply the proof. If no task exists, propose one. Save and check the preview again.</p></section>
+ <section class="stack"><h2>Check the result</h2><p>Open Results, then Outcomes. Choose Show failures only to see what needs another check. A missing result stays unverified.</p></section>
+ <section class="stack"><h2>Undo an addition</h2><p>Under Applied work, choose Preview undo. Check what will stay, what will be unlinked and what will move to the archive. If someone has started work, check with them before making changes.</p></section>
  <section class="stack"><h2>What the fields mean</h2><p>An outcome is a promise. A check says what would prove it. A verifier checks the proof. A prerequisite must finish before dependent work starts. Leave an unknown baseline blank and record who can confirm it.</p></section>
  <section class="stack"><h2>How editions work</h2><p>Each save keeps the earlier text. Submit the edition to the assigned reviewer or, if none, the task owner. A new edition needs a new decision. A personal self-check stays on this board. Approval of a brief does not approve the finished work.</p></section>${btn('close', 'Back to Plan')}</div>`
   );

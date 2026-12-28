@@ -1,6 +1,6 @@
 # Draft a guide from project records
 
-In the local 7.0 preview, open **Project options → Document this project**. You can also start from **Task actions**. Select only the records and files you have permission to use.
+In the local 7.0 preview, open **Project options → Document this project**. You can also start from **Task actions** or **Library → Skills**. Select only the records and files you have permission to use.
 
 ## Check your sources
 
@@ -26,6 +26,8 @@ Proof: Record the invoice number and the rate sheet edition.
 Under **Write a guide**, choose **Procedure** and **Prepare draft**. Check that Finance appears once and points to line 2. Fill in any missing exceptions with the owner. Choose **Preview** and **Check language**. Review the suggestions before changing the text.
 
 Choose **Download private draft** to save the editable JSON. Keep it private. For a readable copy, use **Download Markdown** or **Download HTML** in the preview.
+
+If the workspace changes while you edit, download your private draft before closing. The editor removes sharing and export controls until you check the new sources. If your access changes, the draft may close immediately. Save a private copy as you work.
 
 When the rate changes, select the current sources, choose **Review sources** and load the JSON under **Compare a saved draft**. Review each difference. Download a fresh draft and keep the previous copy until you have checked the result. A draft does not record approval or update the original files.
 

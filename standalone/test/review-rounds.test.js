@@ -503,3 +503,24 @@ test('manual advice stays private, binds the edition and never adds a vote',t=>{
  board.tasks[0].output='Another price';
  assert.throws(()=>send(1,'advice',note));
 });
+
+test('an abstention never fills a required seat even after the minimum is reached',t=>{
+ const profiles=[reviewer('one'),reviewer('two')];
+ const {send,open,db,accounts,board,tick}=setup(t,()=>profiles);
+ const state={workspace:'local',shared:board,accounts,revision:1};
+ const r=send(1,'open',{...open,mode:'advice',seats:[],panel:invite});
+ for(const profile of profiles){
+ const principal={role:'reviewer',workspace:'local',identity:profile.identity,id:profile.id,task:1,round:r.id,expires:450,attempt:crypto.randomUUID()};
+ const packet=db.exchange(state,principal,1,r.id);
+ db.exchange(state,principal,1,r.id,{revision:packet.revision,attempt:principal.attempt,body:[{...result,finding:profile.id==='one'?'abstain':'concern',uncertainty:'Unknown',suggestion:'Specify currency'}],elapsedMs:5,usage:null,actualCents:null});
+ }
+ const current=send(1,'read');
+ assert.deepEqual(current.agentProgress,{received:1,abstentions:1,missing:['one'],met:false});
+ assert.equal(current.closed,null);
+ assert.equal(current.agentReplies,undefined);
+ tick(510);
+ const closed=send(1,'read');
+ assert.equal(closed.closed,'deadline');
+ assert.equal(closed.concerns.length,1);
+ assert.throws(()=>send(1,'approve',{id:r.id,reason:'Enough'}));
+});

@@ -24,7 +24,7 @@ const answer = z.strictObject({
   observation: text,
 });
 const review = z.array(answer).min(1).max(200);
-const agentBody = z.array(answer.extend({uncertainty:text, suggestion:text})).min(1).max(200);
+const agentBody = z.array(answer.extend({finding:z.enum(['supported','concern','abstain']), uncertainty:text, suggestion:text})).min(1).max(200);
 const returned = z.strictObject({
   revision:z.string().length(64), attempt:z.uuid(), body:agentBody,
   elapsedMs:z.int().nonnegative(), usage:z.int().nonnegative().nullable(),
