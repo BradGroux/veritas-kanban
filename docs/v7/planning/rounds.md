@@ -31,6 +31,8 @@ Choose **Save private draft** before leaving. Reopen Review rounds to continue. 
 
 After collection, expand each response to compare the evidence. A full response count can still include an objection. A matching concern shows both contributors. Record your reason and the retest evidence. An inconclusive retest leaves the concern open.
 
+If the problem returns before the final decision, expand **Reopen with evidence**. Describe what changed, add the new test result and choose **Reopen concern**. The earlier reason, reviewer, time and evidence remain visible. Resolve the concern again before approval.
+
 ## Decide what happens next
 
 As the assigned reviewer, explain your decision. Return the work for changes if the result needs an edit. A changed result needs a fresh review. Completing a result round does not send anything. Finish the normal task review before preparing a manual delivery.

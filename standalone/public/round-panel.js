@@ -99,6 +99,19 @@ function advisory(r) {
     <form class="stack">${field('source','Assistant and version','','text')}${field('body','Returned advice')}
     ${row(action('previewAdvice','Preview advice'))}<div class="stack" data-import></div></form>`);
 }
+function roundStatus(state) {
+  return ({
+    collected: 'Responses collected',
+    deadline: 'Deadline passed',
+    approve: 'Result approved',
+    choose: 'Decision recorded',
+    return: 'Returned for changes',
+    budget: 'Stopped at the budget limit',
+    cancel: 'Cancelled',
+    changed: 'Review out of date',
+    superseded: 'Replaced by a new round',
+  })[state] || 'Collecting responses';
+}
 function show(r, user, workspace, task) {
   const name = (id) => id.startsWith('agent:') ? r.panel.profiles.find(p=>p.id===id.slice(6))?.identity : db.accounts.find((a) => a.id === id)?.name || 'Former member';
   const choices =
@@ -135,14 +148,18 @@ function show(r, user, workspace, task) {
         '<p>Give the invited reviewer these IDs. Keep their key private.</p>'+
         '<p>Workspace · '+esc(workspace)+'<br>Task · '+task+'<br>Round · '+esc(r.id)+'</p>')
     : '';
-  return `<h3>${esc(r.question)}</h3><p>${humans}${r.concerns.filter((c) => c.open).length} open concerns · ${esc(r.closed || 'Collecting responses')}</p>
+  const count = r.concerns.filter(c => c.open).length;
+  const findings = r.mode !== 'choice' && ['collected','deadline','approve','return'].includes(r.closed)
+    ? count + (count === 1 ? ' open concern · ' : ' open concerns · ')
+    : '';
+  return `<h3>${esc(r.question)}</h3><p>${humans}${findings}${roundStatus(r.closed)}</p>
  ${r.withdrawn.length?'<p>People who withdrew or lost access · '+r.withdrawn.length+'</p>':''}
  ${r.panel?'<p>Agent replies that count · '+r.agentProgress.received+' of '+r.panel.minimum+' needed<br>Abstentions · '+r.agentProgress.abstentions+'</p>'+r.panel.profiles.map(p=>'<p>'+esc([p.provider,p.model||'Model unknown',p.version,p.identity].join(' · ')+(r.agentProgress.missing.includes(p.id)?' · Required response missing':''))+'</p>').join(''):''}
  ${invitation}
  ${Object.entries(r.agentReplies||{}).map(([id,a])=>details(name('agent:'+id),response(a.body)+'<small class="delivery-copy">'+esc(a.elapsedMs+' ms · Usage '+(a.usage??'unknown')+' · Reported cost '+(a.actualCents===null?'unknown':a.actualCents+' cents')+' · Attempt '+a.attempt+' · Review revision '+a.revision)+'</small>')).join('')}
  ${r.escalation ? `<section class="section stack" role="status"><h3>Owner decision needed</h3><p>${esc(r.escalation)} Revise the work, defer it or stop. A new round cannot settle this unchanged question.</p></section>` : ''}
  <p>Decision owner · ${esc(name(r.owner))}<br>Reply by ${esc(new Date(r.deadline).toLocaleString())}</p>
- ${missing.length ? '<p>Waiting for ' + esc(missing.join(', ')) + '</p>' : ''}
+ ${missing.length ? '<p>' + (r.closed ? 'Missing responses · ' : 'Waiting for ') + esc(missing.join(', ')) + '</p>' : ''}
  ${r.stale ? '<p>The work changed. Start a new round.</p>' : ''}
  ${details('Work under review', `<h3>${esc(work.title)}</h3><p>${esc(work.description)}</p><p>${esc(work.output)}</p>${r.edition.checks.map((c) => '<p>' + esc(c.title) + '</p>').join('')}${r.edition.procedure ? '<p>' + esc(work.procedure) + ' · Edition ' + work.version + '</p>' : ''}${r.edition.references.map((ref) => '<p>' + esc(ref.name) + ' · ' + esc(ref.body || '') + '</p>').join('')}`)}
  ${recoveredNote(r)}
@@ -150,8 +167,26 @@ function show(r, user, workspace, task) {
  ${r.starting ? details('Starting view', view(r.starting)) : ''}
  ${r.seats.map((id, i) => (r.replies[id] ? details(r.roles[i] + ' · ' + name(id), response(r.replies[id].body)) : '')).join('')}
  ${!r.closed && !r.stale && !r.historical && r.seats.includes(user) && !r.replies[user] && !r.withdrawn.includes(user) ? answer(r) : ''}
- ${r.concerns.map((c, i) => `<section class="stack"><h3>${esc(r.edition.checks.find((k) => k.key === c.check).title)} · ${c.open ? 'Open' : 'Resolved'}</h3><p>${esc(c.location)} · ${esc(c.observation)}</p><small>${esc(c.contributors.map(name).join(', '))}</small>${c.history.map((h) => '<p>' + esc(h.outcome + ' · ' + h.reason + ' · ' + h.evidence) + '</p>').join('')}${own ? `<form class="stack">${field('reason', 'What changed?')}${field('evidence', 'Retest evidence')}${row(action('resolved-' + i, 'Resolve'), action('inconclusive-' + i, 'Inconclusive'))}</form>` : ''}</section>`).join('')}
- ${r.decision ? `<p>${esc(r.decision.reason)}</p><small>Delivery is separate.</small>` : ''}
+ ${r.concerns.map((c, i) => {
+   const title = r.edition.checks.find(k => k.key === c.check).title;
+   const history = c.history.map(h => `<div class="stack">
+     <strong>${esc({resolved:'Resolved',inconclusive:'Inconclusive',reopened:'Reopened'}[h.outcome])} · ${esc(name(h.actor))}</strong>
+     <small>${esc(new Date(h.at).toLocaleString())}</small>
+     <p class="delivery-copy">${esc(h.reason)}</p>
+     <p class="delivery-copy">Evidence · ${esc(h.evidence)}</p>
+   </div>`).join('');
+   const controls = c.open
+     ? row(action('resolved-' + i, 'Resolve'), action('inconclusive-' + i, 'Inconclusive'))
+     : row(action('reopened-' + i, 'Reopen concern'));
+   const form = `<form class="stack">${field('reason', 'What changed?')}${field('evidence', 'Retest evidence')}${controls}</form>`;
+   return `<section class="stack">
+     <h3>${esc(title)} · ${c.open ? 'Open' : 'Resolved'}</h3>
+     <p class="delivery-copy">${esc(c.location)} · ${esc(c.observation)}</p>
+     <small>${esc(c.contributors.map(name).join(', '))}</small>
+     ${history}${own ? (c.open ? form : details('Reopen with evidence', form)) : ''}
+   </section>`;
+ }).join('')}
+ ${r.decision ? `<p class="delivery-copy">${esc(r.decision.reason)}</p><small>${esc(name(r.decision.actor))} · ${esc(new Date(r.decision.at).toLocaleString())}</small><small>Delivery is separate.</small>` : ''}
  ${own ? `<form class="stack">${field('reason', r.mode === 'choice' ? 'Decision and tradeoff' : 'Reason for your decision')}${row(canDecide ? (r.mode === 'choice' ? action('choose', 'Record decision', 'primary') : action('approve', 'Approve result', 'primary')) : '', action('return', 'Return for changes'), action('cancel', 'Cancel round', ''), action('budget', 'Stop for budget', ''))}</form>` : ''}
  ${choices}`;
 }
@@ -203,7 +238,7 @@ customElements.define(
                     row(
                       action(
                         'past-' + i,
-                        item.question + ' · ' + (item.closed || 'Collecting responses'),
+                        item.question + ' · ' + roundStatus(item.closed),
                         ''
                       )
                     )

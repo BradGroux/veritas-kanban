@@ -287,9 +287,10 @@ test('the assigned reviewer starts, saves, reopens and submits from Results in l
   t.after(() => s.close());
   const owner = client(s);
   await owner('setup', credentials);
+  const drew = client(s);
   for (const username of ['alex', 'drew']) {
     const { code } = await owner('invite', { label: username });
-    await client(s)('join', { ...credentials, code, username, name: username });
+    await (username === 'drew' ? drew : client(s))('join', { ...credentials, code, username, name: username });
   }
   const state = await owner('state');
   const data = {
@@ -362,6 +363,7 @@ test('the assigned reviewer starts, saves, reopens and submits from Results in l
     await press('Submit response');
     await panel.getByText('Response recorded.').waitFor();
     assert.match(await panel.innerText(), /1 of 2 responses/);
+    assert.doesNotMatch(await panel.innerText(), /0 open concerns/);
     await panel.getByText('Get advice manually').click();
     await panel.getByText(/Meta Muse and Grok Bot have no verified way/).waitFor();
     const packet=JSON.parse(await panel.getByLabel('Copy for review').inputValue());
@@ -378,6 +380,24 @@ test('the assigned reviewer starts, saves, reopens and submits from Results in l
     await panel.getByText('Unverified advice · Local exercise').click();
     await panel.getByText('Check sales tax again',{exact:true}).waitFor();
     assert.match(await panel.innerText(), /1 of 2 responses/);
+    const request = {workspace:state.workspace,apiVersion:1,task:1};
+    const {id} = await drew('reviews', {...request, command:'read'});
+    await drew('reviews', {...request, command:'submit',id,body:[result]});
+    await press('Review rounds');
+    await panel.getByText(/1 open concern · Responses collected/).waitFor();
+    await panel.getByLabel('What changed?').fill('Currency now appears');
+    await panel.getByLabel('Retest evidence').fill('Offer in USD');
+    await press('Resolve');
+    await panel.getByText('Reopen with evidence').press('Enter');
+    await panel.getByLabel('What changed?').fill('Currency missing on mobile');
+    await panel.getByLabel('Retest evidence').fill('Phone checkout');
+    await press('Reopen concern');
+    await panel.getByText('Reopened · alex', {exact:true}).waitFor();
+    await panel.getByText('Resolved · alex', {exact:true}).waitFor();
+    await panel.getByText('Evidence · Offer in USD', {exact:true}).waitFor();
+    await panel.getByText('Evidence · Phone checkout', {exact:true}).waitFor();
+    assert.equal(await panel.getByRole('button',{name:'Approve result'}).count(),0);
+    assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   }
 });
 test('a completed round permits only the reviewed edition and requires continuing eligibility', (t) => {
