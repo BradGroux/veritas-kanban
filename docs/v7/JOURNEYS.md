@@ -275,6 +275,8 @@ Report {{text:Product}} by {{date:Deadline}}
 
 Save a private draft. Review the name, steps, scope and exceptions before publishing to the Library. Choose **Start SOP**, choose the destination project, enter the values and review the checklist. Everyone who can read the task can see these values. Keep passwords and keys out. This creates a manual checklist. Connected apps cannot start procedures that need these inputs.
 
+When you import an SOP, select the actions it may use here. VERITAS leaves them unchecked. If an action is missing, select a replacement or revise the steps so they no longer need it. Confirm the change and publish the edition. Until then, new work stays blocked. Existing tasks keep the edition they started with.
+
 ### Try a workflow before you use it
 
 In Settings, open Automation and choose **Preview a workflow**. Switch between Map and List to edit the same steps. Follow both branches with fictional requests. At an approval, review the proposed result and continue or cancel. Changing the steps, example, edition or access invalidates the preview.

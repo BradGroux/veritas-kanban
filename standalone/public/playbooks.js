@@ -87,6 +87,22 @@ export function edition(s) {
   const { history, ...record } = s;
   return record;
 }
+export function missingActions(s) {
+  if (s?.missingActions?.length) return s.missingActions;
+  const prefix = "Unavailable actions omitted · ";
+  return typeof s?.limits === "string"
+    ? s.limits.split("\n").filter(line => line.startsWith(prefix)).map(line => line.slice(prefix.length))
+    : [];
+}
+// Published action definitions are pinned. Existing tasks retain their original snapshot.
+export function procedureProblem(s, actions, removed = []) {
+  if (!s || s.retired) return "Choose an active procedure.";
+  if (missingActions(s).length)
+    return "Edit this SOP to review the missing actions before starting work.";
+  if ((s.tools || []).some((k, i) => removed.includes(k) || !actions?.[k] ||
+      (s.allowed && !same(s.allowed[i], actions[k]))))
+    return "An action changed or was removed. Review the SOP and publish a new edition first.";
+}
 export function playbookError(old, board, actor, slot) {
   const starters = old && !old.sops ? starterProcedures() : [];
   const prior = old?.sops || [],
@@ -161,7 +177,7 @@ export function playbookError(old, board, actor, slot) {
       (next.allowed?.length || 0) !== (next.tools?.length || 0) ||
       (next.tools || []).some(
         (slot, j) =>
-          !board.actions?.[slot] ||
+          (!next.retired && removed.has(slot)) || !board.actions?.[slot] ||
           !same(board.actions[slot], next.allowed?.[j]),
       )
     )
@@ -180,7 +196,8 @@ export function playbookError(old, board, actor, slot) {
     const snap = t.procedure;
     if (snap?.libraryIndex == null) continue;
     const current = list[snap.libraryIndex];
-    if (!current || current.retired) return "Choose an active procedure.";
+    const problem = procedureProblem(current, board.actions, board.removedActions);
+    if (problem) return problem;
     const { libraryIndex, ownerName, allowed, ...record } = snap;
     const original = edition(current);
     delete original.allowed;

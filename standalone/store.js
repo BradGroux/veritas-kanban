@@ -131,6 +131,7 @@ const snapshot = z.looseObject({
   kind: index.optional(),
   version: index.optional(),
   tools: z.array(index).optional(),
+  missingActions: z.array(z.string().trim().min(1)).max(100).optional(),
   allowed: z.array(tool).optional(),
 });
 const procedure = snapshot.extend({ history: z.array(snapshot).optional() });

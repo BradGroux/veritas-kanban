@@ -1,5 +1,5 @@
 import { connectionFiles } from './connection-files.js';
-import { recipeStep } from './public/playbooks.js';
+import { recipeStep, procedureProblem } from './public/playbooks.js';
 import { validSource, mapEvent } from './public/event-map.js';
 import { z } from 'zod';
 import { check, token, digest } from './store.js';
@@ -27,7 +27,7 @@ export function connectionHost(dir, store) {
     const { command, grantId, job } = data;
     if (command === 'capabilities') {
       const procedures = store.read(u).shared?.sops ?? [];
-      const eligible = procedures.some(s => s.version && !s.retired && !s.agent &&
+      const eligible = procedures.some(s => s.version && !procedureProblem(s, board.actions, board.removedActions) && !s.agent &&
         !s.tools?.length && !s.allowed?.length && s.steps?.length && !s.steps.some(recipeStep));
       return {version:1,caller:['task.create','task.update',...(eligible?['workflow.start']:[])],
         subscriber:['events.read'],worker:[],reviewer:[]};

@@ -1,3 +1,4 @@
+import { procedureProblem } from './public/playbooks.js';
 import { z } from 'zod';
 import { parseCommand } from './workspace-api.js';
 import { check, digest } from './store.js';
@@ -47,7 +48,7 @@ export function connectionTasks(store, runs) {
       check(
         sop &&
           digest(JSON.stringify(sop)) === workflow.hash &&
-          !sop.retired &&
+          !procedureProblem(sop, state.shared.actions, state.shared.removedActions) &&
           !sop.agent &&
           !sop.tools?.length &&
           !sop.allowed?.length,

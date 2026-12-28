@@ -116,3 +116,15 @@ for (const team of [true, false])
     assert.deepEqual(row.procedure.allowed, []);
     assert.doesNotMatch(JSON.stringify(row.procedure), /Desk|private|Original campaign/);
   });
+
+import { procedureProblem } from '../public/playbooks.js';
+test('a changed action or an unresolved import blocks new work', () => {
+  const local = [{name:'Read', usage:'Read the current task'}];
+  const s = {tools:[0], allowed:structuredClone(local)};
+  assert.equal(procedureProblem(s,local),undefined);
+  assert.match(procedureProblem(s,local,[0]), /removed/);
+  assert.match(procedureProblem({...s,missingActions:['Send']},local), /missing/);
+  assert.match(procedureProblem({...s,limits:'Unavailable actions omitted · Send'},local), /missing/);
+  local[0].usage = 'Read every task';
+  assert.match(procedureProblem(s,local), /changed/);
+});

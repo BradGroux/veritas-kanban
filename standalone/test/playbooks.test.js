@@ -277,6 +277,10 @@ for (const personal of [false, true])
         /Remote publisher/,
       );
       assert.equal(await page.inputValue(".screen [name=assignee]"), "-1");
+      const local = page.locator('.screen fieldset:not([disabled]) [name=tools]');
+      assert.equal(await local.evaluateAll(nodes => nodes.some(n => n.checked)), false);
+      await local.nth(0).check();
+      await local.nth(1).check();
       await submit();
       await open();
       assert.deepEqual(
@@ -290,6 +294,17 @@ for (const personal of [false, true])
       const saved = await page.evaluate(() => db.sops[4]);
       assert.match(saved.limits, /Unavailable actions omitted · Remote publisher/);
       assert.deepEqual(saved.steps, file.procedure.steps);
+      assert.deepEqual(saved.missingActions, ["Remote publisher"]);
+      await click("startSop:4");
+      assert.equal(await page.locator('form[data-form^="create:"]').count(), 0);
+      await click("sop:4");
+      await page.check(".screen [name=resolvedActions]");
+      await fill("change", "Use local actions only");
+      await review();
+      await decide("publish");
+      await open();
+      assert.equal(await page.evaluate(() => procedureProblem(db.sops[4],db.actions)), undefined);
+      assert.equal(await page.evaluate(() => db.tasks.length), 1);
       await page.evaluate(() => openTask(db.tasks[0].id));
       await click("section:Workflow");
       assert.deepEqual(await page.evaluate(() => task()), active);

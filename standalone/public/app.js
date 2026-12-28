@@ -1475,6 +1475,14 @@ function chooseChecklist(form, chosen) {
     if (source === "sop" ? !procedures()[index] : !db.checklistDrafts[index]) return;
   } else if (String(chosen) !== "-1" && !/^\d+$/.test(String(chosen))) return;
   const s = source === "sop" ? procedures()[index] : null;
+  if (s) {
+    const problem = procedureProblem(s, toolsCatalog(), db.removedActions);
+    if (problem) {
+      const picker = form.querySelector("[data-templates]");
+      if (picker) picker.value = form.dataset.template ?? "-1";
+      return toast(problem);
+    }
+  }
   const item = s
     ? [
         s.name,
@@ -2378,6 +2386,8 @@ function action(str) {
       if (p < 0) return action("project");
       const s = procedures()[n];
       if (s.retired) return toast("This SOP is retired.");
+      const problem = procedureProblem(s, toolsCatalog(), db.removedActions);
+      if (problem) return toast(problem);
       show("New task", "", "create:0");
       chooseChecklist(screens.at(-1).content.querySelector("form"), "sop:" + n);
       return;
@@ -3015,7 +3025,7 @@ document.addEventListener("submit", (e) => {
   }
   if (a === "extractRecipe") return editRecipe(data.source);
   if (a === "suggestSop") return prepareRevision(+b, Number(f.dataset.form.split(":")[2]),data);
-  if (a === "publishSop") publishPrior(+b, f.dataset.form.split(":")[2], x);
+  if (a === "publishSop" && publishPrior(+b, f.dataset.form.split(":")[2], x) === false) return;
   if (a === "sop") {
     const review = f.querySelector("dialog.sop-save");
     if (review && !review.open) return reviewSop(f, review);
@@ -3080,7 +3090,11 @@ document.addEventListener("submit", (e) => {
     case "removeDemo":
       return removeDemo();
     case "create": {
-      if (data.procedure != null) saveLibraryDefaults();
+      if (data.procedure != null) {
+        const problem = procedureProblem(procedures()[+data.procedure], toolsCatalog(), db.removedActions);
+        if (problem) return toast(problem);
+        saveLibraryDefaults();
+      }
       const backlog = e.submitter?.value === "backlog";
       id = Math.max(0, ...db.tasks.map((x) => x.id)) + 1;
       let checks = y

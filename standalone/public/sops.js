@@ -174,6 +174,8 @@ function sopForm(s, draft = false) {
     );
   };
   return (
+    (missingActions(s).length ? `<p role="alert">Missing actions · ${esc(missingActions(s).join(", "))}</p>
+      <label class="check"><input type="checkbox" name="resolvedActions"><span>I selected replacements or removed the need for these actions.</span></label>` : "") +
     (s?.base && procedures()[s.base.index] ? `<details><summary>Compare with version ${sopVersion(procedures()[s.base.index])}</summary>${sopDocument(procedures()[s.base.index])}</details>`:"")+
     (s && catalog.starterWarning(s)
       ? '<p role="status" class="danger">' +
@@ -294,6 +296,12 @@ function saveProcedure(f, data, b, privateDraft) {
     try{recipeFields(entry.steps);}catch(error){toast(error.message);return false;}
   }
   const source = f.starterSource || priorDraft || prev;
+  const missing = missingActions(source);
+  if (missing.length) {
+    if (!data.resolvedActions) entry.missingActions = missing;
+    else if (entry.limits) entry.limits = entry.limits.split("\n")
+      .filter(line => !line.startsWith("Unavailable actions omitted · ")).join("\n");
+  }
   if (source?.starterId) {
     entry.starterId = source.starterId;
     entry.starterVersion = source.starterVersion;
@@ -356,7 +364,7 @@ function sopSnapshot(s, libraryIndex) {
     ...document,
     libraryIndex,
     ownerName: db.people[s.owner],
-    allowed: (s.tools || []).map((i) => toolsCatalog()[i]),
+    allowed: s.allowed ?? (s.tools || []).map((i) => toolsCatalog()[i]),
   };
 }
 
@@ -393,10 +401,14 @@ function publishPrior(index, version, summary) {
   const current = procedures()[index];
   const { history = [], ...prior } = current;
   const selected = version === "current" ? prior : history[Number(version)];
+  if (version !== "current" || current.retired) {
+    const problem = procedureProblem({ ...selected, retired: false }, toolsCatalog(), db.removedActions);
+    if (problem) { toast(problem); return false; }
+  }
   saveLibraryDefaults();
   db.sops[index] = {
     ...selected,
-    allowed: (selected.tools || []).map((i) => toolsCatalog()[i]),
+    allowed: selected.allowed ?? (selected.tools || []).map((i) => toolsCatalog()[i]),
     retired: version === "current" && !current.retired,
     version: sopVersion(current) + 1,
     history: [...history, prior],
@@ -461,7 +473,8 @@ async function importSop(input) {
     for (const key of Object.keys(fieldNames))
       if (!["tools", "text"].includes(key) && typeof s[key] === "string")
         entry[key] = s[key];
-    const missing = [];
+    if (s.missingActions !== undefined && !Array.isArray(s.missingActions)) throw Error();
+    const missing = [...missingActions(s)], available = [];
     for (const tool of s.allowed || []) {
       if (typeof tool.name !== "string" || typeof tool.usage !== "string")
         throw Error();
@@ -469,18 +482,22 @@ async function importSop(input) {
         (t,slot) => !db.removedActions?.includes(slot) && Object.keys(t).length===Object.keys(tool).length && Object.keys(t).every(key=>t[key]===tool[key]),
       );
       if (i < 0) missing.push(tool.name);
-      else entry.tools.push(i);
+      else available.push(tool.name);
     }
-    if (missing.length)
+    if (missing.length) {
+      entry.missingActions = [...new Set(missing)];
+      if (entry.missingActions.length > 100 || !missing.every(x => typeof x === "string" && x.trim())) throw Error();
+      entry.limits = entry.limits?.split("\n").filter(line => !line.startsWith("Unavailable actions omitted · ")).join("\n");
       entry.limits = [
         entry.limits,
-        "Unavailable actions omitted · " + missing.join(", "),
+        "Unavailable actions omitted · " + entry.missingActions.join(", "),
       ]
         .filter(Boolean)
         .join("\n");
+    }
     show(
       "Review imported SOP",
-      `<p>Choose a local owner and check the task type before publishing. No workflow will start.</p>${missing.length ? `<p role="alert">Unavailable actions omitted · ${esc(missing.join(", "))}</p>` : ""}` +
+      `<p>Choose a local owner and check the task type before publishing. No workflow will start.</p>${available.length ? `<p>Choose the local actions to allow. The original used ${esc(available.join(", "))}.</p>` : ""}` +
         sopForm(entry, true),
       "sop",
       "Publish SOP",
