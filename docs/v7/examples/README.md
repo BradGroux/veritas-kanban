@@ -220,13 +220,15 @@ Browsers with only a file list cannot report folders they silently skipped. Comp
 
 In **Settings → Automation → Recurring work**, choose **Add recurring work** and
 select **Project update draft**. Choose a project, audience, activity period
-and schedule. Use a separate schedule for each project.
+and schedule. To combine totals, open **Include other projects** and select
+the ones you want. The first project holds the draft. If a selected project
+is archived, the schedule pauses until you restore it and resume the schedule.
 
 Each run creates an editable task in that project. The audience is a writing
 prompt. It grants no access and sends no messages. Everyone who can read the
 task can see the draft. Review it before sharing.
 
-Stage, blocker and review counts cover the active project at run time.
+Stage, blocker and review counts cover all selected projects at run time.
 The activity count covers the last 1, 7 or 30 days. The draft links to up to
 20 active, blocked or review tasks. Unknown costs do not mean zero.
 

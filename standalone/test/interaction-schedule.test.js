@@ -21,7 +21,7 @@ for (const dark of [false, true])
         await page.evaluate(() => openChat(false));
         await page.fill('.chat-panel textarea', 'Preserve this draft');
       }
-      await page.click('.schedule-editor summary');
+      await page.click('.schedule-editor > summary');
       await page.fill('.schedule-editor [name=title]', 'Daily review');
       await page.fill(
         '.schedule-editor [name=first]',

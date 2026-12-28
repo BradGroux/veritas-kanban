@@ -17,6 +17,9 @@ export const reportWindows = [1, 7, 30];
 export const stages = ['To do', 'In progress', 'In review', 'Done'];
 const active = (board, p) => !!board.projects[p] && !board.archived?.includes(p);
 
+function available(board, rule) {
+  return active(board, rule.project) && (rule.include ?? []).every(id => active(board, id));
+}
 export function validRule(r) {
   return (
     !!r &&
@@ -33,6 +36,9 @@ export function validRule(r) {
     (r.last === undefined ||
       (Number.isSafeInteger(r.last) && r.last >= 0 && r.last < 8640000000000000)) &&
     Object.hasOwn(kinds, r.kind) &&
+    (r.include === undefined || (r.kind === 'update' && Array.isArray(r.include) &&
+      new Set(r.include).size === r.include.length &&
+      r.include.every(id => Number.isSafeInteger(id) && id >= 0 && id !== r.project))) &&
     (r.kind === 'update'
       ? reportAudiences.includes(r.audience) && reportWindows.includes(r.days)
       : r.audience === undefined && r.days === undefined) &&
@@ -193,6 +199,7 @@ export function configure(board, command, actor, now, routes) {
       kind,
       actor,
       ...(kind === 'update' ? { audience: command.audience, days: command.days } : {}),
+      ...(command.include !== undefined ? { include: command.include } : {}),
       ...(command.executor !== undefined ? { executor: command.executor } : {}),
       paused: false,
       ...(kind === 'queue'
@@ -208,7 +215,7 @@ export function configure(board, command, actor, now, routes) {
           }),
     };
     if (!validRule(rule)) return 'Check the name, project and trigger.';
-    if (!active(board, project)) return 'Choose an active project.';
+    if (!available(board, rule)) return 'Choose an active project.';;
     if (rule.executor) {
       const limit = assignmentLimit(board, rule, routes);
       if (limit) return limit;
@@ -229,7 +236,7 @@ export function configure(board, command, actor, now, routes) {
   if (action === 'remove') rules.splice(i, 1);
   else if (action === 'pause') rule.paused = true;
   else if (action === 'resume') {
-    if (!active(board, rule.project)) return 'Restore this project before resuming.';
+    if (!available(board, rule)) return rule.include?.length ? 'Restore all selected projects before resuming.' : 'Restore this project before resuming.';
     if (now >= rule.until || rule.budget === 0)
       return 'This schedule has ended. Add a new schedule.';
     if (rule.executor) {
@@ -246,12 +253,12 @@ export function configure(board, command, actor, now, routes) {
 }
 // Generate from the same pre-run snapshot as the stage totals. No report sends
 // itself. An owner can edit the work product and request review like any task.
-function reportDraft(rule, tasks, counts, now) {
+function reportDraft(rule, tasks, counts, now, scope) {
   const start = now - rule.days * intervals.daily;
   let changed = 0, blocked = 0;
   const links = [];
   for (const task of tasks) {
-    if (task.p !== rule.project || task.bin) continue;
+    if (!scope.has(task.p) || task.bin) continue;
     const activity = task.events?.some(event => {
       const at = Date.parse(event[2]);
       return at > start && at <= now;
@@ -265,6 +272,7 @@ function reportDraft(rule, tasks, counts, now) {
   const asOf = new Date(now).toISOString();
   const lines = [
     rule.audience + ' · As of ' + asOf,
+    ...(scope.size > 1 ? ['Combined totals for ' + scope.size + ' projects'] : []),
     stages.map((stage, i) => stage + ' ' + counts[i]).join(' · '),
     'Tasks with activity since ' + new Date(start).toISOString() + ' · ' + changed,
     'Blocked now · ' + blocked,
@@ -307,7 +315,7 @@ function pauseInactive(board, accounts, now) {
   for (const rule of board.recurring || []) {
     if (
       !rule.paused &&
-      (!active(board, rule.project) ||
+      (!available(board, rule) ||
         (rule.executor && accounts[rule.actor]?.role !== 'owner') ||
         !['owner', 'admin'].includes(accounts[rule.actor]?.role))
     ) {
@@ -330,7 +338,8 @@ export function runDue(board, accounts, now, routes) {
   for (const r of board.recurring) {
     if (r.paused || (r.kind !== 'queue' && r.next > now)) continue;
     const counts = [0, 0, 0, 0];
-    for (const t of snapshot) if (t.p === r.project && !t.bin) counts[t.s]++;
+    const scope = new Set([r.project, ...(r.include ?? [])]);
+    for (const t of snapshot) if (scope.has(t.p) && !t.bin) counts[t.s]++;
     const createsTask = r.kind === 'task' || r.kind === 'update';
     if (r.kind === 'queue') {
       const above = counts[r.stage] >= r.threshold;
@@ -397,7 +406,7 @@ export function runDue(board, accounts, now, routes) {
         checks: [],
         desc: '',
         output: '',
-        ...(r.kind === 'update' ? reportDraft(r, snapshot, counts, now) : {}),
+        ...(r.kind === 'update' ? reportDraft(r, snapshot, counts, now, scope) : {}),
         events: [[r.actor, 'Created by schedule · ' + r.title, at, 'activity']],
       });
     } else {

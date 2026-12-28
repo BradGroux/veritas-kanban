@@ -662,6 +662,10 @@ function recurringWork(queue) {
  <label class="field">Last day<input type="date" name="end"></label>
  <label class="field">Missed runs<select name="missed"><option value="once">Run once when available</option><option value="skip">Skip after one minute</option></select></label>
  ${canChooseAgent() && !db.boardOnly ? `<label class="field" data-task-agent>Task agent<select name="executor"><option value="">Unassigned</option>${session.engines.map(x => `<option>${esc(x)}</option>`).join("")}</select><small>Open the task to start the agent. Scheduling never sends a request.</small></label>` : ""}
+ <details class="project-guide" data-report-projects hidden>
+ <summary>Include other projects ${I("ChevronDown")}</summary>
+ <div class="stack"><p>The draft combines totals and links to tasks across the selected projects. Anyone who can read the draft can see those totals.</p>
+ ${db.projects.map((name,i)=>activeProject(i)?'<label class="check"><input type="checkbox" name="include" value="'+i+'" disabled>'+esc(name)+'</label>':"").join("")}</div></details>
  <label class="field" data-report-option hidden>Audience<select name="audience" disabled>${recurrence.reportAudiences.map(label=>"<option>"+esc(label)+"</option>").join("")}</select></label>
  <label class="field" data-report-option hidden>Activity period<select name="days" disabled>${recurrence.reportWindows.map(n=>'<option value="'+n+'" '+(n===7?"selected":"")+'>'+(n===1?"Last 24 hours":"Last "+n+" days")+"</option>").join("")}</select></label>
  <label class="field" data-overlap>Previous task still open<select name="overlap"><option value="allow">Create another task</option><option value="skip">Skip this run</option></select></label>
@@ -703,7 +707,7 @@ function recurringWork(queue) {
           " · " +
           time(r.next, r.zone);
       return `<section class="stack sectionhead"><div class="bar"><h2>${esc(r.title)}</h2>${canEdit ? `<label class="check"><input type="checkbox" role="switch" aria-label="Run ${esc(r.title)}" data-change="schedule:${r.id}" ${r.paused ? "" : "checked"}>${r.paused ? "Paused" : "Active"}</label>` : ""}</div>
-   <p>${esc(db.projects[r.project])} · ${recurrence.kinds[r.kind]}${r.kind === "update" ? " · " + esc(r.audience) + " · " + (r.days === 1 ? "Last 24 hours" : "Last " + r.days + " days") : ""}${r.executor ? " · " + esc(r.executor) : ""} · ${trigger}</p>
+   <p>${esc([r.project,...(r.include || [])].map(i=>db.projects[i]).join(", "))} · ${recurrence.kinds[r.kind]}${r.kind === "update" ? " · " + esc(r.audience) + " · " + (r.days === 1 ? "Last 24 hours" : "Last " + r.days + " days") : ""}${r.executor ? " · " + esc(r.executor) : ""} · ${trigger}</p>
    <p class="muted">${r.paused ? "No upcoming run" : action}${r.last ? " · Last run " + time(r.last, r.zone) : ""}</p>
    ${r.receipt ? `<p class="muted">${time(r.receipt.due, r.zone)} · ${esc(r.receipt.result)}</p>` : ""}
    ${r.history?.length ? `<details><summary>Earlier results</summary><ol>${r.history.map(row => `<li>${time(row.due, r.zone)} · ${esc(row.result)}</li>`).join("")}</ol></details>` : ""}
@@ -738,6 +742,15 @@ function previewSchedule(form) {
   form.querySelector("[data-overlap]").hidden=!["task","update"].includes(data.kind);
   for (const control of form.querySelectorAll("[data-timed] input, [data-timed] select"))
     control.disabled=queue;
+  const extras = form.querySelector("[data-report-projects]");
+  const choices = extras.querySelectorAll("input");
+  extras.hidden = data.kind !== "update" || choices.length < 2;
+  for (const control of choices) {
+    const destination = control.value === data.project;
+    control.closest("label").hidden = destination;
+    control.disabled = extras.hidden || destination;
+    if (destination) control.checked = false;
+  }
   for (const label of form.querySelectorAll("[data-report-option]")) {
     label.hidden = data.kind !== "update";
     label.querySelector("select").disabled = label.hidden;

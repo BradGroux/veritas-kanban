@@ -46,7 +46,7 @@ function validate(state) {
   );
   if (board.recurring !== undefined)
     check(Array.isArray(board.recurring) && board.recurring.length <= 50 &&
-      board.recurring.every(rule => validRule(rule) && rule.actor === 0 && rule.project < board.projects.length) &&
+      board.recurring.every(rule => validRule(rule) && rule.actor === 0 && rule.project < board.projects.length && (rule.include ?? []).every(id => id < board.projects.length)) &&
       new Set(board.recurring.map(rule => rule.id)).size === board.recurring.length);
   for (const field of ["tasks", "templates", "messages", "views", "alerts"])
     check(Array.isArray(board[field]));

@@ -2999,7 +2999,10 @@ document.addEventListener("submit", (e) => {
         title: x,
         project: +data.project,
         kind: data.kind,
-        ...(data.kind === "update" ? { audience: data.audience, days: Number(data.days) } : {}),
+        ...(data.kind === "update" ? {
+          audience: data.audience, days: Number(data.days),
+          include: new FormData(f).getAll("include").map(Number),
+        } : {}),
         ...(data.kind === "task" && data.executor ? { executor: data.executor } : {}),
         frequency: data.frequency,
         ...(data.kind === "queue" ? {} : recurrence.options(data)),

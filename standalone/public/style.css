@@ -2262,7 +2262,7 @@ small[data-state]::before { margin:0 5px 0 4px }
 .setting-index > .bar { flex-wrap: wrap; }
 
 .schedule-editor { max-width: 640px; }
-.schedule-editor summary { cursor: pointer; color: var(--blue); font-weight: 500; }
+.schedule-editor > summary { cursor: pointer; color: var(--blue); font-weight: 500; }
 .schedule-editor form { padding-top: var(--space-16); }
 .schedule-fields:not([hidden]) { display: grid; gap: var(--space-16); grid-template-columns: repeat(auto-fit, minmax(min(100%, 225px), 1fr)); }
 .schedule-fields :is(input,select) { min-width: 0; width: 100%; }

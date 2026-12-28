@@ -208,3 +208,23 @@ test('report drafts preserve scope across missed runs, overlap and lost access',
   assert.equal(board.tasks.length,6);
   assert.deepEqual(board.messages,[]);
 });
+
+test('combined report scopes counts and links and pauses on loss of a source project', () => {
+  const {board,rule,tick}=setup('2026-06-06T05:00');
+  board.projects.push('Launch','Other');
+  Object.assign(rule,{kind:'update',audience:'Leadership',days:7,include:[1]});
+  for (const include of [[0],[1,1],[-1],['1'],null]) assert.equal(validRule({...rule,include}),false);
+  assert.ok(validRule(rule));
+  board.tasks=[0,1,2].map(p=>({p,id:p+1,s:2,events:[]}));
+  assert.ok(tick(rule.next));
+  const report = board.tasks[0];
+  assert.equal(report.p,0);
+  assert.match(report.output,/Combined totals for 2 projects/);
+  assert.match(report.output,/2 awaiting review/);
+  assert.deepEqual(report.links.map(link=>link.target),[1,2]);
+  board.archived=[1];
+  assert.ok(tick(rule.next));
+  assert.equal(rule.paused,true);
+  assert.equal(board.tasks.length,4);
+  assert.match(configure(board,{action:'resume',id:rule.id},0,rule.next),/Restore/);
+});

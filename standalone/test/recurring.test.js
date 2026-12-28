@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { join } from "node:path";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { DatabaseSync } from "node:sqlite";
 import { backupWorkspace, restoreWorkspace, storage } from "../store.js";
@@ -170,7 +170,7 @@ for (const personal of [false, true])
       }
       await page.click('[data-a="directory:scheduler"]');
       const add = async (kind, name) => {
-        await page.click(".schedule-editor summary");
+        await page.click(".schedule-editor > summary");
         await page.selectOption("[name=kind]", kind);
         if (!personal && kind === "task") {
           await page.selectOption("[name=executor]", "Veritas");
@@ -242,7 +242,7 @@ for (const personal of [false, true])
       assert.match(await page.innerText("main"), /Queue monitor/);
       assert.match(await page.innerText("main"), /Scheduled report/);
       await page.evaluate(() => visitSettings("scheduler", ""));
-      await page.click(".schedule-editor summary");
+      await page.click(".schedule-editor > summary");
       await page.selectOption("[name=kind]", "checks");
       await page.selectOption("[name=zone]", "Asia/Tokyo");
       await page.fill("[name=first]", "2031-03-02T10:30");
@@ -272,10 +272,19 @@ test("project update draft settings persist on shared and offline boards", async
       await synced(page);
       await page.context().setOffline(true);
     }else await signup(page,host.url);
+    await page.evaluate(()=>action('project'));
+    await page.fill('.screen [name=title]', 'Launch team');
+    await page.click('.screen .primary');
+    await synced(page);
     await page.evaluate(()=>visitSettings('scheduler',''));
-    await page.locator('.schedule-editor summary').press('Enter');
+    await page.locator('.schedule-editor > summary').press('Enter');
     const f=page.locator('.schedule-editor form');
     await f.locator('[name=kind]').selectOption('update');
+    await f.locator('[data-report-projects] summary').press('Enter');
+    const extra = f.locator('[name=include]:visible').first();
+    const other = Number(await extra.getAttribute('value'));
+    assert.equal((await extra.boundingBox()).width,18);
+    await extra.press('Space');
     await f.getByLabel('Audience').selectOption('Leadership');
     await f.getByLabel('Activity period').selectOption('30');
     await f.getByLabel('Repeat').selectOption('weekly');
@@ -285,11 +294,23 @@ test("project update draft settings persist on shared and offline boards", async
     await f.getByRole('button',{name:'Add schedule'}).press('Enter');
     await page.getByRole('switch',{name:'Run Launch progress'}).waitFor();
     const rule=await page.evaluate(async()=>(await api('state')).shared.recurring.at(-1));
+    assert.deepEqual(rule.include,[other]);
+    assert.notEqual(rule.project,other);
     assert.deepEqual([rule.audience,rule.days,rule.frequency],['Leadership',30,'weekly']);
     if(personal){
-      await page.evaluate(()=>api('tick',{revision:session.revision}));
-      const task=await page.evaluate(async()=>(await api('state')).shared.tasks[0]);
+      await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
+      await page.waitForFunction(()=>db.tasks.some(t=>t.title==='Launch progress'));
+      const task=await page.evaluate(()=>db.tasks.find(t=>t.title==='Launch progress'));
       assert.match(task.output,/Leadership · As of/);
+      assert.match(task.output,/Combined totals for 2 projects/);
+      const {makeBackup}=await import('../public/personal-backup.js');
+      await page.evaluate(()=>visitSettings('maintenance',''));
+      const pending=page.waitForEvent('download');
+      await page.getByRole('button',{name:'Download personal backup'}).click();
+      const {state}=JSON.parse(await readFile(await (await pending).path(),'utf8'));
+      assert.deepEqual(state.shared.recurring.at(-1).include,[other]);
+      state.shared.recurring.at(-1).include=[state.shared.projects.length];
+      await assert.rejects(makeBackup(state), /Invalid personal backup/);
     }
     await page.close();
   }
