@@ -76,7 +76,7 @@ function recoveredNote(r) {
  return details('Your earlier private draft','<p>Copy any notes you still need. Check the new edition before submitting a response.</p>'+lines.map(line=>'<p class="delivery-copy">'+esc(line)+'</p>').join(''));
 }
 function show(r, user) {
-  const name = (id) => db.accounts.find((a) => a.id === id)?.name || 'Former member';
+  const name = (id) => id.startsWith('agent:') ? r.panel.profiles.find(p=>p.id===id.slice(6))?.identity : db.accounts.find((a) => a.id === id)?.name || 'Former member';
   const choices =
     r.canOwn && !r.historical
       ? row(action('choice', 'Compare three opinions'), action('result', 'Check a result'),r.profiles?.length?action('advice','Ask agents for advice'):'')
@@ -97,7 +97,7 @@ function show(r, user) {
       ? o
           .map(
             (f) =>
-              `<p><strong>${esc(r.edition.checks.find((c) => c.key === f.check)?.title || 'Check')} · ${esc(f.finding)}</strong><br>${esc(f.location)} · ${esc(f.observation)}<br>${esc(f.evidence)}</p>`
+              `<p><strong>${esc(r.edition.checks.find((c) => c.key === f.check)?.title || 'Check')} · ${esc(f.finding)}</strong><br>${esc(f.location)} · ${esc(f.observation)}<br>${esc(f.evidence)}${f.uncertainty?'<br>Uncertainty · '+esc(f.uncertainty)+'<br>Suggested change · '+esc(f.suggestion):''}</p>`
           )
           .join('')
       : view(o);
@@ -107,6 +107,7 @@ function show(r, user) {
     own && r.mode!=='advice' && r.closed === 'collected' && !missing.length && !r.concerns.some((c) => c.open);
   return `<h3>${esc(r.question)}</h3><p>${r.received} of ${r.seats.length} responses · ${r.concerns.filter((c) => c.open).length} open concerns · ${esc(r.closed || 'Collecting responses')}</p>
  ${r.panel?'<p>People required · '+r.seats.length+'<br>Agent replies · '+r.agentProgress.received+' of '+r.panel.minimum+' needed</p>'+r.panel.profiles.map(p=>'<p>'+esc(p.provider+' · '+p.identity+(r.agentProgress.missing.includes(p.id)?' · Response required':''))+'</p>').join(''):''}
+ ${Object.entries(r.agentReplies||{}).map(([id,a])=>details(name('agent:'+id),response(a.body)+'<small>'+esc(a.elapsedMs+' ms · Usage '+(a.usage??'unknown')+' · Cost '+(a.actualCents===null?'unknown':a.actualCents+' cents')+' · Attempt '+a.attempt)+'</small>')).join('')}
  ${r.escalation ? `<section class="section stack" role="status"><h3>Owner decision needed</h3><p>${esc(r.escalation)} Revise the work, defer it or stop. A new round cannot settle this unchanged question.</p></section>` : ''}
  <p>Decision owner · ${esc(name(r.owner))}<br>Reply by ${esc(new Date(r.deadline).toLocaleString())}</p>
  ${missing.length ? '<p>Waiting for ' + esc(missing.join(', ')) + '</p>' : ''}

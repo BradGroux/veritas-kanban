@@ -24,6 +24,18 @@ const answer = z.strictObject({
   observation: text,
 });
 const review = z.array(answer).min(1).max(200);
+const agentBody = z.array(answer.extend({uncertainty:text, suggestion:text})).min(1).max(200);
+const returned = z.strictObject({
+  revision:z.string().length(64), attempt:z.uuid(), body:agentBody,
+  elapsedMs:z.int().nonnegative(), usage:z.int().nonnegative().nullable(),
+  actualCents:z.int().nonnegative().nullable()
+});
+const sealed = returned.extend({receipt:z.uuid(), at:z.int().nonnegative()});
+function revision(r){return hash([r.id,r.edition,r.question,r.deadline,r.panel]);}
+function complete(r,reply){
+ return reply.revision===revision(r)&&reply.body.length===r.edition.checks.length&&
+ r.edition.checks.every(c=>reply.body.some(f=>f.check===c.key));
+}
 const roles = {
   advice: [],
   choice: ['Customer impact', 'Delivery feasibility', 'Weakest assumption'],
@@ -71,9 +83,10 @@ export function material(board, t) {
 }
 function concerns(r, active) {
   const groups = new Map();
-  if (r.mode === 'result')
-    for (const id of active) {
-      for (const f of r.seals[id].body)
+  if (r.mode !== 'choice')
+    for (const [id,reply] of [...active.map(id=>[id,r.seals[id]]),
+      ...Object.entries(r.agentReplies||{}).map(([id,reply])=>['agent:'+id,reply])]) {
+      for (const f of reply.body)
         if (f.finding === 'concern') {
           const key = hash([f.check, f.location, f.observation]);
           if (!groups.has(key))
@@ -96,7 +109,7 @@ function concerns(r, active) {
 const normalized = value => value.trim().replace(/\s+/g,' ').toLowerCase();
 function disputes(r, ids) {
   if (!['collected','deadline','return'].includes(r.closed)) return [];
-  if (r.mode === 'result') return concerns(r, ids).filter(c => c.open).map(c => c.key);
+  if (r.mode !== 'choice') return concerns(r, ids).filter(c => c.open).map(c => c.key);
   const positions = [...new Set([r.starting,...ids.map(id => r.seals[id].body)].map(o => normalized(o.recommendation)))];
   return positions.length > 1 ? [hash(positions.sort())] : [];
 }
@@ -111,6 +124,45 @@ export function reviewRounds(dir, workspace, clock = Date.now, registry = () => 
   sql.exec(
     'PRAGMA busy_timeout=1500; PRAGMA synchronous=FULL; CREATE TABLE IF NOT EXISTS rounds(seq INTEGER PRIMARY KEY, workspace TEXT, task INTEGER, id TEXT UNIQUE, data TEXT); CREATE INDEX IF NOT EXISTS round_history ON rounds(workspace,task,seq)'
   );
+  // This entry point is private to the authenticated host. Never dispatch it from a user command.
+  function exchange(state,principal,task,id,body){
+    need(state.workspace===workspace&&principal?.role==='reviewer'&&principal.workspace===workspace,'Review unavailable.',403);
+    const row=sql.prepare('SELECT data FROM rounds WHERE workspace=? AND task=? ORDER BY seq DESC LIMIT 1').get(workspace,task);
+    const r=row&&JSON.parse(row.data);
+    const profile=r?.panel?.profiles.find(p=>p.identity===principal.identity&&p.id===principal.id);
+    const t=state.shared.tasks.find(t=>t.id===task);
+    need(profile&&r.id===id&&t&&principal.round===id&&principal.task===task,'Review unavailable.',403);
+    const owner=state.accounts[t.reviewer];
+    const edition=material(state.shared,t);
+    need(owner?.id===r.owner&&eligible(owner,'reviewer')&&state.accounts[t.owner]?.id===r.author&&
+      same(r.edition,edition)&&currentPanel(r.panel,candidates(registry(workspace),new Set([r.author,r.owner,state.accounts[edition.brief?.actor]?.id]))),'Review changed.');
+    const now=clock();
+    if(body!==undefined){
+      const reply=returned.parse(body);
+      need(complete(r,reply)&&principal.attempt===reply.attempt,'Check the invitation and answer every check once.');
+      const prior=r.agentReplies[profile.id];
+      if(prior){
+        const {at,receipt,...previous}=prior;
+        need(same(previous,reply),'A different response is already sealed.');
+        return {receipt};
+      }
+      need(!r.closed&&!r.decision&&now<r.deadline&&now<principal.expires,'Review closed.');
+      need(!Object.values(r.agentReplies).some(x=>x.attempt===reply.attempt),'Duplicate attempt.');
+      const receipt=randomUUID();
+      r.agentReplies[profile.id]={...reply,receipt,at:now};
+      sql.prepare('UPDATE rounds SET data=? WHERE workspace=? AND task=? AND id=?').run(JSON.stringify(r),workspace,task,id);
+      run(state,r.owner,{task,command:'read'});
+      return {receipt};
+    }
+    need(!r.closed&&!r.decision&&now<r.deadline&&now<principal.expires,'Review closed.');
+    return {round:id,revision:revision(r),deadline:Math.min(r.deadline,principal.expires),question:r.question,
+      checks:r.edition.checks.map(({key,title})=>({key,title})),output:r.edition.work.output};
+  }
+  function transaction(fn){
+    sql.exec('BEGIN IMMEDIATE');
+    try{const result=fn();sql.exec('COMMIT');return result;}
+    catch(error){sql.exec('ROLLBACK');throw error;}
+  }
   function run(state, actor, input) {
     const now = clock(),
       accounts = state.accounts,
@@ -368,17 +420,8 @@ export function reviewRounds(dir, workspace, clock = Date.now, registry = () => 
       const issue = proofIssue(board, t, accounts);
       need(!issue, issue);
     },
-    handle(state, actor, input) {
-      sql.exec('BEGIN IMMEDIATE');
-      try {
-        const result = run(state, actor, input);
-        sql.exec('COMMIT');
-        return result;
-      } catch (error) {
-        sql.exec('ROLLBACK');
-        throw error;
-      }
-    },
+    exchange:(...args)=>transaction(()=>exchange(...args)),
+    handle:(...args)=>transaction(()=>run(...args)),
     close: () => sql.close(),
   };
 }
@@ -386,8 +429,15 @@ export function reviewRounds(dir, workspace, clock = Date.now, registry = () => 
 export function validRound(row,people){
  const r=JSON.parse(row.data);
  if(r.panel!==undefined||r.mode==='advice'||r.agentReplies!==undefined){
- if(!r.panel||r.mode==='choice'||!validPanel(r.panel,new Set([r.owner,r.author]))||!r.agentReplies||Object.keys(r.agentReplies).length)return false;
- if(['approve','choose','collected'].includes(r.closed))return false;
+ if(!r.panel||r.mode==='choice'||!validPanel(r.panel,new Set([r.owner,r.author]))||!r.agentReplies||Array.isArray(r.agentReplies)||typeof r.agentReplies!=='object')return false;
+ const attempts=new Set();
+ for(const [id,reply] of Object.entries(r.agentReplies)){
+ if(!r.panel.profiles.some(p=>p.id===id)||!sealed.safeParse(reply).success||!complete(r,reply)||
+ reply.at<r.started||reply.at>=r.deadline||attempts.has(reply.attempt))return false;
+ attempts.add(reply.attempt);
+ }
+ if(['approve','choose','collected'].includes(r.closed)&&!progress(r).met)return false;
+ if(r.mode==='advice'&&['approve','choose'].includes(r.closed))return false;
  }
  if(r.id!==row.id||!people.has(r.owner)||!people.has(r.author)||!Object.hasOwn(roles,r.mode)||
  !Array.isArray(r.seats)||new Set(r.seats).size!==roles[r.mode].length||r.seats.length!==roles[r.mode].length||

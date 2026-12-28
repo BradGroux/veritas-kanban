@@ -432,3 +432,47 @@ test('only qualified independent identities can join, and an agent never takes a
  assert.equal(next.closed,null);
  assert.throws(()=>send(1,'approve',{id:next.id,reason:'Advice'}));
 });
+
+test('sealed agents see only their assigned work, keep dissent and cannot decide',t=>{
+ const profiles=[reviewer('one'),reviewer('two')];
+ const {send,open,db,accounts,board,ids,tick}=setup(t,()=>profiles);
+ const state={workspace:'local',shared:board,accounts,revision:1};
+ const r=send(1,'open',{...open,mode:'result',seats:ids.slice(2,4),panel:{...invite,minimum:2}});
+ const principal=id=>({role:'reviewer',workspace:'local',identity:id,id,task:1,round:r.id,expires:400,attempt:crypto.randomUUID()});
+ const one=principal('one'),two=principal('two');
+ const exchange=(person,body)=>db.exchange(state,person,1,r.id,body);
+ for(const change of [{role:'caller'},{identity:'two'},{workspace:'other'},{task:2},{round:'another'}])
+ assert.throws(()=>exchange({...one,...change}),/unavailable/);
+ const packet=exchange(one);
+ assert.deepEqual(Object.keys(packet).sort(),['checks','deadline','output','question','revision','round']);
+ const reply={revision:packet.revision,attempt:one.attempt,body:[{...result,uncertainty:'Low',suggestion:'Specify currency'}],elapsedMs:5,usage:null,actualCents:null};
+ for(const change of [{revision:'a'.repeat(64)},{body:[]},{attempt:two.attempt},{body:[...reply.body,...reply.body]}])
+ assert.throws(()=>exchange(one,{...reply,...change}));
+ const receipt=exchange(one,reply);
+ assert.equal(send(1,'read').agentReplies,undefined);
+ assert.deepEqual(send(1,'read').concerns,[]);
+ assert.deepEqual(exchange(two),packet);
+ assert.throws(()=>exchange(one,{...reply,actualCents:4}),/different/);
+ assert.throws(()=>exchange(two,reply),/invitation/);
+ for(const person of [2,3])send(person,'submit',{id:r.id,body:[{...result,finding:'supported'}]});
+ exchange(two,{...reply,attempt:two.attempt});
+ assert.deepEqual(exchange(one,reply),receipt);
+ const final=send(1,'read');
+ assert.equal(final.closed,'collected');
+ assert.equal(final.agentProgress.received,2);
+ assert.equal(final.concerns.length,1);
+ assert.equal(final.concerns[0].contributors.length,2);
+ assert.throws(()=>send(1,'approve',{id:r.id,reason:'Done'}),/concern/);
+ const next=send(1,'open',{...open,mode:'advice',previous:r.id,seats:[],panel:invite,question:'Price?'});
+ assert.throws(()=>exchange(one,reply),/unavailable/);
+ one.round=next.id;
+ const fresh=db.exchange(state,one,1,next.id);
+ board.tasks[0].output='Updated';
+ assert.throws(()=>db.exchange(state,one,1,next.id,{...reply,revision:fresh.revision}),/changed/);
+ board.tasks[0].output='10 monthly';
+ profiles[0].qualified=false;
+ assert.throws(()=>db.exchange(state,one,1,next.id),/changed/);
+ profiles[0].qualified=true;
+ tick(401);
+ assert.throws(()=>db.exchange(state,one,1,next.id,{...reply,revision:fresh.revision}),/closed/);
+});
