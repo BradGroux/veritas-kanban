@@ -155,7 +155,15 @@ try {
     }
     await page.setViewportSize({ width: 1180, height: 860 });
     assert.equal(await page.evaluate(() => task().briefs.length), 1);
+    const help = page.getByRole('button', { name: 'Planning guide', exact: true });
+    await help.focus();
+    await page.keyboard.press('Enter');
+    await page.getByText(/Applying a plan would create or update/).waitFor();
+    await page.getByRole('button', { name: 'Back to Plan', exact: true }).press('Enter');
     await page.getByRole('button', { name: 'Preview work', exact: true }).click();
+    await page.getByText('No linked task', { exact: false }).first().waitFor();
+    console.log('Offline planning guide and gap reached.');
+
     for (const title of ['Reuse', 'Needs a decision'])
       await page.getByRole('heading', { name: title, exact: true }).waitFor();
     await page.getByRole('button', { name: 'Edit brief', exact: true }).click();
@@ -176,6 +184,12 @@ try {
       ),
       [[ids[0]], [ids[1]]]
     );
+    await page.getByRole('button', { name: 'Preview work', exact: true }).click();
+    assert.equal(
+      await page.getByRole('heading', { name: 'Needs a decision', exact: true }).count(),
+      0
+    );
+    assert.equal(await page.evaluate(() => db.tasks.length), 3);
     console.log('Disposable fixture and offline correction verified.');
   } else {
     console.log('V17 is ready. Closing this test window ends the attempt.');

@@ -147,6 +147,60 @@ async function run(c) {
         for (const term of glossary.split('\n\n')) assert(text.includes(term.split('\n')[1]));
       }
     }
+    if (verify && guided && process.argv.includes('--operator') && ['T1', 'T5'].includes(c.id)) {
+      const launch = c.id === 'T1';
+      const role = launch ? 'Owner' : 'Engineering';
+      const page = pages[names.indexOf(role)];
+      const click = (name) => page.getByRole('button', { name, exact: true }).first().click();
+      const startTime = Date.now();
+      await click('Prepare a brief');
+      const assigned = await page
+        .locator('.screen p')
+        .filter({ hasText: 'Decision owner' })
+        .innerText();
+      const values = launch
+        ? {
+            audience: 'New US customers',
+            promise: 'Show the correct cost per workspace across all three pages.',
+            exclusions: 'Do not send the offer or share the partner discount.',
+            label: 'Correct the annual price and savings',
+            proof:
+              'Card 5 shows $300 per workspace. Twelve payments of $30 cost $360. The saving is $60.',
+            verifier: 'Owner',
+            failure: 'The email says $90, help charges per seat and card 4 approval is stale.',
+          }
+        : {
+            audience: 'Reviewers',
+            promise: 'Keep a reviewer note across a disconnect and reconnect.',
+            exclusions: 'Do not reuse change 17 approval or its expired exception.',
+            label: 'Recover the original note on change 18',
+            proof: 'Check the exact sentence in Chrome and Mac WebKit after reconnect.',
+            verifier: 'Engineering',
+            failure:
+              'The note changes, the old decision counts or the Mac WebKit result is missing.',
+          };
+      await page.locator('summary').filter({ hasText: 'Evidence and limits' }).click();
+      for (const [key, value] of Object.entries(values))
+        await page.fill('.screen [name=' + key + ']', value);
+      await click('Save edition');
+      await synced(page);
+      const saved = await page.evaluate(() => ({ draft: task().briefs?.at(-1), me }));
+      assert.equal(saved.draft.values.failure, values.failure);
+      assert.equal(saved.draft.values.exclusions, values.exclusions);
+      assert.equal(saved.draft.outcomes[0].label, values.label);
+      assert.equal(saved.draft.outcomes[0].proof, values.proof);
+      await click('Preview work');
+      await page.getByText(/Choose a reviewer other than the author/).waitFor();
+      await click('Close preview');
+      await page.selectOption('[data-change=reviewer]', { label: 'Reviewer' });
+      await synced(page);
+      await click('Preview work');
+      await page.getByText('Decision owner · Reviewer', { exact: true }).waitFor();
+      assert.equal(await page.getByText(/Choose a reviewer other than the author/).count(), 0);
+      assert.equal(await page.evaluate(() => task().briefs.length), 1);
+      console.log('Decision assigned to Reviewer without submitting or approving.');
+      console.log('Informed walkthrough only', c.id, role, assigned, Date.now() - startTime, 'ms');
+    }
     const size = await bytes(host.dir);
     assert(size < 100000000);
     console.log(c.id, names.join(', '), size, 'server bytes', personal ? 'offline' : 'shared');

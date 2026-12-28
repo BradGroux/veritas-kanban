@@ -41,6 +41,8 @@ export function openBrief(action, id, saved) {
     last = history.at(-1),
     workspace = session.workspace,
     actor = me;
+  const assignee=reviewer>=0?reviewer:owner
+  const decisionOwner=session.personal?'Personal self-check':'Decision owner · '+esc(db.people[assignee]||'Unassigned')
   const edit = action === 'brief';
   if ((edit && cannotEditBoard()) || (!edit && !draft)) return;
   const prior = draft?.values ?? {};
@@ -55,7 +57,7 @@ export function openBrief(action, id, saved) {
   )
     return;
   const inputs = (keys) => keys.map((k) => field(k, fields[k], prior[k])).join('');
-  const editor = `<section class="stack"><h2>${esc(t.title)}</h2><p>Decision owner · ${esc(db.people[t.reviewer >= 0 ? t.reviewer : t.owner] || 'Unassigned')}</p>${inputs(['audience', 'problem', 'promise', 'exclusions'])}</section>
+  const editor = `<section class="stack"><h2>${esc(t.title)}</h2><p>${decisionOwner}</p>${inputs(['audience', 'problem', 'promise', 'exclusions'])}</section>
  <section class="stack"><h2>Outcomes</h2><div class="stack" data-outcomes></div><div class="wrap">${control('add', 'Add outcome')}</div></section>
  ${group('Evidence and limits', inputs(['evidence', 'baseline', 'limits', 'deadline', 'failure']))}
  ${group('Open decisions', inputs(['question', 'answerer']))}
@@ -134,7 +136,9 @@ export function openBrief(action, id, saved) {
      .join('')
  )}</section>
  ${rows}
- <section class="stack"><h2>Brief review</h2><p>${{ draft: 'Draft', submit: 'Awaiting review', accept: 'Accepted', return: 'Changes requested', self: 'Personal self-check' }[last.kind]}${last.reason ? ' · ' + esc(last.reason) : ''}</p>
+ <section class="stack"><h2>Brief review</h2>
+ <p>${decisionOwner}</p>
+ ${!session.personal&&['draft','submit'].includes(last.kind)&&(assignee<0||assignee===draft.actor)?'<p>Choose a reviewer other than the author in task Properties. No one can approve this edition until you do.</p>':''}<p>${{ draft: 'Draft', submit: 'Awaiting review', accept: 'Accepted', return: 'Changes requested', self: 'Personal self-check' }[last.kind]}${last.reason ? ' · ' + esc(last.reason) : ''}</p>
  ${decision ? field('reason', 'Reason', '', true) : ''}
  <div class="wrap">${last.kind === 'draft' && actor === draft.actor && !cannotEditBoard() ? control('submit', 'Submit brief', 'primary') : ''}
  ${decision ? (session.personal ? control('self', 'Record personal self-check') : control('accept', 'Accept edition', 'primary') + control('return', 'Request changes')) : ''}
