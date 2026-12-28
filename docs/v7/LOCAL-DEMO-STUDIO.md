@@ -46,3 +46,7 @@ A second task can use the same video. Choose the file again on the other task. T
 ### Back up team recordings separately
 
 The normal workspace export **omits recordings**. Stop writes and stop the server cleanly before copying its data directory. Keep the recording database named `recordings-<workspace ID>.sqlite` with the matching workspace from that same point in time. Protect the backup like the original. Never copy a recording database into another board or relabel it to fit a different workspace. For recovery, use an isolated copy of the same stopped workspace. Check the task links, chapter times and playback before resuming work. Automatic recording backup and recovery across workspace IDs remain unverified.
+
+## Watch a saved guide offline
+
+Keep the exported folder together and open `guide.html` in Chrome. The player uses the MP4 in the same folder. Instructions and selected images remain readable without playback. Each **Watch at** link opens the video at that step. Captions appear in the recording. Choose **English** in the player’s captions menu for the separate timed track. The guide includes this track so it works from disk. Use `captions.vtt` with other players.

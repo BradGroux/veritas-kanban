@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { guide } from '../demo-guide.js';
 test('guide order, omission, image selection, escaping and replay use original timestamps', () => {
   const take = {
+    captions: 'WEBVTT\n\n00:00:00.000 --> 00:00:01.000\nCheck the price — $60.\n',
     chapters: [{ time: 0 }, { time: 2 }, { time: 7.25 }],
     plan: { goal: '<script>', steps: ['First', 'Second', 'Third'].map((control) => ({ control })) },
     stills: ['first', 'second', 'third'],
@@ -16,6 +17,8 @@ test('guide order, omission, image selection, escaping and replay use original t
     alt: index ? 'Ready status' : '',
   }));
   const output = guide(take, sections);
+  const embedded = output.html.match(/src="data:text\/vtt;charset=utf-8;base64,([^"]+)"/);
+  assert.equal(Buffer.from(embedded[1], 'base64').toString(), take.captions);
   assert.deepEqual(output.images, [['step-3.jpg', 'third']]);
   assert.match(output.html, /demo.mp4#t=7.250.*demo.mp4#t=0.000/);
   assert.doesNotMatch(output.html, /<script>|<private>|step-2/);

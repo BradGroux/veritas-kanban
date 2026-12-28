@@ -1,3 +1,4 @@
+import { pathToFileURL } from 'node:url';
 import { readFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { clipGuide } from '../public/clip-guide.js';
@@ -159,6 +160,20 @@ test('author reviews VERITAS recording before saving', async (t) => {
     );
     const html = await readFile(root + 'guide.html', 'utf8');
     for (const s of steps) assert.ok(html.includes('demo.mp4#t=' + s.time.toFixed(3)));
+    const offline = await browser.newPage({ offline: true });
+    await offline.goto(pathToFileURL(root + 'guide.html').href);
+    await offline.evaluate(() => {
+      document.querySelector('video').textTracks[0].mode = 'showing';
+    });
+    await offline.waitForFunction(() => document.querySelector('track').readyState >= 2, null, {
+      timeout: 4000,
+    });
+    const cues = await offline.evaluate(() =>
+      Array.from(document.querySelector('video').textTracks[0].cues, (cue) => cue.startTime)
+    );
+    assert.equal(cues.length, steps.length);
+    for (const [i, time] of cues.entries()) assert.ok(Math.abs(time - steps[i].time) < 0.002);
+    await offline.close();
     await p.locator('[name=note]').first().fill('Check the annual price twice.');
     await p.getByText('Save recording and files', { exact: true }).click();
     await p.getByText(/^Saved in /).waitFor();
