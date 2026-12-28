@@ -36,3 +36,11 @@ An owner sees **Owner decision needed** when a disagreement repeats, three round
 ## Recover an earlier response
 
 If a new edition closes your round, open **Earlier rounds** and choose the original question. Expand **Your earlier private draft**. Copy the details you still need and check the new edition. A draft on an older edition never counts as a response on a newer one.
+
+## Follow up on the work
+
+In Results, choose **Leave feedback** and select a paragraph. For an image, choose **Mark an image**. Click a point or enter its position as percentages from the left and top. Describe what needs to change. These notes are visible to the workspace. Keep private review drafts in the review round.
+
+Open the thread to respond. Select the replacement and explain the change. If another response arrives first, compare it with your draft before trying again. Keep the tab open until you save. The assigned reviewer can resolve the thread or reopen it with a reason. A moved paragraph keeps its note when there is one exact match. Check the original if the paragraph disappears or matches twice. A mark only appears on the same image.
+
+Choose **Record decision** to explain a choice and when to reconsider it. Use **Replace decision** to preserve the earlier choice in History. This records the decision for this task only. It grants no permissions and changes no review rules.

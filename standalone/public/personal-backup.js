@@ -1,3 +1,4 @@
+import {validNote} from './work-notes.js';
 import {validEntry} from './collection.js';
 import { openRecordingStore } from "./recording-store.js";
 import { validProjectColors } from "./project-icons.js";
@@ -59,6 +60,7 @@ function validate(state) {
           btoa(atob(f.bytes)) === f.bytes
       );
   }
+  check(board.workNotes===undefined||(Array.isArray(board.workNotes)&&board.workNotes.length<=5000&&board.workNotes.every(validNote)));
   check(board.gallery === undefined || (Array.isArray(board.gallery) && board.gallery.length <= 5000 && board.gallery.every(validEntry)));
   check(!linkError(board) && validHistory(board.deliveries));
   check(

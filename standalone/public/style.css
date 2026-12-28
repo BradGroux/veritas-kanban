@@ -2821,3 +2821,8 @@ form:has(> .sop-save[open]) > :not(.sop-save) { display: none; }
 .task-editor + :is(.handoff-notes,.requirements-empty),
 .detail :is([data-a="step"],[data-a="requirement"],[data-a="handoff"])[aria-controls="actions"] { display:none }
 .delivery-copy { white-space: pre-wrap; overflow-wrap: anywhere; }
+vk-notes { display: block; min-width: 0; overflow-wrap: anywhere; }
+vk-notes select { max-width: 100%; min-width: 0; }
+.note-image { position: relative; width: fit-content; max-width: 100%; }
+.note-image img { display: block; max-width: 100%; }
+.note-image span { position: absolute; transform: translate(-50%, -50%); width: 12px; height: 12px; border-radius: 50%; background: var(--accent); pointer-events: none; }

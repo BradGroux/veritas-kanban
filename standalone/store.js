@@ -1,3 +1,4 @@
+import {noteError} from './public/work-notes.js';
 import {galleryError} from './public/collection.js';
 import { reviewRounds } from './review-rounds.js';
 import {applySelection,undoSelection} from "./public/plan-apply.js";
@@ -270,6 +271,7 @@ const shared = z
     tasks: z.array(task),
     messages: z.array(event),
     templates: z.array(template),
+    workNotes: z.array(z.unknown()).max(5000).optional(),
     gallery: z.array(z.unknown()).max(5000).optional(),
     deliveries: z.array(z.unknown()).max(5000).optional(),
     goalEvents: z
@@ -400,7 +402,7 @@ function verifyReviewer(old, board, user) {
   const allowed =
     old &&
     board.tasks.length === old.tasks.length &&
-    equal({ ...board, tasks: old.tasks }, old) &&
+    equal({ ...board, tasks: old.tasks,workNotes:old.workNotes }, {...old,workNotes:old.workNotes}) &&
     board.tasks.every((task, i) => {
       const prior = old.tasks[i];
       const added = task.events.slice(prior.events.length);
@@ -1175,6 +1177,7 @@ export function storage(dir, clock = Date.now) {
             ...(saved.templateArchive?{templateArchive:saved.templateArchive}:{}),
             ...(saved.resources ? {resources: saved.resources} : {}),
             ...(saved.removedActions ? { removedActions: saved.removedActions } : {}),
+            ...(saved.workNotes ? {workNotes:saved.workNotes} : {}),
             ...(saved.gallery ? {gallery:saved.gallery} : {}),
             ...(saved.deliveries ? {deliveries: saved.deliveries} : {}),
             ...(saved.goalEvents ? { goalEvents: saved.goalEvents } : {}),
@@ -1264,7 +1267,7 @@ export function storage(dir, clock = Date.now) {
         "Manage recurring work from Settings.",
         403,
       );
-      const deliveryIssue=galleryError(old,content,directory,u.id)||deliveryError(old,content,directory,u.id);
+      const deliveryIssue=noteError(old,content,directory,u.id,digest)||galleryError(old,content,directory,u.id)||deliveryError(old,content,directory,u.id);
       check(!deliveryIssue,deliveryIssue);
       if(old && (privateRounds || existsSync(join(dir,"private-reviews.sqlite")))) {
         const required=new Set(content.tasks.filter(t=>t.s===3&&priorTasks.get(t.id)?.s!==3).map(t=>t.id));

@@ -218,6 +218,7 @@ async function boot() {
   guideDraft = await import("./guide-draft.js");
   briefEditor = await import("./brief-editor.js");
   await import("./round-panel.js");
+  await import("./notes-panel.js");
   goalModel = await import("./goals.js");
   workflow = await import("./workflow.js");
   ({ starterProcedures } = await import("./playbooks.js"));
@@ -528,7 +529,7 @@ async function refresh(savedControl) {
     (chatOpen && !savedControl?.isConnected) ||
     (!changedRole &&
       (document.querySelector(
-        "#actions,.inline-editor,#edit-type,dialog[open],.type-editor,.schedule-editor[open],vk-helpers details[open]",
+        "#actions,.inline-editor,#edit-type,dialog[open],.type-editor,.schedule-editor[open],vk-helpers details[open],vk-notes form",
       ) ||
         (!actorFocus &&
           !editor.matches("vk-policy select") &&

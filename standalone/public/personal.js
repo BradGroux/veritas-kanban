@@ -1,3 +1,4 @@
+import {noteError,images,imageKey} from './work-notes.js';
 import {galleryError} from './collection.js';
 import { validProjectColors } from "./project-icons.js";
 import {deliveryError} from "./deliveries.js";
@@ -51,6 +52,9 @@ export async function openPersonal() {
       const bytes = new TextEncoder().encode(JSON.stringify([path, update]));
       signature = await crypto.subtle.digest("SHA-256", bytes);
     }
+    const lastNote=update?.data?.workNotes?.at(-1);
+    const file=lastNote?.kind==="mark" && images(update.data.tasks.find(t=>t.id===lastNote.task)??{})[lastNote.index];
+    const keyForFile=file && await imageKey(file.bytes);
     if(path==="migration-receipt") {
       const table=storage.transaction("board").objectStore("board");
       const receipt=table.get([update.workspace,update.mutation]);
@@ -241,6 +245,7 @@ export async function openPersonal() {
           }
           const error =
             (!validProjectColors(content) && "Choose a project color from the palette.") ||
+            noteError(state.shared,content,state.accounts,state.accounts[0].id,bytes=>bytes===file?.bytes?keyForFile:null) ||
             galleryError(state.shared,content,state.accounts,state.accounts[0].id) ||
             deliveryError(state.shared,content,state.accounts,state.accounts[0].id) ||
             goalError(state.shared, content, state.accounts[0].id) ||
