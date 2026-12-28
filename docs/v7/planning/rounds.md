@@ -141,8 +141,8 @@ The test signs in the owner and reviewer separately. It waits for an actual four
 
 ### Review changes in a comparison
 
-In **Check documentation**, review your selected sources and open **Compare options**. Set a review date. Download the comparison to keep your citations and notes. Under **Review changes later**, save the comparison record separately. Import the reminder into your calendar if you want a reminder on that date.
+In **Check documentation**, review your selected sources and open **Compare options**. Set a review date. Download the comparison to keep your citations and notes. Under **Review changes later**, choose **Schedule refresh** to save the date, counts and fingerprints for this account and workspace in this browser. Select **Remove schedule** to delete them. If browser storage is unavailable, download the comparison record instead. You can also import the reminder into your calendar.
 
-When the reminder comes up, select the files you can still use. Enter the same question, scope, options and criteria. You can reorder the options and change the date. Choose the earlier record to see which results changed. Download the new comparison to include those changes.
+When the reminder comes up, select the files you can still use. Enter the same question, scope, options and criteria. You can reorder the options and change the date. On or after the scheduled date, VERITAS checks the newly selected files against the saved record. The check runs when you compare, even offline. If you downloaded the record, choose it to see what changed. Download the new comparison to include those changes.
 
 Keep both files private. The record contains counts and fingerprints that someone with a copy of a source could match. It cannot restore earlier text or prove who created the record. Check the current citations yourself. A missing claim can mean a file was omitted or access changed. The reminder does not open files or fetch websites.

@@ -314,7 +314,7 @@ function offerRefresh(end, record, date, sections) {
   panel.innerHTML =
     '<summary>Review changes later ' +
     I('ChevronDown') +
-    '</summary><div class="stack"><p>Save a record and import the reminder into your calendar. On the review date, select the sources again and compare them with the same question, scope, options and criteria.</p><p>The record contains fingerprints and citation counts. Keep it private. It leaves out your notes and source text.</p><div class="wrap"><button type="button" class="border">Save comparison record</button><button type="button" class="border">Download reminder</button></div><label class="field">Compare with earlier record<input type="file" accept=".json"></label><p role="status"></p></div>';
+    '</summary><div class="stack"><p>Select the files again on the review date. Use the same question, scope, options and criteria.</p><p>The private record saves fingerprints and counts. It leaves out source text and notes.</p><div class="wrap"><button type="button" class="border">Save comparison record</button><button type="button" class="border">Download reminder</button></div><label class="field">Compare with earlier record<input type="file" accept=".json"></label><p role="status"></p></div>';
   end.prepend(panel);
   const [save, remind] = panel.querySelectorAll('button'),
     picker = panel.querySelector('input'),
@@ -348,6 +348,14 @@ function offerRefresh(end, record, date, sections) {
       'comparison-review.ics'
     );
   };
+  function showChanges(prior) {
+    const changes = comparisonChanges(record, prior);
+    sections.forEach((p, i) => (p.textContent = ' · ' + changes[i]));
+    status.textContent =
+      changes.filter((x) => x !== 'No change').length +
+      ' of ' + sections.length + ' results changed. Check the original sources before deciding.';
+  }
+  scheduleComparison(panel, record, date, showChanges);
   let turn = 0;
   picker.onchange = async () => {
     const revision = ++turn,
@@ -365,15 +373,79 @@ function offerRefresh(end, record, date, sections) {
     } catch {}
     if (turn !== revision || !panel.isConnected) return;
     try {
-      const changes = comparisonChanges(record, prior);
-      sections.forEach((p, i) => (p.textContent = ' · ' + changes[i]));
-      status.textContent =
-        changes.filter((x) => x !== 'No change').length +
-        ' of ' +
-        sections.length +
-        ' results changed. Check the original sources before deciding.';
+      showChanges(prior);
     } catch (e) {
       status.textContent = e.message;
     }
+  };
+}
+
+// File permission belongs to the current selection. A schedule retains
+// fingerprints only and runs when the author next supplies eligible sources.
+function scheduleComparison(panel, record, date, compare) {
+  const workspace = session.workspace, actor = session.accounts[me]?.id;
+  if (!workspace || !actor || cannotEditBoard()) return;
+  const key = JSON.stringify(['vk.comparison', workspace, actor, record.topic,
+    record.entries.map(e => e.id).sort()]);
+  const row = document.createElement('div');
+  row.className = 'stack';
+  row.innerHTML = '<div class="wrap"><button type="button" class="border">Schedule refresh</button></div><small role="status"></small>';
+  panel.querySelector('label').before(row);
+  const button = row.querySelector('button'), message = row.querySelector('small');
+  const today = () => {
+    const now = new Date();
+    return new Date(now.getTime()-now.getTimezoneOffset()*60000).toISOString().slice(0,10);
+  };
+  const scope = () => panel.isConnected && session.workspace === workspace &&
+    session.accounts[me]?.id === actor && !cannotEditBoard();
+  const unavailable = () => {
+    message.textContent = 'Local storage is unavailable. Use a downloaded record and calendar reminder.';
+    button.disabled = true;
+  };
+  let saved;
+  function draw() {
+    button.textContent = saved ? 'Remove schedule' : 'Schedule refresh';
+    if (!saved) {
+      message.textContent = 'Save fingerprints in this browser until you remove the schedule. On or after ' +
+        date + ', compare the same question and options again to check newly selected sources.';
+      button.disabled = date < today();
+      if (button.disabled) message.textContent = 'Choose today or a later review date to schedule a refresh.';
+      return;
+    }
+    try {
+      const prior = JSON.parse(saved);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(prior.date)) throw Error();
+      if (prior.date <= today()) {
+        compare(prior.record);
+        panel.open = true;
+        message.textContent = 'Compared with the record scheduled for ' + prior.date +
+          '. Remove this schedule to save a new comparison.';
+      } else message.textContent = 'Refresh scheduled for ' + prior.date +
+        '. Select the sources again on or after that date.';
+    } catch {
+      message.textContent = 'The scheduled record is unreadable. Remove it and choose an earlier file.';
+    }
+  }
+  try { saved = localStorage.getItem(key); } catch { return unavailable(); }
+  draw();
+  button.onclick = () => {
+    if (!scope()) return;
+    try {
+      if (localStorage.getItem(key) !== saved) {
+        button.disabled = true;
+        message.textContent = 'The schedule changed in another tab. Compare the selected records again.';
+        return;
+      }
+      if (saved) {
+        localStorage.removeItem(key);
+        saved = null;
+      } else {
+        if (date < today()) return draw();
+        const value = JSON.stringify({date,record});
+        localStorage.setItem(key, value);
+        saved = value;
+      }
+      draw();
+    } catch { unavailable(); }
   };
 }
