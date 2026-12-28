@@ -49,3 +49,44 @@ test('compare the previous take with a narrow rerun, step edits and a new browse
   assert.match(changes[2], /Step 1 .*caption, pause/);
   assert.match(changes[3], /Removed Close/);
 });
+
+test('a receipt can restore selected wording once per chapter and cannot supply a different action', async () => {
+  const { savedEdition } = await import('../public/demo-editor.js');
+  const hash = 'c'.repeat(64);
+  const plan = {
+    version: 1,
+    goal: 'New request',
+    audience: 'Support',
+    environment: 'local',
+    fixture: 'example',
+    start: 'task',
+    width: 390,
+    height: 800,
+    steps: [{ control: 'New task', expected: 'Create task' }],
+  };
+  const step = {
+    index: 0,
+    title: 'Start',
+    action: 'Choose New task',
+    outcome: 'Create task',
+    note: 'Check dates',
+    alt: '',
+  };
+  const receipt = {
+    plan,
+    revision: hash,
+    data: hash,
+    details: hash,
+    viewport: '390 × 800 × light',
+    chapters: [{ ...plan.steps[0], caption: 'Start a task', time: 0 }],
+    guideSelection: [step],
+  };
+  assert.equal(savedEdition(receipt).rows[0].fields.note, 'Check dates');
+  for (const override of [
+    { guideSelection: [step, step] },
+    { guideSelection: [{ ...step, index: 1 }] },
+    { chapters: [{ ...receipt.chapters[0], control: 'Save' }] },
+    { guideSelection: [{ ...step, note: 'X'.repeat(2001) }] },
+  ])
+    assert.throws(() => savedEdition({ ...receipt, ...override }));
+});

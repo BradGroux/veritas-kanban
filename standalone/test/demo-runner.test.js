@@ -112,7 +112,7 @@ test('author reviews VERITAS recording before saving', async (t) => {
   t.after(() => browser.close());
   const recovery = await mkdtemp(tmpdir() + '/veritas-takes-');
   t.after(() => rm(recovery, { recursive: true, force: true }));
-  const p = await studio(browser, browser, dir, undefined, recovery);
+  let p = await studio(browser, browser, dir, undefined, recovery);
   const errors = [];
   p.on('pageerror', (e) => errors.push(e.message));
   p.setDefaultTimeout(4500);
@@ -126,7 +126,6 @@ test('author reviews VERITAS recording before saving', async (t) => {
       { control: 'Create task', expected: 'Add subtask' },
     ],
   };
-  const status = p.locator('[data-plan-status]');
   try {
     await p.locator('[data-load-plan]').setInputFiles({
       name: 'demo.json',
@@ -192,6 +191,22 @@ test('author reviews VERITAS recording before saving', async (t) => {
 
     await p.locator('[data-down]').first().click();
     await p.locator('[data-preview] input[type=checkbox]').last().uncheck();
+    await p.getByText('Save recording and files', { exact: true }).click();
+    await p.waitForFunction(
+      (names) =>
+        document.querySelector('[data-plan-status]').textContent.startsWith('Saved in ') &&
+        names.every((n) => !document.querySelector('[data-plan-status]').textContent.endsWith(n)),
+      editions
+    );
+    const newest = (await readdir(dir)).find((n) => !editions.includes(n));
+    assert.ok(newest);
+    await p.close();
+    p = await studio(browser, browser, dir, undefined, recovery);
+    p.setDefaultTimeout(4500);
+    p.on('pageerror', (e) => errors.push(e.message));
+    await p.locator('[data-load-plan]').setInputFiles(dir + '/' + newest + '/receipt.json');
+    await p.getByText(/Previous take opened/).waitFor({ timeout: 4000 });
+    await p.locator('[data-key=title] input').fill('Launch schedule');
     await p.locator('[name=caption]').first().fill('Open the task editor');
     assert.equal(await p.locator('[data-plan=record]:visible').count(), 0);
     await p.click('[data-plan=rehearse]');
@@ -203,7 +218,7 @@ test('author reviews VERITAS recording before saving', async (t) => {
       'Check the annual price twice.'
     );
     assert.equal(await p.locator('[data-preview] input[type=checkbox]').last().isChecked(), false);
-    assert.equal((await readdir(dir)).length, 2);
+    assert.equal((await readdir(dir)).length, 3);
     assert.equal(
       createHash('sha256')
         .update(await readFile(root + 'demo.mp4'))
@@ -212,7 +227,7 @@ test('author reviews VERITAS recording before saving', async (t) => {
     );
     assert.deepEqual(errors, []);
   } catch (e) {
-    console.log(await status.innerText(), errors);
+    console.log(await p.locator('[data-plan-status]').innerText(), errors);
     throw e;
   }
 });

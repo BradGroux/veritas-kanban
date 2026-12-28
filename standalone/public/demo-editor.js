@@ -74,7 +74,7 @@ export function openPlanner(config) {
     ${field('What do you want to show?', 'goal', 'Send a task to review')}
     ${field('Audience', 'audience', 'Project owners')}
     <details class="project-guide"><summary>Test setup ${I('ChevronDown')}</summary><div class="stack">
-    <label class="field">Open a saved plan<input data-load-plan type="file" accept=".json"></label>
+    <label class="field">Open a saved plan or recording receipt<input data-load-plan type="file" accept=".json"></label>
     ${field('Test environment name', 'environment', 'Local test workspace', config?.environment ?? 'local')}
     ${field('Starting page name', 'start', 'task', start)}
     ${field('Fictional data set', 'fixture', 'launch', config?.fixture ?? 'example')}
@@ -158,8 +158,11 @@ export function openPlanner(config) {
     if (!file) return;
     try {
       if (file.size > 1048576) throw Error();
-      const data = JSON.parse(await file.text());
+      const source = JSON.parse(await file.text());
+      const receipt = source?.source === 'Browser' ? source : null;
+      const data = receipt ? receipt.plan : source;
       if (!validPlan(data)) throw Error();
+      const previous = receipt ? savedEdition(receipt) : null;
       if (edited || list.children.length) {
         status.textContent =
           'Download your current plan first. Open Record demo again to load another plan.';
@@ -178,10 +181,12 @@ export function openPlanner(config) {
       }
       edited = true;
       refresh();
-      run?.('loaded');
-      status.textContent = 'Plan opened. Check the steps against this page before rehearsal.';
+      run?.('loaded', previous);
+      status.textContent = previous
+        ? 'Previous take opened. Reenter the examples and rehearse. Check your guide edits after recording.'
+        : 'Plan opened. Check the steps against this page before rehearsal.';
     } catch {
-      status.textContent = 'Choose a valid version 1 demo plan under 1 MB.';
+      status.textContent = 'Choose a valid version 1 demo plan or recording receipt under 1 MB.';
     }
   };
   root.onclick = async (e) => {
@@ -384,5 +389,78 @@ export function openPlanner(config) {
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 30000);
     status.textContent = 'Plan prepared for download. Rehearse each step before recording.';
+  };
+}
+
+// A receipt provides editable context only. It never sets runner permissions.
+export function savedEdition({
+  plan,
+  revision,
+  viewport,
+  details,
+  data,
+  chapters,
+  guideSelection,
+}) {
+  if (
+    !validPlan(plan) ||
+    ![revision, details, data].every((x) => typeof x === 'string' && /^[a-f0-9]{64}$/.test(x)) ||
+    typeof viewport !== 'string' ||
+    viewport.length > 80 ||
+    !Array.isArray(chapters) ||
+    chapters.length !== plan.steps.length ||
+    !Array.isArray(guideSelection) ||
+    !guideSelection.length ||
+    guideSelection.length > chapters.length
+  )
+    throw Error('Invalid receipt.');
+  const order = new Map();
+  for (const { index, title, action, outcome, note, alt } of guideSelection) {
+    if (
+      !Number.isInteger(index) ||
+      !chapters[index] ||
+      order.has(index) ||
+      ![title, action, outcome, note, alt].every(
+        (x, i) => typeof x === 'string' && x.length <= [500, 500, 500, 2000, 500][i]
+      ) ||
+      ![title, action, outcome].every((x) => x.trim())
+    )
+      throw Error('Invalid guide step.');
+    order.set(index, { title, action, outcome, note, alt });
+  }
+  const rows = chapters.map(({ control, input, time, caption, expected }, i) => {
+    if (
+      control !== plan.steps[i].control ||
+      input !== plan.steps[i].input ||
+      !Number.isFinite(time) ||
+      time < 0 ||
+      time >= 86400 ||
+      (i > 0 && chapters[i - 1].time >= time) ||
+      ![caption, expected].every((x) => typeof x === 'string' && x.length <= 500)
+    )
+      throw Error('Invalid chapter.');
+    return {
+      control,
+      input,
+      time,
+      caption,
+      expected,
+      include: order.has(i),
+      fields: order.get(i) ?? {
+        title: control,
+        action: caption,
+        outcome: expected,
+        note: '',
+        alt: '',
+      },
+    };
+  });
+  return {
+    plan,
+    revision,
+    viewport,
+    details,
+    data,
+    rows: [...order.keys()].map((i) => rows[i]).concat(rows.filter((x) => !x.include)),
   };
 }

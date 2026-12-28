@@ -25,6 +25,7 @@ export function editGuide(parent, take, video, previous = []) {
  <label class="field">Visible result<input name="outcome" maxlength="240"></label>
  <label class="field">Reader note (optional)<textarea name="note" maxlength="2000"></textarea></label>
  <label class="field">Image description (leave blank to omit the image)<input name="alt" maxlength="500"></label>`;
+    if (previous.length && !same) row.querySelector('[type=checkbox]').checked = false;
     if (same) {
       row.querySelector('[type=checkbox]').checked = prior.include;
       retained.push({ order: previous.indexOf(prior), row });
@@ -54,7 +55,7 @@ export function editGuide(parent, take, video, previous = []) {
     if (previous.length) {
       const info = document.createElement('small');
       info.textContent = !same
-        ? 'Check this new or repeated step.'
+        ? 'Check this new or repeated step before including it.'
         : (prior.time !== c.time ? 'Time changed. ' : '') +
           (prior.caption !== c.caption || prior.expected !== c.expected
             ? 'Compare your edits with the new recording. ' + c.caption + ' · ' + c.expected

@@ -43,7 +43,7 @@ async function save(take, parent, selection) {
         ),
       ],
       ...doc.images,
-      ['receipt.json', JSON.stringify(report, null, 2)],
+      ['receipt.json', JSON.stringify({ ...report, guideSelection: doc.steps }, null, 2)],
     ]) {
       await writeFile(join(dir, file), content, { mode: 0o600, flush: true, flag: 'wx' });
     }

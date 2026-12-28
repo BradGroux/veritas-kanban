@@ -251,7 +251,11 @@ export function setupSession(root, button, status, config) {
   }
   return async (action, plan) => {
     if (action === 'stop') return window.demoStudio('stop');
-    if (action === 'loaded') return invalidate();
+    if (action === 'loaded') {
+      prior = plan;
+      readGuide = plan ? () => plan.rows : undefined;
+      return invalidate();
+    }
     if (running) return;
     const values = Object.fromEntries(
       [...group.querySelectorAll('[data-key]')].map((el) => [
