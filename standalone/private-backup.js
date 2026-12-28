@@ -106,6 +106,10 @@ export function validatePrivate(rows, accounts) {
 }
 export function readPrivate(dir, workspace) {
   const rows = Object.fromEntries(Object.keys(tables).map((k) => [k, []]));
+  scanPrivate(dir, workspace, (k, row) => rows[k].push({ ...row }));
+  if (Object.values(rows).some((values) => values.length)) return rows;
+}
+function scanPrivate(dir, workspace, visit) {
   for (const [name, keys] of files) {
     const file = join(dir, name),
       info = lstatSync(file, { throwIfNoEntry: false });
@@ -116,7 +120,7 @@ export function readPrivate(dir, workspace) {
       db.exec('PRAGMA busy_timeout=1500; BEGIN');
       requireValid(db.prepare('PRAGMA quick_check').get().quick_check === 'ok');
       for (const k of keys) {
-        rows[k] = db
+        const records = db
           .prepare(
             'SELECT ' +
               Object.keys(tables[k]).join(',') +
@@ -124,21 +128,22 @@ export function readPrivate(dir, workspace) {
               k +
               ' WHERE workspace=? ORDER BY rowid'
           )
-          .all(workspace)
-          .map((row) => ({ ...row }));
+          .iterate(workspace);
+        for (const row of records) visit(k, row);
       }
     } finally {
       db.close();
     }
   }
-  if (Object.values(rows).some((values) => values.length)) return rows;
 }
-export function restorePrivate(dir, workspace, snapshot) {
-  if (!snapshot) return;
-  const rows = structuredClone(snapshot);
-  // Preserve the receipts. Nothing should resume after a restore without human action.
-  for (const g of rows.connection_policies) if (g.state === 'active') g.state = 'paused';
-  for (const job of rows.connection_jobs) if (job.status === 'running') job.status = 'uncertain';
+// Never resume work automatically or change the original backup.
+function restoredRow(k, row) {
+  if (k === 'connection_policies' && row.state === 'active') return { ...row, state: 'paused' };
+  if (k === 'connection_jobs' && row.status === 'running') return { ...row, status: 'uncertain' };
+  return row;
+}
+export function restorePrivate(dir, workspace, rows) {
+  if (!rows) return;
   for (const [name, keys, init] of files) {
     if (!keys.some((k) => rows[k].length)) continue;
     init(dir, workspace, () => false).close();
@@ -156,13 +161,23 @@ export function restorePrivate(dir, workspace, snapshot) {
             cols.map(() => '?').join(',') +
             ')'
         );
-        for (const row of rows[k]) insert.run(workspace, ...cols.map((key) => row[key]));
+        for (const original of rows[k]) {
+          const row = restoredRow(k, original);
+          insert.run(workspace, ...cols.map((key) => row[key]));
+        }
       }
       db.exec('COMMIT');
     } finally {
       db.close();
     }
   }
-  const saved = readPrivate(dir, workspace);
-  requireValid(JSON.stringify(saved) === JSON.stringify(rows));
+  // Compare every persisted field in order without retaining a second copy of the payloads.
+  const counts = Object.fromEntries(Object.keys(tables).map((k) => [k, 0]));
+  scanPrivate(dir, workspace, (k, row) => {
+    const original = rows[k][counts[k]++];
+    requireValid(original);
+    const expected = restoredRow(k, original);
+    requireValid(Object.keys(tables[k]).every((key) => row[key] === expected[key]));
+  });
+  for (const k of Object.keys(tables)) requireValid(counts[k] === rows[k].length);
 }
