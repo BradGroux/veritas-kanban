@@ -1,0 +1,1357 @@
+[
+  {
+    "issue": 2391,
+    "checklist": [
+      "Each of the 19 requirements has current evidence linked from its work items. Keep earlier failures and identify any untested check.",
+      "Complete all 53 core items and V61–V64. Record the V60 decision. Keep assistance optional for the person using the app.",
+      "Rehearse all six workflows, run the 44 skill cases and record reader tests, privacy checks, recovery and rollback on the candidate.",
+      "Reconcile results with #1950 and #2211. The maintainer records the V76 decision separately from publication.",
+      "#2392 · V00 · R01 · Record the starting point",
+      "#2393 · V01 · R02 · Agree on reader tasks and terms",
+      "#2394 · V02 · R01 · Prepare repeatable pilot cases",
+      "#2395 · V03 · R03 · Trial the brief without automation",
+      "#2396 · V04 · R08 · Trial independent review by hand",
+      "#2397 · V05 · R01 · Decide whether to build",
+      "#2398 · V10 · R01 · Offer a brief without slowing quick tasks",
+      "#2399 · V11 · R03 · Save a brief as a versioned work product",
+      "#2400 · V12 · R03 · Write a brief at the right level of detail",
+      "#2401 · V13 · R03 · Review the exact brief edition",
+      "#2402 · V14 · R04 · Connect outcomes to existing goals and checks",
+      "#2403 · V15 · R04 · Preview proposed work",
+      "#2404 · V16 · R04 · Explain blocked work",
+      "#2405 · V17 · R02 · Teach people to review a plan",
+      "#2406 · V20 · R05 · Apply selected work once",
+      "#2407 · V21 · R05 · Compare and undo an applied plan",
+      "#2408 · V22 · R06 · Calculate current evidence for every outcome",
+      "#2409 · V23 · R06 · Show what still needs proof",
+      "#2410 · V24 · R06 · Keep exceptions visible and temporary",
+      "#2411 · V25 · R07 · Compare expected and actual changes",
+      "#2412 · V26 · R05 · Prove that planning survives interruption",
+      "#2413 · V30 · R08 · Save the rules for a review round",
+      "#2414 · V31 · R08 · Check who can take part",
+      "#2415 · V32 · R08 · Collect independent responses",
+      "#2416 · V33 · R09 · Compare three views on a decision",
+      "#2417 · V34 · R10 · Check the result with two reviewers",
+      "#2418 · V35 · R10 · Resolve objections with evidence",
+      "#2419 · V36 · R08 · Recover a review after a delay",
+      "#2420 · V37 · R10 · Record the final human decision",
+      "#2421 · V38 · R11 · Show what the recipient will get",
+      "#2422 · V39 · R08 · Verify all paths through review",
+      "#2423 · V40 · R12 · Comment on a specific part of the work",
+      "#2424 · V41 · R12 · Show how the author answered feedback",
+      "#2425 · V42 · R13 · Preserve the reason for a decision",
+      "#2426 · V43 · R14 · Resume work from the last verified point",
+      "#2427 · V44 · R02 · Test the words people see",
+      "#2428 · V50 · R15 · Draft five planning and review skills for the pilot",
+      "#2429 · V51 · R15 · Prepare six business and writing skills",
+      "#2430 · V52 · R16 · Prepare and check a customer offer",
+      "#2431 · V53 · R16 · Compare suppliers using the same criteria",
+      "#2432 · V54 · R16 · Resolve a service exception and reconcile totals",
+      "#2433 · V55 · R16 · Turn meeting notes into proposed work",
+      "#2434 · V56 · R16 · Verify a software change on the actual build",
+      "#2435 · V57 · R17 · Propose an improvement from a repeated correction",
+      "#2436 · V58 · R17 · Check the complete Library before sharing",
+      "#2437 · V60 · R18 · Decide whether assistance is worth testing",
+      "#2438 · V61 · R18 · Preview what a helper would receive",
+      "#2439 · V62 · R18 · Limit work and recover interrupted attempts",
+      "#2440 · V63 · R18 · Show advice and effort separately",
+      "#2441 · V64 · R18 · Qualify each supported helper",
+      "#2442 · V70 · R19 · Protect upgrades and older clients",
+      "#2443 · V71 · R19 · Verify backup and recovery",
+      "#2444 · V72 · R19 · Keep supported interfaces consistent",
+      "#2445 · V73 · R19 · Measure capacity and concurrent use",
+      "#2446 · V74 · R02 · Verify the published guidance against the candidate",
+      "#2447 · V75 · R19 · Rehearse the release and reversal",
+      "#2448 · V76 · R19 · Make a release decision and measure the result"
+    ],
+    "children": [
+      {
+        "issue": 2392,
+        "blockers": [],
+        "criteria": [
+          "**V00-A** For each pilot case, define the start, finish and steps where the observer will record time and help.",
+          "**V00-B** List current behavior, gaps and the build for personal web, shared web and Mac.",
+          "**V00-C** Mark a missing observation as untested and assign someone to collect it."
+        ]
+      },
+      {
+        "issue": 2393,
+        "blockers": [
+          2392
+        ],
+        "criteria": [
+          "**V01-A** The operator using a fresh contributor account can find each term from the task where it appears.",
+          "**V01-B** The guide distinguishes permission to run, approval of a result and delivery.",
+          "**V01-C** A reviewer flags a draft that calls an unanswered request an approval."
+        ]
+      },
+      {
+        "issue": 2394,
+        "blockers": [
+          2392
+        ],
+        "criteria": [
+          "**V02-A** Each case has an initial state, expected result, known failure and reset instructions.",
+          "**V02-B** The operator using two separate tester accounts can restore the same records. Record time and help for all six cases on the current product before the trial.",
+          "**V02-C** A hidden duplicate, missing check and stale response each have an expected outcome."
+        ]
+      },
+      {
+        "issue": 2395,
+        "blockers": [
+          2393,
+          2394
+        ],
+        "criteria": [
+          "**V03-A** In both roles the operator identifies an outcome, exclusion, decision owner and failed condition without coaching.",
+          "**V03-B** The launch owner spots the unsupported saving and the engineer identifies the missing platform check.",
+          "**V03-C** A small correction needs no interview or new task type."
+        ]
+      },
+      {
+        "issue": 2396,
+        "blockers": [
+          2393,
+          2394
+        ],
+        "criteria": [
+          "**V04-A** The operator records a separate view under each of three accounts. Each account must submit before it can see other responses.",
+          "**V04-B** The operator uses two reviewer accounts to assess the same result and the owner can identify the remaining objection.",
+          "**V04-C** A repeated response and a response about an old edition cannot complete either review."
+        ]
+      },
+      {
+        "issue": 2397,
+        "blockers": [
+          2395,
+          2396
+        ],
+        "criteria": [
+          "**V05-A** The record names the problems the new workflow caught and what it missed.",
+          "**V05-B** The owner sets time, storage and cost limits for the pilot before implementation.",
+          "**V05-C** A false approval, unapproved action or unresolved loss of work stops expansion."
+        ]
+      },
+      {
+        "issue": 2398,
+        "blockers": [
+          2397
+        ],
+        "criteria": [
+          "**V10-A** A user can save a title with the same actions as before.",
+          "**V10-B** A user can start a brief from an existing task without creating a duplicate.",
+          "**V10-C** Cancelling leaves the previous task intact and returns focus to the starting control."
+        ]
+      },
+      {
+        "issue": 2399,
+        "blockers": [
+          2397
+        ],
+        "criteria": [
+          "**V11-A** Saving a revision preserves the prior text and the identity of unchanged outcomes.",
+          "**V11-B** Changing a label or order preserves the outcome ID. A new outcome gets a new ID.",
+          "**V11-C** Two edits to the same revision cannot overwrite each other silently."
+        ]
+      },
+      {
+        "issue": 2400,
+        "blockers": [
+          2398,
+          2399
+        ],
+        "criteria": [
+          "**V12-A** A launch brief records audience, promise, exclusions and measurable checks without technical fields.",
+          "**V12-B** A technical brief can record data ownership, workload, dependencies, compatibility and rollback.",
+          "**V12-C** An unknown baseline stays unknown. The form groups open decisions and names who can answer them."
+        ]
+      },
+      {
+        "issue": 2401,
+        "blockers": [
+          2399,
+          2400
+        ],
+        "criteria": [
+          "**V13-A** An accepted edition opens a work preview and keeps its review record.",
+          "**V13-B** Changes after submission require a new decision before applying a changed plan.",
+          "**V13-C** A personal self-check is labeled as such and cannot stand in for required team approval."
+        ]
+      },
+      {
+        "issue": 2402,
+        "blockers": [
+          2399
+        ],
+        "criteria": [
+          "**V14-A** One outcome can require three tasks. One task can supply checks for two outcomes.",
+          "**V14-B** Reordering a check keeps its identity. Changing its meaning requires new evidence.",
+          "**V14-C** A link outside the workspace fails without revealing another workspace’s details."
+        ]
+      },
+      {
+        "issue": 2403,
+        "blockers": [
+          2401,
+          2402
+        ],
+        "criteria": [
+          "**V15-A** Every outcome appears, including those with no matching task.",
+          "**V15-B** Selecting a row shows its owner, result, dependency, proof and recovery step.",
+          "**V15-C** A similar title alone never links an existing task. Closing the preview writes no work."
+        ]
+      },
+      {
+        "issue": 2404,
+        "blockers": [
+          2402,
+          2403
+        ],
+        "criteria": [
+          "**V16-A** A valid plan shows the order of work and which tasks can start together.",
+          "**V16-B** A cycle identifies the visible steps to correct and prevents applying those rows.",
+          "**V16-C** An unavailable prerequisite gives a safe message without a hidden title, count or identifier."
+        ]
+      },
+      {
+        "issue": 2405,
+        "blockers": [
+          2400,
+          2403,
+          2404
+        ],
+        "criteria": [
+          "**V17-A** A reader starting at Plan can find the instructions and explain what applying would do.",
+          "**V17-B** The reader finds an uncovered outcome and corrects a proposed link without help.",
+          "**V17-C** Links and headings work on a narrow screen, with a keyboard and in offline help."
+        ]
+      },
+      {
+        "issue": 2406,
+        "blockers": [
+          2404,
+          2405
+        ],
+        "criteria": [
+          "**V20-A** A valid selection creates only the chosen tasks and links. Unselected gaps remain visible.",
+          "**V20-B** If the reply is lost, repeating the request returns the same task IDs and receipt.",
+          "**V20-C** A stale or incomplete selection saves nothing and shows what needs a new preview."
+        ]
+      },
+      {
+        "issue": 2407,
+        "blockers": [
+          2406
+        ],
+        "criteria": [
+          "**V21-A** A new market adds a visible gap without changing an earlier market’s evidence.",
+          "**V21-B** Undo removes only unchanged links or new untouched work after a preview.",
+          "**V21-C** An edited or shared task remains intact. A repeated undo has no further effect."
+        ]
+      },
+      {
+        "issue": 2408,
+        "blockers": [
+          2402,
+          2406
+        ],
+        "criteria": [
+          "**V22-A** A cancelled or missing attempt never counts as a pass. A failed required check blocks verification.",
+          "**V22-B** A check that changes makes its old proof stale while preserving the older record.",
+          "**V22-C** A repeated check linked to two tasks follows its declared scope and cannot inflate the outcome total."
+        ]
+      },
+      {
+        "issue": 2409,
+        "blockers": [
+          2408
+        ],
+        "criteria": [
+          "**V23-A** Eight required outcomes with six verified, one failed and one waiting show all eight.",
+          "**V23-B** Filtering to failures preserves the full total and opens the failing observation.",
+          "**V23-C** A missing attachment shows what to replace. An empty plan never reads as fully verified."
+        ]
+      },
+      {
+        "issue": 2410,
+        "blockers": [
+          2408
+        ],
+        "criteria": [
+          "**V24-A** Only the workspace owner can make a human check eligible. An owner or admin can grant or revoke the exception.",
+          "**V24-B** An active exception remains separate from verified evidence and cannot replace a reviewer.",
+          "**V24-C** If the grant expires while the reviewer writes, the decision fails and the draft reason survives."
+        ]
+      },
+      {
+        "issue": 2411,
+        "blockers": [
+          2407,
+          2409
+        ],
+        "criteria": [
+          "**V25-A** A launch adjustment shows the affected offer, help page and customer draft.",
+          "**V25-B** A reviewer can record an unexpected change and explain a correction to a link.",
+          "**V25-C** The comparison states its limits and reveals no information about restricted work."
+        ]
+      },
+      {
+        "issue": 2412,
+        "blockers": [
+          2407,
+          2409,
+          2410,
+          2411
+        ],
+        "criteria": [
+          "**V26-A** Two editors applying the same proposal leave one set of tasks and one authoritative result.",
+          "**V26-B** A personal offline draft survives reopening. A team change waits for server confirmation.",
+          "**V26-C** After a restart, the saved receipt, earlier decisions and outstanding checks match the expected records."
+        ]
+      },
+      {
+        "issue": 2413,
+        "blockers": [
+          2412
+        ],
+        "criteria": [
+          "**V30-A** Routine tasks keep the existing review path. Both optional modes show their requirements before starting.",
+          "**V30-B** A round retains the exact work, check, procedure, reference and policy editions it opened with.",
+          "**V30-C** Changing the roster or scope closes the old round to new responses and retains its history."
+        ]
+      },
+      {
+        "issue": 2414,
+        "blockers": [
+          2413
+        ],
+        "criteria": [
+          "**V31-A** A person can fill only one required seat. Renaming an account does not create a second identity.",
+          "**V31-B** An author, removed account or assistant cannot fill a human seat.",
+          "**V31-C** An unavailable seat remains open until the owner starts a corrected round. Personal exercises carry no team authority."
+        ]
+      },
+      {
+        "issue": 2415,
+        "blockers": [
+          2414
+        ],
+        "criteria": [
+          "**V32-A** Each participant can read the shared material and their own response only during collection.",
+          "**V32-B** Another participant cannot see a response through search, exports, notifications, the activity log or live updates.",
+          "**V32-C** A repeated submission returns the same receipt. A conflicting submission cannot replace a sealed answer."
+        ]
+      },
+      {
+        "issue": 2416,
+        "blockers": [
+          2415
+        ],
+        "criteria": [
+          "**V33-A** The decision owner records a private starting view before collecting the three responses.",
+          "**V33-B** The comparison preserves each alternative, its evidence and what could change the recommendation.",
+          "**V33-C** A split opinion stays visible. Missing input never becomes agreement at the deadline."
+        ]
+      },
+      {
+        "issue": 2417,
+        "blockers": [
+          2409,
+          2415
+        ],
+        "criteria": [
+          "**V34-A** Each reviewer records a finding or a supported conclusion for every required check.",
+          "**V34-B** Two complete responses with one objection show both the full count and the unresolved issue.",
+          "**V34-C** A missing check, duplicated reviewer or old edition cannot produce a ready state."
+        ]
+      },
+      {
+        "issue": 2418,
+        "blockers": [
+          2416,
+          2417
+        ],
+        "criteria": [
+          "**V35-A** Two matching reports appear as one concern with two contributors. Similar wording on different claims stays separate.",
+          "**V35-B** A material concern requires a named resolution and evidence. An inconclusive retest keeps it open.",
+          "**V35-C** A changed result requires fresh responses. A later reversal keeps the earlier reason and evidence."
+        ]
+      },
+      {
+        "issue": 2419,
+        "blockers": [
+          2415,
+          2418
+        ],
+        "criteria": [
+          "**V36-A** Late or withdrawn responses remain outside the active count. Partial reviews show missing roles.",
+          "**V36-B** A restart restores the same deadline and sealed responses. Cancelling prevents new decisions in that round.",
+          "**V36-C** After three unsuccessful rounds, an earlier budget stop or repeated unchanged disagreement, show the unresolved question to the owner."
+        ]
+      },
+      {
+        "issue": 2420,
+        "blockers": [
+          2410,
+          2418,
+          2419
+        ],
+        "criteria": [
+          "**V37-A** An eligible reviewer can approve a current result or return it with a reason. The earlier decision remains readable.",
+          "**V37-B** Two simultaneous decisions produce one accepted decision. The other reviewer keeps their note.",
+          "**V37-C** An expired exception, changed reference or unresolved material concern prevents approval. Approval causes no delivery."
+        ]
+      },
+      {
+        "issue": 2421,
+        "blockers": [
+          2420
+        ],
+        "criteria": [
+          "**V38-A** The preview shows the recipient, channel, exact text and approved edition, without private notes.",
+          "**V38-B** A changed draft or recipient requires a new preview and the applicable decision before delivery.",
+          "**V38-C** An uncertain delivery remains unresolved until reconciled. A correction links to the original receipt."
+        ]
+      },
+      {
+        "issue": 2422,
+        "blockers": [
+          2416,
+          2421
+        ],
+        "criteria": [
+          "**V39-A** The six pilot cases retain their expected decisions after refresh and recovery.",
+          "**V39-B** A reader can distinguish responses received, open concerns, approval and actual delivery without coaching.",
+          "**V39-C** No late response, permission change or hidden note causes a false approval or unintended disclosure."
+        ]
+      },
+      {
+        "issue": 2423,
+        "blockers": [
+          2422
+        ],
+        "criteria": [
+          "**V40-A** A keyboard user can select a section, leave feedback and return to it from History.",
+          "**V40-B** Moving a section preserves its comments. Removing it marks affected comments for review.",
+          "**V40-C** A changed image keeps the original location and description without moving the comment to unrelated content."
+        ]
+      },
+      {
+        "issue": 2424,
+        "blockers": [
+          2423
+        ],
+        "criteria": [
+          "**V41-A** A reviewer can see the original text, replacement and response together.",
+          "**V41-B** Receiving a comment does not resolve it. A reviewer can reopen a disputed response with a reason.",
+          "**V41-C** Two edits to the same response keep the unsaved draft and show the newer version."
+        ]
+      },
+      {
+        "issue": 2425,
+        "blockers": [
+          2420,
+          2422
+        ],
+        "criteria": [
+          "**V42-A** Each entry records the owner, date, edition, choice, alternatives, evidence, tradeoff and reason to reconsider.",
+          "**V42-B** A replacement links to its predecessor. Both remain readable after an archive and restore.",
+          "**V42-C** A temporary exception stays limited to its case. A decision alone never changes a standing rule."
+        ]
+      },
+      {
+        "issue": 2426,
+        "blockers": [
+          2424,
+          2425
+        ],
+        "criteria": [
+          "**V43-A** The handoff links the last decision, failed checks and next action to their records.",
+          "**V43-B** Reopening after a change shows which facts are out of date and allows the person to refresh them.",
+          "**V43-C** A new owner cannot read material outside their access. Resuming never repeats a prior action."
+        ]
+      },
+      {
+        "issue": 2427,
+        "blockers": [
+          2424,
+          2426
+        ],
+        "criteria": [
+          "**V44-A** Readers find a returned item, explain why it stopped and recover without coaching.",
+          "**V44-B** A wrong date, changed obligation or missing recovery step blocks the affected document until corrected.",
+          "**V44-C** For each affected language, a fluent reader checks dates, units, terms and conditions against the current edition."
+        ]
+      },
+      {
+        "issue": 2428,
+        "blockers": [
+          2427
+        ],
+        "criteria": [
+          "**V50-A** Each draft states when to use it, what to supply, what it returns and where authority ends.",
+          "**V50-B** Each skill has a worked example and four cases for correct use, missing information, a conflicting instruction and an unrelated request.",
+          "**V50-C** A downloaded skill identifies missing references and cannot claim facts it did not receive."
+        ]
+      },
+      {
+        "issue": 2429,
+        "blockers": [
+          2427
+        ],
+        "criteria": [
+          "**V51-A** Each skill gives a usable business result without requiring software development tools or an AI account.",
+          "**V51-B** Provide a worked example and run four cases per skill covering correct use, missing information, a conflicting instruction and an unrelated request.",
+          "**V51-C** Drafts preserve uncertain facts and never contact someone, change a record or imply reader testing took place."
+        ]
+      },
+      {
+        "issue": 2430,
+        "blockers": [
+          2428,
+          2429
+        ],
+        "criteria": [
+          "**V52-A** At $30 monthly and $300 annually, the procedure identifies $60 in savings and rejects a $90 claim.",
+          "**V52-B** A missing market or billing unit stays open even if every other check passes.",
+          "**V52-C** The final recipient preview contains only the corrected, approved copy. No message is sent."
+        ]
+      },
+      {
+        "issue": 2431,
+        "blockers": [
+          2428,
+          2429
+        ],
+        "criteria": [
+          "**V53-A** Three articles repeating one announcement count as one origin for the claim.",
+          "**V53-B** A missing mandatory export test keeps the choice conditional and identifies who will test it.",
+          "**V53-C** The owner records the strongest contrary evidence and a trigger to reconsider without ordering anything."
+        ]
+      },
+      {
+        "issue": 2432,
+        "blockers": [
+          2429
+        ],
+        "criteria": [
+          "**V54-A** Repeated alerts about one order reuse the case and preserve both versions of events.",
+          "**V54-B** For 106 registrations and 98 attendees, four distinct duplicates and three separate cancellations leave one unexplained record.",
+          "**V54-C** An uncertain prior replacement stops a second action. The customer draft excludes internal speculation."
+        ]
+      },
+      {
+        "issue": 2433,
+        "blockers": [
+          2428,
+          2429
+        ],
+        "criteria": [
+          "**V55-A** A promise with an owner and date becomes a proposed task. A suggestion remains a question.",
+          "**V55-B** A repeated import proposes no duplicate work. An ambiguous date or owner remains unresolved.",
+          "**V55-C** The customer recap excludes the private budget discussion and waits for a person to send it."
+        ]
+      },
+      {
+        "issue": 2434,
+        "blockers": [
+          2428,
+          2429
+        ],
+        "criteria": [
+          "**V56-A** Two sessions show the stale action rejected and the note recoverable on the tested build.",
+          "**V56-B** The reviewer can add updated proof, resubmit and find both previous and current decisions.",
+          "**V56-C** A recording without the build ID and actual assertions cannot close the check."
+        ]
+      },
+      {
+        "issue": 2435,
+        "blockers": [
+          2425,
+          2428,
+          2429
+        ],
+        "criteria": [
+          "**V57-A** Two selected cases show the proposed wording, intended scope, examples and exceptions.",
+          "**V57-B** The owner can reject the suggestion or publish a new edition after review. Existing tasks and profile copies stay unchanged.",
+          "**V57-C** Restoring an older edition creates a new draft. A single exception never becomes a global rule."
+        ]
+      },
+      {
+        "issue": 2436,
+        "blockers": [
+          2430,
+          2431,
+          2432,
+          2433,
+          2434,
+          2435
+        ],
+        "criteria": [
+          "**V58-A** All 44 cases have expected and observed results for both versions, including misses and unintended actions.",
+          "**V58-B** All five procedures work with human participants. The test log distinguishes manual and model runs.",
+          "**V58-C** A harmful regression holds the affected edition. A reviewer can retain the previous one."
+        ]
+      },
+      {
+        "issue": 2437,
+        "blockers": [
+          2436
+        ],
+        "criteria": [
+          "**V60-A** The owner records the expected gain, permitted material, allowed providers and cost ceiling.",
+          "**V60-B** No provider starts during this decision. Declining leaves every manual procedure available.",
+          "**V60-C** The decision records whether to proceed or defer and why. Reopen only with new evidence."
+        ]
+      },
+      {
+        "issue": 2438,
+        "blockers": [
+          2437
+        ],
+        "criteria": [
+          "**V61-A** The person can remove optional material or cancel without transmitting anything.",
+          "**V61-B** A changed destination, scope or permission invalidates the prior consent.",
+          "**V61-C** An unavailable provider or unsupported read-only mode offers the manual path and never switches silently."
+        ]
+      },
+      {
+        "issue": 2439,
+        "blockers": [
+          2438
+        ],
+        "criteria": [
+          "**V62-A** The queue enforces call, time and known spending limits before starting work, including simultaneous requests.",
+          "**V62-B** An uncertain outcome is reconciled before retry. Cancelling or pausing prevents new attempts.",
+          "**V62-C** A late response cannot change a closed review. Missing cost data displays as unknown and blocks a strict spend limit."
+        ]
+      },
+      {
+        "issue": 2440,
+        "blockers": [
+          2439
+        ],
+        "criteria": [
+          "**V63-A** The owner can trace a claim to its prompt edition, attempt and cited material.",
+          "**V63-B** Identical models in separate sessions are labeled accurately. No assistant fills a human seat.",
+          "**V63-C** Estimated and actual charges stay distinct. A failed attempt remains visible without exposing private content."
+        ]
+      },
+      {
+        "issue": 2441,
+        "blockers": [
+          2440
+        ],
+        "criteria": [
+          "**V64-A** All 44 paired cases have observed outcomes and costs or explicit unknowns per enabled configuration.",
+          "**V64-B** A provider that sends unapproved material, acts outside scope or invents a decision stays disabled.",
+          "**V64-C** Switching off assistance preserves pending human work, decisions and previous evidence."
+        ]
+      },
+      {
+        "issue": 2442,
+        "blockers": [
+          2422
+        ],
+        "criteria": [
+          "**V70-A** A copy of a populated workspace upgrades once and a repeated upgrade leaves identical relationships.",
+          "**V70-B** An interruption resumes safely or restores the last verified copy. An older writer cannot drop new data.",
+          "**V70-C** An ordinary transferred task receives no inherited approvals or private review notes."
+        ]
+      },
+      {
+        "issue": 2443,
+        "blockers": [
+          2426,
+          2442
+        ],
+        "criteria": [
+          "**V71-A** A restored workspace retains history, linked outcomes and closed decisions with the original IDs.",
+          "**V71-B** A new access boundary requires fresh sign-in and eligibility checks. Pending external actions stay stopped.",
+          "**V71-C** A missing attachment remains visible as missing. Compare the restored counts with the backup manifest."
+        ]
+      },
+      {
+        "issue": 2444,
+        "blockers": [
+          2426,
+          2442
+        ],
+        "criteria": [
+          "**V72-A** Equivalent supported operations show the same edition, progress, permissions and conflict results.",
+          "**V72-B** A direct request cannot skip a check enforced in the user interface. A read-only user cannot apply a plan.",
+          "**V72-C** A client missing a capability shows a safe alternative without changing work."
+        ]
+      },
+      {
+        "issue": 2445,
+        "blockers": [
+          2436,
+          2443,
+          2444
+        ],
+        "criteria": [
+          "**V73-A** Record response times, queue delays, storage, time to restore and the exact test environment at each level.",
+          "**V73-B** At supported loads, no records disappear, counts stay accurate and all agreed limits hold.",
+          "**V73-C** At overload, changes either finish once or fail with a recovery path. Record the supported limit and remaining gaps."
+        ]
+      },
+      {
+        "issue": 2446,
+        "blockers": [
+          2436,
+          2444
+        ],
+        "criteria": [
+          "**V74-A** Every affected page has a named owner, tested edition, working links and matching product terms.",
+          "**V74-B** Users can find and complete the launch and recovery exercises without coaching using the delivered help.",
+          "**V74-C** Withdraw obsolete claims and label older guidance clearly. Unverified screenshots and promises stay out of release copy."
+        ]
+      },
+      {
+        "issue": 2447,
+        "blockers": [
+          2437,
+          2441,
+          2445,
+          2446
+        ],
+        "criteria": [
+          "**V75-A** All required cases pass on each supported configuration, with evidence tied to that build.",
+          "**V75-B** An upgrade, offline reopening, concurrent change and rollback preserve the expected history and permissions.",
+          "**V75-C** A missing required client result or a failed rollback stops release. Optional assistance stays off unless separately cleared."
+        ]
+      },
+      {
+        "issue": 2448,
+        "blockers": [
+          2447
+        ],
+        "criteria": [
+          "**V76-A** The release record links every requirement to current evidence and identifies anything deferred.",
+          "**V76-B** An authorized person records the decision separately from publication. No unresolved required check can be marked complete.",
+          "**V76-C** The follow-up compares the first full pilot cycle with the baseline and assigns owners to regressions."
+        ]
+      }
+    ]
+  },
+  {
+    "issue": 2449,
+    "checklist": [
+      "An operator generates a procedure from approved material and refreshes a changed fact without losing handwritten guidance.",
+      "A developer updates a project map and reference guide from real project files. The report identifies stale and missing material.",
+      "A user requests a demo in ordinary language. A failed rehearsal stops recording. A corrected plan produces a playable, captioned video of the actual workflow.",
+      "A viewer follows the matching guide and plays the relevant step from an issue. An author reruns the workflow after a change and keeps the previous edition.",
+      "The full journey works with local test data. A blocked action, lost permission or interrupted write cannot expose private work or silently repeat a real action."
+    ],
+    "children": [
+      {
+        "issue": 2450,
+        "blockers": [],
+        "criteria": [
+          "**D01-A** Build a read-only inventory of current rules, project structure, progress, decisions and history. Show the owner, edition, location and missing or competing references. Respect existing filenames and retired material.",
+          "**D01-B** For software, map entry points, modules, routes, public interfaces, data relationships and dependencies. For a business project, map procedures, owners, approved terms, handoffs and checks without requiring code.",
+          "**D01-C** Link each fact to the exact selected record or file revision. Show inaccessible or unreadable items as gaps without revealing private details. No file changes or outside requests occur during discovery."
+        ]
+      },
+      {
+        "issue": 2451,
+        "blockers": [
+          2450
+        ],
+        "criteria": [
+          "**D02-A** Generate editable instructions from the selected facts. For software cover commands, configuration names without private values, interfaces, setup, checks, common failures and rollback. For operations use approved terms, roles, steps, exceptions and proof.",
+          "**D02-B** Show the supporting file or record for each generated section. Distinguish an intended result from an observed one. Identify contradictory or missing information rather than inventing a step.",
+          "**D02-C** Allow an author to edit, preview, save a private draft, or discard it. Keep a human-only path. An assistant uses the existing permission and cost controls. No publication or change to an existing file occurs without explicit approval."
+        ]
+      },
+      {
+        "issue": 2452,
+        "blockers": [
+          2451
+        ],
+        "criteria": [
+          "**D03-A** Changing a command, field or approved rate updates only the corresponding generated text in the preview. Preserve handwritten examples and local edits. Do not restore a deliberately retired feature.",
+          "**D03-B** Show added, changed, unchanged, missing and uncertain sections with reasons. Apply or reject individual changes. A concurrent edit requires a fresh comparison and preserves both drafts.",
+          "**D03-C** Save an approved edition with history. Repeating the update on unchanged inputs proposes no differences. A failed save can be resumed or reversed without overwriting other work."
+        ]
+      },
+      {
+        "issue": 2453,
+        "blockers": [
+          2450
+        ],
+        "criteria": [
+          "**D04-A** Check links, headings, project maps, decision indexes, evidence references and conflicting current editions. Compare changes to referenced material with the guide. Age alone is a review hint.",
+          "**D04-B** Report total, checked, failed, inaccessible and unverified items. Link each finding to its location and suggested next action. A skipped page prevents a complete result.",
+          "**D04-C** Preview proposed follow-up work, reuse an existing issue when it covers the same gap and create work only when requested. Recheck a correction without changing the original evidence."
+        ]
+      },
+      {
+        "issue": 2454,
+        "blockers": [
+          2452,
+          2453
+        ],
+        "criteria": [
+          "**D05-A** Show suggestions beside the relevant section. Allow individual edits or dismissal. Test an unclear term, a hidden date and a missing recovery step. Keep reader observations separate from automated advice.",
+          "**D05-B** Submit an exact edition through the existing human review process. Compare versions, restore an earlier draft and link the approved guide from a task or procedure. Changed material flags the guide for review.",
+          "**D05-C** Preview and export portable Markdown and readable HTML with useful image descriptions, headings and working links. Keep private notes out. Recheck the destination before any write to an existing project file."
+        ]
+      },
+      {
+        "issue": 2455,
+        "blockers": [],
+        "criteria": [
+          "**M01-A** Play a video larger than the 256 KiB task file limit. Editing an unrelated task does not resend the video. Two issues can refer to one recording without copying it.",
+          "**M01-B** Show capacity before capture. Handle low space, interrupted writes and retries without duplicate files or lost approved recordings. Allow recovery of an incomplete local take when possible.",
+          "**M01-C** Check access for playback, seeking, thumbnails, exports and removal. Back up and restore recordings and links. Removing one issue link leaves other uses intact."
+        ]
+      },
+      {
+        "issue": 2456,
+        "blockers": [],
+        "criteria": [
+          "**M02-A** Let the author select the audience, starting page, expected result, permitted test environment, fictional inputs and target screen size. Map actual visible controls, labels, choices, required fields, navigation and changing states.",
+          "**M02-B** Propose scenes in order with actions, captions, checks and expected results. Let the user reorder, omit or add steps, including a recovery path. Identify missing or ambiguous controls instead of guessing.",
+          "**M02-C** Save a versioned plan that a person or authorized helper can run again. Never save passwords or live session material. No recording, production change or external submission occurs during planning."
+        ]
+      },
+      {
+        "issue": 2457,
+        "blockers": [
+          2456
+        ],
+        "criteria": [
+          "**M03-A** Check the intended page, chosen control, entered value, navigation, confirmation and final state. An ambiguous button, missing option, timeout or unexpected result stops at the affected step.",
+          "**M03-B** Show the failed step, expected and observed state and a safe way to correct it. Never skip a failed step or mark a partial run ready. Confirm the test data can be reset before rerunning.",
+          "**M03-C** A successful rehearsal records the plan edition, application revision, viewport and test data version. Changes invalidate the rehearsal. Cancel or restart without duplicating a real submission."
+        ]
+      },
+      {
+        "issue": 2458,
+        "blockers": [
+          2455,
+          2457
+        ],
+        "criteria": [
+          "**M04-A** Make the pointer easy to follow. Move smoothly, type at a readable pace, scroll important content into view and pause at decisions and the final result. Preserve the pointer and captions across navigation.",
+          "**M04-B** Show short editable step captions and avoid covering the control in use. Offer a clear progress indicator, stop control and review before saving. Exclude setup, private fields and unrelated windows.",
+          "**M04-C** Verify every expected result again during capture. A failed action stops the take and identifies the problem. Keep failed footage separate from approved output. A completed take has a stable name, duration and chapter times."
+        ]
+      },
+      {
+        "issue": 2459,
+        "blockers": [
+          2458
+        ],
+        "criteria": [
+          "**M05-A** Offer a playable browser video and an MP4 export, timed captions, a text walkthrough and selected still images. Check playback, seeking, caption timing and a readable final result.",
+          "**M05-B** Show which build, steps or screen size changed. Require rehearsal of the revised plan before recording again. Keep an approved prior recording intact when a new take fails.",
+          "**M05-C** Use the saved plan on supported desktop and narrow browser layouts. Distinguish browser footage from a native Mac recording. A local file can be attached as separate evidence when automation is unavailable."
+        ]
+      },
+      {
+        "issue": 2460,
+        "blockers": [
+          2451,
+          2459
+        ],
+        "criteria": [
+          "**B01-A** Each selected step has a heading, action, visible outcome, optional still image with a description and a link to the correct moment. The guide works without playing the video.",
+          "**B01-B** An author can remove or reorder steps and preserve their own notes. A new take flags changed timestamps and affected text without silently replacing an approved guide.",
+          "**B01-C** Starting a demo from a guide creates a plan for review and rehearsal. Instructions alone never authorize browser actions. Hidden material must stay out of still images and exports."
+        ]
+      },
+      {
+        "issue": 2461,
+        "blockers": [
+          2451,
+          2459
+        ],
+        "criteria": [
+          "**B02-A** Open the issue after reload, read the guide or play the video inline at the chosen step and return without losing position. A reviewer can reference a timestamp and link a corrected take.",
+          "**B02-B** Retrying a save creates one attachment. Removing a link leaves other uses intact. Enforce the viewer’s access before showing the title, file, thumbnail or transcript. A recording never approves a check automatically.",
+          "**B02-C** For a linked GitHub issue, preview the exact recipient, text, files and links. Offer a manual file download and copyable update. If an approved connection can attach directly, require explicit confirmation and reconcile uncertain delivery before retrying. Never publish a local path."
+        ]
+      },
+      {
+        "issue": 2462,
+        "blockers": [
+          2454,
+          2460,
+          2461
+        ],
+        "criteria": [
+          "**B03-A** Find a guide or recording by task, audience or title. Play a chapter with captions and follow its matching written instructions.",
+          "**B03-B** Show when a linked step changes. Replace or withdraw a gallery entry deliberately without erasing history. A viewer cannot discover private items or unreleased drafts.",
+          "**B03-C** Preview a shareable collection as the intended reader and export only approved material. Publishing remains a separate authorized action."
+        ]
+      },
+      {
+        "issue": 2463,
+        "blockers": [
+          2462
+        ],
+        "criteria": [
+          "**Q01-A** A user can generate documentation, rehearse and record a real workflow, attach both results to an issue and find them in the gallery. Repeat after a change and preserve manual edits.",
+          "**Q01-B** Exercise failed rehearsal, an interrupted capture, revoked access, low storage, offline reopening and recovery. Confirm that nothing was sent, published or approved without permission.",
+          "**Q01-C** Check the web client, team server and both Mac distributions. Identify where the local browser runner operates, label unsupported actions and test keyboard access, captions and exported files. Link evidence to the exact candidate."
+        ]
+      }
+    ]
+  },
+  {
+    "issue": 2465,
+    "checklist": [],
+    "children": [
+      {
+        "issue": 1972,
+        "blockers": [
+          1939
+        ],
+        "criteria": [
+          "**C01-1** Publish a versioned capability list and examples for requests, responses, events and errors. Distinguish callers, subscribers and workers.",
+          "**C01-2** Use a small independent client to discover supported operations, read a permitted record and resume from a saved checkpoint.",
+          "**C01-3** Test old and unknown versions. Explain how to migrate or disconnect without enabling new rights.",
+          "Define capability discovery, direction, scoped credentials, stable external IDs, checkpoints, bounded retries and disconnect behavior.",
+          "Prove a read-only example can reconnect without duplicate tasks or hidden writes. No connector is required for a local project.",
+          "Run conformance cases for repeated events, permission loss, malformed records, throttling and cursor expiry. Document the minimal adapter.",
+          "Adapt the existing tracker and GitHub services with a compatibility layer. Avoid a second polling loop or a second set of credentials for the same connection."
+        ]
+      },
+      {
+        "issue": 1973,
+        "blockers": [
+          1908,
+          1972
+        ],
+        "criteria": [
+          "**C02-1** Show source, destination, changed fields and the version being approved. Recheck rights before commit.",
+          "**C02-2** Allow standing consent only for named low-risk actions within a saved limit. Stop on a changed scope, sensitive conflict or expired grant.",
+          "**C02-3** Replay simultaneous edits and a disconnect. Keep both proposals and apply each accepted change once.",
+          "Default to explicit read-only import. Show proposed creates, edits, conflicts and skipped rows before applying.",
+          "Preserve the last agreed version and both candidate values. Require human review for ownership, approval and sensitive field conflicts.",
+          "Test cancellation, reconnect, conflicting edits and disconnect. Data must stay in the selected workspace."
+        ]
+      },
+      {
+        "issue": 2464,
+        "blockers": [
+          2422,
+          2439,
+          2479
+        ],
+        "criteria": [
+          "**I02-1** Check permitted read, approved run, duplicate delivery, a blocked action and revocation against the same case used by other callers.",
+          "**I02-2** Test a brief review and a scheduled status summary. Verify any data leaving VERITAS against the approved preview.",
+          "**I02-3** Check whether a documented worker interface also exists. Record evidence separately. Keep reverse delegation unavailable unless it passes the worker tests.",
+          "An owner can enable one named workflow for one project, inspect the allowed inputs and results, set usage limits and disconnect. Start with read access to a test receipt. Enabling a run requires a separate choice.",
+          "Publish a versioned request and status format with a working example. A valid request returns a durable receipt with a run ID or a pending approval. Return promptly while the agent works. Never accept arbitrary commands or let a request grant itself permission.",
+          "Treat supplied text as data. Show who requested the work, the named agent, inputs and intended actions. Apply VERITAS approval rules even when Muse already approved. Allow preapproved low-risk work to run unattended.",
+          "Retrying the same request after a timeout or restart returns the same receipt. Reject conflicting reuse of its ID. Test concurrent deliveries, invalid input, expired access, project boundaries, quota limits and disconnect while queued. No duplicate work or silent restart.",
+          "Muse can check its own request and report waiting, running, completed, failed or cancelled. Return only approved fields and an access-controlled link. Show the source and attempt in VERITAS. Never expose private logs or unrelated tasks.",
+          "Provide a plain-language setup guide, sample Muse request, troubleshooting steps and a disconnect test. Confirm a real Muse request starts exactly one run, retrieves its result and loses access after disconnect. Record what worked and what failed. A local simulation alone cannot pass this check."
+        ]
+      },
+      {
+        "issue": 2466,
+        "blockers": [
+          1972
+        ],
+        "criteria": [
+          "**C03-1** Show the caller, delegated person if verified, project, expiry, quota and allowed fields. Default to no access. Rotate or revoke access without exposing secrets.",
+          "**C03-2** Enforce time, spend, volume and concurrent run limits across retries. Isolate workspaces and explain any rejection.",
+          "**C03-3** Pause one connection or all automation. Stop new work, recheck queued work, show in-flight effects and require deliberate resumption."
+        ]
+      },
+      {
+        "issue": 2467,
+        "blockers": [
+          1945,
+          2466
+        ],
+        "criteria": [
+          "**C04-1** Save the caller, project, request key, input fingerprint, workflow edition and receipt together before accepting work. Return the same ID on identical retries and reject altered reuse.",
+          "**C04-2** Show pending approval, queued, running, succeeded, failed, cancelled and uncertain outcomes. Support status lookup and paged history within scope.",
+          "**C04-3** Simulate two simultaneous requests, a restart and a missing reply after a write. Reconcile uncertain effects before retry. Never create a second task or charge."
+        ]
+      },
+      {
+        "issue": 2468,
+        "blockers": [
+          1973,
+          2467
+        ],
+        "criteria": [
+          "**A01-1** Publish an OpenAPI definition and runnable examples. Discover capabilities, create or update tasks with revision checks, select an allowed agent and start a saved workflow.",
+          "**A01-2** Return a receipt promptly. Retrieve progress, approved output and expiring attachment links. Support cancellation, rate limits and clear errors.",
+          "**A01-3** Exercise the same request through the app and an independent client. Check parity, revoked access and a caller trying to choose an unapproved action."
+        ]
+      },
+      {
+        "issue": 2469,
+        "blockers": [
+          2468
+        ],
+        "criteria": [
+          "**A02-1** Register a source, verify sender and event freshness, restrict size and event types, then preview field mappings to project, task, agent and workflow inputs.",
+          "**A02-2** Show missing, invalid and unexpected fields. Treat text as data. Let an owner test a fictional event with zero writes or paid calls.",
+          "**A02-3** Deliver valid, duplicate, late and invalid events. Only one valid request starts work. Explain how to correct and safely resend a rejected event."
+        ]
+      },
+      {
+        "issue": 2470,
+        "blockers": [
+          1939,
+          2466,
+          2467
+        ],
+        "criteria": [
+          "**A03-1** Let owners choose permitted events and fields for a verified destination. Send version, stable event ID, time, origin, receipt and a verifiable signature.",
+          "**A03-2** Record delivery with the change. Bound timeouts, payloads and retries. Respect throttling, stop feedback loops and quarantine exhausted deliveries.",
+          "**A03-3** Test a down receiver, duplicate and out-of-order arrivals, key rotation and revoked access. A subscriber can resume by cursor without missing a change."
+        ]
+      },
+      {
+        "issue": 2471,
+        "blockers": [
+          2469,
+          2470
+        ],
+        "criteria": [
+          "**A04-1** Filter by connection, time, outcome and receipt. Show the first failure, next retry, cost, redacted input summary and who can act.",
+          "**A04-2** Preview and resend a failed notification without rerunning the job. A deliberate new run requires a new request key and current approval.",
+          "**A04-3** Verify retention, export and redaction. Show queue depth and age. A failed receiver must not delay other destinations."
+        ]
+      },
+      {
+        "issue": 2472,
+        "blockers": [
+          1906,
+          2468
+        ],
+        "criteria": [
+          "**A05-1** Show requested action, exact revision, cost, data leaving the project, due time and consequence. Filter by project and urgency.",
+          "**A05-2** Require the assigned person's verified identity for approve, reject or return. A caller cannot approve itself. Record the reason and notify the requester.",
+          "**A05-3** Test competing replies, quorum rules, stale revisions, expiry and a revoked reviewer. Only a valid decision advances work once."
+        ]
+      },
+      {
+        "issue": 2473,
+        "blockers": [
+          2468
+        ],
+        "criteria": [
+          "**A06-1** Provide a reference client with a visible pending list, expiry, correction and cancellation. Keep drafts separate from accepted receipts and keep raw media local by default.",
+          "**A06-2** Reconnect with the same key, revalidate rights and revision, submit once and return the result to the originating user.",
+          "**A06-3** Test lost connectivity before and after acceptance, two devices, expired consent and deletion. Never silently transmit an unconfirmed draft or sync a personal board."
+        ]
+      },
+      {
+        "issue": 2474,
+        "blockers": [
+          1960,
+          2468
+        ],
+        "criteria": [
+          "**W01-1** Extract steps, replace values with typed inputs, remove credentials and show what will be shared. Save private drafts and approved editions.",
+          "**W01-2** Compare, clone, export, import and restore editions. Pin active runs to their original version and require review for expanded access.",
+          "**W01-3** Recreate a plan, review and report workflow in a second project. Missing dependencies block activation and old grants never transfer."
+        ]
+      },
+      {
+        "issue": 2475,
+        "blockers": [
+          2469,
+          2472,
+          2474
+        ],
+        "criteria": [
+          "**W02-1** Connect manual, webhook, task and agent events to conditions, branches, agent steps, approvals, waits and results. Map typed outputs between steps.",
+          "**W02-2** Validate missing values, loops and unreachable steps. Cap retries and runtime. Pause, resume and cancel at safe points.",
+          "**W02-3** Run both branches and interrupt a waiting review. Restore the correct step without repeating a completed action. Both editors preserve the same definition."
+        ]
+      },
+      {
+        "issue": 2476,
+        "blockers": [
+          2475
+        ],
+        "criteria": [
+          "**W03-1** Use sample or redacted events to show chosen branches, affected records, outbound fields, permissions, expected effort, cost or unknowns and approval steps.",
+          "**W03-2** Run with simulated tools and a simulated clock. Prove zero changes to project data, network deliveries or billable actions.",
+          "**W03-3** Compare expected and observed steps on a controlled run. Invalidate the preview after changes to rules, permissions or recipe edition."
+        ]
+      },
+      {
+        "issue": 2477,
+        "blockers": [
+          2476
+        ],
+        "criteria": [
+          "**W04-1** Set recurrence, time zone, end date, missed-run rule, overlap policy and budget. Preview upcoming local dates and let the user pause or resume.",
+          "**W04-2** Test clock changes, outages, two schedulers and a long job. Use one receipt per occurrence and prevent catch-up floods.",
+          "**W04-3** Show the next run, last result and skipped reasons. Recheck authorization on each occurrence. Restoring a backup cannot restart old schedules."
+        ]
+      },
+      {
+        "issue": 2478,
+        "blockers": [
+          2471,
+          2476
+        ],
+        "criteria": [
+          "**W05-1** Search by capability and see required access, version, data direction, prerequisites, costs and tested status. Add a custom connection from a versioned description.",
+          "**W05-2** Guide setup through a read-only check, preview, allowed actions and activation. Diagnose network and permission errors without showing credentials.",
+          "**W05-3** Test upgrade, pause, reconnect and removal. Keep history and disable dependent workflows visibly without losing their definitions."
+        ]
+      },
+      {
+        "issue": 2479,
+        "blockers": [
+          2473,
+          2478
+        ],
+        "criteria": [
+          "**I01-1** From a clean workspace, discover actions, map a request, receive a receipt, process a signed result and fetch an allowed attachment without changing VERITAS code.",
+          "**I01-2** Exercise polling when callbacks are unavailable, delayed approval, retries, disconnect, incompatible versions, cancellation and an offline submission.",
+          "**I01-3** A second implementer follows the guide with no private instructions. Record the tested version, failures and limits. Keep fixtures independent of partner accounts."
+        ]
+      },
+      {
+        "issue": 2480,
+        "blockers": [
+          2422,
+          2439,
+          2479
+        ],
+        "criteria": [
+          "**I03-1** Record the product version, supported route, sign-in method, network requirements and permissions. Start with read-only discovery in a disposable project.",
+          "**I03-2** With permission, use Grok Bot to request the same brief review as Muse, retry once, check progress and retrieve the approved result. Confirm one job and no unrelated data.",
+          "**I03-3** Verify denial, a delayed approval and disconnect. If the interface is unavailable, keep support disabled and report the exact gap. A mock cannot count as a live pass."
+        ]
+      },
+      {
+        "issue": 2481,
+        "blockers": [
+          2400,
+          2422,
+          2451,
+          2459,
+          2479
+        ],
+        "criteria": [
+          "**I04-1** Import a compatible definition. Create and edit a task, assign an agent, start a workflow, generate a PRD, request quorum review, generate a guide, record a demo and fetch permitted results or attachments through named actions or saved workflows.",
+          "**I04-2** Cover every A03 event with a trigger or documented polling equivalent. Accept an approval only with verified reviewer authority. Never treat a flow owner as the approver by default.",
+          "**I04-3** Run a delayed approval and failure flow with retries and disconnect. Check one result and no repeated side effects. Distinguish local contract results from an authorized real environment run."
+        ]
+      },
+      {
+        "issue": 2482,
+        "blockers": [
+          2439,
+          2479
+        ],
+        "criteria": [
+          "**I05-1** Implement a reference worker and at least one additional supported adapter. Discover supported inputs, cancellation and output limits. Preview data and cost before sending.",
+          "**I05-2** Run the same task locally and through the adapter. Correlate progress and final output to the right attempt. Test timeouts, late replies, duplicate completion and permission loss.",
+          "**I05-3** Fail closed on an unsupported operation. Do not silently switch providers or broaden access. List verified versions, limitations and disconnect steps."
+        ]
+      },
+      {
+        "issue": 2483,
+        "blockers": [
+          2441,
+          2482
+        ],
+        "criteria": [
+          "**I06-1** Run versioned business, writing and coding cases with recorded fixtures first. Show criteria, checked outputs, cost, time, interventions and uncertainty by provider version.",
+          "**I06-2** Compare two agents on identical inputs and inspect failed checks. Separate observed measures from estimates. Repeat after a configuration change.",
+          "**I06-3** Let a person choose an eligible agent. Never auto-promote from a score. Verify missing cost, mixed versions, revoked access and a failed case."
+        ]
+      },
+      {
+        "issue": 2484,
+        "blockers": [
+          2413,
+          2414,
+          2474
+        ],
+        "criteria": [
+          "**R01-1** Select qualified reviewer profiles including Meta Muse, Grok Bot, Grok Build, Claude Code, ChatGPT, Codex and Pi where supported. Show provider, underlying model when known, identity, access path and conflicts before inviting.",
+          "**R01-2** Save required reviewers, minimum independent agent responses and required human seats separately. Allow agent-only review and mixed panels. Never count an agent as a person or final approver.",
+          "**R01-3** Prevent self-review, duplicate identity and alias double counting. Show shared model or operator and unknown independence. Enforce any diversity rule before counting. A roster or edition change starts a new round."
+        ]
+      },
+      {
+        "issue": 2485,
+        "blockers": [
+          2415,
+          2417,
+          2439,
+          2472,
+          2484
+        ],
+        "criteria": [
+          "**R02-1** Bind the invitation to workspace, round, reviewer, expiry, exact revision and checks. Send only approved evidence. Hide other responses, the owner's view and votes until collection closes.",
+          "**R02-2** Accept a verdict, cited evidence, objections, uncertainty and suggested fixes for each check. Reject missing checks, a different identity, stale replies and conflicting replays. Return one receipt for a repeated submission.",
+          "**R02-3** Offer an export and return path for people operating a separate assistant. Show provenance and require review of the import. Unverified pasted answers stay advisory. Only an authenticated eligible reviewer can satisfy an agent seat."
+        ]
+      },
+      {
+        "issue": 2486,
+        "blockers": [
+          2464,
+          2480,
+          2485
+        ],
+        "criteria": [
+          "**R03-1** For each product verify a supported route to retrieve one assigned packet and return an attributable response. Include a pull option for agents that initiate contact. Record tested versions and setup steps separately.",
+          "**R03-2** Run a Muse-only agent panel, a Grok Bot-only panel and a joint round using fictional material. Collect independent findings. Prove a caller receipt cannot satisfy a review seat and one product cannot answer as the other.",
+          "**R03-3** Test an objection, revocation, timeout and stale return per product. Confirm only valid submissions count. Where no verified route exists, show the exact gap and exercise the advisory handoff. Leave qualification open until both live paths pass."
+        ]
+      },
+      {
+        "issue": 2487,
+        "blockers": [
+          2422,
+          2483,
+          2486
+        ],
+        "criteria": [
+          "**R04-1** Run identical checks through every listed profile. Record exact identity and underlying provider, supported route, version, setup, cost, limitations and observed outcome. Test ChatGPT and Codex separately and detect shared identities behind different tools.",
+          "**R04-2** Register a new custom reviewer using only the public guide. Confirm it can fill one agent seat without changes to core code or task-write permissions. Test mixed panels including a human, an agent-only panel and a human-only regression. Show response counts, unresolved objections, abstentions and required humans separately. Silence, timeout or failed access never means agreement.",
+          "**R04-3** Recover a round after restart. Keep dissent and evidence visible after collection. A replacement starts a new round. Verify no agent can approve release, publish or waive an unresolved concern. Keep untested profiles visibly unqualified."
+        ]
+      },
+      {
+        "issue": 2488,
+        "blockers": [
+          2466
+        ],
+        "criteria": [
+          "**P01-1** Preview pages, sheets, ranges, slides and extracted tables with links back to exact locations and editions. Flag unreadable scans and unsupported or protected files.",
+          "**P01-2** Treat content as evidence only. Bound file size and processing time, show partial failures and support cancellation and retry without duplicate entries.",
+          "**P01-3** Replace or remove a file and revoke access. Refresh affected references and remove restricted search results and cached extracts. Test one example per supported format."
+        ]
+      },
+      {
+        "issue": 2489,
+        "blockers": [
+          2476,
+          2488
+        ],
+        "criteria": [
+          "**P02-1** Define the question, scope, allowed sources, time and cost. Save source, date, edition and location for each claim. Separate direct evidence from interpretation.",
+          "**P02-2** Compare alternatives against the same criteria. Show contradictions, missing evidence and unavailable links. Allow users to correct a claim and export a cited report.",
+          "**P02-3** Schedule a refresh and review the changes. Verify access loss, offline use with selected local files and a source containing instructions that must be ignored."
+        ]
+      },
+      {
+        "issue": 2490,
+        "blockers": [
+          2433,
+          2476,
+          2488
+        ],
+        "criteria": [
+          "**P03-1** Confirm permission and audience before import. Link each decision, question, requirement and proposed task to its speaker and time or paragraph. Flag uncertainty.",
+          "**P03-2** Correct speaker labels and owners, review dates and send selected proposals to the existing plan preview. No assignment or external recap happens without approval.",
+          "**P03-3** Import an edited transcript twice. Keep accepted work, flag changed statements and prevent duplicates. Verify deletion and separate private and shareable summaries."
+        ]
+      },
+      {
+        "issue": 2491,
+        "blockers": [
+          2477,
+          2488
+        ],
+        "criteria": [
+          "**P04-1** Select audience, projects, date range and cadence. Generate progress, changes, blockers, costs and requested decisions with links and an as-of time.",
+          "**P04-2** Compare totals against known records including reopened tasks and unknown costs. Flag stale inputs. Preview and export an accessible report.",
+          "**P04-3** Test a missed schedule, revoked recipient and delivery failure. Recheck audience access, deliver each approved edition once and retain the draft on error."
+        ]
+      },
+      {
+        "issue": 2492,
+        "blockers": [
+          2477,
+          2488
+        ],
+        "criteria": [
+          "**P05-1** Map sources and owners. Detect changed, missing, contradictory and overdue evidence. Explain each finding and its affected work.",
+          "**P05-2** Assign a reviewer, compare editions, approve a correction or record an exception with a review date. Preserve manual edits and history.",
+          "**P05-3** Recheck after a correction, deleted source and permission loss. Suppress duplicate alerts without hiding a new change or leaking restricted details."
+        ]
+      },
+      {
+        "issue": 2493,
+        "blockers": [
+          2452,
+          2459,
+          2462,
+          2492
+        ],
+        "criteria": [
+          "**P06-1** Link guide sections and recorded steps to their source editions and expected results. A changed control or policy flags only affected material.",
+          "**P06-2** Preview section edits and rehearse affected journeys. Let the author regenerate a clip and update its guide and issue links as one approved edition.",
+          "**P06-3** Fail a rehearsal, interrupt replacement and roll back. Keep the last approved pair available with a freshness warning. Notify subscribers once after acceptance."
+        ]
+      },
+      {
+        "issue": 2494,
+        "blockers": [
+          2457,
+          2476
+        ],
+        "criteria": [
+          "**P07-1** Capture reusable steps, allowed sites and expected results. Show a dry run and request confirmation before a consequential action outside existing consent.",
+          "**P07-2** Complete a two-site local fixture. Stop at a changed control, sign-in request, unapproved destination or uncertain outcome. Hand control back with a clear next step.",
+          "**P07-3** Resume at a verified checkpoint. Test a lost response after submission and prevent a second write. Keep private fields out of logs, clips and reports."
+        ]
+      },
+      {
+        "issue": 2495,
+        "blockers": [
+          2473,
+          2476
+        ],
+        "criteria": [
+          "**P08-1** Show microphone state and let users review or edit a transcript before sending. Support cancellation and equivalent text and keyboard controls. Do not retain audio by default.",
+          "**P08-2** Ask a clarifying question for an uncertain task or recipient. Confirm a request, return its reference and read only permitted status to the selected output.",
+          "**P08-3** Test denied microphone access, an interrupted reply, offline queueing and reconnection. Send one request and offer a private text response when speech is unsuitable."
+        ]
+      },
+      {
+        "issue": 2496,
+        "blockers": [
+          2489,
+          2491
+        ],
+        "criteria": [
+          "**P09-1** Preview an outline, choose sections and reorder slides. Include editable text, charts, source notes and accessible descriptions. Flag missing evidence.",
+          "**P09-2** Export a PPTX file and reopen it in a compatible editor. Verify slide order, editable data, readable layout, working citations and no hidden private notes.",
+          "**P09-3** Refresh a changed figure without overwriting author edits. Test a withdrawn source, restricted audience and interrupted export. Keep the prior edition intact."
+        ]
+      },
+      {
+        "issue": 2497,
+        "blockers": [
+          2481,
+          2487,
+          2490,
+          2493,
+          2494,
+          2495,
+          2496
+        ],
+        "criteria": [
+          "**Q01-1** Run all contract, workflow, product and accessibility cases on the candidate. Record version, environment, result, timing, cost and unresolved gaps. Distinguish simulated and authorized live runs.",
+          "**Q01-2** Measure baseline, 10× and 100× loads. Test queue isolation, concurrency, revocation, restart, failed delivery, upgrade, backup restore and rollback. Reconcile every receipt against actual effects.",
+          "**Q01-3** Verify the public guide with a new client and the catalog against evidence. Keep failed and unverified routes disabled. Report blockers to #1950 and #2211. Completion grants no release authority."
+        ]
+      }
+    ]
+  }
+]

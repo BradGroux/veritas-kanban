@@ -166,3 +166,36 @@ test('Build 12 requires every added checkbox on the original milestone', async (
   report.body += '\n- [x] inserted';
   assert.throws(check, /2381/);
 });
+
+import { reviewWorkstreams } from './workstream-criteria.mjs';
+const streams = readFileSync(new URL('../docs/v7/workstream-criteria.json', import.meta.url), 'utf8');
+test('7.0 workstreams retain all checks and dependencies and require live completion', () => {
+  const milestone = { title: 'v7.0.0' };
+  const body = checks => checks.map(text => '- [x] ' + text).join('\n');
+  const list = nodes => ({ nodes, totalCount: nodes.length });
+  const repository = Object.fromEntries(JSON.parse(streams).map(group => ['p' + group.issue, {
+    number: group.issue, milestone, body: body(group.checklist),
+    subIssues: list(group.children.map(c => ({
+      number: c.issue, milestone, body: body(c.criteria),
+      blockedBy: list(c.blockers.map(number => ({
+        number, state: 'CLOSED', repository: { nameWithOwner: 'BradGroux/veritas-kanban' }
+      })))
+    })))
+  }]));
+  assert.equal(reviewWorkstreams(streams), 331 + 66 + 200);
+  assert.throws(() => reviewWorkstreams(streams.replace('2391', '2392')), /inventory/);
+  assert.equal(reviewWorkstreams(streams, repository), 0);
+  const v75 = repository.p2391.subIssues.nodes.find(c => c.number === 2447);
+  const v64 = v75.blockedBy.nodes.find(b => b.number === 2441);
+  v64.state = 'OPEN';
+  repository.p2449.body = repository.p2449.body.replace('[x]', '[ ]');
+  repository.p2465.subIssues.nodes[0].body = repository.p2465.subIssues.nodes[0].body.replace('[x]', '[ ]');
+  assert.equal(reviewWorkstreams(streams, repository), 3);
+  v64.number = 2440;
+  assert.throws(() => reviewWorkstreams(streams, repository), /dependencies/);
+  v64.number = 2441;
+  v75.body += ' changed';
+  assert.throws(() => reviewWorkstreams(streams, repository), /checklist/);
+  repository.p2391.subIssues.nodes.pop();
+  assert.throws(() => reviewWorkstreams(streams, repository), /Incomplete/);
+});

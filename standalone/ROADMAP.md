@@ -1,5 +1,9 @@
 # Veritas 7.0
 
+## Current 7.0 backlog
+
+Finish planning and review (#2391), documentation and demo recording (#2449), and connections and automation (#2465) before submitting another Mac build. Track the [106 child issues and dependencies](../docs/v7/workstream-criteria.json) separately from earlier acceptance results. Keep #2211 on hold.
+
 ## Joint 7.0 release
 
 Ship the [standalone web client and server](README.md) and the [SwiftUI Mac client](../mac/README.md) together. Release the Mac app on GitHub and the Mac App Store together. [Launch tracking](https://github.com/BradGroux/veritas-kanban/issues/2130) and [release acceptance](https://github.com/BradGroux/veritas-kanban/issues/1950) remain open.

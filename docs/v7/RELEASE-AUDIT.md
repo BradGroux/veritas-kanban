@@ -1,5 +1,11 @@
 # VERITAS 7.0 release audit
 
+## Current workstreams
+
+The [workstream inventory](workstream-criteria.json) adds 331 checks across 106 issues. Planning and review has 171, documentation and recording has 42, and connections and automation has 118. The three parent issues also have nine requirements and 57 tracking entries. Keep these separate from the original 364 and the 57 added in build 12.
+
+Source preflight checks the saved inventory offline. Final verification compares the live milestone, membership, checklists and all 200 dependency links. Unchecked entries, open dependencies and incomplete responses block sign-off. Review any scope change before revising the inventory. Check the evidence for each result on the candidate. The validator cannot judge the quality of evidence. Keep the release on hold until the maintainer records a decision and Apple approves the candidate.
+
 ## Build 15 on Mac
 
 [Delivery and verification](https://github.com/BradGroux/veritas-kanban/issues/2211#issuecomment-8130935008) cover the notarized download and private TestFlight installation. [Coding and chat results](PROVIDERS.md#build-15-verification) distinguish this revision from older provider runs. Build 15 ships earlier Help and privacy pages. The updated pages in this tree require a new signed build before they can appear in the offline Help menu.

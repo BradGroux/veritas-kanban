@@ -452,11 +452,17 @@ async function main() {
   if (expectedVersion === '7.0.0') {
     try {
       const { reviewCriteria, reviewAdditionalCriteria } = await import('./release-criteria.mjs');
-      let acceptance;
+      const { reviewWorkstreams, workstreamQuery } = await import('./workstream-criteria.mjs');
+      let acceptance, repository;
       if (options.acceptanceComment) {
         if (options.sourceOnly || !options.directZip || !options.storePkg ||
             !/^[1-9]\d*$/.test(options.acceptanceComment))
           throw Error('Final sign-off requires a comment ID and both packaged builds');
+        const workstreams = run('gh', ['api', 'graphql', '-f', 'query=' + workstreamQuery]);
+        if (!workstreams.ok) throw Error('Cannot read the three 7.0 workstreams');
+        const response = JSON.parse(workstreams.stdout);
+        repository = response.data?.repository;
+        if (response.errors || !repository) throw Error('Incomplete 7.0 workstream response');
         const github = (endpoint) => {
           const result = run('gh', ['api', 'repos/BradGroux/veritas-kanban/issues/' + endpoint]);
           if (!result.ok) throw Error('Cannot read GitHub acceptance evidence');
@@ -482,12 +488,17 @@ async function main() {
         await readFile(relativePath('docs/v7/build-12-criteria.json'), 'utf8'),
         acceptance?.readIssue
       );
-      const detail = count + ' original and ' + additional + ' additional records still require sign-off';
+      const remaining = reviewWorkstreams(
+        await readFile(relativePath('docs/v7/workstream-criteria.json'), 'utf8'),
+        repository
+      );
+      const detail = count + ' original, ' + additional + ' build 12 and ' + remaining +
+        ' workstream checklist entries and dependency links require verification';
       if (options.sourceOnly) {
         pass('7.0 acceptance inventory structure', detail);
         skip('7.0 acceptance review', 'source preflight only');
       } else {
-        check('7.0 acceptance review', count === 0 && additional === 0, detail);
+        check('7.0 acceptance review', count === 0 && additional === 0 && remaining === 0, detail);
       }
     } catch (error) {
       fail('7.0 acceptance review', error.message);
