@@ -82,10 +82,27 @@ refresh that copy. Edit or remove the Library reference separately.
 
 ## Try a local checklist worker
 
-From standalone run `node --test test/worker-adapter.test.js` with Python 3.
+On the shared host, sign in locally as the owner. Open **Settings → Access → View connections → Add checklist worker**.
+Choose **Open items** for the built-in reader. To also offer **Checklist reader**,
+install Python 3 and set `VERITAS_CHECKLIST_PY` to the absolute path of this
+edition of [open_items.py](open_items.py) before starting the host. Restart after
+a change. A missing or modified script leaves that reader unavailable.
+
+1. Choose a project and select **Add paused worker**. Resume the connection.
+2. Choose **Check a list**. Paste one line per item. Use `- [ ]` for open work and `- [x]` for finished work.
+3. Choose **Preview checklist**. Check the worker, project, text, limits and cost.
+4. Choose **Run checklist** within one minute. Copy the open items before leaving. **View requests** shows the receipt. VERITAS keeps fingerprints of the input and output in the receipt store.
+5. Choose **Revoke access** to disconnect. A pause, an edit or a new preview invalidates the previous preview.
+
+Each permission allows ten requests over 15 minutes, one at a time. Each run
+has five seconds. Neither reader can change a task through this connection.
+There is no automatic fallback. If the result is uncertain, check the receipt
+and revoke the connection before starting a new one.
+
+From standalone run `node --test test/worker-adapter.test.js test/worker-owner.test.js` with Python 3.
 The test gives the same fictional checklist to the built-in open-item
 reader and [a Python worker](open_items.py). Each returns the unchecked
-lines. Neither sends data over a network. This is an operator exercise.
+lines. Neither sends data over a network. Only a local owner can start a run.
 The public worker connection is still disabled.
 
 The local adapter starts the selected program with fixed arguments. Use

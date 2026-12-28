@@ -636,7 +636,7 @@ async function handle(req, res) {
   if (action === "connections/owner") {
     check(!remote && u.role === "owner" && data.workspace === store.workspace && data.version === 1, "Local owner and version 1 required.", 403);
     localConnections ??= connectionHost(dir,store,Object.keys(engines),()=>dispatcher?.capacity() ?? {unverified:true});
-    const result = localConnections.owner(u,key,data);
+    const result = await localConnections.owner(u,key,data);
     if (data.command === "accept" && result.status === "succeeded") notify();
     return json(result);
   }

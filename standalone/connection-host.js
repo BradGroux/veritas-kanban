@@ -1,3 +1,4 @@
+import {workerOwner} from './worker-owner.js';
 import { connectionFiles } from './connection-files.js';
 import { recipeStep, procedureProblem } from './public/playbooks.js';
 import { validSource, mapEvent } from './public/event-map.js';
@@ -22,6 +23,7 @@ export function connectionHost(dir, store, engines = [], capacity) {
   const codes = new Map();
   const runs = connectionRuns(dir, store.workspace, (u) => u?.role === 'owner');
   const tasks = connectionTasks(store, runs, engines, capacity);
+  const workers = workerOwner(runs,store);
   function owner(u, key, data) {
     check(u.role === 'owner', 'Owner required.', 403);
     const { command, grantId, job } = data;
@@ -34,6 +36,10 @@ export function connectionHost(dir, store, engines = [], capacity) {
         subscriber:['events.read'],worker:[],reviewer:[]};
     }
     runs.expire();
+    if (['workers','addWorker','previewWorker','runWorker'].includes(command))
+      return workers.handle(u,key,data);
+    if (command === 'rotate')
+      check(runs.manage(u,'inspect',grantId).action!=='work.run','Workers have no connection code.',409);
     if (command === 'resend') return runs.resend(u, grantId, data.seq, data.attempt);
     if (command === 'list') return runs.list(u, data.before);
     if (command === 'requests') return runs.requests(u, grantId, data.before);
@@ -158,6 +164,8 @@ export function connectionHost(dir, store, engines = [], capacity) {
         429
       );
     const result = runs.manage(u, command, command === 'create' ? data.policy : grantId);
+    if (command === 'pauseAll') workers.stop();
+    if (command === 'pause' || command === 'revoke') workers.stop(grantId);
     if (command === 'revoke' || command === 'rotate')
       for (const [hash, entry] of codes) if (entry.grantId === grantId) codes.delete(hash);
     if (!issuing) return result;

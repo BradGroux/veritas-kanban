@@ -751,7 +751,7 @@ customElements.define("vk-callers", class extends HTMLElement {
     const run = async (job) => {
       if (!ready() || refresh.disabled) return;
       refresh.disabled = true;
-      const locked=list.querySelectorAll("button:enabled, input:enabled, select:enabled");
+      const locked=list.querySelectorAll("button:enabled, input:enabled, select:enabled, textarea:enabled");
       locked.forEach(el => el.disabled = true);
       message.textContent = "Checking requests…";
       try {
@@ -883,7 +883,7 @@ customElements.define("vk-callers", class extends HTMLElement {
       button(actions, "Back", () => inbox?load():requests(parent, grantId), "");
       actions.querySelector("button").focus();
     }
-    async function requests(parent, grantId, before) {
+    async function requests(parent, grantId, before, worker=false) {
       const { entries, next } = await call("requests", { grantId, before });
       if (!ready()) return;
       parent.replaceChildren();
@@ -897,14 +897,14 @@ customElements.define("vk-callers", class extends HTMLElement {
           button(line,"Review request",()=>review(parent,grantId,row.id));
         if (row.status==="succeeded" && /^VK-/.test(row.result))
           button(line,"Manage file access",()=>shareFile(parent,grantId,row.id));
-        if (["running","uncertain"].includes(row.status))
+        if (!worker && ["running","uncertain"].includes(row.status))
           button(line,"Check workspace receipt",async()=>{
             await call("reconcile",{grantId,job:row.id});
             await requests(parent,grantId);
           });
       }
-      if (next) button(controls(parent),"Older requests",()=>requests(parent,grantId,next));
-      if (before) button(controls(parent),"Latest requests",()=>requests(parent,grantId));
+      if (next) button(controls(parent),"Older requests",()=>requests(parent,grantId,next,worker));
+      if (before) button(controls(parent),"Latest requests",()=>requests(parent,grantId,undefined,worker));
       parent.querySelector("button")?.focus();
     }
     function showCode(grant) {
@@ -1060,6 +1060,13 @@ customElements.define("vk-callers", class extends HTMLElement {
       const add=controls(list);
       button(add,"Connect an app",()=>configure());
       button(add,"Add subscriber",()=>configure(true));
+      const checklist=async(parent,app)=>{
+        const {checklistConnection}=await import("./checklist-connection.js");
+        if(!ready())return;
+        message.textContent="";
+        await checklistConnection({parent,button,controls,call,load,ready,message,app});
+      };
+      button(add,"Add checklist worker",()=>checklist(list));
       button(add,"Browse connections",async()=>{
         const {catalog}=await import("./connection-catalog.js");
         if(!ready())return;
@@ -1069,6 +1076,7 @@ customElements.define("vk-callers", class extends HTMLElement {
       if (entries.length || paused) button(controls(list),paused ? "Resume all requests":"Pause all requests",()=>change(paused?"resumeAll":"pauseAll"));
       for (const app of entries) {
         const {grantId,state}=app;
+        const worker=app.action==="work.run";
         const item=document.createElement("section");
         item.className="stack section";
         item.style.overflowWrap="anywhere";
@@ -1076,7 +1084,7 @@ customElements.define("vk-callers", class extends HTMLElement {
         item.innerHTML=`<h3>${esc(app.caller)} · ${esc(expired && state!=="revoked"?"expired":state)}</h3>
           <p>${esc(db.projects[Number(app.project)] || "Project unavailable")} · ${app.used} of ${app.maxRequests} requests · ${app.active} in progress or uncertain</p>
           <small>Expires ${esc(new Date(app.expires).toLocaleString())} · No paid calls</small>
-          <small>${app.subscription?esc(app.subscription.events.join(", ")):app.workflow?esc(app.workflow.name)+" · Version "+app.workflow.version:app.action==="task.update"?"Update tasks":"Create tasks"} · ${esc(app.fields.map(field=>field==="executor"?app.executor:field).join(", "))}</small>`;
+          <small>${worker?"Find open items":app.subscription?esc(app.subscription.events.join(", ")):app.workflow?esc(app.workflow.name)+" · Version "+app.workflow.version:app.action==="task.update"?"Update tasks":"Create tasks"} · ${esc(app.fields.map(field=>field==="executor"?app.executor:field).join(", "))}</small>`;
         if(app.source){
           const source=document.createElement("p");
           source.textContent=[app.source.type,...Object.entries(app.source.map).map(([to,from])=>from+" → "+to)].join(" · ");
@@ -1094,10 +1102,12 @@ customElements.define("vk-callers", class extends HTMLElement {
           });
           message.textContent="Delivery history for "+app.caller;
         });
-        else button(actions,"View requests",()=>requests(detail,grantId));
+        else button(actions,"View requests",()=>requests(detail,grantId,undefined,worker));
+        if(worker && !paused && !expired && state==="active" && app.used<app.maxRequests && !app.active)
+          button(actions,"Check a list",()=>checklist(detail,app));
         if(state!=="revoked" && !expired) {
           if(!paused) button(actions,state==="paused"?"Resume connection":"Pause connection",()=>change(state==="paused"?"resume":"pause",grantId));
-          button(actions,"Replace code",async()=>{
+          if(!worker)button(actions,"Replace code",async()=>{
             message.textContent="Replacing the code pauses requests and invalidates the previous code.";
             detail.replaceChildren();
             const row=controls(detail);

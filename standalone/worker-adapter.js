@@ -101,6 +101,15 @@ export async function performWork(
   progress = () => {}
 ) {
   const preview = await previewWorker(adapter, source, grant());
+  const before = grant();
+  if (
+    before.grantId !== preview.identity.grantId ||
+    before.generation !== preview.identity.generation ||
+    before.pausedAll ||
+    before.state !== 'active' ||
+    before.expires <= Date.now()
+  )
+    throw Error('Worker changed.');
   if (consent !== preview.consent) throw Error('Confirm the current work and destination.');
   const { profile, identity, edition, input } = preview;
   signal.throwIfAborted();
@@ -111,7 +120,7 @@ export async function performWork(
       project: identity.project,
       action: 'work.run',
       edition,
-      fields: { text: input.text, consent },
+      fields: { text: hash(input.text), consent },
     },
     profile.cents
   );
