@@ -79,3 +79,26 @@ formulas and hidden rows or columns. The PPTX reader extracts slide text.
 Charts, speaker notes and embedded files need separate review. A saved
 excerpt is a copy. Removing or replacing the original does not revoke or
 refresh that copy. Edit or remove the Library reference separately.
+
+## Try a local checklist worker
+
+From standalone run `node --test test/worker-adapter.test.js` with Python 3.
+The test gives the same fictional checklist to the built-in open-item
+reader and [a Python worker](open_items.py). Each returns the unchecked
+lines. Neither sends data over a network. This is an operator exercise.
+The public worker connection is still disabled.
+
+The local adapter starts the selected program with fixed arguments. Use
+only a program you trust. It runs with your account permissions. The program
+reads one JSON object from standard input and writes one JSON result.
+
+- A `discover` command reports version 1, the worker name, the single
+  supported action `checklist.open`, cancellation support, a 16,000-byte
+  output limit and zero cost.
+- An `execute` command carries the attempt ID and the action and text inside
+  `input`. The response must include the same attempt ID and a text output.
+  Preview the worker, input, expiry and limit before confirming.
+- The receipt stores the output digest. Keep the actual result separately.
+  A repeated request returns the original receipt without another run.
+- Revoke the grant to disconnect. If a run times out or loses access, the
+  result stays unavailable. Reconcile the receipt before starting more work.
