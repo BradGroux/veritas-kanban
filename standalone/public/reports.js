@@ -98,7 +98,7 @@
           <label class="field">Audience<select name="report-audience"><option>Project owners</option><option>Leadership</option><option>External readers</option></select></label>
           <label class="field">Summary and decisions needed<textarea maxlength="4000" rows="3"></textarea></label>
           <div class="stack" data-summary></div>
-          <small>This download stays on your device. Check the audience and text before sharing it.</small>
+          <small>Each audience has its own summary. Check the text before sharing the downloaded file.</small>
           <div class="wrap"><button type="button" class="border">Download report</button><button type="button" data-clear>Clear summary</button></div><p role="status"></p>
           <details class="project-guide"><summary>Prepare slides ${I("ChevronDown")}</summary><div class="stack" data-slides></div></details></div>`;
         const audience=panel.querySelector('select'),note=panel.querySelector('textarea'),preview=panel.querySelector('[data-summary]');
@@ -129,21 +129,48 @@
         panel.ontoggle=()=>{if(panel.open)render()};
         const draftKey=JSON.stringify(['report-summary',workspace,actor,db.accounts[me]?.role,reportProject,owner,scope]);
         const feedback=panel.querySelector('[role=status]');
-        try{
-          const saved=JSON.parse(sessionStorage.getItem(draftKey));
-          if(saved&&typeof saved.text==='string'&&saved.text.length<=4000&&[...audience.options].some(o=>o.value===saved.audience)){
-            audience.value=saved.audience;
-            note.value=saved.text;
-            feedback.textContent='Summary restored. Check it against the refreshed totals.';
+        const summaries = new Map();
+        const readers = [...audience.options].map(option => option.value);
+        const validText = value => typeof value === 'string' && value.length <= 4000;
+        try {
+          const saved = JSON.parse(sessionStorage.getItem(draftKey));
+          if (saved?.version === 2 && readers.includes(saved.audience)) {
+            for (const reader of readers) {
+              const text = saved.summaries?.[reader];
+              if (validText(text) && text) summaries.set(reader, text);
+            }
+            audience.value = saved.audience;
+            note.value = summaries.get(audience.value) || '';
+            feedback.textContent = note.value ? 'Summary restored. Check it against the refreshed totals.' : '';
+          } else if (validText(saved?.text) && saved.text) {
+            // Older versions shared a draft across audiences. Its intended readers are unknown.
+            summaries.set(readers[0], saved.text);
+            audience.value = readers[0];
+            note.value = saved.text;
+            feedback.textContent = 'An earlier summary is in Project owners. Check who should read it.';
           }
-        }catch{feedback.textContent='Tab storage unavailable. Copy your summary before refreshing.'}
-        panel.oninput=(event)=>{
-          if(event?.target.closest("[data-slides]"))return;
-          try{
-            if(note.value||audience.selectedIndex!==0)sessionStorage.setItem(draftKey,JSON.stringify({text:note.value,audience:audience.value}));
-            else sessionStorage.removeItem(draftKey);
-            feedback.textContent=note.value?'Summary saved in this tab.':'';
-          }catch{feedback.textContent='Copy your summary before refreshing. This tab could not save it.'}
+        } catch {
+          feedback.textContent = 'Tab storage unavailable. Copy your summary before refreshing.';
+        }
+        let selected = audience.value;
+        panel.oninput = event => {
+          if (event?.target.closest('[data-slides]')) return;
+          if (selected !== audience.value) {
+            selected = audience.value;
+            note.value = summaries.get(selected) || '';
+          }
+          if (note.value) summaries.set(selected, note.value);
+          else summaries.delete(selected);
+          try {
+            if (summaries.size || audience.selectedIndex !== 0) {
+              sessionStorage.setItem(draftKey, JSON.stringify({
+                version: 2, audience: selected, summaries: Object.fromEntries(summaries),
+              }));
+            } else sessionStorage.removeItem(draftKey);
+            feedback.textContent = note.value ? 'Summary saved in this tab for ' + selected + '.' : '';
+          } catch {
+            feedback.textContent = 'Copy your summary before refreshing. This tab could not save it.';
+          }
           render();
         };
         panel.querySelector('[data-clear]').onclick=()=>{

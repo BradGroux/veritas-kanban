@@ -287,6 +287,12 @@ After a successful preview, choose **Run example locally**. This uses the real c
 
 Pause before a decision, reload and reopen the editor. Choose **Resume local run**. An example approval only advances this exercise. Another tab must reload if you already advanced the step. The browser keeps one local run per account and workspace outside project backups. Use **Clear local run** after completion or cancellation. After an hour you need a fresh run.
 
+## Prepare a report for different readers
+
+In **Reports → Trends**, set the project, owner and dates. Choose **Prepare a project update** and select the audience before writing. Each audience has its own summary in this tab. Switch back to recover your wording. **Clear summary** removes only the current audience’s text.
+
+Project owners see task names. Leadership and external readers see totals and the summary you write for them. Check the preview before choosing **Download report**. The HTML file stays on your device. If the board changes, refresh the report and compare your summary with the new figures.
+
 ## Prepare slides for a project update
 
 1. In **Reports → Trends**, select the project, owner and dates. Open **Prepare a project update**. Choose who will read it.
