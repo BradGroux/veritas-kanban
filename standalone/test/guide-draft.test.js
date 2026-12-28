@@ -618,3 +618,65 @@ test('removing a sourced recovery step cannot be masked by an unrelated contact'
   assert.throws(() => step('Continue.'), /recovery/);
   assert.match(step('If it fails, reopen the file.'), /reopen/);
 });
+
+test('guide images stay local through export, private reopen and removal', async t => {
+  const server = await start();
+  t.after(() => server.close());
+  const browser = await launch();
+  t.after(() => browser.close());
+  for (const colorScheme of ['light','dark']) {
+    const p = await browser.newPage({colorScheme,viewport:{width:390,height:810}});
+    p.setDefaultTimeout(3000);
+    await p.goto(server.url + '/?personal');
+    await p.waitForSelector('header');
+    await p.evaluate(() => projectInventory.open());
+    const click = name => p.getByRole('button', { name, exact: true }).click();
+    const download = async name => {
+      const wait = p.waitForEvent('download');
+      await click(name);
+      return (await wait).path();
+    };
+    await p.fill('[name=audience]', 'Billing');
+    await p.locator('input[type=file]').first().setInputFiles({
+      name:'rates.md', mimeType:'text/plain', buffer:Buffer.from('1. Review rates')
+    });
+    await click('Review sources');
+    await click('Prepare draft');
+    await p.getByText('Guide images',{exact:true}).click();
+    const picker = p.getByLabel('Add image',{exact:true});
+    await picker.setInputFiles({name:'broken.png',mimeType:'image/png',buffer:Buffer.from('broken')});
+    await p.getByText(/Choose a PNG, JPEG/).waitFor();
+    const buffer = await p.locator('[data-draft] textarea').first().screenshot();
+    await picker.setInputFiles({name:'private-name.png',mimeType:'image/png',buffer});
+    const field = p.getByLabel('Image 1 description');
+    await field.waitFor();
+    await click('Download HTML');
+    await p.getByText('Describe what each image shows before sharing.').waitFor();
+    const alt = 'Select "Review rates" on the draft.';
+    await field.fill(alt);
+    await click('Preview');
+    const img = p.locator('[data-guide-preview] img');
+    await img.evaluate(el=>el.decode());
+    assert.equal(await img.getAttribute('alt'),alt);
+    assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    const html = await readFile(await download('Download HTML'),'utf8');
+    const md = await readFile(await download('Download Markdown'),'utf8');
+    assert.doesNotMatch(html+md,/private-name/);
+    assert.ok(md.includes('!['+alt+'](data:image/jpeg;base64,'));
+    const offline = await browser.newPage({offline:true});
+    await offline.setContent(html);
+    await offline.getByAltText(alt).evaluate(el=>el.decode());
+    await offline.close();
+    const path = await download('Download private draft');
+    const copy = JSON.parse(await readFile(path,'utf8'));
+    assert.doesNotMatch(taskText(copy),/data:image|Select "Review rates"/);
+    assert.throws(()=>renderGuide({...copy,images:[{src:'https://example.invalid',alt}]},'html'));
+    await click('Discard draft');
+    await p.locator('[data-compare]').setInputFiles(path);
+    await field.waitFor();
+    assert.equal(await field.inputValue(),alt);
+    await click('Remove image');
+    assert.doesNotMatch(await readFile(await download('Download HTML'),'utf8'),/<img/);
+    await p.close();
+  }
+});

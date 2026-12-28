@@ -1,5 +1,5 @@
 import { offerTask } from './guide-task.js';
-import { checkGuide, review, renderGuide } from './guide-review.js';
+import { guideImages, checkGuide, review, renderGuide } from './guide-review.js';
 // Only explicitly selected facts enter the draft. Task changes require a separate preview and confirmation.
 const draftBytes = 5_000_000;
 const formats = {
@@ -111,13 +111,13 @@ export function offerDraft(container, rows, audience) {
       const updates = compareDraft(prior, generate(rows, prior.format));
       if (!bar.isConnected || create.disabled) return;
       select.value = prior.format;
-      edit(updates, new Set(prior.excluded));
+      edit(updates, new Set(prior.excluded), guideImages(prior.images));
     } catch {
       notice.textContent = 'Choose a saved draft for this audience under 5 MB.';
     }
   };
   create.onclick = () => edit();
-  function edit(updates, excluded = new Set()) {
+  function edit(updates, excluded = new Set(), images = []) {
     notice.textContent = '';
     compare.disabled = true;
     const locked = [
@@ -272,6 +272,7 @@ export function offerDraft(container, rows, audience) {
     const [show, save, discard] = controls.children;
     const snapshot = () => ({
       version: 1,
+      ...(images.length ? {images} : {}),
       format,
       audience,
       sections: sections
@@ -281,6 +282,7 @@ export function offerDraft(container, rows, audience) {
         }))
         .filter((s) => !s.omit),
     });
+    controls.before(imageEditor(images, snapshot));
     show.onclick = () => {
       const copy = new DOMParser().parseFromString(renderGuide(snapshot(), 'html'), 'text/html');
       const main = copy.querySelector('main');
@@ -501,3 +503,85 @@ export function compareDraft(file, current) {
   return changes;
 }
 export { showCoverage } from './guide-coverage.js';
+
+function imageEditor(images, snapshot) {
+  const panel = document.createElement('details');
+  panel.className = 'project-guide';
+  panel.innerHTML = '<summary>Guide images</summary><div class="stack">' +
+    '<p>Add up to 12 images. Check for private details first. Images appear in downloads only. Tasks include text only.</p>' +
+    '<label class="field"><span>Add image</span><input type="file" accept="image/png,image/jpeg,image/webp"></label>' +
+    '<p role="status"></p><div class="stack"></div></div>';
+  const input = panel.querySelector('input');
+  const status = panel.querySelector('[role=status]');
+  const list = panel.querySelector('.stack .stack');
+  const changed = () => panel.dispatchEvent(new Event('input', { bubbles: true }));
+  const draw = () => {
+    list.replaceChildren();
+    panel.querySelector('summary').textContent = images.length ? 'Guide images (' + images.length + ')' : 'Guide images';
+    input.disabled = images.length >= 12;
+    images.forEach((image, index) => {
+      const row = document.createElement('div');
+      row.className = 'stack';
+      row.innerHTML = '<img style="max-width:100%;max-height:12rem" alt="">' +
+        '<label class="field"><span>Image ' + (index + 1) + ' description</span><input maxlength="500" placeholder="What should the reader notice?"></label>' +
+        '<div class="wrap"><button type="button">Remove image</button></div>';
+      const picture = row.querySelector('img');
+      picture.src = image.src;
+      const field = row.querySelector('input');
+      field.value = picture.alt = image.alt;
+      field.oninput = () => { image.alt = picture.alt = field.value; };
+      row.querySelector('button').onclick = () => {
+        images.splice(index, 1);
+        status.textContent = '';
+        draw();
+        changed();
+        input.focus();
+      };
+      list.append(row);
+    });
+  };
+  draw();
+  panel.open = !!images.length;
+  input.onchange = async () => {
+    const file = input.files[0];
+    input.value = '';
+    if (!file) return;
+    input.disabled = true;
+    const actions = panel.parentElement.querySelectorAll('button:enabled');
+    actions.forEach(button => { button.disabled = true; });
+    status.textContent = 'Preparing image…';
+    let bitmap;
+    try {
+      if (!['image/png','image/jpeg','image/webp'].includes(file.type) || file.size > draftBytes)
+        throw Error();
+      bitmap = await createImageBitmap(file);
+      if (!panel.isConnected) return;
+      const canvas = document.createElement('canvas');
+      const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
+      canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+      canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = 'white';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      const next = guideImages([{src:canvas.toDataURL('image/jpeg',0.9),alt:''}])[0];
+      const copy = JSON.stringify({...snapshot(), images:[...images,next]}, null, 2);
+      if (new Blob([copy]).size > draftBytes) {
+        status.textContent = 'This image would put the draft over 5 MB. Choose a smaller image.';
+        return;
+      }
+      images.push(next);
+      draw();
+      changed();
+      list.lastElementChild.querySelector('input').focus();
+      status.textContent = '';
+    } catch {
+      status.textContent = 'Choose a PNG, JPEG or WebP image up to 5 MB.';
+    } finally {
+      bitmap?.close();
+      actions.forEach(button => { button.disabled = false; });
+      input.disabled = images.length >= 12;
+    }
+  };
+  return panel;
+}

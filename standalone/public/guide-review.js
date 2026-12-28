@@ -39,7 +39,7 @@ export function review(section, field) {
   section.append(group);
   return group.childElementCount;
 }
-export function renderGuide({ format, audience, sections }, type) {
+export function renderGuide({ format, audience, sections, images }, type) {
   const html = type === 'html';
   const escape = (s) =>
     html
@@ -84,6 +84,13 @@ export function renderGuide({ format, audience, sections }, type) {
         : '<a id="' + target + '"></a>\n\n## ' + label + '\n\n' + warning + escape(body) + '\n\n' + escape(source);
     })
     .join('\n\n');
+  const figures = guideImages(images).map(({ src, alt }) => {
+    const text = escape(alt.replace(/\s+/g, ' ').trim() || 'Description needed');
+    return html
+      ? '<figure style="margin:1rem 0"><img style="max-width:100%;height:auto" alt="' +
+          text.replaceAll('"', '&quot;') + '" src="' + src + '"></figure>'
+      : '\n\n![' + text + '](' + src + ')\n\n' + text;
+  }).join('');
   return html
     ? '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' +
         title +
@@ -91,9 +98,9 @@ export function renderGuide({ format, audience, sections }, type) {
         title +
         '</h1>' +
         contents +
-        body +
+        body + figures +
         '</main></html>'
-    : '# ' + title + '\n\n' + contents + body + '\n';
+    : '# ' + title + '\n\n' + contents + body + figures + '\n';
 }
 
 // English source checks catch literal changes. A reader still checks the meaning.
@@ -105,7 +112,10 @@ const failure = /\b(fails?|failed|failure|error|unable)\b/i;
 const remedy = /\b(retry|restore|contact|ask|stop|reopen|recover|restart|roll back)\b/i;
 const recoverySection = (s) => s.title === 'Recovery' || s.title === 'Rollback';
 
-export function checkGuide({ sections }) {
+export function checkGuide({ sections, images }) {
+  for (const { alt } of guideImages(images)) {
+    if (!alt.trim()) throw Error('Describe what each image shows before sharing.');
+  }
   const usable = sections.filter((s) => s.body.trim() && (!s.gap || s.text !== s.body));
   for (const s of sections) {
     if (s.pending) throw Error(s.title + ' · Resolve the source change before sharing this guide.');
@@ -128,4 +138,16 @@ export function checkGuide({ sections }) {
     !usable.some((s) => recoverySection(s) || (s.title !== 'Owner' && remedy.test(s.body)))
   )
     throw Error('Add a recovery step. Tell the reader how to resume or who to contact.');
+}
+
+// Only local raster data belongs in a portable guide. Recheck imported drafts too.
+export function guideImages(images = []) {
+  if (!Array.isArray(images) || images.length > 12) throw Error('Use up to 12 guide images.');
+  return images.map(image => {
+    if (typeof image?.src !== 'string' ||
+        !/^data:image\/jpeg;base64,\/9j\/[a-zA-Z0-9+/]+={0,2}$/.test(image.src) ||
+        typeof image.alt !== 'string' || image.alt.length > 500)
+      throw Error('Choose a valid guide image.');
+    return { src: image.src, alt: image.alt };
+  });
 }

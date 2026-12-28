@@ -229,3 +229,17 @@ task can see the draft. Review it before sharing.
 Stage, blocker and review counts cover the active project at run time.
 The activity count covers the last 1, 7 or 30 days. The draft links to up to
 20 active, blocked or review tasks. Unknown costs do not mean zero.
+
+### Include a screenshot in a guide
+
+Open **Guide images** in the draft. Choose a PNG, JPEG or WebP file up to
+5 MB. Describe the step the image explains, such as “The Review rates button
+appears under the proposed total.” Remove private information before adding
+the image. Choose **Preview** to check the result.
+
+You can add up to 12 images within the 5 MB private draft limit. Downloads
+include a JPEG copy up to 1,600 pixels on its longest side. Keep the originals
+for detailed work. HTML works offline. Markdown also shows the description
+as text for readers that block embedded images. **Save to task** shares
+the guide text only. The editor downloads a new copy and never edits the
+source file.
