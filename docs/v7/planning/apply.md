@@ -43,9 +43,19 @@ per line. Keep the original in an approved location.
 [10:16] Lee: Question: Who will test refunds?
 ```
 
+For a dated promise, try `Lee: I will send the quote by 12 May 2027`.
+The editor proposes Lee and the date. Check both before using the task.
+Label a suggestion with `Suggestion:` to keep it as a question.
+
 Choose **Review statements**. Correct the names and statement types. Check
 any unclear lines. Select the tasks you want to propose, review the suggested
-owners and dates, then choose **Add selected proposals**. This clears the
+owners and dates. If you need a customer recap, open **Preview customer
+recap** before adding proposals. Only selected tasks with owners and dates
+are available. Choose each commitment you have permission to share and
+copy the customer text. Editing the selection clears that copy in the
+editor. You decide whether to send it.
+
+Choose **Add selected proposals**. This clears the
 private input. It adds text to the draft without assigning work. Add the
 checks and verifiers, save the edition and use **Preview work**.
 

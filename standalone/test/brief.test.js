@@ -689,6 +689,11 @@ test('private meeting intake leaves existing proposals intact and never assigns 
  const preview=p.locator('[data-rows] section').filter({hasText:'What the board will see'});
  assert.match(await preview.innerText(),/Check dates/);
  assert.doesNotMatch(await preview.innerText(),/Private pricing/);
+ await p.getByText('Preview customer recap').click();
+ const copy=p.getByLabel('Customer text');
+ assert.equal(await copy.inputValue(),'');
+ await p.locator('[data-choices] input').check();
+ assert.equal(await copy.inputValue(),'Check dates — Kim · 2026-05-04');
  await press('Add selected proposals');
  assert.equal(await p.locator('[name=proposal]').inputValue(),'Check dates');
  assert.match(await p.locator('[name=label]').inputValue(),/10:15.*Lee.*Kim.*2026-05-04/);
@@ -756,4 +761,18 @@ test('all brief fields compare against the last accepted edition across interven
   briefs.push({kind:'self',edition:4});
   briefs.push(nextDraft(briefs, {cost:'Free'}, [], 0, 'w'));
   assert.deepEqual(editionChanges({briefs}),[{label:'Cost',state:'Added',from:'',to:'Free'}]);
+});
+
+test('meeting commitments need a named speaker and an exact calendar date',async()=>{
+ const {statements}=await import('../public/transcript.js');
+ const [task,question,...unclear]=statements([
+  '[10:20] Lee: I will send the quote by 12 May 2027.',
+  'Jo: Suggestion: I will offer a workshop by 2027-05-15',
+  'Lee: I will send the quote by Friday',
+  'Lee or Pat: I will publish by 2027-05-12',
+  'Jo: Promise: I will publish by 2027-02-29'
+ ].join('\n'));
+ assert.deepEqual(task,{speaker:'Lee',position:'10:20',kind:'Task',text:'send the quote',owner:'Lee',date:'2027-05-12'});
+ assert.equal(question.kind,'Question');
+ assert.deepEqual(unclear.map(x=>x.kind),['Unclear','Unclear','Unclear']);
 });

@@ -1,5 +1,28 @@
 const kinds = ['Decision', 'Question', 'Requirement', 'Task', 'Unclear'];
 const normalize = (text) => text.trim().replace(/\s+/g, ' ').toLowerCase();
+// Only a first-person commitment with a full calendar date can supply a proposed owner.
+function commitment(speaker, text) {
+  const promise = /^I(?: will|['’]ll) (.+) by (\d{4}-\d{2}-\d{2}|\d{1,2} [a-z]+ \d{4})\.?$/i.exec(
+    text
+  );
+  if (!promise || !speaker || /^(unknown|someone|team|tbd)$|[?&/]|\b(or|and)\b/i.test(speaker))
+    return;
+  let date = promise[2];
+  if (date.includes(' ')) {
+    const [day, month, year] = date.toLowerCase().split(' ');
+    const months =
+      'january february march april may june july august september october november december'.split(
+        ' '
+      );
+    if (!months.includes(month)) return;
+    date = [year, String(months.indexOf(month) + 1).padStart(2, '0'), day.padStart(2, '0')].join(
+      '-'
+    );
+  }
+  if (!Number.isFinite(Date.parse(date)) || new Date(date).toISOString().slice(0, 10) !== date)
+    return;
+  return { kind: 'Task', owner: speaker, date, text: promise[1] };
+}
 export function statements(text) {
   const lines = text
     .split(/\r?\n/)
@@ -9,16 +32,20 @@ export function statements(text) {
     throw Error('Choose 1 to 100 lines up to 50,000 characters.');
   return lines.map(({ line, n }) => {
     const match =
-      /^(?:\[((?:\d{1,2}:)?[0-5]\d:[0-5]\d)\]\s*)?([^:]{1,80}):\s*(?:(Decision|Question|Requirement|Task):\s*)?(.+)$/i.exec(
+      /^(?:\[((?:\d{1,2}:)?[0-5]\d:[0-5]\d)\]\s*)?([^:]{1,80}):\s*(?:(Decision|Question|Requirement|Task|Suggestion|Promise|Commitment):\s*)?(.+)$/i.exec(
         line
       );
-    const kind = kinds.find((k) => k.toLowerCase() === match?.[3]?.toLowerCase()) || 'Unclear';
-    return {
-      speaker: match?.[2].trim() || '',
-      position: match?.[1] || 'Line ' + n,
-      kind,
-      text: match?.[4].trim() || line,
-    };
+    const speaker = match?.[2].trim() || '';
+    const content = match?.[4].trim() || line;
+    const label = match?.[3]?.toLowerCase();
+    const item = { speaker, position: match?.[1] || 'Line ' + n, text: content };
+    if (label === 'suggestion' || (!label && content.endsWith('?')))
+      return { ...item, kind: 'Question' };
+    if (!label || label === 'promise' || label === 'commitment') {
+      const proposal = commitment(speaker, content);
+      if (proposal) return { ...item, ...proposal };
+    }
+    return { ...item, kind: kinds.find((k) => k.toLowerCase() === label) || 'Unclear' };
   });
 }
 export function meeting(form, list, add, edited) {
@@ -104,10 +131,34 @@ export function meeting(form, list, add, edited) {
       rows.append(comparison);
     }
     const picks = [];
+    const recap = document.createElement('details');
+    recap.className = 'project-guide';
+    recap.innerHTML = `<summary>Preview customer recap ${I('ChevronDown')}</summary><div class="stack">
+      <p>Choose only commitments you can share. Check the wording before sending it yourself.</p>
+      <div class="stack" data-choices></div>
+      <label class="field">Customer text<textarea readonly rows="4"></textarea></label></div>`;
     const summary = document.createElement('section');
     summary.className = 'section stack';
     const preview = () => {
       const selected = picks.map((read) => read()).filter(Boolean);
+      const agreed = selected.filter((entry) => entry.commitment);
+      recap.hidden = !agreed.length;
+      const options = recap.querySelector('[data-choices]');
+      const copy = recap.querySelector('textarea');
+      options.replaceChildren();
+      copy.value = '';
+      for (const entry of agreed) {
+        const line = document.createElement('label');
+        line.className = 'check';
+        line.innerHTML = '<input type="checkbox"><span></span>';
+        line.querySelector('span').textContent = entry.commitment;
+        options.append(line);
+      }
+      options.onchange = () => {
+        copy.value = [...options.querySelectorAll('input:checked')]
+          .map((el) => el.nextElementSibling.textContent)
+          .join('\n');
+      };
       summary.hidden = !selected.length;
       summary.innerHTML = '<h3>What the board will see</h3>';
       for (const entry of selected) {
@@ -133,10 +184,16 @@ export function meeting(form, list, add, edited) {
       const origin = '[' + title.value.trim() + ' · ' + item.position + ']';
       section.querySelector('h3').textContent = item.position;
       speaker.value = item.speaker;
+      owner.value = item.owner || '';
+      date.value = item.date || '';
       body.value = item.text;
       kind.value = item.kind;
       const value = () => ({
         proposal: body.value.trim(),
+        commitment:
+          owner.value.trim() && date.value
+            ? body.value.trim() + ' — ' + owner.value.trim() + ' · ' + date.value
+            : '',
         label: [
           origin,
           speaker.value.trim(),
@@ -148,6 +205,7 @@ export function meeting(form, list, add, edited) {
           .join(' · '),
       });
       const update = (event) => {
+        if (event?.target === speaker && item.owner && owner.value === item.owner) owner.value = '';
         if (event && event.target !== confirm && event.target !== pick) confirm.checked = false;
         const prior = value();
         const same = earlier.find(
@@ -188,7 +246,7 @@ export function meeting(form, list, add, edited) {
     bottom.className = 'wrap';
     bottom.innerHTML = '<button type="button" class="border">Add selected proposals</button>';
     preview();
-    rows.append(summary, bottom);
+    rows.append(summary, recap, bottom);
     bottom.firstChild.onclick = () => {
       if (!permission.checked || notes.hidden) return;
       const chosen = picks.map((get) => get()).filter(Boolean);
@@ -227,7 +285,7 @@ export function meeting(form, list, add, edited) {
         return;
       }
       if (empty) first.remove();
-      const added = chosen.map((entry) => add(entry));
+      const added = chosen.map(({ label, proposal }) => add({ label, proposal }));
       edited();
       reset();
       panel.open = false;
