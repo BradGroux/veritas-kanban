@@ -26,8 +26,9 @@ export function editGuide(parent, take, video, previous = []) {
  <label class="field">Reader note (optional)<textarea name="note" maxlength="2000"></textarea></label>
  <label class="field">Image description (leave blank to omit the image)<input name="alt" maxlength="500"></label>`;
     if (previous.length && !same) row.querySelector('[type=checkbox]').checked = false;
+    const changed = same && (prior.caption !== c.caption || prior.expected !== c.expected);
     if (same) {
-      row.querySelector('[type=checkbox]').checked = prior.include;
+      row.querySelector('[type=checkbox]').checked = prior.include && !changed;
       retained.push({ order: previous.indexOf(prior), row });
     }
     row.querySelector('[data-seek]').textContent = c.time.toFixed(1) + 's · ' + c.control;
@@ -50,15 +51,18 @@ export function editGuide(parent, take, video, previous = []) {
       note: '',
       alt: '',
     };
-    for (const [name, value] of Object.entries(defaults))
-      row.querySelector('[name=' + name + ']').value = same ? prior.fields[name] : value;
+    for (const [name, value] of Object.entries(defaults)) {
+      const generated = same && ((name==='action' && prior.fields.action===prior.caption) ||
+        (name==='outcome' && prior.fields.outcome===prior.expected));
+      row.querySelector('[name=' + name + ']').value = same && !generated ? prior.fields[name] : value;
+    }
     if (previous.length) {
       const info = document.createElement('small');
       info.textContent = !same
         ? 'Check this new or repeated step before including it.'
         : (prior.time !== c.time ? 'Time changed. ' : '') +
-          (prior.caption !== c.caption || prior.expected !== c.expected
-            ? 'Compare your edits with the new recording. ' + c.caption + ' · ' + c.expected
+          (changed
+            ? 'Compare your edits with the new recording. Select Include in guide after checking this step. Earlier: ' + prior.caption + ' · ' + prior.expected + '. Now: ' + c.caption + ' · ' + c.expected
             : '');
       row.prepend(info);
     }

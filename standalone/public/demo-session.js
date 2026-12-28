@@ -16,11 +16,19 @@ export function takeChanges(previous, current) {
   if (previous.data !== current.data) diff.push('The example data changed.');
   const a = previous.plan.steps,
     b = current.plan.steps;
-  for (let i = 0; i < Math.max(a.length, b.length); i++) {
-    const label = 'Step ' + (i + 1) + ' · ';
-    if (!a[i]) diff.push(label + 'Added ' + b[i].control);
-    else if (!b[i]) diff.push(label + 'Removed ' + a[i].control);
-    else {
+  // Align unchanged controls first so one inserted action does not mark every later step.
+  const lengths=Array.from({length:a.length+1},()=>new Uint16Array(b.length+1));
+  const matches=(i,j)=>a[i].control===b[j].control && (a[i].input??'')===(b[j].input??'');
+  for(let i=a.length-1;i>=0;i--)for(let j=b.length-1;j>=0;j--)
+    lengths[i][j]=matches(i,j)?1+lengths[i+1][j+1]:Math.max(lengths[i+1][j],lengths[i][j+1]);
+  let i=0,j=0;
+  while(i<a.length||j<b.length){
+    const label='Step '+(j+1)+' · ';
+    if(!a[i] || (b[j]&&!matches(i,j)&&lengths[i][j+1]>lengths[i+1][j])){
+      diff.push(label+'Added '+b[j++].control);
+    }else if(!b[j]||(!matches(i,j)&&lengths[i+1][j]>lengths[i][j+1])){
+      diff.push('Step '+(i+1)+' · Removed '+a[i++].control);
+    }else{
       const changes = Object.entries({
         control: 'control',
         input: 'input',
@@ -29,9 +37,10 @@ export function takeChanges(previous, current) {
         expected: 'result',
         recovery: 'recovery',
       })
-        .filter(([key]) => (a[i][key] || null) !== (b[i][key] || null))
+        .filter(([key]) => (a[i][key] ?? null) !== (b[j][key] ?? null))
         .map(([, label]) => label);
-      if (changes.length) diff.push(label + b[i].control + ' · Changed ' + changes.join(', '));
+      if (changes.length) diff.push(label + b[j].control + ' · Changed ' + changes.join(', '));
+      i++;j++;
     }
   }
   return diff;

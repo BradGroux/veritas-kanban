@@ -213,6 +213,10 @@ test('author reviews VERITAS recording before saving', async (t) => {
     await p.getByText(/Step 1 .*Changed caption/).waitFor();
     await p.click('[data-plan=record]');
     await p.getByText(/Compare your edits with the new recording/).waitFor({ timeout: 60000 });
+    const refreshed=p.locator('[data-preview] [data-index="0"]');
+    assert.equal(await refreshed.locator('[type=checkbox]').isChecked(),false);
+    assert.equal(await refreshed.locator('[name=action]').inputValue(),'Open the task editor');
+    assert.equal(await p.locator('[data-preview] [data-index="1"] [type=checkbox]').isChecked(),true);
     assert.equal(
       await p.locator('[name=note]').nth(1).inputValue(),
       'Check the annual price twice.'

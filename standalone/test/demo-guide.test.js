@@ -90,3 +90,11 @@ test('a receipt can restore selected wording once per chapter and cannot supply 
   ])
     assert.throws(() => savedEdition({ ...receipt, ...override }));
 });
+test('an insertion or removal identifies its own step and a changed outcome only',()=>{
+ const before={plan:{steps:['Open','Price','Save','Done'].map(control=>({control,expected:'Visible'}))}};
+ const after=structuredClone(before);
+ after.plan.steps.splice(1,0,{control:'Select annual'});
+ after.plan.steps[3].expected='Confirmed';
+ assert.deepEqual(takeChanges(before,after),['Step 2 · Added Select annual','Step 4 · Save · Changed result']);
+ assert.deepEqual(takeChanges(after,before),['Step 2 · Removed Select annual','Step 3 · Save · Changed result']);
+});
