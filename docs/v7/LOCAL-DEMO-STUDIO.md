@@ -71,3 +71,20 @@ Keep the exported folder together and open `guide.html` in Chrome. The player us
 4. Choose **Preview as reader**. Search by title, task number or audience. Open the guide and play a chapter. Check the captions. Choose **Export visible entries** to save one offline HTML file with up to 32 MiB of video. Anyone with that file can see its contents. Share it separately only if authorized.
 
 A changed work product needs another review. The owner can replace the entry after approval or withdraw it. The history lists earlier changes. If the video link disappears, restore the matching recording and guide or withdraw the entry. Previously downloaded copies stay with their recipients.
+
+### Recheck changed steps
+
+Reopen an earlier receipt and rehearse the updated plan. An inserted step
+should appear by itself. Check each changed action and result against the
+new recording. Manually edited wording stays in the editor. Select **Include
+in guide** again after verifying a changed step. Save to a new edition and
+keep the earlier recording until you have checked playback.
+
+### Local two-site development exercise
+
+From standalone run `node --test test/browser-work.test.js`. Chrome uses
+two in-memory pages with distinct loopback origins. The fixture records
+one submission and withholds the reply. After restart, the runner checks
+the receipt without submitting again. It uses no saved browser profile,
+external service or recording. This exercise does not enable cross-site
+automation for users.
