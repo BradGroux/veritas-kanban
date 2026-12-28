@@ -849,3 +849,55 @@ test("Private startup, interrupted restores and isolated retries under a permiss
     await server?.close();
   }
 });
+
+test("a restored check cannot pass when its cited file is missing", async (t) => {
+  const { dir, dest, file, root } = fixture(t);
+  const source = storage(dir);
+  const owner = await source.auth("setup", credentials);
+  const actor = source.session(owner.key);
+  const state = source.read(actor);
+  const task = {
+    id: 1, p: 0, title: "Review prices", s: 0, owner: 0, reviewer: -1,
+    type: 0, minutes: 0, date: "", bin: "", checks: [], events: [],
+  };
+  source.write(actor, { ...state, name: actor.name, data: {
+    ...state.prefs, projects: ["Launch"], types: ["Content"],
+    tasks: [task], templates: [], messages: [],
+  }});
+  source.close();
+  backupWorkspace(dir, file);
+  // Older imports may retain the citation without the attachment itself.
+  const bundle = read(file);
+  const board = JSON.parse(bundle.payload.data);
+  const entry = (kind, fields) => ({
+    kind, id: crypto.randomUUID(), at: Date.now(), actor: actor.id, task: 1, ...fields,
+  });
+  const goal = entry("create", { title: "Launch" });
+  const check = entry("add", { goal: goal.id, method: "Test", title: "Price" });
+  board.goalEvents = [goal, check, entry("record", {
+    goal: goal.id, check: check.id, note: "See rate card", outcome: "Passed",
+    revision: 1, edition: 1, source: 0,
+  })];
+  bundle.payload.data = JSON.stringify(board);
+  bundle.manifest.sha256 = digest(JSON.stringify(bundle.payload));
+  const legacy = join(root, "missing-file.json");
+  writeFileSync(legacy, JSON.stringify(bundle));
+  const before = verifyWorkspaceBackup(legacy);
+  restoreWorkspace(legacy, dest);
+  const copy = join(root, "restored.json");
+  backupWorkspace(dest, copy);
+  const after = verifyWorkspaceBackup(copy);
+  assert.equal(after.counts.tasks, before.counts.tasks);
+  assert.equal(after.counts.accounts, before.counts.accounts);
+  assert.deepEqual(after.inventory.attachments, before.inventory.attachments);
+  const restored = JSON.parse(read(copy).payload.data);
+  assert.deepEqual(restored.goalEvents, board.goalEvents);
+  const { projectGoals, evidenceTrail } = await import("../public/goals.js");
+  const { evidenceState } = await import("../public/gates.js");
+  const g = projectGoals(restored.goalEvents).get(goal.id);
+  const accounts = [{ id: actor.id, role: "owner", name: actor.name }];
+  assert.equal(evidenceState(restored.tasks[0], g, g.checks.get(check.id), accounts), "Needs recheck");
+  const [row] = evidenceTrail({ ...restored, accounts }, 1);
+  assert.equal(row.status, "Stale");
+  assert.match(row.reason, /missing attachment/);
+});

@@ -41,9 +41,7 @@ export function outcomeEvidence(board, source, now = Date.now()) {
       const reason =
         positions.get(result.id) < start
           ? 'Repeat the check for this brief.'
-          : result.source != null && !task.sources?.[result.source]
-            ? 'Replace the missing attachment and repeat the check.'
-            : recheckReason(task, goal, check, result, author);
+          : recheckReason(task, goal, check, result, author);
       if (reason) return { ...record, status: 'Stale', reason };
       return {
         ...record,
