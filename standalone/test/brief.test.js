@@ -89,6 +89,8 @@ for (const personal of [false, true])
     await synced(p);
     const data = () => p.evaluate(() => JSON.parse(JSON.stringify(task())));
     const before = await data();
+    const taskIds = () => p.evaluate(() => db.tasks.map(t => t.id));
+    const originalIds = await taskIds();
     if (personal) {
       await p.waitForFunction(() => !!navigator.serviceWorker.controller);
       await p.context().setOffline(true);
@@ -112,7 +114,8 @@ for (const personal of [false, true])
       );
       assert.equal(await p.inputValue('[name=audience]'), 'New users');
     }
-    await click('Cancel');
+    await button('Cancel').focus();
+    await p.keyboard.press('Enter');
     assert.deepEqual(await data(), before);
     assert.equal(
       await p.evaluate(() => document.activeElement.innerText.trim()),
@@ -122,6 +125,7 @@ for (const personal of [false, true])
     for (const [key, value] of Object.entries({
       audience: 'Buyers',
       promise: 'Show total',
+      exclusions: 'No currency conversion',
       label: 'Launch',
       proof: 'See total',
       verifier: 'Sam',
@@ -129,7 +133,12 @@ for (const personal of [false, true])
       await fill(key, value);
     await click('Save edition');
     await synced(p);
-    assert.equal((await data()).briefs.length, 1);
+    assert.deepEqual(await taskIds(), originalIds);
+    const first = (await data()).briefs;
+    assert.equal(first.length, 1);
+    assert.equal(first[0].values.exclusions, 'No currency conversion');
+    assert.equal(first[0].values.baseline, '');
+    assert.equal(first[0].values.data, '');
     await click('Preview work');
     await p.getByText('Needs a decision', { exact: true }).waitFor();
     const saved = await data();
@@ -142,9 +151,23 @@ for (const personal of [false, true])
     await p.locator('summary').filter({hasText:'Open decisions'}).click();
     await fill('question','Who confirms the launch date?');
     await fill('answerer','Operations');
+    const technical = {
+      data: 'Finance owns invoices',
+      load: '500 orders a day',
+      dependencies: 'Billing service',
+      compatibility: 'Read saved invoices',
+      rollback: 'Restore the previous calculator',
+    };
+    await p.getByText('Technical details', { exact: true }).click();
+    for (const [key, value] of Object.entries(technical)) await fill(key, value);
     await click('Save edition');
     await synced(p);
     const second = await data();
+    assert.deepEqual(second.briefs[0], first[0]);
+    const values = second.briefs[1].values;
+    for (const [key, value] of Object.entries(technical)) assert.equal(values[key], value);
+    assert.equal(values.answerer, 'Operations');
+    assert.equal(values.baseline, '');
     assert.equal(second.briefs[0].outcomes[0].label, 'Launch');
     assert.equal(second.briefs[1].outcomes[0].id, second.briefs[0].outcomes[0].id);
     await click('Preview work');
