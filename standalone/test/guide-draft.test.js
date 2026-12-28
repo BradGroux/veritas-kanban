@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { start, launch } from './support.js';
+import { start, launch, signup } from './support.js';
 test('prepare, edit, preview, download and discard a private guide without board writes', async (t) => {
   const server = await start();
   t.after(() => server.close());
@@ -320,14 +320,15 @@ test('an insertion moves citations without replacing hand edits or pairing dupli
   );
   assert.ok(ambiguous.every((c) => !c.candidate));
 });
-test('guide author previews exact shared text, rejects changed drafts and retains task history', async (t) => {
+for (const team of [false,true]) test('guide author previews exact shared text, rejects changed drafts and retains task history '+(team?'team':'personal'), async (t) => {
   const server = await start();
   t.after(() => server.close());
   const b = await launch();
   t.after(() => b.close());
-  const p = await b.newPage();
-  p.setDefaultTimeout(3000);
-  await p.goto(server.url + '/?personal');
+  const p = await b.newPage({colorScheme:team?'dark':'light'});
+  p.setDefaultTimeout(4000);
+  if(team) await signup(p,server.url);
+  else await p.goto(server.url + '/?personal');
   await p.waitForSelector('header');
   await p.click('header [data-a=new]');
   await p.fill('.screen [name=title]', 'Review rates');
@@ -359,7 +360,23 @@ test('guide author previews exact shared text, rejects changed drafts and retain
   await p.getByText(/The task or draft changed/).waitFor();
   assert.equal(await p.evaluate(() => task().output), 'Original');
   await click('Preview task update');
+  // Lose the reply after a real commit. Retry must return the same saved edition.
+  const mutations=[];
+  if(team) await p.route('**/api/save',async route=>{
+    mutations.push(route.request().postDataJSON().mutation);
+    if(mutations.length>1) return route.continue();
+    const saved=await route.fetch();
+    assert.equal(saved.status(),200);
+    await route.fulfill({status:503,json:{error:'Reply lost'}});
+  });
   await click('Save to task');
+  if(team){
+    await click('Retry');
+    await p.getByText(/Saved on VK-/).waitFor();
+    assert.ok(mutations[0]);
+    assert.deepEqual(mutations,[mutations[0],mutations[0]]);
+    await p.unroute('**/api/save');
+  }
   await p.getByText(/Saved on VK-/).waitFor();
   const saved = await p.evaluate(() => task());
   assert.deepEqual(saved.versions, ['Original']);
@@ -375,6 +392,9 @@ test('guide author previews exact shared text, rejects changed drafts and retain
   await p.reload();
   await p.waitForSelector('header');
   const copies=await p.evaluate(()=>db.tasks.filter(t=>t.title==='Check both rates'));
+  const restored=await p.evaluate(id=>db.tasks.find(t=>t.id===id),saved.id);
+  assert.deepEqual(restored.versions,['Original']);
+  assert.equal(restored.output,saved.output);
   assert.equal(copies.length,1);
   assert.equal(copies[0].output,saved.output);
 });
