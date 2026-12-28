@@ -48,29 +48,40 @@ function invitation(preview) {
     '</ul><h3>Result</h3><p style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(preview.output)+'</p>'+
     row(action('confirmInvitation','Start round','primary'),action('editInvitation','Edit invitation',''),action('read','Cancel',''))+'</section>';
 }
-function form(mode, t, profiles=[]) {
+function form(mode, t, profiles=[], resultReady) {
   const choice = mode === 'choice';
   const roles = mode==='advice'?[]:choice
     ? ['Customer impact', 'Delivery feasibility', 'Weakest assumption']
     : ['First reviewer', 'Second reviewer'];
-  const choices = db.accounts
+  const people = db.accounts
     .filter(
       (a, i) =>
         eligible(a, 'reviewer') &&
         i !== t.owner &&
         i !== t.briefs?.findLast((b) => b.kind === 'draft')?.actor &&
         (!choice || i !== me)
-    )
-    .map((a) => option(a.id, a.name + ' · ' + a.username))
+    );
+  const choices = people.map((a) => option(a.id, a.name + ' · ' + a.username))
     .join('');
+  const requirements = [];
+  if (people.length < roles.length) {
+    const missing = roles.length - people.length;
+    requirements.push('Ask the workspace owner to add ' + missing +
+      (missing === 1 ? ' more eligible reviewer.' : ' more eligible reviewers.') +
+      ' Task owners and brief authors cannot review their own work.');
+  }
+  if (!choice && resultReady === false)
+    requirements.push('Add a result and 1 to 200 checks before starting this round.');
   return `<form class="stack"><h3>${mode==='advice'?'Ask agents for advice':choice ? 'Compare three opinions' : 'Check a result'}</h3>
  <p>${mode==='advice'?'Only agents respond. Advice cannot approve the result.':choice ? 'Record your view first. Three other people respond independently.' : 'Two people check every item. You can take one seat.'} You make the final decision. Starting a new round closes the previous one.</p>
+ ${requirements.length ? requirements.map(message => '<p>' + message + '</p>').join('') +
+   row(action('read', 'Back to rounds')) : `
  ${field('question', 'Question', '', 'text')}
  ${roles.map((role, i) => `<label class="field">${role}<select name="seat${i}" required><option value="">Choose a person</option>${choices}</select></label>`).join('')}
  ${!choice&&profiles.length ? (mode==='advice'?panelFields(profiles):details('Invite agents',panelFields(profiles))) : ''}
  ${field('deadline', 'Reply by', '', 'datetime-local')}
  ${choice ? '<h3>Your starting view</h3>' + fields(opinions) : ''}
- ${row(action('open-'+mode,mode==='advice'?'Preview invitation':'Start round','primary'), action('read', 'Cancel', ''))}</form>`;
+ ${row(action('open-'+mode,mode==='advice'?'Preview invitation':'Start round','primary'), action('read', 'Cancel', ''))}`}</form>`;
 }
 function answer(r) {
   let draft = {};
@@ -233,11 +244,20 @@ customElements.define(
           if (['choice', 'result', 'advice'].includes(op)) {
             area.innerHTML = form(
               op,
-              db.tasks.find((t) => t.id === task),r.profiles
+              db.tasks.find((t) => t.id === task), r.profiles, r.resultReady
             );
             const formNode = area.querySelector('form');
             const start = formNode.querySelector('[data-review^="open-"]');
+            if (!start) {
+              formNode.querySelector('button').focus();
+              return;
+            }
+            const seats = [...formNode.querySelectorAll('[name^="seat"]')];
             formNode.onchange = () => {
+              for (const seat of seats)
+                for (const option of seat.options)
+                  option.disabled = !!option.value && seats.some(other =>
+                    other !== seat && other.value === option.value);
               start.textContent = op === 'advice' || [...formNode.querySelectorAll('[name^="agent-"]')].some(el=>el.value) ? 'Preview invitation' : 'Start round';
             };
             formNode.querySelector('textarea,input').focus();

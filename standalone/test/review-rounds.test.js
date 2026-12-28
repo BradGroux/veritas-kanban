@@ -325,9 +325,16 @@ test('the assigned reviewer starts, saves, reopens and submits from Results in l
   for (const [dark,change] of [[false,false],[true,false],[true,true]]) {
     await p.setViewportSize({ width: dark ? 390 : 1180, height: 820 });
     await open(dark);
+    await press('Compare three opinions');
+    await panel.getByText(/Record your view first/).waitFor();
+    await panel.getByText(/add 2 more eligible reviewers/).waitFor();
+    assert.equal(await panel.getByRole('button', {name:'Start round'}).count(), 0);
+    await press('Back to rounds');
     await press('Check a result');
+    await panel.getByText(/Two people check every item/).waitFor();
     await panel.getByLabel('Question').fill(dark ? 'Check prices again' : 'Check prices');
     await panel.getByLabel('First reviewer').selectOption({ index: 1 });
+    assert.ok(await panel.getByLabel('Second reviewer').locator('option').nth(1).isDisabled());
     await panel.getByLabel('Second reviewer').selectOption({ index: 2 });
     await panel.getByLabel('Reply by').fill('2099-01-01T15:00');
     await press('Start round');
@@ -617,4 +624,21 @@ test('a human reviewer cannot count again as an agent identity or operator', t =
   profiles[0]=reviewer('one',{operator:ids[3]});
   assert.equal(send(1,'read').stale,true);
   assert.throws(()=>send(1,'approve',{id:active.id,reason:'Skip'}),/cannot/);
+});
+
+test('the assigned reviewer sees the same result requirements that opening enforces', t => {
+  const { send, board, open, ids } = setup(t);
+  const task = board.tasks[0];
+  const result = { ...open, mode: 'result', seats: ids.slice(1, 3) };
+  assert.equal(send(2, 'read').resultReady, undefined);
+  assert.equal(send(1, 'read').resultReady, true);
+  for (const [output, count] of [['  ', 1], ['Report', 0], ['Report', 201]]) {
+    task.output = output;
+    task.checks = Array.from({ length: count }, (_, i) => ['Check ' + i, false]);
+    assert.equal(send(1, 'read').resultReady, false);
+    assert.throws(() => send(1, 'open', result), /1 to 200 checks/);
+  }
+  task.checks.pop();
+  assert.equal(send(1, 'read').resultReady, true);
+  assert.ok(send(1, 'open', result).id);
 });

@@ -189,6 +189,9 @@ export function reviewRounds(dir, workspace, clock = Date.now, registry = () => 
     const canOwn = assigned === actor && !!author && !authors.has(actor);
     const available = () => candidates(registry(workspace),new Set([...authors,assigned]));
     const options = () => canOwn ? available() : undefined;
+    const resultReady = edition.checks.length > 0 && edition.checks.length <= 200 &&
+      !!edition.work.output.trim();
+    const setup = canOwn ? { resultReady } : {};
     const args = [workspace, task];
     const latest = sql
       .prepare('SELECT data FROM rounds WHERE workspace=? AND task=? ORDER BY seq DESC LIMIT 1')
@@ -235,8 +238,7 @@ export function reviewRounds(dir, workspace, clock = Date.now, registry = () => 
       need(deadline > now, 'Choose a future deadline.');
       const starting = mode === 'choice' ? opinion.parse(input.starting) : null;
       need(
-        mode === 'choice' ||
-          (edition.checks.length > 0 && edition.checks.length <= 200 && edition.work.output.trim()),
+        mode === 'choice' || resultReady,
         'Add a result and 1 to 200 checks first.'
       );
       const repeat = r && same(r.edition, edition) && normalized(r.question) === normalized(question);
@@ -292,7 +294,7 @@ export function reviewRounds(dir, workspace, clock = Date.now, registry = () => 
     } else if (command !== 'read') need(r && input.id === current, 'Open the latest round.');
     if (!r || (!r.seats.includes(actor) && actor !== r.owner)) {
       need(command === 'read', 'Review unavailable.', 403);
-      return { canOwn, profiles:options(), current: canOwn ? current : null };
+      return { ...setup, canOwn, profiles:options(), current: canOwn ? current : null };
     }
     const owner = actor === r.owner && canOwn;
     const stale = !independentSeats(r.panel,r.seats) || (!r.decision && r.panel && !currentPanel(r.panel,available())) || !same(edition, r.edition) || assigned !== r.owner || author !== r.author;
@@ -414,6 +416,7 @@ export function reviewRounds(dir, workspace, clock = Date.now, registry = () => 
       ...shared,
       advisories:actor===r.owner?advisories:undefined,
       adviceEdition:owner&&!stale&&!r.closed&&r.mode==='result'&&(!r.seats.includes(actor)||r.seals[actor])?revision(r):undefined,
+      ...setup,
       profiles:options(),
       agentProgress:progress(r),
       agentReplies:reveal ? agentReplies : undefined,
