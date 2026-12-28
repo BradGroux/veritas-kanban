@@ -1,3 +1,4 @@
+import { renderChapters } from './clip-guide.js';
 import { openRecordingStore } from './recording-store.js';
 export async function attachments(root, id) {
   const board = session.workspace;
@@ -10,8 +11,8 @@ export async function attachments(root, id) {
   section.className = 'section stack';
   root.querySelector('.library-form').prepend(section);
   section.innerHTML = `<h2>Task recordings</h2><small data-capacity></small><div class="stack" data-clips></div>
- <label class="field">Attach a local video<input type="file" accept="video/mp4,video/webm" data-clip></label>
- <small>Browser and Mac clips stay on this device. A recording does not approve a check.</small>
+ <label class="field">Attach a local video<input type="file" accept="video/mp4,video/webm,.json" multiple data-clip></label>
+ <small>Select the MP4 and guide.json together to include chapters. Browser and Mac clips stay on this device. A recording does not approve a check.</small>
  <details class="project-guide"><summary>Recording backup ${I('ChevronDown')}</summary>
  <div class="stack"><p>Back up all visible task recordings separately. Restore links on this same board.</p><div class="wrap"><button type="button" class="border" data-backup>Download backup</button></div>
  <label class="field">Restore a recording backup<input type="file" accept=".vkclips" data-restore></label></div></details>
@@ -61,6 +62,25 @@ export async function attachments(root, id) {
       item.innerHTML = `<div class="wrap"><span>Local video · ${ref.id.slice(0, 8)}</span><button type="button" class="border" data-play>Play</button><button type="button" data-export>Download</button><button type="button" data-remove>Remove link</button></div>`;
       const key = JSON.stringify(['clip-position', board, id, ref.id]);
       const play = item.querySelector('[data-play]');
+      let startAt = null;
+      if (ref.guide)
+        renderChapters(item, ref.guide, async (time) => {
+          try {
+            await store.access(ref, 'seek');
+            const player = item.querySelector('video');
+            if (!player) {
+              startAt = time;
+              play.click();
+              return;
+            }
+            if (time >= player.duration) throw Error('Check the chapter time.');
+            player.currentTime = time;
+            await player.play();
+            player.focus();
+          } catch (error) {
+            status.textContent = error.message;
+          }
+        });
       play.onclick = safe(async () => {
         const data = await store.access(ref, 'play');
         const video = document.createElement('video');
@@ -76,7 +96,8 @@ export async function attachments(root, id) {
           status.textContent = 'Recording unavailable.';
         };
         video.onloadedmetadata = () => {
-          const pos = Number(sessionStorage.getItem(key));
+          const pos = startAt ?? Number(sessionStorage.getItem(key));
+          startAt = null;
           if (pos > 0 && pos < video.duration) video.currentTime = pos;
         };
         video.onseeking = () => store.access(ref, 'seek').catch(deny);
@@ -113,7 +134,12 @@ export async function attachments(root, id) {
     }
     section.querySelector('[data-clip]').onchange = safe(async (el) => {
       if (!el.files.length) return;
-      await store.save(id, el.files[0]);
+      const files = [...el.files];
+      const video = files.find((f) => f.type.startsWith('video/'));
+      const guide = files.find((f) => f.name === 'guide.json');
+      if (!video || files.length !== (guide ? 2 : 1) || guide?.size > 1048576)
+        throw Error('Choose one video and optionally its guide.json file.');
+      await store.save(id, video, undefined, guide ? JSON.parse(await guide.text()) : undefined);
       await refresh();
       status.textContent = 'Video attached.';
     });

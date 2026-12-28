@@ -1,3 +1,6 @@
+import { readFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { clipGuide } from '../public/clip-guide.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
@@ -144,6 +147,29 @@ test('author reviews VERITAS recording before saving', async (t) => {
     const saved = await readdir(dir);
     assert.equal(saved.length, 1);
     assert.equal((await readdir(dir + '/' + saved[0])).length, 8);
+    const root = dir + '/' + saved[0] + '/';
+    const guide = JSON.parse(await readFile(root + 'guide.json', 'utf8'));
+    const hash = createHash('sha256')
+      .update(await readFile(root + 'demo.mp4'))
+      .digest('hex');
+    const steps = clipGuide(guide, hash).steps;
+    assert.deepEqual(
+      steps.map((s) => s.outcome),
+      plan.steps.map((s) => s.expected)
+    );
+    const html = await readFile(root + 'guide.html', 'utf8');
+    for (const s of steps) assert.ok(html.includes('demo.mp4#t=' + s.time.toFixed(3)));
+    await p.locator('[name=note]').first().fill('Check the annual price twice.');
+    await p.getByText('Save recording and files', { exact: true }).click();
+    await p.getByText(/^Saved in /).waitFor();
+    const editions = await readdir(dir);
+    assert.equal(editions.length, 2);
+    assert.equal(JSON.parse(await readFile(root + 'guide.json', 'utf8')).steps[0].note, '');
+    assert.match(
+      await readFile(dir + '/' + editions.find((n) => n !== saved[0]) + '/guide.html', 'utf8'),
+      /Check the annual price twice/
+    );
+
     assert.deepEqual(errors, []);
   } catch (e) {
     console.log(await status.innerText(), errors);

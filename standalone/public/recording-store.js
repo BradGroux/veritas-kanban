@@ -1,3 +1,4 @@
+import { clipGuide } from './clip-guide.js';
 // Personal board only. No upload and no board mutation.
 export async function openRecordingStore(boardId, allowed) {
   if (!boardId || typeof allowed !== 'function') throw Error('Choose a personal board.');
@@ -44,7 +45,7 @@ export async function openRecordingStore(boardId, allowed) {
       throw Error('Storage estimate unavailable.');
     return Math.max(0, quota - usage);
   }
-  async function save(task, blob, signal) {
+  async function save(task, blob, signal, guide) {
     check(task, 'link');
     if (!(blob instanceof Blob) || !blob.size || !/^video\/(webm|mp4)$/.test(blob.type))
       throw Error('Choose a video.');
@@ -53,7 +54,7 @@ export async function openRecordingStore(boardId, allowed) {
     const id = await fingerprint(blob);
     check(task, 'link');
     signal?.throwIfAborted();
-    const ref = { v: 1, id, task, boardId };
+    const ref = { v: 1, id, task, boardId, ...(guide ? { guide: clipGuide(guide, id) } : {}) };
     let full = false;
     return run('readwrite', (clips, uses, done, tx) => {
       const cancel = () => tx.abort();
@@ -73,20 +74,34 @@ export async function openRecordingStore(boardId, allowed) {
           }
           clips.add(blob, key);
         }
-        uses.put(ref, [boardId, task, id]);
-        done(ref);
+        const link = uses.get([boardId, task, id]);
+        link.onsuccess = () => {
+          if (allowed(task, 'link') !== true) return tx.abort();
+          const prior = link.result;
+          if (
+            prior?.guide &&
+            ref.guide &&
+            JSON.stringify(prior.guide) !== JSON.stringify(ref.guide)
+          )
+            return tx.abort();
+          const next = prior?.guide ? prior : ref;
+          uses.put(next, [boardId, task, id]);
+          done(next);
+        };
       };
     }).catch((error) => {
       if (full || error.name === 'QuotaExceededError') throw Error('Free up storage and retry.');
       throw error;
     });
   }
-  function list(task) {
+  async function list(task) {
     check(task, 'list');
-    return run('readonly', (_, uses, done) => {
+    const result = await run('readonly', (_, uses, done) => {
       const r = uses.index('byTask').getAll([boardId, task]);
       r.onsuccess = () => done(r.result);
     });
+    check(task, 'list');
+    return result;
   }
   async function access(ref, action = 'play') {
     if (
@@ -97,26 +112,29 @@ export async function openRecordingStore(boardId, allowed) {
       throw Error('Unknown recording.');
     const { id, task } = ref;
     check(task, action);
-    const value = await run(action === 'unlink' ? 'readwrite' : 'readonly', (clips, uses, done, tx) => {
-      const key = [boardId, task, id],
-        clip = [boardId, id];
-      const link = uses.getKey(key);
-      link.onsuccess = () => {
-        if (!link.result) return;
-        if (action === 'unlink') {
-          if (allowed(task, action) !== true) return tx.abort();
-          uses.delete(key);
-          const count = uses.index('byClip').count(clip);
-          count.onsuccess = () => {
-            if (!count.result) clips.delete(clip);
-            done(true);
-          };
-        } else {
-          const read = clips.get(clip);
-          read.onsuccess = () => done(read.result);
-        }
-      };
-    });
+    const value = await run(
+      action === 'unlink' ? 'readwrite' : 'readonly',
+      (clips, uses, done, tx) => {
+        const key = [boardId, task, id],
+          clip = [boardId, id];
+        const link = uses.getKey(key);
+        link.onsuccess = () => {
+          if (!link.result) return;
+          if (action === 'unlink') {
+            if (allowed(task, action) !== true) return tx.abort();
+            uses.delete(key);
+            const count = uses.index('byClip').count(clip);
+            count.onsuccess = () => {
+              if (!count.result) clips.delete(clip);
+              done(true);
+            };
+          } else {
+            const read = clips.get(clip);
+            read.onsuccess = () => done(read.result);
+          }
+        };
+      }
+    );
     if (!value) throw Error('Recording unavailable.');
     if (action !== 'unlink') check(task, action);
     return value;
@@ -132,13 +150,15 @@ export async function openRecordingStore(boardId, allowed) {
       check(task, 'export');
       for (const ref of await list(task)) {
         const blob = await access(ref, 'export');
-        if (!entries.has(ref.id)) entries.set(ref.id, { blob, tasks: [] });
+        if (!entries.has(ref.id)) entries.set(ref.id, { blob, tasks: [], guides: {} });
         entries.get(ref.id).tasks.push(task);
+        if (ref.guide) entries.get(ref.id).guides[task] = ref.guide;
       }
     }
-    const files = Array.from(entries, ([id, { blob, tasks }]) => ({
+    const files = Array.from(entries, ([id, { blob, tasks, guides }]) => ({
       id,
       tasks,
+      guides,
       size: blob.size,
       type: blob.type,
     }));
@@ -176,7 +196,10 @@ export async function openRecordingStore(boardId, allowed) {
         !['video/webm', 'video/mp4'].includes(file.type)
       )
         invalid();
-      for (const task of file.tasks) check(task, 'link');
+      for (const task of file.tasks) {
+        check(task, 'link');
+        if (file.guides?.[task]) file.guides[task] = clipGuide(file.guides[task], file.id);
+      }
       const blob = bundle.slice(offset, offset + file.size, file.type);
       if ((await fingerprint(blob)) !== file.id) invalid();
       files.set(file.id, blob);
@@ -190,13 +213,23 @@ export async function openRecordingStore(boardId, allowed) {
       const clean = () => signal?.removeEventListener('abort', cancel);
       tx.addEventListener('complete', clean);
       tx.addEventListener('abort', clean);
-      for (const { id, tasks } of index.files) {
+      for (const { id, tasks, guides } of index.files) {
         const key = [boardId, id];
         const existing = clips.getKey(key);
         existing.onsuccess = () => {
           if (tasks.some((task) => allowed(task, 'link') !== true)) return tx.abort();
           if (!existing.result) clips.add(files.get(id), key);
-          for (const task of tasks) uses.put({ v: 1, id, task, boardId }, [boardId, task, id]);
+          for (const task of tasks) {
+            const read = uses.get([boardId, task, id]);
+            read.onsuccess = () => {
+              if (allowed(task, 'link') !== true) return tx.abort();
+              if (!read.result)
+                uses.put(
+                  { v: 1, id, task, boardId, ...(guides?.[task] ? { guide: guides[task] } : {}) },
+                  [boardId, task, id]
+                );
+            };
+          }
         };
       }
       done(files.size);

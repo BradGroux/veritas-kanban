@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { guide } from './demo-guide.js';
 import { spec } from './demo-plan.js';
 import { chromium } from 'playwright';
@@ -25,7 +26,20 @@ async function save(take, parent, selection) {
       ['receipt.json', JSON.stringify(report, null, 2)],
       ['guide.html', doc.html],
       ['guide-plan.json', JSON.stringify(doc.plan, null, 2)],
-      ['guide.json', JSON.stringify(doc.steps, null, 2)],
+      [
+        'guide.json',
+        JSON.stringify(
+          {
+            version: 1,
+            video: createHash('sha256').update(video).digest('hex'),
+            title: take.plan.goal,
+            audience: take.plan.audience,
+            steps: doc.steps.map((s) => ({ ...s, time: take.chapters[s.index].time })),
+          },
+          null,
+          2
+        ),
+      ],
       ...doc.images,
     ]) {
       await writeFile(join(dir, file), content, { mode: 0o600 });

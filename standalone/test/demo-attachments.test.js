@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { start, launch, synced } from './support.js';
@@ -38,15 +39,43 @@ test('local clips survive reopening, seek and unlink from the task', async (t) =
       await p.waitForSelector('[data-clip]');
     };
     await open();
+    const movie = { name: 'test.mp4', mimeType: 'video/mp4', buffer: clip };
+    const json = (video) => ({
+      name: 'guide.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(
+        JSON.stringify({
+          version: 1,
+          video,
+          title: 'Launch task',
+          audience: 'Owners',
+          steps: [
+            {
+              title: 'Check pricing',
+              action: 'Open pricing',
+              outcome: 'Saved',
+              note: 'Verify the annual plan.',
+              time: 2,
+            },
+          ],
+        })
+      ),
+    });
+    await p.locator('[data-clip]').setInputFiles([movie, json('wrong')]);
+    await p.getByText('Choose the guide.json saved with this video.').waitFor();
+    assert.equal(await p.locator('[data-play]').count(), 0);
     for (let i = 0; i < 2; i++) {
       await p
         .locator('[data-clip]')
-        .setInputFiles({ name: 'test.mp4', mimeType: 'video/mp4', buffer: clip });
+        .setInputFiles(i ? movie : [movie, json(createHash('sha256').update(clip).digest('hex'))]);
       await p.getByText('Video attached.', { exact: true }).waitFor();
     }
     await p.reload();
     await open();
-    await p.click('[data-play]');
+    await p.getByText('Launch task · Owners').click();
+    await p.getByText('Verify the annual plan.').waitFor();
+    await p.getByText('Play at 00:00:02').click();
+    await p.waitForFunction(() => document.querySelector('video')?.currentTime >= 2);
     await p.waitForFunction(() => document.querySelector('video')?.videoWidth);
     assert.equal(await p.locator('[data-play]').count(), 1);
     assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
