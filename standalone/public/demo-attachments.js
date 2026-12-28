@@ -164,7 +164,7 @@ export async function attachments(root, id) {
           moment = link.querySelector('[data-moment]');
         for (const t of destinations)
           target.add(
-            new Option(db.projects[t.p] + ' · VK-' + t.id + ' · ' + t.title, String(t.id))
+            new Option(taskLinks.destinationLabel(db, t), String(t.id))
           );
         moment.closest('label').hidden = !ref.guide;
         for (const step of ref.guide?.steps ?? [])

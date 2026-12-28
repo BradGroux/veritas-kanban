@@ -88,3 +88,68 @@ test('record snapshots ignore key order but detect changed step order', async (t
   assert.equal(original, equivalent);
   assert.notEqual(original, changed);
 });
+
+test('identically titled imported issues remain distinct in guide and demo tools',async t=>{
+  const b=await launch();
+  t.after(()=>b.close());
+  const labels=['Jira · OPS-8','Linear · OPS-8','GitHub · org/one#8','GitHub · org/two#8'];
+  for(const personal of [true,false]) {
+    const s=await start();
+    t.after(()=>s.close());
+    const p=await b.newPage({viewport:{width:390,height:844}});
+    p.setDefaultTimeout(3400);
+    if(personal) {
+      await p.goto(s.url+'/?personal');
+      await p.waitForSelector('header');
+      await p.waitForFunction(()=>navigator.serviceWorker.controller);
+      await p.context().setOffline(true);
+    } else await signup(p,s.url);
+    const ids=await p.evaluate(async()=>{
+      const {parseIssues,applyIssues}=await import('./imports.js');
+      const ids=[];
+      for (const [origin,text,repo] of [
+        ['jira','Issue key,Summary\nOPS-8,Check price',''],
+        ['linear','ID,Title\nOPS-8,Check price',''],
+        ['github','[{"number":8,"title":"Check price"}]','org/one'],
+        ['github','[{"number":8,"title":"Check price"}]','org/two'],
+      ]) {
+        const parsed=parseIssues(origin,text);
+        ids.push(applyIssues(db,0,parsed,parsed.mapping,repo,crypto.randomUUID())[0].id);
+      }
+      commit();
+      return ids;
+    });
+    await synced(p);
+    const snapshot=()=>p.evaluate(()=>JSON.stringify(db.tasks));
+    const before=await snapshot();
+    const remote=[];
+    p.on('request',r=>{ if(new URL(r.url()).origin!==s.url)remote.push(r.url()); });
+    const press=name=>p.getByRole('button',{name,exact:true}).first().press('Enter');
+    for(const dark of [false,true]) {
+      await p.evaluate(d=>{if(isDark(db)!==d)action('theme')},dark);
+      for(const [i,id] of ids.entries()){
+        await p.evaluate(n=>openTask(n),id);
+        await press('Task actions');
+        await press('Document this project');
+        await p.getByLabel('Who will use the guide?').fill('Pricing team');
+        const source=p.locator('[data-workspace-sources] label').filter({hasText:labels[i]});
+        await source.locator('input').check();
+        await press('Review sources');
+        const inventory=p.locator('[data-inventory]');
+        await inventory.getByText('Check price · '+labels[i],{exact:true}).waitFor();
+        for(const other of labels.filter(x=>x!==labels[i]))assert.ok(!(await inventory.innerText()).includes(other));
+        await press('Back');
+        await press('Task actions');
+        await press('Record demo');
+        await p.getByText('My project · VK-'+id+' · '+labels[i]+' · Check price',{exact:true}).waitFor();
+        assert.equal(await p.locator('[name=goal]').inputValue(),'');
+        assert.equal(await p.locator('[name=start]').inputValue(),'task');
+        assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+        await press('Back');
+      }
+    }
+    assert.equal(await snapshot(),before);
+    assert.deepEqual(remote,[]);
+    await p.close();
+  }
+});

@@ -255,7 +255,7 @@ const projectInventory = (() => {
       (t) => taskLinks.visibleTask(db, t) && (page === 'library' || t.p === p)
     )) {
       list.push({
-        name: t.title,
+        name: [t.title, taskLinks.issueLabel(t)].filter(Boolean).join(' · '),
         owner: person(t.owner),
         location: db.projects[t.p] + ' / VK-' + t.id,
         facts: [

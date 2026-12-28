@@ -70,6 +70,7 @@ export function openPlanner(config) {
     'Record demo',
     `<div class="library-form"><section class="stack">
     <h2>Plan the walkthrough</h2>
+    ${page === 'task' && task()?.importRef ? '<p class="delivery-copy">' + esc(taskLinks.destinationLabel(db, task())) + '</p>' : ''}
     <p class="muted">Use a test workspace and fictional data. Planning won’t record the screen or run any steps.</p>
     ${field('What do you want to show?', 'goal', 'Send a task to review')}
     ${field('Audience', 'audience', 'Project owners')}

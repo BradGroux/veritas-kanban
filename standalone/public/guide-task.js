@@ -33,7 +33,7 @@ export function offerTask(parent, snapshot, sourceTask) {
     preview = panel.querySelector('[data-copy]'),
     status = panel.querySelector('[role=status]');
   for (const t of options)
-    picker.add(new Option(db.projects[t.p] + ' · VK-' + t.id + ' · ' + t.title, String(t.id)));
+    picker.add(new Option(taskLinks.destinationLabel(db, t), String(t.id)));
   if(sourceTask!==undefined) picker.value=String(sourceTask);
   const reset = () => {
     preview.replaceChildren();

@@ -177,3 +177,16 @@ export function dependencyError(old, board) {
     if (issue) return issue;
   }
 }
+
+// Disambiguate identical titles and issue numbers without opening the tracker.
+export function issueLabel(task) {
+  const ref = task?.importRef;
+  if (!ref) return "";
+  if (ref.origin === "github") return "GitHub · " + ref.repo + "#" + ref.externalId;
+  return (ref.origin === "jira" ? "Jira" : "Linear") + " · " + ref.externalId;
+}
+
+export function destinationLabel(board, task) {
+  return [board.projects[task.p], "VK-" + task.id, issueLabel(task), task.title]
+    .filter(Boolean).join(" · ");
+}
