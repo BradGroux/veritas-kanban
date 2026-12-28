@@ -1,3 +1,4 @@
+import { reviewRounds } from './review-rounds.js';
 import {applySelection,undoSelection} from "./public/plan-apply.js";
 import {fields as briefFields, transition as validBrief} from "./public/brief-model.js";
 import {deliveryError} from "./public/deliveries.js";
@@ -661,6 +662,8 @@ export function storage(dir, clock = Date.now) {
     host,
     name: teamName,
   } = get("SELECT * FROM installation");
+  let privateRounds;
+  const rounds=()=>privateRounds??=reviewRounds(dir,workspace,clock);
   const team = host ? { host, name: teamName } : null;
   const audit = (actor, action, target = null, queue = false) =>
     run(
@@ -1260,6 +1263,15 @@ export function storage(dir, clock = Date.now) {
       );
       const deliveryIssue=deliveryError(old,content,directory,u.id);
       check(!deliveryIssue,deliveryIssue);
+      if(old && (privateRounds || existsSync(join(dir,"private-reviews.sqlite")))) {
+        const required=new Set(content.tasks.filter(t=>t.s===3&&priorTasks.get(t.id)?.s!==3).map(t=>t.id));
+        const event=content.deliveries?.[old.deliveries?.length??0];
+        if(event && ["preview","approve","confirm"].includes(event.kind)){
+          const plan=content.deliveries.find(row=>row.id===event.delivery);
+          for(const item of plan.items) required.add(item.id);
+        }
+        for(const t of content.tasks) if(required.has(t.id)) rounds().checkCompletion(content,t,directory);
+      }
       const goalIssue = goalError(old, content, u.id);
       check(!goalIssue, goalIssue);
       const added = content.goalEvents?.[old?.goalEvents?.length ?? 0];
@@ -1905,6 +1917,15 @@ export function storage(dir, clock = Date.now) {
     },
     discussion,
     sessionByHash,
+    reviewRound(u, input) {
+      return transaction(() => {
+        const member=get("SELECT id,role,credential FROM users WHERE slot=?", u.slot);
+        check(member?.id===u.id && member.role===u.role && member.credential===u.credential, "Account changed.",403);
+        const state=read(u);
+        activeTask(state.shared,z.int().nonnegative().parse(input.task));
+        return rounds().handle(state,u.id,input);
+      });
+    },
     taskOperation,
     workspace,
     team,
@@ -1977,7 +1998,7 @@ export function storage(dir, clock = Date.now) {
           run("DELETE FROM sessions WHERE key=?", digest(key)),
         );
     },
-    close: () => sql.close(),
+    close: () => { privateRounds?.close(); sql.close(); },
     operatorReset: (username, deliver = (code) => code) =>
       transaction(() => {
         const code = token();

@@ -1,0 +1,346 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { reviewRounds } from '../review-rounds.js';
+import { credentials, start, launch } from './support.js';
+const opinion = {
+  recommendation: 'Start in May',
+  alternative: 'Wait until June',
+  evidence: 'Inventory forecast',
+  reconsider: 'Supplier delay',
+};
+const result = {
+  check: 'task-0',
+  finding: 'concern',
+  location: 'Offer',
+  observation: 'Missing currency',
+  evidence: 'Screenshot 1',
+};
+const work = {
+  id: 1,
+  title: 'Pricing',
+  p: 0,
+  type: 0,
+  owner: 0,
+  reviewer: 1,
+  s: 0,
+  date: '',
+  minutes: 0,
+  bin: '',
+  checks: [['Currency', true]],
+  events: [],
+  output: '10 monthly',
+};
+function setup(t) {
+  const dir = mkdtempSync(join(tmpdir(), 'vk-round-'));
+  let now = 100;
+  const db = reviewRounds(dir, 'local', () => now);
+  t.after(() => {
+    db.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+  const accounts = [
+    'owner',
+    'member',
+    'reviewer',
+    'member',
+    'member',
+    'viewer',
+    'removed',
+    'agent',
+  ].map((role) => ({ role, id: crypto.randomUUID() }));
+  const ids = accounts.map((a) => a.id);
+  const board = { tasks: [structuredClone(work)] };
+  const send = (index, command, body = {}) =>
+    db.handle({ workspace: 'local', shared: board, accounts, revision: 1 }, ids[index], {
+      command,
+      task: 1,
+      ...body,
+    });
+  const open = {
+    mode: 'choice',
+    previous: null,
+    revision: 1,
+    deadline: 500,
+    question: 'When should we start?',
+    seats: ids.slice(2, 5),
+    starting: opinion,
+  };
+  return { db, accounts, board, send, ids, open, tick: (n) => (now = n) };
+}
+test('a choice needs separate human seats, an owner view and three private answers', (t) => {
+  const { send, open, ids, accounts } = setup(t);
+  for (const n of [0, 1, 3, 5, 6, 7])
+    assert.throws(() => send(1, 'open', { ...open, seats: [ids[n], ids[3], ids[4]] }), /different/);
+  assert.throws(() => send(0, 'open', open), /assigned/);
+  const { id } = send(1, 'open', open);
+  accounts[2].name = 'Changed';
+  assert.equal(send(2, 'read').starting, undefined);
+  send(2, 'draft', { id, text: 'Private', version: 0 });
+  assert.throws(() => send(2, 'draft', { id, text: 'Conflict', version: 0 }), /draft changed/);
+  assert.equal(send(2, 'read').draft.text, 'Private');
+  assert.ok(!JSON.stringify(send(1, 'read')).includes('Private'));
+  send(2, 'submit', { id, body: opinion });
+  send(3, 'submit', { id, body: opinion });
+  const end = send(4, 'submit', { id, body: { ...opinion, recommendation: 'Wait' } });
+  assert.ok(end.receipt);
+  const view = send(1, 'read');
+  assert.equal(view.received, 3);
+  assert.deepEqual(view.starting, opinion);
+  assert.equal(view.replies[ids[4]].body.recommendation, 'Wait');
+  assert.equal(
+    send(1, 'choose', { id, reason: 'Accept delay to protect supply' }).closed,
+    'choose'
+  );
+  assert.equal(send(0, 'history').length, 0);
+});
+test('deadline, lost access, cancellation and changes never supply missing votes', (t) => {
+  const { send, open, accounts, tick, board } = setup(t);
+  const { id } = send(1, 'open', open);
+  send(2, 'submit', { id, body: opinion });
+  send(3, 'withdraw', { id });
+  accounts[2].role = 'removed';
+  tick(501);
+  const expired = send(1, 'read');
+  assert.equal(expired.received, 0);
+  assert.equal(expired.missing.length, 3);
+  assert.equal(expired.closed, 'deadline');
+  assert.throws(() => send(4, 'submit', { id, body: opinion }), /closed/);
+  assert.throws(() => send(1, 'choose', { id, reason: 'OK' }), /required/);
+  accounts[2].role = 'member';
+  const next = send(1, 'open', { ...open, previous: id, deadline: 700 });
+  const last = send(1, 'open', { ...open, previous: next.id, deadline: 800 });
+  assert.equal(send(1, 'read', { id: next.id }).closed, 'superseded');
+  assert.throws(() => send(1, 'open', { ...open, previous: last.id, deadline: 900 }), /defer/);
+  send(1, 'cancel', { id: last.id, reason: 'Hold' });
+  assert.throws(() => send(1, 'return', { id: last.id, reason: 'Another' }), /cannot/);
+  assert.equal(send(1, 'history').length, 3);
+  board.tasks[0].output = '20 monthly';
+  const replacement = send(1, 'open', { ...open, previous: last.id, deadline: 900 });
+  board.tasks[0].output = '30 monthly';
+  assert.equal(send(2, 'read').closed, 'changed');
+  assert.equal(send(1, 'read', { id: replacement.id }).edition.work.output, '20 monthly');
+});
+test('different claims remain separate and a changed reference blocks approval', (t) => {
+  const { board, send, ids, open } = setup(t);
+  board.resources = [{ kind: 'Reference', sops: [1], body: 'Original' }];
+  board.tasks[0].procedure = { name: 'Rates', version: 1, libraryIndex: 1 };
+  board.tasks[0].checks.push(['Price', true]);
+  const { id } = send(1, 'open', { ...open, mode: 'result', seats: ids.slice(1, 3) });
+  assert.throws(() => send(2, 'submit', { id, body: [result, result] }), /every check/);
+  for (const n of [1, 2]) send(n, 'submit', { id, body: [result, { ...result, check: 'task-1' }] });
+  const { concerns } = send(1, 'read');
+  assert.equal(concerns.length, 2);
+  for (const concern of concerns) {
+    assert.equal(concern.contributors.length, 2);
+    for (const [version, outcome] of [
+      'inconclusive',
+      'resolved',
+      'reopened',
+      'resolved',
+    ].entries()) {
+      const view = send(1, 'resolve', {
+        id,
+        key: concern.key,
+        version,
+        outcome,
+        reason: 'Compare the labels',
+        evidence: 'Price list',
+      });
+      assert.equal(view.concerns.find((c) => c.key === concern.key).open, outcome !== 'resolved');
+    }
+  }
+  board.resources[0].body = 'Updated';
+  assert.throws(() => send(1, 'approve', { id, reason: 'OK' }), /cannot/);
+  assert.equal(send(1, 'read').edition.references[0].body, 'Original');
+});
+function client(server) {
+  let cookie = '',
+    actor = '';
+  return async (action, data, status = 200, origin = server.url) => {
+    const response = await fetch(server.url + '/api/' + action, {
+      method: data ? 'POST' : 'GET',
+      headers: {
+        origin,
+        cookie,
+        'x-veritas-user': actor,
+        'content-type': 'application/json',
+      },
+      body: data ? JSON.stringify(data) : undefined,
+    });
+    const result = await response.json();
+    if (result.actor) actor = result.actor;
+    if (Array.isArray(status)) {
+      assert.ok(status.includes(response.status), action + ' ' + response.status);
+      return response.status;
+    }
+    assert.equal(response.status, status, action + ' ' + (result.error ?? ''));
+    if (response.headers.get('set-cookie'))
+      cookie = response.headers.get('set-cookie').split(';')[0];
+    return result;
+  };
+}
+test('independent HTTP sessions keep drafts private across restart and serialize final decisions', async (t) => {
+  const s = await start();
+  t.after(() => s.close());
+  const [owner, reviewer, peer] = [client(s), client(s), client(s)];
+  await owner('setup', credentials);
+  for (const [user, username] of [
+    [reviewer, 'alex'],
+    [peer, 'drew'],
+  ]) {
+    const { code } = await owner('invite', { label: username });
+    await user('join', { ...credentials, code, username, name: username });
+  }
+  const state = await owner('state');
+  const data = {
+    ...state.prefs,
+    projects: ['Launch'],
+    types: ['Content'],
+    messages: [],
+    templates: [],
+    tasks: [work],
+  };
+  await owner('save', { ...state, data, name: credentials.name });
+  const { revision, workspace, accounts } = await reviewer('state');
+  const call = (user, command, body = {}, status) =>
+    user('reviews', { command, workspace, apiVersion: 1, task: 1, ...body }, status);
+  const deadline = Date.now() + 60000;
+  const { id } = await call(reviewer, 'open', {
+    mode: 'result',
+    question: 'Is the price right?',
+    revision,
+    previous: null,
+    deadline,
+    seats: accounts.slice(1).map((a) => a.id),
+  });
+  const before = await owner('state');
+  const bypass = await owner(
+    'save',
+    {
+      ...before,
+      data: { ...before.shared, ...before.prefs, tasks: [{ ...before.shared.tasks[0], s: 3 }] },
+      name: credentials.name,
+    },
+    409
+  );
+  assert.match(bypass.error, /independent review/);
+  await call(peer, 'draft', { id, text: 'Private sentence', version: 0 });
+  assert.ok(!JSON.stringify(await call(reviewer, 'read')).includes('Private sentence'));
+  const first = await call(peer, 'submit', { id, body: [result] });
+  await s.restart();
+  assert.deepEqual(await call(peer, 'submit', { id, body: [result] }), first);
+  await call(peer, 'submit', { id, body: [{ ...result, observation: 'Different' }] }, 409);
+  assert.equal((await call(reviewer, 'read')).deadline, deadline);
+  for (const user of [owner, reviewer]) {
+    for (const reply of [await call(user, 'read'), await user('state')])
+      assert.doesNotMatch(JSON.stringify(reply), /Missing currency|Private sentence/);
+  }
+  await call(reviewer, 'submit', { id, body: [result] });
+  const view = await call(reviewer, 'read');
+  assert.equal(view.received, 2);
+  assert.equal(view.concerns.length, 1);
+  await call(reviewer, 'approve', { id, reason: 'Done' }, 409);
+  await call(reviewer, 'resolve', {
+    id,
+    key: view.concerns[0].key,
+    version: 0,
+    outcome: 'resolved',
+    reason: 'Currency shown alongside price',
+    evidence: 'Pricing sheet',
+  });
+  const race = await Promise.all(
+    ['approve', 'return'].map((action) =>
+      call(reviewer, action, { id, reason: action }, [200, 409])
+    )
+  );
+  assert.deepEqual(race.sort(), [200, 409]);
+  assert.equal((await owner('state')).revision, revision);
+});
+test('the assigned reviewer starts, saves, reopens and submits from Results in light and dark', async (t) => {
+  const s = await start();
+  t.after(() => s.close());
+  const owner = client(s);
+  await owner('setup', credentials);
+  for (const username of ['alex', 'drew']) {
+    const { code } = await owner('invite', { label: username });
+    await client(s)('join', { ...credentials, code, username, name: username });
+  }
+  const state = await owner('state');
+  const data = {
+    ...state.prefs,
+    projects: ['Launch'],
+    types: ['Content'],
+    messages: [],
+    templates: [],
+    tasks: [work],
+  };
+  await owner('save', { ...state, data, name: credentials.name });
+  const browser = await launch();
+  t.after(() => browser.close());
+  const p = await browser.newPage();
+  p.setDefaultTimeout(3500);
+  p.on('pageerror', (e) => console.error(e.message));
+  await p.goto(s.url);
+  await p.fill('[name=username]', 'alex');
+  await p.fill('[name=password]', credentials.password);
+  await p.click('.gate .primary');
+  await p.waitForSelector('header');
+  const panel = p.locator('vk-rounds');
+  const press = (name) => panel.getByRole('button', { name, exact: true }).press('Enter');
+  const open = async (dark) => {
+    await p.evaluate((dark) => {
+      if (isDark(db) !== dark) action('theme');
+      openTask(1);
+      switchSection('Results');
+    }, dark);
+    await press('Review rounds');
+  };
+  for (const dark of [false, true]) {
+    await p.setViewportSize({ width: dark ? 390 : 1180, height: 820 });
+    await open(dark);
+    await press('Check a result');
+    await panel.getByLabel('Question').fill(dark ? 'Check prices again' : 'Check prices');
+    await panel.getByLabel('First reviewer').selectOption({ index: 1 });
+    await panel.getByLabel('Second reviewer').selectOption({ index: 2 });
+    await panel.getByLabel('Reply by').fill('2099-01-01T15:00');
+    await press('Start round');
+    const observation = panel.getByLabel('What did you find?');
+    await observation.waitFor().catch(async (e) => {
+      throw Error(await panel.innerText(), { cause: e });
+    });
+    await observation.fill('Currency shown');
+    await press('Save private draft');
+    await panel.getByText('Private draft saved.').waitFor();
+    await p.reload();
+    await p.waitForSelector('header');
+    await open(dark);
+    assert.equal(await observation.inputValue(), 'Currency shown');
+    await panel.getByLabel('Conclusion').selectOption('supported');
+    await panel.getByLabel('Where did you check?').fill('Offer');
+    await panel.getByLabel('Evidence', { exact: true }).fill('Rate sheet');
+    assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await press('Submit response');
+    await panel.getByText('Response recorded.').waitFor();
+    assert.match(await panel.innerText(), /1 of 2 responses/);
+  }
+});
+test('a completed round permits only the reviewed edition and requires continuing eligibility', (t) => {
+  const { db, board, accounts, send, ids, open } = setup(t);
+  const complete = () => db.checkCompletion(board, board.tasks[0], accounts);
+  complete();
+  const { id } = send(1, 'open', { ...open, mode: 'result', seats: ids.slice(1, 3) });
+  for (const actor of [1, 2])
+    send(actor, 'submit', { id, body: [{ ...result, finding: 'supported' }] });
+  assert.throws(complete, /independent review/);
+  send(1, 'approve', { id, reason: 'Checked against the rate sheet' });
+  board.tasks[0].s = 3;
+  complete();
+  accounts[2].role = 'viewer';
+  assert.throws(complete, /independent review/);
+  accounts[2].role = 'member';
+  board.tasks[0].output = 'Prices updated';
+  assert.throws(complete, /independent review/);
+});

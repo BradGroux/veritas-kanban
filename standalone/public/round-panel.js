@@ -1,0 +1,206 @@
+import { eligible } from './assignments.js';
+const opinions = {
+  recommendation: 'What do you recommend?',
+  alternative: 'What else could work?',
+  evidence: 'Supporting evidence',
+  reconsider: 'What would change your mind?',
+};
+const field = (key, label, value = '', type = 'textarea') =>
+  `<label class="field">${esc(label)}${type === 'textarea' ? `<textarea name="${key}" maxlength="2000" required>${esc(value)}</textarea>` : `<input name="${key}" type="${type}" required maxlength="2000" value="${esc(value)}">`}</label>`;
+const action = (op, title, cls = 'border') =>
+  `<button type="button" class="${cls}" data-review="${op}">${esc(title)}</button>`;
+const row = (...items) => `<div class="wrap">${items.join('')}</div>`;
+const option = (value, label) => `<option value="${esc(value)}">${esc(label)}</option>`;
+const fields = (labels, prior = {}) =>
+  Object.entries(labels)
+    .map(([name, label]) => field(name, label, prior[name]))
+    .join('');
+const details = (label, html) =>
+  `<details class="project-guide"><summary>${esc(label)} ${I('ChevronDown')}</summary><div class="stack">${html}</div></details>`;
+function form(mode, t) {
+  const choice = mode === 'choice';
+  const roles = choice
+    ? ['Customer impact', 'Delivery feasibility', 'Weakest assumption']
+    : ['First reviewer', 'Second reviewer'];
+  const choices = db.accounts
+    .filter(
+      (a, i) =>
+        eligible(a, 'reviewer') &&
+        i !== t.owner &&
+        i !== t.briefs?.findLast((b) => b.kind === 'draft')?.actor &&
+        (!choice || i !== me)
+    )
+    .map((a) => option(a.id, a.name + ' · ' + a.username))
+    .join('');
+  return `<form class="stack"><h3>${choice ? 'Compare three opinions' : 'Check a result'}</h3>
+ <p>${choice ? 'Record your view first. Three other people respond independently.' : 'Two people check every item. You can take one seat.'} You make the final decision. Starting a new round closes the previous one.</p>
+ ${field('question', 'Question', '', 'text')}
+ ${roles.map((role, i) => `<label class="field">${role}<select name="seat${i}" required><option value="">Choose a person</option>${choices}</select></label>`).join('')}
+ ${field('deadline', 'Reply by', '', 'datetime-local')}
+ ${choice ? '<h3>Your starting view</h3>' + fields(opinions) : ''}
+ ${row(action(mode === 'choice' ? 'open-choice' : 'open-result', 'Start round', 'primary'), action('read', 'Cancel', ''))}</form>`;
+}
+function answer(r) {
+  let draft = {};
+  try {
+    draft = JSON.parse(r.draft?.text) || {};
+  } catch {}
+  const body =
+    r.mode === 'choice'
+      ? fields(opinions, draft)
+      : r.edition.checks
+          .map(
+            (c, i) =>
+              `<section class="stack"><h3>${esc(c.title)}</h3>${c.proof ? `<p>${esc(c.proof)}</p>` : ''}
+ <label class="field">Conclusion<select name="finding${i}" required><option value="">Choose a conclusion</option>${['supported', 'concern'].map((f) => `<option value="${f}" ${draft['finding' + i] === f ? 'selected' : ''}>${f === 'supported' ? 'Supported' : 'Concern'}</option>`).join('')}</select></label>
+ ${['location', 'observation', 'evidence'].map((k, j) => field(k + i, ['Where did you check?', 'What did you find?', 'Evidence'][j], draft[k + i])).join('')}</section>`
+          )
+          .join('');
+  return `<form class="stack">${body}<small>Only you can see your draft. Once submitted, your answer is final. Participants can compare answers when collection closes.</small>${row(action('submit', 'Submit response', 'primary'), action('draft', 'Save private draft'), action('withdraw', 'Withdraw', ''))}</form>`;
+}
+function show(r, user) {
+  const name = (id) => db.accounts.find((a) => a.id === id)?.name || 'Former member';
+  const choices =
+    r.canOwn && !r.historical
+      ? row(action('choice', 'Compare three opinions'), action('result', 'Check a result'))
+      : '';
+  if (!r.id)
+    return (
+      (r.canOwn
+        ? '<p>Compare three opinions before a decision, or have two people check a result. Ordinary reviews stay available for routine work.</p>'
+        : '<p>No round is available to you. The assigned reviewer can start one.</p>') + choices
+    );
+  const own = r.canOwn && !r.historical && !r.stale && !r.decision;
+  const view = (o) =>
+    Object.entries(opinions)
+      .map(([k, title]) => `<p><strong>${title}</strong> ${esc(o[k])}</p>`)
+      .join('');
+  const response = (o) =>
+    Array.isArray(o)
+      ? o
+          .map(
+            (f) =>
+              `<p><strong>${esc(r.edition.checks.find((c) => c.key === f.check)?.title || 'Check')} · ${esc(f.finding)}</strong><br>${esc(f.location)} · ${esc(f.observation)}<br>${esc(f.evidence)}</p>`
+          )
+          .join('')
+      : view(o);
+  const missing = r.roles.filter((_, i) => r.missing.includes(r.seats[i]));
+  const work = r.edition.work;
+  const canDecide =
+    own && r.closed === 'collected' && !missing.length && !r.concerns.some((c) => c.open);
+  return `<h3>${esc(r.question)}</h3><p>${r.received} of ${r.seats.length} responses · ${r.concerns.filter((c) => c.open).length} open concerns · ${esc(r.closed || 'Collecting responses')}</p>
+ <p>Decision owner · ${esc(name(r.owner))}<br>Reply by ${esc(new Date(r.deadline).toLocaleString())}</p>
+ ${missing.length ? '<p>Waiting for ' + esc(missing.join(', ')) + '</p>' : ''}
+ ${r.stale ? '<p>The work changed. Start a new round.</p>' : ''}
+ ${details('Work under review', `<h3>${esc(work.title)}</h3><p>${esc(work.description)}</p><p>${esc(work.output)}</p>${r.edition.checks.map((c) => '<p>' + esc(c.title) + '</p>').join('')}${r.edition.procedure ? '<p>' + esc(work.procedure) + ' · Edition ' + work.version + '</p>' : ''}${r.edition.references.map((ref) => '<p>' + esc(ref.name) + ' · ' + esc(ref.body || '') + '</p>').join('')}`)}
+ ${r.starting ? details('Starting view', view(r.starting)) : ''}
+ ${r.seats.map((id, i) => (r.replies[id] ? details(r.roles[i] + ' · ' + name(id), response(r.replies[id].body)) : '')).join('')}
+ ${!r.closed && !r.stale && !r.historical && r.seats.includes(user) && !r.replies[user] && !r.withdrawn.includes(user) ? answer(r) : ''}
+ ${r.concerns.map((c, i) => `<section class="stack"><h3>${esc(r.edition.checks.find((k) => k.key === c.check).title)} · ${c.open ? 'Open' : 'Resolved'}</h3><p>${esc(c.location)} · ${esc(c.observation)}</p><small>${esc(c.contributors.map(name).join(', '))}</small>${c.history.map((h) => '<p>' + esc(h.outcome + ' · ' + h.reason + ' · ' + h.evidence) + '</p>').join('')}${own ? `<form class="stack">${field('reason', 'What changed?')}${field('evidence', 'Retest evidence')}${row(action('resolved-' + i, 'Resolve'), action('inconclusive-' + i, 'Inconclusive'))}</form>` : ''}</section>`).join('')}
+ ${r.decision ? `<p>${esc(r.decision.reason)}</p><small>Delivery is separate.</small>` : ''}
+ ${own ? `<form class="stack">${field('reason', r.mode === 'choice' ? 'Decision and tradeoff' : 'Reason for your decision')}${row(canDecide ? (r.mode === 'choice' ? action('choose', 'Record decision', 'primary') : action('approve', 'Approve result', 'primary')) : '', action('return', 'Return for changes'), action('cancel', 'Cancel round', ''), action('budget', 'Stop for budget', ''))}</form>` : ''}
+ ${choices}`;
+}
+customElements.define(
+  'vk-rounds',
+  class extends HTMLElement {
+    connectedCallback() {
+      const task = Number(this.dataset.task),
+        workspace = session.workspace,
+        user = db.accounts[me].id;
+      this.innerHTML = `<section class="stack section"><h2>Independent review</h2>${row(action('read', 'Review rounds'), action('history', 'Earlier rounds', ''))}<div class="stack" data-round></div><p role="status"></p></section>`;
+      const area = this.querySelector('[data-round]'),
+        status = this.querySelector('[role=status]');
+      const send = (command, body = {}) =>
+        api('reviews', { apiVersion: 1, workspace, task, command, ...body });
+      let r,
+        busy = false,
+        history = [];
+      this.onsubmit = (e) => e.preventDefault();
+      this.onclick = async (e) => {
+        const b = e.target.closest('[data-review]');
+        if (!b || busy || workspace !== session.workspace || db.accounts[me]?.id !== user) return;
+        const op = b.dataset.review;
+        const f = b.closest('form'),
+          d = f ? Object.fromEntries(new FormData(f)) : {};
+        if (f && !['draft', 'read', 'withdraw'].includes(op) && !f.reportValidity()) return;
+        busy = true;
+        this.setAttribute('aria-busy', 'true');
+        status.textContent = '';
+        try {
+          if (['choice', 'result'].includes(op)) {
+            area.innerHTML = form(
+              op,
+              db.tasks.find((t) => t.id === task)
+            );
+            area.querySelector('input').focus();
+            return;
+          }
+          if (op === 'history' || op === 'older') {
+            history = await send('history', op === 'older' ? { before: history.at(-1).seq } : {});
+            area.innerHTML = history.length
+              ? history
+                  .map((item, i) =>
+                    row(
+                      action(
+                        'past-' + i,
+                        item.question + ' · ' + (item.closed || 'Collecting responses'),
+                        ''
+                      )
+                    )
+                  )
+                  .join('') + (history.length === 20 ? row(action('older', 'Older rounds')) : '')
+              : '<p>No earlier rounds.</p>';
+            return;
+          }
+          const id = r?.id;
+          if (op.startsWith('open-')) {
+            const mode = op.slice(5);
+            r = await send('open', {
+              mode,
+              question: d.question,
+              deadline: new Date(d.deadline).getTime(),
+              previous: r.current,
+              revision: session.revision,
+              seats: [d.seat0, d.seat1, d.seat2].filter(Boolean),
+              starting: Object.fromEntries(Object.keys(opinions).map((k) => [k, d[k]])),
+            });
+          } else if (op === 'read' || op.startsWith('past-'))
+            r = await send('read', op === 'read' ? {} : { id: history[Number(op.slice(5))].id });
+          else if (op === 'submit') {
+            const body =
+              r.mode === 'choice'
+                ? d
+                : r.edition.checks.map((c, i) => ({
+                    check: c.key,
+                    ...Object.fromEntries(
+                      ['finding', 'location', 'observation', 'evidence'].map((k) => [k, d[k + i]])
+                    ),
+                  }));
+            await send('submit', { id, body });
+            r = await send('read', { id });
+            status.textContent = 'Response recorded.';
+          } else if (op === 'draft') {
+            r = await send('draft', {
+              id,
+              text: JSON.stringify(d),
+              version: r.draft?.version || 0,
+            });
+            status.textContent = 'Private draft saved.';
+            return;
+          } else if (op.includes('-')) {
+            const [outcome, i] = op.split('-'),
+              c = r.concerns[i];
+            r = await send('resolve', { id, key: c.key, version: c.history.length, outcome, ...d });
+          } else r = await send(op, { id, ...d });
+          area.innerHTML = show(r, user);
+        } catch (err) {
+          status.textContent = err.message;
+        } finally {
+          busy = false;
+          this.removeAttribute('aria-busy');
+        }
+      };
+    }
+  }
+);

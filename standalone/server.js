@@ -449,6 +449,7 @@ async function handle(req, res) {
       req.method === "POST" &&
       res.statusCode === 200 &&
       !readingWorkspace &&
+      action !== "reviews" &&
       action !== "recordings" &&
       !action.startsWith("connections/") &&
       action !== "browsers" &&
@@ -609,6 +610,10 @@ async function handle(req, res) {
     "Account changed. Reload before continuing.",
     409,
   );
+  if (action === "reviews") {
+    check(data.workspace===store.workspace && data.apiVersion===1,"Choose this workspace and review version 1.",409);
+    return json(store.reviewRound(u,data));
+  }
   if (action === "recordings") {
     check(data.workspace === store.workspace, "Unknown workspace.", 404);
     mediaStore ??= teamRecordings(dir, store.workspace);

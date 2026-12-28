@@ -1,0 +1,356 @@
+import { DatabaseSync } from 'node:sqlite';
+import { join } from 'node:path';
+import { randomUUID, createHash } from 'node:crypto';
+import { isDeepStrictEqual as same } from 'node:util';
+import { z } from 'zod';
+import { eligible } from './public/assignments.js';
+import { reviewEvidence } from './public/review.js';
+import { projectGoals } from './public/goals.js';
+import { proofIssue } from './public/gates.js';
+
+const text = z.string().trim().min(1).max(2000);
+const opinion = z.strictObject({
+  recommendation: text,
+  alternative: text,
+  evidence: text,
+  reconsider: text,
+});
+const answer = z.strictObject({
+  check: z.string().max(128),
+  finding: z.enum(['supported', 'concern']),
+  evidence: text,
+  location: text,
+  observation: text,
+});
+const review = z.array(answer).min(1).max(200);
+const roles = {
+  choice: ['Customer impact', 'Delivery feasibility', 'Weakest assumption'],
+  result: ['First reviewer', 'Second reviewer'],
+};
+function need(condition, message, status = 409) {
+  if (!condition) throw Object.assign(Error(message), { status });
+}
+const hash = (data) => createHash('sha256').update(JSON.stringify(data)).digest('hex');
+
+export function material(board, t) {
+  const index = t.procedure?.libraryIndex;
+  const checks = t.checks.map(([title], i) => ({ key: 'task-' + i, title }));
+  const goals = [];
+  for (const g of projectGoals(board.goalEvents).values()) {
+    if (!g.tasks.has(t.id)) continue;
+    for (const [id, c] of g.checks) {
+      checks.push({ key: 'goal-' + id, title: c.title });
+      goals.push({ id, results: c.results.filter((r) => r.task === t.id) });
+    }
+  }
+  const brief = t.briefs?.findLast((b) => b.kind === 'draft');
+  for (const o of brief?.outcomes ?? [])
+    checks.push({ key: 'brief-' + o.id, title: o.label, proof: o.proof });
+  return JSON.parse(
+    JSON.stringify({
+      policy: 1,
+      work: reviewEvidence(t),
+      checks,
+      goals,
+      brief,
+      procedure: t.procedure,
+      references:
+        index == null
+          ? []
+          : (board.resources ?? []).filter((r) => r.kind === 'Reference' && r.sops.includes(index)),
+      sources: t.sources ?? [],
+      versions: t.versions ?? [],
+      rules: t.gate,
+      executor: t.executor,
+
+      events: board.goalEvents?.filter((e) => e.task === t.id),
+    })
+  );
+}
+function concerns(r, active) {
+  const groups = new Map();
+  if (r.mode === 'result')
+    for (const id of active) {
+      for (const f of r.seals[id].body)
+        if (f.finding === 'concern') {
+          const key = hash([f.check, f.location, f.observation]);
+          if (!groups.has(key))
+            groups.set(key, {
+              key,
+              check: f.check,
+              location: f.location,
+              observation: f.observation,
+              contributors: [],
+              history: r.resolutions.filter((a) => a.key === key),
+            });
+          groups.get(key).contributors.push(id);
+        }
+    }
+  return [...groups.values()].map((c) => ({
+    ...c,
+    open: c.history.at(-1)?.outcome !== 'resolved',
+  }));
+}
+export function reviewRounds(dir, workspace, clock = Date.now) {
+  const sql = new DatabaseSync(join(dir, 'private-reviews.sqlite'));
+  sql.exec(
+    'PRAGMA busy_timeout=1500; PRAGMA synchronous=FULL; CREATE TABLE IF NOT EXISTS rounds(seq INTEGER PRIMARY KEY, workspace TEXT, task INTEGER, id TEXT UNIQUE, data TEXT); CREATE INDEX IF NOT EXISTS round_history ON rounds(workspace,task,seq)'
+  );
+  function run(state, actor, input) {
+    const now = clock(),
+      accounts = state.accounts,
+      board = state.shared;
+    const task = z.int().nonnegative().parse(input.task);
+    const t = board.tasks.find((t) => t.id === task);
+    const account = (id) => accounts.find((a) => a.id === id);
+    const valid = (id) => eligible(account(id), 'reviewer');
+    need(state.workspace === workspace && t && valid(actor), 'Review unavailable.', 403);
+    const edition = material(board, t);
+    const assigned = accounts[t.reviewer]?.id,
+      author = accounts[t.owner]?.id;
+    const authors = new Set([author, accounts[edition.brief?.actor]?.id]);
+    const canOwn = assigned === actor && !!author && !authors.has(actor);
+    const args = [workspace, task];
+    const latest = sql
+      .prepare('SELECT data FROM rounds WHERE workspace=? AND task=? ORDER BY seq DESC LIMIT 1')
+      .get(...args);
+    let r = latest && JSON.parse(latest.data);
+    const { command } = input;
+    const save = () =>
+      sql
+        .prepare('UPDATE rounds SET data=? WHERE workspace=? AND task=? AND id=?')
+        .run(JSON.stringify(r), ...args, r.id);
+    const current = r?.id ?? null;
+    if (command === 'history') {
+      const before = z.int().positive().default(Number.MAX_SAFE_INTEGER).parse(input.before);
+      return sql
+        .prepare(
+          "SELECT seq,id,json_extract(data,'$.question') question,json_extract(data,'$.closed') closed FROM rounds WHERE workspace=? AND task=? AND seq<? AND (json_extract(data,'$.owner')=? OR EXISTS(SELECT 1 FROM json_each(rounds.data,'$.seats') WHERE value=?)) ORDER BY seq DESC LIMIT 20"
+        )
+        .all(...args, before, actor, actor);
+    }
+    if (command === 'open') {
+      need(
+        canOwn,
+        'Only the assigned reviewer can open a round. Choose someone other than the author.',
+        403
+      );
+      need(
+        input.previous === current && input.revision === state.revision,
+        'Review the current task and round again.'
+      );
+      const mode = z.enum(['choice', 'result']).parse(input.mode);
+      const seats = z.array(z.uuid()).length(roles[mode].length).parse(input.seats);
+      need(
+        new Set(seats).size === seats.length &&
+          seats.every((id) => valid(id) && !authors.has(id) && (mode !== 'choice' || id !== actor)),
+        'Choose different active people for each independent role.'
+      );
+      const question = text.parse(input.question),
+        deadline = z.int().positive().parse(input.deadline);
+      need(deadline > now, 'Choose a future deadline.');
+      const starting = mode === 'choice' ? opinion.parse(input.starting) : null;
+      need(
+        mode === 'choice' ||
+          (edition.checks.length > 0 && edition.checks.length <= 200 && edition.work.output.trim()),
+        'Add a result and 1 to 200 checks first.'
+      );
+      const repeat = r && same(r.edition, edition) && r.question === question;
+      const attempts = repeat ? r.attempts + 1 : 1;
+      need(
+        attempts <= 3 && !(repeat && r.closed === 'budget'),
+        'Ask the owner to revise, defer or stop this work.'
+      );
+      if (r && !r.closed) {
+        r.closed = 'superseded';
+        save();
+      }
+      r = {
+        id: randomUUID(),
+        mode,
+        seats,
+        owner: actor,
+        author,
+        question,
+        starting,
+        deadline,
+        edition,
+        started: now,
+        attempts,
+        closed: null,
+        drafts: {},
+        seals: {},
+        withdrawn: [],
+        resolutions: [],
+      };
+      sql
+        .prepare('INSERT INTO rounds(workspace,task,id,data) VALUES(?,?,?,?)')
+        .run(...args, r.id, JSON.stringify(r));
+    } else if (command === 'read' && input.id && input.id !== current) {
+      const row = sql
+        .prepare('SELECT data FROM rounds WHERE workspace=? AND task=? AND id=?')
+        .get(...args, z.uuid().parse(input.id));
+      need(row, 'Round unavailable.', 404);
+      r = JSON.parse(row.data);
+    } else if (command !== 'read') need(r && input.id === current, 'Open the latest round.');
+    if (!r || (!r.seats.includes(actor) && actor !== r.owner)) {
+      need(command === 'read', 'Review unavailable.', 403);
+      return { canOwn, current: canOwn ? current : null };
+    }
+    const owner = actor === r.owner && canOwn;
+    const stale = !same(edition, r.edition) || assigned !== r.owner || author !== r.author;
+    if (!r.decision && r.id === current) {
+      for (const id of r.seats)
+        if (!valid(id) && !r.withdrawn.includes(id)) {
+          r.withdrawn.push(id);
+          save();
+        }
+    }
+    const eligibleSeat = (id) => valid(id) && !authors.has(id) && !r.withdrawn.includes(id);
+    const active = () => r.seats.filter((id) => eligibleSeat(id) && r.seals[id]);
+    const close = () => {
+      if (!r.closed) {
+        if (stale) r.closed = 'changed';
+        else if (now >= r.deadline) r.closed = 'deadline';
+        else if (active().length === r.seats.length) r.closed = 'collected';
+        if (r.closed) save();
+      }
+    };
+    close();
+    const sealed = r.seals[actor];
+    if (command === 'submit' && sealed) {
+      need(
+        same(sealed.body, (r.mode === 'choice' ? opinion : review).parse(input.body)),
+        'Your answer is sealed. Keep your new note separately.'
+      );
+      return { receipt: sealed.receipt };
+    }
+    if (command === 'draft' || command === 'submit' || command === 'withdraw') {
+      need(!r.closed && r.seats.includes(actor) && eligibleSeat(actor), 'This seat is closed.');
+      if (command === 'withdraw') r.withdrawn.push(actor);
+      else {
+        need(!sealed, 'This seat already answered.');
+        if (command === 'draft') {
+          const prior = r.drafts[actor];
+          need(
+            (prior?.version ?? 0) === input.version,
+            'Your draft changed. Copy your note before refreshing.'
+          );
+          r.drafts[actor] = {
+            version: input.version + 1,
+            text: z.string().max(60000).parse(input.text),
+          };
+        } else {
+          const body = (r.mode === 'choice' ? opinion : review).parse(input.body);
+          if (r.mode === 'result')
+            need(
+              body.length === r.edition.checks.length &&
+                r.edition.checks.every((c) => body.some((f) => f.check === c.key)),
+              'Review every check once.'
+            );
+          r.seals[actor] = { receipt: randomUUID(), at: now, body };
+          delete r.drafts[actor];
+        }
+      }
+      save();
+      close();
+      if (command === 'submit') return { receipt: r.seals[actor].receipt };
+    } else if (['cancel', 'budget', 'resolve', 'approve', 'return', 'choose'].includes(command)) {
+      need(
+        owner && !stale && !r.decision && [null, 'collected', 'deadline'].includes(r.closed),
+        'This round cannot accept a decision.'
+      );
+      const note = { actor, at: now, reason: text.parse(input.reason) };
+      if (command === 'resolve') {
+        const group = concerns(r, active()).find((g) => g.key === input.key);
+        need(
+          r.closed && group && group.history.length === input.version,
+          'Review the latest concern first.'
+        );
+        r.resolutions.push({
+          ...note,
+          key: group.key,
+          outcome: z.enum(['resolved', 'inconclusive', 'reopened']).parse(input.outcome),
+          evidence: text.parse(input.evidence),
+        });
+      } else {
+        if (['approve', 'choose'].includes(command)) {
+          need(
+            (command === 'choose') === (r.mode === 'choice') &&
+              r.closed === 'collected' &&
+              active().length === r.seats.length,
+            'Complete the required independent responses first.'
+          );
+          need(!concerns(r, active()).some((c) => c.open), 'Resolve each material concern first.');
+          if (command === 'approve') {
+            const issue = proofIssue(board, t, accounts);
+            need(!issue, issue);
+            need(
+              t.checks.every((c) => c[1]),
+              'Complete the outstanding checks.'
+            );
+          }
+        }
+        r.decision = { ...note, action: command };
+        r.closed = command;
+      }
+      save();
+    } else need(['read', 'open'].includes(command), 'Unknown review action.', 400);
+    const ids = active();
+    const reveal = ['collected', 'deadline', 'approve', 'choose', 'return'].includes(r.closed);
+    const { drafts, seals, starting, ...shared } = r;
+    return {
+      ...shared,
+      canOwn,
+      current: canOwn ? (command==='open'?r.id:current) : null,
+      historical: command!=='open' && r.id !== current,
+      stale,
+      roles: roles[r.mode],
+      received: ids.length,
+      missing: r.seats.filter((id) => !ids.includes(id)),
+      draft: drafts[actor],
+      starting: reveal || r.owner === actor ? starting : undefined,
+      replies: Object.fromEntries(
+        Object.entries(seals).filter(([id]) => id === actor || (reveal && ids.includes(id)))
+      ),
+      concerns: reveal ? concerns(r, ids) : [],
+    };
+  }
+  return {
+    checkCompletion(board, t, accounts) {
+      const row = sql
+        .prepare(
+          "SELECT data FROM rounds WHERE workspace=? AND task=? AND json_extract(data,'$.mode')='result' ORDER BY seq DESC LIMIT 1"
+        )
+        .get(workspace, t.id);
+      if (!row) return;
+      const r = JSON.parse(row.data);
+      need(
+        r.closed === 'approve' &&
+          r.owner === accounts[t.reviewer]?.id &&
+          [r.owner, ...r.seats].every((id) =>
+            eligible(
+              accounts.find((a) => a.id === id),
+              'reviewer'
+            )
+          ) &&
+          same(r.edition, material(board, t)),
+        'Complete an independent review of the current result before approval or delivery.'
+      );
+      const issue = proofIssue(board, t, accounts);
+      need(!issue, issue);
+    },
+    handle(state, actor, input) {
+      sql.exec('BEGIN IMMEDIATE');
+      try {
+        const result = run(state, actor, input);
+        sql.exec('COMMIT');
+        return result;
+      } catch (error) {
+        sql.exec('ROLLBACK');
+        throw error;
+      }
+    },
+    close: () => sql.close(),
+  };
+}
