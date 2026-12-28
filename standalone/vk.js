@@ -6,6 +6,7 @@ import pkg from "./package.json" with { type: "json" };
 import { z } from "zod";
 
 const help = `VERITAS 7 · vk
+  compare-agents FILE            compare recorded results offline without assigning work
   extract FILE                   preview local evidence as JSON on stdout
   login USER                     pipe password on stdin
   logout                         revoke and remove session
@@ -91,6 +92,16 @@ async function run([command, ...args]) {
   if (!command || ["--help", "help", "-h"].includes(command))
     return console.log(help);
   if (command === "--version") return console.log(pkg.version);
+  if (command === "compare-agents") {
+    requireArgs(args.length === 1 && !!args[0]);
+    const {readFileSync,statSync} = await import("node:fs");
+    const file = statSync(args[0]);
+    if (!file.isFile() || file.size > 1024*1024) throw Error("Choose a JSON file up to 1 MB.");
+    const {compareAgents} = await import("./agent-comparison.js");
+    try { print(compareAgents(JSON.parse(readFileSync(args[0],"utf8")))); }
+    catch (error) { throw Error(error.name==="Error"?error.message:"Check the comparison file against the example."); }
+    return;
+  }
   if (command === "extract") {
     requireArgs(args.length === 1 && !!args[0]);
     const {spawnSync} = await import("node:child_process");
