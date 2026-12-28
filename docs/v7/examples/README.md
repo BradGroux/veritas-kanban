@@ -215,3 +215,17 @@ VERITAS saves progress under `~/.veritas-browser-work`. Keep the same plan ID to
 Choose **Check documentation** from the project options. Select **Choose a folder**, grant read access and choose **Review sources**. Check the total and each finding. If the browser reports a folder it cannot read, the inventory counts that gap once. The number of files inside is unknown. Restore access and select the folder again. Choose **Remove folder** to clear the selection and its results.
 
 Browsers with only a file list cannot report folders they silently skipped. Compare the listed files with your project before treating that inventory as complete.
+
+### Schedule a project update for review
+
+In **Settings → Automation → Recurring work**, choose **Add recurring work** and
+select **Project update draft**. Choose a project, audience, activity period
+and schedule. Use a separate schedule for each project.
+
+Each run creates an editable task in that project. The audience is a writing
+prompt. It grants no access and sends no messages. Everyone who can read the
+task can see the draft. Review it before sharing.
+
+Stage, blocker and review counts cover the active project at run time.
+The activity count covers the last 1, 7 or 30 days. The draft links to up to
+20 active, blocked or review tasks. Unknown costs do not mean zero.

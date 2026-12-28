@@ -179,3 +179,32 @@ test('scheduled agent assignments respect access, limits, same-tick work and mis
   assert(a.paused && b.paused);
   assert.match(configure(board, { action:'resume', id:b.id }, 0, late), /unavailable/);
 });
+
+test('report drafts preserve scope across missed runs, overlap and lost access',()=>{
+  const now=Date.parse('2026-06-12T10:00:00Z');
+  const make=(id,s,p=0)=>({id,s,p,block:id===1?'Private reason':'',title:'Internal',events:[[0,'Private note',new Date(now).toISOString()]]});
+  const {board,rule,tick}=setup('2026-06-06T05:00',{kind:'update'});
+  Object.assign(rule,{kind:'update',audience:'External readers',days:7,overlap:'skip'});
+  for(const days of [1,7,30])assert.ok(validRule({...rule,days}));
+  assert.ok(!validRule({...rule,days:0}));
+  assert.ok(!validRule({...rule,audience:'Someone else'}));
+  board.tasks=[make(1,1), make(2,2), make(3,3), make(4,2,1), {...make(5,0),bin:'archive'}];
+  board.tasks[2].events[0][2]=new Date(now-intervals.weekly).toISOString();
+  assert.ok(tick(now));
+  assert.equal(tick(now),false);
+  const draft=board.tasks[0];
+  assert.equal(draft.owner,0);
+  assert.deepEqual(draft.links.map(e=>e.target),[1,2]);
+  assert.match(draft.output,/External readers · As of 2026-06-12/);
+  assert.match(draft.output,/Tasks with activity since .* · 2/);
+  assert.match(draft.output,/Blocked now · 1/);
+  assert.match(draft.output,/Decisions needed · 1 awaiting review/);
+  assert.match(draft.output,/Costs unknown/);
+  assert.doesNotMatch(draft.output,/Private|Internal|VK-/);
+  assert.ok(tick(rule.next));
+  assert.match(rule.receipt.result,/Skipped/);
+  assert.ok(tick(rule.next,'viewer'));
+  assert.ok(rule.paused);
+  assert.equal(board.tasks.length,6);
+  assert.deepEqual(board.messages,[]);
+});

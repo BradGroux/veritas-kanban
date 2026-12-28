@@ -259,3 +259,38 @@ for (const personal of [false, true])
       assert.deepEqual(errors, []);
     },
   );
+
+test("project update draft settings persist on shared and offline boards", async t=>{
+  const host=await start(), browser=await launch();
+  t.after(async()=>{await browser.close();await host.close()});
+  for(const personal of [true,false]){
+    const page=await browser.newPage({viewport:{width:personal?390:1200,height:850},colorScheme:personal?'dark':'light'});
+    page.setDefaultTimeout(4500);
+    if(personal){
+      await page.goto(host.url+'/?personal');
+      await page.waitForSelector('header');
+      await synced(page);
+      await page.context().setOffline(true);
+    }else await signup(page,host.url);
+    await page.evaluate(()=>visitSettings('scheduler',''));
+    await page.locator('.schedule-editor summary').press('Enter');
+    const f=page.locator('.schedule-editor form');
+    await f.locator('[name=kind]').selectOption('update');
+    await f.getByLabel('Audience').selectOption('Leadership');
+    await f.getByLabel('Activity period').selectOption('30');
+    await f.getByLabel('Repeat').selectOption('weekly');
+    await f.locator('[name=title]').fill('Launch progress');
+    await f.getByText(/Nothing is sent/).waitFor();
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    await f.getByRole('button',{name:'Add schedule'}).press('Enter');
+    await page.getByRole('switch',{name:'Run Launch progress'}).waitFor();
+    const rule=await page.evaluate(async()=>(await api('state')).shared.recurring.at(-1));
+    assert.deepEqual([rule.audience,rule.days,rule.frequency],['Leadership',30,'weekly']);
+    if(personal){
+      await page.evaluate(()=>api('tick',{revision:session.revision}));
+      const task=await page.evaluate(async()=>(await api('state')).shared.tasks[0]);
+      assert.match(task.output,/Leadership · As of/);
+    }
+    await page.close();
+  }
+});

@@ -9,8 +9,11 @@ export const kinds = {
   task: 'Scheduled work',
   queue: 'Queue monitor',
   report: 'Scheduled report',
+  update: 'Project update draft',
   checks: 'Open checklist report',
 };
+export const reportAudiences = ['Project owners', 'Leadership', 'External readers'];
+export const reportWindows = [1, 7, 30];
 export const stages = ['To do', 'In progress', 'In review', 'Done'];
 const active = (board, p) => !!board.projects[p] && !board.archived?.includes(p);
 
@@ -30,6 +33,9 @@ export function validRule(r) {
     (r.last === undefined ||
       (Number.isSafeInteger(r.last) && r.last >= 0 && r.last < 8640000000000000)) &&
     Object.hasOwn(kinds, r.kind) &&
+    (r.kind === 'update'
+      ? reportAudiences.includes(r.audience) && reportWindows.includes(r.days)
+      : r.audience === undefined && r.days === undefined) &&
     (r.executor === undefined || (r.kind === 'task' && adapters.includes(r.executor))) &&
     typeof r.paused === 'boolean' &&
     validLimits(r) &&
@@ -186,6 +192,7 @@ export function configure(board, command, actor, now, routes) {
       project,
       kind,
       actor,
+      ...(kind === 'update' ? { audience: command.audience, days: command.days } : {}),
       ...(command.executor !== undefined ? { executor: command.executor } : {}),
       paused: false,
       ...(kind === 'queue'
@@ -237,6 +244,41 @@ export function configure(board, command, actor, now, routes) {
     rule.paused = false;
   } else return 'Unknown schedule action.';
 }
+// Generate from the same pre-run snapshot as the stage totals. No report sends
+// itself. An owner can edit the work product and request review like any task.
+function reportDraft(rule, tasks, counts, now) {
+  const start = now - rule.days * intervals.daily;
+  let changed = 0, blocked = 0;
+  const links = [];
+  for (const task of tasks) {
+    if (task.p !== rule.project || task.bin) continue;
+    const activity = task.events?.some(event => {
+      const at = Date.parse(event[2]);
+      return at > start && at <= now;
+    });
+    const stopped = task.s !== 3 && !!task.block;
+    if (activity) changed++;
+    if (stopped) blocked++;
+    if (links.length < 20 && (activity || stopped || task.s === 2))
+      links.push({v:1, kind:'related', target:task.id});
+  }
+  const asOf = new Date(now).toISOString();
+  const lines = [
+    rule.audience + ' · As of ' + asOf,
+    stages.map((stage, i) => stage + ' ' + counts[i]).join(' · '),
+    'Tasks with activity since ' + new Date(start).toISOString() + ' · ' + changed,
+    'Blocked now · ' + blocked,
+    'Decisions needed · ' + counts[2] + ' awaiting review',
+    'Costs unknown',
+  ];
+  return {
+    owner: rule.actor,
+    desc: 'Check the figures and describe the decisions you need before sharing. Up to 20 related tasks are linked for internal review. Nothing has been sent.',
+    output: lines.join('\n'),
+    links,
+  };
+}
+
 function checklistReport(tasks, project) {
   let open = 0,
     affected = 0;
@@ -289,6 +331,7 @@ export function runDue(board, accounts, now, routes) {
     if (r.paused || (r.kind !== 'queue' && r.next > now)) continue;
     const counts = [0, 0, 0, 0];
     for (const t of snapshot) if (t.p === r.project && !t.bin) counts[t.s]++;
+    const createsTask = r.kind === 'task' || r.kind === 'update';
     if (r.kind === 'queue') {
       const above = counts[r.stage] >= r.threshold;
       if (above === r.triggered) continue;
@@ -319,7 +362,7 @@ export function runDue(board, accounts, now, routes) {
           continue;
         }
       }
-      if (r.kind === 'task' && r.overlap === 'skip') {
+      if (createsTask && r.overlap === 'skip') {
         const pending = new Set(r.pending);
         r.pending = snapshot
           .filter((t) => pending.has(t.id) && !t.bin && t.s !== 3)
@@ -335,10 +378,10 @@ export function runDue(board, accounts, now, routes) {
         due,
         result: r.executor
           ? 'Assigned VK-' + (nextId + 1) + ' to ' + r.executor + ' · Start manually'
-          : r.kind === 'task' ? 'Created task ' + (nextId + 1) : 'Posted report',
+          : createsTask ? 'Created task ' + (nextId + 1) : 'Posted report',
       };
     }
-    if (r.kind === 'task') {
+    if (createsTask) {
       board.tasks.unshift({
         id: ++nextId,
         title: r.title,
@@ -354,6 +397,7 @@ export function runDue(board, accounts, now, routes) {
         checks: [],
         desc: '',
         output: '',
+        ...(r.kind === 'update' ? reportDraft(r, snapshot, counts, now) : {}),
         events: [[r.actor, 'Created by schedule · ' + r.title, at, 'activity']],
       });
     } else {
