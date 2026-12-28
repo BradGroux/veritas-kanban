@@ -31,6 +31,8 @@ If the workspace changes while you edit, download your private draft before clos
 
 When the rate changes, select the current sources, choose **Review sources** and load the JSON under **Compare a saved draft**. Review each difference. Download a fresh draft and keep the previous copy until you have checked the result. A draft does not record approval or update the original files.
 
+If you omit a section, the private draft remembers its source and original wording. It leaves out your edits to that section. If the same text appears again, choose **Restore section** to include it. Changed text needs a new review.
+
 To show the steps on screen, see [Record a browser walkthrough locally](LOCAL-DEMO-STUDIO.md).
 
 If a line moves within a file, the comparison follows its text when there is one clear match. Your edits stay in place and the citation follows the line. If several sections share the same source and the match is unclear, check each section by hand.

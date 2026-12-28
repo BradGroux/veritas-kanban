@@ -83,6 +83,9 @@ export function generate(rows, format) {
       });
   return sections;
 }
+// Remember only the generated fact. Private edits never become exclusion keys.
+const factKey = s => JSON.stringify([s.title, s.source.replace(/ · L[0-9]+$/, ''), s.text]);
+
 export function offerDraft(container, rows, audience) {
   const bar = document.createElement('div');
   bar.className = 'stack';
@@ -107,13 +110,13 @@ export function offerDraft(container, rows, audience) {
       const updates = compareDraft(prior, generate(rows, prior.format));
       if (!bar.isConnected || create.disabled) return;
       select.value = prior.format;
-      edit(updates);
+      edit(updates, new Set(prior.excluded));
     } catch {
       notice.textContent = 'Choose a saved draft for this audience under 5 MB.';
     }
   };
   create.onclick = () => edit();
-  function edit(updates) {
+  function edit(updates, excluded = new Set()) {
     notice.textContent = '';
     compare.disabled = true;
     const locked = [
@@ -140,6 +143,7 @@ export function offerDraft(container, rows, audience) {
       const field = row.querySelector('textarea');
       field.value = s.body ?? s.text;
       const change = updates?.[index];
+      if (change?.state === 'Excluded') field.disabled = true;
       if (change?.original && !s.gap && change.state !== 'Unchanged') s.pending = true;
       if (change && !change.original) {
         // A suggested addition stays out of the copy until accepted or written by the author.
@@ -173,6 +177,8 @@ export function offerDraft(container, rows, audience) {
           toggle();
           omit.onclick = () => {
             s.omit = !s.omit;
+            if (s.omit) excluded.add(factKey(s));
+            else excluded.delete(factKey(s));
             toggle();
             draft.dispatchEvent(new Event('input'));
           };
@@ -193,6 +199,11 @@ export function offerDraft(container, rows, audience) {
           keep.textContent = change.original ? 'Keep my text' : 'Omit';
           buttons.append(apply, keep);
           row.append(buttons);
+          if (change.state === 'Excluded') {
+            status.textContent = 'Previously omitted · ' + change.candidate.text;
+            apply.textContent = 'Restore section';
+            keep.hidden = true;
+          }
           apply.onclick = () => {
             const next = change.candidate;
             if (change.original && field.value !== s.text) {
@@ -208,6 +219,8 @@ export function offerDraft(container, rows, audience) {
                 'Keep your own wording or clear the field before adding the source.';
               return;
             } else field.value = next.text;
+            excluded.delete(factKey(next));
+            field.disabled = false;
             Object.assign(s, next, { omit: false });
             delete s.pending;
             row.querySelector('small').textContent = next.source + ' · SHA-256 · ' + next.hash;
@@ -227,7 +240,15 @@ export function offerDraft(container, rows, audience) {
               row.querySelector('small').textContent = s.source + ' · SHA-256 · ' + s.hash;
               field.dispatchEvent(new Event('input', { bubbles: true }));
             }
-            status.textContent = s.omit ? 'Omitted.' : 'Your text kept.';
+            if (s.omit) {
+              excluded.add(factKey(s));
+              field.disabled = true;
+              apply.textContent = 'Restore section';
+              keep.hidden = true;
+              status.textContent = 'Omitted · ' + change.candidate.text;
+              return;
+            }
+            status.textContent = 'Your text kept.';
             buttons.remove();
           };
         }
@@ -324,7 +345,7 @@ export function offerDraft(container, rows, audience) {
     save.onclick = () => {
       const a = document.createElement('a');
       a.href = URL.createObjectURL(
-        new Blob([JSON.stringify(snapshot(), null, 2)], { type: 'application/json' })
+        new Blob([JSON.stringify({ ...snapshot(), excluded: [...excluded] }, null, 2)], { type: 'application/json' })
       );
       a.download = 'guide-draft.json';
       a.click();
@@ -344,7 +365,9 @@ export function compareDraft(file, current) {
     file?.version !== 1 ||
     !Object.hasOwn(formats, file.format) ||
     !Array.isArray(file.sections) ||
-    !file.sections.length ||
+    (file.excluded !== undefined && (!Array.isArray(file.excluded) ||
+      file.excluded.length > 5000 || file.excluded.some(k => typeof k !== 'string'))) ||
+    (!file.sections.length && !file.excluded?.length) ||
     file.sections.length > 5000
   )
     throw Error('Choose a downloaded guide draft.');
@@ -362,7 +385,7 @@ export function compareDraft(file, current) {
   // A new line near the top of a file can shift every subsequent source anchor.
   // Reserve unique unchanged facts before matching edits at the same line.
   const location = (s) => JSON.stringify([s.title, s.source]);
-  const fact = (s) => JSON.stringify([s.title, s.source.replace(/ · L[0-9]+$/, ''), s.text]);
+  const fact = factKey;
   function index(items, key) {
     const map = new Map();
     for (const item of items) {
@@ -407,8 +430,12 @@ export function compareDraft(file, current) {
       return { original, candidate, state: 'Unchanged' };
     return { original, candidate, state: candidate.gap ? 'Uncertain' : 'Changed' };
   });
-  for (const candidate of unused)
-    changes.push({ candidate, state: candidate.gap ? 'Uncertain' : 'Added' });
+  const excluded = new Set(file.excluded);
+  for (const candidate of unused) {
+    const key = fact(candidate);
+    const skip = excluded.has(key) && updated.get(key).length === 1;
+    changes.push({ candidate, state: candidate.gap ? 'Uncertain' : skip ? 'Excluded' : 'Added' });
+  }
   return changes;
 }
 export { showCoverage } from './guide-coverage.js';
