@@ -42,7 +42,7 @@ fullChat.addEventListener("change", syncChatFocus);
 const draftKey = () =>
   conversationKey() + "/" + (chatTask ?? "all") + "/" + (threadId || "new");
 const unsent = new Map();
-function openChat(shared, squad) {
+function openChat(shared, squad, newDraft) {
   chatTrigger =
     document.querySelector("header .chat-launch") || document.activeElement;
   const scope = scopeOfPage();
@@ -56,6 +56,18 @@ function openChat(shared, squad) {
   chatScope = scope;
   chatTask = linked;
   if (macAgent()) cloudControl("endChat");
+  if (newDraft !== undefined) {
+    archivedChats = false;
+    threadId = null;
+    if (unsent.get(draftKey())) {
+      drawChat();
+      return false;
+    }
+    unsent.set(draftKey(), newDraft);
+    // The author chooses a destination after checking the draft.
+    drawChat();
+    return true;
+  }
   if (!same || archivedChats || !selectedChat()) {
     archivedChats = false;
     threadId = null;

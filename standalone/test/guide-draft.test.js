@@ -698,3 +698,70 @@ test('guide images stay local through export, private reopen and removal', async
     await p.close();
   }
 });
+
+test('optional guide help prepares a private unsent message and protects existing drafts', async t => {
+  const server=await start(), browser=await launch();
+  t.after(async()=>{await browser.close(); await server.close()});
+  for(const colorScheme of ['light','dark']){
+    const page=await browser.newPage({colorScheme,viewport:{width:colorScheme==='light'?1100:390,height:800}});
+    page.setDefaultTimeout(3000);
+    if (colorScheme==='light') await page.addInitScript(()=>{
+      window.calls=[];
+      window.webkit={messageHandlers:{personalAgent:{async postMessage(message){
+        window.calls.push(message);
+        return message.action==='send'?{status:'cancelled'}:true;
+      }}}};
+    });
+    await page.goto(server.url+'/?personal');
+    await page.waitForSelector('header');
+    await page.evaluate(()=>{
+      session.engines=['Fixture'];
+      projectInventory.open();
+    });
+    const posts=[];
+    page.on('request',r=>{if(r.method()==='POST')posts.push(r.url())});
+    const press=name=>page.getByRole('button',{name,exact:true}).press('Enter');
+    await page.fill('[name=audience]', 'Product team');
+    await page.locator('.screen input[type=file]').first().setInputFiles({
+      name:'private-source.md', mimeType:'text/plain',buffer:Buffer.from('1. Check the annual price')
+    });
+    await press('Review sources');
+    await press('Prepare draft');
+    const note=page.locator('[data-draft] textarea').first();
+    await note.fill('Check both rates.');
+    await page.getByText('Ask an agent for edits').press('Enter');
+    await press('Draft message');
+    const input=page.locator('[data-form=chat] [name=text]');
+    assert.ok(await input.isVisible());
+    assert.match(await input.inputValue(),/Product team[\s\S]*Check both rates/);
+    assert.doesNotMatch(await input.inputValue(),/private-source|annual price/);
+    assert.equal(await page.evaluate(()=>engine),'');
+    assert.ok(await input.evaluate(el=>el===document.activeElement));
+    if (colorScheme==='light') {
+      await page.locator('.agent-choice').selectOption('OpenAI');
+      await page.locator('.cloud-preview summary').click();
+      await page.locator(".cloud-preview pre").filter({hasText:"Check both rates"}).waitFor();
+      const preview=await page.locator('.cloud-preview pre').innerText();
+      assert.match(preview,/Check both rates/);
+      assert.doesNotMatch(preview,/private-source|annual price/);
+      assert.equal(await page.evaluate(()=>calls.some(c=>c.action==='send')),false);
+      await input.press('Enter');
+      await page.waitForFunction(()=>calls.some(c=>c.action==='send'));
+      const sent=await page.evaluate(()=>calls.filter(c=>c.action==='send'));
+      assert.deepEqual(sent.map(c=>c.prompt),[preview]);
+      // Sending creates a thread. Only the unsent new-chat slot can collide.
+      await press('New chat');
+    }
+    await input.fill('Keep this private question');
+    await page.evaluate(()=>closeChat());
+    await press('Draft message');
+    assert.equal(await input.inputValue(),'Keep this private question');
+    await page.evaluate(()=>{closeChat();session.engines=[];delete window.webkit});
+    await press('Draft message');
+    await page.getByText(/Agent help is unavailable/).waitFor();
+    assert.equal(await note.inputValue(),'Check both rates.');
+    assert.equal(await page.evaluate(()=>chatOpen),false);
+    assert.deepEqual(posts,[]);
+    await page.close();
+  }
+});

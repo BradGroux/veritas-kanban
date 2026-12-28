@@ -277,3 +277,17 @@ VERITAS lists visible tasks whose approved text matches the saved draft.
 This check compares text only. Check images separately. You can keep your
 edits or accept individual updates. Save the revised text to an open task
 and send it for review. The original approval stays with its edition.
+
+### Ask an agent to suggest edits
+
+If an agent is available, open **Ask an agent for edits** and choose
+**Draft message**. VERITAS copies the guide text into a new private chat.
+It leaves out images and source metadata. Text you entered in a section
+is included. If you already have an unsent message in a new chat, finish
+or clear it first.
+
+Check the text and the workspace or task context. Remove anything you
+shouldn’t share. Choose an agent and review the request before sending.
+Provider charges may apply. Closing Chat leaves your guide unchanged.
+You decide which edits to make. You can also write, save and export the
+guide without an agent.
