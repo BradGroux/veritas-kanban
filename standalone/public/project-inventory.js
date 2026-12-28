@@ -145,9 +145,15 @@ const projectInventory = (() => {
         return [{ label: kind + ' · ' + instruction[2].trim(), anchor: 'L' + (i + 1) }];
       }
       if (javascript) {
-        const named = /^export\s*\{([^}]+)\}(?:\s+from\s+['"]([^'"]+)['"])?/.exec(line.trim());
+        const reexport = /^export\s+(?:type\s+)?\*(?:\s+as\s+([\w$]+))?\s+from\s+['"]([^'"]+)['"]/.exec(line.trim());
+        if (reexport) {
+          const names = ['Module · ' + reexport[2]];
+          if (reexport[1]) names.unshift('Interface · ' + reexport[1]);
+          return names.map(label => ({ label, anchor: 'L' + (i + 1) }));
+        }
+        const named = /^export\s*(?:type\s+)?\{([^}]+)\}(?:\s+from\s+['"]([^'"]+)['"])?/.exec(line.trim());
         if (named) {
-          const exports = named[1].split(',').map(part => part.trim().split(/\s+as\s+/).at(-1))
+          const exports = named[1].split(',').map(part => part.trim().replace(/^type\s+(?!as\b)/,'').split(/\s+as\s+/).at(-1))
             .filter(key => /^[\w$]+$/.test(key)).map(key => 'Interface · ' + key);
           if (named[2]) exports.push('Module · ' + named[2]);
           return exports.map(label => ({label, anchor: 'L' + (i + 1)}));
