@@ -193,6 +193,11 @@ test('an independent local caller can propose but only an owner creates the exac
   await named('next',{},401);
   await caller('next', {}, 401);
   code = originalCode;
+  const reflected = {...request, key:event.id, fields:{
+    ...request.fields, revision:String((await caller('discover')).revision)
+  }};
+  await caller('submit', {request:reflected},409);
+  assert.equal((await caller('lookup', {request:reflected})).receipt,null);
   assert.deepEqual(await caller('submit', { request }), approved);
   assert.deepEqual(await caller('status', { job }), approved);
   assert.deepEqual((await caller('history')).receipts, [approved]);
@@ -461,13 +466,17 @@ test('a registered local webhook rejects stale or unexpected input and deduplica
     approval: true,
   };
 
+  const receiver = await owner('create', {
+    policy: {...policy, action:'events.read', fields:['task']}, events:['task.created']
+  });
+  await owner('resume', {grantId:receiver.grantId});
   const source = { type: 'order.changed', map: { title: 'subject', revision: 'rev', executor:'agent' } };
   const { grantId, code } = await owner('create', { policy: { ...policy, source, executor:'My harness', fields:[...policy.fields,'executor'] } });
   await owner('resume', { grantId });
-  async function caller(command, opts = {}, status = 200) {
+  async function caller(command, opts = {}, status = 200, credential = code) {
     const res = await fetch(s.url + '/api/connections/caller', {
       method: 'POST',
-      headers: { ...headers, 'x-veritas-caller': code },
+      headers: { ...headers, 'x-veritas-caller': credential },
       body: JSON.stringify({ workspace, version: 1, command, ...opts }),
     });
     const result = await res.json();
@@ -511,6 +520,13 @@ test('a registered local webhook rejects stale or unexpected input and deduplica
     revision: preview.revision,
   });
   assert.equal((await caller('event', { event })).status, 'succeeded');
+  const {cursor} = await caller('discover', {}, 200, receiver.code);
+  const notice = await caller('next', {cursor}, 200, receiver.code);
+  const {id} = JSON.parse(notice.body);
+  const rev = String((await caller('discover')).revision);
+  const loop = await caller('event', {event:{...event,id,fields:{...event.fields,rev}}}, 409);
+  assert.match(loop.error,/Acknowledge/);
+  assert.equal((await owner('requests',{grantId})).entries.length,1);
   assert.equal((await member('state')).shared.tasks.length, 1);
   await caller(
     'event',

@@ -1718,6 +1718,10 @@ export function storage(dir, clock = Date.now, reviewerRegistry = () => []) {
     lastRestore: () => get("SELECT MAX(at) AS at FROM audit WHERE action='restore' AND actor='operator' AND workspace=?", workspace).at,
     recurring,
     startStream(events) {return startStream(sql,events);},
+    isOwnEvent(key) {
+      const match = /^(?:event:)?([a-f0-9-]{36})\.[1-9]\d*$/i.exec(key);
+      return !!match && match[1].toLowerCase() === sql.prepare('SELECT epoch FROM stream').get().epoch;
+    },
     journalPage(stream,board,project,pending,accounts){return journalPage(sql,stream,board,project,pending,accounts);},
     createdTask(u, revision) {
       check(u.role==="owner","Owner access required.",403);

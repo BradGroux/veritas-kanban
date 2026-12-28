@@ -65,7 +65,12 @@ If a reply is lost, use **check** on the original connection. It searches receip
 
 In Settings → Access → Local task requests, choose **Connect an app**. Choose a project and action. Set **Input** to **Local webhook**. Give each field a distinct name and choose one event type. Use **Test mapping** with fictional values. The preview runs in your browser and creates no request. Create the connection, give the code to the local sender and resume it.
 
-Use the same local endpoint and caller header as above. Run **discover** for the current board revision and source mapping. For a title-only example, replace the workspace, revision and timestamp below. Send time in Unix milliseconds. The server checks the connection code and accepts events within five minutes of its clock. Each event can use up to 64 KiB. Keep fields flat and use text values.
+Use the same local endpoint and caller header as above. Run **discover** for the current board revision and source mapping. For a title-only example, replace the workspace, revision and timestamp below. Send time in Unix milliseconds. The server checks the connection code and accepts events within five minutes of its clock. Preserve the original event ID across retries and relays. A notification
+sent back to its own workspace with its ID as the event ID or request key
+returns 409. Acknowledge that notification instead. A relay that invents a
+new ID loses this protection.
+
+Each event can use up to 64 KiB. Keep fields flat and use text values.
 
 ```json
 {
