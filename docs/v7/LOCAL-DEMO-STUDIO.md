@@ -22,7 +22,7 @@ To prepare a plan in VERITAS, choose **Record demo** under **Project options**, 
 
 ### Recover an interrupted take
 
-Reopen Studio with `npm run demo`. Under **Unsaved recordings**, check the time and number of verified steps. Choose **Recover draft**. Studio saves a draft MP4, captions and a note with the step count in a new folder under your home directory. Rehearse again to record a complete take. A draft has no completion receipt.
+Reopen Studio with `npm run demo`. Under **Unsaved recordings**, check the time and number of verified steps. Choose **Recover draft**. Studio saves a draft MP4, captions and a timed list of verified steps in a new folder under your home directory. The note lists the step count and, when available, the browser build, plan edition and screen settings. If saving fails, the recovery copy stays available. Rehearse again to record a complete take. A draft has no completion receipt.
 
 Studio keeps the frames and captions on this computer in `~/.veritas-demo-recovery`. They can show anything visible during the demo. Use fictional data. If you run out of space, free space before retrying. A stop before the first verified step has no usable footage. If a frame has changed, record again. Choose **Delete draft** and **Delete permanently** to remove an unwanted copy. Board backups exclude these working files.
 

@@ -62,7 +62,7 @@ export async function encode(dir, frames, chapters, signal, end = performance.no
   const walkthrough = chapters
     .map(
       ({ time, caption, expected }, i) =>
-        i + 1 + '. ' + stamp(time) + ' ' + caption + '\n   Look for “' + expected + '”.'
+        i + 1 + '. ' + stamp(time) + ' ' + caption + (expected ? '\n   Look for “' + expected + '”.' : '')
     )
     .join('\n\n');
   return {

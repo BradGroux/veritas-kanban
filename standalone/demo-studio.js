@@ -5,13 +5,19 @@ import { spec } from './demo-plan.js';
 import { chromium } from 'playwright';
 import { statfs, mkdtemp, writeFile, rm, rename } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { testApp } from './demo-fixture.js';
 import { workspace } from './demo-workspace.js';
 import { createRunner } from './demo-runner.js';
 const origin = 'http://127.0.0.1:7832';
 async function capacity(path) {
-  const disk = await statfs(path);
+  let disk;
+  try {
+    disk = await statfs(path);
+  } catch (error) {
+    if (error.code !== 'ENOENT' || dirname(path) === path) throw error;
+    return capacity(dirname(path));
+  }
   return Math.floor((disk.bavail * disk.bsize) / 1048576);
 }
 export async function save(take, parent, selection) {
@@ -137,11 +143,14 @@ export async function studio(browser, player, parent = homedir(), manifest, reco
         }
         return saved.path;
       }
-      const mb = Math.min(await capacity(tmpdir()), await capacity(parent));
-      if (action === 'capacity') return mb;
+      if (action === 'capacity' || action === 'record') {
+        const locations = new Set([tmpdir(), parent, recoveryRoot].filter(Boolean));
+        const mb = Math.min(...await Promise.all([...locations].map(capacity)));
+        if (action === 'capacity') return mb;
+        if (mb < 256) throw Error('Free at least 256 MB to start recording.');
+      }
       if (!['inspect', 'rehearse', 'record'].includes(action))
         throw Error('Review a completed take first.');
-      if (action === 'record' && mb < 256) throw Error('Free at least 256 MB to start recording.');
       values = data.values;
       theme = data.theme === 'dark' ? 'dark' : 'light';
       const result = await runner[action](data.plan, {

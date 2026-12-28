@@ -191,7 +191,7 @@ export function createRunner(browser, load) {
         violation = 'Remove the download step.';
       });
       if (record) {
-        draft = await shelf?.begin();
+        draft = await shelf?.begin(identity);
         dir = draft?.dir ?? (await mkdtemp(join(tmpdir(), 'veritas-take-')));
       }
       if (!inspect) await page.addInitScript(overlay);
@@ -408,7 +408,7 @@ export function createRunner(browser, load) {
         chapters,
         stills,
         recoveryId: draft?.id,
-        name: 'demo-' + hash(identity).slice(0, 12),
+        name: 'demo-' + digest(media.video).slice(0, 16),
       };
     } catch (error) {
       receipt = null;

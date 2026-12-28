@@ -324,6 +324,8 @@ test('Stop restores only verified steps after a restart and failed export', asyn
   );
   const [draft] = await shelf.list();
   assert.equal(draft.steps, 1);
+  await assert.rejects(shelf.recover(draft.id, c.signal), /abort/i);
+  assert.deepEqual(await shelf.list(), [draft]);
   await assert.rejects(shelf.recover(draft.id), /ENOENT/);
   const file = root + '/' + draft.id + '/0.jpg',
     original = await readFile(file);
@@ -334,7 +336,11 @@ test('Stop restores only verified steps after a restart and failed export', asyn
   await p.getByText('Recover draft', { exact: true }).click({ timeout: 5000 });
   await p.getByText(/Draft saved in/).waitFor({ timeout: 8000 });
   const out = dir + '/' + (await readdir(dir)).find((n) => n.startsWith('recovered-draft-'));
-  assert.deepEqual((await readdir(out)).sort(), ['README.txt', 'captions.vtt', 'draft.mp4']);
+  assert.deepEqual((await readdir(out)).sort(), ['README.txt', 'captions.vtt', 'draft.mp4', 'steps.txt']);
+  assert.match(await readFile(out + '/README.txt', 'utf8'), /Browser build [a-f0-9]{64}\nPlan edition [a-f0-9]{64}\nScreen /);
+  const text = await readFile(out + '/steps.txt', 'utf8');
+  assert.match(text, /^1\. 00:/);
+  assert.doesNotMatch(text, /undefined|\n2\. /);
   assert.match(await readFile(out + '/README.txt', 'utf8'), /1 of 4/);
   assert.equal((await readFile(out + '/captions.vtt', 'utf8')).split('-->').length, 2);
   assert.deepEqual(await shelf.list(), []);

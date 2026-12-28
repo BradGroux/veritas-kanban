@@ -9,6 +9,11 @@ const idPattern = /^take-[a-zA-Z0-9]{6}$/;
 const digest = (bytes) => createHash('sha256').update(bytes).digest('hex');
 const metadata = z.strictObject({
   version: z.literal(1),
+  source: z.strictObject({
+    edition: z.string().regex(/^[a-f0-9]{64}$/),
+    revision: z.string().regex(/^[a-f0-9]{64}$/),
+    viewport: z.string().regex(/^\d+ × \d+ × (light|dark)$/),
+  }).optional(),
   total: z.int().min(1).max(100),
   frames: z.array(z.number().nonnegative()).min(1).max(30000),
   end: z.number().positive(),
@@ -83,7 +88,7 @@ export function recoveryShelf(root, parent) {
     }
     return items;
   }
-  async function begin() {
+  async function begin(identity) {
     await mkdir(root, { recursive: true, mode: 0o700 });
     await privateFolder(root);
     const dir = await mkdtemp(join(root, 'take-'));
@@ -95,6 +100,11 @@ export function recoveryShelf(root, parent) {
       async checkpoint(frames, hashes, chapters, total) {
         const m = {
           version: 1,
+          source: identity && {
+            edition: identity.edition,
+            revision: identity.revision,
+            viewport: identity.viewport,
+          },
           total,
           frames,
           hashes,
@@ -167,9 +177,12 @@ export function recoveryShelf(root, parent) {
         await writeFile(join(scratch, i + '.jpg'), bytes);
       }
       const media = await encode(scratch, m.frames, m.chapters, signal, m.end);
-      out = await mkdtemp(join(parent, 'recovered-draft-'));
+      signal?.throwIfAborted();
+      out = await mkdtemp(join(parent, '.veritas-recovering-'));
+      const destination = join(parent, 'recovered-draft-' + out.slice(-6));
       for (const [name, body] of [
         ['draft.mp4', media.video],
+        ['steps.txt', media.walkthrough],
         ['captions.vtt', media.captions],
         [
           'README.txt',
@@ -177,10 +190,17 @@ export function recoveryShelf(root, parent) {
             m.chapters.length +
             ' of ' +
             m.total +
-            ' steps. Rehearse again before recording a complete take.',
+            ' steps. Rehearse again before recording a complete take.' +
+            (m.source ? '\nBrowser build ' + m.source.revision + '\nPlan edition ' +
+              m.source.edition + '\nScreen ' + m.source.viewport : ''),
         ],
-      ])
+      ]) {
+        signal?.throwIfAborted();
         await writeFile(join(out, name), body, { mode: 0o600, flush: true });
+      }
+      signal?.throwIfAborted();
+      await rename(out, destination);
+      out = destination;
       complete = true;
     } catch (e) {
       if (out) await rm(out, { recursive: true, force: true });
