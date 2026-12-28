@@ -67,6 +67,15 @@ try {
     await wait(() => task()?.id === 2 && input() && chatTask === 2, 'Second room');
     check(input().value === '', 'Leaked draft');
     draft('Check deployment');
+    const earlier = () => q('[data-a=olderMessages]');
+    await wait(() => earlier() && !roomView.loading, 'Earlier messages button');
+    check(document.querySelectorAll('.chat-log article').length === 50, 'Initial page');
+    // Request history during a real refresh, before its response can arrive.
+    loadRoom(roomView);
+    earlier().click();
+    await wait(() => document.querySelectorAll('.chat-log article').length === 51, 'Queued history');
+    check(q('.chat-log article p').textContent === 'Deployment update 0', 'Oldest update');
+    check(input().value === 'Check deployment', 'Draft after history');
     action('adjacent:' + (1 - direction));
     await wait(() => task()?.id === 1 && input() && chatTask === 1, 'First room');
     check(input().value === 'Confirm release timing', 'Lost draft');

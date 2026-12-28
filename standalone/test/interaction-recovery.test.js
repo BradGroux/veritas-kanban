@@ -150,7 +150,25 @@ for (const dark of [false, true]) {
       }
       return route.continue();
     });
-    await earlier.press("Enter");
+    // Hold a background refresh while the user asks for the previous page.
+    await owner.waitForFunction(() => !roomView.loading);
+    const refresh = owner.waitForRequest(request =>
+      request.url().endsWith("/api/room") && request.postDataJSON()?.action === "list",
+    );
+    const release = Promise.withResolvers();
+    await owner.route("**/api/room", async route => {
+      const data = route.request().postDataJSON();
+      if (data.action !== "list" || data.before) return route.fallback();
+      await release.promise;
+      return route.continue();
+    });
+    try {
+      await owner.evaluate(() => { loadRoom(roomView); });
+      await refresh;
+      await earlier.press("Enter");
+    } finally {
+      release.resolve();
+    }
     await owner.getByText("Retry earlier messages").waitFor();
     assert.equal(await owner.locator(".chat-log article").count(), 50);
     await earlier.press("Enter");

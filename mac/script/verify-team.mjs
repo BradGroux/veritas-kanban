@@ -63,6 +63,15 @@ try {
       const member = await db.auth('join', { ...credentials, username, name: username, code });
       if (username === 'viewer') db.admin(user(), 'role', { id: member.actor, role: 'viewer' });
       const { key } = await db.auth('login', { username, password: credentials.password });
+      if (username === 'editor') {
+        const editor = db.session(key);
+        for (let i = 0; i < 51; i++) {
+          db.discussion.action(editor, {
+            workspace: db.workspace, action: 'send', request: crypto.randomUUID(),
+            project: 0, task: 2, body: 'Deployment update ' + i,
+          });
+        }
+      }
       const proc = spawn(
         app + '/Contents/MacOS/VeritasMac',
         ['--rehearse-release', '--team-recovery', ...(process.argv.includes('--dark') ? ['--dark'] : [])],
