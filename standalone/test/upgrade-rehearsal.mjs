@@ -107,6 +107,7 @@ try {
           await fresh.goto(url + '/?personal');
           await fresh.waitForSelector('header');
           await synced(fresh);
+          if (url === after.url) await fresh.waitForFunction(() => !!navigator.serviceWorker.controller);
           await fresh.context().setOffline(true);
           const restored = await fresh.evaluate(
             async (raw) => (await browserBoard.preview(new Blob([raw]), session)).restore(),
@@ -114,6 +115,13 @@ try {
           );
           for (const key of ['shared', 'journal', 'accounts', 'prefs'])
             assert.deepEqual(restored[key], backup.state[key]);
+          if (url === after.url) {
+            await fresh.reload();
+            await fresh.waitForSelector('header');
+            const reopened = await fresh.evaluate(async () => (await browserBoard.backup(session)).state);
+            for (const key of ['shared', 'journal', 'accounts', 'prefs'])
+              assert.deepEqual(reopened[key], restored[key], key);
+          }
           await fresh.close();
         }
       } else {
@@ -133,6 +141,10 @@ try {
           const store = lib.storage(dest);
           store.close();
           assert.deepEqual(inspect(dest), original);
+          if (lib === current) {
+            current.storage(dest).close();
+            assert.deepEqual(inspect(dest), original);
+          }
         }
       }
       console.log(
