@@ -739,7 +739,7 @@ async function changeSchedule(command, control) {
     if (!control.isConnected) return;
     app.querySelector(".schedule-editor")?.removeAttribute("open");
     document.activeElement.blur();
-    await syncWorkspace();
+    await syncWorkspace({ savedControl: control });
     if (command.id)
       app
         .querySelector(

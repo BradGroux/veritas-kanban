@@ -4,10 +4,18 @@ import { launch, start, signup, synced, credentials } from "./support.js";
 
 async function workspace(t, dark) {
   const host = await start();
-  t.after(() => host.close());
-  const browser = await launch();
-  t.after(() => browser.close());
-  const owner = await browser.newPage();
+  let browser, owner;
+  t.after(async () => {
+    try {
+      // A poll can still be inside the request handler after Retry succeeds.
+      await owner?.unrouteAll({ behavior: "wait" });
+    } finally {
+      await browser?.close();
+      await host.close();
+    }
+  });
+  browser = await launch();
+  owner = await browser.newPage();
   await signup(owner, host.url);
   await owner.evaluate(mode => {
     if (isDark(db) !== mode) action("theme");
@@ -221,5 +229,24 @@ for (const dark of [false, true]) {
       assert.equal(await user.locator(".screen form").count(), 0);
       await user.close();
     }
+  });
+}
+
+for (const dark of [false, true]) {
+  test(`An open browser session list keeps focus across updates · ${dark ? "dark" : "light"}`, async t => {
+    const { owner } = await workspace(t, dark);
+    await owner.evaluate(() => go("settings", 7));
+    const summary = owner.locator("vk-browsers summary");
+    await summary.press("Enter");
+    await owner.locator("vk-browsers [data-list] .note").waitFor();
+    await summary.focus();
+    await owner.evaluate(async () => {
+      // Force the same board repaint as an unrelated incoming change.
+      session.version = "stale";
+      await syncWorkspace();
+    });
+    assert.equal(await owner.locator("vk-browsers details").evaluate(el => el.open), true);
+    assert.equal(await summary.evaluate(el => document.activeElement === el), true);
+    assert.equal(await owner.locator("vk-browsers [data-list] .note").count(), 1);
   });
 }

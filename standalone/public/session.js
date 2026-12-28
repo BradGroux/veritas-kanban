@@ -409,10 +409,10 @@ const refreshLifetime = new AbortController();
 window.addEventListener("pagehide", () => refreshLifetime.abort(), {
   once: true,
 });
-async function syncWorkspace() {
+async function syncWorkspace({ savedControl } = {}) {
   if (refreshLifetime.signal.aborted) return;
   try {
-    await refresh();
+    await refresh(savedControl);
   } catch {
     if (
       ending ||
@@ -429,7 +429,7 @@ async function syncWorkspace() {
     retry.onclick = async () => {
       retry.disabled = true;
       retry.textContent = "Checking…";
-      await syncWorkspace();
+      await syncWorkspace({ savedControl });
       retry.textContent = "Retry";
       retry.disabled = false;
     };
@@ -439,8 +439,11 @@ async function syncWorkspace() {
 }
 let refreshSequence = 0,
   latestResponse = 0;
-async function refresh() {
-  if (document.hidden || ((saving || queued) && !failed)) return;
+async function refresh(savedControl) {
+  // A completed write needs its result even if the window lost focus.
+  // Only relax polling rules while the original control is still on screen.
+  if (document.hidden && !savedControl?.isConnected) return;
+  if ((saving || queued) && !failed) return;
   const rev = session.revision,
     version = session.version;
   const sequence = ++refreshSequence;
@@ -519,7 +522,7 @@ async function refresh() {
     }
   }
   if (
-    chatOpen ||
+    (chatOpen && !savedControl?.isConnected) ||
     (!changedRole &&
       (document.querySelector(
         "#actions,.inline-editor,#edit-type,dialog[open],.type-editor,.schedule-editor[open],vk-helpers details[open]",
@@ -557,9 +560,11 @@ async function refresh() {
   if (page === "project" && p < 0) page = "archive";
   const policySelection = document.querySelector("vk-policy")?.selection();
   const guideOpen = document.querySelector(".role-guide")?.open;
+  const restoreBrowsers = document.querySelector("vk-browsers")?.preserveView();
   const restoreAudit = document.querySelector("vk-audit-log")?.preserveView();
   renderBoardUpdate();
   restoreAudit?.();
+  restoreBrowsers?.();
   if (comment && page === "task" && task().id === comment.id) {
     const input = document.querySelector("[data-form=comment] input:enabled");
     input?.focus({ preventScroll: true });

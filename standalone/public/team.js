@@ -616,7 +616,20 @@ function confirmBrowserExit(record, list) {
   openReview(panel);
 }
 class BrowserList extends HTMLElement {
+  preserveView() {
+    if (!this.querySelector("details")?.open) return;
+    const focused = this.contains(document.activeElement) && document.activeElement;
+    return () => {
+      const next = document.querySelector("vk-browsers");
+      if (!next) return;
+      // Keep the selected session and its stable ID. Refresh the policy text.
+      this.querySelector("p").replaceWith(next.querySelector("p"));
+      next.replaceWith(this);
+      if (focused) focused.focus({ preventScroll: true });
+    };
+  }
   connectedCallback() {
+    if (this.querySelector("details")) return;
     this.innerHTML = `<details><summary>Browser sessions</summary><div class="stack">
    <p>${session.remoteLogin ? "Private HTTPS sign-in is enabled for this team." : "Remote sign-in is disabled. Use the host browser at the local address."} Ending a browser session leaves API tokens active. VERITAS 7 does not pair devices.</p>
    <div class="wrap"><button class="border">Refresh sessions</button></div>
