@@ -146,3 +146,43 @@ test('changing the starting page makes Studio inspect a fresh task before sugges
   assert.equal(await p.locator('video').count(), 0);
   assert.equal(await p.isVisible('[data-plan=record]'), false);
 });
+
+test('suggestions match whole labels in order and stop on unavailable or overlapping controls', async (t) => {
+  const server = await start();
+  t.after(() => server.close());
+  const browser = await launch();
+  t.after(() => browser.close());
+  for (const colorScheme of ['light', 'dark']) {
+    const p = await browser.newPage({ colorScheme });
+    await p.goto(server.url + '/?personal');
+    await p.waitForSelector('header');
+    await p.evaluate(async (dark) => {
+      if (isDark(db) !== dark) action('theme');
+      const planner = await import('/demo-editor.js');
+      const controls = ['Save', 'Save draft', 'Draft now', 'Next', 'Unpublish'].map((name) => ({
+        name,
+        action: 'click',
+        disabled: name === 'Unpublish',
+        choices: [],
+      }));
+      planner.openPlanner({ start: 'project', state: { controls, width: 1100, height: 760 } });
+    }, colorScheme === 'dark');
+    await p.context().setOffline(true);
+    const suggest = async (goal) => {
+      await p.fill('[name=goal]', goal);
+      await p.click('[data-plan=suggest]');
+      return p
+        .locator('[data-scenes] [name=control]')
+        .evaluateAll((els) => els.map((x) => x.value));
+    };
+    assert.deepEqual(await suggest('Unpublish then Next'), []);
+    assert.match(await p.locator('[data-plan-status]').innerText(), /unavailable/);
+    assert.deepEqual(await suggest('Save draft now'), []);
+    assert.match(await p.locator('[data-plan-status]').innerText(), /one label/);
+    assert.deepEqual(await suggest('Nextcloud users choose Save draft then Next'), [
+      'Save draft',
+      'Next',
+    ]);
+    await p.close();
+  }
+});

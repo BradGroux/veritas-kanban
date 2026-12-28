@@ -244,19 +244,28 @@ export function openPlanner(config) {
         .flatMap((name) => {
           const label = name.toLowerCase();
           if (label.length < 3) return [];
-          const at = goal.indexOf(label);
-          if (
-            at < 0 ||
-            /[\p{L}\p{N}]/u.test(goal[at - 1] ?? '') ||
-            /[\p{L}\p{N}]/u.test(goal[at + label.length] ?? '')
-          )
-            return [];
-          return [{ name, at, end: at + label.length }];
+          const hits = [];
+          for (let at = goal.indexOf(label); at >= 0; at = goal.indexOf(label, at + 1)) {
+            const end = at + label.length;
+            if (/[\p{L}\p{N}]/u.test(goal[at - 1] ?? '') || /[\p{L}\p{N}]/u.test(goal[end] ?? ''))
+              continue;
+            hits.push({ name, at, end });
+          }
+          return hits;
         })
         .sort((a, b) => a.at - b.at || b.end - a.end);
-      const match = spans
-        .filter((s, i) => !spans.slice(0, i).some((prior) => prior.end >= s.end))
-        .map((s) => s.name);
+      const match = [];
+      let lastEnd = 0;
+      for (const span of spans) {
+        if (span.end <= lastEnd) continue;
+        if (span.at < lastEnd) {
+          status.textContent =
+            'Two controls match part of the same phrase. Use one label at a time.';
+          return;
+        }
+        lastEnd = span.end;
+        if (!match.includes(span.name)) match.push(span.name);
+      }
       if (
         match.some(
           (name) =>
@@ -264,6 +273,12 @@ export function openPlanner(config) {
         )
       ) {
         status.textContent = 'More than one control has that label. Choose a unique label.';
+        return;
+      }
+      const unavailable = state.controls.find((c) => c.disabled && match.includes(c.name));
+      if (unavailable) {
+        status.textContent =
+          '“' + unavailable.name + '” is unavailable. Check the starting page before adding steps.';
         return;
       }
       if (!match.length || match.length > 10) {
