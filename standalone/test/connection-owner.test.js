@@ -257,3 +257,97 @@ test('owner returns or rejects requests from Inbox without changing the project'
     assert.equal(await p.evaluate(() => db.tasks.length), 0);
   }
 });
+
+test('delivery history explains blocked retries and exports only the filtered summary', async (t) => {
+  const s = await start();
+  t.after(() => s.close());
+  const browser = await launch();
+  t.after(() => browser.close());
+  for (const colorScheme of ['light', 'dark']) {
+    const p = await browser.newPage({ colorScheme, viewport: { width: 320, height: 800 } });
+    p.setDefaultTimeout(3000);
+    await p.goto(s.url + '/?personal');
+    await p.waitForSelector('header');
+    await p.evaluate(async () => {
+      await import('/subscriptions.js');
+    });
+    await p.context().setOffline(true);
+    await p.evaluate(async () => {
+      const { history } = await import('/subscriptions.js');
+      const parent = document.createElement('main');
+      document.body.replaceChildren(parent);
+      const event = {
+        seq: 1,
+        at: Date.now() - 5000,
+        firstFailure: Date.now() - 4000,
+        next: Date.now() + 60000,
+        task: 137,
+        revision: 900,
+        origin: 'human',
+        types: ['task.created'],
+        status: 'quarantined',
+        attempts: 4,
+      };
+      const app = {
+        grantId: crypto.randomUUID(),
+        caller: 'Sales',
+        state: 'active',
+        expires: Date.now() + 90000,
+        fields: ['task'],
+        subscription: { history: [event, { ...event, seq: 2, status: 'pending' }] },
+      };
+      const button = (root, text, run) => {
+        const b = document.createElement('button');
+        b.textContent = text;
+        b.onclick = run;
+        root.append(b);
+      };
+      window.drawHistory = (state, blocked = true) => {
+        app.state = state;
+        app.subscription.history[1].status = blocked ? 'pending' : 'delivered';
+        history(parent, app, button, () => {
+          window.resent = true;
+        });
+      };
+      window.drawHistory('active');
+    });
+    const press = (name) => p.getByRole('button', { name, exact: true }).press('Enter');
+    const open = () => p.locator('summary').filter({ hasText: 'quarantined' }).press('Enter');
+    await p.getByLabel('Outcome').selectOption('quarantined');
+    await open();
+    assert.match(await p.locator('main').innerText(), /after the current notification/);
+    assert.equal(await p.getByText('Preview retry').count(), 0);
+    assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    const saved = p.waitForEvent('download');
+    await press('Export shown history');
+    const data = JSON.parse(
+      await (await import('node:fs/promises')).readFile(await (await saved).path(), 'utf8')
+    );
+    assert.equal(data.length, 1);
+    assert.equal(data[0].next, null);
+    assert.deepEqual(Object.keys(data[0]).sort(), [
+      'at',
+      'attempts',
+      'firstFailure',
+      'next',
+      'origin',
+      'receipt',
+      'status',
+      'types',
+    ]);
+    for (const state of ['paused', 'revoked', 'active']) {
+      await p.evaluate((state) => window.drawHistory(state, false), state);
+      await open();
+      if (state === 'active') {
+        await press('Preview retry');
+        assert.equal(await p.evaluate(() => !!window.resent), false);
+        await press('Retry notification');
+        assert.ok(await p.evaluate(() => window.resent));
+      } else {
+        assert.match(await p.locator('main').innerText(), new RegExp(state));
+        assert.equal(await p.getByText('Preview retry').count(), 0);
+      }
+    }
+    await p.close();
+  }
+});

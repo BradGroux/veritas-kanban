@@ -80,6 +80,7 @@ export function history(parent, app, button, resend) {
       (pending.length ? ' since ' + new Date(pending[0].at).toLocaleString() : '') +
       '. This list covers events the app has requested.';
     results.append(count);
+    const canRetry = app.state === 'active' && !app.pausedAll && app.expires > Date.now();
     for (const r of list.toReversed()) {
       const card = document.createElement('details');
       card.className = 'project-guide';
@@ -94,24 +95,38 @@ export function history(parent, app, button, resend) {
         'Receipt ' + app.grantId + '.' + r.seq,
         new Date(r.at).toLocaleString() + ' · ' + r.origin,
         fields,
-        r.attempts + ' attempts · No charge',
+        r.attempts + (r.attempts === 1 ? ' attempt' : ' attempts') + ' · No charge',
         r.firstFailure !== null
           ? 'First failure · ' + new Date(r.firstFailure).toLocaleString()
           : '',
-        r.status === 'pending' ? 'Next request after ' + new Date(r.next).toLocaleString() : '',
+        r.status === 'pending' && canRetry
+          ? r.next > Date.now()
+            ? 'Next request after ' + new Date(r.next).toLocaleString()
+            : 'Waiting for ' + app.caller + ' to request the notification again.'
+          : '',
+        r.status === 'quarantined' || r.status === 'pending'
+          ? app.state === 'revoked'
+            ? 'Access revoked. This connection cannot deliver notifications.'
+            : app.expires <= Date.now()
+              ? 'Access expired. The owner can set up a new connection.'
+              : !canRetry
+                ? 'Delivery is paused. The owner can resume it in Connections.'
+                : r.status === 'pending'
+                  ? ''
+                  : (r.manual || 0) >= 3
+                    ? 'The owner has used all three retries.'
+                    : pending.length
+                      ? 'The owner can retry after the current notification finishes.'
+                      : 'The owner can retry this notification.'
+          : '',
       ]) {
         if (!text) continue;
         const line = document.createElement('p');
+        line.style.overflowWrap = 'anywhere';
         line.textContent = text;
         info.append(line);
       }
-      if (
-        r.status === 'quarantined' &&
-        app.state === 'active' &&
-        !app.pausedAll &&
-        app.expires > Date.now() &&
-        (r.manual || 0) < 3
-      ) {
+      if (r.status === 'quarantined' && !pending.length && canRetry && (r.manual || 0) < 3) {
         const row = document.createElement('div');
         row.className = 'wrap';
         info.append(row);
@@ -144,7 +159,7 @@ export function history(parent, app, button, resend) {
             attempts,
             at,
             firstFailure,
-            next,
+            next: status === 'pending' && canRetry ? next : null,
             origin,
           })
         );
