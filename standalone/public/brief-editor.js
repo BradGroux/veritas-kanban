@@ -1,0 +1,297 @@
+import { current, fields, nextDraft, transition, preview } from './brief-model.js';
+import { visibleTask } from './links.js';
+const field = (key, label, value = '', required = false) =>
+  `<label class="field">${esc(label)}<input name="${key}" maxlength="2000" value="${esc(value)}" ${required ? 'required' : ''}></label>`;
+const group = (label, body, open = false) =>
+  `<details class="project-guide" ${open ? 'open' : ''}><summary>${esc(label)} ${I('ChevronDown')}</summary><div class="stack">${body}</div></details>`;
+const control = (key, label, cls = 'border') =>
+  `<button type="button" class="${cls}" data-brief="${key}">${label}</button>`;
+const read = (root, key) => root.querySelector('[name=' + key + ']').value.trim();
+function help() {
+  show(
+    'Planning guide',
+    `<div class="library-form">
+ <section class="stack"><h2>Preview a plan</h2><p>Open Plan on an existing task and choose Prepare a brief. Describe the result, how to check it and who will check it. Save the edition, then choose Preview work.</p>
+ <p>Applying a plan would create or update the tasks you select. This preview cannot apply changes, run work or deliver a result.</p></section>
+ <section class="stack"><h2>Fix a gap</h2><p>Look under Needs a decision. Open the outcome, then choose Edit brief. Clear any incorrect task and select the task that will supply the proof. If no task exists, propose one. Save and check the preview again.</p></section>
+ <section class="stack"><h2>What the fields mean</h2><p>An outcome is a promise. A check says what would prove it. A verifier checks the proof. A prerequisite must finish before dependent work starts. Leave an unknown baseline blank and record who can confirm it.</p></section>
+ <section class="stack"><h2>How editions work</h2><p>Each save keeps the earlier text. Submit the edition to the assigned reviewer or, if none, the task owner. A new edition needs a new decision. A personal self-check stays on this board. Approval of a brief does not approve the finished work.</p></section>${btn('close', 'Back to Plan')}</div>`
+  );
+}
+export function openBrief(action, id, saved) {
+  if (action === 'briefHelp') return help();
+  const tasks = db.tasks.filter((t) => visibleTask(db, t) && !t.bin);
+  if (action === 'briefLibrary')
+    return show(
+      'Prepare a brief',
+      '<div class="library-form"><h2>Choose an existing task</h2>' +
+        (tasks
+          .map(
+            (t) =>
+              '<div class="wrap">' + btn('brief:' + t.id, esc(t.title) + ' · VK-' + t.id) + '</div>'
+          )
+          .join('') || '<p>Create a task first.</p>') +
+        '</div>'
+    );
+  const t = tasks.find((x) => x.id === id);
+  if (!t) return toast('Task unavailable.');
+  const { owner, reviewer } = t;
+  const history = structuredClone(t.briefs ?? []),
+    draft = current(history),
+    last = history.at(-1),
+    workspace = session.workspace,
+    actor = me;
+  const edit = action === 'brief';
+  if ((edit && cannotEditBoard()) || (!edit && !draft)) return;
+  const prior = draft?.values ?? {};
+  if (
+    saved &&
+    (saved.workspace !== workspace ||
+      saved.count !== history.length ||
+      !Array.isArray(saved.order) ||
+      saved.order.length < 1 ||
+      saved.order.length > 100 ||
+      saved.order.some((k) => k !== '' && !draft?.outcomes.some((o) => o.id === k)))
+  )
+    return;
+  const inputs = (keys) => keys.map((k) => field(k, fields[k], prior[k])).join('');
+  const editor = `<section class="stack"><h2>${esc(t.title)}</h2><p>Decision owner · ${esc(db.people[t.reviewer >= 0 ? t.reviewer : t.owner] || 'Unassigned')}</p>${inputs(['audience', 'problem', 'promise', 'exclusions'])}</section>
+ <section class="stack"><h2>Outcomes</h2><div class="stack" data-outcomes></div><div class="wrap">${control('add', 'Add outcome')}</div></section>
+ ${group('Evidence and limits', inputs(['evidence', 'baseline', 'limits', 'deadline', 'failure']))}
+ ${group('Open decisions', inputs(['question', 'answerer']))}
+ ${group('Cost, impact and recovery', inputs(['cost', 'impact', 'alternatives', 'recovery']))}
+ ${group('Technical details', inputs(['data', 'load', 'dependencies', 'compatibility', 'rollback']))}
+ <div class="wrap">${control('save', 'Save edition', 'primary')}${btn('close', 'Cancel')}</div>`;
+  function review() {
+    const rows = Object.entries(preview(db, draft))
+      .map(([name, items]) =>
+        !items.length
+          ? ''
+          : `<section class="stack"><h2>${name}</h2>${items
+              .map(({ outcome: o, task: x, reason }) =>
+                group(
+                  o.label + ' · ' + (x?.title || o.proposal || reason),
+                  [
+                    ['Owner', db.people[x?.owner] || 'Unassigned'],
+                    ['Result', o.change || o.label],
+                    ['Dependency', reason],
+                    ['Proof', o.proof],
+                    ['Verifier', o.verifier],
+                    ['Recovery', prior.rollback || prior.recovery || 'Unknown'],
+                  ]
+                    .map(([k, v]) => '<p><b>' + k + '</b> ' + esc(v) + '</p>')
+                    .join('')
+                )
+              )
+              .join('')}</section>`
+      )
+      .join('');
+    const canDecide =
+      !session.personal &&
+      last.kind === 'submit' &&
+      actor !== draft.actor &&
+      (t.reviewer >= 0 ? t.reviewer : t.owner) === actor &&
+      !viewer();
+    const decision = last.kind === 'submit' && (session.personal || canDecide);
+    return `<section class="stack"><h2>${esc(t.title)} · Edition ${draft.edition}</h2><p>Preview only. No tasks will be created or changed.</p>
+ ${group(
+   'Brief and earlier editions',
+   history
+     .slice()
+     .reverse()
+     .map(
+       (r) =>
+         '<h3>Edition ' +
+         r.edition +
+         ' · ' +
+         esc(db.people[r.actor]) +
+         '</h3>' +
+         (r.kind === 'draft'
+           ? Object.entries(r.values)
+               .filter(([k, v]) => k !== 'baseline' && v)
+               .map(([k, v]) => '<p><b>' + fields[k] + '</b> ' + esc(v) + '</p>')
+               .join('') +
+             '<p>Baseline · ' +
+             esc(r.values.baseline || 'Unknown') +
+             '</p>' +
+             r.outcomes
+               .map(
+                 (o) =>
+                   '<p>' + esc(o.label) + ' · ' + esc(o.proof) + ' · ' + esc(o.verifier) + '</p>'
+               )
+               .join('')
+           : '<p>' +
+             {
+               submit: 'Submitted',
+               accept: 'Accepted',
+               return: 'Changes requested',
+               self: 'Personal self-check',
+             }[r.kind] +
+             ' · ' +
+             esc(r.reason || '') +
+             '</p>')
+     )
+     .join('')
+ )}</section>
+ ${rows}
+ <section class="stack"><h2>Brief review</h2><p>${{ draft: 'Draft', submit: 'Awaiting review', accept: 'Accepted', return: 'Changes requested', self: 'Personal self-check' }[last.kind]}${last.reason ? ' · ' + esc(last.reason) : ''}</p>
+ ${decision ? field('reason', 'Reason', '', true) : ''}
+ <div class="wrap">${last.kind === 'draft' && actor === draft.actor && !cannotEditBoard() ? control('submit', 'Submit brief', 'primary') : ''}
+ ${decision ? (session.personal ? control('self', 'Record personal self-check') : control('accept', 'Accept edition', 'primary') + control('return', 'Request changes')) : ''}
+ ${cannotEditBoard() ? '' : btn('brief:' + id, 'Edit brief')}${btn('close', 'Close preview')}</div></section>`;
+  }
+  show(
+    edit ? 'Prepare a brief' : 'Preview work',
+    (edit
+      ? '<form data-form="briefDraft" class="library-form brief-form">' + editor
+      : '<div class="library-form brief-form">' + review()) +
+      '<p role="status"></p>' +
+      (edit ? '</form>' : '</div>')
+  );
+  if (saved) screens.at(-1).focus = page === "task" ? "brief:" + id : "briefLibrary";
+  const root = screens.at(-1).content,
+    list = root.querySelector('[data-outcomes]'),
+    status = root.querySelector('[role=status]');
+  function add(o = {}) {
+    const row = document.createElement('div');
+    row.className = 'stack resource-links';
+    row.dataset.outcome = o.id || '';
+    row.innerHTML =
+      field('label', 'Outcome', o.label, true) +
+      field('proof', 'How to check it', o.proof, true) +
+      field('verifier', 'Who will verify it?', o.verifier, true) +
+      group(
+        'Link or propose work',
+        tasks
+          .map(
+            (x) =>
+              `<label class="check"><input type="checkbox" name="target-${x.id}" value="${x.id}" ${o.targets?.includes(x.id) ? 'checked' : ''}><span>${esc(x.title)} · VK-${x.id}</span></label>`
+          )
+          .join('') +
+          field('proposal', 'Proposed task', o.proposal) +
+          field('change', 'Change to linked tasks', o.change)
+      ) +
+      '<div class="wrap">' +
+      control('up', 'Move up', '') +
+      control('remove', 'Remove', '') +
+      '</div>';
+    list.append(row);
+    refresh();
+    return row;
+  }
+  function refresh() {
+    for (const r of list.children) {
+      r.querySelector('[data-brief=up]').hidden = !r.previousElementSibling;
+      r.querySelector('[data-brief=remove]').hidden = list.children.length === 1;
+    }
+  }
+  const form = root.querySelector('form');
+  function markEdited() {
+    form.querySelector('input').dispatchEvent(new Event('input', { bubbles: true }));
+  }
+  if (edit) {
+    const items = saved
+      ? saved.order.map((k) => draft?.outcomes.find((o) => o.id === k) ?? {})
+      : (draft?.outcomes ?? [{}]);
+    for (const o of items) add(o);
+    form.briefSnapshot = () => ({
+      workspace,
+      task: id,
+      count: history.length,
+      order: [...list.children].map((r) => r.dataset.outcome),
+    });
+    form.onsubmit = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+    };
+  }
+  root.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-brief]');
+    if (!button) return;
+    const key = button.dataset.brief,
+      r = button.closest('[data-outcome]');
+    if (key === 'add') {
+      if (list.children.length >= 100) {
+        status.textContent = 'Keep each edition to 100 outcomes.';
+        return;
+      }
+      add().querySelector('input').focus();
+      markEdited();
+      return;
+    }
+    if (key === 'remove' || key === 'up') {
+      if (key === 'remove') r.remove();
+      else list.insertBefore(r, r.previousElementSibling);
+      refresh();
+      markEdited();
+      return;
+    }
+    const live = db.tasks.find((x) => x.id === id);
+    if (
+      !live ||
+      live.bin ||
+      session.workspace !== workspace ||
+      actor !== me ||
+      JSON.stringify(live.briefs ?? []) !== JSON.stringify(history) ||
+      live.owner !== owner ||
+      live.reviewer !== reviewer
+    ) {
+      status.textContent =
+        'This task changed. Keep your edits and compare the latest edition before saving.';
+      return;
+    }
+    for (const el of root.querySelectorAll('[required]')) {
+      el.setCustomValidity(el.value.trim() ? '' : 'Enter a value.');
+      if (!el.reportValidity()) return;
+    }
+    const entry = edit
+      ? nextDraft(
+          history,
+          Object.fromEntries(Object.keys(fields).map((k) => [k, read(root, k)])),
+          [...list.children].map((node) => ({
+            id: node.dataset.outcome,
+            label: read(node, 'label'),
+            proof: read(node, 'proof'),
+            verifier: read(node, 'verifier'),
+            proposal: read(node, 'proposal'),
+            change: read(node, 'change'),
+            targets: [...node.querySelectorAll(':checked')].map((c) => Number(c.value)),
+          })),
+          actor,
+          workspace
+        )
+      : {
+          kind: key,
+          actor,
+          workspace,
+          edition: draft.edition,
+          ...(key === 'submit' ? {} : { reason: read(root, 'reason') }),
+        };
+    const briefs = [...history, entry];
+    if (!transition(live, { ...live, briefs }, actor, workspace, session.personal, !viewer(), db)) {
+      status.textContent = 'Check your assignment and the linked tasks before saving.';
+      return;
+    }
+    if (edit) form.requestSubmit();
+    live.briefs = briefs;
+    if (!reviewerOnly())
+      log(
+        live,
+        'Brief edition ' +
+          entry.edition +
+          ' · ' +
+          {
+            draft: 'Saved',
+            submit: 'Submitted',
+            accept: 'Accepted',
+            return: 'Changes requested',
+            self: 'Personal self-check',
+          }[entry.kind]
+      );
+    save();
+    if (edit && screens.at(-2)?.title === 'Preview work') screens.splice(-2, 1);
+    returnFromScreen();
+    if (!edit) openBrief('briefPreview', id);
+  });
+  return form;
+}

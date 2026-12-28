@@ -1,3 +1,4 @@
+import {fields as briefFields, transition as validBrief} from "./public/brief-model.js";
 import {deliveryError} from "./public/deliveries.js";
 import { applyCommand } from "./workspace-api.js";
 import {auditPage,recordWorkspace} from "./audit.js";
@@ -139,7 +140,21 @@ const template = z.tuple([text, text]).rest(
     days: text,
   }),
 );
+const briefText = z.string().max(2000);
+const briefBase = {actor:index, edition:z.int().positive(), workspace:z.string().min(1)};
+const briefRow = z.discriminatedUnion("kind", [
+  z.strictObject({...briefBase, kind:z.literal("draft"),
+    values:z.strictObject(Object.fromEntries(Object.keys(briefFields).map(k=>[k,briefText]))),
+    outcomes:z.array(z.strictObject({
+      id:z.uuid(), checkId:z.uuid(), label:briefText.trim().min(1), proof:briefText.trim().min(1),
+      verifier:briefText.trim().min(1), targets:z.array(index).max(100), proposal:briefText, change:briefText
+    })).min(1).max(100)
+  }),
+  z.strictObject({...briefBase,kind:z.literal("submit")}),
+  z.strictObject({...briefBase,kind:z.enum(["accept","return"]),reason:briefText.trim().min(1)})
+]);
 const task = z.looseObject({
+  briefs:z.array(briefRow).optional(),
   parent:index.optional(), priority:index.max(3).optional(),
   gate: z
     .strictObject({ proof: index.max(3), approval: z.boolean() })
@@ -382,6 +397,8 @@ function verifyReviewer(old, board, user) {
       if (!added.every((e) => e[3] === "comment" || e[3] === "decision"))
         return false;
       const expected = { ...prior, events: task.events };
+      if (prior.reviewer === user.slot && ["accept","return"].includes(task.briefs?.at(-1)?.kind))
+        expected.briefs = task.briefs;
       if (added.some((e) => e[3] === "decision")) {
         if (
           prior.reviewer !== user.slot ||
@@ -401,7 +418,7 @@ function verifyReviewer(old, board, user) {
   );
 }
 
-function verifyHistory(old, board, user, gitChange, directory) {
+function verifyHistory(old, board, user, gitChange, directory, workspace) {
   const tasks = new Map(board.tasks.map((t) => [t.id, t]));
   const prefix = (before, after) =>
     check(
@@ -420,6 +437,13 @@ function verifyHistory(old, board, user, gitChange, directory) {
     check(tasks.has(id), "Archive tasks to preserve their history.");
   for (const t of board.tasks) {
     const prior = previous.get(t.id);
+    if (!equal(prior?.briefs, t.briefs)) {
+      const deciding = ["accept","return"].includes(t.briefs?.at(-1)?.kind);
+      check(user.role !== "reviewer" || deciding, "Only review the assigned brief.",403);
+      check(validBrief(prior,t,user.slot,workspace,false,
+        prior && assignedReviewer({...prior, reviewer: prior.reviewer < 0 ? prior.owner : prior.reviewer},user.slot,directory), board),
+        "Review the latest brief and check your assignment.",409);
+    }
     if (t.legacyId) {
       check(!legacyIds.has(t.legacyId), "Duplicate task link.");
       legacyIds.add(t.legacyId);
@@ -1258,7 +1282,7 @@ export function storage(dir, clock = Date.now) {
         (prefs.avatar ?? null) !== (storedPrefs.avatar ?? null);
       if (json !== state.data || profileChanged) {
         if (u.role === "reviewer") verifyReviewer(old, content, u);
-        verifyHistory(old, content, u, gitChange, directory);
+        verifyHistory(old, content, u, gitChange, directory, workspace);
         check(
           !old || content.projects.length >= old.projects.length,
           "Archive projects to keep their history.",

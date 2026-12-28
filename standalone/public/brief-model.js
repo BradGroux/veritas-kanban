@@ -1,0 +1,156 @@
+import { visibleTask } from './links.js';
+export const fields = {
+  audience: 'Audience',
+  problem: 'Problem',
+  promise: 'Promise',
+  exclusions: 'Exclusions',
+  evidence: 'Evidence and date',
+  baseline: 'Baseline',
+  limits: 'Limits',
+  deadline: 'Deadline',
+  failure: 'What would count as failure?',
+  question: 'Open decision',
+  answerer: 'Who can answer?',
+  cost: 'Cost',
+  impact: 'User impact',
+  alternatives: 'Alternatives',
+  recovery: 'Recovery',
+  data: 'Data ownership',
+  load: 'Workload',
+  dependencies: 'Dependencies',
+  compatibility: 'Compatibility',
+  rollback: 'Rollback',
+};
+export const current = (rows) => rows?.findLast((r) => r.kind === 'draft');
+export function nextDraft(rows, values, outcomes, actor, workspace) {
+  const prior = current(rows);
+  return {
+    kind: 'draft',
+    edition: (prior?.edition || 0) + 1,
+    actor,
+    workspace,
+    values,
+    outcomes: outcomes.map((o) => {
+      const old = prior?.outcomes.find((x) => x.id === o.id);
+      return {
+        ...o,
+        id: old?.id ?? crypto.randomUUID(),
+        checkId: old && old.proof === o.proof ? old.checkId : crypto.randomUUID(),
+      };
+    }),
+  };
+}
+export function transition(before, after, actor, workspace, personal, reviewer, board) {
+  const rows = before?.briefs ?? [],
+    log = after.briefs ?? [];
+  if (
+    !Array.isArray(log) ||
+    log.length !== rows.length + 1 ||
+    JSON.stringify(log.slice(0, -1)) !== JSON.stringify(rows)
+  )
+    return false;
+  const row = log.at(-1),
+    last = rows.at(-1),
+    draft = current(rows);
+  if (!before || !visibleTask(board, after) || row.actor !== actor || row.workspace !== workspace)
+    return false;
+  if (row.kind === 'draft') {
+    if (row.edition !== (draft?.edition || 0) + 1) return false;
+    const seen = new Set(),
+      retired = new Set(rows.flatMap((r) => r.outcomes?.flatMap((o) => [o.id, o.checkId]) ?? []));
+    const tasks = new Map(board.tasks.map((t) => [t.id, t]));
+    return row.outcomes.every((o) => {
+      const old = draft?.outcomes.find((x) => x.id === o.id);
+      if (
+        seen.has(o.id) ||
+        seen.has(o.checkId) ||
+        o.id === o.checkId ||
+        (!old && retired.has(o.id))
+      )
+        return false;
+      if (old && old.proof === o.proof ? old.checkId !== o.checkId : retired.has(o.checkId))
+        return false;
+      seen.add(o.id);
+      seen.add(o.checkId);
+      return (
+        new Set(o.targets).size === o.targets.length &&
+        o.targets.every((id) => visibleTask(board, tasks.get(id)))
+      );
+    });
+  }
+  if (!draft || row.edition !== draft.edition || draft.workspace !== workspace) return false;
+  if (row.kind === 'submit') return last.kind === 'draft' && actor === draft.actor;
+  if (last.kind !== 'submit' || !row.reason?.trim()) return false;
+  if (personal) return row.kind === 'self';
+  return (
+    reviewer &&
+    actor !== draft.actor &&
+    before.reviewer === after.reviewer &&
+    before.owner === after.owner &&
+    (before.reviewer >= 0 ? before.reviewer : before.owner) === actor &&
+    ['accept', 'return'].includes(row.kind)
+  );
+}
+export function preview(board, draft) {
+  const visible = new Map(board.tasks.filter((t) => visibleTask(board, t)).map((t) => [t.id, t]));
+  const groups = { Reuse: [], Create: [], Change: [], 'Needs a decision': [] };
+  function order(start) {
+    const stack = [[start, 0]],
+      path = [],
+      done = new Set(),
+      seen = new Set();
+    while (stack.length) {
+      const [id, i] = stack.at(-1),
+        t = visible.get(id);
+      if (!t) return 'A prerequisite is unavailable.';
+      if (i === 0) {
+        if (seen.has(id))
+          return (
+            'Correct the cycle · ' +
+            path
+              .slice(path.indexOf(id))
+              .concat(id)
+              .map((n) => visible.get(n).title)
+              .join(' → ')
+          );
+        seen.add(id);
+        path.push(id);
+      }
+      const link = t.links?.[i];
+      if (!link) {
+        done.add(id);
+        seen.delete(id);
+        path.pop();
+        stack.pop();
+        continue;
+      }
+      stack.at(-1)[1]++;
+      if (link.kind === 'dependsOn' && !done.has(link.target)) stack.push([link.target, 0]);
+    }
+    const deps =
+      visible
+        .get(start)
+        .links?.filter((l) => l.kind === 'dependsOn' && visible.get(l.target).s !== 3) ?? [];
+    return deps.length
+      ? 'Wait for ' + deps.map((l) => visible.get(l.target).title).join(', ')
+      : 'Can start now';
+  }
+  for (const outcome of draft.outcomes) {
+    if (!outcome.targets.length)
+      groups[outcome.proposal ? 'Create' : 'Needs a decision'].push({
+        outcome,
+        reason: outcome.proposal ? 'Proposed task' : 'No linked task',
+      });
+    for (const id of outcome.targets) {
+      const task = visible.get(id),
+        reason = order(id);
+      const blocked = reason.startsWith('Correct') || reason.startsWith('A prerequisite');
+      groups[blocked ? 'Needs a decision' : outcome.change ? 'Change' : 'Reuse'].push({
+        outcome,
+        task,
+        reason,
+      });
+    }
+  }
+  return groups;
+}

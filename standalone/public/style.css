@@ -2800,3 +2800,8 @@ form:has(> .sop-save[open]) > :not(.sop-save) { display: none; }
 [data-scenes] button[hidden] { display:none }
 [data-scenes] h2 { margin-bottom:0 }
 [data-inventory] li { margin-block:var(--space-6) }
+.brief-form [data-brief][hidden], .brief-form .wrap:not(:has(> :not([hidden]))) { display:none }
+.brief-form .project-guide { margin:0 }
+.brief-form .project-guide p { margin:0 }
+.brief-form .project-guide summary { min-height:var(--space-32) }
+.brief-form .project-guide .stack { gap:var(--space-12) }

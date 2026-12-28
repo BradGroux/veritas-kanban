@@ -737,7 +737,7 @@ function detail() {
  <small data-editors role="status"></small>
  <button class="edit muted" data-a="edit">${esc(t.desc || "Add a description…")}</button></div>
  ${drawerNav()}
- ${plan ? goalPanel(t, false) + taskFamily(t) + checks + results + linkedTasks(t) + activity : taskSection === "Results" ? `<vk-attempts data-task="${t.id}"></vk-attempts>` + resultFiles(t) + results + verificationPanel(t) + decisionHistory(t) + deliveries.panel(t) : taskSection === "History" ? checkHistory(t) + activity : drawerPanel(t)}
+ ${plan ? briefActions(t) + goalPanel(t, false) + taskFamily(t) + checks + results + linkedTasks(t) + activity : taskSection === "Results" ? `<vk-attempts data-task="${t.id}"></vk-attempts>` + resultFiles(t) + results + verificationPanel(t) + decisionHistory(t) + deliveries.panel(t) : taskSection === "History" ? checkHistory(t) + activity : drawerPanel(t)}
  </article>
  <div class="props ${props ? "expanded" : ""}"><h2 class="wide">Properties</h2><div class="fields">
  ${prop("Priority", select("priority",priorityNames,t.priority??2,"Priority"))}${prop("Status", select("s", stages, t.s, "Status"))}${prop("Owner", select("owner", db.people, t.owner, "Owner"))}${prop("Reviewer", select("reviewer", db.people, t.reviewer, "Reviewer"))}${prop("Project", select("p", db.projects, t.p, "Project"))}${prop("Type", select("type", db.types, t.type, "Type"))}${prop("Due date", `<input aria-label="Due date" type="date" data-change="date" value="${esc(t.date)}">`)}
@@ -853,6 +853,13 @@ function saveLibraryDefaults() {
   db.sops ??= starterProcedures();
   db.actions ??= toolsCatalog();
 }
+function briefActions(t) {
+  if(t.bin || !activeProject(t.p)) return "";
+  const last=t.briefs?.at(-1);
+  return '<div class="wrap">'+(cannotEditBoard()?"":btn("brief:"+t.id,last?"Edit brief":"Prepare a brief","FileText","border"))+
+    (last?btn("briefPreview:"+t.id,"Preview work")+'<small>Edition '+last.edition+' · '+({draft:"Draft",submit:"Awaiting review",return:"Changes requested",accept:"Accepted",self:"Personal self-check"})[last.kind]+'</small>':"")+
+    btn("briefHelp","Planning guide","BookOpen","blue")+"</div>";
+}
 function library(){return libraryContent()+libraryArchive()}
 function libraryContent() {
   const top = tabs(
@@ -879,6 +886,7 @@ function libraryContent() {
     );
   return (
     top +
+    (cannotEditBoard()?"":'<div class="wrap">'+btn("briefLibrary","Prepare a brief","FileText","border")+'</div>')+
     (db.templates.length ? "" : empty("No templates yet. Save repeatable steps as a template or restore one from Archive.")) +
     `<div class="grid">${db.templates.map(([n, c, defaults], i) => `<div class="stack panel"><b>${I("ListChecks")}${esc(n)}</b><p class="muted" style="white-space:pre-wrap">${esc(c || defaults?.description || defaults?.taskTitle || db.types[defaults?.kind ?? 0])}</p><div class="wrap">${btn("use:" + i, "Use template", "", "border")}${btn("template:" + i, "Edit")}${favoriteButton("template:"+encodeURIComponent(n))}${cannotEditBoard()?"":ib("archiveTemplate:"+i,"Archive template","Archive")}</div></div>`).join("")}</div>`
   );
@@ -2115,6 +2123,12 @@ function action(str) {
       filter = 0;
       rememberProjectLayout();
       return commit();
+    case "briefLibrary":
+    case "brief":
+    case "briefPreview":
+    case "briefHelp": {
+      return briefEditor.openBrief(a,n);
+    }
     case "demoPlan": {
       const start = app.querySelector("main");
       return import("./demo-editor.js").then(planner => {

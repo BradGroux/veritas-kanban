@@ -16,7 +16,7 @@ try {
 // Only reopen editors. Never dispatch arbitrary actions or restore hidden
 // authority, credentials, file inputs, confirmation dialogs or submitters.
 const draftEditors =
-  /^(?:create:\d+|bulkEdit|project|rename|saveview|type:\d+|(?:template|sop|addAction)(?::\d+)?|edit(?:Skill|Reference)(?::[\w-]+)?)$/;
+  /^(?:briefDraft|create:\d+|bulkEdit|project|rename|saveview|type:\d+|(?:template|sop|addAction)(?::\d+)?|edit(?:Skill|Reference)(?::[\w-]+)?)$/;
 const taskEditors =
   /^(?:edit|subtask|output|step|block|handoff|requirement|editCheck:\d+|revise|approve|goal|rules|linkTask|helperProfile)$/;
 const inlineDrafts =
@@ -70,6 +70,7 @@ function captureEditor(form) {
   return {
     route,
     key: draftShelf.keyFor(form),
+    ...(route==="briefDraft" ? {brief:form.briefSnapshot()} : {}),
     fields,
     template,
     draft,
@@ -134,6 +135,11 @@ window.addEventListener("pagehide", () => {
 
 function reopenEditor(saved) {
   const { route, template, draft, starter, goal } = saved;
+  if (route==="briefDraft") {
+    if (cannotEditBoard() || !saved.brief || !["library","task"].includes(page) ||
+        (page==="task" && task()?.id!==saved.brief.task)) return;
+    return briefEditor.openBrief("brief",saved.brief.task,saved.brief);
+  }
   if (inlineDrafts.test(route))
     return [...app.querySelectorAll("main form")].find(
       (f) => f.dataset.form === route,

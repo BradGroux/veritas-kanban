@@ -1,0 +1,236 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { start, launch, signup, synced, credentials } from './support.js';
+import { nextDraft, transition, preview, fields } from '../public/brief-model.js';
+const outcome = {
+  label: 'Show total',
+  proof: 'Read total',
+  verifier: 'Ops',
+  targets: [1, 2, 3],
+  proposal: '',
+  change: '',
+};
+test('identity, version history, authorized review and private dependencies', () => {
+  const one = nextDraft([], {}, [outcome, { ...outcome, targets: [1] }], 0, 'w');
+  const two = nextDraft(
+    [one],
+    {},
+    [
+      { ...one.outcomes[1], label: 'Another name' },
+      { ...one.outcomes[0], proof: 'Different' },
+      outcome,
+    ],
+    0,
+    'w'
+  );
+  assert.equal(two.outcomes[0].id, one.outcomes[1].id);
+  assert.equal(two.outcomes[0].checkId, one.outcomes[1].checkId);
+  assert.notEqual(two.outcomes[1].checkId, one.outcomes[0].checkId);
+  assert.notEqual(two.outcomes[2].id, one.outcomes[0].id);
+  const tasks = [1, 2, 3].map((id) => ({ id, title: 'Task ' + id, reviewer: 1, owner: 0 }));
+  const board = { tasks },
+    t = tasks[0],
+    before = { ...t, briefs: [one] };
+  const valid = (a, b, actor = 0) =>
+    transition(a, { ...a, briefs: b }, actor, 'w', false, true, board);
+  assert.ok(valid(before, [one, two]));
+  assert.ok(!valid(before, [{ ...one, actor: 1 }, two]));
+  assert.ok(!valid(before, [one, { ...two, workspace: 'other' }]));
+  const sub = { kind: 'submit', edition: 1, actor: 0, workspace: 'w' },
+    accepted = { ...sub, kind: 'accept', actor: 1, reason: 'Checked' };
+  assert.ok(valid(before, [one, sub]));
+  const submitted = { ...t, briefs: [one, sub] };
+  assert.ok(valid(submitted, [one, sub, accepted], 1));
+  assert.ok(!valid(submitted, [one, sub, { ...accepted, kind: 'self' }], 1));
+  assert.ok(!valid(submitted, [one, sub, { ...accepted, actor: 0 }]));
+  assert.ok(!valid({ ...t, briefs: [one, sub, two] }, [one, sub, two, accepted], 1));
+  assert.equal(preview(board, one).Reuse.length, 4);
+  tasks[0].links = [{ kind: 'dependsOn', target: 2 }];
+  tasks[1].links = [{ kind: 'dependsOn', target: 1 }];
+  assert.match(preview(board, one)['Needs a decision'][0].reason, /Task 1 → Task 2 → Task 1/);
+  tasks[1].bin = 'archive';
+  assert.equal(preview(board, one)['Needs a decision'][0].reason, 'A prerequisite is unavailable.');
+  assert.ok(!valid(before, [one, two]));
+});
+for (const personal of [false, true])
+  test('Plan and preview ' + (personal ? 'offline' : 'shared'), async (t) => {
+    const s = await start();
+    t.after(() => s.close());
+    const b = await launch();
+    t.after(() => b.close());
+    const p = await b.newPage();
+    p.setDefaultTimeout(3500);
+    p.on('pageerror', (e) => console.error(e.message));
+    if (personal) {
+      await p.goto(s.url + '/?personal');
+      await p.waitForSelector('header');
+    } else await signup(p, s.url);
+    const button = (name) => p.getByRole('button', { name, exact: true }).first();
+    const click = (name) => button(name).click();
+    const fill = (key, value) => p.fill('.screen [name=' + key + ']', value);
+    await p.click('header [data-a=new]');
+    await fill('title', 'Launch');
+    await p.click('.screen .primary');
+    await synced(p);
+    const data = () => p.evaluate(() => JSON.parse(JSON.stringify(task())));
+    const before = await data();
+    if (personal) {
+      await p.context().setOffline(true);
+      await click('Planning guide');
+      await click('Back to Plan');
+    }
+    await click('Prepare a brief');
+    await fill('audience', 'New users');
+    assert.equal(await button('Move up').count(), 0);
+    assert.equal(await button('Remove').count(), 0);
+    if (!personal) {
+      await fill('label', 'First');
+      await click('Add outcome');
+      await p.locator('[name=label]').last().fill('Second');
+      await click('Move up');
+      await p.reload();
+      await p.waitForSelector('[data-form=briefDraft]');
+      assert.deepEqual(
+        await p.locator('[name=label]').evaluateAll((els) => els.map((el) => el.value)),
+        ['Second', 'First']
+      );
+      assert.equal(await p.inputValue('[name=audience]'), 'New users');
+    }
+    await click('Cancel');
+    assert.deepEqual(await data(), before);
+    assert.equal(
+      await p.evaluate(() => document.activeElement.innerText.trim()),
+      'Prepare a brief'
+    );
+    await click('Prepare a brief');
+    for (const [key, value] of Object.entries({
+      audience: 'Buyers',
+      promise: 'Show total',
+      label: 'Launch',
+      proof: 'See total',
+      verifier: 'Sam',
+    }))
+      await fill(key, value);
+    await click('Save edition');
+    await synced(p);
+    assert.equal((await data()).briefs.length, 1);
+    await click('Preview work');
+    await p.getByText('Needs a decision', { exact: true }).waitFor();
+    const saved = await data();
+    await click('Close preview');
+    assert.deepEqual(await data(), saved);
+    await click('Edit brief');
+    await p.locator('summary').filter({ hasText: 'Link or propose work' }).click();
+    await p.locator('[data-outcome] input[type=checkbox]').last().check();
+    await fill('label', 'Check total');
+    await click('Save edition');
+    await synced(p);
+    const second = await data();
+    assert.equal(second.briefs[0].outcomes[0].label, 'Launch');
+    assert.equal(second.briefs[1].outcomes[0].id, second.briefs[0].outcomes[0].id);
+    await click('Preview work');
+    await p.getByText('Reuse', { exact: true }).waitFor();
+    await click('Submit brief');
+    await synced(p);
+    if (personal) {
+      await fill('reason', 'Verified locally');
+      await click('Record personal self-check');
+      await synced(p);
+      assert.equal((await data()).briefs.at(-1).kind, 'self');
+    } else assert.equal(await button('Accept edition').count(), 0);
+    await click('Close preview');
+    await p.setViewportSize({ width: 390, height: 810 });
+    if (personal) await p.context().setOffline(true);
+    await button('Planning guide').focus();
+    await p.keyboard.press('Enter');
+    await p.getByText('Fix a gap', { exact: true }).waitFor();
+    assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  });
+function client(server) {
+  let cookie = '',
+    actor = '';
+  return async (action, data, status = 200, origin = server.url) => {
+    const response = await fetch(server.url + '/api/' + action, {
+      method: data ? 'POST' : 'GET',
+      headers: {
+        origin,
+        cookie,
+        'x-veritas-user': actor,
+        'content-type': 'application/json',
+      },
+      body: data ? JSON.stringify(data) : undefined,
+    });
+    const result = await response.json();
+    if (result.actor) actor = result.actor;
+    if (Array.isArray(status)) {
+      assert.ok(status.includes(response.status), action + ' ' + response.status);
+      return response.status;
+    }
+    assert.equal(response.status, status, action + ' ' + (result.error ?? ''));
+    if (response.headers.get('set-cookie'))
+      cookie = response.headers.get('set-cookie').split(';')[0];
+    return result;
+  };
+}
+test('shared server preserves winning revision, rejects stale edits and binds reviewer to edition', async (t) => {
+  const s = await start();
+  t.after(() => s.close());
+  const owner = client(s),
+    peer = client(s);
+  await owner('setup', credentials);
+  const { code } = await owner('invite', { label: 'Eli' });
+  await peer('join', { ...credentials, code, username: 'eli', name: 'Eli Park' });
+  const state = await owner('state');
+  const data = {
+    ...state.prefs,
+    projects: ['Launch'],
+    types: ['Content'],
+    messages: [],
+    templates: [],
+    tasks: [
+      {
+        id: 1,
+        title: 'Pricing',
+        p: 0,
+        type: 0,
+        owner: 0,
+        reviewer: 1,
+        s: 0,
+        date: '',
+        minutes: 0,
+        bin: '',
+        checks: [],
+        events: [],
+      },
+    ],
+  };
+  await owner('save', { ...state, data, name: credentials.name });
+  const first = await owner('state'),
+    second = await peer('state');
+  const values = Object.fromEntries(Object.keys(fields).map((k) => [k, '']));
+  const draft = nextDraft([], values, [{ ...outcome, targets: [1] }], 0, first.workspace);
+  async function append(api, base, row, status = 200) {
+    const body = structuredClone({ ...base.shared, ...base.prefs });
+    (body.tasks[0].briefs ??= []).push(row);
+    await api(
+      'save',
+      { ...base, data: body, name: api === owner ? credentials.name : 'Eli Park' },
+      status
+    );
+  }
+  await append(owner, first, draft);
+  await append(peer, second, { ...draft, actor: 1 }, 409);
+  const sub = { kind: 'submit', actor: 0, workspace: first.workspace, edition: 1 };
+  await append(owner, await owner('state'), sub);
+  await append(owner, await owner('state'), { ...sub, kind: 'accept', reason: 'Self' }, 409);
+  await append(peer, await peer('state'), {
+    ...sub,
+    actor: 1,
+    kind: 'accept',
+    reason: 'Verified total',
+  });
+  const after = (await owner('state')).shared.tasks[0];
+  assert.equal(after.s, 0);
+  assert.equal(after.briefs.at(-1).reason, 'Verified total');
+  assert.equal(after.briefs[0].actor, 0);
+});
