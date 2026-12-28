@@ -128,6 +128,14 @@ test('Results keeps all eight in the total while filtering by failure in both th
     await report.locator('summary:visible').press('Enter');
     await report.getByText(/Observation 6/).waitFor();
     assert.match(await report.innerText(), /6 of 8 verified/);
+    for (const name of [/^Failed · Check 6/, /^Recheck the result/]) {
+      await p.evaluate(() => switchSection('Handoff'));
+      const link = p.locator('.handoff-text').getByRole('link', { name });
+      await link.press('Enter');
+      const attempt = p.locator('[data-result]:focus');
+      await attempt.waitFor();
+      assert.match(await attempt.innerText(), /Observation 6/);
+    }
     assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   }
 });
