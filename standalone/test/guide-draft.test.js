@@ -44,7 +44,7 @@ test('prepare, edit, preview, download and discard a private guide without board
       'PORT',
       'No supporting source selected.',
       'setup.md · L1',
-      'Check that The app opens',
+      'Expected result — The app opens',
     ])
       assert.ok(text.includes(label), label);
     assert.doesNotMatch(text, /private-value|do not include this/);
@@ -353,4 +353,118 @@ test('shared copies stop on changed terms and missing recovery, then allow the c
     assert.throws(() => copy(text.replace(from, to)), /Policy/);
   assert.throws(() => copy(text + ' If filing fails.'), /recovery/);
   assert.match(copy(text + ' If filing fails, contact Operations.'), /Operations/);
+});
+
+test('all eight guide formats retain exact sources and edits through private save and reopen', async (t) => {
+  const server = await start();
+  t.after(() => server.close());
+  const browser = await launch();
+  t.after(() => browser.close());
+  const expected = {
+    Tutorial: ['Setup', 'Step', 'Check', 'Failure', 'Recovery'],
+    Procedure: ['Approved term', 'Owner', 'Step', 'Handoff', 'Exception', 'Check', 'Proof'],
+    'Project overview': ['Owner', 'Rule', 'Decision', 'Progress', 'Handoff'],
+    'Technical reference': [
+      'Entry point',
+      'Module',
+      'Interface',
+      'Route',
+      'Related table',
+      'Configuration',
+      'Dependency',
+    ],
+    'Contributor guide': [
+      'Setup',
+      'Command',
+      'Configuration',
+      'Interface',
+      'Check',
+      'Failure',
+      'Rollback',
+    ],
+    'Decision record': ['Decision', 'Owner', 'Exception', 'Proof'],
+    'Release notes': ['Progress', 'Decision', 'Check', 'Proof', 'Rollback'],
+    'Recovery guide': ['Failure', 'Recovery', 'Rollback', 'Check', 'Owner'],
+  };
+  for (const colorScheme of ['light', 'dark']) {
+    const page = await browser.newPage({ colorScheme, viewport: { width: 390, height: 800 } });
+    page.setDefaultTimeout(4000);
+    await page.goto(server.url + '/?personal');
+    await page.waitForSelector('header');
+    await page.context().setOffline(true);
+    const before = await page.evaluate(() => {
+      projectInventory.open();
+      return JSON.stringify(db);
+    });
+    await page.fill('[name=audience]', 'Launch manager');
+    const inputs = {
+      'terms.md': [
+        'Owner: Dana',
+        'Approved term: Annual = 12 months',
+        'Setup: Sign in',
+        'Step: Open pricing',
+        'Handoff: Finance',
+        'Exception: Renewal',
+        'Check: The rate matches',
+        'Proof: Invoice',
+        'Failure: Incorrect tax',
+        'Recovery: Stop and contact Finance',
+        'Rollback: Restore previous rates',
+        'Decision: Hold',
+        'Rule: Use the approved rate',
+        'Progress: Draft',
+        'Configuration: PORT=hidden',
+      ].join('\n'),
+      'package.json': '{"main":"main.ts","dependencies":{"rates":"1"},"scripts":{"test":"hidden"}}',
+      'main.ts': "import 'rates'\nexport const total = 1\nrouter.get('/price', show)",
+      'table.sql': 'REFERENCES orders(id)',
+    };
+    await page
+      .locator('input[type=file]')
+      .first()
+      .setInputFiles(
+        Object.entries(inputs).map(([name, text]) => ({
+          name,
+          mimeType: 'text/plain',
+          buffer: Buffer.from(text),
+        }))
+      );
+    const click = (name) => page.getByRole('button', { name, exact: true }).click();
+    await click('Review sources');
+    const select = page.locator('[data-inventory] select').first();
+    await select.waitFor();
+    assert.deepEqual(await select.locator('option').allTextContents(), Object.keys(expected));
+    for (const [format, kinds] of Object.entries(expected)) {
+      await select.selectOption({ label: format });
+      await click('Prepare draft');
+      const first = page.locator('[data-draft] textarea').first();
+      await first.fill('Keep my example.');
+      await click('Preview');
+      assert.match(await page.locator('[data-draft]').innerText(), /Keep my example/);
+      const saved = page.waitForEvent('download');
+      await click('Download private draft');
+      const path = await (await saved).path();
+      const raw = await (await import('node:fs/promises')).readFile(path, 'utf8');
+      assert.doesNotMatch(raw, /hidden|Recorded evidence/);
+      const { sections } = JSON.parse(raw);
+      assert.deepEqual(sections.map((s) => s.title).sort(), [...kinds].sort());
+      for (const section of sections) {
+        assert.equal(section.gap, false, format + ' ' + section.title);
+        const [name, anchor] = section.source.split(' · ');
+        assert.ok(anchor);
+        assert.equal(
+          section.hash,
+          (await import('node:crypto')).createHash('sha256').update(inputs[name]).digest('hex')
+        );
+      }
+      await click('Discard draft');
+      await page.locator('[data-compare]').setInputFiles(path);
+      await first.waitFor();
+      assert.equal(await first.inputValue(), 'Keep my example.');
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      await click('Discard draft');
+    }
+    assert.equal(await page.evaluate(() => JSON.stringify(db)), before);
+    await page.close();
+  }
 });

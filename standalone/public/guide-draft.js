@@ -57,8 +57,8 @@ export function generate(rows, format) {
       seen.add(kind);
       const description =
         {
-          Check: 'Check that ',
-          Proof: 'Recorded evidence — ',
+          Check: 'Expected result — ',
+          Proof: 'Evidence listed by the source — ',
           Command: 'Run ',
           Failure: 'If this happens — ',
           Configuration: 'Set up ',
