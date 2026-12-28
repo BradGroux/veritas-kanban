@@ -171,17 +171,17 @@ const projectInventory = (() => {
     show(
       'Document this project',
       `
-      <label class="field">Who will use the guide?<input name="audience" required placeholder="For example, a new project manager"></label>
-      <section class="stack"><h2>Workspace sources</h2>
+      <div class="library-form"><label class="field">Who will use the guide?<input name="audience" required placeholder="For example, a new project manager"></label>
+      <section class="resource-links"><h2>Workspace sources</h2>
       ${records.map((r, i) => `<label class="check"><input type="checkbox" value="${i}"><span>${esc(r.name)} · ${esc(r.location)}${r.retired ? ' · Retired' : ''}</span></label>`).join('')}
       </section>
-      <section class="stack"><h2>Local sources</h2>
+      <section class="stack resource-links"><h2>Local sources</h2>
       <p class="muted">Select guides, JavaScript, TypeScript, SQL or package.json files up to 2 MB each. Files stay on this device.</p>
       <label class="field">Choose files<input type="file" multiple></label>
       <label class="field">Choose a folder<input type="file" webkitdirectory multiple></label></section>
       <div class="wrap">${btn('inspectSources', 'Review sources', '', 'primary')}${btn('close', 'Cancel')}</div>
       ${cannotEditBoard() ? '' : '<div class="wrap">' + btn('inventorySkill', 'Create reusable skill', 'FileText', 'border') + '</div>'}
-      <section aria-live="polite" class="stack" data-inventory></section>`
+      <section aria-live="polite" class="stack resource-links" data-inventory></section></div>`
     );
     const el = screens.at(-1).content;
     const result = el.querySelector('[data-inventory]');
@@ -220,10 +220,12 @@ const projectInventory = (() => {
             .map((r) =>
               !r.hash
                 ? `<p>${esc(r.gap)}</p>`
-                : `<details class="section"><summary>${esc(r.name)}${r.retired ? ' · Retired' : ''}${r.conflict ? ' · Compare editions' : ''}${r.gap ? ' · Needs review' : ''}</summary>
-          <p>${esc(r.location)} · ${esc(r.owner)}</p><small>Edition · ${r.hash}</small>
+                : `<details class="project-guide"><summary>${esc(r.name)}${r.retired ? ' · Retired' : ''}${r.conflict ? ' · Compare editions' : ''}${r.gap ? ' · Needs review' : ''} ${I('ChevronDown')}</summary>
+          <p>${esc(r.location)} · ${esc(r.owner)}${r.edition?.version ? ' · Version ' + esc(r.edition.version) : ''}</p>
           ${r.gap ? `<p>${esc(r.gap)}</p>` : ''}
-          <ul>${r.facts.map((f) => `<li>${esc(f.label)} <small>· ${esc(f.anchor)}</small></li>`).join('')}</ul></details>`
+          <ul>${r.facts.map((f) => `<li>${esc(f.label)}${/^L[0-9]+$/.test(f.anchor) ? ' <small>· Line ' + f.anchor.slice(1) + '</small>' : ''}</li>`).join('')}</ul>
+          <details class="project-guide"><summary>Source details ${I('ChevronDown')}</summary><small>SHA-256 · ${r.hash}</small>
+          <ol>${r.facts.map((f) => `<li>${esc(f.anchor)}</li>`).join('')}</ol></details></details>`
             )
             .join('');
       } catch {

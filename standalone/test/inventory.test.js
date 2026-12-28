@@ -31,7 +31,7 @@ for (const personal of [true, false])
     assert.match(await output.innerText(), /Choose at least/);
     await page.getByLabel(/Review launch pricing/).check();
     await button('Review sources').click();
-    await output.locator('summary').click();
+    await output.locator('summary').first().click();
     assert.match(await output.innerText(), /Test both totals/);
     assert.doesNotMatch(await output.innerText(), /Release a patch/);
     await page
@@ -52,7 +52,7 @@ for (const personal of [true, false])
         ].map(([name, s]) => ({ name, mimeType: 'text/plain', buffer: Buffer.from(s) }))
       );
     await button('Review sources').click();
-    await output.locator('summary').nth(6).waitFor();
+    await output.locator(':scope > details > summary').nth(6).waitFor();
     await output.locator('details').evaluateAll((rows) => rows.forEach((r) => (r.open = true)));
     const text = await output.innerText();
     for (const token of [
@@ -79,6 +79,7 @@ for (const personal of [true, false])
     assert.deepEqual(requests, []);
     for (const width of [390, 1180]) {
       await page.setViewportSize({ width, height: 800 });
+      await assertCheckboxSpacing(page);
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     }
     await button('Create reusable skill').click();
@@ -92,3 +93,18 @@ for (const personal of [true, false])
     );
     assert.deepEqual(errors, []);
   });
+
+async function assertCheckboxSpacing(page) {
+  const rows = await page.locator('.screen label.check').evaluateAll((labels) =>
+    labels.map((label) => {
+      const box = label.querySelector('input').getBoundingClientRect();
+      const text = label.querySelector('span').getBoundingClientRect();
+      return (
+        box.width === 18 &&
+        text.left - box.right === 10 &&
+        Math.abs(text.top + text.height / 2 - box.top - box.height / 2) < 1
+      );
+    })
+  );
+  assert.ok(rows.length && rows.every(Boolean));
+}
