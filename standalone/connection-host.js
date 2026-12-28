@@ -73,7 +73,7 @@ export function connectionHost(dir, store, engines = [], capacity) {
         'Choose event types only.'
       );
       if (rules.executor !== undefined || rules.fields?.includes?.('executor')) {
-        check(rules.action === 'task.create' && !rules.source && Array.isArray(rules.fields) &&
+        check(rules.action === 'task.create' && Array.isArray(rules.fields) &&
           rules.fields.includes('executor') && engines.includes(rules.executor) &&
           createFields.shape.executor.unwrap().safeParse(rules.executor).success,
           'Choose an available task agent for direct creation requests.');
@@ -250,7 +250,7 @@ export function connectionHost(dir, store, engines = [], capacity) {
         'Check the source clock. Resend the same event ID with a fresh timestamp.',
         409
       );
-      const { mapped, errors } = mapEvent(source, active.fields, e.fields);
+      const { mapped, errors } = mapEvent(source, active.fields, e.fields, active.executor);
       check(!errors.length, errors.slice(0, 8).join(' ') + ' Correct the fields and resend.');
       const input = request.parse({
         key: 'event:' + e.id,

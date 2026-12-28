@@ -365,7 +365,7 @@ test('an independent local caller can propose but only an owner creates the exac
 });
 
 test('a registered local webhook rejects stale or unexpected input and deduplicates retries', async (t) => {
-  const s = await start();
+  const s = await start({ VERITAS_HARNESS_URL:'http://127.0.0.1:1' });
   t.after(() => s.close());
   const headers = { origin: s.url, 'content-type': 'application/json' };
   let cookie, actor;
@@ -407,8 +407,8 @@ test('a registered local webhook rejects stale or unexpected input and deduplica
     approval: true,
   };
 
-  const source = { type: 'order.changed', map: { title: 'subject', revision: 'rev' } };
-  const { grantId, code } = await owner('create', { policy: { ...policy, source } });
+  const source = { type: 'order.changed', map: { title: 'subject', revision: 'rev', executor:'agent' } };
+  const { grantId, code } = await owner('create', { policy: { ...policy, source, executor:'My harness', fields:[...policy.fields,'executor'] } });
   await owner('resume', { grantId });
   async function caller(command, opts = {}, status = 200) {
     const res = await fetch(s.url + '/api/connections/caller', {
@@ -428,11 +428,12 @@ test('a registered local webhook rejects stale or unexpected input and deduplica
     id: 'new-order-1',
     type: source.type,
     at: Date.now(),
-    fields: { subject: '<script>as text</script>', rev: String(caps.revision) },
+    fields: { agent:'My harness', subject: '<script>as text</script>', rev: String(caps.revision) },
   };
   await caller('submit', { request: {} }, 403);
   for (const [patch, status] of [
     [{ type: 'other' }, 400],
+    [{ fields: { ...event.fields, agent:'Veritas' } }, 400],
     [{ at: Date.now() - 301000 }, 409],
     [{ fields: { ...event.fields, extra: 'private' } }, 400],
     [{ fields: { subject: 'z'.repeat(66000) } }, 413],
@@ -447,6 +448,7 @@ test('a registered local webhook rejects stale or unexpected input and deduplica
   assert.equal(first.id, second.id);
   assert.equal((await member('state')).shared.tasks.length, 0);
   const preview = await owner('preview', { grantId, job: first.id });
+  assert.equal(preview.executor, event.fields.agent);
   assert.equal(preview.title, event.fields.subject);
   await owner('accept', {
     reason: 'Verified the request',

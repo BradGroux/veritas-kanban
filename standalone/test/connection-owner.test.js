@@ -113,9 +113,15 @@ test('owner reviews a real local request by keyboard in both themes', async (t) 
     const pick=panel.getByLabel('Allowed task agent');
     await pick.selectOption('My harness');
     await panel.locator('[name=mode]').selectOption('event');
-    assert.ok(await pick.isDisabled());
+    const agentSample=panel.getByLabel('Fictional event fields');
+    const valid=await agentSample.inputValue();
+    await agentSample.fill(valid.replace('My harness','Veritas'));
+    await press('Test mapping');
+    await panel.getByText(/Invalid executor/).waitFor();
+    await agentSample.fill(valid);
+    await press('Test mapping');
+    assert.match(await panel.locator("[data-mapping] p").innerText(),/Project · .*Task agent · My harness/s);
     await panel.locator('[name=mode]').selectOption('request');
-    assert.equal(await pick.inputValue(),'');
     await panel.getByLabel('Allow requests to').selectOption('task.update');
     assert.ok(await pick.isHidden());
     await panel.locator('[name=mode]').selectOption('event');

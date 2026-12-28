@@ -18,7 +18,7 @@ export function validSource(source, fields) {
     fields.every((key) => Object.hasOwn(source.map, key) && name(source.map[key]))
   );
 }
-export function mapEvent(source, fields, values) {
+export function mapEvent(source, fields, values, executor) {
   const errors = [],
     mapped = Object.create(null);
   if (!validSource(source, fields))
@@ -39,6 +39,7 @@ export function mapEvent(source, fields, values) {
         typeof v !== 'string' ||
         (key === 'title' && (!v.trim() || v.trim().length > 500)) ||
         (key === 'desc' && v.length > 12000) ||
+        (key === 'executor' && (!executor || v !== executor)) ||
         (['task', 'revision'].includes(key) &&
           (!/^(0|[1-9][0-9]*)$/.test(v) ||
             !Number.isSafeInteger(Number(v)) ||

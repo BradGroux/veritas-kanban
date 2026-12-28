@@ -4,21 +4,32 @@ export function sourceEditor(form, revision) {
   const choice = form.elements.namedItem('mode'),
     container = form.querySelector('[data-mapping]');
   const names = {
+    executor: 'Task agent',
     title: 'Title',
     desc: 'Description',
     task: 'Task number',
     revision: 'Board revision',
   };
-  const defaults = { title: 'subject', desc: 'details', task: 'number', revision: 'revision' };
+  const defaults = { executor: 'agent', title: 'subject', desc: 'details', task: 'number', revision: 'revision' };
   const samples = {
     title: 'Confirm annual pricing',
     desc: 'Check totals',
     task: '1',
     revision: String(revision),
   };
+  const route = () => {
+    const {project, action, workflow, executor} = form.elements;
+    return {
+      project: project.value,
+      action: action.value,
+      workflow: action.value === 'workflow.start' ? workflow.value : undefined,
+      executor: action.value === 'task.create' ? executor?.value : undefined,
+    };
+  };
   const keys = () =>
     Object.keys(names).filter(
       (k) =>
+        (k !== 'executor' || route().executor) &&
         (k !== 'task' || form.elements.namedItem('action').value === 'task.update') &&
         (k !== 'desc' || form.elements.namedItem('scope').value === 'both')
     );
@@ -43,6 +54,7 @@ export function sourceEditor(form, revision) {
  <label class="field">Fictional event fields<textarea name="sample" rows="6" maxlength="65536"></textarea></label>
  <div class="wrap"><button class="border" type="button">Test mapping</button></div>
  <p class="delivery-copy" role="status"></p>`;
+    samples.executor = route().executor;
     container.querySelector('textarea').value = JSON.stringify(
       Object.fromEntries(keys().map((k) => [defaults[k], samples[k]])),
       null,
@@ -63,23 +75,30 @@ export function sourceEditor(form, revision) {
         return;
       }
       const source = read();
-      const { errors, mapped } = mapEvent(source, keys(), data);
+      const { errors, mapped } = mapEvent(source, keys(), data, route().executor);
       if (errors.length) {
         out.textContent = errors.join('\n');
         return;
       }
-      passed = JSON.stringify(source);
+      passed = JSON.stringify([source, route()]);
+      const selected = k => form.elements.namedItem(k).selectedOptions[0].textContent;
       out.textContent = [
         'Preview only. Nothing was sent or saved.',
+        'Project · ' + selected('project'),
+        'Action · ' + selected('action'),
+        ...(route().workflow !== undefined ? ['Procedure · ' + selected('workflow')] : []),
         ...keys().map((k) => names[k] + ' · ' + mapped[k]),
       ].join('\n');
     };
   }
-  for (const field of ['action', 'scope', 'mode']) form.elements.namedItem(field).onchange = draw;
+  for (const field of ['action', 'scope', 'mode', 'executor'])
+    form.elements.namedItem(field)?.addEventListener('change', draw);
+  for (const field of ['project','workflow'])
+    form.elements.namedItem(field)?.addEventListener('change', () => container.oninput?.());
   return () => {
     if (choice.value !== 'event') return;
     const value = read();
-    if (JSON.stringify(value) !== passed)
+    if (JSON.stringify([value, route()]) !== passed)
       throw Error('Test the mapping before creating this connection.');
     return value;
   };

@@ -939,7 +939,6 @@ customElements.define("vk-callers", class extends HTMLElement {
         choice.append(pick);action.closest("label").after(choice);
         action.addEventListener("change",()=>choice.hidden=action.value!=="workflow.start");
       }
-      const source=sourceEditor(form,session.revision);
       const agents=session.engines.filter(name=>name==="Veritas"||name==="My harness");
       if(!subscriber && agents.length && !db.boardOnly){
         const label=document.createElement("label");
@@ -953,13 +952,14 @@ customElements.define("vk-callers", class extends HTMLElement {
         const {action,mode}=form.elements;
         mode.closest("label").after(label);
         const refresh=()=>{
-          pick.disabled=label.hidden=action.value!=="task.create"||mode.value!=="request";
+          pick.disabled=label.hidden=action.value!=="task.create";
           if(pick.disabled)pick.value="";
         };
         action.addEventListener("change",refresh);
-        mode.addEventListener("change",refresh);
+
         refresh();
       }
+      const source=sourceEditor(form,session.revision);
       button(form.lastElementChild,"Cancel",()=>load(),"");
       form.onsubmit=(event)=>{
         event.preventDefault();

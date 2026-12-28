@@ -15,7 +15,7 @@ python3 examples/task-caller.py 7030 WORKSPACE discover
 
 ## Let an app select a task agent
 
-When you create a connection, **Allowed task agent** appears if the host has a local text agent. Choose one agent or leave **None** selected. This option applies only to direct requests to create tasks.
+When you create a connection, **Allowed task agent** appears if the host has a local text agent. Choose one agent or leave **None** selected. This option applies only to new tasks. For a webhook, map the agent field and use the exact name shown in the picker. Test the mapping. Check the destination project, action and any procedure version before saving. The sender cannot change the destination or procedure.
 
 If discovery returns `"executor":"My harness"`, the app can include `"executor":"My harness"` in `fields` or omit it. Check the agent name before approving. Approval saves the selection. Sending a message is a separate step. If the agent is busy, wait and review the same request again.
 
@@ -39,7 +39,7 @@ python3 examples/task-caller.py 7030 WORKSPACE cancel --job RECEIPT_ID
 
 Only waiting requests can be cancelled. After a lost reply, look up the receipt or repeat the same key and exact input. For an uncertain result, ask the owner to check the workspace receipt before sending anything else. If the revision changed, compare the current task, cancel the old request and use a fresh key and revision.
 
-See the [version 1 contract](task-caller.openapi.json) for request and response fields. Discovery lists only the allowed action. No workflow, subscriber, agent or reviewer permission comes with this grant.
+See the [version 1 contract](task-caller.openapi.json) for request and response fields. Discovery lists only the allowed action. A task grant cannot start a workflow, subscribe to events, run an agent or submit a review.
 
 ## Keep a creation request offline
 
