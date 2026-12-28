@@ -19,6 +19,7 @@ export async function nextPage(
   }
   const caps = await get('/api/connections/capabilities');
   if (
+    !caps ||
     caps.version !== 1 ||
     caps.direction !== 'read' ||
     typeof caps.workspace !== 'string' ||
@@ -44,6 +45,7 @@ export async function nextPage(
     checkpoint ? { limit, cursor: checkpoint.cursor } : { limit }
   );
   if (
+    !page ||
     page.workspace !== caps.workspace ||
     typeof page.cursor !== 'string' ||
     !page.cursor ||
@@ -54,8 +56,10 @@ export async function nextPage(
     throw Error('Invalid page.');
   let seq = checkpoint?.seq ?? 0;
   const records = [];
+  const seen = new Map();
   for (const event of page.events) {
     if (
+      !event ||
       !Number.isSafeInteger(event.seq) ||
       event.seq <= 0 ||
       !Number.isSafeInteger(event.task) ||
@@ -71,6 +75,19 @@ export async function nextPage(
       !event.actor
     )
       throw Error('Invalid event.');
+    const signature = JSON.stringify([
+      event.task,
+      event.revision,
+      event.kind,
+      event.actor,
+      event.at,
+      event.fields,
+    ]);
+    if (seen.has(event.seq)) {
+      if (seen.get(event.seq) !== signature) throw Error('Conflicting copies of one event.');
+      continue;
+    }
+    seen.set(event.seq, signature);
     if (event.seq <= (checkpoint?.seq ?? 0)) continue;
     if (event.seq !== seq + 1) throw Error('Unexpected sequence.');
     seq = event.seq;
@@ -101,7 +118,12 @@ export async function importPage(db, read, workspace, limit = 50) {
       throw Error('Checkpoint changed. Read again.');
     const put = db.prepare(`INSERT INTO records VALUES(?,?,?,?) ON CONFLICT(workspace,task)
       DO UPDATE SET seq=excluded.seq, revision=excluded.revision WHERE excluded.seq>records.seq`);
-    for (const event of page.records) put.run(workspace, event.task, event.seq, event.revision);
+    const prior = db.prepare('SELECT revision FROM records WHERE workspace=? AND task=?');
+    for (const event of page.records) {
+      if ((prior.get(workspace, event.task)?.revision ?? -1) > event.revision)
+        throw Error('The task revision moved backwards.');
+      put.run(workspace, event.task, event.seq, event.revision);
+    }
     db.prepare('INSERT OR REPLACE INTO checkpoints VALUES(?,?,?)').run(
       workspace,
       page.checkpoint.cursor,

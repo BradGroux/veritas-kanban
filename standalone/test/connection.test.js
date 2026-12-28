@@ -253,3 +253,43 @@ test('legacy adapters have no polling and call only the requested reader', async
   assert.deepEqual(await legacyReader(service, 'github').read(), { lastSyncAt: null });
   assert.throws(() => legacyReader(service, 'other'));
 });
+
+test('replays are idempotent and inconsistent pages leave the prior checkpoint intact', async (t) => {
+  const db = new DatabaseSync(':memory:');
+  t.after(() => db.close());
+  const caps = {
+    workspace: 'team',
+    version: 1,
+    direction: 'read',
+    caller: ['changes.read'],
+    changes: { path: '/api/changes', maxPage: 200 },
+  };
+  const event = {
+    task: 1,
+    seq: 1,
+    kind: 'created',
+    fields: ['title'],
+    at: 1,
+    actor: 'owner',
+    revision: 5,
+  };
+  let page = { workspace: 'team', more: false, cursor: 'one', events: [event, { ...event }] };
+  const read = async (path) => Response.json(path === caps.changes.path ? page : caps);
+  const run = () => importPage(db, read, 'team');
+  assert.equal((await run()).count, 1);
+  const second = { ...event, seq: 2, task: 2, revision: 6 };
+  for (const events of [
+    [second, { ...second, task: 3 }],
+    [second, { ...event, seq: 3, revision: 3 }],
+    [null],
+    [{ ...second, seq: 3 }],
+  ]) {
+    page = { ...page, cursor: 'two', events };
+    await assert.rejects(run(), /Conflicting|backwards|Invalid event|Unexpected sequence/);
+    assert.equal(db.prepare('SELECT cursor FROM checkpoints').get().cursor, 'one');
+    assert.equal(db.prepare('SELECT count(*) n FROM records').get().n, 1);
+  }
+  page.events = [second];
+  assert.equal((await run()).count, 1);
+  assert.equal(db.prepare('SELECT count(*) n FROM records').get().n, 2);
+});

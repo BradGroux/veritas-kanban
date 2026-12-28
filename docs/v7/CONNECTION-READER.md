@@ -73,3 +73,9 @@ To manage the reader programmatically, use the same owner session and POST endpo
 | `"manage":"rotate"` | `id` | One replacement code. The prior code stops working immediately. |
 
 If the rotation reply is lost, disconnect the grant by ID. Obtain fresh permission before granting access again. A restart drops both the grants and pause state. It never reconnects a previous reader.
+
+## Check an interrupted import
+
+Run `node --test test/connection.test.js` in `standalone`. The example starts a disposable local workspace. It reads one page, closes the client database and resumes with a new connection. It also checks permission loss, expired cursors and retry limits.
+
+The reader applies an identical event once. If two copies of a sequence number disagree within a page, the sequence skips a number or a task revision goes backwards, the reader stops. The previous checkpoint stays in place. Check the source before retrying. Never edit the cursor to skip the failed page.
