@@ -259,3 +259,51 @@ test('an insertion moves citations without replacing hand edits or pairing dupli
   );
   assert.ok(ambiguous.every((c) => !c.candidate));
 });
+test('guide author previews exact shared text, rejects changed drafts and retains task history', async (t) => {
+  const server = await start();
+  t.after(() => server.close());
+  const b = await launch();
+  t.after(() => b.close());
+  const p = await b.newPage();
+  p.setDefaultTimeout(3000);
+  await p.goto(server.url + '/?personal');
+  await p.waitForSelector('header');
+  await p.click('header [data-a=new]');
+  await p.fill('.screen [name=title]', 'Review rates');
+  await p.click('.screen .primary');
+  await p.waitForFunction(() => !saving && !queued);
+  await p.evaluate(() => {
+    task().output = 'Original';
+    save();
+  });
+  await p.waitForFunction(() => !saving && !queued);
+  await p.evaluate(() => projectInventory.open());
+  const click = (name) => p.getByRole('button', { name, exact: true }).click();
+  await p.fill('[name=audience]', 'Billing');
+  await p
+    .locator('input[type=file]')
+    .first()
+    .setInputFiles({
+      name: 'private.md',
+      mimeType: 'text/plain',
+      buffer: Buffer.from('1. Compare the prices'),
+    });
+  await click('Review sources');
+  await click('Prepare draft');
+  await p.getByText('Use this guide on a task').click();
+  await p.locator('[data-draft] select').selectOption({ index: 1 });
+  await click('Preview task update');
+  await p.locator('[data-draft] textarea').first().fill('Review both rates');
+  await click('Save to task');
+  await p.getByText(/The task or draft changed/).waitFor();
+  assert.equal(await p.evaluate(() => task().output), 'Original');
+  await click('Preview task update');
+  await click('Save to task');
+  await p.getByText(/Saved on VK-/).waitFor();
+  const saved = await p.evaluate(() => task());
+  assert.deepEqual(saved.versions, ['Original']);
+  assert.match(saved.output, /Review both rates/);
+  assert.doesNotMatch(saved.output, /private.md|No supporting source/);
+  await click('Preview task update');
+  await p.getByText('The task already has this edition.').waitFor();
+});

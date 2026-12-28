@@ -1,5 +1,6 @@
+import { offerTask } from './guide-task.js';
 import { review, renderGuide } from './guide-review.js';
-// Only explicitly selected facts enter the draft. No board writes or model calls.
+// Only explicitly selected facts enter the draft. Task changes require a separate preview and confirmation.
 const formats = {
   Tutorial: ['Setup', 'Step', 'Check', 'Failure', 'Recovery'],
   Procedure: ['Approved term', 'Owner', 'Step', 'Handoff', 'Exception', 'Check', 'Proof'],
@@ -86,7 +87,7 @@ export function offerDraft(container, rows, audience) {
   const bar = document.createElement('div');
   bar.className = 'stack';
   bar.innerHTML =
-    '<h2>Write a guide</h2><label class="field">Format<select></select></label><small>Only the selected sources are used. The draft stays here until you download a copy.</small><div class="wrap"><button type="button" class="border">Prepare draft</button></div><label class="field">Compare a saved draft<input type="file" accept=".json" data-compare></label><small role="status"></small><div class="stack" data-draft></div>';
+    '<h2>Write a guide</h2><label class="field">Format<select></select></label><small>Only the selected sources are used. Keep the draft private or preview it on a task.</small><div class="wrap"><button type="button" class="border">Prepare draft</button></div><label class="field">Compare a saved draft<input type="file" accept=".json" data-compare></label><small role="status"></small><div class="stack" data-draft></div>';
   container.append(bar);
   const select = bar.querySelector('select');
   for (const format of Object.keys(formats)) select.append(new Option(format, format));
@@ -239,6 +240,7 @@ export function offerDraft(container, rows, audience) {
     const feedback = document.createElement('p');
     feedback.setAttribute('role', 'status');
     draft.append(tools, feedback);
+    offerTask(draft, snapshot);
     const [check, markdown, html] = tools.children;
     check.onclick = () => {
       const count = sections.reduce(
