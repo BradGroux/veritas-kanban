@@ -73,9 +73,28 @@ for (const personal of [true, false])
       'could not be read',
     ])
       assert.ok(text.includes(token), token);
+    const facts = await output.locator('[data-source-fact]').allInnerTexts();
+    assert.ok(facts.length > 10);
+    for (const fact of facts) assert.match(fact, /SHA-256 · [a-f0-9]{64}/);
+    assert.match(
+      facts.find((f) => f.includes('Route · /items')),
+      /entry.ts · Line 3/
+    );
     assert.equal(text.match(/Compare editions/g).length, 2);
     assert.doesNotMatch(text, /private/);
     assert.equal(await page.evaluate(() => JSON.stringify(db)), before);
+    const competing = await page.evaluate(async () => {
+      const files = ['A', 'A', 'B', 'C', 'D'].map(
+        (value, i) =>
+          new File(
+            ['Approved term: Plan = ' + value],
+            i === 3 ? 'retired.md' : 'policy' + i + '.md'
+          )
+      );
+      files.push(new File(['Approved term: Tier = Base'], 'terms.md'));
+      return (await projectInventory.inspect([], files)).map((row) => !!row.conflict);
+    });
+    assert.deepEqual(competing, [true, true, true, false, true, false]);
     assert.deepEqual(requests, []);
     for (const width of [390, 1180]) {
       await page.setViewportSize({ width, height: 800 });

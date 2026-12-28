@@ -18,7 +18,7 @@ const projectInventory = (() => {
         ...Object.keys({ ...manifest.dependencies, ...manifest.devDependencies }).map(
           (k) => 'Dependency · ' + k
         ),
-      ].map((label) => ({ label, anchor: 'manifest' }));
+      ].map((label) => ({ label, anchor: 'manifest / ' + label }));
     }
     const labels = [
       [/^\s*(?:[-*]\s*)?(?:Rule|Policy|Standard)\s*[:·]\s*(.+)/i, 'Rule'],
@@ -33,6 +33,9 @@ const projectInventory = (() => {
         /^(?:export )?(?:default )?(?:async )?(?:function|class|interface|type)\s+([\w$]+)/,
         'Declaration',
       ],
+      [/^import\s+['"]([^'"]+)['"]/, 'Module'],
+      [/^(?:const|let|var)\s+.+?=\s*require\(['"]([^'"]+)['"]\)/, 'Module'],
+      [/^(?:router|app)\.route\(['"]([^'"]+)['"]\)/, 'Route'],
       [/^import .*?from ['"]([^'"]+)['"]/, 'Module'],
       [/^(?:app|router)\.(?:get|put|post|patch|delete)\(['"]([^'"]+)['"]/i, 'Route'],
       [/^.*?REFERENCES\s+([\w.]+)/i, 'Related table'],
@@ -49,7 +52,8 @@ const projectInventory = (() => {
     const rows = [];
     for (const record of records) {
       const bytes = new TextEncoder().encode(JSON.stringify(record));
-      rows.push({ ...record, hash: await digest(bytes) });
+      const hash = await digest(bytes);
+      rows.push({ ...record, hash });
     }
     for (const file of files) {
       try {
@@ -113,6 +117,21 @@ const projectInventory = (() => {
     for (const row of rows)
       if (!row.retired && row.name && groups.get(row.name.split('/').pop().toLowerCase()).size > 1)
         row.conflict = true;
+    const terms = new Map();
+    for (const row of rows) {
+      if (!row.hash || row.retired) continue;
+      for (const fact of row.facts) {
+        const match = /^Approved term · (.+?)\s*=\s*(.+)$/i.exec(fact.label);
+        if (!match) continue;
+        const term = match[1].trim().toLowerCase();
+        if (!terms.has(term)) terms.set(term, { rows: new Set(), definitions: new Set() });
+        const group = terms.get(term);
+        group.rows.add(row);
+        group.definitions.add(match[2].trim());
+      }
+    }
+    for (const group of terms.values())
+      if (group.definitions.size > 1) for (const row of group.rows) row.conflict = true;
     return rows;
   }
   function sources() {
@@ -223,9 +242,16 @@ const projectInventory = (() => {
                 : `<details class="project-guide"><summary>${esc(r.name)}${r.retired ? ' · Retired' : ''}${r.conflict ? ' · Compare editions' : ''}${r.gap ? ' · Needs review' : ''} ${I('ChevronDown')}</summary>
           <p>${esc(r.location)} · ${esc(r.owner)}${r.edition?.version ? ' · Version ' + esc(r.edition.version) : ''}</p>
           ${r.gap ? `<p>${esc(r.gap)}</p>` : ''}
-          <ul>${r.facts.map((f) => `<li>${esc(f.label)}${/^L[0-9]+$/.test(f.anchor) ? ' <small>· Line ' + f.anchor.slice(1) + '</small>' : ''}</li>`).join('')}</ul>
-          <details class="project-guide"><summary>Source details ${I('ChevronDown')}</summary><small>SHA-256 · ${r.hash}</small>
-          <ol>${r.facts.map((f) => `<li>${esc(f.anchor)}</li>`).join('')}</ol></details></details>`
+          <ul>${r.facts
+            .map(
+              (
+                f
+              ) => `<li><details class="project-guide" data-source-fact><summary>${esc(f.label)} ${I('ChevronDown')}</summary>
+          <small>${esc(r.location)} · ${esc(/^L[0-9]+$/.test(f.anchor) ? 'Line ' + f.anchor.slice(1) : f.anchor)}</small>
+          <p><small>SHA-256 · ${r.hash}</small></p></details></li>`
+            )
+            .join('')}</ul>
+          <details class="project-guide"><summary>Source details ${I('ChevronDown')}</summary><small>SHA-256 · ${r.hash}</small></details></details>`
             )
             .join('');
       } catch {
