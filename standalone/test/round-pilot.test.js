@@ -16,7 +16,10 @@ const targets = {
       ' per year.',
   ],
   T2: ['Consider the rota, Bay and Cove.'],
-  T3: ['Order 417 · P82 · R9 is queued. No shipment confirmed. Do not repeat dispatch.'],
+  T3: [
+    'Order 417 has not arrived.',
+    'We received your report about order 417. A replacement request is pending. We have no shipment confirmation yet.',
+  ],
   T4: ['Jo Park will confirm the date on Friday. A second invitation is undecided.'],
   T5: ['Change 17', 'Change 18 · Chrome and WebKit pass.'],
 };
@@ -121,7 +124,7 @@ for (const c of cases.slice(0, 5))
       );
       await call(reviewer, 'choose', {
         id,
-        reason: 'Keep the rota until Bay restores time zones for five trial shifts.',
+        reason: 'Keep the rota. Bay offers weekend cover but dropped time zones. Lee must verify all five shifts after export and restore. Cove still needs a complete export test.',
       });
     } else {
       const body = [
@@ -154,6 +157,21 @@ for (const c of cases.slice(0, 5))
       items: [snapshot(board.shared.tasks[0])],
     });
     assert.doesNotMatch(JSON.stringify(copy), /18,400|discount|last sentence|\$90|per seat/);
+    if (c.id === 'T1') {
+      assert.equal(copy.editions[0].text,
+        'New US customers pay $30 monthly or $300 annually per workspace. Save $60 per year.');
+      assert.equal(copy.editions.length, 1);
+    }
+    if (c.id === 'T2') {
+      assert.match(round.decision.reason, /Lee must verify all five shifts/);
+      assert.match(round.decision.reason, /dropped time zones/);
+    }
+    if (c.id === 'T3') {
+      assert.match(copy.editions[0].text, /replacement request is pending/);
+      assert.doesNotMatch(JSON.stringify(copy), /P82|R9|17:05|dispatch|ledger|12 replacements/);
+      const timeline = board.shared.tasks[0].desc;
+      for (const record of [...c.records, c.trigger]) assert.ok(timeline.includes(record));
+    }
     if (changed) assert.equal((await call(reviewer, 'read', { id: initial })).closed, 'changed');
     const backup = join(s.dir, 'backup.json'),
       dest = join(s.dir, 'recovery');

@@ -193,9 +193,9 @@ test('Every catalog starter completes offline and through a separate team review
   const browser = await launch();
   t.after(() => browser.close());
   const outcomes = {
-    'pilot-offer': 'Corrected all three US drafts to $60 annual savings per workspace. No email sent.',
-    'pilot-supplier': 'One original source. Lee must verify export before a decision. No order placed.',
-    'pilot-service': 'Seven records explained. One remains open. Wait for dispatch confirmation.',
+    'pilot-offer': 'US terms, 3 May. Per workspace, 12 × $30 = $360. Annual price $300. Email advertised $90 off. Replace with $60. Help article said $60 but lacked a unit. Add per workspace. Offer page lacked a market. Add US. Keep the offer on hold until all three revisions are checked.',
+    'pilot-supplier': 'Keep the current service. It costs $120 a month and exports every record. A costs $80 and B costs $100. Three articles repeat A’s 1 June announcement, a single origin. A could save $40 monthly but lacks a full export test. B lacks weekend support. Lee will compare A’s export with the source before we reconsider. No order placed.',
+    'pilot-service': 'Order 414. Tuesday tracking shows delivery. Wednesday email and two chats report it missing. Retain one case. Hold a second replacement until Sam checks dispatch. Sam will update the customer by Thursday noon. Close only after confirmed receipt. Customer draft — We have your report and will update you by noon Thursday.',
     'pilot-meeting': 'Lee owns the quote due 12 May 2027. Workshop remains a question.',
     'pilot-software': 'Hold. A recording alone does not identify the tested build or assertions.',
     intake: 'Sam reproduced the blank page. The organizer will check for a registration number after submission.',
