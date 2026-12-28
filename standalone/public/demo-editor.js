@@ -209,6 +209,10 @@ export function openPlanner(config) {
     }
     if (action === 'add') return add();
     if (action === 'suggest') {
+      if (list.children.length) {
+        status.textContent = 'Keep your existing steps or remove them to suggest a new sequence.';
+        return;
+      }
       const goal = read('goal').toLowerCase();
       if (!safe(goal)) {
         status.textContent = 'Describe what you want to show without links or private details.';
@@ -235,10 +239,6 @@ export function openPlanner(config) {
         return;
       }
       if (scenes) {
-        if (list.children.length) {
-          status.textContent = 'Keep your existing steps or remove them to suggest a new sequence.';
-          return;
-        }
         for (const scene of scenes) {
           add(scene.name);
           const row = list.lastElementChild;
@@ -297,7 +297,7 @@ export function openPlanner(config) {
           return;
         }
         lastEnd = span.end;
-        if (!match.includes(span.name)) match.push(span.name);
+        match.push(span.name);
       }
       if (
         match.some(
@@ -319,7 +319,6 @@ export function openPlanner(config) {
         return;
       }
       for (const n of match) {
-        if ([...list.children].some((r) => read('control', r) === n)) continue;
         add(n);
         const step = list.lastElementChild;
         const { action } = state.controls.find((c) => c.name === n);

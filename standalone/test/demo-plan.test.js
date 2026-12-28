@@ -183,7 +183,19 @@ test('suggestions match whole labels in order and stop on unavailable or overlap
     assert.match(await p.locator('[data-plan-status]').innerText(), /unavailable/);
     assert.deepEqual(await suggest('Save draft now'), []);
     assert.match(await p.locator('[data-plan-status]').innerText(), /one label/);
-    assert.deepEqual(await suggest('Nextcloud users choose Save draft then Next'), [
+    assert.deepEqual(await suggest('Nextcloud users choose Save draft then Next then Next'), [
+      'Save draft', 'Next', 'Next',
+    ]);
+    await p.locator('[data-scenes] [name=expected]').last().fill('Final page');
+    await p.locator('[data-scenes] [name=recovery]').last().check();
+    assert.deepEqual(await suggest('Save'), [
+      'Save draft', 'Next', 'Next',
+    ]);
+    assert.equal(await p.locator('[data-scenes] [name=expected]').last().inputValue(),'Final page');
+    assert.ok(await p.locator('[data-scenes] [name=recovery]').last().isChecked());
+    assert.match(await p.locator('[data-plan-status]').innerText(), /existing steps/);
+    await p.locator('[data-plan=remove]').last().click();
+    assert.deepEqual(await p.locator('[data-scenes] [name=control]').evaluateAll(els=>els.map(e=>e.value)), [
       'Save draft',
       'Next',
     ]);
