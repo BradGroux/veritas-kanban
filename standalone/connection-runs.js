@@ -44,6 +44,7 @@ const vote = z.strictObject({
   reason: z.string().trim().min(1).max(500),
 });
 const stored = submission.extend({
+  approver: z.uuid().optional(),
   decision: vote.optional(),
   baseline: z.strictObject({title:z.string().optional(), desc:z.string().optional()}).optional(),
 });
@@ -238,7 +239,13 @@ export function connectionRuns(dir, workspace, owner, now = Date.now) {
         now(),
         cents
       );
-      const payload = baseline ? stored.parse({...request, baseline:baseline(request)}) : request;
+      // The host binds the issuing owner to this proposal. Rotation must
+      // not move an outstanding decision to a different account.
+      const payload = stored.parse({
+        ...request,
+        ...(p.approval && identity.issuer ? {approver: identity.issuer} : {}),
+        ...(baseline ? {baseline: baseline(request)} : {})
+      });
       run('INSERT INTO connection_inputs VALUES(?,?,?)', job, JSON.stringify(payload));
       sql
         .prepare(
@@ -272,6 +279,13 @@ export function connectionRuns(dir, workspace, owner, now = Date.now) {
     const row = find(grantId),
       current = lookup(grantId, job);
     requireThat(current, 'Receipt unavailable.');
+    let request;
+    if (command === 'approve' || decision) {
+      request = stored.parse(JSON.parse(get(
+        'SELECT payload FROM connection_inputs WHERE workspace=? AND job=?', job
+      ).payload));
+      if (request.approver) requireThat(actor?.id === request.approver && decision, 'Assigned owner and reason required.');
+    }
     if (decision) {
       enabled(row);
       requireThat(
@@ -285,11 +299,6 @@ export function connectionRuns(dir, workspace, owner, now = Date.now) {
         command === (entry.choice === 'approve' ? 'approve' : 'cancel'),
         'Check the decision.'
       );
-      const storedInput = get(
-        'SELECT payload FROM connection_inputs WHERE workspace=? AND job=?',
-        job
-      );
-      const request = stored.parse(JSON.parse(storedInput.payload));
       sql
         .prepare('UPDATE connection_inputs SET payload=? WHERE workspace=? AND job=?')
         .run(JSON.stringify({ ...request, decision: entry }), workspace, job);
@@ -380,6 +389,7 @@ export function connectionRuns(dir, workspace, owner, now = Date.now) {
         FROM connection_jobs j JOIN connection_policies p ON p.workspace=j.workspace AND p.id=j.grantId
         JOIN connection_inputs i ON i.workspace=j.workspace AND i.job=j.id
         WHERE j.workspace=? AND j.status='pending approval' AND j.seq<?
+        AND (json_extract(i.payload,'$.approver') IS NULL OR json_extract(i.payload,'$.approver')=?)
         AND p.state='active' AND json_extract(p.policy,'$.expires')>?
         AND (? IS NULL OR json_extract(p.policy,'$.project')=?)
         AND json_extract(p.policy,'$.expires')<=?
@@ -388,6 +398,7 @@ export function connectionRuns(dir, workspace, owner, now = Date.now) {
         .all(
           workspace,
           amount.parse(before),
+          actor.id ?? null,
           time,
           project ?? null,
           project ?? null,
@@ -528,6 +539,7 @@ export function validJob(job, raw, policyText) {
     rules = policy.parse(JSON.parse(policyText));
   const keys = Object.keys(input.fields).sort();
   return (
+    (!input.approver || (rules.approval && (!input.decision || input.decision.actor === input.approver))) &&
     (!input.baseline || (input.action === 'task.update' &&
       Object.keys(input.baseline).every(field=>Object.hasOwn(input.fields,field)))) &&
     (!input.decision ||

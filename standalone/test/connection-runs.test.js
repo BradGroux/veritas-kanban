@@ -541,3 +541,26 @@ test('standing event consent survives restart with the same limit and stops at e
   tick(900);
   assert.throws(()=>db.poll(identity,read,ack,'fixture'),/expired/);
 });
+
+test('assigned owner alone decides a proposal across competing replies, expiry and lost access', t => {
+  const {db,dir,identity,grantId,request,manage,tick} = setup(t, {approval:true});
+  const assigned = {role:'owner',id:crypto.randomUUID()};
+  const other = {role:'owner',id:crypto.randomUUID()};
+  identity.issuer = assigned.id;
+  manage('resume',grantId);
+  const peer=connectionRuns(dir,'team',user=>user.role==='owner',()=>100);
+  t.after(()=>peer.close());
+  const {id}=db.submit(identity,request,0);
+  assert.equal(peer.approvals(other,{}).entries.length,0);
+  assert.equal(peer.approvals(assigned,{}).entries[0].id,id);
+  for(const choice of ['reject','return'])
+    assert.throws(()=>peer.advance(grantId,id,'cancel',other,null,{choice,reason:'No'}),/Assigned/);
+  assert.throws(()=>peer.approveAndStart(grantId,id,other,'Yes'),/Assigned/);
+  assert.throws(()=>peer.approveAndStart(grantId,id,{...assigned,role:'removed'},'Yes'),/unanswered/);
+  assert.equal(peer.approveAndStart(grantId,id,assigned,'Checked').status,'running');
+  assert.throws(()=>peer.advance(grantId,id,'cancel',assigned,null,{choice:'reject',reason:'Late'}),/unanswered/);
+  assert.equal(db.decision(identity,id).decision.reason,'Checked');
+  const second=db.submit(identity,{...request,key:'second'},0);
+  tick(1000);
+  assert.throws(()=>db.approveAndStart(grantId,second.id,assigned,'Expired'),/expired|unanswered|unavailable/i);
+});

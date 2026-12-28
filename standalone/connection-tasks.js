@@ -34,6 +34,10 @@ export function currentWorkflow(board, pin) {
 export function connectionTasks(store, runs, engines = [], capacity = () => ({})) {
   function preview(owner, grant, job) {
     const { receipt, request, policy } = runs.inspect(owner, grant, job);
+    if (receipt.status === 'pending approval') {
+      check(request.approver === owner.id,
+        'Only the assigned owner can review this request. For an older request, cancel and resubmit.', 403);
+    }
     check(
       ['task.create', 'task.update', 'workflow.start'].includes(request.action) &&
         policy.approval &&

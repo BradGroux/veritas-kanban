@@ -13,6 +13,14 @@ This preview works on the same computer as a shared VERITAS host. It supports ta
 python3 examples/task-caller.py 7030 WORKSPACE discover
 ```
 
+## Who decides
+
+The owner who issued the connection code reviews each new request. Replacing
+the code does not transfer pending decisions. If the original owner loses
+access or a request predates assignment, cancel it and submit a new request
+with a new key. Check the original receipt first. Use **decision** to read
+the outcome and reason. The caller cannot vote.
+
 ## Let an app select a task agent
 
 When you create a connection, **Allowed task agent** appears if the host has a local text agent. Choose one agent or leave **None** selected. This option applies only to new tasks. For a webhook, map the agent field and use the exact name shown in the picker. Test the mapping. Check the destination project, action and any procedure version before saving. The sender cannot change the destination or procedure.

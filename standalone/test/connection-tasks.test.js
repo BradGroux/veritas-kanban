@@ -52,7 +52,7 @@ test('a lost reply after the actual workspace write can be reconciled without cr
   };
   const { grantId, generation } = runs.manage(owner(), 'create', policy);
   runs.manage(owner(), 'resume', grantId);
-  const identity = { caller: policy.caller, project: '0', grantId, generation };
+  const identity = { issuer: owner().id, caller: policy.caller, project: '0', grantId, generation };
   const request = {
     action: policy.action,
     edition: '1',
