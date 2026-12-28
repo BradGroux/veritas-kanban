@@ -144,6 +144,7 @@ for (const personal of [false, true])
         viewport: personal
           ? { width: 390, height: 844 }
           : { width: 1280, height: 820 },
+        timezoneId: "America/Chicago",
         colorScheme: personal ? "dark" : "light",
       });
       page.setDefaultTimeout(6000);
@@ -234,6 +235,21 @@ for (const personal of [false, true])
       await page.locator('[data-a^="schedulePosts:"]').first().click();
       assert.match(await page.innerText("main"), /Queue monitor/);
       assert.match(await page.innerText("main"), /Scheduled report/);
+      await page.evaluate(() => visitSettings("scheduler", ""));
+      await page.click(".schedule-editor summary");
+      await page.selectOption("[name=kind]", "checks");
+      await page.selectOption("[name=zone]", "Asia/Tokyo");
+      await page.fill("[name=first]", "2031-03-02T10:30");
+      await page.fill("[name=title]", "Open items");
+      const preview = (await page.innerText("[data-upcoming]")).split(" · ")[1];
+      assert.match(preview, /10:30/);
+      await page.press("[name=title]", "Enter");
+      const saved = page.locator("section.sectionhead").filter({ hasText: "Open items" });
+      await page.getByRole("switch", { name: "Run Open items" }).waitFor();
+      const detail = await saved.innerText();
+      assert.match(detail, /Asia\/Tokyo/);
+      assert.ok(detail.includes(preview), detail);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       assert.deepEqual(errors, []);
     },
   );

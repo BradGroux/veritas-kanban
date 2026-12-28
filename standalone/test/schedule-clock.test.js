@@ -79,3 +79,71 @@ test('Recheck access and reject invalid time zones and limits', () => {
   ])
     assert(!validRule({ ...rule, ...patch }));
 });
+
+test('checklist report counts the full active project and keeps private text out', () => {
+  const board = { projects: ['Launch', 'Other'], tasks: [], messages: [] };
+  const people = [{ role: 'owner' }];
+  for (let i = 1; i <= 14; i++)
+    board.tasks.push({
+      id: i,
+      p: i === 11 ? 1 : 0,
+      title: 'Private title',
+      s: i === 12 ? 3 : 0,
+      bin: i === 13 ? 'archive' : i === 14 ? 'backlog' : '',
+      checks: [
+        ['Private note', false],
+        ['Ready', true],
+        ['Second', false],
+      ],
+    });
+  const add = {
+    action: 'add',
+    project: 0,
+    kind: 'checks',
+    title: 'Morning check',
+    frequency: 'daily',
+    budget: 2,
+  };
+  assert.equal(configure(board, add, 0, 1), undefined);
+  const [rule] = board.recurring;
+  assert.ok(runDue(board, people, 1));
+  assert.ok(!runDue(board, people, 1));
+  assert.equal(rule.receipt.result, 'Open items · 20 · Tasks · 10');
+  assert.equal(board.messages.length, 1);
+  assert.match(board.messages[0][1], /VK-8 \(2\) and 2 more/);
+  assert.doesNotMatch(board.messages[0][1], /Private|Second|VK-11/);
+  board.tasks = [];
+  runDue(board, people, rule.next);
+  assert.equal(rule.receipt.result, 'No open checklist items');
+  assert.ok(rule.paused);
+  assert.equal(rule.budget, 0);
+});
+test('failed resume leaves the previous actor and due date intact', () => {
+  const { rule, board } = setup('2026-10-31T01:30', { end: '2026-10-31' });
+  rule.paused = true;
+  const before = structuredClone(rule);
+  assert.match(configure(board, { action: 'resume', id: rule.id }, 1, rule.next + 1), /No runs/);
+  assert.deepEqual(rule, before);
+});
+test('recent results survive restart with skipped occurrences and permission stops', () => {
+  const { board, rule, tick } = setup('2026-01-01T10:00', { overlap: 'skip' });
+  assert(tick(rule.next));
+  for (let i = 0; i < 35; i++) {
+    const due = rule.next;
+    assert(tick(due));
+    assert(!tick(due));
+  }
+  assert(tick(rule.next, 'viewer'));
+  const [copy] = JSON.parse(JSON.stringify(board.recurring));
+  assert.equal(copy.history.length, 29);
+  assert.match(copy.receipt.result, /Paused/);
+  assert(
+    copy.history.every(
+      (row, i) => /Skipped/.test(row.result) && (!i || row.due < copy.history[i - 1].due)
+    )
+  );
+  assert(validRule(copy));
+  assert(!validRule({ ...copy, history: [...copy.history, copy.receipt] }));
+  assert(!validRule({ ...copy, history: [{ due: 9e15, result: 'Bad date' }] }));
+  assert.equal(board.tasks.length, 1);
+});

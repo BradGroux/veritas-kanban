@@ -411,9 +411,12 @@ In Settings → Personal → Find settings, search for "recurring work". Schedul
 
 - Scheduled work creates a To do task with no owner or reviewer.
 - A queue monitor samples the selected project's To do, In progress or In review stage. It posts to Inbox → Discussions for that project when the count reaches the threshold. It rearms after sampling a lower count.
+- **Open checklist report** posts the total number of unfinished checklist items and affected tasks. It lists up to eight task numbers with counts. It excludes finished tasks, titles and checklist text.
 - Scheduled reports post stage counts in project discussions. Reports and queue monitors use the board as it stood at the start of each check. Archived and backlog tasks do not count.
 
-Choose the time zone for the first run. UTC is the default. Leave the first run empty to start at the next check. The preview shows up to three runs in the selected zone. The saved list shows the next run in your device’s local time. Hourly schedules repeat every 60 minutes. Daily and weekly schedules keep the local time. If clocks advance past it, that run moves forward by the clock change. If a time occurs twice, only the first counts.
+Each schedule shows its latest result. Open **Earlier results** to see up to 29 previous runs, skips or pauses caused by access changes. Dates use the time zone you chose.
+
+Choose the time zone for the first run. UTC is the default. Leave the first run empty to start at the next check. The preview shows up to three runs in the selected zone. The saved list uses the same time zone for the next run, last run and receipt. Hourly schedules repeat every 60 minutes. Daily and weekly schedules keep the local time. If clocks advance past it, that run moves forward by the clock change. If a time occurs twice, only the first counts.
 
 The server checks at startup and every 15 seconds. A personal board checks when open and visible. After an outage, run once or skip work at least a minute late. You can skip a task while the last one is open, set a last day and limit the number of runs. Only completed schedule actions use the limit. These schedules do not send external messages or call models.
 

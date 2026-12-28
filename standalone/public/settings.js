@@ -263,7 +263,7 @@ const settingsAliases = {
   data: "Workspace data",
   agents: "Automation show agent options on all tasks",
   scheduler:
-    "Recurring work Scheduled work Scheduled reports Queue monitors pause next action trigger",
+    "Recurring work Scheduled work Scheduled reports Open checklist report Queue monitors pause next action trigger",
 };
 // Keep role-specific actions out of search when their controls are unavailable.
 function settingActions(id) {
@@ -676,9 +676,10 @@ function recurringWork(queue) {
  <div class="wrap"><button class="primary">Add schedule</button><button type="button" data-a="cancelSchedule">Cancel</button></div>
  </form></details>`
       : "";
-  const time = (n) =>
+  const time = (n, timeZone = "UTC") =>
     esc(
       new Date(n).toLocaleString(undefined, {
+        timeZone,
         dateStyle: "medium",
         timeStyle: "short",
       }),
@@ -697,11 +698,12 @@ function recurringWork(queue) {
           : "Post when the threshold is reached"
         : (r.kind === "task" ? "Create task" : "Post report") +
           " · " +
-          time(r.next);
+          time(r.next, r.zone);
       return `<section class="stack sectionhead"><div class="bar"><h2>${esc(r.title)}</h2>${canEdit ? `<label class="check"><input type="checkbox" role="switch" aria-label="Run ${esc(r.title)}" data-change="schedule:${r.id}" ${r.paused ? "" : "checked"}>${r.paused ? "Paused" : "Active"}</label>` : ""}</div>
    <p>${esc(db.projects[r.project])} · ${recurrence.kinds[r.kind]} · ${trigger}</p>
-   <p class="muted">${r.paused ? "No upcoming run" : action}${r.last ? " · Last run " + time(r.last) : ""}</p>
-   ${r.receipt ? `<p class="muted">Scheduled for ${time(r.receipt.due)} · ${esc(r.receipt.result)}</p>` : ""}
+   <p class="muted">${r.paused ? "No upcoming run" : action}${r.last ? " · Last run " + time(r.last, r.zone) : ""}</p>
+   ${r.receipt ? `<p class="muted">${time(r.receipt.due, r.zone)} · ${esc(r.receipt.result)}</p>` : ""}
+   ${r.history?.length ? `<details><summary>Earlier results</summary><ol>${r.history.map(row => `<li>${time(row.due, r.zone)} · ${esc(row.result)}</li>`).join("")}</ol></details>` : ""}
    <div class="wrap">${r.kind === "task" ? (activeProject(r.project) ? btn("pr:" + r.project, "Open board", "ArrowUpRight", "border") : "") : btn("schedulePosts:" + r.project, "Project discussions", "MessageSquare", "border")}
    ${canEdit && r.paused ? btn("removeSchedule:" + r.id, "Remove schedule", "", "danger") : ""}</div></section>`;
     })
@@ -711,6 +713,8 @@ function recurringWork(queue) {
  ${rows || '<p class="muted">No recurring work yet.</p>'}`;
 }
 function scheduleHelp(kind) {
+  if (kind === "checks")
+    return "Post task numbers and counts of unfinished checklist items in project discussions. Task titles and checklist text stay out of the report.";
   if (kind === "queue")
     return "Post in project discussions when the queue reaches the threshold. Another alert requires the queue to drop below it first.";
   return (

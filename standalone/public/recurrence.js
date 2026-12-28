@@ -8,6 +8,7 @@ export const kinds = {
   task: 'Scheduled work',
   queue: 'Queue monitor',
   report: 'Scheduled report',
+  checks: 'Open checklist report',
 };
 export const stages = ['To do', 'In progress', 'In review', 'Done'];
 const active = (board, p) => !!board.projects[p] && !board.archived?.includes(p);
@@ -117,11 +118,22 @@ function validLimits(r) {
       (Array.isArray(r.pending) &&
         r.pending.length <= 10000 &&
         r.pending.every(Number.isSafeInteger))) &&
-    (r.receipt === undefined ||
-      (Number.isSafeInteger(r.receipt?.due) &&
-        typeof r.receipt.result === 'string' &&
-        r.receipt.result.length <= 160))
+    (r.receipt === undefined || validReceipt(r.receipt)) &&
+    (r.history === undefined ||
+      (Array.isArray(r.history) && r.history.length <= 29 && r.history.every(validReceipt)))
   );
+}
+function validReceipt(row) {
+  return (
+    Number.isSafeInteger(row?.due) &&
+    row.due >= 0 &&
+    row.due < 8640000000000000 &&
+    typeof row.result === 'string' &&
+    row.result.length <= 160
+  );
+}
+function remember(rule) {
+  if (rule.receipt) rule.history = [rule.receipt, ...(rule.history ?? []).slice(0, 28)];
 }
 function advance(r, now) {
   if (r.next > now) return;
@@ -145,7 +157,7 @@ export function upcoming(rule) {
   for (let i = 0; i < Math.min(3, copy.budget ?? 3) && !(copy.next >= copy.until); i++) {
     times.push(
       new Date(copy.next).toLocaleString(undefined, {
-        timeZone: copy.zone,
+        timeZone: copy.zone || 'UTC',
         dateStyle: 'medium',
         timeStyle: 'short',
       })
@@ -200,12 +212,37 @@ export function configure(board, command, actor, now) {
     if (!active(board, rule.project)) return 'Restore this project before resuming.';
     if (now >= rule.until || rule.budget === 0)
       return 'This schedule has ended. Add a new schedule.';
+    const resumed = { ...rule };
+    if (rule.kind !== 'queue') advance(resumed, now);
+    if (resumed.next >= rule.until) return 'No runs remain before the end date.';
+    if (rule.kind !== 'queue') rule.next = resumed.next;
     rule.actor = actor;
-    if (rule.kind !== 'queue') advance(rule, now);
-    if (rule.next >= rule.until) return 'No runs remain before the end date.';
     rule.paused = false;
   } else return 'Unknown schedule action.';
 }
+function checklistReport(tasks, project) {
+  let open = 0,
+    affected = 0;
+  const examples = [];
+  for (const task of tasks) {
+    if (task.p !== project || task.bin || task.s === 3) continue;
+    const count = (task.checks ?? []).reduce((sum, check) => sum + Number(!check[1]), 0);
+    if (!count) continue;
+    open += count;
+    affected++;
+    if (examples.length < 8) examples.push('VK-' + task.id + ' (' + count + ')');
+  }
+  return open
+    ? 'Open items · ' +
+        open +
+        ' · Tasks · ' +
+        affected +
+        ' · ' +
+        examples.join(', ') +
+        (affected > examples.length ? ' and ' + (affected - examples.length) + ' more' : '')
+    : 'No open checklist items';
+}
+
 function pauseInactive(board, accounts, now) {
   let changed = false;
   for (const rule of board.recurring || []) {
@@ -214,6 +251,7 @@ function pauseInactive(board, accounts, now) {
       (!active(board, rule.project) || !['owner', 'admin'].includes(accounts[rule.actor]?.role))
     ) {
       rule.paused = true;
+      remember(rule);
       rule.receipt = { due: now, result: 'Paused because the project or access changed' };
       changed = true;
     }
@@ -238,8 +276,11 @@ export function runDue(board, accounts, now) {
       changed = true;
       r.triggered = above;
       if (!above) continue;
+      remember(r);
+      r.receipt = { due: now, result: stages[r.stage] + ' · ' + counts[r.stage] + ' waiting' };
     } else {
       changed = true;
+      remember(r);
       const due = r.next;
       if (now >= r.until || r.budget === 0) {
         r.paused = true;
@@ -290,7 +331,10 @@ export function runDue(board, accounts, now) {
       const details =
         r.kind === 'queue'
           ? stages[r.stage] + ' · ' + counts[r.stage] + ' waiting'
-          : stages.map((s, i) => s + ' ' + counts[i]).join(' · ');
+          : r.kind === 'checks'
+            ? checklistReport(snapshot, r.project)
+            : stages.map((s, i) => s + ' ' + counts[i]).join(' · ');
+      if (r.kind === 'checks') r.receipt.result = details.split(' · ').slice(0, 4).join(' · ');
       board.messages.push([
         r.actor,
         kinds[r.kind] + ' · ' + r.title + ' · ' + details,
