@@ -552,7 +552,15 @@ test('sealed agents see only their assigned work, keep dissent and cannot decide
  assert.throws(()=>db.exchange(state,one,1,next.id),/changed/);
  profiles[0].qualified=true;
  tick(401);
- assert.throws(()=>db.exchange(state,one,1,next.id,{...reply,revision:fresh.revision}),/closed/);
+ const late = {...reply, revision:fresh.revision};
+ assert.throws(()=>db.exchange(state,one,1,next.id,late),/closed/);
+ // A still valid invitation cannot reopen a round after its deadline.
+ one.expires=700;
+ tick(501);
+ const expired=send(1,'read');
+ assert.equal(expired.closed,'deadline');
+ assert.throws(()=>db.exchange(state,one,1,next.id,late),/closed/);
+ assert.deepEqual(send(1,'read'),expired);
 });
 test('manual advice stays private, binds the edition and never adds a vote',t=>{
  const {send,ids,open,board}=setup(t);

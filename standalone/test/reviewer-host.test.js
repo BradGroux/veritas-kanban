@@ -241,7 +241,8 @@ test('two independent local clients pull only their invitation and resume after 
   await panel.getByText('fixture1',{exact:true}).press('Enter');
   await panel.getByText('fixture0',{exact:true}).press('Enter');
   const evidence=await panel.innerText();
-  for(const value of ['Estimate 7 cents','Reported cost 0 cents','Reported cost unknown', first.attempt,second.attempt,first.revision])assert.ok(evidence.includes(value),value);
+  for(const value of [first.question, first.checks[0].title, 'Offer', 'No currency', '10 monthly',
+      'Estimate unknown', 'Estimate 7 cents','Reported cost 0 cents','Reported cost unknown', first.attempt,second.attempt,first.revision])assert.ok(evidence.includes(value),value);
   assert.ok(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth));
   await page.close();
   const db = new DatabaseSync(join(s.dir, 'private-reviews.sqlite'), { readOnly: true });
