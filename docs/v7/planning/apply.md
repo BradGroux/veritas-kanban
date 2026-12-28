@@ -1,0 +1,25 @@
+# Apply an accepted brief
+
+Open the task and choose **Plan → Prepare a brief**. Each outcome needs a result, a way to check it and a verifier. Under **Link or propose work**, select the existing tasks or name a new one. To use an existing goal check, choose one that covers every selected task. If no check covers them, leave the link empty. The outcome will stay visible in Results.
+
+## Review the proposal
+
+Save the edition and choose **Preview work**. Open **Work order** to see what can start together. Look under **Needs a decision** for missing work or blocked links. Correct the links in the brief and save again. Closing the preview leaves tasks alone.
+
+Submit the edition. In a shared workspace, the assigned reviewer records the decision. On a personal board, record a self-check. A self-check cannot approve team work.
+
+## Choose what changes
+
+The task owner can apply work. If the task is unassigned, the brief author can do this. Select only the rows you want and choose **Apply selected work**. The owner can link an existing task, add a checklist item or create a proposed task. Existing descriptions stay intact. Check the applied rows before requesting any work again. A new task starts unassigned. Assign it before expecting someone to act.
+
+If another person changed the project, open a fresh preview. If a save lost its reply, retry that save and check the applied work. Do not recreate the same tasks manually.
+
+## Check the result
+
+Record a result for each linked task after saving the check link. Open **Results → Outcomes**. For example, a launch can have eight markets, six verified, one failed and one waiting. Choose **Show failures only** to find the failed observation. The total stays at eight.
+
+A cancelled attempt or missing result cannot verify an outcome. If the check changes, repeat it. Replace a missing attachment before recording new proof. A temporary exception appears separately and cannot replace the reviewer.
+
+## Undo an addition
+
+Open **Applied work → Preview undo**. Check what will be archived, unlinked or kept. Choose **Undo selected work** only after reviewing the list. If a teammate has started a discussion on an affected task, the server stops the undo. Review that work together. Checks added to existing tasks stay in place.

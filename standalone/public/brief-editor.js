@@ -1,3 +1,5 @@
+import {projectGoals} from './goals.js';
+export { outcomePanel } from './plan-evidence.js';
 import {options,applySelection,linkedDraft,undoPreview,undoSelection,editionChanges} from './plan-apply.js';
 import { fields, nextDraft, transition, preview } from './brief-model.js';
 import { visibleTask } from './links.js';
@@ -182,6 +184,10 @@ export function openBrief(action, id, saved) {
   const root = screens.at(-1).content,
     list = root.querySelector('[data-outcomes]'),
     status = root.querySelector('[role=status]');
+  const visible = new Set(tasks.map(task=>task.id));
+  const checkOptions = edit ? [...projectGoals(db.goalEvents).values()]
+    .filter(g=>[...g.tasks].some(id=>visible.has(id)))
+    .flatMap(g=>[...g.checks.values()].map(c=>({id:c.id,label:g.title+' · '+c.title}))) : [];
   function add(o = {}) {
     const row = document.createElement('div');
     row.className = 'stack resource-links';
@@ -198,6 +204,10 @@ export function openBrief(action, id, saved) {
               `<label class="check"><input type="checkbox" name="target-${x.id}" value="${x.id}" ${o.targets?.includes(x.id) ? 'checked' : ''}><span>${esc(x.title)} · VK-${x.id}</span></label>`
           )
           .join('') +
+          (checkOptions.length || o.goalCheck ? '<label class="field">Evidence check<select name="goalCheck"><option value="">No check linked</option>'+
+           (o.goalCheck&&!checkOptions.some(c=>c.id===o.goalCheck)?'<option selected value="unavailable">Choose an available check</option>':'')+
+           checkOptions.map(c=>'<option value="'+esc(c.id)+'" '+(o.goalCheck===c.id?'selected':'')+'>'+esc(c.label)+'</option>').join('')+
+           '</select><small>Choose a check shared by all selected tasks. Record a new result after saving the link.</small></label>':'')+
           field('proposal', 'Proposed task', o.proposal) +
           field('change', 'Change to linked tasks', o.change)
       ) +
@@ -302,10 +312,12 @@ export function openBrief(action, id, saved) {
             verifier: read(node, 'verifier'),
             proposal: read(node, 'proposal'),
             change: read(node, 'change'),
-            targets: [...node.querySelectorAll(':checked')].map((c) => Number(c.value)),
+            ...(node.querySelector('[name=goalCheck]')?.value ? {goalCheck:read(node,'goalCheck')} : {}),
+            targets: [...node.querySelectorAll('input:checked')].map((c) => Number(c.value)),
           })),
           actor,
-          workspace
+          workspace,
+          db.goalEvents?.length??0
         )
       : {
           kind: key,

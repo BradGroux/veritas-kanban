@@ -147,7 +147,7 @@ const briefRow = z.discriminatedUnion("kind", [
   z.strictObject({...briefBase, kind:z.literal("draft"),
     values:z.strictObject(Object.fromEntries(Object.keys(briefFields).map(k=>[k,briefText]))),
     outcomes:z.array(z.strictObject({
-      id:z.uuid(), checkId:z.uuid(), label:briefText.trim().min(1), proof:briefText.trim().min(1),
+      id:z.uuid(), checkId:z.uuid(), goalCheck:z.uuid().optional(), since:index.optional(), label:briefText.trim().min(1), proof:briefText.trim().min(1),
       verifier:briefText.trim().min(1), targets:z.array(index).max(100), proposal:briefText, change:briefText
     })).min(1).max(100)
   }),

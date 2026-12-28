@@ -1,3 +1,4 @@
+import {projectGoals} from './goals.js';
 import { visibleTask } from './links.js';
 export const fields = {
   audience: 'Audience',
@@ -22,7 +23,8 @@ export const fields = {
   rollback: 'Rollback',
 };
 export const current = (rows) => rows?.findLast((r) => r.kind === 'draft');
-export function nextDraft(rows, values, outcomes, actor, workspace) {
+const sameProof = (old,o) => old && old.proof === o.proof && old.goalCheck === o.goalCheck;
+export function nextDraft(rows, values, outcomes, actor, workspace, eventCount=0) {
   const prior = current(rows);
   return {
     kind: 'draft',
@@ -35,7 +37,8 @@ export function nextDraft(rows, values, outcomes, actor, workspace) {
       return {
         ...o,
         id: old?.id ?? crypto.randomUUID(),
-        checkId: old && old.proof === o.proof ? old.checkId : crypto.randomUUID(),
+        checkId: sameProof(old,o) ? old.checkId : crypto.randomUUID(),
+        ...(o.goalCheck ? {since: sameProof(old,o) ? old.since : eventCount} : {}),
       };
     }),
   };
@@ -59,6 +62,11 @@ export function transition(before, after, actor, workspace, personal, reviewer, 
     const seen = new Set(),
       retired = new Set(rows.flatMap((r) => r.outcomes?.flatMap((o) => [o.id, o.checkId]) ?? []));
     const tasks = new Map(board.tasks.map((t) => [t.id, t]));
+    const links=new Map();
+    if(row.outcomes.some(o=>o.goalCheck)){
+      for(const goal of projectGoals(board.goalEvents).values())
+        for(const check of goal.checks.values())links.set(check.id,goal.tasks);
+    }
     return row.outcomes.every((o) => {
       const old = draft?.outcomes.find((x) => x.id === o.id);
       if (
@@ -68,7 +76,10 @@ export function transition(before, after, actor, workspace, personal, reviewer, 
         (!old && retired.has(o.id))
       )
         return false;
-      if (old && old.proof === o.proof ? old.checkId !== o.checkId : retired.has(o.checkId))
+      if(o.goalCheck && (!o.targets.length || !o.targets.every(id=>links.get(o.goalCheck)?.has(id)) ||
+        o.since!==(sameProof(old,o)?old.since:(board.goalEvents?.length??0))))return false;
+      if(!o.goalCheck&&o.since!==undefined)return false;
+      if (sameProof(old,o) ? old.checkId !== o.checkId : retired.has(o.checkId))
         return false;
       seen.add(o.id);
       seen.add(o.checkId);
