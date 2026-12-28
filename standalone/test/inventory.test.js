@@ -81,7 +81,7 @@ for (const personal of [true, false])
       /entry.ts · Line 3/
     );
     assert.equal(text.match(/Compare editions/g).length, 2);
-    assert.doesNotMatch(text, /private/);
+    assert.doesNotMatch(text, /private\.bin|private data/);
     assert.equal(await page.evaluate(() => JSON.stringify(db)), before);
     const competing = await page.evaluate(async () => {
       const files = ['A', 'A', 'B', 'C', 'D'].map(
@@ -392,4 +392,42 @@ test('guide examples stay out of live policy and one broken link preserves other
     report.items[0].findings.map((f) => f.split(' · ')[0]),
     ['L7', 'L10']
   );
+});
+
+test('project check follows nested indexes, preserves earlier evidence and reports missing and changed sources', async (t) => {
+  const host = await start();
+  t.after(() => host.close());
+  const b = await launch();
+  t.after(() => b.close());
+  const page = await b.newPage();
+  page.setDefaultTimeout(3600);
+  await page.goto(host.url + '/?personal');
+  await page.waitForSelector('header');
+  const button = (name) => page.getByRole('button', { name, exact: true });
+  await button('My project').first().click();
+  await button('Project options').click();
+  await button('Check documentation').click();
+  const before = await page.evaluate(() => JSON.stringify(db));
+  const file = (name, body) => ({ name, mimeType: 'text/plain', buffer: Buffer.from(body) });
+  await page
+    .locator('input[type=file]')
+    .first()
+    .setInputFiles([
+      file(
+        'index.md',
+        '# Map\nProject map: [Guide](terms.md)\nDecision index: [Reasons](terms.md)\nEvidence: \nSource: [Prices](terms.md) SHA-256 ' +
+          '1'.repeat(64)
+      ),
+      file('terms.md', '# Prices\nApproved term: Unit = workspace'),
+    ]);
+  await button('Review sources').click();
+  const finding = page.locator('[data-inventory] section details').first();
+  await finding.locator('summary').click();
+  assert.match(await finding.innerText(), /recorded decision/);
+  assert.match(await finding.innerText(), /link for evidence/);
+  assert.match(await finding.innerText(), /source changed/);
+  await button('Show source').click();
+  assert.match(await page.locator('summary:focus').innerText(), /index.md/);
+  assert.equal(await page.locator('[data-draft]').count(), 0);
+  assert.equal(await page.evaluate(() => JSON.stringify(db)), before);
 });

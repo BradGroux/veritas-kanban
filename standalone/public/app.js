@@ -2196,6 +2196,8 @@ function action(str) {
     case "inventorySkill":
       if (!cannotEditBoard()) projectInventory.skill();
       return;
+    case "checkDocs":
+      return projectInventory.open(true);
     case "inventory":
       return projectInventory.open();
     case "options":
@@ -2215,6 +2217,7 @@ function action(str) {
             "Filter tasks",
           ) +
           btn("inventory", "Document this project", "FileText") +
+          btn("checkDocs", "Check documentation", "Check") +
           btn("demoPlan", "Record demo", "Play") +
           btn("gallery", "Project gallery", "BookOpen") +
           btn("resetProjectView", "Reset my project view", "RotateCcw") +

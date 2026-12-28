@@ -28,12 +28,38 @@ export function coverage(rows) {
     const headings = new Set();
     const markdown = /\.mdx?$/i.test(location);
     let uncertain = false;
+    const links = new Map();
+    for (const f of row.facts)
+      if (f.target || f.external || f.invalidLink) {
+        if (!links.has(f.anchor)) links.set(f.anchor, []);
+        links.get(f.anchor).push(f);
+      }
     for (const f of row.facts) {
       const prefix = f.anchor + ' · ';
       if (f.label.startsWith('Heading · ')) {
         const slug = heading(f.label.slice(10));
         if (!slug || headings.has(slug)) findings.push(prefix + 'Use a distinct heading.');
         headings.add(slug);
+      }
+      if (f.reference) {
+        const listed = links.get(f.anchor) || [];
+        if (!listed.length)
+          findings.push(prefix + 'Add a link for ' + f.reference.toLowerCase() + '.');
+        if (f.expected && listed.length !== 1)
+          findings.push(prefix + 'Use one source per recorded revision.');
+        for (const link of listed) {
+          const target = paths.get(link.target)?.[0];
+          if (!target) continue;
+          if (f.expected && target.hash !== f.expected)
+            findings.push(
+              prefix + 'The source changed. Compare ' + link.target + ' with this guide.'
+            );
+          if (
+            f.reference.toLowerCase() === 'decision index' &&
+            !target.facts.some((x) => x.label.startsWith('Decision · '))
+          )
+            findings.push(prefix + 'Link to a recorded decision in ' + link.target + '.');
+        }
       }
       if (f.invalidLink) findings.push(prefix + 'Correct the link address and check again.');
       if (f.external) {
@@ -85,6 +111,8 @@ export function showCoverage(root, rows) {
     report.unverified + ' unverified',
     report.retired + ' retired',
   ].join(' · ');
+  const sources = root.querySelectorAll(':scope > details');
+  let position = 0;
   for (const [index, item] of report.items.entries()) {
     const entry = document.createElement('details');
     entry.className = 'project-guide';
@@ -95,6 +123,23 @@ export function showCoverage(root, rows) {
       const text = document.createElement('p');
       text.textContent = finding;
       entry.append(text);
+    }
+    const source = rows[index].hash ? sources[position++] : null;
+    if (item.findings.length && rows[index].hash) {
+      if (source) {
+        const controls = document.createElement('div');
+        controls.className = 'wrap';
+        const jump = document.createElement('button');
+        jump.type = 'button';
+        jump.textContent = 'Show source';
+        jump.onclick = () => {
+          source.open = true;
+          source.querySelector('summary').focus();
+          source.scrollIntoView({ block: 'start' });
+        };
+        controls.append(jump);
+        entry.append(controls);
+      }
     }
     if (item.findings.length && !['retired', 'inaccessible'].includes(item.state)) {
       const title = ('Check documentation for ' + item.location).slice(0, 120);

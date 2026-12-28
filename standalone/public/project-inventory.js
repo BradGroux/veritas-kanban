@@ -128,6 +128,19 @@ const projectInventory = (() => {
         const facts = declarations(name, text, lines);
         if (/\.mdx?$/i.test(name)) {
           lines.forEach((line, i) => {
+            const reference = /^\s*(Project map|Decision index|Evidence|Source)\s*:\s*(.*)$/i.exec(
+              line
+            );
+            if (reference) {
+              const [, kind, value] = reference;
+              const expected = value.match(/\bsha-256\s+([a-f0-9]{64})\b/i)?.[1].toLowerCase();
+              facts.push({
+                label: kind + ' · ' + value.slice(0, 200),
+                anchor: 'L' + (i + 1),
+                reference: kind,
+                ...(expected ? { expected } : {}),
+              });
+            }
             for (const match of line.matchAll(/\[[^\]]+\]\(([^)\s]+)\)/g)) {
               let link, fragment;
               try {
@@ -233,6 +246,12 @@ const projectInventory = (() => {
             label: 'Check · ' + (c.title || c[0] || 'Untitled'),
             anchor: 'checks/' + i,
           })),
+          ...(db.workNotes || [])
+            .filter((n) => n.task === t.id && n.kind === 'decision')
+            .map((n) => ({
+              label: 'Decision · ' + n.body,
+              anchor: 'decision/' + n.id,
+            })),
           ...(t.events || []).map((e, i) => ({
             label: (e[3] === 'decision' ? 'Decision' : 'History') + ' · ' + e[1],
             anchor: 'events/' + i,
@@ -270,12 +289,12 @@ const projectInventory = (() => {
       });
     return list;
   }
-  function open() {
+  function open(checkOnly = false) {
     const records = structuredClone(sources());
     show(
-      'Document this project',
+      checkOnly ? 'Check documentation' : 'Document this project',
       `
-      <div class="library-form"><label class="field">Who will use the guide?<input name="audience" required placeholder="For example, a new project manager"></label>
+      <div class="library-form"><label class="field" ${checkOnly ? 'hidden' : ''}>Who will use the guide?<input name="audience" value="${checkOnly ? 'Project owners' : ''}" required placeholder="For example, a new project manager"></label>
       <section class="resource-links"><h2>Workspace sources</h2>
       ${records.map((r, i) => `<label class="check"><input type="checkbox" value="${i}"><span>${esc(r.name)} · ${esc(r.location)}${r.retired ? ' · Retired' : ''}</span></label>`).join('')}
       </section>
@@ -284,7 +303,7 @@ const projectInventory = (() => {
       <label class="field">Choose files<input type="file" multiple></label>
       <label class="field">Choose a folder<input type="file" webkitdirectory multiple></label></section>
       <div class="wrap">${btn('inspectSources', 'Review sources', '', 'primary')}${btn('close', 'Cancel')}</div>
-      ${cannotEditBoard() ? '' : '<div class="wrap">' + btn('inventorySkill', 'Create reusable skill', 'FileText', 'border') + '</div>'}
+      ${checkOnly || cannotEditBoard() ? '' : '<div class="wrap">' + btn('inventorySkill', 'Create reusable skill', 'FileText', 'border') + '</div>'}
       <section aria-live="polite" class="stack resource-links" data-inventory></section></div>`
     );
     const el = screens.at(-1).content;
@@ -341,7 +360,8 @@ const projectInventory = (() => {
             )
             .join('');
         if (turn === revision) guideDraft.showCoverage(result, rows);
-        if (turn === revision) guideDraft.offerDraft(result, rows, audience.value.trim());
+        if (!checkOnly && turn === revision)
+          guideDraft.offerDraft(result, rows, audience.value.trim());
       } catch {
         if (turn === revision) result.textContent = 'Could not read the selection. Try again.';
       } finally {

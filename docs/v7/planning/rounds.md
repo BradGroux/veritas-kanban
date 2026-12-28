@@ -48,3 +48,11 @@ Choose **Record decision** to explain a choice and when to reconsider it. Use **
 ## Pick up an interrupted task
 
 Open Handoff on the task or expand the task in the team handoff. Follow **Last decision** to read the choice in History. If the work changed, compare the current result with the decision. A failed or outdated check links to its recorded attempt. Opening a link never runs that check. Follow the next action to see who should respond or verify the change. Copying checks for changes first. Review an updated handoff before copying again.
+
+## Check the documents behind a decision
+
+Open **Project options → Check documentation**. Select the workspace records, files or folders you want to check. Choose **Review sources**. The check reads the selected material on this device. An unreadable file or an unverified outside link leaves the review incomplete.
+
+In Markdown, place each reference on a separate line. For example, use `Decision index: [Price change](decisions.md#rates)`, with a `Decision:` entry in that file. Use `Project map:` for links to sections and `Evidence:` for a supporting record. For a source that must match a particular revision, write `Source: [Terms](terms.md) SHA-256` followed by a space and the 64 digits from Source details. Check the wording again if the source changes.
+
+Expand a finding and choose **Show source**. Recheck your corrected selection. A follow-up task requires a separate preview and confirmation. Check for related work with a different title before adding a task.
