@@ -50,6 +50,11 @@ class Queue:
 
     def local(self, key, action, title=None, revision=None):
         row = self.get(key)
+        # Renew consent for the exact request only. Keep the mandatory receipt
+        # lookup and the ban on correction or deletion until resolved.
+        if action == "confirm" and row["state"] == "uncertain":
+            self.change(row, "uncertain", expiry=now()+900000)
+            return
         if row["state"] not in ("draft","confirmed"):
             raise ValueError("Check the host receipt before changing this request.")
         if action=="confirm":

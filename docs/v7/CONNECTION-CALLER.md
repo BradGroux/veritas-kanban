@@ -59,7 +59,7 @@ python3 offline_tasks.py check KEY --port 7030
 
 Review the list before confirming. Correcting a draft clears confirmation. Confirmation lasts 15 minutes at most. The host grant can expire sooner. Nothing runs in the background. Use **delete KEY** for an unsent request or **cancel KEY --port 7030** to withdraw a waiting one. Cancelling does not undo a completed task.
 
-If a reply is lost, use **check** on the original connection. It searches receipts without sending your draft. A successful result such as `VK-12@42` means task 12 at workspace revision 42. If no receipt is visible and the original grant, revision and consent are still current, repeat **send** with the same key. For an expired or uncertain request, check with the owner before making a replacement. A new connection has its own request keys.
+If a reply is lost, use **check** on the original connection. It searches receipts without sending your draft. A successful result such as `VK-12@42` means task 12 at workspace revision 42. If no receipt is visible and the original grant, revision and consent are still current, repeat **send** with the same key. If consent expired, review the original request with **list**. Use **confirm KEY** to renew consent for that exact request. The next **send** checks for a receipt first. If the project revision changed or the grant expired, check with the owner before making a replacement. A new connection has its own request keys.
 
 ## Receive a local webhook
 
