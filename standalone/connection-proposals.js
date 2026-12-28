@@ -104,6 +104,62 @@ export function openProposals(db, workspace, authorize, readCurrent, write, read
       throw Error('Check the connection and permissions.');
     return rights;
   }
+  // Bind the scope when a person saves consent, before any worker can spend it.
+  function permission(scope, grant) {
+    const filter = request
+      .pick({ workspace: true, connection: true, project: true, direction: true })
+      .parse(scope);
+    const saved = z
+      .strictObject({
+        id: key,
+        action: z.literal('label.update'),
+        limit: z.number().int().positive(),
+        expires: z.number().int().positive(),
+      })
+      .parse(grant);
+    return {
+      filter,
+      saved,
+      hash: fingerprint([
+        'human-consent-v1',
+        filter.connection,
+        filter.project,
+        filter.direction,
+        saved.action,
+        saved.limit,
+        saved.expires,
+      ]),
+    };
+  }
+  function setConsent(scope, grant, revoke = false) {
+    const { filter, saved, hash } = permission(scope, grant);
+    return transaction(() => {
+      check(filter, 'read');
+      const access = check(filter, 'write');
+      if (access.human !== true) throw Error('A person must review saved permissions.');
+      if (revoke) {
+        const result = db
+          .prepare(
+            'UPDATE connection_limits SET used=-1 WHERE workspace=? AND grantId=? AND scope=?'
+          )
+          .run(workspace, saved.id, hash);
+        if (!result.changes) throw Error('Check the saved permission.');
+        return;
+      }
+      if (saved.expires <= Date.now() || saved.expires > access.expires)
+        throw Error('Choose a time within the connection lifetime.');
+      db.prepare('INSERT OR IGNORE INTO connection_limits VALUES(?,?,?,0)').run(
+        workspace,
+        saved.id,
+        hash
+      );
+      const row = db
+        .prepare('SELECT scope,used FROM connection_limits WHERE workspace=? AND grantId=?')
+        .get(workspace, saved.id);
+      if (row.scope !== hash || row.used < 0) throw Error('Review and save a new permission.');
+      return saved.limit - row.used;
+    });
+  }
   function preview(input) {
     const proposal = previewChange(input);
     check(proposal, 'read');
@@ -130,13 +186,16 @@ export function openProposals(db, workspace, authorize, readCurrent, write, read
       AND json_extract(request,'$.project')=? AND json_extract(request,'$.direction')=?`;
     const bindings = [workspace, filter.connection, filter.project, filter.direction];
     const anchor = after
-      ? db.prepare(`SELECT rowid AS position FROM connection_proposals WHERE ${scopeSQL} AND id=?`)
+      ? db
+          .prepare(`SELECT rowid AS position FROM connection_proposals WHERE ${scopeSQL} AND id=?`)
           .get(...bindings, after)
       : { position: 0 };
     if (!anchor) throw Error('Refresh the list of proposals for this connection.');
     const rows = db
-      .prepare(`SELECT id, request FROM connection_proposals
-        WHERE ${scopeSQL} AND state='pending' AND rowid>? ORDER BY rowid LIMIT ?`)
+      .prepare(
+        `SELECT id, request FROM connection_proposals
+        WHERE ${scopeSQL} AND state='pending' AND rowid>? ORDER BY rowid LIMIT ?`
+      )
       .all(...bindings, anchor.position, limit);
     return rows.map(({ id, request }) => {
       const item = previewChange(JSON.parse(request));
@@ -186,23 +245,19 @@ export function openProposals(db, workspace, authorize, readCurrent, write, read
           grant.expires <= Date.now()
         )
           throw Error('A person must review this change.');
-        const scope = fingerprint([
-          proposal.connection,
-          proposal.project,
-          proposal.direction,
-          grant.action,
-          grant.limit,
-          grant.expires,
-        ]);
-        const grantId = key.parse(grant.id);
-        db.prepare('INSERT OR IGNORE INTO connection_limits VALUES(?,?,?,0)').run(
-          workspace,
-          grantId,
-          scope
+        const { hash: scope, saved } = permission(
+          {
+            workspace,
+            connection: proposal.connection,
+            project: proposal.project,
+            direction: proposal.direction,
+          },
+          grant
         );
+        const grantId = saved.id;
         const result = db
           .prepare(
-            'UPDATE connection_limits SET used=used+1 WHERE workspace=? AND grantId=? AND scope=? AND used<?'
+            'UPDATE connection_limits SET used=used+1 WHERE workspace=? AND grantId=? AND scope=? AND used>=0 AND used<?'
           )
           .run(workspace, grantId, scope, grant.limit);
         if (!result.changes) throw Error('Review the saved permission and limit.');
@@ -217,5 +272,5 @@ export function openProposals(db, workspace, authorize, readCurrent, write, read
       return finish('applied', { id, state: 'applied', result });
     });
   }
-  return { preview, pending, decide };
+  return { preview, pending, decide, setConsent };
 }

@@ -70,8 +70,16 @@ test('compare both sides and apply only once with current permission', (t) => {
   assert.throws(() => decide(change({ owner: 'other' }).key, 'standing'), /person/);
   assert.throws(() => decide(change({ approval: 'approved' }).key, 'accept'), /human/);
   const edit = change({ label: 'launch' });
+  assert.throws(() => decide(edit.key, 'standing'), /limit/);
+  access.human = false;
+  assert.throws(() => open().setConsent(scope, access.grant), /person/);
+  access.human = true;
+  assert.equal(open().setConsent(scope, access.grant), 1);
+  access.human = false;
   assert.equal(decide(edit.key, 'standing').state, 'applied');
   assert.throws(() => open().decide(change({ label: 'test' }).key, 'standing'), /limit/);
+  access.human = true;
+  assert.equal(open().setConsent(scope, access.grant), 0);
   access.expires = 1;
   assert.throws(() => preview(data));
 });
@@ -109,6 +117,7 @@ test('reconnect preserves competing changes and failed commits do not spend cons
       () => source
     );
   const input = { ...scope, base, current: base };
+  assert.equal(open().setConsent(scope, rights.grant), 1);
   const a = open().preview({ ...input, incoming: source });
   source = record('3', 'delayed');
   const b = open().preview({ ...input, incoming: source });
@@ -137,21 +146,71 @@ test('reconnect preserves competing changes and failed commits do not spend cons
   assert.deepEqual(open().pending(scope), []);
 });
 
-test('pending pages keep newly arrived changes after a decision and reject a different scope', t=>{
-  const db=new DatabaseSync(':memory:');
-  t.after(()=>db.close());
-  const scope={workspace:'team',project:'launch',connection:'tracker',direction:'import'};
-  const open=()=>openProposals(db,'team',p=>({
-    ...scope,project:p.project,paused:false,human:true,read:true,write:true,expires:Date.now()+10000
-  }));
-  const input=version=>({...scope,current:null,base:null,incoming:{id:'item',version:String(version),fields:{title:'Launch'}}});
-  const requests=Array.from({length:6},(_,i)=>input(i))
-    .sort((a,b)=>previewChange(b).key.localeCompare(previewChange(a).key));
-  const first=open().preview(requests[0]);
-  assert.deepEqual(open().pending(scope,'',1),[first]);
-  open().decide(first.key,'cancel');
-  const rest=requests.slice(1).map(request=>open().preview(request));
-  const page=open().pending(scope,first.key,2);
-  assert.deepEqual([...page,...open().pending(scope,page.at(-1).key)],rest);
-  assert.throws(()=>open().pending({...scope,project:'other'},first.key),/Refresh/);
+test('pending pages keep newly arrived changes after a decision and reject a different scope', (t) => {
+  const db = new DatabaseSync(':memory:');
+  t.after(() => db.close());
+  const scope = {
+    workspace: 'team',
+    project: 'launch',
+    connection: 'tracker',
+    direction: 'import',
+  };
+  const open = () =>
+    openProposals(db, 'team', (p) => ({
+      ...scope,
+      project: p.project,
+      paused: false,
+      human: true,
+      read: true,
+      write: true,
+      expires: Date.now() + 10000,
+    }));
+  const input = (version) => ({
+    ...scope,
+    current: null,
+    base: null,
+    incoming: { id: 'item', version: String(version), fields: { title: 'Launch' } },
+  });
+  const requests = Array.from({ length: 6 }, (_, i) => input(i)).sort((a, b) =>
+    previewChange(b).key.localeCompare(previewChange(a).key)
+  );
+  const first = open().preview(requests[0]);
+  assert.deepEqual(open().pending(scope, '', 1), [first]);
+  open().decide(first.key, 'cancel');
+  const rest = requests.slice(1).map((request) => open().preview(request));
+  const page = open().pending(scope, first.key, 2);
+  assert.deepEqual([...page, ...open().pending(scope, page.at(-1).key)], rest);
+  assert.throws(() => open().pending({ ...scope, project: 'other' }, first.key), /Refresh/);
+});
+
+test('saved consent cannot move, expand, expire or return after revocation', (t) => {
+  const db = new DatabaseSync(':memory:');
+  t.after(() => db.close());
+  const scope = { workspace: 'team', project: 'shop', connection: 'store', direction: 'import' };
+  const base = { id: '1', version: '1', fields: { label: 'planned' } };
+  const incoming = { id: '1', version: '2', fields: { label: 'ready' } };
+  const expires = Date.now() + 60000;
+  const grant = { id: 'first', action: 'label.update', limit: 2, expires };
+  const rights = { ...scope, expires, read: true, write: true, human: true, paused: false, grant };
+  const open = () =>
+    openProposals(
+      db,
+      'team',
+      () => rights,
+      () => base,
+      () => assert.fail('unexpected write'),
+      () => incoming
+    );
+  assert.throws(() => open().setConsent(scope, { ...grant, expires: 1 }), /lifetime/);
+  open().setConsent(scope, grant);
+  for (const change of [{ project: 'b' }, { direction: 'export' }, { connection: 'c' }, {}]) {
+    Object.assign(rights, scope, change);
+    const p = open().preview({ ...scope, ...change, base, current: base, incoming });
+    if (!Object.keys(change).length) rights.grant = { ...grant, limit: 3 };
+    assert.throws(() => open().decide(p.key, 'standing'), /limit/);
+  }
+  rights.grant = grant;
+  open().setConsent(scope, grant, true);
+  assert.throws(() => open().decide(open().pending(scope)[0].key, 'standing'), /limit/);
+  assert.throws(() => open().setConsent(scope, grant), /new permission/);
 });
