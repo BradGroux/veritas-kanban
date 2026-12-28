@@ -786,12 +786,12 @@ customElements.define("vk-callers", class extends HTMLElement {
       const note=document.createElement("p");
       note.textContent=item.files.length
         ? "The app can download the selected file from VK-"+item.task+" until its code expires or you stop sharing. Copies already downloaded stay with the app."
-        : "VK-"+item.task+" has no attached files.";
+        : "VK-"+item.task+" has no files or approved result to share.";
       parent.append(heading,note);
       for(const file of item.files){
         const row=controls(parent);
         const label=document.createElement("span");
-        label.textContent=file.name+" · "+file.size+" bytes";
+        label.textContent=(file.output?"Approved result · ":"")+file.name+" · "+file.size+" bytes";
         row.append(label);
         if(item.shared===file.fingerprint)row.append("Shared");
         else button(row,item.shared?"Replace shared file":"Share file",async()=>{

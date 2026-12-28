@@ -99,3 +99,32 @@ test('a lost reply after the actual workspace write can be reconciled without cr
     [request.fields.title]
   );
 });
+
+test('approval alone never shares a result and a later decision invalidates access', async () => {
+  const {connectionFiles} = await import('../connection-files.js');
+  const {reviewEvidence} = await import('../public/review.js');
+  const task = {id: 1, p: 0, title: 'Quote', s: 3, decision: 'Approved', output: 'Rate £25', checks: [], events: [], owner:0, reviewer:1, type:0};
+  const identity = {};
+  const access = (command, selection, previous=null) => connectionFiles(identity,
+    {shared:{tasks:[task]}}, {project:'0'}, {id:'receipt',status:'succeeded',result:'VK-1@2'}, command, selection, previous);
+  assert.deepEqual(access('files').files, []);
+  const decision = [1,'Approved · Confirmed','today','decision',reviewEvidence(task)];
+  task.events.push(decision);
+  assert.throws(()=>access('attachment'), /No current/);
+  const [item]=access('files').files;
+  assert.equal(item.output,true);
+  assert.equal(item.size,Buffer.byteLength(task.output));
+  access('shareFile',item.fingerprint);
+  const result=access('attachment').attachment;
+  assert.equal(result.name,'VK-1-approved.txt');
+  assert.equal(Buffer.from(result.bytes,'base64').toString(),task.output);
+  task.s=1;
+  assert.throws(()=>access('attachment'), /No current/);
+  task.s=3;
+  task.output='Changed';
+  assert.throws(()=>access('attachment'), /No current/);
+  task.output='Rate £25';
+  task.events.push(decision);
+  assert.throws(()=>access('attachment'), /No current/);
+  assert.throws(()=>access('shareFile',item.fingerprint,item.fingerprint), /Files changed/);
+});

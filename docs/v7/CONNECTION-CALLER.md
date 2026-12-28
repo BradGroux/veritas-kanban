@@ -175,3 +175,9 @@ The [OpenAPI 2 draft](examples/local-actions.swagger.json) describes eleven loca
 The draft targets a loopback address. A hosted flow cannot use it to reach this computer. Leave the host private. No Power Automate import or live connection has been verified. Check the [Microsoft import requirements](https://learn.microsoft.com/en-us/connectors/custom-connectors/define-openapi-definition), your environment's connector policies and [licensing](https://learn.microsoft.com/en-us/power-platform/admin/power-automate-licensing/types) with your administrator before planning a trial. The local code expires too quickly for unattended approval flows.
 
 Meta Muse and Grok Bot also remain disabled. Neither has a verified route or sign-in method for this host. Testing the local procedure request with a fictional title such as “Review the launch brief” checks the receipt only. It cannot establish that either service can perform the review.
+
+## Share an approved result
+
+Open **View requests → Manage file access** for the receipt. Select **Share file** beside **Approved result**. The local app can read the current approved text as a UTF-8 file with the same `attachment` command it uses for other files. Only one file can be shared per receipt. This replaces any earlier selection.
+
+Approval alone keeps the result private. Reopening the task blocks access to the result. A new approval needs a new sharing choice. **Stop sharing** ends access immediately. The app keeps any copies it already downloaded.
