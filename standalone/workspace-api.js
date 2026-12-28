@@ -1,3 +1,4 @@
+import {planSummary} from './public/brief-model.js';
 import {applicationProblem, ownsReceipt, applySelection, linkedDraft, options, undoSelection, undoPreview} from './public/plan-apply.js';
 import {outcomeEvidence} from './public/plan-evidence.js';
 import {visibleTask} from './public/links.js';
@@ -50,6 +51,7 @@ export function previewPlan(input,state,check,discussed){
   return {workspace,revision,version,task,edition:draft?.edition??null,
     decision:source.briefs?.at(-1)?.kind??null,
     canApply:reason===null, reason, choices,
+    summary:planSummary(shared,draft),
     progress:outcomeEvidence({...shared,accounts:state.accounts},source),
     applied:(source.planReceipts??[]).map(receipt=>{
       const undone=!!source.planUndos?.some(undo=>undo.receipt===receipt.id);

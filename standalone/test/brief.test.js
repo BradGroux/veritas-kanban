@@ -12,7 +12,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { start, launch, signup, synced, credentials } from './support.js';
-import { nextDraft, transition, preview, fields } from '../public/brief-model.js';
+import { nextDraft, transition, preview, planSummary, fields } from '../public/brief-model.js';
 const outcome = {
   label: 'Show total',
   proof: 'Read total',
@@ -60,6 +60,10 @@ test('identity, version history, authorized review and private dependencies', ()
   tasks[1].links = [{ kind: 'dependsOn', target: 1 }];
   assert.match(preview(board, one)['Needs a decision'][0].reason, /Task 1 → Task 2 → Task 1/);
   tasks[1].bin = 'archive';
+  tasks[1].desc='Private discussion';
+  const summary=planSummary(board,one);
+  assert.equal(summary.rows.length,4);
+  assert.doesNotMatch(JSON.stringify(summary),/Task 2|Private discussion|target|links/);
   assert.equal(preview(board, one)['Needs a decision'][0].reason, 'A prerequisite is unavailable.');
   assert.ok(!valid(before, [one, two]));
 });
@@ -135,6 +139,9 @@ for (const personal of [false, true])
     await p.locator('summary').filter({ hasText: 'Link or propose work' }).click();
     await p.locator('[data-outcome] input[type=checkbox]').last().check();
     await fill('label', 'Check total');
+    await p.locator('summary').filter({hasText:'Open decisions'}).click();
+    await fill('question','Who confirms the launch date?');
+    await fill('answerer','Operations');
     await click('Save edition');
     await synced(p);
     const second = await data();
@@ -142,6 +149,8 @@ for (const personal of [false, true])
     assert.equal(second.briefs[1].outcomes[0].id, second.briefs[0].outcomes[0].id);
     await click('Preview work');
     await p.getByText('Reuse', { exact: true }).waitFor();
+    await p.getByRole('heading',{name:'Open decision',exact:true}).waitFor();
+    await p.getByText('Who confirms the launch date?',{exact:true}).waitFor();
     await p.setViewportSize({ width: 390, height: 810 });
     for (const colorScheme of ['light', 'dark']) {
       await p.emulateMedia({ colorScheme });
@@ -306,6 +315,8 @@ test('shared server preserves winning revision, rejects stale edits and binds re
   const first = await owner('state'),
     second = await peer('state');
   const values = Object.fromEntries(Object.keys(fields).map((k) => [k, '']));
+  values.question='Who confirms the date?';
+  values.answerer='Operations';
   const draft = nextDraft(
     [],
     values,
@@ -362,6 +373,10 @@ test('shared server preserves winning revision, rejects stale edits and binds re
   const previewBody = { workspace: latest.workspace, action: 'preview-plan', task: 1 };
   const plan = await owner('workspace', previewBody);
   assert.equal(plan.edition, 1);
+  assert.equal(plan.summary.baseline,null);
+  assert.deepEqual(plan.summary.openDecision,{question:values.question,answerer:values.answerer});
+  assert.equal(plan.summary.rows.length,3);
+  assert.equal(plan.summary.stages[0].length,3);
   assert.equal(plan.canApply,true);
   for (const role of ['viewer', 'removed']) {
     const changed = structuredClone(latest);

@@ -12,7 +12,7 @@ import {
   undoSelection,
   editionChanges,
 } from './plan-apply.js';
-import { fields, nextDraft, transition, preview } from './brief-model.js';
+import { fields, nextDraft, transition, planSummary } from './brief-model.js';
 import { visibleTask } from './links.js';
 const field = (key, label, value = '', required = false) =>
   `<label class="field">${esc(label)}<input name="${key}" maxlength="2000" value="${esc(value)}" ${required ? 'required' : ''}></label>`;
@@ -121,22 +121,28 @@ export function openBrief(action, id, saved) {
           '</section>'
       )
       .join('');
-    const stages = [];
-    const rows = Object.entries(preview(db, draft, stages))
+    const summary = planSummary(db, draft);
+    const {stages,openDecision} = summary;
+    const sections = new Map();
+    for (const row of summary.rows) {
+      if (!sections.has(row.group)) sections.set(row.group, []);
+      sections.get(row.group).push(row);
+    }
+    const rows = [...sections]
       .map(([name, items]) =>
         !items.length
           ? ''
           : `<section class="stack"><h2>${name}</h2>${items
-              .map(({ outcome: o, task: x, reason }) =>
+              .map((o) =>
                 group(
-                  o.label + ' · ' + (x?.title || o.proposal || reason),
+                  o.label + ' · ' + o.title,
                   [
-                    ['Owner', db.people[x?.owner] || 'Unassigned'],
-                    ['Result', o.change || o.label],
-                    ['Dependency', reason],
+                    ['Owner', db.people[o.owner] || 'Unassigned'],
+                    ['Result', o.result],
+                    ['Dependency', o.reason],
                     ['Proof', o.proof],
                     ['Verifier', o.verifier],
-                    ['Recovery', prior.rollback || prior.recovery || 'Unknown'],
+                    ['Recovery', o.recovery || 'Unknown'],
                   ]
                     .map(([k, v]) => '<p><b>' + k + '</b> ' + esc(v) + '</p>')
                     .join('')
@@ -153,6 +159,7 @@ export function openBrief(action, id, saved) {
       !viewer();
     const decision = !restored && last.kind === 'submit' && (session.personal || canDecide);
     return `<section class="stack"><h2>${esc(t.title)} · Edition ${draft.edition}</h2><p>${choices.length ? 'Review the work before selecting changes.' : 'No tasks will change when you close this preview.'}</p>
+ ${openDecision ? `<section class="stack"><h3>Open decision</h3><p>${esc(openDecision.question)}</p><p><b>Who can answer?</b> ${esc(openDecision.answerer || 'Unassigned')}</p></section>` : ''}
  ${group(
    'Brief and earlier editions',
    history

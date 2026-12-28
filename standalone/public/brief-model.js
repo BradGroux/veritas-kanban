@@ -184,3 +184,26 @@ export function preview(board, draft, stages = []) {
   }
   return groups;
 }
+
+// Project only the fields shown in the plan. Never serialize a linked task or its raw links.
+export function planSummary(board, draft) {
+  if (!draft) return null;
+  const stages = [];
+  const groups = preview(board, draft, stages);
+  const values = draft.values ?? {};
+  const rows = Object.entries(groups).flatMap(([group, items]) =>
+    items.map(({outcome, task, reason}) => ({
+      group, outcome: outcome.id, label: outcome.label,
+      title: task?.title || outcome.proposal || reason,
+      owner: task?.owner ?? -1, result: outcome.change || outcome.label,
+      reason, proof: outcome.proof, verifier: outcome.verifier,
+      recovery: values.rollback || values.recovery || null,
+    }))
+  );
+  return {
+    baseline: values.baseline || null,
+    openDecision: values.question ? {question: values.question, answerer: values.answerer || null} : null,
+    rows,
+    stages: stages.map(tasks => tasks.map(task => ({title: task.title, proposed: !!task.proposed}))),
+  };
+}

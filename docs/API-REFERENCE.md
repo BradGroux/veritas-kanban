@@ -293,7 +293,7 @@ Only owners, admins and members can save or unlink. A different guide on an exis
 
 ### Planning on a shared board
 
-POST to `/api/workspace` with `preview-plan`, `apply-plan` or `undo-plan` as the action. The body is the same JSON used by [vk](CLI-GUIDE.md#preview-apply-and-undo-a-shared-plan). Preview returns the brief edition, decision, progress, choices and applied receipts. Check `canApply` and each receipt’s `canUndo` flag. Read `reason` for any restrictions. Apply and undo use the account and workspace revisions. Read again after a successful write to see the result. A viewer can preview but cannot apply or undo work. Conflicting changes return HTTP 409.
+POST to `/api/workspace` with `preview-plan`, `apply-plan` or `undo-plan` as the action. The body is the same JSON used by [vk](CLI-GUIDE.md#preview-apply-and-undo-a-shared-plan). Preview returns the brief edition, decision, progress, choices and applied receipts. Read `summary.rows` for the proposed work and its proof, `summary.stages` for tasks that can start together and `summary.openDecision` for the question and who can answer it. A missing baseline is `null`. The whole summary is `null` until you save a brief. Check `canApply` and each receipt’s `canUndo` flag. Read `reason` for any restrictions. Apply and undo use the account and workspace revisions. Read again after a successful write to see the result. A viewer can preview but cannot apply or undo work. Conflicting changes return HTTP 409.
 
 ### Preview an agent invitation
 

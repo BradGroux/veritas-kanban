@@ -134,7 +134,7 @@ Run `printf '%s\n' '{"workspace":"example","task":1,"action":"list"}' | vk api r
 
 ### Preview, apply and undo a shared plan
 
-Run `vk preview-plan 1` for task VK-1. Check `canApply` and each receipt’s `canUndo`. Read `reason` if the action is unavailable. Pipe the JSON for a change into `vk apply-plan` or `vk undo-plan`. The command supplies the action and signed-in workspace.
+Run `vk preview-plan 1` for task VK-1. Read `summary.rows` for the proposed work and its proof, `summary.stages` for tasks that can start together and `summary.openDecision` for the question and who can answer it. A missing baseline is `null`. The whole summary is `null` until you save a brief. Check `canApply` and each receipt’s `canUndo`. Read `reason` if the action is unavailable. Pipe the JSON for a change into `vk apply-plan` or `vk undo-plan`. The command supplies the action and signed-in workspace.
 
 For the full request, use `vk api workspace --stdin` for each step below. Use the workspace ID from `vk list` and the task number from the board.
 
