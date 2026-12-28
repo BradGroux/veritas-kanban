@@ -1,4 +1,7 @@
-const types = {
+export const types = {
+  'project.blocked': 'Work blocked in project',
+  'document.ready': 'Approved document added to gallery',
+  'demo.ready': 'Approved demo guide added to gallery',
   'task.created': 'Task created',
   'task.completed': 'Task completed',
   'review.requested': 'Review requested',

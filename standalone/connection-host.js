@@ -197,7 +197,7 @@ export function connectionHost(dir, store) {
         };
       return runs.poll(
         identity,
-        (stream, pending) => store.journalPage(stream, board.shared, active.project, pending),
+        (stream, pending) => store.journalPage(stream, board.shared, active.project, pending, board.accounts),
         data,
         code
       );

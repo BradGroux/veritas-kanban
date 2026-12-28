@@ -3,10 +3,12 @@ import { createHmac } from 'node:crypto';
 import { visibleTask } from './public/links.js';
 
 const seq = z.int().nonnegative();
-const kind = z.enum(['task.created', 'task.completed', 'review.requested', 'review.changed']);
+import { types as eventLabels } from './public/subscriptions.js';
+import { currentTask, entries } from './public/collection.js';
+const kind = z.enum(Object.keys(eventLabels));
 const record = z.strictObject({
   seq,
-  types: z.array(kind).min(1).max(4),
+  types: z.array(kind).min(1).max(kind.options.length),
   task: seq,
   revision: seq,
   at: seq,
@@ -21,7 +23,7 @@ const record = z.strictObject({
 export const subscription = z.strictObject({
   epoch: z.uuid(),
   cursor: seq,
-  events: z.array(kind).min(1).max(4),
+  events: z.array(kind).min(1).max(kind.options.length),
   history: z.array(record).max(100),
 });
 export function startStream(sql, events) {
@@ -35,7 +37,7 @@ function assert(ok, message, status = 409) {
 }
 // The journal is the durable source. A page advances only through examined rows.
 // A project move invalidates earlier queued events, including moves out and back.
-export function journalPage(sql, stream, board, project, pending) {
+export function journalPage(sql, stream, board, project, pending, accounts = []) {
   assert(
     sql.prepare('SELECT epoch FROM stream').get()?.epoch === stream.epoch,
     'The workspace was restored. Create a new subscription.',
@@ -54,7 +56,30 @@ export function journalPage(sql, stream, board, project, pending) {
         .get(id, seq)
     );
   };
-  if (pending) return current(pending.task, pending.seq);
+  function galleryType(task, index) {
+    const entry = board.gallery?.[index - 1];
+    if (
+      !entry ||
+      entry.task !== task ||
+      entry.project !== Number(project) ||
+      entries(board, entry.project, entry.collection).get(task) !== entry
+    )
+      return;
+    const approved = currentTask(board, entry, accounts);
+    if (approved)
+      return /\n\nRecording · [0-9a-f]{64}$/.test(approved.output)
+        ? 'demo.ready'
+        : 'document.ready';
+  }
+  if (pending) {
+    if (!current(pending.task, pending.seq)) return false;
+    const ready = pending.types.find((type) => type.endsWith('.ready'));
+    if (!ready) return true;
+    const row = sql
+      .prepare('SELECT delta FROM journal WHERE seq=? AND task=?')
+      .get(pending.seq, pending.task);
+    return !!row && galleryType(pending.task, JSON.parse(row.delta).galleryEntry?.[1]) === ready;
+  }
   const rows = sql
     .prepare(
       'SELECT seq,revision,task,at,origin,created,delta FROM journal WHERE seq>? ORDER BY seq LIMIT 101'
@@ -64,6 +89,11 @@ export function journalPage(sql, stream, board, project, pending) {
     const { seq, revision, task, at, origin } = row;
     const delta = JSON.parse(row.delta);
     const types = [];
+    if (delta.newlyBlocked?.[1] === 1) types.push('project.blocked');
+    if (delta.galleryEntry) {
+      const ready = galleryType(task, delta.galleryEntry[1]);
+      if (ready) types.push(ready);
+    }
     if (row.created) types.push('task.created');
     if (delta.s?.[1] === 3) types.push('task.completed');
     if (delta.s?.[1] === 2) types.push('review.requested');

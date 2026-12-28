@@ -1699,7 +1699,7 @@ export function storage(dir, clock = Date.now, reviewerRegistry = () => []) {
     lastRestore: () => get("SELECT MAX(at) AS at FROM audit WHERE action='restore' AND actor='operator' AND workspace=?", workspace).at,
     recurring,
     startStream(events) {return startStream(sql,events);},
-    journalPage(stream,board,project,pending){return journalPage(sql,stream,board,project,pending);},
+    journalPage(stream,board,project,pending,accounts){return journalPage(sql,stream,board,project,pending,accounts);},
     createdTask(u, revision) {
       check(u.role==="owner","Owner access required.",403);
       const rows=sql.prepare("SELECT task FROM journal WHERE actor=? AND revision=? AND created=1 LIMIT 2").all(u.id,revision);

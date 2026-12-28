@@ -83,6 +83,8 @@ Treat operator backups as private. They include mapped fields and request receip
 
 From Settings → Access, open **View connections → Add subscriber**. Choose the app and project. Choose which events to share. Task number and board revision are optional. Review the subscriber, give the one-time code only to the intended app, then resume access. The receiving app connects to the local host. VERITAS does not open a public callback or contact a third party.
 
+Choose **Work blocked in project** to hear when an open task gains a blocker. Editing the reason does not send a second alert. Gallery notifications cover approved text and demo guides. If the owner withdraws or replaces an entry before delivery, the subscriber cannot fetch the old notification. A demo notification confirms the gallery entry. It does not include the recording or verify playback.
+
 The subscriber uses the same local POST endpoint and headers as a caller. Keep the workspace and version on every request. A subscription grants no task changes. Use these commands in order.
 
 1. Use `discover` to get the permitted events and last confirmed cursor.
@@ -156,7 +158,7 @@ The [OpenAPI 2 draft](examples/local-actions.swagger.json) describes eleven loca
 2. For `task.create`, `task.update` or `workflow.start`, send the same key, project and fields as the client above. Omit action and edition. A procedure request proposes a task with the saved checklist. It does not run an agent.
 3. Use the returned ID as `job` for `status`, `decision`, `attachment` or `cancel`. Use `history` to list receipts. If a response is lost, repeat the identical request with the same key. If access ends, ask the owner to check the receipt before starting again.
 4. Only the authorized person in VERITAS can approve. A flow owner cannot approve through these routes.
-5. With a separate event subscription, use `next` to poll for task creation, completion, review requests or review changes. Verify the signature before use. Keep the event ID to prevent duplicates. Send its ID and attempt as `event` and `attempt` to `ack` after processing. Save the returned cursor. Respect retry delays.
+5. With a separate event subscription, use `next` to poll for task creation, completion, review requests, review changes, new blockers or approved gallery entries. Verify the signature before use. Keep the event ID to prevent duplicates. Send its ID and attempt as `event` and `attempt` to `ack` after processing. Save the returned cursor. Respect retry delays.
 
 ### Before trying Power Automate
 

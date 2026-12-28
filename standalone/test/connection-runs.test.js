@@ -296,42 +296,143 @@ test('operator backup preserves delivery attempts and pauses the restored subscr
   assert.equal(JSON.parse(copy.connection_policies[0].policy).subscription.history[0].attempts, 1);
 });
 
-import {previewAttempt,startAttempt} from '../review-attempt.js';
-test('read-only attempts pin consent, budget, deadline and receipt across two queue handles',t=>{
- const {db,manage,grantId,tick,open}=setup(t,{action:'review.read',fields:['payload','binding']});
- const peer=open();
- const profile={qualified:true,role:'reviewer',identity:'external',model:'Fixture',estimateCents:3};
- const data={round:crypto.randomUUID(),revision:'1',question:'Check the price',checks:[{key:'rate',title:'Monthly',internal:'private'}],output:'Ten',context:'Notes',deadline:140};
- const current=()=>previewAttempt(manage('inspect',grantId),profile,data);
- assert.ok(current().manual);
- manage('resume',grantId);
- const preview=current();
- assert.doesNotMatch(preview.request.fields.payload,/Notes|private/);
- assert.throws(()=>startAttempt(db,()=>previewAttempt(manage('inspect',grantId),profile,data,true),preview.consent,100),/destination/);
- profile.model='Other';
- assert.throws(()=>startAttempt(db,current,preview.consent,100),/destination/);
- profile.estimateCents=null;
- assert.throws(()=>startAttempt(db,current,current().consent,100),/unknown/);
- assert.equal(manage('inspect',grantId).used,0);
- profile.estimateCents=3;
- const first=startAttempt(db,current,current().consent,100);
- assert.equal(first.job.deadline,140);
- assert.equal(first.packet.output,'Ten');
- assert.equal(startAttempt(peer,current,current().consent,100).packet,undefined);
- assert.equal(manage('inspect',grantId).used,1);
- data.round=crypto.randomUUID();data.deadline=200;
- assert.throws(()=>startAttempt(peer,current,current().consent,100),/Spending/);
- profile.estimateCents=1;
- assert.throws(()=>startAttempt(peer,current,current().consent,100),/Concurrent/);
- tick(41);
- data.deadline=201;
- assert.throws(()=>startAttempt(peer,current,current().consent,141),/changed input/);
- data.deadline=200;
- assert.equal(db.advance(grantId,first.job.id,'succeeded').status,'uncertain');
- assert.throws(()=>startAttempt(peer,current,current().consent,141),/Concurrent/);
- db.advance(grantId,first.job.id,'failed','owner','No finding received');
- const second=startAttempt(peer,current,current().consent,141);
- assert.ok(second.packet);
- manage('pause',grantId);
- assert.ok(current().manual);
+import { previewAttempt, startAttempt } from '../review-attempt.js';
+test('read-only attempts pin consent, budget, deadline and receipt across two queue handles', (t) => {
+  const { db, manage, grantId, tick, open } = setup(t, {
+    action: 'review.read',
+    fields: ['payload', 'binding'],
+  });
+  const peer = open();
+  const profile = {
+    qualified: true,
+    role: 'reviewer',
+    identity: 'external',
+    model: 'Fixture',
+    estimateCents: 3,
+  };
+  const data = {
+    round: crypto.randomUUID(),
+    revision: '1',
+    question: 'Check the price',
+    checks: [{ key: 'rate', title: 'Monthly', internal: 'private' }],
+    output: 'Ten',
+    context: 'Notes',
+    deadline: 140,
+  };
+  const current = () => previewAttempt(manage('inspect', grantId), profile, data);
+  assert.ok(current().manual);
+  manage('resume', grantId);
+  const preview = current();
+  assert.doesNotMatch(preview.request.fields.payload, /Notes|private/);
+  assert.throws(
+    () =>
+      startAttempt(
+        db,
+        () => previewAttempt(manage('inspect', grantId), profile, data, true),
+        preview.consent,
+        100
+      ),
+    /destination/
+  );
+  profile.model = 'Other';
+  assert.throws(() => startAttempt(db, current, preview.consent, 100), /destination/);
+  profile.estimateCents = null;
+  assert.throws(() => startAttempt(db, current, current().consent, 100), /unknown/);
+  assert.equal(manage('inspect', grantId).used, 0);
+  profile.estimateCents = 3;
+  const first = startAttempt(db, current, current().consent, 100);
+  assert.equal(first.job.deadline, 140);
+  assert.equal(first.packet.output, 'Ten');
+  assert.equal(startAttempt(peer, current, current().consent, 100).packet, undefined);
+  assert.equal(manage('inspect', grantId).used, 1);
+  data.round = crypto.randomUUID();
+  data.deadline = 200;
+  assert.throws(() => startAttempt(peer, current, current().consent, 100), /Spending/);
+  profile.estimateCents = 1;
+  assert.throws(() => startAttempt(peer, current, current().consent, 100), /Concurrent/);
+  tick(41);
+  data.deadline = 201;
+  assert.throws(() => startAttempt(peer, current, current().consent, 141), /changed input/);
+  data.deadline = 200;
+  assert.equal(db.advance(grantId, first.job.id, 'succeeded').status, 'uncertain');
+  assert.throws(() => startAttempt(peer, current, current().consent, 141), /Concurrent/);
+  db.advance(grantId, first.job.id, 'failed', 'owner', 'No finding received');
+  const second = startAttempt(peer, current, current().consent, 141);
+  assert.ok(second.packet);
+  manage('pause', grantId);
+  assert.ok(current().manual);
+});
+
+import { migrateHistory, record, entry, unpack } from '../journal.js';
+import { reviewEvidence } from '../public/review.js';
+import { types } from '../public/subscriptions.js';
+test('subscriptions announce a new blocker once and only current gallery editions, without content', (t) => {
+  const sql = new DatabaseSync(':memory:');
+  t.after(() => sql.close());
+  migrateHistory(sql);
+  sql.exec('ALTER TABLE journal ADD COLUMN origin TEXT');
+  const stream = startStream(sql, Object.keys(types));
+  const user = { id: crypto.randomUUID(), role: 'owner' };
+  const accounts = [user, { id: crypto.randomUUID(), role: 'member' }];
+  const board = {
+    tasks: [{ id: 7, p: 0, s: 1, owner: 0, reviewer: 1, checks: [], events: [] }],
+    gallery: [],
+  };
+  const task = board.tasks[0];
+  let previous = structuredClone(board),
+    revision = 0;
+  function save() {
+    record(sql, previous, board, user, ++revision, 100);
+    previous = structuredClone(board);
+  }
+  const read = (pending) => journalPage(sql, stream, board, '0', pending, accounts);
+  task.block = 'Private reason';
+  save();
+  task.block = 'Another reason';
+  save();
+  const blocked = read();
+  assert.deepEqual(blocked.types, ['project.blocked']);
+  stream.cursor = blocked.seq;
+  assert.equal(read(), false);
+  task.block = '';
+  task.s = 3;
+  task.decision = 'Approved';
+  for (const output of ['Guide', 'Steps\n\nRecording · ' + 'f'.repeat(64)]) {
+    if (task.output) task.versions = [task.output];
+    task.output = output;
+    const edition = task.events.length;
+    task.events.push([
+      1,
+      'Approved',
+      'now',
+      'decision',
+      reviewEvidence(task),
+      { product: edition + 1 },
+    ]);
+    save();
+    stream.cursor = sql.prepare('SELECT max(seq) AS n FROM journal').get().n;
+    const item = {
+      actor: user.id,
+      at: 10,
+      audience: 'Sales',
+      collection: 'Support',
+      edition,
+      project: 0,
+      task: 7,
+      withdraw: false,
+    };
+    board.gallery.push(item);
+    save();
+    const ready = read();
+    assert.deepEqual(ready.types, [edition ? 'demo.ready' : 'document.ready']);
+    assert.equal(read(ready), true);
+    board.gallery.push({ ...item, withdraw: true });
+    save();
+    assert.equal(read(ready), false);
+    assert.equal(read(), false);
+  }
+  for (const row of sql.prepare('SELECT * FROM journal').all()) {
+    entry.parse(unpack(row));
+    assert.doesNotMatch(row.delta, /reason|Guide|Recording|Sales/);
+  }
 });
