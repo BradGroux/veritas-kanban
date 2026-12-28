@@ -177,8 +177,69 @@ export async function readBackup(file) {
   } else check(!data.recordings);
   return data;
 }
+// Board and media live in separate databases. Only the new random workspace
+// can be staged. Committing its board removes the marker in the same transaction.
+const marker = "pending-recording-restore";
+const restoreLock = "veritas-personal-media-restore";
+function staging(storage, value) {
+  return new Promise((resolve, reject) => {
+    const tx = storage.transaction(
+      "board",
+      value === undefined ? "readonly" : "readwrite",
+      {
+        durability: "strict",
+      }
+    );
+    const table = tx.objectStore("board");
+    const request =
+      value === undefined
+        ? table.get(marker)
+        : value === null
+          ? table.delete(marker)
+          : table.put(value, marker);
+    tx.oncomplete = () => resolve(request.result);
+    tx.onabort = () =>
+      reject(tx.error || Error("Could not update recording recovery."));
+  });
+}
+async function clearInterrupted(storage) {
+  const pending = await staging(storage);
+  if (!pending) return;
+  const current = await new Promise((resolve, reject) => {
+    const read = storage
+      .transaction("board")
+      .objectStore("board")
+      .get("personal");
+    read.onsuccess = () => resolve(read.result);
+    read.onerror = () => reject(read.error);
+  });
+  if (current?.workspace === pending.workspace) {
+    await staging(storage, null);
+    return;
+  }
+  const tasks = new Set(pending.tasks);
+  const store = await openRecordingStore(pending.workspace, (id) =>
+    tasks.has(id)
+  );
+  try {
+    for (const task of tasks)
+      for (const ref of await store.list(task))
+        await store.access(ref, "unlink");
+    await staging(storage, null);
+  } finally {
+    store.close();
+  }
+}
+export async function resumeRecordingCleanup(storage) {
+  if (!navigator.locks || !(await staging(storage))) return;
+  await navigator.locks.request(
+    restoreLock,
+    { ifAvailable: true },
+    (lock) => lock && clearInterrupted(storage)
+  );
+}
 export function recovery(storage, channel) {
-  function transaction(expected, replacement) {
+  function transaction(expected, replacement, staged = false) {
     return new Promise((resolve, reject) => {
       const tx = storage.transaction(
         "board",
@@ -190,7 +251,13 @@ export function recovery(storage, channel) {
       tx.onabort = () =>
         reject(Error("Recovery stopped. Check storage and reopen your board."));
       tx.oncomplete = () => {
-        if (replacement) channel.postMessage(result.revision);
+        if (replacement) {
+          try {
+            channel.postMessage(result.revision);
+          } catch {
+            /* A closed channel cannot roll back a committed board. */
+          }
+        }
         resolve(result);
       };
       request.onsuccess = () => {
@@ -226,6 +293,7 @@ export function recovery(storage, channel) {
           restoredAt: Date.now(),
         };
         table.put(result, "personal");
+        if (staged) table.delete(marker);
       };
     });
   }
@@ -257,22 +325,32 @@ export function recovery(storage, channel) {
           const workspace = crypto.randomUUID();
           const replacement = { ...data.state, workspace };
           if (!data.media) return transaction(destination, replacement);
-          const store = await storeFor(data.state, workspace);
-          try {
-            await store.restore(data.media, undefined, {
-              source: data.state.workspace,
+          if (!navigator.locks)
+            throw Error(
+              "Open this backup in a browser that supports Web Locks to restore recordings safely."
+            );
+          return navigator.locks.request(restoreLock, async () => {
+            await clearInterrupted(storage);
+            await transaction(destination);
+            await staging(storage, {
+              workspace,
+              tasks: shared.tasks.map((t) => t.id),
             });
             try {
-              return await transaction(destination, replacement);
+              const store = await storeFor(data.state, workspace);
+              try {
+                await store.restore(data.media, undefined, {
+                  source: data.state.workspace,
+                });
+              } finally {
+                store.close();
+              }
+              return await transaction(destination, replacement, true);
             } catch (error) {
-              for (const task of shared.tasks)
-                for (const ref of await store.list(task.id))
-                  await store.access(ref, "unlink");
+              await clearInterrupted(storage);
               throw error;
             }
-          } finally {
-            store.close();
-          }
+          });
         },
       };
     },

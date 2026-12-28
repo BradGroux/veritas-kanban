@@ -1,6 +1,6 @@
 import { validProjectColors } from "./project-icons.js";
 import {deliveryError} from "./deliveries.js";
-import { recovery } from "./personal-backup.js";
+import { recovery, resumeRecordingCleanup } from "./personal-backup.js";
 import { proposed as settingsUpdate } from "./transfer.js";
 import { gateError } from "./gates.js";
 import { goalError } from "./goals.js";
@@ -22,6 +22,7 @@ export async function openPersonal() {
     request.onerror = () => reject(request.error);
     request.onsuccess = () => resolve(request.result);
   });
+  await resumeRecordingCleanup(storage).catch(() => {}); // Retry on the next restore without blocking board access.
   const channel = new BroadcastChannel("veritas-personal");
   storage.onversionchange = () => storage.close();
   async function api(path, update) {

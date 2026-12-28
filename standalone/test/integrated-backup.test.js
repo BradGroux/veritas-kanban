@@ -7,8 +7,8 @@ test('Settings backs up one personal video, restores two links and rejects damag
   t.after(() => server.close());
   const browser = await launch();
   t.after(() => browser.close());
-  async function fresh() {
-    const p = await browser.newPage();
+  async function fresh(target = browser) {
+    const p = await target.newPage();
     p.setDefaultTimeout(8000);
     await p.goto(server.url + '/?personal');
     await p.waitForSelector('header');
@@ -37,16 +37,64 @@ test('Settings backs up one personal video, restores two links and rejects damag
   assert.match(download.suggestedFilename(), /\.vkbackup$/);
   const buffer = await readFile(await download.path());
   assert.ok(buffer.length > 320000 && buffer.length < 640000);
+  // Close the page between committing the clips and committing the board.
+  const context = await browser.newContext();
+  const interrupted = await fresh(context);
+  await interrupted.evaluate(async (bytes) => {
+    const { recovery } = await import('/personal-backup.js');
+    const storage = await new Promise((resolve) => {
+      const request = indexedDB.open('veritas-personal');
+      request.onsuccess = () => resolve(request.result);
+    });
+    const plan = await recovery(storage, new BroadcastChannel('test')).preview(
+      new Blob([new Uint8Array(bytes)]),
+      session
+    );
+    const transaction = IDBDatabase.prototype.transaction;
+    IDBDatabase.prototype.transaction = function (names, mode) {
+      const tx = transaction.apply(this, arguments);
+      if (this.name === 'veritas-recordings-v1' && mode === 'readwrite') {
+        tx.addEventListener('complete', (event) => {
+          event.stopImmediatePropagation();
+          window.clipsCommitted = true;
+        });
+      }
+      return tx;
+    };
+    plan.restore().catch(() => {});
+  }, Array.from(buffer));
+  await interrupted.waitForFunction(() => window.clipsCommitted);
+  const counts = (page) =>
+    page.evaluate(async () => {
+      const req = (r) =>
+        new Promise((resolve, reject) => {
+          r.onsuccess = () => resolve(r.result);
+          r.onerror = () => reject(r.error);
+        });
+      const clips = await req(indexedDB.open('veritas-recordings-v1'));
+      const count = (name) => req(clips.transaction(name).objectStore(name).count());
+      return [db.tasks.length, await count('clips'), await count('uses')];
+    });
+  assert.deepEqual(await counts(interrupted), [0, 1, 2]);
+  const other = await context.newPage();
+  await other.goto(server.url + '/?personal');
+  await other.waitForSelector('header', { timeout: 6000 });
+  await synced(other);
+  assert.deepEqual(await counts(other), [0, 1, 2]);
+  await interrupted.close();
+  await other.reload();
+  await other.waitForSelector('header');
+  await synced(other);
+  assert.deepEqual(await counts(other), [0, 0, 0]);
+  await context.close();
   const q = await fresh();
   await q.evaluate(() => visitSettings('maintenance', ''));
   const check = async (bytes) =>
-    q
-      .locator('vk-backup input')
-      .setInputFiles({
-        name: 'backup.vkbackup',
-        mimeType: 'application/octet-stream',
-        buffer: bytes,
-      });
+    q.locator('vk-backup input').setInputFiles({
+      name: 'backup.vkbackup',
+      mimeType: 'application/octet-stream',
+      buffer: bytes,
+    });
   const bad = Buffer.from(buffer);
   bad[bad.length - 1] ^= 1;
   await check(bad);
