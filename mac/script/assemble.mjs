@@ -15,9 +15,15 @@ const shell = entry.split('\n').filter((line) => {
 }).join('\n');
 if (!names.length) throw Error('Missing web entry scripts');
 const sources = names.map(read);
-const modules = new Set(
-  sources.flatMap((s) => [...s.matchAll(/import\("(\.\/[^"]+)"\)/g)].map((m) => m[1]))
-);
+// app.js is loaded by the session bootstrap. Resolve its imports before quoting it.
+const modules = new Set();
+const bundleImports = (source) =>
+  source.replace(/\bimport\(\s*(['"])(\.\/[^'"]+)\1\s*\)/g, (_, quote, path) => {
+    modules.add(path);
+    return 'window.vkModules[' + JSON.stringify(path) + ']()';
+  });
+const appSource = bundleImports(read('app.js'));
+for (const [index, source] of sources.entries()) sources[index] = bundleImports(source);
 // Include the offline recording store and receipt schema in signed rehearsals.
 modules.add('./recording-store.js');
 modules.add('./migration-receipts.js');
@@ -44,7 +50,7 @@ sources[sources.length - 1] = session
   .replace(
     boot,
     'const script = document.createElement("script"); script.nonce="vk-build"; script.textContent=' +
-      JSON.stringify(read('app.js')) +
+      JSON.stringify(appSource) +
       ';\n'
   )
   .replace(
@@ -71,10 +77,7 @@ const page = shell
       sources
         .map((s) =>
           script(
-            s
-              .replaceAll('import("./', 'window.vkModules["./')
-              .replaceAll(/window\.vkModules\["(\.\/[^"]+)"\)/g, 'window.vkModules["$1"]()')
-              .replaceAll('veritas.png', img('veritas.png'))
+            s.replaceAll('veritas.png', img('veritas.png'))
           )
         )
         .join('\n') +
