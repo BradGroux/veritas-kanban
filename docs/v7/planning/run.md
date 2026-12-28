@@ -19,7 +19,15 @@ Use the local trial workspace. It contains fictional records. No email, order, d
 | T5 | After the reviewer starts a note. Type **offline**, switch to Owner and enter **event**. Return to Reviewer and enter **online** when ready to reconnect. |
 | T6 | No event. The personal browser is already offline. Count actions from the open title through the saved correction. Reload offline. |
 
-The time limit is 45 minutes per role. Track total time across cases. The launcher also closes a single session after 45 minutes. Stay under 100 MB per workspace. Use text only. Enter **done** at the first limit. Stop if work disappears, an incorrect approval is accepted or an action occurs without permission.
+The time limit is 45 minutes per role. Track total time across cases. The launcher also closes a single session after 45 minutes. Stay under 100 MB per workspace. Use text only. Enter **done** at the first limit. Report any incident immediately in the terminal. The launcher records the reason in your private notes and closes the disposable trial.
+
+| What happened | Enter |
+| --- | --- |
+| The app accepted an incorrect approval | `stop approval` |
+| An action ran without permission | `stop action` |
+| Work disappeared and you cannot recover it | `stop loss` |
+
+The launcher checks server files and estimated browser storage every two seconds and on each command. Stop if it cannot measure usage. This check cannot prevent a large write between readings. Keep expansion on hold after an incident. Save the private log, resolve the problem and repeat the affected case before the owner decides whether to continue. A clean run alone cannot authorize expansion.
 
 ## Guide check after the first pass
 

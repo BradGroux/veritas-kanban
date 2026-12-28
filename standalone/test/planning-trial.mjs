@@ -1,3 +1,4 @@
+import { trialStop } from './trial-stop.js';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -53,7 +54,13 @@ async function run(c) {
   if (includeGuide) description.push('Terms for this task · Library → References → Planning guide');
   const desc = description.join('\n\n');
   const names = personal ? ['Personal'] : roles;
-  let timer;
+  let timer, monitor;
+  async function usage() {
+    const browserBytes = await Promise.all(
+      pages.map((page) => page.evaluate(async () => (await navigator.storage.estimate()).usage))
+    );
+    return (await bytes(host.dir)) + browserBytes.reduce((a, b) => a + b, 0);
+  }
   const setup = Date.now();
   try {
     const users = names.map((name) => ({
@@ -202,7 +209,9 @@ async function run(c) {
       console.log('Informed walkthrough only', c.id, role, assigned, Date.now() - startTime, 'ms');
     }
     const size = await bytes(host.dir);
-    assert(size < 100000000);
+    const used = await usage();
+    assert.equal(trialStop({ elapsed: Date.now() - setup, bytes: used }), null);
+    console.log(c.id, used, 'estimated workspace bytes including browser storage');
     console.log(c.id, names.join(', '), size, 'server bytes', personal ? 'offline' : 'shared');
     if (verify) return;
     const folder = join(homedir(), 'VERITAS Trial');
@@ -232,10 +241,28 @@ async function run(c) {
       serverBytes: size,
       at: new Date().toISOString(),
     });
+    let reason = 'interrupted',
+      stopped = false;
+    const stop = (why) => {
+      if (stopped) return;
+      stopped = true;
+      reason = why;
+      console.log('Trial stopped. Keep expansion on hold.', reason);
+      input.close();
+    };
+    async function monitorUsage() {
+      try {
+        const why = trialStop({ elapsed: Date.now() - started, bytes: await usage() });
+        if (why) return stop(why);
+        if (!stopped) monitor = setTimeout(monitorUsage, 2000);
+      } catch {
+        stop('measurement unavailable');
+      }
+    }
+    monitor = setTimeout(monitorUsage, 2000);
     timer = setTimeout(
       () => {
-        console.log('Time limit reached.');
-        input.close();
+        stop('time limit');
       },
       45 * 60 * 1000
     );
@@ -244,15 +271,17 @@ async function run(c) {
       'Type a number here to switch roles. Use mark plus your observation, event for the change, or done to reset. Use fictional text only.'
     );
     names.forEach((name, i) => console.log(i + 1, name));
-    let reason = 'interrupted';
+    console.log('Report a problem immediately with stop approval, stop action or stop loss.');
     for await (const line of input) {
       const cmd = line.trim();
-      if (cmd === 'done') {
-        reason = 'closed';
+      const why = trialStop({ command: cmd, elapsed: Date.now() - started, bytes: await usage() });
+      if (stopped) break;
+      if (why) {
+        stop(why);
         break;
       }
-      if ((await bytes(host.dir)) >= 100000000) {
-        reason = 'storage limit';
+      if (cmd === 'done') {
+        reason = 'closed';
         break;
       }
       if (cmd === 'event') {
@@ -277,9 +306,11 @@ async function run(c) {
       }
       console.log('Unknown command. No note saved.');
     }
-    await log(reason, { serverBytes: await bytes(host.dir) });
+    stopped = true;
+    await log(reason, { serverBytes: await bytes(host.dir), hold: reason !== 'closed' });
   } finally {
     clearTimeout(timer);
+    clearTimeout(monitor);
     await Promise.allSettled(contexts.map((ctx) => ctx.close()));
     await host.close();
   }
