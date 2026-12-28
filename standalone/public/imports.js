@@ -103,11 +103,12 @@ export function previewIssues(
       mapping.every((i) => Number.isInteger(i) && i >= 0 && i < headers.length),
     "Map two different columns.",
   );
-  const seen = new Set(
+  const imported = new Map(
     board.tasks
       .filter((t) => t.importRef)
-      .map((t) => key(t.importRef.project ?? t.p, t.importRef)),
+      .map((t) => [key(t.importRef.project ?? t.p, t.importRef), t]),
   );
+  const seen = new Set(imported.keys());
   return rows.map((r, i) => {
     const row = i + 1;
     let repo = "",
@@ -160,7 +161,18 @@ export function previewIssues(
     const identity = key(p, ref);
     const duplicate = seen.has(identity);
     seen.add(identity);
-    return { row, ref, title: name.trim(), duplicate };
+    const result = { row, ref, title: name.trim(), duplicate };
+    const prior = imported.get(identity);
+    if (prior && prior.p === p && !prior.bin &&
+        prior.title !== result.title && prior.importRef.title !== result.title) {
+      result.comparison = {
+        task: prior.id,
+        original: prior.importRef.title,
+        current: prior.title,
+        conflict: prior.title !== prior.importRef.title,
+      };
+    }
+    return result;
   });
 }
 

@@ -234,17 +234,28 @@ export function openImport(initial, migrate = false) {
         duplicates = rows.filter((r) => r.duplicate).length;
       const count = rows.length - errors - duplicates;
       summary.textContent = `${count} new · ${duplicates} duplicate · ${errors} invalid`;
-      list.innerHTML = rows
-        .map(
-          (r) =>
-            `<p>Row ${r.row} · ${r.error ? esc(r.error) : `${r.duplicate ? "Duplicate" : "New"} · ${esc(r.ref.repo)} ${esc(r.ref.externalId)} · ${esc(r.title)}`}</p>`,
-        )
-        .join("");
+      list.innerHTML = rows.map((r) => {
+        const prefix = "Row " + r.row + " · ";
+        if (r.error) return "<p>" + prefix + esc(r.error) + " · Skipped" + "</p>";
+        const ref = esc(r.ref.repo) + " " + esc(r.ref.externalId);
+        if (!r.comparison) {
+          const outcome = r.duplicate ? "Duplicate · Skipped" : "New";
+          return "<p>" + prefix + outcome + " · " + ref + " · " + esc(r.title) + "</p>";
+        }
+        const { task, conflict, original, current } = r.comparison;
+        const outcome = conflict ? "Title conflict" : "Proposed title edit";
+        return `<p><strong>${prefix}${outcome} · ${ref}</strong>
+          <br>Original · ${esc(original)}
+          <br>VK-${task} now · ${esc(current)}
+          <br>Incoming · ${esc(r.title)}
+          <br>Skipped. Review the title on VK-${task}.</p>`;
+      }).join("");
       list.hidden = false;
       apply.hidden = !count;
       apply.textContent =
         "Import " + count + (count === 1 ? " task" : " tasks");
-      apply.onclick = () => write();
+      const {workspace, version, revision} = session;
+      apply.onclick = () => write(undefined, {workspace, version, revision});
     } catch (e) {
       alert.textContent = e.message;
     }
@@ -379,7 +390,7 @@ export function openImport(initial, migrate = false) {
       alert.textContent = e.message;
     }
   }
-  async function write(batch) {
+  async function write(batch, reviewed) {
     if (busy) return;
     busy = true;
     panel.inert = true;
@@ -402,6 +413,16 @@ export function openImport(initial, migrate = false) {
             db.accounts[me]?.role !== "owner")
         )
           throw Error("Workspace changed. Preview again.");
+        if (!migrate && !batch) {
+          if (!reviewed || reviewed.workspace !== session.workspace)
+            throw Error("Close the import and select the right workspace.");
+          if (reviewed.revision !== session.revision || reviewed.version !== session.version) {
+            alert.textContent = "Workspace changed. Preview again.";
+            apply.textContent = "Refresh preview";
+            apply.onclick = review;
+            return;
+          }
+        }
         const data = migrate ? plan.data : structuredClone(db);
         const tasks = migrate
           ? plan.tasks

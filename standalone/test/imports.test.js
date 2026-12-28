@@ -197,6 +197,18 @@ for (const personal of [true, false])
       });
       await synced(page);
       await startImport();
+      await q("textarea").fill("Issue key,Summary\nA-1,Source edit\nA-2,New plan\nA-3,New task");
+      await q("#preview-import").press("Enter");
+      const report = await q("#rows").innerText();
+      assert.match(report, /Title conflict/);
+      assert.match(report, /Original · <b>Literal<\/b>/);
+      assert.match(report, /VK-1 now · Updated manually/);
+      assert.match(report, /Incoming · Source edit/);
+      assert.match(report, /Proposed title edit/);
+      assert.equal(await q("#apply-import").innerText(), "Import 1 task");
+      assert.ok(await q("#rows").evaluate(el => el.scrollWidth <= el.clientWidth));
+      await close();
+      await startImport();
       await q("#past button").last().click();
       assert.equal(
         await q("#summary").innerText(),
@@ -450,6 +462,13 @@ test("Changing import destination recomputes preview and demotion blocks apply",
   await destination.selectOption("1");
   const apply = panel.locator("#apply-import");
   assert.equal(await panel.locator("#summary").textContent(), "3 new · 0 duplicate · 1 invalid");
+  // Simulate a live board refresh while a read-only comparison remains on screen.
+  const prior = await page.evaluate(() => session.revision++);
+  await apply.click();
+  await panel.getByText("Workspace changed. Preview again.").waitFor();
+  await page.evaluate(revision => { session.revision = revision; }, prior);
+  await panel.getByRole("button",{name:"Refresh preview"}).press("Enter");
+  assert.equal(await apply.innerText(),"Import 3 tasks");
   assert.deepEqual(store.read(store.session(owner.key)).shared.tasks, before);
   await page.route("**/api/save", async route => {
     store.admin(user, "role", { id: editor.actor, role: "viewer" });
