@@ -467,6 +467,8 @@ Open Projects (Alt+P) → Import issues. Choose an active destination and paste 
 
 ## Library actions, skills and references
 
+For the planning trial, see the [Library guide to briefs, outcomes, checks, evidence, responses and approval](../docs/v7/planning/terms.md).
+
 Use **Actions** to describe when an operation applies, its inputs and expected result, what it can change, approval requirements, limits and failure handling. Edit creates a replacement for new selections. Remove asks for confirmation and hides the action from future selections. Existing procedures and task copies keep their original instructions. Review each affected SOP before publishing a new version.
 
 Use **Skills** to draft reusable instructions, examples and tests. **References** holds shared material that can be linked to skills and current SOPs. Removing a reference lists the affected items and unlinks it after confirmation. See [our agent skill recommendations](docs/agent-skills.md) for a worked example, export scope and review checks.
