@@ -72,8 +72,12 @@ const projectInventory = (() => {
       [/^\s*[-*]\s+\[[ xX]\]\s+(.+)/, 'Check'],
       [/^Configuration\s*[:·]\s*([A-Za-z_][A-Za-z_0-9]*)/i, 'Configuration'],
       [/^\d+\.\s+(.+)/, 'Step'],
-      [/^export\s+(?:const|let|var)\s+([\w$]+)/, 'Interface'],
       [/^#{1,6}\s+(.+)/, 'Heading'],
+    ];
+    const javascript = /\.(?:[cm]?[jt]s|[jt]sx)$/i.test(name);
+    const sql = /\.sql$/i.test(name);
+    const codeLabels = [
+      [/^export\s+(?:const|let|var)\s+([\w$]+)/, 'Interface'],
       [
         /^(?:export )?(?:default )?(?:async )?(?:function|class|interface|type)\s+([\w$]+)/,
         'Declaration',
@@ -83,20 +87,26 @@ const projectInventory = (() => {
       [/^(?:router|app)\.route\(['"]([^'"]+)['"]\)/, 'Route'],
       [/^import .*?from ['"]([^'"]+)['"]/, 'Module'],
       [/^(?:app|router)\.(?:get|put|post|patch|delete)\(['"]([^'"]+)['"]/i, 'Route'],
-      [/^.*?REFERENCES\s+([\w.]+)/i, 'Related table'],
     ];
     return lines.flatMap((line, i) => {
       const instruction =
         /^(Setup|Step|Exception|Proof|Failure|Recovery|Rollback|Progress|Check|Command)\s*[:·]\s*(.+)$/i.exec(
           line.trim()
         );
-      if (instruction) {
+      if (!javascript && !sql && instruction) {
         const kind = instruction[1][0].toUpperCase() + instruction[1].slice(1).toLowerCase();
         if (kind === 'Command' && !/^(npm|pnpm|yarn|node) [a-zA-Z0-9: ._/-]+$/.test(instruction[2]))
           return [];
         return [{ label: kind + ' · ' + instruction[2].trim(), anchor: 'L' + (i + 1) }];
       }
-      if (/\.(?:m?[jt]s|[jt]sx)$/i.test(name)) {
+      if (javascript) {
+        const named = /^export\s*\{([^}]+)\}(?:\s+from\s+['"]([^'"]+)['"])?/.exec(line.trim());
+        if (named) {
+          const exports = named[1].split(',').map(part => part.trim().split(/\s+as\s+/).at(-1))
+            .filter(key => /^[\w$]+$/.test(key)).map(key => 'Interface · ' + key);
+          if (named[2]) exports.push('Module · ' + named[2]);
+          return exports.map(label => ({label, anchor: 'L' + (i + 1)}));
+        }
         const exposed =
           /^export\s+(?:default\s+)?(?:async\s+)?(?:function|class|interface|type)\s+([\w$]+)/.exec(
             line.trim()
@@ -107,12 +117,13 @@ const projectInventory = (() => {
             anchor: 'L' + (i + 1),
           }));
       }
-      if (/\.sql$/i.test(name)) {
+      if (sql) {
+        line = line.split('--')[0];
         const refs = [...line.matchAll(/\bREFERENCES\s+([\w.]+)/gi)];
         if (refs.length)
           return refs.map((m) => ({ label: 'Related table · ' + m[1], anchor: 'L' + (i + 1) }));
       }
-      for (const [regex, kind] of labels) {
+      for (const [regex, kind] of javascript ? codeLabels : sql ? [] : labels) {
         const m = line.trim().match(regex);
         if (m) return [{ label: kind + ' · ' + m[1].slice(0, 200), anchor: 'L' + (i + 1) }];
       }
@@ -130,7 +141,7 @@ const projectInventory = (() => {
       try {
         const name = file.webkitRelativePath || file.name;
         if (
-          !/\.(md|mdx|txt|js|ts|mjs|jsx|tsx|sql)$|(^|\/)package\.json$/i.test(name) ||
+          !/\.(md|mdx|txt|[cm]?[jt]s|jsx|tsx|sql)$|(^|\/)package\.json$/i.test(name) ||
           file.size > 2_000_000
         )
           throw Error();
@@ -283,7 +294,7 @@ const projectInventory = (() => {
           { label: s.purpose, anchor: 'purpose' },
           ...s.steps.flatMap((label, i) => [
             { label: 'Step · ' + label, anchor: 'steps/' + i },
-            ...declarations('step.md',label).filter(f=>/^(Claim|Review by) · /.test(f.label))
+            ...declarations('step.md',label).filter(f=>/^(Approved term|Owner|Rule|Handoff|Check|Exception|Proof|Failure|Recovery|Decision|Claim|Review by) · /.test(f.label))
               .map(f=>({...f,anchor:'steps/'+i+'/'+f.anchor}))
           ]),
         ],
