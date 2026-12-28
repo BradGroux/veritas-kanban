@@ -117,3 +117,17 @@ In **Settings → Access → View connections**, choose **Browse connections**. 
 Choose **Check local access** for one action. This checks the host without contacting an external app. It cannot prove that the app works. Choose **Preview access**, review the project, fields and limits, then create the paused connection. Follow the setup steps above to activate it. Repeat for each action you approve. Worker and reviewer roles remain unavailable here.
 
 When an app changes its requests, pause the existing connection first. Review the new description and grant only what you need. Replacing a code pauses access and invalidates the old code. Revoking a grant keeps its request history.
+
+## Receive a signed notification
+
+Save [receive-event.py](examples/receive-event.py) and [task-caller.py](examples/task-caller.py) together. Use Python 3. On the local host choose **Add subscriber**, select **Task created** and allow the task number. Save the subscriber code, resume the subscription, then create a task in the selected project.
+
+Run the following from a private folder. Substitute your port and workspace ID. Use the subscriber code when prompted.
+
+```sh
+python3 receive-event.py 7030 WORKSPACE ./received.sqlite
+```
+
+The receiver discovers the current cursor and asks for one event. It verifies the HMAC-SHA256 signature over the exact UTF-8 body using the subscriber code. It checks the stream, receipt, event types and fields. It saves the event locally before acknowledging the attempt. The file contains project data. Delete it when you finish testing.
+
+After a timeout, use the same file. The combination of workspace and receipt prevents duplicate inserts. Respect any returned `retryAfterMs`. If `more` is true, run again to examine the next page. A delivery confirms that the event reached the receiver. It does not approve or complete a task.

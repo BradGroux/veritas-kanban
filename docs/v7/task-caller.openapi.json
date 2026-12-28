@@ -208,6 +208,12 @@
                       }
                     },
                     "additionalProperties": false
+                  },
+                  {
+                    "$ref": "#/components/schemas/Poll"
+                  },
+                  {
+                    "$ref": "#/components/schemas/Acknowledge"
                   }
                 ]
               }
@@ -279,6 +285,15 @@
                           ]
                         }
                       }
+                    },
+                    {
+                      "$ref": "#/components/schemas/Subscription"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Notification"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Progress"
                     }
                   ]
                 }
@@ -697,6 +712,148 @@
               }
             },
             "additionalProperties": false
+          }
+        },
+        "additionalProperties": false
+      },
+      "Poll": {
+        "type": "object",
+        "required": ["version", "workspace", "command"],
+        "properties": {
+          "version": {
+            "const": 1
+          },
+          "workspace": {
+            "type": "string"
+          },
+          "command": {
+            "const": "next"
+          },
+          "cursor": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "Acknowledge": {
+        "type": "object",
+        "required": ["version", "workspace", "command", "event", "attempt"],
+        "properties": {
+          "version": {
+            "const": 1
+          },
+          "workspace": {
+            "type": "string"
+          },
+          "command": {
+            "const": "ack"
+          },
+          "event": {
+            "type": "string"
+          },
+          "attempt": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "retryAfterMs": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 900000
+          }
+        },
+        "additionalProperties": false
+      },
+      "Subscription": {
+        "type": "object",
+        "required": [
+          "version",
+          "grantId",
+          "expires",
+          "project",
+          "subscriber",
+          "fields",
+          "caller",
+          "reviewer",
+          "worker",
+          "cursor"
+        ],
+        "properties": {
+          "version": {
+            "const": 1
+          },
+          "grantId": {
+            "type": "string"
+          },
+          "expires": {
+            "type": "integer"
+          },
+          "project": {
+            "type": "string"
+          },
+          "subscriber": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "caller": {
+            "type": "array",
+            "maxItems": 0
+          },
+          "reviewer": {
+            "type": "array",
+            "maxItems": 0
+          },
+          "worker": {
+            "type": "array",
+            "maxItems": 0
+          },
+          "cursor": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "Notification": {
+        "type": "object",
+        "required": ["cursor", "body", "signature"],
+        "properties": {
+          "cursor": {
+            "type": "string"
+          },
+          "body": {
+            "type": "string",
+            "maxLength": 4096
+          },
+          "signature": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          }
+        },
+        "additionalProperties": false
+      },
+      "Progress": {
+        "type": "object",
+        "required": ["cursor"],
+        "properties": {
+          "cursor": {
+            "type": "string"
+          },
+          "more": {
+            "type": "boolean"
+          },
+          "retryAfterMs": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "status": {
+            "enum": ["pending", "delivered", "quarantined", "unavailable"]
           }
         },
         "additionalProperties": false

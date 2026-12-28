@@ -77,7 +77,14 @@ test('an independent local caller can propose but only an owner creates the exac
   };
   async function independent(command, ...args) {
     const script = fileURLToPath(new URL('../../docs/v7/examples/task-caller.py', import.meta.url));
-    const proc = spawn('python3', [script, new URL(s.url).port, workspace, command, ...args]);
+    const receiver = command === 'receive';
+    const proc = spawn('python3', [
+      receiver ? script.replace('task-caller.py', 'receive-event.py') : script,
+      new URL(s.url).port,
+      workspace,
+      receiver ? s.dir + '/events.sqlite' : command,
+      ...args,
+    ]);
     proc.stdin.end(code + '\n');
     let out = '',
       errors = '';
@@ -105,6 +112,11 @@ test('an independent local caller can propose but only an owner creates the exac
     events: ['task.created'],
   });
   await owner('resume', { grantId: listener.grantId });
+  const subscriber = await owner('create', {
+    policy: { ...policy, action: 'events.read', fields: ['revision'] },
+    events: ['task.created'],
+  });
+  await owner('resume', { grantId: subscriber.grantId });
   const preview = await owner('preview', { grantId, job });
   assert.deepEqual(
     (await owner('approvals', { project: '0', urgent: true })).entries.map((x) => x.id),
@@ -132,10 +144,20 @@ test('an independent local caller can propose but only an owner creates the exac
   assert.equal(vote.decision.actor, undefined);
   await owner('return', { grantId, job, revision: preview.revision, reason: 'Too late' }, 409);
   const originalCode = code;
+  code = subscriber.code;
+  const received = await independent('receive');
+  assert.equal(received.status, 'delivered');
+  assert(received.inserted);
+  assert.equal(received.receipt.split('.')[0], subscriber.grantId);
+  assert.equal((await independent('receive')).more, false);
+  await owner('revoke', { grantId: subscriber.grantId });
   code = listener.code;
   await caller('submit', { request }, 403);
-  const { cursor } = await caller('discover');
+  const subscription = await caller('discover');
+  z.fromJSONSchema(contract.Subscription).parse(subscription);
+  const { cursor } = subscription;
   const sent = await caller('next', { cursor });
+  z.fromJSONSchema(contract.Notification).parse(sent);
   assert.equal(sent.signature, createHmac('sha256', code).update(sent.body).digest('hex'));
   const event = JSON.parse(sent.body);
   assert.deepEqual(event.types, ['task.created']);
@@ -144,6 +166,7 @@ test('an independent local caller can propose but only an owner creates the exac
   const ack = { event: event.id, attempt: event.attempt };
   await caller('ack', { ...ack, attempt: 10 }, 409);
   const confirmed = await caller('ack', ack);
+  z.fromJSONSchema(contract.Progress).parse(confirmed);
   assert.deepEqual(await caller('ack', ack), confirmed);
   await caller('next', { cursor }, 409);
   const changed = await owner('rotate', { grantId: listener.grantId });
