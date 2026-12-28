@@ -78,7 +78,23 @@ Scans need a text version. The XLSX reader shows stored values and skips
 formulas and hidden rows or columns. The PPTX reader extracts slide text.
 Charts, speaker notes and embedded files need separate review. A saved
 excerpt is a copy. Removing or replacing the original does not revoke or
-refresh that copy. Edit or remove the Library reference separately.
+refresh that copy.
+
+### Update a saved excerpt
+
+1. Edit the Library reference. Under **Add source excerpts**, select the
+   original file or its original preview. Find **Revise an excerpt**.
+2. Select the original location. To remove the copy, choose **Remove from
+   draft**. To update it, choose **Choose replacement** and select a new
+   file or preview. Compare the locations and wording before choosing
+   **Replace in draft**.
+3. Check the surrounding text, then save the reference. If you edited the
+   draft during comparison, select the original file again.
+
+Only a unique, unchanged excerpt can be replaced this way. If the old
+source is gone or you edited its wording, update the reference by hand.
+Clearing a preview leaves the draft alone. Removing a draft excerpt does
+not change earlier editions or other copies.
 
 ## Try a local checklist worker
 
