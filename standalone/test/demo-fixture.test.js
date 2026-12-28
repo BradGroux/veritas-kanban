@@ -58,3 +58,28 @@ test('inspect before interaction, reveal the address, then stop on a changed for
   await appendFile(join(dir, 'request.html'), '<!-- changed -->');
   await assert.rejects(runner.record(plan), /revision/);
 });
+
+test('repair both a renamed control and a changed outcome from a fresh start', async (t) => {
+  const { dir, path, plan } = await sample(t);
+  const file = join(dir, 'request.html');
+  const browser = await chromium.launch({ channel: 'chrome' });
+  t.after(() => browser.close());
+  const runner = createRunner(browser, () =>
+    testApp(path, { method: 'Delivery', address: '12 Example Lane' })
+  );
+  const rehearse = () => runner.rehearse(plan, { timeout: 1000 });
+  assert.equal((await rehearse()).steps, 3);
+  await writeFile(file, (await readFile(file, 'utf8')).replace('Place request', 'Send request'));
+  await assert.rejects(rehearse(), /Step 3.*Control missing.*Send request/);
+  await assert.rejects(runner.record(plan), /Rehearse again/);
+  plan.steps[2].control = 'Send request';
+  assert.equal((await rehearse()).steps, 3);
+  await writeFile(
+    file,
+    (await readFile(file, 'utf8')).replace('Request saved', 'Request received')
+  );
+  await assert.rejects(rehearse(), /Step 3.*expected result did not appear.*Request saved/i);
+  await assert.rejects(runner.record(plan), /Rehearse again/);
+  plan.steps[2].expected = 'Request received';
+  assert.equal((await rehearse()).steps, 3);
+});

@@ -158,7 +158,8 @@ export function setupSession(root, button, status, config) {
       if (action === 'rehearse') {
         ready = true;
         status.textContent =
-          'All ' + result.steps + ' steps passed at ' + result.viewport + '. Record when ready.';
+          (result.steps === 1 ? 'One step' : 'All ' + result.steps + ' steps') +
+          ' passed at ' + result.viewport + '. Record when ready.';
       } else {
         review(result);
         status.textContent =

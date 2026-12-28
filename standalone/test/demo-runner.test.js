@@ -216,3 +216,21 @@ test('task and library test pages reset without recording setup', async (t) => {
     await runner.rehearse({ ...base, start, steps: [{ control, expected }] }, { timeout: 1700 });
   }
 });
+
+test('task review checks visible status beside a badge without relying on the properties selector', async (t) => {
+  const browser = await chromium.launch({ channel: 'chrome' });
+  t.after(() => browser.close());
+  for (const theme of ['light', 'dark']) {
+    const runner = createRunner(browser, () => workspace({}, theme, 'task'));
+    for (const width of [390, 1180]) {
+      const plan = {
+        ...base,
+        start: 'task',
+        width,
+        height: 820,
+        steps: [{ control: 'Send to review', expected: 'In review' }],
+      };
+      assert.equal((await runner.rehearse(plan)).steps, 1);
+    }
+  }
+});

@@ -40,10 +40,11 @@ test('inspect task review and conditional form without acting', async (t) => {
   await button('Record demo').click();
   await page.waitForTimeout(200);
   assert.deepEqual(errors, []);
-  await page.fill('[name=goal]', 'Send to review');
+  await page.fill('[name=goal]', 'Send a task to review');
   await page.fill('[name=audience]', 'Project owners');
   await button('Suggest steps').click();
-  await page.fill('[name=expected]', 'In review');
+  assert.equal(await page.inputValue('[name=expected]'), 'In review');
+  assert.equal(await page.inputValue('[name=caption]'), 'Send the task to review.');
   await button('Add step').click();
   await button('Move up').last().click();
   await button('Remove').first().click();
@@ -66,7 +67,7 @@ test('inspect task review and conditional form without acting', async (t) => {
     });
   await loadPlan({ ...exported, goal: 'Another plan' });
   await page.getByText(/Download your current plan first/).waitFor();
-  assert.equal(await page.inputValue('[name=goal]'), 'Send to review');
+  assert.equal(await page.inputValue('[name=goal]'), 'Send a task to review');
   await button('Cancel').click();
   await button('Task actions').click();
   await button('Record demo').click();

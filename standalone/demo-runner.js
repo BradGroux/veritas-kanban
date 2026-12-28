@@ -52,8 +52,10 @@ async function privacy(page) {
     throw Error('Remove private fields and embedded pages from the fixture.');
 }
 async function result(page, text) {
+  // Status text can sit directly beside a nested badge in the same row.
   const found = page
     .getByText(text, { exact: true })
+    .or(page.locator(':text-is(' + JSON.stringify(text) + ')'))
     .and(page.locator(':not(option):not(select)'))
     .filter({ visible: true });
   if (await found.count()) return found.first();

@@ -204,6 +204,23 @@ export function openPlanner(config) {
     if (action === 'add') return add();
     if (action === 'suggest') {
       const goal = read('goal').toLowerCase();
+      // Offer the known task transition only on a VERITAS task with one enabled action.
+      const review = state.controls.filter((c) => c.name === 'Send to review');
+      if (
+        !config &&
+        start === 'task' &&
+        !list.children.length &&
+        /^send(?: (?:this |the |a )?task)? (?:to|for) review[.!]?$/.test(goal) &&
+        review.length === 1 &&
+        !review[0].disabled
+      ) {
+        add(review[0].name);
+        list.lastElementChild.querySelector('[name=caption]').value = 'Send the task to review.';
+        list.lastElementChild.querySelector('[name=expected]').value = 'In review';
+        edited = true;
+        status.textContent = 'Check the proposed caption and result before rehearsal.';
+        return;
+      }
       const match = names.filter((n) => n.length > 2 && goal.includes(n.toLowerCase()));
       if (!match.length || match.length > 10) {
         status.textContent = 'Name a visible control in the goal or add a step yourself.';
