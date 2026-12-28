@@ -787,6 +787,15 @@ customElements.define("vk-callers", class extends HTMLElement {
         parent.append(before,after);
       }
       parent.append(title,body);
+      if(item.workflow){
+        const description=document.createElement("p");
+        description.textContent=item.workflow.name+" · Version "+item.workflow.version;
+        const steps=document.createElement("ol");
+        for(const step of item.workflow.steps){
+          const li=document.createElement("li");li.textContent=step;steps.append(li);
+        }
+        parent.append(description,steps);
+      }
       const actions = controls(parent);
       const decide = async (command) => {
         const reply = await call(command, { grantId, job, revision: item.revision });
@@ -796,7 +805,7 @@ customElements.define("vk-callers", class extends HTMLElement {
       if (item.stale) message.textContent = "The project changed. Ask the app for a new request.";
       else {
         message.textContent = item.previous ? "Review the changes before updating this task." : "Review the task before adding it to the project.";
-        button(actions, item.previous ? "Update task" : "Create task", () => decide("accept"), "primary");
+        button(actions, item.workflow?"Start workflow":item.previous ? "Update task" : "Create task", () => decide("accept"), "primary");
       }
       button(actions, "Cancel request", () => decide("cancel"));
       button(actions, "Back", () => requests(parent, grantId), "");
@@ -861,6 +870,18 @@ customElements.define("vk-callers", class extends HTMLElement {
         <label class="field">Request limit<input name="limit" type="number" required min="1" max="100" value="5"></label>
         <p>Access lasts 15 minutes. You review each request. Only one change can run at a time. No paid calls.</p>
         <div class="wrap"><button class="primary" type="submit">Create connection</button></div>`;
+      const revision=session.revision;
+      const choices=(db.sops||[]).map((s,i)=>({s,i})).filter(({s})=>s.version&&!s.agent&&!s.retired&&!s.tools?.length&&!s.allowed?.length&&s.steps?.length);
+      if(choices.length&&!subscriber){
+        const action=form.elements.namedItem("action");
+        action.add(new Option("Start a saved workflow","workflow.start"));
+        const choice=document.createElement("label");
+        choice.className="field";choice.textContent="Procedure";choice.hidden=true;
+        const pick=document.createElement("select");pick.name="workflow";
+        for(const {s,i} of choices)pick.add(new Option(s.name+" · Version "+s.version,String(i)));
+        choice.append(pick);action.closest("label").after(choice);
+        action.addEventListener("change",()=>choice.hidden=action.value!=="workflow.start");
+      }
       const source=sourceEditor(form,session.revision);
       button(form.lastElementChild,"Cancel",()=>load(),"");
       form.onsubmit=(event)=>{
@@ -869,7 +890,9 @@ customElements.define("vk-callers", class extends HTMLElement {
         const fields=["title","revision"];
         if(scope==="both") fields.push("desc");
         if(action==="task.update") fields.push("task");
-        run(async()=>showCode(await call("create",{policy:{caller,project,action,fields,source:source(),edition:"1",maxRequests:Number(limit),maxConcurrent:1,maxMillis:15000,maxCents:0,expires:Date.now()+900000,approval:true}})));
+        const selected=action==="workflow.start"?choices.find(c=>String(c.i)===form.elements.workflow.value):null;
+        const pin=selected?{workflow:selected.i,workflowName:selected.s.name,workflowVersion:selected.s.version,revision}:{};
+        run(async()=>showCode(await call("create",{...pin,policy:{caller,project,action,fields,source:source(),edition:"1",maxRequests:Number(limit),maxConcurrent:1,maxMillis:15000,maxCents:0,expires:Date.now()+900000,approval:true}})));
       };
       if(subscriber){
         const {subscribe}=await import("./subscriptions.js");
@@ -907,7 +930,7 @@ customElements.define("vk-callers", class extends HTMLElement {
         item.innerHTML=`<h3>${esc(app.caller)} · ${esc(expired && state!=="revoked"?"expired":state)}</h3>
           <p>${esc(db.projects[Number(app.project)] || "Project unavailable")} · ${app.used} of ${app.maxRequests} requests · ${app.active} in progress or uncertain</p>
           <small>Expires ${esc(new Date(app.expires).toLocaleString())} · No paid calls</small>
-          <small>${app.subscription?esc(app.subscription.events.join(", ")):app.action==="task.update"?"Update tasks":"Create tasks"} · ${esc(app.fields.join(", "))}</small>`;
+          <small>${app.subscription?esc(app.subscription.events.join(", ")):app.workflow?esc(app.workflow.name)+" · Version "+app.workflow.version:app.action==="task.update"?"Update tasks":"Create tasks"} · ${esc(app.fields.join(", "))}</small>`;
         if(app.source){
           const source=document.createElement("p");
           source.textContent=[app.source.type,...Object.entries(app.source.map).map(([to,from])=>from+" → "+to)].join(" · ");

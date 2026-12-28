@@ -65,6 +65,9 @@
                           },
                           {
                             "$ref": "#/components/schemas/Update"
+                          },
+                          {
+                            "$ref": "#/components/schemas/Workflow"
                           }
                         ]
                       }
@@ -156,6 +159,9 @@
                           },
                           {
                             "$ref": "#/components/schemas/Update"
+                          },
+                          {
+                            "$ref": "#/components/schemas/Workflow"
                           }
                         ]
                       }
@@ -590,6 +596,19 @@
               }
             },
             "additionalProperties": false
+          },
+          "workflow": {
+            "type": "object",
+            "required": ["name", "version"],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "version": {
+                "type": "integer"
+              }
+            },
+            "additionalProperties": false
           }
         },
         "additionalProperties": false
@@ -603,6 +622,48 @@
             "items": {
               "$ref": "#/components/schemas/Receipt"
             }
+          }
+        },
+        "additionalProperties": false
+      },
+      "Workflow": {
+        "type": "object",
+        "required": ["action", "edition", "key", "project", "fields"],
+        "properties": {
+          "action": {
+            "const": "workflow.start"
+          },
+          "edition": {
+            "const": "1"
+          },
+          "key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "project": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)$"
+          },
+          "fields": {
+            "type": "object",
+            "required": ["revision", "title"],
+            "properties": {
+              "revision": {
+                "type": "string",
+                "pattern": "^(0|[1-9][0-9]*)$"
+              },
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "desc": {
+                "type": "string",
+                "maxLength": 12000
+              }
+            },
+            "additionalProperties": false
           }
         },
         "additionalProperties": false

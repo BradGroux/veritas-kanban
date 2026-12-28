@@ -91,3 +91,13 @@ The subscriber uses the same local POST endpoint and headers as a caller. Keep t
 4. Send `ack` with `event` set to the ID and `attempt` set to the attempt number. Save the returned cursor. For a temporary failure, include `retryAfterMs` from 0 to 900000. For a lost reply, repeat the acknowledgement or rediscover the cursor.
 
 One event is outstanding per subscription. Missed acknowledgements wait 15, 30, 60 and 120 seconds. On the next poll after four failures, delivery stops for that event. The owner can open **Delivery history**, inspect the receipt and preview up to three additional attempts. Retrying a notification leaves the original task untouched. History covers up to 100 requested events per subscription. A connection expires within 15 minutes. Replacing a code pauses access and keeps its position. After a workspace restore, compare the current records before starting a new subscription. Events before a new subscription are excluded.
+
+## Start a saved procedure
+
+Under **Connect an app**, choose **Start a saved workflow** and a published procedure. This option appears for procedures with no agent or tool permissions. Review the edition and authorize one project. Discovery returns the selected name and version. Use the current revision, a fresh request key and the project number from discovery.
+
+```sh
+python3 examples/task-caller.py 7030 WORKSPACE submit --request '{"key":"quote-41","action":"workflow.start","edition":"1","project":"0","fields":{"title":"Review quote 41","revision":"8"}}'
+```
+
+The owner sees the exact steps before choosing **Start workflow**. The new task keeps that edition and its checklist. The receipt confirms task creation. It does not certify that anyone finished the steps. A changed or retired procedure requires a new connection.

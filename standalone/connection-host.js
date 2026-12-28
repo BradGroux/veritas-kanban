@@ -11,6 +11,7 @@ const base = z.strictObject({
 });
 const request = z.discriminatedUnion('action', [
   base.extend({ action: z.literal('task.create'), fields }),
+  base.extend({ action: z.literal('workflow.start'), fields }),
   base.extend({ action: z.literal('task.update'), fields: changes }),
 ]);
 
@@ -32,7 +33,10 @@ export function connectionHost(dir, store) {
     if (command === 'cancel') return runs.advance(grantId, job, 'cancel', u);
     if (command === 'create') {
       const rules = data.policy;
-      check(rules && !Object.hasOwn(rules, 'subscription'), 'Choose event types only.');
+      check(
+        rules && !Object.hasOwn(rules, 'workflow') && !Object.hasOwn(rules, 'subscription'),
+        'Choose event types only.'
+      );
       if (rules.action === 'events.read') {
         check(
           rules.edition === '1' &&
@@ -49,13 +53,13 @@ export function connectionHost(dir, store) {
         rules.subscription = store.startStream(data.events);
       } else
         check(
-          ['task.create', 'task.update'].includes(rules?.action) &&
+          ['task.create', 'task.update', 'workflow.start'].includes(rules?.action) &&
             rules.edition === '1' &&
             rules.approval === true &&
             rules.maxCents === 0 &&
             rules.expires <= Date.now() + 900000 &&
             Array.isArray(rules.fields) &&
-            (rules.action === 'task.create'
+            (rules.action !== 'task.update'
               ? rules.fields.includes('title')
               : rules.fields.includes('task') &&
                 (rules.fields.includes('title') || rules.fields.includes('desc'))) &&
@@ -69,6 +73,29 @@ export function connectionHost(dir, store) {
           'Allow only reviewed task proposals for up to 15 minutes.'
         );
       const board = store.read(u).shared;
+      if (rules.action === 'workflow.start') {
+        const index = z.int().nonnegative().parse(data.workflow);
+        const s = board?.sops?.[index];
+        check(
+          s &&
+            !s.retired &&
+            !s.agent &&
+            !s.tools?.length &&
+            !s.allowed?.length &&
+            s.steps.length &&
+            s.version === data.workflowVersion &&
+            s.name === data.workflowName &&
+            data.revision === store.read(u).revision,
+          'Review the current published procedure first.',
+          409
+        );
+        rules.workflow = {
+          index,
+          name: s.name,
+          version: s.version,
+          hash: digest(JSON.stringify(s)),
+        };
+      }
       const p = Number(rules.project);
       check(
         Number.isSafeInteger(p) &&
@@ -148,6 +175,9 @@ export function connectionHost(dir, store) {
         project: active.project,
         revision: board.revision,
         caller: [active.action],
+        ...(active.workflow
+          ? { workflow: { name: active.workflow.name, version: active.workflow.version } }
+          : {}),
         ...(active.source ? { source: active.source } : {}),
         fields: active.fields,
         approval: true,

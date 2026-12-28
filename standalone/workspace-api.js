@@ -1,3 +1,4 @@
+import {edition} from './public/playbooks.js';
 import { z } from "zod";
 
 // A resource is one atomic slice of shared state. Exclude private preferences,
@@ -104,6 +105,8 @@ export function applyCommand(data, change, check) {
     );
     const id = data.tasks.reduce((max, t) => Math.max(max, t.id), 0) + 1;
     check(Number.isSafeInteger(id), "Task IDs exhausted.");
+    const sop=change.workflow===undefined?null:data.sops?.[change.workflow];
+    if(change.workflow!==undefined)check(sop&&!sop.retired&&!sop.agent&&!sop.tools?.length&&!sop.allowed?.length&&data.types[sop.kind??0],"Review the current procedure first.",409);
     data.tasks.unshift({
       id,
       title,
@@ -112,7 +115,8 @@ export function applyCommand(data, change, check) {
       priority,
       date,
       desc,
-      checks: checks.map((c) => [c, false]),
+      checks: (sop?.steps??checks).map((c) => [c, false]),
+      ...(sop?{type:sop.kind??0,procedure:{...edition(sop),libraryIndex:change.workflow,allowed:[]}}:{}),
       bin: backlog ? "backlog" : "",
       s: 0,
       owner: -1,

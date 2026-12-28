@@ -19,6 +19,14 @@ const policy = z.strictObject({
   maxCents: amount,
   approval: z.boolean(),
   subscription: subscription.optional(),
+  workflow: z
+    .strictObject({
+      index: amount,
+      version: amount,
+      name: z.string().min(1).max(500),
+      hash: z.string().length(64),
+    })
+    .optional(),
   source: z.strictObject({ type: id, map: z.record(id, id) }).optional(),
 });
 const submission = z.strictObject({

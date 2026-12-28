@@ -193,6 +193,61 @@ test('an independent local caller can propose but only an owner creates the exac
   assert.equal(updated.length, 1);
   assert.equal(updated[0].title, preview.title);
   assert.equal(updated[0].desc, edit.fields.desc);
+  const latest = await member('state');
+  const sop = {
+    name: 'Review a quote',
+    author:actor,change:'First edition',
+    steps: ['Check the price', 'Record the terms'],
+    owner: 0,
+    kind: 0,
+    version: 1,
+    history: [],
+    tools: [],
+    allowed: [],
+  };
+  await member('workspace', {
+    workspace,
+    action: 'replace',
+    resource: 'procedures',
+    patch: { sops: [sop] },
+    revision: latest.revision,
+    version: latest.version,
+    mutation: crypto.randomUUID(),
+  });
+  const pin = {
+    policy: { ...policy, action: 'workflow.start' },
+    workflow: 0,
+    workflowVersion: 1,
+    workflowName: sop.name,
+    revision: (await member('state')).revision,
+  };
+  await owner('create', { ...pin, workflowVersion: 2 }, 409);
+  const flow = await owner('create', pin);
+  code = flow.code;
+  await owner('resume', { grantId: flow.grantId });
+  const info = await independent('discover');
+  assert.deepEqual(info.workflow, { name: sop.name, version: 1 });
+  const body = {
+    ...request,
+    key: 'quote',
+    action: 'workflow.start',
+    fields: { title: 'Quote for supplier A', revision: String(info.revision) },
+  };
+  await caller('submit', { request }, 409);
+  z.fromJSONSchema(contract.Workflow).parse(body);
+  z.fromJSONSchema(contract.Capabilities).parse(info);
+  const receipt = await independent('submit', '--request', JSON.stringify(body));
+  const pick = { grantId: flow.grantId, job: receipt.id };
+  const plan = await owner('preview', pick);
+  assert.deepEqual(plan.workflow.steps, sop.steps);
+  await owner('accept', { ...pick, revision: plan.revision });
+  const task = (await member('state')).shared.tasks[0];
+  assert.equal(task.procedure.version, 1);
+  assert.deepEqual(
+    task.checks,
+    sop.steps.map((s) => [s, false])
+  );
+  assert.equal(task.executor ?? null, null);
 });
 
 test('a registered local webhook rejects stale or unexpected input and deduplicates retries', async (t) => {

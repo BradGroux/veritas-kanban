@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { parseCommand } from './workspace-api.js';
-import { check } from './store.js';
+import { check, digest } from './store.js';
 
 export const fields = z.strictObject({
   title: z.string().trim().min(1).max(500),
@@ -24,7 +24,7 @@ export function connectionTasks(store, runs) {
   function preview(owner, grant, job) {
     const { receipt, request, policy } = runs.inspect(owner, grant, job);
     check(
-      ['task.create', 'task.update'].includes(request.action) &&
+      ['task.create', 'task.update', 'workflow.start'].includes(request.action) &&
         policy.approval &&
         policy.maxCents === 0,
       'Choose a task request.'
@@ -41,6 +41,19 @@ export function connectionTasks(store, runs) {
       'Choose an active project.',
       409
     );
+    const workflow = policy.workflow;
+    const sop = workflow && state.shared.sops?.[workflow.index];
+    if (request.action === 'workflow.start')
+      check(
+        sop &&
+          digest(JSON.stringify(sop)) === workflow.hash &&
+          !sop.retired &&
+          !sop.agent &&
+          !sop.tools?.length &&
+          !sop.allowed?.length,
+        'The procedure changed. Review a new connection.',
+        409
+      );
     const prior =
       updating &&
       state.shared.tasks.find(
@@ -58,6 +71,7 @@ export function connectionTasks(store, runs) {
             },
           }
         : {}),
+      ...(sop ? { workflow: { ...workflow, steps: sop.steps } } : {}),
       receipt,
       caller: policy.caller,
       project,
@@ -97,6 +111,8 @@ export function connectionTasks(store, runs) {
           version: item.version,
           mutation: job,
         });
+    // Only the host can add the validated Library selection after parsing.
+    if (item.workflow) command.workflow = item.workflow.index;
     if (item.receipt.status === 'pending approval') runs.advance(grant, job, 'approve', owner);
     runs.advance(grant, job, 'start');
     try {
