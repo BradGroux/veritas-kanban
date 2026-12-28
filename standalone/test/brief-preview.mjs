@@ -158,7 +158,7 @@ try {
     const help = page.getByRole('button', { name: 'Planning guide', exact: true });
     await help.focus();
     await page.keyboard.press('Enter');
-    await page.getByText(/Applying a plan would create or update/).waitFor();
+    await page.getByText(/Apply selected work saves those changes/).waitFor();
     await page.getByRole('button', { name: 'Back to Plan', exact: true }).press('Enter');
     await page.getByRole('button', { name: 'Preview work', exact: true }).click();
     await page.getByText('No linked task', { exact: false }).first().waitFor();

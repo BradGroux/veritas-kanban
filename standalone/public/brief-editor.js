@@ -1,4 +1,5 @@
-import { current, fields, nextDraft, transition, preview } from './brief-model.js';
+import {options,applySelection,linkedDraft} from './plan-apply.js';
+import { fields, nextDraft, transition, preview } from './brief-model.js';
 import { visibleTask } from './links.js';
 const field = (key, label, value = '', required = false) =>
   `<label class="field">${esc(label)}<input name="${key}" maxlength="2000" value="${esc(value)}" ${required ? 'required' : ''}></label>`;
@@ -12,7 +13,7 @@ function help() {
     'Planning guide',
     `<div class="library-form">
  <section class="stack"><h2>Preview a plan</h2><p>Open Plan on an existing task and choose Prepare a brief. Describe the result, how to check it and who will check it. Save the edition, then choose Preview work.</p>
- <p>Applying a plan would create or update the tasks you select. This preview cannot apply changes, run work or deliver a result.</p></section>
+ <p>After acceptance or a personal self-check, select the work to link or create. Apply selected work saves those changes together. It does not run tasks or deliver a result.</p></section>
  <section class="stack"><h2>Fix a gap</h2><p>Look under Needs a decision. Open the outcome, then choose Edit brief. Clear any incorrect task and select the task that will supply the proof. If no task exists, propose one. Save and check the preview again.</p></section>
  <section class="stack"><h2>What the fields mean</h2><p>An outcome is a promise. A check says what would prove it. A verifier checks the proof. A prerequisite must finish before dependent work starts. Leave an unknown baseline blank and record who can confirm it.</p></section>
  <section class="stack"><h2>How editions work</h2><p>Each save keeps the earlier text. Submit the edition to the assigned reviewer or, if none, the task owner. A new edition needs a new decision. A personal self-check stays on this board. Approval of a brief does not approve the finished work.</p></section>${btn('close', 'Back to Plan')}</div>`
@@ -37,7 +38,7 @@ export function openBrief(action, id, saved) {
   if (!t) return toast('Task unavailable.');
   const { owner, reviewer } = t;
   const history = structuredClone(t.briefs ?? []),
-    draft = current(history),
+    draft = linkedDraft(t),
     last = history.at(-1),
     workspace = session.workspace,
     actor = me;
@@ -64,6 +65,9 @@ export function openBrief(action, id, saved) {
  ${group('Cost, impact and recovery', inputs(['cost', 'impact', 'alternatives', 'recovery']))}
  ${group('Technical details', inputs(['data', 'load', 'dependencies', 'compatibility', 'rollback']))}
  <div class="wrap">${control('save', 'Save edition', 'primary')}${btn('close', 'Cancel')}</div>`;
+  const revision = session.revision;
+  const choices = !edit && !cannotEditBoard() && (owner===actor || (owner<0 && draft.actor===actor)) &&
+    last.kind===(session.personal?'self':'accept') ? options(db,t) : [];
   function review() {
     const stages = [];
     const rows = Object.entries(preview(db, draft, stages))
@@ -96,7 +100,7 @@ export function openBrief(action, id, saved) {
       (t.reviewer >= 0 ? t.reviewer : t.owner) === actor &&
       !viewer();
     const decision = last.kind === 'submit' && (session.personal || canDecide);
-    return `<section class="stack"><h2>${esc(t.title)} · Edition ${draft.edition}</h2><p>Preview only. No tasks will be created or changed.</p>
+    return `<section class="stack"><h2>${esc(t.title)} · Edition ${draft.edition}</h2><p>${choices.length?'Review the work before selecting changes.':'No tasks will change when you close this preview.'}</p>
  ${group(
    'Brief and earlier editions',
    history
@@ -142,6 +146,11 @@ export function openBrief(action, id, saved) {
    (task.proposed ? ' · Proposed' : '') + '</li>').join('') + '</ul></section>'
  ).join(''), true) : ''}
  ${rows}
+ ${t.planReceipts?.filter(r=>r.edition===draft.edition).map(r=>'<p>Applied · '+r.rows.map(row=>'VK-'+row.task).join(', ')+'</p>').join('')??''}
+ ${choices.length ? '<section class="stack"><h2>Choose work</h2>'+choices.map((c,i)=>
+   '<label class="check"><input type="checkbox" data-plan-row="'+i+'"><span>'+esc(c.label)+' · '+
+   (c.task===null?'Create ':'Link VK-'+c.task+' · ')+esc(c.title)+(c.add?' · Add check · '+esc(c.add):'')+'</span></label>'
+ ).join('')+'<div class="wrap">'+control('apply','Apply selected work','primary')+'</div></section>' : ''}
  <section class="stack"><h2>Brief review</h2>
  <p>${decisionOwner}</p>
  ${!session.personal&&['draft','submit'].includes(last.kind)&&(assignee<0||assignee===draft.actor)?'<p>Choose a reviewer other than the author in task Properties. No one can approve this edition until you do.</p>':''}<p>${{ draft: 'Draft', submit: 'Awaiting review', accept: 'Accepted', return: 'Changes requested', self: 'Personal self-check' }[last.kind]}${last.reason ? ' · ' + esc(last.reason) : ''}</p>
@@ -250,6 +259,23 @@ export function openBrief(action, id, saved) {
         'This task changed. Keep your edits and compare the latest edition before saving.';
       return;
     }
+    if (key === 'apply') {
+      if (revision !== session.revision || cannotEditBoard()) {
+        status.textContent = 'The workspace changed. Open a fresh preview.';
+        return;
+      }
+      try {
+        const selected=[...root.querySelectorAll('[data-plan-row]:checked')].map(el=>choices[Number(el.dataset.planRow)].key);
+        const result=applySelection(db,{source:id,edition:draft.edition,id:crypto.randomUUID(),selected},actor,workspace,session.personal);
+        db.tasks=result.tasks;
+        button.disabled=true;
+        save(false,undefined,()=>toast('Selected work saved.'));
+        returnFromScreen();
+      } catch(error) {
+        status.textContent=error.message;
+      }
+      return;
+    }
     for (const el of root.querySelectorAll('[required]')) {
       el.setCustomValidity(el.value.trim() ? '' : 'Enter a value.');
       if (!el.reportValidity()) return;
@@ -298,10 +324,14 @@ export function openBrief(action, id, saved) {
             self: 'Personal self-check',
           }[entry.kind]
       );
-    save();
+    const pageBefore = page;
+    save(false, undefined, edit ? undefined : () => {
+      if (session.workspace === workspace && actor === me && page === pageBefore && !screens.length)
+        openBrief('briefPreview', id);
+    });
     if (edit && screens.at(-2)?.title === 'Preview work') screens.splice(-2, 1);
     returnFromScreen();
-    if (!edit) openBrief('briefPreview', id);
+
   });
   return form;
 }

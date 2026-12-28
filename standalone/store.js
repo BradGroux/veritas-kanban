@@ -1,3 +1,4 @@
+import {applySelection} from "./public/plan-apply.js";
 import {fields as briefFields, transition as validBrief} from "./public/brief-model.js";
 import {deliveryError} from "./public/deliveries.js";
 import { applyCommand } from "./workspace-api.js";
@@ -155,6 +156,11 @@ const briefRow = z.discriminatedUnion("kind", [
 ]);
 const task = z.looseObject({
   briefs:z.array(briefRow).optional(),
+  planReceipts:z.array(z.strictObject({
+    id:z.uuid(), actor:index, workspace:z.uuid(), edition:z.int().positive(),
+    selected:z.array(z.string().max(64)).min(1).max(10000),
+    rows:z.array(z.strictObject({key:z.string().max(64),task:index,created:z.boolean(),added:z.boolean(),outcome:z.uuid(),check:z.uuid()})).min(1).max(10000)
+  })).optional(),
   parent:index.optional(), priority:index.max(3).optional(),
   gate: z
     .strictObject({ proof: index.max(3), approval: z.boolean() })
@@ -437,6 +443,20 @@ function verifyHistory(old, board, user, gitChange, directory, workspace) {
     check(tasks.has(id), "Archive tasks to preserve their history.");
   for (const t of board.tasks) {
     const prior = previous.get(t.id);
+    if (!equal(prior?.planReceipts, t.planReceipts)) {
+      const receipt=t.planReceipts?.at(-1);
+      check(prior && receipt && !["viewer","reviewer"].includes(user.role),"Review the plan before applying changes.",409);
+      const assignee=prior.reviewer>=0?prior.reviewer:prior.owner;
+      check(assignedReviewer({...prior,reviewer:assignee},assignee,directory),"Check the assigned reviewer again.",409);
+      let result;
+      try {
+        result=applySelection(old,{...receipt,source:t.id},user.slot,workspace,false);
+      } catch {
+        check(false,"The plan changed. Open a fresh preview.",409);
+      }
+      check(equal(result.tasks,board.tasks) && equal(old.projects,board.projects)
+        && equal(old.archived,board.archived),"Save other changes first and review the selection again.",409);
+    }
     if (!equal(prior?.briefs, t.briefs)) {
       const deciding = ["accept","return"].includes(t.briefs?.at(-1)?.kind);
       check(user.role !== "reviewer" || deciding, "Only review the assigned brief.",403);

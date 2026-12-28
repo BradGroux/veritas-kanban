@@ -1,3 +1,4 @@
+import { applySelection, options, linkedDraft } from '../public/plan-apply.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { start, launch, signup, synced, credentials } from './support.js';
@@ -133,12 +134,14 @@ for (const personal of [false, true])
     await p.setViewportSize({ width: 390, height: 810 });
     for (const colorScheme of ['light', 'dark']) {
       await p.emulateMedia({ colorScheme });
-      const order = p.locator('details').filter({ has: p.getByText('Work order', { exact: true }) });
+      const order = p
+        .locator('details')
+        .filter({ has: p.getByText('Work order', { exact: true }) });
       await order.getByText('Launch', { exact: true }).waitFor();
       assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       await order.locator('summary').focus();
       await p.keyboard.press('Enter');
-      assert.equal(await order.evaluate(el => el.open), false);
+      assert.equal(await order.evaluate((el) => el.open), false);
       await p.keyboard.press('Enter');
     }
     await click('Submit brief');
@@ -149,6 +152,16 @@ for (const personal of [false, true])
       await synced(p);
       assert.equal((await data()).briefs.at(-1).kind, 'self');
     } else assert.equal(await button('Accept edition').count(), 0);
+    if (personal) {
+      await click('Apply selected work');
+      await p.getByText('Select each change once.').waitFor();
+      await p.locator('[data-plan-row]').check();
+      await click('Apply selected work');
+      await synced(p);
+      assert.equal((await data()).planReceipts[0].rows.length, 1);
+      await click('Preview work');
+      assert.equal(await p.locator('[data-plan-row]').count(), 0);
+    }
     await click('Close preview');
     await p.setViewportSize({ width: 390, height: 810 });
     if (personal) await p.context().setOffline(true);
@@ -219,7 +232,17 @@ test('shared server preserves winning revision, rejects stale edits and binds re
   const first = await owner('state'),
     second = await peer('state');
   const values = Object.fromEntries(Object.keys(fields).map((k) => [k, '']));
-  const draft = nextDraft([], values, [{ ...outcome, targets: [1] }], 0, first.workspace);
+  const draft = nextDraft(
+    [],
+    values,
+    [
+      { ...outcome, targets: [1], change: 'Verify totals' },
+      { ...outcome, targets: [], proposal: 'Review pricing' },
+      { ...outcome, targets: [], proposal: 'Check discount' },
+    ],
+    0,
+    first.workspace
+  );
   async function append(api, base, row, status = 200) {
     const body = structuredClone({ ...base.shared, ...base.prefs });
     (body.tasks[0].briefs ??= []).push(row);
@@ -244,22 +267,63 @@ test('shared server preserves winning revision, rejects stale edits and binds re
   assert.equal(after.s, 0);
   assert.equal(after.briefs.at(-1).reason, 'Verified total');
   assert.equal(after.briefs[0].actor, 0);
+  const latest = await owner('state');
+  const choices = options(latest.shared, after);
+  const selection = {
+    source: 1,
+    edition: 1,
+    id: crypto.randomUUID(),
+    selected: [choices[0].key, choices[2].key],
+  };
+  const apply = (req, actor = 0) =>
+    applySelection(latest.shared, req, actor, latest.workspace, false);
+  assert.throws(() => apply(selection, 1), /owner/);
+  assert.throws(() => apply({ ...selection, edition: 2 }), /current edition/);
+  assert.throws(
+    () => apply({ ...selection, selected: [choices[0].key, 'missing'] }),
+    /fresh preview/
+  );
+  const applied = apply(selection);
+  assert.equal(latest.shared.tasks.length, 1);
+  const save = {
+    ...latest,
+    mutation: crypto.randomUUID(),
+    name: credentials.name,
+    data: { ...latest.shared, ...latest.prefs, tasks: applied.tasks },
+  };
+  const forged = structuredClone(save);
+  forged.data.tasks[0].title = 'Changed after review';
+  await owner('save', forged, 409);
+  const result = await owner('save', save);
+  assert.deepEqual(await owner('save', save), result);
+  const board = (await owner('state')).shared;
+  assert.equal(board.tasks.length, 2);
+  const linked=linkedDraft(board.tasks[1]).outcomes;
+  assert.deepEqual(linked[1].targets,[2]);
+  assert.equal(linked[1].proposal,'');
+  assert.equal(linked[2].proposal,'Check discount');
+  assert.equal(options(board, board.tasks[1]).length, 1);
+  assert.deepEqual(board.tasks[1].checks, [['Verify totals', false]]);
+  assert.deepEqual(
+    applySelection(board, selection, 0, latest.workspace, false).receipt,
+    applied.receipt
+  );
 });
 
 test('work order includes shared prerequisites once and omits blocked paths', () => {
-  const tasks = [1,2,3,4,5].map(id => ({id, title: 'Task ' + id}));
-  const needs = (...ids) => ids.map(target => ({kind:'dependsOn',target}));
-  tasks[0].links = needs(2,3);
+  const tasks = [1, 2, 3, 4, 5].map((id) => ({ id, title: 'Task ' + id }));
+  const needs = (...ids) => ids.map((target) => ({ kind: 'dependsOn', target }));
+  tasks[0].links = needs(2, 3);
   tasks[1].links = needs(4);
-  tasks[2].links = needs(4,5);
+  tasks[2].links = needs(4, 5);
   const order = () => {
     const stages = [];
-    preview({tasks}, { outcomes:[{...outcome, targets:[1,1]}] }, stages);
-    return stages.map(group => group.map(t => t.id).sort());
+    preview({ tasks }, { outcomes: [{ ...outcome, targets: [1, 1] }] }, stages);
+    return stages.map((group) => group.map((t) => t.id).sort());
   };
-  assert.deepEqual(order(), [[4,5],[2,3],[1]]);
+  assert.deepEqual(order(), [[4, 5], [2, 3], [1]]);
   tasks[3].s = 3;
-  assert.deepEqual(order(), [[2,5],[3],[1]]);
+  assert.deepEqual(order(), [[2, 5], [3], [1]]);
   tasks[4].bin = 'archive';
   assert.deepEqual(order(), []);
   tasks[4].bin = '';

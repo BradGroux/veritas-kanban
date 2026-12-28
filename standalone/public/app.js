@@ -2538,6 +2538,8 @@ function action(str) {
         if (!assignments.eligible(db.accounts[copy[field]], field))
           copy[field] = -1;
       delete copy.legacyId;
+      delete copy.briefs;
+      delete copy.planReceipts;
       delete copy.sources;
       delete copy.versions;
       copy.output = "";
