@@ -94,3 +94,9 @@ automation for users.
 ### Keep edits when a step moves or disappears
 
 Open the earlier recording receipt and rehearse the revised plan. After you record it, check the old and new times. If an action or result changed, review the wording before you include that step. Open **Earlier steps to review** for notes from removed or repeated steps. Copy the text you want before closing. VERITAS leaves those notes out of the new guide until you add them yourself.
+
+### Start a new task from a guide or recording
+
+For a written draft, open **Use this guide on a task**. Select **New task** in the project, enter a title and choose **Preview task update**. Check the proposed text before choosing **Create task with guide**.
+
+For an attached recording, open **Attach to another issue**. Select **New task**, enter a title and choose a starting chapter. Choose **Create task and attach**. VERITAS saves the task first. If the link fails, leave that task selected and choose **Attach recording** again. After reopening, use the saved task number. The original video stays in place.

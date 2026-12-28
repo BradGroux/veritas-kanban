@@ -331,6 +331,16 @@ test('guide author previews exact shared text, rejects changed drafts and retain
   assert.doesNotMatch(saved.output, /private.md|No supporting source/);
   await click('Preview task update');
   await p.getByText('The task already has this edition.').waitFor();
+  await p.locator('[data-draft] select').selectOption('new');
+  await p.getByLabel('New task title').fill('Check both rates');
+  await click('Preview task update');
+  await click('Create task with guide');
+  await p.getByText(/Saved on VK-/).waitFor();
+  await p.reload();
+  await p.waitForSelector('header');
+  const copies=await p.evaluate(()=>db.tasks.filter(t=>t.title==='Check both rates'));
+  assert.equal(copies.length,1);
+  assert.equal(copies[0].output,saved.output);
 });
 
 import { taskText } from '../public/guide-task.js';

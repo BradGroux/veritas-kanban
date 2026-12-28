@@ -14,7 +14,7 @@ export function offerTask(parent, snapshot, sourceTask) {
   const allowed = (t) =>
     t && (sourceTask === undefined || t.id === sourceTask) && t.s < 2 && !t.bin && taskLinks.visibleTask(db, t) && (page === 'library' || t.p === p);
   const options = db.tasks.filter(allowed);
-  if (!options.length) return;
+  if (!options.length && (sourceTask!==undefined || !activeProject(p))) return;
   const copyText = () => {
     const copy = sourceTask === undefined ? taskText(snapshot()) : snapshot();
     if(copy.length>4000) throw Error('The guide exceeds the 4,000 character task limit. Shorten it before saving.');
@@ -40,13 +40,15 @@ export function offerTask(parent, snapshot, sourceTask) {
     status.textContent = '';
   };
   picker.onchange = reset;
+  const creator=sourceTask===undefined?allowNewTask(picker,p,reset):null;
   const selected = () => db.tasks.find((t) => String(t.id) === picker.value);
   panel.querySelector('button').onclick = () => {
     reset();
-    const t = selected();
-    if (!allowed(t)) return (status.textContent = 'Choose an open task.');
-    let text;
+    let text,t,proposed;
     try {
+      proposed=creator?.proposal();
+      t=proposed||selected();
+      if(!proposed && !allowed(t))throw Error('Choose an open task.');
       text = copyText();
     } catch (e) {
       status.textContent = e.message;
@@ -64,6 +66,7 @@ export function offerTask(parent, snapshot, sourceTask) {
       copy.textContent = body;
       preview.append(h, copy);
     };
+    if (proposed) show('New task in '+db.projects[t.p],t.title);
     if (prior) show('Current work product', prior);
     show('Proposed work product', text);
     const row = document.createElement('div');
@@ -71,7 +74,7 @@ export function offerTask(parent, snapshot, sourceTask) {
     const saveButton = document.createElement('button');
     saveButton.type = 'button';
     saveButton.className = 'primary';
-    saveButton.textContent = 'Save to task';
+    saveButton.textContent = proposed?'Create task with guide':'Save to task';
     row.append(saveButton);
     preview.append(row);
     saveButton.onclick = async () => {
@@ -80,11 +83,10 @@ export function offerTask(parent, snapshot, sourceTask) {
         if (saving || failed || queued) throw Error('Finish saving the board, then preview again.');
         const live = await api('state');
         if (!panel.isConnected || !preview.contains(saveButton)) return;
-        const target = selected();
+        let target = selected();
         if (
           cannotEditBoard() ||
-          !allowed(target) ||
-          target.id !== t.id ||
+          (!proposed && (!allowed(target) || target.id !== t.id)) ||
           workspace !== session.workspace ||
           workspace !== live.workspace ||
           revision !== live.revision ||
@@ -93,11 +95,12 @@ export function offerTask(parent, snapshot, sourceTask) {
           failed ||
           queued ||
           text !== copyText() ||
-          (target.output || '') !== prior
+          (target?.output || '') !== prior
         )
           throw Error(
             'The task or draft changed. Keep your draft and compare again before saving.'
           );
+        if (proposed) t=target=creator.create(proposed);
         if (prior) (target.versions ??= []).push(prior);
         changeWork(target);
         log(target, 'Saved guide as work product');
@@ -115,4 +118,41 @@ export function offerTask(parent, snapshot, sourceTask) {
       }
     };
   };
+}
+
+// A task and its video live in separate stores. Save the task once and keep it selected
+// so a failed link can be retried without creating a second issue.
+export function allowNewTask(picker, project, after){
+  if(!activeProject(project)||cannotEditBoard())return;
+  const workspace=session.workspace, actor=session.accounts[me].id, name=db.projects[project];
+  picker.add(new Option('New task in '+name,'new'));
+  const row=document.createElement('label');
+  row.className='field';
+  row.hidden=true;
+  row.innerHTML='New task title<input maxlength="500" autocomplete="off"><small></small>';
+  row.querySelector('small').textContent='Create an unassigned task in '+name+'. If the attachment fails, the task will remain available.';
+  picker.closest('label').after(row);
+  const title=row.querySelector('input');
+  picker.addEventListener('change',()=>{row.hidden=picker.value!=='new';});
+  title.oninput=()=>after?.();
+  const current=()=>picker.isConnected && session.workspace===workspace && session.accounts[me].id===actor &&
+    !cannotEditBoard() && activeProject(project) && db.projects[project]===name;
+  const proposal=()=>{
+    if(picker.value!=='new')return null;
+    if(!current()||!title.value.trim())throw Error('Check the project and enter a task title.');
+    return {title:title.value.trim(),p:project};
+  };
+  const create=(draft)=>{
+    if(!current() || saving || queued || failed || proposal()?.title!==draft.title)
+      throw Error('Check the new task and wait for the board to finish saving.');
+    const task={...draft,id:Math.max(0,...db.tasks.map(t=>t.id))+1,priority:2,s:0,type:0,owner:-1,
+      bin:'',checks:[],events:[],reviewer:-1,minutes:0,desc:'',date:'',output:''};
+    db.tasks.unshift(task);
+    picker.add(new Option(name+' · VK-'+task.id+' · '+task.title,String(task.id)));
+    picker.value=String(task.id);
+    title.value='';
+    row.hidden=true;
+    return task;
+  };
+  return {proposal,create};
 }

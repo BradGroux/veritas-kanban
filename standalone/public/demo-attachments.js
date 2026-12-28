@@ -1,4 +1,4 @@
-import {offerTask} from './guide-task.js';
+import {offerTask,allowNewTask} from './guide-task.js';
 import {guideCopy} from './collection.js';
 import { teamStore } from './team-recordings.js';
 import { renderChapters } from './clip-guide.js';
@@ -124,7 +124,9 @@ export async function attachments(root, id) {
           status.textContent = 'Recording unavailable.';
         };
         video.onloadedmetadata = () => {
-          const pos = startAt ?? Number(sessionStorage.getItem(key) ?? ref.guide?.start ?? 0);
+          let saved;
+          try { saved=sessionStorage.getItem(key); } catch { /* Playback still works without tab storage. */ }
+          const pos = startAt ?? Number(saved ?? ref.guide?.start ?? 0);
           startAt = null;
           if (pos > 0 && pos < video.duration) video.currentTime = pos;
         };
@@ -132,7 +134,7 @@ export async function attachments(root, id) {
         video.onplay = () => store.access(ref, 'seek').catch(deny);
         video.ontimeupdate = () => {
           if (!allowed(id, 'play')) return deny();
-          sessionStorage.setItem(key, String(video.currentTime));
+          try { sessionStorage.setItem(key, String(video.currentTime)); } catch { /* Position is optional. */ }
         };
         video.onerror = deny;
         item.append(video);
@@ -145,12 +147,12 @@ export async function attachments(root, id) {
       });
       item.querySelector('[data-remove]').onclick = safe(async () => {
         await store.access(ref, 'unlink');
-        sessionStorage.removeItem(key);
+        try { sessionStorage.removeItem(key); } catch { /* The link is already removed. */ }
         await refresh();
         status.textContent = 'Link removed.';
       });
       const destinations = db.tasks.filter((t) => t.id !== id && allowed(t.id, 'link'));
-      if (destinations.length) {
+      if (allowed(id,'link')) {
         const link = document.createElement('details');
         link.className = 'project-guide';
         link.innerHTML = `<summary>Attach to another issue ${I('ChevronDown')}</summary><div class="stack">
@@ -172,10 +174,31 @@ export async function attachments(root, id) {
               String(step.time)
             )
           );
-        link.querySelector('button').onclick = safe(async () => {
+        const creator=allowNewTask(target,db.tasks.find(t=>t.id===id)?.p);
+        const attach=link.querySelector('button');
+        target.onchange=()=>{attach.textContent=target.value==='new'?'Create task and attach':'Attach recording';};
+        attach.onclick = safe(async () => {
+          const draft=creator?.proposal();
+          const time=moment.value === '' ? undefined : Number(moment.value);
+          if(draft){
+            await store.access(ref,'seek');
+            const created=creator.create(draft);
+            destinations.push(created);
+            target.onchange();
+            status.textContent='Saving VK-'+created.id+'…';
+            persist(false);
+            await savingDone;
+            if(!link.isConnected || failed || !acknowledged.get(session)?.tasks.some(t=>t.id===created.id&&t.title===created.title&&t.p===created.p))
+              throw Error('Check the saved task before attaching the recording.');
+            if(target.value!==String(created.id))throw Error('Destination changed. Check the selected task.');
+          }
           const dest = destinations.find((t) => String(t.id) === target.value);
           if (!dest || !allowed(dest.id, 'link')) throw Error('Choose an available destination.');
-          await store.link(ref, dest.id, moment.value === '' ? undefined : Number(moment.value));
+          try {await store.link(ref, dest.id, time);}
+          catch(error){
+            if(draft)throw Error('VK-'+dest.id+' was saved. Check the recording and retry the link. '+error.message);
+            throw error;
+          }
           status.textContent = 'Attached to VK-' + dest.id + '.';
         });
         item.append(link);

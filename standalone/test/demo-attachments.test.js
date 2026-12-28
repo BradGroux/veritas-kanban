@@ -114,6 +114,30 @@ for (const team of [false, true])
           await p.getByRole('button', { name: 'Attach recording' }).click();
           await p.getByText('Attached to VK-' + other + '.', { exact: true }).waitFor();
         }
+        await p.locator('[data-target]').selectOption('new');
+        await p.getByLabel('New task title').fill('Review new take');
+        let dropped=false;
+        if (team) await p.route('**/api/recordings',async route=>{
+          if(!dropped && route.request().postDataJSON()?.action==='link'){
+            const response=await route.fetch();
+            assert.equal(response.ok(),true);
+            dropped=true;
+            return route.abort('failed');
+          }
+          return route.continue();
+        });
+        await p.getByRole('button',{name:'Create task and attach'}).click();
+        await p.waitForFunction(()=>db.tasks.some(t=>t.title==='Review new take'));
+        const added=await p.evaluate(()=>db.tasks.find(t=>t.title==='Review new take').id);
+        if(team){
+          await p.getByText(/was saved. Check the recording and retry/).waitFor();
+          assert.ok(dropped);
+          assert.equal(await p.locator('[data-target]').inputValue(),String(added));
+          await p.getByRole('button',{name:'Attach recording'}).click();
+        }
+        await p.getByText('Attached to VK-'+added+'.',{exact:true}).waitFor();
+        await p.getByRole('button',{name:'Attach recording'}).click();
+        assert.equal(await p.evaluate(()=>db.tasks.filter(t=>t.title==='Review new take').length),1);
         await p.getByText('Launch task · Owners').click();
         await p.getByText('Verify the annual plan.').waitFor();
         await p.getByText('Play at 00:00:02').click();
@@ -125,6 +149,12 @@ for (const team of [false, true])
         await p.click('[data-clips] [data-remove]');
         await p.getByText('Link removed.', { exact: true }).waitFor();
         assert.equal(await p.locator('[data-play]').count(), 0);
+        await p.reload();
+        await p.waitForSelector('header');
+        await p.evaluate(n=>openTask(n),added);
+        await open();
+        await p.locator('[data-play]').waitFor();
+        assert.equal(await p.locator('[data-play]').count(),1);
         await p.reload();
         await p.waitForSelector('header');
         await p.evaluate((n) => {
