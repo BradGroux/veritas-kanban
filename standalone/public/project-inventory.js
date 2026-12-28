@@ -1,5 +1,13 @@
 // Local snapshots only. No persistence, remote requests or code execution.
 const projectInventory = (() => {
+  // Persistence can reorder object keys. Keep array order and source file bytes intact.
+  function snapshotText(data) {
+    return JSON.stringify(data, (_, value) =>
+      value && typeof value === 'object' && !Array.isArray(value)
+        ? Object.fromEntries(Object.keys(value).sort().map(key => [key,value[key]]))
+        : value
+    );
+  }
   async function digest(bytes) {
     const hash = await crypto.subtle.digest('SHA-256', bytes);
     return Array.from(new Uint8Array(hash), (x) => x.toString(16).padStart(2, '0')).join('');
@@ -114,7 +122,7 @@ const projectInventory = (() => {
   async function inspect(records, files) {
     const rows = [];
     for (const record of records) {
-      const bytes = new TextEncoder().encode(JSON.stringify(record));
+      const bytes = new TextEncoder().encode(snapshotText(record));
       const hash = await digest(bytes);
       rows.push({ ...record, hash });
     }
@@ -322,7 +330,7 @@ const projectInventory = (() => {
     {
       const screen=screens.at(-1);
       const keys=['tasks','resources','sops','workNotes','projects'];
-      const snapshot=board=>JSON.stringify(keys.map(k=>board[k]));
+      const snapshot=board=>snapshotText(keys.map(k=>board[k]));
       const original=snapshot(db);
       const {id, role}=db.accounts[me];
       const names=JSON.stringify(db.accounts.map(a=>[a.id,a.name]));
