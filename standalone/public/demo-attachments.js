@@ -184,23 +184,67 @@ export async function attachments(root, id) {
       if (origin?.origin === 'github' && allowed(id, 'export')) {
         const panel = document.createElement('details');
         panel.className = 'project-guide';
-        panel.innerHTML = `<summary>Prepare GitHub update ${I('ChevronDown')}</summary><div class="stack"><p></p><label class="field">Issue comment<textarea readonly rows="4"></textarea></label><small>Download the video and attach it manually with this text. Nothing has been sent.</small></div>`;
-        panel.querySelector('p').textContent =
-          'https://github.com/' + origin.repo + '/issues/' + origin.externalId;
-        const copy = panel.querySelector('textarea');
-        const setComment = () => {
-          const seconds = item.querySelector('video')?.currentTime ?? ref.guide?.start ?? 0;
-          copy.value =
-            'See the attached recording at ' +
-            new Date(seconds * 1000).toISOString().slice(11, 19) +
-            ' (demo-' +
-            ref.id.slice(0, 8) +
-            ').';
+        panel.innerHTML = `<summary>Prepare GitHub update ${I('ChevronDown')}</summary><div class="stack" data-preview></div>`;
+        const preview = panel.querySelector('[data-preview]');
+        const recipient = () => {
+          const src = db.tasks.find(t => t.id===id)?.importRef;
+          if(!allowed(id,'export')||src?.origin!=='github'||src.repo!==origin.repo||src.externalId!==origin.externalId)
+            throw Error('Reopen this task to check the destination.');
+          return 'https://github.com/'+src.repo+'/issues/'+src.externalId;
         };
-        panel.ontoggle = () => {
-          if (panel.open) setComment();
+        let version=0;
+        panel.ontoggle=async()=>{
+          const token=++version;
+          preview.replaceChildren();
+          if(!panel.open)return;
+          try{
+            const destination=recipient();
+            const seconds=item.querySelector('video')?.currentTime ?? ref.guide?.start ?? 0;
+            const video=await store.access(ref,'export');
+            if(token!==version||!panel.isConnected||!panel.open)return;
+            if(recipient()!==destination)throw Error('Check the destination again.');
+            const base='demo-'+ref.id.slice(0,8);
+            const movie=base+'.'+video.type.split('/')[1];
+            const when=new Date(seconds*1000).toISOString().slice(11,19);
+            preview.innerHTML='<p class="delivery-copy"></p><label class="field">Issue comment<textarea readonly rows="4"></textarea></label><div class="wrap"></div><small>Check the files before attaching them to the issue. Nothing has been sent.</small>';
+            preview.querySelector('p').textContent=destination;
+            const copy=preview.querySelector('textarea');
+            copy.value='Watch '+movie+' at '+when+'.';
+            copy.onfocus=()=>copy.select();
+            const add=(name,make)=>{
+              const button=document.createElement('button');
+              button.type='button';
+              button.className='border';
+              button.textContent='Download '+name;
+              button.onclick=safe(async()=>{
+                const fresh=await store.access(ref,'export');
+                if(token!==version||!panel.open||!panel.isConnected||recipient()!==destination)return;
+                download(make(fresh),name);
+              });
+              preview.querySelector('.wrap').append(button);
+            };
+            add(movie,file=>file);
+            if(ref.guide){
+              const text=guideCopy({...ref.guide,steps:ref.guide.steps.map(step=>({...step,note:''}))});
+              if(/file:|(?:^|\s)(?:~?\/|[a-z]:[\/])|\\/im.test(text)){
+                const warning=document.createElement('small');
+                warning.textContent='Check the guide for local paths before sharing it. Only the video is available here.';
+                preview.append(warning);
+              }else{
+                const guide=base+'.txt';
+                copy.value+=' Follow the steps in '+guide+'.';
+                const label=document.createElement('label');
+                label.className='field';
+                label.innerHTML='Guide without notes<textarea readonly rows="6"></textarea>';
+                label.querySelector('textarea').value=text;
+                preview.querySelector('.wrap').before(label);
+                add(guide,()=>new Blob([text],{type:'text/plain;charset=utf-8'}));
+              }
+            }
+          }catch(error){
+            if(token===version)preview.textContent=error.message;
+          }
         };
-        copy.onfocus = () => copy.select();
         item.append(panel);
       }
       if (ref.guide) offerTask(item, () => guideCopy(ref.guide), id);
