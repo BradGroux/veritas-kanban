@@ -172,6 +172,11 @@ for (const personal of [false, true])
     assert.equal(second.briefs[1].outcomes[0].id, second.briefs[0].outcomes[0].id);
     await click('Preview work');
     await p.getByText('Reuse', { exact: true }).waitFor();
+    const row = p.locator('details').filter({ has: p.locator('summary').filter({hasText: 'Check total ·'}) }).last();
+    await row.locator('summary').press('Enter');
+    for (const label of ['Owner', 'Result', 'Dependency', 'Proof', 'Recovery'])
+      assert.ok(await row.getByText(label, {exact:true}).isVisible(), label);
+    await row.getByText(technical.rollback, {exact:false}).last().waitFor();
     await p.getByRole('heading',{name:'Open decision',exact:true}).waitFor();
     await p.getByText('Who confirms the launch date?',{exact:true}).waitFor();
     await p.setViewportSize({ width: 390, height: 810 });
@@ -363,12 +368,17 @@ test('shared server preserves winning revision, rejects stale edits and binds re
   async function append(api, base, row, status = 200) {
     const body = structuredClone({ ...base.shared, ...base.prefs });
     (body.tasks[0].briefs ??= []).push(row);
-    await api(
+    return api(
       'save',
       { ...base, data: body, name: api === owner ? credentials.name : 'Eli Park' },
       status
     );
   }
+  const unavailable = structuredClone(draft);
+  unavailable.outcomes[0].targets = [987654];
+  const rejected = await append(owner, first, unavailable, 409);
+  assert.doesNotMatch(JSON.stringify(rejected), /987654/);
+  assert.equal((await owner('state')).revision, first.revision);
   await append(owner, first, draft);
   await append(peer, second, { ...draft, actor: 1 }, 409);
   const sub = { kind: 'submit', actor: 0, workspace: first.workspace, edition: 1 };
