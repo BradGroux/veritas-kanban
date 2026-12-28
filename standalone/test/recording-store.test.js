@@ -114,3 +114,57 @@ test('offline video plays, shares bytes, survives retries and removal of one lin
     [1, 10, 100]
   );
 });
+
+test('offline backup restores shared links atomically and rejects corrupted or misplaced files', async (t) => {
+  const server = await start();
+  t.after(() => server.close());
+  const browser = await launch();
+  t.after(() => browser.close());
+  const p = await browser.newPage();
+  await p.goto(server.url + '/?personal');
+  await p.evaluate(async () => {
+    window.openClips = (await import('/recording-store.js')).openRecordingStore;
+  });
+  await p.context().setOffline(true);
+  const result = await p.evaluate(async () => {
+    let enabled = true;
+    const store = await openClips('a', (task) => enabled || task === 1);
+    const other = await openClips('b', () => true);
+    const video = (text) => new Blob([text], { type: 'video/webm' });
+    const one = await store.save(1, video('shared'));
+    const two = await store.save(2, video('shared'));
+    const three = await store.save(2, video('second'));
+    const file = await store.backup([1, 2]);
+    for (const ref of [one, two, three]) await store.access(ref, 'unlink');
+    const failed = async (promise) =>
+      promise.then(
+        () => false,
+        () => true
+      );
+    const wrong = await failed(other.restore(file));
+    const corrupt = await failed(store.restore(new Blob([file.slice(0, -1), '!'])));
+    const canceled = await failed(store.restore(file, AbortSignal.abort()));
+    enabled = false;
+    const denied = await failed(store.restore(file));
+    enabled = true;
+    const before = (await store.list(1)).length + (await store.list(2)).length;
+    const count = await store.restore(file);
+    await store.restore(file);
+    await store.access(one, 'unlink');
+    const text = await (await store.access(two)).text();
+    const after = (await store.list(2)).length;
+    store.close();
+    other.close();
+    return { wrong, corrupt, canceled, denied, before, count, text, after };
+  });
+  assert.deepEqual(result, {
+    wrong: true,
+    corrupt: true,
+    canceled: true,
+    denied: true,
+    before: 0,
+    count: 2,
+    text: 'shared',
+    after: 2,
+  });
+});

@@ -50,9 +50,7 @@ export async function openRecordingStore(boardId, allowed) {
       throw Error('Choose a video.');
     signal?.throwIfAborted();
     const available = await capacity();
-    const bytes = await blob.arrayBuffer();
-    const digest = await crypto.subtle.digest('SHA-256', bytes);
-    const id = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
+    const id = await fingerprint(blob);
     check(task, 'link');
     signal?.throwIfAborted();
     const ref = { v: 1, id, task, boardId };
@@ -121,5 +119,86 @@ export async function openRecordingStore(boardId, allowed) {
     if (action !== 'unlink') check(task, action);
     return value;
   }
-  return { capacity, save, access, list, close: () => db.close() };
+  async function fingerprint(blob) {
+    const bytes = await blob.arrayBuffer();
+    const digest = await crypto.subtle.digest('SHA-256', bytes);
+    return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
+  }
+  async function backup(tasks) {
+    const entries = new Map();
+    for (const task of new Set(tasks)) {
+      check(task, 'export');
+      for (const ref of await list(task)) {
+        const blob = await access(ref, 'export');
+        if (!entries.has(ref.id)) entries.set(ref.id, { blob, tasks: [] });
+        entries.get(ref.id).tasks.push(task);
+      }
+    }
+    const files = Array.from(entries, ([id, { blob, tasks }]) => ({
+      id,
+      tasks,
+      size: blob.size,
+      type: blob.type,
+    }));
+    for (const file of files) for (const task of file.tasks) check(task, 'export');
+    const index = new TextEncoder().encode(JSON.stringify({ version: 1, boardId, files }));
+    if (index.length > 1048576) throw Error('Select fewer tasks.');
+    const header = new DataView(new ArrayBuffer(4));
+    header.setUint32(0, index.length);
+    return new Blob([header, index, ...Array.from(entries.values(), (e) => e.blob)], {
+      type: 'application/octet-stream',
+    });
+  }
+  async function restore(bundle, signal) {
+    const invalid = () => {
+      throw Error('Invalid recording backup for this board.');
+    };
+    if (!(bundle instanceof Blob) || bundle.size < 5) invalid();
+    const size = new DataView(await bundle.slice(0, 4).arrayBuffer()).getUint32(0);
+    let offset = 4 + size;
+    if (size > 1048576 || offset > bundle.size) invalid();
+    const index = JSON.parse(await bundle.slice(4, offset).text());
+    if (index?.version !== 1 || index.boardId !== boardId || !Array.isArray(index.files)) invalid();
+    const files = new Map();
+    for (const file of index.files) {
+      signal?.throwIfAborted();
+      if (
+        !file ||
+        typeof file.id !== 'string' ||
+        files.has(file.id) ||
+        !Array.isArray(file.tasks) ||
+        !file.tasks.length ||
+        !Number.isSafeInteger(file.size) ||
+        file.size < 1 ||
+        offset + file.size > bundle.size ||
+        !['video/webm', 'video/mp4'].includes(file.type)
+      )
+        invalid();
+      for (const task of file.tasks) check(task, 'link');
+      const blob = bundle.slice(offset, offset + file.size, file.type);
+      if ((await fingerprint(blob)) !== file.id) invalid();
+      files.set(file.id, blob);
+      offset += file.size;
+    }
+    if (offset !== bundle.size) invalid();
+    signal?.throwIfAborted();
+    return run('readwrite', (clips, uses, done, tx) => {
+      const cancel = () => tx.abort();
+      signal?.addEventListener('abort', cancel, { once: true });
+      const clean = () => signal?.removeEventListener('abort', cancel);
+      tx.addEventListener('complete', clean);
+      tx.addEventListener('abort', clean);
+      for (const { id, tasks } of index.files) {
+        const key = [boardId, id];
+        const existing = clips.getKey(key);
+        existing.onsuccess = () => {
+          if (tasks.some((task) => allowed(task, 'link') !== true)) return tx.abort();
+          if (!existing.result) clips.add(files.get(id), key);
+          for (const task of tasks) uses.put({ v: 1, id, task, boardId }, [boardId, task, id]);
+        };
+      }
+      done(files.size);
+    });
+  }
+  return { backup, restore, capacity, save, access, list, close: () => db.close() };
 }
