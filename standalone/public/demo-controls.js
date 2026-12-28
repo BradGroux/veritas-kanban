@@ -53,7 +53,9 @@ export function visibleControls(expected, target) {
       required: !!el.required || el.getAttribute('aria-required') === 'true',
       disabled: el.matches(':disabled,[aria-disabled=true]'),
       choices: el.matches('select')
-        ? [...el.options].filter((o) => !o.disabled && !o.hidden).map((o) => o.label)
+        ? [...el.options]
+            .filter((o) => !o.matches(':disabled') && !o.closest('[hidden]'))
+            .map((o) => o.label)
         : [],
     });
   }

@@ -339,3 +339,38 @@ test('movie crosses navigation, text entry and a modal without targeting backgro
   if (process.env.VK_MOVIE_CHECK)
     await writeFile(process.env.VK_MOVIE_CHECK, take.video, { mode: 0o600 });
 });
+
+test('replay stops when a matching confirmation belongs to a different destination', async (t) => {
+  const browser = await chromium.launch({ channel: 'chrome' });
+  t.after(() => browser.close());
+  let destination = '/done';
+  const fixture = {
+    ...base,
+    entry: '/',
+    version: '1',
+    values: {},
+    files: new Map([
+      ['/', '<button onclick="location.assign(window.nextPage)">Submit</button>'],
+      ['/done', '<p>Saved</p>'],
+      ['/other', '<p>Saved</p>'],
+    ]),
+    prepare: (page) =>
+      page.evaluate((url) => {
+        window.nextPage = url;
+      }, destination),
+  };
+  const runner = createRunner(browser, () => fixture);
+  const plan = { ...base, steps: [{ control: 'Submit', expected: 'Saved' }] };
+  await runner.rehearse(plan);
+  destination = '/other';
+  await assert.rejects(runner.record(plan), /Step 1.*different page/);
+  await assert.rejects(runner.record(plan), /Rehearse/);
+  destination = '/done';
+  assert.equal((await runner.rehearse(plan)).outcomes.length, 1);
+  fixture.files.set(
+    '/',
+    '<label>Priority<select><option>Low</option><optgroup disabled label="Unavailable"><option>High</option></optgroup></select></label>'
+  );
+  fixture.values.level = 'High';
+  await assert.rejects(runner.rehearse({ ...base, steps: [base.steps[2]] }), /Step 1.*option/);
+});

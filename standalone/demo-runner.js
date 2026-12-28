@@ -195,7 +195,8 @@ export function createRunner(browser, load) {
         hashes = [],
         chapters = [],
         stills = [],
-        actions = [];
+        actions = [],
+        outcomes = [];
       let x = 24,
         y = 24;
       function guard() {
@@ -268,11 +269,13 @@ export function createRunner(browser, load) {
           )
         ).asElement();
         if (!target) throw Error('Control changed.');
-        const signature = hash([
-          page.url(),
-          action,
-          await target.evaluate((el) => [el.tagName, el.type, el.getAttribute('href')]),
-        ]);
+        const signatureFor = async () =>
+          hash([
+            page.url(),
+            action,
+            await target.evaluate((el) => [el.tagName, el.type, el.getAttribute('href')]),
+          ]);
+        const signature = await signatureFor();
         if (record && previous.actions[i] !== signature)
           throw Error('The page or control changed.');
         actions.push(signature);
@@ -292,6 +295,19 @@ export function createRunner(browser, load) {
           await glide(b.x + b.width / 2, b.y + b.height / 2, caption, 12);
           await wait(300, null, { signal });
         }
+        // A hover handler can change a control while the pointer is moving.
+        guard();
+        await privacy(page);
+        const live = await inspectPage(page, origin);
+        const matching = live.controls.filter((c) => c.name === s.control);
+        if (
+          matching.length !== 1 ||
+          matching[0].disabled ||
+          matching[0].action !== action ||
+          (await signatureFor()) !== signature ||
+          (action === 'select' && matching[0].choices.filter((c) => c === value).length !== 1)
+        )
+          throw Error('The control changed before the action. Rehearse again.');
         if (action === 'fill') {
           await target.fill('');
           await target.focus();
@@ -321,6 +337,10 @@ export function createRunner(browser, load) {
           state = await inspectPage(page, origin);
           throw Error('The expected result did not appear.');
         }
+        const outcome = hash(page.url());
+        if (record && outcome !== previous.outcomes[i])
+          throw Error('The result appeared on a different page. Check the destination.');
+        outcomes.push(outcome);
         await found.scrollIntoViewIfNeeded();
         if (record) {
           const area = await found.boundingBox();
@@ -340,9 +360,10 @@ export function createRunner(browser, load) {
         await privacy(page);
         if (!(await result(page, expected))) throw Error('The result disappeared.');
         guard();
+        if (hash(page.url()) !== outcome) throw Error('The destination changed during the result.');
         if (draft) await draft.checkpoint(frames, hashes, chapters, plan.steps.length);
       }
-      const report = { ...identity, actions, version, steps: step, source: 'Browser' };
+      const report = { ...identity, actions, outcomes, version, steps: step, source: 'Browser' };
       if (!record) {
         receipt = report;
         return structuredClone(report);
