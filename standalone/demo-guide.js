@@ -53,7 +53,10 @@ export function guide(take, selection) {
     title +
     '</title><style>body{font:1rem/1.5 system-ui;color-scheme:light dark;max-width:44rem;margin:auto;padding:1.5rem;overflow-wrap:anywhere}img,video{max-width:100%}section{padding-block:1rem;border-bottom:1px solid GrayText}p{white-space:pre-wrap}</style><main><h1>' +
     title +
-    '</h1><video controls src="demo.mp4"><track kind="captions" label="English" src="' +
+    '</h1><p>Browser recording' +
+    (take.viewport ? ' · ' + escape(take.viewport) : '') +
+    (take.revision ? ' · Build ' + escape(take.revision.slice(0,12)) : '') +
+    '</p><video controls src="demo.mp4"><track kind="captions" label="English" src="' +
     track +
     '" srclang="en"></video>' +
     parts.join('') +

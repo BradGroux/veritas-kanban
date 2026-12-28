@@ -16,7 +16,7 @@ export async function attachments(root, id) {
   root.querySelector('.library-form').prepend(section);
   section.innerHTML = `<h2>Task recordings</h2><small data-capacity></small><div class="stack" data-clips></div>
  <label class="field">Attach a local video<input type="file" accept="video/mp4,video/webm,.json" multiple data-clip></label>
- <small>Select the MP4 and guide.json together to include chapters. Browser and Mac clips stay on this device. A recording does not approve a check.</small>
+ <small>Select the MP4 and guide.json together to include chapters. For native Mac steps, attach a separate screen recording. Personal clips stay on this device. A recording does not approve a check.</small>
  <details class="project-guide"><summary>Recording backup ${I('ChevronDown')}</summary>
  <div class="stack"><p>Back up all visible task recordings separately. Restore links on this same board.</p><div class="wrap"><button type="button" class="border" data-backup>Download backup</button></div>
  <label class="field">Restore a recording backup<input type="file" accept=".vkclips" data-restore></label></div></details>

@@ -100,9 +100,29 @@ test('actual VERITAS personal project', async (t) => {
       { control: 'Create task', expected: 'Add subtask' },
     ],
   };
-  await runner.rehearse(plan, { timeout: 2000 });
+  const dir = await mkdtemp(tmpdir() + '/veritas-guide-plan-');
+  t.after(() => rm(dir,{recursive:true,force:true}));
+  const desktop = await runner.rehearse(plan, {timeout:2000});
+  const take = await runner.record(plan);
+  const root = await save({...take,plan}, dir, plan.steps.map(({control,expected},index) => ({
+    index,title:control,action:control,outcome:expected,note:'',alt:index === 2 ? 'Task with an Add subtask control' : '',
+  })));
+  const html = await readFile(root+'/guide.html','utf8');
+  assert.ok(html.includes('Browser recording · '+desktop.viewport+' · Build '+desktop.revision.slice(0,12)));
+  const narrow = JSON.parse(await readFile(root+'/guide-plan.json','utf8'));
+  narrow.width = 390;
+  await assert.rejects(runner.record(narrow), /Rehearse again/);
+  const retry = await runner.rehearse(narrow, {timeout:2000});
+  assert.equal(retry.source,'Browser');
+  assert.equal(retry.revision, desktop.revision);
+  assert.equal(retry.steps,3);
+  const second = await runner.record(narrow);
+  assert.match(second.viewport,/^390 ×/);
+  assert.equal(second.chapters.length,3);
+  assert.deepEqual(await readFile(root+'/demo.mp4'),take.video);
+  assert.equal((await readdir(root)).filter(f=>f.endsWith('.jpg')).join(''),'step-3.jpg');
 });
-import { studio } from '../demo-studio.js';
+import { studio, save } from '../demo-studio.js';
 import { mkdtemp, rm, readdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 test('author reviews VERITAS recording before saving', async (t) => {
@@ -250,6 +270,7 @@ test('rejects ambiguity, renamed controls, external actions, changed results and
     ['<button>New task</button>'.repeat(2), /More than one/],
     ['<button disabled>New task</button>', /unavailable/],
     ['<button>New task</button><input type=password>', /private fields/],
+    ['<button onclick="document.querySelector(\'section\').hidden=false">New task</button><section data-private hidden>Title</section>', /private fields/],
     [
       "<button onclick=\"fetch('/send',{method:'POST'})\">New task</button>",
       /local test workspace/,
