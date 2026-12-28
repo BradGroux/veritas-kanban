@@ -1615,6 +1615,13 @@ function show(title, html, a, label = "Save", reviewBeforeSave = false) {
   content.innerHTML = a
     ? `<form class="stack" data-form="${a}">${html}${a.startsWith("create:") ? taskActions() : `<div class="wrap"><button class="primary">${label}</button>${a.split(":")[0] === "sop" && !reviewBeforeSave ? '<button class="border" value="draft" formnovalidate>Save private draft</button>' : ""}${btn("close", "Cancel")}</div>`}</form>`
     : `<div class="stack">${html}</div>`;
+  if (a && ["sop", "publishSop"].includes(a.split(":")[0])) {
+    const form = content.querySelector("form");
+    form.addEventListener("change", event => {
+      if (event.target.name === "tools") sopAccessReview(form);
+    });
+    queueMicrotask(() => { if (form.isConnected) sopAccessReview(form); });
+  }
   if (reviewBeforeSave)
     content.querySelector("form").append(sopSaveDialog());
   const nav =
@@ -3039,6 +3046,7 @@ document.addEventListener("submit", (e) => {
   }
   if (a === "extractRecipe") return editRecipe(data.source);
   if (a === "suggestSop") return prepareRevision(+b, Number(f.dataset.form.split(":")[2]),data);
+  if (a === "publishSop" && !confirmSopAccess(f)) return;
   if (a === "publishSop" && publishPrior(+b, f.dataset.form.split(":")[2], x) === false) return;
   if (a === "sop") {
     const review = f.querySelector("dialog.sop-save");

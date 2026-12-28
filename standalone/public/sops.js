@@ -209,6 +209,52 @@ function switchFormat(form, value) {
   }
   old.hidden = old.disabled = true;
   next.hidden = next.disabled = false;
+  sopAccessReview(form);
+}
+// Recompute from the live catalog at publication. Never restore consent from a draft.
+function sopAccessReview(form) {
+  const [route, index, version] = form.dataset.form.split(":");
+  const base = db.procedureDrafts?.[form.dataset.draft]?.base;
+  const current = procedures()[base?.index ?? index];
+  const prior = current?.retired ? [] : current?.tools ?? [];
+  const restoring = route === "publishSop";
+  const restored = version === "current" ? current : current?.history?.[version];
+  const selected = restoring
+    ? (version === "current" && !current?.retired ? [] : restored?.tools ?? [])
+    : new FormData(form).getAll("tools").map(Number);
+  const extra = selected.filter(i => !prior.includes(i));
+  const existing = form.querySelector("[data-sop-access]");
+  if (!extra.length) {
+    existing?.remove();
+    return null;
+  }
+  const catalog = toolsCatalog();
+  const actions = extra.map(i => catalog[i]);
+  const scope = JSON.stringify([base?.index ?? index, current?.version, selected, actions]);
+  if (existing?.reviewScope === scope) return existing.querySelector("input");
+  const section = document.createElement("section");
+  section.className = "section stack";
+  section.dataset.sopAccess = "";
+  section.reviewScope = scope;
+  section.innerHTML = '<h2>Added actions</h2>' + actions.map(tool =>
+    tool ? '<div><b>' + esc(tool.name) + '</b><p>' + esc(tool.usage) + '</p>' +
+      actionInfo(tool) + '</div>' : '<p>Action unavailable</p>'
+  ).join("") + '<label class="check"><input type="checkbox" autocomplete="off"><span>Allow these actions in this edition</span></label>';
+  const confirmation = section.querySelector("input");
+  confirmation.disabled = extra.some(i => !catalog[i] || db.removedActions?.includes(i));
+  if (existing) existing.replaceWith(section);
+  else form.querySelector(":scope > .wrap:last-of-type").before(section);
+  return confirmation;
+}
+function confirmSopAccess(form) {
+  const box = sopAccessReview(form);
+  if (!box || box.checked && !box.disabled) return true;
+  if (box.disabled) toast("Choose available actions before publishing.");
+  else {
+    box.focus();
+    toast("Review the added actions before publishing.");
+  }
+  return false;
 }
 function saveProcedure(f, data, b, privateDraft) {
   const agent = data.format === "agent";
@@ -314,6 +360,7 @@ function saveProcedure(f, data, b, privateDraft) {
     toast("Private draft saved");
     return true;
   }
+  if (!confirmSopAccess(f)) return false;
   entry.change ||= prev ? "Updated " + entry.name : "First publication";
   entry.author = db.accounts[me].id;
   entry.allowed = entry.tools.map((i) => toolsCatalog()[i]);

@@ -298,7 +298,15 @@ for (const personal of [false, true])
       const local = page.locator('.screen fieldset:not([disabled]) [name=tools]');
       assert.equal(await local.evaluateAll(nodes => nodes.some(n => n.checked)), false);
       await local.nth(0).check();
+      const consent = page.getByLabel("Allow these actions in this edition");
+      await consent.check();
       await local.nth(1).check();
+      assert.equal(await consent.isChecked(), false);
+      await submit();
+      assert.equal(await page.evaluate(() => procedures().length), 4);
+      assert.ok(await consent.evaluate(el => el === document.activeElement));
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      await consent.press("Space");
       await submit();
       await open();
       assert.deepEqual(
@@ -316,6 +324,7 @@ for (const personal of [false, true])
       await click("startSop:4");
       assert.equal(await page.locator('form[data-form^="create:"]').count(), 0);
       await click("sop:4");
+      assert.equal(await consent.count(), 0);
       await page.check(".screen [name=resolvedActions]");
       await fill("change", "Use local actions only");
       await review();
