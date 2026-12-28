@@ -18,9 +18,15 @@ const projectInventory = (() => {
         ...Object.keys(manifest.scripts || {})
           .filter((k) => /^[a-zA-Z0-9:_-]+$/.test(k))
           .map((k) => 'Command · npm run ' + k),
-        ...Object.keys({ ...manifest.dependencies, ...manifest.devDependencies }).map(
-          (k) => 'Dependency · ' + k
-        ),
+        ...(typeof manifest.bin === 'string' ? [manifest.bin] : Object.values(manifest.bin || {}))
+          .filter((path) => typeof path === 'string')
+          .map((path) => 'Entry point · ' + path),
+        ...Object.keys({
+          ...manifest.dependencies,
+          ...manifest.devDependencies,
+          ...manifest.peerDependencies,
+          ...manifest.optionalDependencies,
+        }).map((k) => 'Dependency · ' + k),
       ].map((label) => ({ label, anchor: 'manifest / ' + label }));
     }
     const labels = [
@@ -56,6 +62,22 @@ const projectInventory = (() => {
           return [];
         return [{ label: kind + ' · ' + instruction[2].trim(), anchor: 'L' + (i + 1) }];
       }
+      if (/\.(?:m?[jt]s|[jt]sx)$/i.test(name)) {
+        const exposed =
+          /^export\s+(?:default\s+)?(?:async\s+)?(?:function|class|interface|type)\s+([\w$]+)/.exec(
+            line.trim()
+          );
+        if (exposed)
+          return ['Declaration', 'Interface'].map((kind) => ({
+            label: kind + ' · ' + exposed[1],
+            anchor: 'L' + (i + 1),
+          }));
+      }
+      if (/\.sql$/i.test(name)) {
+        const refs = [...line.matchAll(/\bREFERENCES\s+([\w.]+)/gi)];
+        if (refs.length)
+          return refs.map((m) => ({ label: 'Related table · ' + m[1], anchor: 'L' + (i + 1) }));
+      }
       for (const [regex, kind] of labels) {
         const m = line.trim().match(regex);
         if (m) return [{ label: kind + ' · ' + m[1].slice(0, 200), anchor: 'L' + (i + 1) }];
@@ -84,17 +106,22 @@ const projectInventory = (() => {
         if (/\.mdx?$/i.test(name)) {
           text.split(/\r?\n/).forEach((line, i) => {
             for (const match of line.matchAll(/\[[^\]]+\]\(([^)\s]+)\)/g)) {
-              const link = match[1].split(/[?#]/)[0];
+              const link = decodeURIComponent(match[1].split(/[?#]/)[0]);
               if (link.startsWith('/') || link.includes(':')) {
                 facts.push({ label: 'Outside reference', external: true, anchor: 'L' + (i + 1) });
                 continue;
               }
-              const fragment = match[1].split('#')[1] || '';
+              const fragment = decodeURIComponent(match[1].split('#')[1] || '');
               if (!link && !fragment) continue;
               const base = name.split('/').slice(0, -1);
               for (const part of link.split('/')) {
-                if (part === '..') base.pop();
-                else if (part && part !== '.') base.push(part);
+                if (part === '..') {
+                  if (!base.length) {
+                    base.push('..');
+                    break;
+                  }
+                  base.pop();
+                } else if (part && part !== '.') base.push(part);
               }
               facts.push({
                 label: 'Local reference · ' + (link || name),
@@ -131,12 +158,12 @@ const projectInventory = (() => {
     }
     for (const row of rows) {
       if (row.retired || !row.name) continue;
-      const key = row.name.split('/').pop().toLowerCase();
+      const key = row.location.toLowerCase();
       if (!groups.has(key)) groups.set(key, new Set());
       groups.get(key).add(row.hash);
     }
     for (const row of rows)
-      if (!row.retired && row.name && groups.get(row.name.split('/').pop().toLowerCase()).size > 1)
+      if (!row.retired && row.name && groups.get(row.location.toLowerCase()).size > 1)
         row.conflict = true;
     const terms = new Map();
     for (const row of rows) {
@@ -166,6 +193,11 @@ const projectInventory = (() => {
         owner: person(t.owner),
         location: db.projects[t.p] + ' / VK-' + t.id,
         facts: [
+          ...(t.handoff ? [{ label: 'Handoff · ' + t.handoff, anchor: 'handoff' }] : []),
+          ...declarations('task.md', t.desc || '').map((f) => ({
+            ...f,
+            anchor: 'description/' + f.anchor,
+          })),
           { label: 'Progress · ' + stages[t.s], anchor: 'status' },
           { label: 'Review · ' + person(t.reviewer), anchor: 'reviewer' },
           ...(t.checks || []).map((c, i) => ({
@@ -201,7 +233,10 @@ const projectInventory = (() => {
         edition: r,
         facts: [
           { label: r.summary || 'No summary', anchor: 'summary' },
-          ...declarations('reference.md', r.body || ''),
+          ...declarations('reference.md', r.body || '').map((f) => ({
+            ...f,
+            anchor: 'body/' + f.anchor,
+          })),
         ],
       });
     return list;

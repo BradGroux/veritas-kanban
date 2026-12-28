@@ -127,3 +127,118 @@ async function assertCheckboxSpacing(page) {
   );
   assert.ok(rows.length && rows.every(Boolean));
 }
+
+test('selected nested software and launch files have the expected facts and anchors', async (t) => {
+  const server = await start();
+  t.after(() => server.close());
+  const browser = await launch();
+  t.after(() => browser.close());
+  const p = await browser.newPage();
+  await p.goto(server.url + '/?personal');
+  await p.waitForSelector('header');
+  await p.context().setOffline(true);
+  const files = [
+    [
+      'launch/README.md',
+      '# Launch\nOwner: Lee\nApproved term: Annual = 12 months\nHandoff: Finance\n1. Review pricing\n- [ ] Confirm the rate\nDecision: Wait for approval\n[Setup](../app/README.md)',
+    ],
+    ['app/README.md', '# Setup\nRule: Run tests\n[Guide](Guide%20file.md)'],
+    ['app/Guide file.md', '# Guide\nProgress: Draft'],
+    [
+      'app/package.json',
+      JSON.stringify({
+        main: 'index.ts',
+        bin: { cli: 'run.js' },
+        exports: { '.': 'index.ts' },
+        scripts: { test: 'node --test' },
+        peerDependencies: { clock: '1' },
+        optionalDependencies: { path: '2' },
+      }),
+    ],
+    [
+      'app/index.ts',
+      "import x from 'clock'\nexport function check() {}\nrouter.post('/review', fn)",
+    ],
+    ['app/relations.sql', 'project REFERENCES projects(id), owner REFERENCES users(id)'],
+    ['app/retired/README.md', '# Old'],
+    ['README.md', '# Home\n[Invalid](../README.md)'],
+    ['private.bin', 'private'],
+  ];
+  const actual = await p.evaluate(async (files) => {
+    const inputs = files.map(([path, body]) =>
+      Object.defineProperty(new File([body], path.split('/').at(-1)), 'webkitRelativePath', {
+        value: path,
+      })
+    );
+    const rows = await projectInventory.inspect([], inputs);
+    return rows.map((r) => [
+      r.location ?? '',
+      !!r.conflict,
+      !!r.retired,
+      !!r.gap,
+      ...(r.facts || []).map((f) => f.anchor + ' ' + f.label),
+    ]);
+  }, files);
+  const expected = [
+    [
+      'launch/README.md',
+      false,
+      false,
+      false,
+      'L1 Heading · Launch',
+      'L2 Owner · Lee',
+      'L3 Approved term · Annual = 12 months',
+      'L4 Handoff · Finance',
+      'L5 Step · Review pricing',
+      'L6 Check · Confirm the rate',
+      'L7 Decision · Wait for approval',
+      'L8 Local reference · ../app/README.md',
+    ],
+    [
+      'app/README.md',
+      false,
+      false,
+      false,
+      'L1 Heading · Setup',
+      'L2 Rule · Run tests',
+      'L3 Local reference · Guide file.md',
+    ],
+    ['app/Guide file.md', false, false, false, 'L1 Heading · Guide', 'L2 Progress · Draft'],
+    [
+      'app/package.json',
+      false,
+      false,
+      false,
+      ...[
+        'Entry point · index.ts',
+        'Interface · .',
+        'Command · npm run test',
+        'Entry point · run.js',
+        'Dependency · clock',
+        'Dependency · path',
+      ].map((s) => 'manifest / ' + s + ' ' + s),
+    ],
+    [
+      'app/index.ts',
+      false,
+      false,
+      false,
+      'L1 Module · clock',
+      'L2 Declaration · check',
+      'L2 Interface · check',
+      'L3 Route · /review',
+    ],
+    [
+      'app/relations.sql',
+      false,
+      false,
+      false,
+      'L1 Related table · projects',
+      'L1 Related table · users',
+    ],
+    ['app/retired/README.md', false, true, false, 'L1 Heading · Old'],
+    ['README.md', false, false, true, 'L1 Heading · Home', 'L2 Local reference · ../README.md'],
+    ['', false, false, true],
+  ];
+  assert.deepEqual(actual, expected);
+});
