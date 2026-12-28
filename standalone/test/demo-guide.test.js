@@ -90,11 +90,90 @@ test('a receipt can restore selected wording once per chapter and cannot supply 
   ])
     assert.throws(() => savedEdition({ ...receipt, ...override }));
 });
-test('an insertion or removal identifies its own step and a changed outcome only',()=>{
- const before={plan:{steps:['Open','Price','Save','Done'].map(control=>({control,expected:'Visible'}))}};
- const after=structuredClone(before);
- after.plan.steps.splice(1,0,{control:'Select annual'});
- after.plan.steps[3].expected='Confirmed';
- assert.deepEqual(takeChanges(before,after),['Step 2 · Added Select annual','Step 4 · Save · Changed result']);
- assert.deepEqual(takeChanges(after,before),['Step 2 · Removed Select annual','Step 3 · Save · Changed result']);
+test('an insertion or removal identifies its own step and a changed outcome only', () => {
+  const before = {
+    plan: {
+      steps: ['Open', 'Price', 'Save', 'Done'].map((control) => ({ control, expected: 'Visible' })),
+    },
+  };
+  const after = structuredClone(before);
+  after.plan.steps.splice(1, 0, { control: 'Select annual' });
+  after.plan.steps[3].expected = 'Confirmed';
+  assert.deepEqual(takeChanges(before, after), [
+    'Step 2 · Added Select annual',
+    'Step 4 · Save · Changed result',
+  ]);
+  assert.deepEqual(takeChanges(after, before), [
+    'Step 2 · Removed Select annual',
+    'Step 3 · Save · Changed result',
+  ]);
+});
+
+import { start, launch } from './support.js';
+test('retakes preserve unmatched edits separately and link every step to the new take', async (t) => {
+  const server = await start();
+  t.after(() => server.close());
+  const browser = await launch();
+  t.after(() => browser.close());
+  for (const colorScheme of ['light', 'dark']) {
+    const p = await browser.newPage({ colorScheme, viewport: { width: 390, height: 815 } });
+    await p.goto(server.url + '/?personal');
+    await p.waitForSelector('header');
+    const data = await p.evaluate(async (dark) => {
+      if (isDark(db) !== dark) action('theme');
+      const { editGuide } = await import('/demo-guide-editor.js');
+      show('Review browser recording', '<div class="library-form stack" data-edits></div>');
+      const box = document.querySelector('[data-edits]');
+      const video = { currentTime: 0, focus() {} };
+      const take = {
+        chapters: ['Review', 'Change amount', 'Review', 'Finish'].map((control, i) => ({
+          control,
+          caption: 'Choose ' + control,
+          expected: 'Done',
+          time: i + 2,
+        })),
+      };
+      const prev = ['Review', 'Remove', 'Change amount', 'Finish'].map((control, i) => ({
+        control,
+        time: i,
+        caption: 'Choose ' + control,
+        expected: 'Done',
+        include: true,
+        fields: {
+          title: control,
+          action: 'Choose ' + control,
+          outcome: 'Done',
+          alt: '',
+          note: 'Note ' + i,
+        },
+      }));
+      take.chapters[1].expected = 'Amount saved';
+      const read = editGuide(box, take, video, prev);
+      const result = read();
+      const times = [...box.querySelectorAll('[data-seek]')].map((button) => {
+        button.click();
+        return video.currentTime;
+      });
+      box.replaceChildren();
+      const next = editGuide(box, take, video, result, read.unmatched);
+      return {
+        times,
+        result,
+        unmatched: next.unmatched.map((s) => s.fields.note),
+        width: document.documentElement.scrollWidth,
+      };
+    }, colorScheme === 'dark');
+    assert.deepEqual(data.times, [2, 3, 4, 5]);
+    assert.deepEqual(data.unmatched, ['Note 0', 'Note 1']);
+    assert.equal(data.result[1].fields.note, 'Note 2');
+    assert.equal(data.result[1].fields.outcome, 'Amount saved');
+    assert.deepEqual(
+      data.result.map((r) => r.include),
+      [false, false, false, true]
+    );
+    assert.ok(data.width <= 390);
+    await p.locator('[data-edits] summary').press('Enter');
+    await p.getByText('Reader note · Note 1', { exact: true }).waitFor({ timeout: 2500 });
+    await p.close();
+  }
 });

@@ -247,7 +247,7 @@ export function openPlanner(config) {
             row.querySelector('[name=input]').value = 'example' + list.children.length;
         }
         edited = true;
-        run?.('loaded');
+        run?.('updated');
         status.textContent = scenes.some((scene) => scene.unseen)
           ? 'Some controls are missing on the starting page. Check them during rehearsal.'
           : 'Check each proposed action and expected result before rehearsal.';
@@ -334,7 +334,7 @@ export function openPlanner(config) {
         if (['select', 'fill'].includes(action))
           step.querySelector('[name=input]').value = 'example' + list.children.length;
       }
-      run?.('loaded');
+      run?.('updated');
       status.textContent = 'Check the order and describe what should happen after each step.';
       return;
     }

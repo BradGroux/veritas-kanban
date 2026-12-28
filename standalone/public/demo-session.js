@@ -224,7 +224,7 @@ export function setupSession(root, button, status, config) {
     const heading = document.createElement('h2');
     heading.textContent = 'Review browser recording · ' + Math.ceil(take.duration) + ' seconds';
     preview.append(heading, video);
-    readGuide = editGuide(preview, take, video, readGuide?.());
+    readGuide = editGuide(preview, take, video, readGuide?.(), readGuide?.unmatched);
     const save = document.createElement('button');
     save.type = 'button';
     save.className = 'primary';
@@ -260,6 +260,7 @@ export function setupSession(root, button, status, config) {
   }
   return async (action, plan) => {
     if (action === 'stop') return window.demoStudio('stop');
+    if (action === 'updated') return invalidate();
     if (action === 'loaded') {
       prior = plan;
       readGuide = plan ? () => plan.rows : undefined;

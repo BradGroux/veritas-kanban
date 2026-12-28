@@ -1,4 +1,4 @@
-export function editGuide(parent, take, video, previous = []) {
+export function editGuide(parent, take, video, previous = [], earlier = []) {
   const list = document.createElement('div');
   list.className = 'stack';
   parent.append(list);
@@ -52,17 +52,29 @@ export function editGuide(parent, take, video, previous = []) {
       alt: '',
     };
     for (const [name, value] of Object.entries(defaults)) {
-      const generated = same && ((name==='action' && prior.fields.action===prior.caption) ||
-        (name==='outcome' && prior.fields.outcome===prior.expected));
-      row.querySelector('[name=' + name + ']').value = same && !generated ? prior.fields[name] : value;
+      const generated =
+        same &&
+        ((name === 'action' && prior.fields.action === prior.caption) ||
+          (name === 'outcome' && prior.fields.outcome === prior.expected));
+      row.querySelector('[name=' + name + ']').value =
+        same && !generated ? prior.fields[name] : value;
     }
     if (previous.length) {
       const info = document.createElement('small');
       info.textContent = !same
         ? 'Check this new or repeated step before including it.'
-        : (prior.time !== c.time ? 'Time changed. ' : '') +
+        : (prior.time !== c.time
+            ? 'Time changed from ' + prior.time.toFixed(1) + 's to ' + c.time.toFixed(1) + 's. '
+            : '') +
           (changed
-            ? 'Compare your edits with the new recording. Select Include in guide after checking this step. Earlier: ' + prior.caption + ' · ' + prior.expected + '. Now: ' + c.caption + ' · ' + c.expected
+            ? 'Compare your edits with the new recording. Select Include in guide after checking this step. Earlier: ' +
+              prior.caption +
+              ' · ' +
+              prior.expected +
+              '. Now: ' +
+              c.caption +
+              ' · ' +
+              c.expected
             : '');
       row.prepend(info);
     }
@@ -71,12 +83,58 @@ export function editGuide(parent, take, video, previous = []) {
   // Preserve the author's reading order for unambiguous matches.
   if (previous.length) {
     const matched = new Set(retained.map((x) => x.row));
-    const ordered = retained.sort((a, b) => a.order - b.order);
+    const ordered = [...retained].sort((a, b) => a.order - b.order);
     const rows = [...list.children].map((row) => (matched.has(row) ? ordered.shift().row : row));
     list.replaceChildren(...rows);
   }
+  // These edits remain available to read, but cannot be exported with another step.
+  const matchedOrders = new Set(retained.map((item) => item.order));
+  const lost = previous.filter(
+    (step, i) =>
+      !matchedOrders.has(i) &&
+      (step.include ||
+        step.fields.note ||
+        step.fields.alt ||
+        step.fields.title !== step.control ||
+        step.fields.action !== step.caption ||
+        step.fields.outcome !== step.expected)
+  );
+  const unmatched = [
+    ...new Map([...earlier, ...lost].map((step) => [JSON.stringify(step), step])).values(),
+  ];
+  if (unmatched.length) {
+    const details = document.createElement('details');
+    details.className = 'project-guide';
+    const title = document.createElement('summary');
+    title.textContent = 'Earlier steps to review · ' + unmatched.length;
+    details.append(title);
+    const hint = document.createElement('p');
+    hint.textContent =
+      'These steps were removed or repeated. Copy any edits you want to keep before closing. They stay out of the new guide.';
+    details.append(hint);
+    for (const step of unmatched) {
+      const section = document.createElement('section');
+      section.className = 'section stack';
+      const heading = document.createElement('h3');
+      heading.textContent = step.time.toFixed(1) + 's · ' + step.fields.title;
+      section.append(heading);
+      for (const [field, label] of Object.entries({
+        action: 'Action',
+        outcome: 'Visible result',
+        note: 'Reader note',
+        alt: 'Image description',
+      })) {
+        if (!step.fields[field]) continue;
+        const paragraph = document.createElement('p');
+        paragraph.textContent = label + ' · ' + step.fields[field];
+        section.append(paragraph);
+      }
+      details.append(section);
+    }
+    list.before(details);
+  }
   refresh();
-  return () =>
+  const read = () =>
     [...list.children].map((row) => {
       const index = Number(row.dataset.index);
       const fields = Object.fromEntries(
@@ -89,4 +147,6 @@ export function editGuide(parent, take, video, previous = []) {
         include: row.querySelector('[type=checkbox]').checked,
       };
     });
+  read.unmatched = unmatched;
+  return read;
 }

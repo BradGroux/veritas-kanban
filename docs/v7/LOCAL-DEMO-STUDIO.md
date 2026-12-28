@@ -90,3 +90,7 @@ one submission and withholds the reply. After restart, the runner checks
 the receipt without submitting again. It uses no saved browser profile,
 external service or recording. This exercise does not enable cross-site
 automation for users.
+
+### Keep edits when a step moves or disappears
+
+Open the earlier recording receipt and rehearse the revised plan. After you record it, check the old and new times. If an action or result changed, review the wording before you include that step. Open **Earlier steps to review** for notes from removed or repeated steps. Copy the text you want before closing. VERITAS leaves those notes out of the new guide until you add them yourself.
