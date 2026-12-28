@@ -660,6 +660,28 @@ test('documentation follow-up preserves another draft and reuses only the open e
     const changed = await form.locator('[name=description]').inputValue();
     assert.notEqual(changed, description);
     assert.doesNotMatch(changed, /private-pricing|other.md/);
+    const reason = form.locator('.compose-body textarea:not([name])');
+    assert.equal(await reason.isVisible(),false);
+    await form.getByLabel('Request a temporary exception').press('Space');
+    await click('Create task');
+    await page.getByText('Give a reason for the exception.').waitFor();
+    await reason.fill('Wait for the signed price schedule.');
+    await click('Create task');
+    await page.getByText('Choose a reviewer for the exception.').waitFor();
+    await form.locator('[name=reviewBy]').selectOption('0');
+    await form.locator('[name=due]').fill('2001-01-01');
+    await click('Create task');
+    await page.getByText('Set the due date to today or later for the next review.').waitFor();
+    assert.equal(await page.evaluate(()=>db.tasks.length),2);
+    await form.locator('[name=due]').fill('2099-06-05');
+    await form.locator('[name=description]').fill(changed+'\nKeep this note.');
+    await click('Create task');
+    await page.waitForFunction(()=>db.tasks.length===3 && !saving);
+    const request = await page.evaluate(()=>db.tasks.find(task=>task.id===83));
+    assert.equal(request.reviewer,0);
+    assert.equal(request.date,'2099-06-05');
+    assert.equal(request.s,0);
+    assert.equal(request.desc,changed+'\nKeep this note.\n\nTemporary exception requested · Wait for the signed price schedule.\nReview by · 2099-06-05');
     assert.deepEqual(errors, []);
     await page.close();
   }

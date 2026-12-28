@@ -243,3 +243,15 @@ for detailed work. HTML works offline. Markdown also shows the description
 as text for readers that block embedded images. **Save to task** shares
 the guide text only. The editor downloads a new copy and never edits the
 source file.
+
+### Ask for more time to correct a source
+
+In **Check documentation**, open the finding. If a task is already open for
+the same edition and findings, use that task. Otherwise choose **Preview
+follow-up task**. To request an exception, select **Request a temporary
+exception**, give a reason, pick a reviewer and use the due date for the next
+review. Check what the team will see before creating the task.
+
+The request leaves the finding open. The assigned reviewer records the
+decision on the task. When the source changes, run the check again with the
+updated file and the material that cites it.

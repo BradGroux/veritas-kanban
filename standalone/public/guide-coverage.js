@@ -145,6 +145,43 @@ export function coverage(rows,now=new Date()) {
     retired: count('retired'),
   };
 }
+function exceptionOption(form) {
+  const option = document.createElement('label');
+  option.className = 'check';
+  option.innerHTML = '<input type="checkbox"><span>Request a temporary exception</span>';
+  const reason = document.createElement('label');
+  reason.hidden = true;
+  reason.className = 'field';
+  reason.innerHTML = '<span>Why is the exception needed?</span><textarea rows="2" maxlength="500"></textarea>' +
+    '<small>Choose a reviewer and set the due date for the next review. The finding stays open.</small>';
+  form.querySelector('.compose-body').append(option,reason);
+  const toggle = option.querySelector('input');
+  const note = reason.querySelector('textarea');
+  const {reviewBy, due} = form.elements;
+  toggle.onchange = () => {
+    reason.hidden = !toggle.checked;
+    if (toggle.checked) note.focus();
+  };
+  form.documentationRequest = () => {
+    if (!toggle.checked) return '';
+    const now = new Date();
+    const today = new Date(now.getTime()-now.getTimezoneOffset()*60000).toISOString().slice(0,10);
+    if (!note.value.trim()) {
+      note.focus();
+      throw Error('Give a reason for the exception.');
+    }
+    if (!assignments.eligible(db.accounts[reviewBy.value], 'reviewer')) {
+      reviewBy.focus();
+      throw Error('Choose a reviewer for the exception.');
+    }
+    if (!due.value || due.value < today) {
+      due.focus();
+      throw Error('Set the due date to today or later for the next review.');
+    }
+    return '\n\nTemporary exception requested · ' + note.value.trim() + '\nReview by · ' + due.value;
+  };
+}
+
 export async function showCoverage(root, rows, digest, current) {
   const report = coverage(rows);
   // A linked source can change the findings even when this source is unchanged.
@@ -241,6 +278,7 @@ export async function showCoverage(root, rows, digest, current) {
           const form = screens.at(-1).content.querySelector('form');
           form.dataset.template = '-1';
           bindChecklist(form);
+          exceptionOption(form);
           form.elements.title.focus();
         };
         row.append(button);

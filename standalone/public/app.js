@@ -3071,6 +3071,13 @@ document.addEventListener("submit", (e) => {
   }
   if (a === "create") {
     if (!f.isConnected || cannotEditBoard()) return;
+    if (f.documentationRequest) {
+      try {
+        data.description += f.documentationRequest();
+      } catch (error) {
+        return toast(error.message);
+      }
+    }
     if (f.recipeReady && (!f.recipeReady() || f.elements.text.value.trim()!==y)) return toast("Check the recipe inputs and preview the checklist.");
     if (
       data.edition &&
