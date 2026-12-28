@@ -1,5 +1,6 @@
 // Shared by SQLite and the browser-only board. Never serialize an arbitrary task into history.
 export const fields = {
+  briefSubmission: "Brief submitted for approval",
   galleryEntry: "Gallery edition",
   newlyBlocked: "Work blocked",
   links: "Linked tasks",
@@ -50,7 +51,7 @@ const restricted =
   /(?:\b(?:bearer|password|secret|token|api[_ -]?key|claim[_ -]?key|claim[_ -]?token|access[_ -]?key|cookie|session[_ -]?key|authorization|credential|private[_ -]?key)\b|(?:^|[^a-z0-9])(?:~?\/|[a-z]:\\)|:\/\/|[\w-]{32,})/i;
 export function visibleValue(field, value) {
   if (value === undefined || value === null) return null;
-  if (field === "galleryEntry") return Number.isSafeInteger(value) && value > 0 ? value : null;
+  if (field === "galleryEntry" || field === "briefSubmission") return Number.isSafeInteger(value) && value > 0 ? value : null;
   if (field === "newlyBlocked") return value === 1 ? 1 : null;
   if (field === "goalResult")
     return typeof value === "string" &&
@@ -116,7 +117,7 @@ export function changes(old, board, actor, revision, at) {
     const previous = prior.get(task.id);
     const delta = {};
     for (const field of Object.keys(fields)) {
-      if (["goalResult","delivery","galleryEntry","newlyBlocked"].includes(field)) continue;
+      if (["goalResult","delivery","galleryEntry","newlyBlocked","briefSubmission"].includes(field)) continue;
       const a =
           field === "priority" && previous
             ? (previous.priority ?? 2)
@@ -136,6 +137,10 @@ export function changes(old, board, actor, revision, at) {
       delta.delivery = [null, delivery.kind];
     if (entry?.actor === actor && !entry.withdraw && entry.task === task.id && entry.project === task.p)
       delta.galleryEntry = [null, galleryIndex + 1];
+    const submitted = task.briefs?.at(-1);
+    if (submitted?.kind === "submit" && task.briefs.length === (previous?.briefs?.length ?? 0) + 1 &&
+        Number.isSafeInteger(submitted.edition) && submitted.edition > 0)
+      delta.briefSubmission = [null, submitted.edition];
     if (task.block && task.s !== 3 && (!previous?.block || previous.s === 3))
       delta.newlyBlocked = [null, 1];
     if (Object.keys(delta).length)

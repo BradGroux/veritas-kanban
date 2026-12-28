@@ -386,6 +386,27 @@ test('subscriptions announce a new blocker once and only current gallery edition
     previous = structuredClone(board);
   }
   const read = (pending) => journalPage(sql, stream, board, '0', pending, accounts);
+  task.briefs=[{kind:'draft',edition:1,values:{promise:'Private promise'}}];
+  save();
+  assert.equal(read(),false);
+  task.briefs.push({kind:'submit',edition:1});
+  save();
+  const request=read();
+  assert.deepEqual(request.types,['approval.requested']);
+  assert.ok(read(request));
+  assert.doesNotMatch(JSON.stringify(request),/Private promise/);
+  task.briefs.push({kind:'return',edition:1,reason:'Private reply'});
+  save();
+  assert.equal(read(request),false);
+  task.briefs.push({kind:'draft',edition:2});
+  save();
+  task.briefs.push({kind:'submit',edition:2});
+  save();
+  assert.equal(read(request),false);
+  const revised=read();
+  assert.ok(revised.seq>request.seq);
+  assert.deepEqual(revised.types,['approval.requested']);
+  stream.cursor=revised.seq;
   task.block = 'Private reason';
   save();
   task.block = 'Another reason';

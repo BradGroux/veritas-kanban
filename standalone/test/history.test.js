@@ -683,7 +683,9 @@ test("Every journal field produces an ordered value-free change event", async (t
   for (const value of privateValues) {
     for (const field of names) {
       const next = structuredClone(board);
-      if (field === "galleryEntry")
+      if (field === "briefSubmission")
+        (next.tasks[0].briefs ??= []).push({kind:"submit",edition:1,reason:value});
+      else if (field === "galleryEntry")
         (next.gallery ??= []).push({actor, task: 1, project: next.tasks[0].p, audience: value});
       else if (field === "newlyBlocked") {
         // Each fixture begins with a clear blocker. The reason stays private.
@@ -711,7 +713,7 @@ test("Every journal field produces an ordered value-free change event", async (t
     for (const [field, pair] of Object.entries(row.delta)) {
       if (field === "goalResult") assert.match(pair[1], /^#\d+ · Passed$/);
       else if (field === "galleryEntry") assert.deepEqual(pair,[null, Math.ceil(row.seq / names.length)]);
-      else if (field === "newlyBlocked") assert.deepEqual(pair,[null,1]);
+      else if (field === "newlyBlocked" || field === "briefSubmission") assert.deepEqual(pair,[null,1]);
       else if (field === "delivery") assert.deepEqual(pair, [null, "preview"]);
       else assert.deepEqual(pair, [field === "priority" && row.seq <= names.length ? 2 : null, null]);
     }

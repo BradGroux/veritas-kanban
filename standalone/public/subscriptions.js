@@ -1,4 +1,5 @@
 export const types = {
+  'approval.requested': 'Brief submitted for approval',
   'project.blocked': 'Work blocked in project',
   'document.ready': 'Approved document added to gallery',
   'demo.ready': 'Approved demo guide added to gallery',

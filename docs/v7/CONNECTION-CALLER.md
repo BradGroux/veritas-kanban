@@ -134,6 +134,8 @@ The receiver discovers the current cursor and asks for one event. It verifies th
 
 After a timeout, use the same file. The combination of workspace and receipt prevents duplicate inserts. Respect any returned `retryAfterMs`. If `more` is true, run again to examine the next page. A delivery confirms that the event reached the receiver. It does not approve or complete a task.
 
+Select **Brief submitted for approval** to receive `approval.requested` while the edition still awaits a decision. VERITAS checks the current edition again before retrying. The notice omits the brief and review notes. The reviewer must open the task to decide.
+
 ## Share a file for one completed request
 
 The owner who issued the current code can open **View requests → Manage file access** for a successful task request. Check the app, task number, file name and size. Choose **Share file**. You can share one attachment per receipt. Each request starts with no access.

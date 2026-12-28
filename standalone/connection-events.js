@@ -71,14 +71,22 @@ export function journalPage(sql, stream, board, project, pending, accounts = [])
         ? 'demo.ready'
         : 'document.ready';
   }
+  function awaitingDecision(id,edition){
+    const latest=byId.get(id)?.briefs?.at(-1);
+    return latest?.kind==='submit' && latest.edition===edition;
+  }
   if (pending) {
     if (!current(pending.task, pending.seq)) return false;
     const ready = pending.types.find((type) => type.endsWith('.ready'));
-    if (!ready) return true;
+    const approval=pending.types.includes('approval.requested');
+    if (!ready && !approval) return true;
     const row = sql
       .prepare('SELECT delta FROM journal WHERE seq=? AND task=?')
       .get(pending.seq, pending.task);
-    return !!row && galleryType(pending.task, JSON.parse(row.delta).galleryEntry?.[1]) === ready;
+    if (!row) return false;
+    const delta=JSON.parse(row.delta);
+    if (approval && !awaitingDecision(pending.task,delta.briefSubmission?.[1])) return false;
+    return !ready || galleryType(pending.task, delta.galleryEntry?.[1]) === ready;
   }
   const rows = sql
     .prepare(
@@ -94,6 +102,8 @@ export function journalPage(sql, stream, board, project, pending, accounts = [])
       const ready = galleryType(task, delta.galleryEntry[1]);
       if (ready) types.push(ready);
     }
+    if (delta.briefSubmission && awaitingDecision(task,delta.briefSubmission[1]))
+      types.push('approval.requested');
     if (row.created) types.push('task.created');
     if (delta.s?.[1] === 3) types.push('task.completed');
     if (delta.s?.[1] === 2) types.push('review.requested');
