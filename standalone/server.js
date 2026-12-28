@@ -563,7 +563,7 @@ async function handle(req, res) {
   );
   // Larger payloads are restricted to authenticated board saves.
   const largeSave = ["save","workspace"].includes(action) && saveBytes > defaultBytes && store.session(key);
-  const data = await body(req, largeSave ? saveBytes : defaultBytes);
+  const data = await body(req, action === 'connections/caller' ? 131072 : largeSave ? saveBytes : defaultBytes);
   check(
     !["workspace", "workspaceId"].some(
       (k) => Object.hasOwn(data, k) && data[k] !== store.workspace,

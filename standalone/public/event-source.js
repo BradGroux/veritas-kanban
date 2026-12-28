@@ -1,0 +1,86 @@
+import { mapEvent } from './event-map.js';
+
+export function sourceEditor(form, revision) {
+  const choice = form.elements.namedItem('mode'),
+    container = form.querySelector('[data-mapping]');
+  const names = {
+    title: 'Title',
+    desc: 'Description',
+    task: 'Task number',
+    revision: 'Board revision',
+  };
+  const defaults = { title: 'subject', desc: 'details', task: 'number', revision: 'revision' };
+  const samples = {
+    title: 'Confirm annual pricing',
+    desc: 'Check totals',
+    task: '1',
+    revision: String(revision),
+  };
+  const keys = () =>
+    Object.keys(names).filter(
+      (k) =>
+        (k !== 'task' || form.elements.namedItem('action').value === 'task.update') &&
+        (k !== 'desc' || form.elements.namedItem('scope').value === 'both')
+    );
+  let passed;
+  const read = () => ({
+    type: container.querySelector('[name=eventType]').value.trim(),
+    map: Object.fromEntries(
+      keys().map((key) => [key, container.querySelector('[name=from-' + key + ']').value.trim()])
+    ),
+  });
+  function draw() {
+    passed = null;
+    container.replaceChildren();
+    if (choice.value !== 'event') return;
+    container.innerHTML = `<label class="field">Event type<input required maxlength="64" name="eventType" value="order.changed"></label>
+ <h3>Incoming fields</h3>${keys()
+   .map(
+     (key) =>
+       `<label class="field">${names[key]}<input name="from-${key}" required maxlength="64" value="${defaults[key]}"></label>`
+   )
+   .join('')}
+ <label class="field">Fictional event fields<textarea name="sample" rows="6" maxlength="65536"></textarea></label>
+ <div class="wrap"><button class="border" type="button">Test mapping</button></div>
+ <p class="delivery-copy" role="status"></p>`;
+    container.querySelector('textarea').value = JSON.stringify(
+      Object.fromEntries(keys().map((k) => [defaults[k], samples[k]])),
+      null,
+      2
+    );
+    const out = container.querySelector('p');
+    container.oninput = () => {
+      passed = null;
+      out.textContent = '';
+    };
+    container.querySelector('button').onclick = () => {
+      passed = null;
+      let data;
+      try {
+        data = JSON.parse(container.querySelector('textarea').value);
+      } catch {
+        out.textContent = 'Use a JSON object with field names and text values.';
+        return;
+      }
+      const source = read();
+      const { errors, mapped } = mapEvent(source, keys(), data);
+      if (errors.length) {
+        out.textContent = errors.join('\n');
+        return;
+      }
+      passed = JSON.stringify(source);
+      out.textContent = [
+        'Preview only. Nothing was sent or saved.',
+        ...keys().map((k) => names[k] + ' · ' + mapped[k]),
+      ].join('\n');
+    };
+  }
+  for (const field of ['action', 'scope', 'mode']) form.elements.namedItem(field).onchange = draw;
+  return () => {
+    if (choice.value !== 'event') return;
+    const value = read();
+    if (JSON.stringify(value) !== passed)
+      throw Error('Test the mapping before creating this connection.');
+    return value;
+  };
+}

@@ -847,16 +847,21 @@ customElements.define("vk-callers", class extends HTMLElement {
       button(actions,"Done",()=>load());
       secret.focus();
     }
-    function configure() {
+    async function configure() {
+      const {sourceEditor}=await import("./event-source.js");
+      if(!ready())return;
       const form=document.createElement("form");
       form.className="stack";
       form.innerHTML=`<label class="field">App name<input name="caller" required maxlength="128" autocomplete="off"></label>
         <label class="field">Project<select required name="project">${db.projects.map((name,i)=>name&&!db.archived?.includes(i)?`<option value="${i}">${esc(name)}</option>`:"").join("")}</select></label>
         <label class="field">Allow requests to<select name="action"><option value="task.create">Create tasks</option><option value="task.update">Update tasks</option></select></label>
         <label class="field">Fields<select name="scope"><option value="title">Title</option><option value="both">Title and description</option></select></label>
+        <label class="field">Input<select name="mode"><option value="request">Task request</option><option value="event">Local webhook</option></select></label>
+        <div class="stack" data-mapping></div>
         <label class="field">Request limit<input name="limit" type="number" required min="1" max="100" value="5"></label>
         <p>Access lasts 15 minutes. You review each request. Only one change can run at a time. No paid calls.</p>
         <div class="wrap"><button class="primary" type="submit">Create connection</button></div>`;
+      const source=sourceEditor(form,session.revision);
       button(form.lastElementChild,"Cancel",()=>load(),"");
       form.onsubmit=(event)=>{
         event.preventDefault();
@@ -864,7 +869,7 @@ customElements.define("vk-callers", class extends HTMLElement {
         const fields=["title","revision"];
         if(scope==="both") fields.push("desc");
         if(action==="task.update") fields.push("task");
-        run(async()=>showCode(await call("create",{policy:{caller,project,action,fields,edition:"1",maxRequests:Number(limit),maxConcurrent:1,maxMillis:15000,maxCents:0,expires:Date.now()+900000,approval:true}})));
+        run(async()=>showCode(await call("create",{policy:{caller,project,action,fields,source:source(),edition:"1",maxRequests:Number(limit),maxConcurrent:1,maxMillis:15000,maxCents:0,expires:Date.now()+900000,approval:true}})));
       };
       message.textContent="Connect a local app";
       list.replaceChildren(form);
@@ -892,6 +897,11 @@ customElements.define("vk-callers", class extends HTMLElement {
           <p>${esc(db.projects[Number(app.project)] || "Project unavailable")} · ${app.used} of ${app.maxRequests} requests · ${app.active} in progress or uncertain</p>
           <small>Expires ${esc(new Date(app.expires).toLocaleString())} · No paid calls</small>
           <small>${app.action==="task.update"?"Update tasks":"Create tasks"} · ${esc(app.fields.join(", "))}</small>`;
+        if(app.source){
+          const source=document.createElement("p");
+          source.textContent=[app.source.type,...Object.entries(app.source.map).map(([to,from])=>from+" → "+to)].join(" · ");
+          item.append(source);
+        }
         const actions=controls(item);
         const detail=document.createElement("div");
         detail.className="stack";

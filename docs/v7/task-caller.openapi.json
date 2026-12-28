@@ -161,6 +161,47 @@
                       }
                     },
                     "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "required": ["version", "workspace", "command", "event"],
+                    "properties": {
+                      "version": {
+                        "const": 1
+                      },
+                      "workspace": {
+                        "type": "string"
+                      },
+                      "command": {
+                        "const": "event"
+                      },
+                      "event": {
+                        "type": "object",
+                        "required": ["id", "type", "at", "fields"],
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^[a-zA-Z0-9_.:-]{1,100}$"
+                          },
+                          "type": {
+                            "type": "string",
+                            "pattern": "^[A-Za-z][A-Za-z0-9_.-]{0,63}$"
+                          },
+                          "at": {
+                            "type": "integer",
+                            "description": "Unix milliseconds within five minutes of the host clock."
+                          },
+                          "fields": {
+                            "type": "object",
+                            "additionalProperties": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "additionalProperties": false
+                      }
+                    },
+                    "additionalProperties": false
                   }
                 ]
               }
@@ -300,6 +341,9 @@
                 }
               }
             }
+          },
+          "413": {
+            "description": "Reduce the size of the incoming event."
           }
         }
       }
@@ -529,6 +573,23 @@
           },
           "expires": {
             "type": "integer"
+          },
+          "source": {
+            "type": "object",
+            "required": ["type", "map"],
+            "properties": {
+              "type": {
+                "type": "string",
+                "pattern": "^[A-Za-z][A-Za-z0-9_.-]{0,63}$"
+              },
+              "map": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                }
+              }
+            },
+            "additionalProperties": false
           }
         },
         "additionalProperties": false

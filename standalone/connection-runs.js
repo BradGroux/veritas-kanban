@@ -17,6 +17,7 @@ const policy = z.strictObject({
   maxMillis: z.int().positive(),
   maxCents: amount,
   approval: z.boolean(),
+  source: z.strictObject({type:id,map:z.record(id,id)}).optional(),
 });
 const submission = z.strictObject({
   key: id,

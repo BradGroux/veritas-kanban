@@ -92,6 +92,16 @@ test('owner reviews a real local request by keyboard in both themes', async (t) 
     const label=dark?'Night planner':'Day planner';
     await panel.getByLabel('App name').fill(label);
     await panel.getByLabel('Allow requests to').selectOption('task.update');
+    await panel.locator('[name=mode]').selectOption('event');
+    const sample=panel.getByLabel('Fictional event fields');
+    const original=await sample.inputValue();
+    await sample.fill('{"number":"0","extra":"unexpected"}');
+    await press('Test mapping');
+    const result=await panel.locator('[data-mapping] p').innerText();
+    for(const issue of ['Invalid task','Unexpected field','Missing field']) assert.ok(result.includes(issue));
+    await sample.fill(original);
+    await press('Test mapping');
+    await panel.getByText(/Preview only/).waitFor();
     await press('Create connection');
     const secret = panel.getByLabel('Connection code');
     await secret.waitFor();
@@ -101,7 +111,7 @@ test('owner reviews a real local request by keyboard in both themes', async (t) 
     assert.equal(await secret.getAttribute('type'), 'text');
     assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await press('Done');
-    await panel.getByText(label+' · paused', { exact: true }).waitFor();
+    await panel.getByText(label+' · paused', { exact: true }).waitFor().catch(async e=>{throw Error(await panel.innerText(),{cause:e})});
     assert.equal(await secret.count(), 0);
     await press('Replace code');
     await press('Pause and replace');

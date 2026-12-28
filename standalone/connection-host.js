@@ -1,3 +1,4 @@
+import { validSource, mapEvent } from './public/event-map.js';
 import { z } from 'zod';
 import { check, token, digest } from './store.js';
 import { connectionRuns } from './connection-runs.js';
@@ -42,6 +43,7 @@ export function connectionHost(dir, store) {
             : rules.fields.includes('task') &&
               (rules.fields.includes('title') || rules.fields.includes('desc'))) &&
           rules.fields.includes('revision') &&
+          (rules.source === undefined || validSource(rules.source, rules.fields)) &&
           rules.fields.every(
             (f) =>
               ['title', 'desc', 'revision'].includes(f) ||
@@ -103,12 +105,45 @@ export function connectionHost(dir, store) {
         project: active.project,
         revision: board.revision,
         caller: [active.action],
+        ...(active.source ? { source: active.source } : {}),
         fields: active.fields,
         approval: true,
         subscriber: [],
         worker: [],
         reviewer: [],
       };
+    if (data.command === 'event') {
+      const source = active.source;
+      check(source, 'Use a registered event source.', 403);
+      check(Buffer.byteLength(JSON.stringify(data)) <= 65536, 'Reduce the event to 64 KiB.', 413);
+      const e = data.event;
+      check(
+        e &&
+          typeof e === 'object' &&
+          Object.keys(e).every((k) => ['id', 'at', 'type', 'fields'].includes(k)) &&
+          typeof e.id === 'string' &&
+          /^[a-zA-Z0-9_.:-]{1,100}$/.test(e.id) &&
+          e.type === source.type,
+        'Check the event ID and registered event type.'
+      );
+      check(
+        Number.isSafeInteger(e.at) && Math.abs(Date.now() - e.at) <= 300000,
+        'Check the source clock. Resend the same event ID with a fresh timestamp.',
+        409
+      );
+      const { mapped, errors } = mapEvent(source, active.fields, e.fields);
+      check(!errors.length, errors.slice(0, 8).join(' ') + ' Correct the fields and resend.');
+      const input = request.parse({
+        key: 'event:' + e.id,
+        edition: active.edition,
+        project: active.project,
+        action: active.action,
+        fields: mapped,
+      });
+      return runs.submit(identity, input, 0, { revision: board.revision });
+    }
+    if (active.source && ['submit', 'lookup'].includes(data.command))
+      check(false, 'Send a registered event with its original ID.', 403);
     if (data.command === 'cancel') return runs.cancel(identity, z.uuid().parse(data.job));
     if (data.command === 'lookup')
       return {

@@ -52,3 +52,25 @@ python3 offline_tasks.py check KEY --port 7030
 Review the list before confirming. Correcting a draft clears confirmation. Confirmation lasts 15 minutes at most. The host grant can expire sooner. Nothing runs in the background. Use **delete KEY** for an unsent request or **cancel KEY --port 7030** to withdraw a waiting one. Cancelling does not undo a completed task.
 
 If a reply is lost, use **check** on the original connection. It searches receipts without sending your draft. A successful result such as `VK-12@42` means task 12 at workspace revision 42. If no receipt is visible and the original grant, revision and consent are still current, repeat **send** with the same key. For an expired or uncertain request, check with the owner before making a replacement. A new connection has its own request keys.
+
+## Receive a local webhook
+
+In Settings → Access → Local task requests, choose **Connect an app**. Choose a project and action. Set **Input** to **Local webhook**. Give each field a distinct name and choose one event type. Use **Test mapping** with fictional values. The preview runs in your browser and creates no request. Create the connection, give the code to the local sender and resume it.
+
+Use the same local endpoint and caller header as above. Run **discover** for the current board revision and source mapping. For a title-only example, replace the workspace, revision and timestamp below. Send time in Unix milliseconds. The server checks the connection code and accepts events within five minutes of its clock. Each event can use up to 64 KiB. Keep fields flat and use text values.
+
+```json
+{
+  "workspace": "YOUR_WORKSPACE",
+  "version": 1,
+  "command": "event",
+  "event": {
+    "id": "order-17-change-1",
+    "type": "order.changed",
+    "at": 1798761600000,
+    "fields": {"subject": "Check annual pricing", "revision": "4"}
+  }
+}
+```
+
+Correct missing or unexpected fields before retrying. If the reply went missing, reuse the same ID and field values with a fresh timestamp. The same connection returns the existing receipt. An accepted request still needs owner approval. If you intend a different change, check the first receipt before using a new ID. A webhook grant cannot send ordinary task submissions. This preview accepts task changes only. It does not expose a public endpoint or start an agent.

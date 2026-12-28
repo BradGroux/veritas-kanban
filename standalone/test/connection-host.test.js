@@ -165,3 +165,99 @@ test('an independent local caller can propose but only an owner creates the exac
   assert.equal(updated[0].title, preview.title);
   assert.equal(updated[0].desc, edit.fields.desc);
 });
+
+test('a registered local webhook rejects stale or unexpected input and deduplicates retries', async (t) => {
+  const s = await start();
+  t.after(() => s.close());
+  const headers = { origin: s.url, 'content-type': 'application/json' };
+  let cookie, actor;
+  async function member(path, data, status = 200) {
+    const res = await fetch(s.url + '/api/' + path, {
+      method: data ? 'POST' : 'GET',
+      headers: { ...headers, ...(cookie ? { cookie, 'x-veritas-user': actor } : {}) },
+      body: data ? JSON.stringify(data) : undefined,
+    });
+    const result = await res.json();
+    if (res.headers.has('set-cookie')) cookie = res.headers.get('set-cookie').split(';')[0];
+    if (result.actor) actor = result.actor;
+    assert.equal(res.status, status, result.error ?? path);
+    return result;
+  }
+  await member('setup', credentials);
+  const { workspace, revision, version } = await member('state');
+  await member('workspace', {
+    workspace,
+    revision,
+    version,
+    action: 'initialize',
+    mutation: crypto.randomUUID(),
+    project: 'Launch',
+  });
+  const owner = (command, opts = {}, status) =>
+    member('connections/owner', { workspace, version: 1, command, ...opts }, status);
+  const policy = {
+    caller: 'local example',
+    project: '0',
+    action: 'task.create',
+    edition: '1',
+    fields: ['title', 'revision'],
+    maxRequests: 2,
+    maxConcurrent: 1,
+    maxMillis: 15000,
+    maxCents: 0,
+    expires: Date.now() + 120000,
+    approval: true,
+  };
+
+  const source = { type: 'order.changed', map: { title: 'subject', revision: 'rev' } };
+  const { grantId, code } = await owner('create', { policy: { ...policy, source } });
+  await owner('resume', { grantId });
+  async function caller(command, opts = {}, status = 200) {
+    const res = await fetch(s.url + '/api/connections/caller', {
+      method: 'POST',
+      headers: { ...headers, 'x-veritas-caller': code },
+      body: JSON.stringify({ workspace, version: 1, command, ...opts }),
+    });
+    const result = await res.json();
+    assert.equal(res.status, status, result.error ?? command);
+    return result;
+  }
+
+  const caps = await caller('discover');
+  z.fromJSONSchema(contract.Capabilities).parse(caps);
+  assert.deepEqual(caps.source, source);
+  const event = {
+    id: 'new-order-1',
+    type: source.type,
+    at: Date.now(),
+    fields: { subject: '<script>as text</script>', rev: String(caps.revision) },
+  };
+  await caller('submit', { request: {} }, 403);
+  for (const [patch, status] of [
+    [{ type: 'other' }, 400],
+    [{ at: Date.now() - 301000 }, 409],
+    [{ fields: { ...event.fields, extra: 'private' } }, 400],
+    [{ fields: { subject: 'z'.repeat(66000) } }, 413],
+    [{ fields: { subject: 25 } }, 400],
+  ])
+    await caller('event', { event: { ...event, ...patch } }, status);
+  assert.equal((await caller('history')).receipts.length, 0);
+  const [first, second] = await Promise.all([
+    caller('event', { event }),
+    caller('event', { event }),
+  ]);
+  assert.equal(first.id, second.id);
+  assert.equal((await member('state')).shared.tasks.length, 0);
+  const preview = await owner('preview', { grantId, job: first.id });
+  assert.equal(preview.title, event.fields.subject);
+  await owner('accept', { grantId, job: first.id, revision: preview.revision });
+  assert.equal((await caller('event', { event })).status, 'succeeded');
+  assert.equal((await member('state')).shared.tasks.length, 1);
+  await caller(
+    'event',
+    { event: { ...event, fields: { ...event.fields, subject: 'changed' } } },
+    409
+  );
+  await owner('revoke', { grantId });
+  await caller('event', { event }, 401);
+});
