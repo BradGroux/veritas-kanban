@@ -50,13 +50,8 @@ export function renderGuide({ format, audience, sections }, type) {
   const rows = sections.map((section, index) => {
     const number = index + 1;
     const heading = section.title.replace(/\s+/g, ' ').trim();
-    const target =
-      number +
-      '-' +
-      heading
-        .toLowerCase()
-        .replace(/[^a-z0-9 ]/g, '')
-        .replaceAll(' ', '-');
+    // Markdown readers generate different slugs for punctuation and non-Latin text.
+    const target = 'guide-section-' + number;
     return { ...section, target, label: escape(number + '. ' + heading) };
   });
   const contents =
@@ -86,7 +81,7 @@ export function renderGuide({ format, audience, sections }, type) {
             '</p><small>' +
             escape(source) +
             '</small></section>'
-        : '## ' + label + '\n\n' + warning + escape(body) + '\n\n' + escape(source);
+        : '<a id="' + target + '"></a>\n\n## ' + label + '\n\n' + warning + escape(body) + '\n\n' + escape(source);
     })
     .join('\n\n');
   return html

@@ -519,13 +519,14 @@ test('offline readers can reach every exported section including repeated headin
   t.after(() => browser.close());
   const draft = {
     format:'Procedure', audience:'Sales & support',
-    sections:['Approved term','Step','Step','Proof'].map((title,i)=>({
+    sections:['中文 & prix','Step','Step','Proof'].map((title,i)=>({
       title, source:'terms.md · L'+i, body:'Check <total> & price '+i+'\n'+'a'.repeat(90),
       note:'private observation',gap:i===3
     }))
   };
   const md=renderGuide(draft,'md');
-  const targets=['1-approved-term','2-step','3-step','4-proof'];
+  const targets=[1,2,3,4].map(n=>'guide-section-'+n);
+  assert.deepEqual([...md.matchAll(/<a id="([^"]+)"><\/a>/g)].map(m=>m[1]),targets);
   assert.deepEqual([...md.matchAll(/\]\(#([^)]+)\)/g)].map(m=>m[1]),targets);
   assert.doesNotMatch(md,/private observation/);
   for(const colorScheme of ['light','dark']){
