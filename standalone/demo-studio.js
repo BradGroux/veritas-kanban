@@ -87,8 +87,12 @@ export async function studio(browser, player, parent = homedir()) {
     if (controller) throw Error('A run is in progress.');
     controller = new AbortController();
     try {
-      if (action === 'save' && take && data.name === take.name)
-        return (saved ??= await save(take, parent, data.selection));
+      if (action === 'save' && take && data.name === take.name) {
+        const edition = JSON.stringify(data.selection);
+        if (saved?.edition !== edition)
+          saved = { edition, path: await save(take, parent, data.selection) };
+        return saved.path;
+      }
       const mb = Math.min(await capacity(tmpdir()), await capacity(parent));
       if (action === 'capacity') return mb;
       if (!['rehearse', 'record'].includes(action)) throw Error('Review a completed take first.');

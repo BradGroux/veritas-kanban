@@ -75,7 +75,8 @@ export function setupSession(root, button, status) {
     preview.replaceChildren();
     const video = document.createElement('video');
     video.controls = true;
-    video.width = 640;
+    video.width = 768;
+    video.style.maxHeight = '65vh';
     video.style.maxWidth = '100%';
     video.src = '/' + take.name + '.mp4';
     const track = document.createElement('track');
@@ -92,6 +93,12 @@ export function setupSession(root, button, status) {
     save.type = 'button';
     save.className = 'primary';
     save.textContent = 'Save recording and files';
+    preview.oninput = () => {
+      save.disabled = false;
+    };
+    preview.onclick = (e) => {
+      if (e.target.closest('[data-up],[data-down]')) save.disabled = false;
+    };
     save.onclick = async () => {
       save.disabled = true;
       try {
@@ -137,7 +144,7 @@ export function setupSession(root, button, status) {
       const result = await window.demoStudio(action, {
         plan,
         values,
-        theme: matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light',
+        theme: document.body.classList.contains('dark') ? 'dark' : 'light',
       });
       if (action === 'rehearse') {
         ready = true;

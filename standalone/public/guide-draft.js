@@ -1,3 +1,4 @@
+import { review, renderGuide } from './guide-review.js';
 // Only explicitly selected facts enter the draft. No board writes or model calls.
 const formats = {
   Tutorial: ['Setup', 'Step', 'Check', 'Failure', 'Recovery'],
@@ -209,7 +210,43 @@ export function offerDraft(container, rows, audience) {
           .sections.map((s) => s.title + '\n' + s.body + '\n' + s.source)
           .join('\n\n');
     };
-    draft.oninput = () => preview.replaceChildren();
+    const tools = document.createElement('div');
+    tools.className = 'wrap';
+    tools.innerHTML =
+      '<button type="button" class="border">Check language</button><button type="button">Download Markdown</button><button type="button">Download HTML</button>';
+    const feedback = document.createElement('p');
+    feedback.setAttribute('role', 'status');
+    draft.append(tools, feedback);
+    const [check, markdown, html] = tools.children;
+    check.onclick = () => {
+      const count = sections.reduce(
+        (total, s, i) =>
+          s.omit
+            ? total
+            : total + review(draft.children[i], draft.children[i].querySelector('textarea')),
+        0
+      );
+      feedback.textContent =
+        count +
+        ' suggestions. Check the terms, dates, units and exceptions with a reader before use.';
+    };
+    function exportCopy(type) {
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(
+        new Blob([renderGuide(snapshot(), type)], {
+          type: type === 'html' ? 'text/html' : 'text/markdown',
+        })
+      );
+      link.download = 'guide.' + type;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+    }
+    markdown.onclick = () => exportCopy('md');
+    html.onclick = () => exportCopy('html');
+    draft.oninput = () => {
+      preview.replaceChildren();
+      feedback.textContent = '';
+    };
     save.onclick = () => {
       const a = document.createElement('a');
       a.href = URL.createObjectURL(
@@ -258,3 +295,4 @@ export function compareDraft(file, current) {
     changes.push({ candidate, state: candidate.gap ? 'Uncertain' : 'Added' });
   return changes;
 }
+export { showCoverage } from './guide-coverage.js';

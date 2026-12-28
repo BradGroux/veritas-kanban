@@ -93,3 +93,49 @@ test('matching sources retain original text and flag changed, missing, added and
   assert.deepEqual(prior, saved);
   assert.equal(changes[0].original.body, '20 + my example');
 });
+import { coverage } from '../public/guide-coverage.js';
+import { advice, renderGuide } from '../public/guide-review.js';
+test('selected rows and broken heading links stay accounted for', () => {
+  const good = { location: 'docs/guide.md', facts: [{ label: 'Heading · First step' }], hash: 'a' };
+  const rows = [
+    good,
+    {
+      location: 'docs/index.md',
+      hash: 'b',
+      facts: [
+        { label: 'Heading · Contents' },
+        { anchor: 'L3', label: 'Link', target: good.location, fragment: 'wrong' },
+      ],
+    },
+    { gap: 'Unreadable' },
+    { ...good, retired: true },
+    { ...good, location: 'other.md', conflict: true },
+    { ...good, location: 'proof.md', facts: [...good.facts, { label: 'Link', external: true }] },
+  ];
+  const result = coverage(rows);
+  assert.deepEqual(
+    result.items.map((i) => i.state),
+    ['checked', 'failed', 'inaccessible', 'retired', 'failed', 'unverified']
+  );
+  assert.equal(
+    result.checked + result.unverified + result.inaccessible + result.retired,
+    result.total
+  );
+  rows[1].facts[1].fragment = 'first-step';
+  assert.equal(coverage(rows).failed, 1);
+  assert.equal(result.failed, 2);
+});
+test('suggestions preserve human wording and export excludes private fields', () => {
+  const body = 'If this fails, check the ETA tomorrow. <script>alert(1)</script>';
+  assert.equal(advice(body).length, 3);
+  const draft = {
+    format: 'Procedure',
+    audience: 'Owners',
+    sections: [{ title: 'Totals', source: 'rate card', body, note: 'private', text: 'old text' }],
+  };
+  for (const type of ['md', 'html']) {
+    const copy = renderGuide(draft, type);
+    assert.doesNotMatch(copy, /<script>|private|old text/);
+    assert.match(copy, /check the ETA tomorrow/);
+  }
+});

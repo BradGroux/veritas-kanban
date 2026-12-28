@@ -85,16 +85,22 @@ const projectInventory = (() => {
           text.split(/\r?\n/).forEach((line, i) => {
             for (const match of line.matchAll(/\[[^\]]+\]\(([^)\s]+)\)/g)) {
               const link = match[1].split(/[?#]/)[0];
-              if (!link || link.startsWith('/') || link.includes(':')) continue;
+              if (link.startsWith('/') || link.includes(':')) {
+                facts.push({ label: 'Outside reference', external: true, anchor: 'L' + (i + 1) });
+                continue;
+              }
+              const fragment = match[1].split('#')[1] || '';
+              if (!link && !fragment) continue;
               const base = name.split('/').slice(0, -1);
               for (const part of link.split('/')) {
                 if (part === '..') base.pop();
                 else if (part && part !== '.') base.push(part);
               }
               facts.push({
-                label: 'Local reference · ' + link,
+                label: 'Local reference · ' + (link || name),
+                fragment,
                 anchor: 'L' + (i + 1),
-                target: base.join('/'),
+                target: link ? base.join('/') : name,
               });
             }
           });
@@ -270,6 +276,7 @@ const projectInventory = (() => {
           <details class="project-guide"><summary>Source details ${I('ChevronDown')}</summary><small>SHA-256 · ${r.hash}</small></details></details>`
             )
             .join('');
+        if (turn === revision) guideDraft.showCoverage(result, rows);
         if (turn === revision) guideDraft.offerDraft(result, rows, audience.value.trim());
       } catch {
         if (turn === revision) result.textContent = 'Could not read the selection. Try again.';

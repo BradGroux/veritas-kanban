@@ -26,7 +26,7 @@ function overlay() {
     dot.style.top = y + 'px';
     label.textContent = caption;
     label.style.top = y > innerHeight / 2 ? '12px' : 'auto';
-    label.style.bottom = y > innerHeight / 2 ? 'auto' : '12px';
+    label.style.bottom = y > innerHeight / 2 ? 'auto' : Math.min(84, innerHeight / 6) + 'px';
     if (label.offsetHeight + 28 > innerHeight / 2) throw Error('Shorten the caption.');
   };
 }
@@ -188,6 +188,19 @@ export function createRunner(browser, load) {
         await writeFile(join(dir, frames.length - 1 + '.jpg'), bytes);
         return bytes;
       }
+      async function glide(tx, ty, caption, count) {
+        const left = x,
+          top = y;
+        let shot;
+        for (let j = 1; j <= count; j++) {
+          const t = (1 - Math.cos((Math.PI * j) / count)) / 2;
+          x = left + (tx - left) * t;
+          y = top + (ty - top) * t;
+          await page.mouse.move(x, y);
+          shot = await frame(caption);
+        }
+        return shot;
+      }
       for (const [i, s] of plan.steps.entries()) {
         step = i + 1;
         expected = s.expected;
@@ -238,8 +251,6 @@ export function createRunner(browser, load) {
           throw Error('Choose a result that appears only after this action.');
         if (record) {
           const b = await target.boundingBox();
-          const left = x,
-            top = y;
           chapters.push({
             control: s.control,
             input: s.input,
@@ -247,13 +258,7 @@ export function createRunner(browser, load) {
             caption,
             expected,
           });
-          for (let j = 1; j <= 12; j++) {
-            const t = (1 - Math.cos((Math.PI * j) / 12)) / 2;
-            x = left + (b.x + b.width / 2 - left) * t;
-            y = top + (b.y + b.height / 2 - top) * t;
-            await page.mouse.move(x, y);
-            await frame(caption);
-          }
+          await glide(b.x + b.width / 2, b.y + b.height / 2, caption, 12);
           await wait(300, null, { signal });
         }
         if (action === 'fill') {
@@ -281,19 +286,25 @@ export function createRunner(browser, load) {
           await privacy(page);
           found = await result(page, expected);
         } while (!found && performance.now() < deadline);
-        if (!found) throw Error('The expected result did not appear.');
+        if (!found) {
+          state = await inspectPage(page, origin);
+          throw Error('The expected result did not appear.');
+        }
         await found.scrollIntoViewIfNeeded();
         if (record) {
-          y = await found.evaluate(
-            (el) => el.getBoundingClientRect().top + el.getBoundingClientRect().height / 2
+          const area = await found.boundingBox();
+          if (!area) throw Error('The result disappeared.');
+          const beside =
+            area.x >= 24 ? area.x - 13 : Math.min(plan.width - 11, area.x + area.width + 13);
+          stills.push(
+            await glide(beside, Math.min(plan.height - 11, area.y + area.height / 2), caption, 8)
           );
-          x = 10;
-          stills.push(await frame(caption));
           await wait(s.pause ? s.pause * 1000 : Math.max(1400, caption.length * 55), null, {
             signal,
           });
         }
         guard();
+        await privacy(page);
         if (!(await result(page, expected))) throw Error('The result disappeared.');
       }
       const report = { ...identity, actions, version, steps: step, source: 'Browser' };
@@ -323,7 +334,7 @@ export function createRunner(browser, load) {
           reason +
           ' Expected “' +
           expected +
-          '”. Controls before this step included ' +
+          '”. Visible controls included ' +
           (state?.controls
             .slice(0, 8)
             .map((c) => c.name)
