@@ -123,7 +123,11 @@ export function offerDraft(container, rows, audience) {
     locked.forEach((el) => (el.disabled = true));
     const format = select.value;
     const sections = updates
-      ? updates.map((u) => u.original ?? { ...u.candidate, body: '', omit: true })
+      ? updates.map((u) =>
+          u.state === 'Unchanged'
+            ? { ...u.candidate, body: u.original.body }
+            : (u.original ?? { ...u.candidate, body: '', omit: true })
+        )
       : generate(rows, format);
     select.disabled = create.disabled = true;
     for (const [index, s] of sections.entries()) {
@@ -146,7 +150,9 @@ export function offerDraft(container, rows, audience) {
         status.textContent =
           change.state +
           ' · ' +
-          (change.candidate?.text ?? 'Check the original source before removing this section.');
+          (change.reason ??
+            change.candidate?.text ??
+            'Check the original source before removing this section.');
         row.append(status);
         if (change.candidate && !change.candidate.gap && change.state !== 'Unchanged') {
           const buttons = document.createElement('div');
@@ -291,7 +297,7 @@ export function compareDraft(file, current) {
   )
     throw Error('Choose a downloaded guide draft.');
   const unused = new Set(current);
-  const changes = file.sections.map((raw) => {
+  const originals = file.sections.map((raw) => {
     if (
       !raw ||
       ['source', 'hash', 'body', 'title', 'text'].some((k) => typeof raw[k] !== 'string') ||
@@ -299,13 +305,53 @@ export function compareDraft(file, current) {
     )
       throw Error('Check the draft sections.');
     const { source, hash, body, title, text, gap } = raw;
-    const original = { source, hash, body, title, text, gap };
-    const matches = [...unused].filter((s) => s.title === title && s.source === source);
-    if (matches.length !== 1) return { original, state: matches.length ? 'Uncertain' : 'Missing' };
+    return { source, hash, body, title, text, gap };
+  });
+  // A new line near the top of a file can shift every subsequent source anchor.
+  // Reserve unique unchanged facts before matching edits at the same line.
+  const location = (s) => JSON.stringify([s.title, s.source]);
+  const fact = (s) => JSON.stringify([s.title, s.source.replace(/ · L[0-9]+$/, ''), s.text]);
+  function index(items, key) {
+    const map = new Map();
+    for (const item of items) {
+      const id = key(item);
+      if (!map.has(id)) map.set(id, []);
+      map.get(id).push(item);
+    }
+    return map;
+  }
+  const previous = index(originals, fact);
+  const updated = index(current, fact);
+  const reserved = new Map();
+  for (const [id, items] of previous) {
+    const matches = updated.get(id);
+    if (items.length === 1 && matches?.length === 1 && !matches[0].gap && !items[0].gap) {
+      reserved.set(items[0], matches[0]);
+      unused.delete(matches[0]);
+    }
+  }
+  const priorLocations = index(
+    originals.filter((s) => !reserved.has(s)),
+    location
+  );
+  const locations = index(unused, location);
+  const changes = originals.map((original) => {
+    const same = reserved.get(original);
+    if (same) return { original, candidate: same, state: 'Unchanged' };
+    const key = location(original);
+    const matches = locations.get(key) ?? [];
+    if (!matches.length) return { original, state: 'Missing' };
+    if (matches.length > 1 || priorLocations.get(key).length > 1) {
+      for (const match of matches) unused.delete(match);
+      return {
+        original,
+        state: 'Uncertain',
+        reason: 'Several sections share this source. Check them by hand.',
+      };
+    }
     const candidate = matches[0];
     unused.delete(candidate);
-    const state = candidate.gap ? 'Uncertain' : candidate.text === text ? 'Unchanged' : 'Changed';
-    return { original, candidate, state };
+    return { original, candidate, state: candidate.gap ? 'Uncertain' : 'Changed' };
   });
   for (const candidate of unused)
     changes.push({ candidate, state: candidate.gap ? 'Uncertain' : 'Added' });

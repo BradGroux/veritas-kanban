@@ -30,3 +30,5 @@ Choose **Download private draft** to save the editable JSON. Keep it private. Fo
 When the rate changes, select the current sources, choose **Review sources** and load the JSON under **Compare a saved draft**. Review each difference. Download a fresh draft and keep the previous copy until you have checked the result. A draft does not record approval or update the original files.
 
 To show the steps on screen, see [Record a browser walkthrough locally](LOCAL-DEMO-STUDIO.md).
+
+If a line moves within a file, the comparison follows its text when there is one clear match. Your edits stay in place and the citation follows the line. If several sections share the same source and the match is unclear, check each section by hand.

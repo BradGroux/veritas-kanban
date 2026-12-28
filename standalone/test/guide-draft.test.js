@@ -223,3 +223,39 @@ test('the owner appears once with the original line in every applicable guide', 
     assert.deepEqual(owners({ ...file, location: 'VK-1', facts: [] }), ['VK-1 · owner']);
   }
 });
+
+test('an insertion moves citations without replacing hand edits or pairing duplicate anchors', () => {
+  const step = (line, text) => ({
+    source: 'launch.md · L' + line,
+    title: 'Step',
+    text,
+    body: text + ' (example)',
+    hash: 'old',
+    gap: false,
+  });
+  const original = {
+    version: 1,
+    format: 'Procedure',
+    sections: [step(1, 'Open'), step(2, 'Review')],
+  };
+  const next = [step(1, 'Start'), step(2, 'Open'), step(3, 'Review')].map((s) => ({
+    ...s,
+    hash: 'new',
+  }));
+  const changes = compareDraft(original, next);
+  assert.deepEqual(
+    changes.map((c) => c.state),
+    ['Unchanged', 'Unchanged', 'Added']
+  );
+  assert.equal(changes[1].original.body, 'Review (example)');
+  assert.equal(changes[1].candidate.source, 'launch.md · L3');
+  assert.equal(changes[2].candidate.text, 'Start');
+  const ambiguous = compareDraft({ ...original, sections: [step(1, 'A'), step(1, 'B')] }, [
+    step(1, 'C'),
+  ]);
+  assert.deepEqual(
+    ambiguous.map((c) => c.state),
+    ['Uncertain', 'Uncertain']
+  );
+  assert.ok(ambiguous.every((c) => !c.candidate));
+});
