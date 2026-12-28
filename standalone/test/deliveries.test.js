@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { start, launch, signup, synced } from './support.js';
-import { deliveryError, snapshot, records } from '../public/deliveries.js';
+import { deliveryError, snapshot, records, recipientCopy } from '../public/deliveries.js';
 function item(title) {
   return {
     id: 1,
@@ -33,6 +33,7 @@ test('approval follows the reviewed revision, destination, actor and attempt', (
   const delivery = randomUUID();
   const plan = {
     kind: 'preview',
+    channel: 'Partner portal',
     id: delivery,
     delivery,
     actor: 'author',
@@ -57,6 +58,12 @@ test('approval follows the reviewed revision, destination, actor and attempt', (
   const pasted = structuredClone(plan);
   pasted.items[0].evidence.output = 'password=example';
   assert.match(check(pasted), /credentials/);
+  assert.match(check({...plan, channel:' '}), /channel/);
+  assert.match(check({...plan, target:''}), /recipient/);
+  assert.deepEqual(recipientCopy(plan), {
+    recipient:plan.target, channel:plan.channel,
+    editions:[{id:plan.items[0].id,version:plan.items[0].version,text:plan.items[0].evidence.output}]
+  });
   add(plan);
   const event = (kind, extra = {}) => ({
     id: randomUUID(),
@@ -154,6 +161,8 @@ for (const personal of [true, false])
       });
       assert.equal(choices,true);
       await button('Prepare delivery');
+      await page.fill('dialog [name=target]', 'Partners');
+      await page.fill('dialog [name=channel]', 'Partner portal');
       await page.fill('dialog [name=summary]', 'api_key=example');
       await page.locator('dialog .primary').press('Enter');
       assert.equal(await page.locator('dialog [role=alert]').innerText(), 'Remove credentials before saving this delivery.');
@@ -179,6 +188,11 @@ for (const personal of [true, false])
           .first()
           .press('Enter');
         await button(label);
+        const preview = page.locator('dialog .delivery-copy');
+        assert.equal(await preview.textContent(), item('').output);
+        const copy = await preview.evaluate(el=>el.closest('section').textContent);
+        assert.match(copy,/Partners.*Partner portal/s);
+        assert.doesNotMatch(copy,/Review new pricing|Keep v0|timed out/);
         const notes = {
           'Confirm destination': 'Keep v0 available. Restore it if the amounts differ.',
           'Outcome unknown': 'The partner portal timed out. Check the published file before retrying.',
@@ -316,6 +330,8 @@ for (const personal of [true, false])
       assert.deepEqual(await page.evaluate(()=>procedures()),proceduresBefore);
       await page.evaluate(()=>{openTask(1);switchSection('Results')});
       await button('Prepare delivery');
+      await page.fill('dialog [name=target]', 'Partners');
+      await page.fill('dialog [name=channel]', 'Partner portal');
       await page.fill('dialog [name=name]','Revised rates');
       await submit();
       const revised = page.locator('details[data-delivery]').filter({hasText:'Revised rates'}).first();
@@ -352,6 +368,7 @@ test('staged software delivery separates interruption, rollback and correction',
   const delivery = randomUUID();
   const plan = {
     kind: 'preview',
+    channel: 'Partner portal',
     id: delivery,
     delivery,
     actor: 'operator',

@@ -2820,3 +2820,4 @@ form:has(> .sop-save[open]) > :not(.sop-save) { display: none; }
 .detail .wrap:has(> [data-a="step"][aria-controls="actions"]),
 .task-editor + :is(.handoff-notes,.requirements-empty),
 .detail :is([data-a="step"],[data-a="requirement"],[data-a="handoff"])[aria-controls="actions"] { display:none }
+.delivery-copy { white-space: pre-wrap; overflow-wrap: anywhere; }

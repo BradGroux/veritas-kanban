@@ -51,6 +51,7 @@ export function validHistory(events) {
         !text(e.name, 120) ||
         !text(e.summary, 4000) ||
         (e.intended !== undefined && !text(e.intended, 160)) ||
+        (e.channel !== undefined && !text(e.channel, 120)) ||
         !text(e.target, 240, true) ||
         !Array.isArray(e.items) ||
         !e.items.length ||
@@ -89,6 +90,7 @@ export function records(board) {
   return rows;
 }
 export function stale(board, plan, accounts) {
+  if (!plan.channel || !plan.target) return 'Prepare a new preview with the recipient and channel.';
   if (!edit(accounts, plan.actor)) return 'The author no longer has editing access.';
   for (const item of plan.items) {
     const t = board.tasks.find((t) => t.id === item.id);
@@ -156,7 +158,7 @@ export function deliveryError(old, board, accounts, actor) {
     'at',
     'kind',
     ...(e.kind === 'preview'
-      ? ['name', 'summary', 'target', 'second', 'items', 'correction', 'intended']
+      ? ['name', 'summary', 'target', 'second', 'items', 'correction', 'intended', 'channel']
       : ['note', 'version', 'target', 'owner', 'task', 'attempt']),
   ];
   if (Object.keys(e).some((k) => !allowed.includes(k))) return 'Unexpected delivery fields.';
@@ -164,6 +166,7 @@ export function deliveryError(old, board, accounts, actor) {
   if (containsCredential(e)) return 'Remove credentials before saving this delivery.';
   const prior = records(old);
   if (e.kind === 'preview') {
+    if (!text(e.channel, 120) || !text(e.target, 240)) return 'Enter a recipient or destination and a channel.';
     if (
       e.id !== e.delivery ||
       !text(e.name, 120) ||
@@ -332,6 +335,22 @@ function actions(row) {
     return true;
   });
 }
+// Only this projection is shown as the recipient's copy. Keep review records on the board.
+export function recipientCopy(plan) {
+  return {
+    recipient: plan.target,
+    channel: plan.channel,
+    editions: plan.items.map(({ id, version, evidence }) => ({
+      id, version, text: evidence.output
+    })),
+  };
+}
+function recipientPreview(plan) {
+  const copy = recipientCopy(plan);
+  return `<section class="section stack"><h3>Recipient preview</h3>
+  <p>To · ${esc(copy.recipient || 'Unspecified')}<br>Channel · ${esc(copy.channel || 'Unspecified')}</p>
+  ${copy.editions.map(i => `<div class="stack"><small>VK-${i.id} · Edition ${i.version}</small><p class="delivery-copy" dir="auto">${esc(i.text)}</p></div>`).join('')}</section>`;
+}
 export function panel(t) {
   const all = records(db);
   const linked = [...all.values()].filter((r) => r.plan.items.some((i) => i.id === t.id)).reverse();
@@ -345,11 +364,11 @@ export function panel(t) {
      const p = row.plan;
      const warning = ['preview', 'approve'].includes(row.state) && stale(db, p, db.accounts);
      return `<details data-delivery="${esc(p.id)}"><summary>${esc(p.name)} · ${esc(states[row.state])}</summary><div class="stack">
- <p>${esc(p.summary)}</p>${p.intended ? '<p>Intended version · ' + esc(p.intended) + '</p>' : ''}<p>Destination · ${esc(p.target || 'Unspecified')}</p>
+ <p>${esc(p.summary)}</p>${p.intended ? '<p>Intended version · ' + esc(p.intended) + '</p>' : ''}${recipientPreview(p)}
  ${row.state === 'applied' && mismatch(row) ? '<p role="alert">The version or destination differs from the preview. Report the problem or record a correction.</p>' : ''}
  ${p.correction ? `<p>Corrects ${esc(all.get(p.correction)?.plan.name)}</p>` : ''}
  ${p.second && row.state === 'preview' ? '<p>Another editor must approve this version.</p>' : ''}
- ${p.items.map((i) => `<details><summary>VK-${i.id} · ${esc(i.evidence.title)} · v${i.version} · ${esc(itemProgress(row, i))}</summary><p>${esc(i.evidence.output)}</p></details>`).join('')}
+ ${p.items.map((i) => `<details><summary>VK-${i.id} · ${esc(i.evidence.title)} · v${i.version} · ${esc(itemProgress(row, i))}</summary><p>Decision · ${esc(i.decision || 'No separate decision')}</p></details>`).join('')}
  ${warning ? `<p class="danger">${esc(warning)}</p>` : ''}
  ${row.state === 'approve' && !edit(db.accounts, row.approval.actor) ? '<p>Reviewer access changed. Withdraw and prepare a new preview.</p>' : ''}
  ${row.state === 'unknown' || row.state === 'confirm' ? '<p>Check the destination before another attempt. Record what you find here.</p>' : ''}
@@ -435,7 +454,8 @@ export function open(t, kind = 'preview', ref) {
  ${
    preview
      ? `${input('name', 'Delivery name', ref ? 'Correction · ' + p.name : t.title, 120)}
- ${input('target', 'Audience or destination (optional)', p?.target || '', 240, false)}
+ ${input('target', 'Recipient or destination', p?.target || '')}
+ ${input('channel', 'Channel', p?.channel || '', 120)}
  ${input('intended', 'Intended version (optional)', '', 160, false)}
  <fieldset class="delivery-items"><legend>Work products</legend>${tasks
    .map((x) => {
@@ -443,10 +463,9 @@ export function open(t, kind = 'preview', ref) {
      return `<label class="check"><input type="checkbox" name="items" value="${x.id}" ${why ? 'disabled' : x.id === t.id ? 'checked' : ''}>${esc(x.title)} · ${esc(why || 'v' + productVersion(x))}</label>`;
    })
    .join('')}</fieldset>
- <label class="field">Summary<textarea name="summary" maxlength="4000" required>${esc(t.title)}</textarea></label>
+ <label class="field">Internal summary<textarea name="summary" maxlength="4000" required>${esc(t.title)}</textarea></label>
  ${editors.length > 1 ? '<label class="check"><input type="checkbox" name="second">Require another editor to approve</label>' : ''}`
-     : `<h3>${esc(p.name)}</h3><p>${esc(p.summary)}</p>${p.intended ? '<p>Intended version · ' + esc(p.intended) + '</p>' : ''}<p>Reviewed destination · ${esc(p.target || 'Unspecified')}</p>
- ${p.items.map((item) => `<p>VK-${item.id} · v${item.version} · ${esc(item.evidence.title)}</p><p>${esc(item.evidence.output)}</p>`).join('')}
+     : `<h3>${esc(p.name)}</h3><p>${esc(p.summary)}</p>${p.intended ? '<p>Intended version · ' + esc(p.intended) + '</p>' : ''}${recipientPreview(p)}
  ${kind === 'confirm' ? '<label class="check"><input type="checkbox" required> I checked the audience and this exact version</label>' : ''}
  ${row.attempt ? input('target', 'Actual audience or destination', previous.target || p.target, 240, ['applied', 'verified', 'recovered'].includes(kind)) + input('version', 'Observed version', previous.version, 160, ['applied', 'verified', 'recovered'].includes(kind)) : ''}
  ${
@@ -485,6 +504,7 @@ export function open(t, kind = 'preview', ref) {
       Object.assign(e, {
         name: get('name'),
         target: get('target'),
+        channel: get('channel'),
         summary: get('summary'),
         second: data.has('second'),
         items: tasks.filter((x) => ids.includes(x.id)).map(snapshot),

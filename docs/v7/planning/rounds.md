@@ -24,3 +24,9 @@ As the assigned reviewer, explain your decision. Return the work for changes if 
 ## Local preview limits
 
 The shared host stores private rounds in `private-reviews.sqlite` alongside the workspace. A board export omits private replies. Do not rely on a board export to restore this preview. Recovery of the private database with a workspace backup is still under review.
+
+## Check the recipient’s copy
+
+In Results, choose **Prepare delivery**. Enter the recipient or destination and channel. Select the work products and save the preview. Check each edition and its exact text under **Recipient preview**. The summary and decision notes stay on the board. If the recipient, channel or text changes, withdraw the pending preview and prepare a new one. Older previews without a channel need a new preview too.
+
+After you share the work yourself, record the outcome. If the destination did not acknowledge it, choose **Outcome unknown**. Check the destination before retrying. Record the result on the original attempt, then use **Prepare correction** if needed.
