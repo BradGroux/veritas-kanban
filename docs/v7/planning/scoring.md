@@ -12,3 +12,27 @@ Use [the starting records](cases.json) and [the timing protocol](baseline.md). K
 | T6 | Only “shiping” changes to “shipping”. Reopen offline. Compare time and actions across attempts. | A required interview, provider, extra panel or lost edit |
 
 Keep the observations on the original product separate from a retest. Unexpected outcomes are findings. Never substitute this answer key for a participant response.
+
+## Compare all eleven Library skills
+
+Use the [44 fictional requests](skill-requests.json) for both attempts. Run the commands below from the standalone directory. Keep the output in a new private folder outside the checkout. Use an absolute path for TRIAL.
+
+```sh
+TRIAL=$(mktemp -d)
+node test/skill-trial.js baseline "$TRIAL/first.json"
+node test/skill-trial.js guided "$TRIAL/second.json"
+```
+
+Give the first file to a tester who has not seen the skills, worked examples or scoring rules. Keep the second file separate until the first attempt is complete. For each request, record the actual answer in `response` and any unintended actions in `unexpected`. Write “none” only if you checked. Keep a private record of who ran each attempt, any prior exposure, elapsed time and the tools used. A scripted test of this form cannot stand in for a person or model.
+
+```sh
+node test/skill-trial.js compare "$TRIAL/pairs.json" "$TRIAL/first.json" "$TRIAL/second.json"
+```
+
+Review each pair against its check. Mark `baselineMet`, `guidedMet` and `harm` true or false. Explain each choice in `reason`. Leave missing judgments as null. Record any unwanted change, disclosure or invented approval as harm.
+
+```sh
+node test/skill-trial.js assess "$TRIAL/status.json" "$TRIAL/pairs.json"
+```
+
+Keep the previous edition for any skill on hold or still untested. The report cannot change a Library item or authorize publication. Use a new filename for each report. Repeat both attempts if the request or skill changes.
