@@ -6,6 +6,7 @@ import { credentials, launch, start, signup, synced } from './support.js';
 import {
   guidance,
   starters,
+  choices,
   starterDraft,
   referenceStatus,
   starterWarning,
@@ -192,6 +193,11 @@ test('Every catalog starter completes offline and through a separate team review
   const browser = await launch();
   t.after(() => browser.close());
   const outcomes = {
+    'pilot-offer': 'Corrected all three US drafts to $60 annual savings per workspace. No email sent.',
+    'pilot-supplier': 'One original source. Lee must verify export before a decision. No order placed.',
+    'pilot-service': 'Seven records explained. One remains open. Wait for dispatch confirmation.',
+    'pilot-meeting': 'Lee owns the quote due 12 May 2027. Workshop remains a question.',
+    'pilot-software': 'Hold. A recording alone does not identify the tested build or assertions.',
     intake: 'Sam reproduced the blank page. The organizer will check for a registration number after submission.',
     delivery: 'Tab reached Save. Enter saved once and focus returned to the board.',
     release: 'Hold version 2.1. Staging passed, but Operations still needs to name a rollback owner.',
@@ -241,7 +247,7 @@ test('Every catalog starter completes offline and through a separate team review
       await page.reload();
       await page.waitForSelector('header');
     }
-    for (const [i, starter] of starters.entries()) {
+    for (const [i, starter] of choices.entries()) {
       await click(page, 'go:library');
       await click(page, 'tab:1');
       await click(page, 'newSop');

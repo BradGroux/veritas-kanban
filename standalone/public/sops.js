@@ -486,7 +486,7 @@ document.addEventListener("change", ({ target }) => {
 });
 
 function openCatalog() {
-  const { starters, guidance, sourceRevision, checkedOn, referenceStatus } =
+  const { choices: starters, guidance, sourceRevision, checkedOn, referenceStatus } =
     catalog;
   const templates = starters
     .map((s, i) => {
@@ -494,7 +494,7 @@ function openCatalog() {
       return `<section class="section" data-entry data-tags="${esc(s.type)}"><h3>${esc(s.name)}</h3><p>${esc(s.purpose)}</p>
        <details class="project-guide"><summary>Steps and example</summary>
        <ol class="steps">${s.steps.map((step) => "<li>" + esc(step) + "</li>").join("")}</ol>
-       <p>Example · ${esc(s.example)}</p><p>Expected result · ${esc(s.success)}</p>
+       ${s.references ? "<p>Suggested skills · " + esc(s.references.split("\n").join(", ")) + "</p>" : ""}<p>Example · ${esc(s.example)}</p><p>Expected result · ${esc(s.success)}</p>
        <details><summary>Developer view</summary><pre>${esc(JSON.stringify(draft, null, 2))}</pre></details></details>
        ${cannotEditBoard() ? "" : btn("starter:" + i, "Use starter", "Plus", "border")}</section>`;
     })
@@ -540,7 +540,7 @@ function openCatalog() {
 }
 function useStarter(i) {
   if (cannotEditBoard()) return;
-  const s = catalog.starterDraft(catalog.starters[i], db.types);
+  const s = catalog.starterDraft(catalog.choices[i], db.types);
   show(
     "Review starter",
     "<p>Choose an owner and task type. Review the example and replace it with your own details.</p>" +

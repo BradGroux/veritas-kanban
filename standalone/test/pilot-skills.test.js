@@ -31,3 +31,37 @@ test('all eleven draft skills open from the keyboard without creating Library en
     await p.close();
   }
 });
+
+import { pilots } from '../public/pilot-procedures.js';
+import { choices, starterDraft, starterWarning } from '../public/catalog.js';
+test('five pilot procedures use editable copies, include every skill and open without running work', async (t) => {
+  const host = await start();
+  t.after(() => host.close());
+  const b = await launch();
+  t.after(() => b.close());
+  const p = await b.newPage({ viewport: { width: 390, height: 850 } });
+  p.setDefaultTimeout(3000);
+  await p.goto(host.url + '/?personal');
+  await p.waitForSelector('header');
+  await p.evaluate(() => go('library', 1));
+  assert.equal(pilots.length, 5);
+  const skills = new Set();
+  for (const item of pilots) {
+    const draft = starterDraft(item, ['Planning']);
+    assert.equal(starterWarning(draft), '');
+    assert.match(starterWarning({ ...draft, references: '' }), /Review/);
+    draft.references.split('\n').forEach((s) => skills.add(s));
+    await p.evaluate(() => openCatalog());
+    await p.locator('[data-a="starter:' + choices.indexOf(item) + '"]').press('Enter');
+    const form = p.locator('.screen form').last();
+    assert.equal(await form.evaluate((f) => f.starterSource.name), item.name);
+    assert.equal(await form.locator('[name=references]').inputValue(), item.references);
+    await form.locator('[value=draft]').click();
+    await p.waitForFunction(
+      (id) => db.procedureDrafts?.some((d) => d.starterId === id) && !saving && !queued,
+      item.id
+    );
+  }
+  assert.deepEqual(skills, new Set(starters.map((s) => s.name + ' · Draft 1')));
+  assert.equal(await p.evaluate(() => db.tasks.length), 0);
+});

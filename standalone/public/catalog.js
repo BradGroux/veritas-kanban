@@ -1,3 +1,4 @@
+import {pilots} from './pilot-procedures.js';
 export const sourceRevision = "38174178cd1847adb1b071f362896598cdcb1afd";
 export const checkedOn = "2026-12-24";
 export const guidance = [
@@ -247,6 +248,8 @@ export const starters = [
   },
 ];
 
+// Keep saved starter indices stable. Pilot drafts have no published source URL.
+export const choices = [...starters, ...pilots];
 export function referenceStatus(
   source,
   today = new Date(),
@@ -269,7 +272,7 @@ export function starterDraft(starter, types) {
     tools: [],
     roles: fields.steps.map((s) => s.split(" — ")[0]).join(", "),
     inputs: "Example · " + example,
-    references: sources
+    references: starter.references || sources
       .map((r) => r.file + " @ " + r.revision.slice(0, 8))
       .join("\n"),
     change: "From " + starter.name + " v" + version,
@@ -279,9 +282,10 @@ export function starterDraft(starter, types) {
 }
 export function starterWarning(s, today = new Date()) {
   if (!s.starterId) return "";
-  const current = starters.find((x) => x.id === s.starterId);
+  const current = choices.find((x) => x.id === s.starterId);
   if (!current || current.version !== s.starterVersion)
     return "Starter version changed. Compare with the catalog before reuse.";
+  if (current.references && !current.references.split("\n").every(line=>s.references?.split("\n").includes(line))) return "Review the skill references before reuse.";
   if (
     guidance.some(
       (r) =>
