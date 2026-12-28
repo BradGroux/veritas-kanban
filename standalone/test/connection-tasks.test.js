@@ -44,7 +44,7 @@ test('a lost reply after the actual workspace write can be reconciled without cr
     edition: '1',
     fields: ['title', 'revision'],
     expires: Date.now() + 60000,
-    maxRequests: 2,
+    maxRequests: 3,
     maxConcurrent: 1,
     maxMillis: 10000,
     maxCents: 0,
@@ -72,10 +72,18 @@ test('a lost reply after the actual workspace write can be reconciled without cr
     },
     runs
   );
+  const other = runs.submit(identity, { ...request, key: 'other' }, 0).id;
+  runs.approveAndStart(grantId, other, owner(), 'Ready');
+  assert.throws(() => tasks.accept(owner(), grantId, job, first.revision,'First try'), /Concurrent run/);
+  assert.equal(runs.status(identity, job).status, 'pending approval');
+  assert.equal(runs.decision(identity, job).decision, null);
+  assert.ok(runs.approvals(owner(), {}).entries.some(row => row.id === job));
+  runs.advance(grantId, other, 'failed');
   assert.equal(tasks.preview(owner(), grantId, job).destination, 'Launch');
   assert.equal(store.read(owner()).shared.tasks.length, 0);
   assert.throws(() => tasks.accept(owner(), grantId, job, first.revision,'Verified'), /Reply lost/);
   assert.equal(runs.status(identity, job).status, 'uncertain');
+  assert.equal(runs.decision(identity, job).decision.reason, 'Verified');
   runs.close();
   store.close();
   store = storage(dir);

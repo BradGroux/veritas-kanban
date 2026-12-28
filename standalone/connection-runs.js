@@ -248,95 +248,104 @@ export function connectionRuns(dir, workspace, owner, now = Date.now) {
       )
       .all(workspace, row.id, amount.parse(before), z.int().min(1).max(200).parse(limit));
   }
-  function advance(grantId, job, command, actor, reference = null, decision = null, attempt = null) {
+  function advance(...args) {
+    return transaction(() => transitionJob(...args));
+  }
+  // Persist the decision only if this request can also claim a run slot.
+  function approveAndStart(grantId, job, actor, reason) {
     return transaction(() => {
-      const row = find(grantId),
-        current = lookup(grantId, job);
-      requireThat(current, 'Receipt unavailable.');
-      if (decision) {
-        enabled(row);
-        requireThat(
-          owner(actor) === true &&
-            row.policy.expires > now() &&
-            current.status === 'pending approval',
-          'Review a current, unanswered request.'
-        );
-        const entry = vote.parse({ ...decision, actor: actor.id, at: now() });
-        requireThat(
-          command === (entry.choice === 'approve' ? 'approve' : 'cancel'),
-          'Check the decision.'
-        );
-        const storedInput = get(
-          'SELECT payload FROM connection_inputs WHERE workspace=? AND job=?',
-          job
-        );
-        const request = submission.parse(JSON.parse(storedInput.payload));
-        sql
-          .prepare('UPDATE connection_inputs SET payload=? WHERE workspace=? AND job=?')
-          .run(JSON.stringify({ ...request, decision: entry }), workspace, job);
-      }
-      const status = current.status;
-      let next,
-        deadline = current.deadline;
-      if (command === 'start' || command === 'approve') {
-        enabled(row);
-        requireThat(row.policy.expires > now(), 'Connection expired.');
-        if (command === 'approve') {
-          requireThat(
-            status === 'pending approval' && owner(actor) === true,
-            'Owner decision required.'
-          );
-          next = 'queued';
-        } else {
-          requireThat(status === 'queued', 'Work is not queued.');
-          requireThat(
-            inFlight(grantId) < row.policy.maxConcurrent,
-            'Concurrent run limit reached.'
-          );
-          deadline = Math.min(now() + row.policy.maxMillis, row.policy.expires);
-          if(row.policy.action==='review.read'){
-            requireThat(attempt && authorize(attempt.identity).id===grantId,'Review permission required.');
-            deadline=Math.min(deadline,amount.parse(attempt.deadline));
-            requireThat(deadline>now(),'The review deadline passed.');
-          }
-          next = 'running';
-        }
-      } else if (command === 'cancel') {
-        requireThat(
-          owner(actor) === true && ['pending approval', 'queued'].includes(status),
-          'Only waiting work can be cancelled.'
-        );
-        next = 'cancelled';
-      } else if (status === 'running') {
-        requireThat(
-          ['succeeded', 'failed', 'uncertain'].includes(command),
-          'Report the run outcome.'
-        );
-        next = now() >= deadline ? 'uncertain' : command;
-      } else {
-        requireThat(
-          status === 'uncertain' &&
-            owner(actor) === true &&
-            reference &&
-            ['succeeded', 'failed'].includes(command),
-          'Reconcile the effect with evidence.'
-        );
-        next = command;
-      }
-      sql
-        .prepare(
-          'UPDATE connection_jobs SET status=?,deadline=?,result=? WHERE workspace=? AND grantId=? AND id=?'
-        )
-        .run(
-          next,
-          deadline,
-          reference === null ? null : id.parse(reference),
-          workspace,
-          grantId,
-          job
-        );
-      return lookup(grantId, job);
+      transitionJob(grantId, job, 'approve', actor, null, { choice: 'approve', reason });
+      return transitionJob(grantId, job, 'start');
     });
+  }
+  function transitionJob(grantId, job, command, actor, reference = null, decision = null, attempt = null) {
+    const row = find(grantId),
+      current = lookup(grantId, job);
+    requireThat(current, 'Receipt unavailable.');
+    if (decision) {
+      enabled(row);
+      requireThat(
+        owner(actor) === true &&
+          row.policy.expires > now() &&
+          current.status === 'pending approval',
+        'Review a current, unanswered request.'
+      );
+      const entry = vote.parse({ ...decision, actor: actor.id, at: now() });
+      requireThat(
+        command === (entry.choice === 'approve' ? 'approve' : 'cancel'),
+        'Check the decision.'
+      );
+      const storedInput = get(
+        'SELECT payload FROM connection_inputs WHERE workspace=? AND job=?',
+        job
+      );
+      const request = submission.parse(JSON.parse(storedInput.payload));
+      sql
+        .prepare('UPDATE connection_inputs SET payload=? WHERE workspace=? AND job=?')
+        .run(JSON.stringify({ ...request, decision: entry }), workspace, job);
+    }
+    const status = current.status;
+    let next,
+      deadline = current.deadline;
+    if (command === 'start' || command === 'approve') {
+      enabled(row);
+      requireThat(row.policy.expires > now(), 'Connection expired.');
+      if (command === 'approve') {
+        requireThat(
+          status === 'pending approval' && owner(actor) === true,
+          'Owner decision required.'
+        );
+        next = 'queued';
+      } else {
+        requireThat(status === 'queued', 'Work is not queued.');
+        requireThat(
+          inFlight(grantId) < row.policy.maxConcurrent,
+          'Concurrent run limit reached.'
+        );
+        deadline = Math.min(now() + row.policy.maxMillis, row.policy.expires);
+        if(row.policy.action==='review.read'){
+          requireThat(attempt && authorize(attempt.identity).id===grantId,'Review permission required.');
+          deadline=Math.min(deadline,amount.parse(attempt.deadline));
+          requireThat(deadline>now(),'The review deadline passed.');
+        }
+        next = 'running';
+      }
+    } else if (command === 'cancel') {
+      requireThat(
+        owner(actor) === true && ['pending approval', 'queued'].includes(status),
+        'Only waiting work can be cancelled.'
+      );
+      next = 'cancelled';
+    } else if (status === 'running') {
+      requireThat(
+        ['succeeded', 'failed', 'uncertain'].includes(command),
+        'Report the run outcome.'
+      );
+      next = now() >= deadline ? 'uncertain' : command;
+    } else {
+      requireThat(
+        status === 'uncertain' &&
+          owner(actor) === true &&
+          reference &&
+          ['succeeded', 'failed'].includes(command),
+        'Reconcile the effect with evidence.'
+      );
+      next = command;
+    }
+    sql
+      .prepare(
+        'UPDATE connection_jobs SET status=?,deadline=?,result=? WHERE workspace=? AND grantId=? AND id=?'
+      )
+      .run(
+        next,
+        deadline,
+        reference === null ? null : id.parse(reference),
+        workspace,
+        grantId,
+        job
+      );
+    return lookup(grantId, job);
+
   }
   function expire() {
     return transaction(
@@ -496,6 +505,7 @@ export function connectionRuns(dir, workspace, owner, now = Date.now) {
     submit,
     history,
     advance,
+    approveAndStart,
     status: (identity, job) => lookup(authorize(identity).id, job),
   };
 }

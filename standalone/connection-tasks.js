@@ -115,8 +115,8 @@ export function connectionTasks(store, runs) {
     // Only the host can add the validated Library selection after parsing.
     if (item.workflow) command.workflow = item.workflow.index;
     if (item.receipt.status === 'pending approval')
-      runs.advance(grant, job, 'approve', owner, null, { choice: 'approve', reason });
-    runs.advance(grant, job, 'start');
+      runs.approveAndStart(grant, job, owner, reason);
+    else runs.advance(grant, job, 'start');
     try {
       const result = item.task
         ? store.taskOperation(owner, command, 'tasks')
