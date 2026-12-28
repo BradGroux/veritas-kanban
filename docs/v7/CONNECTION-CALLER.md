@@ -109,3 +109,11 @@ As the workspace owner, open **Inbox → View requests**. Filter by project or c
 Approve to start the work. **Return for changes** and **Reject** both end this request without changing the project. To correct a returned request, submit a new one with a fresh key and the current revision.
 
 Run `python3 examples/task-caller.py 7030 WORKSPACE decision --job RECEIPT_ID` with the same active connection. The reply contains `decision: null` until an owner decides. A decision includes the choice, time in Unix milliseconds and reason. Use **status** to check the actual result. Approval alone does not guarantee success.
+
+## Check an app before you connect it
+
+In **Settings → Access → View connections**, choose **Browse connections**. Search by role or open the [example description](examples/local-connection.json). The file lists the actions an app wants. It contains no addresses, account details or codes. Opening it cannot grant access.
+
+Choose **Check local access** for one action. This checks the host without contacting an external app. It cannot prove that the app works. Choose **Preview access**, review the project, fields and limits, then create the paused connection. Follow the setup steps above to activate it. Repeat for each action you approve. Worker and reviewer roles remain unavailable here.
+
+When an app changes its requests, pause the existing connection first. Review the new description and grant only what you need. Replacing a code pauses access and invalidates the old code. Revoking a grant keeps its request history.

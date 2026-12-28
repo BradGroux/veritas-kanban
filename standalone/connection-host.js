@@ -24,6 +24,13 @@ export function connectionHost(dir, store) {
   function owner(u, key, data) {
     check(u.role === 'owner', 'Owner required.', 403);
     const { command, grantId, job } = data;
+    if (command === 'capabilities') {
+      const procedures = store.read(u).shared?.sops ?? [];
+      const eligible = procedures.some(s => s.version && !s.retired && !s.agent &&
+        !s.tools?.length && !s.allowed?.length && s.steps?.length && !s.steps.some(recipeStep));
+      return {version:1,caller:['task.create','task.update',...(eligible?['workflow.start']:[])],
+        subscriber:['events.read'],worker:[],reviewer:[]};
+    }
     runs.expire();
     if (command === 'resend') return runs.resend(u, grantId, data.seq, data.attempt);
     if (command === 'list') return runs.list(u, data.before);

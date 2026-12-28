@@ -876,7 +876,7 @@ customElements.define("vk-callers", class extends HTMLElement {
       button(actions,"Done",()=>load());
       secret.focus();
     }
-    async function configure(subscriber=false) {
+    async function configure(subscriber=false, requested) {
       const {sourceEditor}=await import("./event-source.js");
       if(!ready())return;
       const form=document.createElement("form");
@@ -922,6 +922,16 @@ customElements.define("vk-callers", class extends HTMLElement {
         form.querySelector("p").remove();
         form.elements.limit.parentElement.firstChild.textContent="Notification limit";
         subscribe(form,data=>run(async()=>showCode(await call("create",data))));
+      }
+      if(requested){
+        form.elements.caller.value=requested.name;
+        if(!subscriber){
+          const action=form.elements.namedItem("action");
+          action.value=requested.action;
+          if(!action.value)throw Error("This action is no longer available.");
+          for(const option of action.options)option.disabled=!option.selected;
+          action.dispatchEvent(new Event("change"));
+        }
       }
       message.textContent=subscriber?"Receive notifications":"Connect a local app";
       list.replaceChildren(form);
@@ -975,6 +985,12 @@ customElements.define("vk-callers", class extends HTMLElement {
       const add=controls(list);
       button(add,"Connect an app",()=>configure());
       button(add,"Add subscriber",()=>configure(true));
+      button(add,"Browse connections",async()=>{
+        const {catalog}=await import("./connection-catalog.js");
+        if(!ready())return;
+        message.textContent="";
+        catalog({list,button,configure,load,ready,check:()=>call("capabilities")});
+      });
       if (entries.length || paused) button(controls(list),paused ? "Resume all requests":"Pause all requests",()=>change(paused?"resumeAll":"pauseAll"));
       for (const app of entries) {
         const {grantId,state}=app;
