@@ -14,7 +14,7 @@ async function audit(page, width, dark, name, overflow) {
       },
     });
     // Check text over solid surfaces where the browser also paints a
-    // select chevron, a dashboard ring or the history popover.
+    // select chevron, a dashboard ring or the history list.
     const luminance = (color) => {
       if (!/^rgb\(/.test(color))
         throw Error("Expected opaque RGB, got " + color);

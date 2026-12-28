@@ -273,7 +273,7 @@ for (const personal of [true, false])
         await synced(page);
       };
       const submit = async () => {
-        await page.press(".screen .primary", "Enter");
+        await page.press(":is(.screen,.task-editor) .primary", "Enter");
         await synced(page);
       };
       await page.evaluate(() => go("library", 1));
@@ -297,7 +297,7 @@ for (const personal of [true, false])
           .locator('[data-a^="goal:' + kind + '"]')
           .first()
           .press("Enter");
-        await page.fill(".screen [name=title]", title);
+        await page.fill(".task-editor [name=title]", title);
         await submit();
       }
       await press("back");

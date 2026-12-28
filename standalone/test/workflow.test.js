@@ -63,7 +63,7 @@ for (const personal of [false, true])
           .first()
           .press("Enter");
       const submit = async () => {
-        await page.click(".screen button.primary");
+        await page.click(".screen button.primary, .task-editor button.primary");
         await synced(page);
       };
       await page.evaluate(() => go("library", 1));
@@ -92,7 +92,7 @@ for (const personal of [false, true])
       await synced(page);
       await press("section:Workflow");
       await control("workflow:step-failed");
-      await page.fill(".screen [name=title]", "Missing sign-off");
+      await page.fill(".task-editor [name=title]", "Missing sign-off");
       await submit();
       assert.match(await page.innerText(".workflow"), /Completed[\s\S]*Failed/);
       assert.equal(
@@ -136,7 +136,7 @@ for (const personal of [false, true])
       );
       await control("workflow:step-retried");
       await control("workflow:work-cancelled");
-      await page.fill(".screen [name=title]", "Schedule changed");
+      await page.fill(".task-editor [name=title]", "Schedule changed");
       await submit();
       assert.match(await page.innerText(".workflow"), /Cancelled/);
       await control("workflow:work-resumed");
@@ -173,10 +173,10 @@ for (const personal of [false, true])
         await other.goto(server.url + "/#task/" + before.id + "?tab=workflow");
         await other.locator(".workflow summary").press("Enter");
         await other.locator('[data-a="workflow:work-cancelled"]').press("Enter");
-        await other.fill(".screen [name=title]", "Stop rollout");
+        await other.fill(".task-editor [name=title]", "Stop rollout");
         await gate.locator('[data-a="approve"]').press("Enter");
         await page.route("**/api/save", async route => {
-          await other.click(".screen button.primary");
+          await other.click(".task-editor button.primary");
           await synced(other);
           await route.continue();
         }, { times: 1 });

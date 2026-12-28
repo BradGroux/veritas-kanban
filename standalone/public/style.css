@@ -1789,8 +1789,7 @@ input[role="switch"]:checked::before {
   }
 }
 
-.chat-panel,
-#history {
+.chat-panel {
   position: fixed;
   right: 0;
   bottom: 0;
@@ -1909,15 +1908,13 @@ input[role="switch"]:checked::before {
   opacity: 0.45;
   cursor: default;
 }
-#history {
-  inset: 56px 14px auto auto;
-  margin: 0;
-  max-height: 65dvh;
-  overflow: auto;
-  width: min(380px, calc(100vw - 28px));
-  border-radius: 12px;
-  padding: 14px;
+#history:not([hidden]) {
+  flex:1;
+  min-height:0;
+  overflow:auto;
+  padding-block:var(--space-12);
 }
+.chat-panel:has(> #history:not([hidden])) > :not(.chat-head,#history) { display:none }
 #history .item {
   text-align: left;
   justify-content: start;
@@ -2571,20 +2568,9 @@ vk-artifact iframe { display:block; width:100%; height:clamp(200px,45dvh,520px);
 .library-form textarea[name=body] { min-height:10rem }
 .library-form small { color:var(--sub) }
 
-#skill-options {
-  width:max-content;
-  inset:auto;
-  margin:0;
-  padding:5px;
-  background:var(--paper);
-  color:var(--ink);
-  border:1px solid var(--line);
-  border-radius:10px;
-  box-shadow:0 6px 20px #0002;
-  max-width:calc(100vw - 16px);
-}
-.tabs [popovertarget="skill-options"] svg:last-child { display:block; width:14px }
-#skill-options button { text-align:left; display:flex; justify-content:flex-start; width:100%; min-height:42px }
+#skill-options[hidden] { display:none }
+#skill-options { justify-content:flex-end; margin-bottom:var(--space-16) }
+.tabs [aria-controls="skill-options"] svg:last-child { display:block; width:14px }
 .resource-editor {
   display:grid;
   grid-template-columns:minmax(0,1fr);
@@ -2818,3 +2804,15 @@ form:has(> .sop-save[open]) > :not(.sop-save) { display: none; }
 .subtask-editor .project-guide { margin:0 }
 .subtask-editor summary { min-height:var(--control-height); color:var(--sub) }
 .subtask-editor input,.subtask-editor select { min-width:0; max-width:100% }
+
+/* Keep the active editor in the same position as the value it replaces. */
+.detail #actions.task-editor { border:0; padding:0; min-width:0 }
+.task-editor form { width:100%; min-width:0; gap:var(--space-8) }
+.task-editor :is(input,textarea,select) { width:100%; min-width:0 }
+.task-editor .project-guide { margin:0 }
+.task-editor .project-guide .stack { margin-top:var(--space-8) }
+.detail .edit[aria-controls="actions"],
+.detail .check-line:has([aria-controls="actions"]),
+.detail .wrap:has(> [data-a="step"][aria-controls="actions"]),
+.task-editor + :is(.handoff-notes,.requirements-empty),
+.detail :is([data-a="step"],[data-a="requirement"],[data-a="handoff"])[aria-controls="actions"] { display:none }

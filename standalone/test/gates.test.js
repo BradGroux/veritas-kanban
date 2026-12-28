@@ -212,8 +212,8 @@ for (const phone of [true, false])
         await synced(page);
       };
       const act = (key) => press('[data-a^="' + key + '"]:visible');
-      const submit = () => press(".screen .primary");
-      const fill = (key, text) => page.fill(".screen [name=" + key + "]", text);
+      const submit = () => press(":is(.screen,.task-editor) .primary");
+      const fill = (key, text) => page.fill(":is(.screen,.task-editor) [name=" + key + "]", text);
       for (const title of ["Simple task", "Check the release notes"]) {
         await page.evaluate(() => action("new"));
         await fill("title", title);

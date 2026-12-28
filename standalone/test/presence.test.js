@@ -166,7 +166,7 @@ test(
     await other.focus("[data-a=edit]");
     await other.keyboard.press("Enter");
     await other.fill(
-      '[data-form="edit"] [name=title]',
+      '[data-form="edit:title"] [name=title]',
       "Never share this draft",
     );
     await status("Editing");
@@ -182,7 +182,7 @@ test(
     }
     await a.click("[data-a=edit]");
     await a.getByText("Eli Park is editing this task").waitFor();
-    await a.click(".screen [data-a=close]");
+    await a.click("#actions [data-a=closeActions]");
     await a.evaluate(() => {
       go("settings", 2);
       action("theme");
@@ -268,7 +268,7 @@ test(
       /Never share|Hidden archive|Prepare release|Eli Park/,
     );
     assert.deepEqual(frames.at(-1).find((x) => x.slot === 1).editing, []);
-    await b.click(".screen [data-a=close]");
+    await b.click("#actions [data-a=closeActions]");
     await b.evaluate(() => switchWorkspace());
     await b.click('dialog a[href="/?personal"]');
     await b.waitForFunction(

@@ -200,7 +200,7 @@ const steps = resume
         'preview',
         async () => {
           go('library', 3);
-          click('[popovertarget=skill-options]');
+          click('[aria-controls=skill-options]');
           act('editSkill:example');
           await submit();
           act('readSkill:' + db.resources[0].id);

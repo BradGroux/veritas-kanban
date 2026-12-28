@@ -721,7 +721,7 @@ function detail() {
     prop = (n, h) => `<div class="prop">${n}${h}</div>`;
   const plan = taskSection === "Plan";
   const checks = ` ${t.procedure ? '<div class="wrap">' + btn("taskSop", esc(t.procedure.name) + " · v" + sopVersion(t.procedure), "BookOpen", "blue") + btn("section:Workflow", "Workflow", "", "border") + "</div>" : ""}
- <section><div class="bar"><h2>Checklist <small>　${done(t)} of ${t.checks.length}</small></h2>${ib("step", "Add check", "Plus")}</div>
+ <section><div class="bar"><h2 class="row">Checklist${t.checks.length ? ` <small>${done(t)} of ${t.checks.length}</small>` : ""}</h2>${t.checks.length ? ib("step", "Add check", "Plus") : ""}</div>
  ${t.checks.map(([x, b, helper], i) => `<div class="row check-line"><label class="grow check ${b ? "checked" : ""}"><input data-change="check:${i}" type="checkbox" ${b ? "checked" : ""}>${esc(x)}</label>${helper ? `<small>${esc(helper)}</small>` : ""}${ib("editCheck:" + i, "Edit check " + (i + 1), "Pencil")}</div>`).join("") || '<div class="wrap">' + btn("step", "Add the first check", "Plus", "border") + "</div>"}</section>
 `;
   const results = ` <section><div class="bar"><h2>Work product</h2>${btn("output", t.output ? "Edit" : "Add", t.output ? "Pencil" : "Plus", "blue")}</div>
@@ -732,10 +732,10 @@ function detail() {
 `;
   const activity = ` <section><h2><button type="button" class="activity-history" data-a="fieldHistory" title="Compare earlier values" aria-label="Activity and field history">Activity</button></h2>${mentionControl()}${form("comment", inp("title", commentDrafts.get(t.id) || "", "Add a comment…", "required"), "Post")}${events(t.events, t)}${taskSection === "History" ? `<small class="task-metrics">${t.minutes} min recorded · ${t.events.length} updates</small>` : ""}</section>`;
   return `<div class="detail"><article><div class="stack"><div class="wrap">${tag(t)}${stage(t.s)}${stages[t.s]} ${t.bin ? btn("restore", t.bin === "backlog" ? "Plan" : "Restore", "RotateCcw", "border") : ""}${listNavigation()}</div>
- <button class="edit" data-a="edit" title="Edit task"><h1 tabindex="-1">${esc(t.title)}</h1></button>
+ <button class="edit" data-a="edit" title="Edit title"><h1 tabindex="-1">${esc(t.title)}</h1></button>
  ${drawerSummary(t)}
  <small data-editors role="status"></small>
- <button class="edit muted" data-a="edit">${esc(t.desc || "Add a description…")}</button></div>
+ <button class="edit muted" data-a="edit:description">${esc(t.desc || "Add a description…")}</button></div>
  ${drawerNav()}
  ${plan ? briefActions(t) + goalPanel(t, false) + taskFamily(t) + checks + results + linkedTasks(t) + activity : taskSection === "Results" ? `<vk-attempts data-task="${t.id}"></vk-attempts>` + resultFiles(t) + results + verificationPanel(t) + decisionHistory(t) + deliveries.panel(t) : taskSection === "History" ? checkHistory(t) + activity : drawerPanel(t)}
  </article>
@@ -874,7 +874,7 @@ function library(){return libraryContent()+libraryArchive()}
 function libraryContent() {
   const top = tabs(
     ["Tasks", "SOPs", "Actions", "Skills", "References"],
-    view >= 3 ? (cannotEditBoard() ? "" : view === 3 ? `<button type="button" class="border" popovertarget="skill-options">${I("Plus")}New skill${I("ChevronDown")}</button>` : btn("editReference","New reference","Plus","border")) : view === 2
+    view >= 3 ? (cannotEditBoard() ? "" : view === 3 ? `<button type="button" class="border" aria-controls="skill-options" aria-expanded="false">${I("Plus")}New skill${I("ChevronDown")}</button>` : btn("editReference","New reference","Plus","border")) : view === 2
       ? cannotEditBoard() ? "" : btn("addAction", "Add action", "Plus", "border")
       : view
         ? cannotEditBoard()
@@ -1121,6 +1121,44 @@ function closeActions() {
   trigger.removeAttribute("aria-controls");
   trigger.setAttribute("aria-expanded", "false");
   trigger.focus({ preventScroll: true });
+}
+// Use the task's existing form, draft and permission handlers for quick edits.
+function taskEditor(route, label, fields, submit = "Save", key = route) {
+  const trigger = app.querySelector(`.detail [data-a="${CSS.escape(key)}"]`);
+  if (!trigger || trigger.disabled) return;
+  if ($("#actions form") && touchedForms.has($("#actions form"))) {
+    $("#actions :is(input,textarea,select)")?.focus();
+    toast("Save or cancel this edit first.");
+    return;
+  }
+  closeActions();
+  dismissCodingReview();
+  const row = document.createElement("div");
+  row.id = "actions";
+  row.className = "inline-editor task-editor";
+  row.innerHTML = `<form class="stack" aria-label="${esc(label)}" data-form="${route}">${fields}
+    <div class="wrap"><button class="primary">${submit}</button>${btn("closeActions", "Cancel")}</div></form>`;
+  // Position is part of this draft. Do not dispatch an immediate property change.
+  row.querySelectorAll("[data-change]").forEach(el => el.removeAttribute("data-change"));
+  trigger.setAttribute("aria-controls", "actions");
+  trigger.setAttribute("aria-expanded", "true");
+  const anchor = trigger.closest(".check-line,.bar,.wrap") || trigger;
+  const disclosure = anchor.closest("details");
+  if (disclosure) disclosure.open = true;
+  anchor.after(row);
+  const input = row.querySelector("input,textarea,select");
+  input.focus();
+  if (input.tagName === "INPUT") input.select();
+  const form = row.querySelector("form");
+  form.addEventListener("submit", () => {
+    const target = key.startsWith("editCheck:") && form.elements.checkPosition
+      ? "editCheck:" + form.elements.checkPosition.value : key;
+    queueMicrotask(() => {
+      if (!form.isConnected && document.activeElement === document.body)
+        app.querySelector(`.detail [data-a="${CSS.escape(target)}"]`)?.focus({ preventScroll: true });
+    });
+  });
+  return form;
 }
 function actionRow(key, html) {
   const trigger = app.querySelector('[data-a="' + key + '"]');
@@ -2321,6 +2359,10 @@ function action(str) {
       return;
     }
     case "edit":
+      if (b === "description")
+        return taskEditor(str, "Edit description", area(t.desc, "Task description"));
+      if (b !== "both")
+        return taskEditor("edit:title", "Edit title", inp("title", t.title, "Task title", "required"), "Save", "edit");
       return show(
         "Edit task",
         field("Title", inp("title", t.title, "Task title", "required")) +
@@ -2334,10 +2376,9 @@ function action(str) {
         "output",
       );
     case "step":
-      return show(
+      return taskEditor("step",
         "Add check",
         inp("title", "", "What needs to be verified?", "required"),
-        "step",
         "Add",
       );
     case "template":
@@ -2419,10 +2460,8 @@ function action(str) {
       if (!workflow.transitions(t).includes(b))
         return toast("Check the current workflow step.");
       if (b === "step-failed" || b === "work-cancelled")
-        return show(
-          workflowLabels[b],
+        return taskEditor(str, workflowLabels[b],
           inp("title", "", "Reason", "required"),
-          str,
           workflowLabels[b],
         );
       return recordWorkflow(t, b, "");
@@ -2435,7 +2474,7 @@ function action(str) {
             ? btn("editBlock", "Edit blocker", "Pencil") +
               btn("unblock", "Resolve blocker", "Check")
             : btn("block", "Mark as blocked", "CircleAlert")) +
-          btn("edit", "Edit task", "Pencil") +
+          btn("edit:both", "Edit task", "Pencil") +
           (taskLinks.visibleTask(db, t)
             ? btn("pinTask", pinnedTask(t) ? "Unpin task" : "Pin task", "Pin")
             : "") +
@@ -2607,6 +2646,24 @@ function action(str) {
     }
   }
 }
+// Keep choices in the layout so they cannot cover adjacent controls.
+function toggleChoices(id, restore = true) {
+  const panel = document.getElementById(id);
+  const trigger = document.querySelector(`button[aria-controls="${id}"]`);
+  if (!panel || !trigger) return;
+  panel.hidden = !panel.hidden;
+  trigger.setAttribute("aria-expanded", String(!panel.hidden));
+  if (!panel.hidden) panel.querySelector("button")?.focus();
+  else if (restore) trigger.focus({ preventScroll: true });
+}
+document.addEventListener("click", (e) => {
+  const trigger = e.target.closest('button[aria-controls="history"],button[aria-controls="skill-options"]');
+  for (const panel of document.querySelectorAll("#history:not([hidden]),#skill-options:not([hidden])")) {
+    if (!panel.contains(e.target) && trigger?.getAttribute("aria-controls") !== panel.id)
+      toggleChoices(panel.id, false);
+  }
+  if (trigger) toggleChoices(trigger.getAttribute("aria-controls"));
+});
 document.addEventListener("click", (e) => {
   let x = e.target.closest("[data-a]");
   if (
@@ -3024,7 +3081,7 @@ document.addEventListener("submit", (e) => {
       const [check] = t.checks.splice(+b, 1);
       const updated = [x, x === check[0] && check[1]];
       if (data.stepHelper) updated.push(data.stepHelper);
-      t.checks.splice(+data.checkPosition, 0, updated);
+      t.checks.splice(Number(data.checkPosition ?? b), 0, updated);
       changeWork(t);
       log(t, "Edited checklist");
       break;
@@ -3043,6 +3100,8 @@ document.addEventListener("submit", (e) => {
       t.checks.push([x, false]);
       break;
     case "edit":
+      if (b === "title") y = t.desc;
+      if (b === "description") x = t.title;
       if (t.title !== x || t.desc !== y) {
         const values = {};
         if (t.title !== x) values.title = x;
@@ -3180,13 +3239,11 @@ document.addEventListener("keydown", (e) => {
     e.preventDefault();
     return switchWorkspace();
   }
-  if (e.key === "Escape" && $("#skill-options:popover-open")) {
+  if (e.key === "Escape" && $("#skill-options:not([hidden]),#history:not([hidden])")) {
     e.preventDefault();
-    $("#skill-options").hidePopover();
-    $('[popovertarget="skill-options"]').focus({ preventScroll: true });
+    toggleChoices($("#history:not([hidden]),#skill-options:not([hidden])").id);
     return;
   }
-  if ($("#history:popover-open") && e.key === "Escape") return;
   if (chatOpen && e.key === "Escape" && !menu) {
     e.preventDefault();
     return minimizeChat();

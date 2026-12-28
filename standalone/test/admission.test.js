@@ -1143,8 +1143,8 @@ for (const width of [320, 1440])
         ["add", "Confirm Friday"],
       ]) {
         await act("goal:" + kind);
-        await page.fill(".screen [name=title]", title);
-        await press(".screen .primary");
+        await page.fill(".task-editor [name=title]", title);
+        await press(".task-editor .primary");
       }
       await act("taskSections");
       await act("section:Run");

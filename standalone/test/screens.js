@@ -76,6 +76,10 @@ export const webCases = {
     ),
   ),
   drawerMore: ["project", 0, "open:1", "taskSections"],
+  editDescription: ["project", 0, "open:1", "edit:description"],
+  addDeliverable: ["project", 0, "open:1", "section:Results", "requirement"],
+  editHandoff: ["project", 0, "open:1", "section:Handoff", "handoff"],
+  addSubtask: ["project", 0, "open:1", "subtask"],
   editCheck: ["project", 0, "open:1", "editCheck:0"],
   listDetail: ["project", 1, "open:1"],
   compact: ["project", 0, "compactFixture"],
@@ -122,7 +126,7 @@ export const showScreen = ({ steps, fixture, dark }) => {
       document.querySelector(".diagnostic-panel").open = true;
     else if (a === "scheduleForm")
       document.querySelector(".schedule-editor").open = true;
-    else if (a === "history") document.querySelector("#history").showPopover();
+    else if (a === "history") document.querySelector('[aria-controls="history"]').click();
     else if (a === "expandGuide")
       document.querySelector(
         "dialog .project-guide, form .project-guide",
@@ -145,8 +149,8 @@ export async function showWebScreen(page, name, fixture, dark) {
     dark,
   });
   if (name === "skillMenu") {
-    await page.locator('[popovertarget="skill-options"]').press("Enter");
-    await page.locator("#skill-options:popover-open button:focus").waitFor();
+    await page.locator('[aria-controls="skill-options"]').press("Enter");
+    await page.locator("#skill-options:not([hidden]) button:focus").waitFor();
   } else if (name === "auditLog") {
     await page.locator("vk-audit-log summary").press("Enter");
     await page.locator("vk-audit-log li").first().waitFor();

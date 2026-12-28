@@ -295,7 +295,7 @@ function boardKey(e) {
     return switchProject(target);
   }
   const card = e.target.closest("main .card,main .task-row");
-  const title = e.target.closest("main button.edit[title='Edit task']");
+  const title = e.target.closest("main button.edit[data-a=edit]");
   if (!card && !title) return;
   const item = card
     ? db.tasks.find((t) => t.id === Number(card.dataset.a.split(":")[1]))
@@ -306,7 +306,7 @@ function boardKey(e) {
   e.preventDefault();
   if (e.repeat) return;
   if (cannotEditBoard()) return toast("Your role cannot edit shared work.");
-  if (key === "F2") return renameInline(card || title, item);
+  if (key === "F2") return title ? action("edit") : renameInline(card, item);
   const next = key === "d" ? 3 : item.s + (key === "]" ? 1 : -1);
   if (!stages[next] || next === item.s)
     return toast("Already " + stages[item.s] + ".");

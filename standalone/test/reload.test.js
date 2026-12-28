@@ -111,18 +111,18 @@ test("Refresh preserves checklist, task editor, comment and unsent chat without 
     await page.inputValue("[data-form=comment] input"),
     "Pending comment",
   );
-  await click("edit");
-  await page.fill(".screen textarea", "Unfinished description");
+  await click("edit:description");
+  await page.fill("#actions textarea", "Unfinished description");
   await reload();
   assert.equal(
-    await page.inputValue(".screen textarea"),
+    await page.inputValue("#actions textarea"),
     "Unfinished description",
   );
   assert.notEqual(
     await page.evaluate(() => task().desc),
     "Unfinished description",
   );
-  await page.click(".screen button.primary");
+  await page.click("#actions button.primary");
   await synced(page);
   await reload();
   assert.equal(await page.locator(".screen").count(), 0);

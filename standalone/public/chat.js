@@ -301,9 +301,9 @@ function drawChat() {
     })
     .join("");
   dock.innerHTML = `<section class="chat-panel" aria-label="Chat">
- <div class="row chat-head">${I("MessageSquare")}<b class="grow">Chat</b>${ib("newChat", "New chat", "Plus")}<button class="icon" aria-label="Chat history" title="Chat history" popovertarget="history">${I("Clock")}</button>${ib("chatMini", "Minimize chat", "Minus")}${ib("chatClose", "Close chat", "X")}</div>
+ <div class="row chat-head">${I("MessageSquare")}<b class="grow">Chat</b>${ib("newChat", "New chat", "Plus")}<button class="icon" aria-label="Chat history" title="Chat history" aria-controls="history" aria-expanded="false">${I("Clock")}</button>${ib("chatMini", "Minimize chat", "Minus")}${ib("chatClose", "Close chat", "X")}</div>
  ${roomChoice()}
- <div id="history" popover data-archive="${archivedChats ? "yes" : "no"}">${historyMarkup(archivedChats)}</div>
+ <div id="history" hidden data-archive="${archivedChats ? "yes" : "no"}">${historyMarkup(archivedChats)}</div>
  <div class="row chat-meta">${c ? `<span class="grow"><b>${esc(c.title)}</b><small>${esc(ctx.name)}</small></span>${ib("toggleChat", archivedChats ? "Restore chat" : "Archive chat", archivedChats ? "RotateCcw" : "Archive")}` : `<select aria-label="Context" name="chatScope"><option value="-1">Workspace</option>${choices}</select>`}</div>
  ${taskChip()}
  <details class="chat-sources"><summary>Context · ${chatTaskCount(ctx.tasks.length)}</summary><div>${ctx.manager ? "Manager · " + esc(ctx.manager) : ""}<p>${esc(ctx.goal)}</p>${ctx.tasks.map((t) => `<p>${esc(t.title)} · ${esc(t.status)}</p>`).join("") || "No board tasks yet."}</div></details>
@@ -597,6 +597,7 @@ function chatAction(a, b) {
     const pop = $("#history");
     pop.innerHTML = historyMarkup(pop.dataset.archive !== "yes");
     pop.dataset.archive = pop.dataset.archive === "yes" ? "no" : "yes";
+    pop.querySelector("button").focus();
     return;
   }
   if (["newChat", "thread", "toggleChat"].includes(a)) {

@@ -18,7 +18,7 @@ try {
 const draftEditors =
   /^(?:briefDraft|create:\d+|bulkEdit|project|rename|saveview|type:\d+|(?:template|sop|addAction)(?::\d+)?|edit(?:Skill|Reference)(?::[\w-]+)?)$/;
 const taskEditors =
-  /^(?:edit|subtask|output|step|block|handoff|requirement|editCheck:\d+|revise|approve|goal|rules|linkTask|helperProfile)$/;
+  /^(?:edit(?::title|:description)?|workflow:(?:step-failed|work-cancelled)|subtask|output|step|block|handoff|requirement|editCheck:\d+|revise|approve|goal|rules|linkTask|helperProfile)$/;
 const inlineDrafts =
   /^(?:name|boardDefaults|recurring|defaultAgent|linkCommit)$/;
 const touchedForms = new WeakSet();
@@ -199,7 +199,8 @@ function reopenEditor(saved) {
   else if (route === "linkTask") {
     action("more");
     if (app.querySelector('[data-a="linkTask"]')) editLink(task());
-  } else action(route);
+  } else if (route === "edit") action("edit:both");
+  else action(route);
   const form = [...app.querySelectorAll("main form")].find(
     (f) => f.dataset.form === route,
   );

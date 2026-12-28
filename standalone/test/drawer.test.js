@@ -159,8 +159,8 @@ test("Old section and mode links land on authorized tasks, including empty check
     }
   }
   await click("handoff");
-  await page.fill(".screen textarea", "Ask Eli for final dates.");
-  await page.click(".screen button.primary");
+  await page.fill("#actions textarea", "Ask Eli for final dates.");
+  await page.click("#actions button.primary");
   await synced(page);
   await capture(page, "drawer-handoff-phone");
   await page.reload();
@@ -171,9 +171,10 @@ test("Old section and mode links land on authorized tasks, including empty check
   await synced(page);
   assert.match(await page.innerText(".task-summary"), /Confirm dates/);
   await click("editCheck:1");
-  await page.fill(".screen [name=title]", "Set deadline");
+  await page.fill("#actions [name=title]", "Set deadline");
+  await page.click("#actions summary");
   await page.selectOption("[name=checkPosition]", "0");
-  await page.click(".screen button.primary");
+  await page.click("#actions button.primary");
   await synced(page);
   assert.match(await page.innerText(".task-summary"), /Set deadline/);
   await click("section:History");
@@ -192,8 +193,8 @@ test("Source bytes never satisfy deliverables, prior products and approval evide
   await click("open:3");
   await click("section:Results");
   await click("requirement");
-  await page.fill(".screen [name=title]", "Pricing");
-  await page.click(".screen button.primary");
+  await page.fill("#actions [name=title]", "Pricing");
+  await page.click("#actions button.primary");
   await synced(page);
   const [chooser] = await Promise.all([
     page.waitForEvent("filechooser"),
@@ -243,8 +244,8 @@ test("Source bytes never satisfy deliverables, prior products and approval evide
 test("Personal edits recover after a failed save without losing text", async (t) => {
   const { page, click } = await setup(t, 390, true);
   await click("open:1");
-  await click("edit");
-  await page.fill(".screen textarea", "Recovered draft");
+  await click("edit:description");
+  await page.fill("#actions textarea", "Recovered draft");
   await page.evaluate(() => {
     const original = browserBoard.api.bind(browserBoard);
     browserBoard.api = (path, data) => {
@@ -255,7 +256,7 @@ test("Personal edits recover after a failed save without losing text", async (t)
       return original(path, data);
     };
   });
-  await page.click(".screen button.primary");
+  await page.click("#actions button.primary");
   await page.getByText("Retry", { exact: true }).click();
   await synced(page);
   await page.reload();
@@ -571,7 +572,7 @@ for (const width of [320, 1440])
       await synced(page);
       await page.evaluate(() => openTask(3));
       const submit = async () => {
-        await page.press(".screen button.primary", "Enter");
+        await page.press(":is(.screen,.task-editor) button.primary", "Enter");
         await synced(page);
       };
       const section = async (key) => {
@@ -591,10 +592,10 @@ for (const width of [320, 1440])
       await click("taskSections");
       await section("Goals");
       await click("goal:create");
-      await page.fill(".screen [name=title]", "Update the pricing page");
+      await page.fill(":is(.screen,.task-editor) [name=title]", "Update the pricing page");
       await submit();
       await page.locator('[data-a^="goal:add:"]').first().click();
-      await page.fill(".screen [name=title]", "Check the date");
+      await page.fill(":is(.screen,.task-editor) [name=title]", "Check the date");
       await submit();
       await section("Plan");
       await record("Friday was wrong", "Failed");
@@ -913,8 +914,8 @@ for (const personal of [true, false])
         await page.selectOption("[data-change=" + field + "]", String(value));
       } else {
         if (field === "block") await click("more");
-        await click(({ desc: "edit", checks: "editCheck:0", block: "block" })[field]);
-        const editor = page.locator(field === "block" ? "[data-form=block]" : ".screen");
+        await click(({ desc: "edit:description", checks: "editCheck:0", block: "block" })[field]);
+        const editor = page.locator(field === "block" ? "[data-form=block]" : "#actions");
         await editor.locator(field === "desc" ? "textarea" : "[name=title]").fill(value);
         await editor.locator("button.primary").click();
       }

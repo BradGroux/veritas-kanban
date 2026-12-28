@@ -16,6 +16,10 @@ Check the sidebar, project heading and project switcher. In a shared workspace, 
 
 Open **New task**, enter **Verify checkout on Safari** and save. Open the task, test checkout in Safari and complete it. Check the result after refresh. On a small screen, return to List and find the title. If the board looks empty, verify the address and workspace, then clear filters and check Backlog and Archive.
 
+Select the title or description to change it in place. To change both at once, use **Edit task** in the task menu. Press Enter to save a title. In a description or handoff note, Enter starts a new line. Choose **Save** when you finish.
+
+In **Plan**, add a check and press Enter. Use the pencil to edit a check. **Check options** appears when you can move a check or assign a helper. Changing the text of a completed check makes it pending again. To name an expected deliverable, open **Results** and choose **Add** beside **Expected deliverables**. For notes to the next person, open **More → Handoff**.
+
 Create **Update the pricing page** for Saturday. Set a due date, priority and owner. Give **Verify annual billing** its own owner as a subtask. Use **Depends on** for a separate prerequisite. Finish the prerequisite and remaining subtasks before attempting completion. In Calendar, confirm the due date. To change several priorities, choose **Project options → Select tasks → Edit selected**. Leave unrelated properties at **Keep current**. Reopen one task to verify the edit.
 
 For a repeating task, review the [recurrence rules](../../standalone/README.md#recurring-work) before choosing the interval. Confirm the next task appears only once. For a backlog imported from another tracker, [preview the mapping](../GETTING-STARTED.md#import-issues-in-70) first.

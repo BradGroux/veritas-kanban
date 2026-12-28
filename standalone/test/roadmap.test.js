@@ -141,7 +141,7 @@ for (const personal of [true, false])
       await synced(page);
       assert.equal(await page.evaluate(() => db.removedActions.length), 0);
       await go("library", 3);
-      await page.click("[popovertarget=skill-options]");
+      await page.click("[aria-controls=skill-options]");
       await click("editSkill:example");
       await submit();
       const key = await page.evaluate(() => db.resources[0].id);

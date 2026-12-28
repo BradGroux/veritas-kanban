@@ -110,8 +110,8 @@ for (const personal of [true, false])
         await synced(page);
       };
       const act = (a, i) => press('[data-a^="' + a + '"]:visible', i);
-      const screen = page.locator(".screen form");
-      const submit = () => press(".screen .primary");
+      const screen = page.locator(":is(.screen,.task-editor) form");
+      const submit = () => press(":is(.screen,.task-editor) .primary");
       const goals = async () => {
         await act("taskSections");
         await act("section:Goals");
@@ -704,8 +704,8 @@ async function setupCheck(page) {
     ["add", "Submit the form"],
   ]) {
     await act("goal:" + kind);
-    await page.fill(".screen [name=title]", title);
-    await press(".screen .primary");
+    await page.fill(":is(.screen,.task-editor) [name=title]", title);
+    await press(":is(.screen,.task-editor) .primary");
   }
   const advice = page.locator(".retry-advice");
   const record = async (outcome, note) => {

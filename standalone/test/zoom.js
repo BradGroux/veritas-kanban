@@ -66,6 +66,33 @@ try {
           name === "welcome" ? empty : data,
           dark,
         );
+        // A menu can obscure a second control even if neither overflows.
+        const overlaps = await page.evaluate(() => {
+          const active = [...document.querySelectorAll(
+            "button,input,select,textarea,a[href],summary,[role=button],[role=switch],[contenteditable=true],[tabindex='0']",
+          )].filter(el => el.checkVisibility({visibilityProperty:true}) &&
+            !el.closest("[inert],[aria-hidden=true]") && !el.matches(":disabled") &&
+            getComputedStyle(el).pointerEvents !== "none");
+          const boxes = active.map(el => el.getBoundingClientRect());
+          const hits = [];
+          for (const [i, a] of boxes.entries()) {
+            if (a.bottom <= 0 || a.top >= innerHeight) continue;
+            for (let j = i + 1; j < boxes.length; j++) {
+              const b = boxes[j];
+              const left = Math.max(a.left, b.left, 0);
+              const top = Math.max(a.top, b.top, 0);
+              const w = Math.min(a.right, b.right, innerWidth) - left;
+              const h = Math.min(a.bottom, b.bottom, innerHeight) - top;
+              if (w <= 1 || h <= 1 || active[i].contains(active[j])) continue;
+              const stack = document.elementsFromPoint(left + w / 2, top + h / 2);
+              if (stack.includes(active[i]) && stack.includes(active[j]))
+                hits.push([active[i], active[j]].map(el =>
+                  el.dataset.a || el.getAttribute("aria-label") || el.name || el.tagName));
+            }
+          }
+          return hits;
+        });
+        assert.deepEqual(overlaps, [], name + " controls overlap at " + width);
         const edgeHighlights = await page.evaluate(() => {
           const matches = [];
           for (const el of document.querySelectorAll("body *")) {
@@ -73,8 +100,15 @@ try {
             const style = getComputedStyle(el);
             const left = parseFloat(style.borderLeftWidth);
             const right = parseFloat(style.borderRightWidth);
+            // Docked Chat shares the header divider. A colored or thicker edge is still a failure.
+            const chatDivider =
+              el.matches(".chat-panel") &&
+              left === 1 &&
+              style.borderLeftStyle === "solid" &&
+              style.borderLeftColor ===
+                getComputedStyle(el.querySelector(".chat-head")).borderBottomColor;
             const stripe =
-              left > right &&
+              left > right && !chatDivider &&
               (left > 1 || !el.matches(".props,.charts section"));
             const inset =
               /[1-9]\d*(?:\.\d+)?px 0px 0px 0px inset/.test(style.boxShadow) &&
@@ -176,6 +210,7 @@ try {
           clipped,
           focusIssues,
           edgeHighlights,
+          overlaps,
         });
         if (name === "skillMenu") {
           const menu = page.locator("#skill-options");
@@ -188,7 +223,7 @@ try {
           );
           await menu.getByText("Start with an example").click({ trial: true });
           await page.keyboard.press("Escape");
-          await page.locator('[popovertarget="skill-options"]:focus').waitFor();
+          await page.locator('[aria-controls="skill-options"]:focus').waitFor();
         }
         if (name === "auditLog") {
           const log = page.locator("vk-audit-log");
@@ -218,9 +253,12 @@ try {
           }
           await page.locator(".chat-launch").press("Enter");
           await page.locator(".chat-panel textarea").fill("Draft at 200%");
+          const panel = await page.locator(".chat-panel").boundingBox();
+          const coversBoard = panel.x === 0 && panel.width === width;
+          assert.equal(coversBoard, width < 1250);
           assert.equal(
             await page.locator("#app").evaluate((el) => el.inert),
-            width <= 550,
+            coversBoard,
           );
           await page.keyboard.press("Escape");
           assert.ok(
@@ -233,7 +271,7 @@ try {
             await page.inputValue(".chat-panel textarea"),
             "Draft at 200%",
           );
-          if (width <= 550) {
+          if (coversBoard) {
             await page.keyboard.press("Control+k");
             await page.waitForSelector("[name=query]:focus");
             await page.keyboard.press("Escape");

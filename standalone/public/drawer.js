@@ -80,6 +80,9 @@ function taskStep(t) {
 }
 function drawerSummary(t) {
   const blocked = t.s !== 3 && t.block;
+  // The type is already visible above the title. Only repeat actionable detail.
+  if (!blocked && !t.checks.length && t.s !== 3 && !teamStatus(t) && !dueLabel(t) && !workflow.stop(t))
+    return taskResponsibilities(t, "drawer");
   return `<div class="wrap task-summary"><span class="grow ${blocked ? "danger" : "muted"}">${esc(taskStep(t))}</span>${workflow.stop(t) ? (taskSection === "Workflow" ? "" : btn("section:Workflow", "Workflow", "", "border")) : blocked ? btn("unblock", "Resolve", "Check", "border") : ""}${dueLabel(t)}</div>${taskResponsibilities(t, "drawer")}`;
 }
 function switchSection(name, fromLink = false) {
@@ -138,6 +141,7 @@ function drawerAction(a, b, t) {
     case "section":
       return switchSection(b);
     case "editCheck": {
+      if (!t.checks[b]) return;
       const current = t.checks[b][2];
       const routes =
         session.local && me === 0 && !db.boardOnly ? session.engines : [];
@@ -147,31 +151,24 @@ function drawerAction(a, b, t) {
         .map((c) => c.key);
       if (current && !options.includes(current)) options.push(current);
 
-      return show(
-        "Edit check",
-        inp("title", t.checks[b][0], "Check", "required") +
-          field(
-            "Position",
-            select(
-              "checkPosition",
-              t.checks.map((_, i) => String(i + 1)),
-              +b,
-              "Position",
-            ),
-          ) +
-          (options.length
-            ? `<label class="field">Step helper<select name="stepHelper"><option value="">Manual</option>${options.map((key) => `<option ${key === current ? "selected" : ""}>${esc(key)}</option>`).join("")}</select></label><p class="muted">Save assigns this step only. No message will be sent and no tools will run.</p>`
-            : ""),
-        "editCheck:" + b,
-      );
+      const position = t.checks.length > 1
+        ? field("Position", select("checkPosition", t.checks.map((_, i) => String(i + 1)), +b, "Position"))
+        : "";
+      const helper = options.length
+        ? `<label class="field">Step helper<select name="stepHelper"><option value="">Manual</option>${options.map((key) => `<option ${key === current ? "selected" : ""}>${esc(key)}</option>`).join("")}</select></label><p class="muted">Save assigns this step only. No message will be sent and no tools will run.</p>`
+        : "";
+      const settings = position || helper
+        ? `<details class="project-guide"><summary>Check options</summary><div class="stack">${position}${helper}</div></details>`
+        : "";
+      return taskEditor("editCheck:" + b, "Edit check",
+        inp("title", t.checks[b][0], "Check", "required") + settings);
     }
     case "copyBrief":
       return copyBrief(t);
     case "handoff":
-      return show(
+      return taskEditor("handoff",
         "Handoff",
         area(t.handoff, "What should the next person know?"),
-        "handoff",
       );
     case "editBlock":
       return show(
@@ -180,10 +177,9 @@ function drawerAction(a, b, t) {
         "block",
       );
     case "requirement":
-      return show(
+      return taskEditor("requirement",
         "Expected deliverable",
         inp("title", "", "What must be delivered?", "required"),
-        "requirement",
         "Add",
       );
     case "deliver":
@@ -462,7 +458,7 @@ function resultFiles(t) {
  ${(t.sources || []).map((file, i) => btn("source:" + i, esc(file.name), "Paperclip", "item") + (/\.html?$/i.test(file.name) ? artifactPreview(i, file.name, true) : "")).join("") || "<small>Reference files are separate from delivered work.</small>"}
  </section><section>
  <div class="wrap"><h2 class="grow">Expected deliverables</h2>${btn("requirement", "Add", "Plus", "blue")}</div>
- ${(t.requirements || []).map((r, i) => `<div class="wrap"><span class="grow">${esc(r.title)}<br><small>${r.version ? "Delivered · Version " + r.version : "Pending"}</small></span>${t.output?.trim() && r.version !== version ? btn("deliver:" + i, "Use version " + version, "Check", "border") : ""}${ib("removeRequirement:" + i, "Remove requirement " + (i + 1), "X")}</div>`).join("") || "<small>No deliverables requested.</small>"}
+ ${(t.requirements || []).map((r, i) => `<div class="wrap"><span class="grow">${esc(r.title)}<br><small>${r.version ? "Delivered · Version " + r.version : "Pending"}</small></span>${t.output?.trim() && r.version !== version ? btn("deliver:" + i, "Use version " + version, "Check", "border") : ""}${ib("removeRequirement:" + i, "Remove requirement " + (i + 1), "X")}</div>`).join("") || "<small class=requirements-empty>No deliverables requested.</small>"}
  </section>${t.output ? `<small>Current work product · Version ${version}</small>` : ""}`;
 }
 function deliverVersion(t, i) {
@@ -613,7 +609,7 @@ function handoffPanel(t) {
   <p class="handoff-text" tabindex="0" data-copy-text="${esc(brief.text)}">${brief.html}</p>
   <div role="status" class="muted" data-brief-status></div>
   <div class="bar"><h2>Notes</h2>${btn("handoff", t.handoff ? "Edit" : "Add", "Pencil", "blue")}</div>
-  <p>${esc(t.handoff || "No handoff notes yet.")}</p><small>Notes are separate from the generated brief.</small></section>`;
+  <p class="handoff-notes">${esc(t.handoff || "No handoff notes yet.")}</p><small>Notes are separate from the generated brief.</small></section>`;
 }
 async function copyBrief(t) {
   const text = $(".handoff-text"),

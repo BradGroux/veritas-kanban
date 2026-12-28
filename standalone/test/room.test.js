@@ -406,7 +406,7 @@ test("Private history, linked drafts, keyboard focus and shared drafts stay in t
   await page.click('[data-a="open:2"]');
   await page.click(".chat-launch");
   assert.equal(await privateDraft.inputValue(), "");
-  await page.click("[popovertarget=history]");
+  await page.click("[aria-controls=history]");
   assert.equal(await page.locator("#history .item").count(), 0);
   await page.keyboard.press("Escape");
   await page.click("[data-a=room]");

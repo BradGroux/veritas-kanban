@@ -125,7 +125,7 @@ test('a rejected Mac assignment stays visible after the Run panel refresh', asyn
   await page.locator('[data-a=edit]').first().click();
   await page.waitForFunction(() => !codingJob);
   assert.deepEqual(await page.evaluate(() => reviewMessages.slice(-2)), [['run',editing],['cancel',editing]]);
-  assert.equal(await page.locator('form[data-form=edit] [name=title]').count(),1);
+  assert.equal(await page.locator('#actions form [name=title]').count(),1);
   await page.locator('[data-a=close],[data-a=closeActions]').first().click();
   await page.evaluate(() => switchSection('Run'));
   await page.evaluate(()=>{

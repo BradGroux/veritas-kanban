@@ -180,7 +180,8 @@ const draftShelf = (() => {
       row.saved = saved;
       row.label = form.closest(".screen")
         ? screens.at(-1).title
-        : form.querySelector("h2,b")?.textContent ||
+        : form.getAttribute("aria-label") ||
+          form.querySelector("h2,b")?.textContent ||
           form.closest("section")?.querySelector("h2")?.textContent ||
           "Edit " + names[page];
     }

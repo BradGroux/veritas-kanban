@@ -771,7 +771,7 @@ test("Owners inspect a redacted task audit by keyboard on phone and desktop", as
   await synced(page);
   await page.click("article h1");
   await page.fill("[name=title]", "Another title");
-  await page.click("[data-form=edit] .primary");
+  await page.click("#actions .primary");
   await synced(page);
   await page.evaluate(() => go("settings", 7));
   const log = page.locator("vk-audit-log");

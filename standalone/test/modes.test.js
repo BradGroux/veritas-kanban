@@ -43,8 +43,8 @@ for (const width of [390, 1440])
         await page.click(".screen button.primary");
         assert.ok(await page.evaluate(() => task().reviewer === -1 && !task().watchers?.length));
         await click("edit");
-        await input.fill(title + " today");
-        await page.click(".screen button.primary");
+        await page.fill("#actions [name=title]", title + " today");
+        await page.click("#actions button.primary");
         await click("complete");
         await synced(page);
         if (process.env.MODES_DIR) {

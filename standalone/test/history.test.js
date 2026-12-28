@@ -172,7 +172,7 @@ async function create(page, title) {
 async function edit(page, title) {
   await page.click("article h1");
   await page.fill("[name=title]", title);
-  await page.click("[data-form=edit] .primary");
+  await page.click("#actions .primary");
   await synced(page);
 }
 async function shot(page, label) {
@@ -287,7 +287,7 @@ test("Two tabs compare repeated conflicts and refuse a stale restore", async (t)
   await b.click("article h1");
   await b.fill("[name=title]", "My draft");
   await edit(a, "First intervening change");
-  await b.click("[data-form=edit] .primary");
+  await b.click("#actions .primary");
   await b.waitForSelector("dialog .field-value");
   assert.match(await b.innerText("dialog"), /First intervening change/);
   await a.selectOption("[data-change=owner]", "0");
@@ -339,7 +339,7 @@ test("A lost save response can be retried without recording another edit", async
   });
   await page.click("article h1");
   await page.fill("[name=title]", "After retry");
-  await page.click("[data-form=edit] .primary");
+  await page.click("#actions .primary");
   await page.click('dialog button:text("Retry")');
   await synced(page);
   await page.reload();
@@ -626,7 +626,8 @@ test("Review competing fields independently and preserve the other writer's titl
   b.setDefaultTimeout(6000);
   await b.goto(server.url);
   await b.click('[data-a="open:1"]');
-  await b.click("article h1");
+  await b.click("[data-a=more]");
+  await b.click('[data-a="edit:both"]');
   await b.fill("[name=title]", "Local title");
   await b.fill("[data-form=edit] textarea", "Local description");
   await edit(a, "Shared title");
@@ -644,7 +645,7 @@ test("Review competing fields independently and preserve the other writer's titl
   await a.click('[data-a="more"]');
   await a.click('[data-a="archive"]');
   await synced(a);
-  await b.click("[data-form=edit] .primary");
+  await b.click("#actions .primary");
   await b.waitForSelector('dialog :text("no longer active")');
   assert.equal(await b.locator("dialog .primary").count(), 0);
   assert.equal(await b.evaluate(() => draftShelf.records().length), 1);

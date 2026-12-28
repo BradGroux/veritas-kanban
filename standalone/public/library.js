@@ -132,23 +132,6 @@ const skillExample = {
 };
 const resourcesOf = (kind) =>
   (db.resources || []).filter((r) => r.kind === kind);
-document.addEventListener(
-  "beforetoggle",
-  (event) => {
-    if (event.target.id !== "skill-options" || event.newState !== "open")
-      return;
-    const rect = $('[popovertarget="skill-options"]').getBoundingClientRect();
-    const style = event.target.style;
-    const alignLeft = rect.left < innerWidth / 2;
-    style.left = alignLeft ? Math.max(8, rect.left) + "px" : "auto";
-    style.right = alignLeft
-      ? "auto"
-      : Math.max(8, innerWidth - rect.right) + "px";
-    style.top =
-      Math.max(8, Math.min(rect.bottom + 4, innerHeight - 112)) + "px";
-  },
-  true,
-);
 function resourceRows(kind) {
   const skill = kind === "Skill";
   const help = skill
@@ -162,8 +145,8 @@ function resourceRows(kind) {
     .join("");
   const options =
     skill && !cannotEditBoard()
-      ? `<div id="skill-options" popover role="group" aria-label="New skill">
-      <button type="button" data-a="editSkill" autofocus>Blank skill</button>
+      ? `<div id="skill-options" class="wrap" hidden role="group" aria-label="New skill">
+      <button type="button" data-a="editSkill" class="border">Blank skill</button>
       ${btn("editSkill:example", "Start with an example")}</div>`
       : "";
   return (
@@ -208,7 +191,6 @@ function skillFile(r) {
   );
 }
 function openResource(a, id, version) {
-  $("#skill-options:popover-open")?.hidePopover();
   const skill = a.endsWith("Skill"),
     kind = skill ? "Skill" : "Reference",
     label = kind.toLowerCase();
