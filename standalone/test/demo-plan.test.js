@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { inspectPage, propose } from '../demo-plan.js';
@@ -32,6 +33,31 @@ test('inspect task review and conditional form without acting', async (t) => {
   assert.equal(draft.scenes[0].action, 'click');
   assert.equal(await page.evaluate(() => JSON.stringify(db)), before);
   await assert.rejects(inspectPage(page, 'http://127.0.0.1:1'));
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  const button = (name) => page.getByRole('button', { name, exact: true });
+  await button('Task actions').click();
+  await button('Record demo').click();
+  await page.waitForTimeout(200);
+  assert.deepEqual(errors, []);
+  await page.fill('[name=goal]', 'Send to review');
+  await page.fill('[name=audience]', 'Project owners');
+  await button('Suggest steps').click();
+  await page.fill('[name=expected]', 'In review');
+  await button('Add step').click();
+  await button('Move up').last().click();
+  await button('Remove').first().click();
+  assert.equal(await page.locator('[name=control]').inputValue(), 'Send to review');
+  const saved = page.waitForEvent('download');
+  await button('Download plan').click();
+  const exported = JSON.parse(await readFile(await (await saved).path(), 'utf8'));
+  assert.equal(propose(exported, [first]).readyForRehearsal, true);
+  assert.equal(await page.evaluate(() => JSON.stringify(db)), before);
+  await page.setViewportSize({ width: 390, height: 820 });
+  await assertCheckboxSpacing(page);
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await page.setViewportSize({ width: 1100, height: 760 });
+
   const form = (show) =>
     '<label>Delivery<select required><option>Collect</option><option>Ship</option></select></label><label ' +
     (show ? '' : 'hidden') +
@@ -65,3 +91,18 @@ test('inspect task review and conditional form without acting', async (t) => {
   assert.match(propose(request, [open, closed, open]).scenes[2].problem, /More than one/);
   assert.throws(() => propose({ ...request, password: 'unsafe' }, []));
 });
+
+async function assertCheckboxSpacing(page) {
+  const rows = await page.locator('.screen label.check').evaluateAll((labels) =>
+    labels.map((label) => {
+      const box = label.querySelector('input').getBoundingClientRect();
+      const text = label.querySelector('span').getBoundingClientRect();
+      return (
+        box.width === 18 &&
+        text.left - box.right === 10 &&
+        Math.abs(text.top + text.height / 2 - box.top - box.height / 2) < 1
+      );
+    })
+  );
+  assert.ok(rows.length && rows.every(Boolean));
+}

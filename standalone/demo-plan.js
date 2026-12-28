@@ -1,3 +1,4 @@
+import { visibleControls } from './public/demo-controls.js';
 // Author supplies the test page and fictional fixture. Never persist page HTML or field values.
 import { z } from 'zod';
 const text = z
@@ -19,6 +20,7 @@ const step = z.strictObject({
   recovery: z.boolean().default(false),
 });
 const spec = z.strictObject({
+  version: z.literal(1).default(1),
   goal: text,
   audience: text,
   environment: label,
@@ -31,64 +33,7 @@ const spec = z.strictObject({
 export async function inspectPage(page, origin) {
   if (new URL(page.url()).origin !== origin || !/^http:\/\/127\.0\.0\.1:\d+$/.test(origin))
     throw Error('Choose the permitted local test page.');
-  return page.evaluate((expected) => {
-    if (location.origin !== expected) throw Error('Page changed.');
-    const controls = [];
-    for (const el of document.querySelectorAll(
-      'button,input,select,textarea,a[href],[role=button]'
-    )) {
-      if (
-        !el.checkVisibility({ visibilityProperty: true, opacityProperty: true }) ||
-        !el.getClientRects().length ||
-        el.closest('[inert],[aria-hidden=true]')
-      )
-        continue;
-      if (
-        el.matches('input[type=password],input[type=hidden],input[type=file]') ||
-        /password|secret|token|one-time-code|api.?key/i.test(
-          [el.name, el.autocomplete, el.id].join(' ')
-        )
-      )
-        continue;
-      const labelled = el
-        .getAttribute('aria-labelledby')
-        ?.split(/\s+/)
-        .map((id) => document.getElementById(id)?.innerText)
-        .join(' ');
-      const caption = el.labels?.[0]?.cloneNode(true);
-      caption?.querySelectorAll('input,textarea,select,button').forEach((c) => c.remove());
-      const name = (
-        labelled ||
-        el.getAttribute('aria-label') ||
-        caption?.textContent ||
-        (el.matches('button,a,[role=button]') ? el.innerText : '') ||
-        el.title ||
-        ''
-      )
-        .trim()
-        .replace(/\s+/g, ' ');
-      if (!name || /password|passcode|token|api.?key|secret/i.test(name)) continue;
-      const action = el.matches('a')
-        ? 'navigate'
-        : el.matches('select')
-          ? 'select'
-          : el.matches('input[type=checkbox],input[type=radio]')
-            ? 'check'
-            : el.matches('input:not([type=submit],[type=button]),textarea')
-              ? 'fill'
-              : 'click';
-      controls.push({
-        name,
-        action,
-        required: !!el.required || el.getAttribute('aria-required') === 'true',
-        disabled: el.matches(':disabled,[aria-disabled=true]'),
-        choices: el.matches('select')
-          ? [...el.options].filter((o) => !o.disabled && !o.hidden).map((o) => o.label)
-          : [],
-      });
-    }
-    return { width: innerWidth, height: innerHeight, controls };
-  }, origin);
+  return page.evaluate(visibleControls, origin);
 }
 export function propose(input, states) {
   const plan = spec.parse(input);

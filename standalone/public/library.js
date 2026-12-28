@@ -168,7 +168,7 @@ function resourceRows(kind) {
       : "";
   return (
     options +
-    (skill ? '<div class="wrap">' + btn("inventory", "Document this project", "FileText", "border") + "</div>" : "") +
+    (skill ? '<div class="wrap">' + btn("inventory", "Document this project", "FileText", "border") + btn("demoPlan", "Record demo", "Play", "border") + "</div>" : "") +
     '<p class="muted">' +
     help +
     "</p>" +

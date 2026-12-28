@@ -2115,6 +2115,12 @@ function action(str) {
       filter = 0;
       rememberProjectLayout();
       return commit();
+    case "demoPlan": {
+      const start = app.querySelector("main");
+      return import("./demo-editor.js").then(planner => {
+        if (start?.isConnected) planner.openPlanner();
+      }).catch(() => toast("Could not open the demo planner. Reload and try again."));
+    }
     case "inventorySkill":
       if (!cannotEditBoard()) projectInventory.skill();
       return;
@@ -2137,6 +2143,7 @@ function action(str) {
             "Filter tasks",
           ) +
           btn("inventory", "Document this project", "FileText") +
+          btn("demoPlan", "Record demo", "Play") +
           btn("resetProjectView", "Reset my project view", "RotateCcw") +
           btn("saveview", "Save current view", "Pin") +
           db.views
@@ -2414,6 +2421,7 @@ function action(str) {
             ? btn("linkTask", "Link task", "GitBranch")
             : "") +
           btn("inventory", "Document this project", "FileText") +
+          btn("demoPlan", "Record demo", "Play") +
           btn("duplicate", "Duplicate", "Copy") +
           (t.bin
             ? btn(

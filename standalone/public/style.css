@@ -2797,3 +2797,6 @@ form:has(> .sop-save[open]) > :not(.sop-save) { display: none; }
 .review-page .wrap input[type=checkbox] { width: 16px; height: 16px; flex: none; accent-color: var(--accent); }
 
 [data-inventory], [data-inventory] details { min-width: 0; overflow-wrap: anywhere; }
+[data-scenes] button[hidden] { display:none }
+[data-scenes] h2 { margin-bottom:0 }
+[data-inventory] li { margin-block:var(--space-6) }
