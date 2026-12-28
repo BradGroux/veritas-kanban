@@ -173,6 +173,7 @@ function sopForm(s, draft = false) {
     );
   };
   return (
+    (s?.base && procedures()[s.base.index] ? `<details><summary>Compare with version ${sopVersion(procedures()[s.base.index])}</summary>${sopDocument(procedures()[s.base.index])}</details>`:"")+
     (s && catalog.starterWarning(s)
       ? '<p role="status" class="danger">' +
         esc(catalog.starterWarning(s)) +
@@ -266,6 +267,10 @@ function saveProcedure(f, data, b, privateDraft) {
     );
     return false;
   }
+  if(priorDraft?.correction && prev?.owner!==me){
+    toast("Only the current SOP owner can review this suggestion.");
+    return false;
+  }
   const { history = [], ...prior } = prev || {};
   const entry = {
     agent,
@@ -292,7 +297,7 @@ function saveProcedure(f, data, b, privateDraft) {
   entry.tools = new FormData(f).getAll("tools").map(Number);
   if (privateDraft) {
     const { history, version, ...copy } = entry;
-    drafts[draftIndex ?? drafts.length] = { ...copy, base };
+    drafts[draftIndex ?? drafts.length] = { ...copy, base, ...(priorDraft?.correction?{correction:true}:{}) };
     toast("Private draft saved");
     return true;
   }
@@ -355,7 +360,7 @@ function sopDrafts() {
   return (db.procedureDrafts || [])
     .map(
       (s, i) =>
-        `<section><h2>${esc(s.name)}</h2><p class="muted">Private draft${s.base ? " · Based on version " + esc(s.base.version) : ""}</p><div class="wrap">${btn("resumeSop:" + i, "Resume draft", "Pencil", "border")}${s.base ? btn("copyDraft:" + i, "Open as new SOP") : ""}</div></section>`,
+        `<section><h2>${esc(s.name)}</h2><p class="muted">Private draft${s.base ? " · Based on version " + esc(s.base.version) : ""}</p><div class="wrap">${btn("resumeSop:" + i, "Resume draft", "Pencil", "border")}${s.correction ? btn("discardCorrection:"+i,"Reject suggestion") : s.base ? btn("copyDraft:" + i, "Open as new SOP") : ""}</div></section>`,
     )
     .join("");
 }
@@ -550,4 +555,54 @@ function useStarter(i) {
   );
   $(".screen form").starterSource = s;
   $(".screen form").dataset.starter = i;
+}
+
+// Only references and the owner's wording enter the draft. Never copy task bodies.
+function procedureCases() {
+  return db.tasks.filter(t => !t.bin && activeProject(t.p));
+}
+function proposeSteps(index) {
+  const current=procedures()[index];
+  if(current.retired || current.owner!==me || cannotEditBoard())return;
+  const cases=procedureCases();
+  if(cases.length<2)return toast("Choose two different tasks after the correction happens again.");
+  const options='<option value="">Choose a task</option>'+cases.map(t=>
+    `<option value="${t.id}">VK-${t.id} · ${esc(t.title)}</option>`).join("");
+  show("Propose a change",
+    `<h2>${esc(current.name)} · Version ${sopVersion(current)}</h2>
+    <p>Choose two tasks that needed the same correction. Only the task numbers go into the revision notes.</p>
+    <label class="field">First example<select name="first" required>${options}</select></label>
+    <label class="field">Second example<select name="second" required>${options}</select></label>
+    <h2>Current steps</h2><ol class="steps">${current.steps.map(s=>"<li>"+esc(s)+"</li>").join("")}</ol>
+    <label class="field">Proposed steps<textarea name="text" required rows="5">${esc(current.steps.join("\n"))}</textarea></label>
+    <label class="field">When this applies<textarea name="scope" required>${esc(current.scope||"")}</textarea></label>
+    <label class="field">Exceptions<textarea name="exceptions" required>${esc(current.exceptions||"")}</textarea></label>
+    <p class="muted">Only this SOP will change after you review and publish the draft. Existing tasks keep their instructions.</p>`,
+    "suggestSop:"+index+":"+sopVersion(current),"Save private draft");
+}
+function prepareRevision(index, version, data) {
+  const current=procedures()[index];
+  if(!current || current.retired || cannotEditBoard())return toast("Choose an active SOP.");
+  const selected=data?current:current.history[version];
+  const {history,version:prior,author,allowed,retired,...draft}=structuredClone(selected);
+  draft.base={index,version:sopVersion(current)};
+  draft.updated=now();
+  if(data){
+    if(current.owner!==me || draft.base.version!==version)return toast("Reopen the latest version to compare your changes.");
+    const ids=[data.first,data.second];
+    if(new Set(ids).size!==2 || !ids.every(id=>procedureCases().some(t=>String(t.id)===id)))
+      return toast("Choose two different tasks.");
+    draft.steps=data.text.trim().split("\n").map(s=>s.trimEnd()).filter(s=>s.trim());
+    if(!draft.steps.length || JSON.stringify(draft.steps)===JSON.stringify(current.steps))
+      return toast("Change the steps to include the correction.");
+    draft.scope=data.scope.trim();
+    draft.exceptions=data.exceptions.trim();
+    if(!draft.scope || !draft.exceptions)return toast("Describe the scope and exceptions.");
+    draft.change="Correction from VK-"+data.first+" and VK-"+data.second;
+    draft.correction=true;
+  }else draft.change="Restored version "+sopVersion(selected);
+  (db.procedureDrafts??=[]).push(draft);
+  save();
+  go("library",1);
+  toast("Private draft saved");
 }

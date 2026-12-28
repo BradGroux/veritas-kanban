@@ -236,7 +236,7 @@ function shortcut(action, label, icon, hide) {
   return `<div class="shortcut">${btn(action, label, icon)}${ib(hide, "Hide " + label + " from sidebar", "X")}</div>`;
 }
 const sharedActions = new Set(
-  "newSop subtask bulkEdit goal browseTemplates workflow chooseSource requirement removeRequirement deliver editCheck editBlock handoff linkTask unlinkTask demo removeDemo position type archiveProject restoreProject archiveMany sop starter resumeSop copyDraft retireSop restoreSop publishSop importSop addAction removeAction editSkill editReference removeSkill removeReference startSop new use edit output step template project rename block unblock duplicate archive defer restore review reopen complete approve revise timer chatSop bulk".split(
+  "newSop subtask bulkEdit goal browseTemplates workflow chooseSource requirement removeRequirement deliver editCheck editBlock handoff linkTask unlinkTask demo removeDemo position type archiveProject restoreProject archiveMany sop starter resumeSop suggestSop discardCorrection copyDraft retireSop restoreSop publishSop importSop addAction removeAction editSkill editReference removeSkill removeReference startSop new use edit output step template project rename block unblock duplicate archive defer restore review reopen complete approve revise timer chatSop bulk".split(
     " ",
   ),
 );
@@ -1827,7 +1827,8 @@ function action(str) {
       btn("exportSop:" + n, "Export SOP", "FileText") +
         (cannotEditBoard()
           ? ""
-          : btn(
+          : (!procedures()[n].retired && procedures()[n].owner===me
+              ?btn("suggestSop:"+n,"Propose a change","Pencil"):"")+btn(
               "retireSop:" + n,
               procedures()[n].retired ? "Restore SOP" : "Retire SOP",
               "Archive",
@@ -2268,7 +2269,15 @@ function action(str) {
     case "retireSop":
       return sopPublishAction(n);
     case "restoreSop":
-      return sopPublishAction(n, Number(str.split(":")[2]));
+      return prepareRevision(n, Number(str.split(":")[2]));
+    case "suggestSop":
+      return proposeSteps(n);
+    case "discardCorrection":
+      if(db.procedureDrafts[n]?.correction){
+        db.procedureDrafts.splice(n,1);
+        commit("Suggestion rejected");
+      }
+      return;
     case "resumeSop":
     case "copyDraft": {
       const draft = db.procedureDrafts[n];
@@ -2310,7 +2319,7 @@ function action(str) {
             ? ""
             : btn(
                 "restoreSop:" + n + ":" + str.split(":")[2],
-                "Restore this version",
+                "Restore as draft",
                 "RotateCcw",
                 "border",
               )),
@@ -2995,6 +3004,7 @@ document.addEventListener("submit", (e) => {
     f.elements.title.focus();
     return;
   }
+  if (a === "suggestSop") return prepareRevision(+b, Number(f.dataset.form.split(":")[2]),data);
   if (a === "publishSop") publishPrior(+b, f.dataset.form.split(":")[2], x);
   if (a === "sop") {
     const review = f.querySelector("dialog.sop-save");

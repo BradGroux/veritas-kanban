@@ -169,7 +169,10 @@ for (const personal of [false, true])
       await capture("history");
       await click("revision:3:0");
       await click("restoreSop:3:0");
-      await fill("title", "Restore original venue confirmation");
+      await open();
+      assert.equal(await page.evaluate(()=>db.sops[3].version),2);
+      await click("resumeSop:1");
+      await fill("change", "Restore original venue confirmation");
       await submit();
       await click("readSop:3");
       await click("sopActions:3");
@@ -295,6 +298,45 @@ for (const personal of [false, true])
       assert.match(await page.innerText(".workflow"), /Confirm the venue/);
       assert.doesNotMatch(await page.innerText(".workflow"), /Confirm the stage/);
       await page.locator(".workflow").getByText("Running", { exact: true }).waitFor();
+      await open();
+      await click("startSop:3");
+      await submit();
+      await page.waitForSelector("article h1");
+      const [a,b]=await page.evaluate(()=>db.tasks.map(t=>String(t.id)));
+      for(const publish of [false,true]){
+        await open();
+        await click("readSop:3");
+        await click("sopActions:3");
+        await click("suggestSop:3");
+        const pick=(name,id)=>page.selectOption(".screen [name="+name+"]",id);
+        await pick("first",a);
+        await pick("second",a);
+        await fill("text","Verify the venue address");
+        await fill("scope","Booked events");
+        await fill("exceptions","Skip online meetings");
+        await submit();
+        assert.match(await page.innerText("#toast"),/two different tasks/);
+        await pick("second",b);
+        await submit();
+        await open();
+        assert.equal(await page.evaluate(()=>db.sops[3].version),5);
+        if(!publish){
+          await click("discardCorrection:1");
+          assert.equal(await page.evaluate(()=>db.procedureDrafts.length),1);
+          continue;
+        }
+        await click("resumeSop:1");
+        await page.getByText("Compare with version 5").press("Enter");
+        assert.match(await page.innerText(".screen details"),/Confirm the venue/);
+        await submit();
+        await open();
+        const result=await page.evaluate(()=>({s:db.sops[3],snapshots:db.tasks.map(t=>t.procedure.version)}));
+        assert.deepEqual(result.snapshots,[5,1]);
+        assert.equal(result.s.version,6);
+        assert.deepEqual(result.s.steps,["Verify the venue address"]);
+        assert.equal(result.s.change,"Correction from VK-"+a+" and VK-"+b);
+        assert.equal(result.s.exceptions,"Skip online meetings");
+      }
     },
   );
 
