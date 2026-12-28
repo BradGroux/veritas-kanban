@@ -496,3 +496,32 @@ test('all eight guide formats retain exact sources and edits through private sav
     await page.close();
   }
 });
+test('offline readers can reach every exported section including repeated headings', async t => {
+  const browser = await launch();
+  t.after(() => browser.close());
+  const draft = {
+    format:'Procedure', audience:'Sales & support',
+    sections:['Approved term','Step','Step','Proof'].map((title,i)=>({
+      title, source:'terms.md · L'+i, body:'Check <total> & price '+i+'\n'+'a'.repeat(90),
+      note:'private observation',gap:i===3
+    }))
+  };
+  const md=renderGuide(draft,'md');
+  const targets=['1-approved-term','2-step','3-step','4-proof'];
+  assert.deepEqual([...md.matchAll(/\]\(#([^)]+)\)/g)].map(m=>m[1]),targets);
+  assert.doesNotMatch(md,/private observation/);
+  for(const colorScheme of ['light','dark']){
+    const p=await browser.newPage({viewport:{width:320,height:640},colorScheme});
+    await p.context().setOffline(true);
+    await p.setContent(renderGuide(draft,'html'));
+    assert.doesNotMatch(await p.innerText('main'),/private observation/);
+    for (const [i,id] of targets.entries()){
+      await p.locator('nav a').nth(i).press('Enter');
+      assert.equal(await p.evaluate(()=>document.activeElement.id),id);
+      assert.match(await p.locator('[id="'+id+'"] ~ p').last().innerText(),new RegExp('price '+i));
+    }
+    assert.equal(await p.locator('strong').innerText(),'Needs review');
+    assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    await p.close();
+  }
+});

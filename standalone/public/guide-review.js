@@ -46,31 +46,59 @@ export function renderGuide({ format, audience, sections }, type) {
       ? s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
       : s.replace(/[\\`*_{}[\]()<>#!|~+-]/g, '\\$&');
   const title = escape(format + ' for ' + audience);
-  const body = sections
-    .map((s) => {
-      const label = escape(s.title + (s.gap ? ' · Needs review' : ''));
-      const text = escape(s.body);
-      const source = escape(s.source);
+  // Number headings so repeated steps have distinct destinations in both formats.
+  const rows = sections.map((section, index) => {
+    const number = index + 1;
+    const heading = section.title.replace(/\s+/g, ' ').trim();
+    const target =
+      number +
+      '-' +
+      heading
+        .toLowerCase()
+        .replace(/[^a-z0-9 ]/g, '')
+        .replaceAll(' ', '-');
+    return { ...section, target, label: escape(number + '. ' + heading) };
+  });
+  const contents =
+    rows.length > 1
+      ? html
+        ? '<nav aria-label="Contents"><ol>' +
+          rows.map((r) => '<li><a href="#' + r.target + '">' + r.label + '</a></li>').join('') +
+          '</ol></nav>'
+        : rows.map((r) => '- [' + r.label + '](#' + r.target + ')').join('\n') + '\n\n'
+      : '';
+  const body = rows
+    .map(({ label, target, gap, body, source }) => {
+      const warning = gap
+        ? html
+          ? '<p><strong>Needs review</strong></p>'
+          : '**Needs review**\n\n'
+        : '';
       return html
-        ? '<section><h2>' +
+        ? '<section><h2 tabindex="-1" id="' +
+            target +
+            '">' +
             label +
-            '</h2><p>' +
-            text +
+            '</h2>' +
+            warning +
+            '<p>' +
+            escape(body) +
             '</p><small>' +
-            source +
+            escape(source) +
             '</small></section>'
-        : '## ' + label + '\n\n' + text + '\n\n' + source;
+        : '## ' + label + '\n\n' + warning + escape(body) + '\n\n' + escape(source);
     })
     .join('\n\n');
   return html
     ? '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' +
         title +
-        '</title><style>body{max-width:44rem;margin:auto;padding:1rem;font:1rem/1.5 system-ui;overflow-wrap:anywhere}p{white-space:pre-wrap}</style><main><h1>' +
+        '</title><style>:root{color-scheme:light dark}body{max-width:44rem;margin:auto;padding:1rem;font:1rem/1.5 system-ui;overflow-wrap:anywhere}p{white-space:pre-wrap}ol{list-style:none;padding:0}a{display:inline-block;padding:.25rem 0}h2{scroll-margin-top:1rem}</style><main><h1>' +
         title +
         '</h1>' +
+        contents +
         body +
         '</main></html>'
-    : '# ' + title + '\n\n' + body + '\n';
+    : '# ' + title + '\n\n' + contents + body + '\n';
 }
 
 // English source checks catch literal changes. A reader still checks the meaning.
