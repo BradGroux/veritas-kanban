@@ -175,6 +175,10 @@ test('suggestions match whole labels in order and stop on unavailable or overlap
         .locator('[data-scenes] [name=control]')
         .evaluateAll((els) => els.map((x) => x.value));
     };
+    assert.deepEqual(await suggest('Choose Missing to see Next'), []);
+    assert.match(await p.locator('[data-plan-status]').innerText(), /missing/);
+    assert.deepEqual(await suggest('Fill in Next to see Save'), []);
+    assert.match(await p.locator('[data-plan-status]').innerText(), /action/);
     assert.deepEqual(await suggest('Unpublish then Next'), []);
     assert.match(await p.locator('[data-plan-status]').innerText(), /unavailable/);
     assert.deepEqual(await suggest('Save draft now'), []);

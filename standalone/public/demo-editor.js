@@ -226,6 +226,33 @@ export function openPlanner(config) {
         choices.replaceChildren(...namesForPage().map((name) => new Option(name, name)));
         refresh();
       }
+      let scenes;
+      try {
+        scenes = goalScenes(read('goal'), state.controls);
+      } catch (error) {
+        status.textContent = error.message;
+        return;
+      }
+      if (scenes) {
+        if (list.children.length) {
+          status.textContent = 'Keep your existing steps or remove them to suggest a new sequence.';
+          return;
+        }
+        for (const scene of scenes) {
+          add(scene.name);
+          const row = list.lastElementChild;
+          row.querySelector('[name=expected]').value = scene.expected;
+          row.querySelector('[name=caption]').value = scene.caption;
+          if (scene.input)
+            row.querySelector('[name=input]').value = 'example' + list.children.length;
+        }
+        edited = true;
+        run?.('loaded');
+        status.textContent = scenes.some((scene) => scene.unseen)
+          ? 'Some controls are missing on the starting page. Check them during rehearsal.'
+          : 'Check each proposed action and expected result before rehearsal.';
+        return;
+      }
       const names = namesForPage();
       // Offer the known task transition only on a VERITAS task with one enabled action.
       const review = state.controls.filter((c) => c.name === 'Send to review');
@@ -463,4 +490,46 @@ export function savedEdition({
     data,
     rows: [...order.keys()].map((i) => rows[i]).concat(rows.filter((x) => !x.include)),
   };
+}
+// An expected result may name a button. Never treat that part as another action.
+function goalScenes(goal, controls) {
+  if (!/\s+to see\s+/i.test(goal)) return;
+  const parts = goal.split(/,?\s+then\s+/i);
+  if (parts.length > 10) throw Error('Suggest up to ten steps at once.');
+  return parts.map((part, i) => {
+    const fields = part.split(/\s+to see\s+/i);
+    const action = fields[0].trim().match(/^(choose|select|click|open|fill in|check)\s+(.+)$/i);
+    if (fields.length !== 2 || !action || !safe(fields[1]))
+      throw Error('Describe each step like “Choose New task to see Description”.');
+    const label = action[2].trim();
+    const found = controls.filter((c) => c.name.toLowerCase() === label.toLowerCase());
+    if (found.length > 1)
+      throw Error('More than one control has that label. Choose a unique label.');
+    const control = found[0];
+    if (control?.disabled)
+      throw Error('“' + control.name + '” is unavailable. Check the starting page.');
+    if (!control && !i) throw Error('“' + label + '” is missing from the starting page.');
+    const verb = action[1].toLowerCase();
+    const types = {
+      'fill in': ['fill'],
+      select: ['select'],
+      check: ['check'],
+      click: ['click', 'navigate'],
+      open: ['navigate', 'click'],
+      choose: ['click', 'navigate', 'select'],
+    };
+    if (control && !types[verb].includes(control.action))
+      throw Error('Check the action for “' + control.name + '”.');
+    const name = control?.name ?? label;
+    const input = control
+      ? ['fill', 'select'].includes(control.action)
+      : ['fill in', 'select'].includes(verb);
+    return {
+      name,
+      input,
+      expected: fields[1].trim(),
+      caption: verb[0].toUpperCase() + verb.slice(1) + ' ' + name + '.',
+      unseen: !control,
+    };
+  });
 }

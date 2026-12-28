@@ -50,16 +50,40 @@ test('inspect before interaction, reveal the address, then stop on a changed for
   assert.equal(state.controls[0].required, true);
   assert.ok(state.controls[0].choices.includes('Delivery'));
   const page = await studio(browser, browser, dir, path);
-  await page.fill('[name=goal]', 'Choose delivery method');
+  await page.fill(
+    '[name=goal]',
+    'Select Delivery method to see Delivery address, then fill in Delivery address to see 12 Example Lane, then choose Place request to see Request saved'
+  );
   await page.click('[data-plan=suggest]');
   await page.waitForSelector('[data-scenes] [name=control]');
   assert.equal(await page.inputValue('[data-scenes] [name=control]'), 'Delivery method');
-  assert.equal(
-    await page.inputValue('[data-scenes] [name=caption]'),
-    'Select an option for Delivery method.'
-  );
+  assert.equal(await page.inputValue('[data-scenes] [name=caption]'), 'Select Delivery method.');
   assert.equal(await page.inputValue('[data-scenes] [name=input]'), 'example1');
+  const proposed = await page.locator('[data-scenes] section').evaluateAll((rows) =>
+    rows.map((row) => {
+      const value = (name) => row.querySelector('[name=' + name + ']').value;
+      return {
+        control: value('control'),
+        caption: value('caption'),
+        expected: value('expected'),
+        ...(value('input') ? { input: value('input') } : {}),
+      };
+    })
+  );
+  assert.deepEqual(
+    proposed.map((s) => s.expected),
+    plan.steps.map((s) => s.expected)
+  );
+  assert.deepEqual(
+    proposed.map((s) => s.control),
+    plan.steps.map((s) => s.control)
+  );
+  assert.match(await page.locator('[data-plan-status]').innerText(), /missing/);
   await page.close();
+  const fromGoal = createRunner(browser, () =>
+    testApp(path, { example1: 'Delivery', example2: '12 Example Lane' })
+  );
+  assert.equal((await fromGoal.rehearse({ ...plan, steps: proposed })).steps, 3);
   assert.equal((await runner.rehearse(plan)).steps, 3);
   await appendFile(join(dir, 'request.html'), '<!-- changed -->');
   await assert.rejects(runner.record(plan), /revision/);
