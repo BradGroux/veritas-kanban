@@ -2181,6 +2181,12 @@ function action(str) {
     case "briefHelp": {
       return briefEditor.openBrief(a,n);
     }
+    case "gallery": {
+      const start = app.querySelector("main");
+      return import("./project-gallery.js").then(module => {
+        if (start?.isConnected) module.openGallery(p);
+      }).catch(() => toast("Could not open the gallery. Reload and try again."));
+    }
     case "demoPlan": {
       const start = app.querySelector("main");
       return import("./demo-editor.js").then(planner => {
@@ -2210,6 +2216,7 @@ function action(str) {
           ) +
           btn("inventory", "Document this project", "FileText") +
           btn("demoPlan", "Record demo", "Play") +
+          btn("gallery", "Project gallery", "BookOpen") +
           btn("resetProjectView", "Reset my project view", "RotateCcw") +
           btn("saveview", "Save current view", "Pin") +
           db.views
@@ -2503,6 +2510,7 @@ function action(str) {
             : "") +
           btn("inventory", "Document this project", "FileText") +
           btn("demoPlan", "Record demo", "Play") +
+          btn("gallery", "Project gallery", "BookOpen") +
           btn("duplicate", "Duplicate", "Copy") +
           (t.bin
             ? btn(

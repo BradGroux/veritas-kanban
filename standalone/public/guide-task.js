@@ -7,12 +7,17 @@ export function taskText(draft) {
     ...sections.map((s) => s.title + '\n' + s.body.trim()),
   ].join('\n\n');
 }
-export function offerTask(parent, snapshot) {
+export function offerTask(parent, snapshot, sourceTask) {
   if (cannotEditBoard()) return;
   const allowed = (t) =>
-    t && t.s < 2 && !t.bin && taskLinks.visibleTask(db, t) && (page === 'library' || t.p === p);
+    t && (sourceTask === undefined || t.id === sourceTask) && t.s < 2 && !t.bin && taskLinks.visibleTask(db, t) && (page === 'library' || t.p === p);
   const options = db.tasks.filter(allowed);
   if (!options.length) return;
+  const copyText = () => {
+    const copy = sourceTask === undefined ? taskText(snapshot()) : snapshot();
+    if(copy.length>4000) throw Error('The guide exceeds the 4,000 character task limit. Shorten it before saving.');
+    return copy;
+  };
   const workspace = session.workspace;
   const panel = document.createElement('details');
   panel.className = 'project-guide';
@@ -27,6 +32,7 @@ export function offerTask(parent, snapshot) {
     status = panel.querySelector('[role=status]');
   for (const t of options)
     picker.add(new Option(db.projects[t.p] + ' · VK-' + t.id + ' · ' + t.title, String(t.id)));
+  if(sourceTask!==undefined) picker.value=String(sourceTask);
   const reset = () => {
     preview.replaceChildren();
     status.textContent = '';
@@ -39,7 +45,7 @@ export function offerTask(parent, snapshot) {
     if (!allowed(t)) return (status.textContent = 'Choose an open task.');
     let text;
     try {
-      text = taskText(snapshot());
+      text = copyText();
     } catch (e) {
       status.textContent = e.message;
       return;
@@ -84,7 +90,7 @@ export function offerTask(parent, snapshot) {
           saving ||
           failed ||
           queued ||
-          text !== taskText(snapshot()) ||
+          text !== copyText() ||
           (target.output || '') !== prior
         )
           throw Error(

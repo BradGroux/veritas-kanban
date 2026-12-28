@@ -1,3 +1,4 @@
+import {galleryError} from './collection.js';
 import { validProjectColors } from "./project-icons.js";
 import {deliveryError} from "./deliveries.js";
 import { recovery, resumeRecordingCleanup } from "./personal-backup.js";
@@ -240,6 +241,7 @@ export async function openPersonal() {
           }
           const error =
             (!validProjectColors(content) && "Choose a project color from the palette.") ||
+            galleryError(state.shared,content,state.accounts,state.accounts[0].id) ||
             deliveryError(state.shared,content,state.accounts,state.accounts[0].id) ||
             goalError(state.shared, content, state.accounts[0].id) ||
             (content.goalEvents?.[state.shared?.goalEvents?.length ?? 0]?.run &&

@@ -1,3 +1,5 @@
+import {offerTask} from './guide-task.js';
+import {guideCopy} from './collection.js';
 import { teamStore } from './team-recordings.js';
 import { renderChapters } from './clip-guide.js';
 import { openRecordingStore } from './recording-store.js';
@@ -201,6 +203,7 @@ export async function attachments(root, id) {
         copy.onfocus = () => copy.select();
         item.append(panel);
       }
+      if (ref.guide) offerTask(item, () => guideCopy(ref.guide), id);
       list.append(item);
     }
     section.querySelector('[data-capacity]').textContent =

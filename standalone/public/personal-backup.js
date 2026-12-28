@@ -1,3 +1,4 @@
+import {validEntry} from './collection.js';
 import { openRecordingStore } from "./recording-store.js";
 import { validProjectColors } from "./project-icons.js";
 import { validHistory } from "./deliveries.js";
@@ -58,6 +59,7 @@ function validate(state) {
           btoa(atob(f.bytes)) === f.bytes
       );
   }
+  check(board.gallery === undefined || (Array.isArray(board.gallery) && board.gallery.length <= 5000 && board.gallery.every(validEntry)));
   check(!linkError(board) && validHistory(board.deliveries));
   check(
     Array.isArray(state.journal) &&

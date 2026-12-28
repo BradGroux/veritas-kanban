@@ -49,7 +49,7 @@ Open the saved task and choose **Task actions → Record demo**. Choose a short 
 
 The local preview accepts MP4 or WebM files up to 4 MiB. It reserves 16 MiB of free disk space and allows up to 1 GiB of video per workspace. The browser loads a whole clip for playback. The server checks the session, workspace and task on each request. Revoking access cannot recall a file the viewer already downloaded.
 
-A second task can use the same video. Choose the file again on the other task. The server stores the bytes once. **Remove link** deletes the video when you remove its last link. Keep an original before removing links.
+A second task can use the same video. Choose **Attach to another issue**, select the task and starting chapter, then choose **Attach recording**. The server stores the bytes once. **Remove link** deletes the video when you remove its last link. Keep an original before removing links.
 
 ### Back up team recordings
 
@@ -60,3 +60,12 @@ Pause team edits while making a manual backup. Verify the file, then restore int
 ## Watch a saved guide offline
 
 Keep the exported folder together and open `guide.html` in Chrome. The player uses the MP4 in the same folder. Instructions and selected images remain readable without playback. Each **Watch at** link opens the video at that step. Captions appear in the recording. Choose **English** in the player’s captions menu for the separate timed track. The guide includes this track so it works from disk. Use `captions.vtt` with other players.
+
+## Make a project gallery
+
+1. On the task, attach the recording and its matching guide. Open **Use this guide on a task**. Preview the steps and save the work product. It includes a recording identifier so another video cannot take its place. The task accepts up to 4,000 characters.
+2. Send the work to review. Check the video and the guide before approving. A written guide can also stand alone.
+3. As project owner, open **Project gallery** from project options. If your project has no owner, the workspace owner can manage the collection. Choose Onboarding, Support or Release. Open **Manage entries**, choose approved work, enter an audience and add the entry. The audience helps people search. It does not restrict workspace access.
+4. Choose **Preview as reader**. Search by title, task number or audience. Open the guide and play a chapter. Check the captions. Choose **Export visible entries** to save one offline HTML file with up to 32 MiB of video. Anyone with that file can see its contents. Share it separately only if authorized.
+
+A changed work product needs another review. The owner can replace the entry after approval or withdraw it. The history lists earlier changes. If the video link disappears, restore the matching recording and guide or withdraw the entry. Previously downloaded copies stay with their recipients.

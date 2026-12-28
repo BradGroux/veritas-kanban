@@ -1,3 +1,4 @@
+import {galleryError} from './public/collection.js';
 import { reviewRounds } from './review-rounds.js';
 import {applySelection,undoSelection} from "./public/plan-apply.js";
 import {fields as briefFields, transition as validBrief} from "./public/brief-model.js";
@@ -269,6 +270,7 @@ const shared = z
     tasks: z.array(task),
     messages: z.array(event),
     templates: z.array(template),
+    gallery: z.array(z.unknown()).max(5000).optional(),
     deliveries: z.array(z.unknown()).max(5000).optional(),
     goalEvents: z
       .array(z.unknown())
@@ -1173,6 +1175,7 @@ export function storage(dir, clock = Date.now) {
             ...(saved.templateArchive?{templateArchive:saved.templateArchive}:{}),
             ...(saved.resources ? {resources: saved.resources} : {}),
             ...(saved.removedActions ? { removedActions: saved.removedActions } : {}),
+            ...(saved.gallery ? {gallery:saved.gallery} : {}),
             ...(saved.deliveries ? {deliveries: saved.deliveries} : {}),
             ...(saved.goalEvents ? { goalEvents: saved.goalEvents } : {}),
             ...(saved.helperProfiles
@@ -1261,7 +1264,7 @@ export function storage(dir, clock = Date.now) {
         "Manage recurring work from Settings.",
         403,
       );
-      const deliveryIssue=deliveryError(old,content,directory,u.id);
+      const deliveryIssue=galleryError(old,content,directory,u.id)||deliveryError(old,content,directory,u.id);
       check(!deliveryIssue,deliveryIssue);
       if(old && (privateRounds || existsSync(join(dir,"private-reviews.sqlite")))) {
         const required=new Set(content.tasks.filter(t=>t.s===3&&priorTasks.get(t.id)?.s!==3).map(t=>t.id));
