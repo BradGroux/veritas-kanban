@@ -1,0 +1,92 @@
+import { z } from 'zod';
+import { fields, changes } from './connection-tasks.js';
+
+const base = z.strictObject({ workspace: z.string().min(1) });
+const receipt = base.extend({ job: z.uuid() });
+const proposal = base.extend({
+  project: z.string().regex(/^(0|[1-9]\d*)$/),
+  key: z.string().trim().min(1).max(128),
+  fields,
+});
+const operations = {
+  discover: ['Read granted access', base],
+  'task.create': ['Propose a task', proposal],
+  'task.update': ['Propose a task edit', proposal.extend({ fields: changes })],
+  'workflow.start': ['Request a saved procedure', proposal],
+  status: ['Read a receipt', receipt],
+  decision: ['Read a decision', receipt],
+  attachment: ['Read an approved file', receipt],
+  cancel: ['Cancel a request', receipt],
+  history: [
+    'List receipts',
+    base.extend({
+      before: z.int().nonnegative().optional(),
+      limit: z.int().min(1).max(200).optional(),
+    }),
+  ],
+  next: ['Poll for an event', base.extend({ cursor: z.string().optional() })],
+  ack: [
+    'Confirm or defer delivery',
+    base.extend({
+      event: z.string(),
+      attempt: z.int().positive(),
+      retryAfterMs: z.int().min(0).max(900000).optional(),
+    }),
+  ],
+};
+export const prefix = '/api/connections/caller/v1/';
+export function callerAction(path) {
+  const id = path.slice(prefix.length);
+  return path.startsWith(prefix) && Object.hasOwn(operations, id) ? id : null;
+}
+export function commandFor(id, body) {
+  const { workspace, ...input } = operations[id][1].parse(body);
+  const envelope = { workspace, version: 1 };
+  return input.fields
+    ? { ...envelope, command: 'submit', request: { ...input, action: id, edition: '1' } }
+    : { ...envelope, command: id, ...input };
+}
+export function definition() {
+  const paths = {};
+  for (const [id, [summary, validator]] of Object.entries(operations)) {
+    const schema = z.toJSONSchema(validator, { target: 'openapi-3.0' });
+    paths['/' + id] = {
+      post: {
+        summary,
+        operationId: id.replace(/\.(.)/g, (_, letter) => letter.toUpperCase()),
+        parameters: [
+          {
+            name: 'Origin',
+            in: 'header',
+            required: true,
+            type: 'string',
+            description: 'Exact local VERITAS origin including port',
+          },
+          { name: 'input', in: 'body', required: true, schema },
+        ],
+        responses: {
+          200: {
+            description: 'Local response. Check receipt status before continuing.',
+            schema: { type: 'object' },
+          },
+          default: {
+            description: 'Request failed',
+            schema: { type: 'object', properties: { error: { type: 'string' } } },
+          },
+        },
+      },
+    };
+  }
+  return {
+    swagger: '2.0',
+    info: { title: 'VERITAS local requests', version: '1.0.0' },
+    host: '127.0.0.1:7030',
+    basePath: prefix.slice(0, -1),
+    schemes: ['http'],
+    consumes: ['application/json'],
+    produces: ['application/json'],
+    securityDefinitions: { Caller: { type: 'apiKey', in: 'header', name: 'X-Veritas-Caller' } },
+    security: [{ Caller: [] }],
+    paths,
+  };
+}

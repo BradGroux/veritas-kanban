@@ -147,3 +147,19 @@ The response contains the file name and Base64 bytes. Choose a safe local filena
 Choose **Stop sharing** to prevent another download. A new code, restart or sign-out also ends access. Previously downloaded copies stay with the app. If an attachment changes, review it again before sharing.
 
 For a separate client that checks work, see [Connect a local reviewer](examples/README.md#connect-a-local-reviewer). Caller codes cannot answer reviews.
+
+## Use named actions locally
+
+The [OpenAPI 2 draft](examples/local-actions.swagger.json) describes eleven local actions. Each uses POST under `/api/connections/caller/v1/`. Send the exact server origin in `Origin`, your temporary code in `X-Veritas-Caller` and a JSON body with `workspace`. Leave out cookies. The path selects the action.
+
+1. Call `discover` to read the project, revision and permissions.
+2. For `task.create`, `task.update` or `workflow.start`, send the same key, project and fields as the client above. Omit action and edition. A procedure request proposes a task with the saved checklist. It does not run an agent.
+3. Use the returned ID as `job` for `status`, `decision`, `attachment` or `cancel`. Use `history` to list receipts. If a response is lost, repeat the identical request with the same key. If access ends, ask the owner to check the receipt before starting again.
+4. Only the authorized person in VERITAS can approve. A flow owner cannot approve through these routes.
+5. With a separate event subscription, use `next` to poll for task creation, completion, review requests or review changes. Verify the signature before use. Keep the event ID to prevent duplicates. Send its ID and attempt as `event` and `attempt` to `ack` after processing. Save the returned cursor. Respect retry delays.
+
+### Before trying Power Automate
+
+The draft targets a loopback address. A hosted flow cannot use it to reach this computer. Leave the host private. No Power Automate import or live connection has been verified. Check the [Microsoft import requirements](https://learn.microsoft.com/en-us/connectors/custom-connectors/define-openapi-definition), your environment's connector policies and [licensing](https://learn.microsoft.com/en-us/power-platform/admin/power-automate-licensing/types) with your administrator before planning a trial. The local code expires too quickly for unattended approval flows.
+
+Meta Muse and Grok Bot also remain disabled. Neither has a verified route or sign-in method for this host. Testing the local procedure request with a fictional title such as “Review the launch brief” checks the receipt only. It cannot establish that either service can perform the review.

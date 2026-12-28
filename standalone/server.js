@@ -19,6 +19,7 @@ import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
+import { callerAction, commandFor } from "./caller-actions.js";
 import { ZodError } from "zod";
 import { check, storage, digest, token } from "./store.js";
 
@@ -342,7 +343,7 @@ function authorize(req, upgrade = false) {
       req.url === "/api/connections/reviewer", "Use the local review endpoint.", 403);
   if (req.headers["x-veritas-caller"] !== undefined)
     check(!upgrade && !remote && !req.headers.cookie && req.method === "POST" &&
-      req.url === "/api/connections/caller", "Caller grants require the local caller endpoint.", 403);
+      (req.url === "/api/connections/caller" || callerAction(req.url)), "Caller grants require the local caller endpoint.", 403);
   if (req.headers["x-veritas-reader"] !== undefined)
     check(!upgrade && !remote && !req.headers.cookie && req.method === "GET" &&
       ["/api/connections/capabilities", "/api/changes"].includes(req.url.split("?")[0]),
@@ -568,7 +569,9 @@ async function handle(req, res) {
   );
   // Larger payloads are restricted to authenticated board saves.
   const largeSave = ["save","workspace"].includes(action) && saveBytes > defaultBytes && store.session(key);
-  const data = await body(req, action === 'connections/caller' ? 131072 : largeSave ? saveBytes : defaultBytes);
+  const named = callerAction(req.url);
+  const input = await body(req, named || action === 'connections/caller' ? 131072 : largeSave ? saveBytes : defaultBytes);
+  const data = named ? commandFor(named, input) : input;
   check(
     !["workspace", "workspaceId"].some(
       (k) => Object.hasOwn(data, k) && data[k] !== store.workspace,
@@ -580,7 +583,7 @@ async function handle(req, res) {
     check(!remote && req.headers["x-veritas-reviewer"],"Review unavailable.",403);
     return json(reviewerAccess.handle(store,req.headers["x-veritas-reviewer"],data));
   }
-  if (action === "connections/caller") {
+  if (named || action === "connections/caller") {
     check(!remote && data.workspace === store.workspace && data.version === 1, "Use the local workspace and version 1.", 403);
     check(localConnections && req.headers["x-veritas-caller"], "Reconnect the caller.", 401);
     return json(localConnections.caller(req.headers["x-veritas-caller"],data));

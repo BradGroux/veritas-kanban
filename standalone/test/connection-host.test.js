@@ -3,6 +3,8 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import spec from '../../docs/v7/task-caller.openapi.json' with { type: 'json' };
+import actions from '../../docs/v7/examples/local-actions.swagger.json' with { type: 'json' };
+import {definition} from '../caller-actions.js';
 const contract = spec.components.schemas;
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -64,9 +66,28 @@ test('an independent local caller can propose but only an owner creates the exac
     assert.equal(res.status, status, result.error ?? command);
     return result;
   }
+  assert.deepEqual(definition(), actions);
+  const used = new Set();
+  async function named(id, input={}, expected=200) {
+    const path = '/'+id;
+    const body = {workspace,...input};
+    if (expected===200) {
+      used.add(path);
+      z.fromJSONSchema(actions.paths[path].post.parameters[1].schema).parse(body);
+    }
+    const res=await fetch(s.url+actions.basePath+path, {
+      method:'POST', headers:{...headers,'x-veritas-caller':code},body:JSON.stringify(body)
+    });
+    const result=await res.json();
+    assert.equal(res.status,expected,result.error??id);
+    return result;
+  }
+  const submitNamed=({action,key,project,fields})=>named(action,{key,project,fields});
+  await named('discover',{},403);
   await caller('discover', {}, 403);
   await owner('resume', { grantId });
   const caps = await caller('discover');
+  assert.deepEqual(await named('discover'),caps);
   assert.deepEqual(caps.caller, ['task.create']);
   const request = {
     project: caps.project,
@@ -102,11 +123,15 @@ test('an independent local caller can propose but only an owner creates the exac
   z.fromJSONSchema(contract.Create).parse(request);
   assert.equal((await caller('lookup', { request })).receipt, null);
   const pending = await caller('submit', { request });
+  assert.deepEqual(await submitNamed(request),pending);
   z.fromJSONSchema(contract.Receipt).parse(pending);
   assert.deepEqual(await independent('submit', '--request', JSON.stringify(request)), pending);
   assert.equal(pending.status, 'pending approval');
   assert.equal((await member('state')).shared.tasks.length, 0);
   const job = pending.id;
+  await named('decision',{job,command:'accept'},400);
+  await named('accept',{job},403);
+  assert.deepEqual(await named('status',{job}),pending);
   const listener = await owner('create', {
     policy: { ...policy, action: 'events.read', fields: ['task'] },
     events: ['task.created'],
@@ -140,6 +165,7 @@ test('an independent local caller can propose but only an owner creates the exac
   });
   assert.equal(approved.status, 'succeeded');
   const vote = await caller('decision', { job });
+  assert.deepEqual(await named('decision',{job}),vote);
   assert.equal(vote.decision.reason, 'Verified the request');
   assert.equal(vote.decision.actor, undefined);
   await owner('return', { grantId, job, revision: preview.revision, reason: 'Too late' }, 409);
@@ -156,7 +182,7 @@ test('an independent local caller can propose but only an owner creates the exac
   const subscription = await caller('discover');
   z.fromJSONSchema(contract.Subscription).parse(subscription);
   const { cursor } = subscription;
-  const sent = await caller('next', { cursor });
+  const sent = await named('next', { cursor });
   z.fromJSONSchema(contract.Notification).parse(sent);
   assert.equal(sent.signature, createHmac('sha256', code).update(sent.body).digest('hex'));
   const event = JSON.parse(sent.body);
@@ -166,6 +192,7 @@ test('an independent local caller can propose but only an owner creates the exac
   const ack = { event: event.id, attempt: event.attempt };
   await caller('ack', { ...ack, attempt: 10 }, 409);
   const confirmed = await caller('ack', ack);
+  assert.deepEqual(await named('ack',ack),confirmed);
   z.fromJSONSchema(contract.Progress).parse(confirmed);
   assert.deepEqual(await caller('ack', ack), confirmed);
   await caller('next', { cursor }, 409);
@@ -175,11 +202,13 @@ test('an independent local caller can propose but only an owner creates the exac
   await owner('resume', { grantId: listener.grantId });
   assert.equal((await caller('next', { cursor: confirmed.cursor })).more, false);
   await owner('revoke', { grantId: listener.grantId });
+  await named('next',{},401);
   await caller('next', {}, 401);
   code = originalCode;
   assert.deepEqual(await caller('submit', { request }), approved);
   assert.deepEqual(await caller('status', { job }), approved);
   assert.deepEqual((await caller('history')).receipts, [approved]);
+  assert.deepEqual((await named('history')).receipts,[approved]);
   assert.deepEqual(
     (await member('state')).shared.tasks.map((t) => t.title),
     [preview.title]
@@ -198,6 +227,7 @@ test('an independent local caller can propose but only an owner creates the exac
   await owner('shareFile',{grantId,job,previous:null,fingerprint});
   await owner('shareFile',{grantId,job,previous:null,fingerprint:access.files[0].fingerprint},409);
   const response=await independent('attachment','--job',job);
+  assert.deepEqual(await named('attachment',{job}),response);
   z.fromJSONSchema(contract.SharedFile).parse(response);
   assert.deepEqual(response,{attachment:approvedFile});
   await owner('withdrawFile',{grantId,job});
@@ -212,6 +242,7 @@ test('an independent local caller can propose but only an owner creates the exac
     JSON.stringify({ ...request, key: 'withdraw' })
   );
   const cancelled = await independent('cancel', '--job', second.id);
+  assert.deepEqual(await named('cancel',{job:second.id}),cancelled);
   assert.equal(cancelled.status, 'cancelled');
   assert.deepEqual(await caller('cancel', { job: second.id }), cancelled);
   await caller('cancel', { job }, 409);
@@ -241,6 +272,7 @@ test('an independent local caller can propose but only an owner creates the exac
   await caller('submit', { request }, 409);
   await caller('submit', { request: { ...edit, fields: { ...edit.fields, title: 'Other' } } }, 409);
   const editJob = await caller('submit', { request: edit });
+  assert.deepEqual(await submitNamed(edit),editJob);
   const opts = { ...grant2, job: editJob.id };
   const preview2 = await owner('preview', opts);
   assert.equal(preview2.previous.title, preview.title);
@@ -308,6 +340,8 @@ test('an independent local caller can propose but only an owner creates the exac
   z.fromJSONSchema(contract.Workflow).parse(body);
   z.fromJSONSchema(contract.Capabilities).parse(info);
   const receipt = await independent('submit', '--request', JSON.stringify(body));
+  assert.deepEqual(await submitNamed(body),receipt);
+  assert.deepEqual(used,new Set(Object.keys(actions.paths)));
   const pick = { grantId: flow.grantId, job: receipt.id };
   const plan = await owner('preview', pick);
   assert.deepEqual(plan.workflow.steps, sop.steps);
