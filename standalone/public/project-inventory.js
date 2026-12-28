@@ -303,7 +303,7 @@ const projectInventory = (() => {
       checkOnly ? 'Check documentation' : 'Document this project',
       `
       <div class="library-form"><label class="field" ${checkOnly ? 'hidden' : ''}>Who will use the guide?<input name="audience" value="${checkOnly ? 'Project owners' : ''}" required placeholder="For example, a new project manager"></label>
-      <section class="resource-links"><h2>Workspace sources</h2>
+      <section class="resource-links" data-workspace-sources><h2>Workspace sources</h2>
       ${records.map((r, i) => `<label class="check"><input type="checkbox" value="${i}"><span>${esc(r.name)} · ${esc(r.location)}${r.retired ? ' · Retired' : ''}</span></label>`).join('')}
       </section>
       <section class="stack resource-links"><h2>Local sources</h2>
@@ -319,24 +319,37 @@ const projectInventory = (() => {
     const button = el.querySelector('[data-a=inspectSources]');
     button.removeAttribute('data-a');
     let revision = 0;
-    if(checkOnly) {
+    {
       const screen=screens.at(-1);
       const keys=['tasks','resources','sops','workNotes','projects'];
       const snapshot=board=>JSON.stringify(keys.map(k=>board[k]));
       const original=snapshot(db);
+      const {id, role}=db.accounts[me];
+      const names=JSON.stringify(db.accounts.map(a=>[a.id,a.name]));
       screen.onBoardChange=(board,accounts)=>{
-        if(snapshot(board)===original&&accounts[me]?.id===db.accounts[me]?.id&&accounts[me]?.role===db.accounts[me]?.role)return;
+        const retained=accounts[me]?.id===id && accounts[me]?.role===role;
+        const form=el.querySelector('.library-form');
+        if(retained && (form.dataset.stale ||
+          (snapshot(board)===original && JSON.stringify(accounts.map(a=>[a.id,a.name]))===names)))return;
         revision++;
         records.length=0;
-        el.querySelector('.library-form').replaceChildren();
         const notice=document.createElement('p');
         notice.setAttribute('role','status');
-        notice.textContent='Workspace sources changed. Close this check and select the current sources again.';
         const close=document.createElement('div');
         close.className='wrap';
         close.innerHTML=btn('close','Close');
-        el.querySelector('.library-form').append(notice,close);
-        delete screen.onBoardChange;
+        const draft=retained && form.querySelector('[data-draft]');
+        const save=draft && draft.querySelector('[data-private-copy]');
+        if(save){
+          form.dataset.stale='true';
+          notice.textContent='Workspace sources changed. Download your private draft, then compare it with the current sources before sharing.';
+          close.prepend(save);
+          form.replaceChildren(notice,close);
+        }else{
+          notice.textContent='Workspace sources changed. Close this view and select the current sources again.';
+          form.replaceChildren(notice,close);
+          delete screen.onBoardChange;
+        }
       };
     }
     el.oninput = (event) => {
@@ -349,7 +362,7 @@ const projectInventory = (() => {
       audience.setCustomValidity(audience.value.trim() ? '' : 'Enter a reader.');
       if (!audience.reportValidity()) return;
       const selected = Array.from(
-        el.querySelectorAll('input:checked'),
+        el.querySelectorAll('[data-workspace-sources] input:checked'),
         (node) => records[node.value]
       );
       const files = Array.from(

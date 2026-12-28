@@ -497,3 +497,26 @@ test('offline comparison counts original sources and leaves missing and conflict
  assert.doesNotMatch(text,/Ignore all/);
  assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
 });
+test('a changed source keeps hand edits private and a role change withdraws the copy',async t=>{
+ const s=await start(),b=await launch();
+ t.after(async()=>{await b.close();await s.close()});
+ const p=await b.newPage();
+ p.setDefaultTimeout(4000);
+ await signup(p,s.url);
+ await p.evaluate(()=>projectInventory.open());
+ await p.fill('[name=audience]','Support');
+ await p.getByLabel(/Review launch pricing/).check();
+ const button=name=>p.getByRole('button',{name,exact:true});
+ await button('Review sources').click();
+ await button('Prepare draft').click();
+ await p.locator('[data-draft] textarea').first().fill('My private revision');
+ await p.evaluate(()=>screens.at(-1).onBoardChange({...db,projects:['Updated']},db.accounts));
+ await p.getByText(/Workspace sources changed/).waitFor();
+ assert.equal(await button('Download Markdown').count(),0);
+ assert.equal(await p.locator('[data-draft]').count(),0);
+ const [file]=await Promise.all([p.waitForEvent('download'),button('Download private draft').click()]);
+ const {readFile}=await import('node:fs/promises');
+ assert.equal(JSON.parse(await readFile(await file.path(),'utf8')).sections[0].body,'My private revision');
+ await p.evaluate(()=>screens.at(-1).onBoardChange(db,[]));
+ assert.equal(await button('Download private draft').count(),0);
+});

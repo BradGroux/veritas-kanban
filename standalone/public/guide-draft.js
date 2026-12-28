@@ -206,7 +206,7 @@ export function offerDraft(container, rows, audience) {
     const controls = document.createElement('div');
     controls.className = 'wrap';
     controls.innerHTML =
-      '<button type="button" class="border">Preview</button><button type="button" class="primary">Download private draft</button><button type="button">Discard draft</button>';
+      '<button type="button" class="border">Preview</button><button type="button" class="primary" data-private-copy>Download private draft</button><button type="button">Discard draft</button>';
     const preview = document.createElement('div');
     preview.style.whiteSpace = 'pre-wrap';
     preview.style.overflowWrap = 'anywhere';
