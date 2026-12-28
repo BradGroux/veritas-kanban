@@ -6,6 +6,13 @@ import { join } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 import { inspectPage, propose, spec } from './demo-plan.js';
 import { encode } from './demo-media.js';
+const setup = spec.pick({
+  start: true,
+  environment: true,
+  fixture: true,
+  width: true,
+  height: true,
+});
 const origin = 'http://127.0.0.1:7831';
 const digest = (value) => createHash('sha256').update(value).digest('hex');
 const hash = (value) => digest(JSON.stringify(value));
@@ -20,8 +27,12 @@ function overlay() {
   label.style =
     'position:absolute;left:50%;transform:translateX(-50%);width:max-content;max-width:85%;background:#191b21;color:white;padding:8px 12px;border-radius:8px;font:16px/1.4 system-ui;overflow-wrap:anywhere';
   root.append(dot, label);
+  window.hideScene = () => {
+    host.style.visibility = 'hidden';
+  };
   window.paintScene = ({ x, y, caption }) => {
     if (!host.isConnected) document.documentElement.append(host);
+    host.style.visibility = 'visible';
     dot.style.left = x + 'px';
     dot.style.top = y + 'px';
     label.textContent = caption;
@@ -63,7 +74,7 @@ export function createRunner(browser, load) {
     busy = false;
   async function execute(
     input,
-    record,
+    mode,
     { signal = new AbortController().signal, progress = () => {}, timeout = 4000 } = {}
   ) {
     if (busy) throw Error('Stop the current run first.');
@@ -77,7 +88,9 @@ export function createRunner(browser, load) {
     const stop = () => context?.close().catch(() => {});
     try {
       signal.throwIfAborted();
-      const plan = spec.parse(input);
+      const inspect = mode === 'inspect';
+      const record = mode === 'record';
+      const plan = inspect ? setup.parse(input) : spec.parse(input);
       const fixture = await load(plan);
       const {
         files,
@@ -97,8 +110,9 @@ export function createRunner(browser, load) {
         !files.has(new URL(entry, origin).pathname)
       )
         throw Error('Choose the configured test page and data set.');
+      if (inspect) receipt = null;
       const identity = {
-        edition: hash(plan.steps),
+        edition: hash(plan.steps ?? []),
         details: hash([plan.goal, plan.audience, environment, start, name, entry]),
         revision: hash([...files].map(([k, v]) => [k, digest(v)]).sort()),
         viewport: [plan.width, plan.height, theme].join(' × '),
@@ -178,6 +192,12 @@ export function createRunner(browser, load) {
         signal.throwIfAborted();
         if (violation) throw Error(violation);
         if (new URL(page.url()).origin !== origin) throw Error('Return to the local page.');
+      }
+      if (inspect) {
+        await privacy(page);
+        const snapshot = await inspectPage(page, origin);
+        guard();
+        return snapshot;
       }
       async function frame(caption) {
         guard();
@@ -294,11 +314,13 @@ export function createRunner(browser, load) {
         if (record) {
           const area = await found.boundingBox();
           if (!area) throw Error('The result disappeared.');
-          const beside =
-            area.x >= 24 ? area.x - 13 : Math.min(plan.width - 11, area.x + area.width + 13);
-          stills.push(
-            await glide(beside, Math.min(plan.height - 11, area.y + area.height / 2), caption, 8)
-          );
+          // Keep the marker in the gutter on narrow screens, away from adjacent controls.
+          const beside = area.x >= 24 ? area.x - 13 : Math.max(10, area.x / 2);
+          await glide(beside, Math.min(plan.height - 11, area.y + area.height / 2), caption, 8);
+          // The written guide has its own caption. Preserve the entire visible result.
+          await page.evaluate(() => window.hideScene());
+          await privacy(page);
+          stills.push(await page.screenshot({ type: 'jpeg', quality: 90, caret: 'hide' }));
           await wait(s.pause ? s.pause * 1000 : Math.max(1400, caption.length * 55), null, {
             signal,
           });
@@ -349,7 +371,8 @@ export function createRunner(browser, load) {
     }
   }
   return {
-    rehearse: (plan, opts) => execute(plan, false, opts),
-    record: (plan, opts) => execute(plan, true, opts),
+    inspect: (settings, opts) => execute(settings, 'inspect', opts),
+    rehearse: (plan, opts) => execute(plan, 'rehearse', opts),
+    record: (plan, opts) => execute(plan, 'record', opts),
   };
 }

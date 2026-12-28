@@ -5,6 +5,7 @@ import { chromium } from 'playwright';
 import { statfs, mkdtemp, writeFile, rm } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { testApp } from './demo-fixture.js';
 import { workspace } from './demo-workspace.js';
 import { createRunner } from './demo-runner.js';
 const origin = 'http://127.0.0.1:7832';
@@ -50,7 +51,7 @@ async function save(take, parent, selection) {
     throw Error('Check the free space and try saving again.');
   }
 }
-export async function studio(browser, player, parent = homedir()) {
+export async function studio(browser, player, parent = homedir(), manifest) {
   const page = await browser.newPage({
     viewport: { width: 1280, height: 800 },
     serviceWorkers: 'block',
@@ -58,7 +59,19 @@ export async function studio(browser, player, parent = homedir()) {
   });
   const { files } = await workspace();
   let controller, take, values, theme, saved;
-  const runner = createRunner(player, (plan) => workspace(values, theme, plan.start));
+  const runner = createRunner(player, (plan) =>
+    manifest ? testApp(manifest, values, theme) : workspace(values, theme, plan.start)
+  );
+  let initial;
+  if (manifest) {
+    const { environment, start, fixture, width, height } = await testApp(manifest);
+    initial = {
+      environment,
+      start,
+      fixture,
+      state: await runner.inspect({ environment, start, fixture, width, height }),
+    };
+  }
   await page.route('**/*', (r) => {
     const url = new URL(r.request().url());
     if (url.origin !== origin || r.request().method() !== 'GET') return r.abort();
@@ -133,7 +146,10 @@ export async function studio(browser, player, parent = homedir()) {
   });
   await page.goto(origin + '/?personal');
   await page.waitForSelector('header');
-  await page.evaluate(() => import('./demo-editor.js').then((m) => m.openPlanner()));
+  await page.evaluate(
+    (config) => import('./demo-editor.js').then((m) => m.openPlanner(config)),
+    initial
+  );
   return page;
 }
 if (import.meta.main) {
@@ -141,7 +157,7 @@ if (import.meta.main) {
   try {
     const player = await chromium.launch({ channel: 'chrome' });
     try {
-      const page = await studio(browser, player);
+      const page = await studio(browser, player, homedir(), process.argv[2]);
       await page.waitForEvent('close', { timeout: 0 });
     } finally {
       await player.close();

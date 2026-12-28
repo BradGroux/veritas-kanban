@@ -1,5 +1,5 @@
 import { editGuide } from './demo-guide-editor.js';
-export function setupSession(root, button, status) {
+export function setupSession(root, button, status, config) {
   if (!window.demoStudio) return;
   const group = document.createElement('section');
   group.className = 'section stack';
@@ -9,6 +9,15 @@ export function setupSession(root, button, status) {
  <small data-space></small>
  <div class="wrap">${button('rehearse', 'Rehearse', 'primary')}${button('record', 'Record', 'primary')}${button('stop', 'Stop', 'border')}</div>
  <div class="stack" data-preview></div>`;
+  if (config) {
+    group.querySelector('h2').textContent = 'Rehearse in ' + config.environment;
+    group.querySelector('p').textContent =
+      'Each run opens a fresh copy of ' +
+      config.start +
+      ' with the ' +
+      config.fixture +
+      ' data set. Use fictional values only.';
+  }
   root.querySelector('[data-plan-status]').before(group);
   const preview = group.querySelector('[data-preview]');
   const control = (key) => group.querySelector('[data-plan=' + key + ']');

@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Request launch materials</title>
+<style>
+  :root { color-scheme: light dark; font: 1rem/1.5 system-ui }
+  main { margin: 3rem auto; max-width: 34rem; padding: 1rem }
+  label, select, input { display: block; margin-block: .5rem 1rem }
+  select, input, button { font: inherit; padding: .4rem .7rem }
+  [hidden] { display: none }
+</style>
+<main>
+  <h1>Request launch materials</h1>
+  <form>
+    <label>Delivery method<select required>
+      <option value="">Choose a method</option><option>Pickup</option><option>Delivery</option>
+    </select></label>
+    <label hidden>Delivery address<input disabled required></label>
+    <button>Place request</button>
+  </form>
+  <p role="status"></p>
+</main>
+<script>
+  const form = document.querySelector('form');
+  const address = form.querySelector('input');
+  form.querySelector('select').onchange = (event) => {
+    address.disabled = address.parentNode.hidden = event.target.value !== 'Delivery';
+  };
+  form.onsubmit = (event) => {
+    event.preventDefault();
+    form.hidden = true;
+    document.querySelector('[role=status]').textContent = 'Request saved';
+  };
+</script>
+</html>

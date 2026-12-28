@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "fictional": true,
+  "environment": "training",
+  "fixture": "sample",
+  "start": "requests",
+  "entry": "request.html",
+  "files": ["request.html"],
+  "width": 900,
+  "height": 640
+}

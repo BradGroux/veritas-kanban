@@ -54,10 +54,11 @@ function validPlan(data) {
     )
   );
 }
-export function openPlanner() {
+export function openPlanner(config) {
   closeActions();
-  const start = page === 'task' ? 'task' : page === 'library' ? 'library' : 'project';
-  const state = visibleControls(location.origin);
+  const start =
+    config?.start ?? (page === 'task' ? 'task' : page === 'library' ? 'library' : 'project');
+  const state = config?.state ?? visibleControls(location.origin);
   const names = [
     ...new Set(state.controls.map((c) => c.name).filter((n) => safe(n) && n.length <= 240)),
   ];
@@ -74,9 +75,9 @@ export function openPlanner() {
     ${field('Audience', 'audience', 'Project owners')}
     <details class="project-guide"><summary>Test setup ${I('ChevronDown')}</summary><div class="stack">
     <label class="field">Open a saved plan<input data-load-plan type="file" accept=".json"></label>
-    ${field('Test environment name', 'environment', 'Local test workspace', 'local')}
+    ${field('Test environment name', 'environment', 'Local test workspace', config?.environment ?? 'local')}
     ${field('Starting page name', 'start', 'task', start)}
-    ${field('Fictional data set', 'fixture', 'launch', 'example')}
+    ${field('Fictional data set', 'fixture', 'launch', config?.fixture ?? 'example')}
     <div class="wrap">${field('Width', 'width', '1280', state.width)}${field('Height', 'height', '800', state.height)}</div></div></details>
     <div class="wrap">${button('suggest', 'Suggest steps', 'primary')}${button('add', 'Add step')}</div></section>
     <div class="stack" data-scenes></div>
@@ -88,7 +89,7 @@ export function openPlanner() {
   const root = screens.at(-1).content;
   if (session.personal && page === 'task' && task()) void attachments(root, task().id);
   const status = root.querySelector('[data-plan-status]');
-  const run = setupSession(root, button, status);
+  const run = setupSession(root, button, status, config);
   const list = root.querySelector('[data-scenes]');
   const read = (key, node = root) => node.querySelector('[name=' + key + ']').value.trim();
   function refresh() {
