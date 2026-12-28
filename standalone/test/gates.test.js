@@ -421,6 +421,22 @@ test("Exceptions require an owner opt-in, current authority, one grant and a mat
     title: "Check date",
     method: "Human review",
   });
+  // A choice in History records intent. It grants no permission, even
+  // when the owner describes the decision as an exception.
+  const prior = read().shared;
+  write(owner, (data, u) => {
+    data.workNotes = [{
+      id: crypto.randomUUID(), task: 1, actor: u.id, kind: "decision",
+      edition: 1, previous: null, at: Date.now(),
+      body: "Accept the paper confirmation for this date only.",
+      alternatives: "Wait for email", evidence: "Signed schedule",
+      tradeoff: "Manual check", reconsider: "The date changes",
+    }];
+  });
+  const logged = read();
+  assert.deepEqual(logged.shared, { ...prior, workNotes: logged.shared.workNotes });
+  assert.equal(logged.shared.workNotes.length, 1);
+  assert.match(proofIssue(logged.shared, logged.shared.tasks[0], logged.accounts), /passing evidence/);
   const scope = checkScope(read().shared.tasks[0]);
   const allow = { goal, check, scope, product: 1, revision: 1, edition: 1 };
   const request = {
@@ -451,6 +467,9 @@ test("Exceptions require an owner opt-in, current authority, one grant and a mat
   assert.equal(proofIssue(board, task, accounts), undefined);
   assert.match(stageIssue(board, task, 3, accounts), /explicit decision/);
   const g = projectGoals(board.goalEvents).get(goal);
+  assert.equal(permissionFor({ ...task, id: 2 }, g, g.checks.get(check), accounts), undefined);
+  assert.equal(permissionFor(task, g, { ...g.checks.get(check), id: crypto.randomUUID() }, accounts), undefined);
+  assert.deepEqual(task.gate, prior.tasks[0].gate);
   assert.equal(
     permissionFor(task, g, g.checks.get(check), accounts, grant.expires),
     undefined,
