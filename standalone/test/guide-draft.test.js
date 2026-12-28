@@ -398,6 +398,38 @@ for (const team of [false,true]) test('guide author previews exact shared text, 
   assert.equal(restored.output,saved.output);
   assert.equal(copies.length,1);
   assert.equal(copies[0].output,saved.output);
+  // The only account can self-review. Exercise the actual decision and restore controls.
+  await p.evaluate(id => { openTask(id); switchSection('Results'); }, saved.id);
+  const idle = () => p.waitForFunction(() => !saving && !queued && !failed);
+  const control = async key => {
+    await p.locator('[data-a="'+key+'"]').first().click();
+    await idle();
+  };
+  await control('review');
+  await control('approve');
+  await click('Approve');
+  await idle();
+  await p.reload();
+  await p.waitForSelector('header');
+  const approved=await p.evaluate(id=>db.tasks.find(t=>t.id===id), saved.id);
+  assert.equal(approved.decision,'Approved');
+  assert.equal(approved.output,saved.output);
+  const decision=approved.events.find(e=>e[3]==='decision');
+  assert.equal(decision[5].product,2);
+  await p.evaluate(id => { openTask(id); switchSection('Results'); }, saved.id);
+  await control('reopen');
+  await control('oldOutput:0');
+  assert.equal(await p.locator('.screen textarea').first().inputValue(),'Original');
+  await p.click('.screen .primary');
+  await idle();
+  await p.reload();
+  await p.waitForSelector('header');
+  const draft=await p.evaluate(id=>db.tasks.find(t=>t.id===id),saved.id);
+  assert.equal(draft.output,'Original');
+  assert.deepEqual(draft.versions,['Original',saved.output]);
+  assert.deepEqual(draft.events.find(e=>e[3]==='decision'),decision);
+  assert.notEqual(draft.decision,'Approved');
+
 });
 
 import { taskText } from '../public/guide-task.js';
