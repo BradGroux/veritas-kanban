@@ -5,7 +5,43 @@ function heading(value) {
     .replace(/[^\p{L}\p{N}\s_-]/gu, '')
     .replace(/\s+/g, '-');
 }
-export function coverage(rows) {
+function claimIssues(rows,today){
+  const claims=new Map(),issues=new Map();
+  function flag(row,value){
+    if(!issues.has(row))issues.set(row,new Set());
+    issues.get(row).add(value);
+  }
+  for(const row of rows){
+    if(!row.hash||row.retired)continue;
+    for(const {label,anchor} of row.facts){
+      const date=/^Review by · (.*)$/.exec(label)?.[1].trim();
+      if(date!==undefined){
+        const instant=Date.parse(date+'T00:00:00Z');
+        if(!/^\d{4}-\d\d-\d\d$/.test(date)||!Number.isFinite(instant)||new Date(instant).toISOString().slice(0,10)!==date)
+          flag(row,anchor+' · Use a valid review date in YYYY-MM-DD format.');
+        else if(date<today)flag(row,anchor+' · Evidence review overdue since '+date+'.');
+      }
+      const match=/^(?:Claim|Decision|Rule) · ([^=]+?)\s*=\s*(.+)$/.exec(label);
+      if(!match)continue;
+      const key=match[1].trim().replace(/\s+/g,' ').toLowerCase();
+      if(!claims.has(key))claims.set(key,new Map());
+      const values=claims.get(key);
+      const value=match[2].trim();
+      if(!values.has(value))values.set(value,new Set());
+      values.get(value).add(row);
+    }
+  }
+  for(const [key,values] of claims){
+    if(values.size<2)continue;
+    const rows=[...new Set([...values.values()].flatMap(group=>[...group]))];
+    const where=rows.map(row=>row.location+' ('+(row.owner||'Unknown')+')').join(', ');
+    for(const row of rows)flag(row,'Compare conflicting values for “'+key+'” in '+where+'.');
+  }
+  return issues;
+}
+export function coverage(rows,now=new Date()) {
+  const today=new Date(now.getTime()-now.getTimezoneOffset()*60000).toISOString().slice(0,10);
+  const issues=claimIssues(rows,today);
   const paths = new Map();
   for (const r of rows)
     if (r.hash && !r.retired) {
@@ -15,7 +51,7 @@ export function coverage(rows) {
     }
   const items = rows.map((row, index) => {
     const location = row.location || 'Selection ' + (index + 1);
-    const findings = [];
+    const findings = [...(issues.get(row)||[])];
     if (!row.hash)
       return {
         location,

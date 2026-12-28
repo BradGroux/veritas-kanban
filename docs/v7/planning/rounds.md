@@ -69,3 +69,18 @@ advice**. Correct any mistakes and preview the changes again. **Save advice**
 keeps the note with this round for the decision owner. The assistant's
 identity is unverified. The note cannot fill a seat or approve the result.
 If the work changes, review the new edition before asking again.
+
+### Check a claim across records
+
+Give a claim the same name in each selected record. For example, write
+`Claim: Annual price = $120` in a reference and `Decision: Annual price = $110`
+in a task description. Choose **Check documentation** and select both records.
+Open the finding to see which sources and owners to check. Compare the
+originals before you change either record. Matching names and different
+values flag a possible disagreement. The check cannot resolve differences
+in currency, dates or meaning.
+
+Add `Review by: 2027-05-31` on a separate line to flag a review after that
+date in your local time zone. Retired and unreadable records do not supply
+current values. Select the updated records and check them again after a
+correction.

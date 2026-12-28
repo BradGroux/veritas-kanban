@@ -431,3 +431,38 @@ test('project check follows nested indexes, preserves earlier evidence and repor
   assert.equal(await page.locator('[data-draft]').count(), 0);
   assert.equal(await page.evaluate(() => JSON.stringify(db)), before);
 });
+
+test('conflicting claims and overdue evidence track active editions and disappear after correction',async()=>{
+ const {coverage}=await import('../public/guide-coverage.js');
+ const day=new Date(2026,3,2);
+ const record=(location,label)=>({location,owner:'Ari',hash:'edition',facts:[{label,anchor:'L1'}]});
+ const task=record('VK-5','Decision · Price = $30');
+ const guide=record('Library','Claim · PRICE = $32');
+ const sop=record('SOP','Rule · Price = $30');
+ const hidden={...record('Private','Claim · Price = $999'),hash:null};
+ const retired={...record('Earlier','Claim · Price = $90'),retired:true};
+ const rows=[task,guide,sop,hidden,retired];
+ assert.equal(coverage(rows,day).failed,3);
+ assert.doesNotMatch(JSON.stringify(coverage(rows,day).items[0]),/Private|Earlier/);
+ guide.facts[0].label='Claim · Price = $30';
+ assert.equal(coverage(rows,day).failed,0);
+ for(const date of ['2026-04-01','2026-02-29','2026-04-02']){
+ guide.facts=[{label:'Review by · '+date,anchor:'L3'}];
+ assert.equal(coverage(rows,day).failed,Number(date!=='2026-04-02'));
+ }
+});
+test('the check discards selected results on a workspace change',async t=>{
+ const s=await start(),b=await launch();
+ t.after(async()=>{await b.close();await s.close()});
+ const p=await b.newPage();
+ p.setDefaultTimeout(3000);
+ await p.goto(s.url+'/?personal');await p.waitForSelector('header');
+ await p.evaluate(()=>projectInventory.open(true));
+ await p.locator('input[type=file]').first().setInputFiles({name:'prices.md',mimeType:'text/plain',buffer:Buffer.from('# Prices\nClaim: Rate = 10\nReview by: 2000-01-01')});
+ await p.getByRole('button',{name:'Review sources'}).click();
+ await p.getByText('prices.md · failed').click();
+ await p.getByText(/Evidence review overdue/).waitFor();
+ await p.evaluate(()=>screens.at(-1).onBoardChange({...db,tasks:[]},[]));
+ await p.getByText(/Workspace sources changed/).waitFor();
+ assert.equal(await p.getByText(/prices.md/).count(),0);
+});

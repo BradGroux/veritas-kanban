@@ -52,6 +52,8 @@ const projectInventory = (() => {
       ].map((label) => ({ label, anchor: 'manifest / ' + label }));
     }
     const labels = [
+      [/^\s*(?:[-*]\s*)?Review by\s*[:·]\s*(.+)/i, 'Review by'],
+      [/^\s*(?:[-*]\s*)?Claim\s*[:·]\s*(.+)/i, 'Claim'],
       [/^\s*(?:[-*]\s*)?(?:Rule|Policy|Standard)\s*[:·]\s*(.+)/i, 'Rule'],
       [/^\s*(?:[-*]\s*)?Decision\s*[:·]\s*(.+)/i, 'Decision'],
       [/^\s*(?:[-*]\s*)?(?:Handoff|Next owner)\s*[:·]\s*(.+)/i, 'Handoff'],
@@ -269,7 +271,11 @@ const projectInventory = (() => {
         retired: !!s.retired,
         facts: [
           { label: s.purpose, anchor: 'purpose' },
-          ...s.steps.map((label, i) => ({ label: 'Step · ' + label, anchor: 'steps/' + i })),
+          ...s.steps.flatMap((label, i) => [
+            { label: 'Step · ' + label, anchor: 'steps/' + i },
+            ...declarations('step.md',label).filter(f=>/^(Claim|Review by) · /.test(f.label))
+              .map(f=>({...f,anchor:'steps/'+i+'/'+f.anchor}))
+          ]),
         ],
       })
     );
@@ -311,6 +317,26 @@ const projectInventory = (() => {
     const button = el.querySelector('[data-a=inspectSources]');
     button.removeAttribute('data-a');
     let revision = 0;
+    if(checkOnly) {
+      const screen=screens.at(-1);
+      const keys=['tasks','resources','sops','workNotes','projects'];
+      const snapshot=board=>JSON.stringify(keys.map(k=>board[k]));
+      const original=snapshot(db);
+      screen.onBoardChange=(board,accounts)=>{
+        if(snapshot(board)===original&&accounts[me]?.id===db.accounts[me]?.id&&accounts[me]?.role===db.accounts[me]?.role)return;
+        revision++;
+        records.length=0;
+        el.querySelector('.library-form').replaceChildren();
+        const notice=document.createElement('p');
+        notice.setAttribute('role','status');
+        notice.textContent='Workspace sources changed. Close this check and select the current sources again.';
+        const close=document.createElement('div');
+        close.className='wrap';
+        close.innerHTML=btn('close','Close');
+        el.querySelector('.library-form').append(notice,close);
+        delete screen.onBoardChange;
+      };
+    }
     el.oninput = (event) => {
       if (result.contains(event.target)) return;
       revision++;
