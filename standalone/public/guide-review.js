@@ -72,3 +72,31 @@ export function renderGuide({ format, audience, sections }, type) {
         '</main></html>'
     : '# ' + title + '\n\n' + body + '\n';
 }
+
+// English source checks catch literal changes. A reader still checks the meaning.
+const facts =
+  /(?:[$€£])?\d+(?:[.,:/-]\d+)*(?:\s?(?:%|kg|mg|ml|km|mm|gb|mb|hours?|minutes?|days?|weeks?|months?|years?|usd|eur)(?![a-z]))?|\b(?:january|february|march|april|may|june|july|august|september|october|november|december|monday|tuesday|wednesday|thursday|friday|saturday|sunday|must|shall|required|optional|should|cannot|unless|except|never|not|only|before|after|per\s+\w+)\b/gi;
+const protectedTerms = (text) =>
+  (text.match(facts) || []).map((v) => v.toLowerCase().replace(/\s/g, '')).join('|');
+export function checkGuide({ sections }) {
+  const usable = sections.filter((s) => s.body.trim() && (!s.gap || s.text !== s.body));
+  for (const s of sections) {
+    if (s.gap || !s.text) continue;
+    if (protectedTerms(s.text) !== protectedTerms(s.body))
+      throw Error(
+        s.title +
+          ' · Check dates, amounts, units, conditions and obligations against ' +
+          s.source +
+          '. Restore the original terms before sharing.'
+      );
+  }
+  if (
+    usable.some(
+      (s) => s.title === 'Failure' || /\b(fails?|failure|error|unable)\b/i.test(s.body)
+    ) &&
+    !usable.some((s) =>
+      /\b(retry|restore|contact|ask|stop|reopen|recover|restart|roll back)\b/i.test(s.body)
+    )
+  )
+    throw Error('Add a recovery step. Tell the reader how to resume or who to contact.');
+}

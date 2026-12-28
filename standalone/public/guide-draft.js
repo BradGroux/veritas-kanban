@@ -1,5 +1,5 @@
 import { offerTask } from './guide-task.js';
-import { review, renderGuide } from './guide-review.js';
+import { checkGuide, review, renderGuide } from './guide-review.js';
 // Only explicitly selected facts enter the draft. Task changes require a separate preview and confirmation.
 const formats = {
   Tutorial: ['Setup', 'Step', 'Check', 'Failure', 'Recovery'],
@@ -239,7 +239,11 @@ export function offerDraft(container, rows, audience) {
       '<button type="button" class="border">Check language</button><button type="button">Download Markdown</button><button type="button">Download HTML</button>';
     const feedback = document.createElement('p');
     feedback.setAttribute('role', 'status');
-    draft.append(tools, feedback);
+    const questions = document.createElement('details');
+    questions.className = 'project-guide';
+    questions.innerHTML =
+      '<summary>Review with a reader</summary><ol><li>What does the reader need to do?</li><li>Where did they look first?</li><li>How did they explain the dates, units, obligations and exceptions?</li><li>Could they finish and recover from an error without help?</li></ol><p>Use a fluent reader for each language. Record the edition and any corrections on the task.</p>';
+    draft.append(tools, feedback, questions);
     offerTask(draft, snapshot);
     const [check, markdown, html] = tools.children;
     check.onclick = () => {
@@ -250,11 +254,24 @@ export function offerDraft(container, rows, audience) {
             : total + review(draft.children[i], draft.children[i].querySelector('textarea')),
         0
       );
+      try {
+        checkGuide(snapshot());
+      } catch (e) {
+        feedback.textContent = e.message;
+        return;
+      }
       feedback.textContent =
         count +
         ' suggestions. Check the terms, dates, units and exceptions with a reader before use.';
     };
     function exportCopy(type) {
+      try {
+        checkGuide(snapshot());
+      } catch (e) {
+        feedback.textContent = e.message;
+        return;
+      }
+      feedback.textContent = '';
       const link = document.createElement('a');
       link.href = URL.createObjectURL(
         new Blob([renderGuide(snapshot(), type)], {

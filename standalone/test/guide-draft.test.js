@@ -307,3 +307,25 @@ test('guide author previews exact shared text, rejects changed drafts and retain
   await click('Preview task update');
   await p.getByText('The task already has this edition.').waitFor();
 });
+
+import { taskText } from '../public/guide-task.js';
+test('shared copies stop on changed terms and missing recovery, then allow the correction', () => {
+  const text = 'You must file before 12 April 2027. Allow 2 days per request.';
+  const copy = (body) =>
+    taskText({
+      format: 'Procedure',
+      audience: 'Sales',
+      sections: [{ text, body, title: 'Step', source: 'Policy' }],
+    });
+  for (const [from, to] of [
+    ['12', '15'],
+    ['April', 'May'],
+    ['days', 'hours'],
+    ['must', 'should'],
+    ['before', 'after'],
+    ['request', 'customer'],
+  ])
+    assert.throws(() => copy(text.replace(from, to)), /Policy/);
+  assert.throws(() => copy(text + ' If filing fails.'), /recovery/);
+  assert.match(copy(text + ' If filing fails, contact Operations.'), /Operations/);
+});

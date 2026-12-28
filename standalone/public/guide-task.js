@@ -1,5 +1,7 @@
+import {checkGuide} from './guide-review.js';
 // Keep private source paths and reviewer notes out of the proposed task text.
 export function taskText(draft) {
+  checkGuide(draft);
   const sections = draft.sections.filter((s) => s.body.trim() && (!s.gap || s.text !== s.body));
   if (!sections.length) throw Error('Write at least one section before sharing.');
   return [
