@@ -259,6 +259,22 @@ for (const team of [false, true])
         await page.locator('[data-owner] summary').press('Enter');
         await page.getByLabel('Approved work').selectOption(String(task));
         await page.locator('[data-replace]').selectOption(String(target));
+        if(task===1){
+          await page.evaluate(()=>{
+            const digest=crypto.subtle.digest.bind(crypto.subtle);
+            crypto.subtle.digest=async (name,bytes)=>{
+              if (bytes.byteLength>1024) {
+                crypto.subtle.digest=digest;
+                throw Error('Interrupted recording check');
+              }
+              return digest(name,bytes);
+            };
+          });
+          await page.getByText('Replace VK-2',{exact:true}).click();
+          await page.getByText(/Interrupted recording check|Check the recording and guide/).waitFor();
+          assert.equal(await page.evaluate(()=>db.gallery.length),2);
+          assert.deepEqual(await page.evaluate(async()=>[...(await import('/collection.js')).entries(db,0,'Onboarding').keys()]),[2]);
+        }
         await page.getByText('Replace VK-'+(3-task),{exact:true}).click();
         await page.waitForFunction(n=>db.gallery.length===n,target+2);
         await synced(page);

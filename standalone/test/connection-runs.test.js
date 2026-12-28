@@ -456,6 +456,22 @@ test('subscriptions announce a new blocker once and only current gallery edition
     const ready = read();
     assert.deepEqual(ready.types, [edition ? 'demo.ready' : 'document.ready']);
     assert.equal(read(ready), true);
+    if(edition){
+      const replacement=structuredClone(task);
+      replacement.id=8;
+      replacement.events[edition][4]=reviewEvidence(replacement);
+      board.tasks.push(replacement);
+      save();
+      stream.cursor=sql.prepare('SELECT max(seq) AS n FROM journal').get().n;
+      board.gallery.push({...item,task:8,replaces:board.gallery.length-1});
+      save();
+      assert.equal(read(ready),false);
+      const notice=read();
+      assert.deepEqual(notice.types,['demo.ready']);
+      stream.cursor=notice.seq;
+      assert.equal(read(),false);
+      continue;
+    }
     board.gallery.push({ ...item, withdraw: true });
     save();
     assert.equal(read(ready), false);
