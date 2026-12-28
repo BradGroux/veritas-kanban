@@ -692,3 +692,26 @@ test('private meeting intake leaves existing proposals intact and never assigns 
  await p.close();
  }
 });
+
+test('work order respects paused procedures, manual blockers and backlog prerequisites', () => {
+  const draft=nextDraft([],{},[{...outcome,targets:[1]}],0,'w');
+  const source={id:3,briefs:[draft]};
+  const dependency={id:2,title:'Set price',s:1};
+  const board={tasks:[source,{id:1,title:'Ship',links:[{kind:'dependsOn',target:2}]},dependency]};
+  for(const [change,reason] of [
+    [{block:'Sensitive details'}, /Resolve the blocker/],
+    [{bin:'backlog'},/out of the backlog/],
+    [{procedure:{},events:[[0,'','','step-failed']]}, /Retry the failed step/],
+    [{procedure:{},events:[[0,'','','work-cancelled']]}, /Resume work/],
+  ]) {
+    board.tasks[2]={...dependency,...change};
+    const plan=planSummary(board,draft);
+    assert.deepEqual(plan.stages,[]);
+    assert.match(plan.rows[0].reason,reason);
+    assert.doesNotMatch(JSON.stringify(plan), /Sensitive details/);
+    assert.deepEqual(options(board,source),[]);
+  }
+  board.tasks[2]={...dependency,s:3,links:[{kind:'dependsOn',target:99}]};
+  assert.equal(planSummary(board,draft).rows[0].reason,'Can start now');
+  assert.equal(options(board,source).length,1);
+});

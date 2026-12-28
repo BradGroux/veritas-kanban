@@ -1,3 +1,4 @@
+import { stop } from './workflow.js';
 import {projectGoals} from './goals.js';
 import { visibleTask } from './links.js';
 export const fields = {
@@ -115,20 +116,27 @@ export function preview(board, draft, stages = []) {
       path = [],
       done = new Set(),
       seen = new Set();
+    let hold;
     while (stack.length) {
       const [id, i] = stack.at(-1),
         t = visible.get(id);
-      if (!t) return 'A prerequisite is unavailable.';
+      if (!t) return { reason: 'A prerequisite is unavailable.', blocked: true };
       if (i === 0) {
         if (seen.has(id))
-          return (
+          return { blocked: true, reason:
             'Correct the cycle · ' +
             path
               .slice(path.indexOf(id))
               .concat(id)
               .map((n) => visible.get(n).title)
               .join(' → ')
-          );
+          };
+        if (!hold && t.s !== 3) {
+          const halted = stop(t);
+          if (t.block) hold = 'Resolve the blocker on ' + t.title + '.';
+          else if (t.bin === 'backlog') hold = 'Move ' + t.title + ' out of the backlog.';
+          else if (halted) hold = (halted === 'Failed' ? 'Retry the failed step on ' : 'Resume work on ') + t.title + '.';
+        }
         seen.add(id);
         path.push(id);
       }
@@ -145,8 +153,10 @@ export function preview(board, draft, stages = []) {
         continue;
       }
       stack.at(-1)[1]++;
-      if (link.kind === 'dependsOn' && !done.has(link.target)) stack.push([link.target, 0]);
+      if (link.kind === 'dependsOn' && !done.has(link.target) && visible.get(link.target)?.s !== 3)
+        stack.push([link.target, 0]);
     }
+    if (hold) return { reason: hold, blocked: true };
     // Add only fully resolved paths. A partial traversal can end at a hidden task.
     const pending = [start];
     while (pending.length) {
@@ -157,11 +167,11 @@ export function preview(board, draft, stages = []) {
       (stages[levels.get(id)] ??= []).push(task);
       for (const link of prerequisites(task)) pending.push(link.target);
     }
-    if (visible.get(start).s === 3) return 'Complete';
+    if (visible.get(start).s === 3) return { reason: 'Complete' };
     const deps = prerequisites(visible.get(start));
-    return deps.length
+    return { reason: deps.length
       ? 'Wait for ' + deps.map((l) => visible.get(l.target).title).join(', ')
-      : 'Can start now';
+      : 'Can start now' };
   }
   for (const outcome of draft.outcomes) {
     if (!outcome.targets.length)
@@ -173,8 +183,7 @@ export function preview(board, draft, stages = []) {
       (stages[0] ??= []).push({ title: outcome.proposal, proposed: true });
     for (const id of outcome.targets) {
       const task = visible.get(id),
-        reason = order(id);
-      const blocked = reason.startsWith('Correct') || reason.startsWith('A prerequisite');
+        {reason, blocked} = order(id);
       groups[blocked ? 'Needs a decision' : outcome.change ? 'Change' : 'Reuse'].push({
         outcome,
         task,
