@@ -1,6 +1,14 @@
-import {projectGoals} from './goals.js';
+import { projectGoals } from './goals.js';
+import { compareImpact } from './plan-evidence.js';
 export { outcomePanel } from './plan-evidence.js';
-import {options,applySelection,linkedDraft,undoPreview,undoSelection,editionChanges} from './plan-apply.js';
+import {
+  options,
+  applySelection,
+  linkedDraft,
+  undoPreview,
+  undoSelection,
+  editionChanges,
+} from './plan-apply.js';
 import { fields, nextDraft, transition, preview } from './brief-model.js';
 import { visibleTask } from './links.js';
 const field = (key, label, value = '', required = false) =>
@@ -44,8 +52,10 @@ export function openBrief(action, id, saved) {
     last = history.at(-1),
     workspace = session.workspace,
     actor = me;
-  const assignee=reviewer>=0?reviewer:owner
-  const decisionOwner=session.personal?'Personal self-check':'Decision owner · '+esc(db.people[assignee]||'Unassigned')
+  const assignee = reviewer >= 0 ? reviewer : owner;
+  const decisionOwner = session.personal
+    ? 'Personal self-check'
+    : 'Decision owner · ' + esc(db.people[assignee] || 'Unassigned');
   const edit = action === 'brief';
   if ((edit && cannotEditBoard()) || (!edit && !draft)) return;
   const prior = draft?.values ?? {};
@@ -68,10 +78,46 @@ export function openBrief(action, id, saved) {
  ${group('Technical details', inputs(['data', 'load', 'dependencies', 'compatibility', 'rollback']))}
  <div class="wrap">${control('save', 'Save edition', 'primary')}${btn('close', 'Cancel')}</div>`;
   const revision = session.revision;
-  const choices = !edit && !cannotEditBoard() && (owner===actor || (owner<0 && draft.actor===actor)) &&
-    last.kind===(session.personal?'self':'accept') ? options(db,t) : [];
+  const choices =
+    !edit &&
+    !cannotEditBoard() &&
+    (owner === actor || (owner < 0 && draft.actor === actor)) &&
+    last.kind === (session.personal ? 'self' : 'accept')
+      ? options(db, t)
+      : [];
   function review() {
-    const differences=editionChanges(t);
+    const differences = editionChanges(t);
+    const impact = compareImpact(db, t)
+      .map(
+        (row) =>
+          '<section class="stack"><h3>' +
+          esc(row.label) +
+          '</h3><p>Expected · ' +
+          esc(row.expected) +
+          '</p>' +
+          (row.actual
+            .map(
+              (item) =>
+                '<section class="stack"><p><b>' +
+                esc(item.title) +
+                '</b> · ' +
+                (item.recorded ? 'Applied' : 'Proposed') +
+                '</p><p>Current result · ' +
+                esc(item.result) +
+                '</p>' +
+                (item.documents.length
+                  ? '<p>Documents · ' + item.documents.map(esc).join(', ') + '</p>'
+                  : '') +
+                '<p>' +
+                esc(item.decision) +
+                ' · ' +
+                esc(item.status) +
+                '</p></section>'
+            )
+            .join('') || '<p>No available work linked.</p>') +
+          '</section>'
+      )
+      .join('');
     const stages = [];
     const rows = Object.entries(preview(db, draft, stages))
       .map(([name, items]) =>
@@ -103,7 +149,7 @@ export function openBrief(action, id, saved) {
       (t.reviewer >= 0 ? t.reviewer : t.owner) === actor &&
       !viewer();
     const decision = last.kind === 'submit' && (session.personal || canDecide);
-    return `<section class="stack"><h2>${esc(t.title)} · Edition ${draft.edition}</h2><p>${choices.length?'Review the work before selecting changes.':'No tasks will change when you close this preview.'}</p>
+    return `<section class="stack"><h2>${esc(t.title)} · Edition ${draft.edition}</h2><p>${choices.length ? 'Review the work before selecting changes.' : 'No tasks will change when you close this preview.'}</p>
  ${group(
    'Brief and earlier editions',
    history
@@ -139,35 +185,93 @@ export function openBrief(action, id, saved) {
              }[r.kind] +
              ' · ' +
              esc(r.reason || '') +
+             (r.correction
+               ? '<br>Unexpected change or link correction · ' + esc(r.correction)
+               : '') +
              '</p>')
      )
      .join('')
  )}</section>
- ${stages.length ? group('Work order', stages.map((tasks, index) =>
-   '<section class="stack"><h3>' + (index ? 'Stage ' + (index + 1) : 'Can start together') +
-   '</h3><ul>' + tasks.map((task) => '<li>' + esc(task.title) +
-   (task.proposed ? ' · Proposed' : '') + '</li>').join('') + '</ul></section>'
- ).join(''), true) : ''}
- ${differences.length?group('Changes since the last decision',differences.map(d=>'<p>'+d.state+' · '+esc(d.label)+'</p>').join('')):''}
+ ${
+   stages.length
+     ? group(
+         'Work order',
+         stages
+           .map(
+             (tasks, index) =>
+               '<section class="stack"><h3>' +
+               (index ? 'Stage ' + (index + 1) : 'Can start together') +
+               '</h3><ul>' +
+               tasks
+                 .map(
+                   (task) =>
+                     '<li>' + esc(task.title) + (task.proposed ? ' · Proposed' : '') + '</li>'
+                 )
+                 .join('') +
+               '</ul></section>'
+           )
+           .join(''),
+         true
+       )
+     : ''
+ }
+ ${group('Compare expected and actual work', '<p>Only directly linked tasks you can open appear here. Check other projects and external documents separately.</p>' + impact)}
+ ${differences.length ? group('Changes since the last decision', differences.map((d) => '<p>' + d.state + ' · ' + esc(d.label) + '</p>').join('')) : ''}
  ${rows}
- ${t.planReceipts?.map(r=>{
-   const undone=t.planUndos?.some(u=>u.receipt===r.id);
-   if(undone)return '<p>Undo recorded · Edition '+r.edition+'</p>';
-   const report=undoPreview(db,t,r);
-   const allowed=!cannotEditBoard() && (owner===actor || (owner<0 && r.actor===actor));
-   const changes=report.some(row=>row.action!=='Keep');
-   return group('Applied work · Edition '+r.edition,report.map(row=>'<p>'+esc(row.title)+'</p>').join('')+
-     (allowed?group('Preview undo',report.map(row=>'<p>'+row.action+' · '+esc(row.title)+'</p>').join('')+
-       (changes?'<div class="wrap">'+control('undo:'+r.id,'Undo selected work','border')+'</div>':'<p>No unchanged additions can be undone.</p>')):''));
- }).join('')??''}
- ${choices.length ? '<section class="stack"><h2>Choose work</h2>'+choices.map((c,i)=>
-   '<label class="check"><input type="checkbox" data-plan-row="'+i+'"><span>'+esc(c.label)+' · '+
-   (c.task===null?'Create ':'Link VK-'+c.task+' · ')+esc(c.title)+(c.add?' · Add check · '+esc(c.add):'')+'</span></label>'
- ).join('')+'<div class="wrap">'+control('apply','Apply selected work','primary')+'</div></section>' : ''}
+ ${
+   t.planReceipts
+     ?.map((r) => {
+       const undone = t.planUndos?.some((u) => u.receipt === r.id);
+       if (undone) return '<p>Undo recorded · Edition ' + r.edition + '</p>';
+       const report = undoPreview(db, t, r);
+       const allowed = !cannotEditBoard() && (owner === actor || (owner < 0 && r.actor === actor));
+       const changes = report.some((row) => row.action !== 'Keep');
+       return group(
+         'Applied work · Edition ' + r.edition,
+         report.map((row) => '<p>' + esc(row.title) + '</p>').join('') +
+           (allowed
+             ? group(
+                 'Preview undo',
+                 report
+                   .map((row) => '<p>' + row.action + ' · ' + esc(row.title) + '</p>')
+                   .join('') +
+                   (changes
+                     ? '<div class="wrap">' +
+                       control('undo:' + r.id, 'Undo selected work', 'border') +
+                       '</div>'
+                     : '<p>No unchanged additions can be undone.</p>')
+               )
+             : '')
+       );
+     })
+     .join('') ?? ''
+ }
+ ${
+   choices.length
+     ? '<section class="stack"><h2>Choose work</h2>' +
+       choices
+         .map(
+           (c, i) =>
+             '<label class="check"><input type="checkbox" data-plan-row="' +
+             i +
+             '"><span>' +
+             esc(c.label) +
+             ' · ' +
+             (c.task === null ? 'Create ' : 'Link VK-' + c.task + ' · ') +
+             esc(c.title) +
+             (c.add ? ' · Add check · ' + esc(c.add) : '') +
+             '</span></label>'
+         )
+         .join('') +
+       '<div class="wrap">' +
+       control('apply', 'Apply selected work', 'primary') +
+       '</div></section>'
+     : ''
+ }
  <section class="stack"><h2>Brief review</h2>
  <p>${decisionOwner}</p>
- ${!session.personal&&['draft','submit'].includes(last.kind)&&(assignee<0||assignee===draft.actor)?'<p>Choose a reviewer other than the author in task Properties. No one can approve this edition until you do.</p>':''}<p>${{ draft: 'Draft', submit: 'Awaiting review', accept: 'Accepted', return: 'Changes requested', self: 'Personal self-check' }[last.kind]}${last.reason ? ' · ' + esc(last.reason) : ''}</p>
- ${decision ? field('reason', 'Reason', '', true) : ''}
+ ${!session.personal && ['draft', 'submit'].includes(last.kind) && (assignee < 0 || assignee === draft.actor) ? '<p>Choose a reviewer other than the author in task Properties. No one can approve this edition until you do.</p>' : ''}<p>${{ draft: 'Draft', submit: 'Awaiting review', accept: 'Accepted', return: 'Changes requested', self: 'Personal self-check' }[last.kind]}${last.reason ? ' · ' + esc(last.reason) : ''}</p>
+ ${decision ? field('reason', 'Reason', '', true) + field('correction', 'Unexpected change or link correction (optional)') : ''}
  <div class="wrap">${last.kind === 'draft' && actor === draft.actor && !cannotEditBoard() ? control('submit', 'Submit brief', 'primary') : ''}
  ${decision ? (session.personal ? control('self', 'Record personal self-check') : control('accept', 'Accept edition', 'primary') + control('return', 'Request changes')) : ''}
  ${cannotEditBoard() ? '' : btn('brief:' + id, 'Edit brief')}${btn('close', 'Close preview')}</div></section>`;
@@ -180,14 +284,18 @@ export function openBrief(action, id, saved) {
       '<p role="status"></p>' +
       (edit ? '</form>' : '</div>')
   );
-  if (saved) screens.at(-1).focus = page === "task" ? "brief:" + id : "briefLibrary";
+  if (saved) screens.at(-1).focus = page === 'task' ? 'brief:' + id : 'briefLibrary';
   const root = screens.at(-1).content,
     list = root.querySelector('[data-outcomes]'),
     status = root.querySelector('[role=status]');
-  const visible = new Set(tasks.map(task=>task.id));
-  const checkOptions = edit ? [...projectGoals(db.goalEvents).values()]
-    .filter(g=>[...g.tasks].some(id=>visible.has(id)))
-    .flatMap(g=>[...g.checks.values()].map(c=>({id:c.id,label:g.title+' · '+c.title}))) : [];
+  const visible = new Set(tasks.map((task) => task.id));
+  const checkOptions = edit
+    ? [...projectGoals(db.goalEvents).values()]
+        .filter((g) => [...g.tasks].some((id) => visible.has(id)))
+        .flatMap((g) =>
+          [...g.checks.values()].map((c) => ({ id: c.id, label: g.title + ' · ' + c.title }))
+        )
+    : [];
   function add(o = {}) {
     const row = document.createElement('div');
     row.className = 'stack resource-links';
@@ -204,10 +312,25 @@ export function openBrief(action, id, saved) {
               `<label class="check"><input type="checkbox" name="target-${x.id}" value="${x.id}" ${o.targets?.includes(x.id) ? 'checked' : ''}><span>${esc(x.title)} · VK-${x.id}</span></label>`
           )
           .join('') +
-          (checkOptions.length || o.goalCheck ? '<label class="field">Evidence check<select name="goalCheck"><option value="">No check linked</option>'+
-           (o.goalCheck&&!checkOptions.some(c=>c.id===o.goalCheck)?'<option selected value="unavailable">Choose an available check</option>':'')+
-           checkOptions.map(c=>'<option value="'+esc(c.id)+'" '+(o.goalCheck===c.id?'selected':'')+'>'+esc(c.label)+'</option>').join('')+
-           '</select><small>Choose a check shared by all selected tasks. Record a new result after saving the link.</small></label>':'')+
+          (checkOptions.length || o.goalCheck
+            ? '<label class="field">Evidence check<select name="goalCheck"><option value="">No check linked</option>' +
+              (o.goalCheck && !checkOptions.some((c) => c.id === o.goalCheck)
+                ? '<option selected value="unavailable">Choose an available check</option>'
+                : '') +
+              checkOptions
+                .map(
+                  (c) =>
+                    '<option value="' +
+                    esc(c.id) +
+                    '" ' +
+                    (o.goalCheck === c.id ? 'selected' : '') +
+                    '>' +
+                    esc(c.label) +
+                    '</option>'
+                )
+                .join('') +
+              '</select><small>Choose a check shared by all selected tasks. Record a new result after saving the link.</small></label>'
+            : '') +
           field('proposal', 'Proposed task', o.proposal) +
           field('change', 'Change to linked tasks', o.change)
       ) +
@@ -286,14 +409,24 @@ export function openBrief(action, id, saved) {
         return;
       }
       try {
-        const selected=[...root.querySelectorAll('[data-plan-row]:checked')].map(el=>choices[Number(el.dataset.planRow)].key);
-        const result=key.startsWith("undo:") ? undoSelection(db,id,key.slice(5),actor,workspace) : applySelection(db,{source:id,edition:draft.edition,id:crypto.randomUUID(),selected},actor,workspace,session.personal);
-        db.tasks=result.tasks;
-        button.disabled=true;
-        save(false,undefined,()=>toast(result.undo?'Undo saved.':'Selected work saved.'));
+        const selected = [...root.querySelectorAll('[data-plan-row]:checked')].map(
+          (el) => choices[Number(el.dataset.planRow)].key
+        );
+        const result = key.startsWith('undo:')
+          ? undoSelection(db, id, key.slice(5), actor, workspace)
+          : applySelection(
+              db,
+              { source: id, edition: draft.edition, id: crypto.randomUUID(), selected },
+              actor,
+              workspace,
+              session.personal
+            );
+        db.tasks = result.tasks;
+        button.disabled = true;
+        save(false, undefined, () => toast(result.undo ? 'Undo saved.' : 'Selected work saved.'));
         returnFromScreen();
-      } catch(error) {
-        status.textContent=error.message;
+      } catch (error) {
+        status.textContent = error.message;
       }
       return;
     }
@@ -312,19 +445,26 @@ export function openBrief(action, id, saved) {
             verifier: read(node, 'verifier'),
             proposal: read(node, 'proposal'),
             change: read(node, 'change'),
-            ...(node.querySelector('[name=goalCheck]')?.value ? {goalCheck:read(node,'goalCheck')} : {}),
+            ...(node.querySelector('[name=goalCheck]')?.value
+              ? { goalCheck: read(node, 'goalCheck') }
+              : {}),
             targets: [...node.querySelectorAll('input:checked')].map((c) => Number(c.value)),
           })),
           actor,
           workspace,
-          db.goalEvents?.length??0
+          db.goalEvents?.length ?? 0
         )
       : {
           kind: key,
           actor,
           workspace,
           edition: draft.edition,
-          ...(key === 'submit' ? {} : { reason: read(root, 'reason') }),
+          ...(key === 'submit'
+            ? {}
+            : {
+                reason: read(root, 'reason'),
+                ...(read(root, 'correction') ? { correction: read(root, 'correction') } : {}),
+              }),
         };
     const briefs = [...history, entry];
     if (!transition(live, { ...live, briefs }, actor, workspace, session.personal, !viewer(), db)) {
@@ -348,13 +488,23 @@ export function openBrief(action, id, saved) {
           }[entry.kind]
       );
     const pageBefore = page;
-    save(false, undefined, edit ? undefined : () => {
-      if (session.workspace === workspace && actor === me && page === pageBefore && !screens.length)
-        openBrief('briefPreview', id);
-    });
+    save(
+      false,
+      undefined,
+      edit
+        ? undefined
+        : () => {
+            if (
+              session.workspace === workspace &&
+              actor === me &&
+              page === pageBefore &&
+              !screens.length
+            )
+              openBrief('briefPreview', id);
+          }
+    );
     if (edit && screens.at(-2)?.title === 'Preview work') screens.splice(-2, 1);
     returnFromScreen();
-
   });
   return form;
 }

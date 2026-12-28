@@ -100,3 +100,44 @@ if (typeof document !== 'undefined')
     for (const row of report.querySelectorAll('[data-outcome-state]'))
       row.hidden = event.target.checked && row.dataset.outcomeState !== 'Failed';
   });
+
+// Only the edition’s direct links are relevant. Never follow a target’s own links.
+export function compareImpact(board, source) {
+  const draft = linkedDraft(source);
+  if (!draft) return [];
+  const evidence = outcomeEvidence(board, source);
+  const tasks = new Map(board.tasks.filter((t) => visibleTask(board, t)).map((t) => [t.id, t]));
+  return draft.outcomes.map((outcome, i) => {
+    const actual = [];
+    for (const item of evidence[i].evidence) {
+      const task = tasks.get(item.id);
+      if (!task) continue;
+      const documents = (task.sources ?? []).map((file) => file.name);
+      if (task.procedure)
+        documents.push(task.procedure.name + ' · Edition ' + (task.procedure.version ?? 1));
+      const recorded = source.planReceipts?.some(
+        (r) =>
+          r.edition === draft.edition &&
+          r.rows.some(
+            (row) =>
+              row.task === task.id &&
+              row.outcome === outcome.id &&
+              !source.planUndos?.some((u) => u.receipt === r.id && u.removed.includes(row.key))
+          )
+      );
+      actual.push({
+        title: task.title,
+        documents,
+        decision: task.decision || 'No decision',
+        status: item.status,
+        result: task.output || 'No work product',
+        recorded: !!recorded,
+      });
+    }
+    return {
+      label: outcome.label,
+      expected: outcome.change || outcome.proposal || outcome.label,
+      actual,
+    };
+  });
+}

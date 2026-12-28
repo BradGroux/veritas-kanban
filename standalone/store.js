@@ -152,7 +152,7 @@ const briefRow = z.discriminatedUnion("kind", [
     })).min(1).max(100)
   }),
   z.strictObject({...briefBase,kind:z.literal("submit")}),
-  z.strictObject({...briefBase,kind:z.enum(["accept","return"]),reason:briefText.trim().min(1)})
+  z.strictObject({...briefBase,kind:z.enum(["accept","return"]),reason:briefText.trim().min(1),correction:briefText.trim().min(1).optional()})
 ]);
 const task = z.looseObject({
   briefs:z.array(briefRow).optional(),

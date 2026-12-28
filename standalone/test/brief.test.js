@@ -83,6 +83,7 @@ for (const personal of [false, true])
     const data = () => p.evaluate(() => JSON.parse(JSON.stringify(task())));
     const before = await data();
     if (personal) {
+      await p.waitForFunction(() => !!navigator.serviceWorker.controller);
       await p.context().setOffline(true);
       await click('Planning guide');
       await click('Back to Plan');
@@ -91,7 +92,7 @@ for (const personal of [false, true])
     await fill('audience', 'New users');
     assert.equal(await button('Move up').count(), 0);
     assert.equal(await button('Remove').count(), 0);
-    if (!personal) {
+    {
       await fill('label', 'First');
       await click('Add outcome');
       await p.locator('[name=label]').last().fill('Second');
@@ -165,7 +166,12 @@ for (const personal of [false, true])
       await p.locator('[data-plan-row]').check();
       await click('Apply selected work');
       await synced(p);
-      assert.equal((await data()).planReceipts[0].rows.length, 1);
+      const snapshot = await data();
+      assert.equal(snapshot.planReceipts[0].rows.length, 1);
+      await p.reload();
+      await p.waitForSelector('header');
+      assert.deepEqual((await data()).planReceipts, snapshot.planReceipts);
+      assert.deepEqual((await data()).briefs, snapshot.briefs);
       await click('Preview work');
       assert.equal(await p.locator('[data-plan-row]').count(), 0);
       await p.getByText('Applied work · Edition 2', { exact: true }).click();
@@ -276,10 +282,12 @@ test('shared server preserves winning revision, rejects stale edits and binds re
     actor: 1,
     kind: 'accept',
     reason: 'Verified total',
+    correction: 'Use the customer draft, not the pricing notes.',
   });
   const after = (await owner('state')).shared.tasks[0];
   assert.equal(after.s, 0);
   assert.equal(after.briefs.at(-1).reason, 'Verified total');
+  assert.match(after.briefs.at(-1).correction, /customer draft/);
   assert.equal(after.briefs[0].actor, 0);
   const latest = await owner('state');
   const choices = options(latest.shared, after);
@@ -308,10 +316,22 @@ test('shared server preserves winning revision, rejects stale edits and binds re
   const forged = structuredClone(save);
   forged.data.tasks[0].title = 'Changed after review';
   await owner('save', forged, 409);
-  const result = await owner('save', save);
-  assert.deepEqual(await owner('save', save), result);
+  const otherEditor = client(s);
+  await otherEditor('login', credentials);
+  const other = { ...save, mutation: crypto.randomUUID() };
+  const statuses = await Promise.all([
+    owner('save', save, [200, 409]),
+    otherEditor('save', other, [200, 409]),
+  ]);
+  assert.deepEqual(statuses.slice().sort(), [200, 409]);
+  const winning = statuses[0] === 200 ? save : other;
+  const result = await owner('save', winning);
+  await s.restart();
+  assert.deepEqual(await owner('save', winning), result);
   const board = (await owner('state')).shared;
   assert.equal(board.tasks.length, 2);
+  assert.deepEqual(board.tasks[1].briefs, after.briefs);
+  assert.deepEqual(board.tasks[1].planReceipts, [applied.receipt]);
   const linked = linkedDraft(board.tasks[1]).outcomes;
   assert.deepEqual(linked[1].targets, [2]);
   assert.equal(linked[1].proposal, '');
@@ -337,20 +357,35 @@ test('shared server preserves winning revision, rejects stale edits and binds re
     undoSelection(restored, 1, selection.id, 0, latest.workspace).tasks,
     restored.tasks
   );
-  const remaining=options(restored,restored.tasks[1]);
-  const newRequest={...selection,id:crypto.randomUUID(),selected:[remaining[0].key]};
-  const next=applySelection(restored,newRequest,0,latest.workspace,false);
-  const submit=async (tasks,status)=>{
-    const state=await owner('state');
-    return owner('save',{...state,name:credentials.name,mutation:crypto.randomUUID(),data:{...state.shared,...state.prefs,tasks}},status);
+  const remaining = options(restored, restored.tasks[1]);
+  const newRequest = { ...selection, id: crypto.randomUUID(), selected: [remaining[0].key] };
+  const next = applySelection(restored, newRequest, 0, latest.workspace, false);
+  const submit = async (tasks, status) => {
+    const state = await owner('state');
+    return owner(
+      'save',
+      {
+        ...state,
+        name: credentials.name,
+        mutation: crypto.randomUUID(),
+        data: { ...state.shared, ...state.prefs, tasks },
+      },
+      status
+    );
   };
-  await submit(next.tasks,200);
-  const beforeUndo=(await owner('state')).shared;
-  const pendingUndo=undoSelection(beforeUndo,1,newRequest.id,0,latest.workspace);
-  await peer('room',{workspace:latest.workspace,project:0,task:next.receipt.rows[0].task,body:'Please keep this task',action:'send',request:crypto.randomUUID()});
-  await submit(pendingUndo.tasks,409);
-  assert.deepEqual((await owner('state')).shared.tasks,beforeUndo.tasks);
-
+  await submit(next.tasks, 200);
+  const beforeUndo = (await owner('state')).shared;
+  const pendingUndo = undoSelection(beforeUndo, 1, newRequest.id, 0, latest.workspace);
+  await peer('room', {
+    workspace: latest.workspace,
+    project: 0,
+    task: next.receipt.rows[0].task,
+    body: 'Please keep this task',
+    action: 'send',
+    request: crypto.randomUUID(),
+  });
+  await submit(pendingUndo.tasks, 409);
+  assert.deepEqual((await owner('state')).shared.tasks, beforeUndo.tasks);
 });
 
 test('work order includes shared prerequisites once and omits blocked paths', () => {

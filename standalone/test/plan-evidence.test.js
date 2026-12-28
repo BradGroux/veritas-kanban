@@ -173,3 +173,27 @@ test('a human exception is separate from proof, stops at expiry and cannot survi
   assert.equal(outcomeEvidence(board, source, at)[7].status, 'Waiting');
   assert.equal(outcomeEvidence(board, source, at)[0].status, 'Stale');
 });
+
+import { compareImpact } from '../public/plan-evidence.js';
+test('project comparison includes only directly linked visible material', () => {
+  const { board, source } = sample();
+  source.title = 'Offer';
+  source.output = 'Annual billing';
+  source.sources = [{ name: 'Help page' }];
+  board.tasks[1].title = 'Customer draft';
+  board.tasks[1].decision = 'Changes requested';
+  board.tasks[1].links = [{ kind: 'related', target: 3 }];
+  board.tasks.push({ id: 3, title: 'Unrelated material' });
+  const before = compareImpact(board, source);
+  assert.deepEqual(
+    before[0].actual.map((t) => t.title),
+    ['Offer', 'Customer draft']
+  );
+  assert.deepEqual(before[0].actual[0].documents, ['Help page']);
+  assert.equal(before[0].actual[1].decision, 'Changes requested');
+  assert.ok(!JSON.stringify(before).includes('Unrelated material'));
+  board.tasks[1].bin = 'archive';
+  const visible = compareImpact(board, source);
+  assert.equal(visible[0].actual.length, 1);
+  assert.ok(!JSON.stringify(visible).includes('Customer draft'));
+});
