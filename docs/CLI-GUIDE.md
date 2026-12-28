@@ -127,3 +127,7 @@ Replace both example values. A matching receipt contains only the committed revi
 Run `vk api connections/capabilities` after signing in to see the workspace ID and supported roles. The CLI requests version 1.
 
 A local owner can pipe a [reader request](v7/CONNECTION-READER.md) to `vk api connections/reader --stdin`. Send the response directly to the reader. It contains a temporary access code. Keep it out of terminal history, logs and checkpoints. To revoke access, use the same command with the workspace ID, version 1 and the grant ID in `disconnect` in place of `scope`.
+
+### Check team recordings
+
+Run `printf '%s\n' '{"workspace":"example","task":1,"action":"list"}' | vk api recordings --stdin` with the workspace and task you need. See the [recording requests](API-REFERENCE.md#team-recording-requests) for each action. Playback and export return base64 video. Keep the output out of logs. Use the task player for chapter navigation.

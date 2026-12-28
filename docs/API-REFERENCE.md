@@ -72,6 +72,7 @@ The [machine-readable directory](../standalone/operations.js) lists the server r
 | GET | `/api/changes` | [Change feed](features/polling.md). Use cursor or since with an optional limit of 1–200 |
 | GET | `/api/personal` | Availability of the offline personal client |
 | GET | `/api/agent/summary` | Read-only board totals using a scoped bearer token |
+| POST | `/api/recordings` | [List, save, play, seek, export or unlink a team task recording](v7/LOCAL-DEMO-STUDIO.md#attach-a-recording-on-a-team-server) |
 | POST | `/api/connections/reader` | [Grant or revoke local change reads as an owner](v7/CONNECTION-READER.md) |
 | POST | `/api/setup` | Create the first local account |
 | POST | `/api/join` | Accept an invitation |
@@ -261,3 +262,16 @@ Each link opens the original 6.4 instructions. For 7.0, see the [migration guide
 An owner can POST the original `workspace` and `mutation` UUIDs to `/api/migration-receipt`. A response of `{"receipt":{"revision":17}}` identifies the committed revision for that mutation. Other writes also have receipts. Check the mutation against the saved import request and compare the imported task IDs with the source inventory. A null receipt requires a separate comparison with the original inventory and current destination. This operation never applies an import.
 
 Read the `deliveries` workspace resource before each transition. Use `replace` with the unchanged history plus one event. The server verifies the submitting account, previous history, allowed transition, selected work products and reviewer. A replay must keep the same mutation and body. See the [manual delivery walkthrough](v7/JOURNEYS.md#review-a-delivery) and [event definitions](../standalone/public/deliveries.js).
+
+### Team recording requests
+
+Send the workspace ID, numeric task ID and action in each authenticated request. Use `{"workspace":"example","task":1,"action":"list"}` to see the available bytes and linked items. Use the same IDs with these actions.
+
+| Action | Additional fields | Result |
+| --- | --- | --- |
+| save | `type` (video/mp4 or video/webm), `data` (base64 video up to 4 MiB decoded), optional `guide` (matching guide.json object) | SHA-256 video ID and task number |
+| play or export | `id` from the list | Media type and base64 bytes |
+| seek | `id` | Checks current access before the player seeks in its downloaded copy |
+| unlink | `id` | Removes only this link and deletes the video after the last link goes away |
+
+Only owners, admins and members can save or unlink. A different guide on an existing link returns 409. Keep the original while you compare the guides. If the response is lost, list the task again before retrying. A repeated save of the same file and guide leaves one link. No operation changes the approval state.
