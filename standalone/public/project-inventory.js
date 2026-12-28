@@ -181,14 +181,39 @@ const projectInventory = (() => {
       return [];
     });
   }
-  async function inspect(records, files) {
+  // Walk only the selected folder. Keep denied names and OS error text out of reports.
+  async function* walk(folder, current, prefix = '') {
+    try {
+      for await (const handle of folder.values()) {
+        if (!current()) return;
+        if (handle.kind === 'directory')
+          yield* walk(handle, current, prefix + handle.name + '/');
+        else {
+          try {
+            const file = await handle.getFile();
+            yield { name:prefix + handle.name, size:file.size, arrayBuffer:()=>file.arrayBuffer() };
+          } catch {
+            yield null;
+          }
+        }
+      }
+    } catch {
+      yield { folderGap:true };
+    }
+  }
+  async function inspect(records, files, current = () => true) {
     const rows = [];
     for (const record of records) {
       const bytes = new TextEncoder().encode(snapshotText(record));
       const hash = await digest(bytes);
       rows.push({ ...record, hash });
     }
-    for (const file of files) {
+    for await (const file of files) {
+      if (!current()) return [];
+      if (file?.folderGap) {
+        rows.push({gap:'Folder check incomplete. Restore read access and choose the folder again.'});
+        continue;
+      }
       try {
         const name = file.webkitRelativePath || file.name;
         if (
@@ -382,7 +407,9 @@ const projectInventory = (() => {
       <section class="stack resource-links"><h2>Local sources</h2>
       <p class="muted">Select guides, JavaScript, TypeScript, SQL or package.json files up to 2 MB each. Files stay on this device.</p>
       <label class="field">Choose files<input type="file" multiple></label>
-      <label class="field">Choose a folder<input type="file" webkitdirectory multiple></label></section>
+      ${typeof window.showDirectoryPicker === 'function'
+        ? '<div class="wrap"><button class="border" type="button" data-folder>Choose a folder</button><button type="button" data-clear-folder hidden>Remove folder</button></div><small role="status" data-folder-status></small>'
+        : '<label class="field">Choose a folder<input type="file" webkitdirectory multiple></label><small>Only files returned by this browser can be checked. Verify the folder contents separately.</small>'}</section>
       <div class="wrap">${btn('inspectSources', 'Review sources', '', 'primary')}${btn('close', 'Cancel')}</div>
       ${checkOnly || cannotEditBoard() ? '' : '<div class="wrap">' + btn('inventorySkill', 'Create reusable skill', 'FileText', 'border') + '</div>'}
       <section aria-live="polite" class="stack resource-links" data-inventory></section></div>`
@@ -391,7 +418,31 @@ const projectInventory = (() => {
     const result = el.querySelector('[data-inventory]');
     const button = el.querySelector('[data-a=inspectSources]');
     button.removeAttribute('data-a');
-    let revision = 0;
+    let revision = 0, folder;
+    const picker = el.querySelector('[data-folder]');
+    if (picker) {
+      const clear = el.querySelector('[data-clear-folder]');
+      const notice = el.querySelector('[data-folder-status]');
+      const select = value => {
+        folder = value;
+        clear.hidden = !value;
+        notice.textContent = value?.name || '';
+        picker.dispatchEvent(new Event('input',{bubbles:true}));
+      };
+      clear.onclick = () => select(null);
+      picker.onclick = async () => {
+        const turn = revision;
+        try {
+          const handle = await window.showDirectoryPicker({mode:'read'});
+          if (turn === revision && picker.isConnected) select(handle);
+        } catch (error) {
+          if (turn === revision && error.name !== 'AbortError') {
+            select(null);
+            notice.textContent = 'Could not open the folder. Check access or choose individual files.';
+          }
+        }
+      };
+    }
     {
       const screen=screens.at(-1);
       const keys=['tasks','resources','sops','workNotes','projects'];
@@ -405,6 +456,7 @@ const projectInventory = (() => {
         if(retained && (form.dataset.stale ||
           (snapshot(board)===original && JSON.stringify(accounts.map(a=>[a.id,a.name]))===names)))return;
         revision++;
+        folder = null;
         records.length=0;
         const notice=document.createElement('p');
         notice.setAttribute('role','status');
@@ -441,14 +493,24 @@ const projectInventory = (() => {
       const files = Array.from(
         [...el.querySelectorAll('[type=file]')].filter((el) => !result.contains(el))
       ).flatMap((input) => Array.from(input.files));
-      if (!selected.length && !files.length) {
+      if (!selected.length && !files.length && !folder) {
         result.textContent = 'Choose at least one source.';
         return;
       }
       const turn = ++revision;
       button.disabled = true;
       try {
-        const rows = await inspect(selected, files);
+        const current = () => turn === revision && result.isConnected;
+        const handle = folder;
+        async function* selection() {
+          yield* files;
+          if (handle && current()) yield* walk(handle, current);
+        }
+        const rows = await inspect(selected, selection(), current);
+        if (current() && !rows.length) {
+          result.textContent = 'No files found. Choose a folder with project material.';
+          return;
+        }
         if (turn !== revision) return;
         result.innerHTML =
           '<h2>Sources for ' +

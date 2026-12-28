@@ -56,7 +56,7 @@ export function coverage(rows,now=new Date()) {
       return {
         location,
         state: 'inaccessible',
-        findings: ['Select a readable copy and check it again.'],
+        findings: [row.gap || 'Select a readable copy and check it again.'],
       };
     if (row.retired) return { location, state: 'retired', findings: ['Retain for history only.'] };
     if (row.conflict) findings.push('Compare current editions and resolve the disagreement.');

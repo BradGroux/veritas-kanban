@@ -201,3 +201,9 @@ node vk.js rehearse ../docs/v7/examples/browser-rehearsal.json
 Check the site, button and expected result. Repeat the command with `--confirm KEY`, replacing KEY with the value from the preview. This runs one step. Run the original command again for the next preview. Use the new key for the second step. The final receipt should show two completed steps.
 
 VERITAS saves progress under `~/.veritas-browser-work`. Keep the same plan ID to resume. If a result is uncertain, check the destination receipt and refresh the test page with the verified result. Do not start a second submission. Use a fresh UUID only for a separate trial. This command cannot connect to live sites.
+
+### Check a folder for missing documentation
+
+Choose **Check documentation** from the project options. Select **Choose a folder**, grant read access and choose **Review sources**. Check the total and each finding. If the browser reports a folder it cannot read, the inventory counts that gap once. The number of files inside is unknown. Restore access and select the folder again. Choose **Remove folder** to clear the selection and its results.
+
+Browsers with only a file list cannot report folders they silently skipped. Compare the listed files with your project before treating that inventory as complete.

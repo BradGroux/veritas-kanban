@@ -668,3 +668,45 @@ test('local documentation resolves reference labels, image links, titles and bal
   assert.deepEqual(items.map(x=>x.state), ['checked','checked','checked','failed','unverified']);
   assert.deepEqual(items[3].findings.map(f=>f.split(' · ')[0]), ['L2','L3','L6']);
 });
+
+test('a denied subfolder reports incomplete coverage without revealing its name or dropping later files',async t=>{
+  const host=await start(), b=await launch();
+  t.after(async()=>{await b.close();await host.close()});
+  const page=await b.newPage({viewport:{width:390,height:800}});
+  page.setDefaultTimeout(3500);
+  await page.goto(host.url+'/?personal');
+  await page.waitForSelector('header');
+  await page.context().setOffline(true);
+  await page.evaluate(()=>{
+    const file=(name,body)=>({kind:'file',name,getFile:async()=>new File([body],name)});
+    window.showDirectoryPicker=async ({mode})=>{
+      if(mode!=='read')throw Error();
+      return {name:'Launch',async *values(){
+        yield file('index.md','# Terms\n[Rate](plans/current.md)\nEvidence: ');
+        yield {kind:'directory',name:'private',async *values(){throw Error('private') }};
+        yield {kind:'directory',name:'plans',async *values(){
+          yield file('current.md','# Current\nReview by: 2001-01-01\n[Review](gone.md)');
+          yield file('retired.md','# Past');
+        }};
+        yield file('setup.md','# Setup');
+      }};
+    };
+    projectInventory.open(true);
+  });
+  const click=name=>page.getByRole('button',{name,exact:true}).click();
+  await click('Choose a folder');
+  await click('Review sources');
+  const report=page.locator('[data-inventory] > section').first();
+  await report.getByText(/5 selected/).waitFor();
+  assert.deepEqual(await report.locator(':scope > details > summary').allTextContents(),[
+    'index.md · failed','Selection 2 · inaccessible','plans/current.md · failed',
+    'plans/retired.md · retired','setup.md · checked'
+  ]);
+  const copy=await report.textContent();
+  assert.match(copy,/Folder check incomplete/);
+  assert.match(copy,/overdue/);
+  assert.match(copy,/gone.md/);
+  assert.doesNotMatch(copy,/private/);
+  await click('Remove folder');
+  assert.equal(await report.count(),0);
+});
