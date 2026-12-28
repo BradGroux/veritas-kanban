@@ -139,3 +139,72 @@ test('suggestions preserve human wording and export excludes private fields', ()
     assert.match(copy, /check the ETA tomorrow/);
   }
 });
+
+import { readFile } from 'node:fs/promises';
+test('editing a new section during comparison preserves it on disk and on a second comparison', async (t) => {
+  const host = await start();
+  t.after(() => host.close());
+  const b = await launch();
+  t.after(() => b.close());
+  for (const colorScheme of ['light', 'dark']) {
+    const p = await b.newPage({ colorScheme, viewport: { width: 390, height: 800 } });
+    p.setDefaultTimeout(5500);
+    await p.goto(host.url + '/?personal');
+    await p.waitForSelector('header');
+    await p.evaluate(() => projectInventory.open());
+    await p.fill('[name=audience]', 'Operations');
+    const click = (name) => p.getByRole('button', { name, exact: true }).click();
+    const prepare = async (body) => {
+      await p
+        .locator('input[type=file]')
+        .first()
+        .setInputFiles({ name: 'billing.md', mimeType: 'text/plain', buffer: Buffer.from(body) });
+      await click('Review sources');
+      await p.locator('[data-inventory] select').selectOption({ label: 'Procedure' });
+    };
+    const download = async () => {
+      const wait = p.waitForEvent('download');
+      await click('Download private draft');
+      return JSON.parse(await readFile(await (await wait).path(), 'utf8'));
+    };
+    const compare = async (saved) => {
+      await p
+        .locator('[data-compare]')
+        .setInputFiles({
+          name: 'draft.json',
+          mimeType: 'application/json',
+          buffer: Buffer.from(JSON.stringify(saved)),
+        });
+      await p.locator('[data-draft] textarea').first().waitFor();
+    };
+    await prepare('Approved term: Annual = $300\n1. Check the invoice');
+    await click('Prepare draft');
+    const fields = p.locator('[data-draft] textarea');
+    await fields.first().fill('Annual = $300 per workspace. Example for two workspaces below.');
+    const saved = await download();
+    await click('Discard draft');
+    await prepare(
+      'Approved term: Annual = $330\n1. Check the invoice\n2. Confirm the renewal date'
+    );
+    await compare(saved);
+    await p.getByRole('button', { name: 'Use source update' }).first().click();
+    const extra = p
+      .locator('[data-draft] section')
+      .filter({ hasText: 'Added · Confirm the renewal date' });
+    await extra.locator('textarea').fill('Read the date on the renewal notice.');
+    const edited = await download();
+    assert.deepEqual(
+      edited.sections.filter((s) => !s.gap).map((s) => s.body),
+      [
+        'Annual = $330 per workspace. Example for two workspaces below.',
+        'Check the invoice',
+        'Read the date on the renewal notice.',
+      ]
+    );
+    await click('Discard draft');
+    await compare(edited);
+    assert.equal(await p.getByRole('button', { name: 'Use source update' }).count(), 0);
+    assert.equal((await download()).sections.at(-1).body, 'Read the date on the renewal notice.');
+    await p.close();
+  }
+});

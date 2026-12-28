@@ -98,6 +98,7 @@ export function offerDraft(container, rows, audience) {
       if (file.size > 5000000) throw Error();
       const prior = JSON.parse(await file.text());
       if (prior.audience !== audience) throw Error();
+      if (!Object.hasOwn(formats, prior.format)) throw Error();
       const updates = compareDraft(prior, generate(rows, prior.format));
       if (!bar.isConnected || create.disabled) return;
       select.value = prior.format;
@@ -130,6 +131,12 @@ export function offerDraft(container, rows, audience) {
       const field = row.querySelector('textarea');
       field.value = s.body ?? s.text;
       const change = updates?.[index];
+      if (change && !change.original) {
+        // A suggested addition stays out of the copy until accepted or written by the author.
+        field.addEventListener('input', () => {
+          s.omit = !field.value.trim();
+        });
+      }
       if (change) {
         const status = document.createElement('p');
         status.textContent =
@@ -170,8 +177,13 @@ export function offerDraft(container, rows, audience) {
             buttons.remove();
             preview.replaceChildren();
           };
+          if (!change.original) {
+            field.addEventListener('input', () => {
+              keep.textContent = field.value.trim() ? 'Keep my text' : 'Omit';
+            });
+          }
           keep.onclick = () => {
-            status.textContent = change.original ? 'Original kept.' : 'Omitted.';
+            status.textContent = s.omit ? 'Omitted.' : 'Your text kept.';
             buttons.remove();
           };
         }
