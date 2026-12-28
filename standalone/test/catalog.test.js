@@ -266,13 +266,20 @@ test('Every catalog starter completes offline and through a separate team review
       }
       await click(page, reviewer ? 'review' : 'complete');
       if (reviewer) {
+        // Wait for both the saved handoff and the correct project. A restored
+        // header can already exist before an async project switch finishes.
+        await page.waitForFunction(id => task()?.id === id && task().s === 2, current.id);
+        await synced(page);
         await reviewer.reload();
-        await reviewer.waitForSelector('header');
-        await click(reviewer, 'pr:0');
-        // A project switch reads fresh state asynchronously. A save receipt
-        // alone cannot establish that the new list or task has rendered.
+        await reviewer.waitForFunction(id => typeof db !== 'undefined' &&
+          db?.tasks?.some(t => t.id === id && t.s === 2), current.id);
+        const inProject = project => page === 'project' && p === project;
+        if (!await reviewer.evaluate(inProject, current.p))
+          await click(reviewer, 'pr:' + current.p);
+        await reviewer.waitForFunction(inProject, current.p);
         await reviewer.waitForSelector('.project-title');
         await click(reviewer, 'tab:1');
+        await reviewer.waitForFunction(() => page === 'project' && view === 1);
         await reviewer.locator('main [data-a="open:' + current.id + '"]:visible').first().click();
         await reviewer.waitForFunction(id => page === 'task' && task()?.id === id, current.id);
         await click(reviewer, 'section:Results');
