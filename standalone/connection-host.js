@@ -98,6 +98,8 @@ export function connectionHost(dir, store) {
     if (data.command === 'discover')
       return {
         version: 1,
+        grantId: identity.grantId,
+        expires: active.expires,
         project: active.project,
         revision: board.revision,
         caller: [active.action],
@@ -108,7 +110,12 @@ export function connectionHost(dir, store) {
         reviewer: [],
       };
     if (data.command === 'cancel') return runs.cancel(identity, z.uuid().parse(data.job));
-    if (data.command === 'submit') return runs.submit(identity, request.parse(data.request), 0);
+    if (data.command === 'lookup')
+      return {
+        receipt: runs.submit(identity, request.parse(data.request), 0, { lookupOnly: true }),
+      };
+    if (data.command === 'submit')
+      return runs.submit(identity, request.parse(data.request), 0, { revision: board.revision });
     if (data.command === 'history')
       return { receipts: runs.history(identity, data.before, data.limit) };
     check(data.command === 'status' && typeof data.job === 'string');

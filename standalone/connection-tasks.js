@@ -103,7 +103,13 @@ export function connectionTasks(store, runs) {
       const result = item.task
         ? store.taskOperation(owner, command, 'tasks')
         : store.write(owner, command, false, 'workspace');
-      return runs.advance(grant, job, 'succeeded', owner, 'revision-' + result.revision);
+      return runs.advance(
+        grant,
+        job,
+        'succeeded',
+        owner,
+        'VK-' + (item.task ?? store.createdTask(owner, result.revision)) + '@' + result.revision
+      );
     } catch (error) {
       // A missing reply is not evidence of failure. Never rerun the write here.
       runs.advance(grant, job, 'uncertain', owner);
@@ -111,7 +117,7 @@ export function connectionTasks(store, runs) {
     }
   }
   function reconcile(owner, grant, job) {
-    const { receipt } = runs.inspect(owner, grant, job);
+    const { receipt, request } = runs.inspect(owner, grant, job);
     check(
       ['running', 'uncertain'].includes(receipt.status),
       'Choose a run that needs reconciliation.',
@@ -120,7 +126,16 @@ export function connectionTasks(store, runs) {
     const { receipt: proof } = store.migrationReceipt(owner, job);
     check(proof, 'No matching workspace receipt. Check the original account.', 409);
     if (receipt.status === 'running') runs.advance(grant, job, 'uncertain', owner);
-    return runs.advance(grant, job, 'succeeded', owner, 'revision-' + proof.revision);
+    return runs.advance(
+      grant,
+      job,
+      'succeeded',
+      owner,
+      'VK-' +
+        (request.fields.task ?? store.createdTask(owner, proof.revision)) +
+        '@' +
+        proof.revision
+    );
   }
   return { preview, accept, reconcile };
 }

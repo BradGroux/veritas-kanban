@@ -34,3 +34,21 @@ python3 examples/task-caller.py 7030 WORKSPACE cancel --job RECEIPT_ID
 Only waiting requests can be cancelled. After a lost reply, look up the receipt or repeat the same key and exact input. For an uncertain result, ask the owner to check the workspace receipt before sending anything else. If the revision changed, compare the current task, cancel the old request and use a fresh key and revision.
 
 See the [version 1 contract](task-caller.openapi.json) for request and response fields. Discovery lists only the allowed action. No workflow, subscriber, agent or reviewer permission comes with this grant.
+
+## Keep a creation request offline
+
+The [offline client](examples/offline_tasks.py) runs on Python 3 with SQLite. It stores task titles in a private file for the current system account at `~/.veritas-requests.sqlite`. It stores no code or media. Use a separate computer account for each person. Keep the host grant ID, project and revision from discovery. Replace the uppercase placeholders below.
+
+```sh
+cd examples
+python3 offline_tasks.py draft --workspace WORKSPACE --grant GRANT_ID --project 0 --revision 5 --title "Check the annual price"
+python3 offline_tasks.py list
+python3 offline_tasks.py correct KEY --revision 5 --title "Check the annual price and tax"
+python3 offline_tasks.py confirm KEY
+python3 offline_tasks.py send KEY --port 7030
+python3 offline_tasks.py check KEY --port 7030
+```
+
+Review the list before confirming. Correcting a draft clears confirmation. Confirmation lasts 15 minutes at most. The host grant can expire sooner. Nothing runs in the background. Use **delete KEY** for an unsent request or **cancel KEY --port 7030** to withdraw a waiting one. Cancelling does not undo a completed task.
+
+If a reply is lost, use **check** on the original connection. It searches receipts without sending your draft. A successful result such as `VK-12@42` means task 12 at workspace revision 42. If no receipt is visible and the original grant, revision and consent are still current, repeat **send** with the same key. For an expired or uncertain request, check with the owner before making a replacement. A new connection has its own request keys.

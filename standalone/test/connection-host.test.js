@@ -92,6 +92,7 @@ test('an independent local caller can propose but only an owner creates the exac
   z.fromJSONSchema(contract.Capabilities).parse(caps);
   assert.deepEqual(await independent('discover'), caps);
   z.fromJSONSchema(contract.Create).parse(request);
+  assert.equal((await caller('lookup', { request })).receipt, null);
   const pending = await caller('submit', { request });
   z.fromJSONSchema(contract.Receipt).parse(pending);
   assert.deepEqual(await independent('submit', '--request', JSON.stringify(request)), pending);
@@ -112,6 +113,10 @@ test('an independent local caller can propose but only an owner creates the exac
     (await member('state')).shared.tasks.map((t) => t.title),
     [preview.title]
   );
+  assert.match(approved.result, /^VK-1@/);
+  assert.deepEqual((await caller('lookup', { request })).receipt, approved);
+  await caller('submit', { request: { ...request, key: 'stale' } }, 409);
+  request.fields.revision = String((await caller('discover')).revision);
   const second = await independent(
     'submit',
     '--request',

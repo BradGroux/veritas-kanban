@@ -135,6 +135,32 @@
                       }
                     },
                     "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "required": ["version", "workspace", "command", "request"],
+                    "properties": {
+                      "version": {
+                        "const": 1
+                      },
+                      "workspace": {
+                        "type": "string"
+                      },
+                      "command": {
+                        "const": "lookup"
+                      },
+                      "request": {
+                        "oneOf": [
+                          {
+                            "$ref": "#/components/schemas/Create"
+                          },
+                          {
+                            "$ref": "#/components/schemas/Update"
+                          }
+                        ]
+                      }
+                    },
+                    "additionalProperties": false
                   }
                 ]
               }
@@ -156,6 +182,23 @@
                     },
                     {
                       "$ref": "#/components/schemas/Receipt"
+                    },
+                    {
+                      "type": "object",
+                      "required": ["receipt"],
+                      "additionalProperties": false,
+                      "properties": {
+                        "receipt": {
+                          "oneOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "$ref": "#/components/schemas/Receipt"
+                            }
+                          ]
+                        }
+                      }
                     }
                   ]
                 }
@@ -433,7 +476,9 @@
           "approval",
           "subscriber",
           "worker",
-          "reviewer"
+          "reviewer",
+          "grantId",
+          "expires"
         ],
         "properties": {
           "version": {
@@ -478,6 +523,12 @@
             "items": {
               "type": "string"
             }
+          },
+          "grantId": {
+            "type": "string"
+          },
+          "expires": {
+            "type": "integer"
           }
         },
         "additionalProperties": false

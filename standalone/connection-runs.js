@@ -155,7 +155,7 @@ export function connectionRuns(dir, workspace, owner, now = Date.now) {
       grantId,
       job
     );
-  function submit(identity, input, estimate) {
+  function submit(identity, input, estimate, { lookupOnly = false, revision } = {}) {
     return transaction(() => {
       const row = authorize(identity);
       enabled(row);
@@ -184,6 +184,12 @@ export function connectionRuns(dir, workspace, owner, now = Date.now) {
         requireThat(existing.fingerprint === hash, 'Use a new request key for changed input.');
         return lookup(row.id, existing.id);
       }
+      if (lookupOnly) return null;
+      if (revision !== undefined)
+        requireThat(
+          request.fields.revision === String(revision),
+          'Check the new revision before sending this request.'
+        );
       const cents = amount.parse(estimate);
       requireThat(row.used < p.maxRequests, 'Request limit reached.');
       requireThat(cents <= p.maxCents - row.cents, 'Spending limit reached.');
