@@ -672,4 +672,4 @@ Earlier decisions remain readable.
 
 For a personal Mac board, follow the [Mac Pi action setup](../docs/v7/PROVIDERS.md#mac-personal-task-reviews). It requires no VERITAS server.
 
-[Read shared workspace changes with a local client](docs/connection-reader.md)
+[Read shared workspace changes with a local client](../docs/v7/CONNECTION-READER.md)
