@@ -8,6 +8,8 @@ export function setupSession(root, button, status, config) {
  <div class="stack" data-values></div>
  <small data-space></small>
  <div class="wrap">${button('rehearse', 'Rehearse', 'primary')}${button('record', 'Record', 'primary')}${button('stop', 'Stop', 'border')}</div>
+ <small>Studio keeps verified footage on this Mac until you save or delete it. You can recover it as a draft.</small>
+ <div class="stack" data-drafts></div>
  <div class="stack" data-preview></div>`;
   if (config) {
     group.querySelector('h2').textContent = 'Rehearse in ' + config.environment;
@@ -28,6 +30,64 @@ export function setupSession(root, button, status, config) {
     control('rehearse').hidden = running;
     control('stop').hidden = !running;
   }
+  const drafts = group.querySelector('[data-drafts]');
+  async function refresh() {
+    try {
+      const items = await window.demoStudio('drafts');
+      drafts.replaceChildren();
+      if (!items.length) return;
+      const title = document.createElement('h2');
+      title.textContent = 'Unsaved recordings';
+      drafts.append(title);
+      for (const { id, steps, total, date } of items) {
+        const row = document.createElement('div');
+        row.className = 'wrap';
+        const info = document.createElement('span');
+        info.textContent = steps
+          ? new Date(date).toLocaleString() + ' · ' + steps + ' of ' + total + ' steps'
+          : 'No readable checkpoint · ' + id;
+        row.append(info);
+        const act = (text, fn) => {
+          const el = document.createElement('button');
+          el.type = 'button';
+          el.className = 'border';
+          el.textContent = text;
+          el.onclick = fn;
+          row.append(el);
+        };
+        const run = async (action) => {
+          if (running) return;
+          running = true;
+          render();
+          drafts.inert = true;
+          status.textContent = action === 'recover' ? 'Recovering draft…' : 'Deleting draft…';
+          try {
+            const path = await window.demoStudio(action, { id });
+            status.textContent = path
+              ? 'Draft saved in ' + path + '. Rehearse again to record a complete take.'
+              : 'Draft deleted.';
+          } catch (error) {
+            status.textContent = error.message;
+          } finally {
+            running = false;
+            render();
+            drafts.inert = false;
+            await refresh();
+          }
+        };
+        if (steps) act('Recover draft', () => run('recover'));
+        act('Delete draft', () => {
+          row.replaceChildren(info);
+          act('Delete permanently', () => run('discard'));
+          act('Cancel', refresh);
+        });
+        drafts.append(row);
+      }
+    } catch {
+      drafts.textContent = 'Could not list drafts. Check access to your recovery folder.';
+    }
+  }
+  refresh();
   render();
   window
     .demoStudio('capacity')
@@ -159,15 +219,18 @@ export function setupSession(root, button, status, config) {
         ready = true;
         status.textContent =
           (result.steps === 1 ? 'One step' : 'All ' + result.steps + ' steps') +
-          ' passed at ' + result.viewport + '. Record when ready.';
+          ' passed at ' +
+          result.viewport +
+          '. Record when ready.';
       } else {
         review(result);
         status.textContent =
-          'Check the recording before saving. Closing this window discards unsaved files.';
+          'Check the recording before saving. Save before closing to keep your guide edits.';
       }
     } catch (error) {
       status.textContent = error.message;
     } finally {
+      await refresh();
       running = false;
       fields.forEach((el) => (el.disabled = false));
       render();

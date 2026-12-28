@@ -1,3 +1,4 @@
+import { recoveryShelf } from './demo-recovery.js';
 import { createHash } from 'node:crypto';
 import { guide } from './demo-guide.js';
 import { spec } from './demo-plan.js';
@@ -51,14 +52,15 @@ async function save(take, parent, selection) {
     throw Error('Check the free space and try saving again.');
   }
 }
-export async function studio(browser, player, parent = homedir(), manifest) {
+export async function studio(browser, player, parent = homedir(), manifest, recoveryRoot) {
   const page = await browser.newPage({
     viewport: { width: 1280, height: 800 },
     serviceWorkers: 'block',
     offline: true,
   });
   const { files } = await workspace();
-  let controller, take, values, theme, saved;
+  let controller, take, values, theme, saved, recoveryId;
+  const shelf = recoveryRoot ? recoveryShelf(recoveryRoot, parent) : null;
   const runner = createRunner(player, (plan) =>
     manifest ? testApp(manifest, values, theme) : workspace(values, theme, plan.start)
   );
@@ -107,6 +109,8 @@ export async function studio(browser, player, parent = homedir(), manifest) {
   await page.exposeBinding('demoStudio', async ({ frame }, action, data) => {
     if (frame !== page.mainFrame() || page.url() !== origin + '/?personal')
       throw Error('Open the local planner.');
+    if (action === 'drafts')
+      return ((await shelf?.list()) ?? []).filter((item) => item.id !== recoveryId);
     if (action === 'stop') {
       controller?.abort();
       return;
@@ -114,10 +118,21 @@ export async function studio(browser, player, parent = homedir(), manifest) {
     if (controller) throw Error('A run is in progress.');
     controller = new AbortController();
     try {
+      if (shelf && ['recover', 'discard'].includes(action)) {
+        if (!(await shelf.list()).some((item) => item.id === data.id && data.id !== recoveryId))
+          throw Error('This draft is no longer available.');
+        return await shelf[action](data.id, controller.signal);
+      }
       if (action === 'save' && take && data.name === take.name) {
         const edition = JSON.stringify(data.selection);
         if (saved?.edition !== edition)
           saved = { edition, path: await save(take, parent, data.selection) };
+        if (recoveryId) {
+          await shelf.discard(recoveryId).catch((e) => {
+            if (e.code !== 'ENOENT') throw e;
+          });
+          recoveryId = null;
+        }
         return saved.path;
       }
       const mb = Math.min(await capacity(tmpdir()), await capacity(parent));
@@ -127,6 +142,7 @@ export async function studio(browser, player, parent = homedir(), manifest) {
       values = data.values;
       theme = data.theme === 'dark' ? 'dark' : 'light';
       const result = await runner[action](data.plan, {
+        shelf,
         signal: controller.signal,
         progress: ({ step, total }) =>
           page
@@ -137,7 +153,9 @@ export async function studio(browser, player, parent = homedir(), manifest) {
             .catch(() => {}),
       });
       if (action === 'rehearse') return result;
-      take = { ...result, plan: data.plan };
+      const { recoveryId: id, ...recorded } = result;
+      recoveryId = id;
+      take = { ...recorded, plan: data.plan };
       saved = null;
       return { name: take.name, duration: take.duration, chapters: take.chapters };
     } finally {
@@ -157,7 +175,13 @@ if (import.meta.main) {
   try {
     const player = await chromium.launch({ channel: 'chrome' });
     try {
-      const page = await studio(browser, player, homedir(), process.argv[2]);
+      const page = await studio(
+        browser,
+        player,
+        homedir(),
+        process.argv[2],
+        join(homedir(), '.veritas-demo-recovery')
+      );
       await page.waitForEvent('close', { timeout: 0 });
     } finally {
       await player.close();

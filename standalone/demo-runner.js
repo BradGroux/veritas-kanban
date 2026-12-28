@@ -77,11 +77,12 @@ export function createRunner(browser, load) {
   async function execute(
     input,
     mode,
-    { signal = new AbortController().signal, progress = () => {}, timeout = 4000 } = {}
+    { signal = new AbortController().signal, progress = () => {}, shelf, timeout = 4000 } = {}
   ) {
     if (busy) throw Error('Stop the current run first.');
     busy = true;
-    let context,
+    let draft,
+      context,
       dir,
       step = 0,
       state,
@@ -176,7 +177,8 @@ export function createRunner(browser, load) {
         violation = 'Remove the download step.';
       });
       if (record) {
-        dir = await mkdtemp(join(tmpdir(), 'veritas-take-'));
+        draft = await shelf?.begin();
+        dir = draft?.dir ?? (await mkdtemp(join(tmpdir(), 'veritas-take-')));
         await page.addInitScript(overlay);
       }
       await page.goto(origin + entry);
@@ -185,6 +187,7 @@ export function createRunner(browser, load) {
       );
       await fixture.prepare?.(page);
       const frames = [],
+        hashes = [],
         chapters = [],
         stills = [],
         actions = [];
@@ -207,6 +210,7 @@ export function createRunner(browser, load) {
         await page.evaluate((p) => window.paintScene(p), { x, y, caption });
         const bytes = await page.screenshot({ type: 'jpeg', quality: 90, caret: 'hide' });
         frames.push(performance.now());
+        if (draft) hashes.push(digest(bytes));
         await writeFile(join(dir, frames.length - 1 + '.jpg'), bytes);
         return bytes;
       }
@@ -330,6 +334,8 @@ export function createRunner(browser, load) {
         guard();
         await privacy(page);
         if (!(await result(page, expected))) throw Error('The result disappeared.');
+        guard();
+        if (draft) await draft.checkpoint(frames, hashes, chapters, plan.steps.length);
       }
       const report = { ...identity, actions, version, steps: step, source: 'Browser' };
       if (!record) {
@@ -339,7 +345,14 @@ export function createRunner(browser, load) {
       await context.close();
       const media = await encode(dir, frames, chapters, signal);
       signal.throwIfAborted();
-      return { ...report, ...media, chapters, stills, name: 'demo-' + hash(identity).slice(0, 12) };
+      return {
+        ...report,
+        ...media,
+        chapters,
+        stills,
+        recoveryId: draft?.id,
+        name: 'demo-' + hash(identity).slice(0, 12),
+      };
     } catch (error) {
       receipt = null;
       if (signal.aborted) throw Error('Stopped. Rehearse again in a fresh workspace.');
@@ -368,8 +381,12 @@ export function createRunner(browser, load) {
     } finally {
       signal.removeEventListener('abort', stop);
       await stop();
-      if (dir) await rm(dir, { recursive: true, force: true });
-      busy = false;
+      try {
+        if (draft) await draft.finish();
+        else if (dir) await rm(dir, { recursive: true, force: true });
+      } finally {
+        busy = false;
+      }
     }
   }
   return {

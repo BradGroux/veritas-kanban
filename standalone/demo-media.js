@@ -5,8 +5,7 @@ const run = promisify(execFile);
 export function stamp(seconds) {
   return new Date(Math.floor(seconds * 1000)).toISOString().slice(11, 23);
 }
-export async function encode(dir, frames, chapters, signal) {
-  const end = performance.now();
+export async function encode(dir, frames, chapters, signal, end = performance.now()) {
   const list = frames
     .map(
       (t, i) =>

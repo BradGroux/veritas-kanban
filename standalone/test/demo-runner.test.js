@@ -249,3 +249,49 @@ test('task review checks visible status beside a badge without relying on the pr
     }
   }
 });
+
+import { recoveryShelf } from '../demo-recovery.js';
+import { writeFile } from 'node:fs/promises';
+test('Stop restores only verified steps after a restart and failed export', async (t) => {
+  const dir = await mkdtemp(tmpdir() + '/veritas-stopped-');
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const root = dir + '/takes';
+  const shelf = recoveryShelf(root, dir + '/missing');
+  const browser = await chromium.launch({ channel: 'chrome' });
+  t.after(() => browser.close());
+  const runner = createRunner(browser, () => ({
+    ...base,
+    entry: '/',
+    version: '1',
+    values: { title: 'Check pricing', level: 'High' },
+    files: new Map([['/', html]]),
+  }));
+  await runner.rehearse(base);
+  const c = new AbortController();
+  await assert.rejects(
+    runner.record(base, {
+      shelf,
+      signal: c.signal,
+      progress: ({ step }) => {
+        if (step === 2) c.abort();
+      },
+    }),
+    /Stopped/
+  );
+  const [draft] = await shelf.list();
+  assert.equal(draft.steps, 1);
+  await assert.rejects(shelf.recover(draft.id), /ENOENT/);
+  const file = root + '/' + draft.id + '/0.jpg',
+    original = await readFile(file);
+  await writeFile(file, 'bad');
+  await assert.rejects(shelf.recover(draft.id), /changed/);
+  await writeFile(file, original);
+  const p = await studio(browser, browser, dir, undefined, root);
+  await p.getByText('Recover draft', { exact: true }).click({ timeout: 5000 });
+  await p.getByText(/Draft saved in/).waitFor({ timeout: 8000 });
+  const out = dir + '/' + (await readdir(dir)).find((n) => n.startsWith('recovered-draft-'));
+  assert.deepEqual((await readdir(out)).sort(), ['README.txt', 'captions.vtt', 'draft.mp4']);
+  assert.match(await readFile(out + '/README.txt', 'utf8'), /1 of 4/);
+  assert.equal((await readFile(out + '/captions.vtt', 'utf8')).split('-->').length, 2);
+  assert.deepEqual(await shelf.list(), []);
+});
