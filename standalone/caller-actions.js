@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { fields, changes } from './connection-tasks.js';
+import { fields, createFields, changes } from './connection-tasks.js';
 
 const base = z.strictObject({ workspace: z.string().min(1) });
 const receipt = base.extend({ job: z.uuid() });
@@ -10,7 +10,7 @@ const proposal = base.extend({
 });
 const operations = {
   discover: ['Read granted access', base],
-  'task.create': ['Propose a task', proposal],
+  'task.create': ['Propose a task', proposal.extend({ fields: createFields })],
   'task.update': ['Propose a task edit', proposal.extend({ fields: changes })],
   'workflow.start': ['Request a saved procedure', proposal],
   status: ['Read a receipt', receipt],

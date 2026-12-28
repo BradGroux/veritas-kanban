@@ -13,6 +13,12 @@ This preview works on the same computer as a shared VERITAS host. It supports ta
 python3 examples/task-caller.py 7030 WORKSPACE discover
 ```
 
+## Let an app select a task agent
+
+When you create a connection, **Allowed task agent** appears if the host has a local text agent. Choose one agent or leave **None** selected. This option applies only to direct requests to create tasks.
+
+If discovery returns `"executor":"My harness"`, the app can include `"executor":"My harness"` in `fields` or omit it. Check the agent name before approving. Approval saves the selection. Sending a message is a separate step. If the agent is busy, wait and review the same request again.
+
 ## Send one request
 
 Check the project, allowed fields and revision. Replace the example project and revision below with the values you received. Use a unique key for each new request.

@@ -4,7 +4,7 @@ import { validSource, mapEvent } from './public/event-map.js';
 import { z } from 'zod';
 import { check, token, digest } from './store.js';
 import { connectionRuns } from './connection-runs.js';
-import { connectionTasks, fields, changes } from './connection-tasks.js';
+import { connectionTasks, createFields, fields, changes } from './connection-tasks.js';
 
 const base = z.strictObject({
   edition: z.literal('1'),
@@ -12,16 +12,16 @@ const base = z.strictObject({
   project: z.string().regex(/^(0|[1-9]\d*)$/),
 });
 const request = z.discriminatedUnion('action', [
-  base.extend({ action: z.literal('task.create'), fields }),
+  base.extend({ action: z.literal('task.create'), fields: createFields }),
   base.extend({ action: z.literal('workflow.start'), fields }),
   base.extend({ action: z.literal('task.update'), fields: changes }),
 ]);
 
 // Local shared host only. Credentials last at most as long as the issuing session.
-export function connectionHost(dir, store) {
+export function connectionHost(dir, store, engines = [], capacity) {
   const codes = new Map();
   const runs = connectionRuns(dir, store.workspace, (u) => u?.role === 'owner');
-  const tasks = connectionTasks(store, runs);
+  const tasks = connectionTasks(store, runs, engines, capacity);
   function owner(u, key, data) {
     check(u.role === 'owner', 'Owner required.', 403);
     const { command, grantId, job } = data;
@@ -72,6 +72,12 @@ export function connectionHost(dir, store) {
         rules && !Object.hasOwn(rules, 'workflow') && !Object.hasOwn(rules, 'subscription'),
         'Choose event types only.'
       );
+      if (rules.executor !== undefined || rules.fields?.includes?.('executor')) {
+        check(rules.action === 'task.create' && !rules.source && Array.isArray(rules.fields) &&
+          rules.fields.includes('executor') && engines.includes(rules.executor) &&
+          createFields.shape.executor.unwrap().safeParse(rules.executor).success,
+          'Choose an available task agent for direct creation requests.');
+      }
       if (rules.action === 'events.read') {
         check(
           rules.edition === '1' &&
@@ -102,7 +108,7 @@ export function connectionHost(dir, store) {
             (rules.source === undefined || validSource(rules.source, rules.fields)) &&
             rules.fields.every(
               (f) =>
-                ['title', 'desc', 'revision'].includes(f) ||
+                ['title', 'desc', 'revision', 'executor'].includes(f) ||
                 (rules.action === 'task.update' && f === 'task')
             ),
           'Allow only reviewed task proposals for up to 15 minutes.'
@@ -211,6 +217,7 @@ export function connectionHost(dir, store) {
         project: active.project,
         revision: board.revision,
         caller: [active.action],
+        ...(active.executor ? { executor: active.executor } : {}),
         ...(active.workflow
           ? { workflow: { name: active.workflow.name, version: active.workflow.version } }
           : {}),

@@ -161,6 +161,7 @@ export function applyCommand(data, change, check, user) {
       priority,
       date,
       desc,
+      ...(change.executor ? { executor: change.executor } : {}),
       checks: (sop?.steps??checks).map((c) => [c, false]),
       ...(sop?{type:sop.kind??0,procedure:{...edition(sop),libraryIndex:change.workflow,allowed:[]}}:{}),
       bin: backlog ? "backlog" : "",

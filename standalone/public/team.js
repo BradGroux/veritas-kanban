@@ -828,6 +828,11 @@ customElements.define("vk-callers", class extends HTMLElement {
         parent.append(before,after);
       }
       parent.append(title,body);
+      if(item.executor){
+        const agent=document.createElement("p");
+        agent.textContent="Task agent · "+item.executor+". Creating the task sends no message.";
+        parent.append(agent);
+      }
       const terms=document.createElement("p");
       terms.textContent="No charge · Expires "+new Date(item.expires).toLocaleString()+". The app receives the task number, revision and your decision. No task content is returned.";
       parent.append(terms);
@@ -935,16 +940,37 @@ customElements.define("vk-callers", class extends HTMLElement {
         action.addEventListener("change",()=>choice.hidden=action.value!=="workflow.start");
       }
       const source=sourceEditor(form,session.revision);
+      const agents=session.engines.filter(name=>name==="Veritas"||name==="My harness");
+      if(!subscriber && agents.length && !db.boardOnly){
+        const label=document.createElement("label");
+        label.className="field";
+        label.textContent="Allowed task agent";
+        const pick=document.createElement("select");
+        pick.name="executor";
+        pick.add(new Option("None",""));
+        for(const agent of agents)pick.add(new Option(agent,agent));
+        label.append(pick);
+        const {action,mode}=form.elements;
+        mode.closest("label").after(label);
+        const refresh=()=>{
+          pick.disabled=label.hidden=action.value!=="task.create"||mode.value!=="request";
+          if(pick.disabled)pick.value="";
+        };
+        action.addEventListener("change",refresh);
+        mode.addEventListener("change",refresh);
+        refresh();
+      }
       button(form.lastElementChild,"Cancel",()=>load(),"");
       form.onsubmit=(event)=>{
         event.preventDefault();
-        const {caller,project,action,scope,limit}=Object.fromEntries(new FormData(form));
+        const {caller,project,action,scope,limit,executor}=Object.fromEntries(new FormData(form));
         const fields=["title","revision"];
+        if(executor)fields.push("executor");
         if(scope==="both") fields.push("desc");
         if(action==="task.update") fields.push("task");
         const selected=action==="workflow.start"?choices.find(c=>String(c.i)===form.elements.workflow.value):null;
         const pin=selected?{workflow:selected.i,workflowName:selected.s.name,workflowVersion:selected.s.version,revision}:{};
-        run(async()=>showCode(await call("create",{...pin,policy:{caller,project,action,fields,source:source(),edition:"1",maxRequests:Number(limit),maxConcurrent:1,maxMillis:15000,maxCents:0,expires:Date.now()+900000,approval:true}})));
+        run(async()=>showCode(await call("create",{...pin,policy:{caller,project,action,fields,executor:executor||undefined,source:source(),edition:"1",maxRequests:Number(limit),maxConcurrent:1,maxMillis:15000,maxCents:0,expires:Date.now()+900000,approval:true}})));
       };
       if(subscriber){
         const {subscribe}=await import("./subscriptions.js");
@@ -1033,7 +1059,7 @@ customElements.define("vk-callers", class extends HTMLElement {
         item.innerHTML=`<h3>${esc(app.caller)} · ${esc(expired && state!=="revoked"?"expired":state)}</h3>
           <p>${esc(db.projects[Number(app.project)] || "Project unavailable")} · ${app.used} of ${app.maxRequests} requests · ${app.active} in progress or uncertain</p>
           <small>Expires ${esc(new Date(app.expires).toLocaleString())} · No paid calls</small>
-          <small>${app.subscription?esc(app.subscription.events.join(", ")):app.workflow?esc(app.workflow.name)+" · Version "+app.workflow.version:app.action==="task.update"?"Update tasks":"Create tasks"} · ${esc(app.fields.join(", "))}</small>`;
+          <small>${app.subscription?esc(app.subscription.events.join(", ")):app.workflow?esc(app.workflow.name)+" · Version "+app.workflow.version:app.action==="task.update"?"Update tasks":"Create tasks"} · ${esc(app.fields.map(field=>field==="executor"?app.executor:field).join(", "))}</small>`;
         if(app.source){
           const source=document.createElement("p");
           source.textContent=[app.source.type,...Object.entries(app.source.map).map(([to,from])=>from+" → "+to)].join(" · ");

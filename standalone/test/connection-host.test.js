@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import { start, credentials } from './support.js';
 
 test('an independent local caller can propose but only an owner creates the exact task once', async (t) => {
-  const s = await start();
+  const s = await start({ VERITAS_HARNESS_URL: 'http://127.0.0.1:1' });
   t.after(() => s.close());
   const headers = { origin: s.url, 'content-type': 'application/json' };
   let cookie, actor;
@@ -53,7 +53,10 @@ test('an independent local caller can propose but only an owner creates the exac
     approval: true,
   };
   await owner('create', { policy: { ...policy, approval: false } }, 400);
-  const grant = await owner('create', { policy });
+  const scoped = { ...policy, fields: [...policy.fields, 'executor'], executor: 'My harness' };
+  await owner('create', { policy: { ...scoped, executor: 'Veritas' } }, 400);
+  await owner('create', { policy: { ...scoped, action: 'task.update' } }, 400);
+  const grant = await owner('create', { policy: scoped });
   const { grantId } = grant;
   let code = grant.code;
   async function caller(command, opts = {}, status = 200) {
@@ -89,12 +92,13 @@ test('an independent local caller can propose but only an owner creates the exac
   const caps = await caller('discover');
   assert.deepEqual(await named('discover'),caps);
   assert.deepEqual(caps.caller, ['task.create']);
+  assert.equal(caps.executor, 'My harness');
   const request = {
     project: caps.project,
     action: caps.caller[0],
     edition: '1',
     key: 'check',
-    fields: { revision: String(caps.revision), title: 'Check the upgrade offer' },
+    fields: { revision: String(caps.revision), title: 'Check the upgrade offer', executor: caps.executor },
   };
   async function independent(command, ...args) {
     const script = fileURLToPath(new URL('../../docs/v7/examples/task-caller.py', import.meta.url));
@@ -122,6 +126,7 @@ test('an independent local caller can propose but only an owner creates the exac
   assert.deepEqual(await independent('discover'), caps);
   z.fromJSONSchema(contract.Create).parse(request);
   assert.equal((await caller('lookup', { request })).receipt, null);
+  await caller('submit', { request: { ...request, fields: { ...request.fields, executor: 'Veritas' } } }, 409);
   const pending = await caller('submit', { request });
   assert.deepEqual(await submitNamed(request),pending);
   z.fromJSONSchema(contract.Receipt).parse(pending);
@@ -149,6 +154,7 @@ test('an independent local caller can propose but only an owner creates the exac
   );
   assert.equal((await owner('approvals', { project: '1' })).entries.length, 0);
   await owner('accept', { grantId, job, revision: preview.revision }, 400);
+  assert.equal(preview.executor, caps.executor);
   assert.equal(preview.title, request.fields.title);
   await owner('pauseAll');
   await owner(
@@ -164,6 +170,7 @@ test('an independent local caller can propose but only an owner creates the exac
     revision: preview.revision,
   });
   assert.equal(approved.status, 'succeeded');
+  assert.equal((await member('state')).shared.tasks[0].executor, caps.executor);
   const vote = await caller('decision', { job });
   assert.deepEqual(await named('decision',{job}),vote);
   assert.equal(vote.decision.reason, 'Verified the request');

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { start, launch, signup } from './support.js';
 
 test('owner reviews a real local request by keyboard in both themes', async (t) => {
-  const s = await start();
+  const s = await start({VERITAS_HARNESS_URL:'http://127.0.0.1:1'});
   t.after(() => s.close());
   const browser = await launch();
   t.after(() => browser.close());
@@ -23,7 +23,7 @@ test('owner reviews a real local request by keyboard in both themes', async (t) 
         project: '0',
         action: 'task.create',
         edition: '1',
-        fields: ['title', 'revision'],
+        fields: ['title', 'revision', 'executor'], executor:'My harness',
         maxRequests: 2,
         maxConcurrent: 1,
         maxMillis: 15000,
@@ -62,7 +62,7 @@ test('owner reviews a real local request by keyboard in both themes', async (t) 
       action: 'task.create',
       edition: '1',
       key: 'check',
-      fields: { title: 'Verify launch pricing', revision: String(revision) },
+      fields: { executor:'My harness', title: 'Verify launch pricing', revision: String(revision) },
     });
     assert.equal(pending.status, 'pending approval');
     await p.getByRole('button', { name: 'Access', exact: true }).click();
@@ -83,6 +83,7 @@ test('owner reviews a real local request by keyboard in both themes', async (t) 
     await press('Review request');
     await panel.getByText('Verify launch pricing', { exact: true }).waitFor();
     assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await panel.getByText(/My harness.*sends no message/).waitFor();
     await panel.getByLabel(/Reason shared/).fill('Matches the current launch plan.');
     await press('Create task');
     await panel.getByText('Task created.', { exact: true }).waitFor();
@@ -109,7 +110,14 @@ test('owner reviews a real local request by keyboard in both themes', async (t) 
     await press('Connect an app');
     const label = dark ? 'Night planner' : 'Day planner';
     await panel.getByLabel('App name').fill(label);
+    const pick=panel.getByLabel('Allowed task agent');
+    await pick.selectOption('My harness');
+    await panel.locator('[name=mode]').selectOption('event');
+    assert.ok(await pick.isDisabled());
+    await panel.locator('[name=mode]').selectOption('request');
+    assert.equal(await pick.inputValue(),'');
     await panel.getByLabel('Allow requests to').selectOption('task.update');
+    assert.ok(await pick.isHidden());
     await panel.locator('[name=mode]').selectOption('event');
     const sample = panel.getByLabel('Fictional event fields');
     const original = await sample.inputValue();

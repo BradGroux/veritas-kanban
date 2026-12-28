@@ -1,3 +1,4 @@
+import { adapters, helperChoices } from './public/assignments.js';
 import { procedureProblem } from './public/playbooks.js';
 import { z } from 'zod';
 import { parseCommand } from './workspace-api.js';
@@ -8,6 +9,8 @@ export const fields = z.strictObject({
   desc: z.string().max(12000).optional(),
   revision: z.string().regex(/^(0|[1-9]\d*)$/),
 });
+
+export const createFields = fields.extend({ executor: z.enum(adapters).optional() });
 
 export const changes = fields
   .partial({ title: true })
@@ -21,7 +24,7 @@ export const changes = fields
 
 // The owner inspects the stored input. Approval names the exact receipt and board revision.
 // An external caller never supplies the actor, mutation ID or approval decision.
-export function connectionTasks(store, runs) {
+export function connectionTasks(store, runs, engines = [], capacity = () => ({})) {
   function preview(owner, grant, job) {
     const { receipt, request, policy } = runs.inspect(owner, grant, job);
     check(
@@ -31,7 +34,8 @@ export function connectionTasks(store, runs) {
       'Choose a task request.'
     );
     const updating = request.action === 'task.update';
-    const { title, desc, revision, task } = (updating ? changes : fields).parse(request.fields);
+    const schema = updating ? changes : request.action === 'task.create' ? createFields : fields;
+    const { title, desc, revision, task, executor } = schema.parse(request.fields);
     const state = store.read(owner),
       project = Number(request.project);
     check(
@@ -42,6 +46,7 @@ export function connectionTasks(store, runs) {
       'Choose an active project.',
       409
     );
+    if (executor) check(policy.executor === executor, 'Review the allowed agent.', 409);
     const workflow = policy.workflow;
     const sop = workflow && state.shared.sops?.[workflow.index];
     if (request.action === 'workflow.start')
@@ -73,6 +78,7 @@ export function connectionTasks(store, runs) {
           }
         : {}),
       ...(sop ? { workflow: { ...workflow, steps: sop.steps } } : {}),
+      ...(executor ? { executor } : {}),
       receipt,
       caller: policy.caller,
       expires: policy.expires,
@@ -114,6 +120,13 @@ export function connectionTasks(store, runs) {
           mutation: job,
         });
     // Only the host can add the validated Library selection after parsing.
+    const queue = item.executor ? capacity() : {};
+    if (item.executor) {
+      const choice = helperChoices(store.read(owner).shared, { p: item.project, type: 0 }, [], engines, queue)
+        .find(c => c.agent && c.key === item.executor);
+      check(choice && !choice.limits.length, 'Agent unavailable. Check its workload and project settings.', 409);
+      command.executor = item.executor;
+    }
     if (item.workflow) command.workflow = item.workflow.index;
     if (item.receipt.status === 'pending approval')
       runs.approveAndStart(grant, job, owner, reason);
@@ -121,7 +134,7 @@ export function connectionTasks(store, runs) {
     try {
       const result = item.task
         ? store.taskOperation(owner, command, 'tasks')
-        : store.write(owner, command, false, 'workspace');
+        : store.write(owner, command, false, 'workspace', engines, queue);
       return runs.advance(
         grant,
         job,

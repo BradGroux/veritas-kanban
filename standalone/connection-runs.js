@@ -11,6 +11,7 @@ const policy = z.strictObject({
   project: id,
   action: id,
   edition: id,
+  executor: id.optional(),
   fields: z.array(id).max(100),
   expires: amount,
   maxRequests: z.int().positive(),
@@ -190,6 +191,7 @@ export function connectionRuns(dir, workspace, owner, now = Date.now) {
         request.project === p.project &&
           request.action === p.action &&
           request.edition === p.edition &&
+          (request.fields.executor === undefined || (p.action === 'task.create' && request.fields.executor === p.executor)) &&
           keys.every((k) => p.fields.includes(k)),
         'Review the project, edition, action and fields.'
       );
@@ -529,6 +531,7 @@ export function validJob(job, raw, policyText) {
     input.edition === rules.edition &&
     input.project === rules.project &&
     input.action === rules.action &&
+    (input.fields.executor === undefined || (rules.action === 'task.create' && input.fields.executor === rules.executor)) &&
     keys.every((k) => rules.fields.includes(k)) &&
     job.fingerprint ===
       digest([input.project, input.action, input.edition, keys.map((k) => [k, input.fields[k]])])

@@ -127,6 +127,13 @@
                     "revision": {
                       "type": "string",
                       "pattern": "^(0|[1-9]\\d*)$"
+                    },
+                    "executor": {
+                      "type": "string",
+                      "enum": [
+                        "Veritas",
+                        "My harness"
+                      ]
                     }
                   },
                   "required": [
