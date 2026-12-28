@@ -1,4 +1,5 @@
 const kinds = ['Decision', 'Question', 'Requirement', 'Task', 'Unclear'];
+const normalize = (text) => text.trim().replace(/\s+/g, ' ').toLowerCase();
 export function statements(text) {
   const lines = text
     .split(/\r?\n/)
@@ -84,7 +85,38 @@ export function meeting(form, list, add, edited) {
       status.textContent = error.message;
       return;
     }
+    const previous = present();
+    const prefix = '[' + title.value.trim() + ' · ';
+    const earlier = previous.filter((x) => x.label.startsWith(prefix));
+    const imported = new Set(items.filter((x) => x.kind === 'Task').map((x) => normalize(x.text)));
+    const unmatched = earlier.filter((x) => !x.proposal || !imported.has(normalize(x.proposal)));
+    if (unmatched.length) {
+      const comparison = document.createElement('section');
+      comparison.className = 'section stack';
+      comparison.innerHTML =
+        '<h3>Check earlier outcomes</h3><p>These statements changed or disappeared. Keep existing work and edit its outcome if needed.</p>';
+      for (const entry of unmatched) {
+        const line = document.createElement('p');
+        line.className = 'delivery-copy';
+        line.textContent = entry.label;
+        comparison.append(line);
+      }
+      rows.append(comparison);
+    }
     const picks = [];
+    const summary = document.createElement('section');
+    summary.className = 'section stack';
+    const preview = () => {
+      const selected = picks.map((read) => read()).filter(Boolean);
+      summary.hidden = !selected.length;
+      summary.innerHTML = '<h3>What the board will see</h3>';
+      for (const entry of selected) {
+        const line = document.createElement('p');
+        line.className = 'delivery-copy';
+        line.textContent = entry.label;
+        summary.append(line);
+      }
+    };
     for (const item of items) {
       const section = document.createElement('section');
       section.className = 'section stack';
@@ -92,9 +124,10 @@ export function meeting(form, list, add, edited) {
  <label class="field">Statement<textarea rows="2"></textarea></label>
  <div class="stack" data-work><label class="field">Proposed owner<input maxlength="120"></label>
  <label class="field">Proposed due date<input type="date"></label>
+ <label class="check" data-confirm hidden><input type="checkbox"><span>I checked the earlier outcomes. This is a separate task.</span></label>
  <label class="check"><input type="checkbox"><span>Include in brief</span></label></div><small></small>`;
       rows.append(section);
-      const [speaker, owner, date, pick] = section.querySelectorAll('input'),
+      const [speaker, owner, date, confirm, pick] = section.querySelectorAll('input'),
         kind = section.querySelector('select'),
         body = section.querySelector('textarea');
       const origin = '[' + title.value.trim() + ' · ' + item.position + ']';
@@ -114,26 +147,38 @@ export function meeting(form, list, add, edited) {
           .filter(Boolean)
           .join(' · '),
       });
-      const update = () => {
-        const existing = present().find((x) => x.label.startsWith(origin + ' · '));
+      const update = (event) => {
+        if (event && event.target !== confirm && event.target !== pick) confirm.checked = false;
         const prior = value();
-        const warning = existing
-          ? existing.label === prior.label
-            ? 'Already included.'
-            : 'This statement changed. Compare it with the existing outcome before editing it.'
-          : kind.value === 'Unclear' || !speaker.value.trim()
-            ? 'Confirm the speaker and type.'
-            : !prior.proposal || prior.proposal.length > 120
-              ? 'Use up to 120 characters for a proposed task.'
-              : present().some(
-                    (x) => x.proposal && x.proposal.toLowerCase() === prior.proposal.toLowerCase()
-                  )
-                ? 'A proposal with this title already exists.'
-                : '';
+        const same = earlier.find(
+          (x) => x.proposal && normalize(x.proposal) === normalize(prior.proposal)
+        );
+        const existing = earlier.find((x) => x.label.startsWith(origin + ' · '));
+        const moved = same && same !== existing;
+        const warning = moved
+          ? 'Already included at another position. Compare with ' + same.label
+          : existing
+            ? existing.label === prior.label
+              ? 'Already included.'
+              : 'This statement changed. Compare it with the existing outcome before editing it.'
+            : kind.value === 'Unclear' || !speaker.value.trim()
+              ? 'Confirm the speaker and type.'
+              : kind.value !== 'Task'
+                ? ''
+                : !prior.proposal || prior.proposal.length > 120
+                  ? 'Use up to 120 characters for a proposed task.'
+                  : previous.some(
+                        (x) => x.proposal && normalize(x.proposal) === normalize(prior.proposal)
+                      )
+                    ? 'A proposal with this title already exists.'
+                    : '';
         section.querySelector('[data-work]').hidden = kind.value !== 'Task';
-        pick.disabled = !!warning || kind.value !== 'Task';
+        const needsCheck = !warning && kind.value === 'Task' && !!unmatched.length;
+        section.querySelector('[data-confirm]').hidden = !needsCheck;
+        pick.disabled = !!warning || kind.value !== 'Task' || (needsCheck && !confirm.checked);
         if (pick.disabled) pick.checked = false;
         section.querySelector('small').textContent = warning;
+        if (event) preview();
       };
       section.oninput = update;
       update();
@@ -142,7 +187,8 @@ export function meeting(form, list, add, edited) {
     const bottom = document.createElement('div');
     bottom.className = 'wrap';
     bottom.innerHTML = '<button type="button" class="border">Add selected proposals</button>';
-    rows.append(bottom);
+    preview();
+    rows.append(summary, bottom);
     bottom.firstChild.onclick = () => {
       if (!permission.checked || notes.hidden) return;
       const chosen = picks.map((get) => get()).filter(Boolean);
@@ -150,15 +196,19 @@ export function meeting(form, list, add, edited) {
         status.textContent = 'Select at least one task.';
         return;
       }
-      const prior = present(),
-        keys = new Set(prior.map((x) => x.proposal.toLowerCase())),
+      const prior = present();
+      if (JSON.stringify(prior) !== JSON.stringify(previous)) {
+        status.textContent = 'The brief changed. Review statements again before adding tasks.';
+        return;
+      }
+      const keys = new Set(prior.map((x) => normalize(x.proposal))),
         origins = new Set();
       for (const entry of chosen) {
-        const k = entry.proposal.toLowerCase();
+        const k = normalize(entry.proposal);
         if (
           keys.has(k) ||
           origins.has(entry.origin) ||
-          prior.some((x) => x.label.startsWith(entry.origin + ' · '))
+          earlier.some((x) => x.label.startsWith(entry.origin + ' · '))
         ) {
           status.textContent = 'Check for the same task or meeting position before adding work.';
           return;

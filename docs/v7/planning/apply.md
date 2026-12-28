@@ -51,6 +51,8 @@ checks and verifiers, save the edition and use **Preview work**.
 
 The brief keeps the meeting label and time or line number. Use the same
 label and timestamps when checking revised notes. Compare changed statements
-with existing outcomes. A different label or shifted line number can break
-the match. Check for related tasks before applying. Clearing private notes
+with existing outcomes. If a title moves, the earlier proposal stays in place.
+If both the wording and position change, compare the earlier outcomes before
+confirming a separate task. Use the same meeting label each time. Read
+**What the board will see** before copying proposals into the draft. Clearing private notes
 does not remove text already copied into the brief.
