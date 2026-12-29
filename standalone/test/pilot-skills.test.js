@@ -19,6 +19,8 @@ test('all eleven draft skills open from the keyboard without creating Library en
       await p.getByLabel('Skill example').selectOption(s.code);
       assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       await p.getByText('Start with an example').press('Enter');
+      await p.getByText(/Draft skill. Test it with fictional work/).waitFor();
+      assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       assert.equal(await p.inputValue('.screen [name=title]'), s.name);
       assert.equal((await p.inputValue('.screen [name=tests]')).split('\n').length, 4);
       const file = await p.evaluate((s) => skillFile(s), s);
