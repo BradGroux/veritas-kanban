@@ -8,6 +8,7 @@ Start with [your first task](GETTING-STARTED.md) or [watch a workflow](v7/demos/
 
 | I want to… | Follow this guide |
 | --- | --- |
+| Back up or restore a board | [Personal board](../standalone/README.md#recover-a-personal-board) · [Shared workspace](../standalone/README.md#back-up-and-recover-a-used-workspace) · [Interrupted recording restore](v7/LOCAL-DEMO-STUDIO.md#resume-a-personal-board-restore) |
 | Move from 6.4 | [Migration runbook](MIGRATION.md) · [Data dictionary and ERDs](v7/ENTITIES.md) |
 | Choose Mac, browser or server | [Setup](GETTING-STARTED.md) · [Mac support](mac/README.md) · [Privacy](mac/PRIVACY.md) |
 | Invite a teammate, sign in or recover access | [Private team setup](TEAM-BROWSER.md) · [Session controls](../standalone/README.md#access-in-settings) |
@@ -16,15 +17,52 @@ Start with [your first task](GETTING-STARTED.md) or [watch a workflow](v7/demos/
 | Collect separate opinions or recover a review | [Review rounds and decisions](v7/planning/rounds.md) · [Recover after an exception expires](v7/planning/rounds.md#recover-a-decision-after-an-exception-expires) |
 | Preview a workflow or connect a local app | [Test both branches](v7/JOURNEYS.md#preview-a-workflow) · [Request a change and follow the receipt](v7/CONNECTION-CALLER.md) |
 | Draft a guide or record a demo in the local preview | [Project guides](v7/PROJECT-GUIDES.md) · [Local Demo Studio](v7/LOCAL-DEMO-STUDIO.md) |
-| Assign coding work or connect chat | [Provider setup, permissions and build verification](v7/PROVIDERS.md) |
+| Use an agent for coding, chat or review | [Coding and chat setup](v7/PROVIDERS.md) · [Invite an agent to review a result](v7/PROVIDERS.md#invite-an-agent-to-review-a-result) |
+| Find a procedure | [Browse all 19 procedures by task](#procedures-by-task) |
 | Reuse procedures and teach an agent | [Worked examples](v7/examples/README.md) · [Skill standards](../standalone/docs/agent-skills.md) · [SOP versions](../standalone/README.md#versioned-procedures) |
 | Resolve a collision or trace a decision | [Shared edits](../standalone/GUIDE.md#review-shared-changes) · [Audit log](../standalone/README.md#workspace-audit-log) · [Task history](../standalone/README.md#task-history) |
 | Find settings or change my avatar | [Settings directory](../standalone/GUIDE.md#find-settings) · [Profile](../standalone/GUIDE.md#update-your-profile) |
 | Automate a shared workspace | [HTTP API](API-REFERENCE.md) · [Read workspace changes](v7/CONNECTION-READER.md) · [vk CLI](CLI-GUIDE.md) · [Port 6.4 scripts](API-WORKFLOWS.md) |
 | Operate a server | [Configuration](../standalone/README.md) · [Recovery](../standalone/README.md#scheduled-workspace-recovery) · [Capacity](../standalone/CAPACITY.md) |
 | Fix a problem | [Troubleshooting](TROUBLESHOOTING.md) · [Private security reporting](../SECURITY.md) |
+| Contribute to VERITAS | [Contribution guide](../CONTRIBUTING.md) · [Code of conduct](../CODE_OF_CONDUCT.md) · [Claude Code instructions](../CLAUDE.md) |
 | Build, test or release | [AGENTS.md](../AGENTS.md) · [Engineering standards](v7/STANDARDS.md) · [Mac builds](../mac/README.md) · [Store](../mac/STORE.md) |
 | Check terminology and scope | [Glossary](../standalone/TERMS.md) · [Roadmap](../standalone/ROADMAP.md) · [7.0 notes](releases/v7.0.0.md) |
+
+## Procedures by task
+
+In VERITAS, open **Library → SOPs → New SOP** and choose **Browse catalog or import**. Choose a starting point, adapt the steps to your project and check the result before you reuse it.
+
+### Plan and assign work
+
+- [Plan a backlog review](SOP-sprint-planning.md)
+- [Delegate work](SOP-delegation.md)
+- [Share reference material](SOP-shared-resources.md)
+- [Turn feedback into a task](SOP-user-feedback.md)
+
+### Coordinate the team
+
+- [Team announcements](SOP-broadcasts.md)
+- [Review agent conversations](SOP-squad-chat.md)
+- [Review task transitions](SOP-lifecycle-hooks.md)
+- [Prepare a task deliverable](SOP-deliverables.md)
+- [Trace a decision](SOP-decision-audit-trail.md)
+
+### Work with agents
+
+- [Agent task workflow](SOP-agent-task-workflow.md)
+- [Use Codex with a task](SOP-codex-integration.md)
+- [Coordinate agent handoffs](SOP-multi-agent-orchestration.md)
+- [Rebuild a staged workflow](SOP-orchestrator-pipelines.md)
+- [Move prompt templates into skills](SOP-prompt-registry.md)
+
+### Check quality and maintain the workspace
+
+- [Evaluate agent output](SOP-output-evaluation.md)
+- [Agent policy checks](SOP-agent-policy-engine.md)
+- [Review changes in agent behavior](SOP-behavioral-drift-detection.md)
+- [Check workspace health](SOP-system-health-monitoring.md)
+- [Keep procedures current](SOP-documentation-freshness.md)
 
 ## Earlier versions
 
