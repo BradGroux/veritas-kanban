@@ -110,6 +110,8 @@ Personal boards stay separate. To see the same task on a phone and a Mac, sign i
 
 Create **Atlas Pro launch**. Give engineering the checkout fix, marketing the product tour and operations the rollback rehearsal. Use **Depends on** to keep **Enable the Pro upgrade** waiting on **Fix duplicate charges**. Put ideas for the next release in **Backlog**.
 
+For a launch, use the [planning preview](docs/v7/planning/apply.md) to check that each promise has a task and someone to verify it. If the team disagrees about a launch date, [collect independent responses](docs/v7/planning/rounds.md). The assigned reviewer records the decision. Publishing the change is a separate step.
+
 Already tracking work elsewhere? Download a [Jira CSV](docs/v7/examples/jira.csv), [Linear CSV](docs/v7/examples/linear.csv) or [GitHub JSON](docs/v7/examples/github.json). In **Projects → Import issues**, select the project and source, preview the two rows and apply. Preview the same file again to see duplicates skipped. This is a one-time import.
 
 ## Reuse a project checklist
@@ -197,6 +199,8 @@ Select **Read skill → Download SKILL.md**. Share linked references separately.
 | Find a task, recover a draft or use the keyboard | [Everyday workflows](standalone/GUIDE.md) · [Shortcuts](standalone/README.md#keyboard-controls) |
 | Investigate a shared change | [Audit log](standalone/README.md#workspace-audit-log) · [History](standalone/README.md#task-history) |
 | Protect a server | [Backup and restore](standalone/README.md#back-up-and-recover-a-used-workspace) · [Capacity](standalone/CAPACITY.md) |
+| Turn project work into a walkthrough | [Draft a guide](docs/v7/PROJECT-GUIDES.md) · [Rehearse and record a local demo](docs/v7/LOCAL-DEMO-STUDIO.md) |
+| Try a workflow with fictional data | [Preview both branches](docs/v7/JOURNEYS.md#preview-a-workflow) · [Local callers](docs/v7/CONNECTION-CALLER.md) |
 | Automate a shared workspace | [HTTP API](docs/API-REFERENCE.md) · [vk CLI](docs/CLI-GUIDE.md) · [Port 6.4 scripts](docs/API-WORKFLOWS.md) |
 | Build and test a change | [Contributor instructions](AGENTS.md) · [Architecture and standards](docs/v7/STANDARDS.md) |
 

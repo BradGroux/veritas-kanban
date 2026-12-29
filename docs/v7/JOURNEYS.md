@@ -311,6 +311,12 @@ When you import an SOP, select the actions it may use here. VERITAS leaves them 
 
 In Settings, open Automation and choose **Preview a workflow**. Switch between Map and List to edit the same steps. Follow both branches with fictional requests. At an approval, review the proposed result and continue or cancel. Changing the steps, example, edition or access invalidates the preview.
 
+### Preview a workflow
+
+Use a fictional task title and example values. Choose **Preview workflow** and expand **Example path**. Check the steps, the field each agent would receive, the people who would approve the work and the scheduled waits. The estimate assumes each request succeeds. Real response times and charges are unknown.
+
+Try a different branch by changing the example event. Simulate a failure or rejection and compare it with the successful path. The preview changes no project records, grants no permissions and sends no requests to agents.
+
 To start with a task, choose **Task changed** and select a task. For **Agent finished**, select a task with a shared completion or failure in the current project. For a local webhook, the owner can open **Settings → Access → View connections → View requests** and choose **Preview workflow** on an approved task receipt.
 
 Choose **Use task inputs** to copy the current title and number of unchecked items into the editor. For tasks and webhooks, **Ready for review** means the task is in review. For agent updates, it means the agent finished successfully. This tab saves a copy. Select the task again to refresh it. New events do not start a run automatically.
@@ -348,9 +354,3 @@ Choose **Cancel dictation** to stop. After dictation, edit the title as you woul
 If you create a team task while offline, keep the tab open. VERITAS retries the same save when you reconnect. Check the task number before creating another copy.
 
 For a saved task, open **Task actions → Read status aloud**. With a local English voice, the browser reads the task number and stage on your current audio output. Choose **Stop reading** to interrupt. For a private check, read the stage beside the task title. This control does not send a request to another app or retry a failed save.
-
-### Preview a workflow
-
-In Settings, open Automation and choose **Preview a workflow**. Use a fictional task title and example values. Choose **Preview workflow** and expand **Example path**. Check the steps, the field each agent would receive, the people who would approve the work and the scheduled waits. The estimate assumes each request succeeds. Real response times and charges are unknown.
-
-Try a different branch by changing the example event. Simulate a failure or rejection and compare it with the successful path. The preview changes no project records, grants no permissions and sends no requests to agents.
