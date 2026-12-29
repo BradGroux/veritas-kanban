@@ -255,10 +255,15 @@ export function configure(board, command, actor, now, routes) {
 // itself. An owner can edit the work product and request review like any task.
 function reportDraft(rule, tasks, counts, now, scope) {
   const start = now - rule.days * intervals.daily;
-  let changed = 0, blocked = 0;
+  let changed = 0, blocked = 0, recorded = 0, missing = 0;
+  let cents = 0n;
   const links = [];
   for (const task of tasks) {
     if (!scope.has(task.p) || task.bin) continue;
+    if (Number.isSafeInteger(task.costCents) && task.costCents >= 0) {
+      recorded++;
+      cents += BigInt(task.costCents);
+    } else missing++;
     const activity = task.events?.some(event => {
       const at = Date.parse(event[2]);
       return at > start && at <= now;
@@ -277,7 +282,10 @@ function reportDraft(rule, tasks, counts, now, scope) {
     'Tasks with activity since ' + new Date(start).toISOString() + ' · ' + changed,
     'Blocked now · ' + blocked,
     'Decisions needed · ' + counts[2] + ' awaiting review',
-    'Costs unknown',
+    recorded
+      ? 'Recorded task costs to date · USD ' + (cents / 100n) + '.' +
+        String(cents % 100n).padStart(2, '0') + ' · Tasks with unknown costs · ' + missing
+      : 'Costs unknown',
   ];
   return {
     owner: rule.actor,

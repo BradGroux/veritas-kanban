@@ -744,6 +744,7 @@ function detail() {
  </article>
  <div class="props ${props ? "expanded" : ""}"><h2 class="wide">Properties</h2><div class="fields">
  ${prop("Priority", select("priority",priorityNames,t.priority??2,"Priority"))}${prop("Status", select("s", stages, t.s, "Status"))}${prop("Owner", select("owner", db.people, t.owner, "Owner"))}${prop("Reviewer", select("reviewer", db.people, t.reviewer, "Reviewer"))}${prop("Project", select("p", db.projects, t.p, "Project"))}${prop("Type", select("type", db.types, t.type, "Type"))}${prop("Due date", `<input aria-label="Due date" type="date" data-change="date" value="${esc(t.date)}">`)}
+ ${prop("Cost (USD)", `<input aria-label="Cost (USD)" inputmode="decimal" data-change="costCents" placeholder="Unknown" value="${t.costCents == null ? "" : (t.costCents / 100).toFixed(2)}">`)}
  <div class="section">${btn("timer", t.started ? "Stop timer" : t.minutes ? "Start timer · " + t.minutes + " min" : "Start timer", t.started ? "Square" : "Timer", "border")}${!db.boardOnly && (db.automation || db.types[t.type] === "Engineering" || ["agent-ready", "solo-coding"].includes(db.productMode?.selectedMode)) ? btn("run", "Run options", "GitBranch", "border") : ""}</div>
  </div></div></div>`;
 }
@@ -2932,6 +2933,14 @@ document.addEventListener("change", (e) => {
   else if (k === "check") {
     changeWork(t);
     t.checks[b][1] = el.checked;
+  } else if (k === "costCents") {
+    const amount = el.value.trim();
+    if (amount && !/^\d{1,9}([.,]\d{1,2})?$/.test(amount)) {
+      el.value = t.costCents == null ? "" : (t.costCents / 100).toFixed(2);
+      return toast("Use up to nine digits and two decimal places. Leave blank for unknown.");
+    }
+    const [whole, cents = ""] = amount.split(/[.,]/);
+    t.costCents = amount ? Number(whole) * 100 + Number(cents.padEnd(2, "0")) : null;
   } else if (k === "watcher") {
     const ids = new Set(t.watchers);
     const member = db.accounts[+b].id;

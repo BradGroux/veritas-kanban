@@ -62,6 +62,7 @@ const independent = [
   "desc",
   "date",
   "priority",
+  "costCents",
   "points",
   "handoff",
   "type",

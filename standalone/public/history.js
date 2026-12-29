@@ -18,6 +18,7 @@ export const fields = {
   p: "Project",
   s: "Status",
   bin: "Location",
+  costCents: "Task cost (US cents)",
   minutes: "Minutes",
   block: "Blocker",
   checks: "Checklist",

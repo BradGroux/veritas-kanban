@@ -315,3 +315,35 @@ test("project update draft settings persist on shared and offline boards", async
     await page.close();
   }
 });
+
+test('task costs retain zero and unknown separately on team and personal boards in both themes', async t => {
+  const host=await start(), browser=await launch();
+  t.after(async()=>{await browser.close();await host.close()});
+  for (const personal of [true,false]) {
+    const p=await browser.newPage({viewport:{width:1180,height:780}});
+    p.setDefaultTimeout(4000);
+    if (personal) {
+      await p.goto(host.url+'/?personal');
+      await p.waitForSelector('header');
+    } else await signup(p,host.url);
+    await p.click('header [data-a=new]');
+    await p.fill('.screen [name=title]','Launch');
+    await p.getByRole('button',{name:'Create task',exact:true}).last().click();
+    await synced(p);
+    for (const dark of [false,true]) {
+      await p.evaluate(d=>{if(isDark(db)!==d)action('theme');openTask(1)},dark);
+      const cost=p.getByLabel('Cost (USD)',{exact:true});
+      for(const [value,expected] of [['3,14',314],['0',0],['-1',0],['',null],['9.85',985]]) {
+        await cost.fill(value);
+        await cost.press('Tab');
+        await synced(p);
+        assert.equal(await p.evaluate(()=>db.tasks[0].costCents),expected);
+      }
+      assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+      await p.reload();
+      await p.waitForSelector('header');
+      assert.equal(await p.evaluate(()=>db.tasks[0].costCents),985);
+    }
+    await p.close();
+  }
+});

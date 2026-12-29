@@ -191,6 +191,12 @@ Keep both browser paths, every tab alias and the Mac URL handler while saved lin
 
 To check every browser link, run `VK_ALL_TASK_LINKS=1 node --test --test-timeout=180000 test/drawer.test.js` from `standalone`. The link test opens both URL paths for each of nine presets, five modes and 19 choices per mode, including the mode alone. The [Mac instructions](../../mac/README.md) cover the native handler separately.
 
+## Check costs in a scheduled report
+
+In task **Properties**, enter **Cost (USD)** for that task alone. Enter zero for work with no charge. Leave the field blank if you don’t know the cost. The amount is visible to the team. Keep private billing details out of the task.
+
+The scheduled draft totals recorded costs for the selected projects as of the report time. It lists how many tasks have no cost recorded. The activity period limits the change count only. Archived and backlog tasks are excluded. Provider invoices and private review replies are never imported into the total.
+
 ## Deliver a scheduled report to a teammate
 
 1. Open the task created by your report schedule. Check the dates, totals and decisions. Edit the report in **Results** and finish the task.

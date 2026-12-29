@@ -30,6 +30,9 @@ export function linkError(board) {
         task.priority > 3)
     )
       return "Invalid priority.";
+    if (task.costCents != null && (!Number.isSafeInteger(task.costCents) ||
+        task.costCents < 0 || task.costCents > 99999999999))
+      return "Enter a task cost between 0 and 999999999.99 USD.";
     const targets = new Set(),
       seen = new Set();
     if (task.links !== undefined && !Array.isArray(task.links))

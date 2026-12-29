@@ -397,3 +397,13 @@ test("Queued edits recheck links, stopped workflows and approval rules", () => {
     assert.throws(()=>plan.build(plan.changes),expected);
   }
 });
+
+test('task cost merges with independent changes and competing amounts need review', () => {
+  const { mine, live, plan } = scenario();
+  mine.costCents = 0;
+  live.title = 'Launch';
+  const p = plan();
+  assert.equal(p.build(p.changes).tasks[0].costCents, 0);
+  live.costCents = 123;
+  assert.ok(plan().changes.some(c => c.conflict));
+});
