@@ -39,3 +39,23 @@ For restore changes alone, run `node test/recovery-capacity.js`. It validates
 restored field. Streaming the readback reduced peak process memory from
 2,528,976 to 463,632 KiB in one paired run on the same machine.
 The input backup still needs to fit in memory.
+
+## Planning and review
+
+Run `node test/planning-capacity.js` from standalone. Use three local accounts,
+one active review at a time and two simultaneous replies. Run the six fictional
+cases at 1×, 10× and 100×. The largest tier starts with 600 tasks and 500
+reviews. A separate burst adds one task and checks for duplicate writes.
+
+At each tier, 95% of plan reads and first Inbox checks must finish within
+500 ms. For decisions the limit is 750 ms. Each restore must take at most
+five seconds. Measure the first Inbox read after the host acknowledges an
+invitation or the last reply. These numbers exclude human response time.
+Compare all restored tasks and review records. Keep each disposable workspace
+under 100 MB. The test uses no model or paid calls.
+
+If the review store is busy before a write starts, leave the draft open and
+try again when the other writer finishes. If the connection drops after a
+write, check the saved round before repeating it. These limits apply to the
+local workload above. They do not predict performance on other machines or
+with more simultaneous reviews.

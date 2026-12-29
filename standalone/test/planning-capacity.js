@@ -27,6 +27,8 @@ console.log(
     ram: os.totalmem(),
   })
 );
+const budgets = { preview: 500, inboxDelay: 500, decisionDelay: 500, decision: 750, restore: 5000 };
+const overruns = [];
 for (const scale of [1, 10, 100]) {
   const server = await start();
   try {
@@ -100,6 +102,8 @@ for (const scale of [1, 10, 100]) {
     }
     await save(before, before.shared);
     const current = await peer('state');
+    assert.equal(current.shared.tasks.length, tasks.length);
+    assert.equal(current.shared.tasks.filter(t => t.briefs).length, 5 * scale);
     const timings = {};
     async function measure(key, fn) {
       const start = performance.now();
@@ -154,6 +158,8 @@ for (const scale of [1, 10, 100]) {
       if (ids.length % 25 === 0) assert(size(server.dir) < 90000000);
     }
     for (const actor of [peer, reader]) assert.deepEqual((await inbox(actor)).entries, []);
+    assert.equal(new Set(ids).size, 5 * scale);
+    assert.equal(timings.submit.length, 10 * scale);
     const source = await owner('state');
     const command = {
       action: 'create',
@@ -210,8 +216,14 @@ for (const scale of [1, 10, 100]) {
         ];
       })
     );
+    for (const [operation, limit] of Object.entries(budgets)) {
+      const times = timings[operation];
+      const actual = operation === 'restore' ? times.at(-1) : times[Math.ceil(times.length * 0.95) - 1];
+      if (actual > limit) overruns.push({ scale, operation, actual, limit });
+    }
     console.log(
       JSON.stringify({
+        budgets,
         scale,
         tasks: tasks.length,
         rounds: ids.length,
@@ -225,3 +237,4 @@ for (const scale of [1, 10, 100]) {
     await server.close();
   }
 }
+assert.deepEqual(overruns, [], 'Planning response or restore budget exceeded. Check each tier above.');
