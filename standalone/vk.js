@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { main, request, load, startSession } from "./link-client.js";
+import { downloadId } from "./caller-actions.js";
 import { operations } from "./operations.js";
 import { resources } from "./workspace-api.js";
 import pkg from "./package.json" with { type: "json" };
@@ -72,7 +73,7 @@ async function api([name, ...args]) {
   }
   if (["login", "logout"].includes(name))
     throw Error("Use vk login USER or vk logout.");
-  requireArgs(Object.hasOwn(operations.POST, name) && piped);
+  requireArgs((Object.hasOwn(operations.POST, name) || downloadId("/api/" + name)) && piped);
   const body = await input();
   if (name === "connections/caller" || name.startsWith("connections/caller/v1/") || name === "connections/reviewer") {
     const { code, request: payload } = z.strictObject({

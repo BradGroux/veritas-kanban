@@ -10,6 +10,95 @@
     }
   ],
   "paths": {
+    "/api/connections/caller/v1/attachment.link": {
+      "post": {
+        "operationId": "attachmentLink",
+        "parameters": [
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AttachmentRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Requires the current owner selection and an active caller session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttachmentLink"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Check grant, sharing, task and link expiry before requesting a fresh link."
+          }
+        }
+      }
+    },
+    "/api/connections/caller/v1/attachment.download/{linkId}": {
+      "post": {
+        "operationId": "attachmentDownload",
+        "parameters": [
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "linkId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AttachmentRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Requires the current owner selection and an active caller session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SharedFile"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Check grant, sharing, task and link expiry before requesting a fresh link."
+          }
+        }
+      }
+    },
     "/api/connections/caller": {
       "post": {
         "operationId": "localTaskRequest",
@@ -448,6 +537,42 @@
       }
     },
     "schemas": {
+      "AttachmentLink": {
+        "type": "object",
+        "required": [
+          "url",
+          "expires"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "url": {
+            "type": "string",
+            "pattern": "^/api/connections/caller/v1/attachment\\.download/[0-9a-f-]{36}$"
+          },
+          "expires": {
+            "type": "integer",
+            "description": "Unix time in milliseconds. At most 60 seconds after issue and no later than grant expiry."
+          }
+        }
+      },
+      "AttachmentRequest": {
+        "type": "object",
+        "required": [
+          "workspace",
+          "job"
+        ],
+        "properties": {
+          "workspace": {
+            "type": "string",
+            "minLength": 1
+          },
+          "job": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "additionalProperties": false
+      },
       "SharedFile": {
         "type": "object",
         "required": ["attachment"],

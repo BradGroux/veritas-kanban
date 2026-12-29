@@ -155,3 +155,5 @@ Use `vk api connections/owner --stdin` on the local host with the signed-in owne
 ### Local connections
 
 Pipe a JSON object with `code` and `request` to `vk api connections/caller/v1/discover --stdin`. The request contains the workspace ID. Use the same envelope for the other [named actions](v7/CONNECTION-CALLER.md#use-named-actions-locally). For `vk api connections/reviewer --stdin` use a separate reviewer key as the code. The request contains version 1, workspace, task number, round ID and command `read` or `submit`. Only a submission includes a reply. See the [reviewer example](v7/examples/README.md#connect-a-local-reviewer). Keep codes out of shell history and use the local host.
+
+For a [short-lived file download](v7/CONNECTION-CALLER.md#download-with-an-expiring-link), use `vk api connections/caller/v1/attachment.link --stdin`. Put the workspace ID and receipt ID in `request.workspace` and `request.job`. Remove the leading `/api/` from the returned local download path. Supply that path to `vk api PATH --stdin` with the same input before the link expires.

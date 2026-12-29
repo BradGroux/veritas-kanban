@@ -1,4 +1,6 @@
 import { createHmac } from 'node:crypto';
+import { spawnSync } from 'node:child_process';
+import { connectionFiles } from '../connection-files.js';
 import { independentCaller } from './local-caller.js';
 import { z } from 'zod';
 import spec from '../../docs/v7/task-caller.openapi.json' with { type: 'json' };
@@ -74,8 +76,10 @@ test('an independent local caller can propose but only an owner creates the exac
     const path = '/'+id;
     const body = {workspace,...input};
     if (expected===200) {
-      used.add(path);
-      z.fromJSONSchema(actions.paths[path].post.parameters[1].schema).parse(body);
+      const route = path.startsWith('/attachment.download/') ? '/attachment.download/{linkId}' : path;
+      used.add(route);
+      const parameter = actions.paths[route].post.parameters.find(p => p.in === 'body');
+      z.fromJSONSchema(parameter.schema).parse(body);
     }
     const res=await fetch(s.url+actions.basePath+path, {
       method:'POST', headers:{...headers,'x-veritas-caller':code},body:JSON.stringify(body)
@@ -227,6 +231,7 @@ test('an independent local caller can propose but only an owner creates the exac
   loaded.shared.tasks[0].sources=[{name:'internal.txt',bytes:'Tk8='},approvedFile];
   await member('save',{...loaded,data:{...loaded.shared,...loaded.prefs},name:credentials.name});
   await caller('attachment',{job},403);
+  await named('attachment.link', { job }, 403);
   const access=await owner('files',{grantId,job});
   assert.equal(access.files.length,2);
   assert.equal(access.files[0].bytes,undefined);
@@ -238,9 +243,40 @@ test('an independent local caller can propose but only an owner creates the exac
   assert.deepEqual(await named('attachment',{job}),response);
   z.fromJSONSchema(contract.SharedFile).parse(response);
   assert.deepEqual(response,{attachment:approvedFile});
+  const getLink = () => named('attachment.link', { job });
+  const downloadLink = ({ url }, expected = 200) =>
+    named(url.slice(actions.basePath.length + 1), { job }, expected);
+  const original = await getLink();
+  z.fromJSONSchema(contract.AttachmentLink).parse(original);
+  assert.equal(original.url.includes(code), false);
+  assert.deepEqual(await getLink(), original);
+  assert.deepEqual(await downloadLink(original), response);
+  assert.deepEqual(await independent('download', '--job', job), response);
+  const cli = spawnSync(process.execPath, ['vk.js', 'api', original.url.slice(5), '--stdin'], {
+    input: JSON.stringify({ code, request: { workspace, job } }), encoding: 'utf8',
+    env: { PATH: process.env.PATH, PORT: new URL(s.url).port },
+  });
+  assert.equal(cli.status, 0, cli.stderr);
+  assert.deepEqual(JSON.parse(cli.stdout), response);
   await owner('withdrawFile',{grantId,job});
   await caller('attachment',{job},403);
+  await downloadLink(original, 403);
   await owner('shareFile',{grantId,job,previous:null,fingerprint});
+  await downloadLink(original, 410);
+  const replaced = await getLink();
+  const other = access.files[0].fingerprint;
+  await owner('shareFile', { grantId, job, previous: fingerprint, fingerprint: other });
+  await downloadLink(replaced, 410);
+  await owner('shareFile', { grantId, job, previous: other, fingerprint });
+  await downloadLink(replaced, 410);
+  for (const suffix of ['', 'All']) {
+    const old = await getLink();
+    await owner('pause' + suffix, { grantId });
+    await downloadLink(old, 403);
+    await owner('resume' + suffix, { grantId });
+    await downloadLink(old, 410);
+  }
+  const beforeRestart = await getLink();
   assert.deepEqual((await caller('lookup', { request })).receipt, approved);
   await caller('submit', { request: { ...request, key: 'stale' } }, 409);
   request.fields.revision = String((await caller('discover')).revision);
@@ -257,12 +293,16 @@ test('an independent local caller can propose but only an owner creates the exac
   assert.deepEqual((await independent('history')).receipts, [cancelled, approved]);
   const queue = await owner('create', {policy});
   await owner('resume', {grantId: queue.grantId});
+  code = queue.code;
+  await downloadLink(beforeRestart, 409);
+  code = grant.code;
   const offline = await independentCaller(s,workspace,queue.code,'offline',
     queue.grantId,request.fields.revision);
   assert.deepEqual((await owner('requests',{grantId:queue.grantId})).entries.map(r=>r.id),[offline.id]);
   assert.equal((await member('state')).shared.tasks.length,1);
   await owner('revoke',{grantId:queue.grantId});
   await s.restart();
+  await downloadLink(beforeRestart, 401);
   await caller('status', { job }, 401);
   const rotated = await owner('rotate', { grantId });
   await owner('resume', { grantId });
@@ -270,7 +310,11 @@ test('an independent local caller can propose but only an owner creates the exac
   code = rotated.code;
   await caller('attachment',{job},403);
   assert.deepEqual(await caller('status', { job }), approved);
+  await owner('shareFile', { grantId, job, previous: null, fingerprint });
+  await downloadLink(beforeRestart, 410);
+  const revoked = await getLink();
   await owner('revoke', { grantId });
+  await downloadLink(revoked, 401);
   await caller('status', { job }, 401);
   const update = await owner('create', {
     policy: { ...policy, action: 'task.update', fields: ['task', 'desc', 'revision'] },
@@ -675,6 +719,7 @@ test('an independent local caller can propose but only an owner creates the exac
   const savedVideo = await member('recordings', { workspace, task: task.id, action: 'play', id: clips[0].id });
   assert.equal(Buffer.from(savedVideo.data, 'base64').toString('ascii', 4, 8), 'ftyp');
   await named('attachment', { job: pendingDemo.id }, 403);
+  await named('attachment.link', { job: pendingDemo.id }, 403);
   const secondDemo = await named('demo.record', { ...record, key: 'record-2' });
   await owner('accept', { ...approve, job: secondDemo.id });
   await owner('revoke', { grantId: demo.grantId });
@@ -710,6 +755,7 @@ test('an independent local caller can propose but only an owner creates the exac
     assert.deepEqual((await named('history')).receipts,[firstCount]);
     await named('project.summary',{...summary,key:'later'},409);
     await named('attachment',{job:firstCount.id},403);
+    await named('attachment.link',{job:firstCount.id},403);
     assert.equal((await member('state')).revision,snapshot.revision);
     await owner('revoke',{grantId:reader.grantId});
     await named('status',{job:firstCount.id},401);
@@ -862,4 +908,29 @@ test('polling guide covers every subscriber event and the flow has no approval a
   assert.equal(commandFor('ack', input).command, 'ack');
   assert.throws(() => commandFor('ack', {...input, approve:true}));
   assert.throws(() => commandFor('decision', {workspace:'fixture', job:crypto.randomUUID(),approve:true}));
+});
+
+test('attachment links expire at the earlier of 60 seconds or grant expiry', t => {
+  t.mock.timers.enable({ apis: ['Date'], now: 1000 });
+  const identity = { expires: 92000 };
+  const file = { name: 'rate.txt', bytes: 'VVNE' };
+  const task = { id: 1, p: 0, sources: [file] };
+  const board = { shared: { tasks: [task] } };
+  const receipt = { id: crypto.randomUUID(), status: 'succeeded', result: 'VK-1@5' };
+  const read = (cmd, selection) =>
+    connectionFiles(identity, board, { project: '0' }, receipt, cmd, selection, null);
+  read('shareFile', read('files').files[0].fingerprint);
+  const issue = () => read('attachment.link');
+  const get = link => read('attachment.download', link.url.split('/').at(-1));
+  const first = issue();
+  assert.equal(first.expires, 61000);
+  t.mock.timers.tick(59999);
+  assert.deepEqual(get(first), { attachment: file });
+  t.mock.timers.tick(1);
+  assert.throws(() => get(first), { status: 410 });
+  const second = issue();
+  assert.notEqual(second.url, first.url);
+  assert.equal(second.expires, identity.expires);
+  t.mock.timers.tick(31000);
+  assert.throws(() => get(second), { status: 410 });
 });

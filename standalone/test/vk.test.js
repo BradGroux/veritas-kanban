@@ -166,7 +166,7 @@ test('HTTP handlers, vk directory and documented routes agree', async () => {
     Object.keys(paths).map((path) => method + ' ' + path)
   );
   assert.deepEqual(
-    [...docs.matchAll(/^\| (GET|POST) \| `\/api\/([\w./-]+)` \|/gm)]
+    [...docs.matchAll(/^\| (GET|POST) \| `\/api\/([\w./-]+(?:\/\{linkId\})?)` \|/gm)]
       .map(([, method, path]) => method + ' ' + path)
       .sort(),
     routes.sort()

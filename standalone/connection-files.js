@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+import { prefix } from './caller-actions.js';
 import { isDeepStrictEqual } from 'node:util';
 import { reviewEvidence } from './public/review.js';
 import { check, digest } from './store.js';
@@ -37,8 +39,23 @@ export function connectionFiles(identity, board, policy, receipt, command, selec
   identity.files ??= new Map();
   const allowed = identity.files.get(key);
   const current = files.find((f) => f.fingerprint === allowed);
-  if (command === 'attachment') {
+  if (['attachment', 'attachment.link', 'attachment.download'].includes(command)) {
     check(current, 'No current file shared for this receipt.', 403);
+    if (command !== 'attachment') {
+      const now = Date.now();
+      identity.links ??= new Map();
+      let link = identity.links.get(key);
+      if (command === 'attachment.link') {
+        // A lost reply must not invalidate another download of this edition.
+        if (!link || link.expires <= now || link.fingerprint !== allowed) {
+          link = { id: randomUUID(), fingerprint: allowed, expires: Math.min(identity.expires, now + 60000) };
+          identity.links.set(key, link);
+        }
+        return { url: prefix + 'attachment.download/' + link.id, expires: link.expires };
+      }
+      check(link && link.id === selection && link.expires > now && link.fingerprint === allowed,
+        'Request a new download link for this receipt.', 410);
+    }
     const bytes = current.output ? Buffer.from(task.output).toString('base64') : task.sources[current.index].bytes;
     return { attachment: { name: current.name, bytes } };
   }
@@ -49,6 +66,7 @@ export function connectionFiles(identity, board, policy, receipt, command, selec
       'Files changed. Choose the file again.',
       409
     );
+    if (selection !== allowed) identity.links?.delete(key);
     identity.files.set(key, selection);
   }
   return { caller: policy.caller, task: task.id, files, shared: identity.files.get(key) ?? null };
