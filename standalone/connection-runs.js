@@ -195,7 +195,7 @@ export function connectionRuns(dir, workspace, owner, now = Date.now) {
       grantId,
       job
     );
-  function submit(identity, input, estimate, { lookupOnly = false, revision, baseline } = {}) {
+  function submit(identity, input, estimate, { lookupOnly = false, revision, baseline, summary } = {}) {
     return transaction(() => {
       const row = authorize(identity);
       enabled(row);
@@ -259,6 +259,12 @@ export function connectionRuns(dir, workspace, owner, now = Date.now) {
           'UPDATE connection_policies SET used=used+1,cents=cents+? WHERE workspace=? AND id=?'
         )
         .run(cents, workspace, row.id);
+      // This read has no external effect. Commit the snapshot and its receipt together.
+      if (p.action === 'project.summary') {
+        requireThat(!p.approval && summary, 'Project counts unavailable.');
+        transitionJob(row.id, job, 'start');
+        transitionJob(row.id, job, 'succeeded', null, summary());
+      }
       return lookup(row.id, job);
     });
   }

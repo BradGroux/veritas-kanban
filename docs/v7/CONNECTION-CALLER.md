@@ -196,6 +196,25 @@ The [OpenAPI 2 draft](examples/local-actions.swagger.json) lists the local actio
 4. Only the authorized person in VERITAS can approve. A flow owner cannot approve through these routes.
 5. With a separate event subscription, use `next` to poll for the events below. Verify the signature before use. Keep the event ID to prevent duplicates. Send its ID and attempt as `event` and `attempt` to `ack` after processing. Save the returned cursor. Respect retry delays.
 
+### Read task counts
+
+In **Connect an app**, choose **Read task counts**. Choose one project and set a request limit. The connection starts paused. Check the [test receipt](#start-a-saved-procedure) before you resume. Resuming lets the app request totals without asking again. The code expires after 15 minutes or when the owner signs out or the server restarts.
+
+Call `discover` and check that the only caller action is `project.summary`. Use the project and revision from that reply. Send this example to `POST /api/connections/caller/v1/project.summary` with the [named action headers](#use-named-actions-locally).
+
+```json
+{
+  "workspace": "WORKSPACE",
+  "project": "0",
+  "key": "morning-1",
+  "fields": { "revision": "5" }
+}
+```
+
+The receipt includes the counts, for example **Open 4 · Done 2**. Backlog and deleted tasks are excluded. This permission cannot read task titles, comments or files, run an agent or change tasks. The owner can check the totals under **View requests**.
+
+For a scheduled check, have the caller discover the current revision and use a new key each time. Retry a lost response with the original key and revision to recover the same counts. If the first request fails because the revision changed, discover it again. Stop when the limit or expiry is reached. A new connection needs the owner’s permission.
+
 ### Request a quorum review
 
 Use this action for a task with a result, one to 200 checks and no earlier round. In **Connect an app**, choose **Request a quorum review** for its project. The person who issues the connection must also be the assigned reviewer. A task owner or brief author cannot start the round.

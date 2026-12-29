@@ -18,7 +18,9 @@ const base = z.strictObject({
   key: z.string().trim().min(1).max(128),
   project: z.string().regex(/^(0|[1-9]\d*)$/),
 });
+const summary = z.strictObject({ revision: z.string().regex(/^(0|[1-9]\d*)$/) });
 const request = z.discriminatedUnion('action', [
+  base.extend({ action: z.literal('project.summary'), fields: summary }),
   base.extend({ action: z.literal('task.create'), fields: createFields }),
   base.extend({ action: z.literal('prd.generate'), fields: requirements }),
   base.extend({ action: z.literal('demo.record'), fields: demoFields }),
@@ -43,7 +45,7 @@ export function connectionHost(dir, store, engines = [], capacity) {
       const procedures = board?.sops ?? [];
       const eligible = procedures.some(s => s.version && !procedureProblem(s, board.actions, board.removedActions) && !s.agent &&
         !s.tools?.length && !s.allowed?.length && s.steps?.length && !s.steps.some(recipeStep));
-      return {version:1,caller:['task.create','task.update','quorum.request', 'guide.generate','prd.generate',...(demos.enabled ? ['demo.record'] : []),...(eligible?['workflow.start']:[])],
+      return {version:1,caller:['project.summary','task.create','task.update','quorum.request', 'guide.generate','prd.generate',...(demos.enabled ? ['demo.record'] : []),...(eligible?['workflow.start']:[])],
         subscriber:['events.read'],worker:[],reviewer:[]};
     }
     runs.expire();
@@ -146,7 +148,13 @@ export function connectionHost(dir, store, engines = [], capacity) {
           createFields.shape.executor.unwrap().safeParse(rules.executor).success,
           'Choose an available task agent for direct creation requests.');
       }
-      if (rules.action === 'events.read') {
+      if (rules.action === 'project.summary') {
+        check(rules.edition === '1' && rules.approval === false && rules.maxCents === 0 &&
+          rules.expires <= Date.now() + 900000 && rules.maxRequests <= 100 &&
+          rules.maxConcurrent === 1 && rules.maxMillis <= 15000 && rules.source === undefined &&
+          Array.isArray(rules.fields) && rules.fields.length === 1 && rules.fields[0] === 'revision',
+          'Share only task counts for one project.');
+      } else if (rules.action === 'events.read') {
         check(
           rules.edition === '1' &&
             rules.approval === true &&
@@ -255,7 +263,7 @@ export function connectionHost(dir, store, engines = [], capacity) {
     if (command === 'resume')
       for (const entry of codes.values()) if (entry.grantId === grantId) delete entry.testReceipt;
     if (!issuing) return result;
-    if (result.workflow) result.testReceipt = randomBytes(5).toString('hex');
+    if (result.workflow || result.action === 'project.summary') result.testReceipt = randomBytes(5).toString('hex');
     const code = token();
     codes.set(digest(code), { ...result, session: digest(key), issuer: u.id });
     return { ...result, code };
@@ -268,7 +276,7 @@ export function connectionHost(dir, store, engines = [], capacity) {
     const active = runs.manage(u, 'inspect', identity.grantId);
     const testing = data.command === 'testReceipt';
     const available = testing
-      ? active.state === 'paused' && active.workflow && identity.testReceipt
+      ? active.state === 'paused' && identity.testReceipt
       : active.state === 'active';
     check(
       available && !active.pausedAll && active.generation === identity.generation,
@@ -285,7 +293,7 @@ export function connectionHost(dir, store, engines = [], capacity) {
     if (testing) {
       check(Object.keys(data).every(k => ['version', 'workspace', 'command'].includes(k)),
         'A setup check takes no task details.');
-      check(currentWorkflow(board.shared, active.workflow),
+      check(!active.workflow || currentWorkflow(board.shared, active.workflow),
         'The procedure changed. Review a new connection.', 409);
       return { version: 1, testReceipt: identity.testReceipt, status: 'paused' };
     }
@@ -340,11 +348,15 @@ export function connectionHost(dir, store, engines = [], capacity) {
           : {}),
         ...(active.source ? { source: active.source } : {}),
         fields: active.fields,
-        approval: true,
+        approval: active.approval,
         subscriber: [],
         worker: [],
         reviewer: [],
       };
+    if (active.action === 'project.summary') {
+      check(['submit', 'status', 'lookup', 'history'].includes(data.command),
+        'This connection can only read project counts.', 403);
+    }
     if (data.command === 'attachment') check(active.action !== 'demo.record', 'Recording stays in VERITAS.', 403);
     if (data.command === 'attachment')
       return connectionFiles(identity,board,active,runs.status(identity,z.uuid().parse(data.job)),data.command);
@@ -353,6 +365,16 @@ export function connectionHost(dir, store, engines = [], capacity) {
     // Receipt retries return before looking up a task that may since have moved.
     const submit = input => runs.submit(identity, input, 0, {
       revision: board.revision,
+      // Compute on the authorized snapshot. A retry returns the stored counts.
+      summary: () => {
+        let open = 0, done = 0;
+        for (const task of board.shared.tasks) {
+          if (task.p !== p || task.bin) continue;
+          if (task.s === 3) done++;
+          else open++;
+        }
+        return 'Open ' + open + ' · Done ' + done;
+      },
       baseline: request => {
         // Let existing receipts replay, but never route a notification back
         // into its own workspace as a new event or proposed task.

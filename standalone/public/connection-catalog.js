@@ -2,6 +2,12 @@
 export const profiles = [
   [
     'caller',
+    'project.summary',
+    'Read task counts',
+    'Read open and completed task counts in one project without asking each time. No titles or files.',
+  ],
+  [
+    'caller',
     'task.create',
     'Create tasks',
     'Incoming title and optional description. You approve each task.',
