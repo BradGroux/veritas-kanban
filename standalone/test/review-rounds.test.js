@@ -575,6 +575,36 @@ test('sealed agents see only their assigned work, keep dissent and cannot decide
  assert.throws(()=>db.exchange(state,one,1,next.id,late),/closed/);
  assert.deepEqual(send(1,'read'),expired);
 });
+test('replacing a reviewer starts empty and preserves earlier dissent without granting decision rights', t => {
+  const profiles = [reviewer('one'), reviewer('two'), reviewer('three')];
+  const { send, open, db, accounts, board, ids } = setup(t, () => profiles);
+  const state = { workspace: 'local', shared: board, accounts, revision: 1 };
+  const proposal = { ...open, mode: 'result', seats: ids.slice(2, 4), panel: invite };
+  const first = send(1, 'open', proposal);
+  const actor = { role: 'reviewer', workspace: 'local', identity: 'one', id: 'one',
+    task: 1, round: first.id, expires: 400, attempt: crypto.randomUUID() };
+  const packet = db.exchange(state, actor, 1, first.id);
+  const reply = { revision: packet.revision, attempt: actor.attempt,
+    body: [{ ...result, uncertainty: 'Low', suggestion: 'Add USD' }],
+    elapsedMs: 5, usage: null, actualCents: 0 };
+  db.exchange(state, actor, 1, first.id, reply);
+  for (const seat of [2, 3])
+    send(seat, 'submit', { id: first.id, body: [{ ...result, finding: 'supported' }] });
+  const collected = send(1, 'read');
+  assert.equal(collected.closed, 'collected');
+  assert.equal(collected.concerns[0].open, true);
+  for (const command of ['approve', 'resolve', 'publish'])
+    assert.throws(() => send(7, command, { id: first.id, reason: 'Move ahead',
+      key: collected.concerns[0].key, version: 0 }));
+  const next = send(1, 'open', { ...proposal, previous: first.id,
+    panel: { ...invite, ids: ['three', 'two'], required: ['three'] } });
+  assert.notEqual(first.id, next.id);
+  assert.equal(send(1, 'read').agentProgress.received, 0);
+  assert.throws(() => db.exchange(state, actor, 1, first.id, reply), /unavailable/);
+  const prior = send(1, 'read', { id: first.id });
+  assert.equal(prior.concerns[0].open, true);
+  assert.deepEqual(prior.agentReplies.one.body, reply.body);
+});
 test('manual advice stays private, binds the edition and never adds a vote',t=>{
  const {send,ids,open,board}=setup(t);
  const {id,adviceEdition}=send(1,'open',{...open,mode:'result',seats:ids.slice(2,4)});
