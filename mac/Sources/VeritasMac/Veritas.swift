@@ -634,15 +634,26 @@ final class Workspace: NSObject, ObservableObject, WKNavigationDelegate, WKUIDel
 
   private func deliverTaskURL(_ url: URL) async -> Bool {
     guard let fragment = Address.taskFragment(url) else { return false }
-    let result = try? await web.callAsyncJavaScript(
-      """
-      if (typeof openTaskLink !== "function" || !document.querySelector("header") ||
-          document.querySelector(".screen, dialog[open]") || saving || queued || failed) return false;
-      if (location.hash === fragment) openTaskLink();
-      else location.hash = fragment;
-      return true;
-      """, arguments: ["fragment": fragment], in: nil, contentWorld: .page)
-    return result as? Bool == true
+    do {
+      let result = try await web.callAsyncJavaScript(
+        """
+        if (typeof openTaskLink !== "function") return "link handler missing";
+        if (!document.querySelector("header")) return "board header missing";
+        if (document.querySelector(".screen, dialog[open]")) return "editor open";
+        if (failed) return "save failed";
+        if (saving || queued) return "save pending";
+        if (location.hash === fragment) openTaskLink();
+        else location.hash = fragment;
+        return true;
+        """, arguments: ["fragment": fragment], in: nil, contentWorld: .page)
+      if Rehearsal.active, let reason = result as? String {
+        print("Task link blocked:", reason)
+      }
+      return result as? Bool == true
+    } catch {
+      if Rehearsal.active { print("Task link dispatch error", (error as NSError).code) }
+      return false
+    }
   }
 
   func load() {
@@ -770,42 +781,6 @@ struct ClientView: NSViewRepresentable {
   let web: WKWebView
   func makeNSView(context: Context) -> WKWebView { web }
   func updateNSView(_ view: WKWebView, context: Context) {}
-}
-
-struct HelpPage: NSViewRepresentable {
-  let name: String
-  func makeNSView(context: Context) -> WKWebView {
-    let config = WKWebViewConfiguration()
-    config.websiteDataStore = .nonPersistent()
-    config.defaultWebpagePreferences.allowsContentJavaScript = false
-    let view = WKWebView(frame: .zero, configuration: config)
-    view.navigationDelegate = context.coordinator
-    if let url = Bundle.main.url(forResource: name, withExtension: "html", subdirectory: "Help") {
-      view.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent())
-    } else {
-      view.loadHTMLString(
-        "<p>Get support in <a href='https://github.com/BradGroux/veritas-kanban/discussions/categories/q-a'>GitHub Q&amp;A</a>.</p>",
-        baseURL: nil)
-    }
-    return view
-  }
-  func updateNSView(_ view: WKWebView, context: Context) {}
-  func makeCoordinator() -> Coordinator { Coordinator() }
-  final class Coordinator: NSObject, WKNavigationDelegate {
-    func webView(
-      _ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
-      decisionHandler: @escaping @MainActor @Sendable (WKNavigationActionPolicy) -> Void
-    ) {
-      if action.navigationType == .linkActivated, let url = action.request.url,
-        url.scheme == "mailto" || url.absoluteString == "https://github.com/BradGroux/veritas-kanban/discussions/categories/q-a"
-      {
-        decisionHandler(.cancel)
-        NSWorkspace.shared.open(url)
-      } else {
-        decisionHandler(.allow)
-      }
-    }
-  }
 }
 
 struct ActiveWorkspace: FocusedValueKey {
