@@ -88,6 +88,7 @@ test('an independent local caller can propose but only an owner creates the exac
   await named('discover',{},403);
   await caller('discover', {}, 403);
   await owner('resume', { grantId });
+  await caller('discover', { version: 2 }, 403);
   const caps = await caller('discover');
   assert.deepEqual(await named('discover'),caps);
   assert.deepEqual(caps.caller, ['task.create']);
@@ -253,6 +254,13 @@ test('an independent local caller can propose but only an owner creates the exac
   assert.deepEqual(await caller('cancel', { job: second.id }), cancelled);
   await caller('cancel', { job }, 409);
   assert.deepEqual((await independent('history')).receipts, [cancelled, approved]);
+  const queue = await owner('create', {policy});
+  await owner('resume', {grantId: queue.grantId});
+  const offline = await independentCaller(s,workspace,queue.code,'offline',
+    queue.grantId,request.fields.revision);
+  assert.deepEqual((await owner('requests',{grantId:queue.grantId})).entries.map(r=>r.id),[offline.id]);
+  assert.equal((await member('state')).shared.tasks.length,1);
+  await owner('revoke',{grantId:queue.grantId});
   await s.restart();
   await caller('status', { job }, 401);
   const rotated = await owner('rotate', { grantId });

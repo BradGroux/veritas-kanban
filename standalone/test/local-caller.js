@@ -3,7 +3,11 @@ import { fileURLToPath } from 'node:url';
 export async function independentCaller(s, workspace, code, command, ...args) {
   const script = fileURLToPath(new URL('../../docs/v7/examples/task-caller.py', import.meta.url));
   const receiver = command === 'receive';
-  const proc = spawn('python3', [
+  const offline = command === 'offline';
+  const proc = spawn('python3', offline ? [
+    fileURLToPath(new URL('./offline-host.py', import.meta.url)),
+    new URL(s.url).port, workspace, s.dir + '/queue.sqlite', ...args,
+  ] : [
     receiver ? script.replace('task-caller.py', 'receive-event.py') : script,
     new URL(s.url).port,
     workspace,
