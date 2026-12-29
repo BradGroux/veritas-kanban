@@ -10,6 +10,17 @@ The screenshots and videos show an earlier version of VERITAS 7. Follow the writ
 - [Start an independent review](planning/rounds.md#start-a-round) in a shared workspace. Make Sam the task owner. To check a result, Eli and one more eligible person can review it. To compare three opinions, Eli needs three other eligible people. Sam cannot take a review seat.
 - [Recover a review when an exception expires](planning/rounds.md#recover-a-decision-after-an-exception-expires) and check the evidence behind each decision.
 
+## Teach the launch team how to review pricing
+
+Sam owns the launch and Eli checks the handoff. Use fictional rates and customer details. Start with a saved task called **Check launch pricing**.
+
+1. **Write the pricing procedure.** Open **Project options → Document this project**. Use the [annual renewal example](PROJECT-GUIDES.md#check-your-sources) and choose **Review sources**. Under **Write a guide**, choose **Procedure** and **Prepare draft**. Confirm that “annual” means 12 months, then save a [private draft](PROJECT-GUIDES.md#save-and-revise-a-private-draft). If Finance changes the rate, compare the updated source with the saved draft before replacing any wording.
+2. **Show how to send the work for review.** From the task, choose **Task actions → Record demo**. Choose **Download plan** and [open it in local Studio](LOCAL-DEMO-STUDIO.md#prepare-and-record-a-plan). Studio runs Chrome on the computer where you start it. It uses a fresh example workspace. Use `task` as the starting page. Set the control to **Send to review** and the expected result to **In review**. Choose **Rehearse**. If a button is missing, check the starting page and fix the step. Rehearse again before choosing **Record**.
+3. **Check the handoff.** Play each chapter and check the captions. Edit the written steps, then choose **Save recording and files**. Select the MP4 and its matching `guide.json` together when you [attach them to the team task](LOCAL-DEMO-STUDIO.md#attach-a-recording-on-a-team-server). The procedure explains which rate to use. The recording shows the review steps.
+4. **Have Eli check the work.** Choose **Use this guide on a task**, preview the steps and save the work product. Send it to Eli for review. After approval, Sam can add it to the [project gallery](LOCAL-DEMO-STUDIO.md#make-a-project-gallery) under **Release → Manage entries**. Choose **Preview as reader**, find the guide and play the chapter that shows the handoff. When the steps change, [replace the approved edition](LOCAL-DEMO-STUDIO.md#replace-a-guide-without-a-gap).
+
+An owner can also let a [connected app request a sample demo](CONNECTION-CALLER.md#record-a-demo). That route runs Chrome on the team server and supports only the review and Skills examples. Check the receipt before retrying a dropped connection. Use local Studio for a custom walkthrough.
+
 ## Choose a project icon and color
 
 Choose **New project** or open **Project options → Edit project**. Click the icon beside **Project name**. Pick a symbol and a color. The icon beside the name previews both choices. The 12 colors work in both light and dark mode.
