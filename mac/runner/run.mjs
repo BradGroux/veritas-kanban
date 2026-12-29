@@ -16,7 +16,7 @@ import {
 import { dirname, join, isAbsolute } from 'node:path';
 import { tmpdir, homedir, userInfo } from 'node:os';
 import { dispatch, profiles, providerCommand, openClawOptions } from './providers.mjs';
-import { fixture } from './fixture.mjs';
+import { verifyFixture } from './fixture.mjs';
 
 const tests = {
   node: ['node', '--test'],
@@ -419,14 +419,16 @@ export function main() {
         )
           throw Error('Provider setup changed. Check tools and temporary storage again.');
       }
-      const sample = job.repository === 'Disposable order-total test repository' ? fixture() : null;
-      let result;
-      try {
-        if (sample) job.repository = sample.repository;
-        result = await execute(job, (status) => write({ status }), controller.signal);
-      } finally {
-        if (sample) await rm(sample.repository, { recursive: true, force: true });
-      }
+      const run = (input) => execute(input, (status) => write({ status }), controller.signal);
+      const result =
+        job.repository === 'Disposable order-total test repository'
+          ? await verifyFixture(
+              job.profile,
+              (repository, expectedRevision) => run({ ...job, repository, expectedRevision }),
+              env,
+              controller.signal
+            )
+          : await run(job);
       write({ result });
     } catch (error) {
       const reason = controller.signal.aborted ? 'Run cancelled or timed out.' : error.message;

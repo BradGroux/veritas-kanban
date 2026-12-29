@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { fixture } from './fixture.mjs';
+import { fixture, verifyFixture } from './fixture.mjs';
 import { codexChat, execute, providerSettings } from './run.mjs';
 import { dispatch, profiles, openClawOptions, providerCommand } from './providers.mjs';
 
@@ -14,6 +14,49 @@ function sample(t) {
   return { job, run, controller };
 }
 const edit = ({ cwd }) => writeFile(join(cwd, 'price.cjs'), 'module.exports = (p,q) => p*q;\n');
+test('disposable rehearsal replays only the assigned patch against the original tests', async () => {
+  const signal = new AbortController().signal;
+  const profile = 'codex-cli';
+  const env = { PATH: '/usr/bin:/bin', GIT_CONFIG_GLOBAL: '/dev/null' };
+  let root;
+  const check = (run) =>
+    verifyFixture(
+      profile,
+      async (repository, revision) => {
+        root = repository;
+        return run(repository, revision);
+      },
+      env,
+      signal
+    );
+  const valid = await check((repository, expectedRevision) =>
+    execute(
+      { profile, repository, expectedRevision, title: 'Multiply', description: '', test: 'node' },
+      () => {},
+      signal,
+      edit
+    )
+  );
+  assert.equal(valid.exit, 0);
+  await assert.rejects(readFile(join(root, 'price.cjs')), { code: 'ENOENT' });
+  for (const change of [
+    { revision: 'stale' },
+    { profile: 'other' },
+    { exit: 1 },
+    { diff: valid.diff.replace('p*q', 'p+q') },
+    {
+      diff:
+        valid.diff +
+        'diff --git a/extra b/extra\nnew file mode 100644\n--- /dev/null\n+++ b/extra\n@@ -0,0 +1 @@\n+extra\n',
+    },
+  ]) {
+    await assert.rejects(
+      check((_, revision) => ({ ...valid, revision, ...change })),
+      /The test/
+    );
+    await assert.rejects(readFile(join(root, 'price.cjs')), { code: 'ENOENT' });
+  }
+});
 test('patch and passing tests leave the original unchanged', async (t) => {
   const { job, run } = sample(t);
   const result = await run(edit);

@@ -242,21 +242,27 @@ import WebKit
           openTask(task.id);
           switchSection('Run');
           const picker = document.querySelector('#coding-provider');
-          if(!picker) return {error:'Missing provider picker'};
+          const reject = reason => ({agent,passed:false,reason});
+          if(!picker) return reject('missing picker');
           picker.value = agent;
-          if(!picker.value) return {error:'Unknown profile'};
+          if(!picker.value) return reject('unknown profile');
           document.querySelector('[data-a=assignCoding]').click();
           await wait();
           while(codingJob || saving || queued) await wait();
           const saved = (await api('state')).shared.tasks.find(t=>t.id===task.id);
+          if(!saved || saved.bin || saved.title!==title.value || saved.s!==0 || saved.decision)
+            return reject('task changed');
           const patch = saved.sources?.find(f=>f.name.endsWith('.patch'));
           const log = saved.sources?.find(f=>f.name.endsWith('.txt'));
-          if(!patch || !log) return {error:codingOutcome || 'Missing attachments'};
+          if(!patch || !log) return reject(codingOutcome ? codingFailureCode(codingOutcome) : 'missing results');
           const changes = atob(patch.bytes), output=atob(log.bytes);
-          return {agent,passed:patch.name.startsWith(agent+'-') && changes.includes('price.cjs')
-            && !changes.includes('price.test.cjs') && output.includes('node --test') &&
-            output.includes('exit 0') && output.includes('multiple units') && output.includes('empty order')
-            && saved.output.includes(patch.name) && !failed};
+          const passed = saved.sources.length===2 && patch.name.startsWith(agent+'-') && log.name===patch.name.slice(0,-6)+'.txt'
+            && changes.startsWith('diff --git a/price.cjs b/price.cjs') &&
+            !changes.includes('price.test.cjs') && changes.split('diff --git ').length===2 &&
+            output.includes('node --test') && output.includes('exit 0') &&
+            output.includes('multiple units') && output.includes('empty order') &&
+            saved.output.includes(patch.name) && saved.output.includes(log.name) && !failed;
+          return passed ? {agent,passed} : reject('unverified evidence');
           """, arguments: ["agent": agent], in: nil, contentWorld: .page)
         guard let result = row as? [String: Any] else { exit(30) }
         try emit(result)

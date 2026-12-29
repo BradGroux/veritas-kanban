@@ -296,7 +296,9 @@ For development, install test dependencies with `(cd mac/runner && npm ci --igno
 
 Use a clean checkout of the signed app’s exact revision. Install the runner dependencies as described above. From the repository root, run `node mac/script/verify-coding.mjs direct "/path/to/VERITAS.app" copilot` for the Developer ID app. For an installed beta use `testflight` instead of `direct`. The beta check requires a Store receipt.
 
-The check creates a temporary action named `veritas-run-rehearsal` and resets the separate rehearsal board. It leaves the regular `veritas-run` installation in place. Review the confirmation for the disposable order-total repository. Each assignment uses a real provider account and may incur charges. Use `--all` instead of the provider ID to run every coding profile. Each passing assignment requires a patch and test log saved on the task. Use `--chatgpt` separately to check replies and cancellation through Codex. Record failures separately for each distribution.
+The check creates a temporary action named `veritas-run-rehearsal` and resets the separate rehearsal board. It leaves the regular `veritas-run` installation in place. Review the confirmation for the disposable order-total repository. Each assignment uses a real provider account and may incur charges. Use `--all` instead of the provider ID to run every coding profile. Each profile prints a result with the channel, build and source revision. If one provider times out or returns an invalid reply, the check records a failure and continues. If the shared action fails its installation check, the run stops. After correcting a failure, rerun only the affected or untested profiles on the same build.
+
+A passing assignment leaves the task open without a decision and saves the matching patch and test log. The runner checks the original commit and clean working tree, applies the patch in the disposable repository, checks that only `price.cjs` changed and reruns the original tests. Use `--chatgpt` separately to check replies and cancellation through Codex. Record failures separately for each distribution.
 
 ## Schedule a task for a local agent
 
