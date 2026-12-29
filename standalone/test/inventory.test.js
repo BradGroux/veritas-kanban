@@ -732,11 +732,14 @@ test('local documentation resolves reference labels, image links, titles and bal
 test('a denied subfolder reports incomplete coverage without revealing its name or dropping later files',async t=>{
   const host=await start(), b=await launch();
   t.after(async()=>{await b.close();await host.close()});
-  const page=await b.newPage({viewport:{width:390,height:800}});
+  // Go offline before any service worker can cache the comparison module.
+  const page=await b.newPage({serviceWorkers:'block',viewport:{width:390,height:800}});
   page.setDefaultTimeout(3500);
   await page.goto(host.url+'/?personal');
   await page.waitForSelector('header');
   await page.context().setOffline(true);
+  const requests=[];
+  page.on('request',request=>requests.push(request.url()));
   await page.evaluate(()=>{
     const file=(name,body)=>({kind:'file',name,getFile:async()=>new File([body],name)});
     window.showDirectoryPicker=async ({mode})=>{
@@ -757,6 +760,8 @@ test('a denied subfolder reports incomplete coverage without revealing its name 
   await click('Choose a folder');
   await click('Review sources');
   const report=page.locator('[data-inventory] > section').first();
+  await page.getByText('Compare options',{exact:true}).waitFor();
+  assert.deepEqual(requests,[]);
   await report.getByText(/5 selected/).waitFor();
   assert.deepEqual(await report.locator(':scope > details > summary').allTextContents(),[
     'index.md · failed','Selection 2 · inaccessible','plans/current.md · failed',

@@ -563,6 +563,7 @@ export function compareDraft(file, current) {
   return changes;
 }
 export { showCoverage } from './guide-coverage.js';
+export { offerComparison } from './source-comparison.js';
 
 function imageEditor(images, snapshot) {
   const panel = document.createElement('details');

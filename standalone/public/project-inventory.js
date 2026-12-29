@@ -536,10 +536,7 @@ const projectInventory = (() => {
             )
             .join('');
         if (turn === revision) await guideDraft.showCoverage(result, rows, digest, () => turn === revision && result.isConnected);
-        if(checkOnly && turn===revision){
-          const {offerComparison}=await import('./source-comparison.js');
-          if(turn===revision)offerComparison(result,rows);
-        }
+        if (checkOnly && turn === revision) guideDraft.offerComparison(result, rows);
         if (!checkOnly && turn === revision)
           guideDraft.offerDraft(result, rows, audience.value.trim());
       } catch {
