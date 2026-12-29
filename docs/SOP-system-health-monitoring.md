@@ -6,9 +6,9 @@ Investigate save or connection problems before retrying a write.
 
 ## Procedure
 
-1. Check the save indicator. Preserve any unsaved text and record the approximate time. Open Connection diagnostics in Settings.
-2. Compare the change feed state with a second session. Under Backups & maintenance inspect storage warnings and ask the owner to verify the latest daily copy.
-3. Use Preview report and read each value before downloading. Include only reviewed information in a support request.
+1. Check the save indicator. Preserve any unsaved text and record the approximate time. In Settings → Find settings, search for Connection diagnostics. Open Sign-in & recovery and expand Connection diagnostics.
+2. For a shared board, compare the change feed with a second session. In Find settings, open Backups & maintenance. Check storage warnings. Ask the server owner to verify the latest backup. On a personal board, check your own exported backup.
+3. Return to Connection diagnostics. Choose Preview report and read each value before downloading. Include only reviewed information in a support request.
 
 ## Verification and exceptions
 
