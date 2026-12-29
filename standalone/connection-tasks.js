@@ -1,3 +1,4 @@
+import { tutorial, tutorialDraft } from './connection-guide.js';
 import { adapters, helperChoices } from './public/assignments.js';
 import { procedureProblem } from './public/playbooks.js';
 import { z } from 'zod';
@@ -39,13 +40,14 @@ export function connectionTasks(store, runs, engines = [], capacity = () => ({})
         'Only the assigned owner can review this request. For an older request, cancel and resubmit.', 403);
     }
     check(
-      ['task.create', 'task.update', 'workflow.start'].includes(request.action) &&
+      ['task.create', 'task.update', 'workflow.start', 'guide.generate'].includes(request.action) &&
         policy.approval &&
         policy.maxCents === 0,
       'Choose a task request.'
     );
     const updating = request.action === 'task.update';
-    const schema = updating ? changes : request.action === 'task.create' ? createFields : fields;
+    const guide = request.action === 'guide.generate';
+    const schema = guide ? tutorial : updating ? changes : request.action === 'task.create' ? createFields : fields;
     const { title, desc, revision, task, executor } = schema.parse(request.fields);
     const state = store.read(owner),
       project = Number(request.project);
@@ -85,6 +87,7 @@ export function connectionTasks(store, runs, engines = [], capacity = () => ({})
           }
         : {}),
       ...(sop ? { workflow: { ...workflow, steps: sop.steps } } : {}),
+      ...(guide ? { guide: tutorialDraft(request.fields, policy.caller, digest(JSON.stringify(request.fields))) } : {}),
       ...(executor ? { executor } : {}),
       receipt,
       caller: policy.caller,
@@ -134,6 +137,7 @@ export function connectionTasks(store, runs, engines = [], capacity = () => ({})
       check(choice && !choice.limits.length, 'Agent unavailable. Check its workload and project settings.', 409);
       command.executor = item.executor;
     }
+    if (item.guide) command.guide = item.guide.text;
     if (item.workflow) command.workflow = item.workflow.index;
     if (item.receipt.status === 'pending approval')
       runs.approveAndStart(grant, job, owner, reason);

@@ -649,3 +649,56 @@ scenario('owner checks a workflow setup receipt before enabling requests', async
   await press('Done');
   await panel.getByText(name + ' · paused', { exact: true }).waitFor();
 });
+
+scenario('owner reviews a generated tutorial before sharing it', async ({ s, p, workspace, dark, panel, press }) => {
+  const name = dark ? 'Billing support' : 'Billing team';
+  await press('Connect an app');
+  await panel.getByLabel('App name').fill(name);
+  // Switching away from a webhook must not carry a hidden mapping into this request.
+  await panel.getByRole('combobox', { name: 'Input', exact: true }).selectOption('event');
+  await panel.getByLabel('Event type').waitFor();
+  await panel.getByLabel('Allow requests to').selectOption('guide.generate');
+  await panel.getByText(/The app supplies the title/).waitFor();
+  assert.equal(await panel.locator('[name=scope]').isVisible(), false);
+  assert.equal(await panel.getByLabel('Event type').count(), 0);
+  await press('Create connection');
+  const code = await panel.getByLabel('Connection code').inputValue();
+  await press('Done');
+  const row = state => panel.locator('section').filter({
+    has: p.getByRole('heading', { name: name + ' · ' + state, exact: true }),
+  }).last();
+  await row('paused').getByRole('button', { name: 'Resume connection' }).press('Enter');
+  await row('active').getByText(/Generate a tutorial/).first().waitFor();
+  const send = async (action, body = {}) => {
+    const response = await fetch(s.url + '/api/connections/caller/v1/' + action, {
+      method: 'POST',
+      headers: { origin: s.url, 'content-type': 'application/json', 'x-veritas-caller': code },
+      body: JSON.stringify({ workspace, ...body }),
+    });
+    assert.equal(response.status, 200);
+    return response.json();
+  };
+  const { project, revision } = await send('discover');
+  const request = await send('guide.generate', {
+    project,
+    key: 'pricing',
+    fields: {
+      revision: String(revision), title: 'Check a quote', audience: 'Account owners',
+      setup: 'Open a draft quote.', step: 'Select annual billing.', check: 'The total covers 12 months.',
+      failure: 'The total covers one month.', recovery: 'Check the billing period and recalculate.',
+    },
+  });
+  await row('active').getByRole('button', { name: 'View requests' }).press('Enter');
+  await press('Review request');
+  await panel.getByText(/Expected result — The total covers 12 months/).waitFor();
+  for (const name of ['Setup', 'Step', 'Check', 'Failure', 'Recovery']) {
+    assert.ok(await panel.getByRole('heading', { name, exact: true }).isVisible());
+  }
+  assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await panel.getByLabel(/Reason shared/).fill('The account team can edit the guide.');
+  await press('Create task with guide');
+  await panel.getByText('Task created.', { exact: true }).waitFor();
+  const receipt = await send('status', { job: request.id });
+  assert.equal(receipt.status, 'succeeded');
+  assert.equal(receipt.id, request.id);
+});

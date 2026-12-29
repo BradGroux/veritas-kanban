@@ -171,7 +171,7 @@ export function applyCommand(data, change, check, user) {
       reviewer: -1,
       events: [],
       minutes: 0,
-      output: "",
+      output: change.guide ?? "",
     });
     return;
   }
