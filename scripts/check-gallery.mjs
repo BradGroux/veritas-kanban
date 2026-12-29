@@ -62,7 +62,7 @@ export function checkGallery(read, image) {
       } else {
         assert.equal(row.scale[0], row.width, id);
         assert.equal(row.scale[2], 2, id);
-        for (const field of ['clipped', 'focusIssues', 'edgeHighlights'])
+        for (const field of ['clipped', 'focusIssues', 'edgeHighlights', 'overlaps'])
           assert.deepEqual(row[field], [], id);
       }
     }

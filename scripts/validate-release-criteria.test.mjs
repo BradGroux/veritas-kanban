@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { reviewCriteria } from './release-criteria.mjs';
+import { caseRows, reviewCriteria } from './release-criteria.mjs';
 
 const read = (name) =>
   readFileSync(new URL('../docs/v7/release-' + name + '.csv', import.meta.url), 'utf8');
@@ -35,8 +35,16 @@ test('7.0 acceptance rejects unsupported status changes and moving checks past r
 import { csv } from '../standalone/public/imports.js';
 import report from './replay-release-cases.mjs';
 
+test('large case ledgers retain quoted names without raising the issue import limit', () => {
+  const ledger = 'Case,file,line,name,result,revision\r\n' +
+    '1,file,7,"one, two",Passed,revision\r\n'.repeat(501);
+  assert.equal(caseRows(ledger)[501][3], 'one, two');
+  assert.throws(() => csv(ledger), /500 issues/);
+  assert.throws(() => caseRows(ledger + '1,file,7,extra,name,Passed,revision'), /columns/);
+});
+
 test('the reporter requires exactly one successful execution per indexed test', async () => {
-  const events = csv(cases)
+  const events = caseRows(cases)
     .slice(1)
     .map(([, file, line, name]) => ({
       type: 'test:pass',

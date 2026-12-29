@@ -6,9 +6,18 @@ import { csv } from '../standalone/public/imports.js';
 const baseline = 'd1d30d06e4ee9a68e1cc28be57f63d0c822765646c9274b6ca8068d44c776439';
 const pending = new Set(['Open', 'Mismatch', 'Partial', 'Supported']);
 
+// The test ledger has one case per line. Keep the product's 500-issue import limit.
+export function caseRows(text) {
+  return text.split(/\r?\n/).flatMap((line) => {
+    const rows = csv(line);
+    if (rows.some((row) => row.length !== 6)) throw Error('Invalid test ledger columns');
+    return rows;
+  });
+}
+
 export function reviewCriteria(worksheet, results, acceptance) {
   const [header, ...rows] = csv(worksheet);
-  const [caseHeader, ...cases] = csv(results);
+  const [caseHeader, ...cases] = caseRows(results);
   if (header?.[3] !== 'Review' || caseHeader?.[0] !== 'Case') throw Error('Unknown audit format');
   const frozen = JSON.stringify(rows.map((row) => row.slice(0, 3)));
   if (createHash('sha256').update(frozen).digest('hex') !== baseline) {

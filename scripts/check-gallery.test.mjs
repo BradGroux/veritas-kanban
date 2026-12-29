@@ -33,6 +33,7 @@ function reports() {
             clipped: [],
             focusIssues: [],
             edgeHighlights: [],
+            overlaps: [],
           });
       }
     }
@@ -58,6 +59,9 @@ test('gallery requires each screen, width and theme once in every report', () =>
   data.zoom.results[0].focusIssues.push('lost');
   assert.throws(run);
   data.zoom.results[0].focusIssues.pop();
+  data.zoom.results[0].overlaps.push("covered");
+  assert.throws(run);
+  data.zoom.results[0].overlaps.pop();
   data.accessibility.results[0].followUp.push({ manual: true });
   assert.throws(run);
   data.accessibility.results[0].followUp.pop();
