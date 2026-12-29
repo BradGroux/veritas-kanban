@@ -133,8 +133,17 @@ scenario('owner reviews a real local request by keyboard', async ({ s, p, dark, 
     .catch(async (e) => {
       throw Error(await panel.innerText(), { cause: e });
     });
+  const checkAttempt = async () => {
+    await panel.getByText('Request details', { exact: true }).press('Enter');
+    const info = panel.locator('details[open] > p').filter({ hasText: pending.id });
+    assert.equal(await info.textContent(),
+      'Source · ' + (dark ? 'Dark' : 'Light') + ' example\nRequest attempt · ' + pending.id);
+    assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  };
+  await checkAttempt();
   await press('Review request');
   await panel.getByText(/No individual sender was verified/).waitFor();
+  await checkAttempt();
   await panel.getByText(request.fields.title, { exact: true }).waitFor();
   assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await panel.getByText(/My harness.*sends no message/).waitFor();
@@ -183,6 +192,7 @@ scenario('owner reviews a real local request by keyboard', async ({ s, p, dark, 
   await panel.getByRole('button', { name: 'Share file', exact: true }).waitFor();
   assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await press('Back to requests');
+  await checkAttempt();
   await panel.getByRole('button', { name: 'Manage file access' }).waitFor();
   await press('Revoke access');
   await panel

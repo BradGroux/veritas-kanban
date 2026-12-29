@@ -61,7 +61,11 @@ test('read-only task counts require separate activation and show the saved resul
     const request = { project, key:'morning', fields:{revision:String(revision)} };
     const receipt = await send('project.summary',request);
     assert.equal(receipt.result,'Open 1 · Done 0');
+    assert.deepEqual(await send('project.summary', request), receipt);
     await press('View requests');
+    await panel.getByText('Request details', { exact: true }).press('Enter');
+    const info = panel.locator('details[open] > p').filter({ hasText: receipt.id });
+    assert.equal(await info.textContent(), 'Source · Status reader\nRequest attempt · ' + receipt.id);
     await panel.getByText('morning · succeeded · Open 1 · Done 0').waitFor();
     assert.equal(await panel.getByText('Manage file access').count(), 0);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));

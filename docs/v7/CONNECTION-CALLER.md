@@ -140,6 +140,8 @@ The owner sees the exact steps before choosing **Start workflow**. The new task 
 
 As the workspace owner, open **Inbox → View requests**. Filter by project or choose **Due within five minutes**. Open **Review request** to check the work and revision. Write a reason the requesting app can read. Keep private details out of it.
 
+Open **Request details** in the preview or under **Settings → Access → View connections → View requests**. Match **Source** to the app you connected and **Request attempt** to the receipt’s `id`. This identifies a request from the app. It cannot identify the person who sent it or prove that an agent completed the work.
+
 Approve to start the work. **Return for changes** and **Reject** both end this request without changing the project. To correct a returned request, submit a new one with a fresh key and the current revision.
 
 Run `python3 examples/task-caller.py 7030 WORKSPACE decision --job RECEIPT_ID` with the same active connection. The reply contains `decision: null` until an owner decides. A decision includes the choice, time in Unix milliseconds and reason. Use **status** to check the actual result. Approval alone does not guarantee success.
@@ -372,6 +374,23 @@ Both connections remain disabled. Keep the local host private. Do not paste a co
 | Grok Bot | [MCP support](https://docs.grok.com/grok-bot/mcp) includes HTTP and commands on the bot’s cloud computer. | The local VERITAS command runs on your computer. The bot cannot reach your Mac through its own loopback address. No approved route has been verified. |
 
 For a future trial, use a disposable shared project. An example request is “Review the launch brief and list the decisions that still need my input.” Check the project, selected material, agent and cost before confirming. Stop if the service cannot reach the approved destination. After a lost reply, look up the original receipt. After disconnecting, verify that the caller can no longer read it. The local procedure example only proposes a checklist.
+
+#### Rehearse on your computer
+
+Use the [local Python client](#set-up-the-connection) with fictional data. This exercise checks VERITAS only. Leave Muse and Grok Bot disconnected.
+
+1. Publish a procedure called **Review the launch brief** with two steps. List the decisions that need an owner. Check the launch date. Give it no tool or agent permissions. [Connect this procedure](#start-a-saved-procedure) to a disposable shared project. Compare test receipts before resuming.
+2. Run the command below with the project and revision from `discover`. Keep the returned receipt ID. Repeat the same command and check that the ID stays the same.
+
+   ```sh
+   python3 examples/task-caller.py 7030 WORKSPACE submit --request '{"key":"brief-1","action":"workflow.start","edition":"1","project":"0","fields":{"title":"Review the launch brief","revision":"8"}}'
+   ```
+
+3. [Review the request](#review-a-request). Match the source, receipt ID, project, title and both steps before choosing **Start workflow**. [Check status](#check-or-cancel). A successful receipt points to one task. Someone still needs to complete the review.
+4. Once a reviewer approves the result, [share only the approved text](#share-an-approved-result). [Download it](#download-with-an-expiring-link) using that receipt ID. Choose **Stop sharing**. Another download must fail. Choose **Revoke access** and check that the old code can no longer read the receipt.
+5. For a separate morning update, [connect a task counter](#read-task-counts). Use a fresh key at each scheduled time. Compare the returned totals with the project. The owner allows these reads in advance. The caller controls the schedule.
+
+If a request is waiting, check the owner’s Inbox before retrying. If access has expired or the connection has been revoked, stop and ask the owner to check the original receipt. If a download is blocked, check that the approved result is still shared with that receipt.
 
 **Can VERITAS send work to Muse?** Meta describes [connecting services to Muse](https://www.meta.com/en-gb/help/superintelligence/1687253048996149/) and a [model API](https://ai.meta.com/llama/). We found no documented way for this workspace to assign a job to a personal Muse agent, cancel it and verify its reply. Reverse delegation stays off. A receipt cannot count as a review vote. Keep imported comments as advice.
 
