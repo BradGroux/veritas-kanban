@@ -79,7 +79,11 @@ for (const dark of [false, true])
         ];
         row.reviewer = me;
         session.personal = false;
-        briefEditor.openBrief('preview', row.id);
+        briefEditor.openBrief('briefPreview', row.id);
+        out.push(!document.querySelector('[name=reason]') &&
+          document.body.innerText.includes('This decision history belongs to the original board.'));
+        row.briefs.forEach(entry => { entry.workspace = session.workspace; });
+        briefEditor.openBrief('briefPreview', row.id);
         out.push(!!document.querySelector('[name=reason]'));
         return out;
       }),
@@ -95,6 +99,7 @@ for (const dark of [false, true])
         true,
         'Project unavailable.',
         'Finish or cancel the agent session before moving or archiving this task.',
+        true,
         true,
       ]
     );
