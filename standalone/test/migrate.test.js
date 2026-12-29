@@ -182,7 +182,7 @@ for (const personal of [true, false])
       }
       await preview();
       await page.waitForSelector("#apply-import:visible");
-      assert.match(await page.innerText("#summary"), /1 of 1 attachments selected.*3 tasks/);
+      assert.match(await page.innerText("#summary"), /1 of 1 attachment selected · 1 new project · 3 tasks · 1 deleted row skipped/);
       const previewRow = await page.locator("#rows p").first().innerText();
       assert.match(previewRow, /Type: bug → bug · Priority: high → High/);
       assert.match(previewRow, /Tracked time: 121 s → 2 min · 1 s left in the backup only/);

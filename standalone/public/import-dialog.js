@@ -305,6 +305,7 @@ export function openImport(initial, migrate = false) {
         find("#sources summary").textContent = "Change selected files";
         find("#reconciliation").hidden = false;
         migrationStep("2. Review changes");
+        const count = (n, noun) => n + " " + noun + (n === 1 ? "" : "s");
         summary.textContent =
           bytes.toLocaleString() +
           " of " +
@@ -315,15 +316,14 @@ export function openImport(initial, migrate = false) {
           " · " +
           selected.length +
           " of " +
-          plan.attachments.length +
-          " attachments selected" +
+          count(plan.attachments.length, "attachment") +
+          " selected · " +
+          count(plan.projects, "new project") +
           " · " +
-          plan.projects +
-          " new projects · " +
-          plan.tasks.length +
-          " tasks · " +
-          (plan.report.length - plan.tasks.length) +
-          " deleted rows skipped";
+          count(plan.tasks.length, "task") +
+          " · " +
+          count(plan.report.length - plan.tasks.length, "deleted row") +
+          " skipped";
         list.hidden = false;
         list.innerHTML = plan.report
           .map(
