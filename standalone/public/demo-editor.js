@@ -105,8 +105,10 @@ export function openPlanner(config) {
       row.querySelector('[data-plan=down]').disabled = i === list.children.length - 1;
       const matches = state.controls.filter((c) => c.name === read('control', row));
       const control = matches[0];
+      // The same label can refer to a field on a later page in the recording.
+      const input = row.querySelector('[name=input]');
       const needsInput = !control || ['fill', 'select'].includes(control.action);
-      row.querySelector('[name=input]').closest('label').hidden = !needsInput;
+      input.closest('label').hidden = !needsInput && !input.value && document.activeElement !== input;
 
       row.querySelector('small').textContent =
         matches.length > 1
@@ -157,13 +159,17 @@ export function openPlanner(config) {
     refresh();
   };
   const picker = root.querySelector('[data-load-plan]');
+  let selection = 0;
   picker.onchange = async () => {
     const file = picker.files[0];
     picker.value = '';
     if (!file) return;
+    const current = ++selection;
     try {
       if (file.size > 1048576) throw Error();
-      const source = JSON.parse(await file.text());
+      const text = await file.text();
+      if (current !== selection || !picker.isConnected) return;
+      const source = JSON.parse(text);
       const receipt = source?.source === 'Browser' ? source : null;
       const data = receipt ? receipt.plan : source;
       if (!validPlan(data)) throw Error();
@@ -192,6 +198,7 @@ export function openPlanner(config) {
         ? 'Previous take opened. Reenter the examples and rehearse. Check your guide edits after recording.'
         : 'Plan opened. Check the steps against this page before rehearsal.';
     } catch {
+      if (current !== selection || !picker.isConnected) return;
       status.textContent = 'Choose a valid version 1 demo plan or recording receipt under 1 MB.';
     }
   };

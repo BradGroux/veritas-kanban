@@ -84,8 +84,27 @@ test('inspect task review and conditional form without acting', async (t) => {
   await loadPlan({ ...exported, session: 'invalid' });
   await page.getByText(/Choose a valid version/).waitFor();
   assert.equal(await page.inputValue('[name=goal]'), '');
+  await page.evaluate(() => {
+    const original = File.prototype.text;
+    File.prototype.text = function () {
+      File.prototype.text = original;
+      return new Promise(resolve => { window.finishEarlierRead = () => resolve('invalid'); });
+    };
+  });
   await loadPlan(exported);
+  const later = { ...exported, start: 'form', steps: [{ ...exported.steps[0], input: 'example1' }] };
+  await loadPlan(later);
   await page.getByText(/Plan opened/).waitFor();
+  await page.evaluate(() => window.finishEarlierRead());
+  assert.match(await page.innerText('[data-plan-status]'), /Plan opened/);
+  const alias = page.locator('[data-scenes] [name=input]');
+  assert.ok(await alias.isVisible());
+  await alias.fill('');
+  assert.ok(await alias.evaluate(field => field === document.activeElement));
+  await alias.fill('example1');
+  const copy = page.waitForEvent('download');
+  await button('Download plan').press('Enter');
+  assert.deepEqual(JSON.parse(await readFile(await (await copy).path(), 'utf8')), later);
   assert.equal(await page.inputValue('[name=expected]'), 'In review');
   assert.equal(await page.inputValue('[name=control]'), 'Send to review');
   await button('Create reusable skill').click();
