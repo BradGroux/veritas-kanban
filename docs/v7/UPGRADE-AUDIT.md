@@ -91,6 +91,8 @@ flowchart TD
 | Scoring, drift, feedback, reflections, lessons, goals and cost prediction | Keep original history for accountability. Recreate ongoing goals, evaluate current work independently and reconcile billing outside the app. |
 | Activity, governance, reporting, traces, telemetry, Prometheus and system health | Verify alert destinations, health checks, report definitions and audit retention separately. Board history and workspace audit cannot stand in for provider telemetry or old decision traces. |
 
+For a local sender, [set up a new webhook](CONNECTION-CALLER.md#receive-a-local-webhook) and test its mapping with fictional data. For scheduled work, [rehearse a project update](examples/README.md#schedule-a-project-update-for-review). Recreate the permissions and schedules you need. VERITAS leaves the 6.4 settings in the original workspace.
+
 ### Every command family
 
 The [interface index](surface-audit.csv) records the parent source file, line and declaration. Use the original parent command and options together. Treat all scripts as incompatible until tested.

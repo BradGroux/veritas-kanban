@@ -10,6 +10,8 @@ Press Command-1 to open Personal Board. The Mac app, each browser profile and ea
 
 Press Command-1 for Personal Board. Open a task and choose **More → Run → Ask AI in Chat**, or press Shift-Command-J. Choose a provider and an optional Library skill. Edit the message and press Send.
 
+If Run is missing, open **Settings → Find settings → General**. Under Product mode, choose **Agent ready**.
+
 Choose **On this Mac** when Apple Intelligence is available. To use your ChatGPT plan, sign in with ChatGPT through Codex, install the coding action described below and select **ChatGPT via Codex**. To use **OpenAI**, add your API key in **Settings → Personal → OpenAI**. Expand the preview in chat to see which messages and board details will be sent. You can approve one message or allow follow-ups until you close the chat or change context. None of these options needs a VERITAS server.
 
 ## Coding agents

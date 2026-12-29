@@ -34,7 +34,7 @@ For a **Pi** task review in Chat, expand the preview before sending. The optiona
 
 For **OpenAI** and **ChatGPT via Codex**, expand the chat preview to check what you’ll share. It can include board or task details, up to 50 messages including the new message, and the selected skill’s instructions. VERITAS does not attach linked reference files. Check anything you paste into the chat.
 
-Review the request before sending. If you allow follow-ups, later messages in that open conversation can go to the same provider without another confirmation. That permission ends when you close the chat, change the shared context or instructions, or reload the board. If the workspace closes or crashes, VERITAS cancels pending requests on your Mac. Canceling cannot recall a message already sent.
+Review the request before sending. If you allow follow-ups, later messages in that open conversation can go to the same provider without another confirmation. That permission ends when you close the chat, change the shared context or instructions, or reload the board. When you close the workspace, VERITAS asks pending requests to stop. After a crash, check the provider’s history before trying again. Canceling cannot recall a message already sent.
 
 **OpenAI** sends the request to OpenAI using your API key. API charges may apply.
 
@@ -64,7 +64,7 @@ Sign out under **Settings → Access** to end your team session. Contact the ope
 
 ## External services and support
 
-Your separately installed Tailscale client manages the private network connection. External links open in your browser. The services you choose have their own privacy practices.
+Your separately installed Tailscale client manages the private network connection. Web links open in your browser. Email links open in your email app. The services you choose have their own privacy practices.
 
 In the direct download, **Check GitHub for Updates** contacts GitHub for the latest public release. GitHub receives the network request, including your IP address. VERITAS compares versions on your Mac without sending your board. In the Mac App Store version, **Open App Store for Updates** opens Apple’s app instead.
 

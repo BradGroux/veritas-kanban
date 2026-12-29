@@ -113,7 +113,7 @@ If you select any attachments, VERITAS checks all stored filenames in the import
 2. Open **Projects → Migrate from 6.4**. Select **data/sqlite/tasks.json** and choose **rehearsal.json** under **Backup report**. Optionally select approved originals under **Original attachment files**, then choose **Preview**. Never select a live database. The preview is local. Check the source workspace, project names, original IDs, proposed VK numbers, stages and excluded fields. Cancel leaves the board unchanged.
 3. In **Review changes**, choose **Download preview report**. Compare the preview with the independent 6.4 inventory. Verify that eligible tasks plus excluded soft-deleted rows equal the source task count. Resolve ambiguous projects, malformed data, missing dependencies, cycles or repeated IDs in the source copy and export again. Do not delete records to make validation pass.
 4. Confirm you verified your backup and reviewed access. Choose **Import** only after reviewing the exceptions. Wait for **Save your ID map**, choose **Download import report** before closing the dialog and reload. The normal board save applies revision checks. If a response is lost use **Retry** on the same operation or reopen and check IDs. Never create a new request blindly. Existing legacy IDs or destination project names block a second import.
-5. Compare the preview and final reports by source ID, including each skipped row. Protect both files like the original workspace. A report marked `unconfirmed` cannot establish that a save succeeded. Check the destination before retrying. A rehearsal assumes an empty board. Existing destination IDs change assigned numbers. The input limit is 64 MiB. Preview counts the encoded save request including existing board data and selected files. It warns at 80% and blocks oversized imports. The checker’s empty-board estimate excludes the destination and selected files.
+5. Compare the preview and final reports by source ID, including each skipped row. Protect both files like the original workspace. A report marked `unconfirmed` cannot establish that a save succeeded. Check the destination before retrying. A rehearsal assumes an empty board. Existing destination IDs change assigned numbers. If all rows are deleted, you can preview the exclusions but cannot import them. Preview counts the encoded save request including existing board data and selected files. It warns at 80% and blocks oversized imports. The checker’s empty-board estimate excludes the destination and selected files.
 
 Keep linked projects together. For shared boards above the default 8 MiB, follow the [host sizing instructions](../standalone/README.md#large-workspaces) before retrying. Personal imports allow up to 64 MiB subject to device storage. If the combined data exceeds capacity, keep the original installation, omit optional files only with owner approval and document every exception. Never split interdependent projects to force a save.
 
@@ -123,7 +123,7 @@ Read each task’s `backupFields` list before switching. For example, `subtasks[
 
 ### Resume with the same backup
 
-The preview shows the first 12 characters of the backup fingerprint. The private download includes the full `backupId`, calculated from all 40 table names, row counts and file checksums in export order. A task-only preview has no backup fingerprint. Neither a fingerprint nor a saved receipt proves that you can restore the original data.
+The preview shows the first 12 characters of the backup fingerprint. The private download includes the full `backupId`, calculated from all 40 table names, row counts and file checksums in a fixed table order. The order in `rehearsal.json` does not matter. A task-only preview has no backup fingerprint. Neither a fingerprint nor a saved receipt proves that you can restore the original data.
 
 After an interruption, open **Previous migrations on this device** and choose **Check receipt**. If a retry is available, select the same task file, backup report and original attachments. If the report changed or an older receipt has no fingerprint, stop and compare the original files, receipt and destination. Use **End this retry** only after confirming that the earlier write did not reach the board. Keep the stopped record and review the new preview before starting another import.
 
@@ -294,10 +294,11 @@ Use the address of the new server with the old path. Sign in to the intended wor
 | Saved path | Where it goes in 7.0 |
 | --- | --- |
 | `/` | Your configured start page |
+| `/reports` | Reports with your filters |
 | `/activity` | Inbox → Activity |
 | `/backlog`, `/archive` | Backlog or Archive in the active project. Check the project name before making changes. |
 | `/templates`, `/workflows` | Library → Tasks or SOPs. Review and rebuild any automation separately. |
-| `/workflows/{id}`, `/workflows/{id}/edit`, `/workflows/{id}/duplicate` | A notice explains how to recreate the workflow. Choose **View SOPs** to open the Library. The old ID never selects or changes an SOP. |
+| `/workflows/{id}`, `/workflows/{id}/edit`, `/workflows/{id}/duplicate` | The ID must start with an ASCII letter or digit. It can contain ASCII letters, digits, hyphens and underscores. A notice explains how to recreate the workflow. Choose **View SOPs** to open the Library. The old ID never selects or changes an SOP. |
 | `/time`, `/decisions` | Reports → Time or Decisions |
 | `/operations`, `/evidence`, `/drift`, `/scoring`, `/policies` | A notice identifies the retired view. Keep the old workspace for these records. |
 
@@ -307,7 +308,7 @@ Old Settings links such as `/#settings/maintenance/maintenance-backup` open the 
 
 For **every** task verify the original ID, target number, project, status, priority, bin, type, description, complete checklist and dependency set. Compare counts by project and state, including deleted rows. Verify the comment transcript, minute totals and every backup-only field. Verify every attachment and version against the archive. Confirm each role using its own sign-in. Confirm old jobs cannot run concurrently. Record each discrepancy and keep the old system authoritative until the owner accepts the reconciliation.
 
-For a shared server, [back up and restore](../standalone/README.md#back-up-and-recover-a-used-workspace) the new workspace into a separate directory. For local personal boards, verify reopening the same app or browser profile offline. A server backup excludes personal boards. Rehearse rollback before allowing new writes. Retain the original installation and its verified archive for as long as any historical record depends on them.
+For a shared server, [back up and restore](../standalone/README.md#back-up-and-recover-a-used-workspace) the new workspace into a separate directory. For personal boards, reopen the same app or browser profile offline. In **Backups & maintenance**, check a saved backup. Restore it in a fresh profile and compare the tasks and files with the original. A server backup excludes personal boards. Rehearse rollback before allowing new writes. Retain the original installation and its verified archive for as long as any historical record depends on them.
 
 ## Roll back
 
