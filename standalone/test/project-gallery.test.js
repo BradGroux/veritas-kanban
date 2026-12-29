@@ -10,7 +10,7 @@ import { save } from '../demo-studio.js';
 import { clipGuide } from '../public/clip-guide.js';
 import { pathToFileURL } from 'node:url';
 import { createHash } from 'node:crypto';
-import { galleryError, entries, currentTask } from '../public/collection.js';
+import { galleryError, entries, currentTask, restoredEntries } from '../public/collection.js';
 import { reviewEvidence } from '../public/review.js';
 test('a project owner can replace an approved edition and withdraw without erasing history', () => {
   const accounts = [
@@ -63,6 +63,11 @@ test('a project owner can replace an approved edition and withdraw without erasi
   const updated={...board,gallery:[e,swap]};
   assert.deepEqual([...entries(updated,0,'Support').keys()],[9]);
   const restore={...e,replaces:1};
+  assert.equal(restoredEntries(updated,0,'Support').size,0);
+  const history={gallery:[e,swap,restore,{...restore,edition:1}]};
+  assert.deepEqual([...restoredEntries(history,0,'Support')],[restore]);
+  assert.equal(restoredEntries(history,1,'Support').size,0);
+  assert.equal(restoredEntries(history,0,'Release').size,0);
   assert.equal(galleryError(updated,{...updated,gallery:[e,swap,restore]},accounts,'b'),undefined);
   assert.deepEqual([...entries({...updated,gallery:[e,swap,restore]},0,'Support').keys()],[7]);
   assert.ok(galleryError(updated,{...updated,gallery:[e,swap,{...restore,replaces:0}]},accounts,'b'));
@@ -300,6 +305,7 @@ for (const team of [false, true])
         }
         await page.getByText('Preview as reader', { exact: true }).click();
         await page.locator('[data-search]').fill('Field team');
+        await page.locator('[data-list]').getByText(/An earlier edition was restored/).waitFor();
         await page.locator('[data-list] summary').press('Enter');
         for (const [index, step] of guide.steps.entries()) {
           await page.locator('[data-list] button').nth(index).press('Enter');
@@ -320,6 +326,7 @@ for (const team of [false, true])
       const file = (await download.path()) + '.html';
       await download.saveAs(file);
       const html = await readFile(file, 'utf8');
+      assert.match(html, /An earlier edition was restored/);
       assert.doesNotMatch(html, /Internal notes|Internal review|Private/);
       assert.ok(html.includes(guide.steps[0].note));
       if (team) {

@@ -53,6 +53,17 @@ export function entries(board, project, collection) {
     }
   return latest;
 }
+// Derive rollback notices from immutable history without storing a second status.
+export function restoredEntries(board, project, collection) {
+  const seen = new Set(), restored = new Set();
+  for (const entry of board.gallery ?? []) {
+    if (entry.project !== project || entry.collection !== collection || entry.withdraw) continue;
+    const key = entry.task + '/' + entry.edition;
+    if (entry.replaces !== undefined && seen.has(key)) restored.add(entry);
+    seen.add(key);
+  }
+  return restored;
+}
 export function currentTask(board, entry, accounts) {
   const t = board.tasks.find((t) => t.id === entry.task && t.p === entry.project);
   return t &&

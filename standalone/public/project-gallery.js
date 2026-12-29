@@ -1,4 +1,5 @@
 import {
+  restoredEntries,
   approvedEdition,
   collections,
   curator,
@@ -229,6 +230,8 @@ export function openGallery(project) {
     }
     let verified;
     const rows = [];
+    const restored = restoredEntries(db, project, collection);
+    const warning = 'An earlier edition was restored. Check that the steps still apply.';
     for (const e of items.values()) {
       const task = currentTask(db, e, db.accounts);
       if (!task && !managing) continue;
@@ -264,6 +267,11 @@ export function openGallery(project) {
         continue;
       }
       const video = task.output.match(/\n\nRecording · ([0-9a-f]{64})$/)?.[1];
+      if (restored.has(e)) {
+        const notice = document.createElement('p');
+        notice.textContent = warning;
+        copy.before(notice);
+      }
       const row = { task, e, video };
       rows.push(row);
       if (!video) {
@@ -351,6 +359,7 @@ export function openGallery(project) {
             throw Error('Preview the collection again.');
           html +=
             '<h2>VK-' + task.id + ' · ' + esc(task.title) + '</h2><p>' + esc(e.audience) + '</p>';
+          if (restored.has(e)) html += '<p>' + esc(warning) + '</p>';
           if (row.video) {
             if (!row.guide) throw Error('Check each recording before exporting.');
             const file = await row.recording('export');
