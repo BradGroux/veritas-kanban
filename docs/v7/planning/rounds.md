@@ -2,6 +2,10 @@
 
 Use the usual task review for everyday work. For a difficult choice or a second check of a result, assign a task owner and a different human reviewer. The reviewer makes the decision. Personal self-checks cannot count toward a team review.
 
+## Find a review
+
+Open **Inbox → Notifications** in your team workspace. Under **Independent reviews**, choose **Respond** to open your assigned task in Results. After collection the decision owner can choose **Review responses**. A missed deadline requires a separate check. The Inbox hides votes, private drafts and findings. Opening the task checks the current round again.
+
 ## Start a round
 
 Open the task and go to **Results → Review rounds**. As the assigned reviewer, choose the kind of review you need.

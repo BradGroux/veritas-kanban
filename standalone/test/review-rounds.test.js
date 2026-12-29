@@ -85,6 +85,9 @@ test('a choice needs separate human seats, an owner view and three private answe
     assert.throws(() => send(1, 'open', { ...open, seats: [ids[n], ids[3], ids[4]] }), /different/);
   assert.throws(() => send(0, 'open', open), /assigned/);
   const { id } = send(1, 'open', open);
+  assert.deepEqual(send(2,'inbox'),{entries:[{task:1,deadline:500,action:'Respond'}]});
+  assert.deepEqual(send(0,'inbox').entries,[]);
+  for (const i of [5,6,7]) assert.throws(()=>send(i,'inbox'), /unavailable/);
   accounts[2].name = 'Changed';
   assert.equal(send(2, 'read').starting, undefined);
   send(2, 'draft', { id, text: 'Private', version: 0 });
@@ -92,10 +95,13 @@ test('a choice needs separate human seats, an owner view and three private answe
   assert.equal(send(2, 'read').draft.text, 'Private');
   assert.ok(!JSON.stringify(send(1, 'read')).includes('Private'));
   send(2, 'submit', { id, body: opinion });
+  assert.deepEqual(send(2,'inbox').entries,[]);
+  assert.deepEqual(send(1,'inbox').entries,[]);
   send(3, 'submit', { id, body: opinion });
   const end = send(4, 'submit', { id, body: { ...opinion, recommendation: 'Wait' } });
   assert.ok(end.receipt);
   const view = send(1, 'read');
+  assert.deepEqual(send(1,'inbox').entries,[{task:1,deadline:500,action:'Review responses'}]);
   assert.equal(view.received, 3);
   assert.deepEqual(view.starting, opinion);
   assert.equal(view.replies[ids[4]].body.recommendation, 'Wait');
@@ -103,6 +109,7 @@ test('a choice needs separate human seats, an owner view and three private answe
     send(1, 'choose', { id, reason: 'Accept delay to protect supply' }).closed,
     'choose'
   );
+  assert.deepEqual(send(1,'inbox').entries,[]);
   assert.equal(send(0, 'history').length, 0);
 });
 test('deadline, lost access, cancellation and changes never supply missing votes', (t) => {
@@ -116,6 +123,9 @@ test('deadline, lost access, cancellation and changes never supply missing votes
   assert.equal(expired.received, 0);
   assert.equal(expired.missing.length, 3);
   assert.equal(expired.closed, 'deadline');
+  assert.deepEqual(send(1,'inbox').entries,[{task:1,deadline:500,action:'Check missed deadline'}]);
+  assert.deepEqual(send(4,'inbox').entries,[]);
+  assert.throws(()=>send(2,'inbox'),/unavailable/);
   assert.throws(() => send(4, 'submit', { id, body: opinion }), /closed/);
   assert.throws(() => send(1, 'choose', { id, reason: 'OK' }), /required/);
   accounts[2].role = 'member';
@@ -348,7 +358,10 @@ test('the assigned reviewer starts, saves, reopens and submits from Results in l
     await panel.getByText('Private draft saved.').waitFor();
     await p.reload();
     await p.waitForSelector('header');
-    await open(dark);
+    await p.evaluate(()=>go('inbox',0));
+    const assigned = p.locator('vk-review-inbox');
+    await assigned.getByRole('button',{name:'Respond · VK-1'}).press('Enter');
+    await observation.waitFor();
     assert.equal(await observation.inputValue(), 'Currency shown');
     await panel.getByLabel('Conclusion').selectOption('supported');
     await panel.getByLabel('Where did you check?').fill('Offer');
@@ -798,4 +811,22 @@ test('disabling reviewers preserves pending private drafts and final human decis
       assert.equal(send(2,'read',{id}).draft.text,'Check the rate first');
     }
   }
+});
+
+test('review inbox pages never revive a superseded, hidden or changed round', t => {
+  const {send, open, board} = setup(t);
+  const old = send(1,'open',open);
+  for (let task=2; task<=28; task++) {
+    board.tasks.push({...structuredClone(work), id:task});
+    send(1,'open',{...open,task});
+  }
+  send(1,'open',{...open, previous:old.id, deadline:700});
+  const page = send(2,'inbox');
+  assert.equal(page.entries.length,25);
+  assert.deepEqual(page.entries[0],{task:1,deadline:700,action:'Respond'});
+  board.tasks[1].bin = 'archive';
+  board.tasks[2].output = 'Changed';
+  const last = send(2,'inbox',{before:page.next});
+  assert.deepEqual(last,{entries:[{task:4,deadline:500,action:'Respond'}]});
+  assert.throws(()=>send(2,'inbox',{before:-1}));
 });

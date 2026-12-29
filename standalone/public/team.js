@@ -345,7 +345,7 @@ function inboxContent() {
     (fresh.length
       ? btn("read", "Mark all read", "CheckCheck", "blue") +
         notificationRows(fresh)
-      : empty("You’re all caught up.")) +
+      : empty("No unread notifications.")) +
     (later.length?"<h3>Snoozed</h3>"+notificationRows(later,false,true):"")+
     (seen.length ? "<h3>Read</h3>" + notificationRows(seen, true) : "")
   );

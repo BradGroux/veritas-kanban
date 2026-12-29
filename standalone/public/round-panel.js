@@ -228,6 +228,75 @@ function show(r, user, workspace, task) {
  ${own ? `<form class="stack">${field('reason', r.mode === 'choice' ? 'Decision and tradeoff' : 'Reason for your decision')}${row(canDecide ? (r.mode === 'choice' ? action('choose', 'Record decision', 'primary') : action('approve', 'Approve result', 'primary')) : '', action('return', 'Return for changes'), action('cancel', 'Cancel round', ''), action('budget', 'Stop for budget', ''))}</form>` : ''}
  ${choices}`;
 }
+customElements.define('vk-review-inbox', class extends HTMLElement {
+  connectedCallback() {
+    const workspace = session.workspace, user = db.accounts[me].id;
+    const active = () => this.isConnected && workspace === session.workspace &&
+      db.accounts[me]?.id === user && eligible(db.accounts[me], 'reviewer');
+    const list = document.createElement('section');
+    list.className = 'stack section';
+    list.innerHTML = '<h2>Independent reviews</h2>';
+    this.replaceChildren();
+    const load = async (before, button) => {
+      if (button) button.disabled = true;
+      try {
+        const { entries, next } = await api('reviews', {workspace, apiVersion:1, command:'inbox', before});
+        if (!active()) return;
+        button?.parentElement?.remove();
+        for (const entry of entries) {
+          const task = db.tasks.find(t => t.id === entry.task);
+          if (!taskLinks.visibleTask(db, task)) continue;
+          const item = document.createElement('div');
+          item.className = 'wrap';
+          const link = document.createElement('button');
+          link.className = 'border';
+          link.type = 'button';
+          link.textContent = entry.action + ' · VK-' + task.id;
+          link.onclick = () => {
+            if (!active() || !taskLinks.visibleTask(db, db.tasks.find(t => t.id === entry.task))) return;
+            openTask(entry.task);
+            switchSection('Results');
+            const read = document.querySelector('vk-rounds[data-task="' + entry.task + '"] [data-review="read"]');
+            read?.focus();
+            read?.click();
+          };
+          const title = document.createElement('span');
+          title.textContent = task.title;
+          const date = document.createElement('small');
+          date.textContent = new Date(entry.deadline).toLocaleString();
+          item.append(link, title, date);
+          list.append(item);
+        }
+        if (next) {
+          const more = document.createElement('button');
+          more.type = 'button';
+          more.textContent = 'Older reviews';
+          more.onclick = () => load(next, more);
+          list.append(rowElement(more));
+        }
+        if (list.childElementCount > 1) this.replaceChildren(list);
+        else this.replaceChildren();
+      } catch {
+        if (!active()) return;
+        button?.parentElement?.remove();
+        const retry = document.createElement('button');
+        retry.type = 'button';
+        retry.textContent = 'Retry loading reviews';
+        retry.onclick = () => load(before, retry);
+        list.append(rowElement(retry));
+        this.replaceChildren(list);
+      }
+    };
+    function rowElement(button) {
+      const wrap = document.createElement('div');
+      wrap.className = 'wrap';
+      wrap.append(button);
+      return wrap;
+    }
+    load();
+  }
+});
+
 customElements.define(
   'vk-rounds',
   class extends HTMLElement {

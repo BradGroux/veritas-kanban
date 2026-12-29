@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { randomUUID, createHash } from 'node:crypto';
 import { isDeepStrictEqual as same } from 'node:util';
 import { z } from 'zod';
+import { visibleTask } from './public/links.js';
 import { eligible } from './public/assignments.js';
 import { reviewEvidence } from './public/review.js';
 import { projectGoals } from './public/goals.js';
@@ -177,6 +178,33 @@ export function reviewRounds(dir, workspace, clock = Date.now, registry = () => 
     const now = clock(),
       accounts = state.accounts,
       board = state.shared;
+    if (input.command === 'inbox') {
+      need(state.workspace === workspace && eligible(accounts.find(a => a.id === actor), 'reviewer'),
+        'Review unavailable.', 403);
+      const before = z.int().positive().default(Number.MAX_SAFE_INTEGER).parse(input.before);
+      // Select latest first. Paging must never bring a superseded round back.
+      const rows = sql.prepare(`
+        SELECT seq,task FROM rounds AS r WHERE workspace=? AND seq<? AND
+        seq=(SELECT MAX(seq) FROM rounds WHERE workspace=r.workspace AND task=r.task)
+        AND json_extract(data,'$.decision') IS NULL
+        AND (json_extract(data,'$.owner')=? OR EXISTS
+          (SELECT 1 FROM json_each(r.data,'$.seats') WHERE value=?))
+        ORDER BY seq DESC LIMIT 26`).all(workspace,before,actor,actor);
+      const entries = [];
+      for (const item of rows.slice(0,25)) {
+        const task = board.tasks.find(t => t.id === item.task);
+        if (!visibleTask(board,task)) continue;
+        // Use the same access, expiry and edition rules as Results. Return no votes.
+        const review = run(state,actor,{command:'read',task:task.id});
+        if (!review.id || review.stale || review.withdrawn.includes(actor)) continue;
+        const reply = !review.closed && review.seats.includes(actor) && !review.replies[actor];
+        const decide = review.owner === actor && review.canOwn && review.mode !== 'advice' &&
+          ['collected','deadline'].includes(review.closed);
+        if (reply || decide) entries.push({task:task.id,deadline:review.deadline,
+          action:reply ? 'Respond' : review.closed === 'deadline' ? 'Check missed deadline' : 'Review responses'});
+      }
+      return {entries,...(rows.length > 25 ? {next:rows[24].seq} : {})};
+    }
     const task = z.int().nonnegative().parse(input.task);
     const t = board.tasks.find((t) => t.id === task);
     const account = (id) => accounts.find((a) => a.id === id);
