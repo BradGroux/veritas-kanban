@@ -16,7 +16,7 @@ Use Tab and Shift+Tab to move between controls. Press Enter on a button or to ex
 
 1. From the source checkout, open `standalone` with the project dependencies installed. You need Chrome, Playwright, FFmpeg and ffprobe. Run `npm run demo`.
 2. In **Test setup**, select a downloaded plan or use the fields to plan a walkthrough. Use `local` for the environment and `example` for the data set. Choose `project`, `library` or `task` for the start. The task is “Check launch pricing”.
-3. **Suggest steps** inspects a fresh copy of the selected starting page. Name visible controls in your goal. If you need to choose Next twice, include it twice and give each step its own expected result. Suggestions leave existing steps alone. Use **Add step** to extend a plan. If two labels overlap, name each action separately. If a control is unavailable, check the starting page before trying again. Review the captions and enter the result you expect after each action. To propose several steps, include the exact text you expect on screen. Try “Choose New task to see Create task, then fill in Task title to see Launch schedule, then choose Create task to see Add subtask”. The first control must be visible. Rehearsal checks controls that appear later. For this example, replace the suggested input name with `title`. For a first run, use `project` and 1280 × 800. Enter a goal and audience. Choose **Add step** for each row below. Use the exact labels shown in the app.
+3. **Suggest steps** inspects a fresh copy of the selected starting page. Name visible controls in your goal. If you need to choose Next twice, include it twice and give each step its own expected result. Suggestions leave existing steps alone. Use **Add step** to extend a plan. If two labels overlap, name each action separately. If a control is unavailable, check the starting page before trying again. Review the captions and enter the result you expect after each action. To propose several steps, include the exact text you expect on screen. Try “Choose New task to see Create task, then fill in Task title to see Launch schedule, then choose Create task to see Add subtask”. The first control must be visible. Rehearsal checks controls that appear later. For a first run, use `project` and 1280 × 800. Enter a goal and audience. If you used **Suggest steps**, compare the steps with the three rows below and change the input name to `title`. If the plan is empty, choose **Add step** for each row. Use the exact labels shown in the app.
 
 | Control | Fictional input name | Expected result |
 | --- | --- | --- |
@@ -65,7 +65,7 @@ From `standalone`, run `npm run demo -- examples/request/app.json`. The studio o
 
 To try your own trusted test page, copy the example manifest. Set the starting HTML file in `entry`. List it and its assets once each in `files`. Use plain filenames in the same directory. The studio accepts up to 100 HTML, CSS, JS, PNG, SVG or WOFF2 files totaling 20 MiB. It rejects symbolic links and blocks live requests. Use fictional content throughout. The flag `fictional` records your declaration. It cannot verify what your files contain.
 
-Choose short names for the environment, starting page and data set. Start each name with a letter. Use only letters, numbers, underscores and hyphens. Set the window width and height in pixels. Restart the studio to inspect a revised page. Rehearse again whenever the files change.
+Use 1–61 characters per name for the environment, starting page and data set. Start each name with a letter. Use only letters, numbers, underscores and hyphens. Set the window size between 320 × 320 and 3840 × 2160 pixels. Restart the studio to inspect a revised page. Rehearse again whenever the files change.
 
 ## Attach a recording on a team server
 
@@ -73,7 +73,7 @@ Open the saved task and choose **Task actions → Record demo**. Choose a short 
 
 The local preview accepts MP4 or WebM files up to 4 MiB. It reserves 16 MiB of free disk space and allows up to 1 GiB of video per workspace. The browser loads a whole clip for playback. The server checks the session, workspace and task on each request. Revoking access cannot recall a file the viewer already downloaded.
 
-A second task can use the same video. Choose **Attach to another issue**, select the task and starting chapter, then choose **Attach recording**. The server stores the bytes once. **Remove link** deletes the video when you remove its last link. Keep an original before removing links.
+A second task can use the same video. Choose **Attach to another issue**, then select the task. Choose a starting chapter if you attached a guide. Otherwise playback starts at the beginning. Choose **Attach recording**. The server stores the bytes once. **Remove link** deletes the video when you remove its last link. Keep an original before removing links.
 
 ### Back up team recordings
 
@@ -100,7 +100,7 @@ Keep the exported folder together and open `guide.html` in Chrome. The player us
 
 ## Make a project gallery
 
-1. On the task, attach the recording and its matching guide. Open **Use this guide on a task**. Preview the steps and save the work product. It includes a recording identifier so another video cannot take its place. The task accepts up to 4,000 characters.
+1. On a task in **To do** or **In progress**, attach the recording and its matching guide. Open **Use this guide on a task**. Preview the steps and save the work product. It includes a recording identifier so another video cannot take its place. The task accepts up to 4,000 characters.
 2. Send the work to review. Check the video and the guide before approving. A written guide can also stand alone.
 3. As project owner, open **Project gallery** from project options. If your project has no owner, the workspace owner can manage the collection. Choose Onboarding, Support or Release. Open **Manage entries**, choose approved work, enter an audience and add the entry. The audience helps people search. It does not restrict workspace access.
 4. Choose **Preview as reader**. Search by title, task number or audience. Open the guide and play a chapter. Check the captions. Choose **Export visible entries** to save one offline HTML file with up to 32 MiB of video. Anyone with that file can see its contents. Share it separately only if authorized.
@@ -134,13 +134,13 @@ automation for users.
 
 Use **Source and edition** on each step that depends on a policy or specification. For example, enter “Refund policy, edition 3”. When the policy changes, open the earlier receipt, update the affected steps and rehearse the plan. VERITAS compares the editions you enter. It does not monitor the policy file.
 
-Check any step marked **Source changed** against the new policy. Your notes stay in place. Select **Include in guide** after checking the result. After you record it, check the old and new times. If an action or result changed, review the wording before you include that step. Open **Earlier steps to review** for notes from removed or repeated steps. Copy the text you want before closing. VERITAS leaves those notes out of the new guide until you add them yourself.
+Record the revised plan. Compare the old and new times. Check any step marked **Source changed** against the new policy. Your notes stay in place. If an action or result changed, review the wording before selecting **Include in guide**. Open **Earlier steps to review** for notes from removed or repeated steps. Copy the text you want before closing. VERITAS leaves those notes out of the new guide until you add them yourself.
 
 ### Start a new task from a guide or recording
 
 For a written draft, open **Use this guide on a task**. Select **New task** in the project, enter a title and choose **Preview task update**. Check the proposed text before choosing **Create task with guide**.
 
-For an attached recording, open **Attach to another issue**. Select **New task**, enter a title and choose a starting chapter. Choose **Create task and attach**. VERITAS saves the task first. If the link fails, leave that task selected and choose **Attach recording** again. After reopening, use the saved task number. The original video stays in place.
+For an attached recording, open **Attach to another issue**. Select **New task**, then enter a title. Choose a starting chapter if you attached a guide. Otherwise playback starts at the beginning. Choose **Create task and attach**. VERITAS saves the task first. If the link fails, leave that task selected and choose **Attach recording** again. After reopening, use the saved task number. The original video stays in place.
 
 ### Prepare a GitHub issue update
 
@@ -154,4 +154,4 @@ VERITAS does not send the update. When you have permission to share it, attach t
 
 In **Results → Task recordings**, play the video and choose **Reference this moment**. Playback pauses. Copy the selected task number, video ID and time into your review. Nothing is posted automatically.
 
-If you have edit access, attach the corrected recording to the same task. Both takes remain available under separate IDs. Include the new ID in your reply. Removing a link on one task leaves links on other tasks intact.
+If you have edit access, attach the corrected recording to the same task. A video with different bytes gets a new ID. Include it in your reply. Attaching the same video again does not create another take. Removing a link on one task leaves links on other tasks intact.

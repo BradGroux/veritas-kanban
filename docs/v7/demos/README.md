@@ -43,7 +43,7 @@ Use the WebKit binary installed for this checkout. From `standalone`, run `npx p
 TEST_WEBKIT="$(node -p 'require("playwright").webkit.executablePath()')" node --test test/walkthrough.test.js
 ```
 
-Use the numbered frames in each clip directory for the MP4 and GIF. Review all frames before sharing. Keep account setup, recovery information and local evidence outside the repository. The [Mac project](mac-project.png) and [private chat](mac-task-chat.png) images come from the signed app’s rehearsal board.
+These commands capture source footage. You still need to encode the MP4s and GIFs and prepare captions. Use the numbered frames in each clip directory for the MP4 and GIF. Review all frames before sharing. Keep account setup, recovery information and local evidence outside the repository. The [Mac project](mac-project.png) and [private chat](mac-task-chat.png) images come from the signed app’s rehearsal board.
 
 ## Review a GitHub import
 

@@ -20,6 +20,8 @@ Block publication on [workspace migration and recovery](https://github.com/BradG
 
 Maintenance of 6.4 has ended. Keep the 6.4 app, data and updater separate so users can migrate to 7.0 and recover their original work. Verify a fresh installation and coexistence with a populated 6.4 installation. Check recovery, offline relaunch, private team sign-in over Tailscale and concurrent changes on the same task. Test both Mac packages and confirm Store approval before publishing.
 
+<a name="build-12-release-requirements"></a>
+
 ## Work brought forward into 7.0
 
 The [delivery index](https://github.com/BradGroux/veritas-kanban/issues/1952) moves the planned 7.1 and 7.2 work into 7.0. These are acceptance requirements. Each issue tracks implementation and verification separately.

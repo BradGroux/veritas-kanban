@@ -115,7 +115,7 @@ To test the installed script with a real provider, run the following from the re
 node mac/runner/live.mjs --installed copilot
 ```
 
-Replace `copilot` with any ID in the table. Use `--installed --all` to run every route in sequence. Each assignment gets a fresh disposable Git repository. The check verifies the original commit and working tree, applies the returned patch, checks that only `price.cjs` changed and runs both tests again. A missing client, an empty patch or a failed test makes the command fail. The native confirmation, task history and saved attachments still need checks in each signed app.
+Replace `copilot` with any ID in the table. Use `--installed --all` to run every coding profile in sequence. Each assignment gets a fresh disposable Git repository. The check verifies the original commit and working tree, applies the returned patch, checks that only `price.cjs` changed and runs both tests again. A missing client, an empty patch or a failed test makes the command fail. The native confirmation, task history and saved attachments still need checks in each signed app.
 
 ### Check the provider address
 

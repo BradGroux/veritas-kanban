@@ -15,9 +15,9 @@ The screenshots and videos show an earlier version of VERITAS 7. Follow the writ
 Sam owns the launch and Eli checks the handoff. Use fictional rates and customer details. Start with a saved task called **Check launch pricing**.
 
 1. **Write the pricing procedure.** Open **Project options → Document this project**. Use the [annual renewal example](PROJECT-GUIDES.md#check-your-sources) and choose **Review sources**. Under **Write a guide**, choose **Procedure** and **Prepare draft**. Confirm that “annual” means 12 months, then save a [private draft](PROJECT-GUIDES.md#save-and-revise-a-private-draft). If Finance changes the rate, compare the updated source with the saved draft before replacing any wording.
-2. **Show how to send the work for review.** From the task, choose **Task actions → Record demo**. Choose **Download plan** and [open it in local Studio](LOCAL-DEMO-STUDIO.md#prepare-and-record-a-plan). Studio runs Chrome on the computer where you start it. It uses a fresh example workspace. Use `task` as the starting page. Set the control to **Send to review** and the expected result to **In review**. Choose **Rehearse**. If a button is missing, check the starting page and fix the step. Rehearse again before choosing **Record**.
+2. **Show how to send the work for review.** From the task, choose **Task actions → Record demo**. Enter “Send a task to review” as the goal and “Launch team” as the audience. In **Test setup**, set the starting page to `task` and the size to 1280 × 800. Choose **Add step**. Enter **Send to review** as the control, **In review** as the expected result and “Send the example task to review” as the caption. Choose **Download plan** and [open it in local Studio](LOCAL-DEMO-STUDIO.md#prepare-and-record-a-plan). Studio runs Chrome on the computer where you start it. It opens a fresh example task. Choose **Rehearse**. If a button is missing, check the starting page and fix the step. Rehearse again before choosing **Record**.
 3. **Check the handoff.** Play each chapter and check the captions. Edit the written steps, then choose **Save recording and files**. Select the MP4 and its matching `guide.json` together when you [attach them to the team task](LOCAL-DEMO-STUDIO.md#attach-a-recording-on-a-team-server). The procedure explains which rate to use. The recording shows the review steps.
-4. **Have Eli check the work.** Choose **Use this guide on a task**, preview the steps and save the work product. Send it to Eli for review. After approval, Sam can add it to the [project gallery](LOCAL-DEMO-STUDIO.md#make-a-project-gallery) under **Release → Manage entries**. Choose **Preview as reader**, find the guide and play the chapter that shows the handoff. When the steps change, [replace the approved edition](LOCAL-DEMO-STUDIO.md#replace-a-guide-without-a-gap).
+4. **Have Eli check the work.** Make Sam the project owner and select Eli as the task reviewer. Choose **Use this guide on a task**, preview the steps and save the work product. Send it to Eli for review. After approval, Sam can add it to the [project gallery](LOCAL-DEMO-STUDIO.md#make-a-project-gallery) under **Release → Manage entries**. Choose **Preview as reader**, find the guide and play the chapter that shows the handoff. When the steps change, [replace the approved edition](LOCAL-DEMO-STUDIO.md#replace-a-guide-without-a-gap).
 
 An owner can also let a [connected app request a sample demo](CONNECTION-CALLER.md#record-a-demo). That route runs Chrome on the team server and supports only the review and Skills examples. Check the receipt before retrying a dropped connection. Use local Studio for a custom walkthrough.
 
@@ -81,7 +81,7 @@ On a shared board, open a task link ending in `?tab=chat`. A new visit starts at
 
 Open **More → Handoff** on the task. Compare owner, blocker, remaining checks, deadline and result links. Copy the brief only after checking its audience. If the task changes during copying, review the refreshed brief. For several tasks, use **My work → Home → Team handoff** on a signed-in board. Copying leaves delivery to you.
 
-**Check the handoff against Home.** Put a blocked task due yesterday in one project and a task due tomorrow plus a review in a second project. Home shows two tasks needing attention and one upcoming task. Team handoff lists two outstanding decisions and one active task. The blocked task appears once and carries its overdue date. Open each project's Dashboard separately to check its totals. Archive an old task and confirm it leaves both totals.
+**Check the handoff against Home.** Start with two empty projects and no other active tasks. Put a blocked task due yesterday in one project. In the other, add an unblocked task due tomorrow and a separate task in review. Home shows two tasks needing attention and one upcoming task. Team handoff lists two outstanding decisions and one active task. The blocked task appears once and carries its overdue date. Open each project's Dashboard separately to check its totals. Archive an old task and confirm it leaves both totals.
 
 When the local owner starts a supported agent session from a task, Home shows the running session and a link back to that task. The session status changes independently of task completion. Check the result before approving work.
 
@@ -132,7 +132,7 @@ Follow the [provider setup and disposable order example](PROVIDERS.md). Choose *
 
 Open Reports and check the selected project and time range before interpreting trends. Compare a known completed task with its History. An owner or admin can filter **Settings → Access → Audit log** by actor and event type, then match task number and revision. Protect exported JSON. The audit log excludes private message text and individual clicks.
 
-In **Reports → Trends**, choose the project, owner and dates. Open **Prepare a project update**. Check the current blockers and work awaiting review. The completion count excludes reopened tasks. Costs are unknown when the report has no charge records. Add your summary and choose an audience. Only the project owner format lists tasks. Check your own wording for private details before downloading the HTML file. VERITAS keeps the summary for those filters in this tab when storage is available. Choose **Clear summary** to remove it. Downloading does not send the report.
+In **Reports → Trends**, choose the project, owner and dates. Open **Prepare a project update**. Check the current blockers and work awaiting review. The completion count excludes reopened tasks. Trends always shows costs as unknown. Use a scheduled report to total recorded task costs. Add your summary and choose an audience. Only the project owner format lists tasks. Check your own wording for private details before downloading the HTML file. VERITAS keeps the summary for those filters in this tab when storage is available. Choose **Clear summary** to remove it. Downloading does not send the report.
 
 To restore an earlier title, open task history, choose **Compare title** and check both values. **Restore field** adds a history entry. It leaves the current assignment and earlier review decisions alone. If someone edits the task before you confirm, choose **Compare again**. If you lose editing access while comparing, the comparison closes on refresh. You can still copy your unsent comment while you have access to the task.
 
@@ -191,7 +191,7 @@ The old counts use the [6.4 mode selector](https://github.com/BradGroux/veritas-
 | dependencies | Plan | 1 / 2 | Plan | 0 | Compare linked tasks and blockers, including links to tasks outside the import. |
 | attachments | Plan | 1 / 2 | Results | 1 | Open Source files and check the bytes against the original. |
 | agent | Run | 1 / 1 | More → Run | 2 | Choose a configured provider. Old running jobs cannot resume here. |
-| workflow | Run | 2 / 2 | More → Workflow or Run | 2 | Tasks with a procedure open Workflow. Recreate unsupported automation before restarting it. |
+| workflow | Run | 2 / 2 | More → Workflow or Run | 2 | On a procedure task, choose Workflow in Plan to open it in one click. Recreate unsupported automation before restarting it. |
 | access | Run | 2 / 2 | More → Run | 2 | Check the active account and runner. Reauthorize access separately. Old grants do not transfer. |
 | git | Run | 2 / 2 | More → Git | 2 | Verify repository evidence. Choose the local checkout again when prompted. |
 | work-products | Results | 1 / 1 | Results | 1 | Check current and earlier versions. |
@@ -214,7 +214,7 @@ To check every browser link, run `VK_ALL_TASK_LINKS=1 node --test --test-timeout
 
 In task **Properties**, enter **Cost (USD)** for that task alone. Enter zero for work with no charge. Leave the field blank if you don’t know the cost. The amount is visible to the team. Keep private billing details out of the task.
 
-The scheduled draft totals recorded costs for the selected projects as of the report time. It lists how many tasks have no cost recorded. The activity period limits the change count only. Archived and backlog tasks are excluded. Provider invoices and private review replies are never imported into the total.
+The scheduled draft totals recorded costs for the selected projects as of the report time. If at least one task has a recorded cost, the report lists how many have none. Otherwise it shows **Costs unknown**. The activity period limits the change count only. Archived and backlog tasks are excluded. Provider invoices and private review replies are never imported into the total.
 
 ## Deliver a scheduled report to a teammate
 
@@ -310,7 +310,7 @@ For a task started from **Verify a software change**, open **Work product**. Ent
 
 ### Reuse a completed checklist
 
-In **Library → SOPs → New SOP**, choose **Reuse completed work**. This appears when there is a completed task with 1–100 checked items. Pick the task and check the proposed steps. The copy keeps their order and common verbs. Unknown actions start as **Check**. Edit them to fit the new work. The copy leaves behind the original values, task details, people and tool permissions.
+In **Library → SOPs → New SOP**, choose **Reuse completed work**. This appears when there is a completed task in an active project with 1–100 checklist items, all checked. Pick the task and check the proposed steps. The copy keeps their order and common verbs. Unknown actions start as **Check**. Edit them to fit the new work. The copy leaves behind the original values, task details, people and tool permissions.
 
 Name a field once and reuse the same name and type wherever you need the same value. For example, enter these three steps on separate lines.
 

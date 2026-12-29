@@ -5,13 +5,13 @@ In the local 7.0 preview, open **Project options → Document this project**. Yo
 ## Check your sources
 
 1. Enter the audience. For example, a finance teammate who checks renewal prices.
-2. Select the pricing procedure and the reference that defines the annual rate. To include local material, use **Choose files** or **Choose a folder**. The file limit is 2 MB each.
+2. If you already have a pricing procedure and a reference for the annual rate, select them. To include local material, use **Choose files** or **Choose a folder**. The file limit is 2 MB each.
 3. Choose **Review sources**. Expand a source, then expand a fact to see where it came from. Check the owner and edition before using it.
 4. Read **Check documentation**. If a link address is unreadable, open the original file at the reported line, correct the address and select the file again. Other facts remain available. Check external links yourself.
 
 The check follows local Markdown links and single-line reference definitions within the selected files. For example, `[Price][terms]` can point to `[terms]: rates.md#annual` later on the page. If the label is missing or has competing destinations, check the reported line. Review multiline links and embedded HTML separately. Outside links stay offline.
 
-For a local example, save the following as `renewals.md` and select it. Copy only the lines inside the block. VERITAS skips fenced examples in Markdown so their sample decisions do not become project instructions.
+For a local example, save the following as `renewals.md` and select only that file after entering the audience. Copy only the lines inside the block. VERITAS skips fenced examples in Markdown so their sample decisions do not become project instructions.
 
 ```text
 # Annual renewals
@@ -58,9 +58,9 @@ flowchart TD
 
 Choose **Use source update** to replace the original wording inside your edited section. If the editor cannot find that wording exactly once, edit the section yourself. To keep your own wording, compare it with the new source first. Correct any differences in dates, rates, units or obligations. Then choose **Keep my text** to record your decision.
 
-If a source disappears or the match is uncertain, check that you selected the right files. Use **Omit section** to leave the old section out of downloads and the task. **Undo omission** brings it back while the draft is open. Keep the original private draft if you may need it later.
+If a source disappears or the match is uncertain, check that you selected the right files. **Omit section** removes the section from readable exports and the task. The private JSON keeps the source and original wording. **Undo omission** brings it back while the draft is open. Keep the original private draft if you may need it later.
 
-Choose **Use this guide on a task**, select a task and choose **Preview task update**. Check the existing and proposed text before choosing **Save to task**. If the task changed, preview again. Open the saved task and choose **Send to review** when you are ready.
+Choose **Use this guide on a task**, select a task in **To do** or **In progress** and choose **Preview task update**. The guide must fit within 4,000 characters. Check the existing and proposed text before choosing **Save to task**. If the task changed, preview again. Open the saved task and choose **Send to review** when you are ready.
 
 ## Add excerpts to a Library reference
 
@@ -69,6 +69,8 @@ Open **Library → References → New reference → Add source excerpts**. Choos
 ```sh
 vk extract rates.xlsx > rates-preview.json
 ```
+
+This command needs Python 3. If your shell cannot find `vk`, run `node vk.js extract rates.xlsx > rates-preview.json` from `standalone/` with the spreadsheet in that directory.
 
 The CLI accepts PDF, XLSX, PPTX, CSV, TXT and Markdown files up to 8 MiB. PDF extraction needs `pdftotext`. Check each warning against the original. A scanned page can be unreadable even when other pages work. Hidden rows and formulas may be missing.
 
