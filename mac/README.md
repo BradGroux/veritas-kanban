@@ -153,6 +153,32 @@ bash mac/script/verify-distribution.sh "$app" "$zip" "$pkg" "$(git rev-parse HEA
 
 For 7.0 publication add `--direct-zip "$zip" --store-pkg "$pkg"` to the repository release validation command alongside the required native app, native evidence and media evidence. The 7.0 validator compares both packages and the native and media manifests with the current Git commit. Even a documentation-only commit changes that identity. Commit the reviewed acceptance records before building the final candidate. If the commit changes, rebuild both packages, capture fresh evidence and repeat the installed-channel checks. Keep the final verification logs and checksums on the release issue so recording those results leaves the candidate unchanged. Preserve both printed checksums. Apple upload validation, review and public download checks are separate.
 
+### Check the staged Homebrew cask
+
+Use the verified GitHub ZIP from the frozen checkout. Set `tap` to the local tap directory and `zip` to the final ZIP path. Run this in Bash from the frozen checkout on Mac. It checks the expected 7.0 cask format without installing or running the cask.
+
+```bash
+(
+  set -euo pipefail
+  cask="$tap/Casks/veritas.rb"
+  test "$(basename "$zip")" = VERITAS-7.0.0-mac.zip
+  revision=$(unzip -p "$zip" VERITAS.app/Contents/Info.plist | plutil -extract VeritasSourceRevision raw -)
+  test "$revision" = "$(git rev-parse HEAD)"
+  digest=$(shasum -a 256 "$zip" | cut -d ' ' -f 1)
+  test "${#digest}" = 64
+  grep -Fx 'cask "veritas" do' "$cask"
+  grep -Fx '  version "7.0.0"' "$cask"
+  grep -Fx '  url "https://github.com/BradGroux/veritas-kanban/releases/download/v#{version}/VERITAS-#{version}-mac.zip"' "$cask"
+  grep -Fx '  app "VERITAS.app"' "$cask"
+  test "$(grep -E '^[[:space:]]*sha256[[:space:]]' "$cask")" = "  sha256 \"$digest\""
+  printf 'Matched GitHub ZIP %s\n' "$digest"
+)
+```
+
+Compare the printed hash with the ZIP hash recorded for [the frozen candidate](../docs/v7/mac-acceptance.md#freeze-the-candidate). Stop on any mismatch. Review the full cask before updating its pin. The Store package and receipt have separate checks. After publication, repeat the comparison with the public download and published tap. Record the installation results on [#1950](https://github.com/BradGroux/veritas-kanban/issues/1950).
+
+### Store package errors
+
 Transporter error 90255 indicates a package that standard users cannot read. The Store build installs only the embedded copy of the distribution profile with mode 0644. Keep the original private. The distribution check expands the payload and verifies read access to files and traversal of directories for other users. If it fails, rebuild and sign a fresh package. Never change a signed bundle in place.
 
 App Store Connect can reject an upload during processing even after Transporter verification succeeds. For error 91109, inspect the expanded installer for download metadata. Recreate the embedded profile from its validated bytes in a fresh build directory. Keep the source file intact. Increment CFBundleVersion for a replacement and confirm processing completes in TestFlight.

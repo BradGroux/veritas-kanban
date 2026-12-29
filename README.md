@@ -20,7 +20,7 @@ The demos below show an earlier version of VERITAS 7. For the new planning, guid
 
 ## Install VERITAS
 
-**Today you can [run the web app](#quick-start) or [build the Mac app](#run-on-mac) from source.** The [latest published release](https://github.com/BradGroux/veritas-kanban/releases/latest) is 6.4.0. The packaged 7.0 options below apply once the corresponding downloads are live.
+You can [run the web app](#quick-start) or [build the Mac app](#run-on-mac) from source. Check [published releases](https://github.com/BradGroux/veritas-kanban/releases) for the version you want. Use the packaged 7.0 instructions below only when that channel offers 7.0.
 
 ### Homebrew
 
@@ -38,6 +38,8 @@ brew search --casks veritas
 brew install --cask bradgroux/tap/veritas
 open -a "VERITAS"
 ```
+
+If Homebrew reports an untrusted cask, inspect `Casks/veritas.rb` in the tap. Check its GitHub release URL and compare its SHA-256 with the official Mac ZIP. If you trust that cask, run `brew trust --cask bradgroux/tap/veritas` and repeat the install command. Stop if the file or checksum differs.
 
 Choose **File → Personal Board** for offline work or **File → Connect to Team** for a private server. Check **About VERITAS** for version 7.0.0. For later updates, quit the app and run `brew update` followed by `brew upgrade --cask bradgroux/tap/veritas`.
 
@@ -58,11 +60,23 @@ For a local server with persistent storage, follow the [container installation a
 
 ## Quick start
 
-With Git, Node.js 24 or newer and npm installed, run these commands in a terminal.
+Install Git, Node.js 24 or newer and npm. Use a new directory for this checkout.
+
+### Choose the source version
+
+For the published 7.0.0 release, use the `v7.0.0` tag once it appears in [Releases](https://github.com/BradGroux/veritas-kanban/releases). To try an earlier preview, replace `v7.0.0` in the command with the branch name shown on the preview’s GitHub page. A preview can change between checkouts. Save the commit ID printed below when reporting a problem.
 
 ```sh
-git clone https://github.com/BradGroux/veritas-kanban.git
+git clone --branch v7.0.0 https://github.com/BradGroux/veritas-kanban.git
 cd veritas-kanban
+git rev-parse HEAD
+```
+
+### Start the web app
+
+From the repository root, run the following commands.
+
+```sh
 cd standalone
 npm ci
 npm start
@@ -80,7 +94,7 @@ npm start
 
 ### Run on Mac
 
-Open **File → Personal Board** (⌘1) to work offline. The Mac app keeps its own copy of the web client and starts without a local server. To build from source, start in the repository root on macOS 14 or later with Swift 6 and Node.js 24 or newer.
+Open **File → Personal Board** (⌘1) to work offline. The Mac app keeps its own copy of the web client and starts without a local server. To build from source, [choose the source version](#choose-the-source-version) and start in the repository root on macOS 14 or later with Swift 6 and Node.js 24 or newer.
 
 ```sh
 (cd standalone && npm ci --ignore-scripts)

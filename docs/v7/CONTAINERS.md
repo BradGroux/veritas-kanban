@@ -1,6 +1,6 @@
 # Run a local VERITAS 7 server with Compose
 
-From the checkout, use Docker with Compose v2 or newer. Substitute `docker-compose` for `docker compose` if installed separately. Use a dedicated project name on a trusted Docker host. Never mount the 6.4 volume here. Read the [migration runbook](../MIGRATION.md) before importing a reviewed 6.4 export.
+[Choose the source version](../../README.md#choose-the-source-version) and start in the repository root. Use Docker with Compose v2 or newer. Substitute `docker-compose` for `docker compose` if installed separately. Use a dedicated project name on a trusted Docker host. Never mount the 6.4 volume here. Read the [migration runbook](../MIGRATION.md) before importing a reviewed 6.4 export.
 
 ```sh
 cd standalone
