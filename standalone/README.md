@@ -4,7 +4,7 @@ Verifiable Execution, Reasoning, Intelligence, Task Automation & Strategy · [Di
 
 [![Version](https://img.shields.io/badge/version-7.0.0-blue.svg)](../CHANGELOG.md) [Support Q&A](https://github.com/BradGroux/veritas-kanban/discussions/categories/q-a) · [First project and settings guide](GUIDE.md) · [Capacity test plan](CAPACITY.md) · [Agent skill recommendations](docs/agent-skills.md)
 
-This standalone application has its own Node server, SQLite database, browser client and tests. The visual baseline is the approved Veritas design prototype. There are no runtime dependencies on the prototype, the existing web app or the existing Mac app. The database starts empty and no accounts or work are imported.
+This standalone application has its own Node server, SQLite database, browser client and tests. The visual baseline is the approved Veritas design prototype. There are no runtime dependencies on the prototype, the existing web app or the existing Mac app. A new board includes a starter project and templates. It starts with no tasks. VERITAS imports no accounts or work automatically.
 
 ## Selection and emphasis
 
@@ -69,7 +69,7 @@ Remote access requires separate approval and a private HTTPS proxy to this team 
 
 ## Chat
 
-Open **Chat** at the top right. The right panel stays over the current board. Escape minimizes it. Enter sends and Shift+Enter inserts a line break. Opening Chat from a task links that task by ID. Draft text stays in this tab when you close or minimize the panel. Switching between private and shared conversations keeps separate drafts. Refreshing restores unsent text in the same tab. Check the conversation and selected agent before sending.
+Open **Chat** at the top right. Chat appears beside the board in a wide window. In a smaller window it can fill the work area. Escape minimizes it. Enter sends and Shift+Enter inserts a line break. Opening Chat from a task links that task by ID. Draft text stays in this tab when you close or minimize the panel. Switching between private and shared conversations keeps separate drafts. Refreshing restores unsent text in the same tab. Check the conversation and selected agent before sending.
 
 - **Private** stores conversations for this account or browser profile. Board tools summarize work, identify blockers and build editable SOP drafts. History lists conversations for the selected project or workspace. A linked task narrows the context to that task and the project description.
 - **Board Chat** shares messages with all signed-in workspace members, including viewers. Viewers have read access only. Each project has its own conversation and unread count. Outside a project, Board Chat opens the workspace conversation. You can also search for “Board Chat” with Command+K or Control+K. Follow a task link from a message to open that task. The personal browser board has no shared conversation.
@@ -130,11 +130,11 @@ The server uses .data by default. Settings → System downloads a partial person
 3. Use a fresh browser profile or a new personal installation. Open the personal board once and allow the app to finish preparing offline access. Before changing anything, open the same settings, check the file and choose **Restore on this fresh board**. If someone edits the destination after preview, start again on a fresh board.
 4. After reload, check every project including Archive and Backlog. Compare task history, dependencies, source files, conversations, Library versions and preferences. Play the recordings, review paused schedules and test offline reopening. The original and restored boards are independent. Keep the original until the restored copy is verified.
 
-Version 1 stores the personal board and journal as JSON. Version 2 bundles recordings with the JSON. Restore recordings in a browser with Web Locks support. The 128 MiB limit applies to compact JSON. Temporary forms, per-device browser storage, retry receipts and the offline app cache stay on the old device. Restore creates a new workspace ID while preserving the owner and task IDs. If the file is incomplete, too large or rejected, keep the original profile intact. **Download my copy**, settings exports and server backups use different formats. For earlier versions follow the [6.4 migration guide](../docs/MIGRATION.md).
+Version 1 stores the personal board and journal as JSON. Version 2 bundles recordings with the JSON. Restore recordings in a browser with Web Locks support. The 128 MiB limit applies to compact JSON. The backup can include an unfinished new task. Other unsaved forms, device preferences, retry receipts and the offline app cache stay on the old device. Restore creates a new workspace ID while preserving the owner and task IDs. If the file is incomplete, too large or rejected, keep the original profile intact. **Download my copy**, settings exports and server backups use different formats. For earlier versions follow the [6.4 migration guide](../docs/MIGRATION.md).
 
 ### Back up and recover a used workspace
 
-Run these commands from this application directory. Use the installation's VERITAS_DATA setting when the source is outside .data. Choose new paths for both the file and recovery directory. Keep backups private. They contain shared work, account identities, every member’s saved preferences, procedure drafts and private chats, and workspace audit records. Unsaved forms in browser storage stay on that device. Save or copy those edits before moving to another browser or server. Anyone who can read the file can read those contents.
+Run these commands from this application directory. Use the installation's VERITAS_DATA setting when the source is outside .data. Choose new paths for both the file and recovery directory. Keep backups private. They contain shared work, account identities, every member’s saved preferences, procedure drafts, private chats and workspace audit records. They can also contain private review replies, connection requests and recordings. Unsaved forms in browser storage stay on that device. Save or copy those edits before moving to another browser or server. Anyone who can read the file can read those contents.
 
 ```sh
 node workspace.js backup "$HOME/veritas-backup.json"
@@ -142,13 +142,13 @@ node workspace.js verify "$HOME/veritas-backup.json"
 node workspace.js restore "$HOME/veritas-backup.json" "$HOME/veritas-recovered"
 ```
 
-Backup reads a consistent SQLite transaction, including committed changes in the write-ahead log. The manifest records counts, format, a SHA-256 checksum and exclusions. Protect the source of the file separately. The checksum detects accidental changes. Sessions, invitations, password and recovery hashes, model credentials and environment settings are excluded. This format works with the standalone web database only. Unknown schema versions and extra tables are refused.
+Pause writes during backup so private reviews, connections and recording files stay in step with the main database. Backup reads that database in a consistent SQLite transaction, including committed changes in the write-ahead log. The manifest records counts, format, a SHA-256 checksum and exclusions. Protect the source of the file separately. The checksum detects accidental changes. Sessions, invitations, password and recovery hashes, model credentials and environment settings are excluded. This format works with the standalone web database only. Unknown schema versions and extra tables are refused.
 
-Verify checks the standalone backup file without opening the database or creating a recovery directory. Compare the reported counts with the expected projects, attachments (including archived files), saved procedure drafts, private conversations and active schedules. The script counts saved procedure drafts in `inventory.privateDrafts` and schedules that recovery will pause in `inventory.schedulesToPause`. It prints counts and manifest details without revealing file names or message contents. Always perform a trial restore before switching.
+Verify checks the standalone backup file without opening the database or creating a recovery directory. Compare the reported counts with the expected projects, attachments (including archived files), saved procedure drafts, private conversations and active schedules. The script counts saved procedure drafts in `inventory.privateDrafts` and schedules that recovery will pause in `inventory.schedulesToPause`. Check `inventory.privateReviews` and `inventory.connectionRequests` for saved review rounds and connection jobs. Verify prints counts and manifest details without revealing file names or message contents. Always perform a trial restore before switching.
 
 To count the audit entries in the snapshot, add `counts.audit`, `counts.pending`, `inventory.historyEntries` and `inventory.boardMessages` from verify. The first two count access and workspace records. The last two count task changes and shared messages. After owner recovery, open **Settings → Access → Audit log** and check a known event from each category in use. Expect additional entries for the restore, operator reset and subsequent account activity.
 
-Restore requires an unused directory. It verifies the manifest and compares the imported data before committing it. Then it reopens the database read-only and checks integrity, foreign keys, all restored content, the new audit entry and the owner identity. It also verifies that credentials, invitations, sessions and agent tokens are absent. Only then does it remove the `.restoring` marker. All schedules start paused. Review each one before resuming it. All accounts are locked. The original owner keeps their role, and other eligible users start as viewers after re-enrollment. Removed users remain disabled. Check the owner username printed by restore against the expected operator. If a recovery fails, keep the original directory intact and retry into another new path. Never remove a .restoring marker to force startup.
+Restore requires an unused directory. It verifies the manifest and compares the imported data before committing it. Then it reopens the database read-only and checks integrity, foreign keys, all restored content, the new audit entry and the owner identity. It also verifies that credentials, invitations, sessions and agent tokens are absent. Only then does it remove the `.restoring` marker. Schedules and active connection policies start paused. Review each one before resuming it. Jobs that were running now show as `uncertain`. Check what happened at the destination before retrying. All accounts are locked. The original owner keeps their role, and other eligible users start as viewers after re-enrollment. Removed users remain disabled. Check the owner username printed by restore against the expected operator. If a recovery fails, keep the original directory intact and retry into another new path. Never remove a .restoring marker to force startup.
 
 Check any task previously approved by a teammate. The decision and evidence remain in History. The restored board treats that approval as historical and clears pending review notices for viewers. Reassign the review to an eligible teammate and request a fresh decision.
 
@@ -194,7 +194,7 @@ The read-only POST endpoint `/api/audit` uses the current session, origin, actor
 
 ## Task history
 
-Open a task and select **Activity**. Choose Compare beside a prior title, description, due date, priority, estimate, type, owner or reviewer. Review the author, time, current value and proposed value. Restore field applies a new edit. Cancel or Escape leaves the task as it was. Reopen completed work before changing it. A newer edit requires another comparison. Viewers can inspect history but cannot restore fields.
+Open a task. In **History**, select **Activity**. Choose Compare beside a prior title, description, due date, priority, estimate, type, owner or reviewer. Review the author, time, current value and proposed value. Restore field applies a new edit. Cancel or Escape leaves the task as it was. Reopen completed work before changing it. A newer edit requires another comparison. Viewers can inspect history but cannot restore fields.
 
 The browser-only board stores history and receipts in IndexedDB. Each save or field restore writes the board, journal and receipt together. A receipt contains the workspace and request IDs, a digest of the operation and payload, and the committed revision. An identical retry returns that revision even after another edit or a reload. Changing the operation or payload under the same ID returns a conflict. Older boards with only a last request ID cannot verify a retry of that edit. Recheck the current board before submitting a new edit. Personal JSON downloads omit receipts.
 
@@ -276,7 +276,7 @@ Launch `node link-client.js mcp --tasks` to expose `get_task_fields` and `change
 
 ### Human assignments
 
-With the same session, run `node link-client.js assignments 1` to read task 1, including member UUIDs, roles, revision and account version. Use the current values in `node link-client.js assign TASK REVISION VERSION PATCH [UUID]`. For example, `node link-client.js assign 1 8 5 '{"reviewer":null}'` clears the reviewer. Set owner or reviewer to a member UUID or null. Set watchers to an array of distinct workspace UUIDs or an empty array to clear. Omitted fields stay unchanged. Retry the identical command with the mutation UUID printed to stderr.
+With the same session, run `node link-client.js assignments 1` to read task 1, including member UUIDs, roles, revision and account version. Use the current values in `node link-client.js assign TASK REVISION VERSION PATCH [UUID]`. For example, `node link-client.js assign 1 8 5 '{"reviewer":null}'` clears the reviewer. Set owner or reviewer to a member UUID or null. Set watchers to an array of distinct account UUIDs from this workspace or an empty array to clear. Omitted fields stay unchanged. Retry the identical command with the mutation UUID printed to stderr.
 
 Launch `node link-client.js mcp --assignments` to also expose `get_task_assignments` with a numeric task ID in `task` and `change_task_assignments` with `task`, `revision`, `version`, `patch` and `mutation`. For direct POST requests use `/api/assignments` with the same headers and workspace as links and action `list` or `assign`. The executor is read-only here. Changing a person leaves active attempts under the original session's control.
 
@@ -412,6 +412,7 @@ Find settings → General lets the local owner choose a configured default agent
 In Settings → Personal → Find settings, search for "recurring work". Schedules and Queue monitors open the same list. Board only hides these entries without stopping existing schedules. Owners and admins can manage the shared list. On a personal board the browser profile manages its own list.
 
 - Scheduled work creates a To do task with no owner or reviewer.
+- **Project update draft** creates a task for the person who set up the schedule. Check the figures and up to 20 linked tasks before sharing. The schedule sends nothing to the audience.
 - A queue monitor samples the selected project's To do, In progress or In review stage. It posts to Inbox → Discussions for that project when the count reaches the threshold. It rearms after sampling a lower count.
 - **Open checklist report** posts the total number of unfinished checklist items and affected tasks. It lists up to eight task numbers with counts. It excludes finished tasks, titles and checklist text.
 - Scheduled reports post stage counts in project discussions. Reports and queue monitors use the board as it stood at the start of each check. Archived and backlog tasks do not count.
@@ -510,7 +511,7 @@ A suggestion needs a declared task type or work of the same type independently a
 
 Open Library → SOPs → New SOP → Browse catalog or import. Read-only roles can open Catalog directly from SOPs. Use Import SOP to review a saved playbook before publishing. The searchable index covers 19 source documents. A source link opens the reviewed revision on GitHub. Search and draft creation work locally. The suggested document owners and 30- or 90-day review intervals are planning defaults. Pick a workspace owner for each procedure before use.
 
-Three starters cover intake, change review and release readiness. Expand Steps and example for the expected outcome and optional developer view. Use starter creates an editable copy. Saving a draft or publishing never starts a run. An existing task keeps its selected version.
+Three starters cover intake, change review and release readiness. Five more procedures support the planning pilot. Expand Steps and example for the expected outcome and optional developer view. Use starter creates an editable copy. Saving a draft or publishing never starts a run. An existing task keeps its selected version.
 
 Run `node check-catalog.js /path/to/docs` against a checkout of the guidance to detect missing or changed files and overdue reviews. The browser shows review dates and flags older starter versions without making a network request. Update the pinned source revision, file identifiers and reference check date after reviewing changes. Increment the starter version for changes to its guidance.
 
@@ -561,7 +562,7 @@ Choose Browse templates on an empty board or Start from in New task. Start from 
 
 Template edits in New task belong to this copy. Cancel discards them and preserves any earlier blank-task draft. Edit the shared template in Library to change what teammates start with. Versioned SOPs have a separate workflow.
 
-In Templates, choose a published procedure to preview the current edition. Open Procedure and policy to inspect the original. Creating a task pins the edition alongside its editable manual checks. Save as template lets you keep a private template with your chosen defaults. Select a saved copy to share it with the workspace or add it to your personal Library. This makes a separate template without the deadline or procedure policy.
+In **New task → Start from → Procedures**, choose a published procedure to preview the current edition. Open Procedure and policy to inspect the original. Creating a task pins the edition alongside its editable manual checks. Save as template lets you keep a private template with your chosen defaults. Select a saved copy to share it with the workspace or add it to your personal Library. This makes a separate template without the deadline or procedure policy.
 
 On a local server with a configured helper, the owner can use Edit check to assign one step. This records responsibility only. It sends no prompt, runs no tools and never marks the check complete. Duplicating the task clears those assignments.
 
@@ -618,7 +619,7 @@ The test launches the installed CLI in a disposable profile with tools disabled.
 
 A local owner can follow a task in an existing Rex session on macOS. This is optional. Leave it off for shared deployments. Use a trusted Rex installation, your own local Rex socket and a dedicated detached Git worktree for the viewers. Keep the checkout separate from any repository being edited.
 
-Start the local server with its usual agent settings. From `standalone`, substitute your actual socket and review checkout paths.
+From `standalone`, set your usual agent options and substitute your actual socket and review checkout paths before starting the local server.
 
 ```sh
 export REX_LOCAL_SOCKET=/absolute/path/to/rex.sock
@@ -665,7 +666,7 @@ For a personal board, select the downloaded file to verify it. This browser reco
 
 ### Library acceptance
 
-From `standalone`, run `node test/library-acceptance.js` with Chrome and the matching Playwright WebKit browser installed. It checks the personal board at 320px and a fresh password-protected local workspace at 1440px in each browser. It cancels a draft, reuses the pricing template twice, checks the original, searches every catalog title and publishes two versions of each starter. Existing tasks must keep their initial steps. Any request to the agent endpoint fails the run.
+From `standalone`, run `node test/library-acceptance.js` with Chrome and the matching Playwright WebKit browser installed. It checks the personal board at 320px and a fresh password-protected local workspace at 1440px in each browser. It cancels a draft, reuses the pricing template twice, checks the original, searches every catalog title and publishes two versions of each of the three original starters. It skips the five pilot procedures. Existing tasks must keep their initial steps. Any request to the agent endpoint fails the run.
 
 #### Review after a check retry
 

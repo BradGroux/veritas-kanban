@@ -14,7 +14,7 @@ Use scripted planning exercises for 7.0. Track [unaided reader observations](htt
 
 ## Joint 7.0 release
 
-Ship the [standalone web client and server](README.md) and the [SwiftUI Mac client](../mac/README.md) together. Release the Mac app on GitHub and the Mac App Store together. [Launch tracking](https://github.com/BradGroux/veritas-kanban/issues/2130) and [release acceptance](https://github.com/BradGroux/veritas-kanban/issues/1950) remain open.
+Ship the [standalone web client and server](README.md) and the [SwiftUI Mac client](../mac/README.md) together. Release the Mac app on GitHub and the Mac App Store together. Check [launch tracking](https://github.com/BradGroux/veritas-kanban/issues/2130) and [release acceptance](https://github.com/BradGroux/veritas-kanban/issues/1950) for current status.
 
 Block publication on [workspace migration and recovery](https://github.com/BradGroux/veritas-kanban/issues/2159), [complete parity review](https://github.com/BradGroux/veritas-kanban/issues/2160), [API and CLI migration](https://github.com/BradGroux/veritas-kanban/issues/2152) and [Homebrew verification](https://github.com/BradGroux/veritas-kanban/issues/2156). Use the [migration runbook](../docs/MIGRATION.md).
 
@@ -61,10 +61,15 @@ Keep private backups and real user data out of issues and recordings. For every 
 
 ### Earlier acceptance checks
 
-Use the offline writing project and shared software project from [#1978](https://github.com/BradGroux/veritas-kanban/issues/1978) and [#1987](https://github.com/BradGroux/veritas-kanban/issues/1987) to rehearse 6.4 upgrades, rollback, denied access and preservation of evidence. Apply the stable identity, duplicate handling, read-only preview and human conflict review checks from [#1972](https://github.com/BradGroux/veritas-kanban/issues/1972) and [#1973](https://github.com/BradGroux/veritas-kanban/issues/1973) to imports and transfers in 7.0. Keep future delivery management, live connectors, incident tracking and impact analysis on their existing milestones.
+Use the offline writing project and shared software project from [#1978](https://github.com/BradGroux/veritas-kanban/issues/1978) and [#1987](https://github.com/BradGroux/veritas-kanban/issues/1987) to rehearse an upgrade from 7.0 build 11, rollback, denied access and preservation of evidence. For 6.4, use the [separate migration rehearsal](../docs/MIGRATION.md#rehearse-with-the-installed-mac-exporter).
+
+Apply the stable identity, duplicate handling, read-only preview and human conflict review checks from [#1972](https://github.com/BradGroux/veritas-kanban/issues/1972) and [#1973](https://github.com/BradGroux/veritas-kanban/issues/1973) to imports and transfers in 7.0. Check live support for each connector separately.
+
+For a delivery problem, record the impact, owner, response and recovery on the delivery itself. A separate incident tracker is outside 7.0.
 
 ## Future chat
-Voice support is planned. Start with explicit recording, cancellation and an editable transcript before sending in the current project thread. Decide on spoken responses and two-way voice separately.
+
+On supported devices, you can dictate a task title and have its status read aloud. Voice chat is planned. Start with explicit recording, cancellation and an editable transcript before sending in the current project thread. Decide on spoken responses and two-way voice separately.
 
 ## Messages in future 7.x builds
 
@@ -84,7 +89,7 @@ All four phases are implemented in the standalone web app. The [user guide](GUID
 
 ### 2. Agent oversight
 - Reuse agent profiles, instructions and skills. Review approvals and execution history.
-- Pause all agent work and set one monthly workspace run budget with warnings and an optional hard limit.
+- Pause dispatch on the local server and set one monthly workspace run budget with warnings and an optional hard limit.
 - Keep skill versions, compare them and restore earlier instructions.
 
 ### 3. Reliability
@@ -98,4 +103,4 @@ All four phases are implemented in the standalone web app. The [user guide](GUID
 - Use My work for attention, approvals, active agents, blockers, approaching deadlines and recent completions. Omit empty groups and unconfigured agents.
 
 ## Scope limits
-Defer milestones and custom fields. Leave out extra follower features, out-of-office delegation, formal offboarding, project permissions, agent performance analytics, workload and Gantt views, duplicate detection, cross-device draft sync, a conflict inbox, configurable retention, standalone dashboards, daily digests, custom shortcuts and shared filters.
+Defer milestones and custom fields. Leave out extra follower features, out-of-office delegation, formal offboarding, project permissions, agent performance analytics, workload and Gantt views, general detection of duplicate tasks, cross-device draft sync, a conflict inbox, configurable retention, standalone dashboards, daily digests, custom shortcuts and shared filters.

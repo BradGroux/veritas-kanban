@@ -4,11 +4,11 @@
 
 [Design rationale and current paths](../V7-DESIGN.md)
 
-These proposed transitions describe design intent. The recovery column includes behavior still to implement. Use the first column to find a familiar feature. The proposal puts cross-task evidence in Reports. In the current app, use **Inbox → Activity → Decisions and evidence**.
+This map records design proposals. Some features and recovery steps fall outside 7.0. Use the first column to find a familiar feature. The proposal puts cross-task evidence in Reports. In the current app, use **Inbox → Activity → Decisions and evidence**.
 
 ## Workspace views
 
-| Current entry     | Proposed location     | Steps                                                                                            | Design decision and recovery                                                                     |
+| Entry point       | Proposed location     | Steps                                                                                            | Design decision and recovery                                                                     |
 | ----------------- | --------------------- | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
 | Board             | Project               | Open project → filter or switch layout → select, reorder or move work → confirm status           | Keep selection through layout changes. Restore original position on rejected moves.              |
 | Home              | My work               | Resume last project or scan assigned, due, pinned and recently touched work → open task → return | Keep one personal queue. Remove Home reporting and self-link. Empty queue offers project switch. |
@@ -31,7 +31,7 @@ These proposed transitions describe design intent. The recovery column includes 
 
 ## Inside a task
 
-| Current entry    | Proposed location | Steps                                                                                          | Design decision and recovery                                                       |
+| Entry point      | Proposed location | Steps                                                                                          | Design decision and recovery                                                       |
 | ---------------- | ----------------- | ---------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
 | Overview         | Task              | Open card, link or search result → read title, state and next action → act                     | Remove mode switch and duplicate title. Offer recovery for missing or stale links. |
 | Details          | Task              | Rename → edit brief, ownership, reviewer, priority, type, project, sprint and deadline → save  | Keep fields on the task. Preserve local draft through conflict or reconnect.       |
@@ -54,7 +54,7 @@ These proposed transitions describe design intent. The recovery column includes 
 
 ## Settings
 
-| Current entry    | Proposed location     | Steps                                                                                             | Design decision and recovery                                                           |
+| Entry point      | Proposed location     | Steps                                                                                             | Design decision and recovery                                                           |
 | ---------------- | --------------------- | ------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
 | General          | Settings / Personal   | Set identity, theme, start page, mode and defaults → preview → save                               | Apply per user. Allow reset without clearing shared data.                              |
 | Board            | Settings / Project    | Edit columns, card visibility and movement rules → reorder → save                                 | Preview affected work before removing a populated column.                              |
@@ -79,7 +79,7 @@ These proposed transitions describe design intent. The recovery column includes 
 
 ## Entry points, handoffs and recovery
 
-| Current entry                  | Proposed location | Steps                                                                                                        | Design decision and recovery                                                                    |
+| Entry point                    | Proposed location | Steps                                                                                                        | Design decision and recovery                                                                    |
 | ------------------------------ | ----------------- | ------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------- |
 | Setup and sign-in              | Settings / People | Choose local or team → initialize owner or accept invite → authenticate → select workspace → sign out        | Handle expired invitation, invalid key, recovery and offline state before loading private work. |
 | New task                       | Project           | Start blank, from selection, playbook or shortcut → enter title → check duplicates → create → open           | One composer. Preserve draft and prevent repeat submissions.                                    |

@@ -35,7 +35,7 @@ A person returning to the pricing review should see who approved it and which dr
 
 ## Learn with an optional project
 
-Start with an empty project or choose **Explore demo projects**. Select one to load three practice tasks. Reopen it from **Demo projects** to continue. **Archive demo** keeps your tasks, edits and messages. Choose **Restore** in the demo picker to bring them back. No accounts, remote sends, external repositories or paid models are required.
+Start with an empty project or choose **Explore demo projects**. Select one to load three practice tasks. Reopen it from **Demo Projects** to continue. **Archive demo** keeps your tasks, edits and messages. Choose **Restore** in the demo picker to bring them back. Practice on a personal board offline without an account. To try a handoff with a teammate, use separate accounts in a shared workspace.
 
 | Practice project        | What to try                                                    | What to look for                              |
 | ----------------------- | -------------------------------------------------------------- | --------------------------------------------- |
@@ -48,7 +48,7 @@ Start with an empty project or choose **Explore demo projects**. Select one to l
 
 ## How to read the journey map
 
-The [journey reference](design/V7-JOURNEYS.md) starts with the user’s existing entry point. Each row identifies the proposed destination, steps and recovery behavior. Several paths can end on the same task. A path describes intent and does not establish that every state has been tested.
+The [journey reference](design/V7-JOURNEYS.md) starts with an entry point for each proposal. Each row identifies the proposed destination, steps and recovery behavior. Several paths can end on the same task. A path describes intent and does not establish that every state has been tested.
 
 Keep controls aligned with the work they affect. Use the same heading, body and secondary text styles across pages. Keep the page inset and spacing between related controls consistent. Show keyboard focus on the control being operated. Avoid page-sized outlines, sticky shortcut strips over content and a second navigation column in Settings. Show connection trouble when it affects the work.
 
