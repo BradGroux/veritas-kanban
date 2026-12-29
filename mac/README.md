@@ -226,7 +226,7 @@ For edits, choose [Pi (ChatGPT)](../docs/v7/PROVIDERS.md#pi-coding-assignments) 
 
 [Install the optional Pi action](../docs/v7/PROVIDERS.md#mac-personal-task-reviews) to ask about a task using a local model. The action runs independently of the VERITAS server.
 
-From this directory on a development Mac with Node 26, Pi 1.10.0 and Apple Intelligence available, run `bash script/build_and_run.sh --build` followed by `node script/verify-pi.mjs`. This checks missing setup, provider selection, preview and persistence using the isolated rehearsal board, a temporary checkout and an on-device model. The script reserves `veritas-pi-rehearsal` in Application Scripts for the test, refuses to replace an existing action there and cleans up its temporary install. Run one rehearsal at a time.
+From this directory on a development Mac with Node 26, Apple Intelligence and either Pi 1.10.0 or 1.12.0, run `bash script/build_and_run.sh --build` followed by `node script/verify-pi.mjs`. This checks missing setup, provider selection, preview and persistence using the isolated rehearsal board, a temporary checkout and an on-device model. The script reserves `veritas-pi-rehearsal` in Application Scripts for the test, refuses to replace an existing action there and cleans up its temporary install. Run one rehearsal at a time.
 
 For a signed app run `node script/verify-pi.mjs direct "/path/to/VERITAS.app" "$(git rev-parse HEAD)"` from the matching checkout. Substitute `testflight` for `direct` to check the installed beta and its receipt. The script checks the app signature, entitlements and embedded revision before launch. It leaves the app bundle and the personal board alone.
 

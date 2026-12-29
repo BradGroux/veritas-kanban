@@ -1,6 +1,6 @@
 // Optional user action. Only the installer supplies the executable and route.
 import { createInterface } from "node:readline";
-import { piProfile } from "./pi.js";
+import { isPiReviewVersion, piProfile } from "./pi.js";
 import { localPi } from "./pi-local.js";
 import { z } from "zod";
 
@@ -22,10 +22,10 @@ export async function setup(entry, options) {
   const report = await installation.check();
   if (
     report.protocol !== "compatible" ||
-    report.version !== "1.10.0" ||
+    !isPiReviewVersion(report.version) ||
     report.policy !== "probe-only"
   )
-    throw Error("Check Pi 1.10.0.");
+    throw Error("Check Pi 1.10.0 or 1.12.0.");
   return start;
 }
 

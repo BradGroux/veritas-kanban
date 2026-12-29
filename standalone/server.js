@@ -8,7 +8,7 @@ import { parseCommand, previewPlan, readResource, resources } from "./workspace-
 import { automaticBackups } from "./automatic-backups.js";
 import { gitChange } from "./git-evidence.js";
 import { localPi } from "./pi-local.js";
-import { piProfile } from "./pi.js";
+import { isPiReviewVersion, piProfile } from "./pi.js";
 import { admission } from "./admission.js";
 import { openWorkspaceReader } from "./recovery.js";
 import { attachLive } from "./live.js";
@@ -136,7 +136,7 @@ if (pi && !domain && process.argv[2] !== "--container" && process.env.VERITAS_PI
   try {
     const options = JSON.parse(process.env.VERITAS_PI_REVIEW);
     localPi(pi, options);
-    if ((await pi.check()).version !== "1.10.0") throw Error();
+    if (!isPiReviewVersion((await pi.check()).version)) throw Error();
     await pi.checkedEntry();
     engines.Pi = {
       target: { href: randomUUID() },

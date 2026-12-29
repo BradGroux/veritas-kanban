@@ -152,9 +152,9 @@ Open **Settings → Find settings**. The directory includes search terms for old
 
 ## Provider and release limits
 
-The [Pi check](README.md#optional-pi-readiness-check) runs offline for the local owner. Live Pi dispatch and Rex launch are unavailable in this web build. Development fixtures exercise isolated processes and read-only terminal status. For offline Mac work and private team connections see [Mac support](../docs/mac/README.md). Voice chat and external publication are outside this web workflow. Use [local verification](README.md#verification). Hosted CI is disabled. A local result does not authorize a release.
+The [Pi check](README.md#optional-pi-readiness-check) runs offline for the local owner. On a Mac, the local owner can also [enable read-only Pi task reviews](../docs/v7/PROVIDERS.md#enable-local-reviews). Rex launch remains unavailable in this web build. Development fixtures exercise isolated processes and read-only terminal status. For offline Mac work and private team connections see [Mac support](../docs/mac/README.md). Voice chat and external publication are outside this web workflow. Use [local verification](README.md#verification). Hosted CI is disabled. A local result does not authorize a release.
 
-The [Pi probe](../docs/v7/PROVIDERS.md#pi-installation-check) recognizes 1.8.0 and 1.10.0. The local check used 1.10.0 with a temporary profile. It cannot confirm that your account can complete a task. The [Rex monitor test](README.md#rex-monitor-qualification) used Rex 1.1.0-preview.4, API revision 69, with two disposable viewers. It exercises a server restart. It does not verify recovery of a live coding session after a Mac restart.
+The [Pi probe](../docs/v7/PROVIDERS.md#pi-installation-check) recognizes 1.8.0, 1.10.0 and 1.12.0. Local checks used temporary profiles with 1.10.0 and 1.12.0. They cannot confirm that your account can complete a task. The [Rex monitor test](README.md#rex-monitor-qualification) used Rex 1.1.0-preview.4, API revision 69, with two disposable viewers. It exercises a server restart. It does not verify recovery of a live coding session after a Mac restart.
 
 ## Plan work with a small team
 

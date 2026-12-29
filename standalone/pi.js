@@ -13,6 +13,10 @@ import { dirname, join, isAbsolute } from "node:path";
 import { tmpdir } from "node:os";
 import { promisify } from "node:util";
 const exec = promisify(execFile);
+// Pi 1.8.0 supports the idle probe only. Qualify review versions individually.
+export function isPiReviewVersion(version) {
+  return version === "1.10.0" || version === "1.12.0";
+}
 export const piProbeFlags = Object.freeze([
   "--mode",
   "rpc",
@@ -192,7 +196,7 @@ export function piProfile(
       const version = await invoke(initial.path, ["--version"], options);
       if (!/^\d+\.\d+\.\d+$/.test(version)) throw Error();
       result.version = version;
-      if (!["1.8.0", "1.10.0"].includes(version))
+      if (version !== "1.8.0" && !isPiReviewVersion(version))
         return { ...result, protocol: "unsupported" };
       const requests = commands.map((type) => ({ type, id: randomUUID() }));
       const selection = inspectReadiness(
@@ -227,8 +231,8 @@ export function piProfile(
     // Host only. Pin an explicit installation check before any launch.
     // The isolated child must still match the reviewed model and session.
     async checkedEntry() {
-      if (!pin || pin.version !== "1.10.0")
-        throw Error("Check Pi 1.10.0 before starting a task.");
+      if (!isPiReviewVersion(pin?.version))
+        throw Error("Check Pi 1.10.0 or 1.12.0 before starting a task.");
       const fresh = await probe();
       if (fresh.protocol !== "compatible" || fresh.policy !== "probe-only")
         throw Error("Pi changed. Review the installation again.");

@@ -224,7 +224,7 @@ Team sessions cannot use the local owner’s Pi process. Keep shared execution d
 
 On a local server, the owner can open **Settings → Find settings**, search for **Check Pi** and select **Providers & routing → Check Pi**. VERITAS starts Pi in a temporary profile and checks the RPC responses. It ignores your usual login. When the temporary profile selects an available model, the panel shows its provider and model ID. If you see **No model in the temporary profile**, open your regular Pi session and use `/model` to check its selection. Keep credentials out of the panel. This check leaves your chosen provider unchanged.
 
-The probe accepts Pi 1.8.0 and 1.10.0. If VERITAS cannot find Pi, check the host’s `VERITAS_PI_CLI` path. If the installation, selected model or provider changed, review the change before restarting the host. A second successful probe can still report a change when the model differs. Shared servers disable this check. The Mac assignment picker does not offer Pi. On a Mac running the standalone web server, the host can enable task reviews separately.
+The probe accepts Pi 1.8.0, 1.10.0 and 1.12.0. If VERITAS cannot find Pi, check the host’s `VERITAS_PI_CLI` path. If the installation, selected model or provider changed, review the change before restarting the host. A second successful probe can still report a change when the model differs. Shared servers disable this check. The Mac assignment picker does not offer Pi. On a Mac running the standalone web server, the host can enable task reviews separately.
 
 ### What the local Pi runner can do
 
@@ -240,7 +240,7 @@ These limits apply only to the Pi runner. Mac coding clients run through the sep
 
 Start a trusted model service that streams OpenAI-compatible Chat Completions on loopback. In this example it serves model `review` on port 8080 and accepts the placeholder token `local-only`. Change the model and port to match your service. Never put credentials in this configuration.
 
-From the repo root on macOS with Node 26 and Pi 1.10.0 installed, create a dedicated checkout and set the review options.
+From the repo root on macOS with Node 26 and either Pi 1.10.0 or 1.12.0 installed, create a dedicated checkout and set the review options.
 
 ```sh
 git worktree add --detach ../pi-review HEAD
@@ -272,7 +272,7 @@ If the check fails, verify the Pi version and checkout, then rerun the installer
 
 #### Verify the installation
 
-To exercise Pi 1.10.0 on a development Mac, run the following from the repository root.
+To exercise Pi 1.10.0 or 1.12.0 on a development Mac, run the following from the repository root.
 
 ```sh
 cd standalone
@@ -280,7 +280,7 @@ TEST_PI=/opt/homebrew/opt/pi-coding-agent/libexec/bin/pi node --test test/pi-off
 node --test test/pi-isolation.test.js test/pi-turn.test.js test/pi.test.js
 ```
 
-The first command includes a controlled policy fixture that runs through the production launcher. It checks denied checkout writes, access outside the checkout, child processes and a second loopback listener. The other checks use the installed CLI and a loopback service that supplies scripted responses. The launcher repeats its installation check and requires the previously selected Pi 1.10.0 bundle. Pi 1.8.0 supports installation checks only. Before sending the task, the turn adapter queries the running child for its current state, session usage and available models. A busy session, prior messages, previous tool calls or a changed provider or model stop the request. The changed-model case expects zero provider calls. The second checks disposable worktrees, cancellation, session identity and cleanup. To run an additional model-backed check on a Mac with Apple Intelligence available, run this from `standalone`.
+The first command includes a controlled policy fixture that runs through the production launcher. It checks denied checkout writes, access outside the checkout, child processes and a second loopback listener. The other checks use the installed CLI and a loopback service that supplies scripted responses. The launcher repeats its installation check and requires the same Pi version and bundle that passed the initial check. Pi 1.8.0 supports installation checks only. Before sending the task, the turn adapter queries the running child for its current state, session usage and available models. A busy session, prior messages, previous tool calls or a changed provider or model stop the request. The changed-model case expects zero provider calls. The second checks disposable worktrees, cancellation, session identity and cleanup. To run an additional model-backed check on a Mac with Apple Intelligence available, run this from `standalone`.
 
 ```sh
 TEST_PI_APPLE=1 TEST_PI=/opt/homebrew/opt/pi-coding-agent/libexec/bin/pi node --test test/pi-offline.js

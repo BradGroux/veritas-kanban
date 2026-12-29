@@ -458,7 +458,7 @@ Choose Settings → Find settings → Providers & routing → Check Pi as the si
 
 The host looks for the Homebrew JavaScript entry at `/opt/homebrew/opt/pi-coding-agent/libexec/bin/pi`. On other installations set `VERITAS_PI_CLI` to the absolute path of the trusted Pi bundle’s `cli.js`. Use an operator-managed local directory. This runs installed code as the host user. The check uses Node permissions and on macOS also runs under sandbox-exec with network access disabled. Other hosts require Node network permission support for the offline check. See [provider access](../docs/v7/PROVIDERS.md#what-each-provider-can-access).
 
-The check accepts 1.8.0 and 1.10.0 and sends only idle RPC checks. It gives each process five seconds and limits each output stream to 128 KiB. A blank temporary profile does not use existing logins. Missing model setup describes that isolated profile. Bundle changes after a successful probe require operator review and a host restart. This check never enables execution or confirms a working provider login.
+The check accepts 1.8.0, 1.10.0 and 1.12.0 and sends only idle RPC checks. It gives each process five seconds and limits each output stream to 128 KiB. A blank temporary profile does not use existing logins. Missing model setup describes that isolated profile. Bundle changes after a successful probe require operator review and a host restart. This check never enables execution or confirms a working provider login.
 
 ## Offline issue imports
 
@@ -597,14 +597,14 @@ Run `node --test test/recovery.test.js` for disposable backup, interruption, ret
 
 ### Pi qualification limits
 
-Pi starts disabled. On a Mac, the local owner can [enable task reviews](../docs/v7/PROVIDERS.md#enable-local-reviews) with Pi 1.10.0 and a loopback model. Local harness and model routes remain separate text providers with their own configuration. The team server cannot use them. A successful check leaves the default provider unchanged.
+Pi starts disabled. On a Mac, the local owner can [enable task reviews](../docs/v7/PROVIDERS.md#enable-local-reviews) with a loopback model and Pi 1.10.0 or 1.12.0. Local harness and model routes remain separate text providers with their own configuration. The team server cannot use them. A successful check leaves the default provider unchanged.
 
 Run `node --test test/pi*.test.js` for the readiness and controlled transport checks. On a Mac host with sandbox-exec, a disposable linked worktree test launches a controlled JavaScript fixture with the same disabled tool flags. The fixture can write one approved file. This test excludes network access and child processes. It does not qualify arbitrary Pi code or third-party providers for shared execution.
 
-The isolated turn reader follows the Pi 1.10.0 RPC event format. It checks command IDs and waits for settlement through retries and compaction. It records one streaming event per assistant message, withholds partial text, rejects unexpected tool calls and queued prompts, and returns settled text only for review. Reattachment requires an active in-memory attempt with matching workspace, task, session and attempt identifiers. Restart requires a fresh attempt. No model credentials or terminal sessions are needed for these tests.
+The isolated turn reader follows the RPC event format in Pi 1.10.0 and 1.12.0. It checks command IDs and waits for settlement through retries and compaction. It records one streaming event per assistant message, withholds partial text, rejects unexpected tool calls and queued prompts, and returns settled text only for review. Reattachment requires an active in-memory attempt with matching workspace, task, session and attempt identifiers. Restart requires a fresh attempt. No model credentials or terminal sessions are needed for these tests.
 
 
-On macOS with Node 26 and a trusted Homebrew installation of Pi 1.10.0, run the following optional integration check from the web repository.
+On macOS with Node 26 and a trusted Homebrew installation of Pi 1.10.0 or 1.12.0, run the following optional integration check from the web repository.
 
 ```sh
 TEST_PI=/opt/homebrew/opt/pi-coding-agent/libexec/bin/pi node --test test/pi-offline.js

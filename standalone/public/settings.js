@@ -868,7 +868,7 @@ customElements.define(
               : report.policy === "changed"
                 ? ""
                 : report.protocol !== "compatible"
-                  ? "Check the host runtime and Pi version. The offline check supports 1.8.0 and 1.10.0."
+                  ? "Check the host runtime and Pi version. The offline check supports 1.8.0, 1.10.0 and 1.12.0."
                   : report.model === "missing"
                     ? "Run /model in your usual Pi session to check your selection. This temporary profile cannot see your login."
                     : "Use your current provider for tasks. This check leaves your default unchanged.";

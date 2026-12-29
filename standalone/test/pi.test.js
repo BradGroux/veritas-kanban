@@ -20,7 +20,7 @@ async function bundle(t, mode = "ok") {
  assert.equal(process.env.PI_OFFLINE,"1");
  assert.deepEqual(readdirSync("."),[]);
  assert.equal(process.env.VERITAS_HARNESS_TOKEN,undefined);
- if(process.argv[2]==="--version"){console.log(mode==="version"?"2.0.0":mode==="current"?"1.10.0":"1.8.0");process.exit()}
+ if(process.argv[2]==="--version"){console.log(/^\\d/.test(mode)?mode:"1.8.0");process.exit()}
  assert.deepEqual(process.argv.slice(2),["--mode","rpc","--no-session","--offline","--no-tools","--no-extensions","--no-skills","--no-themes","--no-prompt-templates","--no-context-files","--no-mcp"]);
  if(mode==="timeout")await new Promise(()=>{setInterval(()=>{},100)});
  const requests=readFileSync(0,"utf8").trim().split("\\n").map(s=>JSON.parse(s));
@@ -66,7 +66,8 @@ test("Pi rejects mismatched responses, duplicate IDs, hangs and unqualified vers
     bad: "incompatible",
     duplicate: "incompatible",
     timeout: "timeout",
-    version: "unsupported",
+    "2.0.0": "unsupported",
+    "1.12.1": "unsupported",
   })) {
     const result = await piProfile(
       await bundle(t, mode),
@@ -177,9 +178,13 @@ test("Disabled Pi distinguishes missing executable, missing model and incompatib
   });
   await new Promise(resolve => provider.listen(0, "127.0.0.1", resolve));
   t.after(() => provider.close());
+  const installedVersion = process.env.TEST_PI
+    ? (await piProfile(process.env.TEST_PI).check()).version
+    : null;
+  if (process.env.TEST_PI) assert.ok(["1.10.0", "1.12.0"].includes(installedVersion));
   for (const [mode, expected] of [
     ["ok", ["Found", "1.8.0", "Compatible", "fixture / offline-fixture · Login unverified", "Offline checks only"]],
-    ...(process.env.TEST_PI ? [["installed", ["Found", "1.10.0", "Compatible", "No model in the temporary profile", "Offline checks only"]]] : []),
+    ...(process.env.TEST_PI ? [["installed", ["Found", installedVersion, "Compatible", "No model in the temporary profile", "Offline checks only"]]] : []),
     ["absent", ["Pi not installed", "Not checked", "Not checked", "Not checked", "Disabled"]],
     ["missing", ["Found", "1.8.0", "Compatible", "No model in the temporary profile", "Offline checks only"]],
     ["bad", ["Found", "1.8.0", "Incompatible response", "Not checked", "Disabled"]],
@@ -227,15 +232,20 @@ test("Pi rejects a different selected model even when both probes are ready", as
   assert.equal(next.policy, "changed");
   assert.equal(next.enabled, false);
   assert.equal(next.model, "unchecked");
-  const current = await bundle(t, "current");
-  const installed = piProfile(current);
-  await assert.rejects(installed.checkedEntry(), /Check Pi/);
-  assert.equal((await installed.check()).version, "1.10.0");
-  const { realpath } = await import("node:fs/promises");
-  assert.equal(await installed.checkedEntry(), await realpath(current));
-  await writeFile(join(current, "..", "dependency.js"), "new chunk");
-  await assert.rejects(installed.checkedEntry(), /Pi changed/);
   const old = piProfile(await bundle(t));
   assert.equal((await old.check()).version, "1.8.0");
   await assert.rejects(old.checkedEntry(), /Check Pi/);
 });
+
+for (const version of ["1.10.0", "1.12.0"]) {
+  test(`Pi ${version} reviews require a checked, unchanged installation`, async (t) => {
+    const current = await bundle(t, version);
+    const installed = piProfile(current);
+    await assert.rejects(installed.checkedEntry(), /Check Pi/);
+    assert.equal((await installed.check()).version, version);
+    const { realpath } = await import("node:fs/promises");
+    assert.equal(await installed.checkedEntry(), await realpath(current));
+    await writeFile(join(current, "..", "dependency.js"), "new chunk");
+    await assert.rejects(installed.checkedEntry(), /Pi changed/);
+  });
+}
