@@ -1,6 +1,6 @@
 # Mac acceptance crosswalk
 
-The 7.0 runner uses the signed SwiftUI app and its bundled WebKit exercises. The 6.4 runner remains available for Electron packages. Scenario IDs preserve the old inventory. The table explains the behavior each ID checks in the redesign.
+The 7.0 runner uses the signed SwiftUI app and its bundled WebKit exercises. For the [6.4 Electron runner](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/scripts/native-ui/run.mjs), use a separate checkout of that tag. The older scripts depend on the removed Electron app and server. Scenario IDs preserve the old inventory. The table explains the behavior each ID checks in the redesign.
 
 ## Migration notice on a normal launch
 

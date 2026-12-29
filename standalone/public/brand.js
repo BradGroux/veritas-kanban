@@ -36,7 +36,7 @@ const offlineFixes = {
   "SPACE-01": ["Temporary storage", "checkout", "There is no space for a temporary checkout. Existing results stay on the board. Free space on the Mac and check setup again."],
   "SPACE-02": ["Result storage", "results", "The patch or test output did not fit. Existing files stay on the board. Check Run limits and split the task before assigning more work."],
   "SYNC-01": ["Workspace disconnected", "connection", "Recent edits may still be local. Keep this window open. Confirm the server address and workspace, reconnect to Tailscale, then check save status. Disconnecting leaves server data intact. Revoking a session ends its access."],
-  "RESTORE-01": ["Backup verification", "restore", "A download alone cannot confirm recovery. Keep the original board and backup. Restore into an empty destination and compare the reconciliation report before replacing anything."],
+  "RESTORE-01": ["Backup verification", "restore", "Keep the original board and backup. Choose Check a backup and compare the date and counts. Restore a trusted file on a fresh board, then check the tasks and play any recordings."],
   "RUN-01": ["Interrupted assignment", "execution", "The last attempt has no confirmed result. Check Results and the agent’s own history before assigning again. A retry can incur another charge."],
 };
 function recoveryTopic(code) {
@@ -48,7 +48,7 @@ function offlineHelp() {
     <ol class="steps">
       <li><b>Choose a board.</b> A personal board stays in this browser or Mac app. For shared work, connect to your team’s server over Tailscale. Verify the address and workspace name before signing in.</li>
       <li><b>Create a task.</b> Give it a title and save it. Check that it appears on your board. You can stop here.</li>
-      <li><b>Optional Mac coding setup.</b> On a personal task, open Run. Choose the agent and test, then Check setup. Approve only the repository you want to use. The check runs outside the app and sends no task text. Assigning work requires separate confirmation.</li>
+      <li><b>Optional Mac coding setup.</b> On a Personal Board task, choose More → Run → Assign coding work. If Run is missing, choose Agent ready under Settings → Find settings → General → Product mode. Select an agent and test, then choose Check setup. Approve only the repository you want to use. The check runs outside the app and sends no task text. Assigning work requires separate confirmation.</li>
     </ol>
     <p>Disconnecting leaves the server copy in place. Revoking a browser ends its access. Before deleting data, verify the workspace and restore a backup in a separate location.</p>
     ${Object.entries(offlineFixes).map(([code,[label,,help]])=>`<details><summary>${label} · ${code}</summary><p>${help}</p></details>`).join("")}</section>`;
