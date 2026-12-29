@@ -71,6 +71,9 @@ test('publication evidence includes guides, examples and artwork outside docs', 
     'standalone/examples/request/plan.json', 'assets/brand/veritas-kanban-icon-source.jpg',
     'standalone/public/veritas.png', 'prompt-registry/README.md',
     'standalone/example-connection.js', 'standalone/LUCIDE-LICENSE',
+    '.github/ISSUE_TEMPLATE/config.yml', 'standalone/vk.js', 'standalone/public/app.js',
+    'standalone/public/brand.js', 'standalone/public/brief-editor.js',
+    'standalone/public/diagnostics.js', 'standalone/public/settings.js',
   ]) assert.ok(files.includes(file), file);
   assert.ok(!files.includes('scripts/native-ui/webkit.test.mjs'));
 });

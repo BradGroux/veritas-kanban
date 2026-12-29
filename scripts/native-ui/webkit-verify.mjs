@@ -58,6 +58,12 @@ export function decode(file) {
   );
 }
 const mediaFile = /\.(mp4|gif|png|webm|jpe?g|webp|mov)$/i;
+// Support destinations, embedded help and CLI examples also change the instructions people see.
+const embeddedGuidance = new Set([
+  '.github/ISSUE_TEMPLATE/config.yml',
+  'standalone/vk.js',
+  ...['app', 'brand', 'brief-editor', 'diagnostics', 'settings'].map(name => 'standalone/public/' + name + '.js'),
+]);
 export function publicationFiles(root) {
   return execFileSync('git', ['ls-files', '-z'], {
     cwd: root,
@@ -67,7 +73,8 @@ export function publicationFiles(root) {
     .filter((name) =>
       /^(docs|site|standalone\/examples)\//.test(name) ||
       /\.(md|mdx|rst|html|svg|icns|ico)$/i.test(name) || mediaFile.test(name) ||
-      /(^|[/-])license$/i.test(name) || name === 'standalone/example-connection.js'
+      /(^|[/-])license$/i.test(name) || name === 'standalone/example-connection.js' ||
+      embeddedGuidance.has(name)
     );
 }
 export async function inventory(root) {
