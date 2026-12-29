@@ -543,4 +543,22 @@ test('Chapter links and captions follow decoded frames after fast capture and re
   const recovered = await shelf.recover(draft.id);
   assert.match(await readFile(recovered + '/captions.vtt', 'utf8'), /00:00:00\.800 --> [^\n]+\nSecond/);
   assert.match(await readFile(recovered + '/steps.txt', 'utf8'), /2\. 00:00:00\.800 Second/);
+
+  // Sparse frames used to shift both transitions and extend the last pause.
+  for (const [i, image] of [colors[0], colors[1], colors[0]].entries())
+    await writeFile(dir + '/' + i + '.jpg', image);
+  const paused = await encode(dir, [0, 3000, 7000], [
+    { time: 0, caption: 'Before' },
+    { time: 3, caption: 'Preview' },
+    { time: 7, caption: 'Back' },
+  ], undefined, 12000);
+  const pausedPixels = execFileSync('ffmpeg', [
+    '-v', 'error', '-i', dir + '/demo.mp4', '-vf', 'scale=1:1',
+    '-pix_fmt', 'gray', '-f', 'rawvideo', '-',
+  ]);
+  assert.equal(pausedPixels.length, 12 * 25);
+  assert.equal(pausedPixels.findIndex(value => value > 128), 3 * 25);
+  assert.equal(pausedPixels.findLastIndex(value => value > 128), 7 * 25 - 1);
+  assert.equal(paused.duration, 12);
+  assert.match(paused.captions, /00:00:07[.]000 --> 00:00:12[.]000\nBack/);
 });

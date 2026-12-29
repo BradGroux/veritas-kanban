@@ -37,9 +37,11 @@ export async function encode(dir, frames, captured, signal, end = performance.no
       '-i',
       'frames.txt',
       '-vf',
-      'pad=ceil(iw/2)*2:ceil(ih/2)*2,format=yuv420p',
-      '-r',
-      String(fps),
+      // Sample the concat timestamps explicitly. Output -r can repeat the
+      // final still for an extra interval when the presenter pauses.
+      'fps=' + fps + ':round=near,pad=ceil(iw/2)*2:ceil(ih/2)*2,format=yuv420p',
+      '-frames:v',
+      String(Math.round(elapsed * fps)),
       '-c:v',
       'libx264',
       '-movflags',
