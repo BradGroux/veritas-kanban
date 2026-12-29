@@ -31,7 +31,8 @@ li { margin: .5rem 0; }
 
 body {max-width:60rem}
 p {max-width:64ch}
-img,video {display:block;width:100%;height:auto;border:1px solid var(--rule);border-radius:12px;margin:1.5rem auto;box-sizing:border-box}
+video {display:block;width:100%;height:auto;border:1px solid var(--rule);border-radius:12px;margin:1.5rem auto;box-sizing:border-box}
+video {aspect-ratio:var(--ratio);max-width:calc(70vh * var(--ratio))}
 nav {display:flex;gap:1.2rem;flex-wrap:wrap}
 section {border-top:1px solid var(--rule);margin-top:2rem}
 </style>
@@ -42,41 +43,41 @@ section {border-top:1px solid var(--rule);margin-top:2rem}
 <p>These videos show an earlier version of VERITAS 7. For planning, project guides, demo recording and automation, see the <a href="https://github.com/BradGroux/veritas-kanban/blob/main/docs/v7/JOURNEYS.md">current walkthroughs</a>.</p>
 <p>Each silent video has written steps below it. The examples use fictional data. The phone example uses an emulated viewport.</p>
 <section><h2>Review a GitHub import</h2>
-<video aria-describedby="steps-github-review" controls playsinline preload="none" aria-label="Review a GitHub import" style="max-height:70vh" src="../v7/demos/github-review.mp4"><a href="../v7/demos/github-review.mp4">Download the GitHub review</a></video>
+<video aria-describedby="steps-github-review" controls playsinline preload="none" aria-label="Review a GitHub import" width="1280" height="1012" style="--ratio:1280 / 1012" src="../v7/demos/github-review.mp4"><a href="../v7/demos/github-review.mp4">Download the GitHub review</a></video>
 <p id="steps-github-review">Import issue #42 from two repositories. Reload and preview the same JSON. Expect two duplicates and no new tasks. Cancel the import and check that both titles appear on the board. Sam records the results in a separate task. Eli approves that task from a second account. The imported tickets stay in To do.</p>
 <p><a href="https://github.com/BradGroux/veritas-kanban/blob/main/docs/v7/demos/README.md#review-a-github-import">Try it with the sample issues</a></p></section>
 <section><h2>First task</h2>
-<video aria-describedby="steps-first-task" controls playsinline preload="none" aria-label="First task" style="max-height:70vh" src="../v7/demos/first-task.mp4"><a href="../v7/demos/first-task.mp4">Download First task</a></video>
+<video aria-describedby="steps-first-task" controls playsinline preload="none" aria-label="First task" width="1280" height="900" style="--ratio:1280 / 900" src="../v7/demos/first-task.mp4"><a href="../v7/demos/first-task.mp4">Download First task</a></video>
 <p id="steps-first-task">On your personal board, press N and type “Verify checkout on Safari”. Keep the defaults and choose Create task. Choose Complete. The task moves to Done.</p></section>
 <section><h2>Phone</h2>
-<video aria-describedby="steps-phone" controls playsinline preload="none" aria-label="Phone" style="max-height:70vh" src="../v7/demos/phone.mp4"><a href="../v7/demos/phone.mp4">Download Phone</a></video>
+<video aria-describedby="steps-phone" controls playsinline preload="none" aria-label="Phone" width="390" height="844" style="--ratio:390 / 844" src="../v7/demos/phone.mp4"><a href="../v7/demos/phone.mp4">Download Phone</a></video>
 <p id="steps-phone">Open New task and type “Check mobile pricing”. The video skips the save step. Scroll down and choose Create task to open the saved task.</p></section>
 <section><h2>Offline pricing review</h2>
-<video aria-describedby="steps-offline-pricing" controls playsinline preload="none" aria-label="Offline pricing review" style="max-height:70vh" src="../v7/demos/offline-pricing.mp4"><a href="../v7/demos/offline-pricing.mp4">Download Offline pricing review</a></video>
+<video aria-describedby="steps-offline-pricing" controls playsinline preload="none" aria-label="Offline pricing review" width="1280" height="900" style="--ratio:1280 / 900" src="../v7/demos/offline-pricing.mp4"><a href="../v7/demos/offline-pricing.mp4">Download Offline pricing review</a></video>
 <p id="steps-offline-pricing">While offline, open Library → SOPs and choose Start SOP under Review launch pricing. Replace the checklist with checks for the monthly rate, annual total and savings. Save the task. In Work product, record $24 a month, $240 a year and $48 in annual savings. Check all three items and choose Complete. Refresh offline. The task still shows Done and the saved prices.</p></section>
 <section><h2>Submit for review</h2>
-<video aria-describedby="steps-submit-review" controls playsinline preload="none" aria-label="Submit for review" style="max-height:70vh" src="../v7/demos/submit-review.mp4"><a href="../v7/demos/submit-review.mp4">Download Submit for review</a></video>
+<video aria-describedby="steps-submit-review" controls playsinline preload="none" aria-label="Submit for review" width="1280" height="900" style="--ratio:1280 / 900" src="../v7/demos/submit-review.mp4"><a href="../v7/demos/submit-review.mp4">Download Submit for review</a></video>
 <p id="steps-submit-review">Sam starts Review launch pricing, names the task “Update the pricing page” and replaces the four steps with three pricing checks. Sam selects Eli Park as reviewer, saves the rates in Work product, completes the checks and chooses Send to review. The task shows “Waiting for Eli Park to review”.</p></section>
 <section><h2>Approval</h2>
-<video aria-describedby="steps-approval" controls playsinline preload="none" aria-label="Approval" style="max-height:70vh" src="../v7/demos/approval.mp4"><a href="../v7/demos/approval.mp4">Download Approval</a></video>
+<video aria-describedby="steps-approval" controls playsinline preload="none" aria-label="Approval" width="1280" height="900" style="--ratio:1280 / 900" src="../v7/demos/approval.mp4"><a href="../v7/demos/approval.mp4">Download Approval</a></video>
 <p id="steps-approval">Eli opens the pricing task from My work → Review requests and chooses Approve and complete. Eli records why the annual plan saves $48 and chooses Approve. The task moves to Done.</p></section>
 <section><h2>Original instructions</h2>
-<video aria-describedby="steps-version-history" controls playsinline preload="none" aria-label="Original instructions" style="max-height:70vh" src="../v7/demos/version-history.mp4"><a href="../v7/demos/version-history.mp4">Download Original instructions</a></video>
+<video aria-describedby="steps-version-history" controls playsinline preload="none" aria-label="Original instructions" width="1280" height="900" style="--ratio:1280 / 900" src="../v7/demos/version-history.mp4"><a href="../v7/demos/version-history.mp4">Download Original instructions</a></video>
 <p id="steps-version-history">Sam changes the steps in Review launch pricing and publishes version 2. On the earlier task, Sam opens Review launch pricing · v1. The four original steps are still there.</p></section>
 <section><h2>Request changes</h2>
-<video aria-describedby="steps-request-changes" controls playsinline preload="none" aria-label="Request changes" style="max-height:70vh" src="../v7/demos/request-changes.mp4"><a href="../v7/demos/request-changes.mp4">Download Request changes</a></video>
+<video aria-describedby="steps-request-changes" controls playsinline preload="none" aria-label="Request changes" width="1280" height="900" style="--ratio:1280 / 900" src="../v7/demos/request-changes.mp4"><a href="../v7/demos/request-changes.mp4">Download Request changes</a></video>
 <p id="steps-request-changes">Eli opens the task about keyboard focus and chooses Request changes. Eli asks Sam to focus the first visible field and rerun the keyboard test. Send back moves the task to In progress.</p></section>
 <section><h2>Resubmit</h2>
-<video aria-describedby="steps-resubmit" controls playsinline preload="none" aria-label="Resubmit" style="max-height:70vh" src="../v7/demos/resubmit.mp4"><a href="../v7/demos/resubmit.mp4">Download Resubmit</a></video>
+<video aria-describedby="steps-resubmit" controls playsinline preload="none" aria-label="Resubmit" width="1280" height="900" style="--ratio:1280 / 900" src="../v7/demos/resubmit.mp4"><a href="../v7/demos/resubmit.mp4">Download Resubmit</a></video>
 <p id="steps-resubmit">Sam updates Work product with the new keyboard test result, checks all three items and chooses Send to review. The task returns to Eli for review.</p></section>
 <section><h2>Approve the fix</h2>
-<video aria-describedby="steps-accept-revision" controls playsinline preload="none" aria-label="Approve the fix" style="max-height:70vh" src="../v7/demos/accept-revision.mp4"><a href="../v7/demos/accept-revision.mp4">Download Approve the fix</a></video>
+<video aria-describedby="steps-accept-revision" controls playsinline preload="none" aria-label="Approve the fix" width="1280" height="900" style="--ratio:1280 / 900" src="../v7/demos/accept-revision.mp4"><a href="../v7/demos/accept-revision.mp4">Download Approve the fix</a></video>
 <p id="steps-accept-revision">Eli opens the task in My work → Review requests and compares both results. Eli chooses Approve and complete, records that both starters passed the keyboard test and chooses Approve. The task moves to Done.</p></section>
 <section><h2>Compare revisions</h2>
-<video aria-describedby="steps-decisions" controls playsinline preload="none" aria-label="Compare revisions" style="max-height:70vh" src="../v7/demos/decisions.mp4"><a href="../v7/demos/decisions.mp4">Download Compare revisions</a></video>
+<video aria-describedby="steps-decisions" controls playsinline preload="none" aria-label="Compare revisions" width="1280" height="900" style="--ratio:1280 / 900" src="../v7/demos/decisions.mp4"><a href="../v7/demos/decisions.mp4">Download Compare revisions</a></video>
 <p id="steps-decisions">After a server restart, Sam expands Reviewed work under each decision in Activity. The first attempt shows three pending checks. The approved revision shows all three complete. You can also open Results and choose View evidence for each decision.</p></section>
 <section><h2>Write a skill</h2>
-<video aria-describedby="steps-skills" controls playsinline preload="none" aria-label="Write a skill" style="max-height:70vh" src="../v7/demos/skills.mp4"><a href="../v7/demos/skills.mp4">Download Write a skill</a></video>
+<video aria-describedby="steps-skills" controls playsinline preload="none" aria-label="Write a skill" width="1280" height="960" style="--ratio:1280 / 960" src="../v7/demos/skills.mp4"><a href="../v7/demos/skills.mp4">Download Write a skill</a></video>
 <p id="steps-skills">Choose Library → Skills → New skill → Start with an example. Choose Save skill, then Read skill. Version 1 opens with the instructions, examples, tests and a Download SKILL.md button.</p></section>
 </main>
 <footer>Digital Meld <a href="https://github.com/BradGroux/veritas-kanban/discussions/categories/q-a">Support in Q&amp;A</a><a href="https://github.com/BradGroux/veritas-kanban/blob/main/docs/mac/PRIVACY.md">Mac privacy</a><a href="https://github.com/BradGroux/veritas-kanban/tree/v6.4.0/docs">6.4 documentation</a></footer>

@@ -35,6 +35,7 @@ figure {margin:1.5rem 0}
 figcaption {font-size:.9rem}
 img,video {display:block;width:100%;height:auto;border:1px solid var(--rule);border-radius:12px;margin:1.5rem auto;box-sizing:border-box}
 nav {display:flex;gap:1.2rem;flex-wrap:wrap}
+@media (max-width:26rem) { header nav {display:grid;grid-template-columns:repeat(2,auto);gap:.5rem 1.2rem} }
 section {border-top:1px solid var(--rule);margin-top:2rem}
 </style>
 </head>
@@ -49,8 +50,8 @@ section {border-top:1px solid var(--rule);margin-top:2rem}
 <p>Work offline on your Mac or in a browser. Your personal board stays on that device.</p>
 <p id="stack">To share a project, run the VERITAS server with a SQLite database and connect over Tailscale. Your team signs in to a separate workspace.</p>
 <figure>
-<img src="v7/demos/offline-pricing.png" alt="The pricing task is Done with all three steps checked. The saved work shows $48 in annual savings.">
-<figcaption>The personal board shows the pricing task as Done. All three checks are complete. No reviewer was assigned.</figcaption>
+<img width="1280" height="1175" src="v7/demos/offline-pricing.png" alt="The pricing task is Done with all three steps checked. The saved work shows $48 in annual savings.">
+<figcaption>The personal board shows the pricing task as Done. All three checks are complete. No reviewer was assigned. <a href="v7/demos/offline-pricing.png">View the full-size screenshot</a></figcaption>
 </figure>
 <nav aria-label="Migration and team setup"><a href="https://github.com/BradGroux/veritas-kanban/blob/main/docs/MIGRATION.md">Move from 6.4</a><a href="https://github.com/BradGroux/veritas-kanban/blob/main/docs/TEAM-BROWSER.md">Connect to a team</a><a href="https://github.com/BradGroux/veritas-kanban/blob/main/docs/v7/JOURNEYS.md">Follow a project</a></nav></section>
 <section id="features"><h2>Reuse the steps that worked</h2>
