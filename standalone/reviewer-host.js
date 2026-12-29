@@ -4,7 +4,7 @@ import { digest, check } from './store.js';
 import { reviewerProfile } from './review-panel.js';
 
 const entry = z.strictObject({
-  profile: reviewerProfile,
+  profile: reviewerProfile.extend({ qualified: z.boolean() }),
   expires: z.int().positive(),
   keyHash: z.string().regex(/^[a-f0-9]{64}$/),
   evidence: z.string().trim().min(1).max(240),
@@ -51,7 +51,7 @@ export function reviewerHost(path, clock = Date.now) {
         'Check this review request.'
       );
       const grant = entries(store.workspace).find((r) => r.keyHash === digest(key));
-      check(grant, 'Review unavailable.', 403);
+      check(grant?.profile.qualified === true, 'Review unavailable.', 403);
       return store.exchangeReview(grant.profile, grant.expires, data);
     },
   };

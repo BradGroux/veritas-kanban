@@ -152,9 +152,14 @@ function roundStatus(state) {
 }
 function show(r, user, workspace, task) {
   const name = (id) => id.startsWith('agent:') ? r.panel.profiles.find(p=>p.id===id.slice(6))?.identity : db.accounts.find((a) => a.id === id)?.name || 'Former member';
+  const pending = r.unverifiedReviewers?.length
+    ? details('Unverified reviewers · ' + r.unverifiedReviewers.length,
+        '<p>These reviewers cannot receive invitations or submit replies.</p><ul>' +
+        r.unverifiedReviewers.map(id => '<li class="delivery-copy">' + esc(id) + '</li>').join('') + '</ul>')
+    : '';
   const choices =
     r.canOwn && !r.historical
-      ? row(action('choice', 'Compare three opinions'), action('result', 'Check a result'),r.profiles?.length?action('advice','Ask agents for advice'):'')
+      ? row(action('choice', 'Compare three opinions'), action('result', 'Check a result'),r.profiles?.length?action('advice','Ask agents for advice'):'') + pending
       : '';
   if (!r.id)
     return (

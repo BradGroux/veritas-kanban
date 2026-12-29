@@ -154,6 +154,8 @@ Keep a separate file for observed runs. Use one unique attempt ID per answer. Re
 
 ### Connect a local reviewer
 
+Set `qualified` to `false` while a reviewer is untested. The assigned decision owner can see its ID under **Unverified reviewers**. It cannot receive work or reply. Set the flag to `true` only after verifying the route and recording the evidence. Use a separate key for each reviewer.
+
 Use a disposable shared host. Personal boards stay offline. Only the host operator can register a client. Each client needs its own identity and a private random key. Keep the key in the client's secret store. Put only its SHA-256 digest in the operator file. Set `VERITAS_REVIEWERS` to the path of that file outside the workspace and web root before starting the host. Omit the setting to disable this route.
 
 Use this structure. Replace the workspace, digest and expiry. The expiry is in milliseconds since the Unix epoch. Set it to a short time in the future. Keep each profile tied to its tested version and identity. The operator must check the evidence before marking a client qualified. VERITAS trusts this local decision. It cannot verify a provider from the file.

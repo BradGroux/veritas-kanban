@@ -76,7 +76,11 @@ test('two independent local clients pull only their invitation and resume after 
   assert.deepEqual((await call('read')).profiles, []);
   set([reviewers[0], reviewers[0]]);
   assert.deepEqual((await call('read')).profiles, []);
-  set(reviewers);
+  const pendingKey = token();
+  const roster = [...reviewers, { ...reviewers[0], keyHash: digest(pendingKey),
+    profile: { ...reviewers[0].profile, qualified: false, identity: 'waiting', id: 'pending' } }];
+  set(roster);
+  assert.deepEqual((await call('read')).unverifiedReviewers, ['pending']);
   const ids = (await call('read')).profiles.map((p) => p.id);
   assert.equal(ids.length, 2);
   const { revision } = await human('state');
@@ -98,7 +102,7 @@ test('two independent local clients pull only their invitation and resume after 
   await stale({panel:{...proposed.panel,omitResult:true}});
   set([{...reviewers[0],profile:{...reviewers[0].profile,model:'Changed'}},reviewers[1]]);
   await stale({});
-  set(reviewers);
+  set(roster);
   let round;
   const browser = await launch();
   t.after(() => browser.close());
@@ -119,7 +123,10 @@ test('two independent local clients pull only their invitation and resume after 
     const panel = page.locator('vk-rounds');
     await panel.getByRole('button', { name: 'Review rounds', exact: true }).press('Enter');
     const press=name=>panel.getByRole('button',{name,exact:true}).press('Enter');
+    await panel.getByText('Unverified reviewers · 1', {exact:true}).press('Enter');
+    await panel.getByText('pending', {exact:true}).waitFor();
     await press('Ask agents for advice');
+    assert.equal(await panel.locator('[name=agent-pending]').count(), 0);
     await panel.locator('[name=question]').fill(proposed.question);
     for(const id of ids) await panel.locator('[name="agent-'+id+'"]').selectOption('required');
     await panel.locator('[name=minimum]').fill('2');
@@ -187,6 +194,7 @@ test('two independent local clients pull only their invitation and resume after 
     return result;
   };
   await pull(token(), undefined, 403);
+  await pull(pendingKey, undefined, 403);
   await pull(keys[0], undefined, 403, 'save');
   const [first, second] = await Promise.all(keys.map((k) => pull(k)));
   for (const packet of [first,second]) {

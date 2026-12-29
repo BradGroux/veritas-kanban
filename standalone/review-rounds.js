@@ -215,11 +215,19 @@ export function reviewRounds(dir, workspace, clock = Date.now, registry = () => 
       author = accounts[t.owner]?.id;
     const authors = new Set([author, accounts[edition.brief?.actor]?.id]);
     const canOwn = assigned === actor && !!author && !authors.has(actor);
-    const available = () => candidates(registry(workspace),new Set([...authors,assigned]));
+    // A single registry snapshot keeps the invitation list and unavailable list consistent.
+    let roster;
+    const profiles = () => roster ??= registry(workspace);
+    const available = () => candidates(profiles(),new Set([...authors,assigned]));
     const options = () => canOwn ? available() : undefined;
     const resultReady = edition.checks.length > 0 && edition.checks.length <= 200 &&
       !!edition.work.output.trim();
     const setup = canOwn ? { resultReady } : {};
+    if (canOwn && input.command === 'read') {
+      const pending = profiles().filter(p => p.qualified === false && p.role === 'reviewer')
+        .map(p => p.id);
+      if (pending.length) setup.unverifiedReviewers = pending;
+    }
     const args = [workspace, task];
     const latest = sql
       .prepare('SELECT data FROM rounds WHERE workspace=? AND task=? ORDER BY seq DESC LIMIT 1')
