@@ -39,7 +39,7 @@ Record time and help separately. If you need help, record what you tried first. 
 
 ## Observation record
 
-Use a new row for each step. Keep the same attempt number through a case. Record the product commit, case edition, client, account, setup time and workspace size. The launcher reports the starting server folder size only. Record local browser storage separately when measuring total use. For an unobserved step write “untested” and leave the measures empty.
+Use a new row for each step. Keep the same attempt number through a case. Record the product commit, case edition, client, account, setup time and workspace size. The terminal shows estimated workspace bytes including browser storage, then server bytes separately. The private log records server bytes. Copy the starting total into your notes. For an unobserved step write “untested” and leave the measures empty.
 
 | Case | Attempt | Account | Step | Seconds since start | Actions | Help requested and received | Actual result | Open problem |
 |---|---|---|---|---:|---:|---|---|---|

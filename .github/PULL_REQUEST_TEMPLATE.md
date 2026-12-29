@@ -4,7 +4,7 @@ A clear and concise description of what this PR does.
 
 ## Scope
 
-**Linked issue:** Closes #
+**Linked issue:** Use `Closes #<number>` for completed work or `Related to #<number>` for partial work.
 
 **In scope:** One independently shippable behavior and the documentation needed
 to use it.
@@ -42,7 +42,7 @@ modes, and why broader gates are or are not required.
 
 **Desktop and release evidence (when relevant):**
 
-State each boundary as passed, failed, blocked, pending, or not applicable, with its evidence: browser; packaged macOS candidate; installed app; signing/notarization; refreshed documentation images/GIFs; publication. Include the native report path, candidate commit, package version/digest, tested themes, and window sizes. A browser-only or source-preflight pass cannot close a packaged/installed requirement. A manual exception cannot mark a failed native matrix passed.
+State each boundary as passed, failed, blocked, pending, or not applicable, with its evidence: browser; packaged macOS candidate; installed app; signing/notarization; refreshed documentation images/GIFs; publication. Include a redacted evidence reference, tested commit, package version and digest, tested themes and window sizes. Keep private paths and recordings out of the PR. A browser-only or source-preflight pass cannot close a packaged/installed requirement. A manual exception cannot mark a failed native matrix passed.
 
 ## Checklist
 

@@ -25,7 +25,7 @@ flowchart LR
 | Library item | What to enter | What to verify |
 | --- | --- | --- |
 | Reference | US rate card, effective May 1. Pro costs $24 monthly or $240 annually. | Link it to Review launch pricing and open it from the SOP. |
-| Action | Look up approved rates by plan, market and date. Return currency, rates and edition. Read only the supplied rate card. | Ask for Canada. The reviewer should see a request for the missing rates. |
+| Action | Look up approved rates by plan, market and date. Return currency, rates and edition. Read only the supplied rate card. | Have a person or a configured agent check Canada. Expect a request for the missing rates. Saving an action alone runs nothing. |
 | Task template | Update the pricing page. Check the monthly rate, verify the annual total and calculate annual savings. | Edit the task and confirm the template stays unchanged. |
 | Business SOP | Review launch pricing. Compare staging with the approved rates and record both checkout totals. | Start a task, publish a revised SOP and reopen the original task to check its version. |
 | Agentic SOP | Use the rate lookup and report discrepancies to Eli. | Inspect the allowed action and reviewer before assigning work. |
@@ -94,7 +94,7 @@ refresh that copy.
 Only a unique, unchanged excerpt can be replaced this way. If the old
 source is gone or you edited its wording, update the reference by hand.
 Clearing a preview leaves the draft alone. Removing a draft excerpt does
-not change earlier editions or other copies.
+not change the original file or separate copies. Saving replaces the reference. Keep a copy before editing if you need the previous text.
 
 ## Record a launch task
 
@@ -121,7 +121,7 @@ has five seconds. Neither reader can change a task through this connection.
 There is no automatic fallback. If the result is uncertain, check the receipt
 and revoke the connection before starting a new one.
 
-From standalone run `node --test test/worker-adapter.test.js test/worker-owner.test.js` with Python 3.
+From standalone run `node --test test/worker-adapter.test.js test/worker-owner.test.js` with Python 3, Chrome and the development dependencies installed.
 The test gives the same fictional checklist to the built-in open-item
 reader and [a Python worker](open_items.py). Each returns the unchecked
 lines. Neither sends data over a network. Only a local owner can start a run.
@@ -146,7 +146,7 @@ reads one JSON object from standard input and writes one JSON result.
   `input`. The response must include the same attempt ID and a text output.
   Preview the worker, input, expiry and limit before confirming.
 - The receipt stores the output digest. Keep the actual result separately.
-  A repeated request returns the original receipt without another run.
+  The adapter returns the original receipt for a retry with the same request key. The owner screen uses each preview once. Check **View requests** before trying again.
 - Revoke the grant to disconnect. If a run times out or loses access, the
   result stays unavailable. Reconcile the receipt before starting more work.
 
@@ -203,7 +203,7 @@ The assigned person selects the reviewers in Results and starts a round. Share t
 
 Before choosing **Start round**, check the people, agent identities, required replies and minimum count in **Review the invitation**. If you need a reply from every invited agent, the preview marks each reply as required. Shared models or operators can limit independence. Use **Edit invitation** to change the roster or rules.
 
-Run `python3 pull-review.py PORT WORKSPACE_ID TASK_ID ROUND_ID` on the host. The client asks for the key. Read the question, output and checks. Use the returned attempt and revision in a reply file. Include one finding for each check. Use `supported`, `concern` or `abstain`. An abstention on any check excludes the reply from the required count. Leave unknown usage or cost as `null`.
+Run `python3 pull-review.py PORT WORKSPACE_ID TASK_ID ROUND_ID` on the host. The client asks for the key. Read the question, output and checks. Use the returned attempt and revision in a reply file. Include one finding for each check. Copy each returned check key. Use `task-0` below only if it matches. Use `supported`, `concern` or `abstain`. An abstention on any check excludes the reply from the required count. Leave unknown usage or cost as `null`.
 
 ```json
 {
@@ -248,13 +248,13 @@ and schedule. To combine totals, open **Include other projects** and select
 the ones you want. The first project holds the draft. If a selected project
 is archived, the schedule pauses until you restore it and resume the schedule.
 
-Each run creates an editable task in that project. The audience is a writing
+Each successful run creates an editable task in that project. The audience is a writing
 prompt. It grants no access and sends no messages. Everyone who can read the
 task can see the draft. Review it before sharing.
 
 Stage, blocker and review counts cover all selected projects at run time.
 The activity count covers the last 1, 7 or 30 days. The draft links to up to
-20 active, blocked or review tasks. Unknown costs do not mean zero.
+20 tasks with activity in that period, a current blocker or a pending review. Completed tasks with recent activity count too. Unknown costs do not mean zero.
 
 ### Include a screenshot in a guide
 
@@ -284,8 +284,7 @@ updated file and the material that cites it.
 
 ### Reconnect after a procedure changes
 
-Open **Settings → Access → View connections**. A connection marked **blocked**
-still points to its original procedure. Use **View requests** to check earlier
+Open **Settings → Access → View connections**. If a blocked connection says **The procedure changed**, it still points to its original procedure. Use **View requests** to check earlier
 receipts. Review the new procedure, create a connection for that edition and
 resume it when ready. Revoke the old connection when you no longer need it.
 Replacing a code cannot approve a changed procedure.

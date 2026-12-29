@@ -61,8 +61,8 @@ that was previously embedded here. The fields updated from their stale v2.0 valu
 
 #### Multi-agent runtime
 
-- Heartbeat timeout: 5 min. Stale-check interval: 1 min.
-- Activity source of truth: `status-history` files, not `activity.json`.
+- In the 6.4 agent registry, heartbeats time out after five minutes. The registry checks for stale agents every minute.
+- For 6.4 activity, use `StatusHistoryService` with its configured file or SQLite store.
 - Dashboard optimistic updates: use `onMutate`, not refetch-after-mutate.
 
 ---

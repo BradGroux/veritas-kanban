@@ -1,92 +1,13 @@
-# Standup Summary Prompt
+# Draft a daily update
 
-**6.4 only.** For VERITAS 7, start with the [agent instructions](../docs/v7/examples/AGENTS.md) and [skill example](../docs/v7/examples/SKILL.md). Review [how to migrate a prompt](../docs/SOP-prompt-registry.md) before reusing these instructions.
-
-Use this for generating daily status reports.
-
----
+The team needs a handoff across time zones.
 
 ## Prompt
 
-````
-Integration mode: planning/reporting only. The assigned worker or its Veritas adapter owns task lifecycle.
-Generate a standup summary for <DATE>.
+> Read the supplied task history for [date] in [time zone]. List what finished, what changed after review and who needs help. Include the task number and the event time for each item. If the history ends early, say when coverage stops. Return the draft here.
 
-## Sections to Include
+## Check the response
 
-### ✅ Completed
-Tasks that moved to "done" today:
-- Task title + brief summary of what was accomplished
+A task reopened that day belongs under work still in progress. Check the date at both ends of the reporting window before sharing.
 
-### 🔄 In Progress
-Tasks currently being worked on:
-- Task title + what's being done + ETA if known
-
-### 🚫 Blocked
-Tasks that cannot proceed:
-- Task title + blocker reason + who can unblock
-
-### 📋 Upcoming
-High-priority tasks planned for next:
-- Task title + when it will start
-
-### 📊 Stats
-- Tasks completed: X
-- Time tracked: Xh Xm
-- Sprint progress: X/Y tasks done
-
-## Format
-Keep it scannable:
-- Bullet points, not paragraphs
-- Task IDs for reference
-- Brief descriptions (1 line each)
-
-## CLI Command
-```bash
-vk summary standup --text
-```
-
-## Posting
-
-Post to team channel with format:
-
-```
-📅 Standup — <DATE>
-
-<STANDUP-CONTENT>
-```
-
-````
-
----
-
-## Example Output
-
-```
-
-📅 Standup — 2026-02-04
-
-### ✅ Completed
-
-- task_20260204_abc — OAuth login flow (Google provider working)
-- task_20260204_def — Fixed archive button error (filename mismatch)
-
-### 🔄 In Progress
-
-- task_20260204_ghi — Prompts registry (50% done, creating templates)
-
-### 🚫 Blocked
-
-- task_20260204_jkl — GitHub sync testing (need GITHUB_TOKEN)
-
-### 📋 Upcoming
-
-- task_20260204_mno — Shared resources registry (after prompts)
-
-### 📊 Stats
-
-- Completed: 2 tasks
-- Time tracked: 3h 45m
-- Sprint progress: 4/10 tasks done
-
-```
+[Related procedure](../docs/SOP-squad-chat.md) · [All examples](README.md) · [Original 6.4 prompt](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/prompt-registry/standup-summary.md)

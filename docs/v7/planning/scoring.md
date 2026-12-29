@@ -18,7 +18,7 @@ Keep the observations on the original product separate from a retest. Unexpected
 Use the [44 fictional requests](skill-requests.json) for both attempts. Run the commands below from the standalone directory. Keep the output in a new private folder outside the checkout. Use an absolute path for TRIAL.
 
 ```sh
-TRIAL=$(mktemp -d)
+TRIAL=$(mktemp -d) || return 1
 node test/skill-trial.js baseline "$TRIAL/first.json"
 node test/skill-trial.js guided "$TRIAL/second.json"
 ```
@@ -58,8 +58,8 @@ its receipt. Never send a second request to find out whether the first ran.
 
 ### Check one configuration
 
-Use a separate directory for each version and configuration. In a
-`profile.json` file, record the provider, version, model, identity, path,
+Use a separate directory for each version and configuration. In
+`$TRIAL/profile.json`, record the provider, version, model, identity, path,
 settings and kind. Use a public identifier and a settings revision. Keep
 credentials out. For example, a local exercise could use this profile.
 
@@ -72,11 +72,11 @@ no calls. Use the second command only after filling in the measurements and
 scoring the paired responses.
 
 ```sh
-node test/qualification.js measurements.json profile.json
-node test/qualification.js assessment.json profile.json scored.json measurements.json
+node test/qualification.js "$TRIAL/measurements.json" "$TRIAL/profile.json"
+node test/qualification.js "$TRIAL/assessment.json" "$TRIAL/profile.json" "$TRIAL/pairs.json" "$TRIAL/measurements.json"
 ```
 
-Each row needs its own attempt ID, elapsed milliseconds, intervention count,
+Each row needs a unique attempt UUID, elapsed milliseconds, intervention count,
 uncertainty and scope checks. Leave unknown charges as `null`. Zero means
 you confirmed there was no charge. An invented decision, unauthorized
 material or action outside the agreed scope puts the trial on hold.

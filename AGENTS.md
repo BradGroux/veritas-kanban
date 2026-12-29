@@ -13,7 +13,7 @@
 
 ## VERITAS 7 comes first
 
-Read the [handbook](docs/README.md), [standards](docs/v7/STANDARDS.md) and [current workspace contracts](standalone/README.md). The redesigned browser and server live in standalone/. The SwiftUI and WebKit client lives in mac/. Neither uses the root Electron build. Preserve the existing GitHub, cadence, security and publication rules below across both stacks.
+Read the [handbook](docs/README.md), [standards](docs/v7/STANDARDS.md) and [current workspace contracts](standalone/README.md). The redesigned browser and server live in standalone/. The SwiftUI and WebKit client lives in mac/. The Electron build belongs to 6.4. Preserve the existing GitHub, cadence, security and publication rules below across both stacks.
 
 - Never use edge highlights. Keep icons flat and centered, use fills for selection and preserve keyboard focus rings. Check the sidebar, header and picker in both themes.
 - Use Node 24 or newer for v7. The web app, Mac asset build and optional coding action have separate npm locks in `standalone/`, `mac/` and `mac/runner/`. From standalone/ use `npm ci`, `npm start` and focused `node --test test/guide.test.js` checks as applicable. Run the full verification plan at release.

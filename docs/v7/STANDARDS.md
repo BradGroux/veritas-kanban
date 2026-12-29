@@ -45,7 +45,7 @@ Start with [the example instruction file](examples/AGENTS.md). Specify the input
 
 ## Verification and release
 
-GitHub Actions is disabled for this repository. Run checks locally and record the tested commit, commands, outcomes and exceptions on the pull request. A workflow file or a merged pull request alone does not establish a passing run. Compare the deployed Pages commit with the reviewed source before using the site as release evidence.
+Check workflow triggers before pushing, opening a PR or merging. Get maintainer approval before any remote test. Run checks locally and record the tested commit, commands, outcomes and exceptions on the pull request. A workflow file or a merged pull request alone does not establish a passing run. Compare the deployed Pages commit with the reviewed source before using the site as release evidence.
 
 From standalone, use Node 24 or newer and the package lock. Run the relevant test files with Node’s test runner. At integration, follow [the complete verification procedure](../../standalone/README.md#verification) including accessibility, zoom and the local walkthrough. Record browser, version, viewport, data source and actual result. Distinguish simulated providers, emulated phones and private HTTPS fixtures from live service checks.
 
@@ -71,7 +71,7 @@ Use `GET /api/changes` with a current team session. Each request checks membersh
 | `more` | Another page was available at read time |
 | `cursor` | Opaque continuation after this page, including an empty page |
 
-Start with `?limit=50` or an inclusive `since` in epoch milliseconds or ISO date format. Save the returned cursor only after processing the page. Continue with `?cursor=…&limit=50`. The limit ranges from 1 to 200. Deduplicate by workspace, stream generation and sequence. On 410, reload the workspace and begin a new stream. On 401, stop polling and sign back in. Use the ETag with If-None-Match for the same query. A 304 leaves the cursor unchanged.
+Start with `?limit=50` or an inclusive `since` in epoch milliseconds or ISO date format. The first matching timestamp sets the starting position. Later events follow commit order even if the clock moves back. Save the returned cursor only after processing the page. Continue with `?cursor=…&limit=50`. The limit ranges from 1 to 200. Track a local generation for each workspace. Deduplicate by workspace, generation and sequence. Treat the cursor as opaque. On 410, reload the workspace and start a new local generation. On 401, stop polling and sign back in. Use the ETag with If-None-Match for the same query. A 304 leaves the cursor unchanged.
 
 The [journal field list](../../standalone/public/history.js) defines the scope of this feed. Account administration, private drafts and unrelated workspace settings do not generate task events. The check result field is derived from the appended goal record. File contents, comments, claims and local paths never belong in feed values. The workspace backup contains private board data and needs the same protection as the live database. Redaction of its history section does not sanitize the rest of the backup.
 

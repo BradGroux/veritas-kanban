@@ -52,7 +52,7 @@ A cancelled attempt or missing result cannot verify an outcome. If the check cha
 
 ## Undo an addition
 
-Open **Applied work → Preview undo**. Check what will be archived, unlinked or kept. Choose **Undo selected work** only after reviewing the list. If a teammate has started a discussion on an affected task, the server stops the undo. Review that work together. Checks added to existing tasks stay in place.
+Open **Applied work → Preview undo**. Check what will be archived, unlinked or kept. Choose **Undo selected work** only after reviewing the list. If a task marked for archiving has a shared discussion, the server stops the undo. Review that work together. Checks added to existing tasks stay in place.
 
 ### After restoring a personal backup
 

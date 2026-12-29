@@ -1,41 +1,25 @@
-# Prompt Registry
+# Prompts for a product launch
 
-**6.4 only.** For VERITAS 7, start with the [agent instructions](../docs/v7/examples/AGENTS.md) and [skill example](../docs/v7/examples/SKILL.md). Review [how to migrate a prompt](../docs/SOP-prompt-registry.md) before reusing these instructions.
+Choose the result you need. Each example includes a prompt and a way to check the response.
 
-Copy/paste prompt templates for AI agents working with Veritas Kanban.
+1. Replace the example details and any bracketed fields with your own. Provide only the material the recipient may read.
+2. For analysis, open the task in Chat and check what you are sharing before sending. For a patch, follow [Assign coding work](../docs/v7/PROVIDERS.md) on Mac. A prompt alone cannot grant access to files or run a task.
+3. Check the response against the source material. Save the evidence in the task and leave approval to the assigned reviewer.
 
-## Usage
+| Goal | Example |
+| --- | --- |
+| [Explain a blocker](blocked-escalation.md) | The Canadian launch page is waiting on a rate. |
+| [Triage a checkout bug](bug-triage.md) | Customers see the wrong price after switching plans. |
+| [Implement a pricing calculation](feature-development.md) | The checkout needs an annual savings figure. |
+| [Coordinate a launch](pm-orchestration.md) | Engineering, marketing and operations share a launch date. |
+| [Compare sources](research-report.md) | Two versions of the rate card disagree. |
+| [Choose the next tasks](sprint-planning.md) | The launch team has two days before review. |
+| [Draft a daily update](standup-summary.md) | The team needs a handoff across time zones. |
+| [Prepare work for review](task-completion.md) | The price fix is ready for a human decision. |
+| [Hand off an interrupted assignment](worker-handoff.md) | A coding assignment stopped before a result appeared. |
 
-1. Choose the [managed or external lifecycle](../docs/AGENTS-TEMPLATE.md#choose-the-integration-mode) before copying a prompt. For a managed run, use the managed handoff and let the adapter own start, timers, telemetry and completion.
-2. Customize placeholders (`<task-id>`, `<project>`, etc.) for your context
-3. Reference in task descriptions: `See prompt: prompt-registry/<name>.md`
+## Reuse a prompt
 
-## Available Prompts
+For a recurring check, start with the [launch instructions](../docs/v7/examples/AGENTS.md) and [pricing skill](../docs/v7/examples/SKILL.md). Follow the [migration procedure](../docs/SOP-prompt-registry.md) to review an older prompt before using it in Library.
 
-| Prompt                                           | Use Case                                |
-| ------------------------------------------------ | --------------------------------------- |
-| [sprint-planning.md](sprint-planning.md)         | Break down epics into sprints and tasks |
-| [worker-handoff.md](worker-handoff.md)           | PM → Worker task assignment             |
-| [feature-development.md](feature-development.md) | End-to-end feature implementation       |
-| [bug-triage.md](bug-triage.md)                   | Issue investigation and fix             |
-| [research-report.md](research-report.md)         | Deep research deliverable               |
-| [task-completion.md](task-completion.md)         | Standard task wrap-up                   |
-| [blocked-escalation.md](blocked-escalation.md)   | When work is blocked                    |
-| [pm-orchestration.md](pm-orchestration.md)       | PM agent managing workers               |
-| [standup-summary.md](standup-summary.md)         | Daily status report                     |
-
-## Customization
-
-Teams should fork this registry and customize prompts for their workflow:
-
-```bash
-# Copy to your project
-cp -r prompt-registry/ my-project/prompts/
-
-# Edit to match your conventions
-vim my-project/prompts/sprint-planning.md
-```
-
-## Credit
-
-Prompt registry pattern inspired by [BoardKit Orchestrator](https://github.com/BoardKit/orchestrator) by Monika Voutov.
+The [6.4 registry](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/prompt-registry/README.md) preserves the original templates and commands. The registry pattern was inspired by [BoardKit Orchestrator](https://github.com/BoardKit/orchestrator) by Monika Voutov.

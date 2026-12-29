@@ -10,7 +10,7 @@ For setup help, use [Q&A](https://github.com/BradGroux/veritas-kanban/discussion
 
 ## Reviewed support details
 
-Open Connection diagnostics, select the problem and preview the report. Share only the fields you reviewed.
+Open Troubleshooting → Connection diagnostics, choose a specific problem and select Preview report. Share only the fields you reviewed.
 
 - Problem code and stage
 - Client mode, version and build
@@ -37,7 +37,7 @@ A clear and concise description of what actually happened.
 
 ## Screenshots
 
-If applicable, add screenshots to help explain your problem.
+Use fictional data or remove private details from screenshots before attaching them.
 
 ## Environment
 
