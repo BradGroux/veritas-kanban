@@ -10,6 +10,8 @@
 
 [Install](#install-veritas) · [Homebrew](#homebrew) · [Migrate from 6.4](docs/MIGRATION.md) · [Web](#quick-start) · [Mac](#run-on-mac) · [Team setup](#invite-a-teammate) · [Demos](docs/v7/demos/README.md) · [Handbook](docs/README.md) · [Support Q&A](https://github.com/BradGroux/veritas-kanban/discussions/categories/q-a)
 
+The demos below show an earlier version of VERITAS 7. For the new planning, guide and automation tools, follow the [written walkthroughs](docs/v7/JOURNEYS.md).
+
 **What happens when two repositories both have issue #42?** Sam imports the API and web tickets, previews the same export to check for duplicates, and sends the results to Eli for review.
 
 ![Two GitHub issues become separate tasks. A repeat import detects both duplicates. Eli reviews the checks and approves the work.](docs/v7/demos/github-review.gif)

@@ -2,6 +2,8 @@
 
 Use a disposable project named **Product launch**. Personal work needs only one profile. For review, use a password-protected server and two accounts in separate profiles. Use Sam as the author and Eli as the reviewer. [Recordings and transcripts](demos/README.md) follow this example.
 
+The screenshots and videos show an earlier version of VERITAS 7. Follow the written steps if a control has moved.
+
 ## Choose a project icon and color
 
 Choose **New project** or open **Project options → Edit project**. Click the icon beside **Project name**. Pick a symbol and a color. The icon beside the name previews both choices. The 12 colors work in both light and dark mode.
