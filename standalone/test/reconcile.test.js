@@ -407,3 +407,22 @@ test('task cost merges with independent changes and competing amounts need revie
   live.costCents = 123;
   assert.ok(plan().changes.some(c => c.conflict));
 });
+
+test("A stale plan cannot be split into individual tasks or history fields", () => {
+  for (const field of ["briefs", "planReceipts", "planUndos"]) {
+    const { local, mine, live, plan } = scenario();
+    live.reviewer = 1;
+    mine[field] = [{ edition: 1 }];
+    if (field === "planReceipts")
+      local.tasks.unshift({ id: 4, title: "Check price", p: 0, events: [] });
+    const result = plan();
+    assert.match(result.blocked, /Preview work/);
+    assert.equal(result.changes, undefined);
+  }
+  const { base, mine, live, plan } = scenario();
+  for (const row of [base.tasks[0], mine, live])
+    row.briefs = [{ edition: 1 }];
+  mine.title = "Changed title";
+  live.desc = "Remote description";
+  assert.equal(plan().changes.length, 1);
+});
