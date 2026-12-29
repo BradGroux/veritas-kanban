@@ -406,7 +406,6 @@ export function createRunner(browser, load) {
       return {
         ...report,
         ...media,
-        chapters,
         stills,
         recoveryId: draft?.id,
         name: 'demo-' + digest(media.video).slice(0, 16),

@@ -507,3 +507,40 @@ test('captions stay clear of the subject across the whole pointer path and stop 
   await assert.rejects(runner.rehearse(plan), /Step 1.*taller screen/);
   await assert.rejects(runner.record(plan), /Rehearse/);
 });
+
+test('Chapter links and captions follow decoded frames after fast capture and recovery', async (t) => {
+  const { execFileSync } = await import('node:child_process');
+  const { encode } = await import('../demo-media.js');
+  const dir = await mkdtemp(tmpdir() + '/veritas-cue-');
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const shelf = recoveryShelf(dir + '/drafts', dir);
+  const draft = await shelf.begin();
+  const colors = ['black', 'white'].map(color => execFileSync('ffmpeg', [
+    '-v', 'error', '-f', 'lavfi', '-i', 'color=' + color + ':s=64x64',
+    '-frames:v', '1', '-f', 'mjpeg', '-',
+  ]));
+  // Twenty quick pictures take 200 ms to capture but need 800 ms at 25 fps.
+  const frames = Array.from({ length: 25 }, (_, i) => i * 10);
+  const images = frames.map((_, i) => colors[Number(i >= 20)]);
+  const chapters = [{ time: 0, caption: 'First' }, { time: 0.195, caption: 'Second' }];
+  await Promise.all(images.map((image, i) => writeFile(draft.dir + '/' + i + '.jpg', image)));
+  // Stop at the same instant for the exported take and the recovery copy.
+  const clock = t.mock.method(performance, "now", () => 900);
+  const hashes = images.map(image => createHash('sha256').update(image).digest('hex'));
+  await draft.checkpoint(frames, hashes, chapters, 2);
+  clock.mock.restore();
+  const take = await encode(draft.dir, frames, chapters, undefined, 900);
+  const pixels = execFileSync('ffmpeg', [
+    '-v', 'error', '-i', draft.dir + '/demo.mp4', '-vf', 'scale=1:1',
+    '-pix_fmt', 'gray', '-f', 'rawvideo', '-',
+  ]);
+  const transition = pixels.findIndex(value => value > 128) / 25;
+  assert.equal(transition, 0.8);
+  assert.equal(take.chapters[1].time, transition);
+  assert.match(take.captions, /00:00:00\.800 --> [^\n]+\nSecond/);
+  assert.match(take.walkthrough, /2\. 00:00:00\.800 Second/);
+  await draft.finish();
+  const recovered = await shelf.recover(draft.id);
+  assert.match(await readFile(recovered + '/captions.vtt', 'utf8'), /00:00:00\.800 --> [^\n]+\nSecond/);
+  assert.match(await readFile(recovered + '/steps.txt', 'utf8'), /2\. 00:00:00\.800 Second/);
+});
