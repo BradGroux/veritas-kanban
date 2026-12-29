@@ -1,6 +1,6 @@
 # Request a task change from a local app
 
-This preview works on the same computer as a shared VERITAS host. It supports task requests. Personal boards stay offline. A [change reader](CONNECTION-READER.md) needs a different grant.
+Run the client on the same computer as the VERITAS server. Use the local owner account to approve task requests. Personal boards stay offline. A [change reader](CONNECTION-READER.md) needs a different grant.
 
 ## Set up the connection
 
@@ -34,7 +34,7 @@ flowchart LR
 
 ## Let an app select a task agent
 
-When you create a connection, **Allowed task agent** appears if the host has a local text agent. Choose one agent or leave **None** selected. This option applies only to new tasks. For a webhook, map the agent field and use the exact name shown in the picker. Test the mapping. Check the destination project, action and any procedure version before saving. The sender cannot change the destination or procedure.
+When you create a connection, **Allowed task agent** appears for **Create tasks** if the host offers **Veritas** or **My harness** and **Board only** is off. Choose one agent or leave **None** selected. This option applies only to new tasks. For a webhook, map the agent field and use the exact name shown in the picker. Test the mapping. Check the destination project, action and any procedure version before saving. The sender cannot change the destination or procedure.
 
 If discovery returns `"executor":"My harness"`, a direct creation request can include `"executor":"My harness"` in `fields` or omit it. A webhook mapped to that field must supply the agent name. Check the agent name before approving. Approval saves the selection. Sending a message is a separate step. If the agent is busy, wait and review the same request again.
 
@@ -88,13 +88,13 @@ python3 offline_tasks.py check KEY --port 7030
 
 Review the list before confirming. Correcting a draft clears confirmation. Confirmation lasts 15 minutes at most. The host grant can expire sooner. Nothing runs in the background. Use **delete KEY** for an unsent request or **cancel KEY --port 7030** to withdraw a waiting one. Cancelling does not undo a completed task.
 
-If a reply is lost, use **check** on the original connection. It searches receipts without sending your draft. A successful result such as `VK-12@42` means task 12 at workspace revision 42. If no receipt is visible and the original grant, revision and consent are still current, repeat **send** with the same key. If consent expired, review the original request with **list**. Use **confirm KEY** to renew consent for that exact request. The next **send** checks for a receipt first. If the project revision changed or the grant expired, check with the owner before making a replacement. A new connection has its own request keys.
+If a reply is lost, use **check** on the original connection. It searches receipts without sending your draft. A successful result such as `VK-12@42` means task 12 at workspace revision 42. If no receipt is visible and the original grant, revision and consent are still current, repeat **send** with the same key. If consent expired, review the original request with **list**. Use **confirm KEY** to renew consent for that exact request. The next **send** checks for a receipt first. If the board revision changed or the grant expired, check with the owner before making a replacement. A new connection has its own request keys.
 
 Return to the parent directory before running commands that start with `examples/`.
 
 ## Receive a local webhook
 
-In Settings → Access → Local task requests, choose **View connections → Connect an app**. Choose a project and action. Set **Input** to **Local webhook**. Give each field a distinct name and choose one event type. Use **Test mapping** with fictional values. The preview runs in your browser and creates no request. Create the connection, give the code to the local sender and resume it.
+In Settings → Access → Local task requests, choose **View connections → Connect an app**. Choose a project and action. Set **Input** to **Local webhook**. Give each field a distinct name and choose one event type. For the example below, use **Create tasks**, select only **Title**, leave the agent unset, use `order.changed` as the event type and map the title to `subject` and the board revision to `revision`. Use **Test mapping** with fictional values. The preview runs in your browser and creates no request. Create the connection, give the code to the local sender and resume it.
 
 Send a POST to `/api/connections/caller` with the local `Origin`, `Content-Type: application/json` and the caller code in `X-Veritas-Caller`. Run **discover** for the current board revision and source mapping. For a title-only example, replace the workspace, revision and timestamp below. Send time in Unix milliseconds. The server checks the connection code and accepts events within five minutes of its clock. Preserve the original event ID across retries and relays. A notification
 sent back to its own workspace with its event ID or delivery receipt as the incoming ID or request key
@@ -104,7 +104,7 @@ both IDs for loops and uses the original ID to recognize retries on that
 connection. If a relay discards both identifiers, VERITAS cannot distinguish
 a forwarded change from a new one.
 
-The entire JSON request must fit within 64 KiB. Keep fields flat and use text values.
+Keep the JSON request within 64 KiB. Keep fields flat and use text values.
 
 ```json
 {
@@ -120,7 +120,7 @@ The entire JSON request must fit within 64 KiB. Keep fields flat and use text va
 }
 ```
 
-Correct missing or unexpected fields before retrying. If the reply went missing, reuse the same ID and field values with a fresh timestamp. The same connection returns the existing receipt. An accepted request still needs owner approval. If you intend a different change, check the first receipt before using a new ID. A webhook grant cannot send ordinary task submissions. This preview accepts task changes only. It does not expose a public endpoint or start an agent.
+Correct missing or unexpected fields before retrying. If the reply went missing, reuse the same ID and field values with a fresh timestamp. The same connection returns the existing receipt. An accepted request still needs owner approval. If you intend a different change, check the first receipt before using a new ID. A webhook grant cannot send ordinary task submissions. A webhook can propose a task, an edit or a task based on a saved workflow. It does not expose a public endpoint or start an agent.
 
 ## After a workspace restore
 
@@ -143,7 +143,7 @@ One event is outstanding per subscription. Missed acknowledgements wait 15, 30, 
 
 ## Start a saved procedure
 
-Under **Connect an app**, choose **Start a saved workflow** and a published procedure. This option appears for procedures with no agent or tool permissions. Review the edition and authorize one project. Discovery returns the selected name and version. Use the current revision, a fresh request key and the project number from discovery.
+Under **Connect an app**, choose **Start a saved workflow**. Select a published procedure with at least one step, no agent or tool permissions and no text, date or number placeholders. Review the edition and authorize one project. Discovery returns the selected name and version. Use the current board revision, a fresh request key and the project number from discovery.
 
 ```sh
 python3 examples/task-caller.py 7030 WORKSPACE testReceipt
@@ -157,7 +157,7 @@ Choose **Done** and **Resume connection** to allow requests. This ends the test.
 python3 examples/task-caller.py 7030 WORKSPACE submit --request '{"key":"quote-41","action":"workflow.start","edition":"1","project":"0","fields":{"title":"Review quote 41","revision":"8"}}'
 ```
 
-The owner sees the exact steps before choosing **Start workflow**. The new task keeps that edition and its checklist. The receipt confirms task creation. It does not certify that anyone finished the steps. No agent runs automatically.
+The owner sees the exact steps before choosing **Start workflow**. The new task keeps that edition and its checklist. A receipt marked `succeeded` confirms task creation. It does not certify that anyone finished the steps. No agent runs automatically.
 
 If the procedure changes while a request waits, the owner can still open the request. Check the original name and version, then choose **Return for changes** or **Reject**. While its code remains active, the app can read the decision and the cancelled receipt. To use a new version, create a new connection and submit a fresh request.
 
@@ -167,7 +167,7 @@ As the workspace owner, open **Inbox → View requests**. Filter by project or c
 
 Open **Request details** in the preview or under **Settings → Access → View connections → View requests**. Match **Source** to the app you connected and **Request attempt** to the receipt’s `id`. This identifies a request from the app. It cannot identify the person who sent it or prove that an agent completed the work.
 
-Approve to start the work. **Return for changes** and **Reject** both end this request without changing the project. To correct a returned request, submit a new one with a fresh key and the current revision.
+Approve only the action shown. Creating a task or starting a saved workflow adds the task without running an agent. **Return for changes** and **Reject** both end this request without changing the project. To correct a returned request, submit a new one with a fresh key and the current revision.
 
 For `brief.review` and `project.summary`, use `status`. Neither connection allows a decision lookup. The owner authorizes project counts when setting up the connection.
 
@@ -264,7 +264,7 @@ For a scheduled check, have the caller discover the current revision and use a n
 
 ### Request a quorum review
 
-Use this action for a task with a result, one to 200 checks and no earlier round. In **Connect an app**, choose **Request a quorum review** for its project. The person who issues the connection must also be the assigned reviewer. A task owner or brief author cannot start the round.
+Use this action for an active task with an owner, a result, one to 200 checks and no earlier round. In **Connect an app**, choose **Request a quorum review** for its project. The person who issues the connection must also be the assigned reviewer. A task owner or brief author cannot start the round.
 
 Call `discover` and check for `quorum.request`. Send the following body to `POST /api/connections/caller/v1/quorum.request` with the [named action headers](#use-named-actions-locally). Replace the workspace, project, task number and revision. Use a new key for each request.
 
@@ -388,7 +388,7 @@ Call `discover` first. Check that `caller` contains `guide.generate`. Send the f
 
 The owner opens **View requests → Review request**. Check the full tutorial and destination, enter a reason and choose **Create task with guide**. If a step is wrong, choose **Return for changes**. Use the current revision and a new key for the corrected request.
 
-VERITAS builds the draft locally from the supplied facts. The receipt confirms creation of the task. It does not certify the instructions or share the guide with the app. [Sharing the finished work](#share-an-approved-result) requires a separate decision.
+VERITAS builds the draft locally from the supplied facts. A receipt marked `succeeded` confirms creation of the task. It does not certify the instructions or share the guide with the app. [Sharing the finished work](#share-an-approved-result) requires a separate decision.
 
 ### Poll for events from a flow
 
@@ -454,7 +454,7 @@ Use the [local Python client](#set-up-the-connection) with fictional data. This 
 4. Once a reviewer approves the result, [share only the approved text](#share-an-approved-result). [Download it](#download-with-an-expiring-link) using that receipt ID. Choose **Stop sharing**. Another download must fail. Choose **Revoke access** and check that the old code can no longer read the receipt.
 5. For a separate morning update, [connect a task counter](#read-task-counts). Use a fresh key at each scheduled time. Compare the returned totals with the project. The owner allows these reads in advance. The caller controls the schedule.
 
-For a timed local check, allow at least two reads. Start with one open task and no completed tasks. Run this command with the counter code.
+For a timed local check, allow at least two reads. Use a separate project with one open task and no completed tasks. Run this command with the counter code.
 
 ```sh
 python3 examples/task-caller.py 7030 WORKSPACE countTwice --interval 30
@@ -468,6 +468,6 @@ If a request is waiting, check the owner’s Inbox before retrying. If access ha
 
 ## Share an approved result
 
-Open **View requests → Manage file access** for the receipt. Select **Share file** beside **Approved result**. The local app can read the current approved text as a UTF-8 file with the same `attachment` command it uses for other files. Only one file can be shared per receipt. This replaces any earlier selection.
+Open **View requests → Manage file access** for the receipt. Select **Share file** beside **Approved result**, or **Replace shared file** if the receipt already shares another file. The local app can read the current approved text as a UTF-8 file with the same `attachment` command it uses for other files. Only one file can be shared per receipt. This replaces any earlier selection.
 
-Approval alone keeps the result private. Reopening the task blocks access to the result. A new approval needs a new sharing choice. **Stop sharing** ends access immediately. The app keeps any copies it already downloaded.
+Approval alone gives the caller no access to the result. People who can read the task can still see it. Reopening the task blocks access to the result. After a new approval, share the new revision separately. **Stop sharing** ends access immediately. The app keeps any copies it already downloaded.

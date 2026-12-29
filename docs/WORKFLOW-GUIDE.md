@@ -1,6 +1,6 @@
 # Veritas Kanban Workflow Engine — User Guide (archive)
 
-[VERITAS 7 guide](v7/JOURNEYS.md) · [Moving from 6.4](MIGRATION.md) · [Original page at the 6.4 tag](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/WORKFLOW-GUIDE.md)
+[Preview a workflow](v7/JOURNEYS.md#try-a-workflow-before-you-use-it) · [Moving from 6.4](MIGRATION.md) · [Original page at the 6.4 tag](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/WORKFLOW-GUIDE.md)
 
 ## Earlier sections
 

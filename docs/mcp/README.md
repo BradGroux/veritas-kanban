@@ -1,6 +1,6 @@
 # MCP Server — Veritas Kanban (archive)
 
-[VERITAS 7 guide](../README.md) · [Moving from 6.4](../MIGRATION.md) · [Original page at the 6.4 tag](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/mcp/README.md)
+[Migrate an MCP client](../v7/MCP-MIGRATION.md) · [Moving from 6.4](../MIGRATION.md) · [Original page at the 6.4 tag](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/mcp/README.md)
 
 ## Earlier sections
 

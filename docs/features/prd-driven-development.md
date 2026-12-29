@@ -1,6 +1,6 @@
 # PRD-Driven Autonomous Development (archive)
 
-[VERITAS 7 guide](../README.md) · [Moving from 6.4](../MIGRATION.md) · [Original page at the 6.4 tag](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/features/prd-driven-development.md)
+[Plan work from a brief](../v7/planning/apply.md) · [Moving from 6.4](../MIGRATION.md) · [Original page at the 6.4 tag](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/docs/features/prd-driven-development.md)
 
 ## Earlier sections
 
