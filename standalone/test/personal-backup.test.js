@@ -158,7 +158,9 @@ test("personal backup restores saved work offline, preserves history and protect
 test("Personal backups reject incomplete tasks even with a matching checksum", async () => {
   const { makeBackup } = await import("../public/personal-backup.js");
   const task = {
-    id: 1, p: 0, type: 0, title: "Launch", s: 0, events: [],
+    id: 1, p: 0, type: 0, title: "Launch", s: 0,
+    sources: [{name: "price.txt", bytes: "NDg="}],
+    events: [[0, "Check pricing", "2026-12-28T12:00:00Z", "comment"]],
     checks: [["Confirm date", false], ["Write copy", true, "Editor"]],
     owner: -1, reviewer: -1, minutes: 0, bin: "", date: "",
   };
@@ -176,7 +178,9 @@ test("Personal backups reject incomplete tasks even with a matching checksum", a
   assert.deepEqual((await readBackup(file({ ...data, sha256 }))).state, state);
   for (const change of [
     { checks: undefined }, { checks: [null] }, { checks: [["Review", "false"]] },
-    { type: 1 }, { s: 4 }, { events: undefined },
+    { type: 1 }, { s: 4 }, { events: undefined }, { events: [null] },
+    { events: [[]] }, { sources: [null] }, { sources: {} },
+    { checks: [["Review", true, {}]] }, { sources: [{ name: "x", bytes: "%" }] },
   ]) {
     data.state.shared.tasks = [{ ...task, ...change }];
     await assert.rejects(makeBackup(data.state), /Invalid personal backup/);

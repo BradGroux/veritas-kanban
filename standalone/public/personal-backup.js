@@ -21,6 +21,14 @@ async function digest(bytes) {
     n.toString(16).padStart(2, "0")
   ).join("");
 }
+function validAttachment(file) {
+  if (typeof file?.name !== "string" || typeof file.bytes !== "string") return false;
+  try {
+    return btoa(atob(file.bytes)) === file.bytes;
+  } catch {
+    return false;
+  }
+}
 function validate(state) {
   const board = state?.shared,
     owner = state?.accounts?.[0];
@@ -28,8 +36,8 @@ function validate(state) {
     validProjectColors(board) &&
       state?.personal === true &&
       state.slot === 0 &&
-      state.accounts.length === 1 &&
-      owner.role === "owner" &&
+      Array.isArray(state.accounts) && state.accounts.length === 1 &&
+      owner?.role === "owner" &&
       typeof owner.id === "string" &&
       typeof owner.name === "string" &&
       Number.isSafeInteger(state.revision) &&
@@ -62,20 +70,23 @@ function validate(state) {
         t.type < board.types.length &&
         [0, 1, 2, 3].includes(t.s) &&
         Array.isArray(t.events) &&
+        t.events.every(
+          (event) =>
+            Array.isArray(event) &&
+            Number.isSafeInteger(event[0]) &&
+            typeof event[1] === "string" &&
+            typeof event[2] === "string"
+        ) &&
+        (t.sources === undefined || (Array.isArray(t.sources) && t.sources.every(validAttachment))) &&
         Array.isArray(t.checks) &&
         t.checks.every(
           (item) =>
             Array.isArray(item) &&
             typeof item[0] === "string" &&
-            typeof item[1] === "boolean"
+            typeof item[1] === "boolean" &&
+            (item.length === 2 || (item.length === 3 && typeof item[2] === "string"))
         )
     );
-    for (const f of t.sources ?? [])
-      check(
-        typeof f.name === "string" &&
-          typeof f.bytes === "string" &&
-          btoa(atob(f.bytes)) === f.bytes
-      );
   }
   check(board.workNotes===undefined||(Array.isArray(board.workNotes)&&board.workNotes.length<=5000&&board.workNotes.every(validNote)));
   check(board.gallery === undefined || (Array.isArray(board.gallery) && board.gallery.length <= 5000 && board.gallery.every(validEntry)));
@@ -83,7 +94,7 @@ function validate(state) {
   check(
     Array.isArray(state.journal) &&
       state.journal.every(
-        (r, i) => r.seq === i + 1 && r.revision <= state.revision
+        (r, i) => r?.seq === i + 1 && r.revision <= state.revision
       )
   );
 }
