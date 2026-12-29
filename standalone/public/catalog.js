@@ -1,6 +1,6 @@
 import {pilots} from './pilot-procedures.js';
-export const sourceRevision = "38174178cd1847adb1b071f362896598cdcb1afd";
-export const checkedOn = "2026-12-24";
+export const sourceRevision = "7156a370e1e7188de521456ee841580fe8d72dd4";
+export const checkedOn = "2026-12-29";
 export const guidance = [
   {
     file: "SOP-agent-policy-engine.md",
@@ -13,7 +13,7 @@ export const guidance = [
   },
   {
     file: "SOP-agent-task-workflow.md",
-    revision: "b30dc1d083aa4400ffee73ebac05af738796812a",
+    revision: "780268b96a8152b9f21b68e0772e78f6f953648d",
     title: "Agent task workflow",
     owner: "Project manager",
     days: 90,
@@ -76,7 +76,7 @@ export const guidance = [
   },
   {
     file: "SOP-documentation-freshness.md",
-    revision: "b25f88f6e72de83e382b20fa37e450f4d3241a16",
+    revision: "8477ea97beb627782c3b1dc45aebc47be704d737",
     title: "Keep procedures current",
     owner: "Documentation lead",
     days: 30,
@@ -148,7 +148,7 @@ export const guidance = [
   },
   {
     file: "SOP-squad-chat.md",
-    revision: "14ece757ccf64f5ff8b1c1102dfce60627b4788a",
+    revision: "e36b1e008f59b1145f7e31bbe353468c0e276f80",
     title: "Review agent conversations",
     owner: "Project manager",
     days: 90,
@@ -157,7 +157,7 @@ export const guidance = [
   },
   {
     file: "SOP-system-health-monitoring.md",
-    revision: "a79bc6b66bac0b1b9f505fb98d7cd0470cc9b47a",
+    revision: "06956ca93d1bbbbf47cbb24c77cfd7432154b64d",
     title: "Check workspace health",
     owner: "Operations lead",
     days: 30,
