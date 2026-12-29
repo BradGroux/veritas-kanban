@@ -126,6 +126,12 @@ test('two independent local clients pull only their invitation and resume after 
   await page.click('.gate .primary');
   await page.waitForSelector('header');
   for (const dark of [false, true]) {
+    // Changing a profile used by a previous round would invalidate that round.
+    const mixedRoster = [...roster, {
+      ...reviewers[0], keyHash: digest(token()),
+      profile: { ...reviewers[0].profile, id: 'mixed', identity: 'mixed-reviewer' },
+    }];
+    set(mixedRoster);
     await page.setViewportSize({ width: dark ? 390 : 1180, height: 820 });
     await page.evaluate((d) => {
       if (isDark(db) !== d) action('theme');
@@ -152,14 +158,37 @@ test('two independent local clients pull only their invitation and resume after 
     await panel.locator('[name=seat0]').selectOption({label:'Alex · alex'});
     await panel.locator('[name=seat1]').selectOption({label:'Jules · jules'});
     await panel.getByText('Invite agents',{exact:true}).press('Enter');
-    await panel.locator('[name="agent-constructor"]').selectOption('optional');
+    const pick = panel.locator('[name="agent-mixed"]');
+    const minimum = panel.locator('[name=minimum]');
+    await pick.selectOption('optional');
+    await minimum.fill('0');
+    await pick.selectOption('');
     await panel.locator('[name=deadline]').fill('2099-04-05T10:00');
+    assert.equal(await panel.locator('form').evaluate(form => form.checkValidity()), true);
+    await panel.getByRole('button', { name: 'Start round', exact: true }).waitFor();
+    await pick.selectOption('optional');
+    assert.equal(await minimum.inputValue(), '0');
+    await minimum.fill('1');
     await press('Preview invitation');
     const mixed = panel.locator('[data-invitation]');
     await mixed.getByText('Required reviewers', {exact:true}).waitFor();
     for (const person of ['Alex · alex', 'Jules · jules'])
       await mixed.getByText(person, {exact:true}).waitFor();
     await mixed.getByText(/Required reply/).waitFor();
+    const changed = mixedRoster.map(row => row.profile.id === 'mixed'
+      ? { ...row, profile: { ...row.profile, model: 'Changed model' } } : row);
+    set(changed);
+    await press('Start round');
+    await panel.locator('[role=status]').filter({ hasText: /The review changed/ }).waitFor({ timeout: 4000 });
+    assert.equal(await mixed.locator('[data-review=confirmInvitation]').isDisabled(), true);
+    assert.equal(await mixed.locator('[data-review=editInvitation]:focus').count(), 1);
+    assert.equal((await call('read')).current, round ?? null);
+    await page.keyboard.press('Enter');
+    assert.equal(await panel.locator('[name=question]').inputValue(), proposed.question);
+    assert.equal(await pick.inputValue(), 'optional');
+    await press('Preview invitation');
+    await mixed.getByText(/Changed model/).waitFor();
+    set(roster);
     assert.ok(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth));
     await press('Cancel');
     await press('Ask agents for advice');

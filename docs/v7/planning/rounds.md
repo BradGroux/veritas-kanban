@@ -24,7 +24,7 @@ Ask the operator to [set up the client](../examples/README.md#connect-a-local-re
 
 When you ask for advice, reviewers see the question and checks. Select **Include the work product** only if they also need the result. A formal result review always includes the result.
 
-Choose **Preview invitation**. Check the recipients, question, deadline, checks and result. **Edit invitation** takes you back without losing the form. Choose **Skip** to remove a reviewer. **Cancel** leaves any current review open. Choose **Start round** only when you are ready to give the selected reviewers access. If the reviewer profile or the work changes, preview it again.
+Choose **Preview invitation**. Check the recipients, question, deadline, checks and result. **Edit invitation** takes you back without losing the form. Choose **Skip** to remove a reviewer. In a result review, skipping all agents turns off the agent reply requirements. Both people still need to respond. **Cancel** leaves any current review open. Choose **Start round** only when you are ready to give the selected reviewers access. If VERITAS reports that the review changed, choose **Edit invitation** and preview it again. Check the new details before you start the round.
 
 VERITAS makes no paid request when you invite a local reviewer. The reviewer's own tools may have a cost. An unknown reported cost is not a zero charge.
 
