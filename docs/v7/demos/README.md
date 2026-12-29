@@ -1,6 +1,6 @@
 # Watch VERITAS 7 in a browser
 
-These screenshots and recordings predate the planning, documentation and automation previews. You can open **Work product** from **Plan** or **Results**. See the [current walkthroughs](../JOURNEYS.md) for those changes.
+The videos and GIFs predate the planning, documentation and automation previews. You can open **Work product** from **Plan** or **Results**. See the [current walkthroughs](../JOURNEYS.md) for those changes.
 
 To make your own recording, open the [launch task example](../examples/README.md#record-a-launch-task) in local Studio. It includes a saved plan, captions and a way to practice correcting a failed step.
 
