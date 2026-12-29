@@ -70,6 +70,7 @@ test('publication evidence includes guides, examples and artwork outside docs', 
     'mac/STORE.md', 'mac/Veritas.icns', 'standalone/GUIDE.md', 'site/index.html',
     'standalone/examples/request/plan.json', 'assets/brand/veritas-kanban-icon-source.jpg',
     'standalone/public/veritas.png', 'prompt-registry/README.md',
+    'standalone/example-connection.js', 'standalone/LUCIDE-LICENSE',
   ]) assert.ok(files.includes(file), file);
   assert.ok(!files.includes('scripts/native-ui/webkit.test.mjs'));
 });

@@ -335,7 +335,7 @@ Removing project symbols from a disposable copy left 560 failures. Removing the 
 
 [Case 96 at 99cc2323](https://github.com/BradGroux/veritas-kanban/issues/1949#issuecomment-8025377313) checked the homepage, demo gallery, Mac support, privacy and 404 pages in light and dark mode at 320, 390, 640, 768, 1040 and 1440 pixels. No automated accessibility violations or horizontal overflow remained. All 12 clips have video only. Each player names its written alternative through `aria-describedby`. Manual assistive technology review remains separate.
 
-The demo gallery test plays each local movie through the end. The media inventory records hashes for the docs, site, standalone examples, license and all tracked Markdown, HTML, SVG and ICNS files. It also hashes and decodes tracked PNG, JPEG, WebP, GIF, WebM, MOV and MP4 files across the repository. These checks cannot certify editorial accuracy, provenance or production playback. Review the recordings against the release build and separately check the hosted player after publication.
+The demo gallery test plays each local movie through the end. The media inventory records hashes for the docs, site, standalone examples, independent client, licenses and all tracked Markdown, MDX, reStructuredText, HTML, SVG, ICO and ICNS files. It also hashes and decodes tracked PNG, JPEG, WebP, GIF, WebM, MOV and MP4 files across the repository. These checks cannot certify editorial accuracy, provenance or production playback. Review the recordings against the release build and separately check the hosted player after publication.
 
 ## Private browser acceptance
 

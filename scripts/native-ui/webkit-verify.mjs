@@ -66,7 +66,8 @@ export function publicationFiles(root) {
     .split('\0')
     .filter((name) =>
       /^(docs|site|standalone\/examples)\//.test(name) ||
-      /\.(md|html|svg|icns)$/i.test(name) || mediaFile.test(name) || name === 'LICENSE'
+      /\.(md|mdx|rst|html|svg|icns|ico)$/i.test(name) || mediaFile.test(name) ||
+      /(^|[/-])license$/i.test(name) || name === 'standalone/example-connection.js'
     );
 }
 export async function inventory(root) {
