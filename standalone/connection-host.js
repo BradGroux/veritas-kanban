@@ -262,7 +262,7 @@ export function connectionHost(dir, store, engines = [], capacity) {
     if (command === 'pause' || command === 'revoke') workers.stop(grantId);
     if (command === 'revoke' || command === 'rotate')
       for (const [hash, entry] of codes) if (entry.grantId === grantId) codes.delete(hash);
-    // Only a newly issued workflow code can read its setup receipt.
+    // Only new workflow and project count codes can read their setup receipt.
     // Pausing a live connection must not reopen the setup window.
     if (command === 'resume')
       for (const entry of codes.values()) if (entry.grantId === grantId) delete entry.testReceipt;

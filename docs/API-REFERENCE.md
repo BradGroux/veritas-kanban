@@ -75,6 +75,7 @@ The [machine-readable directory](../standalone/operations.js) lists the server r
 | POST | `/api/reviews` | [Read or participate in a review round](v7/planning/rounds.md) |
 | POST | `/api/connections/owner` | [Manage local grants and review requests](v7/CONNECTION-CALLER.md) |
 | POST | `/api/connections/reviewer` | [Read or answer an invitation with a separate reviewer key](v7/planning/rounds.md#invite-a-local-reviewer) |
+| POST | `/api/connections/caller/v1/testReceipt` | [Check a paused workflow or task count connection](v7/CONNECTION-CALLER.md#use-named-actions-locally) |
 | POST | `/api/connections/caller/v1/discover` | [Read granted access](v7/CONNECTION-CALLER.md#use-named-actions-locally) |
 | POST | `/api/connections/caller/v1/task.create` | [Propose a task](v7/CONNECTION-CALLER.md#use-named-actions-locally) |
 | POST | `/api/connections/caller/v1/task.update` | [Propose a task edit](v7/CONNECTION-CALLER.md#use-named-actions-locally) |

@@ -218,6 +218,8 @@ If the server returns 410, ask for a new link. If sharing stopped or the file ch
 
 The [OpenAPI 2 draft](examples/local-actions.swagger.json) lists the local actions. Each uses POST under `/api/connections/caller/v1/`. Send the exact server origin in `Origin`, your temporary code in `X-Veritas-Caller` and a JSON body with `workspace`. Leave out cookies. The path selects the action.
 
+For a new workflow or task count connection, call `testReceipt` with only `workspace` in the body while the connection is paused. Compare the ten characters with **Test receipt** on the owner’s screen. If they differ, revoke the connection. If they match, choose **Done** and **Resume connection**. Pausing again does not reopen the setup check.
+
 1. Call `discover` to read the project, revision and permissions.
 2. For `task.create`, `task.update` or `workflow.start`, send the same key, project and fields as the client above. Omit action and edition. A procedure request proposes a task with the saved checklist. It does not run an agent.
 3. Use the returned ID as `job` for `status`, `decision`, `attachment` or `cancel`. Use `history` to list receipts. If a response is lost, repeat the identical request with the same key. If access ends, ask the owner to check the receipt before starting again.
@@ -378,6 +380,7 @@ The draft names the fields returned by each action. Match the action ID in the d
 
 | Action ID | Output to use |
 | --- | --- |
+| `testReceipt` | Compare `testReceipt` while `status` is `paused`. This check uses no request quota. |
 | `discover` | Use `project` and convert the current `revision` to text for task requests. Event subscriptions instead return a `cursor`. |
 | `projectSummary` | Read `result` after `status` is `succeeded`. The result contains counts only. |
 | Task, workflow, brief, guide, recording and quorum requests | Keep `id` and pass it as `job` to `status`. The result can be empty while work is pending. |
