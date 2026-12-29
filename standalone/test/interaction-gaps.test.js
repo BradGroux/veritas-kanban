@@ -18,7 +18,7 @@ for (const theme of ["light", "dark"])
     await synced(p);
     await p.waitForSelector(theme === "dark" ? "body.dark" : "body:not(.dark)");
     await t.test(
-      "Recent changes and full activity recover after retry",
+      "Recent changes and full activity recover after retry in " + theme,
       async () => {
         const fail = () =>
           p.route(
@@ -44,7 +44,7 @@ for (const theme of ["light", "dark"])
         await p.waitForSelector('vk-activity:has-text("No matching")');
       },
     );
-    await t.test("Workflow, reviewer and report boundaries", async () => {
+    await t.test("Workflow, reviewer and report boundaries in " + theme, async () => {
       const report = await p.evaluate(async () => {
         const w = await import("/workflow.js"),
           a = await import("/access.js"),
@@ -115,7 +115,7 @@ for (const theme of ["light", "dark"])
       });
     });
     await t.test(
-      "Conflict summaries use the outgoing relationship and readable labels",
+      "Conflict summaries use the outgoing relationship and readable labels in " + theme,
       async () => {
         const results = await p.evaluate(() => {
           const b = {
@@ -175,7 +175,7 @@ for (const theme of ["light", "dark"])
       },
     );
     await t.test(
-      "Inline type cancellation and creation preserve the draft",
+      "Inline type cancellation and creation preserve the draft in " + theme,
       async () => {
         await p.evaluate(() => go("project"));
         await p.keyboard.press("n");

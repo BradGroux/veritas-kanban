@@ -18,7 +18,9 @@ for (const dark of [false, true])
     const checks = await p.evaluate(async () => {
       const { preview } = await import('/brief-model.js');
       const [one, two, three] = db.tasks;
-      const taskSet = structuredClone(db.tasks.slice(0, 3));
+      // Keep the dependency graph independent of the demo's task states.
+      const taskSet = db.tasks.slice(0, 3).map(({ id, title, p }) =>
+        ({ id, title, p, s: 0, bin: '', block: '' }));
       const dep = (target) => ({ kind: 'dependsOn', target });
       taskSet[0].links = [dep(two.id)];
       taskSet[1].links = [dep(three.id)];
@@ -29,7 +31,10 @@ for (const dark of [false, true])
       taskSet[2].links = [dep(one.id)];
       const cycle = review()['Needs a decision'][0].reason;
       taskSet[2].links = [];
-      const ready = review().Reuse.length;
+      taskSet[2].block = 'Awaiting confirmation';
+      const blocked = review()['Needs a decision'][0].reason;
+      taskSet[2].block = '';
+      const ready = review().Reuse[0].reason;
       go('mine');
       go('chat');
       const workspace = chatOpen;
@@ -60,11 +65,13 @@ for (const dark of [false, true])
         archived: true,
       });
       chatAction('thread', 'arch');
-      return [missing, cycle, ready, workspace, project, follow, resumed, stale];
+      return [missing, cycle, blocked, ready, workspace, project, follow, resumed, stale];
     });
     assert.match(checks[0], /unavailable/);
     assert.match(checks[1], /cycle/);
-    assert.deepEqual(checks.slice(2), [1, true, true, true, true, true]);
+    assert.match(checks[2], /Resolve the blocker/);
+    assert.match(checks[3], /Wait for/);
+    assert.deepEqual(checks.slice(4), [true, true, true, true, true]);
     await p.getByText('Restore to reply').click();
     await synced(p);
     assert.equal(await p.evaluate(() => selectedChat().archived), false);

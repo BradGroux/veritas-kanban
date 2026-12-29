@@ -16,7 +16,7 @@ export function checkGallery(read, image) {
   const screens = Object.keys(webCases);
   const comparison = Object.keys(cases);
   assert.equal(comparison.length, 56);
-  assert.equal(screens.length, 88);
+  assert.equal(screens.length, 92);
   const expected = new Set(matrix(comparison, [...widths, 1001, 1280, 1710]));
   const visual = read('visual');
   assert.equal(visual.errors.length, 0);
@@ -80,6 +80,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   console.log(
     'Verified',
     routes.size,
-    'routes, 1008 comparisons, 1072 accessibility and 1056 zoom checks.'
+    'routes, 1008 comparisons, 1120 accessibility and 1104 zoom checks.'
   );
 }

@@ -94,8 +94,9 @@ for (const dark of [false, true])
         document.body.append(report);
         await report.load();
         out.push(report.status.textContent);
-        report.querySelector('input').value = '';
-        report.onchange();
+        const date = report.querySelector('.report-controls input[type=date]');
+        date.value = '';
+        date.dispatchEvent(new Event('change', { bubbles: true }));
         out.push(report.status.textContent);
         report.remove();
       } finally {
