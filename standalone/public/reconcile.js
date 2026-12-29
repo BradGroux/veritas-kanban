@@ -1,6 +1,7 @@
 // Work from the acknowledged snapshot, never from the live, mutable board.
 import { visibleTask, linkError, prunePins } from "./links.js";
 import { workflowError } from "./workflow.js";
+import { planningHistory } from "./plan-apply.js";
 import { gateError } from "./gates.js";
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -84,6 +85,15 @@ export function planTasks(base, local, latest, slot) {
   if (!base?.tasks || !latest?.tasks) return;
   const prior = index(base.tasks),
     current = index(latest.tasks);
+  // A plan and its work must be retried together, never as field edits.
+  for (const task of local.tasks) {
+    const before = prior.get(task.id);
+    if (planningHistory.some((key) => !same(before?.[key] ?? [], task[key] ?? [])))
+      return {
+        blocked:
+          "Download your copy to keep these edits. Reload, then open Preview work in Plan to check the latest edition.",
+      };
+  }
   const changes = [];
   const extras = changed(base, local).filter(
     (k) => !["tasks", "accounts", "invites", "people", "pins"].includes(k),
