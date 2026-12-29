@@ -18,15 +18,47 @@ const markdownFiles = trackedFiles.filter((file) => file.toLowerCase().endsWith(
 const violations = [];
 const counts = new Map();
 const headings = new Map();
+const tracked = new Set(trackedFiles);
+const candidateLinks = new Set();
+
+// Resolve outgoing file links against this checkout before the branch or tag is public.
+function checkCandidateLinks(file, content) {
+  const links = /https:\/\/github\.com\/BradGroux\/veritas-kanban\/blob\/(?:main|v7\.0\.0)\/[^\s"'<>`)]+/gi;
+  for (const [url] of content.matchAll(links)) {
+    candidateLinks.add(url);
+    let target, fragment;
+    try {
+      const { pathname, hash } = new URL(url);
+      target = decodeURIComponent(pathname.split('/').slice(5).join('/'));
+      fragment = decodeURIComponent(hash.slice(1));
+    } catch {
+      violations.push(`${file}: invalid candidate link (${url})`);
+      continue;
+    }
+    if (!tracked.has(target) || !existsSync(path.join(repoRoot, target))) {
+      violations.push(`${file}: missing candidate file (${url})`);
+    } else if (fragment && /\.md$/i.test(target) && !/^L\d+(?:-L\d+)?$/.test(fragment)) {
+      if (!hasHeading(path.join(repoRoot, target), fragment))
+        violations.push(`${file}: missing candidate heading (${url})`);
+    }
+  }
+}
+
+function hasHeading(file, fragment) {
+  if (!headings.has(file)) headings.set(file, markdownHeadingIds(readFileSync(file, 'utf8')));
+  return headings.get(file).has(fragment);
+}
 
 // Retain bookmark pages. Binary captures for retired releases live with their tags.
 for (const file of trackedFiles) {
+  if (/\.html?$/i.test(file)) checkCandidateLinks(file, readFileSync(path.join(repoRoot, file), 'utf8'));
   if (/^(?:docs\/)?assets\/demo-overview\.mp4$|^docs\/assets\/v[56](?:\.[0-9]+)*\/.*\.(?:gif|png|jpe?g|mp4)$/i.test(file))
     violations.push(`${file}: link to the tagged capture instead of shipping retired media`);
 }
 
 for (const file of markdownFiles) {
   const content = readFileSync(path.join(repoRoot, file), 'utf8');
+  checkCandidateLinks(file, content);
   const forbiddenReason = internalArtifactReason(file, content);
   if (forbiddenReason) violations.push(`${file}: ${forbiddenReason}`);
 
@@ -44,10 +76,7 @@ for (const file of markdownFiles) {
     } else if (!existsSync(targetPath)) {
       violations.push(`${file}: missing relative link target (${target})`);
     } else if (fragment && targetPath.endsWith('.md')) {
-      if (!headings.has(targetPath)) {
-        headings.set(targetPath, markdownHeadingIds(readFileSync(targetPath, 'utf8')));
-      }
-      if (!headings.get(targetPath).has(fragment)) {
+      if (!hasHeading(targetPath, fragment)) {
         violations.push(`${file}: missing heading in relative link (${target})`);
       }
     }
@@ -65,7 +94,7 @@ const summary = [...counts.entries()]
   .map(([category, count]) => `${category}=${count}`)
   .join(', ');
 console.log(
-  `Public documentation check passed (${markdownFiles.length} Markdown files; ${summary}).`
+  `Public documentation check passed (${markdownFiles.length} Markdown files; ${candidateLinks.size} candidate file links; ${summary}).`
 );
 
 function internalArtifactReason(file, content) {

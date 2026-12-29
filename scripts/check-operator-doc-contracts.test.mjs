@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import test from 'node:test';
 import { markdownHeadingIds } from './markdown-fragments.mjs';
 
@@ -66,4 +69,38 @@ test('standalone bookmark anchors resolve outside fenced examples', () => {
     '<a name="-quickstart"></a>\n<a name="tasks"></a>\n~~~md\n<a name="example"></a>\n~~~'
   );
   assert.deepEqual([...ids], ['-quickstart', 'tasks']);
+});
+
+test('candidate links resolve against tracked files before publication', (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'veritas-links-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const git = (...args) => execFileSync('git', args, { cwd: root });
+  git('init', '-q');
+  mkdirSync(join(root, 'scripts'));
+  for (const script of ['check-public-docs.mjs', 'markdown-fragments.mjs']) {
+    writeFileSync(join(root, 'scripts', script), read('scripts/' + script));
+  }
+  const base = 'https://github.com/BradGroux/veritas-kanban/blob/';
+  const check = () => spawnSync(process.execPath, ['scripts/check-public-docs.mjs'], {
+    cwd: root, encoding: 'utf8',
+  });
+  writeFileSync(join(root, 'README.md'), [
+    '# Plan',
+    `[Guide](${base}v7.0.0/README.md#plan)`,
+    `[Archive](${base}v6.4.0/retired.md)`,
+  ].join('\n'));
+  const page = join(root, 'index.html');
+  writeFileSync(page, `<a href="${base}main/README.md?plain=1#%70lan">Plan</a>`);
+  git('add', 'README.md', 'index.html');
+  const valid = check();
+  assert.equal(valid.status, 0, valid.stderr);
+  assert.match(valid.stdout, /2 candidate file links/);
+
+  writeFileSync(join(root, 'draft.md'), '# Draft');
+  writeFileSync(page, `<a href="${base}main/draft.md">Draft</a>`);
+  writeFileSync(join(root, 'README.md'), `[Guide](${base}v7.0.0/README.md#removed)`);
+  const broken = check();
+  assert.equal(broken.status, 1);
+  assert.match(broken.stderr, /index.html: missing candidate file/);
+  assert.match(broken.stderr, /README.md: missing candidate heading/);
 });
