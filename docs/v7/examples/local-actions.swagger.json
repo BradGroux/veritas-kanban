@@ -118,6 +118,83 @@
     }
   },
   "paths": {
+    "/testReceipt": {
+      "post": {
+        "summary": "Check a paused workflow or task count connection",
+        "operationId": "testReceipt",
+        "parameters": [
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "type": "string",
+            "description": "Exact local VERITAS origin including port"
+          },
+          {
+            "name": "input",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "type": "object",
+              "properties": {
+                "workspace": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "workspace"
+              ],
+              "additionalProperties": false
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Check a paused workflow or task count connection",
+            "schema": {
+              "type": "object",
+              "required": [
+                "version",
+                "testReceipt",
+                "status"
+              ],
+              "properties": {
+                "version": {
+                  "type": "integer",
+                  "format": "int64",
+                  "enum": [
+                    1
+                  ]
+                },
+                "testReceipt": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{10}$"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "paused"
+                  ]
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "default": {
+            "description": "Request failed",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "error": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/discover": {
       "post": {
         "summary": "Read granted access",

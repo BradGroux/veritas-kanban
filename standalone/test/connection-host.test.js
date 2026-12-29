@@ -119,6 +119,7 @@ test('an independent local caller can propose but only an owner creates the exac
   }
   const submitNamed=({action,key,project,fields})=>named(action,{key,project,fields});
   await caller('testReceipt', {}, 403);
+  await named('testReceipt',{},403);
   await named('discover',{},403);
   await caller('discover', {}, 403);
   await owner('resume', { grantId });
@@ -436,6 +437,8 @@ test('an independent local caller can propose but only an owner creates the exac
   z.fromJSONSchema(contract.TestReceipt).parse(setupReceipt);
   assert.deepEqual(setupReceipt, { version: 1, status: 'paused', testReceipt: flow.testReceipt });
   assert.deepEqual(await caller('testReceipt'), setupReceipt);
+  assert.deepEqual(await named('testReceipt'), setupReceipt);
+  await named('testReceipt', { request }, 400);
   await caller('testReceipt', { request }, 400);
   await caller('submit', { request }, 403);
   await caller('discover', {}, 403);
@@ -447,10 +450,13 @@ test('an independent local caller can propose but only an owner creates the exac
   await owner('resumeAll');
   const replacementCode = await owner('rotate', { grantId: flow.grantId });
   await caller('testReceipt', {}, 401);
+  await named('testReceipt', {}, 401);
   code = replacementCode.code;
+  assert.equal((await named('testReceipt')).testReceipt, replacementCode.testReceipt);
   assert.equal((await caller('testReceipt')).testReceipt, replacementCode.testReceipt);
   await owner('resume', { grantId: flow.grantId });
   await caller('testReceipt', {}, 403);
+  await named('testReceipt', {}, 403);
   const info = await independent('discover');
   assert.deepEqual(info.workflow, { name: sop.name, version: 1 });
   const body = {
@@ -469,6 +475,7 @@ test('an independent local caller can propose but only an owner creates the exac
   const beforeApproval = (await member('state')).shared.tasks.length;
   await owner('pause', { grantId: flow.grantId });
   await caller('testReceipt', {}, 403);
+  await named('testReceipt', {}, 403);
   const retry = { key: body.key, project: body.project, fields: body.fields };
   await named(body.action, retry, 403);
   await owner('resume', { grantId: flow.grantId });
@@ -776,6 +783,7 @@ test('an independent local caller can propose but only an owner creates the exac
     const reader = await owner('create', { policy: counts });
     code = reader.code;
     assert.equal((await caller('testReceipt')).testReceipt, reader.testReceipt);
+    assert.equal((await named('testReceipt')).testReceipt, reader.testReceipt);
     await named('discover', {}, 403);
     await owner('resume', { grantId: reader.grantId });
     const access = await named('discover');

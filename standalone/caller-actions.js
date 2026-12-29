@@ -13,6 +13,7 @@ const proposal = base.extend({
   fields,
 });
 const operations = {
+  testReceipt: ['Check a paused workflow or task count connection', base],
   discover: ['Read granted access', base],
   'project.summary': ['Read project task counts', proposal.extend({
     fields: z.strictObject({ revision: z.string().regex(/^(0|[1-9]\d*)$/) }),
@@ -94,6 +95,11 @@ function responseSchemas() {
     }),
   };
   const outputs = {
+    testReceipt: object({
+      version: { ...number, enum: [1] },
+      testReceipt: { ...text, pattern: '^[0-9a-f]{10}$' },
+      status: { ...text, enum: ['paused'] },
+    }),
     discover: object({
       version: number, grantId: text, expires: number, project: text, revision: number,
       caller: list, subscriber: list, worker: list, reviewer: list, fields: list,
