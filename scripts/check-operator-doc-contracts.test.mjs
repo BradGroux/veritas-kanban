@@ -81,7 +81,7 @@ test('candidate links resolve against tracked files before publication', (t) => 
     writeFileSync(join(root, 'scripts', script), read('scripts/' + script));
   }
   const base = 'https://github.com/BradGroux/veritas-kanban/blob/';
-  const check = () => spawnSync(process.execPath, ['scripts/check-public-docs.mjs'], {
+  const check = (...args) => spawnSync(process.execPath, ['scripts/check-public-docs.mjs', ...args], {
     cwd: root, encoding: 'utf8',
   });
   writeFileSync(join(root, 'README.md'), [
@@ -95,6 +95,18 @@ test('candidate links resolve against tracked files before publication', (t) => 
   const valid = check();
   assert.equal(valid.status, 0, valid.stderr);
   assert.match(valid.stdout, /2 candidate file links/);
+
+  const image = 'https://raw.githubusercontent.com/BradGroux/veritas-kanban/main/preview.png';
+  writeFileSync(page, `<img src="${image}"><meta property="og:image" content="${image}">`);
+  const missingImage = check('--list-links');
+  assert.equal(missingImage.status, 1);
+  assert.match(missingImage.stderr, /index.html: missing candidate file/);
+  assert.equal(missingImage.stdout, '');
+  writeFileSync(join(root, 'preview.png'), 'fixture');
+  git('add', 'preview.png');
+  const list = check('--list-links');
+  assert.equal(list.status, 0, list.stderr);
+  assert.deepEqual(list.stdout.trim().split('\n'), [base + 'v7.0.0/README.md#plan', image]);
 
   writeFileSync(join(root, 'draft.md'), '# Draft');
   writeFileSync(page, `<a href="${base}main/draft.md">Draft</a>`);

@@ -23,13 +23,13 @@ const candidateLinks = new Set();
 
 // Resolve outgoing file links against this checkout before the branch or tag is public.
 function checkCandidateLinks(file, content) {
-  const links = /https:\/\/github\.com\/BradGroux\/veritas-kanban\/blob\/(?:main|v7\.0\.0)\/[^\s"'<>`)]+/gi;
+  const links = /https:\/\/(?:github\.com\/BradGroux\/veritas-kanban\/blob|raw\.githubusercontent\.com\/BradGroux\/veritas-kanban)\/(?:main|v7\.0\.0)\/[^\s"'<>`)]+/gi;
   for (const [url] of content.matchAll(links)) {
     candidateLinks.add(url);
     let target, fragment;
     try {
-      const { pathname, hash } = new URL(url);
-      target = decodeURIComponent(pathname.split('/').slice(5).join('/'));
+      const { hostname, pathname, hash } = new URL(url);
+      target = decodeURIComponent(pathname.split('/').slice(hostname === 'github.com' ? 5 : 4).join('/'));
       fragment = decodeURIComponent(hash.slice(1));
     } catch {
       violations.push(`${file}: invalid candidate link (${url})`);
@@ -89,13 +89,17 @@ if (violations.length > 0) {
   process.exit(1);
 }
 
-const summary = [...counts.entries()]
-  .sort(([left], [right]) => left.localeCompare(right))
-  .map(([category, count]) => `${category}=${count}`)
-  .join(', ');
-console.log(
-  `Public documentation check passed (${markdownFiles.length} Markdown files; ${candidateLinks.size} candidate file links; ${summary}).`
-);
+if (process.argv.includes('--list-links')) {
+  for (const url of [...candidateLinks].sort()) console.log(url);
+} else {
+  const summary = [...counts.entries()]
+    .sort(([left], [right]) => left.localeCompare(right))
+    .map(([category, count]) => `${category}=${count}`)
+    .join(', ');
+  console.log(
+    `Public documentation check passed (${markdownFiles.length} Markdown files; ${candidateLinks.size} candidate file links; ${summary}).`
+  );
+}
 
 function internalArtifactReason(file, content) {
   if (file === 'INTEGRATION.md') return 'one-time integration handoffs are internal workflow';
