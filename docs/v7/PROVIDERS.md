@@ -6,7 +6,7 @@ If **Run** is missing, open **Settings → Find settings → General** and check
 
 ## Invite an agent to review a result
 
-As the assigned reviewer, open **Results → Review rounds → Check a result** on a shared task. Pick two people, then open **Invite agents**. Both people still need to reply. You make the final decision. If you only want suggestions, choose **Ask agents for advice**. [Compare the review options](planning/rounds.md#start-a-round).
+As the assigned reviewer, open **Results → Review rounds → Check a result** on a shared task. Start with a result and 1–200 checks. Pick two eligible people, then open **Invite agents**. You can take one seat. The task owner and the author of the latest draft brief cannot take a seat. Both people still need to reply. You make the final decision. If you only want suggestions, choose **Ask agents for advice**. [Compare the review options](planning/rounds.md#start-a-round).
 
 If a client you use for coding is missing, ask the server operator to [connect and verify a reviewer](examples/README.md#connect-a-local-reviewer). Installing the Mac coding action does not register a reviewer with your team.
 
@@ -22,17 +22,17 @@ Grok Build reached its usage limit in that trial. An HTTP 402 response leaves th
 
 1. Run `/usr/bin/git --version` in Terminal. If macOS asks for developer tools, install them with `xcode-select --install` and check Git again. Install Node.js 24 or newer with npm and a coding client from the table below. Sign in to the client under the macOS account that runs VERITAS. For GitHub Copilot, start `copilot` in Terminal and use `/login` if prompted. For Codex, use `codex login`. For Grok, use `grok login --oauth`.
 2. From a trusted checkout matching the Mac build, inspect [the user action](../../mac/runner/) and run `bash mac/runner/install.sh`. This installs a separate user script with a pinned SDK dependency. It starts on demand and exits after the job. The Mac app does not bundle or install the script. The action looks first in the directory of the Node executable it runs, then in Homebrew, standard system directories, `~/.local/bin`, `~/.grok/bin` and `~/.npm-global/bin`. Shell aliases and variables in your interactive terminal may be unavailable.
-3. Open Personal Board with Command-1. Create a task with the title “Calculate order totals for multiple units” and put “In price.cjs multiply unit price by quantity. Keep the existing tests.” in the description. Select **GitHub Copilot** and **node --test** under Run. Select **Check setup** and choose a clean Git repository or a registered linked worktree. The folder picker asks permission to run the installed action outside the sandbox. It checks Git, available temporary space, the agent executable and the selected test tool. It sends no task and starts no agent or tests. Sign-in, available credit and service access remain unverified. If the action needs updating, rerun the installer from the matching release. Choose **Choose repository…** to review the commit and task before authorizing a run.
+3. Open Personal Board with Command-1. Create a task with the title “Calculate order totals for multiple units” and put “In price.cjs multiply unit price by quantity. Keep the existing tests.” in the description. Select **GitHub Copilot** and **node --test** under Run. Select **Check setup** and choose a clean Git repository or a registered linked worktree. The folder picker asks permission to run the installed action outside the sandbox. It checks Git, available temporary space, the agent executable and the selected test tool. It sends no task and starts no agent or tests. Sign-in, available credit and service access remain unverified. If the action needs updating, rerun the installer from the matching release. Click **Choose repository…** to review the commit and task before authorizing a run.
 
-   The build 12 action checks the selected folder and its Git registration. It copies that commit into a temporary checkout, even if the main branch points elsewhere. If Git metadata is inaccessible, use a clean clone at the same commit. Older actions require a standalone clone. Pi review has its own detached worktree requirements.
+   The current action checks the selected folder and its Git registration. It copies that commit into a temporary checkout, even if the main branch points elsewhere. If Git metadata is inaccessible, use a clean clone at the same commit. Older actions require a standalone clone. Pi review has its own detached worktree requirements.
 4. Review the agent, task, repository, commit and test command under **More → Run**. Leaving Run or opening the task editor dismisses a pending review. Return to Run and choose the repository again to get a fresh review. Choose **Assign and run** to start. After that, you can switch tasks. Keep the app open. To stop, choose **Cancel run**. A stopped run does not resume automatically.
 5. Open **Results → Source files**. Download the patch and test log. Compare the recorded base with `git rev-parse HEAD`. Inspect the changes, including any edits to tests. On a clean review branch at the same revision, run `git apply --check /path/to/change.patch` before `git apply /path/to/change.patch`. Run the tests again before approving.
 
 ## Tracking an assignment
 
-On the Mac Personal Board, finish or cancel the active coding assignment before starting another. The runner checks that progress belongs to the active ACP session or Codex turn. A patch and a test log go back to the original task for review. If you change the task while the agent works, review the current task before running it again.
+On the Mac Personal Board, finish or cancel the active coding assignment before starting another. The runner checks that progress belongs to the active ACP session or Codex turn. A patch and a test log go back to the original task for review. If the task changes while the agent works, VERITAS discards the returned files. Check the task and the agent’s history before retrying. When a run saves successfully, its summary replaces the current work product and the previous text stays in the version history.
 
-Server chat uses a separate queue. Save the request and its launch ticket together. Use `vk api agent/status --stdin` to check the queue and attempt IDs after a restart. A queued request can resume waiting. A running request interrupted by restart needs review before you submit a new one. Choosing the `acp` mode in a server request does not start a Mac coding assignment.
+Server chat uses a separate queue. Keep the request and its launch ticket together. In the same owner session, run `vk api agent/status --stdin` with a JSON object containing the original `requestId` and `threadId`. Compare the returned `queueId` and `attemptId` with the ticket. A queued request can resume waiting. A running request interrupted by restart needs review before you submit a new one. Choosing the `acp` mode in a server request does not start a Mac coding assignment.
 
 ## Build 15 verification
 
@@ -67,7 +67,7 @@ Each coding assignment changed the calculation in a temporary repository and kep
 <details>
 <summary>Earlier test results for builds 6–8 and the debug app</summary>
 
-The table records live runs of a disposable two-test project through Mac task assignment. A pass requires a saved patch for the implementation, unchanged test file and passing test log on the same task. Pending means no verified result for that build. An entry in the picker does not establish that the client is installed or signed in.
+The [debug app](https://github.com/BradGroux/veritas-kanban/issues/2207#issuecomment-7961587165) and signed builds used the clients available at the time. The table records live runs of a disposable two-test project through Mac task assignment. A pass requires a saved patch for the implementation, unchanged test file and passing test log on the same task. Pending means no verified result for that build. An entry in the picker does not establish that the client is installed or signed in.
 
 | Client and profile | What the action starts | Mac debug | Developer ID (6) | TestFlight (6) | Developer ID (7) | TestFlight (7) | Developer ID (8) | TestFlight (8) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -84,13 +84,13 @@ The table records live runs of a disposable two-test project through Mac task as
 
 **Build 8** at `f042cc20` completed [all ten assignments on both signed apps](https://github.com/BradGroux/veritas-kanban/issues/2207#issuecomment-8039992908) without a VERITAS server. Nine clients used the matching action. Buzz Agent CLI needed the [updated action](https://github.com/BradGroux/veritas-kanban/commit/913f718367e12faa9590186496a454cdb805e2dd) for checkout access. We tested it with OpenAI and a temporary launcher that supplied credentials to the client. Reinstall the action before trying [Buzz Agent CLI](#buzz-agent-cli).
 
-**Build 7** used both the stapled Developer ID app and the installed TestFlight app with an Apple receipt from `d2fd32aa` with a freshly installed action. Each run created a new task on the isolated rehearsal board. The app checked the patch name, the implementation and test paths in the diff, the saved output and both test results. The assignments ran directly through the installed Mac action without a VERITAS server. Custom ACP used the same Goose executable as Buzz Desktop. Hermes used Copilot ACP with permission to edit only `price.cjs`. Claude Code 2.1.357 had no signed-in account. Buzz Agent closed its connection before returning a patch. OpenClaw 2026.9.4 with its matching plugin passed on retry in the Developer ID app using the isolated Codex profile and an available model. The older example model and a second model were unavailable to this account. TestFlight passed OpenClaw on the first attempt.
+**Build 7** at `d2fd32aa` used a freshly installed action on the [stapled Developer ID app](https://github.com/BradGroux/veritas-kanban/issues/2207#issuecomment-8008349035) and [installed TestFlight app](https://github.com/BradGroux/veritas-kanban/issues/2207#issuecomment-8009399422). Each run created a new task on the isolated rehearsal board. The app checked the patch name, the implementation and test paths in the diff, the saved output and both test results. The assignments ran directly through the installed Mac action without a VERITAS server. Custom ACP used the same Goose executable as Buzz Desktop. Hermes used Copilot ACP with permission to edit only `price.cjs`. Claude Code 2.1.357 had no signed-in account. Buzz Agent closed its connection before returning a patch. OpenClaw 2026.9.4 with its matching plugin passed on retry in the Developer ID app using the isolated Codex profile and an available model. Two model selections failed before OpenClaw returned a patch on Developer ID. TestFlight also passed.
 
-**Build 6** Developer ID checks ran before notarization. On that build, OpenClaw ran on a Mac mini and Buzz Desktop ran on a second Mac. Both build 6 packages came from `caf4bae1`.
+**Build 6** used the [Developer ID app](https://github.com/BradGroux/veritas-kanban/issues/2207#issuecomment-7966689760) and [installed TestFlight app](https://github.com/BradGroux/veritas-kanban/issues/2207#issuecomment-7983848810) from `caf4bae1`.
 
-On December 23, 2026, we verified the installed TestFlight app’s signature and checked for its Store receipt. We assigned the same pricing fix through each of the eight working paths on build 6, without starting a VERITAS server. Each task saved a patch and a passing `node --test` log covering multiple units and an empty order. OpenClaw used an isolated local Codex profile. Custom ACP used a temporary `veritas-acp` wrapper around Buzz Desktop’s Goose with Codex. Other ACP clients need their own checks.
+We verified the installed TestFlight app’s signature and checked for its Store receipt. We assigned the same pricing fix through each of the [eight working paths on build 6](https://github.com/BradGroux/veritas-kanban/issues/2207#issuecomment-7983913205), without starting a VERITAS server. Each task saved a patch and a passing `node --test` log covering multiple units and an empty order. OpenClaw used an isolated local Codex profile. Custom ACP used a temporary `veritas-acp` wrapper around Buzz Desktop’s Goose with Codex. Other ACP clients need their own checks.
 
-Grok Build edited the file on its first attempt, then stopped when the runner denied a shell request. An unchanged retry passed. We updated the separate user action to tell Grok to finish after editing and leave tests to VERITAS. Two consecutive assignments passed with that change and the same permissions. To pick up the change, rerun `bash mac/runner/install.sh` from the updated checkout.
+Grok Build stopped early on its first attempt. In a separate reproduction, the runner denied a shell request after Grok edited the file. An unchanged retry passed. We updated the separate user action to tell Grok to finish after editing and leave tests to VERITAS. [Two consecutive assignments passed](https://github.com/BradGroux/veritas-kanban/issues/2207#issuecomment-7983958613) with that change and the same permissions. To pick up the change, rerun `bash mac/runner/install.sh` from the updated checkout.
 
 </details>
 
@@ -137,7 +137,7 @@ For Buzz Agent using Anthropic, the Mac action accepts the standard `ANTHROPIC_B
 
 ### Hermes with Copilot
 
-Hermes needs a working model provider and permission to edit the checkout. A reply that describes the fix without changing a file fails the assignment. In our installed action test, Hermes v2026.9.24 with Copilot ACP read the repository but declined the edit by default. We repeated the test twice with Copilot allowed to write only the absolute path of `price.cjs` inside each temporary checkout. Both patches passed. This was a test-specific wrapper. The signed Mac builds still need verification with a user-configured Hermes client.
+Hermes needs a working model provider and permission to edit the checkout. A reply that describes the fix without changing a file fails the assignment. In our [installed action test](https://github.com/BradGroux/veritas-kanban/issues/2207#issuecomment-8005446621), Hermes v2026.9.24 with Copilot ACP read the repository but declined the edit by default. We repeated the test twice with Copilot allowed to write only the absolute path of `price.cjs` inside each temporary checkout. Both patches passed. This was a test-specific wrapper. The signed Mac builds still need verification with a user-configured Hermes client.
 
 ### Buzz Agent CLI
 
@@ -155,7 +155,7 @@ Install Buzz in /Applications and sign in to Codex on that Mac. Choose **Buzz De
 
 ### OpenClaw with Codex
 
-By default the action runs OpenClaw locally with a temporary workspace and a restricted tool list. To opt into the signed-in native Codex account, install the official Codex plugin matching OpenClaw in a dedicated state directory. The example uses the 2026.12.10 release tested on the mini. Run it from the checkout on the Mac that will execute the task.
+By default the action runs OpenClaw locally with a temporary workspace and a restricted tool list. To opt into the signed-in native Codex account, install the official Codex plugin matching OpenClaw in a dedicated state directory. The example assumes OpenClaw 2026.12.10. Replace the version with the release that matches your installation. Run it from the checkout on the Mac that will execute the task.
 
 ```sh
 export VERITAS_OPENCLAW_CODEX_STATE="$HOME/Library/Application Support/VERITAS/OpenClaw"
@@ -201,9 +201,9 @@ sequenceDiagram
 
 Only use repositories, scripts and clients you trust. The action runs outside the app sandbox with your account permissions. The temporary clone keeps edits separate from your original checkout. Code running there can still access files outside the clone with your account permissions. The client may send source, Git history and task text to its provider. Tests execute code from the modified checkout. Check for secrets before sharing task attachments or backups. Provider history may remain after you erase the board.
 
-Choose `node --test`, `npm test`, `swift test` or `python3 -m unittest discover`. The action does not install project dependencies. Tracked dependencies and files are available in the clone, ignored files such as node_modules are absent. A failing command still returns a patch and log for review. Exit zero alone cannot tell you whether the right tests ran. No assignment automatically approves, merges or pushes work.
+Choose `node --test`, `npm test`, `swift test` or `python3 -m unittest discover`. The action does not install project dependencies. Tracked dependencies and files are available in the clone, ignored files such as node_modules are absent. If tests exit with a failure, VERITAS can still save the patch and log. If a test changes the proposed patch, the action stops without returning it. Exit zero alone cannot tell you whether the right tests ran. No assignment automatically approves, merges or pushes work.
 
-If the task or original checkout changes, retry against the latest revision. Split patches over 200 KB. The action keeps the last 6,000 characters of test output and times out after ten minutes. To disable it, remove `veritas-run` from `~/Library/Application Scripts/io.digitalmeld.veritas.mac/`. Remove only the associated runner directories you installed.
+If the task or original checkout changes, retry against the latest revision. Split patches over 200 KB. The action keeps the last 6,000 UTF-16 units of test output and times out after ten minutes. Each result file must fit within 256 KiB. Check the available space under **Run limits** before retrying a storage failure. To disable it, remove `veritas-run` from `~/Library/Application Scripts/io.digitalmeld.veritas.mac/`. Remove only the associated runner directories you installed.
 
 ## Chat, built-in tools and server connections
 
@@ -225,6 +225,8 @@ The controls below apply to their named routes. Use trusted clients, repositorie
 | --- | --- |
 | Pi local review | Disabled by default. Only the local owner can select it. Node limits reads to the installation, review checkout and private profile. The macOS sandbox blocks child processes and outbound connections except the selected local model port. Only the private profile is writable. The host checks Git metadata separately with a clean environment and no network or repository writes. |
 | Codex CLI, SDK and app-server | The runner requests Codex workspace-write mode. Codex enforces its own policy. |
+| Claude Code | The coding action requests file tools only, disables hooks and limits the client to 25 turns. |
+| Pi (ChatGPT) | The coding action enables file reads, searches and edits. It disables extensions, MCP, skills and project context files. |
 | OpenClaw | A temporary configuration requests workspace-only file tools. Enforcement depends on OpenClaw. |
 | Hermes | The installed CLI uses the operator’s model and client configuration. Review its tool permissions before use. |
 | Copilot, Grok Build, Buzz Desktop, Buzz Agent and custom ACP | VERITAS handles permission requests sent over ACP. It cannot enforce an OS boundary around an independently installed client. |
@@ -237,7 +239,7 @@ Team sessions cannot use the local owner’s Pi process. Keep shared execution d
 
 ## Pi installation check
 
-On a local server, the owner can open **Settings → Find settings**, search for **Check Pi** and select **Providers & routing → Check Pi**. VERITAS starts Pi in a temporary profile and checks the RPC responses. It ignores your usual login. When the temporary profile selects an available model, the panel shows its provider and model ID. If you see **No model in the temporary profile**, open your regular Pi session and use `/model` to check its selection. Keep credentials out of the panel. This check leaves your chosen provider unchanged.
+On a local server, the owner can open **Settings → Find settings**, search for **Check Pi** and select **Providers & routing → Check Pi**. If the host already enabled Pi reviews, this panel shows the configured model in place of **Check Pi**. Otherwise, choosing **Check Pi** starts Pi in a temporary profile and checks the RPC responses. It ignores your usual login. When the temporary profile selects an available model, the panel shows its provider and model ID. If you see **No model in the temporary profile**, open your regular Pi session and use `/model` to check its selection. Keep credentials out of the panel. This check leaves your chosen provider unchanged.
 
 The probe accepts Pi 1.8.0, 1.10.0 and 1.12.0. If VERITAS cannot find Pi, check the host’s `VERITAS_PI_CLI` path. If the installation, selected model or provider changed, review the change before restarting the host. A second successful probe can still report a change when the model differs. Shared servers disable this check. For coding work, choose [Pi (ChatGPT)](#pi-coding-assignments) in the Mac assignment picker. On a Mac running the standalone web server, the host can enable task reviews separately.
 
@@ -295,13 +297,13 @@ TEST_PI=/opt/homebrew/opt/pi-coding-agent/libexec/bin/pi node --test test/pi-off
 node --test test/pi-isolation.test.js test/pi-turn.test.js test/pi.test.js
 ```
 
-The first command includes a controlled policy fixture that runs through the production launcher. It checks denied checkout writes, access outside the checkout, child processes and a second loopback listener. The other checks use the installed CLI and a loopback service that supplies scripted responses. The launcher repeats its installation check and requires the same Pi version and bundle that passed the initial check. Pi 1.8.0 supports installation checks only. Before sending the task, the turn adapter queries the running child for its current state, session usage and available models. A busy session, prior messages, previous tool calls or a changed provider or model stop the request. The changed-model case expects zero provider calls. The second checks disposable worktrees, cancellation, session identity and cleanup. To run an additional model-backed check on a Mac with Apple Intelligence available, run this from `standalone`.
+The first test run includes a controlled policy fixture that runs through the production launcher. It checks denied checkout writes, access outside the checkout, child processes and a second loopback listener. The other checks use the installed CLI and a loopback service that supplies scripted responses. The launcher repeats its installation check and requires the same Pi version and bundle that passed the initial check. Pi 1.8.0 supports installation checks only. Before sending the task, the turn adapter queries the running child for its current state, session usage and available models. A busy session, prior messages, previous tool calls or a changed provider or model stop the request. The changed-model case expects zero provider calls. The second test run checks disposable worktrees, cancellation, session identity and cleanup. To run an additional model-backed check on a Mac with Apple Intelligence available, run this from `standalone`.
 
 ```sh
-TEST_PI_APPLE=1 TEST_PI=/opt/homebrew/opt/pi-coding-agent/libexec/bin/pi node --test test/pi-offline.js
+TEST_PI_APPLE=1 TEST_PI=/opt/homebrew/opt/pi-coding-agent/libexec/bin/pi node --test --test-name-pattern='offline provider (local-|web-)?apple$' test/pi-offline.js
 ```
 
-The extra check sends one fictional release-note request through the Pi RPC client. A temporary loopback service accepts only that request and uses Apple Foundation Models on the same Mac. It needs no Pi login or API key. The test requires a matching settled reply for review, clean Git checkouts and no project instructions in the request. It does not enable Pi in the task picker.
+This selects three Apple scenarios for the Pi client, local runner and web app. Each sends one fictional release-note request. A temporary loopback service checks the prompt and calls Apple Foundation Models on the same Mac. It needs no Pi login or API key. The test requires a matching settled reply for review, clean Git checkouts and no project instructions in the request. It does not enable Pi in the task picker.
 
 ## Reproduce the checks
 
@@ -317,7 +319,9 @@ A passing assignment leaves the task open without a decision and saves the match
 
 ## Schedule a task for a local agent
 
-On a local server with a configured text agent, sign in as the owner. In Settings, find **Scheduled work**, open **Add recurring work** and choose a project and a task agent. Set the dates, time zone and maximum number of tasks. Choose **Skip this run** to wait for the previous task to close.
+On a local server with a configured text agent, sign in as the owner. In **Settings → Find settings**, search for **Schedules**. Open **Add recurring work** and set **Trigger** to **Scheduled work**. Choose a project and a task agent. Enter a name, choose when to repeat and set the dates, time zone and maximum runs. To skip a due date if the previous task is still open, select **Skip this run**. Choose **Add schedule**.
+
+The schedule creates a task in **To do**. Open the task to start the agent. The schedule never sends the prompt automatically.
 
 When a task is due, the server checks your access, the configured agent and its project limits. A skipped assignment leaves the run count unchanged. Check **Earlier results** for the reason. If the owner loses access, the schedule pauses.
 

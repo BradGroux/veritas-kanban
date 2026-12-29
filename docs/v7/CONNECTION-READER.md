@@ -1,6 +1,9 @@
 # Read change records from a shared workspace
 
-Use this local version 1 example to follow changes without editing tasks. Personal boards need no connection. An authorized host opens one reader for a signed-in member. Keep the member credential in the host. Give trusted local client code only the reader's read function. This limits the interface within the process. It does not create a separately scoped service credential for a remote app.
+Version 1 lets a client read changes without editing tasks. Offline personal boards do not offer this interface. Choose how to connect.
+
+- **Inside a trusted process**, use `openReader` from `standalone/connection-reader.js`. Keep the signed-in member’s session in the host. Give client code only `reader.read`.
+- **In a separate local process**, ask the owner for a temporary reader code. The client sends the code with each read. Keep the owner’s session on the host.
 
 ## Connect a separate local reader
 
@@ -18,7 +21,7 @@ Send GET /api/connections/capabilities with the existing authenticated transport
 {"version":1,"workspace":"example","direction":"read","caller":["changes.read"],"subscriber":[],"worker":[],"reviewer":[],"changes":{"path":"/api/changes","maxPage":200}}
 ```
 
-Only callers can read changes. Empty lists grant no capabilities. Check version and operation before every page. Version 0, an unknown version or a missing version returns HTTP 406 with `{"error":"Use connection version 1."}`. Keep older change feed clients on their existing interface until they can discover version 1. Never infer additional rights from a new version.
+Only callers can read changes. Empty lists grant no capabilities. Check version and operation before every page. For discovery and temporary reader codes, version 0, an unknown version or a missing version returns HTTP 406 with `{"error":"Use connection version 1."}`. An existing signed-in client can still use `/api/changes` without the version header. Keep that client on its existing interface until it can discover version 1. Never infer additional rights from a new version.
 
 ## Read a page and resume
 
@@ -32,15 +35,15 @@ Use example-connection.js with connection-reader.js. Call nextPage(reader.read, 
 
 ## Recover from failures
 
-Stop on 401 or 403. Reconnect only after the owner restores access. A 410 means the cursor expired. Read from the start into a fresh projection and replace the old one only after reconciliation. Never use a cursor from another workspace. On a malformed page, a sequence gap or timeout, keep the last committed checkpoint. Retry 429 and 503 at most twice after 250 and 500 milliseconds or a longer Retry-After delay up to ten seconds. Stop for other delays. Each request times out after ten seconds.
+Stop on 401 or 403. Reconnect only after the owner restores access. A 410 means the cursor expired. Read from the start into a fresh projection and replace the old one only after reconciliation. Never use a cursor from another workspace. On a malformed page, a sequence gap or timeout, keep the last committed checkpoint. Retry 429 and 503 at most twice after 250 and 500 milliseconds or a longer Retry-After delay up to ten seconds. Stop for other delays. The example reader sets a ten-second timeout on each request.
 
-Disconnect with reader.disconnect(). This stops current and future reads through that reader. Signing out revokes the session. The legacy tracker adapter reads audit history. The GitHub adapter reads sync status. Both use an existing service instance. Neither starts a second synchronization loop. Use `legacyReader(service, "tracker")` for the existing `listAudits()` method or `legacyReader(service, "github")` for `getSyncState()`. Each reader shares an in-flight call and gives each caller its own copy. Disconnecting drops pending replies and stops future reads through that reader. It leaves the service running. These local adapters do not establish live compatibility.
+Call `reader.disconnect()` to stop current and future reads through that reader. If you issued a temporary code, revoke it separately. Signing out revokes the session. The legacy tracker adapter reads audit history. The GitHub adapter reads sync status. Both use an existing service instance. Neither starts a second synchronization loop. Use `legacyReader(service, "tracker")` for the existing `listAudits()` method or `legacyReader(service, "github")` for `getSyncState()`. Each reader shares an in-flight call and gives each caller its own copy. Disconnecting drops pending replies and stops future reads through that reader. It leaves the service running. These local adapters do not establish live compatibility.
 
 From standalone run `node --test test/connection.test.js test/history.test.js` to exercise the local server and independent client.
 
 ## Keep a local checkpoint
 
-Use a separate client database for each connection. Keep it in a private directory. The example stores the workspace, task ID, sequence, revision and cursor. It never stores the reader code. Give the function a reader that already has permission.
+Use a separate client database for each connection. Keep it in a private directory. The example stores the workspace, task ID, sequence, revision and cursor. It never stores the reader code. Use this snippet in an ES module in `standalone/` with an authorized `reader` and its `workspace` ID in scope.
 
 ```js
 import { DatabaseSync } from 'node:sqlite';
@@ -80,16 +83,16 @@ If the rotation reply is lost, disconnect the grant by ID. Obtain fresh permissi
 
 Run `node --test test/connection.test.js` in `standalone`. The example starts a disposable local workspace. It reads one page, closes the client database and resumes with a new connection. It also checks permission loss, expired cursors and retry limits.
 
-The reader applies an identical event once. If two copies of a sequence number disagree within a page, the sequence skips a number or a task revision goes backwards, the reader stops. The previous checkpoint stays in place. Check the source before retrying. Never edit the cursor to skip the failed page.
+The `importPage` example applies an identical event once. If two copies of a sequence number disagree within a page, the sequence skips a number or a task revision goes backwards, the reader stops. The previous checkpoint stays in place. Check the source before retrying. Never edit the cursor to skip the failed page.
 
 ## Review a local task request
 
-In the development version, owners of a local shared workspace can open **Settings → Access → Local task requests**. Choose **View connections** and **View requests**. Compare the caller, destination, revision and task text. **Create task** adds one task. Choose **Return for changes** or **Reject** to end the request without changing the project. If the board changed, ask the caller to prepare a new request against the current revision.
+Owners of a local shared workspace can open **Settings → Access → Local task requests**. Choose **View connections** and **View requests**. Compare the caller, destination, revision and task text. **Create task** adds one task. Choose **Return for changes** or **Reject** to end the request without changing the project. If the board changed, ask the caller to prepare a new request against the current revision.
 
-Choose **Pause all requests** to stop new requests and approvals. Resuming all requests preserves individual pauses. Revoking a connection ends its access. If a reply was lost, choose **Check workspace receipt** with the original owner account. A missing receipt requires investigation. Do not submit a second request to try to recover it.
+Choose **Pause all requests** to stop new requests and approvals. Resuming all requests preserves individual pauses. Revoking a connection ends its access. If a reply was lost, refresh **View requests** with the original owner account. For a running or uncertain task request, choose **Check workspace receipt**. A missing receipt requires investigation. Do not submit a second request to try to recover it.
 
 A [task connection](CONNECTION-CALLER.md) can propose a new task, an edit or a saved procedure. Each grant covers one action. A change reader cannot submit work. The local caller cannot approve its own work, spend money or start an agent. The personal board has no caller endpoint.
 
-From standalone, run `node --test test/connection-host.test.js` for a complete local HTTP example with fictional data. The owner posts to `/api/connections/owner`. Create starts paused and returns a temporary code once. Resume the grant explicitly. The caller posts to `/api/connections/caller` with the local Origin, JSON content type and X-Veritas-Caller. Send the workspace ID, version 1 and a command. Discover reports the current revision and permitted fields. Submit returns a receipt. Use status with the receipt ID or history with the previous page’s last sequence number as before. Reuse the same request key and unchanged fields after a lost reply.
+From standalone, run `node --test test/connection-host.test.js` for a complete local HTTP example with fictional data. The owner posts to `/api/connections/owner`. Create starts paused and returns a temporary code once. Resume the grant explicitly. The caller posts to `/api/connections/caller` with the local Origin, JSON content type and X-Veritas-Caller. Send the workspace ID, version 1 and a command. Discover reports the current revision and permitted fields. Submit returns a receipt. For `status`, send the receipt ID in `job`. For `history`, omit `before` on the first page. On later pages, set `before` to the previous page’s last sequence number. Reuse the same request key and unchanged fields after a lost reply.
 
 Codes expire within 15 minutes. Restart or sign-out ends access. Rotation requires the owner to resume the connection. Local requests and receipts live in connection-runs.sqlite beside the board database. Operator backups include request data and receipts. Restores pause active grants and flag running requests as uncertain. Check the workspace receipt before you resume. A board export alone leaves out this history.

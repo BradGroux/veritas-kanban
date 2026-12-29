@@ -1,6 +1,6 @@
 # Migrating MCP clients from 6.4
 
-Remove old tool registrations from the client before connecting a test workspace. Use the [CLI login procedure](../CLI-GUIDE.md) with a dedicated authorized member and private session file. Start the adapter from `standalone/` with the same `PORT` and `VERITAS_LINK_SESSION`. Never put the password or cookie in client configuration.
+Remove old tool registrations from the client before connecting a test workspace. Use the [CLI login procedure](../CLI-GUIDE.md) with a dedicated authorized member and private session file. Start the adapter from `standalone/` with the same `VERITAS_LINK_SESSION` and host settings you used to sign in. For a local workspace, leave `VERITAS_TEAM_HOST` unset and match `PORT` (default 7030). For a team workspace, set `VERITAS_TEAM_HOST` to the same private hostname. Never put the password or cookie in client configuration.
 
 ```sh
 node link-client.js mcp --tasks --assignments
@@ -33,7 +33,7 @@ The HTTP endpoints for agent launch, status, cancellation, handoff and task atte
 | `start_automation` | Retired. Review automation rules before starting new work. |
 | `complete_automation` | Retired. Verify outputs and record acceptance separately. |
 | `add_comment` | Use room send for a new task discussion after verifying visibility. |
-| `list_comments` | Use room list for current discussions. Keep source comments archived. |
+| `list_comments` | Use room list for current discussions. Check imported task comments separately and keep the source archive. |
 | `delete_comment` | Retired. Keep the original discussion intact. |
 | `create_notification` | Retired. New inbox events come from supported workspace activity. |
 | `get_pending_notifications` | Inspect current personal inbox state with authenticated state. |
@@ -74,4 +74,4 @@ The HTTP endpoints for agent launch, status, cancellation, handoff and task atte
 3. Archived rows still appear in the list. Expect the field view and all three MCP reads to report that the task is unavailable. Keep the archive intact during verification.
 4. In a disposable copy, change one title through MCP. Repeat the same request with the same mutation ID. Check for a matching receipt, then confirm the title and unchanged owner from another session. Back up and restore into a fresh directory. Compare the restored tasks, activity and preferences with the copy.
 
-On macOS, install Node 24 or later, Chrome and Swift. Run `npm ci` in `standalone`. Run `node test/installed-64.js` from `standalone` with the 6.4 Mac app installed to rehearse this sequence using fictional data. The script checks the outgoing link. Check both ends manually.
+On macOS, install Node 24 or later, Chrome and Swift. Run `npm ci` in `standalone`. Run `node test/installed-64.js` from `standalone` with the 6.4.0 Mac app installed to rehearse this sequence using fictional data. The script checks the outgoing link. Check both ends manually.
