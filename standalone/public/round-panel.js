@@ -44,12 +44,12 @@ function reviewerStatus(r,p) {
 function invitation(preview) {
   const names = preview.profiles.map(p=>'<li>'+esc(reviewerLabel(p,preview.profiles))+'</li>').join('');
   return '<section class="section stack" data-invitation><h3>Review the invitation</h3><ul>'+names+'</ul>'+
-    '<p>These reviewers can read the question, checks and result below. Each can reply once. They cannot change the task or approve it.</p>'+
+    '<p>These reviewers can read only the material shown below. Each can reply once. They cannot change the task or approve it.</p>'+
     '<p>Reply by '+esc(new Date(preview.deadline).toLocaleString())+'. Access may expire sooner.</p>'+
     '<p>VERITAS makes no paid call. Check the cost with the reviewer before inviting them.</p>'+
     '<h3>Question</h3><p>'+esc(preview.question)+'</p><h3>Checks</h3><ul>'+
     preview.checks.map(c=>'<li>'+esc(c.title)+'</li>').join('')+
-    '</ul><h3>Result</h3><p style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(preview.output)+'</p>'+
+    '</ul>'+(preview.output ? '<h3>Result</h3><p class="delivery-copy">'+esc(preview.output)+'</p>' : '<p>The work product is excluded.</p>')+
     row(action('confirmInvitation','Start round','primary'),action('editInvitation','Edit invitation',''),action('read','Cancel',''))+'</section>';
 }
 function form(mode, t, profiles=[], resultReady) {
@@ -84,6 +84,7 @@ function form(mode, t, profiles=[], resultReady) {
  ${field('question', 'Question', '', 'text')}
  ${roles.map((role, i) => `<label class="field">${role}<select name="seat${i}" required><option value="">Choose a person</option>${choices}</select></label>`).join('')}
  ${!choice&&profiles.length ? (mode==='advice'?panelFields(profiles):details('Invite agents',panelFields(profiles))) : ''}
+ ${mode==='advice' ? '<label class="check"><input type="checkbox" name="shareResult"><span>Include the work product</span></label>' : ''}
  ${field('deadline', 'Reply by', '', 'datetime-local')}
  ${choice ? '<h3>Your starting view</h3>' + fields(opinions) : ''}
  ${row(action('open-'+mode,mode==='advice'?'Preview invitation':'Start round','primary'), action('read', 'Cancel', ''))}`}</form>`;
@@ -328,7 +329,7 @@ customElements.define(
             const mode = op.slice(5);
             const ids = (r.profiles||[]).map(p=>p.id).filter(id=>d['agent-'+id]);
             const request = {
-              panel:ids.length?{ids,required:ids.filter(id=>d['agent-'+id]==='required'),minimum:Number(d.minimum),diversity:d.diversity}:undefined,
+              panel:ids.length?{ids,...(mode==='advice'&&!d.shareResult ? {omitResult:true} : {}),required:ids.filter(id=>d['agent-'+id]==='required'),minimum:Number(d.minimum),diversity:d.diversity}:undefined,
               mode,
               question: d.question,
               deadline: new Date(d.deadline).getTime(),

@@ -95,6 +95,7 @@ test('two independent local clients pull only their invitation and resume after 
   const stale=(change)=>human('reviews',{workspace,apiVersion:1,task:1,command:'open',...proposed,consent:preview.consent,...change},409);
   await stale({consent:undefined});
   await stale({question:'Changed?'});
+  await stale({panel:{...proposed.panel,omitResult:true}});
   set([{...reviewers[0],profile:{...reviewers[0].profile,model:'Changed'}},reviewers[1]]);
   await stale({});
   set(reviewers);
@@ -127,7 +128,9 @@ test('two independent local clients pull only their invitation and resume after 
     const invite=panel.locator('[data-invitation]');
     await invite.waitFor();
     const shown=await invite.innerText();
-    for(const value of [task.output,'Currency','Fixture 0','Fixture 1',proposed.question]) assert.ok(shown.includes(value),value);
+    assert.ok(shown.includes('The work product is excluded.'));
+    assert.ok(!shown.includes(task.output));
+    for(const value of ['Currency','Fixture 0','Fixture 1',proposed.question]) assert.ok(shown.includes(value),value);
     assert.ok(!shown.includes(task.desc));
     assert.equal(shown.match(/Shared model/g)?.length,2);
     assert.equal(shown.match(/Unknown operator/g)?.length,2);
@@ -141,6 +144,12 @@ test('two independent local clients pull only their invitation and resume after 
     assert.ok(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth));
     await press('Edit invitation');
     assert.equal(await panel.locator('[name=question]').inputValue(),proposed.question);
+    const include = panel.getByLabel('Include the work product');
+    await include.check();
+    await press('Preview invitation');
+    await invite.getByText(task.output, {exact:true}).waitFor();
+    await press('Edit invitation');
+    await include.uncheck();
     await press('Preview invitation');
     await invite.waitFor();
     const before=await call('read');
@@ -180,6 +189,10 @@ test('two independent local clients pull only their invitation and resume after 
   await pull(token(), undefined, 403);
   await pull(keys[0], undefined, 403, 'save');
   const [first, second] = await Promise.all(keys.map((k) => pull(k)));
+  for (const packet of [first,second]) {
+    assert.equal(packet.output,'');
+    assert.ok(!JSON.stringify(packet).includes(task.output));
+  }
   async function external(reply) {
     const args = [
       '-I',

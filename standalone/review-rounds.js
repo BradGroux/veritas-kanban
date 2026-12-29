@@ -166,7 +166,7 @@ export function reviewRounds(dir, workspace, clock = Date.now, registry = () => 
     }
     need(!r.closed&&!r.decision&&now<r.deadline&&now<principal.expires,'Review closed.');
     return {...(principal.registered?{attempt:principal.attempt}:{}),round:id,revision:revision(r),deadline:Math.min(r.deadline,principal.expires),question:r.question,
-      checks:r.edition.checks.map(({key,title})=>({key,title})),output:r.edition.work.output};
+      checks:r.edition.checks.map(({key,title})=>({key,title})),output:r.panel.omitResult ? '' : r.edition.work.output};
   }
   function transaction(fn){
     sql.exec('BEGIN IMMEDIATE');
@@ -223,6 +223,7 @@ export function reviewRounds(dir, workspace, clock = Date.now, registry = () => 
       );
       const mode = z.enum(['choice', 'result', 'advice']).parse(input.mode);
       const panel = input.panel ? createPanel(input.panel,available()) : undefined;
+      need(!panel?.omitResult || mode === 'advice','A result review needs the work product.');
       need(mode !== 'advice' || panel,'Choose at least one agent.');
       need(mode !== 'choice' || !panel,'Use a result round for agent findings.');
       const seats = z.array(z.uuid()).length(roles[mode].length).parse(input.seats);
@@ -254,7 +255,7 @@ export function reviewRounds(dir, workspace, clock = Date.now, registry = () => 
         if (command === 'preview') return {
           consent, profiles:panel.profiles, question, deadline,
           checks:edition.checks.map(({key,title})=>({key,title})),
-          output:edition.work.output
+          output:panel.omitResult ? '' : edition.work.output
         };
         need(input.consent === consent,'The review changed. Preview the recipients and work again.');
       } else need(command !== 'preview' && input.consent === undefined,'Choose the reviewers again.');
@@ -496,6 +497,7 @@ export function validRound(row,people){
  if(r.accessChanged!==undefined && r.accessChanged!==true)return false;
  if(r.advisories!==undefined&&(!z.array(manualAdvice).max(10).safeParse(r.advisories).success||
  r.mode!=='result'||r.advisories.some(a=>a.revision!==revision(r)||a.at<r.started||a.at>=r.deadline)))return false;
+ if(r.panel?.omitResult && r.mode!=='advice')return false;
  if(r.invitations!==undefined){
    const invitations=z.record(z.string(),z.uuid()).safeParse(r.invitations);
    if(!invitations.success||!Array.isArray(r.panel?.profiles)||
