@@ -2,7 +2,7 @@
 
 These recordings predate the planning, documentation and automation previews. See the [current walkthroughs](../JOURNEYS.md) for those changes.
 
-These silent recordings use fictional work on a disposable server. Each row describes the action and visible outcome. Open an MP4 for playback or use the text as a walkthrough. The phone uses a 390 × 844 browser viewport. The skill editor uses a 1280 × 960 Chrome viewport so the entire form fits on screen. The GitHub video shows 18 steps with captions above the 1280 × 900 browser view. The remaining desktop videos use 1280 × 900. The two-profile review uses local accounts and requires no live team network.
+These silent recordings use fictional work on a disposable server. Each row describes the action and visible outcome. Open an MP4 for playback or use the text as a walkthrough. The phone uses a 390 × 844 browser viewport. The skill editor uses a 1280 × 960 Chrome viewport. In the current editor, scroll down to **Save skill**. The GitHub video shows 18 steps with captions above the 1280 × 900 browser view. The remaining desktop videos use 1280 × 900. The two-profile review uses local accounts and requires no live team network.
 
 | Recording | Text walkthrough |
 | --- | --- |
@@ -30,6 +30,7 @@ From `standalone`, use fresh directories outside the checkout. The walkthrough r
 ```sh
 out=$(mktemp -d)
 mkdir "$out/clips" "$out/github"
+npx playwright install ffmpeg
 WALKTHROUGH_DIR="$out/screens" WALKTHROUGH_CLIPS="$out/clips" node --test test/walkthrough.test.js
 GITHUB_DEMO_DIR="$out/github" node --test test/github-journey.test.js
 ```

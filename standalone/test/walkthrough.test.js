@@ -274,6 +274,9 @@ async function walkthrough(t, engine) {
     await click(personal, "editSkill:example");
     const saveSkill = personal.getByRole("button", { name: "Save skill", exact: true });
     await saveSkill.waitFor();
+    // Show the example before scrolling to the action on longer skill forms.
+    await personal.waitForTimeout(1200);
+    await saveSkill.scrollIntoViewIfNeeded();
     assert.ok(await saveSkill.evaluate(button => {
       const { top, bottom, left, right } = button.getBoundingClientRect();
       return top >= 0 && bottom <= innerHeight && left >= 0 && right <= innerWidth;
