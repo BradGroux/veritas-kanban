@@ -218,13 +218,13 @@ For the installed test, use a disposable macOS account per starting channel. Kee
 | GitHub download | Store, then back | Confirm the Store receipt, sandbox access and personal data after each restart. |
 | Homebrew | Store, then back | Preserve the profile. Avoid zap or deleting container data. Verify which channel owns the installed app. |
 
-Before testing an installed profile, run the signed continuity check from the repository root on a Mac with a foreground desktop. Supply the older Developer ID app, the current Developer ID app and the current installed TestFlight app in that order. Run it separately from other rehearsals. It resets the dedicated rehearsal store.
+Before testing an installed profile, run the signed continuity check from the repository root on a Mac with a foreground desktop. Set `build` to the approved build number. Set `previous` to the older Developer ID app, `direct` to the extracted signed app and `brew_app` to the separate Homebrew installation. Use the installed TestFlight path below or substitute its actual path. Run it separately from other rehearsals. It resets the dedicated rehearsal store.
 
 ```sh
-node mac/script/verify-continuity.mjs "$previous" "$direct" /Applications/VERITAS.app
+node mac/script/verify-continuity.mjs "$build" "$previous" "$direct" /Applications/VERITAS.app "$brew_app"
 ```
 
-The check verifies signing identities, sandbox entitlements, TestFlight receipt presence and matching build numbers and source revisions for the current pair. It reopens a fictional task across the upgrade and both channel switches. Opposite appearance settings distinguish the source workspace from an older copy with the same task title. The check covers task priority, backup preview counts, keyboard controls and canceling an erase. Use a disposable macOS account for the remaining checks below.
+The check verifies signing identities, sandbox entitlements, TestFlight receipt presence and the expected build number and checkout revision for all three current installations. It compares the Homebrew app with the extracted app before launch. It creates a fictional task in each channel and reopens it in the other two. It also checks upgrades from the previous direct app to direct and TestFlight, then a return from TestFlight to the previous app. Opposite appearance settings distinguish the source workspace from an older copy with the same task title. The check covers task priority, backup preview counts, keyboard controls and canceling an erase. Use a disposable macOS account for the remaining checks below.
 
 1. Save a fictional task with an attached file and a review decision. Export and check a personal backup. Sign in to a test team and verify a separate shared task from another profile.
 2. Quit fully. Replace the app through the destination channel. Open offline, check personal IDs, attachments and history, then reconnect. Confirm the server identity and account before writing. Reauthenticate if prompted.
