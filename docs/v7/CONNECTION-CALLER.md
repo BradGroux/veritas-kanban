@@ -134,7 +134,9 @@ Choose **Done** and **Resume connection** to allow requests. This ends the test.
 python3 examples/task-caller.py 7030 WORKSPACE submit --request '{"key":"quote-41","action":"workflow.start","edition":"1","project":"0","fields":{"title":"Review quote 41","revision":"8"}}'
 ```
 
-The owner sees the exact steps before choosing **Start workflow**. The new task keeps that edition and its checklist. The receipt confirms task creation. It does not certify that anyone finished the steps. A changed or retired procedure requires a new connection.
+The owner sees the exact steps before choosing **Start workflow**. The new task keeps that edition and its checklist. The receipt confirms task creation. It does not certify that anyone finished the steps. No agent runs automatically.
+
+If the procedure changes while a request waits, the owner can still open the request. Check the original name and version, then choose **Return for changes** or **Reject**. While its code remains active, the app can read the decision and the cancelled receipt.while its current code remains active. To use a new version, create a new connection and submit a fresh request.
 
 ## Review a request
 

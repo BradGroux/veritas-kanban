@@ -767,3 +767,89 @@ scenario('owner saves and edits a generated PRD in Plan', async ({ s, p, workspa
   assert.equal(history[1].outcomes[0].proof, 'Compare the receipt and the order page.');
   assert.equal(history[1].values.recovery, request.fields.recovery);
 });
+
+scenario('owner resolves a pending workflow after a procedure edit', async ({ s, p, workspace, dark, panel, press }) => {
+  const caller = dark ? 'Dark brief' : 'Light brief';
+  const { code: original, grantId, revision, count, name } = await p.evaluate(async (caller) => {
+    const { workspace, version, revision, shared } = await api('state');
+    const sop = {
+      name: 'Review ' + caller, author: session.accounts[me].id, change: 'First edition',
+      steps: ['Check the date'], owner: 0, kind: 0, version: 1, history: [], tools: [], allowed: [],
+    };
+    const sops = shared.sops ?? [];
+    await api('workspace', {
+      workspace, action: 'replace', resource: 'procedures', patch: { sops: [...sops, sop] },
+      revision, version, mutation: crypto.randomUUID(),
+    });
+    const state = await api('state');
+    const grant = await api('connections/owner', {
+      command: 'create', workspace, version: 1, workflow: sops.length,
+      workflowVersion: 1, workflowName: sop.name, revision: state.revision,
+      policy: {
+        caller, project: '0', action: 'workflow.start', edition: '1', fields: ['title', 'revision'],
+        maxRequests: 3, maxConcurrent: 1, maxMillis: 15000, maxCents: 0,
+        approval: true, expires: Date.now() + 120000,
+      },
+    });
+    await api('connections/owner', { command: 'resume', workspace, version: 1, grantId: grant.grantId });
+    return { ...grant, revision: state.revision, count: state.shared.tasks.length, name: sop.name };
+  }, caller);
+  let code = original;
+  const call = (...args) => independentCaller(s, workspace, code, ...args);
+  const submit = () => call('submit', '--request', JSON.stringify({
+    action: 'workflow.start', edition: '1', project: '0', key: 'review',
+    fields: { title: 'Review the launch brief', revision: String(revision) },
+  }));
+  const pending = await submit();
+  assert.equal(pending.status, 'pending approval');
+  const request = { workspace, grantId, job: pending.id, version: 1, revision };
+  const preview = () => p.evaluate(data => api('connections/owner', { ...data, command: 'preview' }), request);
+  assert.deepEqual((await preview()).workflow.steps, ['Check the date']);
+  if (dark) {
+    await s.restart();
+    code = await p.evaluate(async data => {
+      const rotated = await api('connections/owner', { ...data, command: 'rotate' });
+      await api('connections/owner', { ...data, command: 'resume' });
+      return rotated.code;
+    }, { workspace, grantId, version: 1 });
+    assert.deepEqual(await call('status', '--job', pending.id), pending);
+  }
+  await p.evaluate(async name => {
+    const { workspace, version, revision, shared } = await api('state');
+    const sops = shared.sops.map(sop => {
+      if (sop.name !== name) return sop;
+      const { history, ...edition } = sop;
+      return { ...sop, version: 2, history: [edition], steps: ['Check the new budget'], change: 'Review costs' };
+    });
+    await api('workspace', {
+      workspace, action: 'replace', resource: 'procedures', patch: { sops },
+      revision, version, mutation: crypto.randomUUID(),
+    });
+  }, name);
+  await assert.rejects(p.evaluate(data => api('connections/owner', {
+    ...data, command: 'accept', reason: 'Reviewed the original',
+  }), request), /procedure changed/);
+  assert.deepEqual((await preview()).workflow.steps, []);
+  assert.deepEqual(await submit(), pending);
+  await press('Refresh connections');
+  const row = panel.locator('section').filter({
+    has: p.getByRole('heading', { name: caller + ' · blocked', exact: true }),
+  }).last();
+  await row.getByRole('button', { name: 'View requests' }).press('Enter');
+  await press('Review request');
+  await panel.getByText(name + ' · Version 1', { exact: true }).waitFor();
+  await panel.getByText(/The procedure changed. Return or reject/).waitFor();
+  assert.doesNotMatch(await panel.innerText(), /Check the new budget|Start workflow/);
+  assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  const reason = 'Review costs in a new request.';
+  await panel.getByLabel(/Reason shared/).fill(reason);
+  await press(dark ? 'Reject' : 'Return for changes');
+  await panel.getByText(dark ? 'Request rejected.' : 'Returned for changes.', { exact: true }).waitFor();
+  const receipt = await call('status', '--job', pending.id);
+  assert.equal(receipt.status, 'cancelled');
+  assert.deepEqual(await submit(), receipt);
+  const { decision } = await call('decision', '--job', pending.id);
+  assert.equal(decision.choice, dark ? 'reject' : 'return');
+  assert.equal(decision.reason, reason);
+  assert.equal(await p.evaluate(async () => (await api('state')).shared.tasks.length), count);
+});
