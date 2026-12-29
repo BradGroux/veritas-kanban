@@ -230,7 +230,8 @@ export function exercisePanel(panel, scope, current) {
   }
   function render() {
     body.replaceChildren();
-    const { preview, selected } = current();
+    const { preview, selected, def, access } = current();
+    const manual = (saved?.def ?? def).trigger === 'manual';
     panel.hidden = !saved && preview?.state.status !== 'complete';
     if (panel.hidden) return;
     add(body, 'h2', 'Local run');
@@ -242,22 +243,29 @@ export function exercisePanel(panel, scope, current) {
       b.className = 'border';
       b.onclick = () => execute(command);
     }
-    if (!saved) {
+    if (saved && JSON.stringify(saved.access) !== JSON.stringify(access)) {
+      add(body, 'p', 'Access changed. Clear the saved run before starting another.');
+      if (finished(saved)) action('clear', 'Clear local run');
+      else action('cancel', 'Cancel local run');
+    } else if (!saved) {
       add(
         body,
         'p',
         selected
           ? 'Run once from VK-' + selected.task + '. VERITAS checks the inputs again before starting. Open items handles agent steps on this device. Decisions stay in this run. The task stays unchanged.'
+          : manual
+          ? 'Run once with the values above. Open items checks the text on this device. Your decisions apply only to this run.'
           : 'Run this example on this device. Open items checks for unchecked lines such as “- [ ] Check stock” in place of each agent. Decisions apply only to this example. No project changes or charges.'
       );
       add(
         body,
         'small',
-        'This browser keeps one run with its example data until you clear it. Runs expire after one hour.'
+        'This browser keeps one run with its inputs until you clear it. Runs expire after one hour.'
       );
-      action('start', selected ? 'Run from VK-' + selected.task : 'Run example locally');
+      action('start', selected ? 'Run from VK-' + selected.task : manual ? 'Run once locally' : 'Run example locally');
     } else {
       add(body, 'p', saved.def.name + ' · Edition ' + saved.def.edition + ' · ' + saved.status);
+      if (manual) add(body, 'small', 'Source · Manual');
       if (saved.source) add(body, 'small', 'Source · VK-' + saved.source.task + ' · ' + saved.source.trigger);
       for (const line of saved.trace) add(body, 'p', line.step + 1 + '. ' + line.detail);
       add(body, 'small', compareSteps(saved));
@@ -272,8 +280,8 @@ export function exercisePanel(panel, scope, current) {
       if (finished(saved)) action('clear', 'Clear local run');
       else {
         if (saved.status === 'approval') {
-          action('approve', saved.source ? 'Approve local step' : 'Approve example');
-          action('reject', saved.source ? 'Reject local step' : 'Reject example');
+          action('approve', saved.source || manual ? 'Approve local step' : 'Approve example');
+          action('reject', saved.source || manual ? 'Reject local step' : 'Reject example');
         }
         if (saved.status === 'agent') action('run', 'Check open items');
         if (saved.status === 'wait') action('continue', 'Continue after wait');

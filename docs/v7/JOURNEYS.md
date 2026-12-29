@@ -321,7 +321,7 @@ Editing an input turns the copy into an example. Reopening the editor also requi
 
 The preview uses a simulated clock and agent. It cannot send messages, spend credits or change a task. Reload the same tab to recover an interrupted preview if browser storage is available. Choose **Download workflow** to keep the definition. Example values, access and approval decisions stay out of the file. Opening it does not activate a workflow.
 
-After a successful preview, choose **Run example locally**. This uses the real clock. For an agent step, choose **Check open items**. The bundled reader looks for an unchecked line such as `- [ ] Check stock` in the selected input. It never calls the named provider. Compare the steps and the final result separately. The reader may take the same route and return different text. Local elapsed time includes pauses and time spent reviewing. Both clocks stop the run at one hour.
+For a manual start, enter the values, finish the preview and choose **Run once locally**. If you selected an event type and entered examples instead of choosing a saved event, use **Run example locally**. This uses the real clock. For an agent step, choose **Check open items**. The bundled reader looks for an unchecked line such as `- [ ] Check stock` in the selected input. It never calls the named provider. Compare the steps and the final result separately. The reader may take the same route and return different text. Local elapsed time includes pauses and time spent reviewing. Both clocks stop the run at one hour.
 
 Pause before a decision, reload and reopen the editor. Choose **Resume local run**. An example approval only advances this exercise. Another tab must reload if you already advanced the step. The browser keeps one local run per account and workspace outside project backups. Use **Clear local run** after completion or cancellation. After an hour you need a fresh run.
 
@@ -343,7 +343,9 @@ Project owners see task names. Leadership and external readers see totals and th
 
 In a browser that offers on-device dictation, choose **New task → Dictate title**. The current preview uses US English. It checks for an installed language pack. If the browser cannot process speech locally or you decline microphone access, type the title instead.
 
-Choose **Cancel dictation** to stop. After dictation, edit the title as you would any draft. VERITAS does not save audio. The transcript becomes part of your task draft. Saying a name does not assign the task. Select the owner in Properties, then choose **Create task** or **Save to backlog**.
+Choose **Cancel dictation** to stop. After dictation, edit the title as you would any draft. VERITAS does not save audio. The transcript becomes part of your task draft. VERITAS asks who should own the task. Saying a name does not assign it. Select the owner in Properties, then choose **Create task** or **Save to backlog**.
+
+If you create a team task while offline, keep the tab open. VERITAS retries the same save when you reconnect. Check the task number before creating another copy.
 
 For a saved task, open **Task actions → Read status aloud**. With a local English voice, the browser reads the task number and stage on your current audio output. Choose **Stop reading** to interrupt. For a private check, read the stage beside the task title. This control does not send a request to another app or retry a failed save.
 

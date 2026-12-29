@@ -144,7 +144,7 @@ test('workflow preview retains a paused decision in a new page without writing p
       await p.locator('[data-report]').getByText('2. Received an example reply').count(),
       1
     );
-    await press('Run example locally');
+    await press('Run once locally');
     await p.getByRole('button',{name:'Check open items'}).waitFor();
     const other=await p.context().newPage();
     other.setDefaultTimeout(4500);
@@ -155,11 +155,11 @@ test('workflow preview retains a paused decision in a new page without writing p
     await other.locator('[data-a=automationEditor]').press('Enter');
     await other.getByRole('button',{name:'Check open items'}).waitFor();
     await press('Check open items');
-    await p.getByRole('button',{name:'Approve example'}).waitFor();
+    await p.getByRole('button',{name:'Approve local step'}).waitFor();
     await other.getByRole('button',{name:'Check open items'}).press('Enter');
     await other.getByText(/The run changed/).waitFor();
     await other.getByRole('button',{name:'Reload local run'}).press('Enter');
-    await other.getByRole('button',{name:'Approve example'}).waitFor();
+    await other.getByRole('button',{name:'Approve local step'}).waitFor();
     await other.close();
     await press('Pause local run');
     await p.getByText(/Edition 1 · paused/).waitFor();
@@ -168,7 +168,7 @@ test('workflow preview retains a paused decision in a new page without writing p
     await synced(p);
     await open();
     await press('Resume local run');
-    await press('Approve example');
+    await press('Approve local step');
     await p.getByText('Steps matched. The result differs from the preview.').waitFor();
     await p.getByText('Preview result · Example reply from Review assistant').waitFor();
     await p.getByText('Local result · No open checklist items').waitFor();
@@ -179,8 +179,15 @@ test('workflow preview retains a paused decision in a new page without writing p
     await p.locator('[data-ready]').uncheck();
     await press('Preview workflow');
     await p.getByText('5. Incomplete request · Review launch pricing').waitFor();
-    await press('Run example locally');
+    await press('Run once locally');
+    await p.getByText('Source · Manual').waitFor();
     await p.getByText('Steps and result matched the preview.').waitFor();
+    if (!personal) {
+      await p.evaluate(() => { db.accounts[me].role = 'viewer'; });
+      await press('List');
+      await p.getByText(/Access changed. Clear the saved run/).waitFor();
+      assert.doesNotMatch(await p.locator('[data-exercise]').innerText(), /Review launch pricing/);
+    }
     await press('Clear local run');
     await p.locator('[data-exercise] button:has-text("Clear local run")').waitFor({state:'detached'});
     const download = p.waitForEvent('download');
