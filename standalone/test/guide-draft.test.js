@@ -40,9 +40,9 @@ test('prepare, edit, preview, download and discard a private guide without board
     const preview = p.locator('[data-guide-preview]');
     const links = preview.locator('nav a');
     const headings = preview.locator('section h2');
-    assert.ok(await links.count()>1);
-    assert.equal(await links.count(),await headings.count());
-    assert.ok(await preview.locator('strong').count());
+    assert.equal(await preview.locator('nav li').first().evaluate(el => getComputedStyle(el).listStyleType), 'none');
+    assert.match(await links.first().innerText(), /^1\. /);
+    assert.ok(await links.count()>1 && await links.count()===await headings.count() && await preview.locator('strong').count());
     for(let i=0;i<await links.count();i++){
       await links.nth(i).press('Enter');
       assert.ok(await headings.nth(i).evaluate(el=>el===document.activeElement));

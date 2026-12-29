@@ -57,7 +57,7 @@ export function renderGuide({ format, audience, sections, images }, type) {
   const contents =
     rows.length > 1
       ? html
-        ? '<nav aria-label="Contents"><ol>' +
+        ? '<nav aria-label="Contents"><ol role="list" style="list-style:none;padding:0">' +
           rows.map((r) => '<li><a href="#' + r.target + '">' + r.label + '</a></li>').join('') +
           '</ol></nav>'
         : rows.map((r) => '- [' + r.label + '](#' + r.target + ')').join('\n') + '\n\n'
@@ -94,7 +94,7 @@ export function renderGuide({ format, audience, sections, images }, type) {
   return html
     ? '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' +
         title +
-        '</title><style>:root{color-scheme:light dark}body{max-width:44rem;margin:auto;padding:1rem;font:1rem/1.5 system-ui;overflow-wrap:anywhere}p{white-space:pre-wrap}ol{list-style:none;padding:0}a{display:inline-block;padding:.25rem 0}h2{scroll-margin-top:1rem}</style><main><h1>' +
+        '</title><style>:root{color-scheme:light dark}body{max-width:44rem;margin:auto;padding:1rem;font:1rem/1.5 system-ui;overflow-wrap:anywhere}p{white-space:pre-wrap}a{display:inline-block;padding:.25rem 0}h2{scroll-margin-top:1rem}</style><main><h1>' +
         title +
         '</h1>' +
         contents +
