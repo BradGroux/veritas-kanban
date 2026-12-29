@@ -15,6 +15,8 @@ With 6.4 installed and reminders enabled, launch the extracted Developer ID app 
 
 Run the [isolated key and Settings checks](../../mac/README.md) from the matching source revision for both Developer ID and installed TestFlight. The script drives the Mac inspector controls on a disposable board. It cancels the send and checks the backup, session key after reload and Keychain state after relaunch.
 
+Create a fictional skill with different phrases in Instructions, Examples and Test cases. Select it in chat. Confirm that only the instruction phrase appears in the send preview and that the downloaded SKILL.md contains all three phrases.
+
 Record live delivery separately for each signed build. Use a fictional task and an authorized test account. Compare the composer preview with the message review in the inspector. Cancel once, then send and confirm one reply. Opt in to follow-ups. Check that a follow-up in that chat uses the existing approval and that changing the task, skill or conversation asks again. Disconnect and reopen the app. A new draft should request setup and stay editable. Keep secrets and private prompts out of the evidence.
 
 ### ChatGPT via Codex

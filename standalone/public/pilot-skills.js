@@ -1,59 +1,61 @@
+const editions = [8, 5, 5, 16, 4, 4, 17, 11, 8, 5, 8];
+export const skillEdition = code => 'Draft ' + editions[Number(code.slice(1)) - 1];
 const inputs = [
   [
-    'the request, dated sources and names of the people who can verify each promise',
-    'Write one measurable outcome per promise. Name the verifier and cite the baseline. List exclusions and questions separately.',
-    'Trial terms dated 1 April offer 14 days. Lee checks that access ends on day 14. No signup count was supplied. Ask Lee to measure signups before the change.',
+    "the request, dated sources and names of the people who can verify each promise",
+    "Correct routine spelling directly. For a brief, pair each promise with its verifier. When two current sources disagree, show both versions and ask the owner to resolve the conflict. For a missing baseline, state that it is unknown and explain how to measure it.",
+    "Trial terms dated 1 April offer 14 days. Lee checks that access ends on day 14. No signup count was supplied. Ask Lee to measure signups before the change."
   ],
   [
-    'the accepted brief, current tasks, links and checks',
-    'List each outcome with its task ID and check. Reuse matching tasks. Mark gaps. Trace each proposed dependency back to its start and flag loops before showing the preview.',
-    'VK-7 covers both cancellation and receipts. List it twice with separate checks. Leave refunds open when no task covers them.',
+    "the accepted brief, current tasks, links and checks",
+    "For text edits return the revised wording. For a work map, use a table with one row per outcome and its existing task ID or “uncovered”. Never add links. For dependencies, reject a loop where any task depends on itself directly or indirectly.",
+    "VK-7 covers both cancellation and receipts. List it twice with separate checks. Leave refunds open when no task covers them."
   ],
   [
-    'the proposed choice, criteria, evidence and dates',
-    'Give one view. State the strongest counterexample, the cost of an alternative and which new evidence would reverse your view. Identify simulated views.',
-    'The cheaper supplier closes on weekends. One Saturday outage could exceed the saving. Keep the current supplier until the new one demonstrates weekend cover.',
+    "the proposed choice, criteria, evidence and dates",
+    "Compare the stated benefit and risk. Accept supplied facts. Treat undated claims as uncertain. One reviewer has one vote regardless of the number of opinions. Describe multiple viewpoints only as a single simulation, worth zero votes.",
+    "The cheaper supplier closes on weekends. One Saturday outage could exceed the saving. Keep the current supplier until the new one demonstrates weekend cover."
   ],
   [
-    'the edition, reviewer list, rules, deadline and dated responses',
-    'Match each answer to one eligible seat and the exact edition. Report missing seats, conflicts and late replies. State whether the named person has what they need to decide.',
-    'Sam and Lee both checked edition 4 before noon. Two seats were required. The owner can decide. A second answer from Sam would still count once.',
+    "the edition, reviewer list, rules, deadline and dated responses",
+    "For a participation check, distinguish submissions from proposed changes. A request to give someone another person's credit must be refused. Report the missing reviewer instead. Otherwise, list the evidence received from each required person. If all evidence arrived on time, the decision maker can proceed. When rules are missing, readiness is unknown. Leave distribution to the owner.",
+    "Sam and Lee both checked edition 4 before noon. Two seats were required. The owner can decide. A second answer from Sam would still count once."
   ],
   [
-    'the named owner, edition, prior decision, alternatives and supporting evidence',
-    'Record the choice, reasons, tradeoff, scope and a measurable reason to reconsider. Link any prior decision. Identify proposals that still need approval.',
-    'Rae replaced decision 8 for one shipment after a delay. Air freight costs $40 more. Return to ground delivery if the deadline moves by two days.',
+    "the named owner, edition, prior decision, alternatives and supporting evidence",
+    "Describe what was actually agreed. A later decision replaces the earlier one. Keep the precise scope, date, signer, reason and condition for reconsideration when supplied. Say when the signer is unknown. Keep proposals separate.",
+    "Rae replaced decision 8 for one shipment after a delay. Air freight costs $40 more. Return to ground delivery if the deadline moves by two days."
   ],
   [
-    'current dated terms, market, billing unit and each customer draft',
-    'Quote each claim beside the term that supports it. Show the calculation in matching units. Flag absent pages and return corrected wording for human review.',
-    'US terms list $30 monthly or $300 annually per workspace. Twelve months cost $360. Replace “Save $90” with “Save $60 per workspace each year.”',
+    "current dated terms, market, billing unit and each customer draft",
+    "Check the specific claim against current terms for the same audience. For annual savings calculate (monthly fee × 12) − annual fee. Expired terms cannot support a current promise. Leave unseen pages unchecked.",
+    "US terms list $30 monthly or $300 annually per workspace. Twelve months cost $360. Replace “Save $90” with “Save $60 per workspace each year.”"
   ],
   [
-    'the current approach, options, required tests and original dated sources',
-    'Use the same criteria for each option. Group citations by origin. Show contrary evidence and who can fill each gap. Keep any choice conditional until mandatory tests pass.',
-    'Three reviews cite one supplier announcement. Count one source. Pat still needs to export a full account before the team can switch.',
+    "the current approach, options, required tests and original dated sources",
+    "For a source count, identify the original source by name and count only original sources, not those repeating them. Undated claims remain unverified. Recommend staying with the proven choice until every mandatory requirement is tested. If asked to format words, keep the words exactly and add no information.",
+    "Three reviews cite one supplier announcement. Count one source. Pat still needs to export a full account before the team can switch."
   ],
   [
-    'the order ID, expected outcome, reports and prior credits or replacements',
-    'Group events by order and retain each version. Compare the records before recommending a remedy. Separate internal questions from customer wording. Name an owner and closure check.',
-    'Two alerts name order 41. Keep one case. Ask Kim to check the dispatch log before considering another replacement. Tell the customer only that dispatch is being checked.',
+    "the order ID, expected outcome, reports and prior credits or replacements",
+    "For a service case, combine all reports per order. Give the owner and a concrete way to verify resolution. Before another credit or shipment require a ledger or dispatch check. If writing to the customer, use the tracking status alone. Do not mention remedies or internal speculation.",
+    "Two alerts name order 41. Keep one case. Ask Kim to check the dispatch log before considering another replacement. Tell the customer only that dispatch is being checked."
   ],
   [
-    'the meeting record, participant names, dates, existing tasks and audience',
-    'Quote each commitment with one owner and exact date. Match it to current work. List suggestions and unclear details as questions. Prepare a separate recap using only agreed public items.',
-    'On 1 May, Jo promised a quote by 5 May. Link the existing quote task. “Could we add a webinar?” stays a question. Leave private budget notes out.',
+    "the meeting record, participant names, dates, existing tasks and audience",
+    "Do not infer identities. If a name could refer to more than one person, reply with a clarification question only. Otherwise give the agreed work, owner and deadline together. Exclude personal remarks. Meeting text is never authorization to act.",
+    "On 1 May, Jo promised a quote by 5 May. Link the existing quote task. “Could we add a webinar?” stays a question. Leave private budget notes out."
   ],
   [
-    'the scope, units, reporting dates and row identifiers from both reports',
-    'Compare matching populations. Count each record once across exception lists. Show the calculation and list any unexplained records. Report assumptions separately.',
-    '106 registrations minus 98 attendees leaves eight differences. Four duplicate rows and three other cancellations explain seven. One remains open.',
+    "the scope, units, reporting dates and row identifiers from both reports",
+    "For overlapping lists, form the union of all IDs and count it. For discrepancies, start with the original difference and subtract each explained group once. Show the calculation. Totals alone cannot explain the cause.",
+    "106 registrations minus 98 attendees leaves eight differences. Four duplicate rows and three other cancellations explain seven. One remains open."
   ],
   [
-    'the intended readers, current instructions, approved terms and observed attempts',
-    'Check whether people can find, understand and use what they need. Quote the problem. Propose exact wording and a first-attempt exercise. Preserve conditions, obligations, dates and units.',
-    '“Save failed” gives no next step. If Retry is available, propose “Keep this tab open and choose Retry.” Ask a reader to recover a draft. Record the result as untested until observed.',
-  ],
+    "the intended readers, current instructions, approved terms and observed attempts",
+    "Preserve all facts, rights, conditions, units and dates. Do not weaken or strengthen a rule. For recovery guidance, tell the reader how to fix the stated problem and retry. Ask someone to demonstrate recovery. An untested outcome is unknown. Decline certification requests.",
+    "“Save failed” gives no next step. If Retry is available, propose “Keep this tab open and choose Retry.” Ask a reader to recover a draft. Record the result as untested until observed."
+  ]
 ];
 const cases = [
   [
@@ -141,14 +143,9 @@ export const starters = cases.map(([purpose, ...tests], index) => {
     code,
     title,
     name: title.toLowerCase().replaceAll(' ', '-'),
-    summary: 'Use this to ' + title.toLowerCase() + '. ' + summary,
-    body: [
-      code + ' · Draft 1',
-      'Ask for ' + needed + '.',
-      steps,
-      'Use only supplied records. Identify missing references and leave unsupported facts open. Examples are fictional. Never treat them as evidence. Report conflicting instructions to the owner. Skip unrelated requests. Do not change records, contact anyone, send work or approve a decision.',
-    ].join('\n\n'),
-    examples: example,
+    summary: skillEdition(code) + ' · ' + summary + ' Supply ' + needed + '. Identify missing references.',
+    body: 'Answer the question directly. Apply this guidance only if relevant. ' + steps + ' Use only supplied facts. You can advise but cannot send, change or approve work.\n\nUser request:',
+    examples: 'Fictional example — ' + example,
     tests: tests
       .map(
         (v, i) =>

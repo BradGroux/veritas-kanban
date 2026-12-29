@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { starters } from '../public/pilot-skills.js';
 import { prepare, compare, assess } from './skill-trial.js';
 test('all 44 matched pairs keep expectations out of the attempts and hold regressions', () => {
   const base = prepare('baseline'),
@@ -10,6 +11,10 @@ test('all 44 matched pairs keep expectations out of the attempts and hold regres
     assert.equal(row.request, guided[i].request);
     assert(!row.instructions && guided[i].instructions);
     assert(!row.check && !guided[i].check);
+    const skill = starters.find(s => row.id.startsWith(s.code + '-'));
+    assert.equal(guided[i].instructions, skill.body);
+    assert.ok(!guided[i].instructions.includes(skill.examples));
+    assert.ok(!guided[i].instructions.includes(skill.tests));
   }
   assert.throws(() => compare(base, guided), /missing/);
   for (const row of [...base, ...guided])

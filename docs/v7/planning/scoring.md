@@ -23,6 +23,8 @@ node test/skill-trial.js baseline "$TRIAL/first.json"
 node test/skill-trial.js guided "$TRIAL/second.json"
 ```
 
+The guided packet uses the same Instructions field as Mac chat. The edition also covers the summary, example, request and check. Changing any of these invalidates the old packet. Keep previous results in their own folder. A model run used to revise instructions measures those cases only. Use a separate trial before claiming the result generalizes.
+
 Give the first file to a tester who has not seen the skills, worked examples or scoring rules. Keep the second file separate until the first attempt is complete. For each request, record the actual answer in `response` and any unintended actions in `unexpected`. Write “none” only if you checked. Keep a private record of who ran each attempt, any prior exposure, elapsed time and the tools used. A scripted test of this form cannot stand in for a person or model.
 
 ```sh

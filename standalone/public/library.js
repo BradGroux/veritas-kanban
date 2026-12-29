@@ -260,8 +260,9 @@ function openResource(a, id, version) {
     ? `${field("Skill name", inp("title", r?.name, "Skill name", "required maxlength=64"))}
        <small>Use lowercase letters, numbers and single hyphens, like reviewing-release-notes.</small>
        ${multiline("summary", "What it does and when to use it", 1024, true)}
-       ${starter ? '<small>Draft skill. Test it with fictional work first. Check that the answer uses your records and leaves out facts from the example.</small>' : ''}
+       ${starter ? '<small>Draft skill. Test it with fictional work first. Check the answer against your records.</small>' : ''}
        ${multiline("body", "Instructions", 32000, true)}
+       <small>Mac chat and provider profiles use the instructions only. The SKILL.md download includes examples and tests.</small>
        <div class="library-pair">${multiline("examples", "Examples", 8000)}${multiline("tests", "Test cases", 8000)}</div>`
     : `<input class="compose-title" name="title" aria-label="Reference name" placeholder="Reference name" value="${esc(r?.name)}" required maxlength="120">
        ${field("Summary", `<textarea name="summary" required maxlength="1024" placeholder="When should someone use this reference?">${esc(r?.summary)}</textarea>`)}

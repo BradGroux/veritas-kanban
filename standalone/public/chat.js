@@ -185,7 +185,8 @@ async function manageCloud(action) {
 function selectedSkill(form) {
   const id = form?.elements.skill?.value;
   const skill = id && resourcesOf("Skill").find(s => String(s.id) === id);
-  return skill ? skillFile(skill) : "";
+  // Keep worked examples and test answers in the Library and the download.
+  return skill?.body || "";
 }
 
 // Withhold the whole automatic field when it appears to contain a credential

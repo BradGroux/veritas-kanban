@@ -10,14 +10,14 @@ export function packets() {
     const checks = skill.tests.split('\n');
     if (requests[skill.code]?.length !== 4 || checks.length !== 4)
       throw Error('Incomplete case set');
-    const content = [skill.summary, skill.body, skill.examples].join('\n\n');
+    const content = skill.body;
     return requests[skill.code].map((request, i) => ({
       id: skill.code + '-' + (i + 1),
       request,
       content,
       check: checks[i],
       edition: createHash('sha256')
-        .update(JSON.stringify([content, request, checks[i]]))
+        .update(JSON.stringify([skill.code, skill.summary, content, skill.examples, request, checks[i]]))
         .digest('hex'),
     }));
   });

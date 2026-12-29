@@ -167,7 +167,7 @@ customElements.define(
           '<label class="check"><input type="checkbox" name="approve" ' +
           (approve ? "checked" : "") +
           ">Require approval before dispatch</label>" +
-          '<p class="muted">Turning off approvals releases waiting requests. Instructions and copied skills go to the selected provider with future requests.</p>' +
+          '<p class="muted">Turning off approvals releases waiting requests. Future requests include the instructions you save here. Adding a skill copies its instructions only.</p>' +
           session.engines
             .map(
               (name, i) =>
@@ -226,7 +226,7 @@ customElements.define(
           if (b.dataset.copy) {
             const input = b.closest("details").querySelector("textarea");
             const text =
-              input.value + "\n" + skillFile(skills[+b.dataset.copy]);
+              input.value + "\n" + skills[+b.dataset.copy].body;
             if (text.length > 16000) return toast("Profile is too long.");
             input.value = text;
             input.focus();

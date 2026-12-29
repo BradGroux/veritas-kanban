@@ -1,5 +1,5 @@
 import { start, launch } from './support.js';
-import { starters } from '../public/pilot-skills.js';
+import { starters, skillEdition } from '../public/pilot-skills.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 test('all eleven draft skills open from the keyboard without creating Library entries', async (t) => {
@@ -64,7 +64,7 @@ test('five pilot procedures use editable copies, include every skill and open wi
       item.id
     );
   }
-  assert.deepEqual(skills, new Set(starters.map((s) => s.name + ' · Draft 1')));
+  assert.deepEqual(skills, new Set(starters.map((s) => s.name + ' · ' + skillEdition(s.code))));
   assert.equal(await p.evaluate(() => db.tasks.length), 0);
 });
 

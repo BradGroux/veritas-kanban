@@ -1,4 +1,4 @@
-import { starters } from './pilot-skills.js';
+import { starters, skillEdition } from './pilot-skills.js';
 const drafts = [
   [
     'offer',
@@ -105,6 +105,6 @@ export const pilots = drafts.map(
     success:
       'The ' + approver.toLowerCase() + ' can verify each finding and identify open questions.',
     escalation: 'Refer disagreements to the ' + approver.toLowerCase() + ' before acting.',
-    references: codes.map((i) => starters[i - 1].name + ' · Draft 1').join('\n'),
+    references: codes.map((i) => starters[i - 1].name + ' · ' + skillEdition(starters[i - 1].code)).join('\n'),
   })
 );

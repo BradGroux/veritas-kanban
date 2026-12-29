@@ -2,7 +2,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { start, launch } from './support.js';
 
-test('Mac composer keeps the draft during key setup and previews the dispatched request', async (t) => {
+import { starters } from '../public/pilot-skills.js';
+
+for (const withSkill of [false, true])
+test((withSkill ? 'Instructions only · ' : 'No skill · ') + 'Mac composer keeps the draft during key setup and previews the dispatched request', async (t) => {
   const server = await start();
   t.after(() => server.close());
   const browser = await launch();
@@ -27,12 +30,25 @@ test('Mac composer keeps the draft during key setup and previews the dispatched 
   });
   await page.goto(server.url + '/?personal');
   await page.waitForSelector('.chat-launch');
+  if (withSkill) await page.evaluate((skills) => {
+    db.resources = skills.map(({name, summary, body, examples, tests}) => ({ name, summary, body, examples, tests, id: crypto.randomUUID(), kind: 'Skill', sops: [], references: [] }));
+  }, starters);
   await page.evaluate(() => openPersonalAgent());
   const input = page.locator('form[data-form="chat"] textarea');
   await input.fill('What needs review?');
   await page.locator('.cloud-preview summary').click();
   const preview = page.locator('.cloud-preview pre');
   await preview.waitFor();
+  if (withSkill) {
+    const picker = page.getByLabel('Agent skill');
+    for (const s of starters) {
+      await picker.selectOption({label: s.name});
+      const text = await preview.textContent();
+      assert.ok(text.includes(s.body));
+      for (const excluded of [s.examples, s.tests, s.summary])
+        assert.ok(!text.includes(excluded));
+    }
+  }
   const prompt = await preview.textContent();
   assert.match(prompt, /What needs review\?$/);
   await input.press('Enter');
