@@ -104,3 +104,29 @@ test('candidate links resolve against tracked files before publication', (t) => 
   assert.match(broken.stderr, /index.html: missing candidate file/);
   assert.match(broken.stderr, /README.md: missing candidate heading/);
 });
+
+test('caller submit and lookup cover every named proposal and its fields', () => {
+  const api = JSON.parse(read('docs/v7/task-caller.openapi.json'));
+  const named = JSON.parse(read('docs/v7/examples/local-actions.swagger.json'));
+  const proposals = new Map();
+  for (const [path, { post }] of Object.entries(named.paths)) {
+    const fields = post.parameters.find(p => p.in === 'body').schema.properties.fields;
+    if (fields) proposals.set(path.slice(1), fields);
+  }
+  assert.ok(proposals.has('brief.review'));
+  const body = api.paths['/api/connections/caller'].post.requestBody.content['application/json'];
+  for (const command of ['submit', 'lookup']) {
+    const branch = body.schema.oneOf.find(item => item.properties.command.const === command);
+    const requests = branch.properties.request.oneOf.map(({ $ref }) =>
+      api.components.schemas[$ref.split('/').at(-1)].properties
+    );
+    assert.deepEqual(requests.map(r => r.action.const).sort(), [...proposals.keys()].sort(), command);
+    for (const { action, fields } of requests) {
+      const namedFields = proposals.get(action.const);
+      assert.deepEqual(Object.keys(fields.properties ?? {}).sort(),
+        Object.keys(namedFields.properties ?? {}).sort(), action.const);
+      assert.deepEqual([...(fields.required ?? [])].sort(),
+        [...(namedFields.required ?? [])].sort(), action.const);
+    }
+  }
+});

@@ -199,6 +199,9 @@
                             "$ref": "#/components/schemas/PRD"
                           },
                           {
+                            "$ref": "#/components/schemas/BriefReview"
+                          },
+                          {
                             "$ref": "#/components/schemas/Summary"
                           },
                           {
@@ -306,6 +309,9 @@
                           },
                           {
                             "$ref": "#/components/schemas/PRD"
+                          },
+                          {
+                            "$ref": "#/components/schemas/BriefReview"
                           },
                           {
                             "$ref": "#/components/schemas/Summary"
@@ -1074,6 +1080,57 @@
               "outcome",
               "proof",
               "verifier"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "additionalProperties": false
+      },
+      "BriefReview": {
+        "type": "object",
+        "required": [
+          "action",
+          "edition",
+          "key",
+          "project",
+          "fields"
+        ],
+        "properties": {
+          "action": {
+            "const": "brief.review"
+          },
+          "edition": {
+            "const": "1"
+          },
+          "key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "project": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)$"
+          },
+          "fields": {
+            "type": "object",
+            "properties": {
+              "task": {
+                "type": "string",
+                "pattern": "^(0|[1-9]\\d*)$"
+              },
+              "revision": {
+                "type": "string",
+                "pattern": "^(0|[1-9]\\d*)$"
+              },
+              "edition": {
+                "type": "string",
+                "pattern": "^(0|[1-9]\\d*)$"
+              }
+            },
+            "required": [
+              "task",
+              "revision",
+              "edition"
             ],
             "additionalProperties": false
           }

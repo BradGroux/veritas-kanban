@@ -157,3 +157,12 @@ Use `vk api connections/owner --stdin` on the local host with the signed-in owne
 Pipe a JSON object with `code` and `request` to `vk api connections/caller/v1/discover --stdin`. The request contains the workspace ID. Use the same envelope for the other [named actions](v7/CONNECTION-CALLER.md#use-named-actions-locally). For `vk api connections/reviewer --stdin` use a separate reviewer key as the code. The request contains version 1, workspace, task number, round ID and command `read` or `submit`. Only a submission includes a reply. See the [reviewer example](v7/examples/README.md#connect-a-local-reviewer). Keep codes out of shell history and use the local host.
 
 For a [short-lived file download](v7/CONNECTION-CALLER.md#download-with-an-expiring-link), use `vk api connections/caller/v1/attachment.link --stdin`. Put the workspace ID and receipt ID in `request.workspace` and `request.job`. Remove the leading `/api/` from the returned local download path. Supply that path to `vk api PATH --stdin` with the same input before the link expires.
+
+### Check a brief with a separate worker
+
+After the owner [approves the check](v7/CONNECTION-CALLER.md#check-a-brief), run the worker on the server computer. Leave `VERITAS_TEAM_HOST` unset. Use `vk api connections/worker --stdin` for both calls. Pipe a JSON object with the one-time worker code in `code` and the fields below in `request`. Keep the code and the returned brief private.
+
+1. Send `{"version":1,"workspace":"WORKSPACE","command":"pull"}`. Save the returned `job`, `attempt` and `deadline`. You can claim the check only once.
+2. Check the supplied brief. Before the deadline, send `{"version":1,"workspace":"WORKSPACE","command":"complete","job":"JOB","attempt":"ATTEMPT","missing":["proof"]}` with the actual IDs. Replace the example list with the distinct names of missing fields. Use `[]` if all fields are present.
+
+If the completion reply is lost, repeat the identical completion before the deadline. If the first call fails, check the receipt with the owner before trying again. The [Python worker](v7/examples/brief-worker.py) performs both calls and checks the fields for you.
