@@ -8,7 +8,7 @@ Use the [7.0 milestone](https://github.com/BradGroux/veritas-kanban/milestone/24
 | --- | --- |
 | [Planning and review](https://github.com/BradGroux/veritas-kanban/issues/2391) | Check the guides [#2446](https://github.com/BradGroux/veritas-kanban/issues/2446), rehearse upgrade and rollback [#2447](https://github.com/BradGroux/veritas-kanban/issues/2447), then compare pilot results and record the human decision [#2448](https://github.com/BradGroux/veritas-kanban/issues/2448). |
 | [Guides and recordings](https://github.com/BradGroux/veritas-kanban/issues/2449) | Verify rehearsals, captions and exported files on the web and both Mac editions [#2463](https://github.com/BradGroux/veritas-kanban/issues/2463). |
-| [Connections and automation](https://github.com/BradGroux/veritas-kanban/issues/2465) | Finish mixed reviewer checks [#2487](https://github.com/BradGroux/veritas-kanban/issues/2487) before the integrated checks [#2497](https://github.com/BradGroux/veritas-kanban/issues/2497). |
+| [Connections and automation](https://github.com/BradGroux/veritas-kanban/issues/2465) | Use the completed reviewer trials [#2487](https://github.com/BradGroux/veritas-kanban/issues/2487) in the integrated checks [#2497](https://github.com/BradGroux/veritas-kanban/issues/2497). |
 
 Use scripted planning exercises for 7.0. Track [unaided reader observations](https://github.com/BradGroux/veritas-kanban/issues/2509) separately. Local simulations leave [Meta Muse, Grok Bot and Power Automate](https://github.com/BradGroux/veritas-kanban/issues/2537) unqualified for live use.
 

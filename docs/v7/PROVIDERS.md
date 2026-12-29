@@ -16,7 +16,7 @@ If a client you use for coding is missing, ask the server operator to [connect a
 
 In the [subscription trial](https://github.com/BradGroux/veritas-kanban/issues/2487#issuecomment-8174600677), ChatGPT via Codex, Codex CLI, Claude Code and Pi each flagged a missing currency, both alone and in a group. The trial used separate test clients. The group rounds also included simulated replies for Meta Muse and Grok Bot.
 
-Grok Build reached its usage limit in that trial. An HTTP 402 response leaves the seat unanswered. Check the [latest review results](https://github.com/BradGroux/veritas-kanban/issues/2487) before choosing a required reviewer.
+Grok Build initially reached its usage limit. After the reset, version 1.0.122 flagged the missing currency both alone and in a group. An HTTP 402 response still leaves the seat unanswered. Check the [latest review results](https://github.com/BradGroux/veritas-kanban/issues/2487) before choosing a required reviewer.
 
 ## Set up a coding agent
 
