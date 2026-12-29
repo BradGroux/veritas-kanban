@@ -572,3 +572,21 @@ test('a registered local webhook rejects stale or unexpected input and deduplica
   await owner('workflowInput',inputs,403);
   await caller('event', { event }, 401);
 });
+
+test('polling guide covers every subscriber event and the flow has no approval action', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const { types } = await import('../public/subscriptions.js');
+  const { commandFor, callerAction } = await import('../caller-actions.js');
+  const guide = await readFile('../docs/v7/CONNECTION-CALLER.md', 'utf8');
+  const section = guide.split('### Poll for events from a flow')[1].split('### Before trying')[0];
+  const documented = [...section.matchAll(/^\| `([a-z.]+)` \|/gm)].map(m => m[1]);
+  assert.deepEqual(documented.sort(), Object.keys(types).sort());
+  for (const id of ['accept','approve','vote','reject']) {
+    assert.equal(callerAction(actions.basePath + '/' + id), null);
+    assert.ok(!actions.paths['/' + id]);
+  }
+  const input = {workspace:'fixture',event:'one',attempt:1};
+  assert.equal(commandFor('ack', input).command, 'ack');
+  assert.throws(() => commandFor('ack', {...input, approve:true}));
+  assert.throws(() => commandFor('decision', {workspace:'fixture', job:crypto.randomUUID(),approve:true}));
+});

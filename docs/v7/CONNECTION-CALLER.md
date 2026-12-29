@@ -186,7 +186,28 @@ The [OpenAPI 2 draft](examples/local-actions.swagger.json) describes eleven loca
 2. For `task.create`, `task.update` or `workflow.start`, send the same key, project and fields as the client above. Omit action and edition. A procedure request proposes a task with the saved checklist. It does not run an agent.
 3. Use the returned ID as `job` for `status`, `decision`, `attachment` or `cancel`. Use `history` to list receipts. If a response is lost, repeat the identical request with the same key. If access ends, ask the owner to check the receipt before starting again.
 4. Only the authorized person in VERITAS can approve. A flow owner cannot approve through these routes.
-5. With a separate event subscription, use `next` to poll for task creation, completion, review requests, review changes, new blockers or approved gallery entries. Verify the signature before use. Keep the event ID to prevent duplicates. Send its ID and attempt as `event` and `attempt` to `ack` after processing. Save the returned cursor. Respect retry delays.
+5. With a separate event subscription, use `next` to poll for the events below. Verify the signature before use. Keep the event ID to prevent duplicates. Send its ID and attempt as `event` and `attempt` to `ack` after processing. Save the returned cursor. Respect retry delays.
+
+### Poll for events from a flow
+
+Use a separate subscriber code for each receiver. Follow the [pairing and cursor steps](#receive-local-task-and-review-notifications). In a scheduled flow, keep one poll active at a time. Send `workspace` and the last confirmed `cursor` to `next`. Use the [signature check](#receive-a-signed-notification) before reading the body. If the environment cannot verify the signature, leave the flow off.
+
+Match each entry in the verified `types` list. One notification can include several entries. Process them together and acknowledge the notification once. Keep the receipt and event ID so a retry cannot repeat the work.
+
+| Event | When to use it |
+| --- | --- |
+| `task.created` | Track a new task. |
+| `task.completed` | Track a task that reached completion. |
+| `project.blocked` | Flag a newly blocked task in the project. |
+| `agent.completed` | Check a shared agent completion. |
+| `agent.failed` | Check a shared agent failure before retrying work. |
+| `review.requested` | Look for a task entering review. |
+| `review.changed` | Recheck the decision or a task leaving review. |
+| `approval.requested` | Ask the assigned reviewer to check the pending brief in VERITAS. |
+| `document.ready` | Find the approved document in the gallery. |
+| `demo.ready` | Find the approved demo guide in the gallery. Verify playback separately. |
+
+An acknowledgement only confirms receipt. Neither the flow owner nor the subscriber can approve on someone else’s behalf. For a proposed task change, the [original owner](#who-decides) must still have access. Read the outcome with `decision`. For a brief, the assigned reviewer must check the current edition in VERITAS. Stop if the reviewer, edition or access changes.
 
 ### Before trying Power Automate
 
