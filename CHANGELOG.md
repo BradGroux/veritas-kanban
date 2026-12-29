@@ -5,16 +5,13 @@ All notable changes to Veritas Kanban are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [7.0.0]
 
-Local 7.0 work under verification
+Verification is in progress. The [release tracker](https://github.com/BradGroux/veritas-kanban/issues/2130) lists the remaining checks.
 
 - [Preview a brief and undo additions](docs/v7/planning/apply.md) or [collect independent reviews](docs/v7/planning/rounds.md). The assigned person keeps the final decision.
 - [Prepare a guide](docs/v7/PROJECT-GUIDES.md) and [rehearse a walkthrough](docs/v7/LOCAL-DEMO-STUDIO.md) with fictional data.
 - [Connect a local caller](docs/v7/CONNECTION-CALLER.md) and choose which file it can download. Third-party compatibility still needs separate testing.
-
-## [7.0.0]
-
 - On Mac, choose Claude Code or Pi (ChatGPT) for coding assignments. [Update the user action](docs/v7/PROVIDERS.md#updating-and-checking-the-installed-action) if you installed it with an earlier build.
 - Use ChatGPT via Codex for task chat with a ChatGPT login. OpenAI API billing remains a separate choice.
 - Review outgoing messages in the workspace and coding assignments in Run. Select a project symbol and a preset color in the project editor.

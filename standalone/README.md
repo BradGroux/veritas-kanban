@@ -41,7 +41,7 @@ PORT=7031 VERITAS_DATA="$HOME/veritas-sandbox" npm start
 - Reviewers can post comments and board messages and decide active tasks assigned to them for review. Read-only users can view shared work and keep personal preferences. Account roles are separate from agent access.
 - Forgot password accepts the username and recovery key. It replaces the key and signs out existing sessions. There is no email recovery. If the owner loses their key, the host operator can run `node server.js reset username` from this directory with the same data path. This revokes sessions and disables the previous password immediately. Deliver the resulting key privately.
 - Settings → Access → Browser sessions shows the browser family, platform, last activity and expiry. Confirm End session to sign out a single browser. Members can manage their own sessions. Admins can also end sessions for members, reviewers and viewers. The owner can manage all sessions. Use Sign out for this browser.
-- Settings → Access → Change password keeps the current browser signed in and signs out other sessions. The owner can remove another member under People. Removal preserves previous authorship and disables sign-in and recovery for that ID. Sessions expire after 24 hours without activity or 14 days from login. Background updates do not count as activity.
+- Settings → Access → Change password keeps the current browser signed in and signs out other sessions. The owner can remove another member under People. Removal preserves previous authorship and disables sign-in and recovery for that ID. Sessions expire after 24 hours without activity or 14 days from login. Board refresh, presence and automatic agent status checks do not count as activity.
 - In the password-protected local app, Settings → Access → Check Tailscale reads the host status and checks for a route targeting the personal port. Keep this port private.
 
 ### Separate team installation
@@ -126,11 +126,11 @@ The server uses .data by default. Settings → System downloads a partial person
 ### Recover a personal board
 
 1. Wait for saving to finish. In **Settings → Find settings → Backups & maintenance**, choose **Download personal backup**. Save the file in private storage outside this browser or app. The file is unencrypted. Keep it away from public repositories, tickets and chats.
-2. Choose **Check a backup** and select the saved JSON. Review its date, projects, tasks and history count. A checksum catches accidental changes. Only restore a file you trust. A download request alone cannot prove the file was saved.
+2. Choose **Check a backup** and select the saved `.json` or `.vkbackup` file. Review the date and counts for projects, tasks, history and recordings. A checksum catches accidental changes. Only restore a file you trust. A download request alone cannot prove the file was saved.
 3. Use a fresh browser profile or a new personal installation. Open the personal board once and allow the app to finish preparing offline access. Before changing anything, open the same settings, check the file and choose **Restore on this fresh board**. If someone edits the destination after preview, start again on a fresh board.
-4. After reload, check every project including Archive and Backlog. Compare task history, dependencies, source files, conversations, Library versions and preferences. Test offline reopening. The original and restored boards are independent. Keep the original until the restored copy is verified.
+4. After reload, check every project including Archive and Backlog. Compare task history, dependencies, source files, conversations, Library versions and preferences. Play the recordings, review paused schedules and test offline reopening. The original and restored boards are independent. Keep the original until the restored copy is verified.
 
-The version 1 personal backup stores the saved personal board and its journal, including private content, up to 128 MiB of compact JSON. Temporary forms, per-device browser storage, retry receipts and the offline app cache stay on the old device. Restore creates a new workspace ID while preserving the owner and task IDs. If the file is incomplete, too large or rejected, keep the original profile intact. **Download my copy**, settings exports and server backups use different formats. For earlier versions follow the [6.4 migration guide](../docs/MIGRATION.md).
+Version 1 stores the personal board and journal as JSON. Version 2 bundles recordings with the JSON. Restore recordings in a browser with Web Locks support. The 128 MiB limit applies to compact JSON. Temporary forms, per-device browser storage, retry receipts and the offline app cache stay on the old device. Restore creates a new workspace ID while preserving the owner and task IDs. If the file is incomplete, too large or rejected, keep the original profile intact. **Download my copy**, settings exports and server backups use different formats. For earlier versions follow the [6.4 migration guide](../docs/MIGRATION.md).
 
 ### Back up and recover a used workspace
 
@@ -211,9 +211,7 @@ The journal records which fields changed. Work products, earlier versions,
 checklists and attachment contents stay out of the field values. A title
 or description can appear in history. The filter hides long strings,
 path-like text and common credential markers, but cannot recognize every
-secret. Protect the database and its backups accordingly. Archiving and
-moving a card to Trash both retain its history. There is no permanent
-per-task deletion in this version.
+secret. Protect the database and its backups accordingly. Archiving a task preserves its history.
 
 For a legacy file-backed workspace, preserve the original files, identifiers
 and history with the backup. A directory of task files cannot serve as a
@@ -225,7 +223,7 @@ tasks start a new history. Never replay old requests to recreate it.
 
 New check results include the evidence log position, outcome and, when cited, the same ten-character session reference shown in Results. The full reference stays in the evidence log. Notes and replies stay out of field history. Earlier results are not backfilled.
 
-Field names are allowlisted. Work products, decisions, activity text, procedures, checklist contents and blocker details are omitted from field history. Missing values and withheld values are unavailable for restore. The history filter suppresses long strings and common paths and credential patterns. It cannot recognize every secret. Keep secrets out of task content. The original board, review evidence and operator backups can contain sensitive user text. Personal JSON downloads exclude the field journal.
+Field names are allowlisted. Work products, decisions, activity text, procedures, checklist contents and blocker details are omitted from field history. Missing values and withheld values are unavailable for restore. The history filter suppresses long strings and common paths and credential patterns. It cannot recognize every secret. Keep secrets out of task content. The original board, review evidence and operator backups can contain sensitive user text. **Download my copy** omits the field journal. A full personal backup includes it.
 
 ### Change API
 
@@ -247,9 +245,10 @@ The [glossary](TERMS.md) defines identities. The [shared schema](link-contract.j
 
 ### Local clients
 
-Use a trusted machine and a server account. The session file contains a full account cookie. Keep it outside the repository and private to your user. The client connects to 127.0.0.1 on PORT, default 7030. The following zsh example reads the password silently. Login consumes standard input and creates the file with owner-only permissions.
+Use a trusted machine and a server account. The session file contains a full account cookie. Keep it outside the repository and private to your user. For a local connection, unset VERITAS_TEAM_HOST before signing in. Otherwise the client uses the team host over HTTPS. The local address is 127.0.0.1 on PORT, default 7030. The following zsh example reads the password silently. Login consumes standard input and creates the file with owner-only permissions.
 
 ```zsh
+unset VERITAS_TEAM_HOST
 export VERITAS_LINK_SESSION="$(mktemp -d)/session"
 read -rs 'vkpassword?Workspace password: '
 printf '%s' "$vkpassword" | node link-client.js login samlee
@@ -283,7 +282,7 @@ Launch `node link-client.js mcp --assignments` to also expose `get_task_assignme
 
 ## Verification
 
-Hosted CI is disabled. Run `npm test` locally with Google Chrome installed and the OpenSSL command available. The private HTTPS test generates a temporary certificate and maps its test hostname to a disposable loopback proxy in Chrome. It exercises sign-in, task saves, WebSocket updates and revocation without activating a network route. Each test uses a disposable local database. For browser comparisons, keep the approved prototype at ../vk-redesign/Veritas.html and run the following.
+Check workflow status and triggers before publishing. Run `npm test` locally with Google Chrome installed and the OpenSSL command available. The private HTTPS test generates a temporary certificate and maps its test hostname to a disposable loopback proxy in Chrome. It exercises sign-in, task saves, WebSocket updates and revocation without activating a network route. Each test uses a disposable local database. For browser comparisons, keep the approved prototype at ../vk-redesign/Veritas.html and run the following.
 
 ```sh
 WIDTHS=320,390,640,768,1001,1040,1280,1440,1710 npm run visual
@@ -297,7 +296,7 @@ Keep the original prototype intact. Review raw differences in `artifacts/visual.
 
 Run `npm run accessibility` for automated axe-core checks on the 92 screen fixtures (including the open New skill menu and populated audit log) and the four account screens. The report in `artifacts/accessibility.json` retains rules that need follow-up. The test checks contrast separately for select text beside the arrow, dashboard text inside the solid center of the ring, and Chat mode labels. An unhandled result fails the run.
 
-Run `npm run zoom` to exercise a disposable Chrome profile with browser zoom set to 200%. The test verifies viewport dimensions and pixel ratio, checks for page overflow, overlapping controls and controls clipped by ancestors, and exercises navigation, settings, task actions and Chat. Results are in `artifacts/zoom.json`. Both checks cover light and dark appearance with reduced motion. Keep automated accessibility checks and keyboard tests in the release review. The [7.0 release decision](https://github.com/BradGroux/veritas-kanban/issues/1950) defers participant comparisons and hands-on VoiceOver testing until after 7.0. Record both as skipped. Visual sign-off remains separate.
+Run `npm run zoom` to exercise a disposable Chrome profile with browser zoom set to 200%. The test verifies viewport dimensions and pixel ratio, checks for page overflow, overlapping controls and controls clipped by ancestors, and exercises navigation, settings, task actions and Chat. Results are in `artifacts/zoom.json`. Both checks cover light and dark appearance with reduced motion. Keep automated accessibility checks and keyboard tests in the release review. The [7.0 release decision](https://github.com/BradGroux/veritas-kanban/issues/1950) defers participant comparisons and hands-on VoiceOver testing until after 7.0. Record both as skipped for that decision. Keep separate pilot observations unverified until there is evidence. Visual sign-off remains separate.
 
 The Lucide icon set is covered by LUCIDE-LICENSE.
 
@@ -349,7 +348,7 @@ Open a row and use Previous task or Next task to follow the filtered list. Due d
 
 On wide screens, the drawer keeps filtered tasks in order on the left. Expand task hides the list. Phones show the task full screen. Previous task and Next task follow the displayed order. Back returns to the task you originally opened. Press Escape to close More or return to the board. Use Tab or the arrow keys to move through the section buttons.
 
-Plan combines the task summary, notes and checks. Use the pencil by a check to rename or reorder it. Changing a check's wording clears its completed state. Chat opens the dock linked to this task. History includes the decisions and the link to field history. More contains Overview, Run, Handoff and Git. Run prepares work in Chat and Git displays the project's repository and environment.
+Plan combines the task summary, notes and checks. Use the pencil by a check to rename or reorder it. Changing a check's wording clears its completed state. Chat opens the dock linked to this task. History includes the decisions and the link to field history. More includes Overview, Goals, Run, Handoff and Git. Procedure tasks also offer Workflow. Run prepares work in Chat and Git displays the project's repository and environment.
 
 In Results, expand **Preview HTML** below an attached UTF-8 .html or .htm file, the current HTML work product or a previous HTML version. This local reading view preserves headings, lists, text and tables. It omits original styling, scripts, images and interactions. The sandbox opens on demand and closes when collapsed. Use the file name to download the original attachment. The preview never connects to a development server.
 
@@ -357,17 +356,20 @@ Results separates source files, requested deliverables, versions of the work pro
 
 ### Task links
 
-Use `/#task/VK-3?tab=work-products` or `/?personal#task/3?tab=progress` for a browser-only board. The server accepts `/task/3` and `/tasks/3` with a tab or mode query and resolves the link after sign-in. Keep the check, attempt, decision and proof parameters from the original link to reopen the selected evidence. Decision numbers identify entries in the task activity log. A historical task identifier requires a matching legacyId in the selected workspace. Opening a link never imports data or grants access.
+Use `/?personal#task/VK-3?tab=work-products` or `/?personal#task/3?tab=progress` for a browser-only board. The server accepts `/task/3` and `/tasks/3` with a tab or mode query and resolves the link after sign-in. Keep the check, attempt, decision and proof parameters from the original link to reopen the selected evidence. Decision numbers identify entries in the task activity log. A historical task identifier requires a matching legacyId in the selected workspace. Opening a link never imports data or grants access.
 
 | Saved section or mode | Opens |
 | --- | --- |
-| plan, details, progress, observations, dependencies, changes | Plan |
+| plan, details, progress, observations, dependencies | Plan |
+| goals | Goals |
 | overview, work | Overview |
 | run, agent, access | Run |
 | workflow | Workflow for procedure tasks, otherwise Run |
 | git, handoff, chat | Git, Handoff or Chat |
-| results, attachments, work-products, review, verification, evidence | Results |
+| results, attachments, work-products, review, verification, evidence, changes | Results |
 | history, timeline, edits, metrics | History |
+
+In Board only mode, Run and Git open Overview. This also applies when Workflow falls back to Run.
 
 Unknown sections fall back to Plan with an explanation. Use `DRAWER_DIR=artifacts/drawer node --test test/drawer.test.js` to capture the local drawer walkthrough.
 
@@ -494,7 +496,7 @@ Expand a task to see its brief and link. Copy handoff checks the latest saved wo
 
 Select **My work → Home → Reports** for your trends. Existing server links to `/reports` and `/reports/` open that same view after sign-in. Use `/reports?personal` for the local browser board.
 
-Select My work → Home for overdue tasks, blockers, reviews, the next seven days, pins and current work across active projects. Each open task appears once in these groups. Recent changes uses the same journal as Inbox → Activity and shows the latest five matching changes from its first page. The last visit, startup choice and last project are saved on this device per account and workspace. Select Home or First project under Open on this device to change the default. The project Dashboard remains available. Assigned agents indicate responsibility only. Live sessions remain disabled.
+Select My work → Home for overdue tasks, blockers, reviews, the next seven days, pins and current work across active projects. Matching tasks appear at most once. Home can omit To do tasks without a date, pin, blocker or plan. Recent changes uses the same journal as Inbox → Activity and shows the latest five matching changes from its first page. The last visit, startup choice and last project are saved on this device per account and workspace. Select Home or First project under Open on this device to change the default. The project Dashboard remains available. Assigned agents indicate responsibility only. Outside Board only mode, a local owner with a configured text provider can see running agents.
 
 ## Compare helpers
 
@@ -604,7 +606,7 @@ Run `node --test test/pi*.test.js` for the readiness and controlled transport ch
 The isolated turn reader follows the RPC event format in Pi 1.10.0 and 1.12.0. It checks command IDs and waits for settlement through retries and compaction. It records one streaming event per assistant message, withholds partial text, rejects unexpected tool calls and queued prompts, and returns settled text only for review. Reattachment requires an active in-memory attempt with matching workspace, task, session and attempt identifiers. Restart requires a fresh attempt. No model credentials or terminal sessions are needed for these tests.
 
 
-On macOS with Node 26 and a trusted Homebrew installation of Pi 1.10.0 or 1.12.0, run the following optional integration check from the web repository.
+On macOS with Node 26 and a trusted Homebrew installation of Pi 1.10.0 or 1.12.0, run the following optional integration check from `standalone`.
 
 ```sh
 TEST_PI=/opt/homebrew/opt/pi-coding-agent/libexec/bin/pi node --test test/pi-offline.js
@@ -653,7 +655,7 @@ Agent profiles, approvals, pause state and run counts live in the local dispatch
 
 A board save sends the entire snapshot. The migration preview counts UTF-8 bytes and includes existing work and selected attachments. Test capacity using an isolated copy before changing production. Keep enough room for edits, test simultaneous saves and rehearse a full backup and restore. Larger boards increase memory use, transfer time and backup size.
 
-For authenticated board saves and workspace requests the host can set `VERITAS_SAVE_MIB` to an integer from 8 through 64. For example, run `VERITAS_SAVE_MIB=16 npm start` from this directory with the correct data directory configured. Restart the host and reload clients before previewing again. Keep the setting in the service configuration and recovery instructions. Reducing it below the saved board size can prevent future edits. Verify proxy limits separately. Other requests retain the 8 MiB limit. Individual and aggregate attachment limits still apply.
+For authenticated board saves and workspace requests the host can set `VERITAS_SAVE_MIB` to an integer from 8 through 64. For example, run `VERITAS_SAVE_MIB=16 npm start` from this directory with the correct data directory configured. Restart the host and reload clients before previewing again. Keep the setting in the service configuration and recovery instructions. Reducing it below the saved board size can prevent future edits. Verify proxy limits separately. Named caller actions and `/api/connections/caller` accept up to 128 KiB. The default for other requests is 8 MiB. Individual and aggregate attachment limits still apply.
 
 ### Check storage and recovery
 
@@ -663,7 +665,7 @@ For a personal board, select the downloaded file to verify it. This browser reco
 
 ### Library acceptance
 
-From `standalone`, run `node test/library-acceptance.js` with Chrome and the matching Playwright WebKit browser installed. It checks the personal board at 320px and a fresh team workspace at 1440px in each browser. It cancels a draft, reuses the pricing template twice, checks the original, searches every catalog title and publishes two versions of each starter. Existing tasks must keep their initial steps. Any request to the agent endpoint fails the run.
+From `standalone`, run `node test/library-acceptance.js` with Chrome and the matching Playwright WebKit browser installed. It checks the personal board at 320px and a fresh password-protected local workspace at 1440px in each browser. It cancels a draft, reuses the pricing template twice, checks the original, searches every catalog title and publishes two versions of each starter. Existing tasks must keep their initial steps. Any request to the agent endpoint fails the run.
 
 #### Review after a check retry
 

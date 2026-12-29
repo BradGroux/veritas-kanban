@@ -23,13 +23,13 @@ See [permissions and revocation](README.md#access-in-settings).
 Give the launch a project of its own. Add “Publish pricing”, “Update the checkout” and “Brief support”. Give each task an owner and a due date. Make the support briefing depend on the pricing decision.
 
 - **Board** opens in **Cards** by default on a fresh project. Move the checkout task to In progress. Switch to **Compact** to see more cards in each stage during a team meeting.
-- In **List**, choose **Blocked first** to see why support is waiting. Switch to **Due soon** to check the order of deadlines.
+- Open the support briefing in **Plan** and check **Waiting on**. In **List**, choose **Blocked first** to find tasks marked as blocked. Switch to **Due soon** to check the order of deadlines.
 - In **Calendar**, compare the support briefing with the launch date. Clear the owner filter if you only see your own deadlines.
 - In **Dashboard**, select an owner and check the share of their board tasks marked Done. **Backlog** is a good place to park a possible annual plan. **Archive** holds work you want to keep off the board. Neither group counts toward that percentage.
 
 ### Where should I post?
 
-On a shared board, use **Board Chat** in the workspace for a change to the launch date. Select the project for a discussion about pricing. Open the checkout task and use **Task Chat** for a question about that change. Check the destination above the message before sending.
+On a shared board, use **Board Chat** in the workspace for a change to the launch date. Select the project for a discussion about pricing. Open the checkout task and use **Chat** for a question about that change. Check **Board Chat** and the task number before sending.
 
 Use **Private** to draft a support brief with a configured helper. Only paste the parts you want the team to see into the shared discussion.
 
@@ -69,8 +69,8 @@ Expect one new task per example. Check the project and title before applying. As
 
 ## Run a workshop
 
-1. Create a project and choose a project manager. Put tentative ideas in **Backlog**. Move confirmed work to **Board**, where each card shows its next step. Use **Compact** to scan more cards.
-2. Open **List**. Choose **Due soon** for the earliest deadlines or **Blocked first** to put blocked tasks ahead of other active work. Each group shows dated tasks first. Finished work stays at the bottom. Choose **Original order** to clear the sort. Your choice stays with this project and leaves task priorities unchanged. In **Plan**, check off completed work. Use **Dashboard** for the project summary. Recover an accidentally archived task from **Archive** within 30 days.
+1. Create a project and choose a project manager. Put tentative ideas in **Backlog**. Move confirmed work to **Board**. Use **Compact** to scan more cards.
+2. Open **List**. Choose **Due soon** for the earliest deadlines or **Blocked first** to put blocked tasks ahead of other active work. Each active group shows dated tasks first. Finished work stays at the bottom. Choose **Original order** to clear the sort. Your choice stays with this project and leaves task priorities unchanged. In **Plan**, check off completed work. Use **Dashboard** for the project summary. Recover an accidentally archived task from **Archive** within 30 days.
 3. Use top-right **Chat**. Draft an agenda in **Private**, coordinate setup in **Board Chat**, or open Chat on a task to keep a link to that task. Confirm the audience before sending. Browser-only boards have no shared chat.
 4. Keep the task owner accountable for the work. A configured local agent can draft a reply. The assigned human reviewer evaluates the evidence in Results. Expand **Preview HTML** to read an attached page or compare saved HTML versions offline. A reply alone never approves a task. See [agent ownership](README.md#waiting-for-a-local-agent) and [handoff](README.md#task-handoff).
 5. To bring in existing work, review an export under **Projects → Import issues**. [Offline imports](README.md#offline-issue-imports) copy selected items into the board once. They require no tracker credentials. There is no background tracker sync or upstream write-back. Browser updates on a shared workspace apply only to that server.
@@ -152,7 +152,7 @@ Open **Settings → Find settings**. The directory includes search terms for old
 
 ## Provider and release limits
 
-The [Pi check](README.md#optional-pi-readiness-check) runs offline for the local owner. On a Mac, the local owner can also [enable read-only Pi task reviews](../docs/v7/PROVIDERS.md#enable-local-reviews). Rex launch remains unavailable in this web build. Development fixtures exercise isolated processes and read-only terminal status. For offline Mac work and private team connections see [Mac support](../docs/mac/README.md). Voice chat and external publication are outside this web workflow. Use [local verification](README.md#verification). Hosted CI is disabled. A local result does not authorize a release.
+The [Pi check](README.md#optional-pi-readiness-check) runs offline for the local owner. On a Mac, the local owner can also [enable read-only Pi task reviews](../docs/v7/PROVIDERS.md#enable-local-reviews). On a configured Mac, the local owner can open a read-only viewer in an existing Rex session under **More → Run → Private sessions → Follow in Rex**. Development fixtures exercise isolated processes and read-only terminal status. For offline Mac work and private team connections see [Mac support](../docs/mac/README.md). Voice chat and external publication are outside this web workflow. Use [local verification](README.md#verification). Hosted CI is disabled. A local result does not authorize a release.
 
 The [Pi probe](../docs/v7/PROVIDERS.md#pi-installation-check) recognizes 1.8.0, 1.10.0 and 1.12.0. Local checks used temporary profiles with 1.10.0 and 1.12.0. They cannot confirm that your account can complete a task. The [Rex monitor test](README.md#rex-monitor-qualification) used Rex 1.1.0-preview.4, API revision 69, with two disposable viewers. It exercises a server restart. It does not verify recovery of a live coding session after a Mac restart.
 
@@ -160,7 +160,7 @@ The [Pi probe](../docs/v7/PROVIDERS.md#pi-installation-check) recognizes 1.8.0, 
 
 Choose a priority when creating a task or in Properties. Normal is the default. To change several tasks, open Project options, choose **Select tasks**, check the rows and choose **Edit selected**. Leave a field at **Keep current** to preserve its value. **Calendar** uses task due dates and your current filters. On a phone it lists dates with deadlines.
 
-Use **Add subtask** for work with a separate owner or deadline. A subtask can belong to one top-level task. Finish visible subtasks before completing their parent. Use **Depends on** to hold a task at its current stage until its prerequisites are done. The final prerequisite clearing generates an Inbox update for eligible recipients who have updates enabled. The person making the change skips that notification.
+Use **Add subtask** for work with a separate owner or deadline. A subtask can belong to one top-level task. Finish visible subtasks before completing their parent. Use **Depends on** to prevent a task from moving forward while visible prerequisites remain open. The final prerequisite clearing generates an Inbox update for eligible recipients who have updates enabled. The person making the change skips that notification.
 
 ## Manage local agent work
 
@@ -189,12 +189,12 @@ To see what someone approved, open **Inbox → Activity → Decisions and eviden
 
 A board owner can copy projects between a personal board and a server or between separate installations. For a complete personal recovery use [personal backup](README.md#recover-a-personal-board). For a server move use [workspace restore](README.md#back-up-and-recover-a-used-workspace).
 
-1. Back up both boards. Open **Projects → Transfer work → Export projects**. Select the projects, including prerequisite projects. Descriptions are off by default. They may include private text and earlier comment transcripts.
+1. Back up both boards. Open **Projects → Transfer work → Export**. Select the projects, including prerequisite projects. Descriptions are off by default. They may include private text and earlier comment transcripts.
 2. Choose **Preview export**. Inspect titles, dates, checklists and relationships. Anyone with the file can read it. Choose **Download work transfer** only when every item is appropriate for the intended audience.
-3. As the destination owner, select **Projects → Transfer work → Import work transfer** and choose the file. Review the new project names, task numbers and links. On a shared board, everyone on the board can see the copy. Cancel to leave the board unchanged.
+3. As the destination owner, select **Projects → Transfer work → Import** and choose the file. Review the new project names, task numbers and links. On a shared board, everyone on the board can see the copy. Cancel to leave the board unchanged.
 4. Choose **Import into new projects**. Reload and compare the tasks and dependencies. Assign people, review completed checks and confirm outstanding work. A change since preview requires a new preview. If a save is unconfirmed, check the destination before retrying.
 
-This creates independent copies. Imported projects are active. Tasks retain their archive or backlog placement, type, priority, checklist state, due date and status except that work awaiting review returns to To do. The new archive window starts at import. Every transferred parent or linked target needs to be in the file. Duplicate project names and previously imported source task IDs stop the operation. Reconcile changed work manually.
+This creates independent copies. Imported projects are active. Tasks retain their archive or backlog placement, type, priority, checklist state, due date and status except that work awaiting review returns to To do. The new archive window starts at import. Every transferred parent or linked target needs to be in the file. Import stops if a project name already exists after adding the **Imported ·** prefix or a source task ID was imported before. Reconcile changed work manually.
 
 The file includes the source workspace identifier. It leaves people, private messages, history, time entries, files, outputs, approval evidence, automation and Library configuration behind. Share any additional material separately with permission. Keep the original for history and the destination backup for rollback. There is no automatic merge or batch undo.
 
@@ -202,6 +202,6 @@ The file includes the source workspace identifier. It leaves people, private mes
 
 Use Settings → About → Release history even when the personal board is offline. Read the [migration runbook](../docs/MIGRATION.md) before moving existing data.
 
-Find Connection diagnostics in Settings. Open the panel, choose Preview report, then Download report. The JSON contains the client version, board mode, browser network indicator, change feed state and two save status flags. The download matches the preview at the time you requested it. Preview again to refresh the values. The network indicator alone cannot confirm server access.
+Find Connection diagnostics in Settings. Open the panel, choose Preview report, then Download report. The JSON contains the client version and build, board mode, browser network indicator, change feed state and two save status flags. It may also include a problem code and stage. The download matches the preview at the time you requested it. Preview again to refresh the values. The network indicator alone cannot confirm server access.
 
 Ask in [GitHub Q&A](https://github.com/BradGroux/veritas-kanban/discussions/categories/q-a) with steps to reproduce and the expected behavior. Only share the reviewed values. Keep cursor strings, task content, session files, backups and private hostnames out of public discussions.

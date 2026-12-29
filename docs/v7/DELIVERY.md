@@ -1,5 +1,9 @@
 # 7.0 delivery review
 
+## Current workstreams
+
+The [workstream inventory](workstream-criteria.json) covers 331 checks across 106 issues and 66 entries on the three parent issues. Verify all 200 dependency links. See the [release audit](RELEASE-AUDIT.md#current-workstreams) for the evidence needed for planning, documentation, recording and connections. Keep those results separate from the earlier checks below.
+
 ## Build 12 additions
 
 The [expanded roadmap](../../standalone/ROADMAP.md#build-12-release-requirements) adds 57 criteria across 14 issues to the original 364. Review [each added requirement](build-12-criteria.json) on its GitHub issue and attach the tested revision and results. The older tables below describe the original review. The joint release stays on hold until the replacement passes all applicable checks and Apple approves it.

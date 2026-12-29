@@ -21,7 +21,7 @@ Record live delivery separately for each signed build. Use a fictional task and 
 
 ### ChatGPT via Codex
 
-Run the [signed app check](PROVIDERS.md#verify-a-signed-build-without-replacing-your-coding-action) with `--chatgpt` in place of the client ID on each distribution. Verify the task title and ID in the saved replies. Close the chat, cancel the next request and check that no message was added. Record API key tests separately.
+Run the [signed app check](PROVIDERS.md#verify-a-signed-build-without-replacing-your-coding-action) with `--chatgpt` in place of the client ID on each distribution. Verify the task title and ID in the saved replies. Close the chat, cancel the next request and check for a cancellation notice. The user’s request stays in the chat. Verify there is no third assistant reply and the task is unchanged. Record API key tests separately.
 
 ### Live OpenAI check
 
@@ -51,6 +51,8 @@ node scripts/validate-release.mjs --version 7.0.0 --native-app "$app" \
   --native-evidence "$out/native.json" --media-evidence "$out/media.json"
 ```
 
+This command reports pending checks until the owner signs off. For final verification, add `--acceptance-comment` followed by the numeric ID of the owner’s comment on #1950 for this revision and both packages.
+
 Use the verified direct app for `$app`. The validator compares the ZIP with that app and checks the Store package separately. Repeat capture after any commit or build change and within 24 hours of validation. The runner clears only its dedicated rehearsal profile and uses temporary loopback workspaces for team checks. Each mode starts a separate process to reopen the test board.
 
 Review the PNG files and the pagination MP4 and GIF. The two demos are timed sequences of native snapshots. Existing documentation movies show web journeys. The manifest binds their checked-in bytes to the run and ffmpeg checks decoding. It cannot prove the content of an earlier web recording matches every current screen.
@@ -75,31 +77,31 @@ The Decisions report uses recorded test events. Compare the totals and labels he
 | route-backlog | Project Backlog · Move an item to the board |
 | route-archive | Project Archive · Restore a task and confirm it returns once |
 | route-templates | Library Tasks · Use a template without changing its source |
-| route-workflows | Library SOPs · Start a pricing review and verify its ordered checks |
+| route-workflows | Library SOPs · Start a pricing review. Compare check order with the procedure manually |
 | route-operations | Reports Overview · Validate blocker counts for one project |
 | route-evidence | Task Results · Save and inspect a result on the selected task |
 | route-time | Reports Time · Record a stopped interval and verify the total |
-| route-drift | Reports Trends · Change the reporting period and inspect dated completions. No behavioral analysis claim |
-| route-decisions | Reports Decisions · Verify reviewer decisions and requests for changes |
-| route-scoring | Agent review · Compare recorded outcomes and supporting evidence. No automated score claim |
+| route-drift | Reports Trends · Change the reporting period and inspect dated completions manually. No behavioral analysis claim |
+| route-decisions | Reports Decisions · Check actual reviewer decisions and requests for changes manually |
+| route-scoring | Agent review · Compare recorded outcomes and supporting evidence manually. No automated score claim |
 | route-policies | Settings Automation · Check viewer denial for reading and pausing agent controls |
 | settings-general | Settings Personal · Change appearance and restore it |
 | settings-tasks | Settings Task types · Create and edit a task type |
 | settings-notifications | Inbox and unread preferences · Mark an item read and verify count |
 | settings-scheduler | Scheduling · Review a recurring task and its next occurrence |
-| settings-security | Settings Access · Inspect a session and verify sign-out |
-| settings-maintenance | Settings System · Check the backup status as a team operator |
+| settings-security | Settings Access · Inspect a session. Verify sign-out separately after capture |
+| settings-maintenance | Find settings → Backups & maintenance · Check backup status as a team operator |
 | create-task | New task · Save a title only and verify the board |
 | create-template | Library · Create a checklist template and find it by name |
 | edit-template | Library · Edit the saved template and verify the revision |
 | search | Search · Find and open a matching task |
 | command-palette | Command-K · Navigate to a named destination without a mouse |
-| task-drawer | Task drawer · Open from a board and return to selection |
+| task-drawer | Task drawer · Open from a board. Check focus after returning manually |
 | task-expanded | Task detail · Inspect sections and check expansion where supported |
 | preview | Library · Review the generated SKILL.md before download |
 | confirmation | Erase Personal Board · Cancel and verify that the disposable task remains |
 | header-controls | Native menus · Open New Task with Command-N and cancel |
-| responsive-collapse | Responsive sidebar · Verify keyboard navigation at minimum width |
+| responsive-collapse | Responsive sidebar · Check keyboard navigation manually at minimum width |
 | relaunch | Quit and reopen · Recover a saved personal task without a server |
 
 ## Required display modes

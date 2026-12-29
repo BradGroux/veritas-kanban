@@ -57,7 +57,7 @@ The HTTP endpoints for agent launch, status, cancellation, handoff and task atte
 | `get_summary` | Use `/api/agent/summary` for board totals with a scoped token. |
 | `get_memory_summary` | Retired. Review permitted context manually before reuse. |
 | `list_tasks` | Use vk list for shared state and select tasks. |
-| `get_task` | Partial MCP replacement through get_task_fields, get_task_assignments and list_task_links. Use vk show for the task record. |
+| `get_task` | Partial MCP replacement through get_task_fields, get_task_assignments and list_task_links. Use `vk show` for selected task fields. |
 | `create_task` | Use vk create with a verified project index. |
 | `update_task` | Partial MCP replacement through change_task_fields, change_task_assignments and change_task_link. Review other fields separately. |
 | `archive_task` | Use vk archive and verify with vk list. Use vk restore to reverse. |
@@ -74,4 +74,4 @@ The HTTP endpoints for agent launch, status, cancellation, handoff and task atte
 3. Archived rows still appear in the list. Expect the field view and all three MCP reads to report that the task is unavailable. Keep the archive intact during verification.
 4. In a disposable copy, change one title through MCP. Repeat the same request with the same mutation ID. Check for a matching receipt, then confirm the title and unchanged owner from another session. Back up and restore into a fresh directory. Compare the restored tasks, activity and preferences with the copy.
 
-Run `node test/installed-64.js` from `standalone` with the 6.4 Mac app installed to rehearse this sequence using fictional data.
+On macOS, install Node 24 or later, Chrome and Swift. Run `npm ci` in `standalone`. Run `node test/installed-64.js` from `standalone` with the 6.4 Mac app installed to rehearse this sequence using fictional data. The script checks the outgoing link. Check both ends manually.

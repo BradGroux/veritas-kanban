@@ -1,4 +1,6 @@
 // Independent client. Only the public JSON contract is needed.
+// Retries can cover a temporary delay. If the read budget runs out,
+// the workspace owner must reconnect the reader.
 export async function nextPage(
   read,
   checkpoint,

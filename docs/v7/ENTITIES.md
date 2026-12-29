@@ -213,7 +213,7 @@ erDiagram
 | `status_history` | Task stage changes | Format 3 + original | Retain in protected archive |
 | `task_attachments` | Attachment metadata, paths and checksums | Format 3 + original | Reconcile with task JSON. [Select verified originals](../MIGRATION.md#reconcile-every-attachment) for task sources and archive original metadata |
 | `task_deliverables` | Expected or delivered task outputs | Format 3 + original | Retain in protected archive |
-| `task_search` | Derived task full-text index | Original only | Rebuild through the destination app |
+| `task_search` | Derived task full-text index | Original only | Leave the index in the archive. Search imported tasks in 7.0. |
 | `task_templates` | Reusable starting tasks | Database export only + original | Recreate and review manually |
 | `tasks` | Current task snapshots and storage state | Format 3 + original | Convert eligible rows |
 | `telemetry_events` | Usage, cost and execution measurements | Format 3 + original | Retain in protected archive |
@@ -223,7 +223,7 @@ erDiagram
 | `tool_server_discoveries` | Cached tool capabilities | Original only | Retain in protected archive |
 | `users` | Account identity and authentication data | Format 3 + original | Recreate and review manually |
 | `work_product_artifacts` | Binary content for versioned results | Format 3 + original | Retain in protected archive |
-| `work_product_search` | Derived work-product full-text index | Original only | Rebuild through the destination app |
+| `work_product_search` | Derived work-product full-text index | Original only | Keep the index with 6.4. Work products stay in the original workspace. |
 | `work_product_versions` | Historical editions of results | Format 3 + original | Retain in protected archive |
 | `work_products` | Result metadata, source links and rendered content | Format 3 + original | Retain in protected archive |
 | `workflow_acls` | Workflow authorization rules | Format 3 + original | Recreate and review manually |
@@ -538,7 +538,7 @@ The 6.4 importer leaves these stores alone. Some exist only when you use a parti
 
 ```mermaid
 erDiagram
-  clips ||--o{ links : "attached to tasks"
+  clips |o--o{ links : "attached to tasks"
 ```
 
 | Entity | Purpose | Location | Handling |

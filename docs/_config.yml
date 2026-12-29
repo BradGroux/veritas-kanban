@@ -1,6 +1,2 @@
-# Jekyll configuration for GitHub Pages
-# Exclude docs containing {{ template syntax that conflicts with Liquid
-exclude:
-  - FEATURES.md # Contains workflow YAML examples with {{ }}
-  - WORKFLOW-GUIDE.md # Contains workflow YAML examples with {{ }}
-  - DEPLOYMENT.md
+# The former template examples now link to the archive. Keep these pages reachable.
+exclude: []

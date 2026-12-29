@@ -12,7 +12,7 @@ The models and tools people use have also changed dramatically since we started.
 
 Start with [one task](GETTING-STARTED.md) on a personal board. You can work locally without setting up an agent. For shared work, use a separate [team workspace](TEAM-BROWSER.md). See the [workspace guide](WORKSPACE-GUIDE.md) for the current controls.
 
-For a pricing review, open **Library → SOPs → Review launch pricing** and start a task. Check the plan, monthly price and annual total. If you assign a reviewer, have them inspect the text and record a decision. Reopen the task and expand the review history to see which revision they reviewed. Completing the task does not publish the page.
+For a pricing review, open **Library → SOPs → Review launch pricing** and start a task. Check the plan, monthly price and annual total. If you assign a reviewer, have them inspect the text and record a decision. Reopen the task and choose **Results → Approval evidence → Reviewed work** to see which revision they reviewed. Completing the task does not publish the page.
 
 For a bug fix, agree on a reproduction and expected outcome before starting. Attach the test result to the work. If a helper retries, compare the attempts separately. A passing check, permission to perform a specific action and a person’s approval of the finished work answer different questions. Merging a pull request remains a separate action.
 
@@ -35,7 +35,7 @@ A person returning to the pricing review should see who approved it and which dr
 
 ## Learn with an optional project
 
-Start with an empty project or choose **Explore demo projects**. Select one to load three practice tasks. Reopen it from **Demo projects** to continue. The prototype saves work in your browser. **Remove demo** asks for confirmation and deletes that project’s contents, including your edits. Move anything you want to keep first. No accounts, remote sends, external repositories or paid models are required.
+Start with an empty project or choose **Explore demo projects**. Select one to load three practice tasks. Reopen it from **Demo projects** to continue. **Archive demo** keeps your tasks, edits and messages. Choose **Restore** in the demo picker to bring them back. No accounts, remote sends, external repositories or paid models are required.
 
 | Practice project        | What to try                                                    | What to look for                              |
 | ----------------------- | -------------------------------------------------------------- | --------------------------------------------- |

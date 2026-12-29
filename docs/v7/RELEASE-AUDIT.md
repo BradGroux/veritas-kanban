@@ -16,7 +16,7 @@ Source preflight checks the saved inventory offline. Final verification compares
 
 The [historical case index](release-cases.csv) records 752 passing results across 146 test files. The first run at `bd9787f7` had ten failures and skipped Rex. The replay used the local Rex run and targeted checks after [#2539](https://github.com/BradGroux/veritas-kanban/pull/2539). Each row names its tested source. The strict reporter matched every result once. Keep each test name on one line.
 
-The [replay changes](replay-changes.csv) move 20 registrations and add seven checks for draft recovery, Pi versions, backup integrity, transfer dates and recording timestamps. An empty previous line identifies a new test. The next replay expects 759 results. The registration list does not certify any of them. When recording a new complete index, fold in the changes and clear the corresponding rows.
+The [replay changes](replay-changes.csv) move 22 registrations and add eight checks for draft recovery, Pi versions, backup integrity, transfer dates, recording timestamps and idle sessions. An empty previous line identifies a new test. The next replay expects 760 results. The registration list does not certify any of them. When recording a new complete index, fold in the changes and clear the corresponding rows.
 
 The first browser run flagged 319 of 1,008 comparisons across 19 views. [Control and layout fixes](https://github.com/BradGroux/veritas-kanban/pull/2541) and [Help spacing](https://github.com/BradGroux/veritas-kanban/pull/2542) changed other views too. The review covered 558 pairs across 31 views, including the procedure reader and editor. Each pair has a [reason](../../standalone/test/visual-review.js) and a width and theme record. The 0.05% tolerance stayed the same.
 
@@ -40,7 +40,7 @@ The [final verification procedure](mac-acceptance.md#freeze-the-candidate) ties 
 
 ## How to read the inventory
 
-The [GitHub inventory](release-inventory.csv) freezes the intake before #2211 at source revision `91cf967ade71`. It covers all 217 records in milestone 24, all records numbered 1856 through 2210 and older titles or bodies mentioning 7.0. The broad text match includes historical references. There are 415 distinct records, including 469 Markdown checklist lines.
+The [GitHub inventory](release-inventory.csv) freezes the intake before #2211 at source revision `91cf967ade71`. It covers all 217 records in milestone 24, issues and pull requests numbered 1856 through 2210 except discussion #1857 and older titles or bodies mentioning 7.0. The broad text match includes historical references. There are 415 distinct records, including 469 Markdown checklist lines.
 
 The SHA-256 covers the title, a newline and the body with an empty string for a missing body. Compare against the same GitHub snapshot. Comments and PR discussions can change independently. Related PRs come from explicit issue numbers in PR bodies and PR numbers in issue comments. These references need individual review.
 
@@ -64,7 +64,7 @@ The original 101 milestone issues include the 100 in the worksheet and the [rele
 | [#1959](https://github.com/BradGroux/veritas-kanban/issues/1959) line 12 | Cases 61, 62, 191, 192 and 284 cover the starter choices, editable copies, step order, cancellation and saving a private copy before sharing. |
 | [#1963](https://github.com/BradGroux/veritas-kanban/issues/1963) line 13 | Case 284 reopens the review after restart. It checks that the rejected result and retry appear in separate decisions. Case 108 checks which failed attempts count for the same task and check. |
 
-At `f042cc20` the 338 verified and 16 rescoped entries linked to 154 distinct GitHub comments. Two more checks passed for [documentation](https://github.com/BradGroux/veritas-kanban/issues/1949#issuecomment-8030046068) and [dependencies](https://github.com/BradGroux/veritas-kanban/issues/1950#issuecomment-8030046561). The updated worksheet has 340 verified entries and 156 distinct evidence comments across verified and rescoped entries. The counts include the five title-only entries. A working link establishes where to find the evidence. Each result still applies only to its recorded revision.
+At `f042cc20` the 338 verified and 16 rescoped entries linked to 154 distinct GitHub comments. Two more checks passed for [documentation](https://github.com/BradGroux/veritas-kanban/issues/1949#issuecomment-8030046068) and [dependencies](https://github.com/BradGroux/veritas-kanban/issues/1950#issuecomment-8030046561). That snapshot had 340 verified entries and 156 distinct evidence comments. The frozen worksheet now has 349 verified entries and 162 distinct evidence comments across verified and rescoped entries. The counts include the five title-only entries. A working link establishes where to find the evidence. Each result still applies only to its recorded revision.
 
 ## Acceptance review of build 7 and subsequent source changes
 
@@ -206,7 +206,7 @@ At `e6e50d03`, both locally signed Mac packages passed signature checks. The app
 
 These local packages reuse build number 7. The installed TestFlight build 7 still contains `d2fd32aa`. The newer revision needs a fresh build number, Developer ID notarization and stapling, receipt-backed Store tests and live provider verification on the final packages.
 
-At `2cb8d39e`, the strict reporter matched and passed all 378 standalone cases with Rex enabled. [Case 378](../../standalone/test/cloud-chat.test.js#L52) checks the total and open task counts separately in Chat. It covers empty, single, completed, mixed and multiple open tasks. The browser test runs independently of the live Mac provider checks.
+At `2cb8d39e`, the strict reporter matched and passed all 378 standalone cases with Rex enabled. [Case 378](../../standalone/test/cloud-chat.test.js#L68) checks the total and open task counts separately in Chat. It covers empty, single, completed, mixed and multiple open tasks. The browser test runs independently of the live Mac provider checks.
 
 At `c2707f02`, all 377 registered cases passed together with Rex enabled. The previous run at `7d259d45` passed 375 of 376. Case 297 returned to sign-in with no further frames or reconnects, but Playwright did not observe the socket close. Setup saved preferences in the same page, which could trigger a competing refresh. [Cases 297 and 298](https://github.com/BradGroux/veritas-kanban/pull/2354) now use a new page with the same login cookie. Both require a single navigation, browser close code 4401, closed state and Playwright closure. Both passed separately on Node 24 and 26.
 
@@ -247,7 +247,7 @@ The full replay at `dbec3c95` passed 365 registered cases. The additional reposi
 - **List order, #1937.** The original five column sorts omitted Blocked first and Due soon. The new controls include Original order. The tests compare tasks before and after sorting, restore two distinct user choices, and clear a blocker from a second tab while the row has focus.
 - **Imports, #1943 and #1944.** The original browser test undid only the Jira batch. Separate offline Linear and GitHub cases check source IDs, repeated previews, selective archive and duplicate counts after reload. The quoted Jira fixture now includes Unicode.
 - **Getting started, #1885.** The old test rejected creator credit. The new welcome page includes the credit and exposes one wordmark through the sidebar, header or guide. Keyboard checks open About and verify all six link targets in both appearances.
-- **Command search, #1884.** Home opens My work, Playbooks opens Library SOPs, Activity opens Inbox and Team workspaces opens the workspace picker. The requested sidebar grouping is still unresolved.
+- **Command search, #1884.** Home opens My work, Playbooks opens Library SOPs, Activity opens Inbox and Team workspaces opens the workspace picker. The maintainer later revised the sidebar requirements. See #1884 lines 12 and 14 in the [worksheet](release-criteria.csv).
 
 The eight standalone suites with a WebKit option passed 62 checks across Chrome and WebKit. Those tests overlap the 296-case run. For the additional overdue check, open VK-133 in a second tab using the board test fixture. Clear the blocker and check off both steps. In the first tab, confirm the card shows Ready for review and Overdue. Complete in the other tab, then check for Completed and the absence of both Overdue and the danger style on the date. Reopen, confirm both the next step and warning return, then repeat in Compact. Both engines passed this sequence.
 
@@ -299,6 +299,9 @@ The 7.0 validator checks the frozen issue numbers, line numbers and requirement 
 
 | Claim in the [release notes](../releases/v7.0.0.md) | Evidence to reproduce | Outstanding acceptance |
 | --- | --- | --- |
+| Plan a brief and review a proposed change | [Brief checks](../../standalone/test/brief.test.js) | Check who can accept the edition and apply it. Track unaided reader trials separately in #2509. |
+| Prepare a guide and record a demo | [Guide drafts](../../standalone/test/guide-draft.test.js), [recording and recovery](../../standalone/test/demo-runner.test.js) | Verify playback, captions and recovery on both installed builds. |
+| Preview a workflow and connect a local caller | [Automation](../../standalone/test/automation.test.js), [Connection checks](../../standalone/test/connection-host.test.js) | Confirm permissions and receipts locally. External service trials remain in #2537. |
 | Title-only task, owner, due date and checklist | [Walkthrough](../../standalone/test/walkthrough.test.js), [journeys](JOURNEYS.md) | Repeat on each installed final build. |
 | Offline personal work, separate browser profiles and team backups | [Personal board](../../standalone/test/personal.test.js), [backup](../../standalone/test/personal-backup.test.js), [transfer](../../standalone/test/transfer.test.js) | Restore on a clean Mac and verify device boundaries. |
 | Mac and browser share a team workspace | [Team setup](../TEAM-BROWSER.md) and Mac server smoke test | Test invitation, sign-in, concurrent edits and revocation on the real private network. Loopback is insufficient. |
@@ -504,4 +507,4 @@ All 387 standalone tests ran with Rex enabled, with no skips. The captured test 
 
 All 32 Mac runner tests passed at `9360cecf`. A disposable installation checked ten provider profiles with four test choices. Three CLI tools required the isolated QA paths. Native setup and development launch checks passed at `95c7e184`. Setup only checks tool availability. Record live execution on both signed channels against the final revision before release.
 
-Cases 388–392 were added after the integration run. All 14 migration tests passed at `19cfeb2b`. Repeated interrupted writes keep the operation ID on personal and shared boards. Stopping a retry preserves the record across a later import. File changes and reordered tasks invalidate the earlier selection. The current index has 392 cases. Repeat the full suite on the final candidate before release.
+Cases 388–392 were added after the integration run. All 14 migration tests passed at `19cfeb2b`. Repeated interrupted writes keep the operation ID on personal and shared boards. Stopping a retry preserves the record across a later import. File changes and reordered tasks invalidate the earlier selection. The index at that point had 392 cases. Repeat the full suite on the final candidate before release.

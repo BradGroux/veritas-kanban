@@ -71,7 +71,7 @@ advance both the immutable commit and its release comment.
 
 ## Continuous Security Gates
 
-Hosted GitHub Actions are disabled. The `Security Gates` workflow defines CodeQL and gitleaks jobs for pull requests, main branch updates and weekly runs. Those definitions alone provide no scan results. Check repository rules and actual results before merging. Record any missing evidence privately.
+Keep hosted GitHub Actions disabled unless the maintainer authorizes a run. The `Security Gates` workflow defines CodeQL and gitleaks jobs for pull requests, main branch updates and weekly runs. Those definitions alone provide no scan results. Check repository rules and actual results before merging. Record any missing evidence privately.
 
 Run `pnpm check:security-gates` to check workflow policy and `pnpm check:gitleaks` to scan the reviewed tree and verify detection of a synthetic secret. Neither command runs hosted CodeQL.
 
@@ -84,8 +84,8 @@ record false positives at the narrowest available fingerprint or path. Do not
 disable a detector class to clear a gate.
 
 Dependabot vulnerability alerts and security updates, GitHub secret scanning,
-and push protection must remain enabled. Security-update pull requests use the
-existing `BradGroux` reviewer assignment in `.github/dependabot.yml`.
+and push protection must remain enabled. Brad Groux reviews dependency updates. The
+[Dependabot configuration](.github/dependabot.yml) sets schedules and labels.
 
 Run the repository controls locally with:
 
@@ -98,22 +98,21 @@ pnpm check:gitleaks
 
 This policy applies to:
 
-- The **Veritas Kanban** application (all components)
+- The **VERITAS 7** application (all components)
 - Direct dependencies used by the application
 - The official deployment infrastructure
 
 ### Out of Scope
 
-- Third-party services or applications that integrate with Veritas Kanban
+- Third-party services or applications that integrate with VERITAS 7
 - Vulnerabilities in dependencies that have already been publicly disclosed with upstream fixes available
 - Social engineering attacks
 
 ## Supported Versions
 
-| Version           | Supported      |
-| ----------------- | -------------- |
-| Latest release    | ✅             |
-| Previous releases | ⚠️ Best effort |
+Maintenance of VERITAS Kanban 6.4 and earlier versions has ended. Use the
+[7.0 migration guide](docs/MIGRATION.md) to preserve your data. Report issues
+that affect VERITAS 7 privately, including problems with migration or recovery.
 
 ## Recognition
 

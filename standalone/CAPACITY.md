@@ -1,6 +1,6 @@
 # Shared workspace measurement plan · #1910
 
-Record this plan and the machine description before sampling. Run `node test/capacity.js` from a clean standalone checkout on an idle machine. The harness uses disposable enrolled servers on loopback and deletes their data. No production workspaces, proxy routes, real providers or remote listeners.
+Record this plan and the machine description before sampling. Use Node 24 or later and install dependencies with `npm ci` in standalone. Run `node test/capacity.js` from a clean standalone checkout on an idle machine. The harness uses disposable enrolled servers on loopback and deletes their data. No production workspaces, proxy routes, real providers or remote listeners.
 
 Each tier uses 2, 10 or 25 distinct signed-in sessions, one WebSocket each, with presence active and editing on task 1. Include an owner, a member and up to two additional reviewers, plus two concurrent read-only agent summary requests per round. Agents cannot run providers on the team server. Use one project with 100 tasks, five rounds of simultaneous workspace reads and task discussion writes, one per client per round. Compare the final sequence of each burst with the time every live subscriber observes it. Measure restart separately from reconnect after the server is ready. Replay the last send with its original request ID. Reject a pending change after demotion and check offline restore without access.
 
@@ -44,8 +44,8 @@ The input backup still needs to fit in memory.
 
 Run `node test/planning-capacity.js` from standalone. Use three local accounts,
 one active review at a time and two simultaneous replies. Run the six fictional
-cases at 1×, 10× and 100×. The largest tier starts with 600 tasks and 500
-reviews. A separate burst adds one task and checks for duplicate writes.
+cases at 1×, 10× and 100×. The largest tier starts with 600 tasks, 500 of them with briefs.
+Open the 500 reviews one at a time. A separate burst adds one task and checks for duplicate writes.
 
 At each tier, 95% of plan reads and first Inbox checks must finish within
 500 ms. For decisions the limit is 750 ms. Each restore must take at most

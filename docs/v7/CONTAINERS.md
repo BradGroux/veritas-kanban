@@ -47,16 +47,22 @@ docker compose -p recovered7 run --rm -T web sh -ec '
 ' <"$copy/snapshot.json"
 ```
 
-Stop on any error. Confirm the owner in the report. Replace samlee with that username. Read the returned keyFile privately inside the recovered volume with `docker compose -p recovered7 run --rm -T web cat KEY_FILE_PATH`.
+Stop on any error. Confirm the owner in the report. Replace samlee with that username. Run the reset while the recovered server is stopped.
 
 ```sh
-docker compose -p recovered7 run --rm -T web node server.js reset samlee &&
+docker compose -p recovered7 run --rm -T web node server.js reset samlee
+```
+
+If the reset succeeds, replace KEY_FILE_PATH with the returned keyFile path. Read the key in a private terminal. Start the recovered server only after you have the key.
+
+```sh
+docker compose -p recovered7 run --rm -T web cat KEY_FILE_PATH
 docker compose -p recovered7 up -d --wait
 ```
 
-Use Forgot password in a fresh browser profile, then compare tasks, permissions and history. Re-enroll other accounts individually. To roll back, reconcile any later edits, stop recovered7 with down, and restart veritas7 using its original image and volume. Preserve both until reconciled.
+Use Forgot password in a fresh browser profile. After recovery, remove the used key file from the recovered volume. Compare tasks, permissions and history. Re-enroll other accounts individually. To roll back, reconcile any later edits, stop recovered7 with down, and restart veritas7 using its original image and volume. Preserve both until reconciled.
 
-Run `sh test/container.sh` from standalone with Node 24+, jq and a free port (default 17981) to rehearse creation, recreation, backup, restore, owner recovery and rollback on disposable 7.0 volumes. The drill builds from a private copy of the application files and checks that the non-root server can read them without write access. This drill does not convert a 6.4 database.
+On a fresh checkout, run `npm ci` in standalone first. Run `sh test/container.sh` from standalone with Node 24+, jq and a free port (default 17981) to rehearse creation, recreation, backup, restore, owner recovery and rollback on disposable 7.0 volumes. The drill builds from a private copy of the application files and checks that the non-root server can read them without write access. This drill does not convert a 6.4 database.
 
 ## Rehearse a 6.4 container upgrade
 
@@ -78,6 +84,6 @@ REHEARSAL
 
 The test runs the old server modules without network access and attaches a new anonymous volume at `/app/data`. The 6.4 SQLite safety check can reject the container overlay because locking is unverified. Use a Docker volume on a supported local filesystem. Leave the check enabled.
 
-The rehearsal creates four fictional tasks, exports a scoped workspace and a full backup, restores the backup to a separate database and compares each exported table. It checks the titles, locations and dependency in offline personal and signed-in team imports. The test removes its own container and anonymous volume on completion. The shell removes only the unique image tag created for this run. If cleanup fails, check for a leftover test container before removing the tag. Keep any image used by a running service. Run the same test without the environment variable on macOS to exercise an installed 6.4 app separately.
+The rehearsal creates four fictional tasks, exports a scoped workspace and a full backup, restores the backup to a separate database and compares each exported table. It checks the titles, locations and dependency after importing into an offline personal board and a signed-in local workspace. The test removes its own container and anonymous volume on completion. The shell removes only the unique image tag created for this run. If cleanup fails, check for a leftover test container before removing the tag. Keep any image used by a running service. Run the same test without the environment variable on macOS to exercise an installed 6.4 app separately.
 
 For real data, follow the [migration runbook](../MIGRATION.md). Keep the original image, volume and validated full backup until reconciliation and rollback are complete.

@@ -2,7 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "VERITAS local change reader",
-    "version": "1.0.0"
+    "version": "1.0.0",
+    "description": "Use GET on the local server with a reader key. Send no cookies."
   },
   "security": [
     {
@@ -88,6 +89,16 @@
               }
             }
           },
+          "404": {
+            "description": "Unknown workspace.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "406": {
             "description": "Unsupported version.",
             "content": {
@@ -152,7 +163,8 @@
             "schema": {
               "type": "integer",
               "minimum": 1,
-              "maximum": 200
+              "maximum": 200,
+              "default": 50
             }
           },
           {
@@ -201,6 +213,35 @@
                   ]
                 }
               }
+            },
+            "headers": {
+              "ETag": {
+                "description": "Send this value in If-None-Match when checking the same page again.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "No changes.",
+            "headers": {
+              "ETag": {
+                "description": "Send this value in If-None-Match when checking the same page again.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Check the query.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
             }
           },
           "401": {
@@ -223,6 +264,16 @@
               }
             }
           },
+          "404": {
+            "description": "Unknown workspace.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "406": {
             "description": "Unsupported version.",
             "content": {
@@ -236,31 +287,18 @@
               }
             }
           },
-          "429": {
-            "description": "Reader budget exhausted.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "304": {
-            "description": "No changes."
-          },
-          "400": {
-            "description": "Check the query.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
           "410": {
             "description": "Restart with a fresh projection.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Reader budget exhausted.",
             "content": {
               "application/json": {
                 "schema": {

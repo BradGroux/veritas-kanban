@@ -40,7 +40,7 @@ The [migration dictionary](../docs/v7/ENTITIES.md#70-destination) lists physical
 | Playbook and policy | Read the task’s pinned SOP for the applicable instructions. A review decision records the outcome for that submission. | Recheck policy applicability with its owner. An archived `governance_decision_traces` record grants no approval in 7.0. |
 | Test and artifact | A check result can cite an attachment or an external test, build, commit or pull request. The external system owns the referenced ID. | Reconcile attachments against task JSON. Retain original `run_output_artifacts` and `work_product_artifacts` for evidence. |
 | Release, incident and lesson | Use ordinary tasks and task links today. A future typed record would need its own workspace and ID, with many tasks per record and many records per task. | Preserve the original references. Reconcile pending lesson extraction manually. |
-| Cost | For local server attempts, `admission.sqlite` records status and timing in `usage`. A future monetary record would need an attempt ID, amount and unit. | Keep `telemetry_events` in the archive. Attempt counts alone cannot establish cost. |
+| Cost | For local server attempts, `admission.sqlite` records status and timing in `usage`. Optional task cost is recorded in US cents, separately from attempt usage. | Keep `telemetry_events` in the archive. Attempt counts alone cannot establish cost. |
 
 On a shared installation, resolve each person through `users`. For a local server run, inspect `requests` and `usage` by attempt. An entry in `approvals` concerns permission to run. The reviewer’s decision about the submitted work belongs to the task.
 
@@ -50,7 +50,7 @@ The [browser walkthrough](test/walkthrough.test.js) tests title-only capture and
 
 ## Assignment migration
 
-Web 7 keeps the owner and reviewer fields as workspace-local account slots. Slots are append-only and resolve to UUIDs in the workspace directory. Unassigned remains -1. Existing assignments survive display name changes, demotion and removal. New owners must be members, admins or the workspace owner. Reviewers can also hold the reviewer role. Watchers are an optional list of unique local account UUIDs. Active viewers may watch. Subsequent edits by someone else appear in the watcher’s Inbox. Watching grants no additional permissions.
+Web 7 keeps the owner and reviewer fields as workspace-local account slots. Slots are append-only and resolve to UUIDs in the workspace directory. Unassigned remains -1. Existing assignments survive display name changes, demotion and removal. New owners must be members, admins or the workspace owner. Reviewers can also hold the reviewer role. Watchers are an optional list of unique local account UUIDs. Active viewers may watch. Inbox alerts for other people’s edits depend on mute and notification settings. Watching grants no additional permissions.
 
 Task → More → Overview manages watchers. More → Run lets a local owner choose a configured task agent. The optional executor field holds a local profile name. Ask in chat preselects that profile in a new draft. Sending is explicit. A running attempt remains bound to the initiating user, session and thread across owner changes. No agent credential belongs in a task or backup.
 

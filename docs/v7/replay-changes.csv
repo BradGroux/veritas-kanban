@@ -14,6 +14,8 @@ Case,File,Previous line,Current line,Runtime test name
 370,admission.test.js,1591,1596,vk keeps queued ownership for all five modes through restart
 373,pi.test.js,222,227,Pi rejects a different selected model even when both probes are ready
 397,admission.test.js,1659,1664,Share one verified agent failure without disclosing private messages or granting approval
+445,connection-host.test.js,1043,1049,attachment links expire at the earlier of 60 seconds or grant expiry
+446,connection-host.test.js,1025,1031,polling guide covers every subscriber event and the flow has no approval action
 536,drafts.test.js,416,444,A failed draft stays in the editor until an explicit decision
 537,drafts.test.js,438,466,About uses the workspace and Escape restores sidebar focus
 538,drafts.test.js,451,479,Retry returns control to the board after a failed save
@@ -26,3 +28,4 @@ Case,File,Previous line,Current line,Runtime test name
 757,personal-backup.test.js,,158,Personal backups reject incomplete tasks even with a matching checksum
 758,portable.test.js,,171,Work transfers keep blank and leap dates and reject impossible due dates
 759,demo-runner.test.js,,511,Chapter links and captions follow decoded frames after fast capture and recovery
+760,admission.test.js,,1704,Home agent polling preserves the idle deadline while owner actions renew it
