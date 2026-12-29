@@ -777,7 +777,7 @@ customElements.define("vk-callers", class extends HTMLElement {
       parent.append(row);
       return row;
     }
-    async function shareFile(parent,grantId,job) {
+    async function shareFile(parent,grantId,job,back) {
       const item=await call("files",{grantId,job});
       if(!ready())return;
       parent.replaceChildren();
@@ -796,16 +796,26 @@ customElements.define("vk-callers", class extends HTMLElement {
         if(item.shared===file.fingerprint)row.append("Shared");
         else button(row,item.shared?"Replace shared file":"Share file",async()=>{
           await call("shareFile",{grantId,job,fingerprint:file.fingerprint,previous:item.shared});
-          await shareFile(parent,grantId,job);
+          await shareFile(parent,grantId,job,back);
         });
       }
       const actions=controls(parent);
       if(item.shared)button(actions,"Stop sharing",async()=>{
         await call("withdrawFile",{grantId,job});
-        await shareFile(parent,grantId,job);
+        await shareFile(parent,grantId,job,back);
       });
-      button(actions,"Back to requests",()=>requests(parent,grantId));
+      button(actions,"Back to requests",back);
       parent.querySelector("button")?.focus();
+    }
+    function requestDetails(parent, source, id) {
+      const details = document.createElement("details");
+      details.className = "project-guide";
+      const summary = document.createElement("summary");
+      summary.innerHTML = "Request details " + I("ChevronDown");
+      const info = document.createElement("p");
+      info.textContent = "Source · " + source + "\nRequest attempt · " + id;
+      details.append(summary, info);
+      parent.append(details);
     }
     async function review(parent, grantId, job, back) {
       const item = await call("preview", { grantId, job });
@@ -821,6 +831,7 @@ customElements.define("vk-callers", class extends HTMLElement {
       const identity = document.createElement("small");
       identity.textContent = "This request identifies the app only. No individual sender was verified.";
       parent.append(text, identity);
+      requestDetails(parent, item.caller, job);
       let reviewers, due;
       if(item.quorum){
         title.textContent="VK-"+item.task+" · "+item.title;
@@ -974,12 +985,13 @@ customElements.define("vk-callers", class extends HTMLElement {
       button(actions, "Back", back ?? (()=>load()), "");
       (reviewers?.[0]??actions.querySelector("button")).focus();
     }
-    async function requests(parent, grantId, before, kind, sourceProject) {
+    async function requests(parent, grantId, before, app) {
+      const kind = app.action;
       const { entries, next } = await call("requests", { grantId, before });
       if (!ready()) return;
       parent.replaceChildren();
       message.textContent = entries.length ? "Requests for this connection" : "No requests yet.";
-      const reload=()=>requests(parent,grantId,before,kind,sourceProject);
+      const reload=()=>requests(parent,grantId,before,app);
       for (const row of entries) {
         const line = controls(parent);
         const label = document.createElement("span");
@@ -993,6 +1005,7 @@ customElements.define("vk-callers", class extends HTMLElement {
         }
         label.textContent = row.requestKey + " · " + row.status;
         line.append(label);
+        requestDetails(line, app.caller, row.id);
         if (["pending approval","queued"].includes(row.status))
           button(line,"Review request",()=>review(parent,grantId,row.id,reload));
         const receipt = /^VK-(\d+)@\d+$/.exec(row.result);
@@ -1015,21 +1028,21 @@ customElements.define("vk-callers", class extends HTMLElement {
           }
           continue;
         }
-        if (receipt && row.status==="succeeded" && sourceProject!==undefined)
+        if (receipt && row.status==="succeeded" && app.source)
           button(line,"Preview workflow",async()=>{
             const {openAutomation}=await import("./automation-editor.js");
             if(ready()) openAutomation({task:Number(receipt[1]),read:()=>call("workflowInput",{grantId,job:row.id})});
           });
         if (row.status==="succeeded" && /^VK-/.test(row.result))
-          button(line,"Manage file access",()=>shareFile(parent,grantId,row.id));
+          button(line,"Manage file access",()=>shareFile(parent,grantId,row.id,reload));
         if (kind !== "work.run" && ["running","uncertain"].includes(row.status))
           button(line,"Check workspace receipt",async()=>{
             await call("reconcile",{grantId,job:row.id});
-            await requests(parent,grantId);
+            await reload();
           });
       }
-      if (next) button(controls(parent),"Older requests",()=>requests(parent,grantId,next,kind,sourceProject));
-      if (before) button(controls(parent),"Latest requests",()=>requests(parent,grantId,undefined,kind,sourceProject));
+      if (next) button(controls(parent),"Older requests",()=>requests(parent,grantId,next,app));
+      if (before) button(controls(parent),"Latest requests",()=>requests(parent,grantId,undefined,app));
       parent.querySelector("button")?.focus();
     }
     function showCode(grant) {
@@ -1296,7 +1309,7 @@ customElements.define("vk-callers", class extends HTMLElement {
           });
           message.textContent="Delivery history for "+app.caller;
         });
-        else button(actions,"View requests",()=>requests(detail,grantId,undefined,app.action,app.source ? Number(app.project) : undefined));
+        else button(actions,"View requests",()=>requests(detail,grantId,undefined,app));
         if(worker && !paused && !expired && state==="active" && app.used<app.maxRequests && !app.active)
           button(actions,"Check a list",()=>checklist(detail,app));
         if(state!=="revoked" && !expired) {

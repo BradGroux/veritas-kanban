@@ -366,10 +366,10 @@ test('an independent local caller can propose but only an owner creates the exac
   assert.equal(updated[0].desc, edit.fields.desc);
   const latest = await member('state');
   const sop = {
-    name: 'Review a quote',
+    name: 'Review the launch brief',
     author: actor,
     change: 'First edition',
-    steps: ['Check the price', 'Record the terms'],
+    steps: ['List the decisions that need an owner', 'Check the launch date'],
     owner: 0,
     kind: 0,
     version: 1,
@@ -422,9 +422,9 @@ test('an independent local caller can propose but only an owner creates the exac
   assert.deepEqual(info.workflow, { name: sop.name, version: 1 });
   const body = {
     ...request,
-    key: 'quote',
+    key: 'brief-1',
     action: 'workflow.start',
-    fields: { title: 'Quote for supplier A', revision: String(info.revision) },
+    fields: { title: 'Review the launch brief', revision: String(info.revision) },
   };
   await caller('submit', { request }, 409);
   z.fromJSONSchema(contract.Workflow).parse(body);
@@ -443,6 +443,9 @@ test('an independent local caller can propose but only an owner creates the exac
   assert.equal((await named('status', { job: receipt.id })).status, 'pending approval');
   const plan = await owner('preview', pick);
   assert.deepEqual(plan.workflow.steps, sop.steps);
+  assert.equal(plan.title, body.fields.title);
+  assert.equal(plan.caller, policy.caller);
+  assert.equal(plan.receipt.id, receipt.id);
   await owner('accept', { reason: 'Verified the request', ...pick, revision: plan.revision });
   const completed = await named('status', { job: receipt.id });
   assert.equal(completed.status, 'succeeded');
@@ -471,7 +474,7 @@ test('an independent local caller can propose but only an owner creates the exac
   await updateWork(t=>{
     t.owner=0;
     t.reviewer=1;
-    t.output='Annual total £360';
+    t.output='Confirm the launch date and approve the £360 budget.';
     for (const step of t.checks) step[1]=true;
     t.s=2;
   });
@@ -485,15 +488,22 @@ test('an independent local caller can propose but only an owner creates the exac
   });
   ({cookie, actor} = authorSession);
   await caller('attachment',{job:receipt.id},403);
+  assert.deepEqual(await named('status', { job: receipt.id }), completed);
+  assert.deepEqual(await named('history'), { receipts: [completed] });
   const [output]=(await owner('files',pick)).files;
   assert.ok(output?.output);
   await owner('shareFile',{...pick,previous:null,fingerprint:output.fingerprint});
   const download=await independent('attachment','--job',receipt.id);
-  assert.equal(Buffer.from(download.attachment.bytes,'base64').toString(),'Annual total £360');
+  assert.equal(Buffer.from(download.attachment.bytes,'base64').toString(),'Confirm the launch date and approve the £360 budget.');
+  assert.deepEqual(await independent('download','--job',receipt.id), download);
+  const resultLink = await named('attachment.link', { job: receipt.id });
+  const resultPath = resultLink.url.slice(actions.basePath.length + 1);
+  assert.deepEqual(await named(resultPath, { job: receipt.id }), download);
   await owner('withdrawFile',pick);
+  await named(resultPath, { job: receipt.id }, 403);
   await caller('attachment',{job:receipt.id},403);
   const followUp = await submitNamed({
-    ...body, key: 'second-quote',
+    ...body, key: 'brief-2',
     fields: { ...body.fields, revision: String((await named('discover')).revision) },
   });
   assert.equal(followUp.status, 'pending approval');
