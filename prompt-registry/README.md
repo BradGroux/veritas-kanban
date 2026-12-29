@@ -3,8 +3,8 @@
 Choose the result you need. Each example includes a prompt and a way to check the response.
 
 1. Replace the example details and any bracketed fields with your own. Provide only the material the recipient may read.
-2. For analysis, open the task in Chat and check what you are sharing before sending. For a patch, follow [Assign coding work](../docs/v7/PROVIDERS.md) on Mac. A prompt alone cannot grant access to files or run a task.
-3. Check the response against the source material. Save the evidence in the task and leave approval to the assigned reviewer.
+2. For analysis, open Chat from the task. Provide the relevant text and check what you are sharing before sending. For a patch, follow [Assign coding work](../docs/v7/PROVIDERS.md) on Mac. A prompt alone cannot grant access to files or run a task.
+3. Check the response against the source material. Save the evidence in the task and ask the assigned reviewer to decide on shared work. On a personal board, check the result yourself.
 
 | Goal | Example |
 | --- | --- |

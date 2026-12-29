@@ -4,7 +4,7 @@ The Canadian launch page is waiting on a rate.
 
 ## Prompt
 
-> Read the launch brief and the rate card. Which part of the Canadian page can we finish today? Quote the missing decision, identify who can answer it and draft one question for them. Leave the message unsent.
+> Read the launch brief and the rate card. Which part of the Canadian page can we finish today? Quote the lines that show which rates are approved. Identify any missing rates or dates and draft one question for finance. Leave unknown prices blank. Leave the message unsent.
 
 ## Check the response
 

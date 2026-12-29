@@ -21,7 +21,7 @@ Record live delivery separately for each signed build. Use a fictional task and 
 
 ### ChatGPT via Codex
 
-Run the [signed app check](PROVIDERS.md#verify-a-signed-build-without-replacing-your-coding-action) with `--chatgpt` in place of the client ID on each distribution. Verify the task title and ID in the saved replies. Close the chat, cancel the next request and check for a cancellation notice. The user’s request stays in the chat. Verify there is no third assistant reply and the task is unchanged. Record API key tests separately.
+Run the [signed app check](PROVIDERS.md#verify-a-signed-build-without-replacing-your-coding-action) with `--chatgpt` in place of the client ID on each distribution. Verify the first reply includes the task title and the second includes its eight-character code. After the script closes and reopens the chat, cancel the next request and check for a cancellation notice. The user’s request stays in the chat. Verify there is no third assistant reply and the task is unchanged. Record API key tests separately.
 
 ### Live OpenAI check
 
@@ -31,7 +31,7 @@ Use a matching build that includes `Contents/Resources/LiveCloud.js`. Run this s
 "$app/Contents/MacOS/VeritasMac" --rehearse-release --live-cloud
 ```
 
-1. Enter the test key in the native setup window. Keychain saving is disabled for this session.
+1. Enter the test key in the key setup inspector. Keychain saving is disabled for this session.
 2. Verify that the preview contains a fictional launch rehearsal task. Allow follow-ups and approve the title request. Expect a second reply containing the complete eight-character identifier from the title.
 3. The script closes and reopens that conversation. Cancel the request that says “Cancel this verification request.” If the app prompts earlier or shows unexpected data, cancel and investigate.
 4. Require the terminal to confirm two saved replies, an unchanged task, cancellation and disconnect. Record the build and distribution with the result. The script does not test changes to skills or tasks during a conversation. Check those separately.
@@ -42,7 +42,7 @@ Use the [live provider matrix and test commands](PROVIDERS.md) for both distribu
 
 ## Reproduce the evidence
 
-On a Mac with Node 24+, Chrome, ffmpeg, both app dependency sets installed and room for a 1700 × 760 content area, start from the clean release commit. Keep the desktop available for menu and sheet interactions. Use a fresh output path outside this repository.
+On a Mac with Node 24+, Chrome, ffmpeg, both app dependency sets installed and room for a 1700 × 760 content area, start from the clean release commit. Keep the desktop available for menus and workspace controls. Use a fresh output path outside this repository.
 
 ```sh
 node scripts/native-ui/webkit-run.mjs "$app" "$out"
@@ -67,10 +67,10 @@ The Decisions report uses recorded test events. Compare the totals and labels he
 
 | Existing scenario | Verified behavior required for each interaction |
 | --- | --- |
-| board | Project board · Move a card, then reopen it and verify its status |
-| left-rail | Sidebar · Collapse and expand, then open a project |
-| right-rail | Task properties · Change priority and confirm persistence |
-| board-chat | Board Chat · Send from a team member and verify receipt by a second member |
+| board | Project board · Change the status in task properties, then reopen the task and verify its status |
+| left-rail | Sidebar · Collapse and check the width |
+| right-rail | Task properties · Expand the sidebar, open a project, change a task’s priority and confirm persistence |
+| board-chat | Board Chat · Send from a team member. Verify receipt through the viewer API in route-policies |
 | squad-chat | Squad Chat · Open the personal activity feed and check that the unsent private draft stays out |
 | task-chat | Task chat · Open two tasks and verify unsent drafts stay scoped |
 | route-activity | Task History · Edit a field and inspect the new entry |
@@ -82,13 +82,13 @@ The Decisions report uses recorded test events. Compare the totals and labels he
 | route-evidence | Task Results · Save and inspect a result on the selected task |
 | route-time | Reports Time · Record a stopped interval and verify the total |
 | route-drift | Reports Trends · Change the reporting period and inspect dated completions manually. No behavioral analysis claim |
-| route-decisions | Reports Decisions · Check actual reviewer decisions and requests for changes manually |
-| route-scoring | Agent review · Compare recorded outcomes and supporting evidence manually. No automated score claim |
+| route-decisions | Reports Decisions · Expect two events, one approval and one request for changes. Check real decisions separately |
+| route-scoring | Task Results · Check that the other task’s review note stays out. Compare outcomes and evidence manually. No automated score claim |
 | route-policies | Settings Automation · Check viewer denial for reading and pausing agent controls |
 | settings-general | Settings Personal · Change appearance and restore it |
 | settings-tasks | Settings Task types · Create and edit a task type |
-| settings-notifications | Inbox and unread preferences · Mark an item read and verify count |
-| settings-scheduler | Scheduling · Review a recurring task and its next occurrence |
+| settings-notifications | Inbox · Mark a test alert read and verify the count. Check unread preferences separately |
+| settings-scheduler | Scheduling · Create a recurring task and check that its next occurrence is in the future |
 | settings-security | Settings Access · Inspect a session. Verify sign-out separately after capture |
 | settings-maintenance | Find settings → Backups & maintenance · Check backup status as a team operator |
 | create-task | New task · Save a title only and verify the board |

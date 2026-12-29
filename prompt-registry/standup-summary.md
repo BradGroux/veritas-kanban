@@ -8,6 +8,6 @@ The team needs a handoff across time zones.
 
 ## Check the response
 
-A task reopened that day belongs under work still in progress. Check the date at both ends of the reporting window before sharing.
+If someone reopened a task and it was still open at the end of the reporting window, list it as work in progress. Check the date at both ends of the reporting window before sharing.
 
 [Related procedure](../docs/SOP-squad-chat.md) · [All examples](README.md) · [Original 6.4 prompt](https://github.com/BradGroux/veritas-kanban/blob/v6.4.0/prompt-registry/standup-summary.md)

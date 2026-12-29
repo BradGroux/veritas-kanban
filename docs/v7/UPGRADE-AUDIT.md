@@ -27,7 +27,7 @@ The CSV inventories above preserve the original comparison. On December 23, 2026
 | [Mac build 6](https://github.com/BradGroux/veritas-kanban/tree/caf4bae1) | 809 | 2,721 | 375 | 168 | 1,912 | 266 |
 | [Runner and test updates](https://github.com/BradGroux/veritas-kanban/tree/f25bc1ce) | 810 | 2,722 | 375 | 168 | 1,912 | 267 |
 
-All 95 legacy route modules have a recorded disposition. A disposition can require retaining the original workspace. Check the [migration guide](../MIGRATION.md) before moving data. Both build 6 bundled clients passed the nine browser checks for migration, backup and project transfer. Track native file selection separately in [#2175](https://github.com/BradGroux/veritas-kanban/issues/2175).
+All 95 legacy route modules have a recorded disposition. A disposition can require retaining the original workspace. Check the [migration guide](../MIGRATION.md) before moving data. [Build 6 verification](https://github.com/BradGroux/veritas-kanban/issues/1950#issuecomment-7985087474) records nine migration and recovery cases per channel. Track native file selection separately in [#2175](https://github.com/BradGroux/veritas-kanban/issues/2175).
 
 ## Planning and review source comparison
 

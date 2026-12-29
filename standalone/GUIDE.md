@@ -6,15 +6,15 @@ This guide covers the standalone 7.0 web app. Use the [local setup](README.md#ru
 
 ## Choose where work lives
 
-A personal board belongs to one browser profile and address. Open it once while connected, then reopen the same address offline. Clearing browser data can remove your board. Download a private copy before changing profiles. A local owner creates a password-protected SQLite workspace. Team members sign in separately with a permanent account ID behind their username. Renaming the display label leaves ownership in place.
+A personal board belongs to one browser profile and address. Open it while connected. In **Settings → Access**, check for **Ready to reopen offline** before closing the tab. Bookmark the address and reopen it in the same profile. If your browser cannot save the app, leave the tab open while offline. Clearing browser data can remove your board. Download a private copy before changing profiles. A local owner creates a password-protected SQLite workspace. Team members sign in separately with a permanent account ID behind their username. Renaming the display label leaves ownership in place.
 
-Keep your recovery key offline. For a lost password, use **Forgot password** and replace the key after recovery. There is no email recovery.
+Keep your recovery key offline. For a lost password, choose **Forgot password?** and enter your single-use recovery key. Save the new key. Resetting the password signs out the other sessions. There is no email recovery.
 
 ### Who can connect and run work?
 
-- **Team members** sign in from each browser. A device connected to the private network still needs a VERITAS login. This web build has no device pairing. To sign out one browser, choose **Settings → Access → Browser sessions**. To end membership, the owner can remove the person in **People**.
+- **Team members** sign in from each browser. A device connected to the private network still needs a VERITAS login. A paired integration cannot sign you in. To sign out one browser, choose **Settings → Access → Browser sessions**. To end membership, the owner can remove the person in **People**.
 - **The local owner** can start a configured agent on the password-protected local installation. **Request control** transfers a run between that owner’s browsers after confirmation and restarts the saved request. Team members can review task results without gaining control of a terminal.
-- **API tokens** let a client read task counts by stage. A token cannot sign in, edit work, or approve a run. Owners and admins can revoke a token under **Members & API access**. Ending a browser session leaves separately issued tokens in place.
+- **Agent tokens** under **Members & API access** let a client read task counts by stage for 30 days. A token cannot sign in, edit work, or approve a run. Owners and admins can revoke a token there. Ending a browser session leaves separately issued tokens in place.
 
 See [permissions and revocation](README.md#access-in-settings).
 
@@ -22,7 +22,7 @@ See [permissions and revocation](README.md#access-in-settings).
 
 Give the launch a project of its own. Add “Publish pricing”, “Update the checkout” and “Brief support”. Give each task an owner and a due date. Make the support briefing depend on the pricing decision.
 
-- **Board** opens in **Cards** by default on a fresh project. Move the checkout task to In progress. Switch to **Compact** to see more cards in each stage during a team meeting.
+- **Board** uses your saved layout. Move the checkout task to In progress. Under **Project options**, choose **Use Compact** to see more cards in each stage. Choose **Use Cards** to switch back.
 - Open the support briefing in **Plan** and check **Waiting on**. In **List**, choose **Blocked first** to find tasks marked as blocked. Switch to **Due soon** to check the order of deadlines.
 - In **Calendar**, compare the support briefing with the launch date. Clear the owner filter if you only see your own deadlines.
 - In **Dashboard**, select an owner and check the share of their board tasks marked Done. **Backlog** is a good place to park a possible annual plan. **Archive** holds work you want to keep off the board. Neither group counts toward that percentage.
@@ -33,17 +33,17 @@ On a shared board, use **Board Chat** in the workspace for a change to the launc
 
 Use **Private** to draft a support brief with a configured helper. Only paste the parts you want the team to see into the shared discussion.
 
-Open **Chat → Squad Chat** to see agent and system events. Filter by sender or select a task to see what changed. On a password-protected local server, the owner can also see recent private runs from the current session. Return to **Private** to control a run.
+Open **Chat → Squad Chat** to see agent and system events. Filter by **Agents** or **System**, or select a task to see what changed. On a password-protected local server, the owner can also see recent private runs from the current session. Return to **Private** to control a run.
 
-Squad Chat is read-only. **External delivery disabled** means VERITAS won’t forward events to a webhook or wake an agent. If the feed can’t refresh, choose **Retry** to reload it. This won’t run the task again.
+Squad Chat is read-only. **External delivery disabled** applies to this feed. Reading it sends no webhook and starts no agent. [Workspace connections](../docs/v7/CONNECTION-CALLER.md) have separate permissions. If the feed can’t refresh, choose **Retry** to reload it. This won’t run the task again.
 
 ### Who owns the checkout change?
 
-Keep the engineer responsible for checkout as the owner and choose a second person as reviewer. On Mac Personal Board, try [assigning a code change](../docs/v7/PROVIDERS.md) in a disposable repository. In **More → Run → Assign coding work**, select the provider and repository. Review the patch and test output in **Results**. On a shared board, reassigning the task to another engineer leaves control of an active private attempt with its original session.
+Keep the engineer responsible for checkout as the owner and choose a second person as reviewer. On Mac Personal Board, try [assigning a code change](../docs/v7/PROVIDERS.md) in a disposable repository. In **More → Run → Assign coding work**, select the provider and repository. Review the patch and test output in **Results**. On a local server, changing the task owner leaves control of an active private attempt with the browser session that started it.
 
 ### Bring over existing issues
 
-Open **Projects → Import issues** and select the launch project. Try each example separately in an empty practice project. Select the corresponding format and paste the contents into the preview.
+If you can edit the board, open **Projects → Import issues** and select the launch project. Try each example separately in an empty practice project. Select the corresponding format and paste the contents into the preview.
 
 **Jira CSV**
 
@@ -65,11 +65,11 @@ OPS-23,Brief support
 [{"number":41,"title":"Publish pricing","repository":{"full_name":"example/launch"}}]
 ```
 
-Expect one new task per example. Check the project and title before applying. Assign each imported task in To do. Preview the same file again in the same project and confirm the duplicate is skipped. See [import limits and field mapping](README.md#offline-issue-imports).
+Expect one new task per example. Check the project and title before applying. Assign each imported task in To do. Preview the same file again in the same project and confirm the duplicate is skipped. If an incoming title differs from both the original and current title, the preview shows **Proposed title edit** or **Title conflict** for the active task. Compare the original, current and incoming titles. Edit the task yourself if the title should change. See [import limits and field mapping](README.md#offline-issue-imports).
 
 ## Run a workshop
 
-1. Create a project and choose a project manager. Put tentative ideas in **Backlog**. Move confirmed work to **Board**. Use **Compact** to scan more cards.
+1. Create a project and choose a project manager. Put tentative ideas in **Backlog**. Move confirmed work to **Board**. Choose **Project options → Use Compact** to scan more cards.
 2. Open **List**. Choose **Due soon** for the earliest deadlines or **Blocked first** to put blocked tasks ahead of other active work. Each active group shows dated tasks first. Finished work stays at the bottom. Choose **Original order** to clear the sort. Your choice stays with this project and leaves task priorities unchanged. In **Plan**, check off completed work. Use **Dashboard** for the project summary. Recover an accidentally archived task from **Archive** within 30 days.
 3. Use top-right **Chat**. Draft an agenda in **Private**, coordinate setup in **Board Chat**, or open Chat on a task to keep a link to that task. Confirm the audience before sending. Browser-only boards have no shared chat.
 4. Keep the task owner accountable for the work. A configured local agent can draft a reply. The assigned human reviewer evaluates the evidence in Results. Expand **Preview HTML** to read an attached page or compare saved HTML versions offline. A reply alone never approves a task. See [agent ownership](README.md#waiting-for-a-local-agent) and [handoff](README.md#task-handoff).
@@ -103,7 +103,7 @@ When two people save the same task, the first save takes effect. VERITAS checks 
 
 If the edits compete, **Review changes** compares the latest values with your draft. Fields marked **Changed by both** keep the latest value unless you select your own. For example, leave **Use my title** unchecked and select **Use my description** to keep a teammate’s title. Choose **Apply selected edits** or **Use latest**. If you choose your work product, the current one becomes an earlier version. An intervening edit can trigger another review.
 
-A decision applies to the work you reviewed. If that work changes, check the latest evidence and decide again. Verify the destination again when planning or restoring a task after a change. A second task-linked agent session waits until the first finishes or is canceled before it can start.
+A decision applies to the work you reviewed. If that work changes, check the latest evidence and decide again. Verify the destination again when planning or restoring a task after a change. VERITAS rejects a second agent session for the same task. Start it after the first finishes or is canceled.
 
 If a task is archived, a timer or workflow has changed, or a pending operation cannot be combined safely, follow the prompt. Choose **Download my copy** before reloading to retain a separate copy. For supported editors you can also recover text from **My work → Drafts**.
 
@@ -113,7 +113,7 @@ The [workspace audit log](README.md#workspace-audit-log) covers shared changes a
 
 ## Save a procedure
 
-In **Library → SOPs → New SOP**, start from scratch or browse the catalog. Enter a name and at least one step. For a business procedure, enter revision notes under **Records and revision history** before choosing **Save SOP**. The review asks for start conditions and required proof. Choose **Save private draft** or **Publish SOP** to finish. To change the procedure before saving, choose **Back to editing**.
+In **Library → SOPs → New SOP**, start from scratch or browse the catalog. Enter a name and at least one step. For a business procedure, enter revision notes under **Records and revision history** before choosing **Save SOP**. The review offers optional fields for start conditions and required proof. Choose **Save private draft** or **Publish SOP** to finish. To change the procedure before saving, choose **Back to editing**.
 
 ## Share an agent skill
 
@@ -121,7 +121,7 @@ Open **Library → Skills → New skill** and choose **Blank skill** or **Start 
 
 ## Update your profile
 
-In **Settings → Personal → Profile**, edit your display name and select **Save**. Choose **Add photo** or **Change photo** to pick a JPG, PNG or WebP up to 5 MB. The browser crops the center to a square and saves a small JPEG immediately. **Remove photo** restores your initials. A personal photo stays on that browser’s board. On a shared workspace other members can see your photo.
+In **Settings → Personal → Profile**, edit your display name and select **Save**. Choose **Add photo** or **Change photo** to pick a JPG, PNG or WebP up to 5 MiB. The browser crops the center to a 160 × 160 square and saves it as a JPEG immediately. **Remove photo** restores your initials. A personal photo stays on that browser’s board. On a shared workspace other members can see your photo.
 
 ## Find settings
 
@@ -145,28 +145,30 @@ Open **Settings → Find settings**. The directory includes search terms for old
 | Issue trackers | Direct sync unavailable. Import files from Projects. |
 | Tool permissions | Unavailable. |
 | Completion gates | Use task checks. No global gate editor here. |
-| Document freshness | Unavailable here. |
+| Document freshness | Open **Project options → Check documentation** in the project. [Review sources and follow up](../docs/v7/PROJECT-GUIDES.md#follow-up-on-missing-material). |
 | Retention & budgets | Check archive recovery and open workspace data. |
 | Backups & maintenance | Transfer settings and download your copy. Operators can verify a workspace backup and test a restore in a new directory. |
 | Projects & cleanup | Open Projects, task types or Library. |
 
 ## Provider and release limits
 
-The [Pi check](README.md#optional-pi-readiness-check) runs offline for the local owner. On a Mac, the local owner can also [enable read-only Pi task reviews](../docs/v7/PROVIDERS.md#enable-local-reviews). On a configured Mac, the local owner can open a read-only viewer in an existing Rex session under **More → Run → Private sessions → Follow in Rex**. Development fixtures exercise isolated processes and read-only terminal status. For offline Mac work and private team connections see [Mac support](../docs/mac/README.md). Voice chat and external publication are outside this web workflow. Use [local verification](README.md#verification). Hosted CI is disabled. A local result does not authorize a release.
+The [Pi check](README.md#optional-pi-readiness-check) runs offline for the local owner. On a Mac, the local owner can also [enable read-only Pi task reviews](../docs/v7/PROVIDERS.md#enable-local-reviews). On a configured Mac, the local owner can open a read-only viewer in an existing Rex session under **More → Run → Private sessions → Follow in Rex**. Development fixtures exercise isolated processes and read-only terminal status. For offline Mac work and private team connections see [Mac support](../docs/mac/README.md). Use [local verification](README.md#verification). A local result does not authorize a release.
 
-The [Pi probe](../docs/v7/PROVIDERS.md#pi-installation-check) recognizes 1.8.0, 1.10.0 and 1.12.0. Local checks used temporary profiles with 1.10.0 and 1.12.0. They cannot confirm that your account can complete a task. The [Rex monitor test](README.md#rex-monitor-qualification) used Rex 1.1.0-preview.4, API revision 69, with two disposable viewers. It exercises a server restart. It does not verify recovery of a live coding session after a Mac restart.
+The [Pi probe](../docs/v7/PROVIDERS.md#pi-installation-check) recognizes 1.8.0, 1.10.0 and 1.12.0. The check uses a temporary profile. A successful check cannot confirm that your account can complete a task. The [Rex monitor test](README.md#rex-monitor-qualification) starts two disposable viewers and restarts their Rex server. It does not verify recovery of a live coding session after a Mac restart.
 
 ## Plan work with a small team
 
 Choose a priority when creating a task or in Properties. Normal is the default. To change several tasks, open Project options, choose **Select tasks**, check the rows and choose **Edit selected**. Leave a field at **Keep current** to preserve its value. **Calendar** uses task due dates and your current filters. On a phone it lists dates with deadlines.
 
-Use **Add subtask** for work with a separate owner or deadline. A subtask can belong to one top-level task. Finish visible subtasks before completing their parent. Use **Depends on** to prevent a task from moving forward while visible prerequisites remain open. The final prerequisite clearing generates an Inbox update for eligible recipients who have updates enabled. The person making the change skips that notification.
+On supported browsers, choose **Dictate title** while creating a task. Review the text before saving. This requires on-device US English recognition and microphone access. If it is unavailable, type the title. To hear a saved task’s status, choose **Task actions → Read status aloud** where a local voice is available.
+
+Use **Add subtask** for work with a separate owner or deadline. Type the title in **Plan** without leaving the parent task. A subtask can belong to one top-level task. Finish visible subtasks before completing their parent. Use **Depends on** to prevent a task from moving forward while visible prerequisites remain open. The final prerequisite clearing generates an Inbox update for eligible recipients who have updates enabled. The person making the change skips that notification.
 
 ## Manage local agent work
 
 Open **Library → Actions → Automation settings** to change when agent options appear on tasks. Board only hides this shortcut. You can change modes under **Settings → Find settings → General**.
 
-With a local agent configured, the owner can open **Settings → Automation**. Expand a profile, add instructions or copy a skill, then save. Review the text before saving. Future requests send that copy to the provider. Editing the Library skill leaves the saved profile unchanged.
+With a local agent configured, the owner can open **Settings → Automation**. Expand a profile, add instructions or copy a skill or SOP, then choose **Save agent settings**. Review the text before saving. Future requests send that copy to the provider. Editing the Library skill leaves the saved profile unchanged.
 
 Turn on **Require approval before dispatch** to review the latest message in the submitting browser session. Approve or cancel under Queue. Turning approval off releases pending work. **Pause all agents** requests cancellation of running work and holds the queue. Check the provider before retrying anything that could have taken effect.
 
