@@ -532,6 +532,43 @@ erDiagram
 | `requests` | Private queued and running agent requests | admission.sqlite | Created by 7.0 |
 | `usage` | Attempt accounting and terminal state | admission.sqlite | Created by 7.0 |
 
+### Additional stores
+
+The 6.4 importer leaves these stores alone. Some exist only when you use a particular feature or run a separate client. Replace `WORKSPACE` with the workspace ID. Keep private reviews and job inputs with the operator. Check uncertain jobs against their original results before retrying.
+
+```mermaid
+erDiagram
+  clips ||--o{ links : "attached to tasks"
+```
+
+| Entity | Purpose | Location | Handling |
+| --- | --- | --- | --- |
+| `rounds` | Review requests, seats and decisions by task | `private-reviews.sqlite` | Operator backup |
+| `connection_stop` | Workspace pause switch | `connection-runs.sqlite` | Operator backup |
+| `connection_policies` | Grants, limits and usage | `connection-runs.sqlite` | Active grants restore paused |
+| `connection_jobs` | Requests, deadlines, cost and results | `connection-runs.sqlite` | Running jobs restore as uncertain |
+| `connection_inputs` | Input saved for each job | `connection-runs.sqlite` | Operator backup |
+| `clips` | Video bytes and media type | `recordings-WORKSPACE.sqlite` | Workspace recording backup |
+| `links` | Task, recording and guide | `recordings-WORKSPACE.sqlite` | Workspace recording backup |
+| `history` | Who changed a recording and when | `recordings-WORKSPACE.sqlite` | Workspace recording backup |
+| `recording_jobs` | Job IDs used to recognize repeat requests | `recordings-WORKSPACE.sqlite` | Excluded from recording backup |
+| `browser_receipts` | Rehearsal progress and pending steps | `.veritas-browser-work/receipts.sqlite` | Local to the operator |
+| `connection_proposals` | Proposed requests, status and receipts | `Caller-supplied database` | Managed by the calling application |
+| `connection_limits` | Grant usage by workspace and scope | `Caller-supplied database` | Managed by the calling application |
+| `checkpoints` | Last processed event for each workspace | `Example client database` | Managed by the client |
+| `records` | Last event and revision for each task | `Example client database` | Managed by the client |
+
+### Browser storage
+
+IndexedDB keeps these stores in the browser profile. Check the [migration guide](../MIGRATION.md) before clearing the profile or moving to another device.
+
+| Database | Stores | Contents |
+| --- | --- | --- |
+| `veritas-personal` | `board` | Personal workspace |
+| `veritas-recordings-v1` | `clips`, `uses` | Personal videos and their uses |
+| `veritas-upgrade-receipts` | `operations` | Migration receipts |
+| `veritas-local-exercises` | `runs` | Local exercise progress |
+
 ### 7.0 destination columns
 
 PK marks the primary key position. NN means SQLite explicitly declares NOT NULL. An arrow names the referenced table and column.
@@ -613,3 +650,59 @@ The worker replaces the progress row as Pi reports updates. The attempt matches 
 #### 7.0 destination · usage
 
 `attempt` TEXT PK1, `started` INTEGER NN, `engine` TEXT, `task` INTEGER, `status` TEXT, `ended` INTEGER
+
+#### 7.0 destination · rounds
+
+`seq` INTEGER PK1, `workspace` TEXT, `task` INTEGER, `id` TEXT, `data` TEXT
+
+#### 7.0 destination · connection_stop
+
+`workspace` TEXT PK1, `paused` INTEGER NN
+
+#### 7.0 destination · connection_policies
+
+`workspace` TEXT PK1, `id` TEXT PK2, `policy` TEXT NN, `state` TEXT NN, `generation` INTEGER NN, `used` INTEGER NN, `cents` INTEGER NN
+
+#### 7.0 destination · connection_jobs
+
+`seq` INTEGER PK1, `workspace` TEXT, `grantId` TEXT, `id` TEXT, `requestKey` TEXT, `fingerprint` TEXT, `edition` TEXT, `status` TEXT, `created` INTEGER, `deadline` INTEGER, `cents` INTEGER, `result` TEXT
+
+#### 7.0 destination · connection_inputs
+
+`workspace` TEXT PK1, `job` TEXT PK2, `payload` TEXT NN
+
+#### 7.0 destination · clips
+
+`id` TEXT PK1, `type` TEXT NN, `video` BLOB NN
+
+#### 7.0 destination · links
+
+`task` INTEGER PK1, `id` TEXT PK2 → clips.id, `guide` TEXT
+
+#### 7.0 destination · history
+
+`actor` TEXT, `action` TEXT, `task` INTEGER, `id` TEXT, `at` INTEGER
+
+#### 7.0 destination · recording_jobs
+
+`job` TEXT PK1, `task` INTEGER, `id` TEXT
+
+#### 7.0 destination · browser_receipts
+
+`id` TEXT PK1, `edition` TEXT, `next` INTEGER, `pending` INTEGER
+
+#### 7.0 destination · connection_proposals
+
+`workspace` TEXT PK1 NN, `id` TEXT PK2 NN, `request` TEXT NN, `state` TEXT NN, `receipt` TEXT
+
+#### 7.0 destination · connection_limits
+
+`workspace` TEXT PK1 NN, `grantId` TEXT PK2 NN, `scope` TEXT NN, `used` INTEGER NN
+
+#### 7.0 destination · checkpoints
+
+`workspace` TEXT PK1, `cursor` TEXT NN, `seq` INTEGER NN
+
+#### 7.0 destination · records
+
+`workspace` TEXT PK1 NN, `task` INTEGER PK2 NN, `seq` INTEGER NN, `revision` INTEGER NN

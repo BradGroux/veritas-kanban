@@ -29,6 +29,12 @@ The CSV inventories above preserve the original comparison. On December 23, 2026
 
 All 95 legacy route modules have a recorded disposition. A disposition can require retaining the original workspace. Check the [migration guide](../MIGRATION.md) before moving data. Both build 6 bundled clients passed the nine browser checks for migration, backup and project transfer. Track native file selection separately in [#2175](https://github.com/BradGroux/veritas-kanban/issues/2175).
 
+## Planning and review source comparison
+
+We compared every path and verified each Git object in 6.4.0 and [revision 72eff232](https://github.com/BradGroux/veritas-kanban/tree/72eff232878b89940507c23fd56aad048255a328). The trees contain 2,455 and 827 paths respectively. Of 3,007 distinct paths, 50 stayed the same, 225 changed, 2,180 disappeared and 552 were added.
+
+The recovery map covers all 95 original route modules. All 2,158 original interface entries and 5,467 original test entries in the inventories above point to source files and have a recorded treatment. The dictionary now covers 33 destination tables, including optional client and operator stores. These checks establish inventory coverage. Test each workflow you depend on before switching.
+
 ## Upgrade decisions
 
 ```mermaid

@@ -1,6 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { backupWorkspace, restoreWorkspace } from "../store.js";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { readFile, mkdtemp, rm } from "node:fs/promises";
 import { launch, start, signup, synced } from "./support.js";
 import { portable, prepareTransfer } from "../public/portable.js";
 const task = {
@@ -81,6 +84,7 @@ test("transfer personal to server and back through the preview with no private d
     await p.click(".issue-import summary");
     await p.check('#choices input[value="' + index + '"]');
     await p.click("#export-plan");
+    assert.match(await p.innerText(".issue-import [role=status]"), /Anyone with the file/);
     const dl = p.waitForEvent("download");
     await p.click(".issue-import .primary");
     const buffer = await readFile(await (await dl).path());
@@ -94,6 +98,10 @@ test("transfer personal to server and back through the preview with no private d
     await p.setInputFiles(".issue-import input[type=file]", file);
     await p.waitForSelector(".issue-import .primary:visible");
     assert.equal(await p.evaluate(() => db.tasks.length), 0);
+    assert.match(
+      await p.innerText(".issue-import [role=status]"),
+      p === team ? /Everyone on this board/ : /Only this personal profile/,
+    );
     assert.match(await p.innerText(".issue-import #rows"), /Check totals/);
     assert.doesNotMatch(await p.innerText(".issue-import #rows"), /PRIVATE/);
     await p.click("#exit-transfer");
@@ -110,8 +118,36 @@ test("transfer personal to server and back through the preview with no private d
       [["Check totals", ""]],
     );
   }
+  const folder = await mkdtemp(join(tmpdir(), "vk-transfer-"));
+  t.after(() => rm(folder, { recursive: true, force: true }));
+  const file = join(folder, "before.json");
+  backupWorkspace(host.dir, file);
+  const before = await other.evaluate(() => browserBoard.backup(session));
   await receive(team, await send(personal, 0));
   await receive(other, await send(team, 1));
+
+  // Roll back into separate destinations. Keep both transferred boards intact.
+  const recovered = await browser.newPage();
+  recovered.setDefaultTimeout(6500);
+  await recovered.goto(host.url + "/?personal");
+  await recovered.waitForSelector("header");
+  await synced(recovered);
+  const copy = await recovered.evaluate(async (before) => {
+    const plan = await browserBoard.preview(new Blob([JSON.stringify(before)]), session);
+    return plan.restore();
+  }, before);
+  for (const key of ["shared", "journal", "accounts", "prefs"])
+    assert.deepEqual(copy[key], before.state[key]);
+
+  const dest = join(folder, "restored");
+  const after = join(folder, "after.json");
+  restoreWorkspace(file, dest);
+  backupWorkspace(dest, after);
+  const { payload } = JSON.parse(await readFile(after));
+  payload.audit = payload.audit.filter((row) => row.action !== "restore");
+  assert.deepEqual(payload, JSON.parse(await readFile(file)).payload);
+  for (const client of [team, other])
+    assert.equal(await client.evaluate(() => db.tasks[0].title), "Check totals");
 });
 
 test("Every exported relationship keeps its version and remaps without assigning people", async () => {
