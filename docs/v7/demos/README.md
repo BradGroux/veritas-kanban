@@ -16,7 +16,7 @@ These silent recordings use fictional work on a disposable server. Each row desc
 | [Request changes](request-changes.mp4) | Eli opens the keyboard bug and chooses **Request changes**. He asks Sam to focus the first visible field and rerun the test. **Send back** moves the task to **In progress**. |
 | [Resubmit](resubmit.mp4) | Sam edits **Work product**, saves the new keyboard test result, checks all three items and chooses **Send to review**. The task shows “Waiting for Eli Park to review”. |
 | [Approve the fix](accept-revision.mp4) | In **My work → Review requests**, Eli opens the task, compares the two results and chooses **Approve and complete**. Eli adds a decision note and selects **Approve**. The task moves to **Done**. |
-| [Compare revisions](decisions.mp4) | After a server restart, Sam expands **Reviewed work** under each decision in **Activity**. The first attempt shows three pending checks. The approved revision shows all three done. |
+| [Compare revisions](decisions.mp4) | After a server restart, Sam expands **Reviewed work** under each decision in **Activity**. The first attempt shows three pending checks. The approved revision shows all three done. In the current preview, open **Results** and choose **View evidence** for each decision. |
 | [Write a skill](skills.mp4) · [GIF](skills.gif) | Choose Library → Skills → New skill → Start with an example. Save and read the new entry. |
 
 ![A title-only task being created and completed](first-task.gif)

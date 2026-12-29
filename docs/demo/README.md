@@ -2,7 +2,9 @@
 
 Open [the gallery](index.html) in a browser from the checkout or use the [recordings and walkthroughs](../v7/demos/README.md) on GitHub. Start with the [GitHub issue import and review](../v7/demos/README.md#review-a-github-import). The example includes two repositories, a repeat import and a separate reviewer.
 
-Use the [journey guide](../v7/JOURNEYS.md) to check outcomes and recovery. The phone recording uses a narrow browser viewport. For a question, share the clip name and the step you reached in [Q&A](https://github.com/BradGroux/veritas-kanban/discussions/categories/q-a). Remove private details first.
+These videos show an earlier version of VERITAS 7. For planning, project guides, demo recording and automation, see the [current walkthroughs](../v7/JOURNEYS.md).
+
+Use the walkthroughs to check outcomes and recovery. The phone recording uses a narrow browser viewport. For a question, share the clip name and the step you reached in [Q&A](https://github.com/BradGroux/veritas-kanban/discussions/categories/q-a). Remove private details first.
 
 ## Maintaining the gallery
 
@@ -12,4 +14,4 @@ Use fictional accounts, a disposable workspace and a fresh browser profile. Repr
 node --test test/gallery.test.js
 ```
 
-The test compares every MP4 with the gallery and handbook, seeks into each recording and checks all animated previews in Chrome. Native Mac captures need separate release evidence. Historical [6.4 media](https://github.com/BradGroux/veritas-kanban/tree/v6.4.0/docs/demo) remains available at the tag.
+The test checks that every MP4 appears in the gallery and handbook. Chrome plays each video to the end at 4× speed and decodes each GIF. Native Mac captures need separate release evidence. Historical [6.4 media](https://github.com/BradGroux/veritas-kanban/tree/v6.4.0/docs/demo) remains available at the tag.
