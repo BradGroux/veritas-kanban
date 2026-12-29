@@ -176,16 +176,60 @@ test("Personal backups reject incomplete tasks even with a matching checksum", a
   const file = (backup) => new Blob([JSON.stringify(backup)]);
   const { sha256, ...data } = await makeBackup(state);
   assert.deepEqual((await readBackup(file({ ...data, sha256 }))).state, state);
+  async function rejectBoard(changes) {
+    const invalid = { ...state, shared: { ...state.shared, ...changes } };
+    await assert.rejects(makeBackup(invalid), /Invalid personal backup/);
+    const altered = { ...data, state: invalid };
+    const bytes = new TextEncoder().encode(JSON.stringify(altered));
+    const hash = Buffer.from(await crypto.subtle.digest("SHA-256", bytes)).toString("hex");
+    await assert.rejects(readBackup(file({ ...altered, sha256: hash })), /Invalid personal backup/);
+  }
   for (const change of [
     { checks: undefined }, { checks: [null] }, { checks: [["Review", "false"]] },
     { type: 1 }, { s: 4 }, { events: undefined }, { events: [null] },
     { events: [[]] }, { sources: [null] }, { sources: {} },
     { checks: [["Review", true, {}]] }, { sources: [{ name: "x", bytes: "%" }] },
   ]) {
-    data.state.shared.tasks = [{ ...task, ...change }];
-    await assert.rejects(makeBackup(data.state), /Invalid personal backup/);
-    const bytes = new TextEncoder().encode(JSON.stringify(data));
-    const hash = Buffer.from(await crypto.subtle.digest("SHA-256", bytes)).toString("hex");
-    await assert.rejects(readBackup(file({ ...data, sha256: hash })), /Invalid personal backup/);
+    await rejectBoard({ tasks: [{ ...task, ...change }] });
   }
+  const defaults = {
+    taskTitle: "Check terms", projectId: -1, kind: 0, assignee: 0,
+    reviewBy: -1, description: "Compare prices", days: "2",
+  };
+  const template = ["Review", "Check pricing", defaults];
+  const action = { name: "Read terms", usage: "Check the current offer" };
+  const original = { name: "Review", steps: ["Read terms"], tools: [0] };
+  const sop = { ...original, allowed: [action], history: [original], version: 2 };
+  const content = {
+    name: "review-terms", summary: "Check terms", body: "Read the current offer",
+    examples: "", tests: "", references: [],
+  };
+  const reference = { ...content, kind: "Reference", id: crypto.randomUUID(), sops: [0] };
+  const skill = {
+    ...content, kind: "Skill", id: crypto.randomUUID(), sops: [],
+    references: [reference.id], versions: [{ ...content, at: Date.now() }],
+  };
+  const library = {
+    templates: [template.slice(0, 2), template], checklistDrafts: [template],
+    templateArchive: [template], actions: [action], removedActions: [0],
+    sops: [sop], procedureDrafts: [{ ...original, base: { index: 0, version: 2 } }],
+    resources: [reference, skill],
+    resourceArchive: [{ item: { ...reference, id: crypto.randomUUID() }, links: [skill.id] }],
+    tasks: [{ ...task, procedure: { ...original, allowed: [action] } }],
+  };
+  const saved = { ...state, shared: { ...state.shared, ...library } };
+  assert.deepEqual((await readBackup(file(await makeBackup(saved)))).state, saved);
+  for (const change of [
+    { templates: [null] }, { templates: [["Review", "Check", null]] },
+    { templateArchive: [["Review"]] }, { checklistDrafts: [false] },
+    { actions: [null] }, { removedActions: [1] },
+    { sops: [{ ...sop, history: [null] }] }, { sops: [{ ...sop, steps: [1] }] },
+    { procedureDrafts: [{ ...original, base: {} }] },
+    { resources: [null] }, { resources: [{ ...skill, versions: [null] }] },
+    { resources: [{ ...skill, references: [""] }] },
+    { resources: [{ ...reference, sops: ["0"] }] },
+    { resourceArchive: [{ item: reference, links: [null] }] },
+    { resourceArchive: [{ item: null, links: [] }] },
+    { tasks: [{ ...task, procedure: { ...original, allowed: [null] } }] },
+  ]) await rejectBoard({ ...library, ...change });
 });

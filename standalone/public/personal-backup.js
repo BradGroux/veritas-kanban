@@ -29,6 +29,65 @@ function validAttachment(file) {
     return false;
   }
 }
+const text = (value) => typeof value === "string";
+const resourceId = (value) => text(value) &&
+  /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(value);
+const index = (value) => Number.isSafeInteger(value) && value >= 0;
+const slot = (value) => value === -1 || index(value);
+const list = (value, valid) => Array.isArray(value) && value.every(valid);
+const optionalList = (value, valid) => value === undefined || list(value, valid);
+
+// Built-in templates predate saved defaults. Drafts and archives use the same tuples.
+function validTemplate(row) {
+  if (!Array.isArray(row) || !text(row[0]) || !text(row[1])) return false;
+  if (row.length === 2) return true;
+  const defaults = row[2];
+  return row.length === 3 && text(defaults?.taskTitle) && text(defaults.description) &&
+    text(defaults.days) && index(defaults.kind) && slot(defaults.projectId) &&
+    slot(defaults.assignee) && slot(defaults.reviewBy);
+}
+function validAction(action) {
+  return text(action?.name) && text(action.usage) &&
+    ["inputs", "output", "limits", "failure"].every(
+      (key) => action[key] === undefined || text(action[key])
+    ) &&
+    [undefined, "Read only", "Create or update", "Send or publish", "Delete"].includes(action.effect) &&
+    (action.approval === undefined || action.approval === "Ask before each use" ||
+      (action.approval === "No approval for reads" && action.effect === "Read only"));
+}
+function validEdition(sop) {
+  return text(sop?.name) && list(sop.steps, text) &&
+    optionalList(sop.tools, index) && optionalList(sop.allowed, validAction) &&
+    optionalList(sop.missingActions, text) &&
+    (sop.version === undefined || index(sop.version)) &&
+    (sop.kind === undefined || index(sop.kind)) &&
+    (sop.owner === undefined || slot(sop.owner));
+}
+function validProcedure(sop) {
+  return validEdition(sop) && optionalList(sop.history, validEdition);
+}
+function validContent(row) {
+  return text(row?.name) && text(row.summary) && text(row.body) &&
+    text(row.examples) && text(row.tests) && list(row.references, resourceId);
+}
+function validResource(item) {
+  return validContent(item) && resourceId(item.id) && ["Skill", "Reference"].includes(item.kind) &&
+    list(item.sops, index) && optionalList(item.versions,
+      (version) => validContent(version) && Number.isSafeInteger(version.at));
+}
+function validateLibrary(board) {
+  check(list(board.templates, validTemplate) &&
+    optionalList(board.templateArchive, validTemplate) &&
+    optionalList(board.checklistDrafts, validTemplate) &&
+    optionalList(board.actions, validAction) &&
+    optionalList(board.removedActions, (i) => index(i) && !!board.actions?.[i]) &&
+    optionalList(board.sops, validProcedure) &&
+    optionalList(board.procedureDrafts, (draft) => validProcedure(draft) &&
+      (draft.base == null || (index(draft.base.index) && index(draft.base.version)))) &&
+    optionalList(board.resources, validResource) &&
+    optionalList(board.resourceArchive, (entry) =>
+      validResource(entry?.item) && list(entry.links, resourceId)));
+}
 function validate(state) {
   const board = state?.shared,
     owner = state?.accounts?.[0];
@@ -56,7 +115,8 @@ function validate(state) {
     check(Array.isArray(board.recurring) && board.recurring.length <= 50 &&
       board.recurring.every(rule => validRule(rule) && rule.actor === 0 && rule.project < board.projects.length && (rule.include ?? []).every(id => id < board.projects.length)) &&
       new Set(board.recurring.map(rule => rule.id)).size === board.recurring.length);
-  for (const field of ["tasks", "templates", "messages", "views", "alerts"])
+  validateLibrary(board);
+  for (const field of ["tasks", "messages", "views", "alerts"])
     check(Array.isArray(board[field]));
   for (const t of board.tasks) {
     check(
@@ -69,6 +129,7 @@ function validate(state) {
         t.type >= 0 &&
         t.type < board.types.length &&
         [0, 1, 2, 3].includes(t.s) &&
+        (t.procedure === undefined || validProcedure(t.procedure)) &&
         Array.isArray(t.events) &&
         t.events.every(
           (event) =>
