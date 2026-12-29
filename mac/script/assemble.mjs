@@ -33,7 +33,12 @@ const input =
   '};';
 const loader = execFileSync(
   process.env.ESBUILD || 'esbuild',
-  ['--bundle', '--format=iife', '--platform=browser'],
+  [
+    '--bundle', '--format=iife', '--platform=browser',
+    // PptxGenJS includes guarded Node-only imports. Keep its browser branch
+    // active in WebKit without bundling filesystem or network polyfills.
+    '--define:process=undefined', '--external:node:fs', '--external:node:https',
+  ],
   { cwd: dir, input, encoding: 'utf8', maxBuffer: 8e6 }
 );
 const img = (name) =>
