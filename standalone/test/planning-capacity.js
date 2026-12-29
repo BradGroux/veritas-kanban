@@ -17,6 +17,9 @@ const size = (dir) =>
 console.log(
   JSON.stringify({
     node: process.version,
+    sqlite: process.versions.sqlite,
+    arch: os.arch(),
+    transport: 'Local HTTP, three accounts, one active review, two simultaneous replies',
     platform: os.platform(),
     release: os.release(),
     cpu: os.cpus()[0].model,
@@ -104,6 +107,7 @@ for (const scale of [1, 10, 100]) {
       (timings[key] ??= []).push(performance.now() - start);
       return value;
     }
+    const inbox = (actor) => actor('reviews', { workspace, apiVersion: 1, command: 'inbox' });
     const ids = [];
     for (const task of current.shared.tasks) {
       const response = await measure('preview', () =>
@@ -125,6 +129,9 @@ for (const scale of [1, 10, 100]) {
       );
       const id = round.id;
       ids.push(id);
+      // Measure acknowledged invitation to first verified visibility, including one HTTP poll.
+      const invitation = await measure('inboxDelay', () => inbox(reader));
+      assert.deepEqual(invitation.entries.map(({ task, action }) => [task, action]), [[task.id, 'Respond']]);
       const body = round.edition.checks.map(({ key }) => ({
         check: key,
         finding: 'supported',
@@ -137,6 +144,8 @@ for (const scale of [1, 10, 100]) {
           measure('submit', () => review(account, 'submit', { id, body }))
         )
       );
+      const ready = await measure('decisionDelay', () => inbox(peer));
+      assert.deepEqual(ready.entries.map(({ task, action }) => [task, action]), [[task.id, 'Review responses']]);
       const decision = await measure('decision', () =>
         review(peer, 'approve', { id, reason: 'Synthetic load only' })
       );
@@ -144,6 +153,7 @@ for (const scale of [1, 10, 100]) {
       assert.equal(decision.decision.action, 'approve');
       if (ids.length % 25 === 0) assert(size(server.dir) < 90000000);
     }
+    for (const actor of [peer, reader]) assert.deepEqual((await inbox(actor)).entries, []);
     const source = await owner('state');
     const command = {
       action: 'create',
