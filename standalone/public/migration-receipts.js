@@ -99,14 +99,19 @@ export function observed(record, state, receipt) {
     !receipt &&
     record.phase === 'unconfirmed' &&
     record.baseRevision === state.revision &&
-    record.accountVersion === state.version &&
-    !record.rows.some(
-      (r) =>
-        r.target &&
-        state.shared.tasks.some((t) => t.legacyId === r.source || 'VK-' + t.id === r.target)
-    )
-  )
+    record.accountVersion === state.version
+  ) {
+    const sources = new Set();
+    const targets = new Set();
+    for (const task of state.shared.tasks) {
+      sources.add(task.legacyId);
+      targets.add('VK-' + task.id);
+    }
+    for (const row of record.rows) {
+      if (row.target && (sources.has(row.source) || targets.has(row.target))) return 'review';
+    }
     return 'retry';
+  }
   return 'review';
 }
 export function committed(record, revision) {

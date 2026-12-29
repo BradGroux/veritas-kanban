@@ -532,6 +532,27 @@ for (const personal of [true,false]) test("recover missing migration confirmatio
  assert.equal(await page.evaluate(()=>db.tasks.length),3);
 });
 
+test('migration retry checks each existing task once and stops on either ID conflict', async () => {
+  const { observed } = await import('../public/migration-receipts.js');
+  const record = {
+    destination: 'desk', owner: 'owner', phase: 'unconfirmed', baseRevision: 3, accountVersion: 1,
+    rows: [{ source: 'task_1', target: null }, { source: 'task_2', target: 'VK-2' },
+      { source: 'task_3', target: 'VK-3' }],
+  };
+  let reads = 0;
+  const tasks = [{ get id() { reads++; return 1; }, legacyId: 'task_1' }];
+  const state = {
+    workspace: 'desk', revision: 3, version: 1, slot: 0,
+    accounts: [{ id: 'owner', role: 'owner' }], shared: { tasks },
+  };
+  assert.equal(observed(record, state, null), 'retry');
+  assert.equal(reads, 1);
+  tasks.push({ id: 4, legacyId: 'task_3' });
+  assert.equal(observed(record, state, null), 'review');
+  tasks[1] = { id: 3 };
+  assert.equal(observed(record, state, null), 'review');
+});
+
 test("same-name destination swaps, partial results and changed files stop migration recovery", async()=>{
  const {prepareRecord,observed,retryRecord}=await import("../public/migration-receipts.js");
  const request={mutation:crypto.randomUUID(),revision:3,version:1,name:"Same name",data:{tasks:[{id:1,legacyId:"task_1"}]}};
