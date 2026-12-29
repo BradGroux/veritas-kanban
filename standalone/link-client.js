@@ -93,6 +93,12 @@ export async function request(path, body, auth, token) {
     redirect: "error",
     signal: AbortSignal.timeout(10000),
   });
+  const plan = path === "workspace" && ["preview-plan", "apply-plan", "undo-plan"].includes(body?.action);
+  if ((plan || path === "reviews") && [404, 405, 501].includes(response.status)) {
+    const view = plan ? "Plan" : "Results";
+    throw Object.assign(Error("Operation unavailable. Open the task in " + view +
+      " and check its current state before trying again."), { status: response.status });
+  }
   const data = await response.json();
   if (!response.ok)
     throw Object.assign(Error(data.error || "Request refused."), {

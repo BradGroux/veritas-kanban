@@ -6,6 +6,8 @@ Use the usual task review for everyday work. For a difficult choice or a second 
 
 Open **Inbox → Notifications** in your team workspace. Under **Independent reviews**, choose **Respond** to open your assigned task in Results. After collection the decision owner can choose **Review responses**. A missed deadline requires a separate check. The Inbox hides votes, private drafts and findings. Opening the task checks the current round again.
 
+If independent reviews are unavailable, open the task in **Results** and check with the assigned reviewer. If you already sent a reply, check the round on a supported client before trying again. An ordinary task approval cannot replace a missing round.
+
 ## Start a round
 
 Open the task and go to **Results → Review rounds**. As the assigned reviewer, choose the kind of review you need.

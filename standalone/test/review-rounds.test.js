@@ -334,6 +334,20 @@ test('the assigned reviewer starts, saves, reopens and submits from Results in l
   };
   for (const [dark,change] of [[false,false],[true,false],[true,true]]) {
     await p.setViewportSize({ width: dark ? 390 : 1180, height: 820 });
+    if (!change) {
+      const calls = [];
+      const missing = route => {
+        calls.push(route.request().postDataJSON().command);
+        return route.fulfill({status: 501, contentType: 'text/plain', body: 'Unavailable'});
+      };
+      await p.route('**/api/reviews', missing);
+      await open(dark);
+      await panel.getByRole('status').filter({hasText:/Read the task in Results/}).waitFor();
+      await p.evaluate(()=>go('inbox',0));
+      await p.locator('vk-review-inbox').getByRole('status').filter({hasText:/Read the task in Results/}).waitFor();
+      assert.deepEqual(calls, ['read','inbox']);
+      await p.unroute('**/api/reviews', missing);
+    }
     await open(dark);
     await press('Compare three opinions');
     await panel.getByText(/Record your view first/).waitFor();

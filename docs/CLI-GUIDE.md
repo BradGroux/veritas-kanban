@@ -146,6 +146,8 @@ After a timeout, repeat the identical request with the same mutation ID. For a c
 
 Use `vk read notes` for shared feedback and `vk read gallery` for the collection history. These are workspace records. Use the gallery preview to export approved entries. Private round actions use `vk api reviews --stdin` with the [round rules](v7/planning/rounds.md).
 
+If the server lacks a planning or review operation, open **Plan** or **Results** in the workspace. Check the current edition and receipts before another attempt. The client stops on an unavailable route. It never retries as a board replacement.
+
 ### Connect a local caller
 
 Use `vk api connections/owner --stdin` on the local host with the signed-in owner. For example, send `{"workspace":"WORKSPACE","version":1,"command":"list"}`. Follow the [setup guide](v7/CONNECTION-CALLER.md) to grant access. A caller uses `vk api connections/caller --stdin` on the same host. Pipe a JSON object with the temporary code in `code` and the request body in `request`. Keep codes out of arguments and logs. This command sends no user session.

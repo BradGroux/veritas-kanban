@@ -281,9 +281,17 @@ customElements.define('vk-review-inbox', class extends HTMLElement {
         }
         if (list.childElementCount > 1) this.replaceChildren(list);
         else this.replaceChildren();
-      } catch {
+      } catch (error) {
         if (!active()) return;
         button?.parentElement?.remove();
+        if (error?.unsupportedReview) {
+          const notice = document.createElement('p');
+          notice.setAttribute('role', 'status');
+          notice.textContent = error.message;
+          list.append(notice);
+          this.replaceChildren(list);
+          return;
+        }
         const retry = document.createElement('button');
         retry.type = 'button';
         retry.textContent = 'Retry loading reviews';
@@ -455,8 +463,8 @@ customElements.define(
           area.innerHTML = show(r, user, workspace, task);
         } catch (err) {
           status.textContent = err.message;
-          if (op === 'confirmInvitation' || op === 'open-advice' ||
-              (op === 'open-result' && f?.querySelector('[name^="agent-"]'))) {
+          if (!err.unsupportedReview && (op === 'confirmInvitation' || op === 'open-advice' ||
+              (op === 'open-result' && f?.querySelector('[name^="agent-"]')))) {
             status.textContent += ' Check Review rounds before trying again. Choose Check a result to review with people.';
           }
         } finally {

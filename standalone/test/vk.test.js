@@ -172,3 +172,16 @@ test('HTTP handlers, vk directory and documented routes agree', async () => {
     routes.sort()
   );
 });
+
+test('unsupported plan and review routes offer read-only recovery without a second request', async t => {
+  const { request } = await import('../link-client.js');
+  const calls = [];
+  t.mock.method(globalThis, 'fetch', async (_, options) => {
+    calls.push(JSON.parse(options.body));
+    return new Response('Not available', { status: 405 });
+  });
+  for (const action of ['preview-plan','apply-plan','undo-plan'])
+    await assert.rejects(request('workspace', {action}), /Open the task in Plan/);
+  await assert.rejects(request('reviews', {command:'submit'}), /Open the task in Results/);
+  assert.equal(calls.length, 4);
+});

@@ -62,6 +62,11 @@ async function api(path, data, signal) {
     body: data && JSON.stringify(data),
     cache: "no-store",
   });
+  if (path === "reviews" && [404, 405, 501].includes(res.status)) {
+    throw Object.assign(new Error("Independent reviews are unavailable. Read the task in Results and check with the reviewer before trying again."), {
+      status: res.status, unsupportedReview: true,
+    });
+  }
   const result = await res.json();
   if (!res.ok) {
     if (res.status === 401) leaveSession();
