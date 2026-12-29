@@ -57,17 +57,24 @@ export function decode(file) {
     { timeout: 60000 }
   );
 }
-export async function inventory(root) {
-  const files = execFileSync('git', ['ls-files', '-z', '--', 'README.md', 'docs'], {
+const mediaFile = /\.(mp4|gif|png|webm|jpe?g|webp|mov)$/i;
+export function publicationFiles(root) {
+  return execFileSync('git', ['ls-files', '-z'], {
     cwd: root,
     encoding: 'utf8',
   })
     .split('\0')
-    .filter(Boolean);
+    .filter((name) =>
+      /^(docs|site|standalone\/examples)\//.test(name) ||
+      /\.(md|html|svg|icns)$/i.test(name) || mediaFile.test(name) || name === 'LICENSE'
+    );
+}
+export async function inventory(root) {
+  const files = publicationFiles(root);
   const list = {};
   for (const name of files) {
     const file = await regular(root, name);
-    if (/\.(mp4|gif|png|webm)$/i.test(name)) decode(file);
+    if (mediaFile.test(name)) decode(file);
     list[name] = await fileDigest(file);
   }
   assert.ok(files.includes('docs/v7/demos/github-review.gif'));

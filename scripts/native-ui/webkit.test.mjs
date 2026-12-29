@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { checkMatrix, schema } from './webkit-verify.mjs';
+import path from 'node:path';
+import { checkMatrix, publicationFiles, schema } from './webkit-verify.mjs';
 import { modes, states, seededCases } from './contract.mjs';
 const expected = {
   schema,
@@ -60,4 +61,15 @@ test('review checks can run before the board checks without changing coverage', 
   const report = fixture();
   for (const row of report.entries) row.seeds.reverse();
   checkMatrix(report, expected);
+});
+
+test('publication evidence includes guides, examples and artwork outside docs', () => {
+  const files = publicationFiles(path.resolve(import.meta.dirname, '../..'));
+  for (const file of [
+    'README.md', 'AGENTS.md', 'CLAUDE.md', 'docs/v7/demos/github-review.gif',
+    'mac/STORE.md', 'mac/Veritas.icns', 'standalone/GUIDE.md', 'site/index.html',
+    'standalone/examples/request/plan.json', 'assets/brand/veritas-kanban-icon-source.jpg',
+    'standalone/public/veritas.png', 'prompt-registry/README.md',
+  ]) assert.ok(files.includes(file), file);
+  assert.ok(!files.includes('scripts/native-ui/webkit.test.mjs'));
 });
