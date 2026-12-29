@@ -69,6 +69,26 @@ test('read-only task counts require separate activation and show the saved resul
     await panel.getByText('morning · succeeded · Open 1 · Done 0').waitFor();
     assert.equal(await panel.getByText('Manage file access').count(), 0);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    // Simulate a second scheduled call after the board changes.
+    await page.click('header [data-a=new]');
+    await page.fill('.screen [name=title]', 'Private launch budget');
+    await page.click('.screen .primary');
+    await synced(page);
+    const latest = await send('discover');
+    assert.notEqual(latest.revision, revision);
+    const next = {
+      project,
+      key: 'next-check',
+      fields: { revision: String(latest.revision) },
+    };
+    const updated = await send('project.summary', next);
+    assert.notEqual(updated.id, receipt.id);
+    assert.equal(updated.result, 'Open 2 · Done 0');
+    assert.deepEqual(await send('project.summary', request), receipt);
+    assert.deepEqual(await send('project.summary', next), updated);
+    const history = await send('history');
+    assert.deepEqual(history.receipts, [updated, receipt]);
+    assert.doesNotMatch(JSON.stringify(history), /Private launch budget|Launch walkthrough/);
     await page.close();
   }
 });

@@ -402,6 +402,8 @@ Use the [local Python client](#set-up-the-connection) with fictional data. This 
 4. Once a reviewer approves the result, [share only the approved text](#share-an-approved-result). [Download it](#download-with-an-expiring-link) using that receipt ID. Choose **Stop sharing**. Another download must fail. Choose **Revoke access** and check that the old code can no longer read the receipt.
 5. For a separate morning update, [connect a task counter](#read-task-counts). Use a fresh key at each scheduled time. Compare the returned totals with the project. The owner allows these reads in advance. The caller controls the schedule.
 
+To check two scheduled requests locally, allow at least two reads. Start with one open task and no completed tasks. Save the first request and receipt. Add another open task, then use the latest revision and a new key. The second receipt should show two open tasks. Retry the first request exactly as sent. It should return the original receipt with one open task. Check that neither task title appears in the receipt history.
+
 If a request is waiting, check the owner’s Inbox before retrying. If access has expired or the connection has been revoked, stop and ask the owner to check the original receipt. If a download is blocked, check that the approved result is still shared with that receipt.
 
 **Can VERITAS send work to Muse?** Meta describes [connecting services to Muse](https://www.meta.com/en-gb/help/superintelligence/1687253048996149/) and a [model API](https://ai.meta.com/llama/). We found no documented way for this workspace to assign a job to a personal Muse agent, cancel it and verify its reply. Reverse delegation stays off. A receipt cannot count as a review vote. Keep imported comments as advice.
