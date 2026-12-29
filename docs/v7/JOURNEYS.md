@@ -1,13 +1,13 @@
 # From an idea to a reviewed result
 
-Use a disposable project named **Product launch**. Personal work needs only one profile. For review, use a password-protected server and two accounts in separate profiles. Use Sam as the author and Eli as the reviewer. [Recordings and transcripts](demos/README.md) follow this example.
+Use a disposable project named **Product launch**. Personal work needs only one profile. For an ordinary task review, use a password-protected server and two accounts in separate profiles. Use Sam as the author and Eli as the reviewer. The [browser demos](demos/README.md) show this two-person review.
 
 The screenshots and videos show an earlier version of VERITAS 7. Follow the written steps if a control has moved.
 
 ## Practice planning and recovery
 
 - [Find a gap in a launch plan and create the missing task](planning/apply.md#practice-a-product-launch) on a personal board.
-- [Review the work with other people](planning/rounds.md#start-a-round) in a shared workspace. Check who replied and which concerns remain before deciding.
+- [Start an independent review](planning/rounds.md#start-a-round) in a shared workspace. Make Sam the task owner. To check a result, Eli and one more eligible person can review it. To compare three opinions, Eli needs three other eligible people. Sam cannot take a review seat.
 - [Recover a review when an exception expires](planning/rounds.md#recover-a-decision-after-an-exception-expires) and check the evidence behind each decision.
 
 ## Choose a project icon and color
@@ -58,7 +58,7 @@ On the shared server, [invite Eli](../TEAM-BROWSER.md). Start a fresh pricing re
 
 If someone granted an exception, read **Active exceptions** before you decide. The form shows the check, who granted the exception, their reason and when it expires. An exception lets work proceed without that result. The assigned reviewer still decides whether to approve. If the exception expires while you write, your note stays in the form. Ask an editor to record the missing result before you approve.
 
-For a failed keyboard check, request changes with a reproducible observation. Sam opens the returned task, saves a revised result and requests review again. Eli checks the new revision before approving. Expand both decisions in History. The failed attempt should still describe the original result. If the result changed while open, reload and check the latest revision before deciding.
+For a failed keyboard check, request changes with a reproducible observation. Sam opens the returned task, saves a revised result and requests review again. Eli checks the new revision before approving. In **History → Activity**, expand **Reviewed work** under each decision. The failed attempt should still describe the original result. If the result changed while open, reload and check the latest revision before deciding.
 
 ![Two decisions with their corresponding revisions](demos/review-history.png)
 

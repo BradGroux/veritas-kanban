@@ -6,7 +6,7 @@
 <title>Tasks for individuals and small teams · VERITAS</title>
 <meta name="description" content="Plan work offline or share a private workspace with your team.">
 <meta property="og:image" content="https://raw.githubusercontent.com/BradGroux/veritas-kanban/main/docs/v7/demos/offline-pricing.png">
-<meta property="og:image:alt" content="Completed pricing task on a VERITAS 7 personal board in Chrome">
+<meta property="og:image:alt" content="Completed pricing task on a personal board in an earlier VERITAS 7 preview">
 <style>
 :root {
   color-scheme: light dark;
@@ -31,6 +31,8 @@ li { margin: .5rem 0; }
 
 body {max-width:60rem}
 p {max-width:64ch}
+figure {margin:1.5rem 0}
+figcaption {font-size:.9rem}
 img,video {display:block;width:100%;height:auto;border:1px solid var(--rule);border-radius:12px;margin:1.5rem auto;box-sizing:border-box}
 nav {display:flex;gap:1.2rem;flex-wrap:wrap}
 section {border-top:1px solid var(--rule);margin-top:2rem}
@@ -43,14 +45,21 @@ section {border-top:1px solid var(--rule);margin-top:2rem}
 <p id="problem">Which pricing page did the team approve? Open the launch task to see the draft the reviewer saw, their comments and the decision.</p>
 <p id="solution">Give each launch task an owner and a due date. Attach the work to the task, then ask a teammate to review it.</p>
 <nav id="quickstart" aria-label="Getting started"><a href="https://github.com/BradGroux/veritas-kanban/blob/main/docs/GETTING-STARTED.md">Start with VERITAS 7</a><a href="demo/">Watch the browser demos</a></nav>
-<img src="v7/demos/offline-pricing.png" alt="The pricing task is Done with all three steps checked. The saved work shows $48 in annual savings.">
 <section id="comparison"><h2>Choose where work lives</h2>
 <p>Work offline on your Mac or in a browser. Your personal board stays on that device.</p>
 <p id="stack">To share a project, run the VERITAS server with a SQLite database and connect over Tailscale. Your team signs in to a separate workspace.</p>
+<figure>
+<img src="v7/demos/offline-pricing.png" alt="The pricing task is Done with all three steps checked. The saved work shows $48 in annual savings.">
+<figcaption>Personal board in an earlier 7.0 preview. The pricing task is marked Done with all three checks complete and no reviewer assigned.</figcaption>
+</figure>
 <nav aria-label="Migration and team setup"><a href="https://github.com/BradGroux/veritas-kanban/blob/main/docs/MIGRATION.md">Move from 6.4</a><a href="https://github.com/BradGroux/veritas-kanban/blob/main/docs/TEAM-BROWSER.md">Connect to a team</a><a href="https://github.com/BradGroux/veritas-kanban/blob/main/docs/v7/JOURNEYS.md">Follow a project</a></nav></section>
 <section id="features"><h2>Reuse the steps that worked</h2>
 <p>Turn a checklist into a template, publish a procedure or prepare agent instructions with examples and tests. Start with a product launch.</p>
 <a href="https://github.com/BradGroux/veritas-kanban/blob/main/docs/v7/examples/README.md">Try the practice kit</a></section>
+<section><h2>Check the launch plan</h2>
+<p>Can customers tell when their subscription renews? Open the launch task and choose <strong>Plan → Prepare a brief</strong>. Describe the outcome, how to check it and who will check it. Choose <strong>Save edition</strong>, then <strong>Preview work</strong>. Look under <strong>Needs a decision</strong> for any outcome without a task.</p>
+<p>On a shared board, the brief author submits the edition for someone else to accept. The team reviews the finished work separately.</p>
+<nav aria-label="Planning and review"><a href="https://github.com/BradGroux/veritas-kanban/blob/main/docs/v7/planning/apply.md#practice-a-product-launch">Practice on a personal board</a><a href="https://github.com/BradGroux/veritas-kanban/blob/main/docs/v7/planning/rounds.md#start-a-round">Ask for independent reviews</a></nav></section>
 <section><h2>Assign a coding task on your Mac</h2>
 <p>Choose a task, a repository and the tests to run. Claude Code, Pi, Codex or GitHub Copilot edits a copy. Review the patch and test log on the task before you apply any changes.</p>
 <p>For a question about the task, choose ChatGPT via Codex in Chat. Both workflows use the installed coding action and your own provider login.</p>
