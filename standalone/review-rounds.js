@@ -230,10 +230,13 @@ export function reviewRounds(dir, workspace, clock = Date.now, registry = () => 
     const resultReady = edition.checks.length > 0 && edition.checks.length <= 200 &&
       !!edition.work.output.trim();
     const setup = canOwn ? { resultReady } : {};
-    if (canOwn && input.command === 'read') {
-      const pending = profiles().filter(p => p.qualified === false && p.role === 'reviewer')
-        .map(p => p.id);
-      if (pending.length) setup.unverifiedReviewers = pending;
+    if (canOwn) {
+      const pending = profiles().filter(p => p.qualified === false && p.role === 'reviewer');
+      if (pending.length) {
+        // Existing clients use IDs. Keep operator notes and access details out of this list.
+        setup.unverifiedReviewers = pending.map(p => p.id);
+        setup.unverifiedLabels = Object.fromEntries(pending.map(p => [p.id, p.provider + ' · ' + p.version]));
+      }
     }
     const args = [workspace, task];
     const latest = sql

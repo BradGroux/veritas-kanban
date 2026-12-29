@@ -17,23 +17,32 @@ const fields = (labels, prior = {}) =>
     .join('');
 const details = (label, html) =>
   `<details class="project-guide"><summary>${esc(label)} ${I('ChevronDown')}</summary><div class="stack">${html}</div></details>`;
+function unavailableReviewers(round) {
+  const ids = round.unverifiedReviewers || [];
+  if (!ids.length) return '';
+  const rows = ids.map(id => {
+    const label = Object.hasOwn(round.unverifiedLabels || {}, id) ? round.unverifiedLabels[id] + ' · ' + id : id;
+    return '<li class="delivery-copy">' + esc(label) + '</li>';
+  });
+  return details('Unverified reviewers · ' + ids.length,
+    '<p>These reviewers cannot receive invitations or submit replies.</p><ul>' + rows.join('') + '</ul>');
+}
 function panelFields(profiles){
  const picks=profiles.map(p=>{
- return '<label class="field">'+esc(reviewerLabel(p,profiles))+'<select name="agent-'+esc(p.id)+'"><option value="">Skip</option><option value="optional">Invite</option><option value="required">Require response</option></select></label>';
+ return '<label class="field">'+reviewerLabel(p,profiles)+'<select name="agent-'+esc(p.id)+'"><option value="">Skip</option><option value="optional">Invite</option><option value="required">Require response</option></select></label>';
  }).join('');
  return '<p>Choose each identity once. An agent’s operator cannot also take a human seat.</p>'+picks+'<label class="field">Minimum agent replies<input type="number" name="minimum" min="1" max="'+profiles.length+'" value="1"></label><label class="field">Require different<select name="diversity"><option value="identity">Identities</option><option value="model">Models</option><option value="operator">Operators</option><option value="both">Models and operators</option></select></label>';
 }
-function reviewerLabel(p, profiles) {
+function reviewerLabel(p, profiles, status = '') {
   const shared = key => p[key] && profiles.some(other =>
     other.id !== p.id && other[key]?.toLowerCase() === p[key].toLowerCase());
-  return [
-    p.provider, p.version, p.path,
-    p.identity, shared('identity') && 'Shared identity',
-    p.model || 'Model unknown', shared('model') && 'Shared model',
-    p.operator ? 'Operator ' + p.operator : 'Unknown operator',
-    shared('operator') && 'Shared operator',
-    p.estimateCents == null ? 'Estimate unknown' : 'Estimate ' + p.estimateCents + ' cents'
-  ].filter(Boolean).join(' · ');
+  const identity = (shared('identity') ? 'Shared identity ' : 'Identity ') + p.identity;
+  const model = !p.model ? 'Model unknown' : (shared('model') ? 'Shared model ' : 'Model ') + p.model;
+  const operator = !p.operator ? 'Unknown operator' : (shared('operator') ? 'Shared operator ' : 'Operator ') + p.operator;
+  const cost = p.estimateCents == null ? 'Estimate unknown' : 'Estimate ' + p.estimateCents + ' cents';
+  return '<span class="delivery-copy"><strong>' + esc(p.provider + ' · Version ' + p.version) + '</strong>' +
+    esc(status) + '<br>' + esc(identity + ' · Via ' + p.path) + '<br>' +
+    esc(model + ' · ' + operator + ' · ' + cost) + '</span>';
 }
 function reviewerStatus(r,p) {
   const reply = Object.hasOwn(r.agentReplies || {}, p.id) && r.agentReplies[p.id];
@@ -41,9 +50,26 @@ function reviewerStatus(r,p) {
   if (r.agentReplies) return ' · No reply received · Reported cost unknown';
   return r.agentProgress.missing.includes(p.id) ? ' · Required response missing' : '';
 }
-function invitation(preview) {
-  const names = preview.profiles.map(p=>'<li>'+esc(reviewerLabel(p,preview.profiles))+'</li>').join('');
-  return '<section class="section stack" data-invitation><h3>Review the invitation</h3><ul>'+names+'</ul>'+
+function invitation(preview, request) {
+  const { required, minimum, diversity } = request.panel;
+  const names = preview.profiles.map(p => {
+    const role = required.includes(p.id) || minimum === preview.profiles.length ? 'Required reply' : 'Invited';
+    return '<li>' + reviewerLabel(p, preview.profiles, ' · ' + role) + '</li>';
+  }).join('');
+  const people = request.seats.map(id => db.accounts.find(a => a.id === id));
+  if (people.some(a => !a)) throw Error('The reviewer list changed. Check the people and try again.');
+  const person = a => esc(a.name + ' · ' + a.username);
+  const rule = {
+    identity: 'Each agent needs a different identity.',
+    model: 'Each agent needs a different identity and model.',
+    operator: 'Each agent needs a different identity and operator.',
+    both: 'Each agent needs a different identity, model and operator.',
+  }[diversity];
+  return '<section class="section stack" data-invitation><h3>Review the invitation</h3>' +
+    '<p class="delivery-copy">Decision owner · ' + person(db.accounts[me]) + '</p>' +
+    (people.length ? '<h3>Required reviewers</h3><ul>' + people.map(a => '<li class="delivery-copy">' + person(a) + '</li>').join('') + '</ul>' : '') +
+    '<h3>Agent reviewers</h3><p>Minimum agent replies · ' + minimum + (preview.profiles.length > 1 ? '<br>' + rule : '') + '</p>' +
+    '<ul class="stack">'+names+'</ul>'+
     '<p>These reviewers can read only the material shown below. Each can reply once. They cannot change the task or approve it.</p>'+
     '<p>Reply by '+esc(new Date(preview.deadline).toLocaleString())+'. Access may expire sooner.</p>'+
     '<p>VERITAS makes no paid call. Check the cost with the reviewer before inviting them.</p>'+
@@ -59,7 +85,8 @@ export function humanSeats(people, roles = ['First reviewer', 'Second reviewer']
   return roles.map((role, i) => `<label class="field">${role}<select name="seat${i}" required><option value="">Choose a person</option>${choices}</select></label>`).join('');
 }
 
-function form(mode, t, profiles=[], resultReady) {
+function form(mode, t, round) {
+  const { profiles = [], resultReady } = round;
   const choice = mode === 'choice';
   const roles = mode==='advice'?[]:choice
     ? ['Customer impact', 'Delivery feasibility', 'Weakest assumption']
@@ -88,6 +115,7 @@ function form(mode, t, profiles=[], resultReady) {
  ${mode === 'result' && !profiles.length ? '<p>No read-only agent is available. Choose two people to review the result.</p>' : ''}
  ${field('question', 'Question', '', 'text')}
  ${humanSeats(people, roles)}
+ ${!choice ? unavailableReviewers(round) : ''}
  ${!choice&&profiles.length ? (mode==='advice'?panelFields(profiles):details('Invite agents',panelFields(profiles))) : ''}
  ${mode==='advice' ? '<label class="check"><input type="checkbox" name="shareResult"><span>Include the work product</span></label>' : ''}
  ${replyDeadline()}
@@ -157,14 +185,9 @@ function roundStatus(state) {
 }
 function show(r, user, workspace, task) {
   const name = (id) => id.startsWith('agent:') ? r.panel.profiles.find(p=>p.id===id.slice(6))?.identity : db.accounts.find((a) => a.id === id)?.name || 'Former member';
-  const pending = r.unverifiedReviewers?.length
-    ? details('Unverified reviewers · ' + r.unverifiedReviewers.length,
-        '<p>These reviewers cannot receive invitations or submit replies.</p><ul>' +
-        r.unverifiedReviewers.map(id => '<li class="delivery-copy">' + esc(id) + '</li>').join('') + '</ul>')
-    : '';
   const choices =
     r.canOwn && !r.historical
-      ? row(action('choice', 'Compare three opinions'), action('result', 'Check a result'),r.profiles?.length?action('advice','Ask agents for advice'):'') + pending
+      ? row(action('choice', 'Compare three opinions'), action('result', 'Check a result'),r.profiles?.length?action('advice','Ask agents for advice'):'') + unavailableReviewers(r)
       : '';
   if (!r.id)
     return (
@@ -202,7 +225,7 @@ function show(r, user, workspace, task) {
     : '';
   return `<h3>${esc(r.question)}</h3><p>${humans}${findings}${roundStatus(r.closed)}</p>
  ${r.withdrawn.length?'<p>People who withdrew or lost access · '+r.withdrawn.length+'</p>':''}
- ${r.panel?'<p>Agent replies that count · '+r.agentProgress.received+' of '+r.panel.minimum+' needed<br>Abstentions · '+r.agentProgress.abstentions+'</p>'+r.panel.profiles.map(p=>'<p>'+esc(reviewerLabel(p,r.panel.profiles)+reviewerStatus(r,p))+'</p>').join(''):''}
+ ${r.panel?'<p>Agent replies that count · '+r.agentProgress.received+' of '+r.panel.minimum+' needed<br>Abstentions · '+r.agentProgress.abstentions+'</p>'+r.panel.profiles.map(p=>'<p>'+reviewerLabel(p,r.panel.profiles,reviewerStatus(r,p))+'</p>').join(''):''}
  ${invitation}
  ${Object.entries(r.agentReplies||{}).map(([id,a])=>details(name('agent:'+id),response(a.body)+'<small class="delivery-copy">'+esc(a.elapsedMs+' ms · Usage '+(a.usage??'unknown')+' · Reported cost '+(a.actualCents===null?'unknown':a.actualCents+' cents')+' · Attempt '+a.attempt+' · Review revision '+a.revision)+'</small>')).join('')}
  ${r.escalation ? `<section class="section stack" role="status"><h3>Owner decision needed</h3><p>${esc(r.escalation)} Revise the work, defer it or stop. A new round cannot settle this unchanged question.</p></section>` : ''}
@@ -351,7 +374,7 @@ customElements.define(
           if (['choice', 'result', 'advice'].includes(op)) {
             area.innerHTML = form(
               op,
-              db.tasks.find((t) => t.id === task), r.profiles, r.resultReady
+              db.tasks.find((t) => t.id === task), r
             );
             const formNode = area.querySelector('form');
             const start = formNode.querySelector('[data-review^="open-"]');
@@ -429,9 +452,10 @@ customElements.define(
               const preview=await send('preview',request);
               if (!f.isConnected || workspace!==session.workspace || db.accounts[me]?.id!==user) return;
               if (JSON.stringify(d)!==JSON.stringify(Object.fromEntries(new FormData(f)))) throw Error('The form changed. Preview it again.');
+              const confirmation = invitation(preview, request);
               pending={...request,consent:preview.consent};
               f.hidden=true;
-              area.insertAdjacentHTML('beforeend',invitation(preview));
+              area.insertAdjacentHTML('beforeend',confirmation);
               area.querySelector('[data-review="confirmInvitation"]').focus();
               return;
             }

@@ -154,7 +154,7 @@ Keep a separate file for observed runs. Use one unique attempt ID per answer. Re
 
 ### Connect a local reviewer
 
-Set `qualified` to `false` while a reviewer is untested. The assigned decision owner can see its ID under **Unverified reviewers**. It cannot receive work or reply. Set the flag to `true` only after verifying the route and recording the evidence. Use a separate key for each reviewer.
+Set `qualified` to `false` while a reviewer is untested. The assigned decision owner can see its provider, version and ID under **Unverified reviewers** in Review rounds and when choosing agents. It cannot receive work or reply. Set the flag to `true` only after verifying the route and recording the evidence. Use a separate key for each reviewer.
 
 Use a disposable shared host. Personal boards stay offline. Only the host operator can register a client. Each client needs its own identity and a private random key. Keep the key in the client's secret store. Put only its SHA-256 digest in the operator file. Set `VERITAS_REVIEWERS` to the path of that file outside the workspace and web root before starting the host. Omit the setting to disable this route.
 
@@ -180,6 +180,8 @@ Use this structure. Replace the workspace, digest and expiry. The expiry is in m
 Add an optional `estimateCents` to a reviewer profile for an estimated cost per reply. Use a whole number of cents. Omit it when unknown. The invitation identifies reviewers that share a model. The results show reported charges separately. A missing reply does not establish whether the reviewer incurred a charge.
 
 The assigned person selects the reviewers in Results and starts a round. Share the workspace ID, numeric task ID and round ID from **Reviewer connection details** with the invited client. The key can read and answer every active invitation for that identity until expiry. Remove its entry to withdraw access. The host checks the file on each request. A changed panel needs a new round.
+
+Before choosing **Start round**, check the people, agent identities, required replies and minimum count in **Review the invitation**. If you need a reply from every invited agent, the preview marks each reply as required. Shared models or operators can limit independence. Use **Edit invitation** to change the roster or rules.
 
 Run `python3 pull-review.py PORT WORKSPACE_ID TASK_ID ROUND_ID` on the host. The client asks for the key. Read the question, output and checks. Use the returned attempt and revision in a reply file. Include one finding for each check. Use `supported`, `concern` or `abstain`. An abstention on any check excludes the reply from the required count. Leave unknown usage or cost as `null`.
 

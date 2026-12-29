@@ -21,6 +21,8 @@ test('two independent local clients pull only their invitation and resume after 
   await author('setup', credentials);
   const { code } = await author('invite', { label: 'Alex' });
   await human('join', { ...credentials, code, username: 'alex', name: 'Alex' });
+  const invitation = await author('invite', { label: 'Jules' });
+  await client(s)('join', { ...credentials, code: invitation.code, username: 'jules', name: 'Jules' });
   const state = await author('state');
   const { workspace } = state;
   const task = {
@@ -77,10 +79,20 @@ test('two independent local clients pull only their invitation and resume after 
   set([reviewers[0], reviewers[0]]);
   assert.deepEqual((await call('read')).profiles, []);
   const pendingKey = token();
-  const roster = [...reviewers, { ...reviewers[0], keyHash: digest(pendingKey),
-    profile: { ...reviewers[0].profile, qualified: false, identity: 'waiting', id: 'pending' } }];
+  // Fictional registry rows only. No live provider is configured.
+  const untested = ['Meta Muse', 'Grok Bot', 'Grok Build', 'Claude Code', 'ChatGPT', 'Codex', 'Pi'];
+  const pending = untested.map((provider, index) => ({
+    ...reviewers[0], keyHash: digest(index ? token() : pendingKey),
+    profile: { ...reviewers[0].profile, qualified: false, provider, version: 'trial',
+      identity: 'waiting-' + index, id: 'pending-' + index },
+  }));
+  const roster = [...reviewers, ...pending];
   set(roster);
-  assert.deepEqual((await call('read')).unverifiedReviewers, ['pending']);
+  const setup = await call('read');
+  assert.deepEqual(setup.unverifiedReviewers, pending.map(row => row.profile.id));
+  assert.deepEqual(setup.unverifiedLabels, Object.fromEntries(untested.map((name, i) =>
+    ['pending-' + i, name + ' · trial'])));
+  assert.equal((await author('reviews', { workspace, apiVersion: 1, task: 1, command: 'read' })).unverifiedLabels, undefined);
   const ids = (await call('read')).profiles.map((p) => p.id);
   assert.equal(ids.length, 2);
   const { revision } = await human('state');
@@ -123,10 +135,35 @@ test('two independent local clients pull only their invitation and resume after 
     const panel = page.locator('vk-rounds');
     await panel.getByRole('button', { name: 'Review rounds', exact: true }).press('Enter');
     const press=name=>panel.getByRole('button',{name,exact:true}).press('Enter');
-    await panel.getByText('Unverified reviewers · 1', {exact:true}).press('Enter');
-    await panel.getByText('pending', {exact:true}).waitFor();
+    const unverified = panel.getByText('Unverified reviewers · 7', { exact: true });
+    const checkUnavailable = async () => {
+      await unverified.press('Enter');
+      const list = unverified.locator('..');
+      assert.equal(await list.locator('li').count(), 7);
+      for (const [i, name] of untested.entries())
+        await list.getByText(name + ' · trial · pending-' + i, { exact: true }).waitFor();
+      assert.doesNotMatch(await list.innerText(), /waiting-|Synthetic local/);
+      assert.equal(await panel.locator('[name^="agent-pending"]').count(), 0);
+      await unverified.press('Enter');
+    };
+    await checkUnavailable();
+    await press('Check a result');
+    await panel.locator('[name=question]').fill(proposed.question);
+    await panel.locator('[name=seat0]').selectOption({label:'Alex · alex'});
+    await panel.locator('[name=seat1]').selectOption({label:'Jules · jules'});
+    await panel.getByText('Invite agents',{exact:true}).press('Enter');
+    await panel.locator('[name="agent-constructor"]').selectOption('optional');
+    await panel.locator('[name=deadline]').fill('2099-04-05T10:00');
+    await press('Preview invitation');
+    const mixed = panel.locator('[data-invitation]');
+    await mixed.getByText('Required reviewers', {exact:true}).waitFor();
+    for (const person of ['Alex · alex', 'Jules · jules'])
+      await mixed.getByText(person, {exact:true}).waitFor();
+    await mixed.getByText(/Required reply/).waitFor();
+    assert.ok(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth));
+    await press('Cancel');
     await press('Ask agents for advice');
-    assert.equal(await panel.locator('[name=agent-pending]').count(), 0);
+    await checkUnavailable();
     await panel.locator('[name=question]').fill(proposed.question);
     for(const id of ids) await panel.locator('[name="agent-'+id+'"]').selectOption('required');
     await panel.locator('[name=minimum]').fill('2');
@@ -136,6 +173,11 @@ test('two independent local clients pull only their invitation and resume after 
     await invite.waitFor();
     const shown=await invite.innerText();
     assert.ok(shown.includes('The work product is excluded.'));
+    assert.ok(shown.includes('Minimum agent replies · 2'));
+    assert.ok(shown.includes('Each agent needs a different identity.'));
+    assert.ok(shown.includes('Decision owner · Alex · alex'));
+    assert.equal(shown.match(/Required reply/g)?.length, 2);
+    assert.doesNotMatch(shown, /pending-|Required reviewers/);
     assert.ok(!shown.includes(task.output));
     for(const value of ['Currency','Fixture 0','Fixture 1',proposed.question]) assert.ok(shown.includes(value),value);
     assert.ok(!shown.includes(task.desc));
@@ -146,6 +188,8 @@ test('two independent local clients pull only their invitation and resume after 
       for (const key of ['provider','identity','model','path','version'])
         assert.ok((await row.innerText()).includes(profile[key]));
     }
+    assert.match(shown,/Identity fixture0 · Via local/);
+    assert.match(shown,/Shared model offline/);
     assert.match(shown,/Estimate unknown/);
     assert.match(shown,/Estimate 7 cents/);
     assert.ok(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth));
@@ -164,6 +208,7 @@ test('two independent local clients pull only their invitation and resume after 
     if(dark)await press('Cancel');
     else await press('Start round');
     await panel.getByText('Reviewer connection details', { exact: true }).press('Enter');
+    await checkUnavailable();
     const opened=await call('read');
     assert.equal(opened.mode,'advice');
     assert.equal(opened.invitations,undefined);
