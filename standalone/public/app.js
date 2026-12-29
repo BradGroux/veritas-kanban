@@ -6,6 +6,10 @@ const esc = (v) => String(v ?? "").replace(/[&<>"']/g, c => entities[c]);
 const I = (n) => icons[n] || "",
   btn = (a, label, icon = "", cls = "") =>
     `<button type="button" class="${cls}" data-a="${a}">${I(icon)}${label}</button>`;
+document.documentElement.style.setProperty(
+  "--disclosure-icon",
+  `url("data:image/svg+xml,${encodeURIComponent(I("ChevronDown"))}")`,
+);
 const ib = (a, label, icon) =>
   `<button type="button" class="icon" aria-label="${label}" title="${label}" data-a="${a}">${I(icon)}</button>`;
 const stages = ["To do", "In progress", "In review", "Done"],
@@ -903,7 +907,7 @@ function libraryContent() {
     top +
     (cannotEditBoard()?"":'<div class="wrap">'+btn("briefLibrary","Prepare a brief","FileText","border")+'</div>')+
     (db.templates.length ? "" : empty("No templates yet. Save repeatable steps as a template or restore one from Archive.")) +
-    `<div class="grid">${db.templates.map(([n, c, defaults], i) => `<div class="stack panel"><b>${I("ListChecks")}${esc(n)}</b><p class="muted" style="white-space:pre-wrap">${esc(c || defaults?.description || defaults?.taskTitle || db.types[defaults?.kind ?? 0])}</p><div class="wrap">${cannotEditBoard() ? "" : btn("use:" + i, "Use template", "", "border") + btn("template:" + i, "Edit")}${favoriteButton("template:"+encodeURIComponent(n))}${cannotEditBoard()?"":ib("archiveTemplate:"+i,"Archive template","Archive")}</div></div>`).join("")}</div>`
+    `<div class="grid">${db.templates.map(([n, c, defaults], i) => `<div class="stack panel"><b>${I("ListChecks")}${esc(n)}</b><p class="muted" style="white-space:pre-wrap">${esc(c || defaults?.description || defaults?.taskTitle || db.types[defaults?.kind ?? 0])}</p><div class="wrap">${cannotEditBoard() ? "" : btn("use:" + i, "Use template", "", "border") + btn("template:" + i, "Edit")}<span class="row">${favoriteButton("template:"+encodeURIComponent(n))}${cannotEditBoard()?"":ib("archiveTemplate:"+i,"Archive template","Archive")}</span></div></div>`).join("")}</div>`
   );
 }
 let reportProject = -1;
@@ -1095,7 +1099,7 @@ function settings() {
       `<div class="stack"><div class="bar"><h2>Profile</h2>${btn("directory", "Find settings", "Search", "border")}</div>${profileControls()}<div class="bar sectionhead"><h2>Appearance</h2>${btn("theme", isDark(db) ? "Use light appearance" : "Use dark appearance", isDark(db) ? "Sun" : "Moon", "border")}</div><label class="check"><input type="checkbox" role="switch" data-change="systemTheme" ${db.systemTheme ? "checked" : ""}>Use system appearance</label>${highlightPicker()}<h2 class="sectionhead">Sidebar</h2><label class="check"><input type="checkbox" role="switch" data-change="showDemos" ${db.hideDemos ? "" : "checked"}>Show Demo Projects</label><label class="check"><input type="checkbox" role="switch" data-change="showHelp" ${db.hideHelp ? "" : "checked"}>Show Help</label><label class="check"><input type="checkbox" role="switch" data-change="notify" ${db.notify ? "checked" : ""}>Show unread count in the sidebar</label></div>`,
       typeList(),
       peoplePage(),
-      `<div class="stack"><div class="bar"><h2>Workflows</h2>${btn("automationEditor","Preview a workflow","ListChecks","border")}</div>${session.engines.length&&view===3?"<vk-oversight></vk-oversight>":""}<label class="check"><input type="checkbox" role="switch" data-change="auto" ${db.automation ? "checked" : ""}>Show agent options on all tasks</label><p class="muted">${session.engines.length ? "Available in Chat · " + esc(session.engines.join(", ")) : "Local board tools are available in Chat. Configure a local model or harness on the server to enable agent replies."}</p></div>`,
+      `<div class="stack"><div class="bar"><h2>Workflows</h2>${btn("automationEditor","Preview a workflow","ListChecks","border")}</div>${session.engines.length&&view===3?"<vk-oversight></vk-oversight>":""}<label class="check"><input type="checkbox" role="switch" data-change="auto" ${db.automation ? "checked" : ""}>Show agent options on all tasks</label><p class="muted">${session.engines.length ? "Available in Chat · " + esc(session.engines.join(", ")) : "You can use board tools in Chat. Ask your server administrator to connect an agent for replies."}</p></div>`,
       `<div class="stack"><h2>Workspace data</h2>${!session.personal&&db.accounts[me].role==="owner"&&view===4?"<vk-backups></vk-backups>":""}<p>${session.personal ? "Download this browser’s board and chat history as JSON." : "Download shared work and your private conversations as JSON."} Store the file privately.</p>${btn("export", "Download my copy", "FileText", "border")}${session.personal ? btn("workspaces", "Switch workspace", "", "border") : btn("logout", "Sign out", "", "border")}</div>`,
       view === 5 ? helpPage() : "",
       view === 6 ? about(true) : "",

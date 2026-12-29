@@ -742,7 +742,9 @@ customElements.define("vk-callers", class extends HTMLElement {
     const refresh = this.querySelector("button");
     const inbox=this.hasAttribute("data-inbox");
     if(inbox){
-      this.querySelector("h2").textContent="Approval requests";
+      const heading = this.querySelector("h2");
+      heading.classList.remove("sectionhead");
+      heading.textContent = "Approval requests";
       this.querySelector("p").remove();
       refresh.textContent="View requests";
     }
