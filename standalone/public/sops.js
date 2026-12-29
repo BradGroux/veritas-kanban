@@ -48,7 +48,7 @@ const agentNames = {
   inputs: "Required parameters, data and context",
   text: "Steps and IF / THEN branches",
   exceptions: "Errors, retry limits and fallback",
-  records: "Action → observation → feedback log and retention",
+  records: "Activity log and retention",
 };
 const toolsCatalog = () =>
   db.actions ?? [

@@ -60,7 +60,7 @@ export const webCases = {
   trends: ["reports", 3],
   squadChat: ["project", 0, "go:squad"],
   settingsSchedules: ["settings", 0, "directory:scheduler", "scheduleForm"],
-  taskHandoff: ["project", 0, "open:1", "section:Handoff"],
+  editTitleAndDescription: ["project", 0, "open:1", "more"],
   groupedSearch: ["project", 0, "search", "groupResults"],
   settingsDiagnostics: ["settings", 0, "directory:security", "diagnostics"],
   settingsDirectory: ["settings", 0, "directory"],
@@ -148,7 +148,11 @@ export async function showWebScreen(page, name, fixture, dark) {
     fixture,
     dark,
   });
-  if (name === "skillMenu") {
+  if (name === "editTitleAndDescription") {
+    await page.locator('[data-a="edit:both"]').press("Enter");
+    await page.locator("[data-form=edit] [name=title]").waitFor();
+    await page.locator("[data-form=edit] textarea").waitFor();
+  } else if (name === "skillMenu") {
     await page.locator('[aria-controls="skill-options"]').press("Enter");
     await page.locator("#skill-options:not([hidden]) button:focus").waitFor();
   } else if (name === "auditLog") {

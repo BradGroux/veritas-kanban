@@ -27,6 +27,16 @@ async function audit(page, width, dark, name, overflow) {
         );
       }, 0);
     };
+    function contrast(el, foreground, target) {
+      let surface = el;
+      while (getComputedStyle(surface).backgroundColor === "rgba(0, 0, 0, 0)")
+        surface = surface.parentElement;
+      const background = getComputedStyle(surface).backgroundColor;
+      const a = luminance(foreground),
+        b = luminance(background);
+      const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+      return { target, foreground, background, ratio, failed: ratio < 4.5 };
+    }
     const followUp = incomplete.flatMap((rule) =>
       rule.nodes.map(({ target }) => {
         const el = document.querySelector(target[0]);
@@ -50,17 +60,17 @@ async function audit(page, width, dark, name, overflow) {
           )
         )
           return { target, manual: true };
-        let surface = el;
-        while (getComputedStyle(surface).backgroundColor === "rgba(0, 0, 0, 0)")
-          surface = surface.parentElement;
-        const foreground = getComputedStyle(el).color,
-          background = getComputedStyle(surface).backgroundColor;
-        const a = luminance(foreground),
-          b = luminance(background);
-        const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
-        return { target, foreground, background, ratio, failed: ratio < 4.5 };
+        return contrast(el, getComputedStyle(el).color, target);
       }),
     );
+    // Axe checks field text but can miss the browser's placeholder color.
+    for (const el of document.querySelectorAll("input[placeholder],textarea[placeholder]")) {
+      if (!el.placeholder || el.disabled || !el.getClientRects().length) continue;
+      const style = getComputedStyle(el, "::placeholder");
+      const result = contrast(el, style.color, [el.name || el.id || el.tagName, "::placeholder"]);
+      if (style.opacity !== "1") result.manual = true;
+      followUp.push(result);
+    }
     return {
       followUp,
       review: incomplete.map(({ id, nodes }) => ({

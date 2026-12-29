@@ -18,13 +18,13 @@ customElements.define(
       const button = this.querySelector('button'),
         status = this.querySelector('small');
       const label = form ? 'Dictate title' : 'Read status aloud';
-      button.textContent = label;
+      button.innerHTML = (form ? '' : icons.Play) + label;
       let active, timer, updates;
       const finish = (message, abort = true) => {
         const previous = active;
         active = null;
         clearTimeout(timer);
-        button.textContent = label;
+        button.innerHTML = (form ? '' : icons.Play) + label;
         status.textContent = message;
         if (abort) previous?.stop?.();
       };
@@ -86,7 +86,7 @@ customElements.define(
               if (valid()) finish('Stopped. ' + message, false);
             };
             run.stop = () => speechSynthesis.cancel();
-            button.textContent = 'Stop reading';
+            button.innerHTML = icons.Square + 'Stop reading';
             status.textContent = message;
             speechSynthesis.speak(utterance);
             return;
