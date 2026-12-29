@@ -82,6 +82,31 @@ test('disabled by default, scoped, paused, rotated, revoked and never silently r
   assert.throws(() => manage('resume', grantId), /revoked/);
   assert.throws(() => db.history(identity), /unavailable/);
 });
+test('disconnect cancels waiting requests only and preserves receipts across connections', (t) => {
+  const { db, open, manage, identity, request, grantId, policy } = setup(t, { approval: true });
+  const { grantId: sibling } = manage('create', policy);
+  manage('resume', sibling);
+  const unrelated = db.submit({ ...identity, grantId: sibling }, request, 0);
+  manage('resume', grantId);
+  const submit = key => db.submit(identity, { ...request, key }, 0).id;
+  const running = submit('running');
+  const queued = submit('queued');
+  const waiting = submit('waiting');
+  for (const job of [running, queued]) db.advance(grantId, job, 'approve', 'owner');
+  db.advance(grantId, running, 'start');
+  manage('pause', grantId);
+  const states = store => Object.fromEntries(
+    store.requests('owner', grantId).entries.map(row => [row.id, row.status])
+  );
+  assert.deepEqual(states(db), { [running]: 'running', [queued]: 'queued', [waiting]: 'pending approval' });
+  manage('revoke', grantId);
+  const peer = open();
+  assert.deepEqual(states(peer), { [running]: 'running', [queued]: 'cancelled', [waiting]: 'cancelled' });
+  assert.deepEqual(peer.status({ ...identity, grantId: sibling }, unrelated.id), unrelated);
+  assert.throws(() => db.submit(identity, request, 0), /unavailable/);
+  assert.throws(() => db.advance(grantId, queued, 'start'));
+  assert.throws(() => db.advance(grantId, waiting, 'approve', 'owner'));
+});
 test('deduplicate a lost reply, reserve once, reconcile timed out effects after restart', (t) => {
   const { db, open, manage, identity, request, grantId, tick } = setup(t);
   manage('resume', grantId);
