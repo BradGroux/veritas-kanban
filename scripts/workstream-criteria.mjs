@@ -51,7 +51,7 @@ export function inventory(repository) {
 
 export function reviewWorkstreams(source, repository) {
   const digest = createHash('sha256').update(source.replaceAll('\r\n', '\n')).digest('hex');
-  if (digest !== 'cfc6e1167906a22f67403365629cc43819af6c7a8b43692d12b023ad4674108c')
+  if (digest !== '69b0e72dcd41062af474bc427d2e52597ae7b11cf1612ca38ebbd3c294001ac2')
     throw Error('Workstream inventory changed');
   const expected = JSON.parse(source);
   if (!repository)

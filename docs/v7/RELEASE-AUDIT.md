@@ -4,6 +4,10 @@
 
 The [workstream inventory](workstream-criteria.json) adds 331 checks across 106 issues. Planning and review has 171, documentation and recording has 42, and connections and automation has 118. The three parent issues also have nine requirements and 57 tracking entries. Keep these separate from the original 364 and the 57 added in build 12.
 
+For 7.0, run scripted exercises for V03-A, V17-A/B, V39-B, V44-A/C, V58-B and V74-B. Verify the saved work, visible decisions, wording and recovery against the source edition. Also check that a separate viewer can find and follow an approved guide for D05. Record the tested language and any simulated steps. A scripted pass cannot establish that someone understood the instructions without help.
+
+Track unaided first attempts and fluent language review in [#2509](https://github.com/BradGroux/veritas-kanban/issues/2509). Keep individual notes private and report only aggregate findings. The assigned person still decides whether to approve work. The maintainer still decides whether to release it.
+
 Source preflight checks the saved inventory offline. Final verification compares the live milestone, membership, checklists and all 200 dependency links. Unchecked entries, open dependencies and incomplete responses block sign-off. Review any scope change before revising the inventory. Check the evidence for each result on the candidate. The validator cannot judge the quality of evidence. Keep the release on hold until the maintainer records a decision and Apple approves the candidate.
 
 ## Build 15 on Mac

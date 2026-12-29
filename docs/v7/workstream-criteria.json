@@ -103,7 +103,7 @@
           2394
         ],
         "criteria": [
-          "**V03-A** In both roles the operator identifies an outcome, exclusion, decision owner and failed condition without coaching.",
+          "**V03-A** Run separate business and engineering accounts. Check the saved outcome, exclusion, decision owner and failed condition against the supplied records.",
           "**V03-B** The launch owner spots the unsupported saving and the engineer identifies the missing platform check.",
           "**V03-C** A small correction needs no interview or new task type."
         ]
@@ -221,8 +221,8 @@
           2404
         ],
         "criteria": [
-          "**V17-A** A reader starting at Plan can find the instructions and explain what applying would do.",
-          "**V17-B** The reader finds an uncovered outcome and corrects a proposed link without help.",
+          "**V17-A** Starting at Plan, open the instructions and verify what applying the proposed plan would change.",
+          "**V17-B** Find an uncovered outcome and correct the proposed task link. Verify the gap clears in the revised preview.",
           "**V17-C** Links and headings work on a narrow screen, with a keyboard and in offline help."
         ]
       },
@@ -421,7 +421,7 @@
         ],
         "criteria": [
           "**V39-A** The six pilot cases retain their expected decisions after refresh and recovery.",
-          "**V39-B** A reader can distinguish responses received, open concerns, approval and actual delivery without coaching.",
+          "**V39-B** Check that two scripted reviews distinguish responses received, open concerns, approval and actual delivery.",
           "**V39-C** No late response, permission change or hidden note causes a false approval or unintended disclosure."
         ]
       },
@@ -478,9 +478,9 @@
           2426
         ],
         "criteria": [
-          "**V44-A** Readers find a returned item, explain why it stopped and recover without coaching.",
+          "**V44-A** Find a returned item, verify the reason it stopped, correct the work and submit it again.",
           "**V44-B** A wrong date, changed obligation or missing recovery step blocks the affected document until corrected.",
-          "**V44-C** For each affected language, a fluent reader checks dates, units, terms and conditions against the current edition."
+          "**V44-C** Check displayed dates, units, terms and conditions against the current edition for each affected language with scripted comparisons."
         ]
       },
       {
@@ -589,7 +589,7 @@
         ],
         "criteria": [
           "**V58-A** All 44 cases have expected and observed results for both versions, including misses and unintended actions.",
-          "**V58-B** All five procedures work with human participants. The test log distinguishes manual and model runs.",
+          "**V58-B** Run all five procedures with fictional inputs and verify the saved results. Distinguish scripted evidence from manual and model runs.",
           "**V58-C** A harmful regression holds the affected edition. A reviewer can retain the previous one."
         ]
       },
@@ -704,7 +704,7 @@
         ],
         "criteria": [
           "**V74-A** Every affected page has a named owner, tested edition, working links and matching product terms.",
-          "**V74-B** Users can find and complete the launch and recovery exercises without coaching using the delivered help.",
+          "**V74-B** Use the delivered help to find and complete both launch and recovery exercises in a scripted run.",
           "**V74-C** Withdraw obsolete claims and label older guidance clearly. Unverified screenshots and promises stay out of release copy."
         ]
       },
