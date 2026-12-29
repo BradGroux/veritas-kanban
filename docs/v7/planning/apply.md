@@ -26,13 +26,13 @@ If the reviewer asks for changes, save a new edition and submit it again. Approv
 
 ```mermaid
 flowchart TD
-  A["Save a new edition"] --> B["Preview work"]
-  B --> C["The author submits the brief"]
+  A["Save edition"] --> B["Preview work"]
+  B --> C["Author chooses Submit brief"]
   C -->|Personal board| D["Record personal self-check"]
   C -->|Shared board| E{"Decision owner reviews this edition"}
-  E -->|Request changes| F["Edit the brief"]
-  F --> A
   E -->|Accept edition| G["Choose work"]
+  E -->|Request changes| F["Edit brief"]
+  F --> A
   D --> G
   G --> H["Apply selected work"]
   H --> I["Check Applied work for this edition"]
