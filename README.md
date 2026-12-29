@@ -140,7 +140,9 @@ If the team disagrees about a launch date, the assigned reviewer can [ask three 
 
 To [invite an agent to review a result](docs/v7/PROVIDERS.md#invite-an-agent-to-review-a-result), ask your team server operator to connect a reviewer. Installing a coding client on your Mac only sets it up for local work.
 
-Already tracking work elsewhere? Download a [Jira CSV](docs/v7/examples/jira.csv), [Linear CSV](docs/v7/examples/linear.csv) or [GitHub JSON](docs/v7/examples/github.json). In **Projects → Import issues**, select the project and source, preview the two rows and apply. Preview the same file again to see duplicates skipped. This is a one-time import.
+Already tracking work elsewhere? Download a [Jira CSV](docs/v7/examples/jira.csv), [Linear CSV](docs/v7/examples/linear.csv) or [GitHub JSON](docs/v7/examples/github.json). In **Projects → Import issues**, choose the destination project and export format. Select the file and choose **Preview**. Check both titles, then choose **Import 2 tasks**. The tasks start in **To do**. Labels and assignments stay in the source system. Preview the same file again to see both duplicates skipped.
+
+The GitHub download above uses issues #41 and #42 from one repository. To try the two-repository example at the top of this page, [paste the two #42 tickets](docs/v7/demos/README.md#review-a-github-import).
 
 ## Reuse a project checklist
 
@@ -160,7 +162,7 @@ Use **Library → SOPs** when a procedure needs a version history. Each task kee
 
 ## Invite a teammate
 
-On a [dedicated team server](docs/TEAM-BROWSER.md), an owner or admin opens **Settings → People → New invitation**. Verify the recipient directly. Enter their name, username and role. For an existing account, keep its current role. Select **I verified this recipient**, choose **Create invitation** and share the address and single-use code privately. The code expires in 24 hours.
+On a [dedicated team server](docs/TEAM-BROWSER.md), an owner or admin opens **Settings → People → New invitation**. Verify the recipient directly. Enter their name and username. Choose **Member**, **Reviewer** or **Read-only**. For an existing account, choose its current role. Select **I verified this recipient**, choose **Create invitation** and share the address and single-use code privately. The code expires in 24 hours.
 
 Connect to the team’s Tailscale network. In a browser, open the private HTTPS address. On Mac, press **⇧⌘K** and enter just the hostname. Choose **Join workspace** and enter the username and invitation code. For a new account, set a password and store the recovery key offline. For an existing account, enter your current password. Sign in and check the workspace name before adding work.
 
@@ -175,7 +177,7 @@ flowchart LR
   C -->|Approve| E[Record decision and reason]
 ```
 
-Open **My work → Review requests** and choose the checkout fix. If a test is missing, select **Request changes** and say what you need. When the task comes back, compare the new **Work product** with the previous version before you approve it. On the **History** tab, scroll to **Activity** and expand **Reviewed work** under each decision to see what the reviewer saw.
+Open **My work → Review requests** and choose the checkout fix. If a test is missing, select **Request changes**, say what you need and choose **Send back**. When the task comes back, compare the new **Work product** with the previous version. If it passes, choose **Approve and complete**, add a note if useful and select **Approve**. On the **History** tab, scroll to **Activity** and expand **Reviewed work** under each decision to see what the reviewer saw.
 
 [Watch a change request](docs/v7/demos/request-changes.mp4) · [Resubmit](docs/v7/demos/resubmit.mp4) · [Approve the fix](docs/v7/demos/accept-revision.mp4) · [Compare revisions](docs/v7/demos/decisions.mp4)
 
@@ -185,13 +187,15 @@ Open **My work → Review requests** and choose the checkout fix. If a test is m
 
 ## Assign a coding task on your Mac
 
-On **Personal Board**, open a task and choose **More → Run**. Under **Assign coding work**, select a coding agent such as Claude Code, GitHub Copilot, Codex, Grok Build or Pi, and choose a test command. Review the repository and task before you start. The optional user action works in a temporary Git checkout and saves the patch and test log under **Results**. You can review the changes without running a VERITAS server.
+1. [Install the Mac action](docs/v7/PROVIDERS.md#set-up-a-coding-agent) and sign in to your coding client.
+2. On **Personal Board**, open a task and choose **More → Run**. Under **Assign coding work**, select a client such as Claude Code, GitHub Copilot, Codex CLI, Grok Build or Pi (ChatGPT).
+3. Choose a test command under **Verification**. Use **Check setup** to check the tools and repository before assigning work.
+4. Select **Choose repository…** and pick a clean Git checkout. Review the task, commit and test command, then choose **Assign and run**.
+5. Open **Results** to check the patch and test log. The agent works on a temporary copy. You decide whether to apply the patch to your repository.
 
 If Run is missing, open **Settings → Find settings → General** and choose **Agent ready** under Product mode.
 
-[Install the action and check earlier provider results](docs/v7/PROVIDERS.md)
-
-[Claude Code](docs/v7/PROVIDERS.md#claude-code) uses your installed CLI and its existing login.
+You can run the assignment without a VERITAS server. [Check provider requirements and earlier results](docs/v7/PROVIDERS.md).
 
 ### What happens when you assign work?
 
@@ -207,7 +211,7 @@ flowchart TD
   I -->|Provider rejects request| H[Read the failure in Run]
 ```
 
-[Walk through chat and a coding assignment on Mac](docs/v7/JOURNEYS.md#ask-a-question-about-a-mac-task). You decide whether to apply the patch.
+[Walk through chat and a coding assignment on Mac](docs/v7/JOURNEYS.md#ask-a-question-about-a-mac-task).
 
 ## Write a reusable agent skill
 

@@ -4,7 +4,7 @@ These screenshots and recordings predate the planning, documentation and automat
 
 To make your own recording, open the [launch task example](../examples/README.md#record-a-launch-task) in local Studio. It includes a saved plan, captions and a way to practice correcting a failed step.
 
-These silent recordings use fictional work on a disposable server. Each row describes the action and visible outcome. Open an MP4 for playback or use the text as a walkthrough. The phone uses a 390 × 844 browser viewport. New skill captures use a 1280 × 1024 Chrome viewport. On shorter screens, scroll down to **Save skill**. The GitHub video shows 18 steps with captions above the 1280 × 900 browser view. The remaining desktop videos use 1280 × 900. The two-profile review uses local accounts and requires no live team network.
+These silent recordings use fictional work on a disposable server. Each row describes the action and visible outcome. Open an MP4 for playback or use the text as a walkthrough. The phone uses a 390 × 844 browser viewport. The skill video is 1280 × 960. New recordings use a taller 1280 × 1024 window to keep **Save skill** visible. On shorter screens, scroll down to that button. The GitHub video shows 18 steps with captions above the 1280 × 900 browser view. The remaining desktop videos use 1280 × 900. The two-profile review uses local accounts and requires no live team network.
 
 | Recording | Text walkthrough |
 | --- | --- |
@@ -17,7 +17,7 @@ These silent recordings use fictional work on a disposable server. Each row desc
 | [Original instructions](version-history.mp4) | In **Library → SOPs**, edit **Review launch pricing**. Replace the steps with “Check regional taxes before launch” and publish the change from **Review details**. The Library shows v2. Open **Update the pricing page** and select **Review launch pricing · v1** to see the four original steps. |
 | [Request changes](request-changes.mp4) | Eli opens the keyboard bug and chooses **Request changes**. He asks Sam to focus the first visible field and rerun the test. **Send back** moves the task to **In progress**. |
 | [Resubmit](resubmit.mp4) | Sam edits **Work product**, saves the new keyboard test result, checks all three items and chooses **Send to review**. The task shows “Waiting for Eli Park to review”. |
-| [Approve the fix](accept-revision.mp4) | In **My work → Review requests**, Eli opens the task, compares the two results and chooses **Approve and complete**. Eli adds a decision note and selects **Approve**. The task moves to **Done**. |
+| [Approve the fix](accept-revision.mp4) | In **My work → Review requests**, Eli opens the task, compares the two results and chooses **Approve and complete**. Eli adds an optional decision note and selects **Approve**. The task moves to **Done**. |
 | [Compare revisions](decisions.mp4) | After a server restart, Sam expands **Reviewed work** under each decision in **Activity**. The first attempt shows three pending checks. The approved revision shows all three done. In the current preview, open **Results** and choose **View evidence** for each decision. |
 | [Write a skill](skills.mp4) · [GIF](skills.gif) | Choose Library → Skills → New skill → Start with an example. Save and read the new entry. |
 
@@ -47,6 +47,8 @@ These commands capture source footage. You still need to encode the MP4s and GIF
 
 ## Review a GitHub import
 
+The video shows the older batch label **github**. The current preview calls it **GitHub JSON**. The example decision below spells out the duplicate count that Eli summarized in the recording.
+
 Use a disposable shared project with two accounts. Sam owns the workspace and Eli checks the import. The issues below are fictional. You can paste the export without connecting a GitHub account.
 
 1. Open the project picker with **Option + P** on Mac or **Alt + P** on Windows and Linux. Choose **Import issues**, select the destination project and choose **GitHub JSON**. Paste this export.
@@ -59,7 +61,7 @@ Use a disposable shared project with two accounts. Sam owns the workspace and El
    ```
 
 2. Choose **Preview**. Both rows should be new because the repositories differ. Choose **Import 2 tasks**. Under **Previous imports**, check that the batch says **GitHub JSON**. Choose **Done** and reload. Preview the same export in the same project. Expect two duplicates and zero new tasks. Cancel and check that both titles appear on the board.
-3. Open **Library → SOPs → Release a patch → Start SOP**. Name the task **Keep GitHub issues distinct across repositories**. Choose Eli as reviewer and add three checks covering the initial import, both titles after reload and the duplicate count.
+3. Open **Library → SOPs → Release a patch → Start SOP**. Name the task **Keep GitHub issues distinct across repositories**. Choose Eli as reviewer. Replace the four release steps with three checks covering the initial import, both titles after reload and the duplicate count. Choose **Create task**.
 4. Record the results in **Work product**. The [importer](../../../standalone/public/imports.js) compares project, source, repository and external ID. If any check fails, record what happened and leave it open. Otherwise complete the checklist and request review.
 5. In a separate browser profile, Eli opens **My work → Review requests**, compares the work product with all three checks and selects **Approve and complete**. Enter “Each repository kept its own issue #42. The second preview found two duplicates and no new tasks.” Choose **Approve**. If the evidence is incomplete, request changes instead. Approval completes the verification task. It leaves the two imported tickets in To do.
 
