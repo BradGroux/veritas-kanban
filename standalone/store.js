@@ -438,7 +438,7 @@ function verifyReviewer(old, board, user) {
   );
 }
 
-function verifyHistory(old, board, user, gitChange, directory, workspace, discussed) {
+function verifyHistory(old, board, user, gitChange, directory, workspace, discussed, initialBriefTask) {
   const tasks = new Map(board.tasks.map((t) => [t.id, t]));
   const prefix = (before, after) =>
     check(
@@ -488,7 +488,10 @@ function verifyHistory(old, board, user, gitChange, directory, workspace, discus
     if (!equal(prior?.briefs, t.briefs)) {
       const deciding = ["accept","return"].includes(t.briefs?.at(-1)?.kind);
       check(user.role !== "reviewer" || deciding, "Only review the assigned brief.",403);
-      check(validBrief(prior,t,user.slot,workspace,false,
+      // A connector can seed a single draft when creating a task. Ordinary
+      // saves must still begin with an existing task and its actual history.
+      const start = !prior && initialBriefTask === t.id ? { ...t, briefs: [] } : prior;
+      check(validBrief(start,t,user.slot,workspace,false,
         prior && assignedReviewer({...prior, reviewer: prior.reviewer < 0 ? prior.owner : prior.reviewer},user.slot,directory), board),
         "Review the latest brief and check your assignment.",409);
     }
@@ -1072,6 +1075,7 @@ export function storage(dir, clock = Date.now, reviewerRegistry = () => []) {
         "A newer version is available. Reload before editing again.",
         409,
       );
+      let initialBriefTask;
       if (taskChange) {
         let data = JSON.parse(state.data);
         if (taskChange === "workspace" && b.action === "initialize") {
@@ -1081,6 +1085,7 @@ export function storage(dir, clock = Date.now, reviewerRegistry = () => []) {
           if (b.action === "replace")
             b.patch = z.strictObject(shared.shape).partial().parse(b.patch);
           applyCommand(data, b, check, u);
+          if (b.action === "create" && b.prd) initialBriefTask = data.tasks[0].id;
         } else if (b.action === "edit") {
           const task = activeTask(data, b.task);
           check(task.s !== 3, "Reopen the task before editing.");
@@ -1359,7 +1364,7 @@ export function storage(dir, clock = Date.now, reviewerRegistry = () => []) {
       if (json !== state.data || profileChanged) {
         if (u.role === "reviewer") verifyReviewer(old, content, u);
         verifyHistory(old, content, u, gitChange, directory, workspace,
-          id => get("SELECT 1 FROM room_messages WHERE task=? LIMIT 1",id));
+          id => get("SELECT 1 FROM room_messages WHERE task=? LIMIT 1",id), initialBriefTask);
         check(
           !old || content.projects.length >= old.projects.length,
           "Archive projects to keep their history.",

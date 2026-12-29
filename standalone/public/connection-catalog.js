@@ -20,6 +20,12 @@ export const profiles = [
   ],
   [
     'caller',
+    'prd.generate',
+    'Draft product requirements',
+    'Review the requirements before creating a task with an editable brief in Plan.',
+  ],
+  [
+    'caller',
     'workflow.start',
     'Start a workflow',
     'Incoming request for a published procedure without tools or agent steps. You approve each start.',

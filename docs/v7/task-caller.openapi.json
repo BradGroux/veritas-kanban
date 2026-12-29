@@ -67,6 +67,9 @@
                             "$ref": "#/components/schemas/Update"
                           },
                           {
+                            "$ref": "#/components/schemas/PRD"
+                          },
+                          {
                             "$ref": "#/components/schemas/Guide"
                           },
                           {
@@ -162,6 +165,9 @@
                           },
                           {
                             "$ref": "#/components/schemas/Update"
+                          },
+                          {
+                            "$ref": "#/components/schemas/PRD"
                           },
                           {
                             "$ref": "#/components/schemas/Guide"
@@ -710,6 +716,176 @@
             "items": {
               "$ref": "#/components/schemas/Receipt"
             }
+          }
+        },
+        "additionalProperties": false
+      },
+      "PRD": {
+        "type": "object",
+        "required": [
+          "action",
+          "edition",
+          "key",
+          "project",
+          "fields"
+        ],
+        "properties": {
+          "action": {
+            "const": "prd.generate"
+          },
+          "edition": {
+            "const": "1"
+          },
+          "key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "project": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)$"
+          },
+          "fields": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "revision": {
+                "type": "string",
+                "pattern": "^(0|[1-9]\\d*)$"
+              },
+              "audience": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              },
+              "problem": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              },
+              "promise": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              },
+              "exclusions": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              },
+              "failure": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              },
+              "evidence": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              },
+              "baseline": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              },
+              "limits": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              },
+              "deadline": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              },
+              "question": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              },
+              "answerer": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              },
+              "cost": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              },
+              "impact": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              },
+              "alternatives": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              },
+              "recovery": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              },
+              "data": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              },
+              "load": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              },
+              "dependencies": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              },
+              "compatibility": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              },
+              "rollback": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              },
+              "outcome": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              },
+              "proof": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              },
+              "verifier": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              }
+            },
+            "required": [
+              "title",
+              "revision",
+              "audience",
+              "problem",
+              "promise",
+              "exclusions",
+              "failure",
+              "outcome",
+              "proof",
+              "verifier"
+            ],
+            "additionalProperties": false
           }
         },
         "additionalProperties": false

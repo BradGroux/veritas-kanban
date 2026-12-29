@@ -702,3 +702,58 @@ scenario('owner reviews a generated tutorial before sharing it', async ({ s, p, 
   assert.equal(receipt.status, 'succeeded');
   assert.equal(receipt.id, request.id);
 });
+
+scenario('owner saves and edits a generated PRD in Plan', async ({ s, p, workspace, dark, panel, press }) => {
+  const name = dark ? 'Renewals dark' : 'Renewals light';
+  await press('Connect an app');
+  await panel.getByLabel('App name').fill(name);
+  await panel.getByLabel('Allow requests to').selectOption('prd.generate');
+  await panel.getByText(/The app supplies the requirements/).waitFor();
+  assert.equal(await panel.locator('[name=scope]').isVisible(), false);
+  await press('Create connection');
+  const code = await panel.getByLabel('Connection code').inputValue();
+  await press('Done');
+  const row = state => panel.locator('section').filter({
+    has: p.getByRole('heading', { name: name + ' · ' + state, exact: true }),
+  }).last();
+  await row('paused').getByRole('button', { name: 'Resume connection' }).press('Enter');
+  await row('active').getByText(/Draft product requirements/).first().waitFor();
+  const { project, revision } = await independentCaller(s, workspace, code, 'discover');
+  const request = {
+    action: 'prd.generate', edition: '1', project, key: 'renewal',
+    fields: {
+      revision: String(revision), title: 'Update the renewal page', audience: 'Account owners',
+      problem: 'The next charge date is missing.', promise: 'Show a renewal date.',
+      exclusions: 'Do not change the charge.', failure: 'The receipt has a different date.',
+      outcome: 'Buyers see the renewal date.', proof: 'Compare the receipt.', verifier: 'Billing lead',
+      recovery: 'Restore the earlier page.',
+    },
+  };
+  const pending = await independentCaller(s, workspace, code, 'submit', '--request', JSON.stringify(request));
+  await row('active').getByRole('button', { name: 'View requests' }).press('Enter');
+  await press('Review request');
+  for (const [key, value] of Object.entries(request.fields)) {
+    if (key !== 'revision') await panel.getByText(value, { exact: true }).first().waitFor();
+  }
+  assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await panel.getByLabel(/Reason shared/).fill('The renewal team can edit the requirements.');
+  await press('Create task with brief');
+  await panel.getByText('Task created.', { exact: true }).waitFor();
+  const receipt = await independentCaller(s, workspace, code, 'status', '--job', pending.id);
+  assert.equal(receipt.status, 'succeeded');
+  const id = /^VK-(\d+)@/.exec(receipt.result)[1];
+  await p.goto(s.url + '/task/' + id);
+  const click = name => p.getByRole('button', { name, exact: true }).first().press('Enter');
+  await click('Edit brief');
+  assert.equal(await p.inputValue('.screen [name=proof]'), request.fields.proof);
+  await p.fill('.screen [name=proof]', 'Compare the receipt and the order page.');
+  await click('Save edition');
+  await synced(p);
+  await p.reload();
+  await p.waitForSelector('header');
+  const history = await p.evaluate(() => task().briefs);
+  assert.deepEqual(history.map(entry => [entry.kind, entry.edition]), [['draft', 1], ['draft', 2]]);
+  assert.equal(history[0].outcomes[0].proof, request.fields.proof);
+  assert.equal(history[1].outcomes[0].proof, 'Compare the receipt and the order page.');
+  assert.equal(history[1].values.recovery, request.fields.recovery);
+});

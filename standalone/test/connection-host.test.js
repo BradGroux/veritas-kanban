@@ -510,7 +510,6 @@ test('an independent local caller can propose but only an owner creates the exac
   await named('task.create', { ...proposal, fields: { title: draft.title, revision: draft.revision } }, 409);
   const before = await member('state');
   const proposed = await named('guide.generate', proposal);
-  assert.deepEqual(used, new Set(Object.keys(actions.paths)));
   assert.equal(proposed.status, 'pending approval');
   assert.deepEqual((await member('state')).shared.tasks, before.shared.tasks);
   assert.deepEqual(await independent('submit', '--request', JSON.stringify(viaClient)), proposed);
@@ -556,6 +555,75 @@ test('an independent local caller can propose but only an owner creates the exac
   assert.equal(Buffer.from(guideFile.attachment.bytes, 'base64').toString(), previewGuide.guide.text);
   await owner('withdrawFile', item);
   await named('attachment', { job: item.job }, 403);
+
+  {
+    const currentBoard = await member('state');
+    const brief = {
+      title: 'Show subscription renewal dates', revision: String(currentBoard.revision),
+      audience: 'Account owners', problem: 'Buyers cannot see the next charge date.',
+      promise: 'Show the next renewal date.', exclusions: 'No billing changes.',
+      failure: 'The order page and receipt disagree.', outcome: 'The buyer can find the renewal date.',
+      proof: 'Compare the order page with the receipt.', verifier: 'Billing lead',
+      rollback: 'Restore the earlier order page.', load: '50 orders an hour',
+    };
+    const input = { project: '0', fields: brief, key: 'renewal-1' };
+    const prd = { ...policy, action: 'prd.generate', fields: Object.keys(contract.PRD.properties.fields.properties) };
+    await named('prd.generate', input, 409);
+    await owner('create', { policy: { ...prd, approval: false } }, 400);
+    await owner('create', { policy: { ...prd, fields: policy.fields } }, 400);
+    const connection = await owner('create', { policy: prd });
+    code = connection.code;
+    await owner('resume', { grantId: connection.grantId });
+    assert.deepEqual((await named('discover')).caller, ['prd.generate']);
+    await named('prd.generate', { ...input, fields: { ...brief, proof: ' ' } }, 400);
+    await named('prd.generate', { ...input, fields: { ...brief, decision: 'Approved' } }, 400);
+    await named('task.create', { ...input, fields: { title: brief.title, revision: brief.revision } }, 409);
+    const waiting = await named('prd.generate', input);
+    assert.deepEqual(used, new Set(Object.keys(actions.paths)));
+    const requestBody = { ...input, action: prd.action, edition: '1' };
+    z.fromJSONSchema(contract.PRD).parse(requestBody);
+    assert.deepEqual(await independent('submit', '--request', JSON.stringify(requestBody)), waiting);
+    assert.equal(waiting.status, 'pending approval');
+    assert.deepEqual((await member('state')).shared.tasks, currentBoard.shared.tasks);
+    const pending = { grantId: connection.grantId, job: waiting.id };
+    const shown = await owner('preview', pending);
+    assert.equal(shown.prd.values.rollback, brief.rollback);
+    assert.equal(shown.prd.values.baseline, '');
+    assert.equal(shown.prd.outcomes[0].proof, brief.proof);
+    const approved = { ...pending, revision: shown.revision, reason: 'Save a draft for the product team.' };
+    await owner('accept', { ...approved, revision: shown.revision + 1 }, 409);
+    const saved = await owner('accept', approved);
+    assert.equal(saved.status, 'succeeded');
+    assert.deepEqual(await named('prd.generate', input), saved);
+    assert.deepEqual(await owner('accept', approved), saved);
+    await named('prd.generate', { ...input, fields: { ...brief, load: 'Changed' } }, 409);
+    assert.doesNotMatch(JSON.stringify(saved), /Billing lead|orders an hour/);
+    const result = await member('state');
+    assert.equal(result.shared.tasks.length, currentBoard.shared.tasks.length + 1);
+    const first = result.shared.tasks[0];
+    assert.deepEqual(first.checks, []);
+    assert.equal(first.output, '');
+    assert.equal(first.briefs.length, 1);
+    assert.deepEqual(first.briefs[0].values, shown.prd.values);
+    assert.equal(first.briefs[0].kind, 'draft');
+    assert.equal(first.briefs[0].edition, 1);
+    assert.equal(first.briefs[0].actor, result.slot);
+    assert.equal(first.briefs[0].workspace, workspace);
+    assert.equal(first.briefs[0].outcomes[0].label, brief.outcome);
+    const preview = await member('workspace', { workspace, task: first.id, action: 'preview-plan' });
+    assert.equal(preview.canApply, false);
+    assert.equal(preview.summary.rows[0].group, 'Needs a decision');
+    await member('workspace', {
+      workspace, action: 'create', revision: result.revision, version: result.version, project: 0,
+      mutation: crypto.randomUUID(), title: 'Unexpected brief', prd: shown.prd,
+    }, 400);
+    await member('workspace', {
+      workspace, action: 'replace', revision: result.revision, version: result.version,
+      resource: 'tasks', mutation: crypto.randomUUID(),
+      patch: { tasks: [{ ...first, id: first.id + 1 }, ...result.shared.tasks] },
+    }, 409);
+    assert.deepEqual((await member('state')).shared.tasks, result.shared.tasks);
+  }
 });
 
 test('a registered local webhook rejects stale or unexpected input and deduplicates retries', async (t) => {

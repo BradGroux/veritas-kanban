@@ -1,4 +1,4 @@
-import {planSummary} from './public/brief-model.js';
+import {nextDraft, planSummary} from './public/brief-model.js';
 import {editionChanges, applicationProblem, ownsReceipt, applySelection, linkedDraft, options, undoSelection, undoPreview} from './public/plan-apply.js';
 import {outcomeEvidence} from './public/plan-evidence.js';
 import {visibleTask} from './public/links.js';
@@ -171,6 +171,9 @@ export function applyCommand(data, change, check, user) {
       reviewer: -1,
       events: [],
       minutes: 0,
+      ...(change.prd ? {
+        briefs: [nextDraft([], change.prd.values, change.prd.outcomes, user.slot, change.workspace)],
+      } : {}),
       output: change.guide ?? "",
     });
     return;

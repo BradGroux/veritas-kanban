@@ -1,3 +1,4 @@
+import { requirements } from './connection-prd.js';
 import { tutorial } from './connection-guide.js';
 import { workflowInput } from './public/workflow-input.js';
 import { randomBytes } from 'node:crypto';
@@ -17,6 +18,7 @@ const base = z.strictObject({
 });
 const request = z.discriminatedUnion('action', [
   base.extend({ action: z.literal('task.create'), fields: createFields }),
+  base.extend({ action: z.literal('prd.generate'), fields: requirements }),
   base.extend({ action: z.literal('guide.generate'), fields: tutorial }),
   base.extend({ action: z.literal('workflow.start'), fields }),
   base.extend({ action: z.literal('task.update'), fields: changes }),
@@ -36,7 +38,7 @@ export function connectionHost(dir, store, engines = [], capacity) {
       const procedures = board?.sops ?? [];
       const eligible = procedures.some(s => s.version && !procedureProblem(s, board.actions, board.removedActions) && !s.agent &&
         !s.tools?.length && !s.allowed?.length && s.steps?.length && !s.steps.some(recipeStep));
-      return {version:1,caller:['task.create','task.update','guide.generate',...(eligible?['workflow.start']:[])],
+      return {version:1,caller:['task.create','task.update','guide.generate','prd.generate',...(eligible?['workflow.start']:[])],
         subscriber:['events.read'],worker:[],reviewer:[]};
     }
     runs.expire();
@@ -142,14 +144,14 @@ export function connectionHost(dir, store, engines = [], capacity) {
           'Choose task number or revision only.'
         );
         rules.subscription = store.startStream(data.events);
-      } else if (rules.action === 'guide.generate') {
-        const keys = Object.keys(tutorial.shape);
+      } else if (rules.action === 'guide.generate' || rules.action === 'prd.generate') {
+        const keys = Object.keys(rules.action === 'prd.generate' ? requirements.shape : tutorial.shape);
         check(
           rules.edition === '1' && rules.approval === true && rules.maxCents === 0 &&
           rules.expires <= Date.now() + 900000 && rules.maxRequests <= 100 &&
           rules.source === undefined && Array.isArray(rules.fields) &&
           rules.fields.length === keys.length && keys.every(key => rules.fields.includes(key)),
-          'Allow only the tutorial fields and review each draft.'
+          'Allow only the fields for this draft type and review each request.'
         );
       } else
         check(
