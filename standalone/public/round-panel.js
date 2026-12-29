@@ -19,16 +19,20 @@ const details = (label, html) =>
   `<details class="project-guide"><summary>${esc(label)} ${I('ChevronDown')}</summary><div class="stack">${html}</div></details>`;
 function panelFields(profiles){
  const picks=profiles.map(p=>{
- const shared=['identity','model','operator'].map(k=>!p[k]?'Unknown '+k:profiles.some(x=>x.id!==p.id&&x[k]?.toLowerCase()===p[k].toLowerCase())?'Shared '+k:'').filter(Boolean);
- return '<label class="field">'+esc([p.provider,p.model,p.identity,p.path,p.version,p.operator,...shared].filter(Boolean).join(' · '))+'<select name="agent-'+esc(p.id)+'"><option value="">Skip</option><option value="optional">Invite</option><option value="required">Require response</option></select></label>';
+ return '<label class="field">'+esc(reviewerLabel(p,profiles))+'<select name="agent-'+esc(p.id)+'"><option value="">Skip</option><option value="optional">Invite</option><option value="required">Require response</option></select></label>';
  }).join('');
  return '<p>Choose each identity once. An agent’s operator cannot also take a human seat.</p>'+picks+'<label class="field">Minimum agent replies<input type="number" name="minimum" min="1" max="'+profiles.length+'" value="1"></label><label class="field">Require different<select name="diversity"><option value="identity">Identities</option><option value="model">Models</option><option value="operator">Operators</option><option value="both">Models and operators</option></select></label>';
 }
 function reviewerLabel(p, profiles) {
-  const shared = p.model && profiles.some(other => other.id !== p.id &&
-    other.model?.toLowerCase() === p.model.toLowerCase());
-  return [p.provider, p.model || 'Model unknown', shared ? 'Shared model' : '',
-    p.identity, p.path, p.version, p.estimateCents == null ? 'Estimate unknown' : 'Estimate '+p.estimateCents+' cents'
+  const shared = key => p[key] && profiles.some(other =>
+    other.id !== p.id && other[key]?.toLowerCase() === p[key].toLowerCase());
+  return [
+    p.provider, p.version, p.path,
+    p.identity, shared('identity') && 'Shared identity',
+    p.model || 'Model unknown', shared('model') && 'Shared model',
+    p.operator ? 'Operator ' + p.operator : 'Unknown operator',
+    shared('operator') && 'Shared operator',
+    p.estimateCents == null ? 'Estimate unknown' : 'Estimate ' + p.estimateCents + ' cents'
   ].filter(Boolean).join(' · ');
 }
 function reviewerStatus(r,p) {

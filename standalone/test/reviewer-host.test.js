@@ -130,6 +130,12 @@ test('two independent local clients pull only their invitation and resume after 
     for(const value of [task.output,'Currency','Fixture 0','Fixture 1',proposed.question]) assert.ok(shown.includes(value),value);
     assert.ok(!shown.includes(task.desc));
     assert.equal(shown.match(/Shared model/g)?.length,2);
+    assert.equal(shown.match(/Unknown operator/g)?.length,2);
+    for (const {profile} of reviewers) {
+      const row=invite.locator('li').filter({hasText:profile.identity});
+      for (const key of ['provider','identity','model','path','version'])
+        assert.ok((await row.innerText()).includes(profile[key]));
+    }
     assert.match(shown,/Estimate unknown/);
     assert.match(shown,/Estimate 7 cents/);
     assert.ok(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth));
